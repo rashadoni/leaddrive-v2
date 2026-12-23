@@ -9,8 +9,13 @@
  *
  * Pure: the organization's one rule as stored and as sent, what a silence is, which step is due,
  * what the customer is sent and in which language, and the words that mean «do not write to me».
- * The pass over the database is `follow-ups-run.ts`; the screen (the next PR) reads the same
- * functions, so it cannot promise what the pass will not do.
+ * The pass over the database is `follow-ups-run.ts`; the screen reads the same functions, so it
+ * cannot promise what the pass will not do.
+ *
+ * After Meta's window. WhatsApp, Instagram and Messenger take no free words 23 hours after the
+ * customer's last message, so a step that late does something else there, and only what somebody
+ * ticked (`late`): on WhatsApp an approved template, which Meta charges the company for; where nothing
+ * can be written, a task to an employee. Nothing ticked — the step does not go on those channels.
  *
  * What a silence is. The newest thing in the conversation — reminders themselves, failed sends and
  * imported history aside — is OUR ANSWER: the AI's own reply (not the one in which it handed the
@@ -53,11 +58,31 @@ export const FOLLOW_UP_LANGUAGES: readonly FollowUpLanguage[] = ["az", "ru", "en
 /** Azerbaijani is always there; the other two are used when written and the customer writes in them. */
 export type FollowUpText = Record<FollowUpLanguage, string>
 
+/**
+ * What a step does on the channels that no longer take free words at its moment. Both are off until an
+ * administrator ticks them: the first costs money for every message, the second is an employee's time.
+ */
+export type FollowUpLate = {
+  /** WhatsApp: the name of the approved template that goes instead. The language is the customer's. */
+  template: string | null
+  /** A task to an employee where nothing can be written — and on WhatsApp when no template goes. */
+  task: boolean
+}
+
+/** Paid templates one customer gets from reminders: people complain about more, and Meta lowers the number for it. */
+export const TEMPLATES_PER_CUSTOMER = 2
+export const TEMPLATE_LIMIT_DAYS = 30
+export const TASK_PEOPLE_MAX = 20
+const TEMPLATE_NAME = /^[a-z0-9_]{1,512}$/
+
 export type FollowUpStep = {
   /** Minutes of silence, counted from our answer. Whole hours. */
   afterMinutes: number
   kind: "text"
+  /** The free words. Empty only on a step none of the ticked channels would send them on. */
   text: FollowUpText
+  /** Present only when something is ticked, and only on a step past Meta's window. */
+  late?: FollowUpLate
 }
 
 export type FollowUpStops = {
@@ -81,7 +106,31 @@ export type FollowUpRule = {
   stops: FollowUpStops
   /** Local time of the organization, «HH:MM»; `to` may be «24:00». */
   hours: { from: string; to: string }
+  /** Who gets the task of a step that cannot be written; the one with the fewest such tasks is next. */
+  taskPeople: string[]
+  /**
+   * When what is ticked on the late steps was ticked (ISO). A silence that began before it gets neither the
+   * paid message nor the task: ticking a box must not write, for money, to everybody already silent.
+   */
+  lateSince: string | null
 }
+
+/**
+ * A step this late is past Meta's window for certain: the window counts from the customer's own message,
+ * which is older than our answer the step counts from.
+ */
+export const isPastWindow = (afterMinutes: number): boolean => afterMinutes >= META_WINDOW_HOURS * 60
+
+/** What this step does on this channel once free words no longer go; null — nothing was ticked for it. */
+export function lateAction(step: Pick<FollowUpStep, "afterMinutes" | "late">, channel: string): "template" | "task" | null {
+  if (!step.late || !channelHasWindow(channel) || !isPastWindow(step.afterMinutes)) return null
+  if (channel === "whatsapp" && step.late.template) return "template"
+  return step.late.task ? "task" : null
+}
+
+/** Whether the step's own words can go on any of the ticked channels. With none ticked yet they are still asked for. */
+export const stepUsesText = (afterMinutes: number, channels: readonly string[]): boolean =>
+  !isPastWindow(afterMinutes) || channels.length === 0 || channels.some((channel) => !channelHasWindow(channel))
 
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null
@@ -125,6 +174,18 @@ function readText(value: unknown): FollowUpText {
   return { az: of("az"), ru: of("ru"), en: of("en") }
 }
 
+/** What is ticked on a step, or undefined. A step inside the window has nothing to tick: its words go. */
+function readLate(value: unknown, afterMinutes: number): FollowUpLate | undefined {
+  const stored = record(value)
+  if (!stored || !isPastWindow(afterMinutes)) return undefined
+  const template = typeof stored.template === "string" && TEMPLATE_NAME.test(stored.template) ? stored.template : null
+  const task = stored.task === true
+  return template || task ? { template, task } : undefined
+}
+
+const readIds = (value: unknown): string[] =>
+  Array.isArray(value) ? [...new Set(value.filter((id): id is string => typeof id === "string" && !!id.trim()))].slice(0, TASK_PEOPLE_MAX) : []
+
 function readSteps(value: unknown): FollowUpStep[] {
   if (!Array.isArray(value)) return []
   const steps: FollowUpStep[] = []
@@ -135,8 +196,9 @@ function readSteps(value: unknown): FollowUpStep[] {
     if (!step || step.kind !== "text" || typeof after !== "number" || !Number.isInteger(after)) return steps
     if (after < AFTER_MIN_MINUTES || after > AFTER_MAX_MINUTES || after - previous < STEP_GAP_MIN_MINUTES) return steps
     const text = readText(step.text)
-    if (!text.az || FOLLOW_UP_LANGUAGES.some((language) => followUpTextProblem(text[language]))) return steps
-    steps.push({ afterMinutes: after, kind: "text", text })
+    const late = readLate(step.late, after)
+    if ((!text.az && !late) || FOLLOW_UP_LANGUAGES.some((language) => followUpTextProblem(text[language]))) return steps
+    steps.push({ afterMinutes: after, kind: "text", text, ...(late ? { late } : {}) })
     previous = after
     if (steps.length === STEPS_MAX) break
   }
@@ -167,11 +229,20 @@ export function readFollowUpRule(settings: unknown): FollowUpRule {
     hours: hours && validHours(hours.from, hours.to)
       ? { from: hours.from as string, to: hours.to as string }
       : { ...HOURS_DEFAULT },
+    taskPeople: readIds(stored.taskPeople),
+    lateSince: typeof stored.lateSince === "string" && !Number.isNaN(Date.parse(stored.lateSince)) ? stored.lateSince : null,
   }
 }
 
+/** The ticks of the late steps, each with its moment: «2880:template». */
+const lateTicks = (steps: readonly FollowUpStep[]): string[] =>
+  steps.flatMap((step) => [
+    ...(step.late?.template ? [`${step.afterMinutes}:template`] : []),
+    ...(step.late?.task ? [`${step.afterMinutes}:task`] : []),
+  ])
+
 export type FollowUpInputProblem = {
-  field: "enabled" | "channels" | "steps" | "stops" | "hours"
+  field: "enabled" | "channels" | "steps" | "stops" | "hours" | "taskPeople"
   problem: string
   /** Which step, from 1, when the problem is one step's. */
   step?: number
@@ -198,6 +269,15 @@ export function mergeFollowUpInput(
     enabled = sent.enabled
   }
 
+  // Before the steps: which words a step needs depends on the channels it goes on.
+  let chosen = Object.keys(current.channels).filter(isChannel)
+  if ("channels" in sent) {
+    if (!Array.isArray(sent.channels) || sent.channels.some((channel) => !isChannel(channel))) {
+      return refuse({ field: "channels", problem: "list" })
+    }
+    chosen = FOLLOW_UP_CHANNELS.filter((channel) => (sent.channels as unknown[]).includes(channel))
+  }
+
   let steps = current.steps
   if ("steps" in sent) {
     if (!Array.isArray(sent.steps)) return refuse({ field: "steps", problem: "list" })
@@ -218,16 +298,35 @@ export function mergeFollowUpInput(
         return refuse({ field: "steps", problem: "text", step: at })
       }
       const text = readText(raw)
-      if (!text.az) return refuse({ field: "steps", problem: "text_empty", step: at, language: "az" })
       for (const language of FOLLOW_UP_LANGUAGES) {
         const problem = followUpTextProblem(text[language])
         if (problem) return refuse({ field: "steps", problem: `text_${problem}`, step: at, language })
       }
-      next.push({ afterMinutes: after, kind: "text", text })
+      // Ticked, and nothing chosen: a paid step that names no template would silently never go.
+      const ticked = record(step.late)
+      if (isPastWindow(after) && ticked && typeof ticked.template === "string" && !TEMPLATE_NAME.test(ticked.template)) {
+        return refuse({ field: "steps", problem: "template_missing", step: at })
+      }
+      const late = readLate(step.late, after)
+      next.push({ afterMinutes: after, kind: "text", text, ...(late ? { late } : {}) })
       previous = after
     }
     steps = next
   }
+  for (const [index, step] of steps.entries()) {
+    if (step.text.az) continue
+    if (stepUsesText(step.afterMinutes, chosen)) return refuse({ field: "steps", problem: "text_empty", step: index + 1, language: "az" })
+    if (!chosen.some((channel) => lateAction(step, channel))) return refuse({ field: "steps", problem: "nothing", step: index + 1 })
+  }
+
+  let taskPeople = current.taskPeople
+  if ("taskPeople" in sent) {
+    if (!Array.isArray(sent.taskPeople) || sent.taskPeople.length > TASK_PEOPLE_MAX || sent.taskPeople.some((id) => typeof id !== "string")) {
+      return refuse({ field: "taskPeople", problem: "list" })
+    }
+    taskPeople = readIds(sent.taskPeople)
+  }
+  if (taskPeople.length === 0 && steps.some((step) => step.late?.task)) return refuse({ field: "taskPeople", problem: "empty" })
 
   let stops = current.stops
   if ("stops" in sent) {
@@ -248,14 +347,6 @@ export function mergeFollowUpInput(
     hours = { from: raw.from as string, to: raw.to as string }
   }
 
-  let chosen = Object.keys(current.channels).filter(isChannel)
-  if ("channels" in sent) {
-    if (!Array.isArray(sent.channels) || sent.channels.some((channel) => !isChannel(channel))) {
-      return refuse({ field: "channels", problem: "list" })
-    }
-    chosen = FOLLOW_UP_CHANNELS.filter((channel) => (sent.channels as unknown[]).includes(channel))
-  }
-
   if (enabled && steps.length === 0) return refuse({ field: "steps", problem: "empty" })
 
   const stamp = now.toISOString()
@@ -263,7 +354,11 @@ export function mergeFollowUpInput(
   for (const channel of chosen) {
     channels[channel] = current.enabled && enabled && current.channels[channel] ? current.channels[channel] : stamp
   }
-  return { ok: true, value: { enabled, channels, steps, stops, hours } }
+  // A tick that was not there before starts from now; one that only lost a neighbour keeps its moment.
+  const ticks = lateTicks(steps)
+  const before = new Set(current.enabled && enabled ? lateTicks(current.steps) : [])
+  const lateSince = ticks.length === 0 ? null : current.lateSince && ticks.every((tick) => before.has(tick)) ? current.lateSince : stamp
+  return { ok: true, value: { enabled, channels, steps, stops, hours, taskPeople, lateSince } }
 }
 
 /* ── The clock ── */
@@ -293,17 +388,34 @@ export type DueStep = { step: number; dueAt: Date; late: boolean }
  *
  * Each step counts from the answer. After a reminder that left late (it waited for the morning) the next
  * keeps the distance the rule gives the two, so a customer never gets two reminders back to back.
+ *
+ * `cannotGo` names the steps that are lost for this customer (Meta's window will be closed at their moment
+ * and nothing is ticked for that). Such a step is passed over when a later one can still go: a reminder at
+ * twenty hours missed because we answered late must not take the template two days later with it. When no
+ * later step can go either, the lost one is returned, and the pass writes why.
  */
-export function dueStep(input: { anchorAt: Date; sent: readonly SentStep[]; steps: readonly FollowUpStep[]; now: Date }): DueStep | null {
+export function dueStep(input: {
+  anchorAt: Date
+  sent: readonly SentStep[]
+  steps: readonly FollowUpStep[]
+  now: Date
+  cannotGo?: (step: FollowUpStep, at: Date) => boolean
+}): DueStep | null {
   const done = input.sent.reduce((most, row) => Math.max(most, row.step), 0)
-  const step = input.steps[done]
-  if (!step) return null
-  let dueAt = input.anchorAt.getTime() + step.afterMinutes * 60_000
+  if (!input.steps[done]) return null
   const previous = input.steps[done - 1]
   const last = input.sent.find((row) => row.step === done)
-  if (previous && last) dueAt = Math.max(dueAt, last.at.getTime() + (step.afterMinutes - previous.afterMinutes) * 60_000)
-  if (input.now.getTime() < dueAt) return null
-  return { step: done + 1, dueAt: new Date(dueAt), late: input.now.getTime() - dueAt > LATE_LIMIT_MS }
+  const momentOf = (step: FollowUpStep): number => {
+    const fromAnswer = input.anchorAt.getTime() + step.afterMinutes * 60_000
+    return previous && last ? Math.max(fromAnswer, last.at.getTime() + (step.afterMinutes - previous.afterMinutes) * 60_000) : fromAnswer
+  }
+  const now = input.now.getTime()
+  const possible = input.steps.findIndex((step, index) =>
+    index >= done && !input.cannotGo?.(step, new Date(Math.max(momentOf(step), now))))
+  const index = possible === -1 ? done : possible
+  const dueAt = momentOf(input.steps[index])
+  if (now < dueAt) return null
+  return { step: index + 1, dueAt: new Date(dueAt), late: now - dueAt > LATE_LIMIT_MS }
 }
 
 /** How far back a pass has to look for our answers: the last step, the grace after it and a spare hour. */
@@ -332,6 +444,25 @@ export function windowOpen(channel: string, lastInbound: { createdAt: Date; meta
   if (record(record(lastInbound.metadata)?.igComment)) return false
   return now.getTime() - lastInbound.createdAt.getTime() < META_WINDOW_HOURS * 60 * 60 * 1000
 }
+
+/**
+ * Whether this step is lost on this channel at this moment: free words no longer go, and nothing is ticked
+ * for that — or it was ticked after the silence began (`lateOn` false).
+ */
+export function stepCannotGo(input: {
+  step: FollowUpStep
+  channel: string
+  lastInbound: { createdAt: Date; metadata: unknown } | null
+  at: Date
+  lateOn: boolean
+}): boolean {
+  if (windowOpen(input.channel, input.lastInbound, input.at)) return false
+  return !(input.lateOn && lateAction(input.step, input.channel))
+}
+
+/** Whether what is ticked on the late steps holds for a silence that began with our answer at `anchorAt`. */
+export const lateOnFor = (rule: Pick<FollowUpRule, "lateSince">, anchorAt: Date): boolean =>
+  !!rule.lateSince && anchorAt.getTime() >= Date.parse(rule.lateSince)
 
 /* ── «Do not write to me» ── */
 
@@ -374,7 +505,7 @@ export function followUpLanguage(step: Pick<FollowUpStep, "text">, customerText:
 }
 
 /** A name that can be said to a person: it has a letter and is not a phone number or a handle. */
-function sayableName(name: string | null | undefined): string | null {
+export function sayableName(name: string | null | undefined): string | null {
   const value = (name ?? "").trim()
   if (!value || !/\p{L}/u.test(value) || /^[@+\d\s().-]+$/.test(value) || value.includes("@")) return null
   return value
@@ -420,6 +551,8 @@ export const RUN_REASONS = [
   "deal_closed",
   "answered_elsewhere",
   "outside_window",
+  "no_template",
+  "template_limit",
   "no_address",
   "customer_replied",
   "send_failed",
@@ -448,14 +581,20 @@ export type FollowUpResults = {
   answered: number
   /** Reminded less than `answerHours` ago and silent so far: their time has not run out. */
   waiting: number
-  /** Tasks given to the employee who holds the conversation, instead of a message. */
+  /** Tasks given to an employee instead of a message: who holds the conversation, or where nothing can be written. */
   tasks: number
+  /** WhatsApp templates sent by reminders and about what Meta charges for them, in dollars. */
+  paid: { messages: number; usd: number }
   /** A step that was due and did not go. */
   notSent: {
     /** Meta's 23 hours had passed since the customer's message. */
     outsideWindow: number
     /** More than a day late (the night, or the job stood still). */
     late: number
+    /** The step's template is not approved for the number the customer wrote to. */
+    noTemplate: number
+    /** The customer had already got as many paid reminders as one may. */
+    limit: number
     /** The channel refused, there was nowhere to write, or the task could not be made. */
     failed: number
   }
@@ -463,6 +602,9 @@ export type FollowUpResults = {
   stopped: number
 }
 
+export const notSentTotal = (results: FollowUpResults): number =>
+  Object.values(results.notSent).reduce((sum, count) => sum + count, 0)
+
 /** Whether there is anything to show at all. */
 export const hasFollowUpResults = (results: FollowUpResults): boolean =>
-  results.reminded + results.tasks + results.stopped + results.notSent.outsideWindow + results.notSent.late + results.notSent.failed > 0
+  results.reminded + results.tasks + results.stopped + notSentTotal(results) > 0

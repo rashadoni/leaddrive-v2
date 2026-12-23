@@ -189,11 +189,11 @@ function ReceiptDetail({ campaignId, entry, mayManage, onDecided }: { campaignId
             <h3 className="mb-2.5 text-base font-semibold">{t("detail.read")}</h3>
             <ul className="space-y-1.5">
               {read.items.map((item, index) => (
-                <li key={index} className={`flex justify-between gap-4 rounded-lg px-3 py-2 ${item.product ? "bg-emerald-100 text-emerald-950 dark:bg-emerald-950/60 dark:text-emerald-50" : item.doubtful ? "bg-amber-100 text-amber-950 dark:bg-amber-950/60 dark:text-amber-50" : "bg-card"}`}><span className={`break-words font-mono ${item.product || item.doubtful ? "font-semibold" : ""}`}>{item.text} × {item.quantity}</span><span className="shrink-0">{item.product ? t("detail.counted") : item.doubtful ? t("detail.maybe") : "—"}</span></li>
+                <li key={index} className={`flex justify-between gap-4 rounded-lg px-3 py-2 ${item.product ? "bg-emerald-100 text-emerald-950 dark:bg-emerald-950/60 dark:text-emerald-50" : item.doubtful ? "bg-amber-100 text-amber-950 dark:bg-amber-950/60 dark:text-amber-50" : "bg-card"}`}><span className={`break-words font-mono ${item.product || item.doubtful ? "font-semibold" : ""}`}>{item.text} × {item.quantity}</span><span className="shrink-0 text-right">{item.price && <b className="mr-2 font-semibold tabular-nums">{item.price} ₼</b>}{item.product ? t("detail.counted") : item.doubtful ? t("detail.maybe") : item.price ? "" : "—"}</span></li>
               ))}
             </ul>
             <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">
-              {([["store", read.store], ["time", read.time], ["number", read.number], ["fiscalId", read.fiscalId], ["total", read.total ? `${read.total} ₼` : null]] as const).map(([key, value]) => value ? <div key={key} className="contents"><dt className="text-muted-foreground">{t(`detail.${key}`)}</dt><dd className="break-all font-medium">{value}</dd></div> : null)}
+              {([["store", read.store], ["address", read.address], ["time", read.time], ["number", read.number], ["fiscalId", read.fiscalId], ["total", read.total ? `${read.total} ₼` : null]] as const).map(([key, value]) => value ? <div key={key} className="contents"><dt className="text-muted-foreground">{t(`detail.${key}`)}</dt><dd className="break-all font-medium">{value}</dd></div> : null)}
             </dl>
           </div>
         ) : entry.status !== "review" && <Notice tone="calm">{t("detail.notRead")}</Notice>}

@@ -9,8 +9,8 @@
  *      reminders, failed sends and imported history aside — is ours, where the customer has written at
  *      least once, and whose reminders of this silence have not ended (`silentConversations`);
  *   2. the step that is due is worked out from our answer's time and the reminders already sent;
- *   3. what happens to it is decided — a message, a task to the employee who holds the conversation, or
- *      nothing and why (`decide`);
+ *   3. what happens to it is decided — a message, a task to the employee who holds the conversation, what is
+ *      ticked for a step past Meta's window (a paid template, a task), or nothing and why (`decide`);
  *   4. the reminder is CLAIMED: the conversation row is locked, the silence is read again by the very
  *      same query, and the unique run row is written — all in one transaction, before anything leaves.
  *      Two passes at once, a retry or a re-run give the customer one message;
@@ -30,6 +30,7 @@ import { readersLanguages } from "@/lib/notifications/notify-in-language"
 import { taskNotificationText } from "@/lib/tasks/task-notification-text"
 import { dealStageRule, openDealWhere, type DealStageRule } from "@/lib/crm-metrics"
 import { orgFieldsHaveModule } from "@/lib/org-module-check"
+import { userOpensModule } from "@/lib/user-module-access"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { META_OUTSIDE_WINDOW } from "@/lib/inbox/meta-reply-window"
 import { readReplyHoldSetting } from "@/lib/inbox/whatsapp-reply-hold"
@@ -40,13 +41,18 @@ import {
   DEAL_STOP_DAYS,
   FOLLOW_UPS_SETTINGS_KEY,
   STEP_GAP_MIN_MINUTES,
+  TEMPLATE_LIMIT_DAYS,
+  TEMPLATES_PER_CUSTOMER,
   dueStep,
   followUpLanguage,
   followUpText,
   isOurAnswer,
+  lateAction,
+  lateOnFor,
   readFollowUpRule,
   saysNotInterested,
   silenceHorizonMs,
+  stepCannotGo,
   windowOpen,
   withinSendHours,
   type DueStep,
@@ -58,6 +64,7 @@ import {
   type SentStep,
 } from "@/lib/inbox/follow-ups"
 import { LIVE_INBOUND, utc } from "@/lib/inbox/follow-ups-sql"
+import { languageOfTemplate, pickTemplateLanguage, templateGoesByItself, templateValues, type StoredTemplate } from "@/lib/inbox/follow-ups-template"
 
 /** Silent conversations looked at for one organization in one pass, the longest-silent first. */
 const SILENT_PER_ORG = 400
@@ -186,8 +193,11 @@ const isSpam = (tags: readonly string[] | null): boolean => (tags ?? []).some((t
 
 type Decision =
   | { kind: "skip"; reason: RunReason }
-  | { kind: "task"; assignee: string }
+  | { kind: "task"; assignee: string; because: "holder" | "window" }
   | { kind: "send"; text: string; language: FollowUpLanguage }
+  | { kind: "template"; template: { name: string; language: string; values: string[] }; language: FollowUpLanguage | null }
+
+type Person = { id: string; role: string; hiddenModules: unknown; hiddenChannelConfigIds: string[] }
 
 type OrganizationPass = {
   organizationId: string
@@ -197,7 +207,8 @@ type OrganizationPass = {
   /** The organization's connected pages, by id. */
   pages: Map<string, { channelType: string; settings: unknown }>
   stages: () => Promise<DealStageRule>
-  working: () => Promise<Set<string>>
+  /** Everybody who works here, by id. */
+  working: () => Promise<Map<string, Person>>
   hooks: FollowUpHooks
 }
 
@@ -270,10 +281,10 @@ async function runForOrganization(organizationId: string, rule: FollowUpRule, no
     now,
     pages: new Map(),
     stages: once(() => dealStageRule(organizationId)),
-    working: once(async () => new Set<string>((await prisma.user.findMany({
+    working: once(async () => new Map<string, Person>((await prisma.user.findMany({
       where: { organizationId, isActive: true, role: { not: "reviewer" } },
-      select: { id: true },
-    })).map((person: { id: string }) => person.id))),
+      select: { id: true, role: true, hiddenModules: true, hiddenChannelConfigIds: true },
+    })).map((person: Person) => [person.id, person]))),
     hooks,
   }
   const pages: Array<{ id: string; channelType: string; settings: unknown }> = await prisma.channelConfig.findMany({
@@ -285,7 +296,15 @@ async function runForOrganization(organizationId: string, rule: FollowUpRule, no
   let acted = 0
   for (const row of silent) {
     if (acted >= ACTIONS_PER_ORG || Date.now() - began > RUN_BUDGET_MS) break
-    const due = dueStep({ anchorAt: row.lastAt, sent: sentOf.get(`${row.id}:${row.lastId}`) ?? [], steps: rule.steps, now })
+    const lateOn = lateOnFor(rule, row.lastAt)
+    const lastInbound = { createdAt: row.inboundAt, metadata: row.inboundMeta }
+    const due = dueStep({
+      anchorAt: row.lastAt,
+      sent: sentOf.get(`${row.id}:${row.lastId}`) ?? [],
+      steps: rule.steps,
+      now,
+      cannotGo: (step, at) => stepCannotGo({ step, channel: row.platform, lastInbound, at, lateOn }),
+    })
     if (!due) continue
     try {
       if (await remind(pass, row, due, run)) acted += 1
@@ -321,7 +340,7 @@ async function remind(pass: OrganizationPass, row: SilentRow, due: DueStep, run:
     return true
   }
   if (decision.kind === "task") {
-    const taskId = await giveTask(pass, row, decision.assignee).catch((error: unknown) => {
+    const taskId = await giveTask(pass, row, decision).catch((error: unknown) => {
       console.error("[inbox-follow-ups] task not created", error instanceof Error ? error.name : typeof error)
       return null
     })
@@ -349,7 +368,10 @@ async function remind(pass: OrganizationPass, row: SilentRow, due: DueStep, run:
     organizationId: pass.organizationId,
     channel: channel as ConversationReplyChannel,
     to: row.externalId,
-    body: decision.text,
+    body: decision.kind === "send" ? decision.text : "",
+    // Past Meta's window: the approved template of the number the customer wrote to. The sender reads it
+    // once more, refuses one that is no longer approved, and keeps in the thread the words the customer got.
+    ...(decision.kind === "template" ? { template: decision.template } : {}),
     contactId: row.contactId,
     conversationId: row.id,
     channelConfigId: row.channelConfigId,
@@ -463,10 +485,10 @@ async function decide(pass: OrganizationPass, row: SilentRow, due: DueStep): Pro
 
   // An employee holds the conversation: the reminder is theirs to make.
   if (rule.stops.staff && row.assignedTo && (await pass.working()).has(row.assignedTo)) {
-    return { kind: "task", assignee: row.assignedTo }
+    return { kind: "task", assignee: row.assignedTo, because: "holder" }
   }
 
-  if (!windowOpen(channel, { createdAt: row.inboundAt, metadata: row.inboundMeta }, now)) return skip("outside_window")
+  if (!windowOpen(channel, { createdAt: row.inboundAt, metadata: row.inboundMeta }, now)) return decideLate(pass, row, due)
   if (!row.externalId.trim()) return skip("no_address")
 
   const step = rule.steps[due.step - 1]
@@ -474,6 +496,87 @@ async function decide(pass: OrganizationPass, row: SilentRow, due: DueStep): Pro
   const text = followUpText(step, language, await customerName(organizationId, row, step.text[language] || step.text.az))
   if (!text) return skip("send_failed")
   return { kind: "send", text, language }
+}
+
+/** Free words no longer go: what is ticked on this step for that, or nothing and why. */
+async function decideLate(pass: OrganizationPass, row: SilentRow, due: DueStep): Promise<Decision> {
+  const step = pass.rule.steps[due.step - 1]
+  const action = lateOnFor(pass.rule, row.lastAt) ? lateAction(step, row.platform) : null
+  if (!action) return { kind: "skip", reason: "outside_window" }
+
+  if (action === "template") {
+    if (!row.externalId.trim()) return { kind: "skip", reason: "no_address" }
+    const template = await approvedTemplate(pass, row, step.late?.template ?? "")
+    if (template) {
+      // Two paid reminders in thirty days, however many silences. A person is not sent after a
+      // customer the rule has already written to twice: that is the limit's whole point.
+      if ((await templatesSentTo(pass, row)) >= TEMPLATES_PER_CUSTOMER) return { kind: "skip", reason: "template_limit" }
+      const name = await customerName(pass.organizationId, row, template.bodyText ?? "")
+      return {
+        kind: "template",
+        template: { name: template.name, language: template.language, values: templateValues(template, name) },
+        language: languageOfTemplate(template.language),
+      }
+    }
+    if (!step.late?.task) return { kind: "skip", reason: "no_template" }
+  }
+  const assignee = await taskPerson(pass, row)
+  return assignee ? { kind: "task", assignee, because: "window" } : { kind: "skip", reason: "outside_window" }
+}
+
+/** The step's template as it is approved for the number the customer wrote to, in the customer's language. */
+async function approvedTemplate(pass: OrganizationPass, row: SilentRow, name: string): Promise<StoredTemplate | null> {
+  if (!row.channelConfigId || !name) return null
+  const stored: StoredTemplate[] = await prisma.whatsAppTemplate.findMany({
+    where: { organizationId: pass.organizationId, channelConfigId: row.channelConfigId, name, status: "APPROVED" },
+    select: { name: true, language: true, category: true, bodyText: true, headerType: true, headerText: true, footerText: true, variables: true, buttons: true },
+    orderBy: { language: "asc" },
+  })
+  return pickTemplateLanguage(stored.filter(templateGoesByItself), row.inboundBody)
+}
+
+/** Paid reminders this customer has had lately. One number of a customer is one conversation, whichever of ours they wrote to. */
+const templatesSentTo = (pass: OrganizationPass, row: SilentRow): Promise<number> => prisma.inboxFollowUpRun.count({
+  where: {
+    organizationId: pass.organizationId, conversationId: row.id, kind: "template", status: { in: ["claimed", "sent", "unknown"] },
+    createdAt: { gte: new Date(pass.now.getTime() - TEMPLATE_LIMIT_DAYS * DAY_MS) },
+  },
+})
+
+/**
+ * Who writes by hand: the employee who holds the conversation, the owner of the customer's open deal, else the
+ * one of the people named in the rule who has had the fewest such tasks. A named person is asked only about a
+ * page they may see. Null — nobody.
+ */
+async function taskPerson(pass: OrganizationPass, row: SilentRow): Promise<string | null> {
+  const { organizationId } = pass
+  const working = await pass.working()
+  if (row.assignedTo && working.has(row.assignedTo)) return row.assignedTo
+  if (row.contactId) {
+    const deal: { assignedTo: string | null } | null = await prisma.deal.findFirst({
+      where: { organizationId, contactId: row.contactId, assignedTo: { in: [...working.keys()] }, ...openDealWhere(await pass.stages()) },
+      select: { assignedTo: true },
+      orderBy: { updatedAt: "desc" },
+    })
+    if (deal?.assignedTo) return deal.assignedTo
+  }
+  const named = pass.rule.taskPeople.filter((id) => {
+    const person = working.get(id)
+    if (!person || !userOpensModule(person, "omnichannel")) return false
+    return person.role === "admin" || person.role === "superadmin" || !row.channelConfigId || !person.hiddenChannelConfigIds.includes(row.channelConfigId)
+  })
+  if (named.length < 2) return named[0] ?? null
+  const since = new Date(pass.now.getTime() - TEMPLATE_LIMIT_DAYS * DAY_MS)
+  const had: Array<{ id: string; n: number }> = await prisma.$queryRaw(Prisma.sql`
+    SELECT t."assignedTo" AS id, count(*)::int AS n
+    FROM inbox_follow_up_runs r
+    JOIN tasks t ON t.id = r."taskId"
+    WHERE r."organizationId" = ${organizationId} AND r.kind = 'task' AND r.status = 'sent' AND r."createdAt" >= ${utc(since)}
+      AND t."assignedTo" IN (${Prisma.join(named)})
+    GROUP BY t."assignedTo"
+  `)
+  const count = new Map(had.map((person) => [person.id, person.n]))
+  return named.reduce((best, id) => ((count.get(id) ?? 0) < (count.get(best) ?? 0) ? id : best))
 }
 
 /** The name the customer is addressed by: the card's, else the one the channel gave. Read only when the text uses it. */
@@ -511,11 +614,11 @@ async function claim(pass: OrganizationPass, row: SilentRow, due: DueStep, decis
           conversationId: row.id,
           anchorMessageId: row.lastId,
           step: due.step,
-          kind: decision.kind === "task" ? "task" : "text",
+          kind: decision.kind === "task" || decision.kind === "template" ? decision.kind : "text",
           status: skipped ? "skipped" : "claimed",
           reason: skipped ? decision.reason : null,
           channel: row.platform,
-          language: decision.kind === "send" ? decision.language : null,
+          language: decision.kind === "send" || decision.kind === "template" ? decision.language : null,
           dueAt: due.dueAt,
           settledAt: skipped ? pass.now : null,
         },
@@ -535,8 +638,8 @@ async function settle(id: string, status: RunStatus, reason: RunReason | null, s
   })
 }
 
-/** The task the employee who holds the conversation gets instead of an automatic reminder. */
-async function giveTask(pass: OrganizationPass, row: SilentRow, assignee: string): Promise<string> {
+/** The task an employee gets instead of an automatic reminder. */
+async function giveTask(pass: OrganizationPass, row: SilentRow, { assignee, because }: Extract<Decision, { kind: "task" }>): Promise<string> {
   const { organizationId, now } = pass
   const languageOf = await readersLanguages(organizationId, [assignee])
   const locale = languageOf(assignee)
@@ -544,6 +647,7 @@ async function giveTask(pass: OrganizationPass, row: SilentRow, assignee: string
     customer: row.contactName,
     channel: row.platform,
     minutes: Math.round((now.getTime() - row.lastAt.getTime()) / 60_000),
+    because,
   })(locale)
   const task: { id: string; title: string } = await prisma.task.create({
     data: {

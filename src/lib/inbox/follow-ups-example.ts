@@ -3,19 +3,22 @@
  * the rule as it stands in the form would do to it.
  *
  * The example decides nothing itself. Which text goes, in which language, whether Meta's window is
- * still open at a step's moment, whether «not interested» stops it — every answer is the rules' own
- * function (lib/inbox/follow-ups), the ones the pass over the database calls. A new rule there shows
- * here without a line changed; a screen that drew its own idea of the rule would promise what the pass
- * does not do.
+ * still open at a step's moment and what is ticked for when it is not, whether «not interested» stops
+ * it — every answer is the rules' own function (lib/inbox/follow-ups), the ones the pass over the
+ * database calls. A new rule there shows here without a line changed; a screen that drew its own idea of
+ * the rule would promise what the pass does not do.
  *
  * Pure and client-safe.
  */
 import {
-  META_WINDOW_HOURS,
+  TEMPLATES_PER_CUSTOMER,
   channelHasWindow,
   followUpLanguage,
   followUpText,
+  isPastWindow,
+  lateAction,
   saysNotInterested,
+  stepCannotGo,
   windowOpen,
   type FollowUpLanguage,
   type FollowUpStep,
@@ -29,11 +32,12 @@ export type ExampleEvent =
   /** The customer's message. `afterMinutes` counts from our answer; the question is before it. */
   | { kind: "customer"; afterMinutes: number; text: string }
   | { kind: "answer"; afterMinutes: 0; text: string }
-  | { kind: "reminder"; step: number; afterMinutes: number; text: string; language: FollowUpLanguage }
-  /** The step's moment came, and nothing went. Every one of these ends the reminders of the silence. */
-  | { kind: "not_sent"; step: number; afterMinutes: number; reason: "outside_window" }
-  /** The employee who holds the conversation gets a task instead of the customer a message. */
-  | { kind: "task"; step: number; afterMinutes: number }
+  /** `paid` — an approved WhatsApp template: its language is the template's own. */
+  | { kind: "reminder"; step: number; afterMinutes: number; text: string; language: FollowUpLanguage | null; paid?: true }
+  /** The step's moment came and nothing went. `goesOn` — a later step still can; otherwise the reminders of the silence end here. */
+  | { kind: "not_sent"; step: number; afterMinutes: number; reason: "outside_window" | "no_template" | "template_limit"; goesOn?: true }
+  /** An employee gets a task instead of the customer a message: they hold the conversation, or nothing can be written there. */
+  | { kind: "task"; step: number; afterMinutes: number; because: "holder" | "window" }
   | { kind: "end"; reason: "customer_replied" | "customer_declined" | "handed_to_employee" | "nothing_more" | "no_steps" }
 
 export type ExampleInput = {
@@ -42,6 +46,8 @@ export type ExampleInput = {
   scenario: ExampleScenario
   /** The customer's name as the channel gave it; empty — the channel gave none. */
   customerName: string
+  /** What a customer who wrote `customerText` reads when this template goes to them; null — it cannot go. */
+  templateText?: (name: string, customerText: string) => string | null
   /** The made-up words, in the language the made-up customer writes. */
   words: { question: string; answer: string; reply: string; decline: string; goodbye: string }
 }
@@ -66,17 +72,40 @@ export function followUpExample(input: ExampleInput): ExampleEvent[] {
   // The pass's own stop: the customer's last message said no.
   if (saysNotInterested(question)) return [...events, { kind: "end", reason: "customer_declined" }]
 
-  const asked = { createdAt: at(-ASKED_BEFORE_MINUTES), metadata: {} }
+  const lastInbound = { createdAt: at(-ASKED_BEFORE_MINUTES), metadata: {} }
+  const cannotGo = (step: FollowUpStep) =>
+    stepCannotGo({ step, channel: input.channel, lastInbound, at: at(step.afterMinutes), lateOn: true })
+  let templates = 0
+
   for (const [index, step] of input.steps.entries()) {
-    const number = index + 1
+    const moment = { step: index + 1, afterMinutes: step.afterMinutes }
     if (input.scenario === "staff") {
-      return [...events, { kind: "task", step: number, afterMinutes: step.afterMinutes }, { kind: "end", reason: "handed_to_employee" }]
+      return [...events, { kind: "task", ...moment, because: "holder" }, { kind: "end", reason: "handed_to_employee" }]
     }
-    if (!windowOpen(input.channel, asked, at(step.afterMinutes))) {
-      return [...events, { kind: "not_sent", step: number, afterMinutes: step.afterMinutes, reason: "outside_window" }]
+    if (cannotGo(step)) {
+      // The pass's own rule (dueStep): a lost step is passed over while a later one can still go.
+      if (input.steps.slice(index + 1).every(cannotGo)) return [...events, { kind: "not_sent", ...moment, reason: "outside_window" }]
+      events.push({ kind: "not_sent", ...moment, reason: "outside_window", goesOn: true })
+      continue
     }
-    const language = followUpLanguage(step, question)
-    events.push({ kind: "reminder", step: number, afterMinutes: step.afterMinutes, text: followUpText(step, language, input.customerName), language })
+
+    if (windowOpen(input.channel, lastInbound, at(step.afterMinutes))) {
+      const language = followUpLanguage(step, question)
+      events.push({ kind: "reminder", ...moment, text: followUpText(step, language, input.customerName), language })
+    } else {
+      const template = lateAction(step, input.channel) === "template" ? step.late?.template : null
+      const text = template ? input.templateText?.(template, question) ?? null : null
+      if (text) {
+        if (templates >= TEMPLATES_PER_CUSTOMER) return [...events, { kind: "not_sent", ...moment, reason: "template_limit" }]
+        templates += 1
+        events.push({ kind: "reminder", ...moment, text, language: null, paid: true })
+      } else if (step.late?.task) {
+        return [...events, { kind: "task", ...moment, because: "window" }, { kind: "end", reason: "handed_to_employee" }]
+      } else {
+        return [...events, { kind: "not_sent", ...moment, reason: "no_template" }]
+      }
+    }
+
     if (input.scenario === "replied") {
       return [
         ...events,
@@ -89,11 +118,10 @@ export function followUpExample(input: ExampleInput): ExampleEvent[] {
 }
 
 /**
- * The channels on which this step's text can never go: Meta's window is counted from the customer's own
- * message, which is older than our answer, so a step this late is always past it. A shorter step may still
- * miss the window when we answered late — that the screen says in words, not per step.
+ * The channels on which this step's own words can never go: Meta's window is counted from the customer's
+ * own message, which is older than our answer, so a step this late is always past it. A shorter step may
+ * still miss the window when we answered late — that the screen says in words, not per step.
  */
 export function channelsPastWindow(afterMinutes: number, channels: readonly string[]): string[] {
-  if (afterMinutes < META_WINDOW_HOURS * 60) return []
-  return channels.filter(channelHasWindow)
+  return isPastWindow(afterMinutes) ? channels.filter(channelHasWindow) : []
 }

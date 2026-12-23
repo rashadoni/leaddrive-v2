@@ -38,6 +38,9 @@ export default function LoyaltyCampaignsHelpEn() {
         <HelpStep n={3}>
           <strong>Changing the rules.</strong> Press <HelpKey>Edit</HelpKey> beside the campaign’s name. Dates, products and prizes of a running campaign change once another manager or administrator approves the change at the top of the campaign’s page; until then the old rules stay in effect. The name and the stores change at once.
         </HelpStep>
+        <HelpStep n={4}>
+          <strong>Prices.</strong> The <HelpKey>Prices</HelpKey> tab shows from the receipts where your product is sold and for how much. Find the competitor’s product in the list below and press <HelpKey>A competitor</HelpKey>: its price joins yours. Only receipts sent to this campaign are counted, not the whole market.
+        </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">

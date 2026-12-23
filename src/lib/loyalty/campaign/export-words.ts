@@ -23,6 +23,7 @@ export function exportWords(locale: string): ExportWords {
     receipts: w("Qəbzlər", "Чеки", "Receipts"),
     winners: w("Qaliblər", "Победители", "Winners"),
     participants: w("İştirakçılar", "Участники", "Participants"),
+    lines: w("Qəbzin sətirləri", "Строки чеков", "Receipt lines"),
     columns: {
       at: w("Göndərilib", "Отправлен", "Sent"),
       phone: w("Nömrə", "Номер", "Number"),
@@ -42,9 +43,15 @@ export function exportWords(locale: string): ExportWords {
       sent: w("Göndərdiyi qəbz", "Отправил чеков", "Receipts sent"),
       accepted: w("Təsdiqlənib", "Принято", "Accepted"),
       won: w("Qazandığı hədiyyə", "Выиграл призов", "Prizes won"),
+      address: w("Ünvan", "Адрес", "Address"),
+      line: w("Qəbzdəki yazı", "Строка чека", "Printed line"),
+      quantity: w("Say", "Количество", "Quantity"),
+      price: w("Bir ədədin qiyməti, ₼", "Цена за штуку, ₼", "Price of one, ₼"),
+      whose: w("Kimin məhsulu", "Чей товар", "Whose product"),
     },
     status: { review: w("Yoxlanılır", "На проверке", "In review"), approved: w("Təsdiqlənib", "Принят", "Accepted"), rejected: w("Rədd edilib", "Отклонён", "Rejected") },
     result: { won: w("Hədiyyə qazanıb", "Выиграл приз", "Won"), lost: w("Hədiyyə çıxmayıb", "Без приза", "No prize") },
+    whose: { own: w("Bizim", "Наш", "Ours"), rival: w("Rəqib", "Конкурент", "Competitor"), other: w("Başqa", "Другое", "Other") },
     reason: (code) => (REASONS[code] ? pick(locale, REASONS[code]) : code),
   }
 }
