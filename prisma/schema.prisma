@@ -26795,6 +26795,15 @@ model ErpDocument {
   priceMode      String
   comment        String   @default("")
   authorId       String   @default("")
+  /// «Поступление» (card 015): "goods" — «Товары (накладная)».
+  operation      String?
+  counterpartyId String?
+  warehouseId    String?
+  /// «Накладная №» and «от» of the supplier's e-qaimə: «MT» and twelve digits.
+  incomingNumber String   @default("")
+  incomingDate   DateTime? @db.Date
+  /// The number of the document's last posting; 0 — never posted.
+  postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @default(now()) @updatedAt
 
@@ -26819,4 +26828,69 @@ model ErpDocumentLine {
 
   @@id([organizationId, documentId, lineNo])
   @@map("erp_document_lines")
+}
+
+/// The head of a posting (ERP card 015): only ever added to.
+model ErpPosting {
+  organizationId String
+  id             String                 @default(cuid())
+  documentId     String
+  postingNo      Int
+  /// regular | storno | opening | cost_adjustment | vat_offset | manual | document_storno | return
+  kind           String
+  /// «учётное» (true) or «техническое» — the pair of a correction (false).
+  accounting     Boolean
+  date           DateTime               @db.Timestamp(0)
+  authorId       String                 @default("")
+  txid           Unsupported("xid8")    @default(dbgenerated("pg_current_xact_id()"))
+  createdAt      DateTime               @default(now())
+
+  @@id([organizationId, id])
+  @@unique([organizationId, documentId, postingNo], map: "erp_postings_document_no_key")
+  @@map("erp_postings")
+}
+
+/// The book of quantities (ERP card 015): what came to a warehouse and what left it; only ever added to.
+model WhStockMove {
+  organizationId String
+  postingId      String
+  lineNo         Int
+  documentId     String
+  legalEntityId  String
+  itemId         String
+  warehouseId    String
+  date           DateTime               @db.Timestamp(0)
+  quantity       Decimal                @db.Decimal(15, 3)
+  txid           Unsupported("xid8")    @default(dbgenerated("pg_current_xact_id()"))
+
+  @@id([organizationId, postingId, lineNo])
+  @@index([organizationId, documentId], map: "wh_stock_moves_document_idx")
+  @@index([organizationId, legalEntityId, warehouseId, itemId, date], map: "wh_stock_moves_stock_idx")
+  @@map("wh_stock_moves")
+}
+
+/// The total of the book of quantities by organization, item and warehouse; written by the book's trigger only.
+model WhBalance {
+  organizationId String
+  legalEntityId  String
+  itemId         String
+  warehouseId    String
+  quantity       Decimal @default(0) @db.Decimal(15, 3)
+
+  @@id([organizationId, legalEntityId, itemId, warehouseId])
+  @@map("wh_balances")
+}
+
+/// The answer to a pressed «Провести» / «Отменить проведение» (ERP card 015): the same key, the same answer.
+model ErpPostingReceipt {
+  organizationId String
+  key            String
+  documentId     String
+  /// post | unpost | mark
+  action         String
+  postingNo      Int
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, key])
+  @@map("erp_posting_receipts")
 }

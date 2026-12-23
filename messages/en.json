@@ -327,6 +327,7 @@
     "posTill": "Pick goods, take payment, issue a receipt",
     "posShift": "The shift's money, receipts and returns",
     "warehousePanel": "The way into stock: balances, receipts, sales",
+    "warehouseReceipts": "Goods from a supplier onto a warehouse",
     "warehouseNomenclature": "Goods and services of the company: the same list as the CRM product catalog",
     "warehouseNomenclatureGroups": "Groups that split sales revenue",
     "warehouseUnits": "The classifier of units an item is counted in",
@@ -772,6 +773,7 @@
     "posTill": "Till",
     "posShift": "Shift and receipts",
     "warehousePanel": "Panel",
+    "warehouseReceipts": "Receipts (acts, invoices)",
     "warehouseNomenclature": "Nomenclature",
     "warehouseNomenclatureGroups": "Item groups",
     "warehouseUnits": "Units of measure",
@@ -42149,6 +42151,7 @@
       "emptyTitle": "The section is open, its screens are being built",
       "emptyText": "Products and warehouses come first, then receipts, sales and balances. They will appear here as they are ready.",
       "openNomenclature": "Open nomenclature",
+      "openReceipts": "Receipts",
       "openWarehouses": "Warehouses",
       "openCounterparties": "Counterparties",
       "openOtherIncomeExpenses": "Other income and expenses",
@@ -45978,6 +45981,12 @@
       "missingColumns": "The table has no required columns: {columns}"
     },
     "errors": {
+      "NEGATIVE_STOCK": "There is not that much of the goods on the warehouse: the stock would go below zero.",
+      "DOCUMENT_MARKED": "The document is marked for deletion: unmark it first.",
+      "DOCUMENT_KIND_NOT_POSTED": "This document is not posted yet: its posting comes with its own section.",
+      "REQUIRED": "Fill in the field to post the document.",
+      "INCOMING_NUMBER": "The invoice number is «MT» and twelve digits.",
+      "BASED_ON_UNKNOWN": "This document cannot be made from this one.",
       "DOCUMENT_NOT_FOUND": "The document was not found",
       "DOCUMENT_STALE": "Someone else has written this document since you opened it. Open it again.",
       "DOCUMENT_POSTED": "The document is posted. It is changed after «Undo posting».",
@@ -46009,6 +46018,7 @@
       "FILE_TOO_BIG": "The file is too big: up to 5,000 rows and 5 MB.",
       "FILE_UNREADABLE": "The file could not be read.",
       "FILE_NO_COLUMNS": "The table has no required columns.",
+      "WAREHOUSE_IN_USE": "A document names this warehouse: it stays.",
       "WAREHOUSE_NOT_FOUND": "The warehouse is not found.",
       "WAREHOUSE_STALE": "Someone else changed this warehouse while you were editing. Open it again.",
       "RESPONSIBLE_BY_HISTORY": "The person in charge is removed in «Change history», not by emptying the field.",
@@ -46030,14 +46040,48 @@
     "loading": "Loading",
     "numberOfDate": "{number} of {date}",
     "written": "Written: {number}",
+    "posted": "Posted: {number}",
+    "postedHint": "The document is posted: its goods are on the warehouse. Correct it here and post it again — the number and the date stay; «Cancel posting» takes the goods off the warehouse.",
+    "panel": "Panel",
     "markedHint": "The document is marked for deletion. It stays in the list; «Unmark» brings it back, not posted.",
     "commands": {
+      "post": "Post",
+      "postAndClose": "Post and close",
+      "unpost": "Cancel posting",
+      "basedOn": "Create based on",
       "create": "Create",
       "write": "Write",
       "mark": "Mark for deletion",
       "unmark": "Unmark"
     },
+    "kinds": {
+      "receipt": "Receipt (acts, invoices)",
+      "sale": "Sale (act, invoice)",
+      "transfer": "Goods transfer"
+    },
+    "operations": {
+      "goods": "Goods (invoice)"
+    },
+    "pick": {
+      "open": "Pick",
+      "title": "Pick",
+      "close": "Close",
+      "hint": "What is on the warehouse at {date}. Type a quantity next to an item and move them into the document.",
+      "search": "Find by name or article",
+      "stock": "On the warehouse",
+      "take": "Move into the document ({count})",
+      "needsWarehouse": "Choose the organization and the warehouse first"
+    },
     "head": {
+      "operation": "Kind of operation",
+      "incomingNumber": "Invoice No.",
+      "incomingDate": "of",
+      "counterparty": "Counterparty",
+      "pickCounterparty": "Find by name or VÖEN",
+      "contract": "Contract",
+      "noContract": "No contract yet",
+      "warehouse": "Warehouse",
+      "chooseWarehouse": "Choose a warehouse",
       "number": "Number",
       "numberLater": "Given when written",
       "date": "Date",
@@ -46054,6 +46098,8 @@
       }
     },
     "lines": {
+      "account": "Account",
+      "vatAccount": "VAT account",
       "no": "N",
       "item": "Item",
       "pickItem": "Find an item",
@@ -46074,7 +46120,7 @@
       "none": "Without VAT"
     },
     "totals": {
-      "vat": "VAT",
+      "vat": "VAT (incl.)",
       "total": "Total"
     },
     "states": {
@@ -46083,6 +46129,9 @@
       "marked": "Marked for deletion"
     },
     "problems": {
+      "incomingNumber": "«MT» and twelve digits, or leave it empty",
+      "counterpartyId": "Choose the counterparty",
+      "warehouseId": "Choose the warehouse",
       "legalEntityId": "Choose the organization",
       "itemId": "Choose the item",
       "quantity": "Enter the quantity: a number not below zero",
@@ -46090,6 +46139,14 @@
       "tooBig": "The amount is too large"
     },
     "list": {
+      "counterparty": "Counterparty",
+      "vat": "VAT amount",
+      "net": "Amount without VAT",
+      "warehouse": "Warehouse",
+      "operation": "Kind of operation",
+      "incomingDate": "Incoming date",
+      "incomingNumber": "Incoming No.",
+      "missing": "Missing",
       "state": "State",
       "date": "Date",
       "number": "Number",

@@ -6,12 +6,25 @@
 import { z } from "zod"
 import { PRICE_MODES, VAT_RATES, type PriceMode } from "@/lib/erp/document-math"
 
-/** The kinds of documents, each with its own counter of numbers. «Поступление» is the first (card 015). */
-export const DOCUMENT_KINDS = ["receipt"] as const
+/**
+ * The kinds of documents, each with its own counter of numbers: «Поступление (акты, накладные)», «Реализация (акт,
+ * накладная)», «Перемещение товаров». «Поступление» is posted (card 015); a «Реализация» and a «Перемещение» are made
+ * «на основании» and written now, and posted by their own cards (016, 018).
+ */
+export const DOCUMENT_KINDS = ["receipt", "sale", "transfer"] as const
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
 /** The kinds that live in «Склад»: their routes ask the warehouse's right. */
-export const WAREHOUSE_DOCUMENT_KINDS: readonly DocumentKind[] = ["receipt"]
+export const WAREHOUSE_DOCUMENT_KINDS: readonly DocumentKind[] = ["receipt", "sale", "transfer"]
 export const isWarehouseKind = (kind: string): kind is DocumentKind => (WAREHOUSE_DOCUMENT_KINDS as readonly string[]).includes(kind)
+/** The kinds whose posting is there so far. */
+export const POSTED_KINDS: readonly DocumentKind[] = ["receipt"]
+/** Where a document of each kind is opened. */
+export const DOCUMENT_PAGES: Record<DocumentKind, string> = { receipt: "/warehouse/receipts", sale: "/warehouse/sales", transfer: "/warehouse/transfers" }
+/** «Создать на основании» (rule B-405): what a document makes, in the program's order. The payment — 034, the return to the supplier — 040. */
+export const BASED_ON: Record<DocumentKind, readonly DocumentKind[]> = { receipt: ["transfer", "sale"], sale: [], transfer: [] }
+/** «Вид операции», chosen when the document is made (rule B-401): «Товары (накладная)». */
+export const OPERATIONS = ["goods"] as const
+export type Operation = (typeof OPERATIONS)[number]
 
 /**
  * Three states and no field «Статус» (rule B-302): «не проведён», «проведён», «помечен на удаление». A written
@@ -21,19 +34,28 @@ export const DOCUMENT_STATES = ["draft", "posted", "marked"] as const
 export type DocumentState = (typeof DOCUMENT_STATES)[number]
 
 /**
- * The commands a document offers so far (rule D-1.1). «Записать» and «Пометить на удаление / Снять пометку» are this
- * card's; «Провести», «Провести и закрыть», «Отменить проведение», «Создать на основании» — 015, «Связанные
- * документы» — 016, «ДтКт» — 026, «Печать» — 037. A command that is not there is not drawn.
+ * The commands a document offers so far (rule D-1.1): «Записать», «Пометить на удаление / Снять пометку» (014),
+ * «Провести», «Провести и закрыть», «Отменить проведение», «Создать на основании» (015). «Связанные документы» — 016,
+ * «ДтКт» — 026, «Печать» — 037. A command that is not there is not drawn; a kind not posted yet offers no posting.
  */
-export const DOCUMENT_COMMANDS = ["write", "mark", "unmark"] as const
+export const DOCUMENT_COMMANDS = ["write", "post", "postAndClose", "unpost", "mark", "unmark", "basedOn"] as const
 export type DocumentCommand = (typeof DOCUMENT_COMMANDS)[number]
 
-/** What the person can press on a document in this state. */
-export function commandsOf(state: DocumentState | null): DocumentCommand[] {
-  if (state === null) return ["write"]
-  if (state === "draft") return ["write", "mark"]
+/** What the person can press on a document of this kind in this state; null — a new one. */
+export function commandsOf(state: DocumentState | null, kind: DocumentKind = "receipt"): DocumentCommand[] {
+  const posts = POSTED_KINDS.includes(kind)
+  const based: DocumentCommand[] = BASED_ON[kind].length ? ["basedOn"] : []
+  if (state === null) return posts ? ["write", "post", "postAndClose"] : ["write"]
   if (state === "marked") return ["write", "unmark"]
-  return []
+  if (state === "posted") return ["write", "post", "postAndClose", "unpost", "mark", ...based]
+  return posts ? ["write", "post", "postAndClose", "mark", ...based] : ["write", "mark", ...based]
+}
+
+/** «Накладная №» of an e-qaimə as it is kept (rule E-01): «MT» and twelve digits, spaces dropped; "" — not given. */
+export function incomingNumberOf(text: string): string | null {
+  const plain = text.replace(/\s+/g, "").toUpperCase()
+  if (!plain) return ""
+  return /^MT\d{12}$/.test(plain) ? plain : null
 }
 
 /**
@@ -64,14 +86,28 @@ export const documentLineSchema = z.object({
   vatRate: z.enum(VAT_RATES).optional(),
 }).strict()
 
+const id = z.string().trim().min(1).max(64)
+
 export const documentSchema = z.object({
-  legalEntityId: z.string().trim().min(1).max(64),
+  legalEntityId: id,
   date: z.string().regex(DOCUMENT_DATE).optional(),
   priceMode: z.enum(PRICE_MODES).optional(),
   comment: z.string().max(DOCUMENT_LIMITS.comment).default(""),
   lines: z.array(documentLineSchema).max(DOCUMENT_LIMITS.lines).default([]),
+  // «Поступление» (card 015): the operation, the counterparty, the warehouse, the supplier's «Накладная №» and «от».
+  operation: z.enum(OPERATIONS).optional(),
+  counterpartyId: id.nullable().optional(),
+  warehouseId: id.nullable().optional(),
+  incomingNumber: z.string().max(40).optional(),
+  incomingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  /** Write and post in one press: «Провести», «Провести и закрыть». */
+  post: z.boolean().optional(),
+  /** The press's own key: the same key gets the same answer. */
+  key: z.string().min(8).max(100).optional(),
 }).strict()
 export const documentPatchSchema = documentSchema.extend({ updatedAt: z.string().min(1) }).strict()
+export const pressSchema = z.object({ key: z.string().min(8).max(100).optional(), updatedAt: z.string().min(1).optional() }).strict()
+export const basedOnSchema = z.object({ kind: z.enum(DOCUMENT_KINDS) }).strict()
 
 export type DocumentInput = z.infer<typeof documentSchema>
 

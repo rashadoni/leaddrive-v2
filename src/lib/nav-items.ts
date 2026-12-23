@@ -36,7 +36,7 @@ import {
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
   MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
-  ScanBarcode, Gift,
+  ScanBarcode, Gift, PackagePlus,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -444,6 +444,8 @@ export const navItems: NavItem[] = [
   // the sections behind it come with the next cards. The forms of «Настройки» open from
   // its page (src/lib/erp/settings-menu.ts): out of the sidebar, in the search.
   { module: "warehouse", href: "/warehouse", icon: Warehouse, tKey: "warehousePanel", group: "Warehouse", permissionScope: "warehouse" },
+  // «Поступление (акты, накладные)» (ERP card 015): the first document of the books.
+  { module: "warehouse", href: "/warehouse/receipts", icon: PackagePlus, tKey: "warehouseReceipts", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/nomenclature", icon: Package, tKey: "warehouseNomenclature", group: "Warehouse", permissionScope: "warehouse" },
   // The directories of «Номенклатура» and the file loading open from its page.
   { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
