@@ -8,7 +8,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
-import { sceneTexts } from "../../scripts/help-video/narrate.mjs"
+import { phrasesOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
 
 const A = "a".repeat(64), B = "b".repeat(64), C = "c".repeat(64)
 const line = (digest: string, name: string) => `${digest}  ${name}\n`
@@ -56,6 +56,21 @@ describe("the narration", () => {
       for (const lang of ["az", "ru", "en"]) expect(sceneTexts(scenarios[slug], slug, lang), `${slug}.${lang}`).toHaveLength(scenarios[slug].scenes!.length)
     }
     expect(() => sceneTexts({ scenes: [{ voice: { az: "Salam" } }] }, "x", "ru")).toThrow("x.ru: scene 1 has no text")
+  })
+
+  it("hands the Azerbaijani phrases to the host by scene and takes its key from nowhere else", () => {
+    const scenario = { scenes: [{ voice: { az: "Salam" } }, { voice: { az: "Sağ olun" } }] }
+    expect(phrasesOf({ "personnel-x": scenario }, "az", ["personnel-x"])).toEqual({ "personnel-x.az.scene-01": "Salam", "personnel-x.az.scene-02": "Sağ olun" })
+    bin = mkdtempSync(join(tmpdir(), "phrases-"))
+    writeFileSync(join(bin, "phrases.json"), JSON.stringify({ "personnel-x.az.scene-01": "Salam" }))
+    let said = ""
+    try {
+      execFileSync(process.execPath, ["scripts/help-video/gemini-voice.mjs", join(bin, "phrases.json"), join(bin, "out")], { env: { NODE_ENV: "test", PATH: "/nowhere" }, encoding: "utf8", stdio: "pipe" })
+    } catch (error) { said = (error as { stderr: string }).stderr }
+    expect(said).toContain("GEMINI_API_KEY is required")
+    // The recording itself holds no key at all, and the host's workflow never prints or carries one away.
+    expect(readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")).not.toMatch(/secrets\./)
+    expect(readFileSync(".github/workflows/narrate-help-videos.yml", "utf8")).not.toMatch(/secrets\.GEMINI|echo[^\n]*\$\{?GEMINI_API_KEY/)
   })
 
   it.skipIf(existed)("never speaks Azerbaijani without the paid voice, and never replaces a voice that is missing", () => {
