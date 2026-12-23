@@ -10,7 +10,7 @@ vi.mock("@/lib/whatsapp", () => ({ sendWhatsAppMessage: vi.fn(async () => ({ suc
 import { prisma } from "@/lib/prisma"
 import { sendWhatsAppMessage } from "@/lib/whatsapp"
 import { sendSurveyInvite } from "@/lib/survey-triggers"
-const input = { surveyId: "survey", organizationId: "org_1", phone: "+994501234567", channel: "whatsapp" as const, baseUrl: "https://example.test" }
+const input = { surveyId: "survey", invitationId: "invitation", organizationId: "org_1", phone: "+994501234567", channel: "whatsapp" as const, baseUrl: "https://example.test" }
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(prisma.survey.findFirst).mockResolvedValue({ id: "survey", name: "How was it?", publicSlug: "feedback" } as never)
@@ -32,6 +32,7 @@ describe("saved WhatsApp notification choices", () => {
   it("preserves legacy session-text behavior until the owner saves new choices", async () => {
     expect(await sendSurveyInvite(input)).toEqual({ ok: true })
     expect(sendWhatsAppMessage).toHaveBeenCalledWith(expect.objectContaining({ channelConfigId: "wa_b", message: expect.stringContaining("How was it?") }))
+    expect(vi.mocked(sendWhatsAppMessage).mock.calls[0][0].message).toMatch(/https:\/\/example\.test\/s\/feedback\?i=invitation\.[\w-]+/)
   })
   it("does not guess an automation sender for a customer of two numbers", async () => {
     vi.mocked(prisma.channelMessage.findMany).mockResolvedValue([{ channelConfigId: "wa_a" }, { channelConfigId: "wa_b" }] as never)
