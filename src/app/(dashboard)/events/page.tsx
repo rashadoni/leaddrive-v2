@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { HelpButton } from "@/components/help/help-button"
 import { Input } from "@/components/ui/input"
@@ -11,15 +11,18 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   CalendarDays, Plus, Search, MapPin, Globe, Users, DollarSign,
-  Pencil, Trash2, Clock, CheckCircle, XCircle, PlayCircle, BarChart3, List,
+  Trash2, Clock, CheckCircle, XCircle, PlayCircle, BarChart3, List,
 } from "lucide-react"
 import { EventForm } from "@/components/event-form"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { ColorStatCard } from "@/components/color-stat-card"
-import { PageDescription } from "@/components/page-description"
 import { DidYouKnow } from "@/components/did-you-know"
 import { useDebouncedValue } from "@/lib/client/use-debounced-value"
-import { EventsAnalytics } from "@/components/events/events-analytics"
+import type { EventRecord } from "@/components/events/event-types"
+import { EventsReportPanel } from "@/components/events/events-report"
+import { eventMoney, eventMonth } from "@/components/events/event-format"
+import { formatTime } from "@/lib/format-date"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 
 const STATUS_STYLES: Record<string, string> = {
@@ -30,21 +33,31 @@ const STATUS_STYLES: Record<string, string> = {
   cancelled: "bg-red-100 text-red-700",
 }
 
+const PAGE = 50
+
 export default function EventsPage() {
   const t = useTranslations("events")
   const tc = useTranslations("common")
+  const locale = useLocale()
   const { data: session } = useSession()
   const router = useRouter()
   const orgId = session?.user?.organizationId
-  const [events, setEvents] = useState<any[]>([])
+  const [events, setEvents] = useState<EventRecord[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search)
   const [statusFilter, setStatusFilter] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
-  const [deleteEvent, setDeleteEvent] = useState<any>(null)
+  const [deleteEvent, setDeleteEvent] = useState<EventRecord | null>(null)
   const [tab, setTab] = useState<"analytics" | "list">("list")
+  const [limit, setLimit] = useState(PAGE)
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({})
+  const role = session?.user?.role as Role | undefined
+  // The screen does not draw a button the server would refuse.
+  const canWrite = Boolean(role && checkPermission(role, "events", "write"))
+  const canDelete = Boolean(role && checkPermission(role, "events", "delete"))
+  const allEvents = Object.values(statusCounts).reduce((sum, count) => sum + count, 0)
 
   const STATUS_LABELS: Record<string, string> = {
     planned: t("statusPlanned"),
@@ -65,7 +78,7 @@ export default function EventsPage() {
 
   const fetchEvents = async () => {
     try {
-      const qs = new URLSearchParams()
+      const qs = new URLSearchParams({ limit: String(limit) })
       if (debouncedSearch) qs.set("search", debouncedSearch)
       if (statusFilter) qs.set("status", statusFilter)
       const res = await fetch(`/api/v1/events?${qs}`, {
@@ -75,41 +88,38 @@ export default function EventsPage() {
       if (json.success) {
         setEvents(json.data.events)
         setTotal(json.data.total)
+        setStatusCounts(json.data.statusCounts ?? {})
       }
     } catch (err) { console.error(err) } finally { setLoading(false) }
   }
 
-  useEffect(() => { if (session) fetchEvents() }, [session?.user?.id, session?.user?.organizationId, debouncedSearch, statusFilter])
+  useEffect(() => { if (session) fetchEvents() }, [session?.user?.id, session?.user?.organizationId, debouncedSearch, statusFilter, limit])
 
   const handleDelete = async () => {
     if (!deleteEvent) return
-    await fetch(`/api/v1/events/${deleteEvent.id}`, {
+    const res = await fetch(`/api/v1/events/${deleteEvent.id}`, {
       method: "DELETE",
       headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
     })
+    if (!res.ok) throw new Error(t("saveFailed"))
     setDeleteEvent(null)
     fetchEvents()
   }
 
-  const statusCounts = events.reduce((acc: Record<string, number>, e) => {
-    acc[e.status] = (acc[e.status] || 0) + 1
-    return acc
-  }, {})
-
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
             <CalendarDays className="h-5 w-5 text-primary" />
           </div>
           <div>
             <h1 className="text-xl font-bold flex items-center gap-2">{t("title")} <HelpButton slug="events" variant="label" /></h1>
-            <p className="text-sm text-muted-foreground">{t("totalEvents", { count: total })}</p>
+            <p className="text-sm text-muted-foreground">{t("totalEvents", { count: allEvents })}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Tab switcher */}
           <div data-crm-tabs="" className="flex items-center rounded-lg border border-border bg-muted/50 p-0.5">
             <button data-crm-tab="" data-state={tab === "analytics" ? "active" : "inactive"}
@@ -133,9 +143,11 @@ export default function EventsPage() {
               {tc("list")}
             </button>
           </div>
-          <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
-            <Plus className="h-4 w-4" /> {t("newEvent")}
-          </Button>
+          {canWrite && (
+            <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
+              <Plus className="h-4 w-4" /> {t("newEvent")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -143,30 +155,14 @@ export default function EventsPage() {
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <ColorStatCard label={t("title")} value={total} icon={<CalendarDays className="h-4 w-4" />} hint={t("hintTotalEvents")} />
+        <ColorStatCard label={t("title")} value={allEvents} icon={<CalendarDays className="h-4 w-4" />} hint={t("hintTotalEvents")} />
         <ColorStatCard label={t("statusPlanned")} value={(statusCounts.planned || 0) + (statusCounts.registration_open || 0)} icon={<PlayCircle className="h-4 w-4" />} hint={t("hintPlanned")} />
         <ColorStatCard label={t("statusCompleted")} value={statusCounts.completed || 0} icon={<CheckCircle className="h-4 w-4" />} hint={t("hintCompleted")} />
         <ColorStatCard label={t("statusCancelled")} value={statusCounts.cancelled || 0} icon={<XCircle className="h-4 w-4" />} hint={t("hintCancelled")} />
       </div>
 
       {tab === "analytics" ? (
-        <EventsAnalytics
-          events={events.map(e => ({
-            id: e.id,
-            name: e.name,
-            type: e.type,
-            status: e.status,
-            startDate: e.startDate,
-            endDate: e.endDate,
-            location: e.location,
-            isOnline: e.isOnline,
-            capacity: e.maxParticipants,
-            registeredCount: e._count?.participants || e.registeredCount || 0,
-            budget: e.budget,
-            description: e.description,
-            createdAt: e.createdAt,
-          }))}
-        />
+        <EventsReportPanel />
       ) : (
         <>
           {/* Status filters */}
@@ -176,7 +172,7 @@ export default function EventsPage() {
               size="sm" className="h-8 text-xs"
               onClick={() => setStatusFilter("")}
             >
-              {tc("all")} ({total})
+              {tc("all")} ({allEvents})
             </Button>
             {Object.entries(STATUS_LABELS).map(([key, label]) => (
               <Button
@@ -225,7 +221,7 @@ export default function EventsPage() {
                       {/* Date block */}
                       <div className="flex-shrink-0 w-14 h-14 rounded-xl bg-primary/10 flex flex-col items-center justify-center">
                         <span className="text-xs font-medium text-primary uppercase">
-                          {new Date(event.startDate).toLocaleString(undefined, { month: "short" })}
+                          {eventMonth(event.startDate, locale)}
                         </span>
                         <span className="text-xl font-bold text-primary leading-tight">
                           {new Date(event.startDate).getDate()}
@@ -236,9 +232,11 @@ export default function EventsPage() {
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <h3 className="font-semibold leading-tight">{event.name}</h3>
                           <div className="flex gap-1" onClick={e => e.stopPropagation()}>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={() => setDeleteEvent(event)}>
-                              <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                            </Button>
+                            {canDelete && (
+                              <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" title={t("deleteEvent")} aria-label={t("deleteEvent")} onClick={() => setDeleteEvent(event)}>
+                                <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                              </Button>
+                            )}
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 mb-2">
@@ -261,16 +259,16 @@ export default function EventsPage() {
                           )}
                           <span className="flex items-center gap-1">
                             <Users className="h-3 w-3" />
-                            {event._count?.participants || event.registeredCount || 0}
+                            {event.registeredCount || 0}
                             {event.maxParticipants ? ` / ${event.maxParticipants}` : ""}
                           </span>
                           <span className="flex items-center gap-1">
                             <Clock className="h-3 w-3" />
-                            {new Date(event.startDate).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                            {formatTime(event.startDate, locale)}
                           </span>
                           {event.budget > 0 && (
                             <span className="flex items-center gap-1">
-                              <DollarSign className="h-3 w-3" /> {event.budget.toLocaleString()} ₼
+                              <DollarSign className="h-3 w-3" /> {eventMoney(event.budget, locale)}
                             </span>
                           )}
                         </div>
@@ -280,6 +278,11 @@ export default function EventsPage() {
                 </Card>
               ))}
             </div>
+          )}
+          {!loading && total > events.length && limit < 200 && (
+            <Button variant="outline" size="sm" onClick={() => setLimit((shown) => Math.min(200, shown + PAGE))}>
+              {t("showMore", { count: total - events.length })}
+            </Button>
           )}
         </>
       )}

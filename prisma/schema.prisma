@@ -1455,6 +1455,7 @@ model Lead {
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
   formSubmissions        FormSubmission[]
+  eventParticipants      EventParticipant[]
 
   @@index([organizationId])
   @@index([organizationId, status])
@@ -4679,14 +4680,19 @@ model EventParticipant {
   event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   contactId    String?
   companyId    String?
+  /// The lead a registration made when nobody in the contacts had this e-mail (lib/events/registrant.ts).
+  leadId       String?
+  lead         Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
   name         String
   email        String?
   phone        String?
   role         String    @default("attendee") // attendee, speaker, sponsor, organizer, vip
-  status       String    @default("registered") // registered, confirmed, attended, cancelled, no_show
+  /// invited (on the guest list, has not answered — takes no seat), registered, confirmed, attended, cancelled, no_show
+  status       String    @default("registered")
   source       String    @default("invited") // invited, self_registered, imported
   invitedAt    DateTime?
-  inviteStatus String    @default("not_sent") // not_sent, sent, opened, declined
+  /// not_sent, sending, sent, failed, refused (the address unsubscribed) — lib/events/invitations.ts
+  inviteStatus String    @default("not_sent")
   registeredAt DateTime  @default(now())
   notes        String?
 
@@ -4696,6 +4702,7 @@ model EventParticipant {
   // email-less invited/imported participants per event.
   @@unique([eventId, email])
   @@index([eventId])
+  @@index([leadId])
   @@map("event_participants")
 }
 
@@ -21073,10 +21080,35 @@ model Survey {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  responses SurveyResponse[]
+  responses   SurveyResponse[]
+  invitations SurveyInvitation[]
 
   @@index([organizationId, status])
   @@map("surveys")
+}
+
+// Who was asked, when and by which event (src/lib/surveys/invitations.ts). Its signed id is the link.
+model SurveyInvitation {
+  id             String    @id @default(cuid())
+  organizationId String
+  surveyId       String
+  survey         Survey    @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  contactId      String?
+  ticketId       String?
+  email          String?
+  phone          String?
+  reason         String // manual | ticket | deal | lead | invoice
+  batchId        String? // one press of «send»: its parts never write to the same person twice
+  channel        String // email | sms | whatsapp | web_chat
+  status         String    @default("sending") // sending | sent | failed
+  createdAt      DateTime  @default(now())
+  sentAt         DateTime?
+
+  @@index([surveyId, createdAt], map: "survey_invitations_recent_idx")
+  @@index([organizationId, createdAt], map: "survey_invitations_org_idx")
+  @@index([contactId], map: "survey_invitations_contact_idx")
+  @@index([ticketId], map: "survey_invitations_ticket_idx")
+  @@map("survey_invitations")
 }
 
 model SurveyResponse {
@@ -21097,6 +21129,8 @@ model SurveyResponse {
   channel          String? // email | sms | link | portal
   completedAt      DateTime     @default(now())
   ipAddress        String?
+  // The invitation this answer came by; one invitation — one answer.
+  invitationId     String?      @unique
 
   @@index([organizationId, surveyId])
   @@index([organizationId, completedAt])

@@ -29,8 +29,16 @@ vi.mock("@/lib/public-abuse-guard", () => ({
   releasePublicActionReservation: vi.fn(async () => undefined),
 }))
 
+// The letter and the lead have their own test on a real Postgres (marketing-events-postgres).
+vi.mock("@/lib/events/event-mail", () => ({ sendEventConfirmation: vi.fn(async () => true) }))
+vi.mock("@/lib/events/registrant", () => ({
+  findRegistrant: vi.fn(async () => ({ contactId: null, companyId: null, leadId: null })),
+  leadFromRegistrant: vi.fn(async () => "lead-1"),
+}))
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    $queryRaw: vi.fn(async () => []),
     event: { findFirst: vi.fn(), updateMany: vi.fn() },
     eventParticipant: { findFirst: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn() },
     contact: { findFirst: vi.fn() },
@@ -55,7 +63,7 @@ const EVENT = {
   organizationId: "org-1",
   name: "Tech Conf",
   status: "registration_open",
-  startDate: new Date("2026-07-01"),
+  startDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // ahead: a past event takes nobody
   endDate: null,
   maxParticipants: null,
   registeredCount: 0,
@@ -77,7 +85,7 @@ beforeEach(() => {
   vi.mocked(reservePublicAction).mockResolvedValue({ allowed: true, retryAfterSeconds: 0, unavailable: false } as never)
   vi.mocked(releasePublicActionReservation).mockResolvedValue(undefined)
   pr.event.findFirst.mockResolvedValue(EVENT)
-  pr.organization.findUnique.mockResolvedValue({ settings: {}, name: "Org" }) // no smtp → email no-op
+  pr.organization.findUnique.mockResolvedValue({ settings: {}, name: "Org" })
   pr.event.updateMany.mockResolvedValue({})
   // $transaction runs its callback against the same prisma mock as `tx`.
   pr.$transaction.mockImplementation((cb: (tx: unknown) => unknown) => cb(pr))

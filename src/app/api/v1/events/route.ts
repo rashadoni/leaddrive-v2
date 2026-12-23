@@ -1,29 +1,11 @@
 import { NextResponse } from "next/server"
-import { z } from "zod"
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { withRls } from "@/lib/with-rls"
+import { withRlsAuth } from "@/lib/with-rls"
+import { createEventSchema, readEventTimes } from "@/lib/events/event-input"
+import { loadOrganizationZone } from "@/lib/ticketing/customer-locale"
 
-const createSchema = z.object({
-  name: z.string().min(1),
-  description: z.string().optional(),
-  type: z.string().default("conference"),
-  status: z.string().default("planned"),
-  startDate: z.string(),
-  endDate: z.string().optional(),
-  location: z.string().optional(),
-  isOnline: z.boolean().default(false),
-  meetingUrl: z.string().optional(),
-  budget: z.number().min(0).max(999999999).default(0),
-  expectedRevenue: z.number().min(0).max(999999999).default(0),
-  maxParticipants: z.number().int().min(1).max(100000).optional(),
-  responsibleId: z.string().optional(),
-  tags: z.array(z.string()).default([]),
-  // Link the event to a campaign so its public register hook emits event_registered touchpoints
-  // (C9 attribution). Mirrors the forms campaignId wiring; org-validated below.
-  campaignId: z.string().optional(),
-})
-
-export const GET = withRls(async (req, { orgId }) => {
+export const GET = withRlsAuth("events", "read", async (req, { orgId }) => {
   const { searchParams } = new URL(req.url)
   const search = searchParams.get("search") || ""
   const status = searchParams.get("status") || ""
@@ -33,27 +15,23 @@ export const GET = withRls(async (req, { orgId }) => {
     return NextResponse.json({ error: "Invalid page or limit" }, { status: 400 })
   }
 
-  const where: any = { organizationId: orgId }
-  if (search) where.name = { contains: search, mode: "insensitive" }
-  if (status) where.status = status
+  const found: Prisma.EventWhereInput = { organizationId: orgId, ...(search ? { name: { contains: search, mode: "insensitive" } } : {}) }
+  const where: Prisma.EventWhereInput = status ? { ...found, status } : found
 
-  const [events, total] = await Promise.all([
-    prisma.event.findMany({
-      where,
-      include: { _count: { select: { participants: true } } },
-      orderBy: { startDate: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
+  const [events, total, byStatus] = await Promise.all([
+    prisma.event.findMany({ where, orderBy: { startDate: "desc" }, skip: (page - 1) * limit, take: limit }),
     prisma.event.count({ where }),
+    // The tiles and the filter buttons count every event, not the ones the chosen filter left on the screen.
+    prisma.event.groupBy({ by: ["status"], where: found, _count: { _all: true } }),
   ])
+  const statusCounts = Object.fromEntries(byStatus.map((row) => [row.status, row._count._all]))
 
-  return NextResponse.json({ success: true, data: { events, total, page, limit } })
+  return NextResponse.json({ success: true, data: { events, total, page, limit, statusCounts } })
 })
 
-export const POST = withRls(async (req, { orgId }) => {
-  const body = await req.json()
-  const parsed = createSchema.safeParse(body)
+export const POST = withRlsAuth("events", "write", async (req, auth) => {
+  const orgId = auth.orgId
+  const parsed = createEventSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
   // Org-validate the campaign link (a cross-org campaignId must not attach).
@@ -62,12 +40,16 @@ export const POST = withRls(async (req, { orgId }) => {
     if (!camp) return NextResponse.json({ error: "Invalid campaignId" }, { status: 400 })
   }
 
+  const read = readEventTimes(parsed.data, await loadOrganizationZone(orgId))
+  if ("problem" in read) return NextResponse.json(read.problem, { status: 400 })
+
   const event = await prisma.event.create({
     data: {
       ...parsed.data,
       organizationId: orgId,
-      startDate: new Date(parsed.data.startDate),
-      endDate: parsed.data.endDate ? new Date(parsed.data.endDate) : undefined,
+      createdBy: auth.userId || undefined,
+      startDate: read.times.startDate!,
+      endDate: read.times.endDate ?? undefined,
     },
   })
 

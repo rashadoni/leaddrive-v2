@@ -37,7 +37,7 @@ const onError = vi.fn()
 const ok = (data: unknown, status = 200) => ({ status, body: { success: true, data } })
 const URL_OF = (kind: DocumentKind) => `/api/v1/warehouse/documents/${kind}`
 const ENTITIES = [{ id: "ld", name: "LD TEST MMC", bankAccount: "" }]
-const WAREHOUSES = [{ id: "main", name: "Əsas anbar" }, { id: "second", name: "İkinci anbar" }]
+const WAREHOUSES = [{ id: "main", name: "Əsas anbar", responsible: "Aynur Quliyeva" }, { id: "second", name: "İkinci anbar", responsible: "Nigar Səfərova" }]
 const LINE = { lineNo: 1, itemId: "item-a", itemName: "Un", unit: "ədəd", quantity: "3.000", price: "0.00", amount: "0.00", vatRate: "none", vat: "0.0000", total: "0.00", warehouseId: null, warehouseName: "", accounted: null as string | null }
 const card = (kind: DocumentKind, more: object = {}) => ({
   id: "d1", kind, legalEntityId: "ld", legalEntityName: "LD TEST MMC", number: "LD00-000001", date: "2026-05-10T10:00:00", state: "draft", priceMode: "on_top", comment: "Qeyd",
@@ -154,6 +154,17 @@ describe("«Malların yerdəyişməsi» and «Malların inventarizasiyası»", (
     respond = () => ok({ documents: [card("stocktaking", { responsible: "Aynur Quliyeva" })], more: false, mayWrite: true })
     await show(createElement(StocktakingList))
     expect(listHeaders()).toEqual(["Tarix", "Nömrə", "Anbar", "Məsul şəxs", "Təşkilat", "Şərh"])
+  })
+
+  it("«Məsul şəxs» of a stocktaking follows the chosen warehouse; a name written by hand stays", async () => {
+    respond = server("stocktaking")
+    await show(page("stocktaking", "new"))
+    const person = () => at<HTMLInputElement>('[data-testid="document-responsible"]')
+    await choose('[data-testid="document-warehouse"]', "second")
+    expect(person().value).toBe("Nigar Səfərova")
+    await type(person(), "Elçin Məmmədov")
+    await choose('[data-testid="document-warehouse"]', "main")
+    expect(person().value).toBe("Elçin Məmmədov")
   })
 
   it("u2-B-432: the counted quantity beside the accounted one, and what they differ by; the value is empty until the accounts come", async () => {

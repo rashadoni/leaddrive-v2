@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
-import { sanitizeLog } from "@/lib/sanitize"
-import { NOREPLY_EMAIL } from "@/lib/constants"
 import { recordTouchpointsSafe, touchpointSourceKey } from "@/lib/marketing-attribution/touchpoint-recorder"
 import { clientIp } from "@/lib/request-ip"
 import { publicEmailAbuseKey } from "@/lib/public-email-abuse-key"
@@ -12,191 +10,72 @@ import {
   releasePublicActionReservation,
   reservePublicAction,
 } from "@/lib/public-abuse-guard"
+import { sendEventConfirmation } from "@/lib/events/event-mail"
+import { refreshEventCounts } from "@/lib/events/event-store"
+import { hasSignedUp, takesRegistrations } from "@/lib/events/participants"
+import { findRegistrant, leadFromRegistrant } from "@/lib/events/registrant"
+import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 
-function escHtml(s: unknown): string {
-  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-}
+/**
+ * An event's public page: what it says and the guest's own registration (/events/<id>/register).
+ *
+ * The page words every refusal by its `code`; `error` is for API clients. The link to join an online
+ * event is given to a registered guest only, never to whoever opens the page.
+ */
 
-// Generate ICS calendar file content
-function generateICS(event: any): string {
-  const start = new Date(event.startDate)
-  const end = event.endDate ? new Date(event.endDate) : new Date(start.getTime() + 2 * 60 * 60 * 1000)
-  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")
-  const appDomain = (process.env.NEXT_PUBLIC_APP_URL || "https://app.leaddrivecrm.org").replace(/^https?:\/\//, "")
-  const uid = `${event.id}@${appDomain}`
-
-  return [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//LeadDrive CRM//Events//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:REQUEST",
-    "BEGIN:VEVENT",
-    `UID:${uid}`,
-    `DTSTART:${fmt(start)}`,
-    `DTEND:${fmt(end)}`,
-    `SUMMARY:${event.name}`,
-    event.location ? `LOCATION:${event.location}` : "",
-    event.description ? `DESCRIPTION:${event.description.replace(/\n/g, "\\n").slice(0, 500)}` : "",
-    event.meetingUrl ? `URL:${event.meetingUrl}` : "",
-    "STATUS:CONFIRMED",
-    `ORGANIZER;CN=LeadDrive CRM:mailto:${NOREPLY_EMAIL}`,
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ].filter(Boolean).join("\r\n")
-}
-
-// Send confirmation email with .ics attachment
-async function sendConfirmationEmail(event: any, participantName: string, participantEmail: string) {
-  try {
-    const org = await prisma.organization.findUnique({
-      where: { id: event.organizationId },
-      select: { settings: true, name: true },
-    })
-    const smtp = (org?.settings as any)?.smtp
-    if (!smtp?.smtpHost || !smtp?.smtpUser || !smtp?.smtpPass) return
-
-    const nodemailer = await import("nodemailer").catch(() => null)
-    if (!nodemailer) return
-
-    const transport = nodemailer.createTransport({
-      host: smtp.smtpHost,
-      port: smtp.smtpPort || 587,
-      secure: (smtp.smtpPort || 587) === 465,
-      auth: { user: smtp.smtpUser, pass: smtp.smtpPass },
-    })
-
-    const icsContent = generateICS(event)
-    const startDate = new Date(event.startDate).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" })
-    const endDate = event.endDate ? new Date(event.endDate).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : ""
-
-    await transport.sendMail({
-      from: smtp.fromEmail ? `${(smtp.fromName || org?.name || "").replace(/[\r\n]/g, "")} <${smtp.fromEmail.replace(/[\r\n]/g, "")}>` : smtp.smtpUser,
-      to: participantEmail,
-      subject: `Confirmed: ${event.name.replace(/[\r\n]/g, "")}`,
-      html: `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#f0f2f5;font-family:Arial,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:30px 0;">
-<tr><td align="center">
-<table width="600" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.1);">
-
-  <!-- Header -->
-  <tr><td style="background:#059669;padding:35px 40px;text-align:center;">
-    <div style="font-size:40px;margin-bottom:10px;">&#10003;</div>
-    <h1 style="margin:0;color:#fff;font-size:24px;font-weight:700;">You're Confirmed!</h1>
-    <p style="margin:8px 0 0;color:rgba(255,255,255,0.9);font-size:14px;">${String(event.name).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</p>
-  </td></tr>
-
-  <!-- Greeting -->
-  <tr><td style="padding:25px 40px 10px;">
-    <p style="margin:0;font-size:15px;color:#1F2937;">Hello <strong>${escHtml(participantName)}</strong>,</p>
-    <p style="margin:8px 0 0;font-size:14px;color:#4B5563;line-height:1.6;">
-      Your attendance is confirmed! The event has been attached to this email — open the attachment to add it to your calendar automatically.
-    </p>
-  </td></tr>
-
-  <!-- Event Details -->
-  <tr><td style="padding:15px 40px;">
-    <table width="100%" style="background:#F8FAFC;border-radius:10px;border:1px solid #E2E8F0;">
-      <tr><td style="padding:20px;">
-        <table width="100%">
-          <tr><td style="padding:6px 0;">
-            <table><tr>
-              <td style="width:36px;vertical-align:middle;"><div style="width:32px;height:32px;background:#EEF2FF;border-radius:8px;text-align:center;line-height:32px;font-size:16px;">&#128197;</div></td>
-              <td style="padding-left:12px;"><div style="font-size:11px;color:#9CA3AF;text-transform:uppercase;font-weight:700;">When</div><div style="font-size:14px;color:#1F2937;font-weight:600;">${startDate}${endDate ? ` — ${endDate}` : ""}</div></td>
-            </tr></table>
-          </td></tr>
-          ${event.location ? `<tr><td style="padding:6px 0;border-top:1px solid #E2E8F0;">
-            <table><tr>
-              <td style="width:36px;vertical-align:middle;"><div style="width:32px;height:32px;background:#FEF2F2;border-radius:8px;text-align:center;line-height:32px;font-size:16px;">&#128205;</div></td>
-              <td style="padding-left:12px;"><div style="font-size:11px;color:#9CA3AF;text-transform:uppercase;font-weight:700;">Where</div><div style="font-size:14px;color:#1F2937;font-weight:600;">${escHtml(event.location)}</div></td>
-            </tr></table>
-          </td></tr>` : ""}
-          ${event.isOnline && event.meetingUrl ? `<tr><td style="padding:6px 0;border-top:1px solid #E2E8F0;">
-            <table><tr>
-              <td style="width:36px;vertical-align:middle;"><div style="width:32px;height:32px;background:#F0FDF4;border-radius:8px;text-align:center;line-height:32px;font-size:16px;">&#128279;</div></td>
-              <td style="padding-left:12px;"><div style="font-size:11px;color:#9CA3AF;text-transform:uppercase;font-weight:700;">Join Online</div><div style="font-size:14px;"><a href="${event.meetingUrl}" style="color:#4F46E5;font-weight:600;">${escHtml(event.meetingUrl)}</a></div></td>
-            </tr></table>
-          </td></tr>` : ""}
-        </table>
-      </td></tr>
-    </table>
-  </td></tr>
-
-  <!-- Calendar note -->
-  <tr><td style="padding:10px 40px 25px;text-align:center;">
-    <p style="margin:0;font-size:13px;color:#6B7280;background:#FFFBEB;border-radius:8px;padding:12px;border:1px solid #FDE68A;">
-      &#128197; <strong>Calendar attachment included</strong> — open the .ics file attached to this email to add the event to your calendar.
-    </p>
-  </td></tr>
-
-  <!-- Footer -->
-  <tr><td style="padding:20px 40px 25px;text-align:center;border-top:1px solid #E5E7EB;">
-    <p style="margin:0;font-size:12px;color:#9CA3AF;">Sent by <strong style="color:#4F46E5;">${escHtml(org?.name || "LeadDrive CRM")}</strong></p>
-  </td></tr>
-
-</table>
-<table width="600"><tr><td style="padding:15px 0;text-align:center;"><p style="margin:0;font-size:11px;color:#9CA3AF;">Powered by LeadDrive CRM</p></td></tr></table>
-</td></tr></table>
-</body></html>`,
-      icalEvent: {
-        filename: "event.ics",
-        method: "REQUEST",
-        content: icsContent,
-      },
-    })
-    console.log(`[CONFIRM] Sent confirmation + .ics to ${sanitizeLog(participantEmail)} for ${sanitizeLog(event.name)}`)
-  } catch (e: any) {
-    console.error(`[CONFIRM] Failed to send to ${sanitizeLog(participantEmail)}:`, sanitizeLog(String(e?.message)))
-  }
-}
+/** How long the guest's page waits for the confirmation letter before it answers without it. */
+const LETTER_WAIT_MS = 8000
 
 // GET — public event info (no auth required)
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
 
   // RLS phase 1 — org resolution: public event id arrives with no tenant
   // context, so the lookup runs bypass-scoped. Only DB access in GET.
-  const event = await runWithRlsBypass(() =>
-    prisma.event.findFirst({
+  const found = await runWithRlsBypass(async () => {
+    const event = await prisma.event.findFirst({
       where: { id },
       select: {
-        id: true, name: true, description: true, type: true, status: true,
+        id: true, organizationId: true, name: true, description: true, type: true, status: true,
         startDate: true, endDate: true, location: true, isOnline: true,
-        meetingUrl: true, maxParticipants: true, registeredCount: true, tags: true,
+        maxParticipants: true, registeredCount: true, tags: true,
       },
     })
-  )
-  if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 })
+    if (!event) return null
+    const organization = await prisma.organization.findUnique({ where: { id: event.organizationId }, select: { name: true, settings: true } })
+    return { event, organization }
+  })
+  if (!found) return NextResponse.json({ error: "Event not found", code: "NOT_FOUND" }, { status: 404 })
 
-  const canRegister = ["planned", "registration_open"].includes(event.status)
-  const isFull = event.maxParticipants ? event.registeredCount >= event.maxParticipants : false
-
-  return NextResponse.json({ success: true, data: { ...event, canRegister, isFull } })
+  const { organizationId: _organizationId, ...event } = found.event
+  return NextResponse.json({
+    success: true,
+    data: {
+      ...event,
+      organizer: found.organization?.name ?? "",
+      // The hour the doors open, wherever the guest reads it from.
+      timezone: organizationTimezone(found.organization?.settings) ?? "Asia/Baku",
+      canRegister: takesRegistrations(event),
+      isFull: event.maxParticipants ? event.registeredCount >= event.maxParticipants : false,
+    },
+  })
 }
 
 // POST — self-register for event (no auth required)
 const registerSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Valid email required"),
-  phone: z.string().optional(),
-  company: z.string().optional(),
-  role: z.string().default("attendee"),
-  notes: z.string().optional(),
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(200),
+  email: z.string().trim().email("Valid email required").max(320),
+  phone: z.string().trim().max(60).optional(),
+  company: z.string().trim().max(200).optional(),
+  notes: z.string().trim().max(2000).optional(),
 })
 
 // Unauthenticated write with no ceiling until the 2026-08 re-test. A repeat
 // POST with the same address hits the "already registered" branch below, but
 // plus-addressing (a+1@…, a+2@…) sidesteps that: every variant took a seat,
-// inflated registeredCount, and — for a tenant that configured its own SMTP —
-// sent a confirmation email. Two gates, matching public/portal-auth/register:
-// per-IP for volume, per-recipient so rotating proxies cannot turn a public
-// event into a mail cannon aimed at one inbox.
+// inflated registeredCount and sent a confirmation email. Two gates, matching
+// public/portal-auth/register: per-IP for volume, per-recipient so rotating
+// proxies cannot turn a public event into a mail cannon aimed at one inbox.
 const REGISTER_IP_LIMIT = { maxRequests: 10, windowSeconds: 60 }
 const REGISTER_RECIPIENT_POLICY = {
   cooldownSeconds: 60,
@@ -206,15 +85,17 @@ const REGISTER_RECIPIENT_POLICY = {
 
 function registrationRateLimited(retryAfterSeconds: number) {
   return NextResponse.json(
-    { error: "Too many requests. Please try again later." },
+    { error: "Too many requests. Please try again later.", code: "TOO_MANY_REQUESTS" },
     { status: 429, headers: { "Retry-After": String(Math.max(1, retryAfterSeconds)) } },
   )
 }
 
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+const ALREADY_REGISTERED = { error: "You are already registered for this event", code: "ALREADY_REGISTERED" } as const
+const EVENT_FULL = { error: "Event is full", code: "EVENT_FULL" } as const
+
+class EventFullError extends Error {}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
 
   // Fail closed, like every other public write guard here: a limiter that opens
@@ -223,7 +104,7 @@ export async function POST(
   const ipLimit = await consumePublicRateLimit("event-register:ip", ip, REGISTER_IP_LIMIT)
   if (ipLimit.unavailable) {
     return NextResponse.json(
-      { error: "Service temporarily unavailable. Please try again later." },
+      { error: "Service temporarily unavailable. Please try again later.", code: "UNAVAILABLE" },
       { status: 503, headers: { "Retry-After": "1" } },
     )
   }
@@ -231,140 +112,127 @@ export async function POST(
 
   // RLS phase 1 — org resolution: public event id, bypass-scoped lookup only.
   const event = await runWithRlsBypass(() => prisma.event.findFirst({ where: { id } }))
-  if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 })
-
-  if (!["planned", "registration_open"].includes(event.status)) {
-    return NextResponse.json({ error: "Registration is closed for this event" }, { status: 400 })
+  if (!event) return NextResponse.json({ error: "Event not found", code: "NOT_FOUND" }, { status: 404 })
+  if (!takesRegistrations(event)) {
+    return NextResponse.json({ error: "Registration is closed for this event", code: "REGISTRATION_CLOSED" }, { status: 400 })
   }
 
-  if (event.maxParticipants && event.registeredCount >= event.maxParticipants) {
-    return NextResponse.json({ error: "Event is full" }, { status: 400 })
+  const parsed = registerSchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) {
+    const field = String(parsed.error.issues[0].path[0] ?? "")
+    return NextResponse.json(
+      { error: parsed.error.issues[0].message, code: field === "email" ? "EMAIL_INVALID" : field === "name" ? "NAME_INVALID" : "INVALID" },
+      { status: 400 },
+    )
   }
+  const guest = parsed.data
+  const notes = [guest.company ? `Company: ${guest.company}` : "", guest.notes ?? ""].filter(Boolean).join("\n") || undefined
 
-  const body = await req.json()
-  const parsed = registerSchema.safeParse(body)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
-
-  // RLS phase 2 — all remaining registration work runs tenant-scoped
-  // (the fire-and-forget confirmation email starts inside this scope
-  // and inherits the tenant context).
+  // RLS phase 2 — all remaining registration work runs tenant-scoped.
   return await runWithTenant(event.organizationId, async () => {
-  // Check if already exists (invited or registered)
-  const existing = await prisma.eventParticipant.findFirst({
-    where: { eventId: id, email: parsed.data.email },
-  })
-  // The 409 costs nothing and sends nothing, so it is answered before the
-  // recipient gate — otherwise a legitimate double-submit would come back as
-  // "too many requests" instead of "you are already registered", and would
-  // spend an allowance on a request that was never going to write anything.
-  if (existing && existing.status !== "registered" && existing.inviteStatus !== "sent") {
-    return NextResponse.json({ error: "You are already registered for this event" }, { status: 409 })
-  }
-
-  // Everything below here either takes a seat or sends mail to the address the
-  // caller named. The abuse-only identity collapses plus tags (and Gmail dot
-  // aliases) while storage and delivery keep the exact validated address. That
-  // prevents rotating IPs plus victim+1/victim+2 variants from buying extra
-  // sends to the same inbox.
-  const recipientReservation = await reservePublicAction(
-    "event-register:recipient",
-    publicEmailAbuseKey(parsed.data.email),
-    REGISTER_RECIPIENT_POLICY,
-  )
-  if (!recipientReservation.allowed) {
-    return registrationRateLimited(recipientReservation.retryAfterSeconds)
-  }
-
-  if (existing) {
-    await prisma.eventParticipant.update({
-      where: { id: existing.id },
-      data: {
-        status: "confirmed",
-        name: parsed.data.name || existing.name,
-        phone: parsed.data.phone || existing.phone,
-        notes: parsed.data.company ? `Company: ${parsed.data.company}` : existing.notes,
-      },
+    const orgId = event.organizationId
+    const existing = await prisma.eventParticipant.findFirst({
+      where: { eventId: id, email: { equals: guest.email, mode: "insensitive" } },
     })
-    // Send confirmation email with calendar
-    sendConfirmationEmail(event, parsed.data.name || existing.name, parsed.data.email)
-    return NextResponse.json({ success: true, data: { id: existing.id, message: "Attendance confirmed!" } })
-  }
+    // The 409 costs nothing and sends nothing, so it is answered before the
+    // recipient gate — otherwise a legitimate double-submit would come back as
+    // "too many requests" instead of "you are already registered", and would
+    // spend an allowance on a request that was never going to write anything.
+    if (existing && hasSignedUp(existing.status) && existing.status !== "registered") {
+      return NextResponse.json(ALREADY_REGISTERED, { status: 409 })
+    }
 
-  const contact = await prisma.contact.findFirst({
-    where: { organizationId: event.organizationId, email: parsed.data.email },
-  })
+    // Everything below here either takes a seat or sends mail to the address the
+    // caller named. The abuse-only identity collapses plus tags (and Gmail dot
+    // aliases) while storage and delivery keep the exact validated address. That
+    // prevents rotating IPs plus victim+1/victim+2 variants from buying extra
+    // sends to the same inbox.
+    const recipientReservation = await reservePublicAction(
+      "event-register:recipient",
+      publicEmailAbuseKey(guest.email),
+      REGISTER_RECIPIENT_POLICY,
+    )
+    if (!recipientReservation.allowed) {
+      return registrationRateLimited(recipientReservation.retryAfterSeconds)
+    }
 
-  // Use transaction to prevent race condition on capacity check
-  let participant: any
-  try {
-    participant = await prisma.$transaction(async (tx: any) => {
-      // Re-check capacity inside transaction (serializable read)
-      const currentCount = await tx.eventParticipant.count({ where: { eventId: id } })
-      if (event.maxParticipants && currentCount >= event.maxParticipants) {
-        throw new Error("EVENT_FULL")
-      }
-
-      const p = await tx.eventParticipant.create({
-        data: {
-          eventId: id,
-          contactId: contact?.id,
-          companyId: contact?.companyId || undefined,
-          name: parsed.data.name,
-          email: parsed.data.email,
-          phone: parsed.data.phone || undefined,
-          role: parsed.data.role,
-          status: "confirmed",
-          source: "self_registered",
-          notes: parsed.data.company ? `Company: ${parsed.data.company}` : parsed.data.notes,
-        },
+    let participant: { id: string; contactId: string | null; leadId: string | null; registeredAt: Date; role: string }
+    try {
+      const link = existing?.contactId || existing?.leadId
+        ? { contactId: existing.contactId, companyId: existing.companyId, leadId: existing.leadId }
+        : await findRegistrant(orgId, guest.email)
+      participant = await prisma.$transaction(async (tx) => {
+        // The last seat goes to one person: everybody registering for this event waits here in turn.
+        await tx.$queryRaw`SELECT "id" FROM "events" WHERE "id" = ${id} FOR UPDATE`
+        const holdsSeat = existing?.status === "registered"
+        if (event.maxParticipants && !holdsSeat) {
+          const { registeredCount } = await refreshEventCounts(tx, orgId, id)
+          if (registeredCount >= event.maxParticipants) throw new EventFullError()
+        }
+        const row = existing
+          ? await tx.eventParticipant.update({
+              where: { id: existing.id },
+              data: { ...link, status: "confirmed", name: guest.name, phone: guest.phone || existing.phone, notes: notes ?? existing.notes },
+            })
+          : await tx.eventParticipant.create({
+              data: {
+                ...link, eventId: id, name: guest.name, email: guest.email, phone: guest.phone || undefined,
+                role: "attendee", status: "confirmed", source: "self_registered", notes,
+              },
+            })
+        await refreshEventCounts(tx, orgId, id)
+        return row
       })
-
-      await tx.event.updateMany({ where: { id }, data: { registeredCount: currentCount + 1 } })
-      return p
-    })
-  } catch (e: any) {
-    // Nothing was written and no mail was sent on any of these paths, so give
-    // the recipient's allowance back — as public/leads does. Without this, the
-    // cheapest attack on the gate is to aim it at a victim: pick a full event,
-    // POST their address five times, and every one of those 400s burns an hour
-    // of the address's budget while costing us nothing to serve. It also
-    // punishes the honest case, where someone tries a full event and then finds
-    // they cannot register for a different one.
-    await releasePublicActionReservation(recipientReservation)
-
-    if (e.message === "EVENT_FULL") {
-      return NextResponse.json({ error: "Event is full" }, { status: 400 })
+    } catch (error) {
+      // Nothing was written and no mail was sent on any of these paths, so give
+      // the recipient's allowance back — as public/leads does. Without this, the
+      // cheapest attack on the gate is to aim it at a victim: pick a full event,
+      // POST their address five times, and every one of those 400s burns an hour
+      // of the address's budget while costing us nothing to serve. It also
+      // punishes the honest case, where someone tries a full event and then finds
+      // they cannot register for a different one.
+      await releasePublicActionReservation(recipientReservation)
+      if (error instanceof EventFullError) return NextResponse.json(EVENT_FULL, { status: 400 })
+      // Lost a race to the (eventId, email) unique constraint (#14): a concurrent
+      // request registered this email between our findFirst and create. Treat as
+      // already-registered rather than surfacing a 500.
+      if ((error as { code?: string })?.code === "P2002") return NextResponse.json(ALREADY_REGISTERED, { status: 409 })
+      throw error
     }
-    // Lost a race to the (eventId, email) unique constraint (#14): a concurrent
-    // request registered this email between our findFirst and create. Treat as
-    // already-registered rather than surfacing a 500.
-    if (e?.code === "P2002") {
-      return NextResponse.json({ error: "You are already registered for this event" }, { status: 409 })
+
+    // C9 attribution touchpoint — event participation (channel "event"). Needs
+    // the event tied to a campaign + a known contact (a new lead has no
+    // contactId, so it doesn't produce a touchpoint).
+    if (event.campaignId && participant.contactId) {
+      void recordTouchpointsSafe(orgId, [{
+        contactId: participant.contactId,
+        campaignId: event.campaignId,
+        channel: "event",
+        touchpointType: "event_registered",
+        occurredAt: existing ? new Date() : participant.registeredAt ?? new Date(),
+        sourceKey: touchpointSourceKey.eventRegistered(participant.id),
+        metadata: { eventId: event.id, role: participant.role },
+      }])
     }
-    throw e
-  }
 
-  // C9 attribution touchpoint — event participation (channel "event"). Needs
-  // the event tied to a campaign + a known contact (anonymous registrants
-  // have no contactId, so they don't produce a touchpoint).
-  if (event.campaignId && contact?.id) {
-    void recordTouchpointsSafe(event.organizationId, [{
-      contactId: contact.id,
-      campaignId: event.campaignId,
-      channel: "event",
-      touchpointType: "event_registered",
-      occurredAt: participant.registeredAt ?? new Date(),
-      sourceKey: touchpointSourceKey.eventRegistered(participant.id),
-      metadata: { eventId: event.id, role: participant.role },
-    }])
-  }
+    const leadId = participant.contactId || participant.leadId
+      ? participant.leadId
+      : await leadFromRegistrant(orgId, participant.id, event.name, guest)
 
-  // Send confirmation email with calendar
-  sendConfirmationEmail(event, parsed.data.name, parsed.data.email)
+    // The page tells the guest to look for a letter only when one really left.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const emailed = await Promise.race([
+      sendEventConfirmation(event, { name: guest.name, email: guest.email, contactId: participant.contactId, leadId }),
+      new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), LETTER_WAIT_MS) }),
+    ])
+    clearTimeout(timer)
 
-  return NextResponse.json({
-    success: true,
-    data: { id: participant.id, message: "Registration successful!" },
-  }, { status: 201 })
+    return NextResponse.json(
+      {
+        success: true,
+        data: { id: participant.id, emailed, meetingUrl: event.isOnline ? event.meetingUrl || null : null, message: "Registration successful!" },
+      },
+      { status: existing ? 200 : 201 },
+    )
   }) // end runWithTenant (tenant-scoped handler body)
 }

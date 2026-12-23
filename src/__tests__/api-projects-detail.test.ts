@@ -24,6 +24,8 @@ vi.mock("@/lib/prisma", () => {
     emailTemplate: { findFirst: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
     deal: { findFirst: vi.fn() },
     contact: { findFirst: vi.fn() },
+    organization: { findUnique: vi.fn().mockResolvedValue({ name: "Acme", settings: {} }) },
+    orgMailDomain: { findUnique: vi.fn().mockResolvedValue(null), findFirst: vi.fn().mockResolvedValue(null) },
     activity: { create: vi.fn() },
     aiChatSession: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     aiChatMessage: { create: vi.fn(), findMany: vi.fn(), update: vi.fn() },
@@ -45,7 +47,7 @@ vi.mock("@/lib/prisma", () => {
 
 vi.mock("@/lib/api-auth", () => ({
   getOrgId: vi.fn(),
-  // events/[id] routes are getOrgId-only withRls handlers; withRls calls getSession
+  // Some of these routes are getOrgId-only withRls handlers; withRls calls getSession
   // first, so default it to null to fall through to getOrgId (clearAllMocks keeps
   // this impl; no global mockReset configured).
   getSession: vi.fn().mockResolvedValue(null),
@@ -442,6 +444,8 @@ describe("GET /api/v1/events/[id]", () => {
     const res = await GET(makeReq("/api/v1/events/e1"), params("e1"))
     const json = await res.json()
     expect(json.data.name).toBe("Conference")
+    // The invitation window knows that no letter can leave before anything is pressed.
+    expect(json.data.invitation).toMatchObject({ mailReady: false, fromEmail: null })
   })
 })
 
@@ -451,9 +455,10 @@ describe("PUT /api/v1/events/[id]", () => {
 
   it("returns 404 when event not found", async () => {
     vi.mocked(getOrgId).mockResolvedValue(ORG)
-    vi.mocked(prisma.event.updateMany).mockResolvedValue({ count: 0 } as any)
+    vi.mocked(prisma.event.findFirst).mockResolvedValue(null)
     const res = await PUT(makeJsonReq("/api/v1/events/e1", { name: "Updated" }, "PUT"), params("e1"))
     expect(res.status).toBe(404)
+    expect(prisma.event.updateMany).not.toHaveBeenCalled()
   })
 
   it("updates event", async () => {
