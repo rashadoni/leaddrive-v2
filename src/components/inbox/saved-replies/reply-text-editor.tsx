@@ -79,10 +79,13 @@ interface Props {
   onChange: (body: string) => void
   invalid?: boolean
   ariaLabel: string
+  /** For a caller that shows several editors at once (a reminder's steps): its own test id and height. */
+  testId?: string
+  className?: string
 }
 
 export const ReplyTextEditor = forwardRef<ReplyTextEditorHandle, Props>(function ReplyTextEditor(
-  { value, resetKey, locale, placeholder, onChange, invalid, ariaLabel },
+  { value, resetKey, locale, placeholder, onChange, invalid, ariaLabel, testId = "saved-reply-text", className },
   ref,
 ) {
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -143,7 +146,7 @@ export const ReplyTextEditor = forwardRef<ReplyTextEditorHandle, Props>(function
         aria-label={ariaLabel}
         contentEditable
         suppressContentEditableWarning
-        data-testid="saved-reply-text"
+        data-testid={testId}
         onInput={emit}
         onKeyUp={remember}
         onMouseUp={remember}
@@ -165,6 +168,7 @@ export const ReplyTextEditor = forwardRef<ReplyTextEditorHandle, Props>(function
         className={cn(
           "min-h-[140px] whitespace-pre-wrap break-words rounded-xl border bg-background px-3 py-2.5 text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
           invalid ? "border-destructive" : "border-input",
+          className,
         )}
       />
       {!value && (
