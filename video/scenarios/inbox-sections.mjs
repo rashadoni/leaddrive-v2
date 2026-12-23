@@ -44,7 +44,7 @@ const inStep = (n, id) => `${STEP(n)} >> ${tid(id)}`;
 export default {
   // ── Cavabsız müştəri xəbərdarlığı ────────────────────────────────────────
   "inbox-unanswered-alert": {
-    route: "/inbox/analytics", title: v("Cavabsız müştəri xəbərdarlığı", "Клиент без ответа", "Unanswered Customer Alert"),
+    route: "/inbox/analytics", title: v("Cavabsız müştəri xəbərdarlığı", "Оповещение о клиенте без ответа", "Unanswered Customer Alert"),
     posterAfterScene: 3,
     scenes: [
       {
@@ -168,7 +168,7 @@ export default {
 
   // ── Susan müştərilər ─────────────────────────────────────────────────────
   "inbox-silent-customers": {
-    route: REPLIES, title: v("Susan müştərilər", "Клиенты, которые замолчали", "Customers Who Went Silent"),
+    route: REPLIES, title: v("Susan müştərilər", "Молчащие клиенты", "Silent Customers"),
     posterAfterScene: 5,
     scenes: [
       {
@@ -329,7 +329,7 @@ export default {
 
   // ── AI müştərini xatırlayır ──────────────────────────────────────────────
   "inbox-ai-memory": {
-    route: AGENT, title: v("AI müştərini xatırlayır", "Искусственный интеллект помнит клиента", "AI Remembers the Customer"),
+    route: AGENT, title: v("AI müştərini xatırlayır", "ИИ помнит клиента", "AI Remembers the Customer"),
     posterAfterScene: 5,
     scenes: [
       {
