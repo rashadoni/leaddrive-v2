@@ -2954,6 +2954,7 @@ model ChatbotRule {
   responseText   String // the auto-reply body; {{contact.name}} / {{contact.first_name}} / {{contact.email}} are filled when it is sent
   priority       Int      @default(0) // higher = evaluated first; ties broken by createdAt asc
   handoffUserIds String[] @default([]) // after the reply: hand the conversation to one of these people (fewest open conversations)
+  materialIds    String[] @default([]) // files that go with the reply (InboxMaterial ids, three at most)
   matchCount     Int      @default(0)
   createdBy      String?
   createdAt      DateTime @default(now())
@@ -2961,6 +2962,31 @@ model ChatbotRule {
 
   @@index([organizationId])
   @@map("chatbot_rules")
+}
+
+/// «Materiallar» — a file or a link the company sends to customers (src/lib/inbox/materials).
+/// No relation to Organization on purpose (scripts/ci/organization-foreign-keys.sql).
+model InboxMaterial {
+  id             String   @id @default(cuid())
+  organizationId String
+  kind           String // image | video | document | link
+  name           String
+  whenToSend     String // «when they ask about a three-room flat»: how it is found and chosen
+  language       String   @default("any") // any | az | ru | en
+  fileUrl        String? // /uploads/inbox/<org>/<hex>.<ext>, sealed; never overwritten — sent messages point at it
+  thumbUrl       String?
+  originalName   String?
+  mimeType       String?
+  sizeBytes      Int?
+  videoCodec     String? // h264 | other
+  linkUrl        String?
+  providerRefs   Json     @default("{}") // what a channel calls the file once uploaded: {"wa:<number id>": {id, at}}
+  createdBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, createdAt])
+  @@map("inbox_materials")
 }
 
 model TicketComment {

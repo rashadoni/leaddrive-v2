@@ -10,6 +10,9 @@ import type { Role } from "@/lib/permissions"
 import { isContactLinkablePlatform } from "@/lib/inbox/contact-link"
 import { summarizeThreadConversations, type ThreadConversationSummary } from "@/lib/inbox/thread-conversations"
 import { readInboxAttachment } from "@/lib/inbox-attachment"
+import { materialGoes, materialLinkText } from "@/lib/inbox/materials/limits"
+import { materialAttachment, materialMark } from "@/lib/inbox/materials/send"
+import { readMaterial } from "@/lib/inbox/materials/store"
 import { sanitizeOwnedRefs } from "@/lib/verify-owned-refs"
 import { sendConversationReply, type SendConversationReplyOptions } from "@/lib/inbox/send-conversation-reply"
 import { privateReplyAvailable, storedInstagramComment } from "@/lib/social/instagram-comments"
@@ -1194,6 +1197,9 @@ const sendMessageSchema = z.object({
   // Media SEND (Slice 3b): the /uploads/inbox/<org>/ URL the composer uploaded; validated + read
   // server-side (org from session, never trusted as a path). WhatsApp/Telegram only.
   attachmentUrl: z.string().optional(),
+  // A file or a link of «Materiallar» (lib/inbox/materials), named by its id: what it is and where it lies are
+  // read from its row. A link goes as words, so it travels on every channel.
+  materialId: z.string().min(1).max(64).optional(),
   conversationId: z.string().nullable().optional(),
   // Required only for Chatwoot/TikTok. The server fixes the namespace to
   // `manual`; callers may supply only a bounded RFC UUID.
@@ -1215,14 +1221,16 @@ const sendMessageSchema = z.object({
     language: z.string().min(2).max(20).optional(),
     values: z.array(z.string().max(1024)).max(20).optional(),
   }).optional(),
-}).refine((d) => d.body.trim().length > 0 || !!d.attachmentUrl || !!d.template, {
+}).refine((d) => d.body.trim().length > 0 || !!d.attachmentUrl || !!d.materialId || !!d.template, {
   message: "Message text or an attachment is required",
 }).refine((d) => !d.correction || !!d.replyToMessageId, {
   message: "A correction must name the message it corrects",
 }).refine((d) => !d.template || d.channel === "whatsapp", {
   message: "Only WhatsApp has templates",
-}).refine((d) => !d.template || (!d.attachmentUrl && !d.replyToMessageId), {
+}).refine((d) => !d.template || (!d.attachmentUrl && !d.materialId && !d.replyToMessageId), {
   message: "A template is sent on its own",
+}).refine((d) => !d.materialId || (!d.attachmentUrl && d.channel !== "web-chat"), {
+  message: "A material is sent on its own, and not to the website chat",
 })
 
 /** Channels whose reply recipient + sending channel come from the stored conversation, not the client. */
@@ -1242,6 +1250,7 @@ export const POST = withInboxSessionWrite(async (req, authSession) => {
     leadId: rawLeadId,
     channel,
     attachmentUrl,
+    materialId,
     conversationId: rawConversationId,
     deliveryIdempotencyKey,
     commentReply,
@@ -1410,6 +1419,12 @@ export const POST = withInboxSessionWrite(async (req, authSession) => {
     }
   }
 
+  const material = materialId ? await readMaterial(orgId, materialId) : null
+  if (materialId && !material) return NextResponse.json({ error: "Material not found" }, { status: 404 })
+  if (material && !materialGoes(material, channel).ok) {
+    return NextResponse.json({ error: "This channel does not carry the material" }, { status: 400 })
+  }
+
   let instagramComment: SendConversationReplyOptions["instagramComment"] = null
   if (commentReply) {
     if (channel !== "instagram" || !conversationId) {
@@ -1433,13 +1448,13 @@ export const POST = withInboxSessionWrite(async (req, authSession) => {
     organizationId: orgId,
     channel,
     to: replyTo,
-    body: msgBody,
+    body: material?.kind === "link" ? [materialLinkText(material), msgBody.trim()].filter(Boolean).join("\n\n") : msgBody,
     subject,
     contactId,
     leadId,
     conversationId,
     channelConfigId: boundChannelConfigId,
-    attachment: attachment ? { ...attachment, url: attachmentUrl! } : null,
+    attachment: material ? materialAttachment(material) : attachment ? { ...attachment, url: attachmentUrl! } : null,
     telegramParseMode: "HTML",
     instagramComment,
     replyToMessageId,
@@ -1452,6 +1467,7 @@ export const POST = withInboxSessionWrite(async (req, authSession) => {
       authorType: "operator",
       authorUserId: authSession.userId,
       authorName: authSession.name || authSession.email || null,
+      ...(material ? materialMark(material, "staff") : {}),
     },
   })
   if (!result.success) {

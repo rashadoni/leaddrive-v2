@@ -22,6 +22,9 @@ import { maybeClassifyCustomerStage } from "@/lib/inbox/customer-stage-classifie
 import { sendConversationReply } from "@/lib/inbox/send-conversation-reply"
 import { applySnippetVariables } from "@/lib/inbox/snippet-vars"
 import { handOffAfterAutoReply } from "@/lib/inbox/autoreply-handoff"
+import { sendRuleMaterials, trackMaterialSend } from "@/lib/inbox/materials/send"
+import { sendMetaDmText } from "@/lib/social/meta-dm-attachment"
+import { isIgLogin } from "@/lib/social/tenant-meta-app"
 
 /** At most one auto-reply per conversation per this window (rate-limit + loop-guard). */
 export const AUTOREPLY_COOLDOWN_MS = 5 * 60_000
@@ -103,11 +106,18 @@ export async function sendChannelReply(opts: {
     case "instagram": {
       // fb/ig share the Meta Graph send; token = ChannelConfig.apiKey, recipient = `to`
       // (the conversation's externalId = psid/igsid). Mirrors messages/route.ts.
+      // The account the customer wrote to: a workspace may hold several pages.
       const ch = await prisma.channelConfig.findFirst({
-        where: { organizationId: orgId, channelType, isActive: true },
-        select: { apiKey: true },
+        where: { organizationId: orgId, channelType, isActive: true, ...(channelConfigId ? { id: channelConfigId } : {}) },
+        select: { apiKey: true, settings: true },
       })
       if (!ch?.apiKey) return { ok: false, error: `no active ${channelType} config (apiKey)` }
+      // An Instagram-Login token works only against graph.instagram.com: sent to graph.facebook.com, as every
+      // keyword reply was until 2026-12-23, Meta refuses it and the customer hears from the AI or from nobody.
+      if (channelType === "instagram" && isIgLogin(ch.settings)) {
+        const sent = await sendMetaDmText({ igLogin: true, recipientId: to, token: ch.apiKey, text })
+        return { ok: sent.ok, error: sent.ok ? undefined : (sent.error ?? "instagram send failed") }
+      }
       const { sendFacebookMessage, sendInstagramMessage } = await import("@/lib/facebook")
       const ok = channelType === "facebook"
         ? await sendFacebookMessage(to, text, ch.apiKey, orgId)
@@ -300,10 +310,23 @@ export async function maybeAutoReply(opts: {
   const rule = matchChatbotRule(rules, { channelType, text: inboundText, isFirstMessage })
   if (!rule) return { matched: false, sent: false, skipped: "no-rule" }
   const replyText = await fillRuleReply(rule.responseText, orgId, contactId, conversationId)
+  // Which account of the channel the customer wrote to: the caller's word, or the conversation's own.
+  const channelConfigId = opts.channelConfigId ?? (conversationId
+    ? (await prisma.socialConversation.findFirst({ where: { id: conversationId, organizationId: orgId }, select: { channelConfigId: true } }).catch(() => null) as { channelConfigId: string | null } | null)?.channelConfigId ?? null
+    : null)
   const handOff = async () => {
     if (!conversationId || !rule.handoffUserIds?.length) return
     const ruleName = (rule as ChatbotRuleLike & { name?: string }).name ?? ""
     await handOffAfterAutoReply({ orgId, conversationId, ruleName, channelType, handoffUserIds: rule.handoffUserIds })
+  }
+
+  /** «+ Fayl»: after the words, each as a message of its own. Not awaited: a catalogue takes longer than a webhook may. */
+  const sendFiles = () => {
+    if (!conversationId || !rule.materialIds?.length) return
+    trackMaterialSend(sendRuleMaterials({
+      orgId, channel: channelType, conversationId, to, contactId, channelConfigId, ruleId: rule.id, materialIds: rule.materialIds,
+      operation: opts.inboundMessageId?.trim() || `${rule.id}:${nowMs}`,
+    }))
   }
 
   // 4. rate-limit / loop-guard — REQUIRES a conversation to scope by. Without one we
@@ -384,12 +407,13 @@ export async function maybeAutoReply(opts: {
       await prisma.chatbotRule
         .update({ where: { id: rule.id }, data: { matchCount: { increment: 1 } } })
         .catch((e: unknown) => console.error("[chatbot-autoreply] matchCount bump failed:", e))
+      sendFiles()
       await handOff()
     }
     return { matched: true, sent: true, ruleId: rule.id }
   }
 
-  const sendRes = await sendChannelReply({ orgId, channelType, to, text: replyText, contactId, channelConfigId: opts.channelConfigId ?? null })
+  const sendRes = await sendChannelReply({ orgId, channelType, to, text: replyText, contactId, channelConfigId })
   if (sendRes.deliveryUnknown) {
     // The provider may have accepted the message. Persist an operator-visible
     // failed/unknown row and take ownership so the AI fallback cannot send a
@@ -435,6 +459,7 @@ export async function maybeAutoReply(opts: {
   await prisma.chatbotRule
     .update({ where: { id: rule.id }, data: { matchCount: { increment: 1 } } })
     .catch((e: unknown) => console.error("[chatbot-autoreply] matchCount bump failed:", e))
+  sendFiles()
   // «Потом: передать сотруднику» — only after the reply is out: the customer is never handed
   // to a person in silence, and an unknown delivery above keeps the conversation unassigned.
   await handOff()

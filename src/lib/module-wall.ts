@@ -100,7 +100,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   omni: [
     { id: "chat", work: ["inbox", "inboxCommentsNav", "inboxAnalyticsNav"], setup: ["snippets", "webChatNav"] },
-    { id: "auto", work: ["aiAgentNav", "chatbotRulesNav", "businessHoursNav"] },
+    { id: "auto", work: ["aiAgentNav", "chatbotRulesNav", "inboxMaterialsNav", "businessHoursNav"] },
   ],
   support: [
     { id: "help", work: ["tickets", "agentDesktop", "complaints", "knowledgeBase"], setup: ["ticketCategoriesNav", "macros", "portalUsersNav"] },

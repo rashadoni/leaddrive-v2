@@ -30,6 +30,10 @@ import { AR, AR_STARTERS, type ArLocale, type ArStarter } from "@/components/inb
 import { channelLabel } from "@/lib/inbox-channels"
 import { cn } from "@/lib/utils"
 import { FollowUpRuleScreen } from "@/components/inbox/follow-ups/follow-up-rule"
+import { MaterialPicker, MaterialRowChip, useMaterials } from "@/components/inbox/materials/material-picker"
+import { MaterialPicture } from "@/components/inbox/materials/material-picture"
+import { MATERIAL_CHANNEL_NAMES } from "@/components/inbox/materials/material-words"
+import { MATERIAL_CHANNELS, MATERIALS_PER_REPLY, materialGoes } from "@/lib/inbox/materials/limits"
 import {
   CHATBOT_CHANNELS, CHATBOT_CHANNEL_DISABLED_PREFIX, INBOX_QUALIFICATION_BOARD_PREFIX, INBOX_QUALIFICATION_FLAG,
   isChatbotChannelEnabled, matchChatbotRule, type ChatbotRuleLike,
@@ -46,6 +50,7 @@ interface Rule extends ChatbotRuleLike {
   name: string
   matchCount: number
   handoffUserIds: string[]
+  materialIds: string[]
 }
 interface Person { id: string; name: string | null; email?: string | null }
 interface Board { id: string; name: string; key: string; isDepartment?: boolean; isActive?: boolean }
@@ -62,8 +67,9 @@ interface Form {
   people: string[]
   someChannels: boolean
   channels: string[]
+  materials: string[]
 }
-const emptyForm: Form = { name: "", when: "contains", words: [], text: "", reply: "", handoff: false, people: [], someChannels: false, channels: [] }
+const emptyForm: Form = { name: "", when: "contains", words: [], text: "", reply: "", handoff: false, people: [], someChannels: false, channels: [], materials: [] }
 
 const splitWords = (value: string | null) => (value ?? "").split(",").map((w) => w.trim()).filter(Boolean)
 
@@ -83,6 +89,7 @@ export default function AutoRepliesPage() {
   }, [locale])
   useAutoTour("chatbotRules")
   const tf = useTranslations("inboxFollowUps")
+  const tm = useTranslations("inboxMaterials")
   // Which tab: «Açar söz qaydaları» or «Susan müştərilər». The address is the only state (`?tab=silent`), read
   // from window.location — not useSearchParams, which would ask this page for a Suspense boundary.
   const [tab, setTab] = useState<"rules" | "silent">("rules")
@@ -133,6 +140,8 @@ export default function AutoRepliesPage() {
   const [form, setForm] = useState<Form>(emptyForm)
   const [wordDraft, setWordDraft] = useState("")
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [filesOpen, setFilesOpen] = useState(false)
+  const library = useMaterials(open)
   const [saving, setSaving] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const [editorKey, setEditorKey] = useState(0)
@@ -154,7 +163,7 @@ export default function AutoRepliesPage() {
         fetch("/api/v1/message-snippets?includeInactive=1", { headers }),
       ])
       const rJson = await rRes.json().catch(() => null)
-      if (rJson?.success) setRules((rJson.data ?? []).map((rule: Rule) => ({ ...rule, handoffUserIds: rule.handoffUserIds ?? [] })))
+      if (rJson?.success) setRules((rJson.data ?? []).map((rule: Rule) => ({ ...rule, handoffUserIds: rule.handoffUserIds ?? [], materialIds: rule.materialIds ?? [] })))
       const fJson = await fRes.json().catch(() => null)
       setFeatures(Array.isArray(fJson?.data?.features) ? fJson.data.features : [])
       const pJson = await pRes.json().catch(() => null)
@@ -292,10 +301,12 @@ export default function AutoRepliesPage() {
         people: rule.handoffUserIds,
         someChannels: rule.channelTypes.length > 0,
         channels: rule.channelTypes,
+        materials: rule.materialIds,
       }
       : emptyForm)
     setWordDraft("")
     setPickerOpen(false)
+    setFilesOpen(false)
     setServerError(null)
     setEditorKey((key) => key + 1)
     setOpen(true)
@@ -329,6 +340,16 @@ export default function AutoRepliesPage() {
   const sample = locale === "ru" ? "Анна" : locale === "az" ? "Aysel" : "Anna"
   const previewReply = form.reply.replace(/\{\{\s*contact\.first_name\s*\}\}/gi, sample).replace(/\{\{\s*contact\.name\s*\}\}/gi, `${sample} ${locale === "ru" ? "Каримова" : "Məmmədova"}`)
 
+  // The files of the rule, in the order they go. One taken out of the library since is not in it any more — and
+  // does not take the place of another.
+  const chosen = form.materials.flatMap((id) => library.materials?.find((material) => material.id === id) ?? [])
+  const chosenIds = chosen.map((material) => material.id)
+  const fileChannels = MATERIAL_CHANNELS.filter((channel) => !form.someChannels || form.channels.includes(channel))
+  const notHere = (material: (typeof chosen)[number]) => {
+    const refused = fileChannels.filter((channel) => !materialGoes(material, channel).ok)
+    return refused.length > 0 ? tm("ruleNotHere", { channels: refused.map((channel) => MATERIAL_CHANNEL_NAMES[channel]).join(", ") }) : null
+  }
+
   async function save() {
     const words = wordDraft.trim() ? [...form.words, wordDraft.trim()] : form.words
     if (problem) return
@@ -341,6 +362,8 @@ export default function AutoRepliesPage() {
       responseText: form.reply.trim(),
       channelTypes: form.someChannels ? form.channels : [],
       handoffUserIds: form.handoff ? form.people : [],
+      // Only what the library still has: a file deleted while this window was open must not hold the rule back.
+      materialIds: library.materials ? chosenIds : form.materials,
       ...(editingId ? {} : { status: "active", priority: 0 }),
     }
     try {
@@ -358,7 +381,7 @@ export default function AutoRepliesPage() {
     }
   }
 
-  function sentence(rule: { triggerType: string; triggerValue: string | null; responseText: string; handoffUserIds?: string[] }) {
+  function sentence(rule: { triggerType: string; triggerValue: string | null; responseText: string; handoffUserIds?: string[]; materialIds?: string[] }) {
     // Long replies are cut by the line clamp of the row, not here: cutting the text could split a {{token}}.
     const reply = rule.responseText
     return (
@@ -372,6 +395,7 @@ export default function AutoRepliesPage() {
             : <>{rule.triggerType === "exact" ? t("ifExact") : t("ifStarts")} <b>«{rule.triggerValue}»</b></>}
         {" → "}{t("answer")}{" "}
         <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">«<ReplyWords body={reply} locale={locale} />»</span>
+        {rule.materialIds && rule.materialIds.length > 0 && <>{" "}<b className="font-semibold text-foreground">{tm("ruleWithFiles", { count: rule.materialIds.length })}</b></>}
         {rule.handoffUserIds && rule.handoffUserIds.length > 0 && (
           <>{" → "}{t("handTo")}{" "}
             <span className="rounded-md bg-orange-50 px-1.5 py-0.5 font-semibold text-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
@@ -478,6 +502,7 @@ export default function AutoRepliesPage() {
                     <div className="max-w-[85%] self-end whitespace-pre-wrap rounded-xl bg-[#dcf8c6] px-3 py-2 text-sm text-neutral-900 shadow-sm">
                       {testResult.rule.responseText.replace(/\{\{\s*contact\.(first_)?name\s*\}\}/gi, sample).replace(/\{\{[^}]*\}\}/g, "")}
                     </div>
+                    {testResult.rule.materialIds.length > 0 && <Note>{tm("ruleWithFiles", { count: testResult.rule.materialIds.length })}</Note>}
                     {testResult.rule.handoffUserIds.length > 0 && <Note>{t("testHanded", { who: testResult.rule.handoffUserIds.map(personName).join(", ") })}</Note>}
                     {testResult.rule.channelTypes.length > 0 && <Note>{t("testOnlyIn", { ch: testResult.rule.channelTypes.map(channelLabel).join(", ") })}</Note>}
                   </>
@@ -605,7 +630,7 @@ export default function AutoRepliesPage() {
         </DialogHeader>
         <DialogContent>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-            <div className="space-y-5">
+            <div className="min-w-0 space-y-5">
               <div>
                 <label htmlFor="ar-name" className="mb-1.5 block text-sm font-semibold">{t("name")}</label>
                 <Input id="ar-name" value={form.name} placeholder={t("namePh")} onChange={(event) => setForm((f) => ({ ...f, name: event.target.value }))} />
@@ -689,6 +714,30 @@ export default function AutoRepliesPage() {
                   </div>
                 )}
               </div>
+              <div data-testid="ar-files">
+                <p className="mb-1.5 text-sm font-semibold">{tm("ruleFiles")}</p>
+                {chosen.length > 0 && (
+                  <div className="mb-2 space-y-2">
+                    {chosen.map((material) => (
+                      <MaterialRowChip key={material.id} material={material} note={notHere(material)} onRemove={() => setForm((f) => ({ ...f, materials: f.materials.filter((id) => id !== material.id) }))} />
+                    ))}
+                  </div>
+                )}
+                {filesOpen && (
+                  <div className="mb-2 rounded-xl border p-3">
+                    <MaterialPicker
+                      materials={library.materials} failed={library.failed} onRetry={library.reload} selected={chosenIds} max={MATERIALS_PER_REPLY}
+                      onToggle={(material) => setForm((f) => ({ ...f, materials: chosenIds.includes(material.id) ? chosenIds.filter((id) => id !== material.id) : [...chosenIds, material.id] }))}
+                    />
+                  </div>
+                )}
+                {(filesOpen || chosen.length < MATERIALS_PER_REPLY) && (
+                  <Button variant="outline" size="sm" onClick={() => setFilesOpen((v) => !v)} data-testid="ar-add-file">
+                    {!filesOpen && <Plus aria-hidden="true" />} {tm(filesOpen ? "rulePickClose" : "ruleAdd")}
+                  </Button>
+                )}
+                <p className="mt-1.5 text-xs text-muted-foreground">{tm("ruleMax", { max: MATERIALS_PER_REPLY })}</p>
+              </div>
               <div>
                 <p className="mb-1.5 text-sm font-semibold">{t("then")}</p>
                 <Choice options={[[false, t("thenNone")], [true, t("thenPerson")]]} value={form.handoff} onChange={(handoff) => setForm((f) => ({ ...f, handoff }))} />
@@ -724,7 +773,7 @@ export default function AutoRepliesPage() {
               </div>
             </div>
             {/* The sample sits at the top and stays in view while the fields scroll by. */}
-            <div className="flex flex-col self-start rounded-2xl bg-[#efeae2] p-5 lg:sticky lg:top-0 dark:bg-muted/40">
+            <div className="flex min-w-0 flex-col self-start rounded-2xl bg-[#efeae2] p-5 lg:sticky lg:top-0 dark:bg-muted/40">
               <p className="text-sm font-semibold">{t("pvTitle")}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">{t("pvHelp")}</p>
               <div className="mt-4 flex flex-col gap-1.5" data-testid="ar-preview">
@@ -735,6 +784,16 @@ export default function AutoRepliesPage() {
                 <div className="max-w-[92%] self-end whitespace-pre-wrap rounded-xl bg-[#dcf8c6] px-3 py-2 text-sm text-neutral-900 shadow-sm">
                   {previewReply.trim() || t("pvEmpty")}
                 </div>
+                {chosen.map((material) => material.kind === "link" ? (
+                  <div key={material.id} className="max-w-[92%] self-end rounded-xl bg-[#dcf8c6] px-3 py-2 text-sm text-neutral-900 shadow-sm [overflow-wrap:anywhere]">
+                    {material.name}<br /><span className="text-sky-800 underline">{material.linkUrl}</span>
+                  </div>
+                ) : (
+                  <div key={material.id} className="w-[72%] self-end overflow-hidden rounded-xl bg-[#dcf8c6] p-1 text-xs text-neutral-900 shadow-sm">
+                    <MaterialPicture kind={material.kind} src={material.thumbUrl} className="aspect-[16/10] w-full rounded-lg" />
+                    {material.kind !== "image" && <p className="truncate px-1.5 py-1 font-medium">{material.name}</p>}
+                  </div>
+                ))}
                 <span className="mt-1 self-center rounded-md bg-white/70 px-2.5 py-1 text-xs text-muted-foreground dark:bg-card/70">
                   {form.handoff ? t("testHanded", { who: form.people.map(personName).join(", ") || "…" }) : t("pvAfter")}
                 </span>

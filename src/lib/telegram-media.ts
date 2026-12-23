@@ -3,6 +3,7 @@ import path from "path"
 import crypto from "crypto"
 import { runtimePublicUploadDirectory } from "@/lib/runtime-paths"
 import { sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
+import type { ProviderMediaRefs } from "@/lib/inbox/materials/provider-refs"
 
 /**
  * Telegram inbound media ingestion (Slice 2).
@@ -82,38 +83,53 @@ export async function fetchAndStoreTelegramMedia(
 }
 
 /**
- * Send an OUTBOUND media message (media SEND, Slice 3b) by uploading the bytes to Telegram —
- * sendPhoto for images, sendDocument for everything else. Multipart, no logging (the POST
- * /api/v1/inbox caller persists the outbound row with our own /uploads mediaUrl).
+ * Send an OUTBOUND media message (media SEND, Slice 3b) by uploading the bytes to Telegram — sendPhoto for
+ * images, sendVideo for an mp4 (it plays in the chat), sendDocument for everything else. Multipart, no logging
+ * (the caller persists the outbound row with our own /uploads mediaUrl). A file the bot has sent before goes by
+ * its `file_id`, without the bytes.
  */
 export async function sendTelegramMedia(
   botToken: string,
   chatId: string,
-  buffer: Buffer,
+  buffer: Buffer | (() => Promise<Buffer>),
   mime: string,
   filename: string,
   caption?: string,
+  refs?: ProviderMediaRefs | null,
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
   if (!botToken || !chatId) return { success: false, error: "Telegram not configured" }
-  const isImage = mime.startsWith("image/") && mime !== "image/gif"
-  const method = isImage ? "sendPhoto" : "sendDocument"
-  const field = isImage ? "photo" : "document"
+  const field = mime.startsWith("image/") && mime !== "image/gif" ? "photo" : mime === "video/mp4" ? "video" : "document"
+  const method = { photo: "sendPhoto", video: "sendVideo", document: "sendDocument" }[field]
+  const refKey = `tg:${botToken.split(":")[0]}`
+  type Answer = { ok?: boolean; description?: string; result?: { message_id?: number; photo?: Array<{ file_id?: string }>; video?: { file_id?: string }; document?: { file_id?: string } } }
+  const call = async (init: RequestInit): Promise<{ data: Answer | null; ok: boolean; status: number }> => {
+    const res = await fetch(`${TG_API_BASE}/bot${botToken}/${method}`, { method: "POST", ...init })
+    const data = (await res.json()) as Answer
+    return { data, ok: res.ok && !!data?.ok, status: res.status }
+  }
   try {
+    const kept = refs?.peek(refKey) ?? null
+    if (kept) {
+      const again = await call({
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, [field]: kept, ...(caption ? { caption } : {}) }),
+        signal: AbortSignal.timeout(20_000),
+      })
+      if (again.ok) return { success: true, messageId: String(again.data?.result?.message_id ?? "") }
+      await refs?.forget(refKey).catch(() => undefined)
+    }
+    const bytes = typeof buffer === "function" ? await buffer() : buffer
     const fd = new FormData()
     fd.append("chat_id", chatId)
-    fd.append(field, new Blob([new Uint8Array(buffer)], { type: mime }), filename)
+    fd.append(field, new Blob([new Uint8Array(bytes)], { type: mime }), filename)
     if (caption) fd.append("caption", caption)
-    const res = await fetch(`${TG_API_BASE}/bot${botToken}/${method}`, {
-      method: "POST",
-      body: fd,
-      signal: AbortSignal.timeout(20_000),
-    })
-    const data = (await res.json()) as { ok?: boolean; description?: string; result?: { message_id?: number } }
-    if (!res.ok || !data?.ok) {
-      return { success: false, error: data?.description || `HTTP ${res.status}` }
-    }
-    return { success: true, messageId: String(data?.result?.message_id ?? "") }
-  } catch (err: any) {
-    return { success: false, error: err?.message || "network error" }
+    const sent = await call({ body: fd, signal: AbortSignal.timeout(20_000 + Math.ceil(bytes.byteLength / (1024 * 1024)) * 2_000) })
+    if (!sent.ok) return { success: false, error: sent.data?.description || `HTTP ${sent.status}` }
+    const result = sent.data?.result
+    const fileId = field === "photo" ? result?.photo?.at(-1)?.file_id : field === "video" ? result?.video?.file_id : result?.document?.file_id
+    if (fileId) await refs?.put(refKey, fileId).catch(() => undefined)
+    return { success: true, messageId: String(result?.message_id ?? "") }
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "network error" }
   }
 }

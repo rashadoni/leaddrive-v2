@@ -46,6 +46,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   newCommentNotice: [[notices.newCommentNotice({ channel: "instagram" }), ["Instagram"]]],
   newNoteNotice: [[notices.newNoteNotice({ author: "Kamran" }), ["Kamran"]], [notices.newNoteNotice({ author: null }), []]],
   botHandedOverNotice: [[notices.botHandedOverNotice({ platform: "whatsapp" }), ["whatsapp"]]],
+  materialNotDeliveredNotice: [[notices.materialNotDeliveredNotice({ material: "Plan-3", channel: "whatsapp" }), ["Plan-3", "WhatsApp"]]],
   escalationKeywordNotice: [[notices.escalationKeywordNotice({ contact: "Kamran", keyword: "AC-12", platform: "whatsapp" }), ["Kamran", "AC-12"]]],
   conversationHandedToYouNotice: [[notices.conversationHandedToYouNotice({ rule: "R-1", channel: "whatsapp" }), ["R-1"]]],
   aiDraftReadyNotice: [[notices.aiDraftReadyNotice({ channel: "whatsapp" }), ["whatsapp"]]],
