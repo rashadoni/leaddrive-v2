@@ -100,6 +100,11 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   callbackUnansweredNotice: [[notices.callbackUnansweredNotice(), []]],
   callNeedsPersonNotice: [true, false].map((personal) => [notices.callNeedsPersonNotice({ personal, name: "Kamran" }), ["Kamran"]]),
   callsWeeklyReportNotice: [[notices.callsWeeklyReportNotice({ period: "14.12 – 20.12.2026", analysed: 86, attention: 5 }), ["14.12 – 20.12.2026", "86", "5"]]],
+  complaintOnCallNotice: [
+    [notices.complaintOnCallNotice({ at: "21.12, 14:15", ai: true, operator: null }), ["21.12, 14:15"]],
+    [notices.complaintOnCallNotice({ at: "21.12, 14:15", ai: false, operator: "Kamran" }), ["21.12, 14:15", "Kamran"]],
+    [notices.complaintOnCallNotice({ at: "21.12, 14:15", ai: false, operator: null }), ["21.12, 14:15"]],
+  ],
   checklistDisputeNotice: [[notices.checklistDisputeNotice({ operator: "Kamran" }), ["Kamran"]], [notices.checklistDisputeNotice({ operator: null }), []]],
   taskMentionNotice: [[notices.taskMentionNotice({ author: "Kamran", task: "TSK-7", words: "AC-12" }), ["Kamran", "TSK-7", "AC-12"]]],
   recurringTaskFailedNotice: [[notices.recurringTaskFailedNotice({ title: "AC-12" }), ["AC-12"]]],

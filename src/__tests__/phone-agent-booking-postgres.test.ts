@@ -123,6 +123,9 @@ const bakuDate = (daysAhead: number) => new Intl.DateTimeFormat("en-CA", { timeZ
 const weekday = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })
 /** A Baku clock time on a Baku date as the instant it is (Baku is UTC+4, no DST). */
 const bakuInstant = (date: string, time: string) => new Date(`${date}T${time}:00+04:00`)
+/** A page's week with hours on the weekday of one date only. */
+const onlyOn = (date: string) => Object.fromEntries(["0", "1", "2", "3", "4", "5", "6"].map((day) =>
+  [day, day === String(new Date(`${date}T12:00:00Z`).getUTCDay()) ? [{ start: "09:00", end: "18:00" }] : []]))
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -262,9 +265,9 @@ except module.ZeytunPilotUnavailable:
       await page(DENTIST, CLINIC, "Stomatoloq müayinəsi")
       await page(CARDIO, CLINIC, "Kardioloq", { price: 50 })
       await page(DEPOSIT, CLINIC, "Əməliyyat", { depositAmount: 20 })
-      // Given on one weekday only: the weekday of the day after tomorrow.
-      await page(ULTRASOUND, CLINIC, "USM", { price: 45, weekly: Object.fromEntries(["0", "1", "2", "3", "4", "5", "6"].map((day) =>
-        [day, day === String(new Date(`${bakuDate(2)}T12:00:00Z`).getUTCDay()) ? [{ start: "09:00", end: "18:00" }] : []])) })
+      // Given on one weekday only: the weekday of the day after tomorrow. The case that asks about that day names it
+      // again itself.
+      await page(ULTRASOUND, CLINIC, "USM", { price: 45, weekly: onlyOn(bakuDate(2)) })
       await page(HAIRCUT, SALON, "Saç kəsimi")
       await page(QUIET_PAGE, QUIET, "Konsultasiya")
     })
@@ -394,6 +397,9 @@ except module.ZeytunPilotUnavailable:
   it("names the nearest day with free times when the service is not given on the day asked for", async () => {
     const call = await answeredCall()
     const asked = bakuDate(1), given = bakuDate(2)
+    // The weekday is set on the days this case names. Set once before every case, it was another day's weekday
+    // whenever midnight in Baku passed between the two, and the service was «given» on a day nobody asked about.
+    await bypass(() => prisma.bookingPage.update({ where: { id: ULTRASOUND }, data: { weekly: onlyOn(given) } }))
     const booking = await tool(call.callId, "book_appointment", { service: "s3", date: asked, time: "11:00", name: "Elvin" })
     expect(booking.result).toEqual({ status: "taken", date: asked, times: [],
       next: { date: given, weekday: weekday(given), every: 30, free: ["09:00-17:30"] } })

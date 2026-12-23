@@ -20,6 +20,7 @@ import { prisma } from "@/lib/prisma"
 import { isAiUnavailable } from "@/lib/ai/gateway"
 import { DEMO_AUDIT_VIA, PHARMACY_CALLBACK_AUDIT_KEY, PHARMACY_PREVIEW_AUDIT_KEY } from "@/lib/voice-agent/line-or-demo-call"
 import { readStoredTimed, readStoredTimings } from "@/lib/calls/call-timeline"
+import { tellSupervisorsOfComplaint } from "./complaint-notice"
 import { answerChecklist, readChecklist, type ChecklistAnswer } from "./checklist"
 import { CallReadingError, judgeCall, type CallTimeline } from "./derive"
 import { readCallWithModel, shownWhole, type CallReader } from "./read"
@@ -233,10 +234,10 @@ export async function runCallQuality(now: Date = new Date(), reader: CallReader 
     // The organization's checklist as it is now: a call is answered against the list of the day it is analysed.
     const organization: { settings: unknown } | null = await prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } })
     const { questions } = readChecklist(organization?.settings)
-    const calls: Array<{ id: string; organizationId: string; transcription: string | null; callMode: string | null; consentAudit: unknown;
+    const calls: Array<{ id: string; organizationId: string; createdAt: Date; userId: string | null; transcription: string | null; callMode: string | null; consentAudit: unknown;
       channelConfigId: string | null; trackRecording: { timed: unknown; turns: unknown } | null }> = await prisma.callLog.findMany({
       where: { ...where, organizationId },
-      select: { id: true, organizationId: true, transcription: true, callMode: true, consentAudit: true, channelConfigId: true,
+      select: { id: true, organizationId: true, createdAt: true, userId: true, transcription: true, callMode: true, consentAudit: true, channelConfigId: true,
         trackRecording: { select: { timed: true, turns: true } } },
       orderBy: { createdAt: "desc" },
       take: QUALITY_CALLS_PER_ORG,
@@ -263,6 +264,7 @@ export async function runCallQuality(now: Date = new Date(), reader: CallReader 
         // A call that was not judged gets no checklist either: «not enough» is not seven «no».
         const answers = verdict.status === "analysed" ? answerChecklist(questions, reading.checklist, turns, timeline, shownWhole(turns)) : []
         await storeVerdict(call, verdict, answers, model, now)
+        await tellSupervisorsOfComplaint(call, verdict.signals, organization?.settings, now)
         run.analysed += 1
       } catch (error) {
         if (isAiUnavailable(error) || providerDidNotRead(error)) {

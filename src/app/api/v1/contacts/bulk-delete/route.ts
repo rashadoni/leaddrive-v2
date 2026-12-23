@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { clearTaskRelationsMany } from "@/lib/tasks/clear-task-relations"
+import { forgetConversationsOfContacts } from "@/lib/inbox/ai-memory-view"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { z } from "zod"
@@ -37,6 +38,7 @@ export const POST = withRls(async (req, { orgId }) => {
     })
     // Null out tasks linked to the deleted contacts (no FK → not auto-nulled).
     await clearTaskRelationsMany(orgId, "contact", ids)
+    await forgetConversationsOfContacts(orgId, ids)
 
     return NextResponse.json({
       success: true,

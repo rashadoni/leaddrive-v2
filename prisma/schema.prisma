@@ -3382,7 +3382,7 @@ model AiAgentConfig {
   id                       String   @id @default(cuid())
   organizationId           String
   configName               String
-  model                    String   @default("claude-haiku-4-5-20251001")
+  model                    String   @default("claude-haiku-5-5")
   maxTokens                Int      @default(1024)
   temperature              Float    @default(0.7) // matches the engine fallback + persona editor default; a direct API create without temperature no longer gets the hotter 1.0
   systemPrompt             String?
@@ -5321,6 +5321,13 @@ model SocialConversation {
   unansweredAlertMessageId   String?
   unansweredAlertLevel       Int?
   unansweredAlertAt          DateTime?
+  /// What the inbox AI keeps of the part of this conversation older than the messages it reads
+  /// (lib/inbox/ai-memory-summary): the summary «что было раньше», through which message it goes,
+  /// when «Yaddaşı sil» was pressed, and the attempts of the task that writes it.
+  aiMemory                   Json?
+  /// The conversation's lastMessageAt as the memory task last saw it: a conversation it has already
+  /// looked at as it stands now is not read again.
+  aiMemoryCheckedAt          DateTime?
   /// Which advertisement brought this conversation — Meta's `referral` on the
   /// first Click-to-WhatsApp message, kept first-touch so a later tap cannot
   /// rewrite last month's report. The rest of the payload (body, creative,

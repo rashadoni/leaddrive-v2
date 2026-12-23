@@ -28411,6 +28411,7 @@
         "left": "{count, plural, one {# day left} other {# days left}}",
         "last": "Last day"
       },
+      "editHint": "Change the products, prizes, dates and stores",
       "moreActions": "More",
       "finishText": "No new receipts will be accepted. This cannot be undone.",
       "tabSays": {
@@ -28418,7 +28419,7 @@
         "receipts": "{count, plural, one {# receipt waits for you} other {# receipts wait for you}}",
         "receiptsNone": "All checked",
         "prizes": "{won} won, {handed} handed over",
-        "setup": "until {to}"
+        "setup": "Products, prizes, dates"
       },
       "accepted": "Accepted",
       "look": {
@@ -34003,6 +34004,7 @@
     },
     "kinds": {
       "call_quality_weekly_report": "The weekly report on calls is ready",
+      "call_quality_complaint": "A customer said on a call that they will complain",
       "call_quality_dispute": "An employee disagrees with an answer in a call check",
       "phone_order_from_agent": "New order from an agent",
       "request_answer": "Your question is answered",
@@ -41484,7 +41486,31 @@
     "meetingSaved": "Meeting booked",
     "customerSince": "since {date}",
     "channelsLabel": "Channels this customer writes on",
-    "openCrmContact": "Open in CRM →"
+    "openCrmContact": "Open in CRM →",
+    "memoryTitle": "What the AI remembers",
+    "memoryEarlier": "What happened earlier",
+    "memoryWritten": "Written on {date}",
+    "memoryReadsAll": "The AI reads every message of this conversation ({count}).",
+    "memoryReadsLast": "The AI reads the last {count, plural, one {# message} other {# messages}} of this conversation.",
+    "memorySummaryLater": "A summary of the earlier messages is written once the conversation goes quiet.",
+    "memoryReadsNothing": "The AI reads nothing of this conversation yet.",
+    "memoryCrm": "It also sees from the CRM",
+    "memoryKind": {
+      "lead": "the lead's status",
+      "deal": "the open deal",
+      "quote": "the quote that was sent",
+      "meeting": "the booked meeting",
+      "task": "a planned task"
+    },
+    "memoryOtherChannel": "the {channel} conversation",
+    "memoryForgotten": "Memory erased on {date}. The AI reads nothing written before that.",
+    "memoryForgottenBy": "Erased by {name}.",
+    "memoryForget": "Erase memory",
+    "memoryForgetTitle": "Erase the AI's memory?",
+    "memoryForgetText": "The AI will no longer read anything written with this customer up to now — neither the messages nor the summary. The conversation itself and the CRM data stay. This cannot be undone.",
+    "memoryForgetting": "Erasing…",
+    "memoryForgetDone": "The AI's memory was erased",
+    "memoryForgetFailed": "The memory could not be erased. Try again a little later."
   },
   "procurement": {
     "suppliers": {

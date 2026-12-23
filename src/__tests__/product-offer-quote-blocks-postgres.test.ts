@@ -409,11 +409,18 @@ function migrationChecks(migration = MIGRATION, expected = 3): string[] {
     as(ORG, SELLER)
     // the quote as the earlier cases left it: 21 cameras at 15 a month with 10 % off, setup 150 once, VAT 18 %, 14 days free
     expect((await changeQuote(quoteId, { termMonths: 12 })).status).toBe(200)
-    for (const status of ["sent", "viewed", "accepted"]) {
-      const step = await changeQuote(quoteId, { status })
-      expect(step.status, `${status}: ${JSON.stringify(step.body)}`).toBe(200)
-    }
+    // The route stamps the contract with the day and the year of its own clock. Held while the route runs, that moment
+    // is one the test knows; read a moment after instead, it was the next day whenever midnight UTC fell in between.
     const accepted = new Date()
+    vi.useFakeTimers({ toFake: ["Date"], now: accepted })
+    try {
+      for (const status of ["sent", "viewed", "accepted"]) {
+        const step = await changeQuote(quoteId, { status })
+        expect(step.status, `${status}: ${JSON.stringify(step.body)}`).toBe(200)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
     const contract = await bypass(() => prisma.contract.findFirst({ where: { organizationId: ORG, spawnedFromQuoteId: quoteId } }))
     expect(contract).not.toBeNull()
     // numbered as the contract wizard numbers, named after what was sold and to whom (owner 2026-12-05)
