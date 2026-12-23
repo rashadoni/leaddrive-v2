@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
+import { organizationHasModule } from "@/lib/org-module-check"
 import { calculateItemTotal, calculateInvoiceTotals, calculateBalance } from "@/lib/invoice-calculations"
 import { decimalToNumber, normalizeInvoiceRow, normalizeInvoiceItemRow, normalizeInvoicePaymentRow } from "@/lib/prisma-decimal"
 import {
@@ -109,8 +110,9 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
     })
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-    // Prevent modifying paid invoices (only status change allowed)
-    if (existing.status === "paid" && parsed.data.status !== "paid") {
+    // Prevent modifying paid invoices (only status change allowed) — except where the goods of invoices are shipped
+    // from «Склад»: there an invoice paid and shipped is edited whole, as in 1C (ERP card 016, rule CH-07).
+    if (existing.status === "paid" && parsed.data.status !== "paid" && !(await organizationHasModule(orgId, "warehouse"))) {
       return NextResponse.json({ error: "Cannot modify a paid invoice" }, { status: 400 })
     }
 
@@ -245,6 +247,10 @@ export const DELETE = withRls(async (_req, { orgId }, { params }: { params: Prom
     })
     return NextResponse.json({ success: true })
   } catch (e) {
+    // A posted «Реализация» names this invoice: the database keeps it (ERP card 016).
+    if (String((e as { message?: string })?.message ?? "").includes("ERP_INVOICE_IN_POSTED_SALE")) {
+      return NextResponse.json({ error: "The invoice has a posted sale", code: "INVOICE_IN_POSTED_SALE" }, { status: 409 })
+    }
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

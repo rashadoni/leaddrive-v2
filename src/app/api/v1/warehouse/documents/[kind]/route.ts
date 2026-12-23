@@ -3,6 +3,7 @@ import { documentSchema, isWarehouseKind } from "@/lib/erp/documents"
 import { listDocuments, writeDocument } from "@/lib/erp/documents-store"
 import { listLegalEntities } from "@/lib/erp/legal-entity-store"
 import { legalEntityFilter } from "@/lib/erp/legal-entity"
+import { invoicesOpen } from "@/lib/erp/sale-invoice-store"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { rights } from "@/lib/erp/warehouse-rights"
 
@@ -20,10 +21,12 @@ export const GET = withRlsAuth<Ctx>("warehouse", "read", (req, { orgId, role }, 
 }))
 
 /** «Записать» a new document: it gets its number now. */
-export const POST = withRlsAuth<Ctx>("warehouse", "write", (req, { orgId, userId }, { params }) => answer(async () => {
+export const POST = withRlsAuth<Ctx>("warehouse", "write", (req, auth, { params }) => answer(async () => {
+  const { orgId, userId } = auth
   const { kind } = await params
   if (!isWarehouseKind(kind)) return refuse("DOCUMENT_KIND_UNKNOWN", 404)
   const parsed = documentSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return refuse("INVALID", 400)
+  if (kind === "sale" && parsed.data.invoiceId && !(await invoicesOpen(auth))) return refuse("INVOICES_CLOSED", 403)
   return ok({ document: await writeDocument(orgId, userId, kind, parsed.data) }, 201)
 }))

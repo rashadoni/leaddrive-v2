@@ -26832,9 +26832,13 @@ model ErpDocument {
   operation      String?
   counterpartyId String?
   warehouseId    String?
-  /// «Накладная №» and «от» of the supplier's e-qaimə: «MT» and twelve digits.
+  /// «Накладная №» and «от» of the e-qaimə — the supplier's on a receipt, ours on a sale: «MT» and twelve digits.
   incomingNumber String   @default("")
   incomingDate   DateTime? @db.Date
+  /// «Счет на оплату» of a «Реализация» (card 016): the CRM invoice it ships.
+  invoiceId      String?
+  /// The document this one was made from («Создать на основании»).
+  basedOnId      String?
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -26843,6 +26847,8 @@ model ErpDocument {
   @@id([organizationId, id])
   @@unique([organizationId, legalEntityId, kind, numberYear, number], map: "erp_documents_number_key")
   @@index([organizationId, kind, date(sort: Desc)], map: "erp_documents_list_idx")
+  @@index([invoiceId], map: "erp_documents_invoice_idx")
+  @@index([organizationId, basedOnId], map: "erp_documents_based_on_idx")
   @@map("erp_documents")
 }
 
@@ -26924,6 +26930,8 @@ model WhStockMove {
   warehouseId    String
   date           DateTime               @db.Timestamp(0)
   quantity       Decimal                @db.Decimal(15, 3)
+  /// "in" — «Приход», "out" — «Расход» (card 016); the quantity is above zero, below it only in a storno.
+  direction      String                 @default("in")
   txid           Unsupported("xid8")    @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, postingId, lineNo])

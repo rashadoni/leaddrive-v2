@@ -60,6 +60,29 @@ describe("HR reports on the report engine", () => {
     expect(nigar.expected).not.toBe("—")
   })
 
+  // Owner, 2026-12-23 («Да, считать»): a trip read as eight hours not worked.
+  it("counts a business trip day as worked by the schedule, and shows those hours beside the difference", () => {
+    const trip = (agentId: string, startDate: string, endDate: string, details: Partial<AttendanceApprovedPeriod["details"]> = {}): AttendanceApprovedPeriod => ({ ...leave, id: `trip-${agentId}-${startDate}`, agentId, startDate, endDate,
+      details: { ...leave.details, kind: "BUSINESS_TRIP", dayKind: kinds.find(kind => kind.key === "BUSINESS_TRIP")!, ...details } })
+    const build = (approvedRequests: AttendanceApprovedPeriod[], workdays: ReturnType<typeof day>[], to = "2026-10-07") => buildMtmAttendanceReport({ from: "2026-10-05", to, now: "2026-10-12T08:00:00Z", rules: [], calendar: [], dayKinds: kinds,
+      approvedRequests, employees: [{ id: "a", name: "Айсель", teamId: null, teamName: null }, { id: "b", name: "Бахар", teamId: null, teamName: null }], workdays })
+    const read = (built: ReturnType<typeof build>, to = "2026-10-07") => buildAttendanceTable(built, config("BALANCE", [...ATTENDANCE_REPORTS.balance.columns], { to }), "ru", t)
+    const full = ["2026-10-05", "2026-10-06", "2026-10-07"].map(date => day("b", date, "09:00", "18:00"))
+    // Away on Tuesday and Wednesday, at work on Monday: nothing is owed; the timesheet still says eight hours.
+    const away = read(build([trip("a", "2026-10-06", "2026-10-07")], [day("a", "2026-10-05", "09:00", "18:00"), ...full]))
+    expect(away.columns.map(column => column.key)).toEqual(["employee", "team", "expected", "worked", "trips", "balance"])
+    expect(rowOf(away, "Айсель")).toMatchObject({ expected: "24:00", worked: "8:00", trips: "16:00", balance: "0:00" })
+    expect(rowOf(away, "Бахар")).toMatchObject({ worked: "24:00", trips: "—", balance: "0:00" })
+    // HR wrote the trip in; hours marked on it are not counted twice, and hours over the norm stay over it.
+    const record = { kind: "HR_RECORD" } as const
+    expect(rowOf(read(build([trip("a", "2026-10-05", "2026-10-07", record)], [day("a", "2026-10-05", "09:00", "12:00"), day("a", "2026-10-06", "09:00", "20:00"), ...full])), "Айсель")).toMatchObject({ balance: "+2:00" })
+    // A weekend inside the trip owes nothing and gives nothing; a day missed outside it is still short.
+    const weekend = read(build([trip("a", "2026-10-09", "2026-10-11")], [...["2026-10-05", "2026-10-06", "2026-10-07"].map(date => day("a", date, "09:00", "18:00")), ...full], "2026-10-11"), "2026-10-11")
+    expect(rowOf(weekend, "Айсель")).toMatchObject({ trips: "8:00", balance: "−8:00" })
+    // No trip in the period: the report looks as it always did.
+    expect(read(build([], full)).columns.map(column => column.key)).toEqual(["employee", "team", "expected", "worked", "balance"])
+  })
+
   it("puts one column per absence kind found in the period", () => {
     const table = buildAttendanceTable(report, config("ABSENCE_KINDS", [...ATTENDANCE_REPORTS.absenceKinds.columns]), "ru", t)
     const leaveColumn = table.columns.find(column => column.key === "kind:ANNUAL_LEAVE")!

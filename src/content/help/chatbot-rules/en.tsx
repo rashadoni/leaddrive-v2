@@ -28,6 +28,17 @@ export default function ChatbotRulesHelpEn() {
           <HelpCallout kind="tip">Start with the ready rules at the bottom of the page — each is added with one click and works at once.</HelpCallout>
         </HelpStep>
       </HelpSection>
+
+      <HelpSection title="The «Silent customers» tab">
+        <p className="text-sm">We answered and the customer went quiet — a few hours later the company&apos;s own words go to them again. There is one rule per company and it arrives switched off; an administrator sets it up.</p>
+        <dl className="mt-3 rounded-md border p-3">
+          <HelpDef term="Which channels">A reminder goes only in the chosen channels, and only to conversations that went quiet after the channel was ticked. Nothing goes to old ones.</HelpDef>
+          <HelpDef term="Steps">Four at most: after how many hours or days, and which text. The Azerbaijani text is required; if a Russian or English one is written too, a customer writing in that language gets it.</HelpDef>
+          <HelpDef term="When it stops">As soon as the customer writes; when they write «not interested» or STOP; when «AI mode» is off in the conversation. If an employee holds the conversation, they get a task instead of the customer getting a message.</HelpDef>
+          <HelpDef term="What the customer sees">The example on the right moves with the rule in the form: pick the channel and what the customer does. In the thread such a message is signed «Reminder».</HelpDef>
+        </dl>
+        <HelpCallout kind="warning">WhatsApp, Instagram and Messenger refuse ordinary text once 23 hours have passed since the customer&apos;s last message. A step that late does not go there — the form says so under the step.</HelpCallout>
+      </HelpSection>
     </div>
   )
 }

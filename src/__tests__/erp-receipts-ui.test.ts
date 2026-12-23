@@ -217,12 +217,12 @@ describe("the form of «Daxil olma»", () => {
       return null
     }
     await show(page("r1"))
-    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Əsasında yaratmaq", "Silinmə üçün işarələ"])
+    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Əsasında yaratmaq", "Əlaqəli sənədlər", "Silinmə üçün işarələ"])
     await press(at('[data-testid="command-post"]'))
     const sent = calls.find((one) => one.method === "PATCH")!
     expect(sent.body).toMatchObject({ post: true, counterpartyId: "supplier", warehouseId: "second" })
     expect(String((sent.body as { key: string }).key).length).toBeGreaterThanOrEqual(8)
-    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Keçirilməni ləğv et", "Əsasında yaratmaq", "Silinmə üçün işarələ"])
+    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Keçirilməni ləğv et", "Əsasında yaratmaq", "Əlaqəli sənədlər", "Silinmə üçün işarələ"])
     expect(text('[data-testid="document-posted"]')).toContain("Sənəd keçirilib")
     await press(at('[data-testid="command-unpost"]'))
     expect(calls.some((one) => one.method === "POST" && one.url === "/api/v1/warehouse/documents/receipt/r1/unpost")).toBe(true)
@@ -244,7 +244,7 @@ describe("the form of «Daxil olma»", () => {
     expect(calls.find((one) => one.method === "PATCH")?.body).toMatchObject({ counterpartyId: null })
   })
 
-  it("u2-B-405#015: «Əsasında yaratmaq» offers «Malların yerdəyişməsi» and «Satış (akt, qaimə)» and opens the new document", async () => {
+  it("u2-B-405#015: «Əsasında yaratmaq» offers «Malların yerdəyişməsi» and «Realizasiya (akt, qaimə)» and opens the new document", async () => {
     respond = (call) => {
       if (call.url === "/api/v1/warehouse/documents/receipt/r1") return ok({ document: { ...CARD, state: "posted", commands: commandsOf("posted") }, legalEntities: ENTITIES, mayWrite: true })
       if (call.url === "/api/v1/warehouse/documents/receipt/r1/based-on") return ok({ document: { ...CARD, id: "t1", kind: "transfer", state: "draft" } }, 201)
@@ -252,7 +252,7 @@ describe("the form of «Daxil olma»", () => {
     }
     await show(page("r1"))
     await press(at('[data-testid="command-basedOn"]'))
-    expect([...container.querySelectorAll('[data-testid="based-on-menu"] button')].map((one) => one.textContent)).toEqual(["Malların yerdəyişməsi", "Satış (akt, qaimə)"])
+    expect([...container.querySelectorAll('[data-testid="based-on-menu"] button')].map((one) => one.textContent)).toEqual(["Malların yerdəyişməsi", "Realizasiya (akt, qaimə)"])
     await press(at('[data-testid="based-on-transfer"]'))
     expect(calls.find((one) => one.url.endsWith("/based-on"))?.body).toEqual({ kind: "transfer" })
     expect(nav.pushed).toEqual(["/warehouse/transfers/t1"])
@@ -263,7 +263,7 @@ describe("the form of «Daxil olma»", () => {
       ? ok({ document: { ...CARD, id: "t1", kind: "transfer", counterpartyId: null, counterpartyName: "", operation: null, commands: commandsOf("draft", "transfer"), basedOn: [] }, legalEntities: ENTITIES, mayWrite: true })
       : null)
     await show(page("t1", "transfer"))
-    expect(buttons()).toEqual(["Yaz", "Silinmə üçün işarələ"])
+    expect(buttons()).toEqual(["Yaz", "Əlaqəli sənədlər", "Silinmə üçün işarələ"])
     expect(labels()).toEqual(["Nömrə", "Tarix", "Təşkilat", "Anbar"])
   })
 })

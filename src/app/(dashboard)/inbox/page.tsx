@@ -4078,6 +4078,7 @@ export default function InboxV2Page() {
                               sentOnBehalfOfCompany?: boolean
                               source?: string
                               sentFromBusinessApp?: boolean
+                              followUp?: boolean
                             }
                           }).metadata
                           if (!out) return null
@@ -4086,7 +4087,11 @@ export default function InboxV2Page() {
                           const who = messageAuthor(meta, m.channelType)
                           const isAi = who.kind === "ai"
                           const fromApp = who.kind === "app"
-                          const author = who.kind === "ai"
+                          // A reminder to a silent customer (lib/inbox/follow-ups): nobody typed it, and it is not the AI's.
+                          const reminder = meta?.followUp === true && !isAi
+                          const author = reminder
+                            ? t("messageAuthorReminder")
+                            : who.kind === "ai"
                             ? t("messageAuthorAi")
                             : who.kind === "app"
                               ? t("messageAuthorApp", { app: who.app })
@@ -4095,7 +4100,7 @@ export default function InboxV2Page() {
                                 : who.kind === "operator" ? t("messageAuthorOperator") : t("messageAuthorUnknown")
                           const badge = (
                             <>
-                              {isAi ? <Sparkles className="h-2.5 w-2.5" /> : fromApp ? <Smartphone className="h-2.5 w-2.5" /> : <User className="h-2.5 w-2.5" />}
+                              {isAi ? <Sparkles className="h-2.5 w-2.5" /> : reminder ? <Clock className="h-2.5 w-2.5" /> : fromApp ? <Smartphone className="h-2.5 w-2.5" /> : <User className="h-2.5 w-2.5" />}
                               {author}
                             </>
                           )
@@ -4103,7 +4108,7 @@ export default function InboxV2Page() {
                             "inline-flex items-center gap-0.5 rounded-full px-1.5 py-px font-medium",
                             isAi
                               ? "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300"
-                              : fromApp
+                              : fromApp || reminder
                                 ? "bg-muted text-muted-foreground"
                                 : "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300",
                           )
@@ -4117,7 +4122,7 @@ export default function InboxV2Page() {
                               {badge}
                             </button>
                           ) : (
-                            <span title={isAi ? t("aiGeneratedHint") : who.kind === "app" ? t("messageAuthorAppHint", { app: who.app }) : author} className={cls} data-testid="inbox-message-author">{badge}</span>
+                            <span title={isAi ? t("aiGeneratedHint") : reminder ? t("messageAuthorReminderHint") : who.kind === "app" ? t("messageAuthorAppHint", { app: who.app }) : author} className={cls} data-testid="inbox-message-author" data-reminder={reminder ? "true" : undefined}>{badge}</span>
                           )
                           const route = meta?.sentVia === "leaddrive_inbox"
                             ? t("messageSentViaInbox", { channel: channelLabel(m.channelType || "email") })

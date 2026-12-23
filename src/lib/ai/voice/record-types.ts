@@ -112,7 +112,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "warehouse/nomenclature/[id]": "pending",
   "warehouse/warehouses/[id]": "pending",
   "warehouse/counterparties/[id]": "pending",
-  // The stock documents (ERP card 015): «Поступление», and «Реализация» and «Перемещение» made «на основании».
+  // The stock documents (ERP cards 015, 016): «Поступление», «Реализация», and «Перемещение» made «на основании».
   "warehouse/receipts/[id]": "pending",
   "warehouse/sales/[id]": "pending",
   "warehouse/transfers/[id]": "pending",

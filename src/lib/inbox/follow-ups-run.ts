@@ -57,6 +57,7 @@ import {
   type RunStatus,
   type SentStep,
 } from "@/lib/inbox/follow-ups"
+import { LIVE_INBOUND, utc } from "@/lib/inbox/follow-ups-sql"
 
 /** Silent conversations looked at for one organization in one pass, the longest-silent first. */
 const SILENT_PER_ORG = 400
@@ -128,14 +129,6 @@ type SilenceQuery = {
   /** Before the send our own claim is already there: the runs of this silence are not asked. */
   ignoreRuns?: boolean
 }
-
-/** The columns are `timestamp` kept in UTC; a parameter has to say so. */
-const utc = (at: Date) => Prisma.sql`(${at.toISOString()}::timestamptz AT TIME ZONE 'UTC')`
-
-/** A message of the customer's own: not imported history, not a stale re-read of an old one. */
-const LIVE_INBOUND = Prisma.sql`m.direction = 'inbound' AND m."historyImportedAt" IS NULL
-  AND NOT (m.metadata @> '{"historyImport": true}'::jsonb)
-  AND NOT (m.metadata @> '{"chatwootPollingAutomationSuppressed": "source-too-old"}'::jsonb)`
 
 /**
  * The silent conversations of one organization — the one definition of a silence the whole pass uses:

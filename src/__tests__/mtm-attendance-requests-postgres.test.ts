@@ -253,6 +253,24 @@ pgDescribe("MTM requests on real PostgreSQL", () => {
     })
     expect(pushes.filter(push => push.data?.requestId === row.id)).toHaveLength(1)
   })
+  // Owner, 2026-12-23 («Да, считать»): eight hours a day were owed for every day of an approved trip.
+  it("an approved business trip owes no hours in «who worked less, who worked more», and the timesheet gains none", async () => {
+    const reviewer = { organizationId: self.organizationId, userId: "request-pg-admin", principalType: "session" as const }
+    const { buildAttendanceTable } = await import("@/lib/mtm/attendance-table"), { attendanceTableText } = await import("@/lib/mtm/attendance-month-snapshot")
+    const { DEFAULT_ATTENDANCE_BALANCE_COLUMNS } = await import("@/lib/mtm/attendance-view-contract")
+    const filters = { from: "2026-08-17", to: "2026-08-19", form: "ALL" as const, employeeId: self.agentId } // Monday to Wednesday
+    const read = () => tenant(self.organizationId, () => report.readMtmAttendanceReport({ organizationId: self.organizationId, actor: { role: "ADMIN", agentId: null, scopedAgentIds: null }, query: filters }))
+    const balance = async () => { const table = buildAttendanceTable(await read(), { version: 1, mode: "BALANCE", columns: [...DEFAULT_ATTENDANCE_BALANCE_COLUMNS], filters, showTotals: true }, "ru", attendanceTableText("ru"))
+      return Object.fromEntries(table.columns.map((column, at) => [column.key, table.rows[0].cells[at]])) }
+    const response = await submit({ clientRequestId: randomUUID(), kind: "BUSINESS_TRIP", unit: "DAYS", startDate: "2026-08-17", endDate: "2026-08-18", reason: "Fictional trip" })
+    expect(response.status).toBe(201)
+    const row = (await response.json()).data.request
+    // Asked for is not approved: nothing is credited yet.
+    expect(await balance()).toMatchObject({ expected: "24:00", balance: "−24:00" })
+    await tenant(self.organizationId, () => decision.decideAttendanceRequest(reviewer, row.id, { decision: "APPROVED", version: row.version, note: "" }))
+    expect(await balance()).toMatchObject({ expected: "24:00", worked: "0:00", trips: "16:00", balance: "−8:00" })
+    expect((await read()).totals.workedSeconds).toBe(0)
+  })
   it("rejection releases a reserved monthly slot and the employee reads the same answer", async () => {
     const requests = []
     for (const date of ["2027-07-01", "2027-07-02", "2027-07-03"]) {
