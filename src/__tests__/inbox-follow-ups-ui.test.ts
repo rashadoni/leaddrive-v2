@@ -265,7 +265,7 @@ describe("what the reminders did", () => {
     expect(figure("answered")).toBe("Sonra yazdı1142 müştəridən")
     expect(figure("tasks")).toBe("Əməkdaşa tapşırıq5mesaj əvəzinə")
     // Only the reasons that happened are named.
-    expect(figure("not-sent")).toBe("Getmədi723 saat keçib — 6 · göndərilmədi — 1")
+    expect(figure("not-sent")).toBe("Getmədi723 saat keçib — 6göndərilmədi — 1")
     expect(notes()).toEqual([
       "3 müştərinin 48 saatı hələ bitməyib — yaza bilərlər.",
       "Qayda 9 dəfə özü dayandı: müştəri imtina edib, başqa kanalda yazıb və ya sövdələşmə bağlanıb.",

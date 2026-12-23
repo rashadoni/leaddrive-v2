@@ -283,10 +283,11 @@ export function FollowUpRuleScreen() {
               testId="not-sent" label={t("resultsNotSentLabel")}
               value={results.notSent.outsideWindow + results.notSent.late + results.notSent.failed}
               sub={[
-                results.notSent.outsideWindow > 0 ? t("resultsNotSentWindow", { n: results.notSent.outsideWindow }) : null,
-                results.notSent.late > 0 ? t("resultsNotSentLate", { n: results.notSent.late }) : null,
-                results.notSent.failed > 0 ? t("resultsNotSentFailed", { n: results.notSent.failed }) : null,
-              ].filter(Boolean).join(" · ") || t("resultsNotSentNone")}
+                ...(results.notSent.outsideWindow > 0 ? [t("resultsNotSentWindow", { n: results.notSent.outsideWindow })] : []),
+                ...(results.notSent.late > 0 ? [t("resultsNotSentLate", { n: results.notSent.late })] : []),
+                ...(results.notSent.failed > 0 ? [t("resultsNotSentFailed", { n: results.notSent.failed })] : []),
+              ]}
+              none={t("resultsNotSentNone")}
             />
           </dl>
           {(results.waiting > 0 || results.stopped > 0 || results.notSent.outsideWindow > 0) && (
@@ -580,12 +581,14 @@ export function FollowUpRuleScreen() {
 }
 
 /** One number of the result, with what it counts above it and what it is out of below. */
-function Figure({ label, value, sub, strong, testId }: { label: string; value: number; sub: string; strong?: boolean; testId: string }) {
+/** One number of the result. Several lines under it are several reasons, each on its own line. */
+function Figure({ label, value, sub, none, strong, testId }: { label: string; value: number; sub: string | string[]; none?: string; strong?: boolean; testId: string }) {
+  const lines = typeof sub === "string" ? [sub] : sub.length > 0 ? sub : none ? [none] : []
   return (
     <div className="min-w-0 rounded-lg bg-muted/50 px-3 py-2.5" data-testid={`follow-up-result-${testId}`}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className={cn("mt-0.5 text-xl font-semibold tabular-nums", strong && value > 0 && "text-primary")}>{value}</dd>
-      <dd className="text-[11px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{sub}</dd>
+      {lines.map((line) => <dd key={line} className="text-[11px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{line}</dd>)}
     </div>
   )
 }
