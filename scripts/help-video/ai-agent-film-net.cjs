@@ -12,6 +12,8 @@ const ANSWERS = [
   [/2 otaqlı/, "Salam! 2 otaqlı mənzil 145 000 AZN-dən başlayır. İlkin ödəniş 20%-dir."],
   [/parkinq/i, "Parkinq yeri 15 000 AZN-dir."],
   [/3 otaqlı/, "Salam! Bu mənzilin dəqiq qiymətini menecer təsdiqləməlidir. [CREATE_TICKET]"],
+  // «AI müştərini xatırlayır» (inbox-sections-film-seed.ts): the price is the one the employee wrote a week before.
+  [/7-ci mərtəbə/, "Salam, Elçin! 7-ci mərtəbədəki mənzil 172 000 AZN-dir. Baxışa hansı gün gəlmək istərdiniz?"],
   // No marker: on a number that keeps prices for the office the application calls a person by itself.
   [/penthaus/i, "Salam! Bütün variantları ofisimizdə göstərərik: Nizami küçəsi 100, hər gün 10:00–19:00. Sizi nə vaxt gözləyək?"],
 ]

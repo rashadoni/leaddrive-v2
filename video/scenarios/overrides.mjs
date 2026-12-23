@@ -45,6 +45,7 @@
 // «Kadr uçotu» films (2026-12-21) live in their own file; see its header for what is needed before a take.
 import personnel from "./personnel.mjs";
 import personnelSections from "./personnel-sections.mjs";
+import inboxSections from "./inbox-sections.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1093,6 +1094,7 @@ const AG_PRICES = "Nümunə Ev — Bakıda yeni tikilidə mənzillər.\nOfis: Ni
 export default {
   ...personnel,
   ...personnelSections,
+  ...inboxSections,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },
