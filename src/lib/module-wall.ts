@@ -134,10 +134,11 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
     { id: "results", work: ["workforceTimesheet", "workforceReports", "workforceSiteTransitions", "workforceEvidence"] },
   ],
-  // «Склад»: the documents a day is made of, then the directories they pick from (ERP cards 016–018).
+  // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
   warehouse: [
     { id: "documents", work: ["warehousePanel", "warehouseReceipts", "warehouseSales", "warehouseRequisitions", "warehouseTransfers"] },
     { id: "stocktaking", work: ["warehouseStocktakings", "warehouseSurpluses", "warehouseWriteoffs", "warehouseOpeningStock"] },
+    { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseNegativeReport"] },
     { id: "directories", work: ["warehouseNomenclature", "warehouseWarehouses", "warehouseCounterparties"] },
   ],
 }

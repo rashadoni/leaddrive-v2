@@ -5,7 +5,7 @@
  * with «НДС сверху» / «НДС в сумме», the lines with «% НДС», «НДС», «Всего», the comment — and the list (card 014).
  * A document names the fields of its own head (`fields`): «Накладная №» and «от», «Контрагент», «Договор», «Склад»
  * (card 015), «Счет на оплату», «Банковский счет», «Расчеты» (016), «Инвентаризация», «Тип цен», «Основание» (017),
- * «Получатель», «Ответственный» (018); its kind says what a line holds: a price with VAT, a price alone, nothing, a
+ * «Получатель», «Ответственный» (018), «Подписан», «Оригинал получен» (019); its kind says what a line holds: a price with VAT, a price alone, nothing, a
  * warehouse and «Стоимость», or «Кол-во учет» beside «Кол-во факт». Commands come as the cards bring them: «Записать»,
  * «Провести», «Провести и закрыть», «Отменить проведение», «Создать на основании», «Пометить на удаление / Снять
  * пометку», «Связанные документы». No field «Статус»: a marked document is struck through, as in the program.
@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { Check, CheckCheck, ChevronDown, CircleDashed, ListPlus, Network, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
+import { Check, CheckCheck, ChevronDown, CircleDashed, FileCheck, ListPlus, Network, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { SettingsPage } from "@/components/erp/settings-page"
@@ -55,11 +55,11 @@ interface Form {
   legalEntityId: string; date: string; priceMode: PriceMode; comment: string; lines: FormLine[]
   operation: Operation | null; counterpartyId: string; counterpartyName: string; warehouseId: string
   incomingNumber: string; incomingDate: string; invoiceId: string; basis: string; costAccountsInLines: boolean
-  toWarehouseId: string; responsible: string; stocktakingId: string
+  toWarehouseId: string; responsible: string; stocktakingId: string; signed: boolean; originalReceived: boolean
 }
 /** The fields of a document's own head, in the order the program shows them. */
 export type HeadField = "operation" | "incoming" | "counterparty" | "contract" | "invoice" | "warehouse" | "bank" | "settlement"
-  | "inventory" | "priceKind" | "costAccounts" | "basis" | "toWarehouse" | "responsible"
+  | "inventory" | "priceKind" | "costAccounts" | "basis" | "toWarehouse" | "responsible" | "signed" | "original"
 /** The accounts of a line (rules B-403, B-413): columns that stay empty until the accounts come (cards 023–026). */
 export type AccountColumn = "account" | "vatAccount" | "incomeAccount" | "costAccount" | "senderAccount" | "recipientAccount"
   // The value of a stocktaking's line comes with them (rules B-432, B-435).
@@ -89,6 +89,7 @@ const toForm = (card: DocumentCard): Form => ({
   warehouseId: card.warehouseId ?? "", incomingNumber: card.incomingNumber ?? "", incomingDate: card.incomingDate ?? "",
   invoiceId: card.invoiceId ?? "", basis: card.basis ?? "", costAccountsInLines: card.costAccountsInLines === true,
   toWarehouseId: card.toWarehouseId ?? "", responsible: card.responsible ?? "", stocktakingId: card.stocktaking?.id ?? "",
+  signed: card.signed === true, originalReceived: card.originalReceived === true,
   lines: card.lines.map((line) => ({
     key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
     quantity: shown(line.quantity, SCALE.quantity), price: optionalFigure(card.kind, "price", line.price), vatRate: line.vatRate,
@@ -335,7 +336,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
           legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
           operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? "", counterpartyName: answer.document.counterpartyName ?? "",
           warehouseId: answer.document.warehouseId ?? "", incomingNumber: "", incomingDate: "", invoiceId: answer.document.invoice?.id ?? "",
-          basis: "", costAccountsInLines: false, toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "",
+          basis: "", costAccountsInLines: false, toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false,
         })
         setInvoice(answer.document.invoice ?? null)
         setLeft(answer.document.left ?? [])
@@ -424,6 +425,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
         ...(has("toWarehouse") ? { toWarehouseId: form.toWarehouseId || null } : {}),
         ...(has("responsible") ? { responsible: form.responsible } : {}),
         ...(has("inventory") ? { stocktakingId: form.stocktakingId || null } : {}),
+        ...(has("signed") ? { signed: form.signed } : {}),
+        ...(has("original") ? { originalReceived: form.originalReceived } : {}),
         ...(posting ? { post: true, key: pressKey() } : {}),
       }
       const answer = card
@@ -638,6 +641,10 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                     onBlur={() => { const kept = incomingNumberOf(form.incomingNumber); if (kept !== null) change({ incomingNumber: kept }) }}
                     placeholder="MT000000000000" className={cn("mt-1.5 tabular-nums", isProblem("incomingNumber") && PROBLEM_FIELD)} data-testid="document-incoming-number" autoComplete="off" />
                   {problemLine("incomingNumber")}
+                  {/* Who gave the number and when: on a posted document it is the only trace of the change (rule E-06). */}
+                  {card?.eqaimeEntry && (
+                    <p className="mt-1 text-xs text-muted-foreground" data-testid="document-eqaime-entry">{t("head.eqaimeEntry", { name: card.eqaimeEntry.authorName, at: documentDateText(card.eqaimeEntry.at).slice(0, 16) })}</p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="document-incoming-date">{t("head.incomingDate")}</Label>
@@ -926,6 +933,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
           {picking && <PickWindow kind={kind} form={form} onClose={() => setPicking(false)} onTake={takePicked} />}
 
           <div className="space-y-4 rounded-xl border bg-card p-4 md:p-5">
+            {(has("signed") || has("original")) && (
+              <label className="flex w-fit items-center gap-2 text-sm">
+                <input type="checkbox" checked={has("signed") ? form.signed : form.originalReceived} disabled={!editable} className="size-4" data-testid={has("signed") ? "document-signed" : "document-original"}
+                  onChange={(event) => change(has("signed") ? { signed: event.target.checked } : { originalReceived: event.target.checked })} />
+                {t(has("signed") ? "head.signed" : "head.originalReceived")}
+              </label>
+            )}
             {has("basis") && (
               <div>
                 <Label htmlFor="document-basis">{t("head.basis")}</Label>
@@ -977,7 +991,13 @@ export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMN
   const cell = (row: DocumentHead, column: ListColumn): ReactNode => {
     switch (column) {
       case "date": return <Link href={pathOf(row.id)} className="hover:underline">{documentDateText(row.date)}</Link>
-      case "number": return <Link href={pathOf(row.id)} className="font-medium hover:underline">{row.number}</Link>
+      case "number": return (
+        <span className="inline-flex items-center gap-1.5">
+          <Link href={pathOf(row.id)} className="font-medium hover:underline">{row.number}</Link>
+          {/* «Подписан» and «Оригинал получен» (rule E-08). */}
+          {(row.signed || row.originalReceived) && <FileCheck className="size-4 text-emerald-600" aria-label={t(row.signed ? "head.signed" : "head.originalReceived")} data-testid="list-mark" />}
+        </span>
+      )
       case "counterparty": return row.counterpartyName
       case "total": return shown(row.totals.total, SCALE.money)
       case "vat": return shown(row.totals.vat, SCALE.money)

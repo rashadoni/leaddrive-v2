@@ -72,7 +72,12 @@ export interface DocumentHead {
   toWarehouseName: string
   /** «Məsul şəxs» (rule B-431). */
   responsible: string
+  /** «Подписан» of a sale, «Оригинал получен» of a receipt (rule E-08). */
+  signed: boolean
+  originalReceived: boolean
 }
+/** Who last changed «Накладная №» or «от», and when by the organization's clock (rule E-06). */
+export interface EqaimeEntry { authorName: string; at: string }
 /** The stocktaking an «Оприходование» or a «Списание» was made from (rules B-444, B-454). */
 export interface StocktakingGlance { id: string; number: string; date: string }
 export interface DocumentCard extends DocumentHead {
@@ -85,6 +90,7 @@ export interface DocumentCard extends DocumentHead {
   stocktaking: StocktakingGlance | null
   /** «Банковский счет» of the organization, from its card; "" — it has none and the field is not shown (rule B-412). */
   bankAccount: string
+  eqaimeEntry: EqaimeEntry | null
   updatedAt: string
 }
 
@@ -229,7 +235,7 @@ interface HeadRow {
   comment: string; authorId: string; updatedAt: Date; operation: string | null; counterpartyId: string | null
   warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
   invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean
-  toWarehouseId: string | null; responsible: string
+  toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean
 }
 interface LineRow {
   documentId: string; lineNo: number; itemId: string; warehouseId: string | null
@@ -276,6 +282,7 @@ function headOf(row: HeadRow, lines: readonly { amount: string; vatEntry: string
     incomingNumber: row.incomingNumber, incomingDate: dayOf(row.incomingDate), invoiceId: row.invoiceId,
     basis: row.basis, costAccountsInLines: row.costAccountsInLines,
     toWarehouseId: row.toWarehouseId, toWarehouseName: row.toWarehouseId ? names.warehouse.get(row.toWarehouseId) ?? "" : "", responsible: row.responsible,
+    signed: row.signed, originalReceived: row.originalReceived,
   }
 }
 
@@ -313,11 +320,12 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
   const row: HeadRow | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind, id } })
   if (!row) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   const lineRows: LineRow[] = await prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" } })
-  const [items, names, invoice, banks, warehouses, stocktaking] = await Promise.all([
+  const [items, names, invoice, banks, warehouses, stocktaking, eqaimeEntry] = await Promise.all([
     itemsOf(orgId, lineRows.map((line) => line.itemId)), namesOf(orgId, [row]),
     row.invoiceId ? readInvoiceGlance(orgId, row.invoiceId) : null, bankAccounts(orgId, [row.legalEntityId]),
     warehouseNames(orgId, ids(lineRows.map((line) => line.warehouseId))),
     MADE_FROM_STOCKTAKING.includes(kind) && row.basedOnId ? readStocktaking(orgId, row.basedOnId) : null,
+    readEqaimeEntry(orgId, id),
   ])
   const lines = linesOf(lineRows, items, warehouses)
   return {
@@ -325,9 +333,21 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     lines: lines.map(({ vatEntry: _entry, ...line }) => line),
     commands: commandsOf(row.state as DocumentState, kind),
     basedOn: [...BASED_ON[kind]],
-    invoice, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "",
+    invoice, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry,
     updatedAt: row.updatedAt.toISOString(),
   }
+}
+
+async function readEqaimeEntry(orgId: string, documentId: string): Promise<EqaimeEntry | null> {
+  const entry: { authorId: string; createdAt: Date } | null = await prisma.erpEqaimeEntry.findFirst({
+    where: { organizationId: orgId, documentId }, orderBy: { createdAt: "desc" }, select: { authorId: true, createdAt: true },
+  })
+  if (!entry) return null
+  const [author, at] = await Promise.all([
+    prisma.user.findFirst({ where: { organizationId: orgId, id: entry.authorId }, select: { name: true } }) as Promise<{ name: string | null } | null>,
+    organizationNow(orgId, entry.createdAt),
+  ])
+  return { authorName: author?.name ?? "", at }
 }
 
 /** The kinds that a stocktaking makes, and that may name one (rule B-434). */
@@ -372,13 +392,13 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
 
 // «Записать», «Провести», «Отменить проведение»
 
-interface Locked { state: string; updatedAt: Date; legalEntityId: string; numberYear: number; number: string; postingNo: number }
+interface Locked { state: string; updatedAt: Date; legalEntityId: string; numberYear: number; number: string; postingNo: number; incomingNumber: string; incomingDate: Date | null }
 
 /** The document, locked for the rest of the transaction (step 1 of the order of posting). */
 async function lockDocument(tx: Tx, orgId: string, kind: DocumentKind, id: string): Promise<Locked> {
   await tx.$executeRawUnsafe("SET LOCAL lock_timeout = '5s'")
   const [locked] = (await tx.$queryRaw`
-    SELECT "state", "updatedAt", "legalEntityId", "numberYear", "number", "postingNo" FROM "erp_documents"
+    SELECT "state", "updatedAt", "legalEntityId", "numberYear", "number", "postingNo", "incomingNumber", "incomingDate" FROM "erp_documents"
     WHERE "organizationId" = ${orgId} AND "kind" = ${kind} AND "id" = ${id} FOR UPDATE`) as Locked[]
   if (!locked) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   return locked
@@ -493,6 +513,8 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
     basis: input.basis ?? "", costAccountsInLines: kind === "requisition" && input.costAccountsInLines === true,
     toWarehouseId: kind === "transfer" ? input.toWarehouseId ?? null : null, responsible: kind === "stocktaking" ? input.responsible ?? "" : "",
     incomingNumber, incomingDate: input.incomingDate ? new Date(`${input.incomingDate}T00:00:00.000Z`) : null,
+    ...(kind === "sale" && input.signed !== undefined ? { signed: input.signed } : {}),
+    ...(kind === "receipt" && input.originalReceived !== undefined ? { originalReceived: input.originalReceived } : {}),
   }
 
   let written: string
@@ -500,6 +522,7 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
     written = await inTransaction(async (tx: Tx) => {
       let documentId: string
       let state = "draft"
+      let given: Pick<Locked, "incomingNumber" | "incomingDate"> = { incomingNumber: "", incomingDate: null }
       if (!id) {
         const number = await nextNumber(tx, orgId, input.legalEntityId, kind, year)
         const row: { id: string } = await tx.erpDocument.create({
@@ -512,6 +535,7 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
         const locked = await lockDocument(tx, orgId, kind, id)
         if (input.updatedAt && locked.updatedAt.toISOString() !== input.updatedAt) throw new ErpRefusal("DOCUMENT_STALE", 409)
         state = locked.state
+        given = locked
         const renumber = locked.legalEntityId !== input.legalEntityId
           ? { legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year }
           : {}
@@ -519,6 +543,11 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
         await tx.erpDocumentLine.deleteMany({ where: { organizationId: orgId, documentId: id } })
         if (lines.length) await tx.erpDocumentLine.createMany({ data: lineData(orgId, id, lines) })
         documentId = id
+      }
+      // The number of the e-qaimə, its author and the time are kept by themselves: when nothing else changed, the books
+      // stay as they are — the lines in force are the same and no pair is written (rule E-06).
+      if (given.incomingNumber !== incomingNumber || dayOf(given.incomingDate) !== dayOf(fields.incomingDate)) {
+        await tx.erpEqaimeEntry.create({ data: { organizationId: orgId, documentId, number: incomingNumber, date: fields.incomingDate, authorId: userId } })
       }
       if (input.post || state === "posted") {
         const postingNo = await postLocked(tx, orgId, userId, kind, documentId, now)
