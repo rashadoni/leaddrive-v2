@@ -893,7 +893,10 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
     })
 
     it("refuses a template and a person the organization does not have, and lets a rule with a withdrawn one be switched off", async () => {
-      const body = (ticks: Record<string, unknown>, over: Record<string, unknown> = {}) => ({ enabled: true, channels: ["whatsapp"], steps: [late(2 * DAY, ticks)], ...over })
+      // At any hour: with the rule's own 09:00–21:00 the last pass is held back from nine in the evening to nine in the morning, Baku time.
+      const body = (ticks: Record<string, unknown>, over: Record<string, unknown> = {}) => ({
+        enabled: true, channels: ["whatsapp"], steps: [late(2 * DAY, ticks)], hours: { from: "00:00", to: "24:00" }, ...over,
+      })
       for (const name of ["theirs", "two_gaps", "being_checked", "no_such"]) {
         expect((await save(body({ template: name }))).body, name).toMatchObject({ code: "INVALID", field: "steps", problem: "template_unknown", step: 1 })
       }
