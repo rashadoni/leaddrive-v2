@@ -81,7 +81,7 @@ export function EventsReportPanel() {
 
       {report && (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <Tile testId="report-held" label={t("tileHeld")} value={number(report.totals.held)} note={t("tileHeldNote", { count: report.upcoming.length })} />
             <Tile testId="report-signed-up" label={t("tileSignedUp")} value={number(report.totals.signedUp)} note={t("tileSignedUpNote", { count: report.totals.invited })} />
             <Tile

@@ -137,18 +137,18 @@ export default function SurveyDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => router.push("/surveys")} className="gap-1.5">
           <ArrowLeft className="h-4 w-4" /> {t("back")}
         </Button>
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 min-w-0"><span className="truncate">{survey.name}</span> <HelpButton slug="survey-detail" variant="label" className="shrink-0" /></h1>
+        <div className="min-w-0 basis-full max-sm:order-last sm:flex-1 sm:basis-0">
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 min-w-0"><span className="min-w-0 break-words">{survey.name}</span> <HelpButton slug="survey-detail" variant="label" className="shrink-0" /></h1>
           <div className="flex items-center gap-2 mt-1">
             <Badge variant={survey.status === "active" ? "default" : "secondary"}>{STATUS_KEYS[survey.status] ? t(STATUS_KEYS[survey.status]) : survey.status}</Badge>
             <Badge variant="outline" className="uppercase text-[10px]">{survey.type}</Badge>
           </div>
         </div>
-        <Button variant="outline" onClick={downloadCsv} className="gap-1.5">
+        <Button variant="outline" onClick={downloadCsv} className="gap-1.5 max-sm:ml-auto">
           <Download className="h-4 w-4" /> {t("exportCsv")}
         </Button>
       </div>

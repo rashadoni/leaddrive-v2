@@ -119,7 +119,7 @@ export default function EventsPage() {
             <p className="text-sm text-muted-foreground">{t("totalEvents", { count: allEvents })}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Tab switcher */}
           <div data-crm-tabs="" className="flex items-center rounded-lg border border-border bg-muted/50 p-0.5">
             <button data-crm-tab="" data-state={tab === "analytics" ? "active" : "inactive"}

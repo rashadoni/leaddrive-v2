@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 import {
   LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, BarChart, Bar,
@@ -33,6 +33,7 @@ interface Props {
 export function SurveyAnalyticsDashboard({ surveyId, orgId, surveyType }: Props) {
   // The recommendation index is an NPS survey's alone; the others are read by their average score.
   const isNps = surveyType === "nps"
+  const format = useFormatter()
   const t = useTranslations("surveys")
   const [data, setData] = useState<AnalyticsData | null>(null)
   const [range, setRange] = useState(30)
@@ -80,7 +81,7 @@ export function SurveyAnalyticsDashboard({ surveyId, orgId, surveyType }: Props)
       {/* Summary tiles */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {isNps && <Tile label={t("nps")} value={summary.nps !== null ? String(summary.nps) : "—"} className={npsColor} />}
-        <Tile label={t("avgScore")} value={summary.avgScore !== null ? String(summary.avgScore) : "—"} />
+        <Tile label={t("avgScore")} value={summary.avgScore !== null ? format.number(summary.avgScore, { maximumFractionDigits: 1 }) : "—"} />
         <Tile label={t("responses")} value={String(summary.totalResponses)} />
         <Tile label={t("sent")} value={String(summary.totalSent)} />
         <Tile label={t("responseRate")} value={summary.responseRate !== null ? `${summary.responseRate}%` : "—"} />

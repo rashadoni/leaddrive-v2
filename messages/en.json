@@ -6750,6 +6750,8 @@
     "stepBasicInfo": "Basic Info",
     "stepLocationTime": "Location & Time",
     "stepBudgetTags": "Budget & Tags",
+    "guests": "Guests",
+    "guestName": "Name",
     "eventName": "Event Name",
     "onlineEvent": "Online event",
     "locationPlaceholder": "Event venue address...",

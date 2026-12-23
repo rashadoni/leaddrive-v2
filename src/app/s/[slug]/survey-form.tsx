@@ -166,7 +166,7 @@ function QuestionInput({ question: q, value, onChange }: {
         <p className="text-sm font-medium mb-3">
           {q.label}{q.required && " *"}
         </p>
-        <div className="grid grid-cols-11 gap-1 sm:gap-1.5">
+        <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-11">
           {Array.from({ length: 11 }).map((_, i) => {
             const selected = value === i
             return (

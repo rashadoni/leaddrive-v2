@@ -6750,6 +6750,8 @@
     "stepBasicInfo": "Основная информация",
     "stepLocationTime": "Место и время",
     "stepBudgetTags": "Бюджет и теги",
+    "guests": "Гости",
+    "guestName": "Имя",
     "eventName": "Название мероприятия",
     "onlineEvent": "Онлайн мероприятие",
     "locationPlaceholder": "Адрес места проведения...",

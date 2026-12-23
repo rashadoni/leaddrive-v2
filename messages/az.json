@@ -6750,6 +6750,8 @@
     "stepBasicInfo": "Əsas məlumat",
     "stepLocationTime": "Yer və vaxt",
     "stepBudgetTags": "Büdcə və teqlər",
+    "guests": "Qonaqlar",
+    "guestName": "Ad",
     "eventName": "Tədbir adı",
     "onlineEvent": "Onlayn tədbir",
     "locationPlaceholder": "Tədbir yeri ünvanı...",

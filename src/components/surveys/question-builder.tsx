@@ -58,7 +58,7 @@ export function QuestionBuilder({ value, onChange }: Props) {
       )}
       {value.map((q, idx) => (
         <div key={q.id} className="rounded-lg border border-border bg-card p-3 space-y-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex flex-col gap-0.5">
               <button onClick={() => move(idx, -1)} disabled={idx === 0} className="disabled:opacity-30 text-muted-foreground hover:text-foreground" aria-label={t("up")} title={t("up")}>
                 <GripVertical className="h-3 w-3 rotate-90" />
@@ -75,7 +75,7 @@ export function QuestionBuilder({ value, onChange }: Props) {
               value={q.label}
               onChange={e => update(idx, { label: e.target.value })}
               placeholder={t("label")}
-              className="h-8 flex-1 text-xs"
+              className="h-8 text-xs max-sm:order-last max-sm:basis-full sm:flex-1"
             />
             <label className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
               <input type="checkbox" checked={!!q.required} onChange={e => update(idx, { required: e.target.checked })} />

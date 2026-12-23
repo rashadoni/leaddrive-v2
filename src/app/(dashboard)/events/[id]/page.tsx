@@ -374,7 +374,7 @@ export default function EventDetailPage() {
           <TabsTrigger value="general" className="rounded-md text-sm">{tc("details")}</TabsTrigger>
           <TabsTrigger value="financial" className="rounded-md text-sm">{tc("budget")}</TabsTrigger>
           <TabsTrigger value="participants" className="rounded-md text-sm">
-            {t("participants")} ({event.participants?.length || 0})
+            {t("guests")} ({event.participants?.length || 0})
           </TabsTrigger>
         </TabsList>
 
@@ -553,7 +553,7 @@ export default function EventDetailPage() {
                 ) : (
                   <div className="flex gap-2 items-end flex-wrap">
                     <div>
-                      <label className="text-xs text-muted-foreground">{tc("name")} *</label>
+                      <label className="text-xs text-muted-foreground">{t("guestName")} *</label>
                       <Input className="h-8 w-44" value={pName} onChange={e => setPName(e.target.value)} />
                     </div>
                     <div>
@@ -581,7 +581,7 @@ export default function EventDetailPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-muted/40">
-                      <th className="text-left p-3 font-medium text-muted-foreground">{tc("name")}</th>
+                      <th className="text-left p-3 font-medium text-muted-foreground">{t("guestName")}</th>
                       <th className="text-left p-3 font-medium text-muted-foreground">{tc("contact")}</th>
                       <th className="text-left p-3 font-medium text-muted-foreground">{tc("role")}</th>
                       <th className="text-left p-3 font-medium text-muted-foreground">{tc("status")}</th>
