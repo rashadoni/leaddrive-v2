@@ -1539,7 +1539,7 @@ jobs:
         # разговора тянется МЕЖДУ запросами; именно там 2026-11-05 владелец не
         # смог добавить цену к сделке, а следом создать лида («какой-то процесс
         # занят»), при полностью зелёных юнит-тестах.
-        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts
+        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts src/__tests__/voice-write-rls-postgres.test.ts
         env:
           AI_VOICE_ASSISTANT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           AI_VOICE_ASSISTANT_DB_GATE: required

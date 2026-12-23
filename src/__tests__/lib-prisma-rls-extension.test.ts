@@ -78,6 +78,21 @@ describe("rls per-operation wrap", () => {
     expect(result).toBe("inner")
     expect(base.$transaction).not.toHaveBeenCalled()
   })
+
+  // What Prisma really hands the hook is held by voice-write-rls-postgres.test.ts.
+  it("inTx context: the transaction's own operation passes, the global client's gets its scope", async () => {
+    const run = async (transaction: unknown) => {
+      const base = makeStubBase()
+      const result = await rlsStorage.run({ orgId: "org-a", inTx: true }, () =>
+        __rlsPerOpWrap(base as any)({ args: {}, query: vi.fn(async () => "rows"), operation: "findMany", model: "Deal", __internalParams: { transaction } } as any)
+      )
+      expect(result).toBe("rows")
+      return base.$executeRaw.mock.calls.length
+    }
+    expect(await run({ kind: "itx", id: "1" })).toBe(0)
+    expect(await run({ kind: "batch", index: 1 })).toBe(0)
+    expect(await run(undefined)).toBe(1)
+  })
 })
 
 describe("rls $transaction override", () => {
@@ -103,6 +118,16 @@ describe("rls $transaction override", () => {
     expect(result).toBe("done")
     expect(seenCtx).toEqual({ orgId: "org-a", inTx: true })
     expect(base.$transaction.mock.calls[0][1]).toEqual({ isolationLevel: "Serializable" })
+  })
+
+  it("opened while another transaction is open → scoped as well", async () => {
+    const base = makeStubBase()
+    const $transaction = __wrapTransaction(base as any, base as any)
+    await rlsStorage.run({ orgId: "org-a", inTx: true }, () => $transaction(async (tx: any) => {
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(1)
+    }))
+    await rlsStorage.run({ orgId: "org-a", inTx: true }, () => $transaction([Promise.resolve("r")]))
+    expect(base.$transaction.mock.calls[1][0]).toHaveLength(2)
   })
 
   it("batch form: prepends set_config, slices it off the results", async () => {
