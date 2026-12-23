@@ -126,7 +126,8 @@ export interface CampaignState {
   url: string | null
   qr: string | null
   collectNote: string
-  pending: { byName: string; mine: boolean; at: string; changes: RulesChange[] } | null
+  /** A change of the rules not in effect yet: what it alters, and the rules as they would stand. */
+  pending: { byName: string; mine: boolean; at: string; changes: RulesChange[]; rules: CampaignRules } | null
   figures: CampaignFigures
   log: Array<{ at: string; action: string; who: string | null; detail: Record<string, unknown> | null }>
   mayManage: boolean
@@ -199,7 +200,7 @@ export async function campaignState(orgId: string, id: string, actor: StaffActor
     url,
     qr: url ? await QRCode.toDataURL(url, { margin: 2, width: 480 }).catch(() => null) : null,
     collectNote: campaign.collectNote ?? "",
-    pending: pending ? { byName: names.get(pending.by) ?? "—", mine: pending.by === actor.userId, at: pending.at, changes: rulesChanges(rulesOf(campaign), pending.rules) } : null,
+    pending: pending ? { byName: names.get(pending.by) ?? "—", mine: pending.by === actor.userId, at: pending.at, changes: rulesChanges(rulesOf(campaign), pending.rules), rules: pending.rules } : null,
     figures,
     log: log.map((row) => ({ at: row.createdAt.toISOString(), action: row.action, who: row.userId ? (names.get(row.userId) ?? null) : null, detail: row.newValue && typeof row.newValue === "object" ? (row.newValue as Record<string, unknown>) : null })),
     mayManage: actor.mayManage,
@@ -256,16 +257,22 @@ export async function saveCampaign(orgId: string, id: string, actor: StaffActor,
     if (campaign.status === "finished") return { kind: "finished" }
     const changes = rulesChanges(rulesOf(campaign), read.rules)
     const own = campaign.name !== name || (campaign.collectNote ?? null) !== collectNote || JSON.stringify(campaign.stores) !== JSON.stringify(stores)
-    if (changes.length === 0 && !own) return { kind: "nothing" }
+    const waiting = pendingOf(campaign)
+    // The form goes on from the change that waits. Sent back as it is, with a new name, it stays its author's: whoever
+    // renames the campaign must still be able to approve it. The old rules put back by hand withdraw it.
+    const same = waiting !== null && rulesChanges(waiting.rules, read.rules).length === 0
+    const undone = waiting !== null && changes.length === 0
+    if (!own && !undone && (changes.length === 0 || same)) return { kind: "nothing" }
     const low = belowWon(read.rules.prizes, await wonByPrize(tx, orgId, id))
     if (low) return { kind: "below_won", prize: campaign.prizes.find((prize) => prize.id === low)?.name ?? "" }
     const started = campaign.startedAt !== null
-    const proposal: PendingChange | null = started && changes.length > 0 ? { by: actor.userId, at: now.toISOString(), rules: read.rules } : null
+    const proposal: PendingChange | null = started && changes.length > 0 && !same ? { by: actor.userId, at: now.toISOString(), rules: read.rules } : null
     await tx.loyaltyCampaign.updateMany({
       where: { id, organizationId: orgId },
-      data: { name, collectNote, stores: asJson(stores), ...(started ? {} : rulesData(read.rules)), ...(proposal ? { pending: asJson(proposal) } : {}) },
+      data: { name, collectNote, stores: asJson(stores), ...(started ? {} : rulesData(read.rules)), ...(proposal ? { pending: asJson(proposal) } : undone ? { pending: Prisma.DbNull } : {}) },
     })
     if (own || !started) await logAudit(orgId, "update", CAMPAIGN_ENTITY, id, name, { userId: actor.userId }, tx)
+    if (undone) await logAudit(orgId, "withdraw_change", CAMPAIGN_ENTITY, id, name, { userId: actor.userId }, tx)
     if (proposal) await logAudit(orgId, "propose", CAMPAIGN_ENTITY, id, name, { userId: actor.userId, newValue: { changes } }, tx)
     return { kind: proposal ? "proposed" : "saved", id }
   })

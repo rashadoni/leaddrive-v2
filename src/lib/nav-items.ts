@@ -658,6 +658,8 @@ export const navItems: NavItem[] = [
   { module: "settings", href: "/settings/voip", icon: Phone, tKey: "voip", group: "Settings", addon: "voip", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/marketplace", icon: Package, tKey: "marketplace", group: "Settings", permissionScope: "settings" },
   { module: "settings", href: "/settings/api-keys", icon: Key, tKey: "apiKeys", group: "Settings", allowedRoles: ADMIN_ROLES },
+  // The company's own Claude / ChatGPT reading the CRM (src/lib/mcp): opened per client in the tenant's card.
+  { module: "settings", feature: "mcp_connect", href: "/settings/mcp-connect", icon: Plug, tKey: "mcpConnect", group: "Settings", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/settings/field-permissions", icon: Shield, tKey: "fieldPermissions", group: "Settings", permissionScope: "settings" },
   { module: "settings", href: "/settings/leaderboard", icon: Gauge, tKey: "kpiArenaConfig", group: "Settings", permissionScope: "settings" },
   { module: "settings", href: "/settings/call-tasks", icon: ClipboardList, tKey: "callTaskSettings", group: "Settings", permissionScope: "settings" },

@@ -4,7 +4,8 @@
  * A receipt campaign on the shopper's phone (`/k/win/<token>`): the campaign →
  * the number and its code → the photo of the receipt → the answer → the box →
  * the prize's code. No login and no app; the session is a cookie the page's
- * scripts cannot read, so a winner who comes back sees their code again.
+ * scripts cannot read. The link always opens the campaign's first page: whoever
+ * comes back finds their box, prize code and receipts there, not a past answer.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, Clock, Gift, ImageIcon, Loader2, Store, X } from "lucide-react"
@@ -36,6 +37,9 @@ async function shrink(file: File): Promise<Blob> {
     return file
   }
 }
+
+/** What a shopper comes back for: a box not opened yet, else a prize not collected. */
+const waitsFor = (offer: ShopperOffer): ShopperEntry | null => offer.me?.entries.find((entry) => entry.state === "box") ?? offer.me?.entries.find((entry) => entry.state === "won" && !entry.handedAt) ?? null
 
 function problem(w: WinWords, body: Answer | null): string {
   if (body?.code === "CODE_NOT_SENT" && body.noWhatsApp) return w.errors.NO_WHATSAPP
@@ -79,17 +83,17 @@ export function WinView({ token }: { token: string }) {
     }
   }, [base])
 
-  /** Where a signed-in shopper continues: a box not opened yet, else the newest receipt, else the camera. */
+  /** Where the code just entered leads: to a box not opened yet, else to the camera; once the campaign is over, to the prize. */
   const goOn = useCallback((offer: ShopperOffer) => {
     if (!offer.me) return
-    const next = offer.me.entries.find((entry) => entry.state === "box") ?? offer.me.entries[0]
+    const next = offer.me.entries.find((entry) => entry.state === "box") ?? (offer.phase === "open" ? undefined : waitsFor(offer) ?? offer.me.entries[0])
     setEntryId(next?.id ?? null)
     setStep(next ? "entry" : offer.phase === "open" ? "receipt" : "land")
   }, [])
 
   useEffect(() => {
-    void read().then((offer) => offer && goOn(offer))
-  }, [read, goOn])
+    void read()
+  }, [read])
 
   const offer = load.state === "ok" ? load.offer : null
   const entry = offer?.me?.entries.find((row) => row.id === entryId) ?? null
@@ -204,7 +208,7 @@ export function WinView({ token }: { token: string }) {
           {load.state === "loading" ? <p className="lw-sub"><Loader2 className="lw-spin" /> {w.loading}</p> : (
             <>
               <h1>{load.state === "gone" ? w.gone : w.failed}</h1>
-              {load.state === "gone" ? <p className="lw-sub">{w.goneText}</p> : <button type="button" className="lw-btn" onClick={() => void read().then((next) => next && goOn(next))}>{w.retry}</button>}
+              {load.state === "gone" ? <p className="lw-sub">{w.goneText}</p> : <button type="button" className="lw-btn" onClick={() => void read()}>{w.retry}</button>}
             </>
           )}
         </div>
@@ -219,6 +223,11 @@ export function WinView({ token }: { token: string }) {
   const usedToday = offer.me?.usedToday ?? 0
   const languages: WinLocale[] = offer.locale === "en" ? ["az", "ru", "en"] : ["az", "ru"]
   const again = mayShoot ? <button type="button" className={entry?.state === "won" || entry?.state === "review" ? "lw-link" : "lw-btn"} onClick={() => go("receipt")} data-testid="win-another">{w.another}</button> : null
+  const waits = waitsFor(offer)
+  const look = (id: string) => {
+    setEntryId(id)
+    go("entry")
+  }
   const note = error ? <p className="lw-error" role="alert"><AlertTriangle aria-hidden /> {error}</p> : null
 
   return (
@@ -233,8 +242,11 @@ export function WinView({ token }: { token: string }) {
       </header>
 
       {step === "land" && (
-        <WinLanding w={w} sms={sms} offer={offer} signedIn={Boolean(offer.me)} rules={rules} onRules={() => setRules((open) => !open)} onTake={() => go(offer.me ? "receipt" : "phone")} onSignIn={() => go("phone")} />
+        <WinLanding w={w} sms={sms} offer={offer} signedIn={Boolean(offer.me)} rules={rules} onRules={() => setRules((open) => !open)} onTake={() => go(offer.me ? "receipt" : "phone")} onSignIn={() => go("phone")}
+          waits={waits} onWaits={() => waits && look(waits.id)} mine={<MyReceipts w={w} entries={offer.me?.entries ?? []} current={null} onPick={look} />} />
       )}
+
+      {(step === "receipt" || step === "entry") && <button type="button" className="lw-back lw-home" onClick={() => go("land")} data-testid="win-home"><ArrowLeft aria-hidden /> {w.home}</button>}
 
       {step === "phone" && (
         <form className="lw-pad" onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
@@ -275,7 +287,7 @@ export function WinView({ token }: { token: string }) {
           <input ref={gallery} type="file" accept="image/jpeg,image/png,image/webp" hidden data-testid="win-file" onChange={(event) => { void sendPhoto(event.target.files?.[0]); event.target.value = "" }} />
           <button type="button" className="lw-btn" onClick={() => camera.current?.click()} data-testid="win-shoot"><Camera aria-hidden /> {w.shoot}</button>
           <button type="button" className="lw-link" onClick={() => gallery.current?.click()}><ImageIcon aria-hidden /> {w.gallery}</button>
-          <MyReceipts w={w} entries={offer.me?.entries ?? []} current={null} onPick={(id) => { setEntryId(id); go("entry") }} />
+          <MyReceipts w={w} entries={offer.me?.entries ?? []} current={null} onPick={look} />
         </section>
       )}
 

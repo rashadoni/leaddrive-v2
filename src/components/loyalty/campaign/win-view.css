@@ -34,6 +34,10 @@
 .lw .lw-btn[aria-disabled="true"] { opacity: .65; }
 .lw .lw-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; align-self: center; min-height: 46px; padding: 8px 12px; color: var(--soft); font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
 .lw .lw-back { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 42px; padding: 6px 10px 6px 0; color: var(--soft); font-weight: 650; }
+.lw .lw-home { margin: 6px 22px 0; }
+.lw .lw-waits { display: flex; align-items: center; gap: 13px; width: 100%; padding: 15px 16px; border: 2px solid var(--ink); border-radius: 18px; background: var(--gold); color: var(--ink); text-align: left; font-size: 15px; }
+.lw-waits span { flex: 1; min-width: 0; }
+.lw-waits b { display: block; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
 .lw-pad { display: flex; flex: 1; flex-direction: column; gap: 12px; padding: 12px 22px 24px; }
 .lw-sub { color: var(--soft); }
 .lw-fine { color: #5c543d; font-size: 14px; }

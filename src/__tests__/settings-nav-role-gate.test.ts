@@ -68,7 +68,8 @@ describe("Settings menu follows the role, not only the tenant module", () => {
   })
 
   it("an admin still sees the entire block", () => {
-    const all = navItems.filter((item) => item.group === "Settings").map((item) => item.href)
+    // A page with a switch of its own (`feature`) is seen once LeadDrive opens it for the company; TENANT has none open.
+    const all = navItems.filter((item) => item.group === "Settings" && !item.feature).map((item) => item.href)
     expect(all.length).toBeGreaterThan(15)
     expect(settingsHrefs(navFor("admin"))).toEqual(all)
   })

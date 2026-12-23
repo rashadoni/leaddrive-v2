@@ -99,3 +99,18 @@ export async function readFormDataRequestWithinLimit(
     return { ok: false, reason: "invalid" }
   }
 }
+
+/** `application/x-www-form-urlencoded`, which is how OAuth programs ask for tokens. */
+export async function readUrlEncodedRequestWithinLimit(
+  request: BodyRequest,
+  maxBytes: number,
+): Promise<LimitedBodyResult<URLSearchParams>> {
+  if (!/^application\/x-www-form-urlencoded\s*(?:;|$)/i.test(request.headers.get("content-type") ?? "")) return { ok: false, reason: "invalid" }
+  const body = await readBytesWithinLimit(request, maxBytes)
+  if (!body.ok) return body
+  try {
+    return { ok: true, value: new URLSearchParams(new TextDecoder("utf-8", { fatal: true }).decode(body.value)) }
+  } catch {
+    return { ok: false, reason: "invalid" }
+  }
+}

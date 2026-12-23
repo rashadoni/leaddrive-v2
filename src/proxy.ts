@@ -92,8 +92,13 @@ function isPersonnelApiPath(pathname: string): boolean {
 // click redirects are loaded by unauthenticated recipients (email clients, SMS).
 // Without this, the auth middleware 307→/login and open/click/attribution silently
 // under-count. The routes themselves are RLS-context-wrapped (runWithRlsBypass).
+/** Exact: `/api/mcp` must not open anything filed under it later. */
+const MCP_PUBLIC_PATHS: readonly string[] = [
+  "/api/mcp", "/api/mcp/register", "/api/mcp/token", "/api/mcp/revoke",
+  "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/mcp", "/.well-known/oauth-authorization-server",
+]
 const publicPaths = ["/login", "/start", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/k/", "/q/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp", "/kabinet"]
-const publicExactPaths = new Set(["/manifest.json", "/sw.js", "/unsubscribe"])
+const publicExactPaths = new Set(["/manifest.json", "/sw.js", "/unsubscribe", ...MCP_PUBLIC_PATHS])
 
 /**
  * Match a public route on a path-segment boundary.
@@ -678,6 +683,16 @@ const authMiddleware = auth(async (req) => {
         NextResponse.json({ error: "Too many requests. Please try again later.", code: "KABINET_TOO_MANY" }, { status: 429 }),
         nonce,
       )
+    }
+  }
+
+  // «MCP Connect» (src/lib/mcp): the assistants' own servers call these without a session, and all their customers come
+  // from a few addresses — so this is only a flood ceiling; the route limits each connection by itself.
+  if (MCP_PUBLIC_PATHS.includes(pathname)) {
+    const key = `mcp:${clientIp(req)}`
+    if (!checkRateLimit(key, RATE_LIMIT_CONFIG.mcp)) {
+      log429("mcp", key, pathname)
+      return withCspHeaders(NextResponse.json({ error: "Too many requests" }, { status: 429 }), nonce)
     }
   }
 

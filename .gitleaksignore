@@ -15,3 +15,6 @@
 
 # An invented loyalty card code in the till scanner's unit test: it names no card and is signed with no key.
 c50310215033d5781b80973264e4070cf67fed38:src/__tests__/lib-loyalty-till-scanner.test.ts:generic-api-key:5
+
+# A made-up, wrongly signed token in the MCP Connect test («forged»): it was refused by design and opens nothing.
+80667c3112cb8a994874d8aac5f25c8f05672975:src/__tests__/mcp-connect-postgres.test.ts:generic-api-key:430

@@ -397,10 +397,24 @@ describe.skipIf(!scratch)("connecting a prospect's own Facebook Page to the demo
     return { status: response.status, body: await response.json() as Record<string, unknown>, nonce: response.cookies.get("ld_demo_fb_oauth")?.value ?? null, response }
   }
 
-  /** «Facebook ilə qoşun», then Meta's redirect back to the product's callback in the same browser. */
-  async function connectThroughMeta(g: Granted, options: { code?: string | null; nonce?: string | null } = {}) {
+  /**
+   * «Facebook ilə qoşun». The start gives the connection its own end — 23:59
+   * in Baku — and every request after it reads the clock itself: on a run that
+   * crosses Baku midnight the callback, a moment later, would find the day
+   * over. The cases that connect are not about the day's end («starting
+   * again…» and «after the day is over…» are), so the end is moved five hours
+   * on, where `connected()` writes it.
+   */
+  async function startConnect(g: Granted) {
     const started = await act(g, { action: "start", consent: true })
     expect(started.status).toBe(200)
+    await admin.demoSocialConnection.updateMany({ where: { grantId: g.row.id }, data: { expiresAt: at(300) } })
+    return started
+  }
+
+  /** «Facebook ilə qoşun», then Meta's redirect back to the product's callback in the same browser. */
+  async function connectThroughMeta(g: Granted, options: { code?: string | null; nonce?: string | null } = {}) {
+    const started = await startConnect(g)
     const dialog = new URL(String(started.body.url))
     const state = dialog.searchParams.get("state")!
     const callback = await callbackOnce(state, options.nonce === undefined ? started.nonce : options.nonce, options.code === undefined ? CODE : options.code)
@@ -612,7 +626,7 @@ describe.skipIf(!scratch)("connecting a prospect's own Facebook Page to the demo
   it("takes a state once, only from the browser that started, and only while fresh", async () => {
     const g = await grant()
     accounts = [fakePage("Bir Səhifə")]
-    const started = await act(g, { action: "start", consent: true })
+    const started = await startConnect(g)
     const state = new URL(String(started.body.url)).searchParams.get("state")!
 
     // Another browser (no nonce, or a wrong one) gets nothing and asks Meta nothing.

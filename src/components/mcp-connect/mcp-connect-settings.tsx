@@ -1,0 +1,129 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+import { useLocale, useTranslations } from "next-intl"
+import { Check, Copy } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
+import { formatDate } from "@/lib/format-date"
+import type { ConnectionView } from "@/lib/mcp/connections"
+
+type State = { opened: boolean; enabled: boolean; address: string; connections: ConnectionView[] }
+
+/** «Settings → MCP Connect»: the company's switch, how to connect, and who is connected now. */
+export function McpConnectSettings() {
+  const t = useTranslations("mcpConnect.settings")
+  const apps = useTranslations("mcpConnect.consent.apps")
+  const locale = useLocale()
+  const [state, setState] = useState<State | null>(null)
+  const [problem, setProblem] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [asking, setAsking] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch("/api/v1/settings/mcp-connect")
+      if (!response.ok) throw new Error()
+      setState((await response.json() as { data: State }).data)
+      setProblem(false)
+    } catch {
+      setProblem(true)
+    }
+  }, [])
+  useEffect(() => { void load() }, [load])
+
+  async function send(url: string, init: RequestInit) {
+    setBusy(true)
+    try {
+      const response = await fetch(url, init)
+      if (!response.ok) throw new Error()
+      await load()
+    } catch {
+      setProblem(true)
+    } finally {
+      setBusy(false)
+      setAsking(null)
+    }
+  }
+
+  const turn = (enabled: boolean) => send("/api/v1/settings/mcp-connect", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }),
+  })
+  const end = (id: string) => send(`/api/v1/settings/mcp-connect/connections/${id}`, { method: "DELETE" })
+
+  async function copy(address: string) {
+    try {
+      await navigator.clipboard.writeText(address)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch { /* the address stays selectable */ }
+  }
+
+  const day = (value: string) => formatDate(value, locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+
+  return (
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">MCP Connect</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+      </div>
+      {problem && <p role="alert" className="text-sm text-red-600">{t("failed")}</p>}
+      {state && !state.opened && <p className="rounded-xl border bg-card p-5 text-sm">{t("notOpened")}</p>}
+      {state?.opened && (
+        <>
+          <section className="rounded-xl border bg-card p-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="font-semibold">{t("switch")}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">{state.enabled ? t("isOn") : t("isOff")}</p>
+              </div>
+              <Switch aria-label={t("switch")} checked={state.enabled} disabled={busy} onCheckedChange={(on) => void turn(on)} />
+            </div>
+            <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">{t("privacy")}</p>
+          </section>
+
+          {state.enabled && (
+            <section className="rounded-xl border bg-card p-5">
+              <h2 className="font-semibold">{t("howTitle")}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t("howText")}</p>
+              <div className="mt-3 flex items-center gap-2">
+                <code className="min-w-0 flex-1 select-all break-all rounded-md bg-muted px-3 py-2 text-sm">{state.address}</code>
+                <Button variant="outline" size="sm" onClick={() => void copy(state.address)}>
+                  {copied ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}{copied ? t("copied") : t("copy")}
+                </Button>
+              </div>
+              <ul className="mt-4 list-disc space-y-1 pl-5 text-sm">
+                <li>{t("claude")}</li>
+                <li>{t("chatgpt")}</li>
+              </ul>
+            </section>
+          )}
+
+          <section className="rounded-xl border bg-card p-5">
+            <h2 className="font-semibold">{t("connected", { count: state.connections.length })}</h2>
+            {state.connections.length === 0 && <p className="mt-1 text-sm text-muted-foreground">{t("nobody")}</p>}
+            <ul className="divide-y">
+              {state.connections.map((one) => (
+                <li key={one.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{one.person} · {apps(one.app as "claude")}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {one.lastUsedAt ? t("used", { day: day(one.lastUsedAt), calls: one.calls }) : t("neverUsed")}
+                    </p>
+                  </div>
+                  {asking === one.id ? (
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="destructive" disabled={busy} onClick={() => void end(one.id)}>{t("endSure")}</Button>
+                      <Button size="sm" variant="outline" onClick={() => setAsking(null)}>{t("keep")}</Button>
+                    </div>
+                  ) : <Button size="sm" variant="outline" onClick={() => setAsking(one.id)}>{t("end")}</Button>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </div>
+  )
+}

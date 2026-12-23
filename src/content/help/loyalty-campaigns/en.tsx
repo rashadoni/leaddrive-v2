@@ -36,7 +36,7 @@ export default function LoyaltyCampaignsHelpEn() {
           <strong>Handing a prize over.</strong> In <HelpKey>Prizes</HelpKey> type the shopper’s code and press <HelpKey>I handed it over</HelpKey>. A code works once. The till staff can do this as well.
         </HelpStep>
         <HelpStep n={3}>
-          <strong>Changing the rules.</strong> Press <HelpKey>Edit</HelpKey> beside the campaign’s name. Dates, products and prizes of a running campaign change once a second colleague approves the change in <HelpKey>Overview</HelpKey>. The name and the stores change at once.
+          <strong>Changing the rules.</strong> Press <HelpKey>Edit</HelpKey> beside the campaign’s name. Dates, products and prizes of a running campaign change once another manager or administrator approves the change at the top of the campaign’s page; until then the old rules stay in effect. The name and the stores change at once.
         </HelpStep>
       </HelpSection>
 

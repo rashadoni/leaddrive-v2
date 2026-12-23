@@ -617,6 +617,14 @@ jobs:
           TRIAL_SIGNUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           TRIAL_SIGNUP_DB_GATE: required
 
+      - name: MCP Connect database gate
+        # Same gate as in pr-checks: a person's own Claude or ChatGPT reading the CRM
+        # as that person and no further (see the test's header).
+        run: npx vitest run src/__tests__/mcp-connect-postgres.test.ts
+        env:
+          MCP_CONNECT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MCP_CONNECT_DB_GATE: required
+
       - name: Cash desk database gate
         # Same gate as in pr-checks: the cash desk — shifts, receipts, returns and
         # tenant isolation on a real Postgres (see the test's header).
@@ -1287,6 +1295,17 @@ jobs:
         env:
           USER_HANDOVER_INBOX_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           USER_HANDOVER_INBOX_DB_GATE: required
+
+      - name: Inbox follow-ups database gate
+        # Same gate as in pr-checks: «Susan müştərilər» reminds a customer who went silent
+        # after our answer — after its hours, once however many passes run, never past a
+        # stop (the customer's reply, «AI rejimi», «not interested», STOP, a closed deal,
+        # Meta's 24 hours), with a task to the employee who holds the conversation instead
+        # of a message. Real setting route, pass and reply sender; FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-follow-ups-postgres.test.ts
+        env:
+          INBOX_FOLLOW_UPS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_FOLLOW_UPS_DB_GATE: required
 
       - name: Inbox AI memory database gate
         # Same gate as in pr-checks: with «AI müştərini xatırlayır» on, the inbox AI reads
