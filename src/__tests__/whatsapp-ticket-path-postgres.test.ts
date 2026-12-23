@@ -1738,7 +1738,8 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       const phone = nextPhone()
       await weekOldThread(REMEMBERS, REMEMBERS_CHAT, phone)
 
-      scripted = EMPLOYEE_PRICE
+      // «yazmışdı» — a report of what stands in the thread, not a promise to write (lib/inbox/customer-safe-statements).
+      scripted = "2 otaqlı mənzil üçün əməkdaşımız sizə 145 000 AZN-dən yazmışdı."
       await metaDelivers(REMEMBERS_CHAT, phone, "O qiymət hələ qüvvədədir?")
 
       expect(asked).toHaveLength(1)
@@ -1749,7 +1750,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       ])
       expect(asked[0].rules).toContain(memory.AI_MEMORY_RULE.trim())
       // The price is the employee's word in this conversation: the customer gets it as written.
-      expect(sentTo(phone)).toEqual([EMPLOYEE_PRICE])
+      expect(sentTo(phone)).toEqual([scripted])
     })
 
     it("is told what the CRM knows about the person — the open deal's stage and owner — as customer context, and nothing of the deal's name or sum", async () => {

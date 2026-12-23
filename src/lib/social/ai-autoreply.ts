@@ -867,6 +867,7 @@ export async function generateChannelAiReply(opts: {
       // этой переписке написал клиенту человек из компании (владелец
       // 2026-12-22: «Да, фактом»); сказанное самим ИИ или клиентом — нет.
       facts: basePrompt + kbContext + (memory?.employeeWords ? `\n${memory.employeeWords}` : ""),
+      remembersEmployee: Boolean(memory?.employeeWords),
     })
     const guardForcedHandoff = commitmentGuard.forceHandoff
     // Reviewed by a person: the employee sees the model's own words with a warning and decides —

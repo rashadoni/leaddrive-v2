@@ -99,3 +99,40 @@ describe("a down payment counted from the company's own price and percent", () =
     expect(guard(text, FLATS).violations).toContain("ungrounded_offer")
   })
 })
+
+/**
+ * «AI müştərini xatırlayır»: the AI may refer to what an employee wrote in this conversation. The guard read
+ * «yazmışdı» as a promise to write and dropped the sentence with the price in it (2026-12-23).
+ */
+describe("what an employee already wrote, told by an AI that remembers", () => {
+  const WROTE = `${FLATS}\n7-ci mərtəbədə var, sizin üçün 172 000 AZN.`
+  const remembers = (text: string, locale: "az" | "ru" | "en" = "az") => guardOmnichannelCommitments(text, { locale, facts: WROTE, remembersEmployee: true })
+
+  it.each([
+    ["az", "7-ci mərtəbədəki mənzil üçün Rauf sizə 172 000 AZN yazmışdı."],
+    ["az", "Əməkdaşımız sizə 172 000 AZN yazıb. Baxışa nə vaxt gəlmək istərdiniz?"],
+    ["az", "Menecerimiz sizə artıq cavab verib: 172 000 AZN."],
+    ["ru", "Наш сотрудник уже написал вам: 172 000 AZN."],
+    ["ru", "Менеджер сообщил вам цену: 172 000 AZN."],
+    ["en", "Our manager wrote to you: 172 000 AZN."],
+  ] as const)("%s goes to the customer: %s", (locale, text) => {
+    expect(remembers(text, locale)).toEqual({ text, violations: [], forceHandoff: false })
+  })
+
+  it.each([
+    ["az", "Menecerimiz sizə yazacaq."],
+    ["az", "Rauf sizə yazmışdı, sabah isə menecer sizə zəng edəcək."],
+    ["az", "Əməkdaşımız sizə yazdıracaq."],
+    ["az", "Rauf sizə 150 000 AZN yazmışdı."],
+    ["ru", "Менеджер напишет вам."],
+    ["ru", "Сотрудник вам написал, а менеджер скоро позвонит."],
+    ["en", "Our manager will write to you."],
+    ["en", "You will be messaged today."],
+  ] as const)("%s is still cut: %s", (locale, text) => {
+    expect(remembers(text, locale).forceHandoff).toBe(true)
+  })
+
+  it("without memory nobody wrote anything the AI could know of", () => {
+    expect(guardOmnichannelCommitments("Rauf sizə 172 000 AZN yazmışdı.", { locale: "az", facts: WROTE }).forceHandoff).toBe(true)
+  })
+})
