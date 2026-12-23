@@ -15,6 +15,7 @@ import { ArrowLeft, Plus, Trash2, Save, Send, Package, ChevronDown, ChevronUp } 
 import { toast } from "sonner"
 import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
+import { defaultInvoiceTitle } from "@/lib/invoices/default-title"
 import { HelpButton } from "@/components/help/help-button"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
@@ -170,7 +171,8 @@ export default function CreateInvoicePage() {
     fetch("/api/v1/invoices/next-number", { headers })
       .then((res) => res.json())
       .then((data) => {
-        if (data.number) setInvoiceNumber(data.number)
+        // The route answers { data: { number } }: read one level up, the field stayed empty.
+        if (data.data?.number) setInvoiceNumber(data.data.number)
       })
       .catch(console.error)
   }, [orgId, headers])
@@ -291,19 +293,22 @@ export default function CreateInvoicePage() {
   }, [])
 
   const addFromProduct = useCallback((product: Product) => {
-    setItems((prev) => [
-      ...prev,
-      {
-        id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 8),
+    setItems((prev) => {
+      // The form opens with one empty row: the product takes it instead of standing under it.
+      const empty = prev.findIndex((item) => !item.name.trim() && !item.productId && !item.unitPrice)
+      const kept = empty < 0 ? null : prev[empty]
+      const row: InvoiceItem = {
+        id: kept?.id ?? String(Date.now()) + "-" + Math.random().toString(36).slice(2, 8),
         productId: product.id,
         name: product.name,
         description: product.description || "",
-        quantity: 1,
+        quantity: kept?.quantity || 1,
         unitPrice: product.price || 0,
         discount: 0,
-        customFields: {},
-      },
-    ])
+        customFields: kept?.customFields ?? {},
+      }
+      return kept ? prev.map((item, index) => (index === empty ? row : item)) : [...prev, row]
+    })
     setShowProductDropdown(false)
   }, [])
 
@@ -333,7 +338,7 @@ export default function CreateInvoicePage() {
 
     setSaving(true)
     try {
-      const finalTitle = title || invoiceNumber || `Invoice ${new Date().toLocaleDateString()}`
+      const finalTitle = title.trim() || defaultInvoiceTitle(documentLanguage, issueDate || new Date())
       const payload = {
         title: finalTitle,
         invoiceNumber,
