@@ -20,7 +20,9 @@
  *  - a customer who answers between the claim and the send gets nothing;
  *  - the language of the customer, the customer's name, and no greeting when there is no name;
  *  - sending hours on the organization's clock; another organization and one without Omni-Channel are
- *    never written to; the old TikTok nudge steps aside for an organization whose rule covers TikTok.
+ *    never written to; the old TikTok nudge steps aside for an organization whose rule covers TikTok;
+ *  - what the reminders did: customers reminded, those who wrote within 48 hours after it (by the pass's own
+ *    idea of a customer's message), tasks, what did not go and why — the organization's own only.
  *
  * The clock: the sender of WhatsApp replies reads the real clock for Meta's window, so this suite keeps its
  * own beside the real one — NOW is the minute the suite starts, and every message is minutes before it.
@@ -147,6 +149,7 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
   let rls!: typeof import("@/lib/rls-context")
   let setting!: typeof import("@/app/api/v1/settings/inbox-follow-ups/route")
   let runner!: typeof import("@/lib/inbox/follow-ups-run")
+  let outcome!: typeof import("@/app/api/v1/settings/inbox-follow-ups/results/route")
   let createdDb = false
   let createdRole = false
   let seq = 0
@@ -274,6 +277,7 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
     rls = await import("@/lib/rls-context")
     setting = await import("@/app/api/v1/settings/inbox-follow-ups/route")
     runner = await import("@/lib/inbox/follow-ups-run")
+    outcome = await import("@/app/api/v1/settings/inbox-follow-ups/results/route")
 
     await bypass(async () => {
       const modules = { crm: true, sales: true, omnichannel: true, settings: true }
@@ -713,6 +717,89 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
       await silent("c-tick", 190)
       await bypass(() => tick.followUpsTick(NOW))
       expect(got("c-tick")).toHaveLength(1)
+    })
+  })
+
+  describe("what the reminders did", () => {
+    const read = async (who: [string, string, string?] = [ADMIN, "admin"]) => {
+      signIn(...who)
+      const res = await outcome.GET(new NextRequest("http://localhost:3000/api/v1/settings/inbox-follow-ups/results"), undefined as never)
+      return { status: res.status, body: await res.json() }
+    }
+    /** A run as the pass leaves it, at a moment of the past the case names. */
+    const ran = (conversationId: string, minutesAgo: number, data: Record<string, unknown>, organizationId = ORG) => bypass(() => prisma.inboxFollowUpRun.create({
+      data: {
+        organizationId, conversationId, anchorMessageId: `anchor-${conversationId}`, channel: "whatsapp", step: 1, kind: "text",
+        dueAt: ago(minutesAgo), createdAt: ago(minutesAgo), settledAt: ago(minutesAgo), ...data,
+      },
+    }))
+    const reminded = (conversationId: string, minutesAgo: number, stepNumber = 1, organizationId = ORG) =>
+      ran(conversationId, minutesAgo, { status: "sent", step: stepNumber, messageId: `m-${conversationId}-${stepNumber}` }, organizationId)
+
+    it("says nothing happened before anything did, and only to whoever reads the rule", async () => {
+      expect((await read([AYNUR, "sales"])).status).toBe(403)
+      const empty = await read()
+      expect(empty.status).toBe(200)
+      expect(empty.body.data).toEqual({
+        days: 30, answerHours: 48, reminded: 0, messages: 0, answered: 0, waiting: 0, tasks: 0,
+        notSent: { outsideWindow: 0, late: 0, failed: 0 }, stopped: 0,
+      })
+    })
+
+    it("counts the customers reminded, those who wrote within 48 hours after it, the tasks and what did not go", async () => {
+      // Wrote five hours after the reminder.
+      await silent("c-a", 3 * DAY + 3 * HOUR)
+      await reminded("c-a", 3 * DAY)
+      await writes("c-a", 3 * DAY - 5 * HOUR, "Bəli, göndərin.")
+      // Two reminders; wrote three days after the last — that is not «after the reminder».
+      await silent("c-b", 6 * DAY)
+      await reminded("c-b", 5 * DAY, 1)
+      await reminded("c-b", 4 * DAY, 2)
+      await writes("c-b", 1 * DAY, "Salam")
+      // Reminded ten hours ago, silent so far: their two days have not run out.
+      await silent("c-c", 13 * HOUR)
+      await reminded("c-c", 10 * HOUR)
+      // The only message after it is imported history: nobody wrote.
+      await silent("c-d", 21 * DAY)
+      await reminded("c-d", 20 * DAY)
+      await writes("c-d", 20 * DAY - HOUR, "köhnə mesaj", { historyImportedAt: ago(DAY), metadata: { historyImport: true } })
+      // Older than the thirty days shown.
+      await silent("c-e", 41 * DAY)
+      await reminded("c-e", 40 * DAY)
+      await writes("c-e", 40 * DAY - HOUR, "Bəli")
+      // A task to the employee instead of a message.
+      await silent("c-f", 3 * DAY)
+      await ran("c-f", 2 * DAY, { status: "sent", kind: "task", taskId: "task-c-f" })
+      // What did not go, and what the rule held back by itself.
+      for (const [id, status, reason] of [
+        ["c-g", "skipped", "outside_window"], ["c-h", "skipped", "too_late"], ["c-i", "failed", "send_failed"],
+        ["c-j", "skipped", "customer_declined"], ["c-k", "skipped", "answered_elsewhere"],
+      ] as const) {
+        await silent(id, 2 * DAY)
+        await ran(id, DAY, { status, reason })
+      }
+      // Another organization's reminder and its answer.
+      await silent("c-theirs", 3 * DAY, { organizationId: OTHER })
+      await reminded("c-theirs", 2 * DAY, 1, OTHER)
+      await writes("c-theirs", 2 * DAY - HOUR, "Bəli")
+
+      expect((await read()).body.data).toEqual({
+        days: 30, answerHours: 48, reminded: 4, messages: 5, answered: 1, waiting: 1, tasks: 1,
+        notSent: { outsideWindow: 1, late: 1, failed: 1 }, stopped: 2,
+      })
+      expect((await read([ADMIN, "admin", OTHER])).body.data).toMatchObject({ reminded: 1, messages: 1, answered: 1, waiting: 0, tasks: 0, stopped: 0 })
+    })
+
+    it("counts a reminder the real pass sent, and the customer's reply to it", async () => {
+      await usual()
+      await switchedOn(10 * DAY)
+      await silent("c-real", 190, { name: "Orxan Həsənov" })
+      expect(await pass()).toMatchObject({ sent: 1 })
+      expect((await read()).body.data).toMatchObject({ reminded: 1, messages: 1, answered: 0, waiting: 1 })
+      // The customer answers a minute from now — after the reminder, which left on the real clock.
+      const fromNow = Math.ceil((Date.now() - NOW.getTime()) / 60_000) + 1
+      await writes("c-real", -fromNow, "Bəli, göndərin.")
+      expect((await read()).body.data).toMatchObject({ reminded: 1, messages: 1, answered: 1, waiting: 0 })
     })
   })
 })

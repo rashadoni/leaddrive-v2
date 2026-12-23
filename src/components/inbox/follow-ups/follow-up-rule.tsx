@@ -29,10 +29,12 @@ import {
   STEPS_MAX,
   TEXT_MAX,
   channelHasWindow,
+  hasFollowUpResults,
   mergeFollowUpInput,
   type FollowUpChannel,
   type FollowUpInputProblem,
   type FollowUpLanguage,
+  type FollowUpResults,
   type FollowUpRule,
   type FollowUpStep,
   type FollowUpStops,
@@ -96,6 +98,8 @@ export function FollowUpRuleScreen() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [loadError, setLoadError] = useState<"forbidden" | "failed" | null>(null)
+  /** What the reminders did; null while unknown — the block is then simply not there. */
+  const [results, setResults] = useState<FollowUpResults | null>(null)
   const [saving, setSaving] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -116,6 +120,14 @@ export function FollowUpRuleScreen() {
       setDraft(draftOf(data.rule))
     } catch {
       setLoadError("failed")
+      return
+    }
+    // The result is read beside the rule and never holds the form back: without it the screen is whole.
+    try {
+      const res = await fetch(`${ENDPOINT}/results`, { cache: "no-store" })
+      if (res.ok) setResults(((await res.json()) as { data?: FollowUpResults }).data ?? null)
+    } catch {
+      // No result block this time.
     }
   }, [])
   useEffect(() => { void load() }, [load])
@@ -258,6 +270,37 @@ export function FollowUpRuleScreen() {
           <span>{draft.enabled ? t("on") : t("off")}</span>
         </label>
       </section>
+
+      {results && (hasFollowUpResults(results) ? (
+        <section className="rounded-xl border bg-card p-4 sm:p-5" data-testid="follow-up-results">
+          <h2 className="text-sm font-semibold">{t("resultsTitle", { days: results.days })}</h2>
+          <p className="mt-1 max-w-[80ch] text-xs text-muted-foreground">{t("resultsHint", { hours: results.answerHours })}</p>
+          <dl className="mt-3 grid grid-cols-2 gap-3 @3xl:grid-cols-4">
+            <Figure testId="reminded" label={t("resultsRemindedLabel")} value={results.reminded} sub={t("resultsRemindedSub", { c: results.reminded, n: results.messages })} />
+            <Figure testId="answered" label={t("resultsAnsweredLabel")} value={results.answered} sub={t("resultsAnsweredSub", { n: results.reminded })} strong />
+            <Figure testId="tasks" label={t("resultsTasksLabel")} value={results.tasks} sub={t("resultsTasksSub")} />
+            <Figure
+              testId="not-sent" label={t("resultsNotSentLabel")}
+              value={results.notSent.outsideWindow + results.notSent.late + results.notSent.failed}
+              sub={[
+                ...(results.notSent.outsideWindow > 0 ? [t("resultsNotSentWindow", { n: results.notSent.outsideWindow })] : []),
+                ...(results.notSent.late > 0 ? [t("resultsNotSentLate", { n: results.notSent.late })] : []),
+                ...(results.notSent.failed > 0 ? [t("resultsNotSentFailed", { n: results.notSent.failed })] : []),
+              ]}
+              none={t("resultsNotSentNone")}
+            />
+          </dl>
+          {(results.waiting > 0 || results.stopped > 0 || results.notSent.outsideWindow > 0) && (
+            <ul className="mt-3 space-y-1 text-xs text-muted-foreground" data-testid="follow-up-results-notes">
+              {results.waiting > 0 && <li>{t("resultsWaiting", { n: results.waiting, hours: results.answerHours })}</li>}
+              {results.stopped > 0 && <li>{t("resultsStopped", { n: results.stopped })}</li>}
+              {results.notSent.outsideWindow > 0 && <li>{t("resultsWindowAdvice")}</li>}
+            </ul>
+          )}
+        </section>
+      ) : loaded.rule.enabled ? (
+        <p className="px-1 text-xs text-muted-foreground" data-testid="follow-up-results-empty">{t("resultsEmpty")}</p>
+      ) : null)}
 
       {/* Two columns only where the page itself is wide enough — the menu beside it may be open or folded. */}
       <div className="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
@@ -533,6 +576,19 @@ export function FollowUpRuleScreen() {
           </Button>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** One number of the result, with what it counts above it and what it is out of below. */
+/** One number of the result. Several lines under it are several reasons, each on its own line. */
+function Figure({ label, value, sub, none, strong, testId }: { label: string; value: number; sub: string | string[]; none?: string; strong?: boolean; testId: string }) {
+  const lines = typeof sub === "string" ? [sub] : sub.length > 0 ? sub : none ? [none] : []
+  return (
+    <div className="min-w-0 rounded-lg bg-muted/50 px-3 py-2.5" data-testid={`follow-up-result-${testId}`}>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("mt-0.5 text-xl font-semibold tabular-nums", strong && value > 0 && "text-primary")}>{value}</dd>
+      {lines.map((line) => <dd key={line} className="text-[11px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{line}</dd>)}
     </div>
   )
 }
