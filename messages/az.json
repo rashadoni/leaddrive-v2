@@ -41482,7 +41482,31 @@
     "meetingSaved": "Görüş yazıldı",
     "customerSince": "{date} tarixindən",
     "channelsLabel": "Müştərinin yazdığı kanallar",
-    "openCrmContact": "CRM-də aç →"
+    "openCrmContact": "CRM-də aç →",
+    "memoryTitle": "AI nəyi xatırlayır",
+    "memoryEarlier": "Əvvəl nə olub",
+    "memoryWritten": "{date} tarixində yazılıb",
+    "memoryReadsAll": "AI bu yazışmanın bütün mesajlarını oxuyur ({count}).",
+    "memoryReadsLast": "AI bu yazışmanın son {count} mesajını oxuyur.",
+    "memorySummaryLater": "Əvvəlki mesajların xülasəsi yazışma sakitləşəndə yazılacaq.",
+    "memoryReadsNothing": "AI bu yazışmadan hələ heç nə oxumur.",
+    "memoryCrm": "CRM-dən də görür",
+    "memoryKind": {
+      "lead": "lidin statusu",
+      "deal": "açıq sövdələşmə",
+      "quote": "göndərilmiş təklif",
+      "meeting": "təyin olunmuş görüş",
+      "task": "planlaşdırılmış tapşırıq"
+    },
+    "memoryOtherChannel": "{channel} yazışması",
+    "memoryForgotten": "Yaddaş {date} tarixində silinib. AI ondan əvvəl yazılanları oxumur.",
+    "memoryForgottenBy": "Silən: {name}.",
+    "memoryForget": "Yaddaşı sil",
+    "memoryForgetTitle": "AI-ın yaddaşı silinsin?",
+    "memoryForgetText": "AI bu müştəri ilə indiyədək yazılanları daha oxumayacaq — nə mesaj kimi, nə də xülasə kimi. Yazışmanın özü və CRM-dəki məlumat qalır. Geri qaytarmaq olmur.",
+    "memoryForgetting": "Silinir…",
+    "memoryForgetDone": "AI-ın yaddaşı silindi",
+    "memoryForgetFailed": "Yaddaşı silmək alınmadı. Bir az sonra yenidən cəhd edin."
   },
   "procurement": {
     "suppliers": {

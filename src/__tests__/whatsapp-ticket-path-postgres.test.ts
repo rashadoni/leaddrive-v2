@@ -1690,6 +1690,45 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       expect(JSON.stringify(asked)).not.toContain("987654")
     })
 
+    it("is given the summary of what fell out of the window as customer context — and after «Yaddaşı sil» reads nothing written before", async () => {
+      const phone = nextPhone()
+      await weekOldThread(REMEMBERS, REMEMBERS_CHAT, phone)
+      const thread: { id: string } | null = await bypass(() => prisma.socialConversation.findFirst({
+        where: { organizationId: REMEMBERS, channelConfigId: REMEMBERS_CHAT.id, messages: { some: { metadata: { path: ["waPhone"], equals: phone } } } },
+        select: { id: true },
+      }))
+      // A long acquaintance: thirty more messages, older than the week-old ones, and the summary the task wrote of them.
+      await bypass(() => prisma.channelMessage.createMany({ data: Array.from({ length: 30 }, (_, i) => ({
+        organizationId: REMEMBERS, channelConfigId: REMEMBERS_CHAT.id, conversationId: thread!.id, channelType: "whatsapp",
+        direction: i % 2 === 0 ? "inbound" : "outbound", from: i % 2 === 0 ? phone : REMEMBERS_CHAT.phoneNumberId, to: i % 2 === 0 ? REMEMBERS_CHAT.phoneNumberId : phone,
+        body: `Köhnə mesaj ${i}`, status: "delivered", metadata: i % 2 === 0 ? { waPhone: phone } : { waPhone: phone, aiAutoReply: true },
+        createdAt: new Date(Date.now() - 30 * 86_400_000 + i * 60_000),
+      })) }))
+      const summaries = await import("@/lib/inbox/ai-memory-summary")
+      await bypass(() => prisma.socialConversation.update({ where: { id: thread!.id }, data: { aiMemory: {
+        text: "Müştəri iki otaqlı mənzil axtarır, yaza qədər köçmək istəyir.",
+        through: { id: "an-older-message", at: new Date(Date.now() - 29 * 86_400_000).toISOString() },
+        writtenAt: new Date(Date.now() - 6 * 86_400_000).toISOString(),
+      } } }))
+
+      await metaDelivers(REMEMBERS_CHAT, phone, "Salam, yenə mənəm")
+      expect(asked).toHaveLength(1)
+      expect(asked[0].context).toContain(summaries.SUMMARY_HEADING)
+      expect(asked[0].context).toContain("Müştəri iki otaqlı mənzil axtarır, yaza qədər köçmək istəyir.")
+      expect(asked[0].rules).not.toContain("yaza qədər köçmək")
+
+      // «Yaddaşı sil»: the next answer is written from the new message alone.
+      const views = await import("@/lib/inbox/ai-memory-view")
+      expect(await bypass(() => views.forgetConversation({ organizationId: REMEMBERS, conversationId: thread!.id, userId: null }))).toBe(true)
+      asked = []
+      await metaDelivers(REMEMBERS_CHAT, phone, "Təzə sualım var")
+      expect(asked).toHaveLength(1)
+      expect(asked[0].turns).toEqual([{ role: "user", content: "Təzə sualım var" }])
+      expect(asked[0].context).not.toContain(summaries.SUMMARY_HEADING)
+      expect(JSON.stringify(asked)).not.toContain("Köhnə mesaj")
+      expect(JSON.stringify(asked)).not.toContain(EMPLOYEE_PRICE)
+    })
+
     it("still stops a price that only the customer named", async () => {
       const phone = nextPhone()
       await weekOldThread(REMEMBERS, REMEMBERS_CHAT, phone)
