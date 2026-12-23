@@ -113,7 +113,7 @@ export default {
         voice: v(
           "Bundan sonra da cavab yoxdursa, ikinci pillə işləyir: xəbər bir dəfə başqa adama gedir. Məsələn, iyirmi dəqiqə sonra Raufa.",
           "Если ответа нет и после этого, срабатывает вторая ступень: один раз сообщение уходит другому человеку. Например, через двадцать минут Рауфу.",
-          "If there is still no answer, the second step works: one more message, to another person. For example, to Rauf, twenty minutes later."),
+          "If there is still no answer, the second step works: one more message, to another person. Here it goes twenty minutes later."),
         do: async (p, l, h) => {
           await h.holdUntil(0.25);
           await press(p, h, tid("alert-second"));
@@ -366,7 +366,7 @@ export default {
         voice: v(
           "Bir nümunəyə baxaq. Elçin bir həftə əvvəl mənzili Raufla danışıb, və Rauf ona qiymət yazıb: yüz yetmiş iki min manat.",
           "Например, Эльчин. Неделю назад он обсуждал квартиру с Рауфом, и Рауф написал ему цену: сто семьдесят две тысячи манатов.",
-          "Take Elchin. A week ago he discussed a flat with Rauf, and Rauf wrote him the price: one hundred and seventy-two thousand manats."),
+          "Take Elchin. A week ago he discussed a flat with an employee, who wrote him the price: one hundred and seventy-two thousand manats."),
         do: async (p, l, h) => {
           await press(p, h, CONVERSATION("Elçin Quliyev"));
           await waitFor(p, THREAD);
@@ -378,7 +378,7 @@ export default {
         voice: v(
           "Bu gün Elçin yenə yazıb, və ona AI cavab verib. AI mənzili də, Raufun yazdığı qiyməti də xatırlayır, yenidən tanış olmur.",
           "Сегодня Эльчин написал снова, и ему ответил искусственный интеллект. Он помнит и квартиру, и цену, которую написал Рауф, и не знакомится заново.",
-          "Today Elchin wrote again, and the AI answered. It remembers both the flat and the price Rauf wrote, and does not start from the beginning."),
+          "Today Elchin wrote again, and the AI answered. It remembers both the flat and the price the employee wrote, and does not start from the beginning."),
         do: async (p, l, h) => {
           await show(p, h, MESSAGE("Qiymət necə idi"));
           await h.holdUntil(0.45);
