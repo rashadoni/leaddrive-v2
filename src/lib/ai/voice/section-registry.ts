@@ -367,7 +367,11 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   "warehouse_other-income-expenses": "surface",
   "warehouse_cost-items": "surface",
   warehouse_posting: "config",
+  warehouse_reports_stock: "surface",
+  warehouse_reports_turnover: "surface",
+  warehouse_reports_negative: "surface",
   accounting: "surface",
+  accounting_eqaime: "surface",
   // The cash desk: the assistant opens the till and the shift, it reads no receipts.
   pos: "surface",
   pos_shift: "surface",

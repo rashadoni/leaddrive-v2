@@ -26951,6 +26951,9 @@ model ErpDocument {
   toWarehouseId  String?
   /// «Məsul şəxs» of «Инвентаризация» (card 018).
   responsible    String   @default("")
+  /// «Подписан» of «Реализация» and «Оригинал получен» of «Поступление» (card 019).
+  signed         Boolean  @default(false)
+  originalReceived Boolean @default(false)
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27099,4 +27102,19 @@ model ErpPostingReceipt {
 
   @@id([organizationId, key])
   @@map("erp_posting_receipts")
+}
+
+/// Each change of «Накладная №» and «от» of a document (ERP card 019): what they became, by whom, when. Append-only.
+model ErpEqaimeEntry {
+  organizationId String
+  id             String    @default(cuid())
+  documentId     String
+  number         String    @default("")
+  date           DateTime? @db.Date
+  authorId       String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, documentId, createdAt(sort: Desc)], map: "erp_eqaime_entries_document_idx")
+  @@map("erp_eqaime_entries")
 }
