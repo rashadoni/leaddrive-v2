@@ -304,7 +304,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)
   const [basedOpen, setBasedOpen] = useState(false)
-  const [warehouses, setWarehouses] = useState<Entity[]>([])
+  const [warehouses, setWarehouses] = useState<(Entity & { responsible?: string | null })[]>([])
   const [invoice, setInvoice] = useState<InvoiceGlance | null>(null)
   const [invoicesOpen, setInvoicesOpen] = useState(false)
   /** The lines of the invoice this document does not take, said until the page is left. */
@@ -360,8 +360,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   useEffect(() => {
     if (!has("warehouse") && !byWarehouse) return
     let live = true
-    warehouseRequest<{ warehouses: Entity[] }>("/warehouses")
-      .then((answer) => { if (live) setWarehouses(answer.warehouses.map(({ id: one, name }) => ({ id: one, name }))) })
+    warehouseRequest<{ warehouses: (Entity & { responsible: string | null })[] }>("/warehouses")
+      .then((answer) => { if (live) setWarehouses(answer.warehouses.map(({ id: one, name, responsible }) => ({ id: one, name, responsible }))) })
       .catch(() => { if (live) setWarehouses([]) })
     return () => { live = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the head's fields do not change on a page
@@ -374,6 +374,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const posted = card?.state === "posted"
 
   const change = (patch: Partial<Form>) => setForm((before) => (before ? { ...before, ...patch } : before))
+  /** «Məsul şəxs» goes with the warehouse while it is the warehouse's own; a name written by hand stays. */
+  const chooseWarehouse = (warehouseId: string) => setForm((before) => {
+    if (!before) return before
+    const inCharge = (one: string) => warehouses.find((warehouse) => warehouse.id === one)?.responsible ?? ""
+    const own = has("responsible") && (!before.responsible.trim() || before.responsible === inCharge(before.warehouseId))
+    return { ...before, warehouseId, ...(own ? { responsible: inCharge(warehouseId) } : {}) }
+  })
   const changeLine = (key: string, patch: Partial<FormLine>) => setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.key === key ? { ...line, ...patch } : line)) }))
   const addLine = () => setForm((before) => before && ({ ...before, lines: [...before.lines, { ...NEW_LINE, key: nextKey(), itemId: "", itemName: "", unit: "", quantity: "1", warehouseId: byWarehouse ? before.lines.at(-1)?.warehouseId || before.warehouseId : "" }] }))
   const removeLine = (key: string) => setForm((before) => before && ({ ...before, lines: before.lines.filter((line) => line.key !== key) }))
@@ -700,7 +707,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
             {has("warehouse") && (
               <div>
                 <Label htmlFor="document-warehouse">{t(has("toWarehouse") ? "head.sender" : "head.warehouse")}</Label>
-                <select id="document-warehouse" value={form.warehouseId} disabled={!editable} onChange={(event) => change({ warehouseId: event.target.value })}
+                <select id="document-warehouse" value={form.warehouseId} disabled={!editable} onChange={(event) => chooseWarehouse(event.target.value)}
                   className={cn("mt-1.5 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm", isProblem("warehouseId") && PROBLEM_FIELD)} data-testid="document-warehouse">
                   <option value="">{t("head.chooseWarehouse")}</option>
                   {warehouses.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
