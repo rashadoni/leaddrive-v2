@@ -120,6 +120,10 @@ describe("the shopper's page", () => {
       }
       return [200, { success: true, data: { ...OFFER, me: { phone: "", usedToday: 1, entries: [drawn ? entry({ state: "won", prize: "Çanta", code: "A7KX-93MD" }) : entry({})] } } }]
     })
+    // The link opens the campaign's own page; the box waiting there is said first.
+    expect(at("win-page")?.dataset.step).toBe("land")
+    expect(at("win-waits")?.textContent).toContain("Qutunuz sizi gözləyir")
+    await click(at("win-waits"))
     expect(at("win-entry-box")).toBeTruthy()
     await click(at("win-open"))
     await act(async () => new Promise((resolve) => setTimeout(resolve, 1_100)))
@@ -128,10 +132,26 @@ describe("the shopper's page", () => {
     expect(at("win-prize-code")?.textContent).toBe("A7KX-93MD")
     expect(text()).toContain("Qəbzi aldığınız mağazada.")
     expect(text()).toContain("15.03.2027")
+    await click(at("win-home"))
+    expect(at("win-waits")?.textContent).toContain("Hədiyyəniz: Çanta")
+  })
+
+  it("whoever comes back gets the campaign's first page, not the last answer, and goes on from it without a new code", async () => {
+    await show(createElement(WinView, { token: "tok" }), () => [200, { success: true, data: { ...OFFER, me: { phone: "", usedToday: 0, entries: [entry({ state: "rejected", reason: "day_out" }), entry({ id: "e0", state: "won", prize: "Termos", code: "A7KX-93MD", handedAt: "2027-01-21T10:00:00Z" })] } } }])
+    expect(at("win-page")?.dataset.step).toBe("land")
+    expect(text()).toContain("3 məhsul al")
+    expect(text()).not.toContain("Qəbz qəbul olunmadı")
+    expect(at("win-waits"), "a prize already handed over waits for nobody").toBeNull()
+    expect(text()).toContain("Qəbzlərim")
+    await click(at("win-take"))
+    expect(at("win-page")?.dataset.step).toBe("receipt")
+    await click(at("win-home"))
+    expect(at("win-page")?.dataset.step).toBe("land")
   })
 
   it("a refusal says why and what was counted; an ended campaign still lets a winner in", async () => {
     await show(createElement(WinView, { token: "tok" }), () => [200, { success: true, data: { ...OFFER, me: { phone: "", usedToday: 0, entries: [entry({ state: "rejected", reason: "too_few", items: [{ text: "CAY 100Q", quantity: 1, counted: true }, { text: "COREK", quantity: 1, counted: false }] })] } } }])
+    await click(container.querySelector(".lw-mine button"))
     expect(text()).toContain("Qəbzdə kampaniya məhsulu çatmır.")
     expect(text()).toMatch(/CAY 100Q × 1sayılır.*COREK × 1sayılmır/)
     await act(async () => root.unmount())
