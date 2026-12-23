@@ -884,6 +884,9 @@ const authMiddleware = auth(async (req) => {
   if (/^\/events\/[^/]+\/register/.test(pathname)) {
     const requestHeaders = trustedRequestHeaders(req, tenantSlug)
     requestHeaders.set("x-nonce", nonce)
+    // The language the guest chose; without one the page opens in the organizer's (src/i18n/request.ts).
+    const asked = req.nextUrl.searchParams.get("lang") ?? req.cookies.get("NEXT_LOCALE")?.value
+    if (asked === "az" || asked === "ru" || asked === "en") requestHeaders.set("x-locale", asked)
     return withCspHeaders(NextResponse.next({ request: { headers: requestHeaders } }), nonce)
   }
 

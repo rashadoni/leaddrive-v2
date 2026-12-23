@@ -441,6 +441,16 @@ jobs:
           CAMPAIGN_SEND_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CAMPAIGN_SEND_DB_GATE: required
 
+      - name: Marketing events and surveys database gate
+        # «Мероприятия» on a real Postgres under the tenant policy: an invitation
+        # leaves only from the company's own mail and nobody is marked invited
+        # without one, two presses write once, an invited guest takes no seat,
+        # the last seat goes to one person, a stranger becomes a lead.
+        run: npx vitest run src/__tests__/marketing-events-postgres.test.ts
+        env:
+          MARKETING_EVENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MARKETING_EVENTS_DB_GATE: required
+
       - name: Campaign attribution database gate
         # Attribution counts itself on a real Postgres under the tenant policy:
         # a letter opened and a deal won, and the scheduled drain — nothing

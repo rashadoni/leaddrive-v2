@@ -1455,6 +1455,7 @@ model Lead {
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
   formSubmissions        FormSubmission[]
+  eventParticipants      EventParticipant[]
 
   @@index([organizationId])
   @@index([organizationId, status])
@@ -4653,14 +4654,19 @@ model EventParticipant {
   event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   contactId    String?
   companyId    String?
+  /// The lead a registration made when nobody in the contacts had this e-mail (lib/events/registrant.ts).
+  leadId       String?
+  lead         Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
   name         String
   email        String?
   phone        String?
   role         String    @default("attendee") // attendee, speaker, sponsor, organizer, vip
-  status       String    @default("registered") // registered, confirmed, attended, cancelled, no_show
+  /// invited (on the guest list, has not answered — takes no seat), registered, confirmed, attended, cancelled, no_show
+  status       String    @default("registered")
   source       String    @default("invited") // invited, self_registered, imported
   invitedAt    DateTime?
-  inviteStatus String    @default("not_sent") // not_sent, sent, opened, declined
+  /// not_sent, sending, sent, failed, refused (the address unsubscribed) — lib/events/invitations.ts
+  inviteStatus String    @default("not_sent")
   registeredAt DateTime  @default(now())
   notes        String?
 
@@ -4670,6 +4676,7 @@ model EventParticipant {
   // email-less invited/imported participants per event.
   @@unique([eventId, email])
   @@index([eventId])
+  @@index([leadId])
   @@map("event_participants")
 }
 

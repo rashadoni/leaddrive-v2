@@ -1,53 +1,41 @@
 import { NextResponse } from "next/server"
-import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { withRls } from "@/lib/with-rls"
-import {
-  nonNegativeCountSchema,
-  nonNegativeFinancialAmountSchema,
-} from "@/lib/validation/numeric"
+import { withRlsAuth } from "@/lib/with-rls"
+import { readEventTimes, updateEventSchema } from "@/lib/events/event-input"
+import { loadOrganizationLocale, loadOrganizationZone } from "@/lib/ticketing/customer-locale"
+import { emailSenderStatus } from "@/lib/email-sender"
+import { defaultInvitationSubject } from "@/lib/events/event-letters"
+import { takesRegistrations } from "@/lib/events/participants"
 
-const updateSchema = z.object({
-  name: z.string().optional(),
-  description: z.string().optional(),
-  type: z.string().optional(),
-  status: z.string().optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-  location: z.string().optional(),
-  isOnline: z.boolean().optional(),
-  meetingUrl: z.string().optional(),
-  // Mirrors the bounds POST already applies (src/app/api/v1/events/route.ts).
-  // Until 2026-08-28 this schema left all seven bare, so `POST {budget: 0}`
-  // followed by `PUT {budget: -999999999999}` walked straight past the fix.
-  budget: nonNegativeFinancialAmountSchema.optional(),
-  actualCost: nonNegativeFinancialAmountSchema.optional(),
-  expectedRevenue: nonNegativeFinancialAmountSchema.optional(),
-  actualRevenue: nonNegativeFinancialAmountSchema.optional(),
-  maxParticipants: z.number().finite().int().min(1).max(100000).optional(),
-  registeredCount: nonNegativeCountSchema.optional(),
-  attendedCount: nonNegativeCountSchema.optional(),
-  responsibleId: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  // Link/unlink the event's campaign (null clears it). Powers event_registered touchpoints; org-validated below.
-  campaignId: z.string().nullable().optional(),
-})
+type Params = { params: Promise<{ id: string }> }
 
-export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+export const GET = withRlsAuth("events", "read", async (_req, { orgId }, { params }: Params) => {
   const { id } = await params
-
   const event = await prisma.event.findFirst({
     where: { id, organizationId: orgId },
     include: { participants: { orderBy: { registeredAt: "desc" } } },
   })
   if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 })
-  return NextResponse.json({ success: true, data: event })
+  // What the invitation window says before anything is pressed: whether a letter can leave, from whom and with which subject.
+  const [sender, locale] = await Promise.all([emailSenderStatus(orgId), loadOrganizationLocale(orgId)])
+  return NextResponse.json({
+    success: true,
+    data: {
+      ...event,
+      takesRegistrations: takesRegistrations(event),
+      invitation: {
+        mailReady: sender.ready,
+        fromName: sender.fromName,
+        fromEmail: sender.fromEmail,
+        subject: defaultInvitationSubject(event.name, locale),
+      },
+    },
+  })
 })
 
-export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+export const PUT = withRlsAuth("events", "write", async (req, { orgId }, { params }: Params) => {
   const { id } = await params
-  const body = await req.json()
-  const parsed = updateSchema.safeParse(body)
+  const parsed = updateEventSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
   // Org-validate a non-null campaign link (a cross-org campaignId must not attach; null just clears).
@@ -56,23 +44,20 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
     if (!camp) return NextResponse.json({ error: "Invalid campaignId" }, { status: 400 })
   }
 
-  const data: any = { ...parsed.data }
-  if (data.startDate) data.startDate = new Date(data.startDate)
-  if (data.endDate) data.endDate = new Date(data.endDate)
+  const current = await prisma.event.findFirst({ where: { id, organizationId: orgId }, select: { startDate: true, endDate: true } })
+  if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 })
+  const read = readEventTimes(parsed.data, await loadOrganizationZone(orgId), current)
+  if ("problem" in read) return NextResponse.json(read.problem, { status: 400 })
 
-  const result = await prisma.event.updateMany({
-    where: { id, organizationId: orgId },
-    data,
-  })
-  if (result.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 })
-
+  const { startDate: _start, endDate: _end, ...data } = parsed.data
+  await prisma.event.updateMany({ where: { id, organizationId: orgId }, data: { ...data, ...read.times } })
   const updated = await prisma.event.findFirst({ where: { id, organizationId: orgId } })
   return NextResponse.json({ success: true, data: updated })
 })
 
-export const DELETE = withRls(async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+/** Deleting takes the guest list with it, so it asks for the right to delete events, not to edit them. */
+export const DELETE = withRlsAuth("events", "delete", async (_req, { orgId }, { params }: Params) => {
   const { id } = await params
-
   const result = await prisma.event.deleteMany({ where: { id, organizationId: orgId } })
   if (result.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 })
   return NextResponse.json({ success: true, data: { deleted: id } })
