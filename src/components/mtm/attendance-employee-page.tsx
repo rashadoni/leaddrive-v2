@@ -95,7 +95,9 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
   // Each press of «Sənəd göndər» opens the documents on a fresh send form.
   const [sends, setSends] = useState(0)
   // Read again when leave or the documents were open: that is where the figures change.
-  const counts = useCardCounts(agentId, tab === "leave" || tab === "documents" || tab === "pay")
+  // A salary written or a change signed says so at once: its tile stands in sight above the open section.
+  const [payChanges, setPayChanges] = useState(0)
+  const counts = useCardCounts(agentId, `${tab === "leave" || tab === "documents" || tab === "pay"}:${payChanges}`)
   const dossier = useEmployeeDossier(agentId, detail?.today ?? new Date().toISOString().slice(0, 10))
   // The address names the tab, so a reload or a link opens the same one.
   useEffect(() => { const named = new URLSearchParams(window.location.search).get("tab") as CardTab | null; if (named && CARD_TABS.includes(named)) setTab(named) }, [])
@@ -224,7 +226,7 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
 
   const content = !tab ? null : isDossierTab(tab) ? <DossierPanel state={dossier} tab={tab} editing={editNow} onEdit={field => { if (field) openField(tab, field); else edit(tab, true) }} />
     : tab === "documents" ? <EmployeeDocumentsPanel key={sends} agentId={agentId} name={employee.name} sendNow={sends > 0} />
-    : tab === "pay" ? <EmployeePayPanel agentId={agentId} name={employee.name} onChanged={() => void load()} />
+    : tab === "pay" ? <EmployeePayPanel agentId={agentId} name={employee.name} onChanged={() => { setPayChanges(count => count + 1); void load() }} />
     : tab === "leave" ? <LeaveEmployeeSection agentId={agentId} revision={employee.history.length} />
     : tab === "remove" ? <MtmAttendanceEmployeeRemove detail={detail} back={back} onDismissed={() => { void load(); setSaved("removeDismissed") }} />
     : tab === "setup" ? <div className="space-y-5">

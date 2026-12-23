@@ -27,6 +27,8 @@ let root: Root, container: HTMLDivElement
 /** What the server keeps: the file, its version, and whether this reader may change it. */
 let kept: { dossier: EmployeeDossier; version: number; editable: boolean }
 let calls: Array<{ method: string; url: string; body: any }>
+/** The salary in force, once somebody wrote it down. */
+let salary: { cents: number; currency: string } | null
 
 const detail: AttendanceEmployeeDetail = { timezone: "Asia/Baku", today: TODAY, teams: [], departments: [], managers: [], month: null,
   employee: { id: "aynur", name: "Aynur Məmmədova", phone: "+994501112233", email: null, role: "EMPLOYEE", status: "ACTIVE", loginEditable: true, position: "Mühasib", personnelNumber: "0007", teamId: null, teamName: null,
@@ -48,6 +50,8 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
     kept = { ...kept, dossier: dossierToKeep(parsed.data, kept.dossier), version: kept.version + 1 }
     return answer(view())
   }
+  if (url === `${CARD}/changes`) return answer({ today: TODAY, currency: "AZN", seesPay: true, editable: true, own: false, current: { position: "Mühasib", unit: "", pay: salary, since: salary ? "2026-12-01" : null, additions: [] }, firstPay: { open: true, from: null }, changes: [], positions: [], colleagues: [], companySigners: [], reachable: true, nextNumber: "1-D", contract: { number: null, signedOn: null }, company: { company: "Nümunə MMC", director: "", directorTitle: "" } })
+  if (url === "/api/v1/mtm/attendance/positions/pay" && method === "POST") { salary = { cents: 90000, currency: "AZN" }; return answer({ written: 1 }, 201) }
   return answer(null, 404)
 }
 
@@ -71,7 +75,7 @@ const button = (scope: Element, text: string) => [...scope.querySelectorAll<HTML
 const puts = () => calls.filter(call => call.method === "PUT")
 
 beforeEach(() => {
-  container = document.createElement("div"); document.body.append(container); root = createRoot(container); calls = []
+  container = document.createElement("div"); document.body.append(container); root = createRoot(container); calls = []; salary = null
   const dossier = emptyDossier()
   dossier.person = { ...dossier.person, legalName: "Məmmədova Aynur Rauf qızı", birthDate: "1992-04-11", fin: "5JK2P7Q", docNumber: "AA 1234567", registeredAddress: "Bakı şəh., Nümunə küç. 12" }
   dossier.family.maritalStatus = "married"
@@ -102,6 +106,14 @@ describe("Personnel → an employee's card in tiles, with the personal file", ()
     await click(byTest("employee-panel-close"))
     expect(container.querySelector("#employee-panel")).toBeNull(); expect(document.activeElement).toBe(tile("family"))
     expect(new URL(window.location.href).searchParams.get("tab")).toBeNull()
+  })
+
+  it("stops saying there is no salary the moment one is written", async () => {
+    await render(); expect(byTest("employee-tile-pay-missing")!.textContent).toBe(d("tilePayMissing"))
+    await click(tile("pay")); await click(byTest("pay-first-open"))
+    await act(async () => { const input = container.querySelector<HTMLInputElement>("#pay-pay")!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "900"); input.dispatchEvent(new Event("input", { bubbles: true })) })
+    await click(byTest("pay-first-save")); await settle(20)
+    expect(salary).not.toBeNull(); expect(tile("pay").getAttribute("aria-expanded")).toBe("true"); expect(byTest("employee-tile-pay-missing")).toBeNull()
   })
 
   it("keeps the rare things under «Daha çox»", async () => {

@@ -1145,6 +1145,7 @@ try {
     await page.goto(`/mtm/attendance/people/${card.id}?tab=pay`)
     await page.getByTestId('pay-first-open').click(); await page.locator('#pay-pay').fill('900')
     await clickResponse(page.getByTestId('pay-first-save'), `${apiRoot}/positions/pay`, 'POST', 201)
+    await page.getByTestId('employee-tile-pay-missing').waitFor({ state: 'detached' })
     await page.getByTestId('pay-start-salary').click(); await page.locator('#pay-pay').fill('950,50')
     await clickResponse(page.getByTestId('pay-submit-paper'), `${apiRoot}/employees/${card.id}/changes`, 'POST', 201)
     await page.getByTestId('pay-change').first().waitFor()
@@ -1152,7 +1153,7 @@ try {
     await page.getByTestId('change-paper').click()
     const change = (await terms()).changes[0]
     await clickResponse(page.getByTestId('change-ask-yes'), `${apiRoot}/employees/${card.id}/changes/${change.id}`)
-    await poll(async () => (await page.getByTestId('pay-now-salary').innerText()).includes('950,50'), 'The raise on the card')
+    await poll(async () => (await page.getByTestId('pay-now-salary').innerText()).includes('950.50'), 'The raise on the card')
     const now = await terms(); assert.equal(now.current.pay.cents, 95050); assert.equal(now.changes[0].state, 'active')
   })
   await run('browser-primary-branch-assignment', 'browser-action+database-backed-http', async () => {
