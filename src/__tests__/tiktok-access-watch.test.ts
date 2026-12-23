@@ -181,6 +181,7 @@ describe("reading a page", () => {
   })
 
   it("walks every page in one pass and keeps each one's state apart", () => {
+    // The script is plain JS, so `decide` hands back a bag of pages: name the shape the test reads.
     const { state, alerts } = decide({
       previous: { "business-messaging": seen(["old"]) },
       pages: {
@@ -188,8 +189,8 @@ describe("reading a page", () => {
         "whats-new": { lines: ["2026-11-27 Reporting: a metric"] },
         // The two pages that are missing from this pass stand for a renderer that failed on them.
       },
-    })
-    expect(alerts.map((a: { level: string }) => a.level)).toEqual(["open"])
+    }) as unknown as { state: Record<string, { hash?: string; lines?: string[]; failures: number }>; alerts: { level: string }[] }
+    expect(alerts.map((a) => a.level)).toEqual(["open"])
     expect(Object.keys(state).sort()).toEqual(["access", "business-messaging", "intake-form", "whats-new"])
     // A page seen for the first time is only remembered.
     expect(state["whats-new"].hash).toBeTruthy()
