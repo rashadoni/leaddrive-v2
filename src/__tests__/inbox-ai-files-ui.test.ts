@@ -31,7 +31,7 @@ let root: Root
 let enabled: boolean
 let access: "admin" | "reader" | "none"
 let library: unknown[]
-let calls: Array<{ method: string; url: string; body: any }>
+let calls: Array<{ method: string; url: string; body: Record<string, unknown> }>
 const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } })
 
 beforeEach(() => {
@@ -51,7 +51,7 @@ beforeEach(() => {
     if (url === "/api/v1/inbox/materials") return json(200, { data: { materials: library, mayEdit: access === "admin" } })
     if (url === "/api/v1/settings/inbox-ai-files") {
       if (access === "none" || (method === "PUT" && access !== "admin")) return json(403, { error: "Forbidden" })
-      if (method === "PUT") enabled = body.enabled
+      if (method === "PUT") enabled = body.enabled === true
       return json(200, { data: { enabled } })
     }
     if (url === "/api/v1/inbox/conversations/c1") return json(200, { data: { metadata: { aiDraft: { text: "Buyurun, plan.", reason: "draft_mode", channel: "whatsapp", createdAt: "2026-12-23T10:00:00.000Z", files: [{ id: "plan3", name: "3 otaqlı mənzilin planı" }] } } } })
