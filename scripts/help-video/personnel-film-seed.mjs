@@ -32,6 +32,7 @@ const add = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000
 const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay()
 /** A wall-clock time of the company as an instant. */
 const at = (day, clock) => { const guess = new Date(`${day}T${clock}:00Z`), p = parts(guess); return new Date(guess.getTime() - (Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - guess.getTime())) }
+if (CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
 const minutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)), hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 
 // ── People: [name, position, section, hire date, how the month goes] ─────────────────────────────────────
