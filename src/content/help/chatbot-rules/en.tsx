@@ -22,7 +22,7 @@ export default function ChatbotRulesHelpEn() {
       <HelpSection title="Creating a rule">
         <HelpStep n={1}><p>Press <HelpKey>New rule</HelpKey> and give it a name.</p></HelpStep>
         <HelpStep n={2}><p>Under «When the customer writes» choose: words (type one and Enter), the first message, or any message.</p></HelpStep>
-        <HelpStep n={3}><p>Write the reply. <HelpKey>+ Customer's name</HelpKey> puts the name in when it is sent; you can also take a text from Saved replies.</p></HelpStep>
+        <HelpStep n={3}><p>Write the reply. <HelpKey>+ Customer&apos;s name</HelpKey> puts the name in when it is sent; you can also take a text from Saved replies.</p></HelpStep>
         <HelpStep n={4}>
           <p>Under «Then» you can choose <HelpKey>Hand to a person</HelpKey>: the conversation is assigned to them, they get a notice, and the AI no longer answers it. Several chosen — it goes to whoever has fewer open conversations.</p>
           <HelpCallout kind="tip">Start with the ready rules at the bottom of the page — each is added with one click and works at once.</HelpCallout>
