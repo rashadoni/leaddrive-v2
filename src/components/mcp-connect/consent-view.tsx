@@ -25,12 +25,14 @@ export function ConsentRefused({ title, text, back }: { title: string; text: str
 }
 
 /** What the person reads before their assistant sees anything: which assistant, as whom, what it gets and what it does not. */
-export function ConsentView({ app, person, company, request }: {
-  app: "claude" | "chatgpt" | "local"; person: string; company: string; request: Record<string, string>
+export function ConsentView({ app, person, company, mayWrite, request }: {
+  app: "claude" | "chatgpt" | "local"; person: string; company: string; mayWrite: boolean; request: Record<string, string>
 }) {
   const t = useTranslations("mcpConnect.consent")
   const reasons = useTranslations("mcpConnect.consent.reasons")
   const [busy, setBusy] = useState(false)
+  // Off until the person ticks it: reading is what they came for, creating is a second permission.
+  const [write, setWrite] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   async function answer(allow: boolean) {
@@ -38,7 +40,7 @@ export function ConsentView({ app, person, company, request }: {
     setProblem(null)
     try {
       const response = await fetch("/api/v1/mcp-connect/consent", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request, allow }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request, allow, write }),
       })
       const body = await response.json().catch(() => null) as { data?: { redirect?: string }; code?: string } | null
       if (response.ok && body?.data?.redirect) {
@@ -58,9 +60,15 @@ export function ConsentView({ app, person, company, request }: {
       <p className="mt-2 text-sm text-muted-foreground">{t("as", { person, company })}</p>
       <ul className="mt-5 space-y-3 text-sm">
         <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />{t("sees")}</li>
-        <li className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />{t("cannot")}</li>
+        <li className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />{t(mayWrite ? "cannotChange" : "cannot")}</li>
         <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />{t(`goesTo.${app}`)}</li>
       </ul>
+      {mayWrite && (
+        <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-primary" checked={write} disabled={busy} onChange={(event) => setWrite(event.target.checked)} />
+          <span><span className="font-medium">{t("write")}</span><span className="mt-0.5 block text-xs text-muted-foreground">{t("writeHint")}</span></span>
+        </label>
+      )}
       <p className="mt-5 text-xs text-muted-foreground">{t("onlyIfYou")}</p>
       {problem && <p role="alert" className="mt-4 text-sm text-red-600">{problem}</p>}
       <div className="mt-6 flex gap-3">

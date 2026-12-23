@@ -13,12 +13,16 @@ import { CHAT_ANALYTICS_TOOLS } from "@/lib/ai/chat-analytics-tools"
 import { executeChatAnalyticsTool, loadChatAnalyticsTimezone } from "@/lib/ai/chat-analytics-executor"
 import { mcpBaseUrl } from "./config"
 import type { McpPerson } from "./person"
+import { isWriteTool, runWriteTool, writeToolsFor } from "./write-tools"
+
+/** One request: whose it is, through which connection, and whether that connection may create anything. */
+export type McpCaller = { person: McpPerson; connectionId: string; canWrite: boolean }
 
 /**
  * What a connected assistant may ask. No reader of its own: these are Da Vinci's readers, with the same role, section,
- * record and hidden-field rules, so the two can never answer one person differently. Every one only reads.
+ * record and hidden-field rules, so the two can never answer one person differently. Every one here only reads; what may be created is ./write-tools.
  *
- * A new tool goes here only if it reads as THIS person; a tool that writes needs its own decision by the owner.
+ * A new tool goes here only if it reads as THIS person.
  */
 const TITLES: Record<string, string> = {
   about_connection: "Whose CRM this is",
@@ -57,27 +61,29 @@ function readersFor(person: McpPerson): Definition[] {
 }
 
 /** Inside `runWithTenant`: the role's rights are the ones this company set. */
-export function mcpTools(person: McpPerson) {
-  return readersFor(person).map((tool) => ({
+export function mcpTools({ person, canWrite }: McpCaller) {
+  const readers = readersFor(person).map((tool) => ({
     name: tool.name,
     title: TITLES[tool.name],
     description: tool.description,
     inputSchema: tool.input_schema,
     annotations: { title: TITLES[tool.name], readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }))
+  return canWrite ? [...readers, ...writeToolsFor(person)] : readers
 }
 
 type Answer = { success: boolean; data?: unknown; error?: string }
 export type McpToolResult = { known: false } | { known: true; ok: boolean; entity: string | null; text: string }
 
-export async function callMcpTool(person: McpPerson, name: string, input: unknown, now = new Date()): Promise<McpToolResult> {
+export async function callMcpTool(caller: McpCaller, name: string, input: unknown, now = new Date()): Promise<McpToolResult> {
+  const { person } = caller
   return runWithTenant(person.orgId, async () => {
-    if (!readersFor(person).some((tool) => tool.name === name)) return { known: false }
+    if (!mcpTools(caller).some((tool) => tool.name === name)) return { known: false }
     const args = input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, unknown> : {}
     const entity = typeof args.entity === "string" ? args.entity : null
     let answer: Answer
     try {
-      answer = await answerOf(person, name, args, entity, now)
+      answer = isWriteTool(name) ? await runWriteTool(caller, name, args, now) : await answerOf(caller, name, args, entity, now)
     } catch (error) {
       console.error(`[mcp] ${name} failed`, error instanceof Error ? error.name : "unknown error")
       answer = { success: false, error: "The CRM could not answer. Try again in a minute." }
@@ -85,6 +91,8 @@ export async function callMcpTool(person: McpPerson, name: string, input: unknow
     if (!answer.success) return { known: true, ok: false, entity, text: answer.error || "The CRM could not answer." }
     const data: unknown = JSON.parse(JSON.stringify(answer.data ?? null))
     const shown = person.phonesHidden ? maskCustomerPhones(data, person.orgId, requireAuthSecret()) : data
+    // The confirmation is digits and letters of ours, not a customer's number: it must come back as it was signed.
+    if (isWriteTool(name) && shown && typeof shown === "object" && "confirmation" in shown) shown.confirmation = (data as { confirmation: unknown }).confirmation
     const text = JSON.stringify({ note: NOTE, data: withAddresses(shown) })
     return text.length > MAX_RESULT_CHARS
       ? { known: true, ok: false, entity, text: "Too much data for one answer. Narrow the filter or lower the limit." }
@@ -92,11 +100,11 @@ export async function callMcpTool(person: McpPerson, name: string, input: unknow
   })
 }
 
-async function answerOf(person: McpPerson, name: string, args: Record<string, unknown>, entity: string | null, now: Date): Promise<Answer> {
+async function answerOf({ person, canWrite }: McpCaller, name: string, args: Record<string, unknown>, entity: string | null, now: Date): Promise<Answer> {
   const { orgId, userId, role } = person
   const timezone = await loadChatAnalyticsTimezone(orgId, userId)
   if (name === ABOUT_TOOL.name) {
-    return { success: true, data: { company: person.orgName, employee: person.name, role, timezone, now: now.toISOString(), access: "read only" } }
+    return { success: true, data: { company: person.orgName, employee: person.name, role, timezone, now: now.toISOString(), access: canWrite ? "reads; may create tasks, notes and leads" : "read only" } }
   }
   const ctx = { orgId, userId, role, timezone, now, locale: "en" as const }
   if (name === COUNT_RECORDS_TOOL.name) {

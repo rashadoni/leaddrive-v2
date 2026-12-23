@@ -31299,6 +31299,9 @@
   },
   "mcpConnect": {
     "consent": {
+      "cannotChange": "Qeydləri dəyişə, silə və müştərilərə yaza bilmir.",
+      "write": "Tapşırıq, qeyd və lid yaratmağa icazə ver",
+      "writeHint": "Hər dəfə əvvəlcə nə yaradacağını göstərir və sizdən soruşur. Seçməsəniz, yalnız oxuyacaq.",
       "title": "LeadDrive CRM-ə qoşulsun: {app}?",
       "as": "CRM-i bu adla oxuyacaq: {person}, {company}.",
       "sees": "Yalnız sizin CRM-də gördüyünüzü görür: eyni bölmələr, qeydlər və gizli sahələr.",
@@ -31331,7 +31334,12 @@
       }
     },
     "settings": {
-      "subtitle": "Əməkdaşlar CRM-ə sualları öz Claude və ya ChatGPT-lərində verir. Hər kəs öz adı ilə daxil olur və yalnız burada ona açıq olanı görür. Yalnız oxumaq.",
+      "write": "Tapşırıq, qeyd və lid yaratmaq",
+      "writeOn": "Qoşularkən bunu seçənlərə icazə var. Daha əvvəl qoşulanlar yenidən qoşulmalıdır.",
+      "writeOff": "İcazə yoxdur: köməkçilər yalnız oxuyur.",
+      "mayWrite": "oxuyur və yaradır",
+      "readsOnly": "yalnız oxuyur",
+      "subtitle": "Əməkdaşlar CRM-ə sualları öz Claude və ya ChatGPT-lərində verir. Hər kəs öz adı ilə daxil olur və yalnız burada ona açıq olanı görür.",
       "switch": "MCP Connect",
       "isOn": "Yanılıdır: əməkdaşlar köməkçilərini qoşa bilər.",
       "isOff": "Sönülüdür: qoşulmaq olmur, qoşulmuş köməkçilər cavab almır.",

@@ -14,7 +14,7 @@ import { requiresTwoFactorSetup } from "@/lib/two-factor-policy"
 import { readTrialState, trialEnded } from "@/lib/trial/trial"
 import { REVIEWER_ROLE } from "@/lib/reviewer-grant"
 import { isAdmin, type Role } from "@/lib/permissions"
-import { MCP_FEATURE, mcpTurnedOn } from "./config"
+import { MCP_FEATURE, mcpTurnedOn, mcpWritesOn } from "./config"
 
 /**
  * Who a connection acts as, read from the database on EVERY request — never remembered from the day of consent.
@@ -29,6 +29,8 @@ export type McpPerson = {
   role: Role
   org: { plan: string; addons: string[]; modules: Record<string, boolean> }
   phonesHidden: boolean
+  /** The company's switch for writing. What the person allowed this one connection is `canWrite` of its row. */
+  writesOn: boolean
   fingerprint: string
   identityClaims: IdentityCrmClaims | null
 }
@@ -89,6 +91,7 @@ export async function readMcpPerson(
       role,
       org: { ...tenant, modules: applyUserModuleMask(tenant, effectiveHiddenModules(role, row.hiddenModules)) ?? {} },
       phonesHidden: customerPhonePrivacyEnabled(org.settings) && !isAdmin(role),
+      writesOn: mcpWritesOn(org.settings),
       fingerprint,
       identityClaims: authority.claims,
     },
