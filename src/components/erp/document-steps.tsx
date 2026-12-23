@@ -341,6 +341,8 @@ function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf
 function Quantity({ value, label, invalid, onChange, testId }: { value: string; label: string; invalid: boolean; onChange: (value: string) => void; testId: string }) {
   const t = useTranslations("erpWork.steps")
   const [typing, setTyping] = useState(false)
+  /** The press that brought the person here chooses the whole number: what is typed next takes its place. */
+  const arriving = useRef(false)
   const number = readNumber(value)
   const step = (by: 1 | -1) => {
     const next = toUnits(number ?? "0", SCALE.quantity) + BigInt(by) * 1000n
@@ -350,7 +352,8 @@ function Quantity({ value, label, invalid, onChange, testId }: { value: string; 
   return (
     <span className={cn("inline-flex items-center overflow-hidden rounded-xl border bg-card", invalid && "border-destructive")}>
       <button type="button" className={button} onClick={() => step(-1)} title={t("less")} aria-label={`${label}: ${t("less")}`} data-testid={`${testId}-less`}><Minus className="size-4" aria-hidden /></button>
-      <input value={typing || number === null ? value : plainQuantity(number)} inputMode="decimal" aria-label={label} onFocus={(event) => { setTyping(true); event.target.select() }} onBlur={() => setTyping(false)}
+      <input value={typing || number === null ? value : plainQuantity(number)} inputMode="decimal" aria-label={label} onFocus={(event) => { setTyping(true); arriving.current = true; event.target.select() }} onBlur={() => { setTyping(false); arriving.current = false }}
+        onMouseUp={(event) => { if (arriving.current) { event.preventDefault(); event.currentTarget.select() } arriving.current = false }}
         onChange={(event) => onChange(event.target.value)} className="h-11 w-20 bg-transparent text-center text-lg font-bold tabular-nums focus:bg-primary/8 focus:outline-none" data-testid={testId} autoComplete="off" />
       <button type="button" className={button} onClick={() => step(1)} title={t("more")} aria-label={`${label}: ${t("more")}`} data-testid={`${testId}-more`}><Plus className="size-4" aria-hidden /></button>
     </span>

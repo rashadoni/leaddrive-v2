@@ -234,6 +234,18 @@ describe("a sale in three steps", () => {
     expect(find("step-draft")).toBeNull()
   })
 
+  it("made from a CRM invoice it opens filled, on the last step, with what the two totals differ by", async () => {
+    nav.query = "invoice=inv1"
+    const invoice = { id: "inv1", number: "INV-1", date: "2026-12-20", total: "400.00", currency: "AZN", counterpartyId: "supplier", counterpartyName: "Kofe İdxal MMC" }
+    respond = (call) => (call.url === `${API}/documents/sale/new?invoice=inv1`
+      ? ok({ document: { ...FRESH, counterpartyId: "supplier", counterpartyName: "Kofe İdxal MMC", invoice, lines: [{ itemId: "bean", itemName: "Qəhvə dənəli 1 kq", unit: "ədəd", quantity: "20.000", price: "14.20", vatRate: "18" }], left: [] }, legalEntities: ENTITIES, invoicesOpen: true })
+      : around("sale")(call))
+    await show(page("new", "sale"))
+    expect(at("step-check").getAttribute("aria-current")).toBe("step")
+    expect(text("fact-goods")).toContain("Qəhvə dənəli 1 kq, 20 ədəd")
+    expect(text("invoice-difference")).toContain("64,88")
+  })
+
   it("the server's refusal is said on the step, and the document stays as pressed", async () => {
     respond = (call) => (call.method === "POST"
       ? { status: 409, body: { code: "NEGATIVE_STOCK", item: "Qəhvə dənəli 1 kq", warehouse: "Əsas anbar", at: "2026-12-23T11:08:00", missing: "5.000" } }

@@ -198,7 +198,7 @@ function Latest({ data, place, day }: { data: WarehouseSummary; place: string | 
   return (
     <Block title={day ? t("ofDay", { day: dayText(day) }) : t("title")} side={<Button asChild variant="ghost" className="min-h-10 text-orange-800 dark:text-orange-300"><Link href={day ? `/warehouse/documents?day=${day}` : "/warehouse/documents"}>{t("all")}</Link></Button>} testId="panel-latest">
       {!documents ? <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("title")} />
-        : documents.length ? documents.map((one) => <DocumentRow key={one.id} one={one} today={data.today} />)
+        : documents.length ? <div>{documents.map((one) => <DocumentRow key={one.id} one={one} today={data.today} />)}</div>
           : <p className="py-3 text-muted-foreground" data-testid="latest-none">{t(day ? "noneOfDay" : "none")}</p>}
     </Block>
   )
