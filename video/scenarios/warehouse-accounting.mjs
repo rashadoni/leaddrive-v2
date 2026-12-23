@@ -155,7 +155,7 @@ export default {
         voice: v("Boş blankı burada yadda saxlayıb Excel-də doldurursunuz: ad, qrup, artikul, vahid, ƏDV. Qalın yazılmış sütunlar məcburidir.",
           "Здесь вы сохраняете пустой бланк и заполняете его в Excel: название, группа, артикул, единица, НДС. Колонки жирным шрифтом обязательны.",
           "Here you save an empty form and fill it in Excel: name, group, article, unit, VAT. The columns in bold are required."),
-        do: async (p, l, h) => { await h.moveTo([tid("load-blank")]); await h.holdUntil(0.4); await show(p, h, tid("blank-columns")); await h.holdUntil(0.75); await h.moveTo([tid("blank-columns")]); },
+        do: async (p, l, h) => { await h.moveTo([tid("load-blank")]); await h.holdUntil(0.38); await h.click(["main details summary"]); await h.holdUntil(0.72); await h.moveTo([`${tid("blank-columns")} li >> nth=1`]); },
       },
       {
         voice: v("Doldurulmuş faylı seçirik. Proqram hər sətri yoxladı: on bir mal hazırdır, bir sətirdə isə vahid tanınmadı, səbəbi yanında yazılıb. Hələ heç nə yazılmayıb.",
