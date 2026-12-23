@@ -88,11 +88,32 @@ function setCfgOn(client: any, ctx: RlsContext) {
 }
 
 /**
+ * Whether an operation made while a scoped transaction is open belongs to the
+ * GLOBAL client and not to that transaction. `inTx` says only that a transaction
+ * is open somewhere up the async chain; which client the operation came through
+ * is known to Prisma alone — it hands the hook the transaction the request runs
+ * in ("itx" or "batch"), and nothing for the global client.
+ *
+ * `__internalParams` is not public API. If a Prisma upgrade drops it, the answer
+ * is "no", i.e. the old pass-through: guessing the other way would carry the
+ * transaction's own writes out of it. voice-write-rls-postgres.test.ts turns red
+ * in that case.
+ */
+function runsBesideTransaction(internalParams: any): boolean {
+  return !!internalParams && typeof internalParams === "object" && !internalParams.transaction
+}
+
+/**
  * Per-operation wrap (exported for unit tests). With tenant/bypass context the
  * operation is batched into a transaction with set_config so both share one
  * connection (documented Prisma RLS pattern). No context → pass through (the
  * DB fails closed once RLS is enabled). inTx → set_config already ran at tx
- * open. setCfg is built on basePrisma so this hook can't recurse on $executeRaw.
+ * open, for the operations of that transaction; an operation of the global
+ * client made meanwhile goes out on another connection and is scoped like any
+ * other. Sent bare it saw no rows, and helpers read that as «no prohibitions»,
+ * «no required fields», «record not found». It does not see what the open
+ * transaction has not committed: a helper that must takes the transaction
+ * client. setCfg is built on basePrisma so this hook can't recurse on $executeRaw.
  */
 /**
  * Org-scoped model names (PascalCase) — models carrying an `organizationId` field,
@@ -135,9 +156,9 @@ const RLS_GUARD_THROW =
   (process.env.NODE_ENV === "test" || !!process.env.VITEST) && !process.env.RLS_TEST_DATABASE_URL
 
 export function __rlsPerOpWrap(txOpener: any) {
-  return async function rlsAllOperations({ args, query, operation, model }: any) {
+  return async function rlsAllOperations({ args, query, operation, model, __internalParams }: any) {
     const ctx = getRlsContext()
-    if (!ctx || ctx.inTx) {
+    if (!ctx || (ctx.inTx && !runsBesideTransaction(__internalParams))) {
       // RLS GUARD (defense-in-depth, ALL envs): an org-scoped query with NO RLS
       // context fail-closes once RLS is on (empty reads / WITH CHECK violation) — or
       // silently returns wrong data if a caller has a no-context fallback (e.g.
@@ -201,7 +222,9 @@ const rlsExtended = prismaExtended.$extends({
 export function __wrapTransaction(base: any, setCfgClient: any) {
   return function $transaction(arg: any, opts?: any) {
     const ctx = getRlsContext()
-    if (!ctx || ctx.inTx) return base.$transaction(arg, opts)
+    // Only the global client has $transaction, so with one already open this is a
+    // second, separate transaction on its own connection: it needs its own scope.
+    if (!ctx) return base.$transaction(arg, opts)
     if (typeof arg === "function") {
       return base.$transaction(async (tx: any) => {
         return rlsStorage.run({ ...ctx, inTx: true }, async () => {

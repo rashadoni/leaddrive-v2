@@ -1391,7 +1391,7 @@ jobs:
         # a microphone over real routes, real CRM commands and a real Postgres
         # (see the test's header — the 2026-11-05 failures were in the sequence
         # of requests, which a mocked Prisma cannot show).
-        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts
+        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts src/__tests__/voice-write-rls-postgres.test.ts
         env:
           AI_VOICE_ASSISTANT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           AI_VOICE_ASSISTANT_DB_GATE: required
