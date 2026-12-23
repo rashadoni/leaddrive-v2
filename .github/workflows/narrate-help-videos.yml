@@ -1,0 +1,97 @@
+name: Narrate help videos
+
+# The Azerbaijani phrases of the lessons in the voice the owner chose (Gemini,
+# «Kore»). The key of that voice is only on the production host, so the host
+# speaks: the phrases go there, raw sound comes back, the key goes nowhere and is
+# printed nowhere. Then start record-personnel-lessons.yml with this run's id.
+#
+# Two or three minutes in the deploy's own queue, where one place waits: start it
+# only when no release is waiting there, or that release is pushed out.
+
+on:
+  workflow_dispatch:
+    inputs:
+      lessons:
+        description: "Lessons, separated by spaces: personnel-…"
+        required: true
+        default: personnel-reports
+        type: string
+      model:
+        description: "The lite model has the same voice and its own daily limit"
+        required: true
+        default: gemini-3.8-flash-tts
+        type: choice
+        options: [gemini-3.8-flash-tts, gemini-3.8-flash-lite-tts]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  narrate:
+    name: Azerbaijani phrases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    env:
+      LESSONS: ${{ inputs.lessons }}
+      MODEL: ${{ inputs.model }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Require independently protected production environment
+        uses: ./.github/actions/assert-production-environment-protection
+        with:
+          github-token: ${{ github.token }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: The phrases
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::the host speaks what is on main only"; exit 1; }
+          [[ "$LESSONS" =~ ^[a-z]+(-[a-z]+)*(\ [a-z]+(-[a-z]+)*)*$ ]] || { echo "::error::lessons must be their names"; exit 1; }
+          [[ "$MODEL" =~ ^gemini-[a-z0-9.-]+-tts$ ]] || { echo "::error::unknown voice"; exit 1; }
+          read -ra lessons <<<"$LESSONS"
+          node scripts/help-video/narrate.mjs --phrases az "${lessons[@]}" > phrases.json
+          node -e 'const all = Object.entries(JSON.parse(require("fs").readFileSync("phrases.json", "utf8"))); if (all.length > 80) throw new Error("too many phrases for a day"); for (const [name, text] of all) console.log(name, "|", text)'
+      - name: Setup pinned production SSH
+        uses: ./.github/actions/setup-production-ssh
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          server-host: ${{ secrets.SERVER_HOST }}
+          known-hosts: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
+      - name: Speak on the host
+        env:
+          HOST: ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}
+        run: |
+          set -euo pipefail
+          options=(-i ~/.ssh/deploy_key -o ConnectTimeout=15 -o ServerAliveInterval=15 -o LogLevel=ERROR)
+          stage="$(ssh -T "${options[@]}" "$HOST" 'mktemp -d /tmp/narrate-XXXXXX')"
+          [[ "$stage" =~ ^/tmp/narrate-[A-Za-z0-9]{6}$ ]] || { echo "::error::no place on the host"; exit 1; }
+          trap 'ssh -T "${options[@]}" "$HOST" rm -rf -- "$stage"' EXIT
+          mkdir -p bundle/scripts/help-video bundle/scripts/lib
+          cp scripts/help-video/gemini-voice.mjs bundle/scripts/help-video/
+          cp scripts/lib/gemini-tts.mjs bundle/scripts/lib/
+          cp phrases.json bundle/
+          scp -q -r "${options[@]}" bundle "$HOST:$stage/"
+          ssh -T "${options[@]}" "$HOST" 'bash -s' -- "$stage" "$MODEL" <<'REMOTE'
+          set -euo pipefail
+          stage="$1"
+          # One line of the environment file and nothing else of it.
+          GEMINI_API_KEY="$(sed -n 's/^GEMINI_API_KEY=//p' /etc/leaddrive/app.env | tail -n 1)"
+          GEMINI_API_KEY="${GEMINI_API_KEY#[\"\']}"; GEMINI_API_KEY="${GEMINI_API_KEY%[\"\']}"
+          [ -n "$GEMINI_API_KEY" ] || { echo "::error::the host has no Gemini key"; exit 1; }
+          export GEMINI_API_KEY GEMINI_TTS_MODEL="$2"
+          nice -n 19 node "$stage/bundle/scripts/help-video/gemini-voice.mjs" "$stage/bundle/phrases.json" "$stage/out"
+          REMOTE
+          scp -q -r "${options[@]}" "$HOST:$stage/out" phrases-az
+          ls -l phrases-az
+      - uses: actions/upload-artifact@v7
+        with:
+          name: phrases-az
+          path: phrases-az
+          if-no-files-found: error
+          retention-days: 30
