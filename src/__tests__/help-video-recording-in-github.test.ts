@@ -1,0 +1,91 @@
+/**
+ * Lessons recorded and published from GitHub (2026-12-23): the voice each language speaks with is made scene by scene,
+ * and the master set a release pulls is the committed one with only the new films changed.
+ */
+import { execFileSync } from "node:child_process"
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterEach, describe, expect, it } from "vitest"
+import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
+import { sceneTexts } from "../../scripts/help-video/narrate.mjs"
+
+const A = "a".repeat(64), B = "b".repeat(64), C = "c".repeat(64)
+const line = (digest: string, name: string) => `${digest}  ${name}\n`
+const film = (name: string, digest: string): [string, string][] => [[`${name}.VOICE.mp4`, digest], [`${name}.poster.jpg`, digest]]
+
+describe("the next master set", () => {
+  const current = readFileSync("video/player/masters.sha256", "utf8")
+
+  it("changes the lines of the new films and nothing else", () => {
+    const next = nextManifest(current, film("personnel-reports.az", A))
+    const was = current.split("\n"), now = next.split("\n")
+    expect(now).toHaveLength(was.length)
+    expect(now.filter((text, i) => text !== was[i])).toEqual(film("personnel-reports.az", A).map(([name, digest]) => `${digest}  ${name}`))
+  })
+
+  it("puts a new film where `LC_ALL=C sort` would", () => {
+    const next = nextManifest(line(A, "b-film.az.VOICE.mp4") + line(A, "b-film.az.poster.jpg"), [...film("b-film.ru", B), ...film("a.az", C)])
+    const names = next.trim().split("\n").map((text) => text.slice(66))
+    expect(names).toEqual(execFileSync("sort", { input: names.join("\n"), env: { ...process.env, LC_ALL: "C" }, encoding: "utf8" }).trim().split("\n"))
+    expect(names[0]).toBe("a.az.VOICE.mp4")
+  })
+
+  it("refuses a film without its poster, a stray name, a broken manifest and a set that changes nothing", () => {
+    expect(() => nextManifest(current, film("personnel-reports.az", A).slice(0, 1))).toThrow(/both the film and its poster/)
+    expect(() => nextManifest(current, [["notes.jpg", A]])).toThrow(/not a film's name/)
+    expect(() => nextManifest("oops\n", film("x.az", A))).toThrow(/cannot read/)
+    expect(() => nextManifest(current, [])).toThrow(/no new films/)
+    const same = nextManifest(current, film("personnel-reports.az", A))
+    expect(() => nextManifest(same, film("personnel-reports.az", A))).toThrow(/already holds/)
+  })
+})
+
+describe("the narration", () => {
+  const made = "video/.tmp-guides/audio/personnel-reports.ru"
+  let bin = ""
+  const existed = existsSync(made)
+  afterEach(() => {
+    if (bin) rmSync(bin, { recursive: true, force: true })
+    if (!existed) rmSync(made, { recursive: true, force: true })
+  })
+
+  it("has the words of every scene in every language, and calls a scene without them an error", async () => {
+    const scenarios = (await import("../../video/scenarios/overrides.mjs")).default as Record<string, { scenes?: unknown[] }>
+    for (const slug of Object.keys(scenarios).filter((name) => name.startsWith("personnel-"))) {
+      for (const lang of ["az", "ru", "en"]) expect(sceneTexts(scenarios[slug], slug, lang), `${slug}.${lang}`).toHaveLength(scenarios[slug].scenes!.length)
+    }
+    expect(() => sceneTexts({ scenes: [{ voice: { az: "Salam" } }] }, "x", "ru")).toThrow("x.ru: scene 1 has no text")
+  })
+
+  it.skipIf(existed)("never speaks Azerbaijani without the paid voice, and never replaces a voice that is missing", () => {
+    bin = mkdtempSync(join(tmpdir(), "no-voice-"))
+    const run = (lang: string, env: Record<string, string>) => {
+      try {
+        execFileSync(process.execPath, ["scripts/help-video/narrate.mjs", lang, "personnel-reports"], { env: { NODE_ENV: "test", ...env }, encoding: "utf8", stdio: "pipe" })
+        return "spoke"
+      } catch (error) {
+        return (error as { stderr: string }).stderr
+      }
+    }
+    expect(run("az", { PATH: bin })).toContain("GEMINI_API_KEY is required")
+    expect(run("ru", { PATH: bin })).toContain("edge-tts is not installed")
+    expect(run("de", { PATH: bin })).toContain('no voice is agreed for "de"')
+  })
+
+  it.skipIf(existed)("asks for the agreed Russian voice, scene by scene, with the words in a file and not in the command", () => {
+    bin = mkdtempSync(join(tmpdir(), "voice-"))
+    const asked = join(bin, "asked")
+    const tool = (name: string, body: string) => {
+      writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`)
+      chmodSync(join(bin, name), 0o755)
+    }
+    tool("edge-tts", `echo "$@" >> "${asked}"; for last; do :; done; echo sound > "$last"`)
+    tool("ffprobe", "echo 60")
+    execFileSync(process.execPath, ["scripts/help-video/narrate.mjs", "ru", "personnel-reports"], { env: { NODE_ENV: "test", PATH: bin }, stdio: "pipe" })
+    const calls = readFileSync(asked, "utf8").trim().split("\n")
+    expect(calls).toHaveLength(7)
+    for (const call of calls) expect(call).toMatch(/^--voice ru-RU-SvetlanaNeural --rate=\+25% --file \S+scene-0\d\.mp3\.txt --write-media \S+scene-0\d\.mp3\.part$/)
+    expect(readdirSync(made).sort()).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `scene-0${n}.mp3`))
+  })
+})
