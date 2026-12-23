@@ -95,7 +95,7 @@ export function MtmAttendancePositionsPage() {
       <div className="flex flex-wrap gap-2">
         {page.positions.length ? <><Button asChild variant="outline" className="min-h-11 rounded-full"><a href={`${BASE}/table`} target="_blank" rel="noreferrer" data-testid="positions-table-pdf"><Printer className="mr-2 h-4 w-4" aria-hidden="true" />{t("table")}</a></Button>
           <Button asChild variant="outline" className="min-h-11 rounded-full"><a href={`${BASE}/table?format=xlsx`} data-testid="positions-table-xlsx"><FileSpreadsheet className="mr-2 h-4 w-4" aria-hidden="true" />Excel</a></Button></> : null}
-        {adding ? null : <Button type="button" variant={page.positions.length ? "default" : "outline"} className="min-h-11 rounded-full" data-testid="position-new" onClick={() => { setAdding(true); setTell(null); go({ tab: "list", position: null }) }}><Plus className="mr-2 h-4 w-4" aria-hidden="true" />{t("new")}</Button>}
+        {adding ? null : <Button type="button" variant={page.positions.length === 0 ? "outline" : "default"} className="min-h-11 rounded-full" data-testid="position-new" onClick={() => { setAdding(true); setTell(null); go({ tab: "list", position: null }) }}><Plus className="mr-2 h-4 w-4" aria-hidden="true" />{t("new")}</Button>}
       </div></div>
     {tell ? <Notice tone={tell.tone} testId="positions-tell">{tell.text}</Notice> : null}
 
