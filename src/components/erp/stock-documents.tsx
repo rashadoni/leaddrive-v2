@@ -2,30 +2,44 @@
 
 /**
  * The stock documents on their pages: «Поступление (акты, накладные)» (ERP card 015) and «Реализация (акты, накладные)»
- * (016) with the heads, the lines and the lists of the program; «Перемещение товаров» made «на основании» — written now,
- * posted by its own card.
+ * (016) with the heads, the lines and the lists of the program; «Оприходование товаров», «Списание товаров»,
+ * «Требование-накладная» and «Ввод остатков» of goods (017); «Перемещение товаров» made «на основании» — written now, posted
+ * by its own card.
  */
 import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { DocumentForm, DocumentList, type AccountColumn, type HeadField, type ListColumn } from "@/components/erp/document-frame"
 import { DOCUMENT_PAGES, type DocumentKind } from "@/lib/erp/documents"
 
-/** The head of each kind, in the program's order (rules B-402, E-01, B-412). */
+/** The head of each kind, in the program's order (rules B-402, E-01, B-412, B-444, B-454, B-461). */
 const HEADS: Record<DocumentKind, readonly HeadField[]> = {
   receipt: ["operation", "incoming", "counterparty", "contract", "warehouse"],
   sale: ["operation", "incoming", "counterparty", "contract", "invoice", "warehouse", "bank", "settlement"],
   transfer: ["warehouse"],
+  surplus: ["warehouse", "inventory", "priceKind", "basis"],
+  writeoff: ["warehouse", "inventory", "basis"],
+  requisition: ["warehouse", "costAccounts"],
+  opening: [],
 }
 /** «Счет учета» and its neighbour of a line (rules B-403, B-413): empty until the accounts come. */
-const ACCOUNTS: Record<DocumentKind, readonly AccountColumn[]> = { receipt: ["account", "vatAccount"], sale: ["account", "incomeAccount"], transfer: [] }
+const ACCOUNTS: Record<DocumentKind, readonly AccountColumn[]> = {
+  receipt: ["account", "vatAccount"], sale: ["account", "incomeAccount"], transfer: [],
+  surplus: ["account"], writeoff: ["account"], requisition: ["account"], opening: ["account"],
+}
 /** The kinds with a list of their own. */
-const LISTED: readonly DocumentKind[] = ["receipt", "sale"]
+const LISTED: readonly DocumentKind[] = ["receipt", "sale", "surplus", "writeoff", "requisition", "opening"]
 /** «Реализация»'s list (rule B-411). */
 const SALE_COLUMNS: readonly ListColumn[] = ["date", "number", "counterparty", "total", "vat", "net", "warehouse", "operation", "organization", "comment"]
 /** «Поступление»'s list (rules B-401, E-02). */
 const RECEIPT_COLUMNS: readonly ListColumn[] = [
   "date", "number", "counterparty", "total", "vat", "net", "warehouse", "operation", "organization", "incomingDate", "incomingNumber", "comment",
 ]
+
+/** «Требование-накладная»'s list (rule B-461); «Списание» is the same: neither has a sum. */
+const QUANTITY_COLUMNS: readonly ListColumn[] = ["date", "number", "warehouse", "organization", "comment"]
+const SURPLUS_COLUMNS: readonly ListColumn[] = ["date", "number", "warehouse", "total", "organization", "comment"]
+/** «Ввод остатков» names its warehouses in the lines. */
+const OPENING_LIST_COLUMNS: readonly ListColumn[] = ["date", "number", "organization", "total", "author", "comment"]
 
 export function StockDocumentPage({ kind, id }: { kind: DocumentKind; id: string }) {
   const t = useTranslations("erpDocuments")
@@ -44,3 +58,7 @@ function KindList({ kind, columns, filter }: { kind: DocumentKind; columns: read
 }
 export const ReceiptList = ({ filter }: { filter?: ReactNode }) => <KindList kind="receipt" columns={RECEIPT_COLUMNS} filter={filter} />
 export const SaleList = ({ filter }: { filter?: ReactNode }) => <KindList kind="sale" columns={SALE_COLUMNS} filter={filter} />
+export const SurplusList = ({ filter }: { filter?: ReactNode }) => <KindList kind="surplus" columns={SURPLUS_COLUMNS} filter={filter} />
+export const WriteoffList = ({ filter }: { filter?: ReactNode }) => <KindList kind="writeoff" columns={QUANTITY_COLUMNS} filter={filter} />
+export const RequisitionList = ({ filter }: { filter?: ReactNode }) => <KindList kind="requisition" columns={QUANTITY_COLUMNS} filter={filter} />
+export const OpeningList = ({ filter }: { filter?: ReactNode }) => <KindList kind="opening" columns={OPENING_LIST_COLUMNS} filter={filter} />

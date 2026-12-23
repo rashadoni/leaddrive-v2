@@ -2,8 +2,9 @@
  * Documents of the books in the database: the number given in the transaction that first writes the document,
  * «Записать», «Пометить на удаление» and «Снять пометку» (card 014); «Провести», «Провести и закрыть», «Отменить
  * проведение», a posted document corrected in place and «Создать на основании» (card 015); «Реализация» — the goods
- * leave the warehouse, the sale names its CRM invoice, «Связанные документы» (card 016). Each document adds its own
- * fields to this frame.
+ * leave the warehouse, the sale names its CRM invoice, «Связанные документы» (card 016); the documents without a
+ * counterparty and «Ввод остатков», whose lines name their own warehouses (017). Each document adds its own fields to
+ * this frame.
  */
 import { prisma, logAudit } from "@/lib/prisma"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
@@ -14,14 +15,16 @@ import { readWarehouses } from "@/lib/erp/warehouses-store"
 import { bringBookTo, stockOn, type StockLine } from "@/lib/erp/posting-store"
 import { fillFromInvoice, readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
 import {
-  documentTotals, fromUnits, lineFigures, SCALE, toUnits,
+  documentTotals, fromUnits, SCALE, toUnits,
   type DocumentTotals, type LineFigures, type PriceMode,
 } from "@/lib/erp/document-math"
 import {
-  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, documentNumber, incomingNumberOf, OPERATION_KINDS, POSTED_KINDS, STOCK_DIRECTION,
+  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, documentNumber, figuresOf, incomingNumberOf, LINE_FORM, linesLimit, OPERATION_KINDS,
+  POSTED_KINDS, STOCK_DIRECTION, WITH_COUNTERPARTY,
   type DocumentCommand, type DocumentInput, type DocumentKind, type DocumentState, type Operation,
 } from "@/lib/erp/documents"
 import type { FilledLine, InvoiceGlance, LeftLine } from "@/lib/erp/sale-invoice"
+import { openingLines, type BadRow, type OpeningLine } from "@/lib/erp/opening-stock"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -31,6 +34,9 @@ export interface DocumentLine extends Omit<LineFigures, "vatEntry"> {
   itemId: string
   itemName: string
   unit: string
+  /** The line's own warehouse (rule A-81); null — the head names it. */
+  warehouseId: string | null
+  warehouseName: string
 }
 export interface DocumentHead {
   id: string
@@ -55,6 +61,10 @@ export interface DocumentHead {
   incomingDate: string | null
   /** «Счет на оплату» of a sale: the CRM invoice. */
   invoiceId: string | null
+  /** «Основание» (rules B-442, B-452). */
+  basis: string
+  /** «Счета затрат на закладке «Материалы»» (rule B-461). */
+  costAccountsInLines: boolean
 }
 export interface DocumentCard extends DocumentHead {
   lines: DocumentLine[]
@@ -128,28 +138,46 @@ async function ratesOn(orgId: string, ids: readonly string[], day: string): Prom
   return new Map(ids.map((id) => [id, rateOn(history.get(id) ?? [], day) ?? "18"]))
 }
 
-interface CountedLine extends LineFigures { itemId: string }
+interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null }
 
 /** Every line counted, or the first line that cannot be: its place and what is wrong with it. */
-async function countLines(orgId: string, input: DocumentInput, day: string, mode: PriceMode): Promise<CountedLine[]> {
-  const ids = input.lines.map((line) => line.itemId)
-  const [items, rates] = await Promise.all([itemsOf(orgId, ids), ratesOn(orgId, ids, day)])
+async function countLines(orgId: string, kind: DocumentKind, input: DocumentInput, day: string, mode: PriceMode): Promise<CountedLine[]> {
+  if (input.lines.length > linesLimit(kind)) throw new ErpRefusal("TOO_MANY_LINES", 400, { max: linesLimit(kind) })
+  const itemIds = input.lines.map((line) => line.itemId)
+  const ownWarehouse = LINE_FORM[kind] === "cost"
+  const [items, rates, warehouses] = await Promise.all([
+    itemsOf(orgId, itemIds), LINE_FORM[kind] === "vat" ? ratesOn(orgId, itemIds, day) : new Map<string, VatRate>(),
+    ownWarehouse ? warehouseNames(orgId, ids(input.lines.map((line) => line.warehouseId ?? null))) : new Map<string, string>(),
+  ])
   return input.lines.map((line, index) => {
     const item = items.get(line.itemId)
     if (!item) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "itemId", problem: "unknown" })
     // A service goes to the tab «Услуги» (a later card): the tab «Товары» of a stock document takes goods.
     if (item.kind === "services") throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "itemId", problem: "service" })
-    const figures = lineFigures({ quantity: line.quantity, price: line.price, vatRate: line.vatRate ?? rates.get(line.itemId) ?? "18" }, mode)
-    if ("problem" in figures) {
-      throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: figures.problem === "tooBig" ? "price" : figures.problem, problem: figures.problem })
+    // The stock is kept by warehouses: a line of the opening stock without one is refused (rule A-81).
+    if (ownWarehouse && !(line.warehouseId && warehouses.has(line.warehouseId))) {
+      throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "warehouseId", problem: line.warehouseId ? "unknown" : "required" })
     }
-    return { ...figures, itemId: line.itemId }
+    const figures = figuresOf(kind, { ...line, vatRate: line.vatRate ?? rates.get(line.itemId) }, mode)
+    if ("problem" in figures) {
+      const field = figures.problem === "tooBig" ? (ownWarehouse ? "cost" : "price") : figures.problem
+      throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field, problem: figures.problem })
+    }
+    return { ...figures, itemId: line.itemId, warehouseId: ownWarehouse ? line.warehouseId ?? null : null }
   })
+}
+
+async function warehouseNames(orgId: string, warehouseIds: readonly string[]): Promise<Map<string, string>> {
+  const rows: { id: string; name: string }[] = warehouseIds.length
+    ? await prisma.erpWarehouse.findMany({ where: { organizationId: orgId, id: { in: [...warehouseIds] } }, select: { id: true, name: true } })
+    : []
+  return new Map(rows.map((row) => [row.id, row.name]))
 }
 
 const lineData = (orgId: string, documentId: string, lines: readonly CountedLine[]) => lines.map((line, index) => ({
   organizationId: orgId, documentId, lineNo: index + 1, itemId: line.itemId,
   quantity: line.quantity, price: line.price, amount: line.amount, vatRate: line.vatRate, vat: line.vat, total: line.total,
+  warehouseId: line.warehouseId,
 }))
 
 // The number
@@ -179,21 +207,22 @@ interface HeadRow {
   id: string; kind: string; legalEntityId: string; number: string; date: Date; state: string; priceMode: string
   comment: string; authorId: string; updatedAt: Date; operation: string | null; counterpartyId: string | null
   warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
-  invoiceId: string | null; basedOnId: string | null
+  invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean
 }
 interface LineRow {
-  documentId: string; lineNo: number; itemId: string
+  documentId: string; lineNo: number; itemId: string; warehouseId: string | null
   quantity: unknown; price: unknown; amount: unknown; vatRate: string; vat: unknown; total: unknown
 }
 const decimal = (value: unknown, scale: number) => fromUnits(toUnits(String(value), scale), scale)
 
-function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; unit: string }>): (DocumentLine & { vatEntry: string })[] {
+function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; unit: string }>, warehouses: Map<string, string> = new Map()): (DocumentLine & { vatEntry: string })[] {
   return rows.map((row) => {
     const vat = decimal(row.vat, SCALE.lineVat)
     return {
       lineNo: row.lineNo, itemId: row.itemId, itemName: items.get(row.itemId)?.name ?? "", unit: items.get(row.itemId)?.unit ?? "",
       quantity: decimal(row.quantity, SCALE.quantity), price: decimal(row.price, SCALE.price), amount: decimal(row.amount, SCALE.money),
       vatRate: row.vatRate as VatRate, vat, vatEntry: decimal(vat, SCALE.money), total: decimal(row.total, SCALE.money),
+      warehouseId: row.warehouseId, warehouseName: row.warehouseId ? warehouses.get(row.warehouseId) ?? "" : "",
     }
   })
 }
@@ -222,6 +251,7 @@ function headOf(row: HeadRow, lines: readonly { amount: string; vatEntry: string
     counterpartyId: row.counterpartyId, counterpartyName: row.counterpartyId ? names.party.get(row.counterpartyId) ?? "" : "",
     warehouseId: row.warehouseId, warehouseName: row.warehouseId ? names.warehouse.get(row.warehouseId) ?? "" : "",
     incomingNumber: row.incomingNumber, incomingDate: dayOf(row.incomingDate), invoiceId: row.invoiceId,
+    basis: row.basis, costAccountsInLines: row.costAccountsInLines,
   }
 }
 
@@ -259,11 +289,12 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
   const row: HeadRow | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind, id } })
   if (!row) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   const lineRows: LineRow[] = await prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" } })
-  const [items, names, invoice, banks] = await Promise.all([
+  const [items, names, invoice, banks, warehouses] = await Promise.all([
     itemsOf(orgId, lineRows.map((line) => line.itemId)), namesOf(orgId, [row]),
     row.invoiceId ? readInvoiceGlance(orgId, row.invoiceId) : null, bankAccounts(orgId, [row.legalEntityId]),
+    warehouseNames(orgId, ids(lineRows.map((line) => line.warehouseId))),
   ])
-  const lines = linesOf(lineRows, items)
+  const lines = linesOf(lineRows, items, warehouses)
   return {
     ...headOf(row, lines, names),
     lines: lines.map(({ vatEntry: _entry, ...line }) => line),
@@ -317,25 +348,30 @@ async function lockDocument(tx: Tx, orgId: string, kind: DocumentKind, id: strin
 }
 
 /**
- * Posts the locked document as it is written now: a receipt brings its lines onto the warehouse of its head (rule
- * B-404), a sale takes them off it (B-414); a posted one is corrected by a technical pair (rule D-1.3). The
- * counterparty and the warehouse must be named.
+ * Posts the locked document as it is written now: a receipt or an «Оприходование» brings its lines onto the warehouse of
+ * its head (rules B-404, B-442), a sale, a «Списание» or a «Требование-накладная» takes them off it (B-414, B-452,
+ * B-461), «Ввод остатков» puts each line on the line's own warehouse (A-81); a posted one is corrected by a technical
+ * pair (rule D-1.3). The warehouse must be named, and the counterparty where the kind has one.
  */
 async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentKind, id: string, now: string): Promise<number> {
   const direction = STOCK_DIRECTION[kind]
   if (!POSTED_KINDS.includes(kind) || !direction) throw new ErpRefusal("DOCUMENT_KIND_NOT_POSTED", 409)
   const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id } })) as HeadRow
   if (head.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
-  if (!head.counterpartyId) throw new ErpRefusal("REQUIRED", 400, { field: "counterpartyId" })
-  if (!head.warehouseId) throw new ErpRefusal("REQUIRED", 400, { field: "warehouseId" })
+  const ownWarehouse = LINE_FORM[kind] === "cost"
+  if (WITH_COUNTERPARTY.includes(kind) && !head.counterpartyId) throw new ErpRefusal("REQUIRED", 400, { field: "counterpartyId" })
+  if (!ownWarehouse && !head.warehouseId) throw new ErpRefusal("REQUIRED", 400, { field: "warehouseId" })
   // The invoice of a sale is held while the sale is posted: deleted at the same moment it would pass the check that keeps it.
   if (head.invoiceId) await tx.$queryRaw`SELECT 1 AS "held" FROM "invoices" WHERE "organizationId" = ${orgId} AND "id" = ${head.invoiceId} FOR KEY SHARE`
-  const lines: { itemId: string; quantity: unknown }[] = await tx.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: id }, select: { itemId: true, quantity: true } })
+  const lines: { itemId: string; quantity: unknown; warehouseId: string | null }[] = await tx.erpDocumentLine.findMany({
+    where: { organizationId: orgId, documentId: id }, select: { itemId: true, quantity: true, warehouseId: true },
+  })
   const date = wallClock(head.date)
   const wanted: StockLine[] = lines.map((line) => ({
-    legalEntityId: head.legalEntityId, itemId: line.itemId, warehouseId: head.warehouseId as string, date, direction, quantity: decimal(line.quantity, SCALE.quantity),
+    legalEntityId: head.legalEntityId, itemId: line.itemId, warehouseId: (ownWarehouse ? line.warehouseId : head.warehouseId) as string,
+    date, direction, quantity: decimal(line.quantity, SCALE.quantity),
   }))
-  const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, wanted, now)
+  const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date, kind: kind === "opening" ? "opening" : "regular" }, wanted, now)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
 }
@@ -397,11 +433,12 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
   const date = input.date ?? now
   const year = Number(date.slice(0, 4))
   const mode = input.priceMode ?? (await readVatCalculation(orgId))
-  const lines = await countLines(orgId, input, date.slice(0, 10), mode)
+  const lines = await countLines(orgId, kind, input, date.slice(0, 10), mode)
   const fields = {
     date: asWallClock(date), priceMode: mode, comment: input.comment,
     operation: input.operation ?? (OPERATION_KINDS.includes(kind) ? "goods" : null),
-    counterpartyId: input.counterpartyId ?? null, warehouseId: input.warehouseId ?? null, invoiceId,
+    counterpartyId: WITH_COUNTERPARTY.includes(kind) ? input.counterpartyId ?? null : null, warehouseId: LINE_FORM[kind] === "cost" ? null : input.warehouseId ?? null, invoiceId,
+    basis: input.basis ?? "", costAccountsInLines: kind === "requisition" && input.costAccountsInLines === true,
     incomingNumber, incomingDate: input.incomingDate ? new Date(`${input.incomingDate}T00:00:00.000Z`) : null,
   }
 
@@ -539,4 +576,13 @@ export async function pickItems(orgId: string, place: { legalEntityId: string; w
     ratesOn(orgId, found.map((row) => row.id), place.at.slice(0, 10)),
   ])
   return found.map((row) => ({ id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, stock: stock.get(row.id) ?? "0.000" }))
+}
+
+/** The rows of a table of the opening stock, found in «Номенклатура» and «Склады» (rule A-82): nothing is written. */
+export async function readOpeningRows(orgId: string, rows: readonly { row: number; values: Record<string, string> }[]): Promise<{ lines: OpeningLine[]; bad: BadRow[] }> {
+  const [items, warehouses] = await Promise.all([
+    prisma.product.findMany({ where: { organizationId: orgId, isActive: true }, select: { id: true, name: true, sku: true, unit: true, erpKind: true } }) as Promise<{ id: string; name: string; sku: string | null; unit: string | null; erpKind: string | null }[]>,
+    prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
+  ])
+  return openingLines(rows, items.map((item) => ({ id: item.id, name: item.name, sku: item.sku ?? "", unit: item.unit ?? "", service: item.erpKind === "services" })), warehouses)
 }

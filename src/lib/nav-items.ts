@@ -36,7 +36,7 @@ import {
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
   MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
-  ScanBarcode, Gift, PackagePlus, PackageMinus,
+  ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -448,6 +448,11 @@ export const navItems: NavItem[] = [
   { module: "warehouse", href: "/warehouse/receipts", icon: PackagePlus, tKey: "warehouseReceipts", group: "Warehouse", permissionScope: "warehouse" },
   // «Реализация (акты, накладные)» (ERP card 016): goods leaving for a customer, made from a CRM invoice or by itself.
   { module: "warehouse", href: "/warehouse/sales", icon: PackageMinus, tKey: "warehouseSales", group: "Warehouse", permissionScope: "warehouse" },
+  // «Требование-накладная», the two documents of «Инвентаризация» and «Ввод остатков» of goods (ERP card 017).
+  { module: "warehouse", href: "/warehouse/requisitions", icon: ClipboardMinus, tKey: "warehouseRequisitions", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/surpluses", icon: PackageOpen, tKey: "warehouseSurpluses", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/write-offs", icon: PackageX, tKey: "warehouseWriteoffs", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/opening-stock", icon: ArchiveRestore, tKey: "warehouseOpeningStock", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/nomenclature", icon: Package, tKey: "warehouseNomenclature", group: "Warehouse", permissionScope: "warehouse" },
   // The directories of «Номенклатура» and the file loading open from its page.
   { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },

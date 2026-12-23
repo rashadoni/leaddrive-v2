@@ -1603,7 +1603,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "017": {
+     "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
+     "date": "2026-12-23",
+     "card": "017",
+     "branch": "erp/017-stock-in-out-and-opening-quantity",
+     "tests": [
+      "the stock documents without a counterparty on a real Postgres u1-A-81#017: each line of «Ввод остатков» stands on its own warehouse, in a posting of its own kind; a line without a warehouse is refused",
+      "the stock documents without a counterparty u1-A-81#017: a line of «Qalıqların daxil edilməsi» — the account, the item, its own warehouse, the quantity, the value; without a warehouse it says so at its"
+     ],
+     "run_id": "51297549528",
+     "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+    }
+   }
   },
   {
    "id": "А-82",
@@ -1614,7 +1628,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "567396a19ddd48409ce1d0cc23bee24485ffdc3f653f3ba1aa50885800422072",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "567396a19ddd48409ce1d0cc23bee24485ffdc3f653f3ba1aa50885800422072",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty on a real Postgres u1-A-82: a table of the opening stock becomes the document's lines — by two warehouses; the rows that do not fit are named; nothing is wri",
+     "the stock documents without a counterparty u1-A-82: a table gives the lines; the rows that did not fit are named by their number and cause; a long table is drawn by parts"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "А-83",
@@ -2382,7 +2409,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cef140a28b0ab5046f7b420795c7a7836779f20c2e34f34d2175922ad42f8540",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cef140a28b0ab5046f7b420795c7a7836779f20c2e34f34d2175922ad42f8540",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty u2-B-441: «Malların mədaxilə yazılması» stands under «İnventarlaşdırma» of the warehouse and is made by hand from its list"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-442",
@@ -2393,7 +2432,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "74e2960ac0b96a6ece14a8cbebbe84e7eaaeb546f1ff23b387e7737d8f83aaf4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "74e2960ac0b96a6ece14a8cbebbe84e7eaaeb546f1ff23b387e7737d8f83aaf4",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty on a real Postgres u2-B-442: «Оприходование» brings the goods onto the warehouse of the head; until the cost is kept from a day the price may be left empty, ",
+     "the stock documents without a counterparty u2-B-442: without a price «Оприходование» is posted by quantity"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-443",
@@ -2415,7 +2467,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "017": {
+     "hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
+     "date": "2026-12-23",
+     "card": "017",
+     "branch": "erp/017-stock-in-out-and-opening-quantity",
+     "tests": [
+      "the stock documents without a counterparty on a real Postgres u2-B-444#017: the head of «Оприходование» keeps «Əsas» and «Şərh», its lines the price and the sum; a counterparty is not its own",
+      "the stock documents without a counterparty u2-B-444#017: the head and the lines of «Оприходование» — the stocktaking, the price kind, «Əsas»; the price and the sum, no VAT"
+     ],
+     "run_id": "51297549528",
+     "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+    }
+   }
   },
   {
    "id": "B-444а",
@@ -2437,7 +2503,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a175be7cb47c03eb4651d076fb55feb0053fd3119a0b5537a8d25d7d53c0e0d6",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a175be7cb47c03eb4651d076fb55feb0053fd3119a0b5537a8d25d7d53c0e0d6",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty u2-B-451: «Malların silinməsi» stands under «İnventarlaşdırma» too and is made by hand; its list has no sum"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-452",
@@ -2448,7 +2526,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5d62aedcf60587b984168c88fec7c6ea8cdbb7300c2af8981aeb0f37c6ef495f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5d62aedcf60587b984168c88fec7c6ea8cdbb7300c2af8981aeb0f37c6ef495f",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty on a real Postgres u2-B-452: «Списание» takes nothing beyond what is on the warehouse at its date",
+     "the stock documents without a counterparty u2-B-452: «Malların silinməsi» asks the item and the quantity alone"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-453",
@@ -2481,7 +2572,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "017": {
+     "hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
+     "date": "2026-12-23",
+     "card": "017",
+     "branch": "erp/017-stock-in-out-and-opening-quantity",
+     "tests": [
+      "the stock documents without a counterparty on a real Postgres u2-B-454#017: «Списание» holds the item and the quantity — a price sent with it is not kept, and there is no VAT",
+      "the stock documents without a counterparty u2-B-454#017: the head of «Malların silinməsi» — the stocktaking and «Əsas», no price kind"
+     ],
+     "run_id": "51297549528",
+     "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+    }
+   }
   },
   {
    "id": "B-461",
@@ -2492,7 +2597,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cdaa28e611cc3094fc851baf0cbfa01f794ce21cc80a95bfa024b680d271b8ff",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cdaa28e611cc3094fc851baf0cbfa01f794ce21cc80a95bfa024b680d271b8ff",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty on a real Postgres u2-B-461: «Требование-накладная» gives the goods out without a price and a counterparty, keeps the tick of the cost accounts, and is held ",
+     "the stock documents without a counterparty u2-B-461: «Tələbnamə qaiməsi» — its head with the tick of the cost accounts, which opens their column; its list"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-463",

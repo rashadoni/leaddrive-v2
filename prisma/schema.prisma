@@ -26839,6 +26839,10 @@ model ErpDocument {
   invoiceId      String?
   /// The document this one was made from («Создать на основании»).
   basedOnId      String?
+  /// «Основание» of «Оприходование» and «Списание» (card 017).
+  basis          String   @default("")
+  /// «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
+  costAccountsInLines Boolean @default(false)
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -26864,6 +26868,8 @@ model ErpDocumentLine {
   vatRate        String
   vat            Decimal @db.Decimal(17, 4)
   total          Decimal @db.Decimal(15, 2)
+  /// The warehouse of a line of «Ввод остатков» (card 017); the other documents name one in the head.
+  warehouseId    String?
 
   @@id([organizationId, documentId, lineNo])
   @@map("erp_document_lines")

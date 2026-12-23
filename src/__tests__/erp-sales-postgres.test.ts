@@ -60,7 +60,7 @@ const BOOK_TABLES = [
 const MIGRATIONS = [
   "20270302090000_erp_legal_entities", "20270303090000_erp_accounts", "20270304090000_erp_accounting_settings", "20270305090000_erp_nomenclature",
   "20270306090000_erp_nomenclature_item_links", "20270308090000_erp_warehouses_counterparties", "20270310090000_erp_document_frame",
-  "20270311090000_erp_receipt_posting", "20270314090000_erp_sale_posting",
+  "20270311090000_erp_receipt_posting", "20270314090000_erp_sale_posting", "20270315090000_erp_stock_in_out",
 ]
 
 interface Line { lineNo: number; itemId: string; quantity: string; price: string; amount: string; vatRate: string; vat: string; total: string }

@@ -145,7 +145,7 @@ export interface BlankColumn {
   read: boolean
   max?: number
 }
-const column = (key: string, also: readonly string[], field: string | undefined, required = false, max?: number): BlankColumn =>
+export const column = (key: string, also: readonly string[], field: string | undefined, required = false, max?: number): BlankColumn =>
   ({ key, also, field, required, read: Boolean(field), max })
 
 /** The 20 columns of 1C's blank for «Nomenklatura», in its order. */
@@ -198,7 +198,7 @@ const WAREHOUSE_KIND_WORDS: Record<WarehouseKind, readonly string[]> = {
 export const warehouseKindOfWord = (word: string): WarehouseKind | null =>
   !word.trim() ? "wholesale" : (Object.keys(WAREHOUSE_KIND_WORDS) as WarehouseKind[]).find((kind) => WAREHOUSE_KIND_WORDS[kind].some((one) => fold(one) === fold(word))) ?? null
 
-export type RowProblem = { column: string; problem: "required" | "tooLong" | "unknownKind" | "kindNotUsed" | "unknownUnit" | "unknownRate" | "badCode" | "exists" | "duplicate" | "ambiguous" }
+export type RowProblem = { column: string; problem: "required" | "tooLong" | "unknownKind" | "kindNotUsed" | "unknownUnit" | "unknownRate" | "badCode" | "exists" | "duplicate" | "ambiguous" | "unknownItem" | "service" | "unknownWarehouse" | "badNumber" }
 export interface ReadRow { row: number; values: Record<string, string>; problems: RowProblem[] }
 
 /** Finds the column a header stands for: its 1C name or the same name in Russian or English. */
