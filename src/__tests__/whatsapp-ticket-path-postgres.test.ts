@@ -1157,6 +1157,98 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       expect(await teamCalled(PRICED)).toBe(false)
     })
 
+    // The real model ends most answers with a manager offered «for further questions» — 4 of 15 that
+    // had named the price rang the whole team by those words alone (2026-12-22). Owner: «Да, делай».
+    // The offer calls nobody (lib/inbox/whatsapp-person-offer); the customer's «Bəli» to it does.
+    describe("a manager offered after the price was named", () => {
+      /** The real model's answer, word for word. */
+      const PRICE_AND_OFFER = "Salam Aysel!\n\n2 otaqlı mənzil 145 000 AZN-dən başlayır.\n\nƏlavə suallarınız varsa, menecerə yönləndirə biləm."
+      const ASKS = "Salam, 2 otaqlı mənzilin qiyməti neçədir?"
+
+      /** The assistant's replies to this customer that are stored as handing them to a person. */
+      const handedOver = (phone: string) => bypass(() => prisma.channelMessage.count({
+        where: { organizationId: PRICED, direction: "outbound", metadata: { path: ["escalated"], equals: true }, to: { contains: phone } },
+      }))
+
+      it("calls nobody while it is only offered, and calls the team on the customer's «Bəli», though the model wrote no marker", async () => {
+        const phone = nextPhone()
+        scripted = PRICE_AND_OFFER
+        await metaDelivers(PRICED_CHAT, phone, ASKS)
+
+        expect(sentTo(phone)).toEqual([PRICE_AND_OFFER])
+        expect(await teamCalled(PRICED)).toBe(false)
+        expect(await assistantSession(PRICED, phone)).toEqual({ status: "active" })
+        expect(await handedOver(phone)).toBe(0)
+
+        scripted = "Məmnuniyyətlə!"
+        await metaDelivers(PRICED_CHAT, phone, "Bəli")
+
+        expect(sentTo(phone)).toEqual([PRICE_AND_OFFER, "Məmnuniyyətlə!"])
+        expect(await teamCalled(PRICED)).toBe(true)
+        expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+        expect(await handedOver(phone)).toBe(1)
+      })
+
+      it("keeps the offer after the assistant's own session has closed: «Bəli» two hours later calls the team", async () => {
+        const phone = nextPhone()
+        scripted = PRICE_AND_OFFER
+        await metaDelivers(PRICED_CHAT, phone, ASKS)
+        await bypass(() => prisma.aiChatSession.updateMany({ where: { organizationId: PRICED, companyId: `wa:${phone}` }, data: { updatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) } }))
+
+        // The model's own side of the talk is a new one: it does not know what «Bəli» answers.
+        scripted = "Salam! Sizə necə kömək edə bilərəm?"
+        await metaDelivers(PRICED_CHAT, phone, "Bəli")
+
+        expect(await bypass(() => prisma.aiChatSession.count({ where: { organizationId: PRICED, companyId: `wa:${phone}` } }))).toBe(2)
+        expect(await teamCalled(PRICED)).toBe(true)
+      })
+
+      it.each([
+        { what: "declines", says: "Yox, sağ olun" },
+        { what: "thanks and leaves", says: "Ok, sağ olun" },
+        { what: "asks the next price", says: "Bəs 1 otaqlı mənzil neçəyədir?" },
+      ])("calls nobody when the customer $what", async ({ says }) => {
+        const phone = nextPhone()
+        scripted = PRICE_AND_OFFER
+        await metaDelivers(PRICED_CHAT, phone, ASKS)
+        scripted = "1 otaqlı mənzil 98 000 AZN-dən başlayır."
+        await metaDelivers(PRICED_CHAT, phone, says)
+
+        expect(sentTo(phone)).toHaveLength(2)
+        expect(await teamCalled(PRICED)).toBe(false)
+      })
+
+      it("opens no second ticket on a «Поддержка» number for the offer, and opens it on the «Bəli»", async () => {
+        const phone = nextPhone()
+        const morning = await openSinceMorning(PRICED, phone)
+        scripted = "Parkinq yeri aylıq 60 AZN-dir. Daha ətraflı məlumat üçün menecerə yönləndirilməni istəyirsiniz?"
+        await metaDelivers(PRICED_DESK, phone, "Parkinq yeri neçəyədir?")
+        expect((await ticketsOf(PRICED, phone)).map((filed: { id: string }) => filed.id)).toEqual([morning.id])
+
+        scripted = "Məmnuniyyətlə!"
+        await metaDelivers(PRICED_DESK, phone, "Hə, zəhmət olmasa")
+
+        const tickets = await ticketsOf(PRICED, phone)
+        expect(tickets.map((filed: { id: string }) => filed.id)).toEqual([morning.id, expect.any(String)])
+        expect(tickets[1].ticketNumber).toMatch(/^DV-/)
+        expect(tickets[1].description).toContain("customer accepted the offered person")
+      })
+
+      it.each([
+        { what: "promises the manager", asks: ASKS, says: "2 otaqlı mənzil 145 000 AZN-dən başlayır. Sorğunuzu menecerə ötürəcəm." },
+        { what: "names the prices of other flats only", asks: "3 otaqlı mənzil neçəyədir?", says: "1 otaqlı mənzil 98 000 AZN-dən, 2 otaqlı mənzil 145 000 AZN-dən başlayır. Əlavə suallarınız varsa, menecerə yönləndirə bilərəm." },
+        { what: "answers a customer who asked for a manager", asks: "2 otaqlı mənzil neçəyədir? Menecerlə danışmaq istəyirəm", says: PRICE_AND_OFFER },
+      ])("still calls the team when the reply $what", async ({ asks, says }) => {
+        const phone = nextPhone()
+        scripted = says
+        await metaDelivers(PRICED_CHAT, phone, asks)
+
+        expect(sentTo(phone)).toEqual([says])
+        expect(await teamCalled(PRICED)).toBe(true)
+        expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      })
+    })
+
     it("answers a company with no facts at all as it always did («Переписка»): the question goes to a manager", async () => {
       const phone = nextPhone()
 
