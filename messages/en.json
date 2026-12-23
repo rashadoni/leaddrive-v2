@@ -303,6 +303,10 @@
     "saved": "Saved"
   },
   "navDesc": {
+    "warehouseSurpluses": "Goods in without a supplier: a surplus found",
+    "warehouseWriteoffs": "Write missing or lost goods off a warehouse",
+    "warehouseRequisitions": "Goods issued for the company's own needs",
+    "warehouseOpeningStock": "What the warehouses hold at the start, from Excel as well",
     "loyaltyCampaigns": "QR, receipt and prizes",
     "setupHelper": "Company details, VAT, bank account and channels in a few short steps",
     "vatDeclaration": "How much VAT to pay each month, by the lines of the declaration",
@@ -737,6 +741,10 @@
     }
   },
   "nav": {
+    "warehouseSurpluses": "Goods surplus",
+    "warehouseWriteoffs": "Goods write-off",
+    "warehouseRequisitions": "Requisition notes",
+    "warehouseOpeningStock": "Opening stock",
     "loyaltyCampaigns": "Campaigns",
     "setupHelper": "Setup helper",
     "vatDeclaration": "VAT declaration",
@@ -24279,8 +24287,9 @@
     "reportSummaryTitle": "Totals per person",
     "reportSummaryTitleHint": "One row per employee for the period. Attendance is days worked out of planned days.",
     "reportBalanceTitle": "Who worked less, who worked more",
-    "reportBalanceTitleHint": "Difference is worked minus norm: “+” over the norm, “−” short. A business trip day counts as worked by the norm.",
+    "reportBalanceTitleHint": "Difference is worked minus norm: “+” over the norm, “−” short. A business trip day, and a remote day with no marks, count as worked by the norm.",
     "reportTripHours": "Business trip, by norm",
+    "reportRemoteHours": "Remote, by norm",
     "reportAbsenceKindsTitle": "Days away and why",
     "reportAbsenceKindsTitleHint": "Days for each kind of absence.",
     "reportTeamTitle": "Departments compared",
@@ -38720,7 +38729,7 @@
       },
       "balance": {
         "title": "Who worked less, who worked more",
-        "hint": "Compares scheduled hours with hours worked over the period. Minus means short, plus means over.",
+        "hint": "Compares scheduled hours with hours worked over the period. Minus means short, plus means over. A business trip day counts as worked by the norm.",
         "example": "Aygün · scheduled 168 h · worked 160 h · −8 h"
       },
       "late": {
@@ -42244,6 +42253,10 @@
   },
   "erpSections": {
     "warehouse": {
+      "openSurpluses": "Goods surplus",
+      "openWriteoffs": "Goods write-off",
+      "openRequisitions": "Requisition notes",
+      "openOpeningStock": "Opening stock",
       "openSales": "Sales",
       "title": "Warehouse",
       "subtitle": "Balances, receipts, sales and stocktaking",
@@ -44983,6 +44996,7 @@
     "groupSetup": "Set-up",
     "groups": {
       "warehouse": {
+        "stocktaking": "Stocktaking and stock",
         "documents": "Documents",
         "directories": "Directories"
       },
@@ -46070,6 +46084,10 @@
       "column": "Column",
       "what": "What is wrong",
       "problems": {
+        "unknownItem": "There is no such item",
+        "service": "This is a service: it has no stock",
+        "unknownWarehouse": "There is no such warehouse",
+        "badNumber": "Not a number",
         "required": "Empty",
         "tooLong": "Too long",
         "unknownKind": "Unknown item kind",
@@ -46079,11 +46097,12 @@
         "badCode": "The code is three digits",
         "exists": "Already in the directory",
         "duplicate": "Twice in the file",
-        "ambiguous": "Several groups have this name"
+        "ambiguous": "Several have this name"
       },
       "missingColumns": "The table has no required columns: {columns}"
     },
     "errors": {
+      "TOO_MANY_LINES": "One document does not hold that many lines: split it into several.",
       "NEGATIVE_STOCK_OF": "“{item}” runs short on the warehouse “{warehouse}”: {missing} is missing at {at}. The document is not posted.",
       "INVOICE_NOT_FOUND": "This invoice is no longer there.",
       "INVOICE_CURRENCY": "The invoice is not in manats: its lines cannot be taken into the document. Type the lines by hand.",
@@ -46144,7 +46163,26 @@
     }
   },
   "erpDocuments": {
+    "tabs": {
+      "surplus": "Goods",
+      "writeoff": "Goods",
+      "requisition": "Materials"
+    },
+    "openingFile": {
+      "title": "Load the lines from a file",
+      "text": "Each row of the Excel table: the item, the warehouse, the quantity and, if you have it, the value without VAT.",
+      "replaces": "The document's present lines will be replaced by the file's.",
+      "blank": "Download the empty table",
+      "pick": "Choose a file",
+      "taken": "Lines taken into the document: {count}. Check them and post.",
+      "bad": "Rows not taken: {count}",
+      "badMore": "And {count} more"
+    },
     "lists": {
+      "surplus": "Goods surplus",
+      "writeoff": "Goods write-off",
+      "requisition": "Requisition note",
+      "opening": "Opening stock (Goods)",
       "receipt": "Receipts (acts, invoices)",
       "sale": "Sales (acts, invoices)"
     },
@@ -46176,6 +46214,10 @@
     "written": "Written: {number}",
     "posted": "Posted: {number}",
     "postedHints": {
+      "surplus": "The document is posted: the goods are in the warehouse. A mistake is corrected right here and posted again: the number and the date stay.",
+      "writeoff": "The document is posted: the goods are written off the warehouse. A mistake is corrected right here and posted again: the number and the date stay.",
+      "requisition": "The document is posted: the goods are issued from the warehouse. A mistake is corrected right here and posted again: the number and the date stay.",
+      "opening": "The document is posted: the opening stock is in the warehouses. A mistake is corrected right here and posted again: the number and the date stay.",
       "receipt": "The document is posted: its goods are on the warehouse. Correct it here and post it again — the number and the date stay; «Cancel posting» takes the goods off the warehouse.",
       "sale": "The document is posted: its goods have left the warehouse. Correct it here and post it again — the number and the date stay; “Cancel posting” brings the goods back.",
       "transfer": "The document is posted. Correct it here and post it again — the number and the date stay."
@@ -46194,6 +46236,10 @@
       "unmark": "Unmark"
     },
     "kinds": {
+      "surplus": "Goods surplus",
+      "writeoff": "Goods write-off",
+      "requisition": "Requisition note",
+      "opening": "Opening stock (Goods)",
       "invoice": "Customer invoice",
       "receipt": "Receipt (acts, invoices)",
       "sale": "Sale (act, invoice)",
@@ -46213,6 +46259,12 @@
       "needsWarehouse": "Choose the organization and the warehouse first"
     },
     "head": {
+      "inventory": "Stocktaking",
+      "noInventory": "Without a stocktaking",
+      "priceKind": "Price kind",
+      "noPriceKind": "'<none>'",
+      "costAccounts": "Cost accounts on the «Materials» tab",
+      "basis": "Basis",
       "invoice": "Invoice for payment",
       "bank": "Bank account",
       "settlement": "Settlements",
@@ -46242,6 +46294,12 @@
       }
     },
     "lines": {
+      "importLater": "«Customs declaration no.» and «Country of origin» are not in the first version.",
+      "openingAccount": "Account",
+      "warehouse": "Warehouse",
+      "cost": "Value",
+      "costAccount": "Cost account",
+      "more": "Show 100 more lines ({shown} of {all})",
       "incomeAccount": "Income account",
       "account": "Account",
       "vatAccount": "VAT account",
@@ -46274,6 +46332,7 @@
       "marked": "Marked for deletion"
     },
     "problems": {
+      "cost": "Enter the value: a number not below zero, or leave it empty",
       "incomingNumber": "«MT» and twelve digits, or leave it empty",
       "counterpartyId": "Choose the counterparty",
       "warehouseId": "Choose the warehouse",

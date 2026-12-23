@@ -28,7 +28,7 @@ import { isTenantPiiMasterKeyConfigured } from "./crypto/tenant-pii-encryption"
 export interface RlsContext {
   orgId?: string
   bypass?: boolean
-  /** set by the $transaction override so the per-op wrap passes through inside a tx */
+  /** set by the $transaction override: the open transaction's own operations are already scoped (see runsBesideTransaction in prisma.ts) */
   inTx?: boolean
   /** set while `tenant-data-keys.ts` loads a key ring, so its own queries do not preload again */
   tenantDataKeyLoad?: boolean

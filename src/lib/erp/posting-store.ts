@@ -1,5 +1,5 @@
 /**
- * Posting (ERP cards 015, 016; rules B-404, B-414, B-312, D-1.3, D-1.4, D-1.5): the book of quantities gets the
+ * Posting (ERP cards 015–017; rules B-404, B-414, B-312, D-1.3, D-1.4, D-1.5): the book of quantities gets the
  * document's lines, «Приход» or «Расход»; a correction of a posted document in an open month is a technical pair — a
  * storno of the lines in force and the new lines; «Отменить проведение» writes the storno alone. Nothing in the books
  * is changed or deleted: the total of a warehouse is the sum of the book, and the reports read only what is in force.
@@ -14,6 +14,10 @@ import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
+
+/** What a document's own posting is: an ordinary one, or «Ввод остатков». */
+export type PostingKind = "regular" | "opening"
+const ROWS_A_STATEMENT = 1000
 
 /** «Приход» — onto the warehouse, «Расход» — off it. */
 export type Direction = "in" | "out"
@@ -55,23 +59,37 @@ const same = (a: readonly StockLine[], b: readonly StockLine[]) =>
 
 const negate = (line: StockLine): StockLine => ({ ...line, quantity: fromUnits(-toUnits(line.quantity, SCALE.quantity), SCALE.quantity) })
 
-/** The warehouse totals the lines touch, locked in the order of their keys: two postings of one item queue. */
+/** A document with more places than this holds the tenant's whole book of quantities for its moment, not a lock a place. */
+const MANY_PLACES = 200
+/**
+ * The warehouse totals the lines touch, locked in the order of their keys: two postings of one item queue. An opening
+ * stock of thousands of rows would take thousands of locks out of the server's shared table: it waits for the postings
+ * under way and holds the book alone.
+ */
 async function lockTotals(tx: Tx, orgId: string, lines: readonly StockLine[]) {
-  for (const key of [...new Set(lines.map(keyOf))].sort()) {
+  const keys = [...new Set(lines.map(keyOf))].sort()
+  if (keys.length > MANY_PLACES) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`wh_book:${orgId}`}))`
+    return
+  }
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${`wh_book:${orgId}`}))`
+  for (const key of keys) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`wh_balance:${orgId}:${key}`}))`
   }
 }
 
-async function writePosting(tx: Tx, orgId: string, userId: string, documentId: string, head: { postingNo: number; kind: "regular" | "storno"; accounting: boolean; date: string }, lines: readonly StockLine[]) {
+async function writePosting(tx: Tx, orgId: string, userId: string, documentId: string, head: { postingNo: number; kind: PostingKind | "storno"; accounting: boolean; date: string }, lines: readonly StockLine[]) {
   const id = randomUUID()
   await tx.$executeRaw`
     INSERT INTO "erp_postings" ("organizationId", "id", "documentId", "postingNo", "kind", "accounting", "date", "authorId")
     VALUES (${orgId}, ${id}, ${documentId}, ${head.postingNo}, ${head.kind}, ${head.accounting}, ${head.date}::timestamp, ${userId})`
-  if (!lines.length) return
   const rows = lines.map((line, index) => Prisma.sql`(${orgId}, ${id}, ${index + 1}, ${documentId}, ${line.legalEntityId}, ${line.itemId}, ${line.warehouseId}, ${line.date}::timestamp, ${line.direction}, ${line.quantity}::numeric)`)
-  await tx.$executeRaw`
-    INSERT INTO "wh_stock_moves" ("organizationId", "postingId", "lineNo", "documentId", "legalEntityId", "itemId", "warehouseId", "date", "direction", "quantity")
-    VALUES ${Prisma.join(rows)}`
+  // A statement takes so many values and no more: a long opening stock goes in by parts.
+  for (let from = 0; from < rows.length; from += ROWS_A_STATEMENT) {
+    await tx.$executeRaw`
+      INSERT INTO "wh_stock_moves" ("organizationId", "postingId", "lineNo", "documentId", "legalEntityId", "itemId", "warehouseId", "date", "direction", "quantity")
+      VALUES ${Prisma.join(rows.slice(from, from + ROWS_A_STATEMENT))}`
+  }
 }
 
 interface Shortage { place: Pick<StockLine, "legalEntityId" | "itemId" | "warehouseId">; at: string; units: bigint }
@@ -92,7 +110,13 @@ async function shortageOf(tx: Tx, orgId: string, before: readonly StockLine[], a
   }
   for (const line of before) note(line, -1n)
   for (const line of after) note(line, 1n)
-  if (!changes.size) return null
+  // A document that takes nothing off at any moment — a receipt, an opening stock — has nothing to ask.
+  const takes = [...changes.values()].some(({ moves }) => {
+    let sum = 0n
+    return [...moves].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+      .some((move, index, all) => { sum += move.units; return sum < 0n && all[index + 1]?.date !== move.date })
+  })
+  if (!takes) return null
   const [settings] = (await tx.$queryRaw`SELECT "allowNegativeStock" AS "allowed" FROM "erp_posting_settings" WHERE "organizationId" = ${orgId}`) as { allowed: boolean }[]
   if (settings?.allowed) return null
 
@@ -146,7 +170,7 @@ async function refuseShortage(tx: Tx, orgId: string, shortage: Shortage): Promis
  * the total, asked when the pair is whole, stands behind it. `now` — the organization's clock. Gives the number of the
  * document's last posting.
  */
-export async function bringBookTo(tx: Tx, orgId: string, userId: string, document: { id: string; postingNo: number; date: string }, wanted: readonly StockLine[], now: string): Promise<number> {
+export async function bringBookTo(tx: Tx, orgId: string, userId: string, document: { id: string; postingNo: number; date: string; kind?: PostingKind }, wanted: readonly StockLine[], now: string): Promise<number> {
   const target = summed(wanted)
   const inForce = await linesInForce(tx, orgId, document.id)
   if (same(inForce, target)) return document.postingNo
@@ -160,7 +184,7 @@ export async function bringBookTo(tx: Tx, orgId: string, userId: string, documen
     }
     if (target.length) {
       postingNo += 1
-      await writePosting(tx, orgId, userId, document.id, { postingNo, kind: "regular", accounting: inForce.length === 0, date: document.date }, target)
+      await writePosting(tx, orgId, userId, document.id, { postingNo, kind: document.kind ?? "regular", accounting: inForce.length === 0, date: document.date }, target)
     }
     const shortage = await shortageOf(tx, orgId, inForce, target, now)
     if (shortage) await refuseShortage(tx, orgId, shortage)

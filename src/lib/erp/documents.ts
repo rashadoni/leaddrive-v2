@@ -4,28 +4,46 @@
  * server alike; each document (card 015 on) adds its own fields to this frame.
  */
 import { z } from "zod"
-import { PRICE_MODES, VAT_RATES, type PriceMode } from "@/lib/erp/document-math"
+import { lineFigures, PRICE_MODES, VAT_RATES, type LineFigures, type LineProblem, type PriceMode, type VatRate } from "@/lib/erp/document-math"
 
 /**
  * The kinds of documents, each with its own counter of numbers: «Поступление (акты, накладные)» (card 015),
  * «Реализация (акт, накладная)» (016), «Перемещение товаров» — made «на основании» and written now, posted by its own
- * card (018).
+ * card (018); without a counterparty (017): «Оприходование товаров», «Списание товаров», «Требование-накладная», and
+ * «Ввод остатков» of goods.
  */
-export const DOCUMENT_KINDS = ["receipt", "sale", "transfer"] as const
+export const DOCUMENT_KINDS = ["receipt", "sale", "transfer", "surplus", "writeoff", "requisition", "opening"] as const
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
 /** The kinds that live in «Склад»: their routes ask the warehouse's right. */
-export const WAREHOUSE_DOCUMENT_KINDS: readonly DocumentKind[] = ["receipt", "sale", "transfer"]
+export const WAREHOUSE_DOCUMENT_KINDS: readonly DocumentKind[] = DOCUMENT_KINDS
 export const isWarehouseKind = (kind: string): kind is DocumentKind => (WAREHOUSE_DOCUMENT_KINDS as readonly string[]).includes(kind)
 /** The kinds whose posting is there so far. */
-export const POSTED_KINDS: readonly DocumentKind[] = ["receipt", "sale"]
+export const POSTED_KINDS: readonly DocumentKind[] = ["receipt", "sale", "surplus", "writeoff", "requisition", "opening"]
 /** Which way a posted document moves the goods of its lines: «Приход» or «Расход». */
-export const STOCK_DIRECTION: Partial<Record<DocumentKind, "in" | "out">> = { receipt: "in", sale: "out" }
+export const STOCK_DIRECTION: Partial<Record<DocumentKind, "in" | "out">> = {
+  receipt: "in", sale: "out", surplus: "in", writeoff: "out", requisition: "out", opening: "in",
+}
 /** The kinds made with «Вид операции» (rules B-401, B-411). */
 export const OPERATION_KINDS: readonly DocumentKind[] = ["receipt", "sale"]
+/** The kinds that are posted only with a counterparty; the others move goods of the organization's own accord. */
+export const WITH_COUNTERPARTY: readonly DocumentKind[] = ["receipt", "sale"]
+/**
+ * What a line of a kind holds besides the item and the quantity: «Цена» with VAT; «Цена» and «Сумма» without it (rule
+ * B-442); nothing (B-452, B-461); the warehouse and «Стоимость» (A-81).
+ */
+export type LineForm = "vat" | "price" | "quantity" | "cost"
+export const LINE_FORM: Record<DocumentKind, LineForm> = {
+  receipt: "vat", sale: "vat", transfer: "vat", surplus: "price", writeoff: "quantity", requisition: "quantity", opening: "cost",
+}
 /** Where a document of each kind is opened. */
-export const DOCUMENT_PAGES: Record<DocumentKind, string> = { receipt: "/warehouse/receipts", sale: "/warehouse/sales", transfer: "/warehouse/transfers" }
+export const DOCUMENT_PAGES: Record<DocumentKind, string> = {
+  receipt: "/warehouse/receipts", sale: "/warehouse/sales", transfer: "/warehouse/transfers",
+  surplus: "/warehouse/surpluses", writeoff: "/warehouse/write-offs", requisition: "/warehouse/requisitions", opening: "/warehouse/opening-stock",
+}
 /** «Создать на основании» (rule B-405): what a document makes, in the program's order. The payment — 034, the return to the supplier — 040. */
-export const BASED_ON: Record<DocumentKind, readonly DocumentKind[]> = { receipt: ["transfer", "sale"], sale: [], transfer: [] }
+export const BASED_ON: Record<DocumentKind, readonly DocumentKind[]> = {
+  receipt: ["transfer", "sale"], sale: [], transfer: [], surplus: [], writeoff: [], requisition: [], opening: [],
+}
 /** «Вид операции», chosen when the document is made (rules B-401, B-411): «Товары (накладная)». */
 export const OPERATIONS = ["goods"] as const
 export type Operation = (typeof OPERATIONS)[number]
@@ -80,16 +98,40 @@ export function documentDateText(iso: string): string {
 /** A document's date is the organization's wall clock, to the second, without a zone — as the program keeps it. */
 export const DOCUMENT_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/
 
-export const DOCUMENT_LIMITS = { comment: 1000, lines: 500 } as const
+export const DOCUMENT_LIMITS = { comment: 1000, basis: 200, lines: 500, openingLines: 5000 } as const
+/** The opening stock comes from a table of thousands of rows; the other documents are typed. */
+export const linesLimit = (kind: DocumentKind): number => (kind === "opening" ? DOCUMENT_LIMITS.openingLines : DOCUMENT_LIMITS.lines)
 
 const amountText = z.union([z.string().trim().min(1).max(40), z.number()])
 
 export const documentLineSchema = z.object({
   itemId: z.string().trim().min(1).max(64),
   quantity: amountText,
-  price: amountText,
+  /** A document that needs a price says so at its line; «Оприходование» does without (rule B-442). */
+  price: amountText.optional(),
   vatRate: z.enum(VAT_RATES).optional(),
+  /** «Склад» and «Стоимость» of a line of the opening stock (rule A-81). */
+  warehouseId: z.string().trim().min(1).max(64).optional(),
+  cost: amountText.optional(),
 }).strict()
+
+export interface LineEntry { quantity: string | number; price?: string | number; vatRate?: VatRate; cost?: string | number }
+/**
+ * A line's figures as its kind counts them, the same on the screen and on the server. A price left empty is a problem
+ * where a document needs one, and nothing in «Оприходование»: until the day the cost of goods is kept from is set
+ * (rules B-112, B-442) it is posted by quantity. «Стоимость» of the opening stock may be empty for the same reason.
+ */
+export function figuresOf(kind: DocumentKind, line: LineEntry, mode: PriceMode): LineFigures | { problem: LineProblem | "cost" } {
+  const form = LINE_FORM[kind]
+  if (form === "vat") return lineFigures({ quantity: line.quantity, price: line.price ?? "", vatRate: line.vatRate ?? "18" }, mode)
+  const bare = (value: string | number | undefined) => value === undefined || String(value).trim() === ""
+  if (form === "price") return lineFigures({ quantity: line.quantity, price: bare(line.price) ? "0" : (line.price as string), vatRate: "none" }, "on_top")
+  const counted = lineFigures({ quantity: line.quantity, price: "0", vatRate: "none" }, "on_top")
+  if (form === "quantity" || "problem" in counted || bare(line.cost)) return counted
+  const cost = lineFigures({ quantity: "1", price: line.cost as string, vatRate: "none" }, "on_top")
+  if ("problem" in cost) return { problem: cost.problem === "tooBig" ? "tooBig" : "cost" }
+  return { ...counted, amount: cost.amount, total: cost.total }
+}
 
 const id = z.string().trim().min(1).max(64)
 
@@ -98,7 +140,7 @@ export const documentSchema = z.object({
   date: z.string().regex(DOCUMENT_DATE).optional(),
   priceMode: z.enum(PRICE_MODES).optional(),
   comment: z.string().max(DOCUMENT_LIMITS.comment).default(""),
-  lines: z.array(documentLineSchema).max(DOCUMENT_LIMITS.lines).default([]),
+  lines: z.array(documentLineSchema).max(DOCUMENT_LIMITS.openingLines).default([]),
   // The head of a stock document (cards 015, 016): the operation, the counterparty, the warehouse, «Накладная №» and «от».
   operation: z.enum(OPERATIONS).optional(),
   counterpartyId: id.nullable().optional(),
@@ -107,6 +149,9 @@ export const documentSchema = z.object({
   incomingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   // «Счет на оплату» of a «Реализация» (card 016): the CRM invoice.
   invoiceId: id.nullable().optional(),
+  // «Основание» of «Оприходование» and «Списание»; «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
+  basis: z.string().trim().max(DOCUMENT_LIMITS.basis).optional(),
+  costAccountsInLines: z.boolean().optional(),
   /** Write and post in one press: «Провести», «Провести и закрыть». */
   post: z.boolean().optional(),
   /** The press's own key: the same key gets the same answer. */

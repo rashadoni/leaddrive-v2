@@ -4,7 +4,7 @@
  */
 import ExcelJS from "exceljs"
 import { loadExcelWorkbook, valueFromCell } from "@/lib/mtm/excel-contract"
-import { BLANKS, columnOf, MAX_ROWS } from "@/lib/erp/nomenclature"
+import { BLANKS, columnOf, MAX_ROWS, type BlankColumn } from "@/lib/erp/nomenclature"
 
 export type FileCatalog = keyof typeof BLANKS
 export class FileRefusal extends Error {
@@ -14,12 +14,17 @@ export class FileRefusal extends Error {
   }
 }
 
+/** A table of a document's lines (card 017): its name and its columns, read the same way as a directory's. */
+export interface LineTable { name: string; columns: readonly BlankColumn[] }
+const tableOf = (of: FileCatalog | LineTable): LineTable => (typeof of === "string" ? { name: of, columns: BLANKS[of] } : of)
+
 /** The blank: one sheet with the columns the first version reads, the required ones in bold. */
-export async function blankWorkbook(catalog: FileCatalog): Promise<Buffer> {
+export async function blankWorkbook(of: FileCatalog | LineTable): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook()
   workbook.creator = "LeadDrive"
-  const sheet = workbook.addWorksheet(catalog)
-  const columns = BLANKS[catalog].filter((one) => one.read)
+  const table = tableOf(of)
+  const sheet = workbook.addWorksheet(table.name)
+  const columns = table.columns.filter((one) => one.read)
   sheet.addRow(columns.map((one) => one.key))
   columns.forEach((one, index) => {
     const cell = sheet.getRow(1).getCell(index + 1)
@@ -64,7 +69,7 @@ const cellText = (value: unknown) => (value === null || value === undefined ? ""
  * The rows of a loaded table, by field, with their row number in the file. A header the blank does not know is
  * left out, as a column without a tick is; a table without the required columns is refused before any row.
  */
-export async function readTable(catalog: FileCatalog, fileName: string, bytes: Buffer): Promise<{ rows: { row: number; values: Record<string, string> }[]; ignored: string[] }> {
+export async function readTable(of: FileCatalog | LineTable, fileName: string, bytes: Buffer): Promise<{ rows: { row: number; values: Record<string, string> }[]; ignored: string[] }> {
   if (bytes.length === 0) throw new FileRefusal("FILE_EMPTY")
   let grid: string[][]
   if (/\.csv$/i.test(fileName)) {
@@ -87,7 +92,7 @@ export async function readTable(catalog: FileCatalog, fileName: string, bytes: B
     throw new FileRefusal("FILE_TYPE")
   }
   const [headers = [], ...lines] = grid
-  const blank = BLANKS[catalog]
+  const blank = tableOf(of).columns
   const columns = headers.map((header) => columnOf(blank, header))
   const missing = blank.filter((one) => one.required && !columns.includes(one)).map((one) => one.key)
   if (missing.length > 0) throw new FileRefusal("FILE_NO_COLUMNS", { columns: missing })
