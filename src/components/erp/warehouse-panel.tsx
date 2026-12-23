@@ -1,68 +1,276 @@
 "use client"
 
 /**
- * «Panel» of «Склад» (the owner's mock-up docs/mockups/warehouse of 2026-12-20: «да»): the way into the module as a wall
- * of tiles — each tile is one job said in plain words, with the name of its document under it. Only what already opens
- * is on it. A new screen of the warehouse gets its tile here, or a place among the directories below.
+ * «Panel» of «Склад» (the owner's mock-ups docs/mockups/warehouse and docs/mockups/erp-ux, «Давай»): what is there and
+ * what moved, one tile a job, what waits for the person, the week, the latest documents. Every figure is of the books;
+ * what is rarer — the other documents, the reports, the directories — stands below, each once. A new screen of the
+ * warehouse gets its place here.
  */
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { ChevronRight } from "lucide-react"
-import { PageHeader } from "@/components/page-header"
+import { Check, ChevronDown, Loader2, Search } from "lucide-react"
+import { DocumentRow } from "@/components/erp/documents-feed"
+import { useErpProblem, warehouseRequest } from "@/components/erp/request"
+import { Badge, Block, BLOCK, Picture, Pill, PlacesBar, PlacesLegend, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { movesByDay, plainQuantity, weekOf, type DocumentGlance, type StockGlance, type WarehouseSummary } from "@/lib/erp/warehouse-work"
+import { cn } from "@/lib/utils"
 
+/** The jobs of every day. A tile opens the job itself for who may do it, and its list for who only reads. */
 export const WAREHOUSE_WALL = [
-  { block: "in", tiles: [["receive", "/warehouse/receipts"], ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"]] },
-  { block: "out", tiles: [["sale", "/warehouse/sales"], ["own", "/warehouse/requisitions"], ["writeoff", "/warehouse/write-offs"]] },
-  { block: "here", tiles: [["stock", "/warehouse/reports/stock"], ["transfer", "/warehouse/transfers"], ["count", "/warehouse/stocktakings"]] },
-  { block: "control", tiles: [["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"]] },
+  ["receive", "/warehouse/receipts"], ["sale", "/warehouse/sales"], ["transfer", "/warehouse/transfers"], ["count", "/warehouse/stocktakings"],
+  ["stock", "/warehouse/reports/stock"], ["own", "/warehouse/requisitions"], ["writeoff", "/warehouse/write-offs"], ["party", "/warehouse/counterparties"],
+] as const
+const OPENS_NEW = ["receive", "sale", "transfer", "count", "own", "writeoff"]
+/** Rarer jobs, with their drawings. */
+export const WAREHOUSE_MORE = [
+  ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
 ] as const
 /** The directories and the settings, by the name the menu gives them. */
 export const WAREHOUSE_DIRECTORIES = [
-  ["warehouseNomenclature", "/warehouse/nomenclature"], ["warehouseWarehouses", "/warehouse/warehouses"], ["warehouseCounterparties", "/warehouse/counterparties"],
+  ["warehouseNomenclature", "/warehouse/nomenclature"], ["warehouseWarehouses", "/warehouse/warehouses"],
   ["warehouseUnits", "/warehouse/units"], ["warehouseNomenclatureGroups", "/warehouse/nomenclature-groups"], ["warehouseFileLoad", "/warehouse/file-load"],
   ["warehouseOtherIncomeExpenses", "/warehouse/other-income-expenses"], ["warehouseCostItems", "/warehouse/cost-items"], ["warehousePosting", "/warehouse/posting"],
 ] as const
 
 export function WarehousePanel() {
-  const t = useTranslations("erpSections.warehouse")
-  const menu = useTranslations("nav")
+  const t = useTranslations("erpWork.panel")
+  const problemText = useErpProblem()
+  const [data, setData] = useState<WarehouseSummary | null>(null)
+  const [failed, setFailed] = useState("")
+  const [place, setPlace] = useState<string | null>(null)
+  const [day, setDay] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    warehouseRequest<WarehouseSummary>("/summary").then((answer) => { if (live) setData(answer) }).catch((error) => { if (live) setFailed(problemText(error)) })
+    return () => { live = false }
+  }, [problemText])
+  const week = useMemo(() => (data ? movesByDay(weekOf(data.today), data.days, place) : []), [data, place])
+  const several = (data?.warehouses.length ?? 0) > 1
   return (
-    <div className="flex-1 space-y-5 p-4 md:p-6">
-      <PageHeader title={t("title")} description={<p className="text-sm text-muted-foreground">{t("hint")}</p>} />
-      {/* The wall is laid out by its own width: the menu beside it may be open or folded. */}
-      <div className="@container" data-testid="warehouse-panel">
-        <div className="grid gap-4 @[900px]:grid-cols-2">
-          {WAREHOUSE_WALL.map(({ block, tiles }) => (
-            <section key={block} className="rounded-2xl border bg-card p-4 md:p-5" aria-label={t(`blocks.${block}`)}>
-              <h2 className="mb-3 text-lg font-bold">{t(`blocks.${block}`)}</h2>
-              <div className="grid gap-2.5 @[620px]:grid-cols-2 @[900px]:grid-cols-1 @[1160px]:grid-cols-2">
-                {tiles.map(([tile, href]) => (
-                  <Link key={tile} href={href} data-testid={`panel-${tile}`}
-                    className="group flex min-h-20 items-center gap-3 rounded-2xl border border-transparent bg-muted/50 p-3 transition-colors last:odd:col-span-full hover:border-border hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                    {/* The drawing stands on white in the dark theme too: its dark blue would be lost there. */}
-                    <span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-white shadow-sm">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/icons/warehouse/${tile}.svg`} alt="" width={36} height={36} />
-                    </span>
-                    <span className="min-w-0 grow">
-                      <span className="block font-semibold leading-snug">{t(`tiles.${tile}.name`)}</span>
-                      <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{t(`tiles.${tile}.text`)}</span>
-                    </span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
-                  </Link>
-                ))}
-              </div>
-            </section>
-          ))}
+    <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="warehouse-panel">
+      <section className={cn(BLOCK, "grid items-start gap-x-6 gap-y-4 @[56rem]:grid-cols-2")}>
+        <div className="flex items-center gap-4">
+          <Picture name="warehouse" from="modules" size="lg" />
+          <div className="min-w-0">
+            <h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1>
+            <p className="text-muted-foreground">{t("hint")}</p>
+          </div>
         </div>
-      </div>
-      <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border bg-card p-4 md:px-5" aria-label={t("directories")} data-testid="warehouse-directories">
-        <h2 className="font-bold">{t("directories")}</h2>
-        <div className="flex flex-wrap gap-2">
-          {WAREHOUSE_DIRECTORIES.map(([key, href]) => <Button key={href} asChild variant="outline" size="sm"><Link href={href}>{menu(key)}</Link></Button>)}
+        <StockSearch warehouses={data?.warehouses ?? []} mayWrite={data?.mayWrite === true} />
+        {several && (
+          <div className="flex flex-wrap gap-2 @[56rem]:col-span-2" role="group" aria-label={t("place")} data-testid="panel-places">
+            <Pill on={place === null} onPress={() => setPlace(null)}>{t("everywhere")}</Pill>
+            {data!.warehouses.map((one) => <Pill key={one.id} on={place === one.id} onPress={() => setPlace(one.id)} testId={`place-${one.id}`}>{one.name}</Pill>)}
+          </div>
+        )}
+      </section>
+      {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="panel-failed">{failed}</p>}
+      {data && <Figures data={data} week={week} place={place} />}
+      <section className={BLOCK} aria-label={t("jobs")}>
+        <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-4" data-testid="warehouse-wall">
+          {WAREHOUSE_WALL.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={data?.mayWrite && OPENS_NEW.includes(tile) ? `${href}/new` : href} testId={`panel-${tile}`} stacked />)}
         </div>
       </section>
+      {!data && !failed && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>}
+      {data && (
+        <div className="grid gap-4 @[62rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+          <Waiting data={data} />
+          <Week week={week} today={data.today} chosen={day} onChoose={setDay} />
+        </div>
+      )}
+      {data && <Latest data={data} place={place} day={day} />}
+      <Rest />
     </div>
+  )
+}
+
+const Spark = ({ values }: { values: readonly number[] }) => {
+  const top = Math.max(1, ...values)
+  return (
+    <span className="flex h-9 items-end gap-1" aria-hidden>
+      {values.map((value, index) => <span key={index} className={cn("flex-1 rounded-t-[4px] rounded-b-[2px]", index === values.length - 1 ? "bg-primary" : "bg-foreground/15")} style={{ height: `${10 + (value / top) * 90}%` }} />)}
+    </span>
+  )
+}
+/** The figures: goods there, documents in and out of the week, the e-qaimə of the month's sales. */
+function Figures({ data, week, place }: { data: WarehouseSummary; week: readonly { in: number; out: number }[]; place: string | null }) {
+  const t = useTranslations("erpWork.panel.figures")
+  const items = place ? data.warehouses.find((one) => one.id === place)?.items ?? 0 : data.items
+  const sum = (way: "in" | "out") => week.reduce((all, one) => all + one[way], 0)
+  const { sales, withNumber } = data.eqaime
+  const card = (key: string, picture: string, href: string, number: string, text: string, foot: React.ReactNode) => (
+    <Link href={href} className={cn(BLOCK, "flex flex-col gap-3 border-2 border-transparent transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:p-3.5")} data-testid={`figure-${key}`}>
+      <span className="flex items-center gap-3"><Picture name={picture} size="sm" /><span className="min-w-0"><span className="block text-3xl font-extrabold leading-none tabular-nums">{number}</span><span className="mt-1 block text-sm leading-snug text-muted-foreground">{text}</span></span></span>
+      <span className="mt-auto block">{foot}</span>
+    </Link>
+  )
+  return (
+    <div className="grid grid-cols-2 gap-3 @[56rem]:grid-cols-4" data-testid="panel-figures">
+      {card("items", "stock", "/warehouse/reports/stock", String(items), t("items", { count: items }), <PlacesBar places={(place ? data.warehouses.filter((one) => one.id === place) : data.warehouses).slice(0, 5).map((one) => ({ id: one.id, amount: one.items }))} />)}
+      {card("in", "receive", "/warehouse/documents?shelf=in", String(sum("in")), t("in"), <Spark values={week.map((one) => one.in)} />)}
+      {card("out", "sale", "/warehouse/documents?shelf=out", String(sum("out")), t("out"), <Spark values={week.map((one) => one.out)} />)}
+      {card("eqaime", "eqaime", "/warehouse/documents?shelf=eqaime", sales ? `${withNumber} / ${sales}` : "0", sales ? t("eqaime") : t("noSales"), (
+        <span className="flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden><span className="block h-full rounded-full bg-emerald-600" style={{ width: `${sales ? (withNumber / sales) * 100 : 0}%` }} /></span>
+      ))}
+    </div>
+  )
+}
+
+/** «Sizi gözləyir»: what is late or left half-done; each thing looked after stands here also when it is in order. */
+function Waiting({ data }: { data: WarehouseSummary }) {
+  const t = useTranslations("erpWork.panel.waiting")
+  const say = useDocumentSaying()
+  const { day } = useDays(data.today)
+  const { late, lateNames } = data.eqaime
+  const row = (key: string, picture: string, name: string, text: string, href: string, action: string, hot = false) => (
+    <li key={key} className={cn("grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3.5 rounded-2xl p-3 max-sm:grid-cols-[2.75rem_minmax(0,1fr)]", hot ? "bg-primary/8" : "bg-muted/60")} data-testid={`waiting-${key}`}>
+      <Picture name={picture} size="sm" />
+      <span className="min-w-0"><b className="block break-words leading-snug">{name}</b>{text && <span className="block text-sm leading-snug text-muted-foreground">{text}</span>}</span>
+      <Button asChild variant={hot ? "default" : "outline"} className="min-h-10 max-sm:col-span-full"><Link href={href}>{action}</Link></Button>
+    </li>
+  )
+  const fine = (key: string, picture: string, name: string) => (
+    <li key={key} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3.5 rounded-2xl bg-muted/60 p-3" data-testid={`fine-${key}`}>
+      <Picture name={picture} size="sm" /><span className="font-semibold leading-snug text-muted-foreground">{name}</span>
+      <span className="grid size-8 place-items-center rounded-full bg-emerald-600/12 text-emerald-700 dark:text-emerald-300"><Check className="size-4.5" aria-label={t("fine")} /></span>
+    </li>
+  )
+  const count = (late ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0)
+  const draftName = (one: DocumentGlance) => (one.kind === "stocktaking" ? t("count", { place: one.warehouseName }) : t("draft", { said: say(one) }))
+  return (
+    <Block title={t("title")} side={count > 0 ? <Tag tone="hot">{t("jobs", { count })}</Tag> : <Tag tone="good" testId="waiting-none">{t("nothing")}</Tag>} testId="panel-waiting">
+      <ul className="grid gap-2">
+        {late > 0 && row("eqaime", "eqaime", t("eqaime", { count: late }), lateNames.join(", "), "/warehouse/documents?shelf=eqaime", t("writeNumber"), true)}
+        {data.negative > 0 && row("negative", "negative", t("negative", { count: data.negative }), t("negativeText"), "/warehouse/reports/negative", t("look"))}
+        {data.drafts.first.map((one) => row(`draft-${one.id}`, one.kind === "stocktaking" ? "count" : "draft", draftName(one), t("draftText", { day: day(one.date) }), `${DOCUMENT_PAGES[one.kind]}/${one.id}`, t("continue")))}
+        {late === 0 && fine("eqaime", "eqaime", t("eqaimeFine"))}
+        {data.negative === 0 && fine("negative", "stock", t("negativeFine"))}
+        {data.drafts.count === 0 && fine("drafts", "draft", t("draftsFine"))}
+      </ul>
+      {data.drafts.count > data.drafts.first.length && <Button asChild variant="ghost" className="mt-2 min-h-10 text-orange-800 dark:text-orange-300"><Link href="/warehouse/documents?shelf=draft">{t("allDrafts", { count: data.drafts.count })}</Link></Button>}
+    </Block>
+  )
+}
+
+function Week({ week, today, chosen, onChoose }: { week: readonly { day: string; in: number; out: number }[]; today: string; chosen: string | null; onChoose: (day: string | null) => void }) {
+  const t = useTranslations("erpWork.panel.week")
+  const { day: dayText } = useDays(today)
+  const top = Math.max(1, ...week.flatMap((one) => [one.in, one.out]))
+  const legend = (colour: string, text: string) => <span className="inline-flex items-center gap-1.5"><span className={cn("size-2.5 rounded-[3px]", colour)} aria-hidden />{text}</span>
+  return (
+    <Block title={t("title")} side={<span className="flex gap-4 text-sm text-muted-foreground">{legend("bg-emerald-600", t("in"))}{legend("bg-primary", t("out"))}</span>} className="flex flex-col" testId="panel-week">
+      <div className="grid min-h-44 flex-1 grid-cols-7 gap-1.5 sm:gap-2">
+        {week.map((one) => (
+          <button key={one.day} type="button" aria-pressed={chosen === one.day} onClick={() => onChoose(chosen === one.day ? null : one.day)} title={t("day", { day: dayText(one.day), came: one.in, went: one.out })} data-testid={`day-${one.day}`}
+            className={cn("grid grid-rows-[1fr_auto] justify-items-center gap-1.5 rounded-2xl border-2 border-transparent bg-muted/60 px-1 pb-1.5 pt-2 hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", chosen === one.day && "border-primary bg-primary/8 hover:border-primary")}>
+            <span className="flex h-full w-full items-end justify-center gap-1" aria-hidden>
+              <span className="w-2.5 rounded-t-[5px] rounded-b-[2px] bg-emerald-600 sm:w-3" style={{ height: `${4 + (one.in / top) * 96}%` }} />
+              <span className="w-2.5 rounded-t-[5px] rounded-b-[2px] bg-primary sm:w-3" style={{ height: `${4 + (one.out / top) * 96}%` }} />
+            </span>
+            <span className="text-xs font-semibold tabular-nums text-muted-foreground">{one.day === today ? t("today") : Number(one.day.slice(8))}</span>
+            <span className="sr-only">{t("day", { day: dayText(one.day), came: one.in, went: one.out })}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground">{t("hint")}</p>
+    </Block>
+  )
+}
+
+/** The latest documents; a day of the week or a warehouse narrows them. */
+function Latest({ data, place, day }: { data: WarehouseSummary; place: string | null; day: string | null }) {
+  const t = useTranslations("erpWork.panel.latest")
+  const { day: dayText } = useDays(data.today)
+  const [found, setFound] = useState<{ key: string; documents: DocumentGlance[] } | null>(null)
+  const key = `${place ?? ""}|${day ?? ""}`
+  useEffect(() => {
+    if (!place && !day) return
+    let live = true
+    const query = new URLSearchParams({ ...(place ? { warehouse: place } : {}), ...(day ? { day } : {}) })
+    warehouseRequest<{ documents: DocumentGlance[] }>(`/documents?${query.toString()}`).then((answer) => { if (live) setFound({ key, documents: answer.documents }) }).catch(() => { if (live) setFound({ key, documents: [] }) })
+    return () => { live = false }
+  }, [day, key, place])
+  const documents = !place && !day ? data.recent : found?.key === key ? found.documents.slice(0, day ? 30 : 6) : null
+  return (
+    <Block title={day ? t("ofDay", { day: dayText(day) }) : t("title")} side={<Button asChild variant="ghost" className="min-h-10 text-orange-800 dark:text-orange-300"><Link href={day ? `/warehouse/documents?day=${day}` : "/warehouse/documents"}>{t("all")}</Link></Button>} testId="panel-latest">
+      {!documents ? <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("title")} />
+        : documents.length ? documents.map((one) => <DocumentRow key={one.id} one={one} today={data.today} />)
+          : <p className="py-3 text-muted-foreground" data-testid="latest-none">{t(day ? "noneOfDay" : "none")}</p>}
+    </Block>
+  )
+}
+
+/** «Mal axtar»: where the item is and how much, without leaving the panel. */
+function StockSearch({ warehouses, mayWrite }: { warehouses: readonly { id: string; name: string }[]; mayWrite: boolean }) {
+  const t = useTranslations("erpWork.panel.search")
+  const [query, setQuery] = useState("")
+  const [found, setFound] = useState<{ query: string; items: StockGlance[] } | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const words = query.trim()
+  const search = (text: string) => {
+    setQuery(text)
+    if (timer.current) clearTimeout(timer.current)
+    const asked = text.trim()
+    if (!asked) return
+    timer.current = setTimeout(() => {
+      warehouseRequest<{ items: StockGlance[] }>(`/stock?search=${encodeURIComponent(asked)}`).then((answer) => setFound({ query: asked, items: answer.items })).catch(() => setFound({ query: asked, items: [] }))
+    }, 250)
+  }
+  const items = words && found?.query === words ? found.items : null
+  const nameOf = (id: string) => warehouses.find((one) => one.id === id)?.name ?? ""
+  return (
+    <div className="min-w-0">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input value={query} onChange={(event) => search(event.target.value)} placeholder={t("placeholder")} aria-label={t("placeholder")} className="h-13 rounded-2xl pl-12 text-base" data-testid="panel-search" autoComplete="off" />
+      </div>
+      {items && (
+        <ul className="mt-2.5 grid gap-2" data-testid="panel-found">
+          {items.map((item) => {
+            // In the order of the warehouses, so a colour means the same place in every bar.
+            const places = warehouses.map((one) => ({ id: one.id, name: one.name, quantity: item.places.find((place) => place.warehouseId === one.id)?.quantity ?? "0" }))
+            const there = places.filter((one) => /[1-9]/.test(one.quantity))
+            return (
+              <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-muted/60 p-2.5" data-found={item.id}>
+                <Badge name={item.name} size="sm" />
+                <span className="min-w-40 flex-1">
+                  <Link href={`/warehouse/nomenclature/${item.id}`} className="block break-words font-bold leading-snug hover:underline">{item.name}</Link>
+                  {there.length ? <><span className="my-1.5 block"><PlacesBar places={places.map((one) => ({ id: one.id, amount: Number(one.quantity) }))} /></span><PlacesLegend places={places.map((one) => ({ id: one.id, name: nameOf(one.id), text: `${plainQuantity(one.quantity)} ${item.unit}` }))} /></> : <span className="block text-sm text-muted-foreground">{t("nowhere")}</span>}
+                </span>
+                {mayWrite && <Button asChild variant="outline" size="sm" className="min-h-9"><Link href={`/warehouse/${there.length ? "sales" : "receipts"}/new?item=${item.id}`}>{t(there.length ? "sell" : "receive")}</Link></Button>}
+              </li>
+            )
+          })}
+          {!items.length && <li className="px-1 text-muted-foreground" data-testid="panel-found-none">{t("nothing", { query: words })}</li>}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** What is not needed every day: the other jobs, the directories and the settings. */
+function Rest() {
+  const t = useTranslations("erpWork.panel")
+  const menu = useTranslations("nav")
+  const [open, setOpen] = useState(false)
+  return (
+    <section className={BLOCK} aria-label={t("rest")}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((before) => !before)} className="flex min-h-10 w-full items-center justify-between gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="panel-rest">
+        <span><span className="block text-lg font-bold leading-tight">{t("rest")}</span><span className="block text-sm text-muted-foreground">{t("restText")}</span></span>
+        <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      <div hidden={!open} className="mt-4 space-y-4">
+        <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-4">
+          {WAREHOUSE_MORE.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={href} testId={`panel-${tile}`} stacked />)}
+        </div>
+        <div className="flex flex-wrap gap-2" data-testid="warehouse-directories">
+          {WAREHOUSE_DIRECTORIES.map(([key, href]) => <Button key={href} asChild variant="outline" className="min-h-10"><Link href={href}>{menu(key)}</Link></Button>)}
+        </div>
+      </div>
+    </section>
   )
 }

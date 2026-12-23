@@ -42520,26 +42520,269 @@
       "TOO_MANY": "Bir dəqiqə gözləyin və təkrar edin"
     }
   },
-  "erpSections": {
-    "warehouse": {
-      "title": "Anbar",
-      "hint": "Bu gün anbarda nə edək? Plitə seçin: hər plitə bir işdir.",
-      "directories": "Məlumat kitabçaları və tənzimləmələr",
-      "blocks": {"in": "Mal gəldi", "out": "Mal gedir", "here": "Anbarda nə var", "control": "Hesabat və nəzarət"},
-      "tiles": {
-        "receive": {"name": "Malı qəbul et", "text": "Təchizatçının gətirdiyi mal: «Daxil olma»"},
-        "surplus": {"name": "Artıq çıxan mal", "text": "Sayımda artıq çıxanı anbara yazın: «Malların mədaxilə yazılması»"},
-        "opening": {"name": "İlk qalıqlar", "text": "Uçota başlayanda anbarda olan mal: «Qalıqların daxil edilməsi»"},
-        "sale": {"name": "Satış", "text": "Müştəriyə buraxılan mal: «Realizasiya»"},
-        "own": {"name": "Öz ehtiyacımıza", "text": "Şirkətin özünə verilən mal: «Tələbnamə qaiməsi»"},
-        "writeoff": {"name": "Silinmə", "text": "Zədə, itki, müddəti bitən mal: «Malların silinməsi»"},
-        "stock": {"name": "Qalıqlar", "text": "Hansı anbarda nə qədər mal var"},
-        "transfer": {"name": "Yerdəyişmə", "text": "Anbardan mağazaya, anbardan anbara"},
-        "count": {"name": "Sayım", "text": "Sayılan malı uçotla tutuşdurun: «Malların inventarizasiyası»"},
-        "turnover": {"name": "Malın hərəkəti", "text": "Nə gəlib, nə gedib, nə qalıb: «Mallar üzrə cədvəl»"},
-        "negative": {"name": "Mənfi qalıqlar", "text": "Harada mal sıfırdan aşağı düşüb"}
+  "erpWork": {
+    "today": "Bu gün",
+    "todayInside": "bu gün",
+    "looks": {
+      "title": "Görünüş",
+      "simple": "Sadə",
+      "simpleHint": "Addımlarla doldurmaq, mətnlə oxumaq",
+      "sheet": "Cədvəl",
+      "sheetHint": "Mühasib üçün: bütün sahələr və sütunlar bir yerdə"
+    },
+    "say": {
+      "receipt": "{party}: {count} mal gəldi",
+      "receiptNobody": "{count} mal gəldi",
+      "sale": "{party}: {count} mal satıldı",
+      "saleNobody": "{count} mal satıldı",
+      "transfer": "{to}: {count} mal göndərildi",
+      "transferNowhere": "{count} mal göndərildi",
+      "requisition": "Öz ehtiyacımıza {count} mal",
+      "writeoff": "{count} mal silindi",
+      "surplus": "Artıq çıxan {count} mal yazıldı",
+      "opening": "İlk qalıqlar: {count} mal",
+      "stocktaking": "{place}: {count} mal sayıldı"
+    },
+    "kinds": {
+      "receipt": {
+        "title": "Mal qəbul edirik",
+        "edit": "Qəbulu düzəldirik",
+        "step": {
+          "who": "Kimdən",
+          "goods": "Nə gəldi"
+        },
+        "who": "Malı kim gətirib?",
+        "where": "Hansı anbara qoyuruq?",
+        "what": "Nə gəldi? Mala basın",
+        "last": "Son dəfə: {day}, {count} mal",
+        "done": "Mal anbardadır",
+        "another": "Daha bir qəbul"
+      },
+      "sale": {
+        "title": "Mal satırıq",
+        "edit": "Satışı düzəldirik",
+        "step": {
+          "who": "Kimə",
+          "goods": "Nə satılır"
+        },
+        "who": "Kimə satırıq?",
+        "where": "Hansı anbardan veririk?",
+        "what": "Nə satılır? Mala basın",
+        "last": "Son dəfə: {day}, {total} ₼",
+        "done": "Mal satıldı, anbardan çıxdı",
+        "another": "Daha bir satış"
       }
     },
+    "steps": {
+      "check": "Yoxla",
+      "next": "Davam et",
+      "toCheck": "Yoxlamaya keç",
+      "back": "Geri",
+      "post": "Keçir · {total} ₼",
+      "draft": "Qaralama saxla",
+      "noGoods": "Heç olmasa bir mala basın",
+      "noOrganization": "Əvvəlcə təşkilatınızı yazın: sənədi o verir.",
+      "writeOrganization": "Təşkilatı yaz",
+      "otherParty": "Başqası: adı və ya VÖEN",
+      "findParty": "Adı və ya VÖEN ilə tapın",
+      "newParty": "Yeni şirkət əlavə et",
+      "inCharge": "Məsul: {name}",
+      "organization": "Hansı təşkilatın adından?",
+      "refillByInvoice": "Hesabın sətirləri ilə əvəz et",
+      "fillByInvoice": "Malı hesabdan götür",
+      "findGoods": "Malı adı və ya artikulu ilə tapın",
+      "goodsFailed": "Mallar açılmadı. Səhifəni yeniləyin.",
+      "noneThere": "anbarda yoxdur",
+      "there": "anbarda {amount} {unit}",
+      "nothingFound": "«{search}» tapılmadı.",
+      "noNomenclature": "Hələ mal yoxdur.",
+      "newGoods": "Yeni mal əlavə et",
+      "otherGoods": "Başqa mallar · {count}",
+      "typeMore": "Daha {count} mal var: adını yazın.",
+      "inDocument": "Sənəddə · {count}",
+      "less": "Azalt",
+      "more": "Artır",
+      "short": "Anbarda {there} {unit} var, {missing} çatmır.",
+      "takeThere": "{there} yaz",
+      "right": "Hər şey doğrudur?",
+      "change": "Dəyiş",
+      "notWritten": "yazılmayıb",
+      "goods": "Mal",
+      "andMore": "və daha {count}",
+      "eqaime": "E-qaimə nömrəsi",
+      "later": "sonra yazaram",
+      "vat": {
+        "on_top": "Qiymətin üstünə",
+        "in_sum": "Qiymətin içində"
+      },
+      "forAccountant": "Mühasib üçün: nömrə, tarix, hesablar",
+      "inSheet": "Sətirlərin ƏDV faizi və hesabları «Cədvəl» görünüşündədir."
+    },
+    "paper": {
+      "buyer": "Alıcı:",
+      "supplier": "Təchizatçı:",
+      "warehouse": "Anbar:",
+      "empty": "Mal seçdikcə sətirlər burada yazılacaq.",
+      "moreLines": "və daha {count} sətir",
+      "net": "ƏDV-siz",
+      "vat": "ƏDV",
+      "vatInside": "O cümlədən ƏDV",
+      "total": "Cəmi",
+      "change": "Anbarda nə dəyişəcək"
+    },
+    "text": {
+      "doneText": "{number} nömrəli sənəd keçirildi",
+      "toPanel": "Anbara qayıt",
+      "noNumber": "E-qaimə nömrəsi yazılmayıb",
+      "noNumberText": "Nömrə qalığı dəyişmir",
+      "writeNumber": "Nömrəni yaz",
+      "saveNumber": "Yadda saxla",
+      "edit": "Dəyiş",
+      "more": "Daha çox",
+      "unpostText": "Ləğv etsəniz, qalıq əvvəlki kimi olur, sənəd isə qaralama qalır.",
+      "basedOn": "Bu sənədin əsasında",
+      "linesGo": "Sətirlər özü köçür",
+      "make": {
+        "transfer": "Başqa anbara göndər",
+        "sale": "Bu malı sat",
+        "requisition": "Özümüzə götür",
+        "surplus": "Artığı anbara yaz",
+        "writeoff": "Çatışmayanı sil"
+      }
+    },
+    "feed": {
+      "title": "Sənədlər",
+      "panel": "Anbar",
+      "receive": "Malı qəbul et",
+      "sell": "Sat",
+      "andMore": "və daha {count}",
+      "noEqaime": "e-qaimə yoxdur",
+      "more": "Daha çox göstər",
+      "shelves": {
+        "all": "Hamısı",
+        "in": "Gəldi",
+        "out": "Getdi",
+        "eqaime": "E-qaimə gözləyir",
+        "draft": "Qaralama"
+      },
+      "empty": {
+        "all": "Hələ sənəd yoxdur.",
+        "in": "Hələ heç nə gəlməyib.",
+        "out": "Hələ heç nə getməyib.",
+        "eqaime": "Hamısının nömrəsi yazılıb.",
+        "draft": "Qaralama yoxdur."
+      }
+    },
+    "panel": {
+      "title": "Anbar",
+      "hint": "Bu gün anbarda nə edək?",
+      "place": "Anbar",
+      "everywhere": "Hamısı",
+      "jobs": "İşlər",
+      "loading": "Yüklənir",
+      "rest": "Daha çox",
+      "restText": "Hesabatlar, kitabçalar və tənzimləmələr",
+      "figures": {
+        "items": "mal anbardadır",
+        "in": "qəbul, son 7 gün",
+        "out": "çıxış, son 7 gün",
+        "eqaime": "satışın e-qaiməsi var, son 30 gün",
+        "noSales": "satış yoxdur, son 30 gün"
+      },
+      "waiting": {
+        "title": "Sizi gözləyir",
+        "jobs": "{count} iş",
+        "eqaime": "{count} sənədin e-qaimə nömrəsi gecikir",
+        "writeNumber": "Nömrəni yaz",
+        "negative": "{count} yerdə qalıq mənfidir",
+        "negativeText": "Mal sənədsiz gedib",
+        "look": "Bax",
+        "count": "{place}: sayım bitməyib",
+        "draft": "Qaralama. {said}",
+        "draftText": "{day}, hələ keçirilməyib",
+        "continue": "Davam et",
+        "nothing": "Hamısı yerindədir",
+        "fine": "Qaydasındadır",
+        "eqaimeFine": "E-qaimə nömrələri vaxtında yazılıb",
+        "negativeFine": "Mənfi qalıq yoxdur",
+        "draftsFine": "Yarımçıq sənəd yoxdur",
+        "allDrafts": "Bütün qaralamalar · {count}"
+      },
+      "week": {
+        "title": "Həftənin hərəkəti",
+        "in": "gəldi",
+        "out": "getdi",
+        "today": "Bu gün",
+        "day": "{day}: {came} gəldi, {went} getdi",
+        "hint": "Günə basın: aşağıda həmin günün sənədləri qalır."
+      },
+      "latest": {
+        "title": "Son sənədlər",
+        "ofDay": "{day}: sənədlər",
+        "all": "Bütün sənədlər",
+        "none": "Hələ sənəd yoxdur. Birincisi: «Malı qəbul et».",
+        "noneOfDay": "Bu gün sənəd olmayıb."
+      },
+      "search": {
+        "placeholder": "Mal axtarın: adı və ya artikulu",
+        "nowhere": "heç bir anbarda yoxdur",
+        "sell": "Sat",
+        "receive": "Qəbul et",
+        "nothing": "«{query}» tapılmadı"
+      },
+      "tiles": {
+        "receive": {
+          "name": "Malı qəbul et",
+          "text": "Təchizatçı gətirib"
+        },
+        "sale": {
+          "name": "Malı sat",
+          "text": "Müştəriyə burax"
+        },
+        "transfer": {
+          "name": "Yerini dəyiş",
+          "text": "Anbardan mağazaya"
+        },
+        "count": {
+          "name": "Rəfi say",
+          "text": "Rəf proqramla düz gəlirmi"
+        },
+        "stock": {
+          "name": "Qalıqlara bax",
+          "text": "Hansı anbarda nə qədər"
+        },
+        "own": {
+          "name": "Özümüzə götür",
+          "text": "Ofis, vitrin"
+        },
+        "writeoff": {
+          "name": "Malı sil",
+          "text": "Xarab olub, itib"
+        },
+        "party": {
+          "name": "Kontragentlər",
+          "text": "Kimdən alırıq, kimə satırıq"
+        },
+        "surplus": {
+          "name": "Artığı yaz",
+          "text": "Sayımda artıq çıxan mal"
+        },
+        "opening": {
+          "name": "İlk qalıqlar",
+          "text": "Uçota başlayanda olan mal"
+        },
+        "turnover": {
+          "name": "Malın hərəkəti",
+          "text": "Nə gəlib, nə gedib, nə qalıb"
+        },
+        "negative": {
+          "name": "Mənfi qalıqlar",
+          "text": "Harada mal sıfırdan aşağıdır"
+        }
+      }
+    }
+  },
+  "erpSections": {
     "accounting": {
       "openEqaime": "E-qaimələrin mövcudluğu",
       "title": "Mühasibat uçotu",
