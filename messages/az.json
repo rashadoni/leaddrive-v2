@@ -328,6 +328,7 @@
     "posShift": "Növbənin pulu, çeklər və qaytarmalar",
     "warehousePanel": "Anbara giriş: qalıqlar, mədaxil, satış",
     "warehouseReceipts": "Təchizatçıdan anbara gələn mal",
+    "warehouseSales": "Alıcıya anbardan çıxan mal",
     "warehouseNomenclature": "Şirkətin malları və xidmətləri: CRM məhsul kataloqu ilə eyni siyahı",
     "warehouseNomenclatureGroups": "Satış gəlirinin bölündüyü qruplar",
     "warehouseUnits": "Malın hesablandığı ölçü vahidlərinin klassifikatoru",
@@ -774,6 +775,7 @@
     "posShift": "Növbə və çeklər",
     "warehousePanel": "Panel",
     "warehouseReceipts": "Daxil olma (aktlar, qaimələr)",
+    "warehouseSales": "Realizasiya (aktlar, qaimələr)",
     "warehouseNomenclature": "Nomenklatura",
     "warehouseNomenclatureGroups": "Nomenklatura qrupları",
     "warehouseUnits": "Ölçü vahidləri",
@@ -4920,6 +4922,16 @@
     "hintColValidUntil": "Son tarix — bundan sonra təklif etibarsızdır"
   },
   "invoices": {
+    "shipment": {
+      "title": "Yükləmə",
+      "hint": "Mal anbardan çıxıbmı: hesab üzrə keçirilmiş realizasiya varsa, yüklənib",
+      "shipped": "Yüklənib",
+      "notShipped": "Yüklənməyib",
+      "sale": "Realizasiya {number}, {date}",
+      "basedOn": "Əsasında yaratmaq",
+      "makeSale": "Realizasiya (akt, qaimə)",
+      "keptBySale": "Bu hesab üzrə mal anbardan çıxıb: keçirilmiş realizasiya var. Hesabı silmək olmaz."
+    },
     "recurringReadOnly": "Cədvəlləri administrator, menecer və maliyyəçi dəyişir — siz yalnız baxırsınız.",
     "titleTemplateLabel": "Hesabın adı üçün şablon",
     "titleTemplateHint": "Özü yerinə qoyulur: {vars}. Boş qalsa, hər hesabın adı eyni olur.",
@@ -42142,6 +42154,7 @@
   },
   "erpSections": {
     "warehouse": {
+      "openSales": "Realizasiya",
       "title": "Anbar",
       "subtitle": "Qalıqlar, mədaxil, satış və sayım",
       "emptyTitle": "Bölmə açıqdır, ekranlar hazırlanır",
@@ -44879,6 +44892,10 @@
     "fold": "Gizlət",
     "groupSetup": "Tənzimləmə",
     "groups": {
+      "warehouse": {
+        "documents": "Sənədlər",
+        "directories": "Məlumat kitabçaları"
+      },
       "sales": {
         "find": "Yeni müştəri tapmaq",
         "sell": "Satışı aparmaq",
@@ -45977,6 +45994,10 @@
       "missingColumns": "Cədvəldə məcburi sütunlar yoxdur: {columns}"
     },
     "errors": {
+      "NEGATIVE_STOCK_OF": "«{warehouse}» anbarında «{item}» çatmır: {at} tarixinə {missing} əskikdir. Sənəd keçirilmədi.",
+      "INVOICE_NOT_FOUND": "Bu hesab artıq yoxdur.",
+      "INVOICE_CURRENCY": "Bu hesab manatla deyil: onun sətirlərini sənədə köçürmək olmaz. Sətirləri əl ilə yazın.",
+      "INVOICES_CLOSED": "CRM hesabları sizə açıq deyil.",
       "NEGATIVE_STOCK": "Anbarda bu qədər mal yoxdur: qalıq sıfırdan aşağı düşərdi.",
       "DOCUMENT_MARKED": "Sənəd silinmə üçün işarələnib: əvvəlcə işarəni götürün.",
       "DOCUMENT_KIND_NOT_POSTED": "Bu sənəd hələ keçirilmir: keçirilmə öz bölməsi ilə gələcək.",
@@ -46033,14 +46054,46 @@
     }
   },
   "erpDocuments": {
+    "lists": {
+      "receipt": "Daxil olma (aktlar, qaimələr)",
+      "sale": "Realizasiya (aktlar, qaimələr)"
+    },
+    "invoice": {
+      "named": "{number}, {date}",
+      "pick": "CRM hesabını nömrə və ya alıcı ilə tapın",
+      "pickOfParty": "Bu alıcının hesabını seçin",
+      "clear": "Hesabı götür",
+      "differs": "Realizasiyanın cəmi {total}, {number} nömrəli hesabın cəmi {invoiceTotal}: fərq {difference}. Hesab dəyişmir.",
+      "otherCurrency": "{number} nömrəli hesab {currency} valyutasındadır, sənəd isə manatla aparılır: məbləğlər müqayisə olunmur.",
+      "left": {
+        "noItem": "Sənədə keçmədi: «{name}» — hesabın sətrində nomenklatura seçilməyib.",
+        "service": "Sənədə keçmədi: «{name}» — bu xidmətdir, «Mallar (qaimə)» yalnız mal götürür."
+      }
+    },
+    "fill": {
+      "open": "Doldurmaq",
+      "byInvoice": "Alıcının hesabı üzrə doldur",
+      "needsInvoice": "Əvvəlcə «Hesab-faktura» seçin",
+      "replaces": "Sənədin sətirləri hesabın sətirləri ilə əvəz olunacaq.",
+      "yes": "Doldur",
+      "no": "İmtina"
+    },
+    "linked": {
+      "named": "{kind} {number}, {date}"
+    },
     "loading": "Yüklənir",
     "numberOfDate": "{number}, {date}",
     "written": "Yazıldı: {number}",
     "posted": "Keçirildi: {number}",
-    "postedHint": "Sənəd keçirilib: mal anbardadır. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir; «Keçirilməni ləğv et» malı anbardan çıxarır.",
+    "postedHints": {
+      "receipt": "Sənəd keçirilib: mal anbardadır. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir; «Keçirilməni ləğv et» malı anbardan çıxarır.",
+      "sale": "Sənəd keçirilib: mal anbardan çıxıb. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir; «Keçirilməni ləğv et» malı anbara qaytarır.",
+      "transfer": "Sənəd keçirilib. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir."
+    },
     "panel": "Panel",
     "markedHint": "Sənəd silinmə üçün işarələnib. O siyahıda qalır; «İşarəni götür» onu keçirilməmiş qaytarır.",
     "commands": {
+      "linked": "Əlaqəli sənədlər",
       "post": "Keçir",
       "postAndClose": "Keçir və bağla",
       "unpost": "Keçirilməni ləğv et",
@@ -46051,8 +46104,9 @@
       "unmark": "İşarəni götür"
     },
     "kinds": {
+      "invoice": "Alıcıya hesab",
       "receipt": "Daxil olma (aktlar, qaimələr)",
-      "sale": "Satış (akt, qaimə)",
+      "sale": "Realizasiya (akt, qaimə)",
       "transfer": "Malların yerdəyişməsi"
     },
     "operations": {
@@ -46069,6 +46123,10 @@
       "needsWarehouse": "Əvvəlcə təşkilatı və anbarı seçin"
     },
     "head": {
+      "invoice": "Hesab-faktura",
+      "bank": "Bank hesabı",
+      "settlement": "Hesablaşmalar",
+      "settlementText": "Müddət {date}, 211.01, 543.01, avansı avtomatik hesaba al",
       "operation": "Əməliyyat növü",
       "incomingNumber": "Qaimə N:",
       "incomingDate": "Tarix:",
@@ -46094,6 +46152,7 @@
       }
     },
     "lines": {
+      "incomeAccount": "Gəlirlərin hesabı",
       "account": "Uçot hesabı",
       "vatAccount": "ƏDV hesabı",
       "no": "N",

@@ -151,6 +151,7 @@ ${readFileSync("prisma/migrations/20270306090000_erp_nomenclature_item_links/mig
 ${readFileSync("prisma/migrations/20270308090000_erp_warehouses_counterparties/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270310090000_erp_document_frame/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270311090000_erp_receipt_posting/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270314090000_erp_sale_posting/migration.sql", "utf8")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migration takes from the application role in production, where it is not the owner.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts" FROM "${scratch!.role}";
@@ -401,7 +402,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     expect([sale.kind, sale.state]).toEqual(["sale", "draft"])
     // A sale takes the item's own price.
     expect(sale.lines.map(({ itemId, price }) => [itemId, price])).toEqual([["item-a", "3.00"], ["item-b", "2.00"]])
-    expect(sale.commands).toEqual(["write", "mark"])
+    expect(sale.commands).toEqual(["write", "post", "postAndClose", "mark"])
     expect((await open(sale.id, "sale")).status).toBe(200)
     // The source is untouched, and no other document is made from a receipt.
     expect(await inForce(source.id)).toHaveLength(2)

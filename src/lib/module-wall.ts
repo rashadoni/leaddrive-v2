@@ -134,6 +134,11 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
     { id: "results", work: ["workforceTimesheet", "workforceReports", "workforceSiteTransitions", "workforceEvidence"] },
   ],
+  // «Склад»: the documents a day is made of, then the directories they pick from (ERP card 016).
+  warehouse: [
+    { id: "documents", work: ["warehousePanel", "warehouseReceipts", "warehouseSales"] },
+    { id: "directories", work: ["warehouseNomenclature", "warehouseWarehouses", "warehouseCounterparties"] },
+  ],
 }
 
 /** The organization's settings are not a module tile: they are the strip under the blocks. */

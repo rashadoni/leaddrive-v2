@@ -3,20 +3,22 @@
 /**
  * The frame every document of the books shares: the form — organization, number, date with the time, «Цены и валюта»
  * with «НДС сверху» / «НДС в сумме», the lines with «% НДС», «НДС», «Всего», the comment — and the list (card 014).
- * A document names the fields of its own head (`fields`): the supplier's «Накладная №» and «от», «Контрагент»,
- * «Договор», «Склад» (card 015). Commands come as the cards bring them: «Записать», «Провести», «Провести и закрыть»,
- * «Отменить проведение», «Создать на основании», «Пометить на удаление / Снять пометку». No field «Статус»: a marked
- * document is struck through, as in the program.
+ * A document names the fields of its own head (`fields`): «Накладная №» and «от», «Контрагент», «Договор», «Склад»
+ * (card 015), «Счет на оплату», «Банковский счет», «Расчеты» (016). Commands come as the cards bring them: «Записать»,
+ * «Провести», «Провести и закрыть», «Отменить проведение», «Создать на основании», «Пометить на удаление / Снять
+ * пометку», «Связанные документы». No field «Статус»: a marked document is struck through, as in the program.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { Check, CheckCheck, ChevronDown, CircleDashed, ListPlus, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
+import { Check, CheckCheck, ChevronDown, CircleDashed, ListPlus, Network, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
+import { InvoiceField, InvoiceDifference, FillMenu } from "@/components/erp/sale-invoice-field"
+import { LinkedDocuments } from "@/components/erp/linked-documents"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -32,17 +34,21 @@ import {
 } from "@/lib/erp/documents"
 import type { DocumentCard, DocumentHead } from "@/lib/erp/documents-store"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
+import type { FilledLine, InvoiceGlance, LeftLine } from "@/lib/erp/sale-invoice"
 import { cn } from "@/lib/utils"
 
-interface Entity { id: string; name: string }
+interface Entity { id: string; name: string; bankAccount?: string }
 interface FormLine { key: string; itemId: string; itemName: string; unit: string; quantity: string; price: string; vatRate: VatRate }
 interface Form {
   legalEntityId: string; date: string; priceMode: PriceMode; comment: string; lines: FormLine[]
   operation: Operation | null; counterpartyId: string; counterpartyName: string; warehouseId: string
-  incomingNumber: string; incomingDate: string
+  incomingNumber: string; incomingDate: string; invoiceId: string
 }
 /** The fields of a document's own head, in the order the program shows them. */
-export type HeadField = "operation" | "incoming" | "counterparty" | "contract" | "warehouse"
+export type HeadField = "operation" | "incoming" | "counterparty" | "contract" | "invoice" | "warehouse" | "bank" | "settlement"
+/** The accounts of a line (rules B-403, B-413): columns that stay empty until the accounts come (cards 023–026). */
+export type AccountColumn = "account" | "vatAccount" | "incomeAccount"
+const ACCOUNT_CELL: Record<AccountColumn, string> = { account: "account", vatAccount: "vat-account", incomeAccount: "income-account" }
 /** The fields a document must have to be posted: said at their place before anything is sent. */
 const POSTING_NEEDS: readonly HeadField[] = ["counterparty", "warehouse"]
 const pressKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `press-${Date.now()}-${Math.random().toString(36).slice(2)}`)
@@ -56,11 +62,18 @@ const toForm = (card: DocumentCard): Form => ({
   legalEntityId: card.legalEntityId, date: card.date, priceMode: card.priceMode, comment: card.comment,
   operation: card.operation ?? null, counterpartyId: card.counterpartyId ?? "", counterpartyName: card.counterpartyName ?? "",
   warehouseId: card.warehouseId ?? "", incomingNumber: card.incomingNumber ?? "", incomingDate: card.incomingDate ?? "",
+  invoiceId: card.invoiceId ?? "",
   lines: card.lines.map((line) => ({
     key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
     quantity: shown(line.quantity, SCALE.quantity), price: shown(line.price, SCALE.price), vatRate: line.vatRate,
   })),
 })
+
+/** The lines an invoice gives, as the form holds them. */
+const filledLines = (lines: readonly FilledLine[]): FormLine[] => lines.map((line) => ({
+  key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
+  quantity: shown(line.quantity, SCALE.quantity), price: shown(line.price, SCALE.price), vatRate: line.vatRate,
+}))
 
 /** The item of a line: a search through «Номенклатура». */
 function ItemPicker({ line, disabled, invalid, onPick }: { line: FormLine; disabled: boolean; invalid: boolean; onPick: (item: { id: string; name: string; unit: string; vatRate: VatRate | null }) => void }) {
@@ -225,7 +238,7 @@ function PickWindow({ kind, form, onClose, onTake }: { kind: DocumentKind; form:
  * A document's form. `id` null — a new one: it gets its number when it is first written. `pathOf` gives the address of
  * a written document, so the page moves to it.
  */
-export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = [], accountColumns = false }: {
+export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = [], accounts = [] }: {
   kind: DocumentKind
   id: string | null
   title: ReactNode
@@ -235,8 +248,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   extra?: ReactNode
   /** The fields of the document's own head (card 015 on). */
   fields?: readonly HeadField[]
-  /** «Счет учета» and «Счет НДС» of a line (rule B-403): empty until the accounts come (cards 023–026). */
-  accountColumns?: boolean
+  accounts?: readonly AccountColumn[]
 }) {
   const t = useTranslations("erpDocuments")
   const problemText = useErpProblem()
@@ -253,6 +265,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const [picking, setPicking] = useState(false)
   const [basedOpen, setBasedOpen] = useState(false)
   const [warehouses, setWarehouses] = useState<Entity[]>([])
+  const [invoice, setInvoice] = useState<InvoiceGlance | null>(null)
+  const [invoicesOpen, setInvoicesOpen] = useState(false)
+  /** The lines of the invoice this document does not take, said until the page is left. */
+  const [left, setLeft] = useState<LeftLine[]>([])
+  const [linkedOpen, setLinkedOpen] = useState(false)
+  /** «Создать на основании» of a CRM invoice opens the new sale with it in the address. */
+  const fromInvoice = useSearchParams().get("invoice") ?? ""
   const base = `/documents/${kind}`
   const has = (field: HeadField) => fields.includes(field)
 
@@ -260,27 +279,36 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
     setCard(next)
     setCommands(next.commands)
     setForm(toForm(next))
+    setInvoice(next.invoice ?? null)
   }, [])
   const load = useCallback(async () => {
     try {
       if (!id) {
-        const answer = await warehouseRequest<{ document: { legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId?: string | null; operation?: Operation | null; commands: DocumentCommand[] }; legalEntities: Entity[] }>(`${base}/new`)
+        const answer = await warehouseRequest<{ document: {
+          legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId?: string | null; operation?: Operation | null; commands: DocumentCommand[]
+          counterpartyId?: string | null; counterpartyName?: string; invoice?: InvoiceGlance | null; lines?: FilledLine[]; left?: LeftLine[]
+        }; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/new${fromInvoice ? `?invoice=${encodeURIComponent(fromInvoice)}` : ""}`)
         setEntities(answer.legalEntities)
         setCommands(answer.document.commands)
         setForm({
-          legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: [],
-          operation: answer.document.operation ?? null, counterpartyId: "", counterpartyName: "", warehouseId: answer.document.warehouseId ?? "", incomingNumber: "", incomingDate: "",
+          legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
+          operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? "", counterpartyName: answer.document.counterpartyName ?? "",
+          warehouseId: answer.document.warehouseId ?? "", incomingNumber: "", incomingDate: "", invoiceId: answer.document.invoice?.id ?? "",
         })
+        setInvoice(answer.document.invoice ?? null)
+        setLeft(answer.document.left ?? [])
+        setInvoicesOpen(answer.invoicesOpen === true)
       } else {
-        const answer = await warehouseRequest<{ document: DocumentCard; legalEntities: Entity[] }>(`${base}/${id}`)
+        const answer = await warehouseRequest<{ document: DocumentCard; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/${id}`)
         setEntities(answer.legalEntities)
+        setInvoicesOpen(answer.invoicesOpen === true)
         take(answer.document)
       }
       setFailed("")
     } catch (error) {
       setFailed(problemText(error))
     }
-  }, [base, id, problemText, take])
+  }, [base, fromInvoice, id, problemText, take])
   useEffect(() => { void load() }, [load])
   useEffect(() => {
     if (!has("warehouse")) return
@@ -341,6 +369,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
         ...(has("counterparty") ? { counterpartyId: form.counterpartyId || null } : {}),
         ...(has("warehouse") ? { warehouseId: form.warehouseId || null } : {}),
         ...(has("incoming") ? { incomingNumber: form.incomingNumber, incomingDate: form.incomingDate || null } : {}),
+        ...(has("invoice") ? { invoiceId: form.invoiceId || null } : {}),
         ...(posting ? { post: true, key: pressKey() } : {}),
       }
       const answer = card
@@ -391,6 +420,25 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
       setBusy(false)
     }
   }
+  /** «Заполнить по счёту покупателя» (rule B-316): the invoice's lines take the place of the document's; the invoice is not touched. */
+  const fillByInvoice = async () => {
+    if (!form?.invoiceId) return
+    setBusy(true)
+    try {
+      const { fill } = await warehouseRequest<{ fill: { invoice: InvoiceGlance; priceMode: PriceMode; lines: FilledLine[]; left: LeftLine[] } }>(`/invoices/${encodeURIComponent(form.invoiceId)}?fill=1`)
+      setInvoice(fill.invoice)
+      setLeft(fill.left)
+      change({
+        priceMode: fill.priceMode, lines: filledLines(fill.lines),
+        ...(form.counterpartyId || !fill.invoice.counterpartyId ? {} : { counterpartyId: fill.invoice.counterpartyId, counterpartyName: fill.invoice.counterpartyName }),
+      })
+      setFailed("")
+    } catch (error) {
+      setFailed(problemText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
   /** «Подбор» hands its lines over: a line for each item taken, the price to be typed. */
   const takePicked = (picked: { item: Pickable; quantity: string }[]) => {
     setForm((before) => {
@@ -407,6 +455,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const problemLine = (field: string, line = 0) => (isProblem(field, line) ? <FieldProblem text={t(`problems.${field}` as never)} testId={`problem-${field}-${line}`} /> : null)
   const primaryIs = commands.includes("postAndClose") ? "postAndClose" : "write"
   const canPick = editable && Boolean(form?.legalEntityId && form?.warehouseId)
+  const bankAccount = entities.find((one) => one.id === form?.legalEntityId)?.bankAccount ?? ""
 
   return (
     <SettingsPage title={<span className={cn(marked && "text-muted-foreground line-through")}>{title}{card ? ` ${t("numberOfDate", { number: card.number, date: documentDateText(card.date) })}` : ""}</span>} back={back}
@@ -450,6 +499,11 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
               )}
             </div>
           )}
+          {card && (
+            <Button variant="outline" onClick={() => setLinkedOpen((open) => !open)} aria-expanded={linkedOpen} data-testid="command-linked">
+              <Network className="size-4" aria-hidden /> {t("commands.linked")}
+            </Button>
+          )}
           {commands.includes("mark") && (
             <Button variant="outline" onClick={() => void pressOn("mark")} disabled={busy} data-testid="command-mark">
               <Trash2 className="size-4" aria-hidden /> {t("commands.mark")}
@@ -464,7 +518,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
       )}>
       {failed && <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="document-failed">{failed}</p>}
       {marked && <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="document-marked">{t("markedHint")}</p>}
-      {posted && <p className="flex items-center gap-2 rounded-lg border border-emerald-600/30 bg-emerald-600/5 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300" data-testid="document-posted"><Check className="size-4" aria-hidden /> {t("postedHint")}</p>}
+      {posted && <p className="flex items-center gap-2 rounded-lg border border-emerald-600/30 bg-emerald-600/5 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300" data-testid="document-posted"><Check className="size-4" aria-hidden /> {t(`postedHints.${kind}` as never)}</p>}
+      {linkedOpen && card && <LinkedDocuments kind={kind} id={card.id} version={card.updatedAt} onClose={() => setLinkedOpen(false)} />}
       {!form ? <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div> : (
         <div className="space-y-5">
           <div className="grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-3 md:p-5" data-testid="document-head">
@@ -523,6 +578,11 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                 <Input id="document-contract" value="" readOnly placeholder={t("head.noContract")} className="mt-1.5 bg-muted/40" data-testid="document-contract" />
               </div>
             )}
+            {/* The CRM's invoice: for who sees invoices; the one that stands stays with everyone's change. */}
+            {has("invoice") && invoicesOpen && (
+              <InvoiceField chosen={invoice} counterpartyId={form.counterpartyId} disabled={!editable}
+                onPick={(one) => { setInvoice(one); setLeft([]); change({ invoiceId: one?.id ?? "" }) }} />
+            )}
             {has("warehouse") && (
               <div>
                 <Label htmlFor="document-warehouse">{t("head.warehouse")}</Label>
@@ -533,6 +593,19 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                   {form.warehouseId && !warehouses.some((one) => one.id === form.warehouseId) && card?.warehouseName && <option value={form.warehouseId}>{card.warehouseName}</option>}
                 </select>
                 {problemLine("warehouseId")}
+              </div>
+            )}
+            {/* As in the program: an organization without a bank account has no such field. */}
+            {has("bank") && bankAccount && (
+              <div>
+                <Label htmlFor="document-bank">{t("head.bank")}</Label>
+                <Input id="document-bank" value={bankAccount} readOnly className="mt-1.5 bg-muted/40 tabular-nums" data-testid="document-bank" />
+              </div>
+            )}
+            {has("settlement") && (
+              <div className="md:col-span-2">
+                <span className="text-sm font-medium">{t("head.settlement")}</span>
+                <p className="mt-2.5 text-sm text-muted-foreground" data-testid="document-settlement">{t("head.settlementText", { date: documentDateText(form.date).slice(0, 10) })}</p>
               </div>
             )}
             {extra}
@@ -563,14 +636,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                     <th className="px-3 py-2.5">{t("lines.vatRate")}</th>
                     <th className="px-3 py-2.5 text-right">{t("lines.vat")}</th>
                     <th className="px-3 py-2.5 text-right">{t("lines.total")}</th>
-                    {accountColumns && <th className="px-3 py-2.5">{t("lines.account")}</th>}
-                    {accountColumns && <th className="px-3 py-2.5">{t("lines.vatAccount")}</th>}
+                    {accounts.map((column) => <th key={column} className="px-3 py-2.5" data-account={column}>{t(`lines.${column}`)}</th>)}
                     <th className="w-10 px-2 py-2.5"><span className="sr-only">{t("lines.remove")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {form.lines.length === 0 && (
-                    <tr><td colSpan={accountColumns ? 11 : 9} className="px-3 py-6 text-center text-muted-foreground" data-testid="lines-empty">{t("lines.empty")}</td></tr>
+                    <tr><td colSpan={9 + accounts.length} className="px-3 py-6 text-center text-muted-foreground" data-testid="lines-empty">{t("lines.empty")}</td></tr>
                   )}
                   {form.lines.map((line, index) => {
                     const one = figures[index]
@@ -606,8 +678,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                         <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid={`line-vat-${no}`}>{ok ? shown(ok.vat, SCALE.lineVat) : "—"}</td>
                         <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums" data-testid={`line-total-${no}`}>{ok ? shown(ok.total, SCALE.money) : "—"}</td>
                         {/* The accounts come with the slice of value (cards 023–026): empty, not made up. */}
-                        {accountColumns && <td className="px-3 py-2 text-muted-foreground" data-testid={`line-account-${no}`} />}
-                        {accountColumns && <td className="px-3 py-2 text-muted-foreground" data-testid={`line-vat-account-${no}`} />}
+                        {accounts.map((column) => <td key={column} className="px-3 py-2 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
                         <td className="px-2 py-1.5 text-right">
                           {editable && (
                             <Button size="icon" variant="ghost" className="size-8" onClick={() => removeLine(line.key)} title={t("lines.remove")} data-testid={`line-remove-${no}`}>
@@ -625,6 +696,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
               {editable ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" onClick={addLine} data-testid="line-add"><Plus className="size-4" aria-hidden /> {t("lines.add")}</Button>
+                  {has("invoice") && invoicesOpen && <FillMenu ready={Boolean(form.invoiceId)} replaces={form.lines.length > 0} busy={busy} onFill={() => void fillByInvoice()} />}
                   {has("warehouse") && (
                     <Button variant="outline" size="sm" onClick={() => setPicking(true)} disabled={!canPick} title={canPick ? undefined : t("pick.needsWarehouse")} data-testid="line-pick">
                       <ListPlus className="size-4" aria-hidden /> {t("pick.open")}
@@ -639,6 +711,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
               </dl>
             </div>
           </div>
+
+          {invoice && <InvoiceDifference invoice={invoice} total={totals.total} left={left} />}
 
           {picking && <PickWindow kind={kind} form={form} onClose={() => setPicking(false)} onTake={takePicked} />}
 

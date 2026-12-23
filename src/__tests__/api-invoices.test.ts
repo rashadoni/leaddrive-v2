@@ -12,6 +12,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     invoiceItem: { deleteMany: vi.fn(), createMany: vi.fn() },
     paymentRegistryEntry: { deleteMany: vi.fn() },
+    organization: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
 }))
