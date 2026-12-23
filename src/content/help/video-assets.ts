@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261223-inbox-sections"
+const HELP_VIDEO_ASSET_VERSION = "20261223-loyalty"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -136,14 +136,11 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "cdp-merge-queue", routes: ["/cdp/merge-queue"] },
   { slug: "campaigns", routes: ["/campaigns"] },
   { slug: "segments", routes: ["/segments"] },
-  // Loyalty (filmed 2026-12-07 on the demo's furniture showroom, owner: «сделай подробные гайды по видео»): the builder
-  // sets up the programme (quick start, a reward, a promo code, card protection, the points rate), the till records two
-  // real purchases — a new customer and one paying with a promo code and points — and hands over a reward, the
-  // dashboard reads the day. Each example stays on the demo stand. Azerbaijani was voiced with the paid voice, Russian and English with the free one.
-  //
-  // How a customer gets the card (2026-12-13, owner: «Да, ставь»): the builder — the module's first menu item — opens on
-  // it, then plays its own film; the till has it second. The customer's phone and Google Wallet in it are drawn. There
-  // is no English take, so in English the builder keeps its own film alone.
+  // Loyalty (filmed anew 2026-12-23, owner: «посмотри, какие разделы устарели, гайды обнови по новому сценарию и
+  // возможностям, с реальными примерами»): a made-up coffee house with two months of guests. The panel reminds them of a
+  // free coffee; the till finds a guest by phone and by a scanned card, takes a promo code and points with the guest's
+  // code; a guest makes a card on a phone and pays with it; a tier, a birthday rule and a promo code are made for real.
+  // The builder — the module's first menu item — opens on how a customer gets the card, then plays its own film.
   { slug: "loyalty-card", routes: ["/loyalty/builder"], more: ["loyalty-builder"] },
   { slug: "loyalty-builder", routes: ["/loyalty/builder"] },
   { slug: "loyalty-dashboard", routes: ["/loyalty/dashboard"] },
@@ -152,16 +149,18 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "loyalty-promo-codes", routes: ["/loyalty/promo-codes"] },
   { slug: "loyalty-pos", routes: ["/loyalty/pos"], more: ["loyalty-card"] },
   // «Kampaniyalar» (filmed 2026-12-22 on a made-up tea brand, owner: «сделать видеогайды с реальными примерами создавая
-  // кейсы… на азербайджанском особенно»): one screen with one address, so one list of five — a campaign made and started,
-  // the shopper's phone, the receipts left to a person, a prize handed over, the figures and a change through a second person.
+  // кейсы… на азербайджанском особенно»): one screen with one address, so one list of six — a campaign made and started,
+  // the shopper's phone, the receipts left to a person, a prize handed over, who sells at what price (2026-12-23), the
+  // figures and a change through a second person.
   {
     slug: "loyalty-campaigns",
     routes: ["/loyalty/campaigns"],
-    more: ["loyalty-campaigns-shopper", "loyalty-campaigns-receipts", "loyalty-campaigns-prizes", "loyalty-campaigns-rules"],
+    more: ["loyalty-campaigns-shopper", "loyalty-campaigns-receipts", "loyalty-campaigns-prizes", "loyalty-campaigns-prices", "loyalty-campaigns-rules"],
   },
   { slug: "loyalty-campaigns-shopper", routes: [] },
   { slug: "loyalty-campaigns-receipts", routes: [] },
   { slug: "loyalty-campaigns-prizes", routes: [] },
+  { slug: "loyalty-campaigns-prices", routes: [] },
   { slug: "loyalty-campaigns-rules", routes: [] },
   { slug: "email-templates", routes: ["/email-templates"] },
   { slug: "email-log", routes: ["/email-log"] },
@@ -386,13 +385,14 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "lead-rules": "Lead Rules",
   "loyalty-builder": "Loyalty Builder",
   "loyalty-campaigns": "Set a Campaign Up",
+  "loyalty-campaigns-prices": "Who Sells at What Price",
   "loyalty-campaigns-prizes": "Hand a Prize Over",
   "loyalty-campaigns-receipts": "Receipts Left to You",
   "loyalty-campaigns-rules": "Results & Changing the Rules",
   "loyalty-campaigns-shopper": "How a Shopper Sends a Receipt",
   "loyalty-card": "How a Customer Gets the Card",
   "loyalty-dashboard": "Loyalty Dashboard",
-  "loyalty-earn-rules": "Loyalty Earn Rules",
+  "loyalty-earn-rules": "What Earns Points",
   "loyalty-pos": "Loyalty POS",
   "loyalty-promo-codes": "Loyalty Promo Codes",
   "loyalty-tiers": "Loyalty Tiers",
@@ -618,6 +618,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "loyalty-campaigns-shopper": { az: "Alıcı qəbzi necə göndərir", ru: "Как покупатель отправляет чек" },
   "loyalty-campaigns-receipts": { az: "Mübahisəli qəbzlər", ru: "Спорные чеки" },
   "loyalty-campaigns-prizes": { az: "Hədiyyəni təhvil vermək", ru: "Выдача приза" },
+  "loyalty-campaigns-prices": { az: "Kim neçəyə satır", ru: "Кто почём продаёт" },
   "loyalty-campaigns-rules": { az: "Nəticələr və qaydaların dəyişməsi", ru: "Результаты и изменение правил" },
   "loyalty-card": { az: "Müştəri kartı necə alır", ru: "Как клиент получает карту" },
   "contract-from-word": { az: "Hazır müqavilə Word faylından", ru: "Свой договор из Word" },
@@ -662,7 +663,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
   "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },
   "loyalty-tiers": { az: "Loyallıq səviyyələri", ru: "Уровни лояльности" },
-  "loyalty-earn-rules": { az: "Qazanma qaydaları", ru: "Правила начисления" },
+  "loyalty-earn-rules": { az: "Xallar nəyə görə verilir", ru: "За что дают баллы" },
   "loyalty-promo-codes": { az: "Promo kodlar", ru: "Промокоды" },
   "loyalty-pos": { az: "Loyallıq kassası", ru: "Касса лояльности" },
   finance: { az: "Maliyyə icmalı", ru: "Обзор финансов" },

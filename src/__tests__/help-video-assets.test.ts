@@ -23,17 +23,17 @@ describe("help video availability", () => {
     expect(HELP_VIDEO_AVAILABILITY).toEqual(collectAvailability())
   })
 
-  it("opens the loyalty builder on how a customer gets the card, and keeps the builder's own film where that one is not recorded", () => {
+  it("opens the loyalty builder on how a customer gets the card, and every loyalty page on its own film", () => {
     const films = (path: string, locale: HelpVideoLocale) => {
       const screen = getHelpVideoForPath(path, locale)!
       return getHelpVideoPlaylist(screen, locale, screen).map((film) => film.slug)
     }
-    for (const locale of ["az", "ru"] as const) {
+    // Filmed anew in the three languages on 2026-12-23; tiers, rules and promo codes had no film before.
+    for (const locale of LOCALES) {
       expect(films("/loyalty/builder", locale)).toEqual(["loyalty-card", "loyalty-builder"])
       expect(films("/loyalty/pos", locale)).toEqual(["loyalty-pos", "loyalty-card"])
+      for (const page of ["dashboard", "tiers", "earn-rules", "promo-codes"]) expect(getHelpVideoForPath(`/loyalty/${page}`, locale)?.slug).toBe(`loyalty-${page}`)
     }
-    expect(films("/loyalty/builder", "en")).toEqual(["loyalty-builder"])
-    expect(films("/loyalty/pos", "en")).toEqual(["loyalty-pos"])
     expect(formatHelpVideoTitle("loyalty-card", "az")).toBe("Müştəri kartı necə alır")
   })
 
@@ -227,9 +227,9 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     }
   })
 
-  it("«Kampaniyalar»: five films of one screen, in the order of the work", () => {
-    // Filmed in az on 2026-12-22. The list, a campaign and its tabs share one address, so the other four have no route.
-    const slugs = ["loyalty-campaigns", "loyalty-campaigns-shopper", "loyalty-campaigns-receipts", "loyalty-campaigns-prizes", "loyalty-campaigns-rules"]
+  it("«Kampaniyalar»: six films of one screen, in the order of the work", () => {
+    // Filmed in az, last on 2026-12-23. The list, a campaign and its tabs share one address, so the other five have no route.
+    const slugs = ["loyalty-campaigns", "loyalty-campaigns-shopper", "loyalty-campaigns-receipts", "loyalty-campaigns-prizes", "loyalty-campaigns-prices", "loyalty-campaigns-rules"]
     const entry = getHelpVideoForPath("/loyalty/campaigns", "az")!
     expect(getHelpVideoPlaylist(entry, "az").map((film) => film.slug)).toEqual(slugs)
     for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, "az")!, "az"), slug).toBeGreaterThan(30)
@@ -311,10 +311,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261223-inbox-sections",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261223-loyalty",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261223-inbox-sections",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261223-loyalty",
     )
   })
 
