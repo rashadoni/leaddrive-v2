@@ -14,7 +14,10 @@
  *  - the same file goes to the second customer without its bytes; an id the channel has forgotten costs one upload;
  *  - an employee sends a material by its id, a link as words; the library counts whom each reached and by whom;
  *  - a material taken out leaves every rule, and its file leaves the disk unless a message shows it;
- *  - an Instagram-Login page answers by a rule at all, from the account the customer wrote to.
+ *  - an Instagram-Login page answers by a rule at all, from the account the customer wrote to;
+ *  - «AI fayl göndərir» (lib/inbox/materials/ai-files), Claude stood in: off until an administrator switches it on;
+ *    the file asked for goes after the words; one nobody asked for is offered; one that does not exist, or that the
+ *    channel does not take, is not promised and the team is called; a draft names its files and goes without them too.
  *
  * Set INBOX_MATERIALS_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16

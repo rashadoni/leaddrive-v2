@@ -70,6 +70,18 @@ export default function InboxaiagentHelpAz() {
         <HelpCallout kind="warning"><p>Yaddaş yalnız AI-ın avtomatik cavablarına aiddir. «AI cavab təklifi» düyməsi və öyrənmədəki sınaq cavabları yazışmanı əvvəlki kimi oxuyur. Müştəridən gəlmiş və hücum kimi tanınmış köhnə mesaj AI-a göstərilmir.</p></HelpCallout>
       </HelpSection>
 
+      <HelpSection title="AI fayl göndərir">
+        <p>Yaddaşın altında bütün kanallar üçün ikinci açar var: <HelpKey>AI fayl göndərir</HelpKey>. Yandırılanda AI cavaba <HelpKey>Materiallar</HelpKey> bölməsindən fayl əlavə edir.</p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Nədən seçir">Hər cavab üçün AI ən çox beş uyğun material görür: adını və «Nə vaxt göndərilsin?» cümləsini. Bu cümlə nə qədər dəqiq olsa, seçim o qədər düzgün olur.</HelpDef>
+          <HelpDef term="Nə vaxt göndərir">Müştəri fayl istəyəndə və ya təklifə razı olanda. Müştəri istəməyibsə, AI əvvəl soruşur: «Göndərim?». Bir cavabda ən çox iki fayl olur.</HelpDef>
+          <HelpDef term="Əməkdaşı nə vaxt çağırır">Fayl materiallarda yoxdur, kanal onu qəbul etmir və ya fayl çatmayıb. AI belə faylı vəd etmir, komandaya isə bildiriş gəlir.</HelpDef>
+          <HelpDef term="Qaralama">Kanalda AI qaralama yazırsa, qaralamada faylın adı göstərilir. Faylla və ya faylsız göndərmək olar.</HelpDef>
+        </dl>
+        <HelpCallout kind="tip"><p>Açarın altında müştəri kimi sual yazın: sağda onun telefonuna nə gələcəyi görünür. Heç kimə heç nə göndərilmir.</p></HelpCallout>
+        <HelpCallout kind="warning"><p>Fayllar WhatsApp, Instagram, Messenger və Telegram-a gedir. İstənilən material gedə bilər, ona görə daxili qiymətləri və müqavilələri orada saxlamayın.</p></HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Aşağıdakı bükülü bloklar">
         <dl className="rounded-md border p-3">
           <HelpDef term="Bu kanalın əlavə ayarları">AI nə vaxt cavab verir (həmişə, yalnız iş vaxtı və ya yalnız ondan kənar), kanalın iş saatları, cavab dili, salam və Telegram-da qaralamalar.</HelpDef>

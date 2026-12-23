@@ -131,62 +131,30 @@ export function AiFilesCard() {
             <Link href="/inbox/materials" className="font-semibold text-orange-700 underline-offset-2 hover:underline dark:text-orange-300">{t("openLibrary")}</Link>
           </p>
 
-          <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-            <div className="min-w-0 space-y-6">
-              <div>
-                <h3 className="text-sm font-semibold">{t("tryTitle")}</h3>
-                <p className="text-sm text-muted-foreground">{t("tryText")}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {questions.map((question) => (
-                    <button key={question} type="button" aria-pressed={asked === question} onClick={() => ask(question)} data-testid="ai-files-question" className={cn(
-                      "max-w-full rounded-full border px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere]",
-                      asked === question ? "border-orange-500 bg-orange-50 font-medium text-orange-900 dark:bg-orange-950/40 dark:text-orange-200" : "hover:bg-muted",
-                    )}>{question}</button>
-                  ))}
-                </div>
-                <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); ask(draft) }}>
-                  <Input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={t("askOwn")} aria-label={t("askOwn")} maxLength={300} data-testid="ai-files-own" className="min-w-0 flex-1" />
-                  <Button type="submit" variant="outline" disabled={!draft.trim()} data-testid="ai-files-ask">{t("askButton")}</Button>
-                </form>
-                <label className="mt-3 flex w-fit cursor-pointer items-center gap-2 text-sm">
-                  <input type="checkbox" checked={refused} onChange={(event) => setRefused(event.target.checked)} className="h-4 w-4 accent-orange-600" data-testid="ai-files-refused" />
-                  {t("ifRefused")}
-                </label>
+          <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] @3xl:grid-rows-[auto_1fr]">
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold">{t("tryTitle")}</h3>
+              <p className="text-sm text-muted-foreground">{t("tryText")}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {questions.map((question) => (
+                  <button key={question} type="button" aria-pressed={asked === question} onClick={() => ask(question)} data-testid="ai-files-question" className={cn(
+                    "max-w-full rounded-full border px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere]",
+                    asked === question ? "border-orange-500 bg-orange-50 font-medium text-orange-900 dark:bg-orange-950/40 dark:text-orange-200" : "hover:bg-muted",
+                  )}>{question}</button>
+                ))}
               </div>
-
-              <div className="border-t pt-5">
-                <h3 className="text-sm font-semibold">{t("seenTitle")}</h3>
-                <p className="text-sm text-muted-foreground">{on ? (example.seen.length > 0 ? t("seenText") : t("seenNone")) : t("seenOff")}</p>
-                {example.seen.length > 0 && (
-                  <ul className="mt-2 divide-y" data-testid="ai-files-seen">
-                    {example.seen.map(({ material, state: mark }) => (
-                      <li key={material.id} data-state={mark} className="flex items-center gap-3 py-2">
-                        <MaterialPicture kind={material.kind} src={material.thumbUrl} className="h-10 w-14 shrink-0 rounded-md [&_span]:h-5 [&_span]:w-5" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{material.name}</span>
-                          <span className="block truncate text-xs text-muted-foreground">{material.whenToSend}</span>
-                        </span>
-                        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", STATE_TONE[mark])}>{t(`state.${mark}`)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="border-t pt-5">
-                <h3 className="text-sm font-semibold">{t("sureTitle")}</h3>
-                <ul className="mt-2 space-y-1.5 text-sm">
-                  {(["sure1", "sure2", "sure3", "sure4"] as const).map((key) => (
-                    <li key={key} className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" />
-                      <span className="min-w-0">{t(key)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); ask(draft) }}>
+                <Input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={t("askOwn")} aria-label={t("askOwn")} maxLength={300} data-testid="ai-files-own" className="min-w-0 flex-1" />
+                <Button type="submit" variant="outline" disabled={!draft.trim()} className="h-10" data-testid="ai-files-ask">{t("askButton")}</Button>
+              </form>
+              <label className="mt-3 flex w-fit cursor-pointer items-center gap-2 text-sm">
+                <input type="checkbox" checked={refused} onChange={(event) => setRefused(event.target.checked)} className="h-4 w-4 accent-orange-600" data-testid="ai-files-refused" />
+                {t("ifRefused")}
+              </label>
             </div>
 
-            <div className="flex min-w-0 flex-col self-start rounded-2xl bg-[#efeae2] p-4 @3xl:sticky @3xl:top-4 dark:bg-muted/40">
+            {/* Beside both on a wide page; right under the question on a phone. */}
+            <div className="flex min-w-0 flex-col self-start rounded-2xl bg-[#efeae2] p-4 @3xl:sticky @3xl:top-4 @3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-1 dark:bg-muted/40">
               <p className="text-sm font-semibold">{t("phoneTitle")}</p>
               <div role="group" aria-label={t("phoneTitle")} className="mt-2 flex flex-wrap gap-1">
                 {MATERIAL_CHANNELS.map((name) => (
@@ -230,13 +198,46 @@ export function AiFilesCard() {
                       return (
                         <div key={index} className="mt-1 flex items-start gap-2 self-stretch rounded-xl bg-white/80 px-3 py-2 text-xs dark:bg-card/80" data-testid="ai-files-team">
                           <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" />
-                          <span className="min-w-0 [overflow-wrap:anywhere]"><b>{t("teamTitle")}</b><br />{teamText(event)}</span>
+                          <span className="min-w-0 [overflow-wrap:anywhere]">{event.because !== "off" && <><b>{t("teamTitle")}</b><br /></>}{teamText(event)}</span>
                         </div>
                       )
                   }
                 })}
               </div>
               <p className="mt-4 text-xs text-muted-foreground">{t("phoneNote")}</p>
+            </div>
+
+            <div className="min-w-0 space-y-6">
+              <div className="border-t pt-5">
+                <h3 className="text-sm font-semibold">{t("seenTitle")}</h3>
+                <p className="text-sm text-muted-foreground">{on ? (example.seen.length > 0 ? t("seenText") : t("seenNone")) : t("seenOff")}</p>
+                {example.seen.length > 0 && (
+                  <ul className="mt-2 divide-y" data-testid="ai-files-seen">
+                    {example.seen.map(({ material, state: mark }) => (
+                      <li key={material.id} data-state={mark} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-2 @lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+                        <MaterialPicture kind={material.kind} src={material.thumbUrl} className="h-10 w-14 shrink-0 rounded-md [&_span]:h-5 [&_span]:w-5" />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium [overflow-wrap:anywhere]">{material.name}</span>
+                          <span className="line-clamp-2 text-xs text-muted-foreground">{material.whenToSend}</span>
+                        </span>
+                        <span className={cn("col-start-2 w-fit rounded-full text-xs font-medium @lg:col-start-3", mark !== "other" && "px-2 py-0.5", STATE_TONE[mark])}>{t(`state.${mark}`)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="border-t pt-5">
+                <h3 className="text-sm font-semibold">{t("sureTitle")}</h3>
+                <ul className="mt-2 space-y-1.5 text-sm">
+                  {(["sure1", "sure2", "sure3", "sure4"] as const).map((key) => (
+                    <li key={key} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" />
+                      <span className="min-w-0">{t(key)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         </>

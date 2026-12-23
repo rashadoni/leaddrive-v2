@@ -47105,7 +47105,7 @@
     "nameMissing": "Write a name.",
     "when": "When to send it?",
     "whenPlaceholder": "For example: when they ask about a three-room flat or its plan",
-    "whenHint": "Your team finds the file by these words too.",
+    "whenHint": "The AI and your team find the file by these words.",
     "whenMissing": "Write a phrase: what does the customer ask when this file is needed?",
     "tooLong": "At most {max} characters.",
     "language": "Language of the file",
@@ -47116,7 +47116,7 @@
       "en": "EN"
     },
     "where": "Which channels it goes to",
-    "use": "In 30 days it went to {customers, plural, one {# customer} other {# customers}}: by auto-reply {rule}, by an employee {staff}.",
+    "use": "In 30 days it went to {customers, plural, one {# customer} other {# customers}}: by auto-reply {rule}, by an employee {staff}, by the AI {ai}.",
     "useNone": "Nobody was sent it in the last 30 days.",
     "usedByRules": "Rules that send this file:",
     "warning": "Any file here may reach a customer. Do not put internal prices or contracts here.",

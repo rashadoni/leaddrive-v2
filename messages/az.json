@@ -47101,7 +47101,7 @@
     "nameMissing": "Ad yazın.",
     "when": "Nə vaxt göndərilsin?",
     "whenPlaceholder": "Məsələn: 3 otaqlı mənzil və ya onun planı soruşulanda",
-    "whenHint": "Əməkdaşlar faylı bu sözlərlə də tapır.",
+    "whenHint": "AI və əməkdaşlar faylı bu sözlərə görə tapır.",
     "whenMissing": "Bir cümlə yazın: müştəri nə soruşanda bu fayl lazımdır?",
     "tooLong": "Ən çox {max} simvol.",
     "language": "Faylın dili",
@@ -47112,7 +47112,7 @@
       "en": "EN"
     },
     "where": "Hansı kanallara gedir",
-    "use": "Son 30 gündə {customers, plural, other {# müştəriyə}} gedib: avtomatik cavab {rule}, əməkdaş {staff}.",
+    "use": "Son 30 gündə {customers, plural, other {# müştəriyə}} gedib: avtomatik cavab {rule}, əməkdaş {staff}, AI {ai}.",
     "useNone": "Son 30 gündə heç kimə göndərilməyib.",
     "usedByRules": "Bu faylı göndərən qaydalar:",
     "warning": "Buradakı hər fayl müştəriyə gedə bilər. Daxili qiymətləri və müqavilələri qoymayın.",

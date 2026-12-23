@@ -317,7 +317,7 @@ export function MaterialPanel({ material, mayEdit, place, firstFile, onClose, on
 
           {material?.sent && (
             <p className="text-muted-foreground" data-testid="material-use">
-              {material.sent.customers === 0 ? t("useNone") : t("use", { customers: material.sent.customers, rule: material.sent.rule, staff: material.sent.staff })}
+              {material.sent.customers === 0 ? t("useNone") : t("use", { customers: material.sent.customers, rule: material.sent.rule, staff: material.sent.staff, ai: material.sent.ai })}
             </p>
           )}
           {material?.rules && material.rules.length > 0 && (

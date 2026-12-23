@@ -70,6 +70,18 @@ export default function InboxaiagentHelpEn() {
         <HelpCallout kind="warning"><p>Memory applies only to the AI&apos;s automatic replies. The &quot;AI reply suggestion&quot; button and the trial replies of training read the conversation as before. An old customer message recognised as an attack is not shown to the AI.</p></HelpCallout>
       </HelpSection>
 
+      <HelpSection title="The AI sends files">
+        <p>Under the memory there is a second switch for every channel: <HelpKey>The AI sends files</HelpKey>. With it on, the AI adds a file from <HelpKey>Materials</HelpKey> to its answer.</p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="What it chooses from">For each answer the AI sees at most five suitable materials: the name and the phrase &quot;When to send it?&quot;. The more exact the phrase, the better the choice.</HelpDef>
+          <HelpDef term="When it sends">When the customer asks for a file or agrees to an offer. If the customer did not ask, the AI asks first: &quot;Shall I send it?&quot;. Two files in one answer at most.</HelpDef>
+          <HelpDef term="When it calls an employee">The file is not in the materials, the channel does not take it, or it did not arrive. The AI does not promise such a file, and the team is told.</HelpDef>
+          <HelpDef term="A draft">Where the AI writes drafts, the draft names the file. Send it with the file or without.</HelpDef>
+        </dl>
+        <HelpCallout kind="tip"><p>Below the switch write a question as a customer: on the right you see what would reach their phone. Nothing is sent to anybody.</p></HelpCallout>
+        <HelpCallout kind="warning"><p>Files go to WhatsApp, Instagram, Messenger and Telegram. Any material may go, so do not keep internal prices or contracts there.</p></HelpCallout>
+      </HelpSection>
+
       <HelpSection title="The folded blocks at the bottom">
         <dl className="rounded-md border p-3">
           <HelpDef term="More settings for this channel">When the AI answers (always, only in working hours or only outside them), the channel’s opening hours, reply language, greeting and drafts in Telegram.</HelpDef>

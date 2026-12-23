@@ -18,7 +18,7 @@ export type ExampleEvent<T> =
   | { kind: "accept"; text: string }
   | { kind: "answer"; text: string }
   | { kind: "file"; material: T; failed: boolean }
-  /** The inbox team is told. */
+  /** The inbox team is told; `off` — nobody is, a person has to see to the file. */
   | { kind: "team"; because: "no_file" | "not_here" | "failed" | "off"; material?: T }
   /** An ordinary answer in the AI's own words: no file is in it. */
   | { kind: "plain" }
