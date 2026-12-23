@@ -693,7 +693,9 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       expect(rows.map((row) => [row.userId, row.entityId, row.organizationId])).toEqual([["n-admin", "n-complaint", BANK], ["u-manager", "n-complaint", BANK]])
       expect(rows[0].title).toBe("Клиент хочет пожаловаться")
       expect(rows[0].message).toContain("с ИИ-оператором")
-      expect([...outbox.pushes].sort()).toEqual(["n-admin", "u-manager"])
+      // A push leaves after the bell row is written and is not waited for (lib/notifications): by the time the
+      // rows are read, the second one may still be on its way.
+      await vi.waitFor(() => expect([...outbox.pushes].sort()).toEqual(["n-admin", "u-manager"]))
       for (const row of rows) for (const secret of ["Mərkəzi Bank", "1112233"]) expect(`${row.title} ${row.message}`).not.toContain(secret)
       // They find it in the bell, and it opens the call's card; an employee and another organization see nothing.
       as("u-manager")
