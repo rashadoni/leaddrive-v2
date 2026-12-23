@@ -36,7 +36,7 @@ import {
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
   MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
-  ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, ArrowRightLeft,
+  ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -455,6 +455,10 @@ export const navItems: NavItem[] = [
   { module: "warehouse", href: "/warehouse/surpluses", icon: PackageOpen, tKey: "warehouseSurpluses", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/write-offs", icon: PackageX, tKey: "warehouseWriteoffs", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/opening-stock", icon: ArchiveRestore, tKey: "warehouseOpeningStock", group: "Warehouse", permissionScope: "warehouse" },
+  // «Склад → Отчеты» (ERP card 019): what is there on a day, how it moved, what went below zero.
+  { module: "warehouse", href: "/warehouse/reports/stock", icon: PackageSearch, tKey: "warehouseStockReport", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/reports/turnover", icon: TableProperties, tKey: "warehouseTurnoverReport", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/reports/negative", icon: AlertTriangle, tKey: "warehouseNegativeReport", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/nomenclature", icon: Package, tKey: "warehouseNomenclature", group: "Warehouse", permissionScope: "warehouse" },
   // The directories of «Номенклатура» and the file loading open from its page.
   { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
@@ -473,6 +477,8 @@ export const navItems: NavItem[] = [
   { module: "pos", href: "/pos", icon: ScanBarcode, tKey: "posTill", group: "POS", permissionScope: "pos" },
   { module: "pos", href: "/pos/shift", icon: Receipt, tKey: "posShift", group: "POS", permissionScope: "pos" },
   { module: "accounting", href: "/accounting", icon: NotebookText, tKey: "accountingPanel", group: "Accounting", permissionScope: "accounting" },
+  // «Наличие e-qaimə» (ERP card 019): the accountant's list of documents without a number.
+  { module: "accounting", href: "/accounting/eqaime", icon: FileWarning, tKey: "accountingEqaime", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

@@ -303,6 +303,10 @@
     "saved": "Saved"
   },
   "navDesc": {
+    "warehouseStockReport": "What each warehouse holds on a chosen day",
+    "warehouseTurnoverReport": "What came, left and stayed over a period",
+    "warehouseNegativeReport": "Items whose stock went below zero",
+    "accountingEqaime": "Documents without an invoice number and their terms",
     "warehouseTransfers": "Move goods from one warehouse to another",
     "warehouseStocktakings": "Count a warehouse and find what differs",
     "warehouseSurpluses": "Goods in without a supplier: a surplus found",
@@ -743,6 +747,10 @@
     }
   },
   "nav": {
+    "warehouseStockReport": "Stock on hand",
+    "warehouseTurnoverReport": "Stock movement by warehouse",
+    "warehouseNegativeReport": "Negative stock control",
+    "accountingEqaime": "Missing e-qaimə",
     "warehouseTransfers": "Goods transfers",
     "warehouseStocktakings": "Stocktakings",
     "warehouseSurpluses": "Goods surplus",
@@ -42327,25 +42335,26 @@
   },
   "erpSections": {
     "warehouse": {
-      "openTransfers": "Goods transfers",
-      "openStocktakings": "Stocktakings",
-      "openSurpluses": "Goods surplus",
-      "openWriteoffs": "Goods write-off",
-      "openRequisitions": "Requisition notes",
-      "openOpeningStock": "Opening stock",
-      "openSales": "Sales",
       "title": "Warehouse",
-      "subtitle": "Balances, receipts, sales and stocktaking",
-      "emptyTitle": "The section is open, its screens are being built",
-      "emptyText": "Products and warehouses come first, then receipts, sales and balances. They will appear here as they are ready.",
-      "openNomenclature": "Open nomenclature",
-      "openReceipts": "Receipts",
-      "openWarehouses": "Warehouses",
-      "openCounterparties": "Counterparties",
-      "openOtherIncomeExpenses": "Other income and expenses",
-      "openCostItems": "Cost items"
+      "hint": "What are we doing in the warehouse today? Pick a tile: each tile is one job.",
+      "directories": "Directories and settings",
+      "blocks": {"in": "Goods in", "out": "Goods out", "here": "What is in stock", "control": "Reports and control"},
+      "tiles": {
+        "receive": {"name": "Receive goods", "text": "What a supplier has brought: «Receipts»"},
+        "surplus": {"name": "Extra goods", "text": "Put what was found over the books into stock: «Goods surplus»"},
+        "opening": {"name": "First balances", "text": "What was in stock when the books began: «Opening stock»"},
+        "sale": {"name": "Sale", "text": "Goods handed to a customer: «Sales»"},
+        "own": {"name": "For our own needs", "text": "Goods given to the company itself: «Requisition notes»"},
+        "writeoff": {"name": "Write-off", "text": "Damaged, lost or expired goods: «Goods write-off»"},
+        "stock": {"name": "Stock on hand", "text": "How much of each item every warehouse has"},
+        "transfer": {"name": "Transfer", "text": "From a warehouse to the shop, from one warehouse to another"},
+        "count": {"name": "Stocktaking", "text": "Compare the count with the books: «Stocktakings»"},
+        "turnover": {"name": "Stock movement", "text": "What came in, what left and what remains"},
+        "negative": {"name": "Negative stock", "text": "Where an item has gone below zero"}
+      }
     },
     "accounting": {
+      "openEqaime": "Missing e-qaimə",
       "title": "Accounting",
       "subtitle": "Chart of accounts, documents and reports",
       "emptyTitle": "The settings are ready",
@@ -45072,6 +45081,7 @@
     "groupSetup": "Set-up",
     "groups": {
       "warehouse": {
+        "reports": "Reports",
         "stocktaking": "Stocktaking and stock",
         "documents": "Documents",
         "directories": "Directories"
@@ -46178,6 +46188,9 @@
       "missingColumns": "The table has no required columns: {columns}"
     },
     "errors": {
+      "REPORT_PERIOD": "Check the period: both days are given and the start is not after the end.",
+      "REPORT_TOO_LONG": "There are too many documents in this period: narrow it or switch the documents off.",
+      "REPORT_UNKNOWN": "There is no such report.",
       "NO_SURPLUS": "This stocktaking has no surplus.",
       "NO_SHORTAGE": "This stocktaking has no shortage.",
       "STOCKTAKING_NOT_FOUND": "This stocktaking is gone.",
@@ -46239,6 +46252,83 @@
       "FIELD_LOCKED": "Some fields are closed to you: they are marked.",
       "SOURCE_MANAGED": "The name, address and phone of this company come from 1C and are changed there.",
       "INVALID_VOEN": "VÖEN is ten digits."
+    }
+  },
+  "erpReports": {
+    "panel": "Panel",
+    "accountingPanel": "Accounting",
+    "period": "Period",
+    "onDate": "As of",
+    "form": "Form",
+    "forming": "The report is being formed",
+    "showSettings": "Show settings",
+    "hideSettings": "Hide settings",
+    "print": "Print",
+    "file": "Excel",
+    "printBlocked": "The browser closed the print window. Allow windows for this site.",
+    "notFormed": "The report is not formed. Press «Form» to get it.",
+    "stale": "The choice has changed: the screen shows the earlier one. Press «Form» for the new one.",
+    "empty": "Nothing matches this choice.",
+    "more": "Show 200 more rows ({shown} / {all})",
+    "wholeTime": "the whole time",
+    "document": "{kind} {number}, {date}",
+    "names": {
+      "stock": "Stock on hand",
+      "turnover": "Stock movement by warehouse",
+      "negative": "Negative stock control",
+      "eqaime": "Missing e-qaimə"
+    },
+    "titles": {
+      "stock": "Stock on hand as of {period}",
+      "turnover": "Stock movement by warehouse, {period}",
+      "negative": "Контроль отрицательных остатков {period}",
+      "eqaime": "Missing e-qaimə, {period}"
+    },
+    "chosen": {
+      "organization": "Organization: {name}",
+      "warehouse": "Warehouse: {name}",
+      "item": "Item: {name}"
+    },
+    "settings": {
+      "warehouse": "Warehouse",
+      "allWarehouses": "All warehouses",
+      "item": "Item",
+      "allItems": "All items",
+      "clearItem": "Clear the choice",
+      "nothingFound": "Nothing found",
+      "detail": "Down to documents"
+    },
+    "columns": {
+      "item": "Item",
+      "warehouseItem": "Warehouse / Item",
+      "warehouseItemDocument": "Warehouse / Item / Document",
+      "unit": "Unit",
+      "quantity": "Quantity",
+      "opening": "Opening stock",
+      "income": "In",
+      "expense": "Out",
+      "closing": "Closing stock",
+      "document": "Document",
+      "counterparty": "Counterparty",
+      "organization": "Organization",
+      "total": "Amount",
+      "due": "Due"
+    },
+    "kinds": {
+      "receipt": "Receipt",
+      "sale": "Sale",
+      "transfer": "Transfer",
+      "surplus": "Surplus",
+      "writeoff": "Write-off",
+      "requisition": "Requisition note",
+      "opening": "Opening stock",
+      "stocktaking": "Stocktaking"
+    },
+    "eqaime": {
+      "counted": "Without an invoice number: {count}, late: {late}",
+      "late": "{date}, late",
+      "lateCount": "Late e-qaimə: {count}",
+      "more": "The list holds the first {shown} documents of {all}. Narrow the period."
     }
   },
   "erpDocuments": {
@@ -46348,6 +46438,9 @@
       "needsWarehouse": "Choose the organization and the warehouse first"
     },
     "head": {
+      "signed": "Signed",
+      "originalReceived": "Original received",
+      "eqaimeEntry": "Number given by {name}, {at}",
       "sender": "From warehouse",
       "recipient": "To warehouse",
       "responsible": "Person in charge",
