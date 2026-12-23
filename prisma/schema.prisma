@@ -26843,6 +26843,10 @@ model ErpDocument {
   basis          String   @default("")
   /// «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
   costAccountsInLines Boolean @default(false)
+  /// «Получатель» of «Перемещение» (card 018): the warehouse the goods go to; `warehouseId` is the one they leave.
+  toWarehouseId  String?
+  /// «Məsul şəxs» of «Инвентаризация» (card 018).
+  responsible    String   @default("")
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -26870,6 +26874,8 @@ model ErpDocumentLine {
   total          Decimal @db.Decimal(15, 2)
   /// The warehouse of a line of «Ввод остатков» (card 017); the other documents name one in the head.
   warehouseId    String?
+  /// «Кол-во учет» of a line of «Инвентаризация» (card 018); `quantity` is «Кол-во факт».
+  accountedQuantity Decimal? @db.Decimal(15, 3)
 
   @@id([organizationId, documentId, lineNo])
   @@map("erp_document_lines")

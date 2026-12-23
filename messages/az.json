@@ -303,6 +303,8 @@
     "saved": "Saxlanıldı"
   },
   "navDesc": {
+    "warehouseTransfers": "Malı bir anbardan başqasına keçirmək",
+    "warehouseStocktakings": "Anbarı saymaq və fərqi tapmaq",
     "warehouseSurpluses": "Təchizatçısız mədaxil: artıq çıxan mal",
     "warehouseWriteoffs": "Çatışmayan və ya itən malı anbardan silmək",
     "warehouseRequisitions": "Şirkətin öz ehtiyacına verilən mal",
@@ -741,6 +743,8 @@
     }
   },
   "nav": {
+    "warehouseTransfers": "Malların yerdəyişməsi",
+    "warehouseStocktakings": "Malların inventarizasiyası",
     "warehouseSurpluses": "Malların mədaxilə yazılması",
     "warehouseWriteoffs": "Malların silinməsi",
     "warehouseRequisitions": "Tələbnamə qaiməsi",
@@ -42248,6 +42252,8 @@
   },
   "erpSections": {
     "warehouse": {
+      "openTransfers": "Malların yerdəyişməsi",
+      "openStocktakings": "Malların inventarizasiyası",
       "openSurpluses": "Malların mədaxilə yazılması",
       "openWriteoffs": "Malların silinməsi",
       "openRequisitions": "Tələbnamə qaiməsi",
@@ -46097,6 +46103,9 @@
       "missingColumns": "Cədvəldə məcburi sütunlar yoxdur: {columns}"
     },
     "errors": {
+      "NO_SURPLUS": "Bu inventarlaşdırmada artıq mal yoxdur.",
+      "NO_SHORTAGE": "Bu inventarlaşdırmada çatışmayan mal yoxdur.",
+      "STOCKTAKING_NOT_FOUND": "Bu inventarlaşdırma artıq yoxdur.",
       "TOO_MANY_LINES": "Bir sənəddə bu qədər sətir olmaz: bir neçə sənədə bölün.",
       "NEGATIVE_STOCK_OF": "«{warehouse}» anbarında «{item}» çatmır: {at} tarixinə {missing} əskikdir. Sənəd keçirilmədi.",
       "INVOICE_NOT_FOUND": "Bu hesab artıq yoxdur.",
@@ -46174,6 +46183,8 @@
       "badMore": "Və daha {count} sətir"
     },
     "lists": {
+      "transfer": "Malların yerdəyişməsi",
+      "stocktaking": "Malların inventarizasiyası",
       "surplus": "Malların mədaxilə yazılması",
       "writeoff": "Malların silinməsi",
       "requisition": "Tələbnamə qaiməsi",
@@ -46194,6 +46205,12 @@
       }
     },
     "fill": {
+      "byStock": "Anbarda qalıqlar üzrə doldurmaq",
+      "accounted": "Uçot saylarını yeniləmək",
+      "byStocktaking": "İnventarizasiya üzrə doldurmaq",
+      "needsStocktaking": "Əvvəlcə «İnventarlaşdırma» seçin",
+      "replacesByStock": "Sənədin sətirləri anbardakı qalıqlarla əvəz olunacaq.",
+      "replacesByStocktaking": "Sənədin sətirləri inventarlaşdırmanın sətirləri ilə əvəz olunacaq.",
       "open": "Doldurmaq",
       "byInvoice": "Alıcının hesabı üzrə doldur",
       "needsInvoice": "Əvvəlcə «Hesab-faktura» seçin",
@@ -46209,13 +46226,14 @@
     "written": "Yazıldı: {number}",
     "posted": "Keçirildi: {number}",
     "postedHints": {
+      "stocktaking": "Sayım qeyd olunub. Qalıq dəyişmir: artıq və çatışmayan mal üçün «Əsasında yaratmaq» ilə ayrıca sənəd yaradın.",
       "surplus": "Sənəd keçirilib: mal anbardadır. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir.",
       "writeoff": "Sənəd keçirilib: mal anbardan silinib. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir.",
       "requisition": "Sənəd keçirilib: mal anbardan verilib. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir.",
       "opening": "Sənəd keçirilib: ilkin qalıqlar anbarlardadır. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir.",
       "receipt": "Sənəd keçirilib: mal anbardadır. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir; «Keçirilməni ləğv et» malı anbardan çıxarır.",
       "sale": "Sənəd keçirilib: mal anbardan çıxıb. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir; «Keçirilməni ləğv et» malı anbara qaytarır.",
-      "transfer": "Sənəd keçirilib. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir."
+      "transfer": "Sənəd keçirilib: mal bir anbardan çıxıb, o birinə daxil olub. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir."
     },
     "panel": "Panel",
     "markedHint": "Sənəd silinmə üçün işarələnib. O siyahıda qalır; «İşarəni götür» onu keçirilməmiş qaytarır.",
@@ -46231,6 +46249,7 @@
       "unmark": "İşarəni götür"
     },
     "kinds": {
+      "stocktaking": "Malların inventarizasiyası",
       "surplus": "Malların mədaxilə yazılması",
       "writeoff": "Malların silinməsi",
       "requisition": "Tələbnamə qaiməsi",
@@ -46254,6 +46273,10 @@
       "needsWarehouse": "Əvvəlcə təşkilatı və anbarı seçin"
     },
     "head": {
+      "sender": "Göndərən",
+      "recipient": "Alan",
+      "responsible": "Məsul şəxs",
+      "openInventory": "İnventarlaşdırmanı aç",
       "inventory": "İnventarlaşdırma",
       "noInventory": "İnventarlaşdırma yoxdur",
       "priceKind": "Qiymətlərin növü",
@@ -46289,6 +46312,14 @@
       }
     },
     "lines": {
+      "fact": "Fakt say",
+      "accounted": "Uçot sayı",
+      "deviation": "Yayınma",
+      "countPrice": "Qiymət",
+      "factAmount": "Fakt məbləğ",
+      "accountedAmount": "Uçot məbləği",
+      "senderAccount": "Göndərənin hesabı",
+      "recipientAccount": "Alanın hesabı",
       "importLater": "«YGB nömrəsi» və «İstehsal olunduğu yer» birinci versiyada yoxdur.",
       "openingAccount": "Hesab",
       "warehouse": "Anbar",
@@ -46318,6 +46349,8 @@
       "none": "ƏDV-siz"
     },
     "totals": {
+      "fact": "Məbləğ",
+      "accounted": "Uçot üzrə məbləğ",
       "vat": "ƏDV (o cümlədən)",
       "total": "Cəmi"
     },
@@ -46327,6 +46360,8 @@
       "marked": "Silinmə üçün işarələnib"
     },
     "problems": {
+      "toWarehouseId": "Alan anbarı seçin",
+      "accounted": "Uçot sayı rəqəm deyil",
       "cost": "Dəyəri yazın: sıfırdan az olmayan rəqəm, ya da boş saxlayın",
       "incomingNumber": "«MT» və on iki rəqəm, ya da boş saxlayın",
       "counterpartyId": "Kontragenti seçin",
@@ -46338,6 +46373,9 @@
       "tooBig": "Məbləğ çox böyükdür"
     },
     "list": {
+      "sender": "Göndərən",
+      "recipient": "Alan",
+      "responsible": "Məsul şəxs",
       "counterparty": "Kontragent",
       "vat": "ƏDV məbləği",
       "net": "ƏDV-siz məbləğ",

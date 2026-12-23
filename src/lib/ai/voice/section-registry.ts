@@ -353,6 +353,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   warehouse_receipts: "surface",
   warehouse_sales: "surface",
   warehouse_requisitions: "surface",
+  warehouse_transfers: "surface",
+  warehouse_stocktakings: "surface",
   warehouse_surpluses: "surface",
   "warehouse_write-offs": "surface",
   "warehouse_opening-stock": "surface",
