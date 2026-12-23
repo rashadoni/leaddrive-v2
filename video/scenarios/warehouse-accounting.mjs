@@ -324,15 +324,15 @@ export default {
       },
       {
         ready: "#invoice-company",
-        voice: v("Əvvəlcə şirkəti tapırıq, bir neçə hərf bəsdir. VÖEN və ünvan onun kartından gəlir.",
-          "Сначала находим компанию, хватит нескольких букв. ВОЕН и адрес придут из её карточки.",
-          "First we find the company: a few letters are enough. Its tax number and address come from its card."),
+        voice: v("Əvvəlcə şirkəti tapırıq: adından bir neçə hərf yazmaq bəsdir. VÖEN onun kartından gəlir. Şirkət hələ yoxdursa, onu elə buradaca yaratmaq olar.",
+          "Сначала находим компанию: хватит нескольких букв названия. ВОЕН придёт из её карточки. Если компании ещё нет, её можно создать прямо здесь.",
+          "First we find the company: a few letters of its name are enough. Its tax number comes from its card. If the company is not there yet, you can create it right here."),
         do: async (p, l, h) => { await h.holdUntil(0.1); await type(p, h, "#invoice-company", "Sahil", 0.45); await waitFor(p, tid("company-picker-option")); await h.click([`${tid("company-picker-option")}:has-text('Sahil')`]); },
       },
       {
-        voice: v("Malı «Məhsullardan» düyməsi ilə götürürük: ad və qiymət kataloqdandır. Miqdarı yazırıq — on paket qəhvə.",
-          "Товар берём кнопкой «Из продуктов»: название и цена — из каталога. Пишем количество — десять пачек кофе.",
-          "We take the goods with From Products: the name and the price come from the catalogue. We write the quantity: ten packs of coffee."),
+        voice: v("Malı «Məhsullardan» düyməsi ilə götürürük. Siyahıda kataloqdakı bütün mallar və xidmətlər var, adı və qiyməti özü yazılır. Bizə qalan miqdardır: on paket qəhvə. Məbləğ dərhal hesablanır.",
+          "Товар берём кнопкой «Из продуктов». В списке все товары и услуги каталога, название и цена встают сами. Нам остаётся количество: десять пачек кофе. Сумма считается сразу.",
+          "We take the goods with From Products. The list has every product and service of the catalogue; the name and the price are filled in for us. We only write the quantity: ten packs of coffee. The amount is counted at once."),
         do: async (p, l, h) => { await h.click([BUTTON(l, { az: "Məhsullardan", ru: "Из продуктов", en: "From Products" })]); await h.holdUntil(0.3); await h.click(["[data-dropdown-products] button:has-text('Qəhvə dənəli')"]); await h.holdUntil(0.62); await type(p, h, "main table tbody tr:last-child input[type=number] >> nth=0", "10", 0.8); },
       },
       {
@@ -342,9 +342,9 @@ export default {
         do: async (p, l, h) => { const vat = "main label:has-text('18%') input[type=checkbox]"; await show(p, h, vat); await h.holdUntil(0.3); if (!(await p.locator(vat).first().isChecked().catch(() => false))) await h.click([vat]); await h.holdUntil(0.6); await h.moveTo(["main label:has-text('18%')"]); },
       },
       {
-        voice: v("«Qaralama saxla» hesabı yazır, amma göndərmir: əvvəlcə özünüz baxırsınız.",
-          "«Сохранить черновик» записывает счёт, но не отправляет: сначала вы посмотрите его сами.",
-          "Save Draft keeps the invoice without sending it: first you look at it yourself."),
+        voice: v("«Qaralama saxla» hesabı yazır, amma müştəriyə göndərmir: əvvəlcə özünüz baxırsınız, səhv varsa düzəldirsiniz.",
+          "«Сохранить черновик» записывает счёт, но клиенту не отправляет: сначала вы смотрите его сами и исправляете ошибки.",
+          "Save Draft keeps the invoice without sending it to the customer: first you look at it yourself and correct any mistakes."),
         do: async (p, l, h) => { await h.holdUntil(0.35); await press(p, h, BUTTON(l, { az: "Qaralama saxla", ru: "Сохранить черновик", en: "Save Draft" })); await p.waitForURL(/\/invoices\/(?!create)/, { timeout: 15000 }).catch(() => missing("the saved invoice")); },
       },
       {

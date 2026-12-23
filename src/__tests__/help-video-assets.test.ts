@@ -238,6 +238,36 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("loyalty-campaigns-prizes", "az")).toBe("Hədiyyəni təhvil vermək")
   })
 
+  it("«Склад» and «Бухгалтерия»: the panel plays the whole path, every document and directory its own film", () => {
+    const films = (path: string, locale: HelpVideoLocale) => {
+      const screen = getHelpVideoForPath(path, locale)!
+      return getHelpVideoPlaylist(screen, locale, screen).map((film) => film.slug)
+    }
+    for (const locale of LOCALES) {
+      expect(films("/warehouse", locale)).toEqual([
+        "warehouse", "warehouse-start", "warehouse-receipts", "warehouse-sales", "invoice-shipment", "warehouse-transfers",
+        "warehouse-stocktaking", "warehouse-own-use", "warehouse-reports", "warehouse-nomenclature", "warehouse-directories",
+      ])
+      expect(films("/accounting", locale)).toEqual(["accounting", "accounting-policy", "accounting-chart", "accounting-eqaime"])
+      for (const [path, slug] of [
+        ["/warehouse/opening-stock/new", "warehouse-start"],
+        ["/warehouse/receipts/cm1", "warehouse-receipts"],
+        ["/warehouse/sales/new", "warehouse-sales"],
+        ["/warehouse/transfers", "warehouse-transfers"],
+        ["/warehouse/surpluses/new", "warehouse-stocktaking"],
+        ["/warehouse/write-offs", "warehouse-own-use"],
+        ["/warehouse/reports/turnover", "warehouse-reports"],
+        ["/warehouse/nomenclature/cm1", "warehouse-nomenclature"],
+        ["/warehouse/counterparties", "warehouse-directories"],
+        ["/accounting/settings/taxes", "accounting-policy"],
+        ["/accounting/settings/chart", "accounting-chart"],
+        ["/accounting/eqaime", "accounting-eqaime"],
+        ["/invoices", "invoices"],
+      ]) expect(getHelpVideoForPath(path, locale)?.slug, path).toBe(slug)
+    }
+    expect(formatHelpVideoTitle("warehouse-stocktaking", "ru")).toBe("Инвентаризация: недостача и излишек")
+  })
+
   it("«AI agent»: the page plays its own film in az, and nothing in a language it is not recorded in", () => {
     // Filmed on 2026-12-22. /inbox/ai-training redirects to the page, so it needs no route of its own.
     expect(getHelpVideoForPath("/inbox/ai-agent", "az")?.slug).toBe("inbox-ai-agent")
