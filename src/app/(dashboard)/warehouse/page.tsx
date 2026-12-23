@@ -1,8 +1,8 @@
 "use client"
 
-import { Warehouse } from "lucide-react"
-import { SectionInProgress } from "@/components/erp/section-in-progress"
+import { WarehousePanel } from "@/components/erp/warehouse-panel"
 
+/** «Panel» of «Склад»: the way to everything the warehouse has so far (ERP cards 012–019). */
 export default function WarehousePage() {
-  return <SectionInProgress section="warehouse" icon={Warehouse} />
+  return <WarehousePanel />
 }

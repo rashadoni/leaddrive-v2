@@ -215,6 +215,9 @@ export function transcriptRecoveryNeeded(order: { status: string; erpState: stri
   return !order || (order.status === "pending_review" && order.erpState === null && order.revision === order.stationRevision)
 }
 
+/** A word this close (spokenWordsApart) to a held line's name is that name misheard: «vona» and «vonab» are 0.2 apart. */
+const SAME_HELD_NAME = 0.2
+
 export type HeldLine = { spokenText: string; productName: string | null; externalId: string | null; quantity: number; unit: string }
 
 /**
@@ -237,6 +240,10 @@ export function recoveredOrderLines(held: HeldLine[], read: (TranscriptOrderLine
     const id = line.externalId ?? firstCandidate(line.name)
     const word = brand(line.name)
     if ((id && ids.has(id)) || (word && brands.has(word))) continue
+    // TS-1027 (2026-12-22): «Vona 20 milliqram tabletka, Vonabı» was Vonab, 2 qutu, on the order, and came back as a
+    // line «Vona 2 dənə» for the manager. Words only, the sound of a product held, in the same number: the same line.
+    if (word && !line.externalId && held.some((own) => own.quantity === line.quantity
+      && [brand(own.spokenText), brand(own.productName ?? "")].some((name) => name && spokenWordsApart(name, word) <= SAME_HELD_NAME))) continue
     if (id) ids.add(id)
     if (word) brands.add(word)
     const spoken = `${line.name} ${line.quantity} ${line.unit}`.slice(0, 160 - TRANSCRIPT_LINE_MARK.length) + TRANSCRIPT_LINE_MARK

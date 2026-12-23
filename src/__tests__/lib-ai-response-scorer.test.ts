@@ -40,7 +40,7 @@ describe("scoreAiResponse", () => {
     if (!r.ok) throw new Error("expected ok")
     expect(r.score).toMatchObject({ grounded: 0.9, complete: 0.8, accurate: 1.0, isClarifyingQuestion: false })
     expect(r.score.total).toBe(0.9) // (0.9+0.8+1.0)/3 = 0.9
-    expect(r.score.scorerModel).toBe("claude-haiku-4-5-20251001")
+    expect(r.score.scorerModel).toBe("claude-haiku-5-5")
     expect(typeof r.score.scoredAt).toBe("string")
   })
 

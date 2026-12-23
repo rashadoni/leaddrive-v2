@@ -263,9 +263,7 @@ async function handleTasks(orgId: string, contextBlock: string, contextName: str
     const maskedContextBlock = piiMasker.mask(contextBlock)
     const t0 = Date.now()
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 2048,
-      temperature: 0.5,
+      ...smallTask(2048),
       // Multi-tenant: the sales manager works FOR ${senderOrgName} and is
       // building the relationship with their own customer. The task copy
       // must never pitch the CRM or suggest selling CRM software to the
@@ -281,7 +279,7 @@ async function handleTasks(orgId: string, contextBlock: string, contextName: str
     text = piiMasker.unmask(text)
     text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim()
     const data = JSON.parse(text)
-    await logAiCall(orgId, `[tasks] ${contextName}`, text.slice(0, 500), Date.now() - t0, "claude-haiku-4-5-20251001", response.usage)
+    await logAiCall(orgId, `[tasks] ${contextName}`, text.slice(0, 500), Date.now() - t0, SMALL_TASK_MODEL, response.usage)
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error("Claude tasks error:", error)
@@ -412,9 +410,7 @@ async function handleText(orgId: string, contextBlock: string, contextName: stri
     const maskedPrompt = piiMasker.mask(prompt)
     const t0 = Date.now()
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 1500,
-      temperature: 0.7,
+      ...smallTask(1500),
       system: `You are an AI copywriter helping a business draft outbound messages to its customers. Respond ONLY with valid JSON, no markdown. Signature: ${senderOrgName}. All text content MUST be in ${langName}. Never refer to the CRM, the platform, or any vendor in the text — the sender is ${senderOrgName}.`,
       messages: [{ role: "user", content: maskedPrompt }],
     })
@@ -424,7 +420,7 @@ async function handleText(orgId: string, contextBlock: string, contextName: stri
     // Strip markdown code fences if Claude wraps response in ```json ... ```
     text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim()
     const data = JSON.parse(text)
-    await logAiCall(orgId, `[text-${textType}/${topic}] ${contextName}`, text.slice(0, 500), Date.now() - t0, "claude-haiku-4-5-20251001", response.usage)
+    await logAiCall(orgId, `[text-${textType}/${topic}] ${contextName}`, text.slice(0, 500), Date.now() - t0, SMALL_TASK_MODEL, response.usage)
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error("Claude text error:", error)
@@ -487,9 +483,7 @@ Respond with JSON only (all text values in ${langName}):
     const maskedPrompt = piiMasker.mask(prompt)
     const t0 = Date.now()
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 512,
-      temperature: 0.3,
+      ...smallTask(512),
       system: `You are a careful assistant filling structured form fields for a sales CRM. Never mention any CRM product, vendor, or platform in the generated values — every text value must read as if the tenant's own sales team wrote it. Respond ONLY with valid JSON, no markdown. All text content MUST be in ${langName}.`,
       messages: [{ role: "user", content: maskedPrompt }],
     })
@@ -498,7 +492,7 @@ Respond with JSON only (all text values in ${langName}):
     text = piiMasker.unmask(text)
     text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim()
     const data = JSON.parse(text)
-    await logAiCall(orgId, `[wa-fill/${templateName}] ${contextName}`, text.slice(0, 500), Date.now() - t0, "claude-haiku-4-5-20251001", response.usage)
+    await logAiCall(orgId, `[wa-fill/${templateName}] ${contextName}`, text.slice(0, 500), Date.now() - t0, SMALL_TASK_MODEL, response.usage)
     // Ensure every requested variable is present in the response.
     const safe: Record<string, string> = {}
     for (const v of variables) safe[v] = String(data?.variables?.[v] ?? "")

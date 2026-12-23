@@ -100,6 +100,10 @@ export async function deleteBlockedBy(
   })
   const alive = invoices.filter((i) => !(NON_COUNTING_INVOICE_STATUSES as readonly string[]).includes(i.status))
   if (alive.some((i) => !neverSentDraft(i))) return { blocker: "CONTRACT_HAS_INVOICES" }
+  // A draft the goods were already shipped by («Реализация» of «Склад» is posted) stays: the database keeps it (ERP card 016).
+  if (alive.length > 0 && (await tx.erpDocument.count({ where: { organizationId: orgId, kind: "sale", state: "posted", invoiceId: { in: alive.map((i) => i.id) } } })) > 0) {
+    return { blocker: "CONTRACT_HAS_INVOICES" }
+  }
   return { blocker: null, draftInvoiceIds: alive.map((i) => i.id) }
 }
 

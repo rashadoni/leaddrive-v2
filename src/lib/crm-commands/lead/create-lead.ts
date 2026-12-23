@@ -67,7 +67,7 @@ function phoneVariants(...values: Array<string | undefined>): string[] {
   return [...variants]
 }
 
-async function findDuplicateCandidates(
+export async function findDuplicateCandidates(
   db: Pick<Prisma.TransactionClient, "lead">,
   organizationId: string,
   input: CreateLeadCommandInput,

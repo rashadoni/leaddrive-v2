@@ -62,6 +62,10 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // The company mail got connected, stopped working or was given up (COMPANY_MAIL_NOTIFICATION_ENTITY,
   // src/lib/company-mail/notification.ts) — for the administrators, under the always-on module, as above.
   mail_domain: "settings",
+  // A WhatsApp number's key stopped working, works again or runs out soon; Meta decided on a signing template
+  // (WHATSAPP_NUMBER_NOTIFICATION_ENTITY, src/lib/whatsapp-number-notice.ts) — for the administrators, under the
+  // always-on module, as above: a key that died stops codes for an organization with any set of modules.
+  whatsapp_number: "settings",
   // The 9 o'clock «touches today» line of a sales sequence (SEQUENCE_DIGEST_ENTITY,
   // src/lib/sequence-touch-digest.ts) — Sales, where the touch queue lives.
   sequence_touches: "deals",
@@ -95,6 +99,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // Phase 2b — Support + Communication emitters
   complaint:      "tickets",     // Complaint register — gated by tickets module (Support group)
   inbox_message:  "omnichannel", // Inbound inbox message — gated by omnichannel module (Communication group)
+  // «Клиент без ответа N минут» (src/lib/inbox/unanswered-alert): the id is the conversation, or «list» for several.
+  // The literal is INBOX_UNANSWERED_NOTIFICATION_ENTITY (src/lib/inbox/unanswered-alert-notification.ts).
+  inbox_unanswered: "omnichannel",
   // Phase 2c — Route & Field + Marketing/Loyalty emitters
   order:          "mtm",         // MTM field order — gated by mtm module (Route & Field group)
   // «Клиент здесь»: an agent asks for a customer's pin to be moved — for whoever may decide it.
@@ -133,6 +140,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // An employee disagreed with an answer of a call's quality checklist (src/lib/call-quality/dispute-notice.ts):
   // «Söhbət analitikası», read with the telephony right. The id is the call's.
   call_quality_dispute: "voip",
+  call_quality_report: "voip",
+  // The customer said on a call that they will complain (src/lib/call-quality/complaint-notice.ts). The id is the call's.
+  call_quality_complaint: "voip",
   survey:         "campaigns",   // Survey response — gated by campaigns module (Marketing group)
   loyalty:        "loyalty",     // Loyalty tier/redeem — gated by loyalty module (Loyalty Program group)
   // Phase 2d — Industry Cloud emitters (one notable gated kind per vertical)
@@ -284,6 +294,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // Phase 2b — Communication: inbound inbox message with assigned agent (Communication section)
     { kind: "inbox.message",       entityType: "inbox_message" },
     { kind: "inbox.note",          entityType: "inbox_message" }, // internal collaborator note — same omnichannel gate + Inbox badge as a message
+    // A customer has waited N minutes for an answer (src/lib/inbox/unanswered-alert). On unless the person
+    // switches this very kind off — see KINDS_ON_UNLESS_SWITCHED_OFF in prefs.ts.
+    { kind: "inbox.unanswered",    entityType: "inbox_unanswered" },
     // Phase 2c — Route & Field: MTM field order lifecycle (gated by mtm module)
     { kind: "order.created",       entityType: "order" },
     { kind: "order.shipped",       entityType: "order" },
@@ -334,6 +347,10 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "request.answer",    entityType: "approval_request" },
     // «Söhbət analitikası»: an employee pressed «Razı deyiləm» and waits for a supervisor's decision.
     { kind: "call_quality.dispute", entityType: "call_quality_dispute" },
+    // The weekly report on calls has gone to the person's mail and stands in the section.
+    { kind: "call_quality.weekly_report", entityType: "call_quality_report" },
+    // The customer said on a call that they will complain.
+    { kind: "call_quality.complaint", entityType: "call_quality_complaint" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)
     { kind: "survey.response",     entityType: "survey" },
     // Phase 2c — Loyalty Program: notable low-volume loyalty events only (NOT per-earn spam)

@@ -34,6 +34,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const adminUrl = process.env.MTM_CONTACT_CATEGORIES_TEST_DATABASE_URL
 if (!adminUrl && process.env.MTM_CONTACT_CATEGORIES_DB_GATE === "required") {
@@ -206,7 +207,7 @@ pgDescribe("client categories on a real Postgres", () => {
       ["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"],
       { ...process.env, DATABASE_URL: scratch!.url },
     )
-    for (const statement of [...dictionaryConstraints(), taskSourceKeyIndex()]) {
+    for (const statement of [organizationForeignKeys(), ...dictionaryConstraints(), taskSourceKeyIndex()]) {
       prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, statement)
     }
     prisma = (await import("@/lib/prisma")).prisma

@@ -144,10 +144,10 @@ describe("«Настройки» of the books", () => {
     expect(calls).toEqual([])
   })
 
-  it("u1-A-23: «Параметры учёта» are three links, shared by the whole company, without a history", async () => {
+  it("u1-A-23: «Параметры учёта» are links shared by the whole company, without a history", async () => {
     await show(createElement(ParametersPage))
     expect([...container.querySelectorAll('[data-testid^="erp-parameter-"]')].map((li) => li.querySelector(".font-semibold")!.textContent)).toEqual([
-      "Hesablar planının tənzimlənməsi", "Alıcılar tərəfindən ödəniş müddətləri", "Təchizatçılara ödəniş etmə müddəti",
+      "Hesablar planının tənzimlənməsi", "Alıcılar tərəfindən ödəniş müddətləri", "Təchizatçılara ödəniş etmə müddəti", "ƏDV",
     ])
     // Shared by all: the page neither asks for an organization nor offers a history.
     expect(container.querySelector("select")).toBeNull()
@@ -601,12 +601,34 @@ describe("the «Organization» filter", () => {
       "accounting/settings/functionality": "one for the whole company",
       "accounting/settings/parameters": "one for the whole company",
       "accounting/settings/parameters/chart": "one for the whole company",
+      "accounting/settings/parameters/vat": "one for the whole company",
       "accounting/settings/chart": "one chart for every organization",
       "accounting/settings/policy": "a form of one organization, chosen over it (OneLegalEntity)",
       "accounting/settings/taxes": "a form of one organization, chosen over it (OneLegalEntity)",
       "accounting/settings/organizations": "the organizations themselves",
       "accounting/settings/organizations/[id]": "the organization itself",
       "warehouse": "the way in, no data",
+      "warehouse/nomenclature": "goods and services are one list for the whole company (the CRM catalog)",
+      "warehouse/nomenclature/[id]": "an item, one for the whole company",
+      "warehouse/nomenclature-groups": "one for the whole company",
+      "warehouse/units": "one classifier for the whole company",
+      "warehouse/file-load": "loads the directories shared by the whole company",
+      "warehouse/warehouses": "warehouses are one list for the whole company, as in the program",
+      "warehouse/warehouses/[id]": "a warehouse, one for the whole company",
+      "warehouse/counterparties": "the CRM's companies, one list for the whole company",
+      "warehouse/counterparties/[id]": "a company of the CRM",
+      "warehouse/other-income-expenses": "one list for the whole company",
+      "warehouse/cost-items": "one list for the whole company",
+      "warehouse/posting": "one for the whole company",
+      // A document names its organization in its own head; the list of documents shows the filter.
+      "warehouse/receipts/[id]": "a document: its organization is a field of its head",
+      "warehouse/sales/[id]": "a document: its organization is a field of its head",
+      "warehouse/transfers/[id]": "a document: its organization is a field of its head",
+      "warehouse/surpluses/[id]": "a document: its organization is a field of its head",
+      "warehouse/write-offs/[id]": "a document: its organization is a field of its head",
+      "warehouse/requisitions/[id]": "a document: its organization is a field of its head",
+      "warehouse/opening-stock/[id]": "a document: its organization is a field of its head",
+      "warehouse/stocktakings/[id]": "a document: its organization is a field of its head",
     }
     const app = path.join(process.cwd(), "src/app/(dashboard)")
     const pages = (folder: string): string[] => readdirSync(path.join(app, folder), { withFileTypes: true }).flatMap((entry) =>

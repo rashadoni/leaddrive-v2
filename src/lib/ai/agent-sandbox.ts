@@ -13,9 +13,9 @@
  */
 import { anthropicFor } from "@/lib/ai/gateway"
 import { prisma } from "@/lib/prisma"
-import { calculateAiCost, KNOWN_AI_MODELS } from "@/lib/ai/budget"
+import { calculateAiCost } from "@/lib/ai/budget"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
 
-const DEFAULT_MODEL = "claude-haiku-4-5-20251001"
 export const SANDBOX_MAX_MESSAGES = 20
 export const SANDBOX_MAX_CONTENT = 4000
 /** Cap sandbox output regardless of the config's maxTokens — a preview is short. */
@@ -76,7 +76,7 @@ export async function runAgentSandbox(
   config: SandboxConfig,
   messages: SandboxMessage[],
 ): Promise<SandboxResult> {
-  const model = config.model && KNOWN_AI_MODELS.includes(config.model) ? config.model : DEFAULT_MODEL
+  const model = agentModel(config.model)
   const temperature = typeof config.temperature === "number" ? Math.min(2, Math.max(0, config.temperature)) : 0.7
   const maxTokens = Math.min(SANDBOX_MAX_OUTPUT_TOKENS, Math.max(64, config.maxTokens ?? SANDBOX_MAX_OUTPUT_TOKENS))
 
@@ -85,9 +85,7 @@ export async function runAgentSandbox(
   let response: { content?: Array<{ type?: string; text?: string }>; usage?: { input_tokens?: number; output_tokens?: number } }
   try {
     response = (await anthropic.messages.create({
-      model,
-      max_tokens: maxTokens,
-      temperature,
+      ...modelRequest(model, maxTokens, temperature),
       ...(config.systemPrompt ? { system: config.systemPrompt } : {}),
       messages: messages.map((m) => ({ role: m.role, content: m.content })),
     })) as typeof response

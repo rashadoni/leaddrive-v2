@@ -17,8 +17,9 @@
  */
 import { prisma } from "@/lib/prisma"
 import { getBusinessHoursDecision } from "@/lib/inbox/business-hours"
-import { languageRuleFor } from "@/lib/inbox/agent-instruction"
+import { normalizeReplyLanguage, type AgentReplyLanguage } from "@/lib/inbox/agent-instruction"
 import { learnedPromptBlocks } from "@/lib/inbox/learning/prompt-blocks"
+import { knowledgeWithoutApprovedCompanyContacts } from "@/lib/inbox/company-phone-policy"
 
 export const INBOX_AGENT_TYPE = "inbox"
 export const INBOX_PAGE_AGENT_TYPE = "inbox_page"
@@ -59,9 +60,7 @@ export async function resolveInboxAgent(params: {
   conversationId?: string | null
 }): Promise<(AgentRow & { pageAgent: boolean }) | null> {
   const { organizationId } = params
-  const common = await prisma.aiAgentConfig
-    .findFirst({ where: { organizationId, agentType: INBOX_AGENT_TYPE, isActive: true }, orderBy: { priority: "desc" } })
-    .catch(() => null)
+  const common = await findCommonAgent(organizationId)
 
   let channelConfigId = params.channelConfigId ?? null
   if (!channelConfigId && params.conversationId) {
@@ -81,6 +80,15 @@ export async function resolveInboxAgent(params: {
     autonomousLookbackDays: common?.autonomousLookbackDays ?? page.autonomousLookbackDays,
     autonomousBatchSize: common?.autonomousBatchSize ?? page.autonomousBatchSize,
     pageAgent: true,
+  }
+}
+
+/** The organisation's common inbox agent, or null. Fail-soft: a failed read means "none". */
+async function findCommonAgent(organizationId: string): Promise<AgentRow | null> {
+  try {
+    return await prisma.aiAgentConfig.findFirst({ where: { organizationId, agentType: INBOX_AGENT_TYPE, isActive: true }, orderBy: { priority: "desc" } })
+  } catch {
+    return null
   }
 }
 
@@ -122,21 +130,40 @@ export async function pageAiScheduleAllowsNow(params: {
  *
  * WhatsApp is answered live by Da Vinci, the support assistant — it files tickets, reads
  * contracts and hands booking requests on — not by the inbox engine. So a number does not swap
- * assistants when it gets a page agent: Da Vinci keeps its abilities and its base prompt, and the
- * page's words take the place of the organisation-wide «дополнительные инструкции» of the support
- * agent. Without a page agent the number gets exactly what it got before.
+ * assistants when it gets words of its own: Da Vinci keeps its abilities and its base prompt, and
+ * the words take the place of the organisation-wide «дополнительные инструкции» of the support agent.
+ *
+ * Whose words: the number's own page agent, else the organisation's common one — the same choice
+ * `resolveInboxAgent` makes for every other channel. Until 2026-12-22 a number without a page agent
+ * got neither: the «ИИ-агент» screen said of the common text «работает на всех каналах без своего»,
+ * a company typed its prices (or «цены не называй») there, and WhatsApp never read them (owner, on
+ * hearing it: «Да, делай»). A common agent that has no rules leaves the support agent's in place.
+ *
+ * The numbers whose AI was answering that day keep the words they had: migration
+ * 20270311090000_whatsapp_numbers_keep_their_words gave each a page agent holding exactly those. One
+ * organisation's common text was written for another company's pages, and its own WhatsApp number would
+ * have introduced itself as that company the minute the release went out.
  *
  * `instructions` is appended to Da Vinci's base prompt BEFORE the customer context, so the
  * page's knowledge counts as the company's own facts for the price rule (lib/ai/offer-grounding).
+ * It is also what decides whether Da Vinci names prices at all: a price among these words (or among
+ * the knowledge base and the booking services the webhook adds) gives the turn the rules that answer
+ * from them; with none, prices go to a manager as they always did (lib/inbox/whatsapp-assistant-rules).
+ *
+ * The page's reply language is NOT among those words: it is returned as `replyLanguage` («az», «ru»,
+ * «en», or null for «по языку клиента»), and the webhook turns it — or, without one, the language of
+ * the customer's message — into the last instruction of the turn (lib/inbox/whatsapp-reply-language).
+ * Until 2026-12-22 it was a sentence here that, for «по языку клиента», began «по умолчанию отвечай на
+ * АЗЕРБАЙДЖАНСКОМ» — the second of two such defaults in one prompt.
  */
 export async function whatsAppPageTurn(params: {
   organizationId: string
   channelConfigId?: string | null
   channelSettings: unknown
-  /** The support agent's own extra instructions — used when the number has no page agent. */
+  /** The support agent's own extra instructions — used when neither the number nor the common agent has rules. */
   supportPrompt?: string | null
   now?: Date
-}): Promise<{ allowed: boolean; instructions: string; pageAgent: boolean }> {
+}): Promise<{ allowed: boolean; instructions: string; pageAgent: boolean; replyLanguage: AgentReplyLanguage | null }> {
   const allowed = await pageAiScheduleAllowsNow({
     organizationId: params.organizationId,
     channelType: "whatsapp",
@@ -145,6 +172,7 @@ export async function whatsAppPageTurn(params: {
     now: params.now,
   })
   const page = allowed ? await findPageAgent(params.organizationId, params.channelConfigId) : null
+  const words = page ?? (allowed ? await findCommonAgent(params.organizationId) : null)
   // What the number learned from its own people in training (lib/inbox/learning): its character joins
   // the instructions, its confirmed knowledge the facts — with or without a page agent.
   const learned = allowed
@@ -155,18 +183,20 @@ export async function whatsAppPageTurn(params: {
     learned.knowledge ? `ФАКТЫ КОМПАНИИ (утверждены компанией; цены и условия называй только отсюда):\n${learned.knowledge}` : "",
     learned.answers.trim(),
   ].filter(Boolean).join("\n\n")
-  if (!page) {
-    const support = params.supportPrompt?.trim()
-    const parts = [support ? `ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${support}` : "", learned.character.trim(), learnedFacts].filter(Boolean)
-    return { allowed, pageAgent: false, instructions: parts.length ? `\n\n${parts.join("\n\n")}` : "" }
-  }
+  const rules = words?.systemPrompt?.trim() || (page ? "" : params.supportPrompt?.trim())
+  // The company's phone and address may stand in the text as control lines only code may disclose
+  // (lib/inbox/company-phone-policy). No such code runs on WhatsApp, so there the model does not see them.
+  const knowledge = knowledgeWithoutApprovedCompanyContacts(words?.knowledgeBase)
   const parts: string[] = []
-  if (page.systemPrompt?.trim()) parts.push(`ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${page.systemPrompt.trim()}`)
+  if (rules) parts.push(`ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${rules}`)
   if (learned.character.trim()) parts.push(learned.character.trim())
-  if (page.knowledgeBase?.trim()) parts.push(`ФАКТЫ КОМПАНИИ (утверждены компанией; цены и условия называй только отсюда):\n${page.knowledgeBase.trim()}`)
+  if (knowledge) parts.push(`ФАКТЫ КОМПАНИИ (утверждены компанией; цены и условия называй только отсюда):\n${knowledge}`)
   if (learnedFacts) parts.push(learnedFacts)
-  if (page.greeting?.trim()) parts.push(`ПРИВЕТСТВИЕ (используй ТОЛЬКО в самом первом ответе нового диалога): ${page.greeting.trim()}`)
-  const language = languageRuleFor(page.replyLanguage).trim()
-  if (language) parts.push(language)
-  return { allowed, pageAgent: true, instructions: parts.length ? `\n\n${parts.join("\n\n")}` : "" }
+  if (words?.greeting?.trim()) parts.push(`ПРИВЕТСТВИЕ (используй ТОЛЬКО в самом первом ответе нового диалога): ${words.greeting.trim()}`)
+  return {
+    allowed,
+    pageAgent: Boolean(page),
+    replyLanguage: normalizeReplyLanguage(words?.replyLanguage),
+    instructions: parts.length ? `\n\n${parts.join("\n\n")}` : "",
+  }
 }

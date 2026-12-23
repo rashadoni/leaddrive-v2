@@ -174,7 +174,7 @@ export default function voipinsightsHelpAz() {
 
       <HelpSection title="Siqnallar nə deməkdir">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Müştəri şikayət edəcəyini dedi">Təcili. Müştəri tənzimləyiciyə, məhkəməyə, rəhbərliyə və ya sosial şəbəkədə şikayət edəcəyini deyib.</HelpDef>
+          <HelpDef term="Müştəri şikayət edəcəyini dedi">Təcili. Müştəri tənzimləyiciyə, məhkəməyə, rəhbərliyə və ya sosial şəbəkədə şikayət edəcəyini deyib. Zəngdən bir neçə dəqiqə sonra telefoniyası açıq olan menecerlərə və administratorlara bildiriş gəlir.</HelpDef>
           <HelpDef term="Müştəri söhbəti narazı bitirdi">Söhbətin sonunda müştərinin əhvalı mənfidir; çox narazıdırsa — təcili.</HelpDef>
           <HelpDef term="Müştəri rəhbəri və ya başqa əməkdaşı istədi">Müştəri danışdığı şəxsin əvəzinə başqasını tələb edib.</HelpDef>
           <HelpDef term="Müştəri getmək istədiyini dedi">Sifarişdən və ya xidmətdən imtina, rəqibə keçmək, hesabı bağlamaq.</HelpDef>
@@ -219,6 +219,18 @@ export default function voipinsightsHelpAz() {
           Sükut və söz kəsmələr yalnız iki cığırla yazılmış işçi zənglərində ölçülür; AI operatorun zənglərində bu rəqəmlər yoxdur və ekran onları göstərmir. Danışıq sürəti hələ ölçülmür. İşçi zənginin mətnini nitq tanıma hazırlayır və o, səhv eşidə bilər — buna görə yanında həmişə yazı var. Təhlil süni intellektin oxumasıdır və səhv edə bilər — buna görə hər siqnalın sitatı var və son qərar sizindir. Sitatı zəngin mətnində tapılmayan siqnal sizə göstərilmir.
         </p>
       </HelpCallout>
+
+      <HelpSection title="Həftəlik hesabat rəhbərlərə özü gedir">
+        <p>
+          <HelpKey>Həftəlik hesabat</HelpKey> bölməsində rəhbər və ya administrator hesabatı bir düymə ilə yandırır. Bundan sonra hər bazar ertəsi saat 9:00-da (şirkətin vaxtı ilə) keçən həftənin hesabatı rəhbərlərin e-poçtuna gəlir. Standart olaraq hesabat söndürülüb.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Məktubda nə var">Neçə zəng təhlil edilib, müştərilər söhbəti necə bitirib, neçəsi narazı ayrılıb, hansı zənglərə baxmaq lazımdır (hər birinin linki ilə), hər operatorun nəticəsi, komandada yaxşı alınan və üzərində işləmək lazım olan. Rəqəmlər bu bölmənin ekranındakı kimi sayılır, yanında əvvəlki həftə göstərilir.</HelpDef>
+          <HelpDef term="Kimə gedir">Telefoniya bölməsi açıq olan bütün menecer və administratorlara, ya da yalnız seçdiklərinizə. Digər əməkdaşlara göndərmək olmur: hesabatda hamının nəticəsi var.</HelpDef>
+          <HelpDef term="Məktub necə görünür">Sağda keçən həftənin məktubu olduğu kimi göstərilir. <HelpKey>İndi mənə göndər</HelpKey> onu yalnız sizin öz ünvanınıza göndərir.</HelpDef>
+          <HelpDef term="Nə yoxdur">Məktubda müştərinin adı, nömrəsi və sözləri yoxdur: məktubu başqasına yönləndirmək asandır. Onları zəngin kartında görürsünüz. Zəng olmayan həftə üçün məktub göndərilmir.</HelpDef>
+        </dl>
+      </HelpSection>
 
       <HelpCallout kind="security">
         <p>

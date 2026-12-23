@@ -12,6 +12,7 @@ import {
   loadOrganizationFeatures,
   updateOrganizationFeature,
 } from "@/lib/client/organization-features"
+import { agentModel } from "@/lib/ai/agent-model"
 import { InboxAgentEditorView, type InboxAgent } from "@/components/settings/inbox-agent-editor-view"
 
 /**
@@ -95,7 +96,7 @@ export function InboxAgentEditor({ rulesOnly = false }: {
             systemPrompt: inbox.systemPrompt ?? "",
             knowledgeBase: inbox.knowledgeBase ?? "",
             replyLanguage: inbox.replyLanguage ?? "",
-            model: inbox.model ?? DEFAULTS.model,
+            model: agentModel(inbox.model, DEFAULTS.model),
             temperature: typeof inbox.temperature === "number" ? inbox.temperature : DEFAULTS.temperature,
             escalationEnabled: inbox.escalationEnabled !== false,
             greeting: inbox.greeting ?? "",

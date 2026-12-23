@@ -73,6 +73,20 @@ vi.mock("@/lib/call-quality/read", async (importOriginal) => ({
   },
 }))
 
+/** What left the building: the weekly report's letters and pushes. */
+const outbox = vi.hoisted(() => ({ letters: [] as Array<{ to: string; subject: string; html: string; organizationId?: string }>, pushes: [] as string[], paths: [] as string[], refuse: false }))
+vi.mock("@/lib/email", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email")>()),
+  sendEmail: async (letter: { to: string; subject: string; html: string; organizationId?: string }) => {
+    outbox.letters.push(letter)
+    return outbox.refuse ? { success: false, error: "refused" } : { success: true, messageId: "m" }
+  },
+}))
+vi.mock("@/lib/push-send", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/push-send")>()),
+  sendPushToUser: async (_organizationId: string, userId: string, payload?: { url?: string }) => { outbox.pushes.push(userId); outbox.paths.push(payload?.url ?? "") },
+}))
+
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 function prismaCli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
@@ -97,7 +111,18 @@ function migrationGuards(): string {
 
 const BANK = "org-bank"
 const OTHER = "org-other"
-const NOW = new Date("2026-12-20T10:01:00.000Z")
+/**
+ * The test's own clock, close to the real one: the latest 10:01 or 16:01 UTC at least an hour ago. The job is run at it,
+ * while the page and the board read the real time (their routes pass no moment): a clock fixed on one date made every
+ * call of the test «older than the week» seven days later and turned the gate red for every release. Both times are
+ * afternoon in Baku, so no day of the organization splits under the data.
+ */
+const NOW = (() => {
+  const hourAgo = Date.now() - 60 * 60_000
+  const day = new Date(hourAgo)
+  day.setUTCHours(0, 0, 0, 0)
+  return new Date([16, 10, -8].map((hour) => day.getTime() + hour * 3_600_000 + 60_000).find((at) => at <= hourAgo)!)
+})()
 const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000)
 
 const BLOCKED_CARD = [
@@ -571,7 +596,8 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       // than the job's window are outside it; a text that does not say who spoke cannot be read at all —
       // whatever the job stored for it.
       await call("c-person", CALM("insan"), { callMode: "human" })
-      await call("c-old", CALM("köhnə"), { createdAt: new Date(Date.now() - 9 * 86_400_000) })
+      // Nine days before the test's own clock: before the job's window at NOW and the card's at the real time alike.
+      await call("c-old", CALM("köhnə"), { createdAt: minutes(-9 * 24 * 60) })
       await call("c-unlabelled", "Salam, kartım bloklanıb. Bir az gözləyin, yoxlayıram. Sağ olun.")
       await run(NOW)
       expect(await quality("c-unlabelled")).toMatchObject({ status: "not_enough" })
@@ -635,6 +661,209 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       expect((await readBoard()).status).toBe(401)
       expect((await card.GET(get("/api/v1/conversation-insights/calls/c-complaint"), params("c-complaint"))).status).toBe(401)
       expect((await review.POST(post("/api/v1/conversation-insights/signals/x", { status: "confirmed" }), params("x"))).status).toBe(401)
+    })
+  })
+
+  /** Owner 2026-12-23: a customer who says they will complain is not left waiting for somebody to open the section. */
+  describe("the customer said they will complain", () => {
+    let bell!: typeof import("@/app/api/v1/notifications/route")
+    const people = ["n-admin", "n-hidden", "n-gone", "n-human"]
+    beforeAll(async () => {
+      bell = await import("@/app/api/v1/notifications/route")
+      await admin.user.createMany({ data: [
+        { id: "n-admin", organizationId: BANK, email: "n-admin@example.test", name: "Admin", passwordHash: "x", role: "admin", preferredLanguage: "ru" },
+        { id: "n-hidden", organizationId: BANK, email: "n-hidden@example.test", name: "Telefonsuz", passwordHash: "x", role: "manager", hiddenModules: ["voip"] },
+        { id: "n-gone", organizationId: BANK, email: "n-gone@example.test", name: "Getmiş", passwordHash: "x", role: "manager", isActive: false },
+      ] })
+    })
+    beforeEach(async () => { await admin.notification.deleteMany({}); outbox.pushes.length = 0; outbox.paths.length = 0 })
+    afterAll(async () => {
+      await admin.notification.deleteMany({})
+      outbox.pushes.length = 0
+      await admin.user.deleteMany({ where: { id: { in: people } } })
+    })
+    const told = () => admin.notification.findMany({ where: { entityType: "call_quality_complaint" }, orderBy: { userId: "asc" } })
+
+    it("tells the people who lead, once, each in their language, without the customer's words or number", async () => {
+      await call("n-complaint", BLOCKED_CARD, { fromNumber: "+994501112233" })
+      await call("n-calm", CALM("kredit"))
+      await run(NOW)
+      await run(minutes(20))
+      const rows = await told()
+      expect(rows.map((row) => [row.userId, row.entityId, row.organizationId])).toEqual([["n-admin", "n-complaint", BANK], ["u-manager", "n-complaint", BANK]])
+      expect(rows[0].title).toBe("Клиент хочет пожаловаться")
+      expect(rows[0].message).toContain("с ИИ-оператором")
+      // A push leaves after the bell row is written and is not waited for (lib/notifications): by the time the
+      // rows are read, the second one may still be on its way.
+      await vi.waitFor(() => expect([...outbox.pushes].sort()).toEqual(["n-admin", "u-manager"]))
+      for (const row of rows) for (const secret of ["Mərkəzi Bank", "1112233"]) expect(`${row.title} ${row.message}`).not.toContain(secret)
+      // They find it in the bell, and it opens the call's card; an employee and another organization see nothing.
+      as("u-manager")
+      const seen = (await (await bell.GET(get("/api/v1/notifications"), undefined as never)).json()).data.notifications
+      expect(seen.filter((row: { entityType: string }) => row.entityType === "call_quality_complaint")).toHaveLength(1)
+      expect(outbox.paths).toEqual(["/voip/insights/n-complaint", "/voip/insights/n-complaint"])
+      for (const who of ["u-sales", "u-other"] as const) {
+        as(who)
+        expect(JSON.stringify(await (await bell.GET(get("/api/v1/notifications"), undefined as never)).json())).not.toContain("call_quality_complaint")
+      }
+    })
+
+    it("does not tell of a call the job only caught up on, or of a demo", async () => {
+      await call("n-old", BLOCKED_CARD, { createdAt: minutes(-25 * 60), insightsAt: minutes(-24 * 60) })
+      await call("n-demo", BLOCKED_CARD, { consentAudit: { via: "demo_center" } })
+      await run(NOW)
+      expect((await quality("n-old"))?.signals.map((signal) => signal.kind)).toContain("complaint_intent")
+      expect(await told()).toEqual([])
+      expect(outbox.pushes).toEqual([])
+    })
+  })
+
+  /**
+   * Owner 2026-12-22: the report comes to the people who lead by itself. Proven here: whose week is counted and that
+   * it is counted as the screen counts, that a person gets one letter whatever the number of passes, and who may see
+   * or change any of it.
+   */
+  describe("the weekly report", () => {
+    let report!: typeof import("@/app/api/v1/conversation-insights/report/route")
+    let weekly!: typeof import("@/lib/call-quality/weekly-report-run")
+    let rules!: typeof import("@/lib/call-quality/weekly-report")
+    let bell!: typeof import("@/app/api/v1/notifications/route")
+    /** This week's Monday, five past nine in Baku: the routes read the real clock and see the same last week. */
+    let monday!: Date
+    const lastWeek = (day: number, hour = 9) => new Date(monday.getTime() - 7 * 86_400_000 + day * 86_400_000 + (hour - 9) * 3_600_000)
+    const pass = (at = monday) => rls.runWithRlsBypass(() => weekly.runWeeklyReports(at))
+    const url = "/api/v1/conversation-insights/report?locale=az"
+    const write = (body: unknown) => report.PUT(new NextRequest(`http://localhost:3000${url}`, { method: "PUT", headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0 (Test)" }, body: JSON.stringify(body) }), undefined as never)
+    const setting = async (value: unknown) => admin.organization.update({ where: { id: BANK }, data: { settings: { callQuality: { checklist: { questions: [{ readyKey: "greeting" }] }, weeklyReport: value } } as Prisma.InputJsonValue } })
+    const stored = async () => ((await admin.organization.findUnique({ where: { id: BANK } }))!.settings as { callQuality: { checklist: unknown; weeklyReport: Record<string, unknown> } }).callQuality
+    const EARLY = "2020-01-01T00:00:00.000Z"
+
+    beforeAll(async () => {
+      report = await import("@/app/api/v1/conversation-insights/report/route")
+      weekly = await import("@/lib/call-quality/weekly-report-run")
+      rules = await import("@/lib/call-quality/weekly-report")
+      bell = await import("@/app/api/v1/notifications/route")
+      monday = new Date(`${rules.reportWeek(new Date(), "Asia/Baku", 0).first}T05:05:00.000Z`)
+      await admin.user.createMany({ data: [
+        { id: "u-admin", organizationId: BANK, email: "u-admin@example.test", name: "Admin", passwordHash: "x", role: "admin", preferredLanguage: "ru" },
+        { id: "u-no-voip", organizationId: BANK, email: "u-no-voip@example.test", name: "Telefonsuz", passwordHash: "x", role: "manager", hiddenModules: ["voip"] },
+        { id: "u-gone", organizationId: BANK, email: "u-gone@example.test", name: "Getmiş", passwordHash: "x", role: "manager", isActive: false },
+      ] })
+    })
+    beforeEach(async () => {
+      await admin.notification.deleteMany({})
+      outbox.letters.length = 0
+      outbox.pushes.length = 0
+      outbox.refuse = false
+      await setting({ enabled: true, enabledAt: EARLY, people: [] })
+      // Analysed by the real job, each on its own day.
+      await call("w-complaint", BLOCKED_CARD, { createdAt: lastWeek(4, 14), insightsAt: lastWeek(4, 14) })
+      await call("w-saved", SAVED, { createdAt: lastWeek(6, 23), insightsAt: lastWeek(6, 23) })
+      await call("w-demo", BLOCKED_CARD, { createdAt: lastWeek(3), insightsAt: lastWeek(3), consentAudit: { via: "demo_center" } })
+      // Monday half past midnight in Baku is the new week, though it is still Sunday in UTC.
+      await call("w-next", BLOCKED_CARD, { createdAt: new Date(monday.getTime() - 8.5 * 3_600_000), insightsAt: new Date(monday.getTime() - 8.5 * 3_600_000) })
+      await call("w-before", BLOCKED_CARD, { createdAt: lastWeek(-3), insightsAt: lastWeek(-3) })
+      await rls.runWithRlsBypass(async () => {
+        await job.runCallQuality(lastWeek(-2), reader.readCallWithModel)
+        await job.runCallQuality(monday, reader.readCallWithModel)
+        await job.runCallQuality(monday, reader.readCallWithModel)
+      })
+      // Those calls were told of as complaints; what follows counts the report's own notices.
+      await admin.notification.deleteMany({})
+      outbox.pushes.length = 0
+    })
+
+    it("counts the organization's own week the way the screen does", async () => {
+      const own = await rls.runWithRlsBypass(() => weekly.buildWeeklyReport(BANK, "Asia/Baku", monday, 1))
+      expect(own.tiles).toEqual({ readable: 2, analysed: 2, attention: 1, urgent: 1, leftUpset: 1, saved: 1, complaintIntent: 1, operatorConduct: 1 })
+      expect(own.before).toMatchObject({ analysed: 1, leftUpset: 1, saved: 0 })
+      expect(own.moods).toEqual({ pleased: 1, neutral: 0, upset: 1 })
+      expect(own.calls).toEqual([expect.objectContaining({ id: "w-complaint", ai: true, operator: null, kind: "complaint_intent", urgent: true })])
+      expect(own.operators.map((row) => [row.key, row.calls, row.saved])).toEqual([["ai", 2, 1]])
+      // A signal a supervisor called a mistake leaves the report as it leaves the screen.
+      await admin.callQualitySignal.updateMany({ where: { callLogId: "w-complaint" }, data: { status: "dismissed", reviewedById: "u-manager", reviewedAt: NOW } })
+      const decided = await rls.runWithRlsBypass(() => weekly.buildWeeklyReport(BANK, "Asia/Baku", monday, 1))
+      expect(decided.tiles).toMatchObject({ attention: 0, leftUpset: 0, operatorConduct: 0, saved: 1 })
+      expect(decided.calls).toEqual([])
+    })
+
+    it("sends each of the people who lead one letter, in their language, however often the pass comes", async () => {
+      expect(await pass()).toEqual({ organizations: 1, told: 2, mailFailed: 0, failed: 0 })
+      expect(outbox.letters.map((letter) => letter.to).sort()).toEqual(["u-admin@example.test", "u-manager@example.test"])
+      expect(outbox.letters.find((letter) => letter.to === "u-admin@example.test")!.subject).toContain("Недельный отчёт по звонкам")
+      expect([...outbox.pushes].sort()).toEqual(["u-admin", "u-manager"])
+      // No customer's words or number in a letter that is forwarded and kept.
+      const phones = (await admin.callLog.findMany({ select: { fromNumber: true } })).map((row) => row.fromNumber)
+      for (const letter of outbox.letters) {
+        expect(letter.html).toContain("/voip/insights/w-complaint")
+        expect(letter.html).not.toContain("Mərkəzi Bank")
+        for (const phone of phones) expect(letter.html).not.toContain(phone)
+      }
+      expect(await pass(new Date(monday.getTime() + 600_000))).toEqual({ organizations: 0, told: 0, mailFailed: 0, failed: 0 })
+      expect(outbox.letters).toHaveLength(2)
+      // The person finds it in the bell, and it leads to the report.
+      as("u-manager")
+      const seen = await (await bell.GET(get("/api/v1/notifications"), undefined as never)).json()
+      expect(JSON.stringify(seen)).toContain("call_quality_report")
+    })
+
+    it("sends one letter when two passes meet, and keeps the notice when the mail refused", async () => {
+      await setting({ enabled: true, enabledAt: EARLY, people: ["u-manager"] })
+      outbox.refuse = true
+      const runs = await Promise.all([pass(), pass()])
+      expect(runs.reduce((sum, run) => sum + run.told, 0)).toBe(1)
+      expect(runs.reduce((sum, run) => sum + run.mailFailed, 0)).toBe(1)
+      expect(outbox.letters.map((letter) => letter.to)).toEqual(["u-manager@example.test"])
+      expect(await admin.notification.count({ where: { entityType: "call_quality_report", userId: "u-manager" } })).toBe(1)
+    })
+
+    it("sends nothing when it is off, on another day, without the module or for a week with no calls", async () => {
+      expect((await pass(new Date(monday.getTime() + 86_400_000))).told).toBe(0)
+      await setting({ enabled: false, enabledAt: EARLY, people: [] })
+      expect((await pass()).told).toBe(0)
+      await setting({ enabled: true, enabledAt: EARLY, people: [] })
+      await admin.organization.update({ where: { id: BANK }, data: { modules: { voip: false, crm: true } } })
+      expect((await pass()).told).toBe(0)
+      await admin.organization.update({ where: { id: BANK }, data: { modules: { voip: true, crm: true } } })
+      await admin.callLog.deleteMany({})
+      expect(await pass()).toEqual({ organizations: 0, told: 0, mailFailed: 0, failed: 0 })
+      expect(outbox.letters).toEqual([])
+    })
+
+    it("is seen and changed by a manager only, and a save leaves the checklist where it was", async () => {
+      for (const person of ["u-sales", "u-support"] as const) {
+        as(person)
+        expect((await report.GET(get(url), undefined as never)).status).toBe(403)
+        expect((await write({ enabled: false })).status).toBe(403)
+        expect((await report.POST(post(url, {}), undefined as never)).status).toBe(403)
+      }
+      as("u-manager")
+      const page = (await (await report.GET(get(url), undefined as never)).json()).data
+      expect(page.people.map((person: { id: string }) => person.id).sort()).toEqual(["u-admin", "u-manager"])
+      expect(page.preview.current).toBe(false)
+      expect(page.preview.html).toContain("Zənglərin həftəlik hesabatı")
+      // Somebody of another organization, somebody who left, somebody without telephony: none can be named.
+      for (const id of ["u-other", "u-gone", "u-no-voip", "u-sales"]) expect((await write({ people: [id] })).status).toBe(400)
+      expect((await write({ enabled: "yes" })).status).toBe(400)
+      expect((await write({ people: ["u-admin"] })).status).toBe(200)
+      expect(await stored()).toEqual({ checklist: { questions: [{ readyKey: "greeting" }] }, weeklyReport: { enabled: true, enabledAt: EARLY, people: ["u-admin"] } })
+      await pass()
+      expect(outbox.letters.map((letter) => letter.to)).toEqual(["u-admin@example.test"])
+      // Another organization's administrator reads their own empty page and changes nothing here.
+      as("u-other")
+      const other = (await (await report.GET(get(url), undefined as never)).json()).data
+      expect(other).toMatchObject({ settings: { enabled: false }, preview: null })
+      expect(other.people.map((person: { id: string }) => person.id)).toEqual(["u-other"])
+      expect((await report.POST(post(url, {}), undefined as never)).status).toBe(409)
+    })
+
+    it("sends the letter now only to the address of whoever pressed, and says when it did not go", async () => {
+      as("u-manager")
+      const sent = await report.POST(post(url, { to: "stranger@example.test" }), undefined as never)
+      expect(await sent.json()).toEqual({ success: true, data: { sentTo: "u-manager@example.test" } })
+      expect(outbox.letters.map((letter) => letter.to)).toEqual(["u-manager@example.test"])
+      outbox.refuse = true
+      expect((await report.POST(post(url, {}), undefined as never)).status).toBe(502)
     })
   })
 })

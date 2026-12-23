@@ -56,6 +56,7 @@ export const REENCRYPTABLE_COLUMNS: Readonly<Record<string, readonly string[]>> 
   quotes: ["rejectedReason"],
   esign_provider_configs: ["config"],
   pharmacy_phone_orders: ["callerPhone"],
+  loyalty_campaign_players: ["phone"],
   // A private person's identity document (src/lib/contacts/person-document-store.ts).
   contact_identity_documents: ["document"],
   // An employee's personal file in Personnel (src/lib/mtm/employee-dossier-store.ts).

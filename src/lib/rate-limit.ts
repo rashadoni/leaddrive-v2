@@ -35,6 +35,12 @@ export const RATE_LIMIT_CONFIG = {
   // address at nine in the morning, a few requests each. Sign-in inside it is limited per address and per number by
   // Time's own handlers; this is only the flood ceiling.
   kabinet: { maxRequests: 300, windowMs: 60000 } as RateLimitConfig,
+  // Receipt campaigns (/api/v1/public/loyalty-win/*): shoppers of one store stand behind one address. The routes limit
+  // each number and each address themselves; this is only the flood ceiling.
+  loyaltyCampaign: { maxRequests: 300, windowMs: 60000 } as RateLimitConfig,
+  // «MCP Connect» (/api/mcp*, src/lib/mcp): every client's Claude or ChatGPT calls from its maker's few addresses. The
+  // route limits each connection; this is only the flood ceiling.
+  mcp: { maxRequests: 1200, windowMs: 60000 } as RateLimitConfig,
 }
 
 /**

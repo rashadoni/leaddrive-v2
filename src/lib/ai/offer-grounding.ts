@@ -110,6 +110,15 @@ export function offerNumbersIn(raw: string): Set<string> {
   return out
 }
 
+/** Суммы, стоящие у валюты: «145 000 AZN», «₼25». Без процентов и чисел после слова о цене. */
+export function moneyIn(raw: string): Set<string> {
+  const text = fold(raw)
+  const out = new Set<string>()
+  collect(MONEY_AFTER_RE, text, out)
+  collect(MONEY_BEFORE_RE, text, out)
+  return out
+}
+
 const ANY_NUM_RE = new RegExp(NUM, "gu")
 
 /**
@@ -117,13 +126,15 @@ const ANY_NUM_RE = new RegExp(NUM, "gu")
  * процент, слово о цене или о скидке. Прайс бывает таблицей без валюты в каждой
  * строке, поэтому берётся вся строка, а не одно число у валюты.
  */
-export type OfferFacts = { numbers: Set<string>; hasOfferWords: boolean; folded: string }
+export type OfferFacts = { numbers: Set<string>; percents: Set<string>; hasOfferWords: boolean; folded: string }
 
 export function offerFactsFrom(facts: string): OfferFacts {
   const numbers = new Set<string>()
+  const percents = new Set<string>()
   for (const rawLine of facts.split(/\n+/)) {
     const line = fold(rawLine)
     if (!PRICE_CUE_RE.test(line) && !OFFER_WORD_RE.test(line)) continue
+    collect(PERCENT_RE, line, percents)
     ANY_NUM_RE.lastIndex = 0
     for (const m of line.matchAll(ANY_NUM_RE)) {
       const n = normalizeNumber(m[0])
@@ -131,7 +142,7 @@ export function offerFactsFrom(facts: string): OfferFacts {
     }
   }
   const folded = fold(facts)
-  return { numbers, hasOfferWords: OFFER_WORD_RE.test(folded), folded }
+  return { numbers, percents, hasOfferWords: OFFER_WORD_RE.test(folded), folded }
 }
 
 /** Код рядом со словом «промокод»: SAVE50, BLACKFRIDAY. */
@@ -143,13 +154,37 @@ function promoCodesIn(sentence: string): string[] {
 }
 
 /**
- * Предложение обещает цену или выгоду, которой в фактах нет. Пустые факты —
- * любое такое предложение не подтверждено.
+ * Сумма, которую ответ посчитал из фактов у клиента на глазах: «от 98 000 AZN, первый взнос 20 % —
+ * это 19 600 AZN». И цена, и процент названы в этом же ответе и оба стоят в фактах; сходится до
+ * копейки. В предложении о скидке или подарке так нельзя: там процент — сама выгода.
  */
-export function isUngroundedOffer(sentence: string, facts: OfferFacts): boolean {
+function isShareOfPrice(amount: string, reply: string, facts: OfferFacts): boolean {
+  const said = fold(reply)
+  const percents = new Set<string>()
+  collect(PERCENT_RE, said, percents)
+  const prices = new Set<string>()
+  collect(MONEY_AFTER_RE, said, prices)
+  collect(MONEY_BEFORE_RE, said, prices)
+  for (const percent of percents) {
+    if (!facts.percents.has(percent)) continue
+    for (const price of prices) {
+      if (price !== amount && facts.numbers.has(price)
+        && Math.round(Number(price) * Number(percent)) === Math.round(Number(amount) * 100)) return true
+    }
+  }
+  return false
+}
+
+/**
+ * Предложение обещает цену или выгоду, которой в фактах нет. Пустые факты —
+ * любое такое предложение не подтверждено. `reply` — весь ответ: по нему видно,
+ * что сумма посчитана из цены и процента компании.
+ */
+export function isUngroundedOffer(sentence: string, facts: OfferFacts, reply: string = sentence): boolean {
   const numbers = offerNumbersIn(sentence)
+  const computes = !OFFER_WORD_RE.test(fold(sentence))
   for (const n of numbers) {
-    if (!facts.numbers.has(n)) return true
+    if (!facts.numbers.has(n) && !(computes && isShareOfPrice(n, reply, facts))) return true
   }
   for (const code of promoCodesIn(sentence)) {
     if (!facts.folded.includes(fold(code))) return true

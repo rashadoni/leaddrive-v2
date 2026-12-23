@@ -168,6 +168,15 @@ function migrationChecks(migration = MIGRATION, expected = 3): string[] {
   const changeProduct = async (id: string, body: unknown) => answer(await product.PUT(request(`/api/v1/products/${id}`, "PUT", body), params(id)))
   const createQuote = async (body: unknown) => answer(await quotes.POST(request("/api/v1/quotes", "POST", body), undefined as never))
   const changeQuote = async (id: string, body: unknown) => answer(await quote.PATCH(request(`/api/v1/quotes/${id}`, "PATCH", body), params(id)))
+  /** `work` with the routes' clock held at `moment`: what a route stamps by its own clock is then a moment the test knows. */
+  const heldAt = async <T>(moment: Date, work: () => Promise<T>): Promise<T> => {
+    vi.useFakeTimers({ toFake: ["Date"], now: moment })
+    try {
+      return await work()
+    } finally {
+      vi.useRealTimers()
+    }
+  }
   /** A quote's lines as the table holds them, numbers as numbers. */
   const storedLines = async (quoteId: string) =>
     (
@@ -409,11 +418,18 @@ function migrationChecks(migration = MIGRATION, expected = 3): string[] {
     as(ORG, SELLER)
     // the quote as the earlier cases left it: 21 cameras at 15 a month with 10 % off, setup 150 once, VAT 18 %, 14 days free
     expect((await changeQuote(quoteId, { termMonths: 12 })).status).toBe(200)
-    for (const status of ["sent", "viewed", "accepted"]) {
-      const step = await changeQuote(quoteId, { status })
-      expect(step.status, `${status}: ${JSON.stringify(step.body)}`).toBe(200)
-    }
+    // The route stamps the contract with the day and the year of its own clock. Held while the route runs, that moment
+    // is one the test knows; read a moment after instead, it was the next day whenever midnight UTC fell in between.
     const accepted = new Date()
+    vi.useFakeTimers({ toFake: ["Date"], now: accepted })
+    try {
+      for (const status of ["sent", "viewed", "accepted"]) {
+        const step = await changeQuote(quoteId, { status })
+        expect(step.status, `${status}: ${JSON.stringify(step.body)}`).toBe(200)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
     const contract = await bypass(() => prisma.contract.findFirst({ where: { organizationId: ORG, spawnedFromQuoteId: quoteId } }))
     expect(contract).not.toBeNull()
     // numbered as the contract wizard numbers, named after what was sold and to whom (owner 2026-12-05)
@@ -466,11 +482,21 @@ function migrationChecks(migration = MIGRATION, expected = 3): string[] {
   })
 
   it("a quote without a number is numbered by the CRM; «yes» from the draft is one step; the contract finds its counterparty", async () => {
-    const year = new Date().getUTCFullYear()
     const company = await bypass(() => prisma.company.create({ data: { organizationId: ORG, name: "Bakı Optika MMC" } }))
     as(ORG, SELLER)
-    const first = await createQuote({ currency: "AZN", lineItems: [{ productId: setupId, productName: "Quraşdırma və sazlama", quantity: 1, unitPrice: 150, billingPeriod: "once" }] })
-    const second = await createQuote({ currency: "AZN" })
+    // The CRM numbers the two quotes and the contract by the year of its own clock, read on each of the three requests.
+    // Held at one moment while they run, that year is one the test knows; read once at the top instead, it was last
+    // year's whenever 1 January UTC began before any of the three.
+    const made = new Date()
+    const year = made.getUTCFullYear()
+    // The contract takes the year's next number — the second, after the earlier case's contract, unless the year
+    // turned between the two cases: then that one is last year's and this one is the year's first.
+    const numbered = await bypass(() => prisma.contract.count({ where: { organizationId: ORG, contractNumber: { startsWith: `${year}-` } } }))
+    const contractNumber = `${year}-${String(numbered + 1).padStart(3, "0")}`
+    const first = await heldAt(made, () =>
+      createQuote({ currency: "AZN", lineItems: [{ productId: setupId, productName: "Quraşdırma və sazlama", quantity: 1, unitPrice: 150, billingPeriod: "once" }] }),
+    )
+    const second = await heldAt(made, () => createQuote({ currency: "AZN" }))
     expect(first.status, JSON.stringify(first.body)).toBe(201)
     expect([first.body.quote.quoteNumber, second.body.quote.quoteNumber]).toEqual([`KP-${year}-001`, `KP-${year}-002`])
     // a number typed by hand is the manager's: taken — refused, nothing renumbered
@@ -478,16 +504,18 @@ function migrationChecks(migration = MIGRATION, expected = 3): string[] {
 
     // the customer said yes to what is on the screen: the unsaved lines and name go with the step
     const id = first.body.quote.id
-    const yes = await changeQuote(id, {
-      status: "accepted",
-      customerName: "bakı optika mmc",
-      lineItems: [
-        { productId: cameraId, productName: "Müştəri analitikası", quantity: 6, unitPrice: 25, billingPeriod: "month", unit: "kamera", priceTiers: CAMERA_STEPS },
-        { productId: setupId, productName: "Quraşdırma və sazlama", quantity: 1, unitPrice: 150, billingPeriod: "once" },
-      ],
-    })
+    const yes = await heldAt(made, () =>
+      changeQuote(id, {
+        status: "accepted",
+        customerName: "bakı optika mmc",
+        lineItems: [
+          { productId: cameraId, productName: "Müştəri analitikası", quantity: 6, unitPrice: 25, billingPeriod: "month", unit: "kamera", priceTiers: CAMERA_STEPS },
+          { productId: setupId, productName: "Quraşdırma və sazlama", quantity: 1, unitPrice: 150, billingPeriod: "once" },
+        ],
+      }),
+    )
     expect(yes.status, JSON.stringify(yes.body)).toBe(200)
-    expect(yes.body.spawnedContract.contractNumber).toBe(`${year}-002`)
+    expect(yes.body.spawnedContract.contractNumber).toBe(contractNumber)
     const contract = await bypass(() => prisma.contract.findFirst({ where: { organizationId: ORG, spawnedFromQuoteId: id } }))
     expect({ title: contract.title, companyId: contract.companyId }).toEqual({ title: "Müştəri analitikası, Quraşdırma və sazlama — bakı optika mmc", companyId: company.id })
     const lines = await bypass(() => prisma.contractDocumentLine.findMany({ where: { document: { contractId: contract.id } }, orderBy: { position: "asc" } }))
@@ -495,7 +523,7 @@ function migrationChecks(migration = MIGRATION, expected = 3): string[] {
 
     // the quote links its contract for good, not only in the answer to the step
     const read = await answer(await quote.GET(request(`/api/v1/quotes/${id}`, "GET"), params(id)))
-    expect(read.body.quote.spawnedContract).toMatchObject({ id: contract.id, contractNumber: `${year}-002` })
+    expect(read.body.quote.spawnedContract).toMatchObject({ id: contract.id, contractNumber })
     // a name that is two companies, or none, is nobody's: no counterparty is guessed
     await bypass(() => prisma.company.create({ data: { organizationId: ORG, name: "Bakı Optika MMC" } }))
     const twin = await changeQuote(second.body.quote.id, { status: "accepted", customerName: "Bakı Optika MMC" })

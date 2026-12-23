@@ -29,10 +29,12 @@ import {
 } from "@/lib/mtm/client-request-notification"
 import { PUBLIC_CALENDAR_NOTIFICATION_ENTITY, PUBLIC_CALENDAR_NOTIFICATION_URL } from "@/lib/mtm/az-calendar-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
+import { INBOX_UNANSWERED_NOTIFICATION_ENTITY, inboxUnansweredNotificationUrl } from "@/lib/inbox/unanswered-alert-notification"
 import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
 import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
+import { WHATSAPP_NUMBER_NOTIFICATION_ENTITY, WHATSAPP_NUMBER_NOTIFICATION_URL } from "@/lib/whatsapp-number-notice"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
 import { discussionNoticeUrl } from "@/lib/discussions/model"
 import { FINANCE_NOTICE_PATHS } from "@/lib/finance/notice-paths"
@@ -51,6 +53,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case "booking": return `/meetings?booking=${encodeURIComponent(entityId)}`
     // The booking agent reached its reply limit: the client is waiting in this conversation.
     case BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY: return bookingReplyLimitNotificationUrl(entityId)
+    // «Клиент без ответа N минут»: the conversation he waits in, or the inbox when it is about several.
+    case INBOX_UNANSWERED_NOTIFICATION_ENTITY: return inboxUnansweredNotificationUrl(entityId)
     // A WhatsApp client's time is held for a person: the queue «Ждут подтверждения» on «Встречи».
     case BOOKING_REQUEST_NOTIFICATION_ENTITY: return bookingRequestNotificationUrl()
     // A client's birthday tomorrow: the block «Ad günləri» over the client list.
@@ -59,6 +63,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case AI_BUDGET_NOTIFICATION_ENTITY: return AI_BUDGET_NOTIFICATION_URL
     // The company mail got connected, stopped working or was given up: «Настройки → Почта компании».
     case COMPANY_MAIL_NOTIFICATION_ENTITY: return COMPANY_MAIL_NOTIFICATION_URL
+    // A WhatsApp number's key or a signing template: the key is replaced in «Настройки → Каналы».
+    case WHATSAPP_NUMBER_NOTIFICATION_ENTITY: return WHATSAPP_NUMBER_NOTIFICATION_URL
     case SEQUENCE_DIGEST_ENTITY: return SEQUENCE_DIGEST_URL
     case "task":    return `/tasks/${entityId}`
     // A link that lands on the notifications page when the notification is
@@ -76,6 +82,9 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case "sign_document":  return `/signatures/${entityId}`
     case "approval_request": return `/requests/${entityId}`
     // A disagreement with an answer of the quality checklist: the call's card, where it is decided.
+    // The weekly report on calls: the tab that shows that very letter.
+    case "call_quality_report": return `/voip/insights?view=report`
+    case "call_quality_complaint":
     case "call_quality_dispute": return `/voip/insights/${encodeURIComponent(entityId)}`
     // Procurement — the order or request card itself.
     case "phone_order":      return `/orders/${entityId}`

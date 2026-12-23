@@ -108,6 +108,10 @@ const SERVER_OWNED_SETTING_KEYS_BY_TYPE: Readonly<Record<string, readonly string
     // The number takes pharmacy orders (lib/pharmacy-orders/whatsapp-orders/setting, written by
     // api/v1/pharmacy-orders/whatsapp). A Save that erased it would stop the order agent unasked.
     "pharmacyOrders",
+    // What the hourly watch learned of the number's key (lib/whatsapp-key-watch): its state, since when, and
+    // what has been told. A Save that erased it would announce a dead key a second time, and one that wrote
+    // it back from an open form would undo «the key works again».
+    "keyWatch",
   ],
 }
 

@@ -92,7 +92,8 @@ export function journeyAuthor(
     case "person": return { author: "operator", name: who.name }
     case "app": return { author: "operator", name: who.app || null }
     case "operator": return { author: "operator", name: null }
-    default: return m.autoReply === true ? { author: "bot", name: null } : { author: "operator", name: null }
+    // A reminder to a silent customer (lib/inbox/follow-ups) is the company's automatic word too.
+    default: return m.autoReply === true || m.followUp === true ? { author: "bot", name: null } : { author: "operator", name: null }
   }
 }
 

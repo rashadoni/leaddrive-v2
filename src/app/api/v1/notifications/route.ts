@@ -24,10 +24,12 @@ import {
   MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL,
 } from "@/lib/mtm/client-request-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
+import { INBOX_UNANSWERED_NOTIFICATION_ENTITY, inboxUnansweredNotificationUrl } from "@/lib/inbox/unanswered-alert-notification"
 import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
 import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
+import { WHATSAPP_NUMBER_NOTIFICATION_ENTITY, WHATSAPP_NUMBER_NOTIFICATION_URL } from "@/lib/whatsapp-number-notice"
 import { readAttendanceFeature } from "@/lib/mtm/attendance-feature"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
 import { discussionNoticeUrl } from "@/lib/discussions/model"
@@ -79,6 +81,8 @@ const notificationEntityUrls: Record<string, string> = {
   sign_document: "/signatures",
   approval_request: "/requests",
   call_quality_dispute: "/voip/insights",
+  call_quality_report: "/voip/insights",
+  call_quality_complaint: "/voip/insights",
   phone_order: "/orders",
   purchase_order: "/procurement/orders",
   purchase_request: "/procurement/requests",
@@ -102,10 +106,12 @@ const notificationListUrls: Record<string, string> = {
 function getNotificationUrl(notification: NotificationTarget) {
   if (!notification.entityType) return null
   if (notification.entityType === BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY) return bookingReplyLimitNotificationUrl(notification.entityId)
+  if (notification.entityType === INBOX_UNANSWERED_NOTIFICATION_ENTITY) return inboxUnansweredNotificationUrl(notification.entityId)
   if (notification.entityType === BOOKING_REQUEST_NOTIFICATION_ENTITY) return bookingRequestNotificationUrl()
   if (notification.entityType === BOOKING_BIRTHDAY_NOTIFICATION_ENTITY) return bookingBirthdayNotificationUrl()
   if (notification.entityType === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
   if (notification.entityType === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
+  if (notification.entityType === WHATSAPP_NUMBER_NOTIFICATION_ENTITY) return WHATSAPP_NUMBER_NOTIFICATION_URL
   const discussion = discussionNoticeUrl(notification.entityType, notification.entityId)
   if (discussion) return discussion
   const list = notificationListUrls[notification.entityType]

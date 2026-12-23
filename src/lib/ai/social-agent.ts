@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma"
+import { agentModel } from "@/lib/ai/agent-model"
+import { SMALL_TASK_MODEL } from "@/lib/ai/small-task"
 
 /**
  * The Social Monitoring group's own AI agent — a per-org singleton
@@ -11,7 +13,7 @@ export const SOCIAL_AGENT_TYPE = "social"
 
 export const SOCIAL_AGENT_DEFAULTS = {
   configName: "Social AI Agent",
-  model: "claude-haiku-4-5-20251001",
+  model: SMALL_TASK_MODEL as string,
   temperature: 0.7,
   systemPrompt: "",
   greeting: "",
@@ -96,7 +98,7 @@ async function loadSocialAgent(orgId: string, id?: string | null): Promise<Socia
     configName: config.configName,
     version: config.version,
     systemPrompt,
-    model: config.model || SOCIAL_AGENT_DEFAULTS.model,
+    model: agentModel(config.model),
     temperature: typeof config.temperature === "number" ? config.temperature : SOCIAL_AGENT_DEFAULTS.temperature,
   }
 }

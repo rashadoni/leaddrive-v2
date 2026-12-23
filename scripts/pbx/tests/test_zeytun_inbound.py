@@ -1181,6 +1181,114 @@ class TransportTests(unittest.TestCase):
         self.assertIs(sent[-1]["final"], True)
         self.assertEqual(sent[-1]["lines"], first + second + third + [line("Metilurasil şam", 5, 9)])
 
+    VASIRIVA, ADEFA = "00000000-0000-4000-8000-%012d" % 15, "00000000-0000-4000-8000-%012d" % 5
+
+    def counting_bridge(self):
+        """A bridge whose lookups have shown two products: one with a strength on its label, one without."""
+        bridge, sent = self.held_bridge()
+        for key, name, az in ((self.VASIRIVA, "Васирива 15 мг № 30 (Таблетки) (HETERO LABS LTD) (Индия)", None),
+                              (self.ADEFA, "Адефа № 20 (Таблетки) (<>) (Турция)", "Adefa № 20 (Həb)")):
+            self.assertIsNotNone(bridge.candidate({"externalId": key, "itemCode": "A-1", "name": name, "nameAz": az,
+                                                   "identityVerified": False}))
+        return bridge, sent
+
+    def test_a_strength_the_caller_named_is_not_written_as_the_count(self):
+        # Pharmacy 443, call 5a000669 (TS-1026, 2026-12-22): «Vasiriva 15, Vasiriva 15.» — «Vasiriva 15 mq, 15 qutu.
+        # Daha?»; fifteen boxes, 391 AZN, of a product she wanted one of.
+        bridge, sent = self.counting_bridge()
+        line = self.held_line
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15, Vasiriva 15."}})
+        self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}),
+                         {"status": "recorded", "countNeeded": ["Vasiriva 15"]})
+        self.assertEqual(sent, [])
+        # The model sends its whole list with every save: the line stays out until its count is said.
+        bridge.note_content({"inputTranscription": {"text": "Adefa beş qutu"}})
+        self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15), line("Adefa", 5, 5)]}),
+                         {"status": "recorded", "notFound": [], "unpriced": [], "countNeeded": ["Vasiriva 15"]})
+        self.assertEqual(sent[-1]["lines"], [line("Adefa", 5, 5)])
+        # Asked, she says how many: that is written.
+        bridge.note_content({"outputTranscription": {"text": "Vasiriva 15 mq-dan neçə qutu?"}})
+        bridge.note_content({"inputTranscription": {"text": "Bir dənə."}})
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Vasiriva 15", 1, 15), line("Adefa", 5, 5)]}))
+        self.assertEqual(sent[-1]["lines"], [line("Adefa", 5, 5), line("Vasiriva 15", 1, 15)])
+
+    def test_a_model_that_never_asks_does_not_hold_the_order_open(self):
+        # Two saves are answered countNeeded; the third writes the line as the model has it, and the CRM's own
+        # check of the finished order gives it to the manager.
+        bridge, sent = self.counting_bridge()
+        line, logs = self.held_line, []
+        bridge.log = lambda status, **fields: logs.append(status)
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15"}})
+        for _ in range(2):
+            self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}).get("countNeeded"), ["Vasiriva 15"])
+        self.assertEqual(sent, [])
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}))
+        self.assertEqual(sent[-1]["lines"], [line("Vasiriva 15", 15, 15)])
+        self.assertEqual(logs.count("count_unsaid"), 2)
+        self.assertEqual(logs.count("count_given_up"), 1)
+
+    def test_a_count_the_caller_said_is_written_whatever_the_strength(self):
+        line = self.held_line
+        for said in ("Vasiriva 15, 15 qutu", "Vasiriva 15 milliqram 15 dənə", "Vasiriva on beş milliqram, on beş qutu",
+                     "Vasiriva 15, 15", "Vasiriva tabletka 15 mq, 15 ədəd", "Васирива 15, 15 упаковок", "15"):
+            with self.subTest(said=said):
+                bridge, sent = self.counting_bridge()
+                bridge.note_content({"inputTranscription": {"text": said}})
+                self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]})["status"], "recorded")
+                self.assertEqual(sent[-1]["lines"], [line("Vasiriva 15", 15, 15)])
+        # Her strength, each time as a strength: asked.
+        for said in ("Vasiriva 15", "Vasiriva 15 milliqram tabletka", "Vasiriva tabletka 15", "Vasiriva 15-ci", "Vasiriva on beş"):
+            with self.subTest(said=said):
+                bridge, sent = self.counting_bridge()
+                bridge.note_content({"inputTranscription": {"text": said}})
+                self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}).get("countNeeded"), ["Vasiriva 15"])
+                self.assertEqual(sent, [])
+        # A name Live wrote as another word is not this product's: its number is taken as said (not judged a strength).
+        bridge, sent = self.counting_bridge()
+        bridge.note_content({"inputTranscription": {"text": "Bazirova on beş"}})
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}))
+
+    def test_only_a_strength_on_the_products_own_label_is_judged(self):
+        line = self.held_line
+        bridge, sent = self.counting_bridge()
+        # «Adefa 5»: its label carries no 5, so five is how many. One box is never asked back.
+        bridge.note_content({"inputTranscription": {"text": "Adefa 5, Vasiriva 15 bir"}})
+        self.assertEqual(bridge.save_order({"lines": [line("Adefa 5", 5, 5), line("Vasiriva 15", 1, 15)]})["status"], "recorded")
+        self.assertEqual(len(sent[-1]["lines"]), 2)
+        # A count said before the previous save, or one Live gave no words for: not judged.
+        bridge, sent = self.counting_bridge()
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15 mq on beş qutu, Adefa iki qutu"}})
+        bridge.save_order({"lines": [line("Adefa", 2, 5)]})
+        self.assertEqual(bridge.save_order({"lines": [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)]})["status"], "recorded")
+        self.assertEqual(len(sent[-1]["lines"]), 2)
+        # A product whose label the station was never shown: as before.
+        bridge, sent = self.held_bridge()
+        bridge.note_content({"inputTranscription": {"text": "Trentilin 400"}})
+        self.assertEqual(bridge.save_order({"lines": [line("Trentilin 400", 400, 7)]})["status"], "recorded")
+        self.assertEqual(len(sent[-1]["lines"]), 1)
+
+    def test_a_line_left_to_count_keeps_the_order_open_and_a_yes_to_its_count_writes_it(self):
+        line = self.held_line
+        bridge, sent = self.counting_bridge()
+        bridge.note_content({"inputTranscription": {"text": "Adefa iki qutu"}})
+        bridge.save_order({"lines": [line("Adefa", 2, 5)]})
+        # The caller ends the order, and the final save carries a count nobody said: the order is not finished.
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15"}})
+        bridge.note_content({"modelTurn": {"parts": [{"text": "Başqa nə əlavə edək?"}]}, "turnComplete": True})
+        bridge.note_content({"inputTranscription": {"text": "Bu qədər, təsdiq edirəm"}})
+        result = bridge.save_order({"lines": [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)], "final": True})
+        self.assertEqual((result["status"], result["countNeeded"]), ("not_finished", ["Vasiriva 15"]))
+        self.assertNotIn("final", sent[-1])
+        self.assertEqual(sent[-1]["lines"], [line("Adefa", 2, 5)])
+        # «15 qutu, düzdür?» — «Bəli»: the count is hers now.
+        bridge.note_content({"outputTranscription": {"text": "Vasiriva 15 mq, 15 qutu, düzdür?"}})
+        bridge.note_content({"inputTranscription": {"text": "Bəli"}})
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)]}))
+        self.assertEqual(sent[-1]["lines"], [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)])
+        # Held with that count, it is not asked about again.
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15"}})
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)]}))
+
     def test_a_held_line_changes_with_its_product_and_leaves_only_by_the_callers_words(self):
         bridge, sent = self.held_bridge()
         line = self.held_line
@@ -2199,6 +2307,197 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertFalse(at(110.0))
         self.assertEqual([moment for moment, _, _ in played], [25.0, 45.0, 69.0])
 
+    def away_relay(self):
+        """A relay whose away watch is driven by hand: clock, asks, the hang-up and closing are the test's."""
+        state = {"now": 0.0, "asked": [], "hung": [], "closing": False}
+        relay = bridge_module.ZeytunSpeechRelay(FakeTts(), lambda event: None, lambda: self.speak, lambda: self.live,
+                                                clock=lambda: state["now"], ask=state["asked"].append,
+                                                hang_up=lambda: state["hung"].append(state["now"]),
+                                                closing=lambda: state["closing"])
+        return relay, state
+
+    @staticmethod
+    def talk(relay, state, until, every=6.0):
+        """Phrases near the phone, none of them answered in words, until this moment."""
+        while state["now"] + every <= until:
+            state["now"] += every
+            relay.caller_spoke()
+            relay.caller_done()
+            relay.away_tick()
+
+    def test_an_unfinished_order_with_nobody_talking_to_the_agent_asks_then_says_goodbye_and_hangs_up(self):
+        # Owner 2026-12-22, «Линия с недосказанным»: the line stayed open to its limit (stand 2026-12-21).
+        relay, state = self.away_relay()
+        self.talk(relay, state, 24.0)
+        self.assertEqual(state["asked"], [])
+        self.talk(relay, state, 30.0)
+        self.assertEqual(len(state["asked"]), 1)
+        self.assertIn("Sifarişə davam edirik?", state["asked"][0]["clientContent"]["turns"][0]["parts"][0]["text"])
+        # The agent asks it (its words do not count as the pharmacy being back), and the talk goes on.
+        relay.worded()
+        self.talk(relay, state, 42.0)
+        self.assertEqual(len(state["asked"]), 1)
+        self.talk(relay, state, 48.0)
+        self.assertEqual(len(state["asked"]), 2)
+        self.assertIn("Sağ olun, xoş günlər!", state["asked"][1]["clientContent"]["turns"][0]["parts"][0]["text"])
+        # The goodbye, asked at 48 s, voiced after a phrase heard in between: still the agent's own answer.
+        relay.worded()
+        self.talk(relay, state, 60.0)
+        self.assertEqual(state["hung"], [])
+        self.talk(relay, state, 66.0)
+        self.assertEqual(state["hung"], [66.0])
+        self.talk(relay, state, 200.0)
+        self.assertEqual(len(state["hung"]), 1)
+
+    def test_the_pharmacy_answering_after_the_question_starts_the_count_again(self):
+        relay, state = self.away_relay()
+        self.talk(relay, state, 30.0)
+        relay.worded()  # «Sifarişə davam edirik?»
+        self.talk(relay, state, 36.0)  # «Bəli, davam edək»
+        relay.worded()  # «Buyurun.»
+        self.talk(relay, state, 60.0)
+        self.assertEqual(len(state["asked"]), 1)
+        self.assertEqual(state["hung"], [])
+        # Away again later: the question again, never a goodbye out of nowhere.
+        self.talk(relay, state, 66.0)
+        self.assertEqual(len(state["asked"]), 2)
+        self.assertIn("davam edirik?", state["asked"][1]["clientContent"]["turns"][0]["parts"][0]["text"])
+        self.talk(relay, state, 84.0)
+        self.assertIn("Sağ olun", state["asked"][2]["clientContent"]["turns"][0]["parts"][0]["text"])
+
+    def test_a_list_dictated_in_one_go_is_an_order_and_not_talk_near_the_phone(self):
+        # Calls 1b4f877b and bc4985f9: 30-40 s of products with the agent listening. The words are the calls' own kind.
+        bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, lambda body: {})
+        bridge.relay, state = self.away_relay()
+        dictated = ["Klimaksan nömrə 40", "1 qutu.", "Delavir", "nömrə 25, bir ədəd."]
+        for number in range(40):
+            self.talk(bridge.relay, state, state["now"] + 6.0)
+            bridge.note_content({"inputTranscription": {"text": dictated[number % 4]}})
+        self.assertEqual([state["asked"], state["hung"]], [[], []])
+        # The goodbye is already asked for, and the pharmacy is back with a product: the call goes on.
+        self.talk(bridge.relay, state, state["now"] + 48.0)
+        self.assertEqual(len(state["asked"]), 2)
+        bridge.note_content({"inputTranscription": {"text": "Ketonal, 2 qutu."}})
+        self.talk(bridge.relay, state, state["now"] + 24.0)
+        self.assertEqual([len(state["asked"]), state["hung"]], [2, []])
+        # Talk that moves boxes about names no count of them (line stand 2026-12-22).
+        bridge.relay, state = self.away_relay()
+        for _ in range(12):
+            self.talk(bridge.relay, state, state["now"] + 6.0)
+            bridge.note_content({"inputTranscription": {"text": "Bu qutuları anbara apar."}})
+        self.assertEqual([len(state["asked"]), len(state["hung"])], [2, 1])
+
+    def voiced(self, *said):
+        """A conversation through a relay: the caller's words heard, each reply of the agent voiced; what was voiced."""
+        tts, asks = FakeTts(), []
+        heard, out = [], []
+        relay = bridge_module.ZeytunSpeechRelay(tts, lambda event: None, lambda: self.speak, lambda: self.live,
+                                                log=lambda status, **fields: heard.append(status))
+        for who, text in said:
+            if who == "c":
+                relay.heard(text)
+                continue
+            piece = relay.without_misheard(text)
+            out.append(piece)
+            about = relay.count_question(piece)
+            if about:
+                relay.count_about, relay.count_answer = about, ""
+        return out, heard
+
+    def test_a_name_corrected_away_is_not_asked_about_again(self):
+        # Call 38331a33 (TS-1027, 2026-12-22) and call 5a000669 (TS-1026) the same day, their own words.
+        out, logged = self.voiced(("a", "Deploram S 15 ml damcı, neçə qutu?"), ("c", "Denoravit tamge, Denoravit tamge."),
+                                  ("a", "Denoravit Forte damcı, neçə flakon?"), ("c", "bir flakon"),
+                                  ("a", "Deploram S 15 ml damcı, neçə qutu?"))
+        self.assertEqual(out[-1], "Daha nə əlavə edək?")
+        self.assertEqual(logged, ["misheard_dropped", "misheard_not_asked"])
+        out, _ = self.voiced(("a", "Prestans 10 mq/10 mq № 30 variantından neçə qutu istəyirsiniz?"),
+                             ("c", "Deprestin, Deprestin, Deprestin."),
+                             ("a", "Deprestin plus № 30 kapsuldan neçə qutu istəyirsiniz?"), ("c", "iki qutu"),
+                             ("a", "Deprestin plus, 2 qutu. Prestans 10/10 mq N30-dan neçə qutu istəyirsiniz?"))
+        self.assertEqual(out[-1], "Deprestin plus, 2 qutu. Daha nə əlavə edək?")
+        # The caller naming it after all brings it back; dropping it once more does not.
+        for words, last in (("Deploram da yazın", "Deploram damcı, neçə qutu?"), ("Deploram istəmədim", "Daha nə əlavə edək?")):
+            out, _ = self.voiced(("a", "Deploram damcı, neçə qutu?"), ("c", "Denoravit, Denoravit"), ("c", words),
+                                 ("a", "Deploram damcı, neçə qutu?"))
+            self.assertEqual(out[-1], last)
+
+    def test_the_next_product_said_instead_of_a_count_leaves_the_question_standing(self):
+        for answer in ("Mezim forte", "Ulkus sirop Ulkus", "Ketorol 2 qutu", "Ketonal, Ketonal", "beş qutu", "Sroku necədir?"):
+            out, logged = self.voiced(("a", "Ketonal geli, neçə qutu?"), ("c", answer), ("a", "Ketonal geli, neçə qutu?"))
+            self.assertEqual(out[-1], "Ketonal geli, neçə qutu?", answer)
+            self.assertEqual(logged, [], answer)
+        # A question that names no product keeps none; other words about a corrected name are voiced as they are.
+        out, _ = self.voiced(("a", "Neçə qutu istəyirsiniz?"), ("c", "İstəyirəm, istəyirəm"), ("a", "Neçə qutu istəyirsiniz?"))
+        self.assertEqual(out[-1], "Neçə qutu istəyirsiniz?")
+        out, _ = self.voiced(("a", "Deploram damcı, neçə qutu?"), ("c", "Denoravit, Denoravit"), ("a", "Deploram yazılmadı."))
+        self.assertEqual(out[-1], "Deploram yazılmadı.")
+
+    def test_the_corrected_name_is_not_voiced_before_its_sentence_is_whole(self):
+        # The first clause goes out alone from 24 characters on: "Deploram S 15 ml damcı," must wait for "neçə qutu?".
+        relay, _ = self.away_relay()
+        turn = relay._new_turn()
+        turn["buffer"] = "Deploram S 15 ml damcı, neçə"
+        relay._split_locked(turn)
+        self.assertEqual(turn["pieces"], ["Deploram S 15 ml damcı,"] if len("Deploram S 15 ml damcı, ") >= relay.CLAUSE_MIN_CHARS else [])
+        relay.misheard = ["deploram"]
+        turn = relay._new_turn()
+        turn["buffer"] = "Deploram S 15 ml damcı, neçə"
+        relay._split_locked(turn)
+        self.assertEqual(turn["pieces"], [])
+        turn["buffer"] += " qutu? "
+        relay._split_locked(turn)
+        self.assertEqual(turn["pieces"], ["Deploram S 15 ml damcı, neçə qutu?"])
+
+    def test_what_the_agent_says_to_the_talk_near_the_phone_does_not_start_the_count_again(self):
+        # Line stand 2026-12-22, three calls: at nearly every phrase the agent began one of these and was cut off.
+        relay, state = self.away_relay()
+        def answered(until, *pieces):
+            while state["now"] + 6.0 <= until:
+                self.talk(relay, state, state["now"] + 6.0)
+                turn = {}
+                for piece in pieces:
+                    relay.worded(piece, turn)
+        answered(30.0, "Mən yalnız sifariş qəbul edirəm,", "nə əlavə edək?")
+        self.assertEqual(len(state["asked"]), 1)
+        answered(48.0, "Sifarişə davam edirik?")
+        self.assertEqual(len(state["asked"]), 2)
+        answered(72.0, "Sifarişi davam edirik?")
+        self.assertEqual(len(state["hung"]), 1)
+        # Second run: the product was not caught, and the agent kept asking the talk to repeat it.
+        relay, state = self.away_relay()
+        for spoken in ["Zəhmət olmasa, dərman adını təkrar edin.", "Həmin dərman hazırda yoxdur, nə əlavə edək?",
+                       "Zəhmət olmasa, dərman adını yenidən deyin."] * 6:
+            self.talk(relay, state, state["now"] + 6.0)
+            relay.worded(spoken, {})
+        self.assertEqual([len(state["asked"]), len(state["hung"])], [2, 1])
+        # The same words after an order line are the order going on; so are an answer of another kind and a lookup.
+        for spoken in (["Ketonal, 2 qutu.", "Daha nə əlavə edək?"], ["Eşidirəm, buyurun."]):
+            relay, state = self.away_relay()
+            answered(300.0, *spoken)
+            self.assertEqual([state["asked"], state["hung"]], [[], []])
+        relay, state = self.away_relay()
+        for moment in range(6, 300, 6):
+            self.talk(relay, state, float(moment))
+            relay.worded("Mən yalnız sifariş qəbul edirəm,", {})
+            if moment % 24 == 0:
+                relay.working()
+        self.assertEqual([state["asked"], state["hung"]], [[], []])
+
+    def test_an_ordinary_order_or_a_closing_call_is_never_counted(self):
+        relay, state = self.away_relay()
+        for moment in range(6, 300, 6):
+            self.talk(relay, state, float(moment))
+            relay.worded()
+        self.assertEqual([state["asked"], state["hung"]], [[], []])
+        # Silence alone is not talk: nothing is asked with no phrase heard.
+        state["now"] = 400.0
+        self.assertFalse(relay.away_tick())
+        # A call saying goodbye already is the farewell's to end (PHARMACY_CLOSED_CAP_SECONDS).
+        state["closing"] = True
+        self.talk(relay, state, 500.0)
+        self.assertEqual([state["asked"], state["hung"]], [[], []])
+
     def test_an_unanswered_question_is_asked_again_once_after_six_quiet_seconds(self):
         # Owner's call 2026-11-05 (4c36453f): "krem" never reached the model; 23 s of silence.
         relay, state = self.nudge_relay()
@@ -3057,6 +3356,109 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 2))
         self.assertEqual(" ".join(tts.texts), "Ketonal geli on qutu. Daha nə əlavə edək?")
         self.assertEqual(len(asked), 1)
+
+    def test_a_reply_with_no_word_in_it_is_not_voiced_by_either_voice(self):
+        # Pharmacy 443, call 5a000669 (TS-1026, 2026-12-22): the model's reply was "..." and the caller heard
+        # «anlaşılmaz bir şeylər… gülməyə başladı» — the TTS's own sound for a text with nothing to read.
+        for wordless in ("...", "… ", "<no speech>{pause}", "—", "?!"):
+            with self.subTest(reply=wordless):
+                tts, logs = FakeTts(), []
+                relay = self.relay(tts)
+                relay.log = lambda status, **fields: logs.append((status, fields))
+                relay.SILENCE_LIMIT_SECONDS = 0.05
+                with self.lock:
+                    self.injected.clear()
+                relay.filter(self.content(wordless, audio=True))
+                relay.filter(self.content(turnComplete=True))
+                self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+                time.sleep(0.1)
+                # Not the TTS, and not the model's own audio of that turn after the wait for a voice.
+                self.assertEqual(tts.texts, [])
+                self.assertFalse([e for e in self.injected if "modelTurn" in e.get("serverContent", {})])
+                self.assertFalse([e for e in self.injected if "outputTranscription" in e.get("serverContent", {})])
+                self.assertEqual([status for status, _ in logs if status == "markup_dropped"], ["markup_dropped"])
+                self.assertFalse([status for status, _ in logs if status == "tts_fallback"])
+
+    def test_a_wordless_reply_that_goes_on_past_the_wait_is_still_not_the_models_voice(self):
+        # The model hummed for longer than the relay waits for a voice (SILENCE_LIMIT_SECONDS): its text «...» had come,
+        # the turn had not ended — and the wait's fallback played the model's own audio of it.
+        tts, logs = FakeTts(), []
+        relay = self.relay(tts)
+        relay.log = lambda status, **fields: logs.append((status, fields))
+        relay.SILENCE_LIMIT_SECONDS = 0.3
+        with self.lock:
+            self.injected.clear()
+        relay.filter(self.content("...", audio=True))
+        time.sleep(0.8)
+        self.assertFalse([e for e in self.injected if "modelTurn" in e.get("serverContent", {})])
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+        self.assertFalse([e for e in self.injected if "modelTurn" in e.get("serverContent", {})])
+        self.assertEqual(tts.texts, [])
+        self.assertFalse([status for status, _ in logs if status == "tts_fallback"])
+        # A turn whose text never comes is still the model's own voice after the wait, as before.
+        relay.filter(self.content(None, audio=True))
+        self.assertTrue(self.until(lambda: any(status == "tts_fallback" for status, _ in logs), 3))
+
+    def test_the_models_stage_marks_are_not_read_aloud(self):
+        # The same call: «Ursobil 250 mq № 20, 2 qutu. Başqa nə əlavə edək?<no speech>{pause}» went to the TTS whole.
+        tts = FakeTts()
+        relay = self.relay(tts)
+        relay.filter(self.content("Ursobil, iki qutu. Başqa nə əlavə edək?<no speech>{pause} ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+        self.assertEqual(" ".join(tts.texts), "Ursobil, iki qutu. Başqa nə əlavə edək?")
+        said = "".join(e["serverContent"]["outputTranscription"]["text"] for e in self.injected
+                       if "outputTranscription" in e.get("serverContent", {}))
+        self.assertNotIn("<", said)
+        self.assertNotIn("{", said)
+        # The station's own events for the TTS are written after this, and stay.
+        self.assertEqual(bridge_module.zeytun_speakable_text(bridge_module.zeytun_plain_piece("Hmm, bir saniyə.")),
+                         "Hmm... <short pause> bir saniyə.")
+
+    def test_a_reply_with_no_word_in_it_leaves_the_question_before_it_waiting(self):
+        # «Ambroksol şərbət var, neçə flakon əlavə edək?», then the "..." turn: the question was still the last
+        # thing the caller heard, and the silence after it is the silence the nudge is for.
+        relay = self.relay(FakeTts())
+        relay.filter(self.content("Ambroksol şərbət var, neçə flakon əlavə edək? ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.until(lambda: relay.question_pending))
+        relay.filter(self.content("...", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 2))
+        self.assertTrue(self.until(lambda: relay.question_pending))
+        # A reply that says something and asks nothing ends the wait, as before.
+        relay.filter(self.content("Qeyd etdim. ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 3))
+        time.sleep(0.1)
+        self.assertFalse(relay.question_pending)
+
+    def test_markup_the_model_writes_is_never_voiced(self):
+        # Pharmacy 443's call 2026-12-22 (TS-1026): "<no speech>{pause}" after an answer was voiced, and the pharmacist
+        # heard the agent laugh. The answer is voiced without it; a turn of nothing but markup or dots is not voiced.
+        tts, logs = FakeTts(), []
+        relay = self.relay(tts)
+        relay.log = lambda status, **fields: logs.append((status, fields))
+        relay.SILENCE_LIMIT_SECONDS = 0.05
+        relay.filter(self.content("Ursobil, 2 qutu. Başqa nə əlavə edək?<no speech>{pause} ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+        self.assertEqual(" ".join(tts.texts), "Ursobil, iki qutu. Başqa nə əlavə edək?")
+        # (A whole turn of it is read at its end: the model's own audio is not waited for that long.)
+        relay.SILENCE_LIMIT_SECONDS = 2.0
+        relay.filter(self.content("<no speech> ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 2))
+        time.sleep(0.1)
+        self.assertEqual(" ".join(tts.texts), "Ursobil, iki qutu. Başqa nə əlavə edək?")
+        self.assertIn("markup_dropped", [status for status, _ in logs])
+        speak = bridge_module.zeytun_speakable_text
+        self.assertEqual(speak("[laughs] Bəli, qeyd etdim."), "Bəli, qeyd etdim.")
+        self.assertEqual(speak("Salam! Nə sifariş edək?"), "Salam! <breath> Nə sifariş edək?")
+        self.assertTrue(bridge_module.zeytun_has_words("Ketonal (gel), 2 qutu."))
+        for empty in ("<no speech>", "<no ", "{pause}", "...", "…", "(Susuram və gözləyirəm.)", "(Susuram və gözləyirəm.", "(Susuram)"):
+            self.assertFalse(bridge_module.zeytun_has_words(empty), empty)
 
     def test_english_is_told_from_azerbaijani_with_latin_names(self):
         english = bridge_module.zeytun_is_english

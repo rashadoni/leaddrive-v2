@@ -7,7 +7,8 @@ import {
 
 /** Reads and writes of the books' organizations. Runs under the tenant's RLS scope of the route. */
 export class ErpRefusal extends Error {
-  constructor(readonly code: string, readonly status: number) {
+  /** `more` goes to the screen with the code: which field, which rows. */
+  constructor(readonly code: string, readonly status: number, readonly more: Record<string, unknown> = {}) {
     super(code)
     this.name = "ErpRefusal"
   }

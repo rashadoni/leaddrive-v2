@@ -42,6 +42,14 @@
  *  - NEVER click «Təsdiqlə» in the queue: approving really executes the action.
  *    The cursor rests on it while the narration explains it — that is enough.
  */
+// «Kadr uçotu» films (2026-12-21) live in their own file; see its header for what is needed before a take.
+import personnel from "./personnel.mjs";
+import personnelSections from "./personnel-sections.mjs";
+import loyaltyProgram from "./loyalty-program.mjs";
+import inboxSections from "./inbox-sections.mjs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 const showDetail = (p) => p.evaluate(() => {
   const d = document.querySelector("[data-tour-id='ai-actions-detail']");
   if (d) d.scrollIntoView({ block: "start" }); else window.scrollTo(0, 320);
@@ -1028,13 +1036,15 @@ const CQ_TALK_SHARE = ["[data-testid='card-talk-share']"];
 const CQ_MEASURED_TABLE = ["[data-testid='card-measured-table']"];
 const CQ_SIGNAL = ["[data-testid='card-signal-repeat_contact']"];
 const CQ_SIGNAL_JUMP = ["[data-testid='card-signal-repeat_contact'] a[href^='#turn-']"];
-const CQ_SIGNAL_REVIEW = ["[data-testid^='signal-review-']"];
+// The «Deyilib» signal's own «Düzdür / Səhvdir», not the first pair on the page (that one is a measured signal's).
+const CQ_SIGNAL_REVIEW = ["[data-testid='card-signal-repeat_contact'] [data-testid^='signal-review-']", "[data-testid^='signal-review-']"];
 const CQ_MOOD_JOURNEY = ["[data-testid='card-mood-journey']"];
 const CQ_CHECKLIST_SPLIT = ["[data-testid='card-checklist-split']"];
 const CQ_ANSWER_HOLD = ["[data-testid='answer-ready:hold_warning']"];
 const CQ_TRANSCRIPT_LEGEND = ["[data-testid='card-transcript-legend']"];
 const CQ_TRANSCRIPT = ["[data-testid='card-transcript']"];
-const CQ_WALK = ["[data-testid='card-walk']", "[data-testid='card-back']"];
+// «Növbəti zəng» itself: the button under the conversation, where the previous scene ends; else the one above the card.
+const CQ_WALK = ["[data-testid='card-next'] a", "[data-testid='card-walk'] a:last-of-type", "[data-testid='card-walk']", "[data-testid='card-back']"];
 const CQ_PEOPLE_DISPUTES = ["[data-testid='people-disputes']"];
 const CQ_PEOPLE_TABLE = ["[data-testid='people-table']"];
 const CQ_PEOPLE_NIGAR = ["[data-testid='people-row-film-u-nigar']"];
@@ -1046,7 +1056,48 @@ const CQ_CHECKLIST_OWN = ["[data-testid='checklist-question-7']"];
 const CQ_CHECKLIST_AGREEMENT = ["[data-testid='checklist-agreement']"];
 
 
+// ── «Kampaniyalar»: the films' anchors, and what the seed left for them in FILM_DIR ──────────────────────────
+const LC = (id) => [`[data-testid='${id}']`];
+const lcText = (name) => { try { return readFileSync(join(process.env.FILM_DIR ?? "", name), "utf8").trim(); } catch { return ""; } };
+const lcWrite = (name, text) => writeFileSync(join(process.env.FILM_DIR ?? "", name), text);
+const lcFilm = () => JSON.parse(lcText("film.json") || "{}");
+const lcTab = (tab) => (lcFilm().campaign ? `/loyalty/campaigns?id=${lcFilm().campaign}&tab=${tab}` : "/loyalty/campaigns");
+const lcReading = (which) => lcWrite("reading.json", JSON.stringify(lcFilm()[which]));
+const lcSend = (page, file) => page.setInputFiles(LC("win-file")[0], join(process.env.FILM_DIR ?? "", file));
+/** The shopper's page stands in the frame as a phone does: its own width, on a quiet ground. */
+const lcPhone = (page) => page.addStyleTag({ content: `
+  html, body { background: #3a332b !important; }
+  .lw { width: 400px; min-height: 0 !important; height: 700px; margin: 10px auto !important; border: 9px solid #14110d; border-radius: 42px; overflow: hidden auto; scrollbar-width: none; }
+  .lw-hero h1 { font-size: 31px !important; } .lw svg.lw-shelf { max-height: 82px; } .lw-sheet { gap: 9px !important; padding: 16px 20px 14px !important; }` });
+
+// ── «AI agent»: the page and the two WhatsApp numbers of scripts/help-video/ai-agent-film-seed.ts ──
+const AG_TILE = (name) => [`button[aria-pressed]:has(span.truncate:text-is('${name}'))`];
+const AG_MODE_AI = ["[data-mode='ai']"];
+const AG_MODE_NOW = ["[data-testid='mode-now']"];
+const AG_TAB = { az: { knowledge: "Biliklər", character: "Xarakter" }, ru: { knowledge: "Знания", character: "Характер" }, en: { knowledge: "Knowledge", character: "Character" } };
+const AG_TAB_BUTTON = (lang, tab) => [`[data-testid='learning-section-bar'] button:has-text('${AG_TAB[lang][tab]}')`];
+const AG_KNOWLEDGE = ["[data-testid='agent-words-knowledge']"];
+const AG_KNOWLEDGE_OWN = ["[data-testid='agent-words-knowledge'] button:has(svg.lucide-copy)"];
+const AG_KNOWLEDGE_IS_OWN = ["[data-testid='agent-words-knowledge'] button:has(svg.lucide-undo-2)"];
+const AG_KNOWLEDGE_EDIT = ["[data-testid='agent-words-knowledge'] button:has(svg.lucide-pencil)"];
+const AG_KNOWLEDGE_TEXT = ["#agent-words-knowledge-text"];
+const AG_KNOWLEDGE_SAVE = ["[data-testid='agent-words-knowledge'] button:not(:has(svg))"];
+const AG_PRICE_LIST = ["[data-testid='price-list-open']"];
+const AG_RULES = ["[data-testid='agent-words-rules']"];
+const AG_CONVERSATION = (name) => [`[data-testid='inbox-conversation-list'] [role='button']:has-text('${name}')`];
+const AG_THREAD = ["[data-testid='inbox-thread-messages']"];
+const AG_LAST_MESSAGE = ["[data-testid='inbox-message-row'] >> nth=-1", "[data-testid='inbox-thread-messages']"];
+const AG_FIRST_REPLY = ["[data-testid='inbox-message-row'] >> nth=1", "[data-testid='inbox-thread-messages']"];
+const AG_BELL = ["[data-testid='global-header-actions'] button:has(svg.lucide-bell)", "header button:has(svg.lucide-bell)", "button:has(svg.lucide-bell)"];
+// The text typed on camera; the seed's customers wrote while the same text was in force.
+const AG_PRICES = "Nümunə Ev — Bakıda yeni tikilidə mənzillər.\nOfis: Nizami küçəsi 100, hər gün 10:00–19:00.\nQiymətlər:\n1 otaqlı mənzil — 98 000 AZN-dən\n2 otaqlı mənzil — 145 000 AZN-dən\nİlkin ödəniş — 20%\nParkinq yeri — 15 000 AZN";
+
 export default {
+  // «Panel», «Kassa», the card, tiers, rules and promo codes of one made-up coffee house.
+  ...loyaltyProgram,
+  ...personnel,
+  ...personnelSections,
+  ...inboxSections,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },
@@ -3923,14 +3974,598 @@ export default {
       },
     ],
   },
+  // «Konstruktor»: the same made-up company sets its program up, from nothing to the first reward.
+  "loyalty-builder": {
+    route: "/loyalty/builder",
+    title: { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности", en: "Loyalty Builder" },
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: LC("builder-launch"),
+        voice: {
+          az: "«Konstruktor»da bütün loyallıq proqramı bir səhifədədir. Yuxarıdakı plitələr onun hissələridir: səviyyələr, xal qaydaları, promo kodlar, mükafatlar və iştirakçılar. Başlatma siyahısı isə növbəti addımı göstərir.",
+          ru: "В «Конструкторе» вся программа лояльности — на одной странице. Плитки вверху — её части: уровни, правила баллов, промокоды, награды и участники. А список запуска показывает следующий шаг.",
+          en: "In the Builder the whole loyalty program is on one page. The tiles at the top are its parts: tiers, earning rules, promo codes, rewards and members. The launch list shows the next step.",
+        },
+        do: async (p, l, h) => {
+          await h.hover(LC("builder-tab-tiers"));
+          await h.holdUntil(0.45);
+          await h.moveTo(LC("builder-tab-rewards"));
+          await h.holdUntil(0.75);
+          await h.moveTo(LC("builder-launch"));
+        },
+      },
+      {
+        voice: {
+          az: "Ən tez başlanğıc hazır şablondur. Alışa görə xal şablonunu tətbiq edirik: bir düymə qaydanı yaradır, səviyyələr yoxdursa, onları da qurur.",
+          ru: "Быстрее всего начать с готового шаблона. Применяем баллы за покупку: одна кнопка создаёт правило, а если уровней ещё нет — и уровни.",
+          en: "The quickest start is a ready template. We apply points for a purchase: one press makes the rule, and the tiers too when there are none yet.",
+        },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='quick-start'] li:nth-child(1)");
+          await h.holdUntil(0.4);
+          await h.click("[data-testid='quick-start'] li:nth-child(1) button");
+          await p.locator("[data-testid='quick-start'] li:nth-child(1) button").waitFor({ state: "detached", timeout: 60_000 }).catch(() => {});
+        },
+      },
+      {
+        voice: {
+          az: "Səviyyələri açaq. Müştəri xal topladıqca yuxarı qalxır. Forma üç sual verir: adı nədir, neçə xaldan başlayır və nə qədər çox xal qazanır. Yandakı pilləkən isə bu səviyyənin yerini göstərir.",
+          ru: "Откроем уровни. Чем больше баллов набрал клиент, тем он выше. Форма задаёт три вопроса: как называется, со скольких баллов начинается и насколько больше баллов даёт. А лестница рядом показывает место этого уровня.",
+          en: "Let us open the tiers. The more points a customer collects, the higher they climb. The form asks three things: the name, how many points it starts at, and how many more points it gives. The ladder beside it shows where this tier stands.",
+        },
+        do: async (p, l, h) => {
+          await h.click(LC("builder-tab-tiers"));
+          await waitFor(p, LC("catalog-row"));
+          await h.holdUntil(0.2);
+          await h.click("[data-testid='catalog-row']:nth-child(3) [data-testid='row-edit']");
+          await waitFor(p, LC("tier-form"));
+          await h.hover(LC("tier-name"));
+          await h.holdUntil(0.55);
+          await h.moveTo(LC("tier-from"));
+          await h.holdUntil(0.75);
+          await h.hover(LC("preview-ladder"));
+        },
+      },
+      {
+        voice: {
+          az: "Promo kod da belə qurulur. Hazır nümunəni seçirik: on faiz endirim və müştərinin deyəcəyi söz. Yandakı kupon kassanın hesabını göstərir. Müddəti seçirik, istəsək şərt də qoyuruq və yadda saxlayırıq.",
+          ru: "Промокод создаётся так же. Берём готовый пример: скидка десять процентов и слово, которое назовёт клиент. Купон рядом показывает, как посчитает касса. Выбираем срок, при желании ставим условия и сохраняем.",
+          en: "A promo code is made the same way. We take a ready example: ten percent off and the word the customer will say. The coupon beside it shows how the till will count. We choose how long it lasts, add conditions if we like, and save.",
+        },
+        do: async (p, l, h) => {
+          await h.click(LC("form-back"));
+          await h.click(LC("builder-tab-promos"));
+          await waitFor(p, LC("catalog-new"));
+          await h.click(LC("catalog-new"));
+          await waitFor(p, LC("idea-ten"));
+          await h.click(LC("idea-ten"));
+          await h.holdUntil(0.45);
+          await h.hover(LC("sample-result"));
+          await h.holdUntil(0.66);
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("days-month"));
+          await h.click(LC("days-month"));
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("form-save"));
+          await h.click(LC("form-save"));
+          await waitFor(p, LC("catalog-row"));
+        },
+      },
+      {
+        voice: {
+          az: "Mükafat müştərinin xalla aldığı hədiyyədir. Nə hədiyyə etdiyimizi və neçə xala olduğunu yazırıq. Forma dərhal deyir: adi müştəri bu mükafata neçə manatlıq alışdan sonra çatacaq.",
+          ru: "Награда — это подарок, который клиент берёт за баллы. Пишем, что дарим и за сколько баллов. Форма сразу говорит, после покупок на какую сумму обычный клиент её получит.",
+          en: "A reward is a gift customers take for points. We write what it is and how many points it costs. The form says at once how much a plain customer has to spend to reach it.",
+        },
+        do: async (p, l, h) => {
+          await h.click(LC("builder-tab-rewards"));
+          await waitFor(p, LC("catalog-new"));
+          await h.click(LC("catalog-new"));
+          await waitFor(p, LC("idea-freeCoffee"));
+          await h.click(LC("idea-freeCoffee"));
+          await h.holdUntil(0.55);
+          await h.hover(LC("reward-means"));
+          await h.holdUntil(0.85);
+          await h.click(LC("form-save"));
+          await waitFor(p, LC("catalog-row"));
+        },
+      },
+      {
+        voice: {
+          az: "İcmala qayıdaq. Sağdakı kalkulyatorda alış məbləğini seçin: hər səviyyənin neçə xal alacağı görünür.",
+          ru: "Вернёмся к обзору. В калькуляторе справа выберите сумму покупки — видно, сколько баллов получит каждый уровень.",
+          en: "Back to the overview. Pick a purchase amount in the calculator on the right to see how many points each tier gets.",
+        },
+        do: async (p, l, h) => {
+          await h.click(LC("builder-tab-overview"));
+          await waitFor(p, LC("builder-launch"));
+          await h.hover("[data-tour-id='lb-preview'] h3");
+          await h.holdUntil(0.6);
+          await h.moveTo("[data-tour-id='lb-preview'] h3 >> nth=1");
+        },
+      },
+      {
+        voice: {
+          az: "Aşağıda müştərilər üçün ayarlar var: kartı özü alması, WhatsApp mesajları, kassada xalla ödəniş və kartın qorunması. Hər ayarın yanında onun indi açıq və ya bağlı olduğu yazılıb.",
+          ru: "Ниже — настройки для клиентов: как получить карту самому, сообщения в WhatsApp, оплата баллами на кассе и защита карты. У каждой написано, включена она сейчас или нет.",
+          en: "Below are the settings for customers: getting the card themselves, WhatsApp messages, paying with points at the till, and card protection. Each one says whether it is on now.",
+        },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='builder-settings'] h2");
+          await h.holdUntil(0.4);
+          await h.moveTo("[data-testid='builder-settings'] h3 >> nth=0");
+          await h.holdUntil(0.7);
+          await h.hover("[data-testid='builder-settings'] h3 >> nth=3");
+        },
+      },
+    ],
+  },
+  // «Kampaniyalar» (receipt campaigns), six films on one made-up company: scripts/help-video/loyalty-campaign-film-seed.ts.
+  // 1 of 6: a campaign is made and started for real, in the film.
+  "loyalty-campaigns": {
+    route: "/loyalty/campaigns",
+    title: { az: "Kampaniya qurmaq" },
+    posterAfterScene: 3,
+    scenes: [
+      {
+        ready: LC("campaign-row"),
+        voice: { az: "«Kampaniyalar» bölməsində alıcılar üçün uduşlu aksiya qurursunuz: alıcı mağazadakı QR kodu açır, qəbzin şəklini göndərir və hədiyyəni dərhal öyrənir. Kartda neçə qəbz gəldiyi və neçə hədiyyə qazanıldığı görünür." },
+        do: async (p, l, h) => {
+          await h.hover(LC("campaign-row"));
+          await h.holdUntil(0.75);
+          await h.moveTo(LC("campaign-new"));
+        },
+      },
+      {
+        voice: { az: "Yeni kampaniya beş addımda qurulur, yanda isə nəticə dərhal görünür. Adı yazırıq — alıcının telefonunda belə görünəcək. Müddəti bir düymə ilə seçirik: məhsul bu günlərdə alınmalıdır." },
+        do: async (p, l, h) => {
+          await h.click(LC("campaign-new"));
+          await waitFor(p, LC("campaign-form"));
+          await h.holdUntil(0.3);
+          await h.fill(LC("campaign-name"), "Qəhvə həftəsi");
+          await h.holdUntil(0.7);
+          await h.click(LC("length-14"));
+          await h.hover(LC("days-said"));
+        },
+      },
+      {
+        voice: { az: "İkinci addım məhsullardır. Adını və qəbzdə necə çap olunduğunu yazırıq: mağazalar adı qısaldır, sistem məhsulu məhz bu yazıya görə tanıyır. Yandakı qəbzdə yoxlayaq: sistem bu sətri tanıyır." },
+        do: async (p, l, h) => {
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("product-name"));
+          await h.fill(LC("product-name"), "Nümunə qəhvə 95 q");
+          await h.fill(LC("product-printed"), "QEHVE NUMUNE 95Q");
+          await h.holdUntil(0.68);
+          await h.fill(LC("try-line"), "QEHVE NUMUNE 95Q");
+          await waitFor(p, LC("try-known"));
+          await h.moveTo(LC("try-known"));
+        },
+      },
+      {
+        voice: { az: "Hədiyyənin sayını və udma şansını yazırıq. Bir düymə gündəlik limiti günlərə bərabər bölür ki, hədiyyələr ilk gündə bitməsin. Yandakı yüz qutu isə göstərir: orta hesabla neçəsindən hədiyyə çıxacaq." },
+        do: async (p, l, h) => {
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("prize-name"));
+          await h.fill(LC("prize-name"), "Qəhvə fincanı");
+          await h.fill(LC("prize-total"), "300");
+          await h.fill(LC("prize-chance"), "20");
+          await h.holdUntil(0.45);
+          await h.click(LC("prize-even"));
+          await h.holdUntil(0.72);
+          await h.moveTo(LC("chance-sum"));
+        },
+      },
+      {
+        voice: { az: "Bütün mağazalara bir QR kod vermək olar, hər mağazaya öz kodunu da. Öz kodu olanda qəbzin haradan gəldiyini görürsünüz. Qalibin hədiyyəni haradan alacağını da burada seçirik." },
+        do: async (p, l, h) => {
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("stores-each"));
+          await h.hover(LC("stores-one"));
+          await h.holdUntil(0.22);
+          await h.click(LC("stores-each"));
+          await h.hover(LC("stores-bulk"));
+          await p.locator(LC("stores-bulk")[0]).fill("Nur market · Yasamal\nGünay market · Xırdalan");
+          await h.holdUntil(0.5);
+          await h.click(LC("stores-add"));
+          await h.holdUntil(0.72);
+          await h.click("[data-testid='campaign-form'] button:has-text('Qəbzi aldığınız')");
+        },
+      },
+      {
+        voice: { az: "Son addımda hər şey bir yerdədir. Baxırıq və kampaniyanı başladırıq. Bundan sonra tarixləri, məhsulları və hədiyyələri yalnız ikinci əməkdaşın təsdiqi ilə dəyişmək olar." },
+        do: async (p, l, h) => {
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("campaign-start"));
+          await h.hover(LC("go-products"));
+          await h.holdUntil(0.35);
+          await h.click(LC("campaign-start"));
+          await waitFor(p, LC("campaign-note"));
+        },
+      },
+      {
+        voice: { az: "Kampaniya işləyir. Növbəti iş də yazılıb: QR kodu yükləyin, çap edin və mağazada asın. «Alıcı kimi aç» düyməsi alıcının telefonunda nə gördüyünü göstərir." },
+        do: async (p, l, h) => {
+          await waitFor(p, LC("campaign-qr"));
+          await h.hover(LC("campaign-now"));
+          await h.holdUntil(0.3);
+          await h.hover("[data-testid='campaign-qr'] img");
+          await h.holdUntil(0.5);
+          await h.moveTo("[data-testid='campaign-qr'] a[download]");
+          await h.holdUntil(0.75);
+          await h.moveTo("[data-testid='campaign-qr'] a[target='_blank']");
+        },
+      },
+    ],
+  },
+  // 2 of 6: the shopper's phone.
+  "loyalty-campaigns-shopper": {
+    get route() { return lcFilm().shopper ?? "/loyalty/campaigns"; },
+    title: { az: "Alıcı qəbzi necə göndərir" },
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: LC("win-take"),
+        voice: { az: "İndi alıcının yerində olaq. Mağazadakı QR kodu telefonla açırıq: qeydiyyat və proqram lazım deyil. Səhifədə nə etmək lazım olduğu və hansı hədiyyələrin olduğu yazılıb." },
+        do: async (p, l, h) => {
+          await lcPhone(p);
+          await h.hover(".lw-how");
+          await h.holdUntil(0.7);
+          await h.moveTo(".lw-prizes");
+        },
+      },
+      {
+        voice: { az: "«İştirak et» düyməsini basırıq və mobil nömrəni yazırıq. Nömrəyə altı rəqəmli kod gəlir." },
+        do: async (p, l, h) => {
+          await h.click(LC("win-take"));
+          await waitFor(p, LC("win-phone"));
+          await h.fill(LC("win-phone"), "050 700 11 22");
+          await h.holdUntil(0.7);
+          await h.click(LC("win-send"));
+          await waitFor(p, LC("win-code"));
+        },
+      },
+      {
+        voice: { az: "Kodu daxil edib təsdiqləyirik. Beləcə bir nəfər uydurma nömrələrlə hədiyyə yığa bilmir." },
+        do: async (p, l, h) => {
+          await h.fill(LC("win-code"), lcText("code"));
+          await h.holdUntil(0.75);
+          await h.click(LC("win-confirm"));
+          await waitFor(p, LC("win-shoot"));
+        },
+      },
+      {
+        voice: { az: "Qəbzin şəklini çəkirik. Sistem dörd şeyi yoxlayır: qəbz oxunurmu, tarix kampaniyaya düşürmü, kampaniya məhsulu kifayətdirmi və bu qəbz əvvəl göndərilibmi." },
+        do: async (p, l, h) => {
+          await h.hover(LC("win-shoot"));
+          await h.holdUntil(0.35);
+          lcReading("good");
+          await lcSend(p, "receipt-good.jpg");
+          await waitFor(p, LC("win-open"));
+        },
+      },
+      {
+        voice: { az: "Qəbz təsdiqləndi. Qutunu açırıq. Nəticəni telefon yox, server seçir: hədiyyə bitibsə və ya günün limiti dolubsa, o çıxmır." },
+        do: async (p, l, h) => {
+          lcWrite("roll", "400");
+          await h.hover(LC("win-open"));
+          await h.holdUntil(0.4);
+          await h.click(LC("win-open"));
+          await waitFor(p, LC("win-prize-code"));
+          lcWrite("roll", "");
+        },
+      },
+      {
+        voice: { az: "Alıcı termos qazandı. Bu kodu mağazada satıcıya göstərir. Səhifəni bağlasa da, QR kodu yenidən açanda birinci səhifədə hədiyyəsi və kodu onu gözləyir." },
+        do: async (p, l, h) => {
+          await h.hover(LC("win-prize-code"));
+          await h.holdUntil(0.55);
+          await h.click(LC("win-home"));
+          await waitFor(p, LC("win-take"));
+          await h.hover(LC("win-waits"));
+        },
+      },
+      {
+        // The answer is waited for at the end of this scene: the recorder cuts a wait only between scenes.
+        voice: { az: "Bəs qəbzdə məhsul azdırsa? Başqa qəbz göndəririk: burada kampaniya məhsulundan yalnız biri var." },
+        do: async (p, l, h) => {
+          await h.click(LC("win-take"));
+          await waitFor(p, LC("win-shoot"));
+          lcReading("few");
+          await lcSend(p, "receipt-few.jpg");
+          await waitFor(p, LC("win-entry-rejected"), 40000);
+        },
+      },
+      {
+        voice: { az: "Səhifə səbəbi açıq deyir: hansı məhsul sayıldı, hansı sayılmadı. Eyni qəbzi ikinci dəfə göndərmək də mümkün deyil." },
+        do: async (p, l, h) => {
+          await h.hover(".lw-found");
+        },
+      },
+    ],
+  },
+  // 3 of 6: receipts the system left to a person.
+  "loyalty-campaigns-receipts": {
+    get route() { return lcTab("receipts"); },
+    title: { az: "Mübahisəli qəbzlər" },
+    posterAfterScene: 1,
+    scenes: [
+      {
+        ready: LC("receipt-row"),
+        voice: { az: "Qəbzlərin çoxunu sistem özü yoxlayır. Əmin olmadıqlarını isə sizə saxlayır. Hər sətirdə alıcının nömrəsi, mağaza və səbəb yazılıb. Birincisini açaq." },
+        do: async (p, l, h) => {
+          await h.hover(LC("receipt-row"));
+          await h.holdUntil(0.8);
+          await h.click(LC("receipt-row"));
+          await waitFor(p, ["[data-testid='receipt-detail'] img"]);
+        },
+      },
+      {
+        voice: { az: "Solda qəbzin şəkli var. Sağda isə bu qəbzin niyə sizə gəldiyi yazılıb: mağaza məhsulun adını öz bildiyi kimi qısaldıb. Aşağıda sistemin nəyi yoxladığı və qəbzdən nə oxuduğu görünür: məhsullar, sayı və qiymətləri." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='receipt-detail'] img");
+          await h.holdUntil(0.25);
+          await h.moveTo("[data-testid='receipt-why'] h3");
+          await h.holdUntil(0.7);
+          await h.moveTo("[data-testid='receipt-detail'] h3:has-text('Yoxlama')");
+          await h.holdUntil(0.85);
+          await h.moveTo("[data-testid='receipt-detail'] h3:has-text('Qəbzdə yazılıb')");
+        },
+      },
+      {
+        voice: { az: "Şəkildə bunun bizim çay olduğu aydın görünür. Təsdiqləyirik — alıcı öz səhifəsində qutunu aça bilər." },
+        do: async (p, l, h) => {
+          await h.holdUntil(0.45);
+          await h.click(LC("receipt-approve"));
+          await waitFor(p, LC("receipt-note"));
+          await h.moveTo(LC("receipt-note"));
+        },
+      },
+      {
+        voice: { az: "Növbəti qəbz əl ilə yazılıb: üzərində fiskal nömrə yoxdur. Belə qəbzi sistem heç vaxt özü qəbul etmir. Rədd edirik və səbəbi seçirik: bu səbəbi alıcı da görəcək." },
+        do: async (p, l, h) => {
+          await h.click("[data-testid='receipts-list'] > li:nth-child(2) [data-testid='receipt-row']");
+          await waitFor(p, ["[data-testid='receipt-detail'] img"]);
+          await h.holdUntil(0.55);
+          await h.click(LC("receipt-reject"));
+          await waitFor(p, LC("reject-fake"));
+          await h.holdUntil(0.7);
+          await h.click(LC("reject-fake"));
+          await waitFor(p, LC("receipt-note"));
+          await h.moveTo(LC("receipt-note"));
+        },
+      },
+      {
+        voice: { az: "Məsləhət: «Qaydalar» vərəqində, «Məhsullar» addımında həmin yazını nümunə qəbzdə yoxlayın. Sistem onu tanımır — bir düymə ilə məhsula əlavə edin. Dəyişiklik təsdiqlənəndən sonra belə qəbzləri sistem özü qəbul edəcək." },
+        do: async (p, l, h) => {
+          await h.click(LC("campaign-tab-setup"));
+          await waitFor(p, LC("step-products"));
+          await h.click(LC("step-products"));
+          await waitFor(p, LC("try-line"));
+          await h.fill(LC("try-line"), "QARA CAY NMN YRP");
+          await waitFor(p, LC("try-unknown"));
+          await h.holdUntil(0.55);
+          await h.click(LC("try-add"));
+          await waitFor(p, LC("try-known"));
+          await h.hover(LC("product-printed"));
+        },
+      },
+      {
+        voice: { az: "Yuxarıdakı filtrlərlə təsdiqlənən, rədd edilən və hədiyyə qazanan qəbzlərə də istənilən vaxt baxa bilərsiniz." },
+        do: async (p, l, h) => {
+          await h.click(LC("campaign-tab-receipts"));
+          await waitFor(p, LC("receipts-rejected"));
+          await h.click(LC("receipts-rejected"));
+          await waitFor(p, LC("receipt-row"));
+          await h.holdUntil(0.6);
+          await h.click(LC("receipts-winners"));
+          await waitFor(p, LC("receipt-row"));
+          await h.hover(LC("receipt-row"));
+        },
+      },
+    ],
+  },
+  // 4 of 6: a prize is handed over by its code, once.
+  "loyalty-campaigns-prizes": {
+    get route() { return lcTab("prizes"); },
+    title: { az: "Hədiyyəni təhvil vermək" },
+    scenes: [
+      {
+        ready: LC("campaign-hand"),
+        voice: { az: "Alıcı hədiyyə üçün gəlib və telefonunda kodu göstərir. Kodu bura yazıb yoxlayırıq." },
+        do: async (p, l, h) => {
+          await h.fill(LC("prize-code"), lcFilm().waiting ?? "");
+          await h.holdUntil(0.7);
+          await h.click(LC("prize-check"));
+          await waitFor(p, LC("prize-waiting"));
+        },
+      },
+      {
+        voice: { az: "Kod düzgündür: hansı hədiyyə qazanıldığı və alıcının nömrəsinin sonu görünür. Hədiyyəni veririk və düyməni basırıq." },
+        do: async (p, l, h) => {
+          await h.hover(LC("prize-waiting"));
+          await h.holdUntil(0.7);
+          await h.click(LC("prize-give"));
+          await waitFor(p, LC("prize-handed"));
+        },
+      },
+      {
+        voice: { az: "Həmin kodu yenidən yoxlasaq, sistem hədiyyənin artıq verildiyini, kimin və nə vaxt verdiyini deyir. Bir kod — bir hədiyyə." },
+        do: async (p, l, h) => {
+          await h.holdUntil(0.15);
+          await h.click(LC("prize-check"));
+          await waitFor(p, LC("prize-used"));
+          await h.hover(LC("prize-used"));
+        },
+      },
+      {
+        voice: { az: "Aşağıda hər hədiyyədən neçə ədəd qaldığı, neçəsinin qazanıldığı, neçəsinin verildiyi və bu günün limiti var." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='prize-stock']:nth-child(1)");
+          await h.holdUntil(0.6);
+          await h.moveTo("[data-testid='prize-stock']:nth-child(3)");
+        },
+      },
+      {
+        voice: { az: "Qaliblərin siyahısında hədiyyəsini hələ almayanlar sarı işarə ilə seçilir. Tam siyahını Excel faylında yükləyə bilərsiniz." },
+        do: async (p, l, h) => {
+          await h.hover("section:has-text('Qaliblər') ul li:nth-child(2)");
+          await h.holdUntil(0.65);
+          await h.moveTo(LC("campaign-export"));
+        },
+      },
+    ],
+  },
+  // 5 of 6: who sells at what price, from the receipts themselves (owner 2026-12-23).
+  "loyalty-campaigns-prices": {
+    get route() { return lcTab("prices"); },
+    title: { az: "Kim neçəyə satır" },
+    posterAfterScene: 3,
+    scenes: [
+      {
+        ready: LC("price-store"),
+        voice: { az: "Malınızı mağazalar satır və qiyməti onlar qoyur. Bunu öyrənmək üçün mağazaları gəzmək lazım deyil: alıcılar qəbz göndərir, «Qiymətlər» vərəqi isə hər satış yerində çayınızın neçəyə satıldığını göstərir." },
+        do: async (p, l, h) => {
+          await h.hover(LC("campaign-tab-prices"));
+          await h.holdUntil(0.4);
+          await h.hover("[data-testid='prices-shelf'] h2");
+          await h.holdUntil(0.75);
+          await h.moveTo("[data-testid='price-store']:nth-child(1)");
+        },
+      },
+      {
+        voice: { az: "Aşağıda həmin qəbzlərdə başqa nə alındığı yazılıb: neçə qəbzdə var və neçəyədir. Bu siyahıda rəqibin çayı da var. «Rəqibdir» düyməsini basırıq və hansı məhsulumuzla müqayisə olunacağını seçirik." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='prices-others'] h2");
+          await h.holdUntil(0.35);
+          await h.moveTo("[data-testid='other-row']:has-text('CAY SULTAN')");
+          await h.holdUntil(0.66);
+          await h.click("[data-testid='other-row']:has-text('CAY SULTAN') [data-testid='rival-mark']");
+          await waitFor(p, LC("rival-against"));
+          await h.holdUntil(0.9);
+          await h.click(LC("rival-against"));
+          await waitFor(p, LC("prices-note"));
+        },
+      },
+      {
+        voice: { az: "İndi hər mağazada iki qiymət yan-yanadır: göy nöqtə bizim çay, narıncı isə rəqib. Ən yuxarıda rəqibin sizdən ən çox ucuz olduğu yer durur, fərq də sağda yazılıb." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='prices-shelf'] h2");
+          await h.holdUntil(0.35);
+          await h.moveTo("[data-testid='price-store']:nth-child(1) [role='img']");
+          await h.holdUntil(0.75);
+          await h.moveTo("[data-testid='price-store']:nth-child(1) [data-testid='price-gap']");
+        },
+      },
+      {
+        voice: { az: "Başqa yerdə isə rəqib bahadır. Hər yerdə son qəbzdəki qiymət göstərilir. Dəqiq rəqəmləri cədvəl kimi də açmaq olar." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='price-store']:nth-child(3) [data-testid='price-gap']");
+          await h.holdUntil(0.6);
+          await h.click("[data-testid='prices-shelf'] summary");
+        },
+      },
+      {
+        voice: { az: "Bütün sətirləri Excel-ə yükləyə bilərsiniz. Yadda saxlayın: burada bütün bazar yox, yalnız bu kampaniyaya qəbz göndərənlərin aldıqları görünür. Qəbz çoxaldıqca şəkil də dəqiqləşir." },
+        do: async (p, l, h) => {
+          await h.hover(LC("campaign-export"));
+          await h.holdUntil(0.5);
+          await h.moveTo(LC("campaign-tab-receipts"));
+        },
+      },
+    ],
+  },
+  // 6 of 6: figures, and a change of the rules through a second person.
+  "loyalty-campaigns-rules": {
+    get route() { return lcTab("overview"); },
+    title: { az: "Nəticələr və qaydaların dəyişməsi" },
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: LC("campaign-pending"),
+        voice: { az: "Kampaniyanı açanda gözləyən dəyişiklik ən yuxarıda görünür. Rauf termosların sayını yüz əllidən iki yüzə qaldırmağı təklif edib. Cədvəldə indi işləyən qayda və təklif olunan yan-yanadır. Başlamış kampaniyanın qaydalarını bir nəfər təkbaşına dəyişə bilmir: qərarı ikinci əməkdaş verir." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='campaign-pending'] h2");
+          await h.holdUntil(0.4);
+          await h.moveTo("[data-testid='campaign-pending'] tbody tr td:nth-child(2)");
+          await h.holdUntil(0.6);
+          await h.moveTo("[data-testid='campaign-pending'] tbody tr td:nth-child(3)");
+        },
+      },
+      {
+        voice: { az: "Razıyıq və təsdiqləyirik. Yalnız indi yeni say qüvvəyə mindi. Öz təklifinizi özünüz təsdiqləyə bilməzsiniz." },
+        do: async (p, l, h) => {
+          await h.holdUntil(0.2);
+          await h.click(LC("campaign-approve-change"));
+          await waitFor(p, LC("campaign-note"));
+          await h.moveTo(LC("campaign-note"));
+        },
+      },
+      {
+        voice: { az: "Aşağıda alıcıların hansı addıma çatdığı görünür: neçə nəfər QR kodu açıb, nömrəsini təsdiqləyib, qəbz göndərib və hədiyyə qazanıb. Oxların altındakı faiz alıcıları harada itirdiyinizi bir baxışda göstərir." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='campaign-funnel'] li:nth-child(1)");
+          await h.holdUntil(0.35);
+          await h.moveTo("[data-testid='campaign-funnel'] li:nth-child(3)");
+          await h.holdUntil(0.6);
+          await h.moveTo("[data-testid='campaign-funnel'] li:nth-child(5)");
+        },
+      },
+      {
+        voice: { az: "Burada qəbzlərin günlər üzrə sayı və qalan hədiyyələr var. Qəbzlərin niyə rədd edildiyi də aşağıda görünür." },
+        do: async (p, l, h) => {
+          await h.hover("section:has-text('Gündəlik qəbz sayı') ul");
+          await h.holdUntil(0.4);
+          await h.moveTo("section:has-text('Qalan hədiyyələr') ul li:nth-child(2)");
+          await h.holdUntil(0.7);
+          await h.hover("section:has-text('Niyə rədd edilib') ul li");
+        },
+      },
+      {
+        voice: { az: "«Qaydalar» vərəqinin sonunda jurnal var: kim nəyi təklif edib, kim təsdiqləyib, hansı qəbz və hədiyyə üzrə kim qərar verib. Bu qeydlər silinmir." },
+        do: async (p, l, h) => {
+          await h.click(LC("campaign-tab-setup"));
+          await waitFor(p, LC("campaign-log"));
+          await h.hover("[data-testid='campaign-log'] li:nth-child(1)");
+          await h.holdUntil(0.6);
+          await h.moveTo("[data-testid='campaign-log'] li:nth-child(4)");
+        },
+      },
+      {
+        voice: { az: "Özünüz nəyisə dəyişmək istəsəniz, adın yanındakı «Redaktə et» düyməsini basın: həmin addımlar açılır. Ad və mağazalar dərhal dəyişir, tarix, məhsul və hədiyyələr isə təsdiqdən sonra." },
+        do: async (p, l, h) => {
+          await h.hover(LC("campaign-edit"));
+          await h.holdUntil(0.35);
+          await h.click(LC("campaign-edit"));
+          await waitFor(p, LC("campaign-form"));
+          await h.holdUntil(0.6);
+          await h.moveTo(LC("step-products"));
+        },
+      },
+      {
+        voice: { az: "Kampaniyanı istənilən vaxt dayandırıb davam etdirə bilərsiniz. «Daha çox» altındakı «Bitir» isə onu həmişəlik bağlayır: yeni qəbz qəbul edilmir, qazanılmış hədiyyələr isə verilir." },
+        do: async (p, l, h) => {
+          await h.hover(LC("campaign-pause"));
+          await h.holdUntil(0.4);
+          await h.click(LC("campaign-more"));
+          await waitFor(p, LC("campaign-finish"));
+          await h.moveTo(LC("campaign-finish"));
+        },
+      },
+    ],
+  },
   // «Söhbət analitikası», 1 of 3: where to look. Route /voip/insights.
   "voip-insights": {
     route: "/voip/insights",
-    title: { az: "Söhbət analitikası" },
+    title: { az: "Söhbət analitikası", en: "Conversation Intelligence", ru: "AI-аналитика звонков" },
     scenes: [
       {
         ready: CQ_GREETING,
-        voice: { az: "Bu, «Söhbət analitikası»dır. Hər gün onlarla zəng olur və hamısını dinləməyə heç kimin vaxtı yoxdur. Burada AI hər bitmiş zəngi bir dəfə oxuyur və sizə yalnız baxmağa dəyən zəngləri göstərir. Yuxarıdakı salam bu həftənin xülasəsidir: neçə zəng təhlil edildi, neçəsinə baxmaq yaxşı olar və hansılar yaxşı bitdi." },
+        voice: {
+          az: "Bu, «Söhbət analitikası»dır. Hər gün onlarla zəng olur və hamısını dinləməyə heç kimin vaxtı yoxdur. Burada AI hər bitmiş zəngi bir dəfə oxuyur və sizə yalnız baxmağa dəyən zəngləri göstərir. Yuxarıdakı salam bu həftənin xülasəsidir: neçə zəng təhlil edildi, neçəsinə baxmaq yaxşı olar və hansılar yaxşı bitdi.",
+          en: "This is Conversation Intelligence. There are dozens of calls every day, and nobody has time to listen to them all. Here the AI reads every finished call once and shows you only the calls worth a look. The lines at the top sum up the week: how many calls were analysed, how many are worth a look, and how many ended well.",
+          ru: "Это «AI-аналитика звонков». Звонков каждый день десятки, и слушать их все некому. Здесь искусственный интеллект один раз читает каждый законченный звонок и показывает только те, на которые стоит посмотреть. Строки вверху — итог недели: сколько звонков разобрано, сколько стоит посмотреть и сколько закончились хорошо.",
+        },
         do: async (p, l, h) => {
           await h.moveTo(CQ_GREETING);
           await h.holdUntil(0.55);
@@ -3938,7 +4573,11 @@ export default {
         },
       },
       {
-        voice: { az: "Altındakı kartlar eyni şeyi rəqəmlə deyir: diqqət tələb edən zənglər, narazı ayrılan müştərilər, xilas edilən zənglər, şikayət niyyəti və operatorun davranışı. Hər kart həm də düymədir — basanda siyahıda yalnız o zənglər qalır." },
+        voice: {
+          az: "Altındakı kartlar eyni şeyi rəqəmlə deyir: diqqət tələb edən zənglər, narazı ayrılan müştərilər, xilas edilən zənglər, şikayət niyyəti və operatorun davranışı. Hər kart həm də düymədir — basanda siyahıda yalnız o zənglər qalır.",
+          en: "The tiles below say the same in numbers: calls that need attention, customers who left dissatisfied, saved calls, complaint intent and the operator's conduct. Every tile is also a button: press it, and only those calls stay in the list.",
+          ru: "Плитки ниже говорят то же цифрами: звонки, которые требуют внимания, клиенты, ушедшие недовольными, спасённые звонки, намерение жаловаться и поведение оператора. Каждая плитка — ещё и кнопка: нажмите, и в списке останутся только эти звонки.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_TILES);
           await h.holdUntil(0.3);
@@ -3948,7 +4587,11 @@ export default {
         },
       },
       {
-        voice: { az: "Məsələn, «Müştəri narazı ayrıldı» kartını basaq. Siyahıda yalnız söhbəti narazı bitən zənglər qaldı — günün sonunda kimə geri zəng etmək lazım olduğunu buradan görürsünüz." },
+        voice: {
+          az: "Məsələn, «Müştəri narazı ayrıldı» kartını basaq. Siyahıda yalnız söhbəti narazı bitən zənglər qaldı — günün sonunda kimə geri zəng etmək lazım olduğunu buradan görürsünüz.",
+          en: "Let's press «Customer left dissatisfied», for example. Only the calls that ended with an unhappy customer stay in the list — this is where you see who to call back before the day ends.",
+          ru: "Нажмём, например, «Клиент ушёл недовольным». В списке остались только звонки, которые клиент закончил недовольным, — отсюда видно, кому стоит перезвонить до конца дня.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TILE_UPSET);
           await waitFor(p, CQ_FIRST_QUOTE);
@@ -3957,7 +4600,11 @@ export default {
         },
       },
       {
-        voice: { az: "Hər sətirdə kimin zəng etdiyi, nə vaxt olduğu, hansı siqnal tapıldığı və ən vacibi — sözlərin özü, sitat kimi görünür. AI uydurmur: sitat zəngin mətnində tapılmasa, siqnal sizə göstərilmir." },
+        voice: {
+          az: "Hər sətirdə kimin zəng etdiyi, nə vaxt olduğu, hansı siqnal tapıldığı və ən vacibi — sözlərin özü, sitat kimi görünür. AI uydurmur: sitat zəngin mətnində tapılmasa, siqnal sizə göstərilmir.",
+          en: "Every row shows who called, when, which signal was found and, most important, the words themselves, as a quote. The AI does not make things up: if the quote is not in the text of the call, the signal is not shown to you.",
+          ru: "В каждой строке — кто звонил, когда, какой сигнал найден и, главное, сами слова, цитатой. Искусственный интеллект не выдумывает: если цитаты нет в тексте звонка, сигнал вам не покажут.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_FIRST_QUOTE);
           await h.holdUntil(0.7);
@@ -3965,7 +4612,11 @@ export default {
         },
       },
       {
-        voice: { az: "Düymələrlə siyahını bölürsünüz. «Müştəri haqqında» — şikayət edəcəyini deyən, getmək istəyən, ikinci dəfə zəng edən müştərilər. «Operator haqqında» — kobud söz, problemi başqasının üstünə atmaq, müştərinin sözünü kəsmək." },
+        voice: {
+          az: "Düymələrlə siyahını bölürsünüz. «Müştəri haqqında» — şikayət edəcəyini deyən, getmək istəyən, ikinci dəfə zəng edən müştərilər. «Operator haqqında» — kobud söz, problemi başqasının üstünə atmaq, müştərinin sözünü kəsmək.",
+          en: "The buttons split the list. «About the customer» — customers who say they will complain, want to leave, or are calling a second time. «About the operator» — rude words, passing the problem to someone else, speaking over the customer.",
+          ru: "Кнопки делят список. «О клиенте» — клиенты, которые обещают жаловаться, хотят уйти или звонят второй раз. «Об операторе» — грубые слова, перекладывание проблемы на других, перебивание клиента.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_FILTER_CUSTOMER);
           await h.holdUntil(0.5);
@@ -3973,7 +4624,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Yaxşı nümunələr» isə əksinədir: narazı başlayıb razı bitən zənglər. Komandaya nəyin işlədiyini göstərmək üçün ən yaxşı material budur." },
+        voice: {
+          az: "«Yaxşı nümunələr» isə əksinədir: narazı başlayıb razı bitən zənglər. Komandaya nəyin işlədiyini göstərmək üçün ən yaxşı material budur.",
+          en: "«Good examples» are the opposite: calls that began with an unhappy customer and ended well. This is the best material to show the team what works.",
+          ru: "«Хорошие примеры» — наоборот: звонки, которые начались с недовольства, а закончились хорошо. Это лучший материал, чтобы показать команде, что работает.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_FILTER_GOOD);
           await waitFor(p, CQ_FIRST_QUOTE);
@@ -3982,7 +4637,11 @@ export default {
         },
       },
       {
-        voice: { az: "Sağdakı kart AI-nin nə qədər düz tapdığını göstərir. Siz siqnallara «Düzdür» və ya «Səhvdir» dedikcə, hər növ üzrə dəqiqlik burada görünür. Beləcə nəyə güvənmək, nəyi yoxlamaq lazım olduğunu rəqəmlə bilirsiniz." },
+        voice: {
+          az: "Sağdakı kart AI-nin nə qədər düz tapdığını göstərir. Siz siqnallara «Düzdür» və ya «Səhvdir» dedikcə, hər növ üzrə dəqiqlik burada görünür. Beləcə nəyə güvənmək, nəyi yoxlamaq lazım olduğunu rəqəmlə bilirsiniz.",
+          en: "The card on the right shows how often the AI is right. As you mark signals «Right» or «A mistake», the accuracy of every kind of signal appears here. So you know in numbers what to trust and what to check.",
+          ru: "Карточка справа показывает, насколько искусственный интеллект прав. Вы отмечаете сигналы «Верно» или «Ошибка», и здесь видна точность по каждому виду сигнала. Так вы в цифрах знаете, чему можно верить, а что стоит перепроверять.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_FILTER_ATTENTION);
           await h.holdUntil(0.15);
@@ -3990,7 +4649,11 @@ export default {
         },
       },
       {
-        voice: { az: "Dövrü yuxarıdan seçirsiniz: bu gün, son yeddi, otuz və ya doxsan gün. Seçdiyiniz dövr, vərəq və süzgəc ünvanda qalır — linki həmkarınıza göndərsəniz, o da eyni siyahını görəcək." },
+        voice: {
+          az: "Dövrü yuxarıdan seçirsiniz: bu gün, son yeddi, otuz və ya doxsan gün. Seçdiyiniz dövr, vərəq və süzgəc ünvanda qalır — linki həmkarınıza göndərsəniz, o da eyni siyahını görəcək.",
+          en: "You choose the period at the top: today, the last seven, thirty or ninety days. The period, the tab and the filter stay in the address: send the link to a colleague, and they will see the same list.",
+          ru: "Период выбирается вверху: сегодня, последние семь, тридцать или девяносто дней. Период, вкладка и фильтр остаются в адресе: отправьте ссылку коллеге, и он увидит тот же список.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_PERIOD_30);
           await h.holdUntil(0.6);
@@ -3998,7 +4661,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Bütün zənglər» vərəqində təhlil edilmiş hər zəng var, siqnalı olmayanlar da: qısa məzmunu, mövzuları və müştərinin əhvalı." },
+        voice: {
+          az: "«Bütün zənglər» vərəqində təhlil edilmiş hər zəng var, siqnalı olmayanlar da: qısa məzmunu, mövzuları və müştərinin əhvalı.",
+          en: "The «All calls» tab holds every analysed call, including those with no signal: a short summary, the topics and the customer's mood.",
+          ru: "На вкладке «Все звонки» — каждый разобранный звонок, в том числе без сигналов: краткое содержание, темы и настроение клиента.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TAB_CALLS);
           await waitFor(p, CQ_ALL_CALLS);
@@ -4007,7 +4674,11 @@ export default {
         },
       },
       {
-        voice: { az: "Hər hansı zəngi açanda onun kartı açılır: nə ölçüldü, nə deyildi, AI nə düşünür və söhbətin özü. Bu barədə növbəti videoda danışırıq." },
+        voice: {
+          az: "Hər hansı zəngi açanda onun kartı açılır: nə ölçüldü, nə deyildi, AI nə düşünür və söhbətin özü. Bu barədə növbəti videoda danışırıq.",
+          en: "Opening any call shows its card: what was measured, what was said, what the AI thinks, and the conversation itself. That is the next video.",
+          ru: "Любой звонок открывает свою карточку: что измерено, что сказано, как звонок оценил искусственный интеллект и сам разговор. О ней — в следующем ролике.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TAB_ATTENTION);
           await waitFor(p, CQ_ROW_RAUF);
@@ -4022,11 +4693,17 @@ export default {
   // «Növbəti zəng» is there. Route /voip/insights/* in video-assets.
   "voip-insights-call": {
     route: "/voip/insights",
-    title: { az: "Zəngin kartı" },
+    title: { az: "Zəngin kartı", en: "A Call's Card", ru: "Карточка звонка" },
+    // The film starts on the queue and is shown on a call's page: its poster is the card, not the queue.
+    posterAfterScene: 1,
     scenes: [
       {
         ready: CQ_ROW_RAUF,
-        voice: { az: "Siyahıdan bir zəngi açaq — Rauf Qasımovun müştəri ilə söhbəti. Kartın yuxarısında «Bu səhifə necə yaranıb?» var: zəng bitdi, AI onu bir dəfə oxudu, CRM hər sitatı zəngin mətnində yoxladı, qərar isə sizindir." },
+        voice: {
+          az: "Siyahıdan bir zəngi açaq — Rauf Qasımovun müştəri ilə söhbəti. Kartın yuxarısında «Bu səhifə necə yaranıb?» var: zəng bitdi, AI onu bir dəfə oxudu, CRM hər sitatı zəngin mətnində yoxladı, qərar isə sizindir.",
+          en: "Let's open a call from the list — Rauf Gasimov's conversation with a customer. At the top of the card is «How this page was made»: the call ended, the AI read it once, the CRM checked every quote against the text of the call, and you decide.",
+          ru: "Откроем звонок из списка — разговор Рауфа Гасымова с клиентом. Вверху карточки — «Как сделана эта страница»: звонок закончился, искусственный интеллект прочитал его один раз, CRM проверила каждую цитату по тексту звонка, а решаете вы.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_OPEN_RAUF);
           await waitFor(p, CQ_GUIDE, 30000);
@@ -4035,7 +4712,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Niyə bu zəng?» bloku qısa cavab verir: müştəri ikinci dəfə zəng etdiyini deyib, operator onun sözünü tez-tez kəsib, söhbətdə uzun sükut olub. Səbəbi basanda səhifə həmin siqnala gedir." },
+        voice: {
+          az: "«Niyə bu zəng?» bloku qısa cavab verir: müştəri ikinci dəfə zəng etdiyini deyib, operator onun sözünü tez-tez kəsib, söhbətdə uzun sükut olub. Səbəbi basanda səhifə həmin siqnala gedir.",
+          en: "The «Why it is here» block answers briefly: this is not the customer's first contact about the matter, the customer ended the call dissatisfied, and the operator often spoke over him. Press a reason, and the page goes to that signal.",
+          ru: "Блок «Почему он здесь» отвечает коротко: клиент обращается по этому вопросу не в первый раз, закончил разговор недовольным, а оператор часто говорил поверх него. Нажмите на причину — страница перейдёт к этому сигналу.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_WHY);
           await h.holdUntil(0.75);
@@ -4043,7 +4724,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Bu zəngdə» zolağı kartın bölmələridir. «Ölçülüb»ü basaq və «Bu nədir?» düyməsinə baxaq: hər blok özünü üç sətirlə izah edir — nədir, haradan gəlir və siz nə edə bilərsiniz." },
+        voice: {
+          az: "«Bu zəngdə» zolağı kartın bölmələridir. «Ölçülüb»ü basaq və «Bu nədir?» düyməsinə baxaq: hər blok özünü üç sətirlə izah edir — nədir, haradan gəlir və siz nə edə bilərsiniz.",
+          en: "The «In this call» strip is the card's sections. Let's press «Measured» and open «What is this?»: every block explains itself in three lines — what it is, where it comes from, and what you can do.",
+          ru: "Полоса «В этом звонке» — разделы карточки. Нажмём «Измерено» и откроем «Что это?»: каждый блок объясняет себя тремя строками — что это, откуда взялось и что вы можете сделать.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("measured"));
           await h.holdUntil(0.45);
@@ -4054,7 +4739,11 @@ export default {
         },
       },
       {
-        voice: { az: "Bu blokda rəy yoxdur, yalnız ölçü var. Operatorun və müştərinin səsi ayrıca yazılıb, ona görə CRM kimin nə qədər danışdığını, operatorun müştərinin sözünü neçə dəfə kəsdiyini və ən uzun sükutun nə qədər çəkdiyini saniyəsinə qədər bilir." },
+        voice: {
+          az: "Bu blokda rəy yoxdur, yalnız ölçü var. Operatorun və müştərinin səsi ayrıca yazılıb, ona görə CRM kimin nə qədər danışdığını, operatorun müştərinin sözünü neçə dəfə kəsdiyini və ən uzun sükutun nə qədər çəkdiyini saniyəsinə qədər bilir.",
+          en: "This block holds no opinions, only measurements. The operator and the customer are recorded on separate tracks, so the CRM knows to the second who spoke for how long, how many times the operator spoke over the customer, and how long the longest silence lasted.",
+          ru: "В этом блоке нет мнений, только измерения. Голоса оператора и клиента записаны отдельно, поэтому CRM до секунды знает, кто сколько говорил, сколько раз оператор перебил клиента и сколько длилась самая долгая тишина.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_EXPLAIN("measured"));
           await h.hover(CQ_TALK_SHARE);
@@ -4063,7 +4752,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Deyilib» blokunda zəngdə həqiqətən səslənən sözlər var. Hər siqnalın altında sitat və «Söhbətdə göstər» düyməsi durur — basanda səhifə söhbətin həmin yerinə enir və replika işıqlanır." },
+        voice: {
+          az: "«Deyilib» blokunda zəngdə həqiqətən səslənən sözlər var. Hər siqnalın altında sitat və «Söhbətdə göstər» düyməsi durur — basanda səhifə söhbətin həmin yerinə enir və replika işıqlanır.",
+          en: "The «Said» block holds words that were really spoken. Under every signal there is a quote and the «Show in the conversation» button: press it, and the page moves down to that place in the conversation and the turn lights up.",
+          ru: "В блоке «Сказано» — слова, которые действительно прозвучали. Под каждым сигналом — цитата и кнопка «Показать в разговоре»: нажмите, и страница опустится к этому месту разговора, а реплика подсветится.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("said"));
           await h.holdUntil(0.3);
@@ -4073,7 +4766,11 @@ export default {
         },
       },
       {
-        voice: { az: "Siqnalla razısınızsa «Düzdür», AI səhv edibsə «Səhvdir» basın. Səhv siqnal bütün hesablamalardan çıxır, düz olanlar isə AI-yə nə qədər güvənmək olacağını göstərir." },
+        voice: {
+          az: "Siqnalla razısınızsa «Düzdür», AI səhv edibsə «Səhvdir» basın. Səhv siqnal bütün hesablamalardan çıxır, düz olanlar isə AI-yə nə qədər güvənmək olacağını göstərir.",
+          en: "If you agree with a signal, press «Right»; if the AI got it wrong, press «A mistake». A mistaken signal leaves every count, and the right ones show how far the AI can be trusted.",
+          ru: "Если вы согласны с сигналом, нажмите «Верно», если нет — «Ошибка». Ошибочный сигнал уходит из всех подсчётов, а верные показывают, насколько искусственному интеллекту можно доверять.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("said"));
           await h.holdUntil(0.25);
@@ -4081,7 +4778,11 @@ export default {
         },
       },
       {
-        voice: { az: "«AI-nin qiyməti» isə rəydir, ona görə ayrıca rəfdə durur: müştərinin əhvalı əvvəldə, ən pis anda və sonda, söhbətin necə bitdiyi və AI-nin nə qədər əmin olduğu." },
+        voice: {
+          az: "«AI-nin qiyməti» isə rəydir, ona görə ayrıca rəfdə durur: müştərinin əhvalı əvvəldə, ən pis anda və sonda, söhbətin necə bitdiyi və AI-nin nə qədər əmin olduğu.",
+          en: "«AI's judgement» is an opinion, so it stands on a shelf of its own: the customer's mood at the start, at the worst moment and at the end, how the call ended, and how sure the AI is.",
+          ru: "«Оценка искусственного интеллекта» — это уже мнение, поэтому она стоит на отдельной полке: настроение клиента в начале, в худший момент и в конце, чем закончился разговор и насколько эта оценка уверенная.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("judged"));
           await h.holdUntil(0.35);
@@ -4089,7 +4790,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Keyfiyyət siyahısı» şirkətinizin suallarıdır: operator salamlaşdımı, müştərini başa düşdüyünü yoxladımı, gözlətməzdən əvvəl xəbərdarlıq etdimi, növbəti addımı dedimi. «Bəli» yalnız operatorun öz sözü ilə yazılır." },
+        voice: {
+          az: "«Keyfiyyət siyahısı» şirkətinizin suallarıdır: operator salamlaşdımı, müştərini başa düşdüyünü yoxladımı, gözlətməzdən əvvəl xəbərdarlıq etdimi, növbəti addımı dedimi. «Bəli» yalnız operatorun öz sözü ilə yazılır.",
+          en: "The «Quality checklist» is your company's questions: did the operator greet the customer, make sure he understood the matter, warn before making the customer wait, name the next step. A «yes» is written only on the operator's own words.",
+          ru: "«Чек-лист качества» — вопросы вашей компании: поздоровался ли оператор, уточнил ли вопрос клиента, предупредил ли, прежде чем попросить подождать, назвал ли следующий шаг. «Да» ставится только на словах самого оператора.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("checklist"));
           await h.holdUntil(0.3);
@@ -4097,7 +4802,11 @@ export default {
         },
       },
       {
-        voice: { az: "Operator cavabla razı deyilsə, «Razı deyiləm» yazır. Burada Rauf gözlətməzdən əvvəl xəbərdarlıq etdiyini deyir. Qərarı rəhbər verir — qəbul edir və ya rədd edir, hər ikisi jurnalda qalır." },
+        voice: {
+          az: "Operator cavabla razı deyilsə, «Razı deyiləm» yazır. Burada Rauf gözlətməzdən əvvəl xəbərdarlıq etdiyini deyir. Qərarı rəhbər verir — qəbul edir və ya rədd edir, hər ikisi jurnalda qalır.",
+          en: "An operator who does not agree with an answer presses «I disagree» and writes why. Here Rauf says he did warn the customer before making him wait. The supervisor decides — accepts or rejects — and both decisions stay in the journal.",
+          ru: "Если оператор не согласен с ответом, он нажимает «Не согласен» и пишет почему. Здесь Рауф говорит, что предупредил клиента, прежде чем попросить подождать. Решает руководитель: принимает или отклоняет, и оба решения остаются в журнале.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_ANSWER_HOLD);
           await h.holdUntil(0.7);
@@ -4105,7 +4814,11 @@ export default {
         },
       },
       {
-        voice: { az: "Ən aşağıda söhbətin özüdür: solda müştəri, sağda operator, hər replikanın vaxtı ilə. Siqnal olan replikalar işarələnib — işarəni basanda yuxarıda həmin siqnala qayıdırsınız." },
+        voice: {
+          az: "Ən aşağıda söhbətin özüdür: solda müştəri, sağda operator, hər replikanın vaxtı ilə. Siqnal olan replikalar işarələnib — işarəni basanda yuxarıda həmin siqnala qayıdırsınız.",
+          en: "At the very bottom is the conversation itself: the customer on the left, the operator on the right, every turn with its time. Turns that carry a signal are marked: press the mark, and you return to that signal above.",
+          ru: "В самом низу — сам разговор: слева клиент, справа оператор, у каждой реплики своё время. Реплики с сигналом отмечены: нажмите на метку, и вернётесь наверх, к этому сигналу.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("transcript"));
           await h.holdUntil(0.3);
@@ -4115,7 +4828,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Növbəti zəng» sizi siyahıdakı növbəti zəngə aparır. Beləcə növbəni siyahıya qayıtmadan, bir-bir keçirsiniz." },
+        voice: {
+          az: "«Növbəti zəng» sizi siyahıdakı növbəti zəngə aparır. Beləcə növbəni siyahıya qayıtmadan, bir-bir keçirsiniz.",
+          en: "«Next call» takes you to the next call in the list. So you go through the queue one call after another, without returning to the list.",
+          ru: "«Следующий звонок» ведёт к следующему звонку списка. Так вы проходите очередь звонок за звонком, не возвращаясь в список.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_WALK);
           await h.holdUntil(0.7);
@@ -4128,11 +4845,15 @@ export default {
   // «Söhbət analitikası», 3 of 3: the operators and the company's checklist.
   "voip-insights-people": {
     route: "/voip/insights?view=people",
-    title: { az: "Operatorlar və keyfiyyət siyahısı" },
+    title: { az: "Operatorlar və keyfiyyət siyahısı", en: "Operators & the Quality Checklist", ru: "Операторы и чек-лист" },
     scenes: [
       {
         ready: CQ_PEOPLE_TABLE,
-        voice: { az: "«Operatorlar» vərəqi hər operatorun işini komandası ilə müqayisə edir. Yuxarıda qərarınızı gözləyən etirazlar var: operator cavabla razı deyil, siz zəngi açıb qərar verirsiniz." },
+        voice: {
+          az: "«Operatorlar» vərəqi hər operatorun işini komandası ilə müqayisə edir. Yuxarıda qərarınızı gözləyən etirazlar var: operator cavabla razı deyil, siz zəngi açıb qərar verirsiniz.",
+          en: "The «Operators» tab compares every operator's work with their team. At the top are the disagreements waiting for your decision: an operator disagrees with an answer, you open the call and decide.",
+          ru: "Вкладка «Операторы» сравнивает работу каждого оператора с его командой. Вверху — несогласия, которые ждут вашего решения: оператор не согласен с ответом, вы открываете звонок и решаете.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_PEOPLE_DISPUTES);
           await h.holdUntil(0.7);
@@ -4140,7 +4861,11 @@ export default {
         },
       },
       {
-        voice: { az: "Cədvəldə hər operatorun zəngləri, keyfiyyət siyahısının faizi, çətin zənglərin, narazı ayrılanların və xilas edilən zənglərin payı, bir də söz kəsmə var. Faizin yanındakı rəqəm komandadan fərqdir." },
+        voice: {
+          az: "Cədvəldə hər operatorun zəngləri, keyfiyyət siyahısının faizi, çətin zənglərin, narazı ayrılanların və xilas edilən zənglərin payı, bir də söz kəsmə var. Faizin yanındakı rəqəm komandadan fərqdir.",
+          en: "For every operator the table shows the calls, the checklist percentage, the share of difficult calls and of customers who left dissatisfied, the saved calls and the interruptions. The number next to the percentage is the difference from the team.",
+          ru: "В таблице у каждого оператора — число звонков, процент чек-листа, доля трудных звонков и клиентов, ушедших недовольными, спасённые звонки и перебивания. Число рядом с процентом — разница с командой.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_PEOPLE_TABLE);
           await h.holdUntil(0.6);
@@ -4148,7 +4873,11 @@ export default {
         },
       },
       {
-        voice: { az: "Operatoru seçin — sağda onun kartı açılır: nəyi yaxşı edir, nə üzərində işləmək lazımdır və hansı zəngləri dinləməyə dəyər. Nigar hər zəngdə salamlaşır, müştərini başa düşdüyünü yoxlayır və növbəti addımı dəqiq deyir." },
+        voice: {
+          az: "Operatoru seçin — sağda onun kartı açılır: nəyi yaxşı edir, nə üzərində işləmək lazımdır və hansı zəngləri dinləməyə dəyər. Nigar hər zəngdə salamlaşır, müştərini başa düşdüyünü yoxlayır və növbəti addımı dəqiq deyir.",
+          en: "Choose an operator, and their card opens on the right: what goes well, what to work on and which calls are worth hearing. In every call Ms Safarova makes sure she understood the customer's matter, names the next step and says goodbye.",
+          ru: "Выберите оператора — справа откроется его карточка: что получается, над чем работать и какие звонки стоит послушать. Нигяр в каждом звонке уточняет вопрос клиента, называет следующий шаг и прощается.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_PEOPLE_NIGAR);
           await waitFor(p, CQ_PEOPLE_CARD);
@@ -4157,7 +4886,11 @@ export default {
         },
       },
       {
-        voice: { az: "Yaxşı nümunə kimi saxlanan zənglər bütün komandaya açıqdır. Yeni işçi onları dinləyib necə danışmaq lazım olduğunu öyrənir." },
+        voice: {
+          az: "Yaxşı nümunə kimi saxlanan zənglər bütün komandaya açıqdır. Yeni işçi onları dinləyib necə danışmaq lazım olduğunu öyrənir.",
+          en: "Calls kept as an example are open to the whole team. A new employee listens to them and learns how to talk to customers.",
+          ru: "Звонки, сохранённые как образец, открыты всей команде. Новый сотрудник слушает их и учится, как нужно разговаривать с клиентами.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_PEOPLE_EXAMPLE);
           await h.holdUntil(0.7);
@@ -4165,7 +4898,11 @@ export default {
         },
       },
       {
-        voice: { az: "Ədalət üçün iki qayda var: müştərinin operatoru təhqir etdiyi zənglər qiymətə daxil edilmir, beşdən az zəngi olan operatorun faizi isə göstərilmir — təsadüf qiymət sayılmasın." },
+        voice: {
+          az: "Ədalət üçün iki qayda var: müştərinin operatoru təhqir etdiyi zənglər qiymətə daxil edilmir, beşdən az zəngi olan operatorun faizi isə göstərilmir — təsadüf qiymət sayılmasın.",
+          en: "Two rules keep the comparison fair: a call in which the customer insulted the operator does not touch the mark, and an operator with fewer than five checked calls gets no percentage — chance should not count as a mark.",
+          ru: "Чтобы сравнение было честным, есть два правила: звонок, в котором клиент оскорблял оператора, оценку не меняет, а оператору, у которого меньше пяти проверенных звонков, процент не ставится — случайность не должна стать оценкой.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_PEOPLE_FAIR);
           await h.holdUntil(0.7);
@@ -4173,7 +4910,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Keyfiyyət siyahısı» vərəqində sualları şirkətiniz özü müəyyən edir. Hazır suallar var: salamlaşma, müştərini başa düşmək, söz kəsməmək, empatiya, gözlətməzdən əvvəl xəbərdarlıq, növbəti addım və sağollaşma." },
+        voice: {
+          az: "«Keyfiyyət siyahısı» vərəqində sualları şirkətiniz özü müəyyən edir. Hazır suallar var: salamlaşma, müştərini başa düşmək, söz kəsməmək, empatiya, gözlətməzdən əvvəl xəbərdarlıq, növbəti addım və sağollaşma.",
+          en: "On the «Quality checklist» tab your company sets the questions itself. There are ready ones: the greeting, understanding the customer's matter, not speaking over the customer, empathy, a warning before a wait, the next step and the goodbye.",
+          ru: "На вкладке «Чек-лист качества» вопросы задаёт сама компания. Есть готовые: приветствие, уточнение вопроса клиента, не перебивать, понимание, предупреждение перед ожиданием, следующий шаг и прощание.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TAB_CHECKLIST);
           await waitFor(p, CQ_CHECKLIST_SETTINGS);
@@ -4182,7 +4923,11 @@ export default {
         },
       },
       {
-        voice: { az: "Öz sualınızı da yazırsınız. Bu mağaza, məsələn, operatorun sifarişin tarixini və ya nömrəsini müştəriyə dəqiq deyib-demədiyini yoxlayır. Yeni sual növbəti zənglərdən başlayaraq soruşulur, köhnə zənglər dəyişmir." },
+        voice: {
+          az: "Öz sualınızı da yazırsınız. Bu mağaza, məsələn, operatorun sifarişin tarixini və ya nömrəsini müştəriyə dəqiq deyib-demədiyini yoxlayır. Yeni sual növbəti zənglərdən başlayaraq soruşulur, köhnə zənglər dəyişmir.",
+          en: "You can add your own question too. This shop, for example, checks whether the operator told the customer the exact date or number of the order. A new question is asked from the next calls on; calls already analysed do not change.",
+          ru: "Свой вопрос тоже можно добавить. Этот магазин, например, проверяет, назвал ли оператор клиенту точную дату или номер заказа. Новый вопрос задаётся со следующих звонков, уже разобранные не меняются.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_CHECKLIST_OWN);
           await h.holdUntil(0.7);
@@ -4190,7 +4935,11 @@ export default {
         },
       },
       {
-        voice: { az: "Bu rəqəm AI ilə rəhbərin nə qədər razılaşdığını göstərir: siyahısına baxdığınız zənglərdə AI-nin cavablarından neçəsini dəyişmədiyiniz. Rəqəm yüksəkdirsə, siyahıya güvənmək olar." },
+        voice: {
+          az: "Bu rəqəm AI ilə rəhbərin nə qədər razılaşdığını göstərir: siyahısına baxdığınız zənglərdə AI-nin cavablarından neçəsini dəyişmədiyiniz. Rəqəm yüksəkdirsə, siyahıya güvənmək olar.",
+          en: "This number shows how often the AI's answers stand: the share of its answers that supervisors left unchanged in the calls they checked. The higher it is, the more the checklist can be trusted.",
+          ru: "Это число показывает, как часто ответы искусственного интеллекта верны: какую долю его ответов руководители оставили без изменений в проверенных звонках. Чем оно выше, тем больше можно доверять чек-листу.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_CHECKLIST_AGREEMENT);
           await h.holdUntil(0.7);
@@ -4198,12 +4947,133 @@ export default {
         },
       },
       {
-        voice: { az: "Beləliklə, «Söhbət analitikası» hər zəngi dinləmədən vacib olanı göstərir, sitatla sübut edir və qərarı sizə buraxır." },
+        voice: {
+          az: "Beləliklə, «Söhbət analitikası» hər zəngi dinləmədən vacib olanı göstərir, sitatla sübut edir və qərarı sizə buraxır.",
+          en: "So Conversation Intelligence shows what matters without listening to every call, proves it with a quote and leaves the decision to you.",
+          ru: "Итак, «AI-аналитика звонков» показывает важное, не заставляя слушать каждый звонок, подтверждает это цитатой и оставляет решение вам.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TAB_PEOPLE);
           await waitFor(p, CQ_PEOPLE_TABLE);
           await h.holdUntil(0.5);
           await h.moveTo(CQ_PEOPLE_TABLE);
+        },
+      },
+    ],
+  },
+
+  // «AI agent»: the AI names a price from the company's own list, hands the rest to a person, and keeps
+  // silent about prices where the company said so. Company, customers and stand: scripts/help-video/ai-agent-film-seed.ts.
+  "inbox-ai-agent": {
+    route: "/inbox/ai-agent",
+    title: { az: "AI agent: qiymət sualları", en: "AI Agent: Price Questions", ru: "AI agent: вопросы о цене" },
+    // The page itself opens on «Yüklənir…»: the poster is the conversation where the AI names the price.
+    posterAfterScene: 6,
+    scenes: [
+      {
+        ready: AG_MODE_NOW,
+        voice: { az: "Müştəri ən çox qiymət soruşur, və AI bu suala özü cavab verə bilər. «AI agent» səhifəsini açın və WhatsApp nömrənizi seçin." },
+        do: async (p, l, h) => {
+          await h.holdUntil(0.45);
+          await h.click(AG_TILE("Satış"));
+          await waitFor(p, AG_MODE_NOW);
+        },
+      },
+      {
+        voice: { az: "Bu nömrədə «AI cavab verir» seçilib: müştəriyə dərhal AI yazır. Nəyi bildiyini isə siz müəyyən edirsiniz." },
+        do: async (p, l, h) => {
+          await h.hover(AG_MODE_AI);
+          await h.holdUntil(0.55);
+          await h.moveTo(AG_MODE_NOW);
+        },
+      },
+      {
+        // The common text answers on every channel without its own, WhatsApp included (lib/inbox/page-agent
+        // `whatsAppPageTurn`); this company sells flats on one number only, so its prices go to that number.
+        voice: { az: "«Biliklər»ə keçin. «Şirkət haqqında mətn» bütün kanallar üçündür. Qiymətlər yalnız bu nömrəyə aiddirsə, «Bu kanal üçün ayrıca yaz» basın: digər kanallar dəyişməz qalacaq." },
+        do: async (p, l, h) => {
+          await h.click(AG_TAB_BUTTON(l, "knowledge"));
+          await h.sleep(500);
+          await h.moveTo(AG_KNOWLEDGE);
+          await h.holdUntil(0.6);
+          await h.click(AG_KNOWLEDGE_OWN);
+          await waitFor(p, AG_KNOWLEDGE_IS_OWN);
+        },
+      },
+      {
+        voice: { az: "Sonra «Dəyiş» basın və qiymətlərinizi yazın: hər sətirdə bir məhsul və onun qiyməti." },
+        do: async (p, l, h) => {
+          await h.click(AG_KNOWLEDGE_EDIT);
+          await waitFor(p, AG_KNOWLEDGE_TEXT);
+          await h.typeIn(AG_KNOWLEDGE_TEXT, AG_PRICES, 0.95);
+        },
+      },
+      {
+        voice: { az: "«Yadda saxla» basın — növbəti müştəriyə AI artıq bu siyahıdan cavab verəcək. Siyahı uzundursa, «Qiymət siyahısını yapışdır» var: AI onu hissələrə bölür, siz yoxlayırsınız." },
+        do: async (p, l, h) => {
+          await h.click(AG_KNOWLEDGE_SAVE);
+          await h.holdUntil(0.5);
+          await h.hover(AG_PRICE_LIST);
+        },
+      },
+      {
+        route: "/inbox",
+        ready: AG_CONVERSATION("Aysel Quliyeva"),
+        voice: { az: "İndi söhbətə baxaq. Aysel iki otaqlı mənzilin qiymətini soruşub. AI qiyməti və ilkin ödənişi siyahıdan götürüb deyib, parkinq sualını da cavablandırıb. Meneceri gözləmək lazım olmayıb." },
+        do: async (p, l, h) => {
+          await h.click(AG_CONVERSATION("Aysel Quliyeva"));
+          await waitFor(p, AG_THREAD);
+          await h.holdUntil(0.45);
+          await h.moveTo(AG_FIRST_REPLY);
+          await h.holdUntil(0.72);
+          await h.moveTo(AG_LAST_MESSAGE);
+        },
+      },
+      {
+        voice: { az: "Kamran üç otaqlı mənzili soruşur, siyahıda isə belə qiymət yoxdur. AI qiymət uydurmur: yazır ki, dəqiq qiyməti menecer təsdiqləməlidir." },
+        do: async (p, l, h) => {
+          await h.click(AG_CONVERSATION("Kamran Nəcəfov"));
+          await h.holdUntil(0.6);
+          await h.moveTo(AG_LAST_MESSAGE);
+        },
+      },
+      {
+        voice: { az: "Elə həmin anda komandaya bildiriş gəlir: insanın cavabı lazımdır. Söhbəti açın və müştəriyə özünüz yazın." },
+        do: async (p, l, h) => {
+          await h.click(AG_BELL);
+          await h.holdUntil(0.75);
+          await h.click(AG_BELL);
+        },
+      },
+      {
+        route: "/inbox/ai-agent",
+        ready: AG_MODE_NOW,
+        voice: { az: "Qiymətin yazışmada deyilməsini istəmirsiniz? Nömrəni seçin və «Xarakter»də, «Sizin qaydalarınız»da açıq yazın: qiymətləri müştəriyə demə, ofisə dəvət et." },
+        do: async (p, l, h) => {
+          await h.click(AG_TILE("Premium evlər"));
+          await waitFor(p, AG_MODE_NOW);
+          await h.holdUntil(0.35);
+          await h.click(AG_TAB_BUTTON(l, "character"));
+          await h.sleep(500);
+          await h.moveTo(AG_RULES);
+        },
+      },
+      {
+        route: "/inbox",
+        ready: AG_CONVERSATION("Leyla Rzayeva"),
+        voice: { az: "Leyla bu nömrəyə yazıb. Penthausun qiyməti siyahıda var, amma ona deyilmir: AI ofisə dəvət edir, komandaya isə yenə bildiriş gedir." },
+        do: async (p, l, h) => {
+          await h.click(AG_CONVERSATION("Leyla Rzayeva"));
+          await h.holdUntil(0.6);
+          await h.moveTo(AG_LAST_MESSAGE);
+        },
+      },
+      {
+        voice: { az: "Qiymət dəyişəndə yalnız mətni yeniləyin: AI növbəti mesajdan yenisini deyəcək." },
+        do: async (p, l, h) => {
+          await h.click(AG_CONVERSATION("Aysel Quliyeva"));
+          await h.holdUntil(0.6);
+          await h.moveTo(AG_FIRST_REPLY);
         },
       },
     ],

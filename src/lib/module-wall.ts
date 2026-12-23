@@ -44,6 +44,7 @@ export const WALL_MODULES: readonly WallModuleDef[] = [
   { id: "manufacturing", block: "money", groups: ["Manufacturing"] },
   { id: "warehouse", block: "money", groups: ["Warehouse"] },
   { id: "accounting", block: "money", groups: ["Accounting"] },
+  { id: "pos", block: "money", groups: ["POS"] },
 
   { id: "boards", block: "team", groups: ["Boards"] },
   { id: "projects", block: "team", hrefs: ["/projects"] },
@@ -112,7 +113,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "tools", work: ["socialMonitoringReports", "socialMonitoringAgent", "socialMonitoringMedia"] },
   ],
   loyalty: [
-    { id: "daily", work: ["loyaltyProgram", "loyaltyPos"] },
+    { id: "daily", work: ["loyaltyProgram", "loyaltyPos", "loyaltyCampaigns"] },
     { id: "rules", work: ["loyaltyBuilder", "loyaltyEarnRules", "loyaltyTiers", "loyaltyPromoCodes"] },
   ],
   finance: [
@@ -132,6 +133,13 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   hrm: [
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
     { id: "results", work: ["workforceTimesheet", "workforceReports", "workforceSiteTransitions", "workforceEvidence"] },
+  ],
+  // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
+  warehouse: [
+    { id: "documents", work: ["warehousePanel", "warehouseReceipts", "warehouseSales", "warehouseRequisitions", "warehouseTransfers"] },
+    { id: "stocktaking", work: ["warehouseStocktakings", "warehouseSurpluses", "warehouseWriteoffs", "warehouseOpeningStock"] },
+    { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseNegativeReport"] },
+    { id: "directories", work: ["warehouseNomenclature", "warehouseWarehouses", "warehouseCounterparties"] },
   ],
 }
 

@@ -1,0 +1,79 @@
+/**
+ * POST /api/v1/public/trial/code  body: { company, name, phone, wants?, locale?, challenge, website? }
+ *
+ * The first step of registering a company for a trial (src/lib/trial): the code that proves the
+ * phone number, sent in WhatsApp from LeadDrive's own number.
+ *
+ * Each code is a paid message to a number a stranger typed, so four things stand before it: the bot
+ * check the page solved, this address (five in ten minutes), the number (one a minute, five an hour —
+ * on its own row) and the platform as a whole (two hundred a day). The answer never says whether the
+ * number has registered before.
+ */
+import { NextRequest } from "next/server"
+import { consumePublicRateLimit } from "@/lib/public-abuse-guard"
+import { verifyDemoFormSolution } from "@/lib/demo-center/form-challenge"
+import { requestTrialCode } from "@/lib/trial/signup-store"
+import { clientIp } from "@/lib/request-ip"
+import { trialAnswer, trialSlowDown } from "@/lib/trial/public-answer"
+
+export const dynamic = "force-dynamic"
+
+const PER_ADDRESS = { maxRequests: 5, windowSeconds: 10 * 60 }
+const PER_PLATFORM = { maxRequests: 200, windowSeconds: 24 * 60 * 60 }
+
+type Body = { company?: unknown; name?: unknown; phone?: unknown; wants?: unknown; locale?: unknown; challenge?: unknown; website?: unknown }
+
+/** What a script gets, whichever check stopped it: the answer a sent code gets, and nothing sent. */
+const quietlyDropped = () => trialAnswer(200, { success: true, sentTo: "", expiresInSeconds: 600, resendInSeconds: 60 })
+
+export async function POST(req: NextRequest) {
+  const limited = trialSlowDown(await consumePublicRateLimit("trial-code", clientIp(req), PER_ADDRESS), PER_ADDRESS.windowSeconds)
+  if (limited) return limited
+  const body = (await req.json().catch(() => null)) as Body | null
+  if (!body || typeof body !== "object") return trialAnswer(400, { success: false, code: "BAD_REQUEST" })
+  // A field no person sees or fills.
+  if (typeof body.website === "string" && body.website.trim()) return quietlyDropped()
+
+  const verdict = verifyDemoFormSolution(body.challenge)
+  // These two happen to a person: the check did not load, or the tab sat open for hours.
+  if (verdict === "missing" || verdict === "expired") return trialAnswer(400, { success: false, code: "CHECK_AGAIN" })
+  if (verdict !== "ok") {
+    console.warn("[trial] bot check refused", { verdict })
+    return quietlyDropped()
+  }
+  const challengeSalt = (body.challenge as { salt: string }).salt
+
+  const everyone = await consumePublicRateLimit("trial-code-all", "platform", PER_PLATFORM)
+  if (!everyone.allowed) return trialAnswer(503, { success: false, code: "FULL" })
+
+  try {
+    const outcome = await requestTrialCode({ company: body.company, name: body.name, phone: body.phone, wants: body.wants, locale: body.locale, challengeSalt })
+    switch (outcome.kind) {
+      case "bad_company":
+        return trialAnswer(400, { success: false, code: "BAD_COMPANY", field: "company" })
+      case "bad_name":
+        return trialAnswer(400, { success: false, code: "BAD_NAME", field: "name" })
+      case "bad_phone":
+        return trialAnswer(400, { success: false, code: "BAD_PHONE", field: "phone" })
+      case "unavailable":
+        return trialAnswer(503, { success: false, code: "CODE_UNAVAILABLE" })
+      case "full":
+        return trialAnswer(503, { success: false, code: "FULL" })
+      case "dropped":
+        return quietlyDropped()
+      case "refused":
+        return trialAnswer(
+          429,
+          { success: false, code: outcome.reason === "too_soon" ? "CODE_TOO_SOON" : "CODE_TOO_MANY", retryAfterSeconds: outcome.retryAfterSeconds },
+          { "Retry-After": String(outcome.retryAfterSeconds) },
+        )
+      case "not_sent":
+        return trialAnswer(502, { success: false, code: "CODE_NOT_SENT", noWhatsApp: outcome.noWhatsApp })
+      case "sent":
+        return trialAnswer(200, { success: true, sentTo: outcome.sentTo, expiresInSeconds: outcome.expiresInSeconds, resendInSeconds: outcome.resendInSeconds })
+    }
+  } catch (error) {
+    console.error("[trial] code failed", error instanceof Error ? error.name : typeof error)
+    return trialAnswer(500, { success: false, code: "ERROR" })
+  }
+}

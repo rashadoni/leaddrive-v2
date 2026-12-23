@@ -18,7 +18,7 @@ type ConvRow = { id: string; externalId: string; channelConfigId: string | null 
 type ConfigRow = { id: string; organizationId: string; channelType: string; isActive: boolean; settings: unknown }
 
 const state: {
-  orgs: { id: string; features: unknown }[]
+  orgs: { id: string; features: unknown; settings?: unknown }[]
   channelConfigs: ConfigRow[]
   configWheres: any[]
   conversations: ConvRow[]
@@ -140,6 +140,30 @@ describe("runInboxFollowups", () => {
     const res = await runInboxFollowups(db, { now: DAYTIME, send })
     expect(res.sent).toBe(0)
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it("steps aside for an org whose own «Susan müştərilər» rule covers TikTok — and only then", async () => {
+    // lib/inbox/follow-ups: the organization's rule reminds on TikTok itself; both would be two messages.
+    const own = (channels: Record<string, string>, enabled = true) => ({
+      inboxFollowUps: { enabled, channels, steps: [{ afterMinutes: 180, kind: "text", text: { az: "Sualınız qaldısa, buradayam." } }] },
+    })
+    const since = "2026-06-01T00:00:00.000Z"
+    state.conversations = [conv()]
+    state.lastDirection = { conv_1: "outbound" }
+    const send = vi.fn(async () => true)
+
+    state.orgs = [{ id: "org_1", features: [FOLLOWUP_FLAG], settings: own({ tiktok: since, whatsapp: since }) }]
+    expect((await runInboxFollowups(db, { now: DAYTIME, send })).sent).toBe(0)
+    expect(send).not.toHaveBeenCalled()
+    expect(state.claims).toHaveLength(0)
+
+    // The rule is about other channels, is switched off, has no step it could send, or was never saved.
+    const asBefore = [own({ whatsapp: since }), own({ tiktok: since }, false), { inboxFollowUps: { enabled: true, channels: { tiktok: since }, steps: [] } }, {}, null]
+    for (const settings of asBefore) {
+      state.orgs = [{ id: "org_1", features: [FOLLOWUP_FLAG], settings }]
+      expect((await runInboxFollowups(db, { now: DAYTIME, send })).sent, JSON.stringify(settings)).toBe(1)
+    }
+    expect(send).toHaveBeenCalledTimes(asBefore.length)
   })
 
   it("happy path: last outbound → atomically claims, sends ONE nudge, mirrors it, no lastMessageAt bump", async () => {

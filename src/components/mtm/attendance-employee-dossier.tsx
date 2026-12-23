@@ -2,36 +2,52 @@
 
 /**
  * Personnel → an employee's card → the personal file (src/lib/mtm/employee-dossier.ts; owner 2026-12-20, mock
- * «Панель, карточка сотрудника, SİMA» — «Давай»): four tabs of the card — the document and address, family,
+ * «Панель, карточка сотрудника, SİMA» — «Давай»): five sections of the card — the document, the address, family,
  * education and military registration, the labour contract.
  *
- * One file, one «Save»: the tabs are views of the same draft, so moving between them loses nothing. The FİN,
- * the document's number and the insurance number are shown as `••••567`; «Show» asks the server for the whole
- * numbers (and the server writes who asked), «Change» types a new one over the kept one. What is wrong is
- * said at the field itself, on whichever tab it is.
+ * Since 2026-12-22 a section opens as plain text and turns into fields on «Dəyiş» (owner on the card in tabs: «как же
+ * запутаны тут карточки»; mock `docs/mockups/personnel-card` — «Давай»), and what is missing is asked for one
+ * question at a time (`DossierGuide`).
+ *
+ * One file, one draft: the sections are views of it, so moving between them loses nothing. The FİN, the document's
+ * number and the insurance number are shown as `••••567`; «Show» asks the server for the whole numbers (and the
+ * server writes who asked), «Change» types a new one over the kept one. What is wrong is said at the field itself,
+ * in whichever section it is.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { useTranslations } from "next-intl"
-import { BookOpen, FileSignature, GraduationCap, HeartHandshake, Home, IdCard, Plus, ShieldCheck, Trash2, Users } from "lucide-react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { useLocale, useTranslations } from "next-intl"
+import { CheckCircle2, Plus, ShieldCheck, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FieldProblem, PROBLEM_FIELD, jumpToProblem } from "@/components/contracts/field-problem"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
+import { createDateFormatter } from "@/lib/format-date"
 import {
-  DOSSIER_CONTRACT_TERMS, DOSSIER_DOC_KINDS, DOSSIER_EDUCATION_LEVELS, DOSSIER_GENDERS, DOSSIER_MARITAL, DOSSIER_MAX_EDUCATION, DOSSIER_MAX_MEMBERS,
+  DOSSIER_CONTRACT_TERMS, DOSSIER_DOC_KINDS, DOSSIER_EDUCATION_LEVELS, DOSSIER_ESSENTIALS, DOSSIER_GENDERS, DOSSIER_MARITAL, DOSSIER_MAX_EDUCATION, DOSSIER_MAX_MEMBERS,
   DOSSIER_MAX_PROBATION_MONTHS, DOSSIER_MILITARY, DOSSIER_REGIMES, DOSSIER_RELATIONS, DOSSIER_WORKPLACES, childrenUnder, dossierBody, dossierParseProblem,
   dossierProblem, employeeDossierInput, type DossierGap, type DossierProblem, type DossierSecret, type DossierSecrets, type EmployeeDossier, type EmployeeDossierView,
 } from "@/lib/mtm/employee-dossier"
 
 const ENDPOINT = "/api/v1/mtm/attendance/employees"
 const SELECT = "min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60"
-export const DOSSIER_TABS = ["person", "family", "education", "contract"] as const
+export const DOSSIER_TABS = ["person", "address", "family", "education", "contract"] as const
 export type DossierTab = (typeof DOSSIER_TABS)[number]
 
-/** The tab a field of the file is on: military registration shares the education tab. */
+const ADDRESS_KEYS = ["registeredAddress", "livingAddress", "emergencyName", "emergencyRelation", "emergencyPhone"] as const
+/** The section a field of the file is in: military registration shares the education one. */
 export function dossierTabOf(field: string): DossierTab {
-  const section = field.split(".")[0]
-  return section === "family" ? "family" : section === "education" || section === "military" ? "education" : section === "contract" ? "contract" : "person"
+  const [section, key] = field.split(".")
+  return section === "person" && (ADDRESS_KEYS as readonly string[]).includes(key ?? "") ? "address" : section === "family" ? "family" : section === "education" || section === "military" ? "education" : section === "contract" ? "contract" : "person"
+}
+/** The numbers kept behind dots that a section shows. */
+const TAB_SECRETS: Record<DossierTab, readonly DossierSecret[]> = { person: ["fin", "docNumber"], address: [], family: [], education: [], contract: ["ssn"] }
+/** What one section holds of the file. */
+function tabPart(dossier: EmployeeDossier, tab: DossierTab): Partial<EmployeeDossier> {
+  if (tab === "family") return { family: dossier.family }
+  if (tab === "education") return { education: dossier.education, military: dossier.military }
+  if (tab === "contract") return { contract: dossier.contract }
+  const address = tab === "address"
+  return { person: Object.fromEntries(Object.entries(dossier.person).filter(([key]) => (ADDRESS_KEYS as readonly string[]).includes(key) === address)) as unknown as EmployeeDossier["person"] }
 }
 /** Where a missing part of the file is filled. */
 const GAP_FIELD: Record<DossierGap, string> = {
@@ -58,8 +74,23 @@ export interface DossierState {
   type: (key: DossierSecret, value: string | undefined) => void
   reveal: () => void
   hide: () => void
-  /** Saves; a refused field comes back, so the page can open its tab and bring it into view. */
-  save: () => Promise<DossierProblem | null>
+  /** Saves; a refused field comes back, so the page can open its section and bring it into view. */
+  save: () => Promise<DossierProblem | "failed" | null>
+  /** Saves one missing part, asked for on its own; a refusal comes back and nothing of it is kept. */
+  fill: (gap: DossierGap, answer: DossierAnswer) => Promise<DossierProblem | "failed" | null>
+  /** Whether a section holds changes that are not saved. */
+  changed: (tab: DossierTab) => boolean
+  /** Puts a section back as the server keeps it. */
+  revert: (tab: DossierTab) => void
+}
+/** What the guide's question was answered with; `level` — only for the education question. */
+export type DossierAnswer = { value: string; level?: EmployeeDossier["education"][number]["level"] }
+/** The file with one missing part answered. */
+function answered(dossier: EmployeeDossier, gap: DossierGap, { value, level }: DossierAnswer): EmployeeDossier {
+  if (gap === "maritalStatus") return { ...dossier, family: { ...dossier.family, maritalStatus: value as EmployeeDossier["family"]["maritalStatus"] } }
+  if (gap === "education") return { ...dossier, education: [...dossier.education, { level: level ?? "bachelor", institution: value, speciality: null, graduatedYear: null }] }
+  if (gap === "contractNumber" || gap === "contractSignedOn") return { ...dossier, contract: { ...dossier.contract, [gap === "contractNumber" ? "number" : "signedOn"]: value } }
+  return gap === "fin" || gap === "docNumber" ? dossier : { ...dossier, person: { ...dossier.person, [gap]: value } }
 }
 
 /** The file of one employee as the card holds it: what the server keeps, the draft over it, and what «Save» came to. */
@@ -106,12 +137,13 @@ export function useEmployeeDossier(agentId: string, today: string): DossierState
     } catch { setNotice({ tone: "bad", key: "revealFailed" }) }
     finally { setBusy(false) }
   }, [url])
-  const save = useCallback(async (): Promise<DossierProblem | null> => {
-    if (!view || !draft || busy) return null
-    const body = dossierBody(draft, typed, view.version)
+  // `keep`: a refusal stays on the draft's field. The guide shows its own refusal and keeps nothing of the answer.
+  const put = useCallback(async (nextDraft: EmployeeDossier, nextTyped: Partial<Record<DossierSecret, string>>, keep: boolean): Promise<DossierProblem | "failed" | null> => {
+    if (!view || busy) return "failed"
+    const body = dossierBody(nextDraft, nextTyped, view.version)
     const parsed = employeeDossierInput.safeParse(body)
     const wrong = parsed.success ? dossierProblem(parsed.data, today) : dossierParseProblem(parsed.error)
-    if (wrong) { setProblem(wrong); setNotice(null); return wrong }
+    if (wrong) { if (keep) setProblem(wrong); setNotice(null); return wrong }
     setBusy(true); setNotice(null)
     try {
       const response = await fetch(url, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
@@ -119,37 +151,105 @@ export function useEmployeeDossier(agentId: string, today: string): DossierState
       if (response.ok && result?.success === true && result.data?.dossier) { take(result.data as EmployeeDossierView); setNotice({ tone: "ok", key: "saved" }); return null }
       if (result?.code === "MTM_ATTENDANCE_DOSSIER_INVALID" && typeof result.field === "string" && result.field) {
         const refused: DossierProblem = { field: result.field, code: result.problem ?? "INVALID" }
-        setProblem(refused); return refused
+        if (keep) setProblem(refused)
+        return refused
       }
       setNotice({ tone: "bad", key: result?.code === "MTM_ATTENDANCE_DOSSIER_STALE" ? "stale" : result?.code === "MTM_ATTENDANCE_DOSSIER_OWN" ? "own" : "saveFailed" })
     } catch { setNotice({ tone: "bad", key: "saveFailed" }) }
     finally { setBusy(false) }
-    return null
-  }, [view, draft, typed, busy, today, url, take])
+    return "failed"
+  }, [view, busy, today, url, take])
+  const save = useCallback(async () => (draft ? put(draft, typed, true) : "failed" as const), [draft, typed, put])
+  const fill = useCallback(async (gap: DossierGap, answer: DossierAnswer) => {
+    if (!draft) return "failed" as const
+    return put(answered(draft, gap, answer), gap === "fin" || gap === "docNumber" ? { ...typed, [gap]: answer.value } : typed, false)
+  }, [draft, typed, put])
+  const changed = useCallback((tab: DossierTab) => !!view && !!draft
+    && (TAB_SECRETS[tab].some((key) => typed[key] !== undefined) || JSON.stringify(tabPart(draft, tab)) !== JSON.stringify(tabPart(view.dossier, tab))), [view, draft, typed])
+  const revert = useCallback((tab: DossierTab) => {
+    if (!view || !draft) return
+    const part = tabPart(view.dossier, tab)
+    setDraft({ ...draft, ...part, person: { ...draft.person, ...part.person } })
+    setTyped((current) => { const next = { ...current }; for (const key of TAB_SECRETS[tab]) delete next[key]; return next })
+    setProblem(null); setNotice(null)
+  }, [view, draft])
 
-  return { status, view, draft, typed, revealed, problem, notice, busy, dirty, today, reload: () => void load(), change, type, reveal: () => void reveal(), hide: () => setRevealed(null), save }
+  return { status, view, draft, typed, revealed, problem, notice, busy, dirty, today, reload: () => void load(), change, type, reveal: () => void reveal(), hide: () => setRevealed(null), save, fill, changed, revert }
 }
 
-/** One line over the card's tabs: how much of the file is there and what is not — each missing part opens its field. */
-export function DossierSummary({ state, onOpen }: { state: DossierState; onOpen: (tab: DossierTab, field: string) => void }) {
+const isDay = (gap: DossierGap) => gap === "birthDate" || gap === "contractSignedOn"
+/**
+ * What the file still lacks, and one button that asks for it: a question at a time, where to look for the answer,
+ * saved at once. Nobody has to know which section a field lives in.
+ */
+export function DossierGuide({ state, onOpen }: { state: DossierState; onOpen: (tab: DossierTab, field: string) => void }) {
   const t = useTranslations("personnelDossier")
-  const view = state.view
+  const [asking, setAsking] = useState<DossierGap | null>(null), [value, setValue] = useState(""), [level, setLevel] = useState<NonNullable<DossierAnswer["level"]>>("bachelor")
+  const [wrong, setWrong] = useState<string | null>(null)
+  const input = useRef<HTMLInputElement & HTMLSelectElement>(null), view = state.view
+  useEffect(() => { if (asking) input.current?.focus() }, [asking])
   if (!view) return null
-  const { percent, missing } = view.completeness
-  return <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-card px-4 py-3 text-sm" data-testid="dossier-summary">
-    <span aria-hidden="true" className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-muted"><i className={`block h-full rounded-full ${missing.length ? "bg-amber-500" : "bg-emerald-600"}`} style={{ width: `${percent}%` }} /></span>
-    <b>{missing.length ? t("filled", { percent }) : t("complete")}</b>
-    {missing.length ? <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">{t("missingLead")}
-      {missing.map((gap) => <button key={gap} type="button" className="min-h-8 rounded-full border border-border px-3 text-xs font-semibold text-amber-700 hover:border-foreground hover:text-foreground dark:text-amber-400"
-        data-testid={`dossier-gap-${gap}`} onClick={() => onOpen(dossierTabOf(GAP_FIELD[gap]), GAP_FIELD[gap])}>{t(`gap.${gap}`)}</button>)}</span> : null}
+  const { missing, percent } = view.completeness
+  const gap = asking && missing.includes(asking) ? asking : null
+  const ask = (next: DossierGap | null) => { setAsking(next); setValue(""); setWrong(null) }
+  const after = (current: DossierGap) => { const at = DOSSIER_ESSENTIALS.indexOf(current); return missing.find((item) => DOSSIER_ESSENTIALS.indexOf(item) > at) ?? null }
+  async function answer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!gap || state.busy) return
+    if (!value.trim()) { setWrong(t("askEmpty")); return }
+    const next = after(gap) ?? missing.find((item) => item !== gap) ?? null
+    const refused = await state.fill(gap, { value: value.trim(), level })
+    if (!refused) { setWrong(null); setValue(""); setAsking(next); return }
+    if (refused === "failed") return
+    // Something else in the file, changed earlier and not saved, is what is refused: that field says it.
+    const own = gap === "education" ? refused.field.startsWith("education.") : refused.field === GAP_FIELD[gap]
+    if (own) { setWrong(t(`problem.${refused.code}`)); return }
+    ask(null); onOpen(dossierTabOf(refused.field), refused.field); void state.save()
+  }
+  const bits = <span aria-hidden="true" className="mt-3 flex max-w-md gap-1.5">{DOSSIER_ESSENTIALS.map((key, at) => <i key={key} className={`h-2 flex-1 rounded-full ${at >= DOSSIER_ESSENTIALS.length - missing.length ? "bg-zinc-200 dark:bg-zinc-700" : missing.length ? "bg-orange-600" : "bg-emerald-600"}`} />)}</span>
+  const failed = state.notice?.tone === "bad" && gap ? <p role="alert" className="mt-2 text-sm font-medium text-destructive">{t(state.notice.key)}</p> : null
+  if (!missing.length) return <div className="rounded-2xl border border-l-4 border-l-emerald-600 px-5 py-4" data-testid="dossier-summary">
+    <b className="flex items-center gap-2 text-base"><CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />{t("complete")}</b><p className="text-sm text-muted-foreground">{t("completeHint")}</p>{bits}</div>
+  if (gap) return <form onSubmit={(event) => void answer(event)} className="rounded-2xl border border-l-4 border-l-orange-600 px-5 py-4" data-testid="dossier-ask" noValidate>
+    <p className="text-sm text-muted-foreground">{t("askLeft", { count: missing.length })}</p>
+    <label htmlFor="dossier-answer" className="mt-1 block text-xl font-bold">{t(`ask.${gap}`)}</label><p className="text-sm text-muted-foreground">{t(`askHint.${gap}`)}</p>
+    <div className="mt-3 flex flex-wrap items-center gap-2.5">
+      {gap === "education" ? <select aria-label={t("educationLevel")} className={`${SELECT} min-h-12 flex-[1_1_10rem] sm:max-w-52`} value={level} onChange={(event) => setLevel(event.target.value as typeof level)}>
+        {DOSSIER_EDUCATION_LEVELS.map((item) => <option key={item} value={item}>{t(`educationLevels.${item}`)}</option>)}</select> : null}
+      {gap === "maritalStatus" ? <select ref={input} id="dossier-answer" className={`${SELECT} min-h-12 flex-[1_1_14rem] text-base ${wrong ? PROBLEM_FIELD : ""}`} value={value} onChange={(event) => { setValue(event.target.value); setWrong(null) }}>
+        <option value="">{t("notChosen")}</option>{DOSSIER_MARITAL.map((item) => <option key={item} value={item}>{t(`marital.${item}`)}</option>)}</select>
+        : <Input ref={input} id="dossier-answer" type={isDay(gap) ? "date" : "text"} maxLength={isDay(gap) ? undefined : gap === "registeredAddress" ? 500 : gap === "docNumber" ? 40 : gap === "contractNumber" ? 60 : 200} autoComplete={NO_AUTOFILL}
+          className={`min-h-12 min-w-0 flex-[1_1_14rem] bg-background text-base ${wrong ? PROBLEM_FIELD : ""}`} value={value} onChange={(event) => { setValue(event.target.value); setWrong(null) }} />}
+      <Button type="submit" className="min-h-12 rounded-full px-6" disabled={state.busy} data-testid="dossier-answer-save">{t(state.busy ? "saving" : "askSave")}</Button>
+      <Button type="button" variant="ghost" className="min-h-12 rounded-full px-4" disabled={state.busy} onClick={() => ask(after(gap))} data-testid="dossier-answer-later">{t("askLater")}</Button></div>
+    {wrong ? <FieldProblem text={wrong} testId="dossier-answer-problem" /> : null}{failed}{bits}
+  </form>
+  return <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-l-4 border-l-orange-600 px-5 py-4" data-testid="dossier-summary" data-percent={percent}>
+    <div className="min-w-0 flex-[1_1_18rem]"><b className="text-lg">{t("missingCount", { count: missing.length })}</b>
+      <p className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">{missing.map((item, at) => <span key={item}><button type="button" className="min-h-6 underline decoration-dotted underline-offset-4 hover:text-foreground"
+        data-testid={`dossier-gap-${item}`} onClick={() => onOpen(dossierTabOf(GAP_FIELD[item]), GAP_FIELD[item])}>{t(`gap.${item}`)}</button>{at < missing.length - 1 ? "," : ""}</span>)}</p>{bits}</div>
+    {view.editable ? <Button type="button" className="min-h-12 rounded-full px-6 max-sm:w-full" onClick={() => ask(missing[0]!)} data-testid="dossier-ask-start">{t("askStart")}</Button> : null}
   </div>
 }
 
-function Section({ title, icon, children, testId, wide }: { title: string; icon: ReactNode; children: ReactNode; testId: string; wide?: boolean }) {
-  return <section className={`flex flex-col gap-4 rounded-2xl border bg-card p-5 ${wide ? "lg:col-span-2" : ""}`} data-testid={testId}>
-    <h2 className="flex items-center gap-2 text-base font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-lg text-orange-700 dark:text-orange-300" aria-hidden="true">{icon}</span>{title}</h2>
-    {children}
-  </section>
+/** What a tile says of its section: what is missing first, else what is inside. */
+export function dossierTile(state: DossierState, tab: DossierTab, t: Words): { text: string; missing: boolean } | null {
+  const view = state.view
+  if (!view) return null
+  const gaps = view.completeness.missing.filter((gap) => dossierTabOf(GAP_FIELD[gap]) === tab)
+  if (gaps.length) return { text: t("tileMissing", { fields: gaps.map((gap) => t(`gap.${gap}`)).join(", ") }), missing: true }
+  const { person, family, education, contract } = view.dossier
+  const text = tab === "person" ? [person.docKind ? t(`docKinds.${person.docKind}`) : null, view.masked.docNumber]
+    : tab === "address" ? [person.livingAddress ?? person.registeredAddress]
+      : tab === "family" ? [family.maritalStatus ? t(`marital.${family.maritalStatus}`) : null, view.childrenUnder14 ? t("childrenUnder14", { count: view.childrenUnder14 }) : null]
+        : tab === "education" ? [t(`educationLevels.${education[0]!.level}`), education[0]!.speciality ?? education[0]!.institution]
+          : [contract.number ? `№ ${contract.number}` : null, contract.term ? t(`terms.${contract.term}`) : null]
+  return { text: text.filter(Boolean).join(" · "), missing: false }
+}
+
+/** A part of a section with a name of its own. */
+function Part({ title, children, testId }: { title?: string; children: ReactNode; testId: string }) {
+  return <section className="space-y-4 border-t pt-5 first:border-t-0 first:pt-0" data-testid={testId}>{title ? <h3 className="text-base font-semibold">{title}</h3> : null}{children}</section>
 }
 
 type Words = ReturnType<typeof useTranslations>
@@ -198,28 +298,65 @@ function Secret({ field, secret, text, hint }: { field: string; secret: DossierS
       : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}</div>
 }
 
-/** The four tabs' fields. `tab` null — another tab of the card is open: nothing is drawn, the draft stays. */
-export function DossierPanel({ state, tab }: { state: DossierState; tab: DossierTab | null }) {
+type Fact = { field: string; label: string; value: ReactNode; gap?: DossierGap; wide?: boolean }
+/** A section as text: what is known, and in place of a missing essential — the button that writes it. */
+function DossierFacts({ state, tab, onEdit }: { state: DossierState; tab: DossierTab; onEdit: (field?: string) => void }) {
+  const t = useTranslations("personnelDossier"), locale = useLocale()
+  const view = state.view!, { person, family, education, military, contract } = view.dossier, { missing } = view.completeness
+  const day = (value: string | null) => (value ? createDateFormatter(locale, { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" }).format(new Date(`${value}T00:00:00Z`)) : null)
+  const secret = (key: DossierSecret) => { const kept = view.masked[key]; return kept ? <span className="font-mono tracking-wide" data-testid={`dossier-fact-${key}`}>{state.revealed?.[key] ?? kept}</span> : null }
+  const facts = (list: Fact[]) => <dl className="grid gap-x-7 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">{list.map(({ field, label: name, value, gap, wide }) => <div key={field} className={`min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
+    <dt className="text-sm text-muted-foreground">{name}</dt><dd className="mt-0.5 break-words text-base font-semibold">{value || (gap && missing.includes(gap) && view.editable
+      ? <button type="button" className="min-h-10 rounded-xl border border-dashed border-orange-500 px-3.5 text-sm font-semibold text-orange-700 hover:border-solid dark:text-orange-300" data-testid={`dossier-need-${gap}`} onClick={() => onEdit(field)}>{t("write")}</button>
+      : <span className="font-normal text-muted-foreground">—</span>)}</dd></div>)}</dl>
+  const numbers = TAB_SECRETS[tab].some((key) => view.masked[key]) ? <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"><ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+    <button type="button" className="min-h-10 font-semibold text-primary hover:underline disabled:opacity-60" disabled={state.busy} onClick={state.revealed ? state.hide : state.reveal} data-testid="dossier-reveal">{t(state.revealed ? "hideNumbers" : "showNumbers")}</button>{t("revealShort")}</p> : null
+  const row = "flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-xl bg-muted/50 px-4 py-3"
+  return <div className="space-y-5" data-testid={`dossier-view-${tab}`}>
+    {tab === "person" ? facts([
+      { field: "person.legalName", label: t("legalName"), value: person.legalName, gap: "legalName" }, { field: "person.birthDate", label: t("birthDate"), value: day(person.birthDate), gap: "birthDate" },
+      { field: "person.gender", label: t("gender"), value: person.gender && t(`genders.${person.gender}`) }, { field: "person.citizenship", label: t("citizenship"), value: person.citizenship },
+      { field: "person.docKind", label: t("docKind"), value: person.docKind && t(`docKinds.${person.docKind}`) }, { field: "person.fin", label: t("fin"), value: secret("fin"), gap: "fin" },
+      { field: "person.docNumber", label: t("docNumber"), value: secret("docNumber"), gap: "docNumber" }, { field: "person.docIssuedOn", label: t("docIssuedOn"), value: day(person.docIssuedOn) }, { field: "person.docIssuedBy", label: t("docIssuedBy"), value: person.docIssuedBy },
+    ]) : tab === "address" ? <><Part testId="dossier-facts-address">{facts([
+      { field: "person.registeredAddress", label: t("registeredAddress"), value: person.registeredAddress, gap: "registeredAddress" }, { field: "person.livingAddress", label: t("livingAddress"), value: person.livingAddress }])}</Part>
+      <Part title={t("emergencyTitle")} testId="dossier-facts-emergency">{facts([{ field: "person.emergencyName", label: t("emergencyName"), value: person.emergencyName }, { field: "person.emergencyRelation", label: t("emergencyRelation"), value: person.emergencyRelation },
+        { field: "person.emergencyPhone", label: t("emergencyPhone"), value: person.emergencyPhone }])}</Part></>
+    : tab === "family" ? <>{facts([{ field: "family.maritalStatus", label: t("maritalStatus"), value: family.maritalStatus && t(`marital.${family.maritalStatus}`), gap: "maritalStatus" }])}
+      {family.members.length ? <ul className="space-y-2" aria-label={t("sectionMembers")}>{family.members.map((member, at) => <li key={at} className={row}><b>{member.name}</b><span className="text-sm text-muted-foreground">{[t(`relations.${member.relation}`), day(member.birthDate)].filter(Boolean).join(", ")}</span></li>)}</ul>
+        : <p className="text-sm text-muted-foreground">{t("noMembers")}</p>}
+      <p className="text-sm" data-testid="dossier-children"><b className="tabular-nums">{t("childrenUnder14", { count: view.childrenUnder14 })}</b> <span className="text-muted-foreground">{t("childrenNote")}</span></p></>
+    : tab === "education" ? <><Part testId="dossier-facts-education">{education.length ? <ul className="space-y-2" aria-label={t("sectionEducation")}>{education.map((entry, at) => <li key={at} className={row}><b>{entry.institution}</b>
+        <span className="text-sm text-muted-foreground">{[t(`educationLevels.${entry.level}`), entry.speciality, entry.graduatedYear].filter(Boolean).join(", ")}</span></li>)}</ul> : facts([{ field: "education.add", label: t("sectionEducation"), value: null, gap: "education" }])}</Part>
+      <Part title={t("sectionMilitary")} testId="dossier-facts-military">{facts([{ field: "military.status", label: t("militaryStatus"), value: military.status && t(`military.${military.status}`) }, { field: "military.ticketNumber", label: t("ticketNumber"), value: military.ticketNumber }, { field: "military.rank", label: t("rank"), value: military.rank }])}</Part></>
+    : facts([{ field: "contract.number", label: t("contractNumber"), value: contract.number, gap: "contractNumber" }, { field: "contract.signedOn", label: t("signedOn"), value: day(contract.signedOn), gap: "contractSignedOn" },
+      { field: "contract.term", label: t("term"), value: contract.term && t(`terms.${contract.term}`) }, ...(contract.term === "fixed" ? [{ field: "contract.endsOn", label: t("endsOn"), value: day(contract.endsOn) }] : []),
+      { field: "contract.probationMonths", label: t("probationMonths"), value: contract.probationMonths === null ? null : String(contract.probationMonths) }, { field: "contract.regime", label: t("regime"), value: contract.regime && t(`regimes.${contract.regime}`) },
+      { field: "contract.workplace", label: t("workplace"), value: contract.workplace && t(`workplaces.${contract.workplace}`) }, { field: "contract.ssn", label: t("ssn"), value: secret("ssn") }])}
+    {numbers}
+  </div>
+}
+
+/** One section of the file: its text, or its fields while it is being changed. The draft stays when it is closed. */
+export function DossierPanel({ state, tab, editing, onEdit }: { state: DossierState; tab: DossierTab; editing: boolean; onEdit: (field?: string) => void }) {
   const t = useTranslations("personnelDossier")
   const { draft, view, problem, busy } = state
-  if (!tab) return null
-  if (!draft || !view) return <div className="rounded-2xl border bg-card p-5 text-sm" data-testid="dossier-panel">
+  if (!draft || !view) return <div className="text-sm" data-testid="dossier-panel">
     {state.status === "failed" ? <p role="alert" className="flex flex-wrap items-center gap-3 text-destructive">{t("loadFailed")}<Button type="button" variant="outline" className="min-h-10 rounded-full" onClick={state.reload}>{t("retry")}</Button></p>
       : <p role="status" className="text-muted-foreground">{t("loading")}</p>}</div>
+  if (!editing) return <div className="space-y-5" data-testid="dossier-panel">
+    {!view.editable ? <p className="rounded-xl border border-l-4 border-l-amber-500 bg-card px-4 py-3 text-sm" data-testid="dossier-own">{t("own")}</p> : null}
+    <DossierFacts state={state} tab={tab} onEdit={onEdit} /></div>
 
   const locked = !view.editable || busy
   const { outline, said } = fieldMarks(problem, t)
   const patch = <S extends keyof EmployeeDossier>(section: S, values: Partial<EmployeeDossier[S]>) => state.change({ ...draft, [section]: { ...(draft[section] as object), ...values } })
 
-  const own = !view.editable ? <p className="rounded-xl border border-l-4 border-l-amber-500 bg-card px-4 py-3 text-sm" data-testid="dossier-own">{t("own")}</p> : null
-  const shown = (name: DossierTab) => (tab === name ? "grid items-start gap-5 lg:grid-cols-2" : "hidden")
   const { person, family, education, military, contract } = draft
 
   return <PanelContext.Provider value={{ state, locked }}><div className="space-y-5" data-testid="dossier-panel">
-    {own}
-    <div className={shown("person")} data-testid="dossier-tab-person">
-      <Section title={t("sectionDocument")} icon={<IdCard className="h-4 w-4" />} testId="dossier-section-document">
-        <div className="grid gap-4 sm:grid-cols-2">
+    {tab === "person" ? <Part testId="dossier-section-document">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Text field="person.legalName" text={t("legalName")} hint={t("legalNameHint")} wide value={person.legalName} onChange={(legalName) => patch("person", { legalName })} />
           <Text field="person.birthDate" text={t("birthDate")} type="date" value={person.birthDate} onChange={(birthDate) => patch("person", { birthDate })} />
           <Choice field="person.gender" text={t("gender")} value={person.gender} options={DOSSIER_GENDERS} name={(value) => t(`genders.${value}`)} onChange={(gender) => patch("person", { gender })} />
@@ -231,23 +368,23 @@ export function DossierPanel({ state, tab }: { state: DossierState; tab: Dossier
           <Text field="person.docIssuedBy" text={t("docIssuedBy")} value={person.docIssuedBy} onChange={(docIssuedBy) => patch("person", { docIssuedBy })} />
         </div>
         <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t("revealNote")}</p>
-      </Section>
-      <Section title={t("sectionAddress")} icon={<Home className="h-4 w-4" />} testId="dossier-section-address">
+      </Part> : null}
+
+    {tab === "address" ? <><Part testId="dossier-section-address">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Text field="person.registeredAddress" text={t("registeredAddress")} max={500} wide value={person.registeredAddress} onChange={(registeredAddress) => patch("person", { registeredAddress })} />
-          <Text field="person.livingAddress" text={t("livingAddress")} hint={t("livingAddressHint")} max={500} wide value={person.livingAddress} onChange={(livingAddress) => patch("person", { livingAddress })} />
+          <Text field="person.registeredAddress" text={t("registeredAddress")} max={500} value={person.registeredAddress} onChange={(registeredAddress) => patch("person", { registeredAddress })} />
+          <Text field="person.livingAddress" text={t("livingAddress")} hint={t("livingAddressHint")} max={500} value={person.livingAddress} onChange={(livingAddress) => patch("person", { livingAddress })} />
         </div>
-        <h3 className="flex items-center gap-2 border-t pt-4 text-sm font-semibold"><HeartHandshake className="h-4 w-4 text-orange-700 dark:text-orange-300" aria-hidden="true" />{t("emergencyTitle")}</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
+      </Part>
+      <Part title={t("emergencyTitle")} testId="dossier-section-emergency">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Text field="person.emergencyName" text={t("emergencyName")} value={person.emergencyName} onChange={(emergencyName) => patch("person", { emergencyName })} />
           <Text field="person.emergencyRelation" text={t("emergencyRelation")} max={80} value={person.emergencyRelation} onChange={(emergencyRelation) => patch("person", { emergencyRelation })} />
           <Text field="person.emergencyPhone" text={t("emergencyPhone")} type="tel" max={40} value={person.emergencyPhone} onChange={(emergencyPhone) => patch("person", { emergencyPhone })} />
         </div>
-      </Section>
-    </div>
+      </Part></> : null}
 
-    <div className={shown("family")} data-testid="dossier-tab-family">
-      <Section title={t("sectionFamily")} icon={<Users className="h-4 w-4" />} testId="dossier-section-family" wide>
+    {tab === "family" ? <Part testId="dossier-section-family">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Choice field="family.maritalStatus" text={t("maritalStatus")} value={family.maritalStatus} options={DOSSIER_MARITAL} name={(value) => t(`marital.${value}`)} onChange={(maritalStatus) => patch("family", { maritalStatus })} />
         </div>
@@ -270,11 +407,9 @@ export function DossierPanel({ state, tab }: { state: DossierState; tab: Dossier
             onClick={() => patch("family", { members: [...family.members, { relation: "child", name: "", birthDate: null }] })}><Plus className="h-4 w-4" aria-hidden="true" />{t("addMember")}</Button>
           <p className="text-sm" data-testid="dossier-children"><b className="tabular-nums">{t("childrenUnder14", { count: childrenUnder(draft, state.today) })}</b> <span className="text-muted-foreground">{t("childrenNote")}</span></p>
         </div>
-      </Section>
-    </div>
+      </Part> : null}
 
-    <div className={shown("education")} data-testid="dossier-tab-education">
-      <Section title={t("sectionEducation")} icon={<GraduationCap className="h-4 w-4" />} testId="dossier-section-education" wide>
+    {tab === "education" ? <><Part testId="dossier-section-education">
         {education.length ? <ul className="space-y-3" aria-label={t("sectionEducation")}>{education.map((entry, index) => {
           const set = (values: Partial<typeof entry>) => state.change({ ...draft, education: education.map((item, at) => (at === index ? { ...item, ...values } : item)) })
           return <li key={index} className="grid items-end gap-3 rounded-xl bg-muted/40 p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,7rem)_auto]" data-testid="dossier-education">
@@ -294,18 +429,16 @@ export function DossierPanel({ state, tab }: { state: DossierState; tab: Dossier
         })}</ul> : <p className="text-sm text-muted-foreground">{t("noEducation")}</p>}
         <div><Button id={fieldId("education.add")} type="button" variant="outline" className="min-h-11 gap-1.5 rounded-full" disabled={locked || education.length >= DOSSIER_MAX_EDUCATION}
           onClick={() => state.change({ ...draft, education: [...education, { level: "bachelor", institution: "", speciality: null, graduatedYear: null }] })}><Plus className="h-4 w-4" aria-hidden="true" />{t("addEducation")}</Button></div>
-      </Section>
-      <Section title={t("sectionMilitary")} icon={<BookOpen className="h-4 w-4" />} testId="dossier-section-military" wide>
+      </Part>
+      <Part title={t("sectionMilitary")} testId="dossier-section-military">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Choice field="military.status" text={t("militaryStatus")} value={military.status} options={DOSSIER_MILITARY} name={(value) => t(`military.${value}`)} onChange={(status) => patch("military", { status })} />
           <Text field="military.ticketNumber" text={t("ticketNumber")} max={60} value={military.ticketNumber} onChange={(ticketNumber) => patch("military", { ticketNumber })} />
           <Text field="military.rank" text={t("rank")} max={80} value={military.rank} onChange={(rank) => patch("military", { rank })} />
         </div>
-      </Section>
-    </div>
+      </Part></> : null}
 
-    <div className={shown("contract")} data-testid="dossier-tab-contract">
-      <Section title={t("sectionContract")} icon={<FileSignature className="h-4 w-4" />} testId="dossier-section-contract" wide>
+    {tab === "contract" ? <Part testId="dossier-section-contract">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Text field="contract.number" text={t("contractNumber")} max={60} value={contract.number} onChange={(number) => patch("contract", { number })} />
           <Text field="contract.signedOn" text={t("signedOn")} type="date" value={contract.signedOn} onChange={(signedOn) => patch("contract", { signedOn })} />
@@ -319,12 +452,11 @@ export function DossierPanel({ state, tab }: { state: DossierState; tab: Dossier
           <Choice field="contract.workplace" text={t("workplace")} value={contract.workplace} options={DOSSIER_WORKPLACES} name={(value) => t(`workplaces.${value}`)} onChange={(workplace) => patch("contract", { workplace })} />
           <Secret field="contract.ssn" secret="ssn" text={t("ssn")} />
         </div>
-      </Section>
-    </div>
+      </Part> : null}
   </div></PanelContext.Provider>
 }
 
-/** Bring a field of the file into view once its tab is drawn. */
+/** Bring a field of the file into view once its section is drawn. */
 export function jumpToDossierField(field: string) {
   window.setTimeout(() => { jumpToProblem(fieldId(field)) }, 60)
 }

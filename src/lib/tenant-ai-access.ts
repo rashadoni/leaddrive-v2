@@ -8,6 +8,7 @@
  */
 import { featureFlagsToArray, hasModule, moduleRecordFromOrgFields, type ModuleId } from "./modules"
 import type { AiAutomationFlag } from "./ai-feature-flags"
+import { MCP_FEATURE } from "./mcp/feature"
 import type { TenantModuleFields } from "./tenant-module-access"
 
 export type TenantAiMode = "off" | "suggest" | "auto"
@@ -15,7 +16,7 @@ export type TenantAiMode = "off" | "suggest" | "auto"
 export interface TenantAiScenario {
   /** Its name and description are `admin.aiCard.items.<id>`. */
   id: string
-  auto: AiAutomationFlag
+  auto: AiAutomationFlag | typeof MCP_FEATURE
   /** Absent: the AI only tells people something, there is nothing to hand over to it. */
   suggest?: AiAutomationFlag
   /** The module whose records it works on. */
@@ -40,7 +41,13 @@ export const TENANT_AI_SCENARIOS: readonly TenantAiScenario[] = [
   { id: "briefing", auto: "ai_daily_briefing" },
   { id: "anomaly", auto: "ai_anomaly_detection" },
   { id: "leadScoring", auto: "ai_lead_scoring", module: "sales" },
+  // «MCP Connect» (src/lib/mcp): not something the AI does by itself, but the client's own Claude or ChatGPT let in.
+  // Here because its page is under Settings, which the module card has no row for.
+  { id: "mcpConnect", auto: MCP_FEATURE },
 ]
+
+/** On or off, shown beside the assistant and not among the reports. */
+export const TENANT_AI_CONNECT = "mcpConnect"
 
 /** The Da Vinci assistant itself: the `ai` module, which no menu group switches. */
 export const TENANT_AI_ASSISTANT = "assistant"

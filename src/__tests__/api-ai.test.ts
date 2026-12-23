@@ -1032,7 +1032,7 @@ describe("POST /api/v1/ai-configs", () => {
         body: JSON.stringify({
           configName: "Support Agent",
           agentType: "support",
-          model: "claude-haiku-4-5-20251001",
+          model: "claude-haiku-5-5",
         }),
       }),
     )

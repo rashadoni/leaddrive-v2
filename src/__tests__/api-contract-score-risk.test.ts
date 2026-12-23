@@ -216,7 +216,7 @@ const CANNED_AI_RESPONSE = {
 const CANNED_RISK_SCORE_ROW = {
   id:               "rs-1",
   status:           "completed",
-  model:            "claude-haiku-4-5-20251001",
+  model:            "claude-haiku-5-5",
   overallRisk:      "high",
   clauseScores:     CANNED_AI_RESPONSE.content[0].input.clauseScores,
   extractionId:     "ext-1",
@@ -303,7 +303,7 @@ describe("POST /api/v1/contracts/[id]/score-risk", () => {
     expect(res.status).toBe(200)
     expect(json.success).toBe(true)
     expect(json.data.overallRisk).toBe("high")
-    expect(json.data.model).toBe("claude-haiku-4-5-20251001")
+    expect(json.data.model).toBe("claude-haiku-5-5")
     expect(json.data.clauseScores).toHaveLength(2)
 
     // $transaction was called (atomic)
@@ -319,7 +319,7 @@ describe("POST /api/v1/contracts/[id]/score-risk", () => {
           organizationId: ORG_ID,
           contractId:     CONTRACT_ID,
           status:         "completed",
-          model:          "claude-haiku-4-5-20251001",
+          model:          "claude-haiku-5-5",
           overallRisk:    "high",
         }),
       }),
@@ -328,7 +328,7 @@ describe("POST /api/v1/contracts/[id]/score-risk", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           organizationId: ORG_ID,
-          model:          "claude-haiku-4-5-20251001",
+          model:          "claude-haiku-5-5",
         }),
       }),
     )

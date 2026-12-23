@@ -6,6 +6,7 @@ import { Building2, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
+import { nameQuoted } from "@/lib/name-in-quotes"
 
 export interface PickedCompany {
   id: string
@@ -169,7 +170,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
   const typed = text.trim()
   const exact = found.find((company) => company.name.trim().toLowerCase() === typed.toLowerCase())
   const offerCreate = Boolean(allowCreate && typed && !exact && !loading && !disabled)
-  const createLabel = creating ? t("creating") : t("create", { name: typed })
+  const createLabel = creating ? t("creating") : t("create", { name: typed, quoted: nameQuoted(typed) })
 
   return (
     <div>
@@ -239,7 +240,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
       {createError && <p className="mt-1 text-xs text-red-600" role="alert">{createError}</p>}
       {typed && !open && (
         <p className="mt-1 text-xs text-muted-foreground" data-testid="company-picker-unlinked">
-          {exact ? t("sameNameExists", { name: exact.name }) : unlinkedHint ?? (allowCreate ? t("notChosen") : t("notLinked"))}
+          {exact ? t("sameNameExists", { name: exact.name, quoted: nameQuoted(exact.name) }) : unlinkedHint ?? (allowCreate ? t("notChosen") : t("notLinked"))}
         </p>
       )}
       {!open && offerCreate && (

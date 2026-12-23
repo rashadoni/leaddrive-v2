@@ -14,7 +14,7 @@
  * (`chatbotAutoReply`, `chatbotAutoReplyDisabled:<channel>`, the lead-qualification flags).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { useLocale } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { useSession } from "next-auth/react"
 import Link from "next/link"
 import { ChevronDown, ChevronUp, Check, Loader2, Plus, X } from "lucide-react"
@@ -29,6 +29,7 @@ import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { AR, AR_STARTERS, type ArLocale, type ArStarter } from "@/components/inbox/auto-replies/auto-replies-copy"
 import { channelLabel } from "@/lib/inbox-channels"
 import { cn } from "@/lib/utils"
+import { FollowUpRuleScreen } from "@/components/inbox/follow-ups/follow-up-rule"
 import {
   CHATBOT_CHANNELS, CHATBOT_CHANNEL_DISABLED_PREFIX, INBOX_QUALIFICATION_BOARD_PREFIX, INBOX_QUALIFICATION_FLAG,
   isChatbotChannelEnabled, matchChatbotRule, type ChatbotRuleLike,
@@ -81,6 +82,29 @@ export default function AutoRepliesPage() {
     return text
   }, [locale])
   useAutoTour("chatbotRules")
+  const tf = useTranslations("inboxFollowUps")
+  // Which tab: «Açar söz qaydaları» or «Susan müştərilər». The address is the only state (`?tab=silent`), read
+  // from window.location — not useSearchParams, which would ask this page for a Suspense boundary.
+  const [tab, setTab] = useState<"rules" | "silent">("rules")
+  const [silentOpened, setSilentOpened] = useState(false)
+  useEffect(() => {
+    const read = () => {
+      const silent = new URLSearchParams(window.location.search).get("tab") === "silent"
+      setTab(silent ? "silent" : "rules")
+      if (silent) setSilentOpened(true)
+    }
+    read()
+    window.addEventListener("popstate", read)
+    return () => window.removeEventListener("popstate", read)
+  }, [])
+  const pickTab = (next: "rules" | "silent") => {
+    const url = new URL(window.location.href)
+    if (next === "silent") url.searchParams.set("tab", "silent")
+    else url.searchParams.delete("tab")
+    window.history.pushState(null, "", url)
+    setTab(next)
+    if (next === "silent") setSilentOpened(true)
+  }
   const { data: session } = useSession()
   const orgId = session?.user?.organizationId
   const headers = useMemo<Record<string, string>>(() => {
@@ -375,10 +399,32 @@ export default function AutoRepliesPage() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("sub")}</p>
         </div>
-        <Button onClick={() => openEditor()} className="w-full shrink-0 sm:w-auto" data-tour-id="ar-new" data-testid="ar-new">
-          <Plus className="h-4 w-4" /> {t("newRule")}
-        </Button>
+        {tab === "rules" && (
+          <Button onClick={() => openEditor()} className="w-full shrink-0 sm:w-auto" data-tour-id="ar-new" data-testid="ar-new">
+            <Plus className="h-4 w-4" /> {t("newRule")}
+          </Button>
+        )}
       </div>
+
+      <div className="flex flex-wrap gap-1.5 border-b pb-3" role="tablist" aria-label={tf("tabsLabel")}>
+        {(["rules", "silent"] as const).map((name) => (
+          <Button
+            key={name} type="button" role="tab" aria-selected={tab === name} size="sm"
+            variant={tab === name ? "selected" : "ghost"} onClick={() => pickTab(name)} data-testid={`ar-tab-${name}`}
+          >
+            {tf(name === "rules" ? "tabRules" : "tabSilent")}
+          </Button>
+        ))}
+      </div>
+
+      {/* «Susan müştərilər» (components/inbox/follow-ups): mounted on its first opening and kept, so an unsaved rule survives a look at the other tab. */}
+      {silentOpened && (
+        <div hidden={tab !== "silent"} role="tabpanel" data-testid="ar-panel-silent">
+          <FollowUpRuleScreen />
+        </div>
+      )}
+
+      <div hidden={tab !== "rules"} role="tabpanel" className={tab === "rules" ? "space-y-6" : undefined} data-testid="ar-panel-rules">
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border bg-card p-5 shadow-sm" data-tour-id="ar-status" data-testid="ar-status">
@@ -551,6 +597,7 @@ export default function AutoRepliesPage() {
         </select>
         <Switch checked={leadOn} onCheckedChange={toggleLead} disabled={busy} aria-label={t("leadTitle")} />
       </section>
+      </div>
 
       <Dialog open={open} onOpenChange={setOpen} widthClassName="max-w-5xl" maxHeightClassName="max-h-[92vh]">
         <DialogHeader>

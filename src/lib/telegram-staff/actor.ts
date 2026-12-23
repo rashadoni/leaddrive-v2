@@ -6,7 +6,9 @@
  * A reviewer under NDA never gets the bot.
  *
  * `need`: talking to the bot needs Da Vinci; deciding a request from its card
- * (lib/requests/telegram.ts) needs «Sorğular» and works without the AI module.
+ * (lib/requests/telegram.ts) needs «Sorğular», taking a conversation from the
+ * «customer unanswered» card (lib/inbox/unanswered-alert-telegram.ts) needs
+ * Omni-Channel — and both work without the AI module.
  */
 import { prisma } from "@/lib/prisma"
 import { checkPermission, type Role } from "@/lib/permissions"
@@ -22,9 +24,13 @@ export interface StaffActor {
   name: string
 }
 
+/** What the person came to the bot for: the module that must be open to them, and the right they must hold in it. */
+export type StaffNeed = "ai" | "approvals" | "omnichannel"
+const NEED_SCOPE: Record<StaffNeed, string> = { ai: "ai", approvals: "requests", omnichannel: "inbox" }
+
 export type ActorRefusal = "USER_INACTIVE" | "RELINK_REQUIRED" | "NO_AI_MODULE" | "NOT_ALLOWED"
 
-export async function loadStaffActor(link: { organizationId: string; userId: string; linkedAt: Date }, need: "ai" | "approvals" = "ai"): Promise<{ ok: true; actor: StaffActor } | { ok: false; code: ActorRefusal }> {
+export async function loadStaffActor(link: { organizationId: string; userId: string; linkedAt: Date }, need: StaffNeed = "ai"): Promise<{ ok: true; actor: StaffActor } | { ok: false; code: ActorRefusal }> {
   const user = await prisma.user.findFirst({
     where: { id: link.userId, organizationId: link.organizationId },
     select: { id: true, name: true, role: true, isActive: true, hiddenModules: true, passwordChangedAt: true, organization: { select: { isActive: true } } },
@@ -32,7 +38,7 @@ export async function loadStaffActor(link: { organizationId: string; userId: str
   if (!user || !user.isActive || user.organization?.isActive !== true) return { ok: false, code: "USER_INACTIVE" }
   if (user.passwordChangedAt && user.passwordChangedAt > link.linkedAt) return { ok: false, code: "RELINK_REQUIRED" }
   const role = user.role as Role
-  if (role === ("reviewer" as Role) || !checkPermission(role, need === "ai" ? "ai" : "requests", "read")) return { ok: false, code: "NOT_ALLOWED" }
+  if (role === ("reviewer" as Role) || !checkPermission(role, NEED_SCOPE[need], "read")) return { ok: false, code: "NOT_ALLOWED" }
 
   const hiddenModules = effectiveHiddenModules(role, user.hiddenModules) as string[]
   const orgModules = moduleContextForUser(await getOrgModuleContext(link.organizationId), { hiddenModules })

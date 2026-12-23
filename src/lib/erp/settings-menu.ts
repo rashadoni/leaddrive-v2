@@ -1,7 +1,8 @@
 /**
  * «Главное → Настройки» of the books (ERP card 008): what the section consists of, in the
  * order the settings are filled in. A form that is not there yet has no `href`; the card
- * that brings it writes its address here.
+ * that brings it writes its address here. «Проведение документов» lives with «Склад» (card 013): it is
+ * about stock first.
  */
 export type SettingsItemId =
   | "functionality" | "organizations" | "policy" | "taxes" | "chart"
@@ -21,7 +22,7 @@ export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administrat
       { id: "chart", href: `${HOME}/chart` },
     ],
   },
-  { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting" }] },
+  { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting", href: "/warehouse/posting" }] },
   { id: "start", items: [{ id: "opening" }] },
 ]
 
@@ -29,8 +30,10 @@ export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administrat
 export const SETUP_ORDER = ["functionality", "parameters", "policy", "taxes", "directories", "opening"] as const
 
 /** «Параметры учёта»: one for the whole tenant, no history. */
-export const ACCOUNTING_PARAMETERS: readonly { id: "chartSetup" | "customerTerms" | "supplierTerms"; href?: string }[] = [
+export const ACCOUNTING_PARAMETERS: readonly { id: "chartSetup" | "customerTerms" | "supplierTerms" | "vat"; href?: string }[] = [
   { id: "chartSetup", href: `${HOME}/parameters/chart` }, { id: "customerTerms" }, { id: "supplierTerms" },
+  // «НДС → Способ расчёта НДС» (card 014, rule N-09a).
+  { id: "vat", href: `${HOME}/parameters/vat` },
 ]
 
 export const settingsHref = (id: string): string | undefined =>

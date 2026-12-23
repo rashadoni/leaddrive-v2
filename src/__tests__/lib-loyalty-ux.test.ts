@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import {
-  buildEarnRuleWizardPayload,
   buildLoyaltyInsights,
   computeLaunchReadiness,
   suggestPosAward,
@@ -126,42 +125,5 @@ describe("loyalty UX helpers", () => {
     expect(suggestion.multiplier).toBe(1.5)
     expect(suggestion.ruleName).toBe("1 point per AZN")
     expect(suggestion.source).toBe("rate")
-  })
-
-  it("builds a purchase wizard payload without fixed bonus fields", () => {
-    expect(
-      buildEarnRuleWizardPayload({
-        name: "1 point per AZN",
-        scenario: "purchase",
-        awardType: "rate",
-        pointsRate: 1,
-        minOrderAmount: 25,
-      }),
-    ).toMatchObject({
-      trigger: "purchase",
-      pointsRate: 1,
-      pointsFlat: null,
-      minOrderAmount: 25,
-      applyTierMultiplier: true,
-      isActive: true,
-    })
-  })
-
-  it("builds a signup wizard payload without purchase-only fields", () => {
-    expect(
-      buildEarnRuleWizardPayload({
-        name: "Welcome bonus",
-        scenario: "signup",
-        awardType: "flat",
-        pointsFlat: 100,
-        minOrderAmount: 50,
-      }),
-    ).toMatchObject({
-      trigger: "signup",
-      pointsRate: null,
-      pointsFlat: 100,
-      minOrderAmount: null,
-      applyTierMultiplier: false,
-    })
   })
 })

@@ -34,6 +34,10 @@ export type Module =
   // Neither is a member of MODULES: an API key acts as an administrator with no
   // person behind it, and a posted document must name the person who posted it.
   | "warehouse" | "accounting"
+  // «Kassa»: the cash desk — selling at the till, the shift, a return by the receipt.
+  // Not a member of MODULES: a sale names the cashier who rang it up, and an API key
+  // has no person behind it.
+  | "pos"
   // «İmzalar» (docs/module-plans/sign-approvals.md): documents sent for
   // signature. Not a member of MODULES either: a document goes out in the name
   // of a person, never of the organization's API key. Which documents a person
@@ -291,6 +295,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     manufacturing: ["read", "write", "delete", "export"],
     warehouse: ["read"],
     accounting: ["read"],
+    pos: ["read", "write", "delete", "export"],
     // Everybody who works in the CRM sends a document and signs their own.
     signatures: ["read", "write"],
     requests: ["read", "write"],
@@ -380,6 +385,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     manufacturing: ["read"],
     warehouse: [],
     accounting: [],
+    // The cashier is a seller the admin gave the till to; the manager also takes a return of any receipt.
+    pos: ["read", "write"],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     tickets: ["read"],
@@ -550,6 +557,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     manufacturing: [],
     warehouse: [],
     accounting: [],
+    pos: [],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     workforce: [],
@@ -605,6 +613,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     manufacturing: [],
     warehouse: [],
     accounting: [],
+    pos: [],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     workforce: [],
@@ -631,6 +640,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     manufacturing: ["read"],
     warehouse: ["read"],
     accounting: [],
+    pos: [],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     reports: ["read", "export"],
@@ -658,6 +668,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     manufacturing: ["read", "export"],
     warehouse: ["read"],
     accounting: ["read"],
+    pos: ["read", "export"],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     reports: ["read", "export"],
@@ -699,6 +710,7 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   "/api/v1/manufacturing": "manufacturing",
   "/api/v1/warehouse": "warehouse",
   "/api/v1/accounting": "accounting",
+  "/api/v1/pos": "pos",
   "/api/v1/signatures": "signatures",
   "/api/v1/requests": "requests",
   "/api/v1/tasks": "tasks",
@@ -886,6 +898,7 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   // resolve via prefix-match against this entry. Sub-route gating is
   // therefore inherited automatically.
   "/api/v1/loyalty-accounts": "loyalty",
+  "/api/v1/loyalty-campaigns": "loyalty",
   // D8 Loyalty dashboard — read-only aggregator (tier distribution + top
   // accounts + 30d earn/redeem totals + recent transactions).
   "/api/v1/loyalty-overview": "loyalty",
@@ -1235,6 +1248,7 @@ export const ALL_MODULES: { id: Module; group: string }[] = [
   { id: "manufacturing", group: "Manufacturing" },
   { id: "warehouse", group: "Warehouse" },
   { id: "accounting", group: "Accounting" },
+  { id: "pos", group: "POS" },
   { id: "signatures", group: "Signatures & Requests" },
   { id: "requests", group: "Signatures & Requests" },
   { id: "revenue-recognition", group: "Finance" },

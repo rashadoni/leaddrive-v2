@@ -108,6 +108,19 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "contracts/templates/[id]": "config",
   // An organization the books are kept for: its requisites and signatures.
   "accounting/settings/organizations/[id]": "config",
+  // An item of «Номенклатура»: the CRM product with the book's fields, not yet a record the assistant opens.
+  "warehouse/nomenclature/[id]": "pending",
+  "warehouse/warehouses/[id]": "pending",
+  "warehouse/counterparties/[id]": "pending",
+  // The stock documents (ERP cards 015–018).
+  "warehouse/receipts/[id]": "pending",
+  "warehouse/sales/[id]": "pending",
+  "warehouse/requisitions/[id]": "pending",
+  "warehouse/surpluses/[id]": "pending",
+  "warehouse/write-offs/[id]": "pending",
+  "warehouse/opening-stock/[id]": "pending",
+  "warehouse/stocktakings/[id]": "pending",
+  "warehouse/transfers/[id]": "pending",
   "settings/channels/connect/[channel]": "config",
   // Reached from the contracts and the personnel section: requisites, a person's own data.
   "contracts/counterparties/company/[id]": "pending",

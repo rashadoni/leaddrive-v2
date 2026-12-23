@@ -21,9 +21,14 @@
  * the thread's silence age in the inbox aging analytics (the customer is still the one who
  * owes a reply). Idempotency rides the dedicated column, not lastMessageAt.
  *
+ * Since 2026-12-23 this is the OLD reminder. The organization's own rule — «Susan müştərilər»,
+ * lib/inbox/follow-ups: several steps, every channel, stops — replaces it for an organization the
+ * moment that rule is switched on with TikTok ticked; until then this one works exactly as before.
+ *
  * The route (src/app/api/cron/inbox-followup) is a thin wrapper; this is the testable core.
  */
 import type { PrismaClient } from "@prisma/client"
+import { readFollowUpRule } from "@/lib/inbox/follow-ups"
 
 /** Org opts into 24h silent-customer follow-ups via this feature flag. */
 export const FOLLOWUP_FLAG = "inboxFollowUp"
@@ -46,6 +51,12 @@ export const DEFAULT_FOLLOWUP =
 export function isDaytimeAZ(now: Date): boolean {
   const h = (now.getUTCHours() + AZ_OFFSET_HOURS) % 24
   return h >= DAY_START && h < DAY_END
+}
+
+/** The organization switched its own rule on, and the rule's channels include TikTok. */
+function ruleCoversTikTok(settings: unknown): boolean {
+  const rule = readFollowUpRule(settings)
+  return rule.enabled && Boolean(rule.channels.tiktok)
 }
 
 type Db = Pick<PrismaClient, "organization" | "socialConversation" | "channelMessage" | "channelConfig">
@@ -77,11 +88,13 @@ export async function runInboxFollowups(db: Db, opts: { now: Date; send: SendFn 
 
   const allOrgs = await db.organization.findMany({
     where: { isActive: true },
-    select: { id: true, features: true },
+    select: { id: true, features: true, settings: true },
   })
   // features is JSON (array) — filter in code (no scalar-list `has` operator available).
+  // An organization whose own rule of «Susan müştərilər» (lib/inbox/follow-ups) covers TikTok is
+  // reminded by that rule; this nudge steps aside, or the customer would get both.
   const orgs = allOrgs.filter(
-    (o) => Array.isArray(o.features) && (o.features as unknown[]).includes(FOLLOWUP_FLAG),
+    (o) => Array.isArray(o.features) && (o.features as unknown[]).includes(FOLLOWUP_FLAG) && !ruleCoversTikTok(o.settings),
   )
   if (orgs.length === 0) return { orgs: 0, sent: 0 }
 

@@ -56,7 +56,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const adminUrl = process.env.BOOKING_CLIENT_LINK_TEST_DATABASE_URL
 if (!adminUrl && process.env.BOOKING_CLIENT_LINK_DB_GATE === "required") {
@@ -602,15 +602,24 @@ pgDescribe("booking a customer the CRM already has", () => {
         return body.data as { items: Array<{ id: string; name: string; phone: string | null; inDays: number; turns: number | null; greetedAt: string | null }>; known: boolean; text: string; textIsDefault: boolean; mayEditText: boolean }
       }
       const greet = (id: string, method: "POST" | "DELETE" = "POST") => greetRoute[method](new NextRequest(`http://localhost:3000/api/v1/bookings/clients/contact/${id}/greet`, { method }), at("contact", id))
-      /** «MM-DD» of a day counted from today in Baku. */
+      /** «YYYY-MM-DD» of a day counted from today in Baku. */
       const bakuDay = (days: number) => new Date(Date.now() + 4 * 3_600_000 + days * DAY).toISOString().slice(0, 10)
 
       beforeAll(async () => {
-        ({ GET: birthdaysGet, PUT: birthdaysPut } = await import("@/app/api/v1/bookings/clients/birthdays/route"))
+        // «Ad günləri» counts from today in Baku on the route's own clock, and these cases build on each other: the
+        // people born «today» and «tomorrow» in one case are told about the next morning in another. Read afresh each
+        // time, the clock put them a day off whenever midnight in Baku fell between two readings. It is held at one
+        // moment for this group — the JS clock only; the database keeps its own.
+        vi.useFakeTimers({ toFake: ["Date"], now: new Date() })
+        ;({ GET: birthdaysGet, PUT: birthdaysPut } = await import("@/app/api/v1/bookings/clients/birthdays/route"))
         greetRoute = await import("@/app/api/v1/bookings/clients/[type]/[id]/greet/route")
         notify = (await import("@/lib/booking/birthdays")).sendBookingBirthdayNotices
         bell = (await import("@/app/api/v1/notifications/route")).GET
         await bypass(() => prisma.customField.create({ data: { organizationId: SALON, entityType: "contact", fieldName: "sach_tipi", fieldLabel: "Saç tipi", fieldType: "text" } }))
+      })
+
+      afterAll(() => {
+        vi.useRealTimers()
       })
 
       it("is stored with the client, read back, changed and cleared one thing at a time", async () => {
@@ -653,15 +662,21 @@ pgDescribe("booking a customer the CRM already has", () => {
           await bypass(() => prisma.booking.update({ where: { id: made.id }, data: { version: 1 } }))
           return id
         }
+        // Their birthday is half a year from today, whatever today is: the cases below count «Ad günləri» of the coming
+        // week exactly, and these two stay in the organisation. With a date written here (2 March) both joined that
+        // week on 23 February – 2 March of every year, and those cases were red for eight days. 1984 is a leap year,
+        // so a 29 February fits.
+        const far = bakuDay(180)
+        const birthday = { day: Number(far.slice(8)), month: Number(far.slice(5, 7)), year: 1984 }
         for (const [name, phone] of [["Nərgiz Lid", "+994500004569"], ["Telefonsuz Lid", null]] as const) {
           const id = await lead(name, phone)
           // Nothing said — nothing made: a rename is still the lead's own.
           expect((await edit("lead", id, { birthday: null, instagram: "" })).body.data.client).toMatchObject({ type: "lead", id })
-          const answer = await edit("lead", id, { birthday: { day: 2, month: 3, year: 1985 }, heardFrom: "google" })
+          const answer = await edit("lead", id, { birthday, heardFrom: "google" })
           expect(answer.status, JSON.stringify(answer.body)).toBe(200)
           const client = answer.body.data.client
           expect(client).toMatchObject({ type: "contact", name })
-          expect((await card("contact", client.id)).body.data).toMatchObject({ type: "contact", id: client.id, visits: 1, origin: "whatsapp", note: "ammonyaksız", details: { birthday: { day: 2, month: 3, year: 1985 }, heardFrom: "google" } })
+          expect((await card("contact", client.id)).body.data).toMatchObject({ type: "contact", id: client.id, visits: 1, origin: "whatsapp", note: "ammonyaksız", details: { birthday, heardFrom: "google" } })
           expect((await list({ q: name })).items).toHaveLength(1)
           expect(await bypass(() => prisma.lead.findFirstOrThrow({ where: { id } }))).toMatchObject({ contactName: name, notes: "ammonyaksız" })
         }
@@ -688,7 +703,8 @@ pgDescribe("booking a customer the CRM already has", () => {
 
       it("shows the birthdays of a week to those whose clients they are, and a greeting once for everyone", async () => {
         const born = (days: number, year = 1604) => ({ dateOfBirth: new Date(`${year}${bakuDay(days).slice(4)}T00:00:00Z`) })
-        const sabah = await person("Sabah Doğulan", "+994500004580", born(1, 1990))
+        // Born in a leap year: when tomorrow is 29 February, a year without one would move the birthday to 1 March.
+        const sabah = await person("Sabah Doğulan", "+994500004580", born(1, 1988))
         const later = await person("Həftəyə Doğulan", null, born(7))
         await person("Keçən Doğulan", "+994500004582", born(-1))
         await person("Uzaq Doğulan", "+994500004583", born(9))
@@ -696,7 +712,7 @@ pgDescribe("booking a customer the CRM already has", () => {
         await meeting(SALON, { contactId: theirs }, { hours: -30, host: `sales-${SALON}` })
         const week = await board()
         expect(week.items.map((item) => [item.id, item.inDays])).toEqual([[theirs, 0], [sabah, 1], [later, 7]])
-        expect(week.items[1]).toMatchObject({ phone: "+994500004580", turns: Number(bakuDay(1).slice(0, 4)) - 1990, greetedAt: null })
+        expect(week.items[1]).toMatchObject({ phone: "+994500004580", turns: Number(bakuDay(1).slice(0, 4)) - 1988, greetedAt: null })
         expect(week.items[2]).toMatchObject({ phone: null, turns: null })
         expect(week).toMatchObject({ known: true, textIsDefault: true, mayEditText: true })
 

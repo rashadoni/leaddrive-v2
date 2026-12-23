@@ -16,6 +16,7 @@ import { sendMessage } from "./bot-api"
 import { decryptBotToken } from "./bot-config"
 import { telegramDraftsEnabled } from "@/lib/inbox/ai-draft-telegram-settings"
 import { isAiDraftNoticeTitle } from "@/lib/notifications/crm-notice-text"
+import { INBOX_UNANSWERED_NOTIFICATION_ENTITY, UNANSWERED_LIST_ID } from "@/lib/inbox/unanswered-alert-notification"
 
 export interface StaffNotice {
   organizationId: string
@@ -76,6 +77,11 @@ export async function sendStaffTelegramNotice(notice: StaffNotice): Promise<bool
       if (notice.entityType === "approval_request" && notice.kind === "request.to_decide" && notice.entityId) {
         const { sendRequestCard } = await import("@/lib/requests/telegram")
         return sendRequestCard(notice.organizationId, notice.userId, notice.entityId)
+      }
+      // «a customer has waited N minutes» about one customer is a card with «Götür», not a line with a link
+      if (notice.entityType === INBOX_UNANSWERED_NOTIFICATION_ENTITY && notice.entityId && notice.entityId !== UNANSWERED_LIST_ID) {
+        const { sendUnansweredCard } = await import("@/lib/inbox/unanswered-alert-telegram")
+        return sendUnansweredCard({ organizationId: notice.organizationId, userId: notice.userId, conversationId: notice.entityId, title: notice.title, message: notice.message })
       }
       const text = await staffNoticeText(notice)
       if (!text) return false

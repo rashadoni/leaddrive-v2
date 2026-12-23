@@ -260,9 +260,10 @@ describe("when the AI answers on a page", () => {
 })
 
 /**
- * WhatsApp is answered by Da Vinci, the support assistant. A number with a page agent keeps Da
- * Vinci and gets the page's words in place of the organisation-wide support instructions; the
- * webhook appends exactly `instructions` to Da Vinci's base prompt.
+ * WhatsApp is answered by Da Vinci, the support assistant. A number keeps Da Vinci and gets the
+ * words the «ИИ-агент» screen shows for it — its own, else the organisation's common ones — in place
+ * of the organisation-wide support instructions; the webhook appends exactly `instructions` to Da
+ * Vinci's base prompt.
  */
 describe("a WhatsApp number's turn", () => {
   const WA = "cfg_wa"
@@ -286,20 +287,88 @@ describe("a WhatsApp number's turn", () => {
     expect(result.instructions).toContain("Минимальный заказ: 50 AZN")
     expect(result.instructions).toContain("Zeytun topdan")
     expect(result.instructions).not.toContain("служба поддержки аптечной сети")
-    // The reply language the page chose reaches the model as a rule of its own.
-    expect(result.instructions.split("\n\n").length).toBeGreaterThanOrEqual(4)
+    // The reply language the page chose is not a sentence among those words any more: the webhook
+    // makes it the last instruction of the turn (lib/inbox/whatsapp-reply-language), so it is handed over as it is.
+    expect(result.replyLanguage).toBe("az")
+    expect(result.instructions).not.toMatch(/ЯЗЫК ОТВЕТА|по умолчанию отвечай/i)
   })
 
-  it("without a page agent: exactly what the number got before", async () => {
+  it.each([
+    [null, null],
+    ["", null],
+    ["ru", "ru"],
+    ["en", "en"],
+    ["tr", null],
+  ])("hands over the language the page fixed, and none for «по языку клиента» (%s)", async (stored, handed) => {
+    db.agents.find((agent) => agent.id === "agent_wa")!.replyLanguage = stored
+
+    expect((await turn()).replyLanguage).toBe(handed)
+  })
+
+  it("without a page agent: the common text the screen marks «все каналы», as on every other channel", async () => {
     const result = await turn({}, "cfg_wa_other")
 
-    expect(result).toEqual({ allowed: true, pageAgent: false, instructions: `\n\nДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${SUPPORT}` })
+    expect(result).toEqual({
+      allowed: true, pageAgent: false, replyLanguage: null,
+      instructions:
+        `\n\nДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${common.systemPrompt}`
+        + `\n\nФАКТЫ КОМПАНИИ (утверждены компанией; цены и условия называй только отсюда):\n${common.knowledgeBase}`
+        + `\n\nПРИВЕТСТВИЕ (используй ТОЛЬКО в самом первом ответе нового диалога): ${common.greeting}`,
+    })
+    // «Написать отдельно для этого канала» copies the common text to the number: the same words, the same answer.
+    db.agents.push({ ...common, id: "agent_copy", agentType: "inbox_page", channelConfigId: "cfg_wa_other" })
+    expect(await turn({}, "cfg_wa_other")).toEqual({ ...result, pageAgent: true })
   })
 
-  it("without a page agent and without support instructions: nothing is added", async () => {
-    const result = await whatsAppPageTurn({ organizationId: ORG, channelConfigId: "cfg_wa_other", channelSettings: {} })
+  it("the language fixed for all channels holds on a number without its own", async () => {
+    db.agents.find((agent) => agent.id === "agent_common")!.replyLanguage = "ru"
 
-    expect(result).toEqual({ allowed: true, pageAgent: false, instructions: "" })
+    expect((await turn({}, "cfg_wa_other")).replyLanguage).toBe("ru")
+    // The number that has its own keeps its own.
+    expect((await turn()).replyLanguage).toBe("az")
+  })
+
+  it("a number with its own text gets none of the common one", async () => {
+    const { instructions } = await turn()
+
+    expect(instructions).not.toContain(common.systemPrompt)
+    expect(instructions).not.toContain(common.knowledgeBase)
+    expect(instructions).not.toContain(common.greeting)
+  })
+
+  it("a number whose own text was left empty stays with nothing: no common text, no support instructions", async () => {
+    Object.assign(db.agents.find((agent) => agent.id === "agent_wa")!, { systemPrompt: null, knowledgeBase: null, greeting: null, replyLanguage: null })
+
+    expect(await turn()).toEqual({ allowed: true, pageAgent: true, replyLanguage: null, instructions: "" })
+  })
+
+  it("a common text without rules leaves the support agent's instructions in place", async () => {
+    Object.assign(db.agents.find((agent) => agent.id === "agent_common")!, { systemPrompt: "  ", greeting: null })
+
+    expect((await turn({}, "cfg_wa_other")).instructions).toBe(
+      `\n\nДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${SUPPORT}\n\nФАКТЫ КОМПАНИИ (утверждены компанией; цены и условия называй только отсюда):\n${common.knowledgeBase}`,
+    )
+  })
+
+  it.each([
+    ["no common agent", () => { db.agents = db.agents.filter((agent) => agent.id !== "agent_common") }],
+    ["a common agent that is switched off", () => { db.agents.find((agent) => agent.id === "agent_common")!.isActive = false }],
+  ])("with %s: exactly the support instructions, as before", async (_what, arrange) => {
+    arrange()
+
+    expect(await turn({}, "cfg_wa_other")).toEqual({ allowed: true, pageAgent: false, replyLanguage: null, instructions: `\n\nДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${SUPPORT}` })
+    expect(await whatsAppPageTurn({ organizationId: ORG, channelConfigId: "cfg_wa_other", channelSettings: {} }))
+      .toEqual({ allowed: true, pageAgent: false, replyLanguage: null, instructions: "" })
+  })
+
+  it("the company's contacts that only code may disclose do not reach the model on WhatsApp", async () => {
+    db.agents.find((agent) => agent.id === "agent_common")!.knowledgeBase =
+      "Филиалы: Xırdalan, Yasamal.\nAPPROVED_COMPANY_PHONE: 0121234567\nAPPROVED_COMPANY_ADDRESS: Bakı, Nizami küçəsi 100"
+
+    const { instructions } = await turn({}, "cfg_wa_other")
+
+    expect(instructions).toContain("Филиалы: Xırdalan, Yasamal.")
+    expect(instructions).not.toMatch(/APPROVED_COMPANY|0121234567|Nizami/)
   })
 
   it("another number of the same company does not get this number's agent", async () => {

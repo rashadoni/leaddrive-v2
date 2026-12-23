@@ -43,6 +43,52 @@ export function newLeadNotice(lead: { name: string; company?: string | null; sou
   })
 }
 
+/** A company on a trial it registered for itself asked for a plan (src/lib/trial/owner-notice.ts). */
+export function trialPlanAskedNotice(ask: { company: string; plan: string }): NoticeText {
+  return say({
+    az: { title: "Sınaq: tarif istəyir", message: `${ask.company} «${ask.plan}» tarifini istəyir` },
+    ru: { title: "Проба: просит тариф", message: `${ask.company} просит тариф «${ask.plan}»` },
+    en: { title: "Trial: asks for a plan", message: `${ask.company} asks for the “${ask.plan}” plan` },
+  })
+}
+
+/**
+ * A trial on its third day, or two days before its end: what the company has done, so whoever sells
+ * knows whether to call. `quietDays` — nobody of the company has signed in for that many days.
+ */
+export function trialNudgeNotice(trial: { company: string; day: number; leads: number; deals: number; daysLeft: number; quietDays: number | null }): NoticeText {
+  const quiet = trial.quietDays !== null
+  return say({
+    az: {
+      title: `Sınaq, ${trial.day}-ci gün · ${trial.company}`,
+      message: quiet
+        ? `${daysIn.az(trial.quietDays ?? 0)} girmir. Sınağın bitməsinə ${daysIn.az(trial.daysLeft)} qalıb.`
+        : `Lidlər: ${trial.leads}, sövdələşmələr: ${trial.deals}. Sınağın bitməsinə ${daysIn.az(trial.daysLeft)} qalıb — zəng etməyin vaxtıdır.`,
+    },
+    ru: {
+      title: `Проба, день ${trial.day} · ${trial.company}`,
+      message: quiet
+        ? `Не заходят ${daysIn.ru(trial.quietDays ?? 0)}. До конца пробы — ${daysIn.ru(trial.daysLeft)}.`
+        : `Лидов: ${trial.leads}, сделок: ${trial.deals}. До конца пробы — ${daysIn.ru(trial.daysLeft)}: самое время позвонить.`,
+    },
+    en: {
+      title: `Trial, day ${trial.day} · ${trial.company}`,
+      message: quiet
+        ? `Nobody has signed in for ${daysIn.en(trial.quietDays ?? 0)}. The trial ends in ${daysIn.en(trial.daysLeft)}.`
+        : `Leads: ${trial.leads}, deals: ${trial.deals}. The trial ends in ${daysIn.en(trial.daysLeft)} — a good time to call.`,
+    },
+  })
+}
+
+/** The day's cap of new trials was reached: the sign-up page now sends people to the request form. */
+export function trialFullNotice(cap: { count: number }): NoticeText {
+  return say({
+    az: { title: "Sınaq: günlük hədd doldu", message: `Bu gün ${cap.count} yeni şirkət qeydiyyatdan keçib. Qalanlar sorğu formasını görür.` },
+    ru: { title: "Проба: дневной предел исчерпан", message: `Сегодня зарегистрировалось новых компаний: ${cap.count}. Остальные видят форму заявки.` },
+    en: { title: "Trial: the day's cap is reached", message: `${cap.count} new companies registered today. The rest see the request form.` },
+  })
+}
+
 /** `about` — what the customer wants, when a conversation or a call became the lead. */
 export function leadAssignedNotice(lead: { name: string; company?: string | null; about?: string | null }): NoticeText {
   const message = lead.about ? `${lead.name}: ${lead.about}`.slice(0, 300) : `«${lead.name}»${inBrackets(lead.company)}`
@@ -328,6 +374,11 @@ export function deliveryBreakdownNotice(input: { platform: string; failures: num
     en: { title: "Replies do not reach the customer", message: `${input.platform}: ${input.failures} replies in a row were not delivered to ${input.contact}. Auto-replies in this conversation are stopped.${error("Channel error")}` },
   })
 }
+
+// «Клиент без ответа N минут»: the three notices live in a small file of their own, because the alert's settings
+// screen shows the very same words in its live example and must not ship this whole file to the browser.
+export { customerUnansweredNotice, customersUnansweredNotice, customersWroteOffHoursNotice } from "@/lib/inbox/unanswered-alert-words"
+export { silentCustomerTaskNotice } from "@/lib/inbox/follow-ups-words"
 
 // ── Monitoring ─────────────────────────────────────────────────────────────
 
@@ -918,6 +969,27 @@ export function checklistDisputeNotice(dispute: { operator: string | null }): No
     az: { title: "Əməkdaş cavabla razı deyil", message: `${who ?? "Əməkdaş"} zəngin keyfiyyət siyahısındakı cavabla razı deyil. Qərarınızı gözləyir.` },
     ru: { title: "Сотрудник не согласен с ответом", message: `${who ?? "Сотрудник"}: несогласие с ответом в чек-листе качества звонка. Ждёт вашего решения.` },
     en: { title: "An employee disagrees with an answer", message: `${who ?? "An employee"} disagrees with an answer in a call's quality checklist. It waits for your decision.` },
+  })
+}
+
+/** The customer said on a call that they will complain. When and with whom; their words stand in the call's card. */
+export function complaintOnCallNotice(call: { at: string; ai: boolean; operator: string | null }): NoticeText {
+  const { at, ai } = call
+  const who = call.operator?.trim() || null
+  return say({
+    az: { title: "Müştəri şikayət etmək istəyir", message: `Zəng ${at}${ai ? ", AI operatorla" : who ? `, əməkdaş: ${who}` : ""}. Müştərinin sözləri zəngin kartındadır.` },
+    ru: { title: "Клиент хочет пожаловаться", message: `Звонок ${at}${ai ? ", с ИИ-оператором" : who ? `, сотрудник: ${who}` : ""}. Слова клиента — в карточке звонка.` },
+    en: { title: "A customer wants to complain", message: `Call on ${at}${ai ? ", with the AI operator" : who ? `, employee: ${who}` : ""}. The customer's words are in the call's card.` },
+  })
+}
+
+/** Monday's report on calls. The letter with the numbers is in the mail; the notice opens it in the section. */
+export function callsWeeklyReportNotice(report: { period: string; analysed: number; attention: number }): NoticeText {
+  const { period, analysed, attention } = report
+  return say({
+    az: { title: "Zənglərin həftəlik hesabatı", message: `${period}. Təhlil edilib: ${analysed}. Baxılmalı zənglər: ${attention}.` },
+    ru: { title: "Недельный отчёт по звонкам", message: `${period}. Разобрано звонков: ${analysed}. Стоит посмотреть: ${attention}.` },
+    en: { title: "Weekly report on calls", message: `${period}. Calls analysed: ${analysed}. Worth a look: ${attention}.` },
   })
 }
 

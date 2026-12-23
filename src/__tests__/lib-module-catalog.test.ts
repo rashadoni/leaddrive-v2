@@ -13,7 +13,7 @@ describe("group-module registry", () => {
   it("has exactly the sidebar group-modules", () => {
     expect([...GROUP_MODULE_IDS].sort()).toEqual([
       "accounting", "analytics", "approvals", "boards", "booking", "contracts", "crm", "energy", "finance", "health",
-      "insurance", "loyalty", "manufacturing", "marketing", "media", "mtm", "omnichannel", "procurement",
+      "insurance", "loyalty", "manufacturing", "marketing", "media", "mtm", "omnichannel", "pos", "procurement",
       "public-sector", "sales", "settings", "social", "support", "voip", "warehouse",
     ])
   })

@@ -23,17 +23,17 @@ describe("help video availability", () => {
     expect(HELP_VIDEO_AVAILABILITY).toEqual(collectAvailability())
   })
 
-  it("opens the loyalty builder on how a customer gets the card, and keeps the builder's own film where that one is not recorded", () => {
+  it("opens the loyalty builder on how a customer gets the card, and every loyalty page on its own film", () => {
     const films = (path: string, locale: HelpVideoLocale) => {
       const screen = getHelpVideoForPath(path, locale)!
       return getHelpVideoPlaylist(screen, locale, screen).map((film) => film.slug)
     }
-    for (const locale of ["az", "ru"] as const) {
+    // Filmed anew in the three languages on 2026-12-23; tiers, rules and promo codes had no film before.
+    for (const locale of LOCALES) {
       expect(films("/loyalty/builder", locale)).toEqual(["loyalty-card", "loyalty-builder"])
       expect(films("/loyalty/pos", locale)).toEqual(["loyalty-pos", "loyalty-card"])
+      for (const page of ["dashboard", "tiers", "earn-rules", "promo-codes"]) expect(getHelpVideoForPath(`/loyalty/${page}`, locale)?.slug).toBe(`loyalty-${page}`)
     }
-    expect(films("/loyalty/builder", "en")).toEqual(["loyalty-builder"])
-    expect(films("/loyalty/pos", "en")).toEqual(["loyalty-pos"])
     expect(formatHelpVideoTitle("loyalty-card", "az")).toBe("Müştəri kartı necə alır")
   })
 
@@ -195,6 +195,59 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("finance-cycle-client", "az")).toBe("Müştəri ilə tam dövrə")
     expect(formatHelpVideoTitle("finance-bank", "ru")).toBe("Выписка банка")
   })
+  it("«Söhbət analitikası»: the queue, a call's card and the operators are one list, opened from either screen", () => {
+    // Filmed in az, ru and en on 2026-12-22. The section's address plays the queue's film first; a call's own page plays
+    // the card's first; «Operatorlar» and «Keyfiyyət siyahısı» are tabs of the section's address, so their film has no route.
+    const films = (path: string, locale: HelpVideoLocale) => {
+      const entry = getHelpVideoForPath(path, locale)
+      return entry ? getHelpVideoPlaylist(entry, locale).map((film) => film.slug) : null
+    }
+    for (const locale of ["az", "ru", "en"] as const) {
+      expect(films("/voip/insights", locale), locale).toEqual(["voip-insights", "voip-insights-call", "voip-insights-people"])
+      expect(films("/voip/insights/cmxcall0001", locale), locale).toEqual(["voip-insights-call", "voip-insights", "voip-insights-people"])
+      expect(getHelpVideoForSlug("voip-insights-people", locale)?.routes, locale).toEqual([])
+    }
+    expect(resolveHelpVideoRouteEntry("/voip/insights")?.slug).toBe("voip-insights")
+    expect(resolveHelpVideoRouteEntry("/voip/insights/cmxcall0001")?.slug).toBe("voip-insights-call")
+    // Named as the menu names the section, and as the tabs name themselves.
+    expect(formatHelpVideoTitle("voip-insights", "az")).toBe("Söhbət analitikası")
+    expect(formatHelpVideoTitle("voip-insights", "ru")).toBe("AI-аналитика звонков")
+    expect(formatHelpVideoTitle("voip-insights-call", "az")).toBe("Zəngin kartı")
+    expect(formatHelpVideoTitle("voip-insights-call", "ru")).toBe("Карточка звонка")
+    expect(formatHelpVideoTitle("voip-insights-people", "az")).toBe("Operatorlar və keyfiyyət siyahısı")
+    expect(formatHelpVideoTitle("voip-insights-people", "ru")).toBe("Операторы и чек-лист")
+    // In English the page is headed «Conversation Intelligence», and the film is named as its page.
+    expect(formatHelpVideoTitle("voip-insights", "en")).toBe("Conversation Intelligence")
+    expect(formatHelpVideoTitle("voip-insights-call", "en")).toBe("A Call's Card")
+    expect(formatHelpVideoTitle("voip-insights-people", "en")).toBe("Operators & the Quality Checklist")
+    for (const slug of ["voip-insights", "voip-insights-call", "voip-insights-people"]) {
+      for (const locale of ["az", "ru", "en"] as const) {
+        expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, locale)!, locale), `${slug}.${locale}`).toBeGreaterThan(60)
+      }
+    }
+  })
+
+  it("«Kampaniyalar»: six films of one screen, in the order of the work", () => {
+    // Filmed in az, last on 2026-12-23. The list, a campaign and its tabs share one address, so the other five have no route.
+    const slugs = ["loyalty-campaigns", "loyalty-campaigns-shopper", "loyalty-campaigns-receipts", "loyalty-campaigns-prizes", "loyalty-campaigns-prices", "loyalty-campaigns-rules"]
+    const entry = getHelpVideoForPath("/loyalty/campaigns", "az")!
+    expect(getHelpVideoPlaylist(entry, "az").map((film) => film.slug)).toEqual(slugs)
+    for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, "az")!, "az"), slug).toBeGreaterThan(30)
+    // Not recorded in ru and en yet: the screen stays silent there.
+    for (const locale of ["ru", "en"] as const) expect(getHelpVideoForPath("/loyalty/campaigns", locale)).toBeNull()
+    expect(formatHelpVideoTitle("loyalty-campaigns-prizes", "az")).toBe("Hədiyyəni təhvil vermək")
+  })
+
+  it("«AI agent»: the page plays its own film in az, and nothing in a language it is not recorded in", () => {
+    // Filmed on 2026-12-22. /inbox/ai-training redirects to the page, so it needs no route of its own.
+    expect(getHelpVideoForPath("/inbox/ai-agent", "az")?.slug).toBe("inbox-ai-agent")
+    expect(getHelpVideoForPath("/inbox/ai-agent", "ru")).toBeNull()
+    expect(getHelpVideoForPath("/inbox/ai-agent", "en")).toBeNull()
+    expect(formatHelpVideoTitle("inbox-ai-agent", "az")).toBe("AI agent: qiymət sualları")
+    expect(formatHelpVideoTitle("inbox-ai-agent", "ru")).toBe("AI agent: вопросы о цене")
+    expect(getHelpVideoDurationSeconds(getHelpVideoForSlug("inbox-ai-agent", "az")!, "az")).toBeGreaterThan(60)
+  })
+
   it("a film of a list has no address of its own: the card's route plays the card's film", () => {
     for (const slug of ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "contract-new-person", "contract-from-word", "contract-template-word"]) {
       expect(getHelpVideoForSlug(slug, "az")?.routes).toEqual([])
@@ -258,10 +311,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261221-davinci",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261223-loyalty",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261221-davinci",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261223-loyalty",
     )
   })
 
@@ -326,6 +379,7 @@ describe("help video assets", () => {
       ["/loyalty/earn-rules", "loyalty-earn-rules"],
       ["/loyalty/promo-codes", "loyalty-promo-codes"],
       ["/loyalty/pos", "loyalty-pos"],
+      ["/loyalty/campaigns", "loyalty-campaigns"],
       ["/email-templates", "email-templates"],
       ["/email-log", "email-log"],
       ["/attribution/models", "attribution-models"],

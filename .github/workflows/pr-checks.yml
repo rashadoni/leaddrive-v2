@@ -232,7 +232,7 @@ jobs:
         run: npm ci --include=dev
 
       - name: Support UX read-only readiness diagnostic tests
-        run: node --test .github/scripts/test-inspect-support-ux-readiness.mjs .github/scripts/test-inspect-backup-run-failure.mjs
+        run: node --test .github/scripts/test-inspect-support-ux-readiness.mjs .github/scripts/test-inspect-backup-run-failure.mjs .github/scripts/test-inspect-signing-templates.mjs
 
       - name: Cache generated Prisma client
         # Generating the client for this schema takes ~4 min. The output is
@@ -385,7 +385,7 @@ jobs:
           MTM_WORKDAY_RETURN_DB_GATE: required
 
       - name: MTM attendance database gate
-        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts src/__tests__/personnel-demo-postgres.test.ts
         env:
           MTM_ATTENDANCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_ATTENDANCE_DB_GATE: required
@@ -476,6 +476,15 @@ jobs:
           LOYALTY_WHATSAPP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           LOYALTY_WHATSAPP_DB_GATE: required
 
+      - name: Loyalty campaign database gate
+        # Receipt campaigns with instant prizes: a receipt is accepted once (the same photo, another photo of it, two
+        # phones at one moment), the server never draws more prizes than there are, a code hands its prize over once,
+        # and the rules of a started campaign change only through a second person — also for a direct write.
+        run: npx vitest run src/__tests__/loyalty-campaign-postgres.test.ts
+        env:
+          LOYALTY_CAMPAIGN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_CAMPAIGN_DB_GATE: required
+
       - name: Loyalty till database gate
         # The till and the card's protection on a real Postgres: the server
         # works the points out from what the customer paid and keeps the
@@ -504,6 +513,42 @@ jobs:
         env:
           LOYALTY_JOIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           LOYALTY_JOIN_DB_GATE: required
+
+      - name: Trial sign-up database gate
+        # A company registers itself for a trial (src/lib/trial), on a real
+        # Postgres: the registrations' table is read only under the bypass, a
+        # request without a solved bot check sends nothing, the code confirms
+        # the number once (only hashes are stored), the ticket makes the company
+        # with the trial's limits and only the ticked modules, one number and
+        # two presses make one company, the day's cap holds, asking for a plan
+        # gives three days once, the owner adds days or moves it to a plan, and
+        # thirty days after the end the company is marked for deletion.
+        run: npx vitest run src/__tests__/trial-signup-postgres.test.ts
+        env:
+          TRIAL_SIGNUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          TRIAL_SIGNUP_DB_GATE: required
+
+      - name: MCP Connect database gate
+        # A person's own Claude or ChatGPT reading the CRM (src/lib/mcp), on a real
+        # Postgres: the whole sign-in, each person sees only what is open to them,
+        # and access ends with the person, the password, the switch or the trial.
+        run: npx vitest run src/__tests__/mcp-connect-postgres.test.ts
+        env:
+          MCP_CONNECT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MCP_CONNECT_DB_GATE: required
+
+      - name: Cash desk database gate
+        # «Kassa» (src/lib/pos), on a real Postgres: the module and the person's card
+        # decide who is let in, a cashier has one open shift, the receipt's money is
+        # counted by the server from the catalog (VAT inside, change, a split), a
+        # repeat of the press is the same receipt, a receipt is never rewritten, a
+        # return is never more than is left and goes back the way the money came,
+        # the close writes the count beside what the drawer should hold, the sale
+        # earns points by the loyalty till's rules, and another company sees none of it.
+        run: npx vitest run src/__tests__/pos-postgres.test.ts
+        env:
+          POS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          POS_DB_GATE: required
 
       - name: Loyalty wallet database gate
         # The member's card in Apple Wallet and Google Wallet, on a real
@@ -1375,6 +1420,35 @@ jobs:
           USER_HANDOVER_INBOX_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           USER_HANDOVER_INBOX_DB_GATE: required
 
+      - name: Inbox follow-ups database gate
+        # «Susan müştərilər» (src/lib/inbox/follow-ups, follow-ups-run): reminders to a customer
+        # who went silent after our answer. Off until an administrator switches the rule on,
+        # and switching it on writes to nobody already silent. A reminder goes after its hours
+        # and not before, once however many passes run at once; only after OUR ANSWER; never
+        # past «AI rejimi», «not interested», STOP, a closed deal, an answer on another channel
+        # or Meta's 24 hours; an employee who holds the conversation gets a task instead; a
+        # customer who answers between the claim and the send gets nothing; what did not go
+        # is not tried again. Real setting route, pass and reply sender; FORCE RLS, no
+        # BYPASSRLS, the CHECKs of the migration; only Meta and Telegram are stood in.
+        run: npx vitest run src/__tests__/inbox-follow-ups-postgres.test.ts
+        env:
+          INBOX_FOLLOW_UPS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_FOLLOW_UPS_DB_GATE: required
+
+      - name: Inbox AI memory database gate
+        # «AI müştərini xatırlayır» (src/lib/inbox/ai-memory, ai-memory-store): off until an
+        # administrator switches it on; then the reply engine reads the conversation itself —
+        # an employee's answer marked as a person's, the days that passed — a week later as
+        # well as a minute later. A price an employee wrote may be repeated; one only the
+        # customer or the AI itself named is still stopped; an old attack is hidden from the
+        # model; another organization's thread is never read. Real setting route and reply
+        # engine under the tenant's own context; FORCE RLS, no BYPASSRLS; only Claude is
+        # stood in. The WhatsApp assistant's side is in the WhatsApp ticket path gate.
+        run: npx vitest run src/__tests__/inbox-ai-memory-postgres.test.ts
+        env:
+          INBOX_AI_MEMORY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_AI_MEMORY_DB_GATE: required
+
       - name: Inbox unread badge database gate
         # The number on «Gələn qutusu» in the menu (src/lib/inbox/unread-conversations):
         # conversations with an unread customer message that are this person's, they take
@@ -1385,6 +1459,33 @@ jobs:
         env:
           INBOX_UNREAD_BADGE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           INBOX_UNREAD_BADGE_DB_GATE: required
+
+      - name: Inbox unanswered alert database gate
+        # «Клиент без ответа N минут» (src/lib/inbox/unanswered-alert, unanswered-alert-run):
+        # off until an administrator switches it on; the N-th minute and not the one before;
+        # one episode announced once per rung however often the minute tick runs; a person's
+        # and the AI's answer end the wait, a hand-over, a canned reply and a failed send do
+        # not; only people who can open the inbox and see the page, each in his own
+        # language; a burst and a night are one line. Real setting route, pass, bell route
+        # and minute tick; FORCE RLS, no BYPASSRLS; only the push transport is stood in.
+        run: npx vitest run src/__tests__/inbox-unanswered-alert-postgres.test.ts
+        env:
+          INBOX_UNANSWERED_ALERT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_UNANSWERED_ALERT_DB_GATE: required
+
+      - name: WhatsApp key watch database gate
+        # The hourly look at the WhatsApp numbers (src/lib/whatsapp-key-watch,
+        # src/lib/esign/signing-template-upkeep): a key Meta stops accepting is told to
+        # that organization's working administrators, each in his own bell and language,
+        # once, with a reminder a day; a minute Meta does not answer in changes nothing;
+        # a key pasted into the number's form is the key the number uses; the missing
+        # signing templates are submitted and Meta's decision is told once; the dev-box
+        # watch's own statement reads the same state. Real watch, bell route and channel
+        # save route; FORCE RLS, no BYPASSRLS; Meta, push and mail are stood in.
+        run: npx vitest run src/__tests__/whatsapp-key-watch-postgres.test.ts
+        env:
+          WHATSAPP_KEY_WATCH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          WHATSAPP_KEY_WATCH_DB_GATE: required
 
       - name: Inbox comments board database gate
         # «Комментарии» of Omni-Channel (src/lib/inbox/comments-board,
@@ -1438,7 +1539,7 @@ jobs:
         # разговора тянется МЕЖДУ запросами; именно там 2026-11-05 владелец не
         # смог добавить цену к сделке, а следом создать лида («какой-то процесс
         # занят»), при полностью зелёных юнит-тестах.
-        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts
+        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts src/__tests__/voice-write-rls-postgres.test.ts
         env:
           AI_VOICE_ASSISTANT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           AI_VOICE_ASSISTANT_DB_GATE: required
@@ -1539,6 +1640,18 @@ jobs:
         env:
           PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci --include=dev
+
+      - name: Prisma schema headroom (BLOCKING)
+        # `prisma generate` gets the description of the whole schema as one
+        # string, and V8 has a longest one. On 2026-12-22 the schema stood at
+        # 99.8 % of it: eight more tables, and every pull request and every
+        # deploy would have stopped at «Generate Prisma client». Prints the
+        # number on every pull request, whether or not the client comes from the
+        # cache, and stops the one that leaves less than a tenth. Before the
+        # generate, so the number is there even when the generate is what fails.
+        # deploy.yml only prints it: two pull requests that were each fine must
+        # not hold up a release together.
+        run: node scripts/ci/measure-prisma-dmmf.mjs --min-free 10
 
       - name: Cache generated Prisma client
         # The key static-checks-db and deploy.yml use: schema + pinned Prisma.

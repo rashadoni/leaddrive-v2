@@ -860,7 +860,7 @@ export async function classifyIntent(message: string): Promise<{
   const client = new Anthropic()
 
   const response = await client.messages.create({
-    model: "claude-haiku-4-5-20251001", // Haiku для быстрой классификации
+    model: "claude-haiku-5-5", // Haiku для быстрой классификации
     max_tokens: 100,
     system: `You are an intent classifier for a CRM system. Classify the user message into ONE of these categories:
 ${INTENT_CATEGORIES.join(", ")}
@@ -1024,7 +1024,7 @@ export function getEnabledToolsForAgent(config: any) {
 ┌─ Active Agents ────────────────────────────────────┐
 │ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌────────┐ │
 │ │🔵 Sales  │ │🟢 Support│ │🟣 Market │ │⚪ Gen  │ │
-│ │ Sonnet 4 │ │ Haiku 4  │ │ Haiku 4  │ │ Sonnet │ │
+│ │ Sonnet 4 │ │ Haiku 5.5│ │ Haiku 5.5│ │ Sonnet │ │
 │ │ 234 msgs │ │ 189 msgs │ │ 45 msgs  │ │ 67 msg │ │
 │ │ $12.30   │ │ $2.10    │ │ $0.45    │ │ $5.20  │ │
 │ └──────────┘ └──────────┘ └──────────┘ └────────┘ │

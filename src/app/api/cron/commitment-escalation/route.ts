@@ -10,11 +10,17 @@ import { readersLanguages } from "@/lib/notifications/notify-in-language"
 import { COMMITMENT_CALL_FIELD } from "@/lib/commitments/record-call-commitment"
 import { nextEscalationStep } from "@/lib/commitments/escalation"
 import { runTaskReminders } from "@/lib/tasks/task-reminders"
+import { runUnansweredAlerts } from "@/lib/inbox/unanswered-alert-run"
 import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
 import { runRequestReminders } from "@/lib/requests/reminders"
 import { runPendingOutcomes } from "@/lib/requests/outcome"
+import { runTrialUpkeep } from "@/lib/trial/owner-trials"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
+import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summary-tick"
+import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
+import { isWeeklyReportMinute, weeklyReportTick } from "@/lib/call-quality/weekly-report-run"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
+import { isWhatsAppUpkeepMinute, whatsAppUpkeepTick } from "@/lib/whatsapp-upkeep-tick"
 
 /**
  * Missed-promise escalation.
@@ -64,6 +70,13 @@ export async function POST(req: NextRequest) {
           const now = new Date()
           const escalation = await runEscalationTick(now)
           const reminders = await runTaskReminders(now)
+          // «Клиент без ответа N минут» (lib/inbox/unanswered-alert-run) rides the same minute, for the
+          // organizations that switched it on: a customer who has waited ten minutes is told about in the
+          // eleventh. Its failure costs the tick nothing — what it did not claim, the next minute finds.
+          const unanswered = await runUnansweredAlerts(now).catch((error) => {
+            console.error("[commitment-escalation] unanswered alerts failed", error instanceof Error ? error.name : typeof error)
+            return null
+          })
           // «The customer has been silent for three days» (lib/cpq/client-link) rides the same tick for
           // the same reason, once in ten minutes: a day's precision is all it needs. Its failure costs
           // the tick nothing.
@@ -86,7 +99,20 @@ export async function POST(req: NextRequest) {
               console.error("[commitment-escalation] request outcomes failed", error instanceof Error ? error.name : typeof error)
             })
           }
-          return { ...escalation, reminders, ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}) }
+          // Trials companies registered for themselves (lib/trial): once an hour, the nudges to whoever
+          // sells and the mark for deletion thirty days after a trial's end.
+          const trials = now.getUTCMinutes() === 17
+            ? await runTrialUpkeep(now).catch((error) => {
+                console.error("[commitment-escalation] trial upkeep failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
+          return {
+            ...escalation, reminders,
+            ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}),
+            ...(unanswered && unanswered.organizations > 0 ? { unanswered } : {}),
+            ...(trials ? { trials } : {}),
+          }
         },
       )
       if (run.status === "skipped") {
@@ -108,7 +134,15 @@ export async function POST(req: NextRequest) {
 function analyseCallsAfterTheAnswer(now: Date) {
   // Two minutes of every five, each with its own lease: a recorded call of a person is first made readable
   // (lib/calls/track-transcription), and the analysis takes it on its next minute.
-  const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick : null
+  // Once an hour, on a minute of its own: does Meta still accept every WhatsApp number's key, and does the
+  // number LeadDrive writes from hold its signing templates (lib/whatsapp-upkeep-tick).
+  const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick
+    // Monday morning: the weekly report on calls to the people who lead (lib/call-quality/weekly-report-run).
+    : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : isWeeklyReportMinute(now) ? weeklyReportTick
+    // The inbox AI's memory of quiet conversations (lib/inbox/ai-memory-summary-run); minute 43 is the upkeep's.
+    : isInboxMemoryMinute(now) ? inboxMemoryTick
+    // «Susan müştərilər»: reminders to customers who went silent after our answer (lib/inbox/follow-ups-run).
+    : isFollowUpsMinute(now) ? followUpsTick : null
   if (!tick) return
   try {
     after(() => runWithRlsBypass(() => tick(now)))

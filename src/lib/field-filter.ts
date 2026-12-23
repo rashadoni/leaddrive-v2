@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { runWithTenant } from "@/lib/rls-context"
 import { isAdmin } from "@/lib/constants"
 
 // In-memory cache: orgId:roleId:entityType → { fieldName: access }
@@ -17,14 +18,20 @@ export class FieldPermissionsUnavailableError extends Error {
   }
 }
 
+/**
+ * Always read as the organization named by the caller. Without a tenant scope the
+ * table answers with no rows instead of an error, and "no rows" means "nothing is
+ * restricted" — which both loaders below would then remember for a minute, for
+ * every screen of the process.
+ */
 async function readFieldPermissions(
   orgId: string,
   roleId: string,
   entityType: string,
 ): Promise<Record<string, string>> {
-  const permissions = await prisma.fieldPermission.findMany({
+  const permissions = await runWithTenant(orgId, () => prisma.fieldPermission.findMany({
     where: { organizationId: orgId, roleId, entityType },
-  })
+  }))
   const map: Record<string, string> = {}
   for (const p of permissions as Array<{ fieldName: string; access: string }>) {
     map[p.fieldName] = p.access
@@ -73,11 +80,9 @@ export async function getFieldPermissions(
   const cached = permissionCache.get(cacheKey)
   if (cached && cached.expiresAt > Date.now()) return cached.data
 
-  let permissions: any[] = []
+  let map: Record<string, string>
   try {
-    permissions = await prisma.fieldPermission.findMany({
-      where: { organizationId: orgId, roleId, entityType },
-    })
+    map = await readFieldPermissions(orgId, roleId, entityType)
   } catch {
     // Read path: an unreadable table means no restrictions are applied, which
     // is the historical behaviour for list and detail responses. The failure is
@@ -85,11 +90,6 @@ export async function getFieldPermissions(
     // one-second blip into a sixty-second hole, and the write path above reads
     // the same cache.
     return {}
-  }
-
-  const map: Record<string, string> = {}
-  for (const p of permissions) {
-    map[p.fieldName] = p.access
   }
 
   permissionCache.set(cacheKey, { data: map, expiresAt: Date.now() + CACHE_TTL })

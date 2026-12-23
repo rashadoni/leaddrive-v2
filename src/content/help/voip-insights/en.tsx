@@ -174,7 +174,7 @@ export default function voipinsightsHelpEn() {
 
       <HelpSection title="What the signals mean">
         <dl className="rounded-md border p-3">
-          <HelpDef term="The customer said they would complain">Urgent. The customer named a complaint to the regulator, a court, management or social media.</HelpDef>
+          <HelpDef term="The customer said they would complain">Urgent. The customer named a complaint to the regulator, a court, management or social media. A few minutes after the call the managers and administrators with telephony open are notified.</HelpDef>
           <HelpDef term="The customer ended the call dissatisfied">By the end the customer&apos;s mood is negative; urgent when they are very dissatisfied.</HelpDef>
           <HelpDef term="The customer asked for a manager or another person">The customer demanded someone else instead of the person they were talking to.</HelpDef>
           <HelpDef term="The customer said they would leave">Cancel an order or the service, go to a competitor, close the account.</HelpDef>
@@ -219,6 +219,18 @@ export default function voipinsightsHelpEn() {
           Silence and interruptions are measured only for staff calls recorded as two tracks; the AI operator&apos;s calls have no such numbers, and the screen shows none. The speed of speech is not measured yet. The text of a staff call is made by speech recognition, which can mishear — which is why the recording is always beside it. The analysis is a reading by artificial intelligence and it can be wrong — which is why every signal carries a quote and the last word is yours. A signal whose quote is not in the text of the call is not shown to you.
         </p>
       </HelpCallout>
+
+      <HelpSection title="The weekly report goes to the people who lead by itself">
+        <p>
+          On the <HelpKey>Weekly report</HelpKey> tab a manager or an administrator turns the report on with one button. From then on, every Monday at 9:00 (the company&apos;s time) last week&apos;s report arrives in their mail. The report is off by default.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="What the letter holds">How many calls were analysed, how customers ended the conversation, how many left dissatisfied, which calls are worth a look (each with a link), every operator&apos;s result, what the team does well and what to work on. The numbers are counted the way this section&apos;s screen counts them, with the week before next to them.</HelpDef>
+          <HelpDef term="Who gets it">Every manager and administrator who has telephony open, or only the people you choose. It cannot be sent to other employees: it shows everybody&apos;s results.</HelpDef>
+          <HelpDef term="What it looks like">Last week&apos;s letter stands on the right exactly as it will arrive. <HelpKey>Send it to me now</HelpKey> sends it to your own address only.</HelpDef>
+          <HelpDef term="What it leaves out">The letter holds no customer&apos;s name, number or words: a letter is easily forwarded. You see them in the call&apos;s card. No letter is sent for a week without calls.</HelpDef>
+        </dl>
+      </HelpSection>
 
       <HelpCallout kind="security">
         <p>

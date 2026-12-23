@@ -10,6 +10,7 @@ import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const databaseUrl = process.env.ERP_TEST_DATABASE_URL
 
@@ -104,6 +105,7 @@ describe.skipIf(!databaseUrl)("the organizations of the books on a real Postgres
     const schema = path.join(schemaFolder, "schema.prisma")
     writeFileSync(schema, readFileSync("prisma/schema.prisma", "utf8").split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
     cli(["db", "push", "--schema", schema, "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb, DIRECT_URL: scratch!.adminDb })
+    sql(scratch!.adminDb, organizationForeignKeys())
     // Our tables as the migration makes them, with its checks, keys, guard and policies.
     sql(scratch!.adminDb, `DROP TABLE "erp_tax_settings", "erp_accounting_policies", "erp_legal_entity_signers", "erp_legal_entities", "erp_accounts";
 ${readFileSync("prisma/migrations/20270302090000_erp_legal_entities/migration.sql", "utf8")}
@@ -228,14 +230,17 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
   it("u1-A-04: every table of the books belongs to one organization or is named as shared by all", async () => {
     const { ERP_LEDGER_TABLES } = await import("@/lib/tenant-provisioning")
     /** Goods, counterparties, warehouses and the chart of accounts are one for the company; so are the organizations themselves. */
-    const SHARED = new Set(["erp_legal_entities", "erp_accounts"])
+    const SHARED = new Set(["erp_legal_entities", "erp_accounts", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters"])
+    // A line of a document, a posting and the answer to a press belong to their document, which names the organization.
+    const PART_OF: Record<string, string> = { erp_document_lines: "erp_documents", erp_postings: "erp_documents", erp_posting_receipts: "erp_documents", erp_eqaime_entries: "erp_documents" }
     const rows = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(
       `SELECT table_name::text, array_agg(column_name::text) AS columns FROM information_schema.columns WHERE table_schema = 'public' AND table_name::text = ANY($1::text[]) GROUP BY table_name`, [...ERP_LEDGER_TABLES],
     )) as { table_name: string; columns: string[] }[]
     expect(rows.map((row) => row.table_name).sort()).toEqual([...ERP_LEDGER_TABLES].sort())
     for (const row of rows) {
       expect(row.columns, row.table_name).toContain("organizationId")
-      if (!SHARED.has(row.table_name)) expect(row.columns, row.table_name).toContain("legalEntityId")
+      const owner = rows.find((one) => one.table_name === (PART_OF[row.table_name] ?? row.table_name))!
+      if (!SHARED.has(row.table_name)) expect(owner.columns, row.table_name).toContain("legalEntityId")
     }
   })
 

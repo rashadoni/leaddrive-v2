@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { OFFICE_EMPLOYEE_CRM_ROLE, type AttendanceEmployeeDetail } from "@/lib/mtm/attendance-employee-contract"
@@ -47,8 +46,7 @@ export function MtmAttendanceEmployeeRemove({ detail, back, onDismissed }: { det
     if (await send({ mode: "DISMISS", lastDay, reason: reason.trim() })) { setStep("idle"); onDismissed() }
   }
 
-  return <section className="space-y-3 rounded-2xl border border-rose-200 bg-card p-5 dark:border-rose-900" data-testid="attendance-employee-remove" aria-labelledby="attendance-employee-remove-title">
-    <h2 id="attendance-employee-remove-title" className="flex items-center gap-2 text-base font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-700 dark:text-rose-300" aria-hidden="true"><Trash2 className="h-4 w-4" /></span>{p("removeTitle")}</h2>
+  return <section className="space-y-3" data-testid="attendance-employee-remove">
     {crmUser ? <p className="max-w-3xl text-sm text-muted-foreground" data-testid="attendance-employee-remove-crm">{p("removeCrmUser")}</p>
       : dismissed ? <p className="max-w-3xl text-sm text-muted-foreground">{p("removeDismissedAlready")}</p>
       : step === "idle" ? <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-3xl text-sm text-muted-foreground">{p("removeHint")}</p>

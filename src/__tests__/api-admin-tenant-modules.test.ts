@@ -41,7 +41,7 @@ import { PATCH } from "@/app/api/v1/admin/tenants/[id]/modules/route"
 import { PATCH as PATCH_AI } from "@/app/api/v1/admin/tenants/[id]/ai/route"
 import { PUT } from "@/app/api/v1/admin/tenants/[id]/route"
 import { moduleRecordFromOrgFields } from "@/lib/modules"
-import { accessibleNavItems } from "@/lib/nav-items"
+import { accessibleNavItems, orgFromSession } from "@/lib/nav-items"
 import { TENANT_AI_SCENARIOS, readTenantAi } from "@/lib/tenant-ai-access"
 import { readTenantModules } from "@/lib/tenant-module-access"
 import { openTenantRequests } from "@/lib/tenant-requests"
@@ -168,6 +168,17 @@ describe("what AI does at a tenant", () => {
     expect([flags().includes(auto), flags().includes(suggest!)]).toEqual([true, false])
     await choose(id, "off")
     expect(flags()).toEqual(["crm"])
+  })
+
+  it("opens MCP Connect's page in the client's menu, and closes it", async () => {
+    const page = () => accessibleNavItems(orgFromSession({ plan: "enterprise", addons: [], role: "admin", modules: moduleRecordFromOrgFields(state.row) }))
+      .some((item) => item.href === "/settings/mcp-connect")
+    expect(page()).toBe(false)
+    expect((await choose("mcpConnect", "auto")).status).toBe(200)
+    expect(page()).toBe(true)
+    expect((await choose("mcpConnect", "suggest")).status).toBe(400)
+    expect((await choose("mcpConnect", "off")).status).toBe(200)
+    expect(page()).toBe(false)
   })
 
   it("switches the assistant off over a paid package, and nothing else with it", async () => {

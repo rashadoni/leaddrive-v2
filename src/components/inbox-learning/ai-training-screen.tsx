@@ -23,7 +23,8 @@ import type { ChannelDetail, ChannelSummary, DifferenceView, LearnedItemView, Le
 import { startVisibleInterval } from "@/lib/client/visible-interval"
 import { PriceListDialog } from "@/components/inbox-learning/price-list-dialog"
 import { usePageJob } from "@/lib/client/page-job"
-import { AgentWordsCard, ChannelExtras, CommonRules, ModeChooser, useChannelAgent } from "@/components/inbox-learning/agent-panel"
+import { AgentWordsCard, AppNumberSwitch, ChannelExtras, CommonRules, ModeChooser, useChannelAgent } from "@/components/inbox-learning/agent-panel"
+import { AiMemoryCard } from "@/components/inbox-learning/ai-memory-card"
 
 /**
  * «AI agent» — one page (owner 2026-12-07, by the approved mock-up: «Давай»): who answers each
@@ -157,6 +158,8 @@ export function AiTrainingScreen() {
     toast.success(
       mode === "learning" ? t("toastLearningOn", { name: channel.name })
         : mode === "agent" ? t("toastLearningOff", { name: channel.name })
+          // The number's replies wait for the people on the phone: the AI was chosen, and does not write yet.
+          : channel.replyHeld ? t("toastHeld", { name: channel.name })
           : mode === "draft" ? t("toastDraftOn", { name: channel.name }) : t("toastAiOn", { name: channel.name }),
     )
     setHandover(false)
@@ -264,7 +267,12 @@ export function AiTrainingScreen() {
       {channel && detail && detail.channel.id === channel.id && (
           <>
             {/* «AI cavab verir» asks first — draft or straight to customers (HandoverDialog). */}
-            <ModeChooser channel={channel} busy={busy} onPick={(mode) => { if (mode === "ai") setHandover(true); else void setMode(mode) }} />
+            <ModeChooser channel={channel} busy={busy} onPick={(mode) => { if (mode === "ai") setHandover(true); else void setMode(mode) }}>
+              {/* The agent is read per channel and arrives after the channel: another number's switch is never drawn here. */}
+              {!agent.loading && agent.page?.channelConfigId === channel.id && (
+                <AppNumberSwitch key={channel.id} channel={channel} agent={agent} onChanged={refresh} />
+              )}
+            </ModeChooser>
             {channel.mode === "human" && detail.readiness.compared === 0 && items.length === 0 ? (
               <StartCard channel={channel} />
             ) : (
@@ -414,6 +422,8 @@ export function AiTrainingScreen() {
             </section>
 
             <ChannelExtras key={channel.id} agent={agent} />
+            {/* One switch for every channel, open on the page: what the AI reads of a conversation (lib/inbox/ai-memory). */}
+            <AiMemoryCard />
             <CommonRules />
           </>
       )}
@@ -439,8 +449,11 @@ export function AiTrainingScreen() {
 
 /* ─────────────── channel tiles ─────────────── */
 
-export function ModePill({ mode, days }: { mode: ChannelSummary["mode"]; days?: number | null }) {
+export function ModePill({ mode, days, held = false }: { mode: ChannelSummary["mode"]; days?: number | null; held?: boolean }) {
   const t = useTranslations("aiTraining")
+  if (held && (mode === "ai" || mode === "draft")) {
+    return <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"><Sparkles className="h-3 w-3" />{t("modeHeld")}</span>
+  }
   if (mode === "learning") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">
@@ -496,7 +509,7 @@ function ChannelTiles({ channels, selected, onPick }: { channels: ChannelSummary
               </span>
             </span>
             <span className="flex flex-wrap items-center justify-between gap-2">
-              <ModePill mode={c.mode} days={c.mode === "learning" ? daysSince(c.startedAt) : null} />
+              <ModePill mode={c.mode} held={c.replyHeld} days={c.mode === "learning" ? daysSince(c.startedAt) : null} />
               {right}
             </span>
             {c.waiting > 0 && <span className="text-xs text-amber-700 dark:text-amber-300">{t("tileWaiting", { count: c.waiting })}</span>}
@@ -571,13 +584,14 @@ function ReadinessCard({ channel, readiness: r, progress }: {
   ] as const
 
   if (channel.mode !== "learning") {
+    const held = channel.replyHeld && channel.mode !== "human"
     return (
       <div className="rounded-2xl border bg-card p-5 shadow-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <Ring percent={r.percent ?? 0} shown={ready ? `${r.percent}%` : "—"} label={t("ringNow")} />
           <div className="min-w-0">
-            <h2 className="text-base font-semibold">{channel.mode === "human" ? t("stoppedTitle") : channel.mode === "draft" ? t("draftTitle") : t("aiTitle")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{channel.mode === "human" ? t("stoppedText") : t("aiText")}</p>
+            <h2 className="text-base font-semibold">{channel.mode === "human" ? t("stoppedTitle") : held ? t("heldTitle") : channel.mode === "draft" ? t("draftTitle") : t("aiTitle")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{channel.mode === "human" ? t("stoppedText") : held ? t("heldText") : t("aiText")}</p>
           </div>
         </div>
       </div>

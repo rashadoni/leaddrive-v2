@@ -1,3 +1,4 @@
+import { ownNameAz, shownProductName } from "./shown-product-name"
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
 import { z } from "zod"
 import { readJsonRequestWithinLimit } from "../../request-body-limit"
@@ -23,7 +24,7 @@ import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type Ca
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
 import { lineProducts } from "./zeytun-line-products"
-import { productsAsSaid, uncountedLines } from "./zeytun-said-product"
+import { dosesAsCounts, productsAsSaid, productsNamedOver, unaskedLines, uncountedLines } from "./zeytun-said-product"
 import { withoutRepeats } from "./zeytun-line-repeats"
 import { markOtherForms } from "./zeytun-other-form"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
@@ -304,7 +305,7 @@ export function activePromotion(item: { promotionAsReported?: unknown; baseUnitA
 }
 /** The first word of a product's name, folded: what tells one brand's variants from another brand. */
 function brandWord(item: { name: string; nameAz?: string | null }) {
-  return (item.nameAz ?? item.name).toLocaleLowerCase("az").split(/[^\p{L}\p{N}-]+/u).find(word => word.length >= 3) ?? ""
+  return shownProductName(item).toLocaleLowerCase("az").split(/[^\p{L}\p{N}-]+/u).find(word => word.length >= 3) ?? ""
 }
 /**
  * Task 11 (2026-11-06): among the returned candidates, the only variant of its name the calling
@@ -1178,7 +1179,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const waiting = isLineGrant(config) && byId ? asked.flatMap((line): WaitlistLine[] => {
           if (!line.externalId || orderCatalog.find(line.externalId)) return []
           const gone = byId(line.externalId)
-          return gone ? [{ externalId: gone.externalId, itemCode: gone.itemCode, productName: gone.nameAz?.trim() || gone.name,
+          return gone ? [{ externalId: gone.externalId, itemCode: gone.itemCode, productName: shownProductName(gone),
             spokenText: line.spoken, quantity: line.quantity, unit: line.unit.trim().toLowerCase() }] : []
         }) : undefined
         // Plan task 17: the final save takes what the second reader read and the voice model's list lacks.
@@ -1215,6 +1216,15 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const talk = isLineGrant(config) ? dependencies.liveReader?.said(input.callId) ?? null : null
         if (talk) {
           const agent = talk.transcript.split("\n").filter((turn) => turn.startsWith(AGENT_TURN)).map((turn) => turn.slice(AGENT_TURN.length))
+          // And the product the line's words name, when the save kept another's id (TS-1026: «Karsil» stayed Carbocon).
+          const named = productsNamedOver(lines, agent, talk.lookups).filter((fix) => orderCatalog.find(fix.to))
+          if (named.length) {
+            lines = lines.map((entry, index) => {
+              const fix = named.find((found) => found.index === index)
+              return fix ? { ...entry, externalId: fix.to } : entry
+            })
+            console.log("[zeytun-line] named product", JSON.stringify({ call: input.callId, corrected: named.length }))
+          }
           const fixes = productsAsSaid(lines, agent, talk.lookups).filter((fix) => orderCatalog.find(fix.to))
           if (fixes.length) {
             lines = lines.map((entry, index) => {
@@ -1226,8 +1236,22 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           }
           // A product the assistant asked «neçə qutu?» about and the caller answered with another one (TS-1024): the
           // manager sees it as words to check, the pharmacy's list does not have it (confirmedOnCall).
-          const uncounted = input.final ? uncountedLines(lines, talk.transcript.split("\n").map((turn) => ({
-            agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) })), talk.lookups) : []
+          // The same for a product nobody named (TS-1026): «Lüqana yoxdur», and then «Carbocon № 20 qeyd etdim».
+          const spoken = talk.transcript.split("\n").map((turn) => ({ agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) }))
+          const uncounted = input.final ? [...new Set([...uncountedLines(lines, spoken, talk.lookups), ...unaskedLines(lines, spoken, talk.lookups)])] : []
+          // A strength taken for a count (TS-1026: Vasiriva 15 mg, 15 boxes): the count the caller said instead, or the manager's.
+          const doses = input.final ? dosesAsCounts(lines, talk.transcript.split("\n").map((turn) => ({
+            agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) })), (id) => orderCatalog.find(id)?.name ?? null) : []
+          if (doses.length) {
+            lines = lines.map((entry, index) => {
+              const dose = doses.find((found) => found.index === index)
+              if (!dose || entry.spoken.endsWith(TRANSCRIPT_LINE_MARK)) return entry
+              return dose.quantity !== null ? { ...entry, quantity: dose.quantity }
+                : { ...entry, externalId: undefined, spoken: `${entry.spoken.slice(0, 140)}${TRANSCRIPT_LINE_MARK}` }
+            })
+            console.log("[zeytun-line] dose counts", JSON.stringify({ call: input.callId, corrected: doses.filter((dose) => dose.quantity !== null).length,
+              left: doses.filter((dose) => dose.quantity === null).length }))
+          }
           if (uncounted.length) {
             lines = lines.map((entry, index) => (uncounted.includes(index) && !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK)
               ? { ...entry, externalId: undefined, spoken: `${entry.spoken.slice(0, 140)}${TRANSCRIPT_LINE_MARK}` } : entry))
@@ -1294,7 +1318,8 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const promotion = isLineGrant(config) ? activePromotion(item, clock()) : null
         // A core that does not know the field drops it (fanum-zeytun-inbound.py candidate()), so it may go before that core.
         const expiry = isLineGrant(config) ? catalogExpiry(item) : null
-        return { externalId: item.externalId, itemCode: item.itemCode, name: item.name, nameAz: item.nameAz,
+        // Told the substance («Ketiapin» for Кетилепт), the agent says it to a pharmacy that ordered Ketilept.
+        return { externalId: item.externalId, itemCode: item.itemCode, name: item.name, nameAz: ownNameAz(item),
           identityVerified: false, ...(price ? { listPrice: price } : {}), ...(stock ? { stock } : {}), ...(promotion ? { promotion } : {}),
           ...(expiry ? { expiry } : {}) }
       }
@@ -1402,7 +1427,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         && !catalog.search({ externalId: item.externalId }).candidates.length).flatMap(item => {
         const stock = catalogStock({ quantityAsReported: "0", baseUnitAsReported: item.baseUnitAsReported, nameAz: item.nameAz })
         // Without a unit to say, stock 0 would not reach the agent: then the item is not offered at all.
-        return stock ? [{ externalId: item.externalId, itemCode: item.itemCode, name: item.name, nameAz: item.nameAz,
+        return stock ? [{ externalId: item.externalId, itemCode: item.itemCode, name: item.name, nameAz: ownNameAz(item),
           identityVerified: false as const, stock }] : []
       })
       if (soldOut.length) console.log("[zeytun-line] sold out", JSON.stringify({ call: input.callId, found: soldOut.length }))

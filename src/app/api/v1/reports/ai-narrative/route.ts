@@ -8,6 +8,7 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import { anthropicFor } from "@/lib/ai/gateway"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 
 /**
  * AI Revenue Forecast Narrative
@@ -72,8 +73,7 @@ export const GET = withRls(async (_req, { orgId }) => {
     const piiMasker = new PiiMasker()
     const maskedContext = piiMasker.mask(JSON.stringify(context))
     const response = await anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 250,
+      ...smallTask(250),
       messages: [
         {
           role: "user",
@@ -82,7 +82,7 @@ export const GET = withRls(async (_req, { orgId }) => {
       ],
     })
 
-    const text = piiMasker.unmask(response.content[0]?.type === "text" ? response.content[0].text : "")
+    const text = piiMasker.unmask(answerText(response.content))
 
     // Log
     const inputTokens = response.usage?.input_tokens || 0
@@ -94,8 +94,8 @@ export const GET = withRls(async (_req, { orgId }) => {
         aiResponse: text.slice(0, 1000),
         promptTokens: inputTokens,
         completionTokens: outputTokens,
-        costUsd: calculateAiCost("claude-haiku-4-5-20251001", inputTokens, outputTokens),
-        model: "claude-haiku-4-5-20251001",
+        costUsd: calculateAiCost(SMALL_TASK_MODEL, inputTokens, outputTokens),
+        model: SMALL_TASK_MODEL,
         agentType: "forecast_analyst",
         isCopilot: true,
       },

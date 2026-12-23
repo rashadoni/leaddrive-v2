@@ -19,6 +19,7 @@ import { useTranslations } from "next-intl"
 import { Building2, Handshake, Plus, User, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
+import { nameQuoted } from "@/lib/name-in-quotes"
 import { quoteCustomerRows, type QuoteCustomerChoice, type QuoteCustomerKind, type QuoteCustomerSearch } from "@/lib/cpq/quote-customer"
 
 interface QuoteCustomerPickerProps {
@@ -180,7 +181,7 @@ export function QuoteCustomerPicker({ value, onChange, disabled, id }: QuoteCust
                   onClick={() => void create(kind)}
                 >
                   <Plus className="h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 break-words">{t(`create.${kind}`, { name: typed })}</span>
+                  <span className="min-w-0 break-words">{t(`create.${kind}`, { name: typed, quoted: nameQuoted(typed) })}</span>
                 </button>
               ))}
               {createError && <p className="px-3 py-1 text-xs text-destructive" role="alert">{createError}</p>}

@@ -19,6 +19,7 @@ import { isWithdrawnCrmPath } from "@/lib/crm-product-availability"
 import { redactOpaquePathSegments } from "@/lib/opaque-path-redaction"
 import { demoAssistantVoiceEnabled } from "@/lib/demo-center/assistant-voice-switch"
 import { REVIEWER_ROLE, reviewerRequestDenial, reviewerUploadScope } from "@/lib/reviewer-access"
+import { TRIAL_ENDED_CODE, TRIAL_ENDED_PATH, trialRequestDenial } from "@/lib/trial/trial-gate"
 import { heldSectionsForPath } from "@/lib/settings-sections"
 import { decidePlatformHostRequest, isPlatformAdminHost, PLATFORM_ADMIN_HEADER, PLATFORM_ADMIN_ORIGIN, PLATFORM_SESSION_COOKIE, platformCookieHeader } from "@/lib/platform-admin/host"
 
@@ -91,8 +92,13 @@ function isPersonnelApiPath(pathname: string): boolean {
 // click redirects are loaded by unauthenticated recipients (email clients, SMS).
 // Without this, the auth middleware 307→/login and open/click/attribution silently
 // under-count. The routes themselves are RLS-context-wrapped (runWithRlsBypass).
-const publicPaths = ["/login", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/k/", "/q/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp", "/kabinet"]
-const publicExactPaths = new Set(["/manifest.json", "/sw.js", "/unsubscribe"])
+/** Exact: `/api/mcp` must not open anything filed under it later. */
+const MCP_PUBLIC_PATHS: readonly string[] = [
+  "/api/mcp", "/api/mcp/register", "/api/mcp/token", "/api/mcp/revoke",
+  "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/mcp", "/.well-known/oauth-authorization-server",
+]
+const publicPaths = ["/login", "/start", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/k/", "/q/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp", "/kabinet"]
+const publicExactPaths = new Set(["/manifest.json", "/sw.js", "/unsubscribe", ...MCP_PUBLIC_PATHS])
 
 /**
  * Match a public route on a path-segment boundary.
@@ -680,6 +686,16 @@ const authMiddleware = auth(async (req) => {
     }
   }
 
+  // «MCP Connect» (src/lib/mcp): the assistants' own servers call these without a session, and all their customers come
+  // from a few addresses — so this is only a flood ceiling; the route limits each connection by itself.
+  if (MCP_PUBLIC_PATHS.includes(pathname)) {
+    const key = `mcp:${clientIp(req)}`
+    if (!checkRateLimit(key, RATE_LIMIT_CONFIG.mcp)) {
+      log429("mcp", key, pathname)
+      return withCspHeaders(NextResponse.json({ error: "Too many requests" }, { status: 429 }), nonce)
+    }
+  }
+
   // Rate limit public API POST endpoints (these bypass auth but must not bypass
   // rate limits). This must run BEFORE the public-path early return below.
   if (
@@ -712,6 +728,16 @@ const authMiddleware = auth(async (req) => {
         log429("attendance-screen", key, pathname)
         return withCspHeaders(
           NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 }),
+          nonce,
+        )
+      }
+    // Shoppers of one store share its address; the campaign's routes limit each number themselves.
+    } else if (pathname.startsWith("/api/v1/public/loyalty-win/")) {
+      const key = `loyalty-win:${ip}`
+      if (!checkRateLimit(key, RATE_LIMIT_CONFIG.loyaltyCampaign)) {
+        log429("loyalty-win", key, "/api/v1/public/loyalty-win/[token]")
+        return withCspHeaders(
+          NextResponse.json({ success: false, code: "SLOW_DOWN" }, { status: 429 }),
           nonce,
         )
       }
@@ -803,6 +829,9 @@ const authMiddleware = auth(async (req) => {
     // «Kabinetim» is opened by people with no language cookie on a new computer; it speaks Azerbaijani until they
     // choose, and its AZ · RU · EN switch is a `?lang=` link like the app pages'.
     const kabinetPage = matchesPublicPath(pathname, "/kabinet")
+    // The trial's sign-up page (src/lib/trial): the site's «try it» buttons lead here, to people with no
+    // language cookie. It starts in Azerbaijani too, and its AZ · RU · EN switch is a `?lang=` link.
+    const startPage = matchesPublicPath(pathname, "/start")
     const linkLocaleQuery = pathname.startsWith("/legal/")
       || pathname.startsWith("/share/location/")
       || pathname.startsWith("/ticket-closure/")
@@ -813,6 +842,7 @@ const authMiddleware = auth(async (req) => {
       || appDownloadPage
       || branchScreenPage
       || kabinetPage
+      || startPage
       ? req.nextUrl.searchParams.get("lang")
       : null
     // The guided demo exists in exactly one language — the scenario's — so it
@@ -832,7 +862,7 @@ const authMiddleware = auth(async (req) => {
         ? linkLocaleQuery
         // An agent opening the link for the first time has no language cookie;
         // these apps are used in Azerbaijan, so their pages start in Azerbaijani.
-        : localeCookie ?? (appDownloadPage || branchScreenPage || kabinetPage ? "az" : undefined))
+        : localeCookie ?? (appDownloadPage || branchScreenPage || kabinetPage || startPage ? "az" : undefined))
     if (publicLocale) {
       requestHeaders.set("x-locale", publicLocale)
     }
@@ -1105,6 +1135,18 @@ const authMiddleware = auth(async (req) => {
   }
   if (session2fa?.user?.needsSetup2fa && !pathname.startsWith("/login/setup-2fa") && !pathname.startsWith("/api/")) {
     return withCspHeaders(NextResponse.redirect(new URL("/login/setup-2fa", req.url)), nonce)
+  }
+
+  // A company whose self-registered trial is over (src/lib/trial): the CRM is closed to it — every
+  // page goes to the «trial ended» screen, every API call but that screen's own answers 403. Decided
+  // here from the token, before the root redirect and any route. Nothing is deleted.
+  if (trialRequestDenial({ pathname, role: session2fa?.user?.role, trialEndsAt: session2fa?.user?.trialEndsAt })) {
+    return withCspHeaders(
+      pathname.startsWith("/api/")
+        ? NextResponse.json({ error: "The trial is over", code: TRIAL_ENDED_CODE }, { status: 403 })
+        : NextResponse.redirect(new URL(TRIAL_ENDED_PATH, req.url)),
+      nonce,
+    )
   }
 
   // Redirect root to dashboard to avoid Next.js 16 standalone InvariantError on "/".

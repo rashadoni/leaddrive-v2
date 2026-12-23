@@ -14,6 +14,7 @@ import { MTM_LOCATION_REQUEST_NOTIFICATION_KIND } from "@/lib/mtm/customer-locat
 import { MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_KIND, MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_KIND } from "@/lib/mtm/client-request-notification"
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_KIND } from "@/lib/mtm/contact-create-request-notification"
 import { PUBLIC_CALENDAR_NOTIFICATION_KIND } from "@/lib/mtm/az-calendar-notification"
+import { WHATSAPP_KEY_DEAD_NOTIFICATION_KIND } from "@/lib/whatsapp-number-notice"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -111,6 +112,18 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   // An employee disagreed with an answer about their call and waits for a supervisor (owner 2026-12-21:
   // «Колокольчик и пуш»); the VoIP section is off by default (src/lib/call-quality/dispute-notice.ts).
   "call_quality.dispute",
+  // The weekly report a manager switched on for these very people (src/lib/call-quality/weekly-report-run.ts).
+  "call_quality.weekly_report",
+  // A customer said they will complain (owner 2026-12-23): the people who lead must hear of it, and the VoIP section is
+  // off by default (src/lib/call-quality/complaint-notice.ts).
+  "call_quality.complaint",
+  // «Клиент без ответа N минут»: the organization named this very person to be told (owner 2026-12-22);
+  // the Communication section is off by default and would have swallowed it (src/lib/inbox/unanswered-alert).
+  "inbox.unanswered",
+  // Meta stopped accepting a WhatsApp number's key: codes and messages from it stop for everybody until an
+  // administrator replaces it (owner 2026-12-22, after 28 hours nobody was told); the Settings section is off
+  // by default (src/lib/whatsapp-key-watch.ts).
+  WHATSAPP_KEY_DEAD_NOTIFICATION_KIND,
 ])
 
 // ---------------------------------------------------------------------------

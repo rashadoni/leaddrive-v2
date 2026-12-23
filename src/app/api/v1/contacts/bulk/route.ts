@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { clearTaskRelationsMany } from "@/lib/tasks/clear-task-relations"
+import { forgetConversationsOfContacts } from "@/lib/inbox/ai-memory-view"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
@@ -72,6 +73,7 @@ export const POST = withRlsAuth("contacts", "write", async (req: NextRequest, au
         const result = await prisma.contact.deleteMany({ where })
         logAudit(orgId, "bulk_delete", "contact", ids.join(","), `Deleted ${result.count} contacts`)
         await clearTaskRelationsMany(orgId, "contact", ids)
+        await forgetConversationsOfContacts(orgId, ids)
         break
       }
 

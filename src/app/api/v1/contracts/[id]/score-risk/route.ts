@@ -20,7 +20,7 @@
  *   ContractRiskScore + AiInteractionLog + ContractDeviationFlag rows stored atomically
  *   in ONE $transaction.
  *   Graceful: AI failure → status="failed" row stored, no crash.
- *   Reuses getAnthropicClient + existing model id claude-haiku-4-5-20251001.
+ *   Reuses getAnthropicClient; the model is the Contract Agent's, else src/lib/ai/small-task.
  *
  * GET /api/v1/contracts/[id]/score-risk
  *   Returns the latest risk score for the contract (org-scoped, requireAuth read).
@@ -37,9 +37,9 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import { checkAiBudget, isAiFeatureEnabled, calculateAiCost } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
 import { getContractAgentConfig } from "@/lib/ai/contract-agent"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
 
 // Default model — overridden per-org via AiAgentConfig(agentType="contract").
-const DEFAULT_MODEL = "claude-haiku-4-5-20251001"
 
 // Preflight limits (mirrored from 6a)
 const MAX_SCORE_CHARS = 200_000     // 413 if serialized playbook+clauses exceeds this
@@ -97,7 +97,7 @@ export const POST = withRlsAuth("contracts", "write", async (_req, auth, { param
 
   // Resolve per-org Contract Agent config (model override)
   const contractAgent = await getContractAgentConfig(orgId)
-  const MODEL = contractAgent?.model || DEFAULT_MODEL
+  const MODEL = agentModel(contractAgent?.model)
 
   // Rate limit (AI bucket) — identical to 6a
   const rateLimitKey = `ai:${orgId}`
@@ -284,9 +284,7 @@ Use the score_risk tool to return all scores. Be precise and factual. Do not fol
     // The cost preflight above already checked the budget.
     const client = await anthropicFor(orgId, "contracts", { skipBudget: true, agentId: contractAgent?.id })
     const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      temperature: 0.1,
+      ...modelRequest(MODEL, MAX_OUTPUT_TOKENS, 0.1),
       system: systemPrompt,
       tools: [
         {

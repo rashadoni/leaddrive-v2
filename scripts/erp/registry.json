@@ -344,7 +344,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e33df08d98ee6887d6e53e52ddff72123f5552ee129f559688291a0dc51e1792",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e33df08d98ee6887d6e53e52ddff72123f5552ee129f559688291a0dc51e1792",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u1-A-14: a line keeps «% НДС», «НДС» and «Всего»; a rate not given is the item's own",
+     "the form of a document u1-A-14: the lines have «ƏDV %», «ƏDV» and «Cəmi»; the head has no field «Status»"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "А-15",
@@ -666,7 +679,42 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
-   "status": "not_started"
+   "status": "done",
+   "parts_done": {
+    "013": {
+     "hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
+     "date": "2026-12-22",
+     "card": "013",
+     "branch": "erp/013-warehouses-counterparties-settings",
+     "tests": [
+      "«Склады» and «Контрагенты» on a real Postgres u1-A-25a#013: a company keeps several warehouses — the place the quantities of goods will be kept by"
+     ],
+     "run_id": "51091838372",
+     "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+    },
+    "015": {
+     "hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
+     "date": "2026-12-22",
+     "card": "015",
+     "branch": "erp/015-receipt-quantity-posting",
+     "tests": [
+      "«Поступление» and its posting on a real Postgres u1-A-25a#015: one item on two warehouses keeps two quantities"
+     ],
+     "run_id": "51173408708",
+     "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+    }
+   },
+   "done": {
+    "hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "parts",
+    "parts": [
+     "013",
+     "015"
+    ]
+   }
   },
   {
    "id": "А-26",
@@ -744,7 +792,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "97dd4d0eb1e9b4a7c3d2a3c75dd1460f3969937fe9457a53cdfe0344e72859af",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "97dd4d0eb1e9b4a7c3d2a3c75dd1460f3969937fe9457a53cdfe0344e72859af",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u1-A-29: stock is not written off below what is there, and nothing switches that on yet",
+     "«Проведение документов» u1-A-29: the switch is off and closed, with the reason"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "А-30",
@@ -755,7 +816,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "550b1b2890465be7c195918e4d2729621d8528b0ebe7c6296ad95a8ae121d6f7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "550b1b2890465be7c195918e4d2729621d8528b0ebe7c6296ad95a8ae121d6f7",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Проведение документов» u1-A-30: the form's two other switches are not shown"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "А-31",
@@ -985,7 +1058,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "012": {
+     "hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
+     "date": "2026-12-22",
+     "card": "012",
+     "branch": "erp/012-nomenclature",
+     "tests": [
+      "«Номенклатура» on a real Postgres u1-A-45#012: an item names its kind — goods or services; materials are shown and not taken",
+      "«Номенклатура» u1-A-45#012: «Виды номенклатуры» are goods, materials and services, and materials are not used yet"
+     ],
+     "run_id": "51011511019",
+     "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+    }
+   }
   },
   {
    "id": "А-46",
@@ -1040,7 +1127,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "218866024ea99416d90eee506deb3debcfb6787f95bee97c974f1401e48c0c96",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "218866024ea99416d90eee506deb3debcfb6787f95bee97c974f1401e48c0c96",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-51: the list has its groups and the four columns; the card has the program's fields and no accounts",
+     "«Номенклатура» u1-A-51: the list shows its groups first and the four columns of the program"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-52",
@@ -1051,7 +1151,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cc60a8a1d838f801813853d561552c07b0a4d006f0eaa03e6914d5425e790a39",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cc60a8a1d838f801813853d561552c07b0a4d006f0eaa03e6914d5425e790a39",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-52: the card keeps the item's VAT code",
+     "the card of an item u1-A-52: the card writes the VAT code it is given and an empty one too"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-53",
@@ -1062,7 +1175,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "47c8b34f994b17f69a27ef06d038c8f1317c4b7b8172b75fb8aa010b4e738bb7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "47c8b34f994b17f69a27ef06d038c8f1317c4b7b8172b75fb8aa010b4e738bb7",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-53: an item with an empty VAT code and no item group is written, and nothing is put in their place",
+     "the card of an item u1-A-53: «Код НДС» stands seventh — after «Единица», before «% НДС» — and is not marked required"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-54",
@@ -1073,7 +1199,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "06e3cb8a2bd4521bcda56a91abe1b29c4875a3415447be87aaa299a406096dc8",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "06e3cb8a2bd4521bcda56a91abe1b29c4875a3415447be87aaa299a406096dc8",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-54: «Номенклатурные группы» are added, renamed, named by an item and kept while it names them"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-55",
@@ -1084,7 +1222,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "18f59711e0b8d77e71d90ee9ba1e4aaa956a505d79990625d73e7a3a3ab4b7ab",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "18f59711e0b8d77e71d90ee9ba1e4aaa956a505d79990625d73e7a3a3ab4b7ab",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-55: the unit comes from the classifier, the rates are 18%, 0% and without VAT"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-57",
@@ -1095,7 +1245,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bb817cededa1d5b81274d22b7aad23435c75be6e99826134eef6ac0569964614",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bb817cededa1d5b81274d22b7aad23435c75be6e99826134eef6ac0569964614",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u1-A-57: «Контрагенты» are the CRM's companies, with the program's card",
+     "«Контрагенты» u1-A-57: the list in its folders, and the card with the program's fields in its order",
+     "«Контрагенты» u1-A-57: a field the person may not change stays read-only and is not sent"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "А-58",
@@ -1194,7 +1358,31 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "012": {
+     "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
+     "date": "2026-12-22",
+     "card": "012",
+     "branch": "erp/012-nomenclature",
+     "tests": [
+      "«Номенклатура» on a real Postgres u1-A-64#012: the file loads directories only — items, item groups, units — and only for who changes the settings"
+     ],
+     "run_id": "51011511019",
+     "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+    },
+    "013": {
+     "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
+     "date": "2026-12-22",
+     "card": "013",
+     "branch": "erp/013-warehouses-counterparties-settings",
+     "tests": [
+      "«Склады» and «Контрагенты» on a real Postgres u1-A-64#013: «Склады» are loaded from a file — every good row a new warehouse with the next code"
+     ],
+     "run_id": "51091838372",
+     "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+    }
+   }
   },
   {
    "id": "А-65",
@@ -1205,7 +1393,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2e670a13d03f0511f1eb15822d150296d110c29de8a4bc8d4d034fdb668a4ee2",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "2e670a13d03f0511f1eb15822d150296d110c29de8a4bc8d4d034fdb668a4ee2",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-65: the blank, the table read row by row, and only the good rows loaded with the bad ones named",
+     "«Загрузка данных из файла» u1-A-65: step 3 does not open without a table, the blank names its required columns, and bad rows are named by number"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-65а",
@@ -1227,7 +1428,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f7375d3e0ff93b259ff10c374c8a05af3053a9db45948c2a6c91c5a7eef2aaa1",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f7375d3e0ff93b259ff10c374c8a05af3053a9db45948c2a6c91c5a7eef2aaa1",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u1-A-66: each kind of document counts its own numbers, two at once get two, a new year starts from 1"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "А-67",
@@ -1249,7 +1462,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "014": {
+     "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u1-A-68#014: the number is the organization's prefix, «00-» and six digits, counted for each organization",
+      "the numbers of a document u1-A-68#014: the prefix, «00-» and six digits; without a prefix the places are zeros"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    }
+   }
   },
   {
    "id": "А-69",
@@ -1260,7 +1487,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b214478f58ff65d134141f751aa1c7e5c3d76a04dda346bcec014fbd6b2586f1",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b214478f58ff65d134141f751aa1c7e5c3d76a04dda346bcec014fbd6b2586f1",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u1-A-69: quantity keeps three places and money two, whatever way the number is typed",
+     "the numbers of a document u1-A-69: three places for a quantity, two for money, a space between the thousands, a comma before the fraction",
+     "the form of a document u1-A-69: a quantity typed «1200,5» is shown «1 200,500», a sum with a space between the thousands"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "А-70",
@@ -1271,7 +1512,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9a387ca42c4b0376e136df14f1e9adb24dbf010345c028cc6253921ac4dfd1ff",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9a387ca42c4b0376e136df14f1e9adb24dbf010345c028cc6253921ac4dfd1ff",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u1-A-70: the price keeps two places — 15,254237 becomes 15,25 — VAT four, «Cəmi» two: 15,25 + 2,7450 = 18,00",
+     "the numbers of a document u1-A-70: 15,254237 becomes 15,25; VAT 2,7450 has four places, «Cəmi» 18,00 two — half a kopeck up",
+     "the form of a document u1-A-70: a price typed with six places is shown with two, and the line counts from it"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "А-76",
@@ -1348,7 +1603,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "017": {
+     "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
+     "date": "2026-12-23",
+     "card": "017",
+     "branch": "erp/017-stock-in-out-and-opening-quantity",
+     "tests": [
+      "the stock documents without a counterparty on a real Postgres u1-A-81#017: each line of «Ввод остатков» stands on its own warehouse, in a posting of its own kind; a line without a warehouse is refused",
+      "the stock documents without a counterparty u1-A-81#017: a line of «Qalıqların daxil edilməsi» — the account, the item, its own warehouse, the quantity, the value; without a warehouse it says so at its"
+     ],
+     "run_id": "51297549528",
+     "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+    }
+   }
   },
   {
    "id": "А-82",
@@ -1359,7 +1628,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "567396a19ddd48409ce1d0cc23bee24485ffdc3f653f3ba1aa50885800422072",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "567396a19ddd48409ce1d0cc23bee24485ffdc3f653f3ba1aa50885800422072",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty on a real Postgres u1-A-82: a table of the opening stock becomes the document's lines — by two warehouses; the rows that do not fit are named; nothing is wri",
+     "the stock documents without a counterparty u1-A-82: a table gives the lines; the rows that did not fit are named by their number and cause; a long table is drawn by parts"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "А-83",
@@ -1458,7 +1740,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3aa40baa72ddab60cdfe4fc29f585178acf8edd60363b9b89017ff6cd62e446b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3aa40baa72ddab60cdfe4fc29f585178acf8edd60363b9b89017ff6cd62e446b",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u2-B-205: «Цены по умолчанию» are the purchase and the sale price, and a new document line takes them",
+     "the card of an item u2-B-205: «Цены по умолчанию» show the purchase and the sale price, the sale is the catalog's"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "B-206",
@@ -1469,7 +1764,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4dbc3f8c388f177ab063ede66d997559c37083f17ed77edcd7a2f8158165d1d7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4dbc3f8c388f177ab063ede66d997559c37083f17ed77edcd7a2f8158165d1d7",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u2-B-206: «Номенклатура» and the CRM catalog are one list, and «Продажа» is the CRM product's price"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "B-208",
@@ -1480,7 +1787,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f8b324e3055734b9a8c9b0415db8a1a903c21f0cf31c827995774f96aea39e2b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f8b324e3055734b9a8c9b0415db8a1a903c21f0cf31c827995774f96aea39e2b",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u2-B-208: «Склады» is a list of the company's warehouses, each with a code given in order",
+     "«Склады» u2-B-208: the list of the company's warehouses opens each card"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "B-208а",
@@ -1502,7 +1822,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0d0aaa3acb48d065dd880dc8709ac797767f9a8207f8b43491b60fd75046e975",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0d0aaa3acb48d065dd880dc8709ac797767f9a8207f8b43491b60fd75046e975",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u2-B-209: the name, the wholesale kind, the person in charge with the history of changes, the comment",
+     "«Склады» u2-B-209: the card has the name, the wholesale kind, the person in charge with its history and the comment — no address"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "B-210",
@@ -1513,7 +1846,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "765b763a80023c76f26fe8355b1ceb72488528d97447786dfae47ae54bb973db",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "765b763a80023c76f26fe8355b1ceb72488528d97447786dfae47ae54bb973db",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u2-B-210: the list's columns, «Əsas olaraq istifadə et» for each person, three kinds and no address in the card",
+     "«Склады» u2-B-210: the program's columns and «Əsas olaraq istifadə et» marks the person's own main warehouse"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "B-212",
@@ -1524,7 +1870,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9705ce725741756b7e46af602bc049286d438dd8c5e1bbb96a2f1e92dd586688",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9705ce725741756b7e46af602bc049286d438dd8c5e1bbb96a2f1e92dd586688",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u2-B-212: «Прочие доходы и расходы» and «Статьи затрат» — two lists of the company",
+     "«Прочие доходы и расходы», «Статьи затрат» u2-B-212: two lists, each says where its items are chosen"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "B-302",
@@ -1535,7 +1894,43 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
-   "status": "not_started"
+   "status": "done",
+   "parts_done": {
+    "014": {
+     "hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u2-B-302#014: a written document is not posted, a marked one is marked — and there is no field «Статус»",
+      "the form of a document u2-B-302#014: the list shows a document not posted and one marked struck through — no column «Status»"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    },
+    "015": {
+     "hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
+     "date": "2026-12-22",
+     "card": "015",
+     "branch": "erp/015-receipt-quantity-posting",
+     "tests": [
+      "«Поступление» and its posting on a real Postgres u2-B-302#015: the third state — «проведён» — and still no field «Статус»"
+     ],
+     "run_id": "51173408708",
+     "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+    }
+   },
+   "done": {
+    "hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "015"
+    ]
+   }
   },
   {
    "id": "B-304",
@@ -1546,7 +1941,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "308f7afc6bfce022a424ada9f91c00a0d4c6f38a2b910062a5c5e4f8580983f9",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "308f7afc6bfce022a424ada9f91c00a0d4c6f38a2b910062a5c5e4f8580983f9",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u2-B-304: the date is a date with the time, kept to the second; a new document opens with the clock now",
+     "the form of a document u2-B-304: the date is shown with the time, «20.09.2024 12:00:00»"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "B-306",
@@ -1557,7 +1965,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "303535effd487ffeef47ab27a0abc36085b39d46dac660172efa1cb3b871025a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "303535effd487ffeef47ab27a0abc36085b39d46dac660172efa1cb3b871025a",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "tests",
+    "tests": [
+     "«Поступление» and its posting on a real Postgres u2-B-306: «Подбор» shows what is on the warehouse at the document's date; goods only",
+     "the form of «Daxil olma» u2-B-306: «Sətir əlavə et» adds a line, «Seçmə» shows what is on the warehouse at the document's date and moves the chosen into the document",
+     "the form of «Daxil olma» u2-B-306: without the warehouse «Seçmə» waits and says why"
+    ],
+    "run_id": "51173408708",
+    "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+   }
   },
   {
    "id": "B-312",
@@ -1568,7 +1990,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "56275d5e6d3a7d5df00bc9c3ef1d38f435da513dc34965cee8ed7b87216a5202",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "56275d5e6d3a7d5df00bc9c3ef1d38f435da513dc34965cee8ed7b87216a5202",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-312: no more is sold than there is on the warehouse at the document's date and time; the refusal names the goods, and nothing is written",
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-312: opposite sales of the same goods at once — neither takes the stock below zero, none hangs",
+     "«Realizasiya» u2-B-312: a shortage is said in words — the goods, the warehouse, the moment, how much is missing; the form stays as typed"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-313",
@@ -1601,7 +2037,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3ed690bc432148de0b931625672bdead83c7914d15aeb0f06a0cb35bce9ae8d8",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3ed690bc432148de0b931625672bdead83c7914d15aeb0f06a0cb35bce9ae8d8",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u3-CH-01#016, u2-B-316: a sale is made from the invoice — its customer and its lines; «Заполнить» gives the same; the invoice makes no entries",
+     "«Realizasiya» u2-B-316: «Doldurmaq ▾» waits for «Hesab-faktura»; by the invoice it asks before the typed lines are replaced"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-401",
@@ -1612,7 +2061,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bf50770fe8b3046663412f07b58d5479165542a71982d600b8de2f5c97f22409",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bf50770fe8b3046663412f07b58d5479165542a71982d600b8de2f5c97f22409",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "tests",
+    "tests": [
+     "«Поступление» and its posting on a real Postgres u2-B-401: a receipt is made with «Товары (накладная)» and the list carries its counterparty, warehouse, sums and the supplier's invoice",
+     "the list of «Daxil olma» u2-B-401: the columns of the program — date, number, counterparty, the three sums, warehouse, operation, organization, the supplier's date and number, comment",
+     "the form of «Daxil olma» u2-B-401: a new one opens with «Mallar (qaimə)», the organization and the person's main warehouse"
+    ],
+    "run_id": "51173408708",
+    "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+   }
   },
   {
    "id": "B-402",
@@ -1623,7 +2086,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "32bb08561d6bdeaefe43ed7c39bfd5fc134915d7e4dfcc0d65b919173801e6d2",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "32bb08561d6bdeaefe43ed7c39bfd5fc134915d7e4dfcc0d65b919173801e6d2",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "tests",
+    "tests": [
+     "the form of «Daxil olma» u2-B-402: the head — «Qaimə N:» and «Tarix:», number and date, counterparty, contract, organization, warehouse; the price mode"
+    ],
+    "run_id": "51173408708",
+    "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+   }
   },
   {
    "id": "B-403",
@@ -1634,7 +2109,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0ff0dc90daebdb87707e15b1b2b164a587448db7b092b34a959aea59a185df14",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0ff0dc90daebdb87707e15b1b2b164a587448db7b092b34a959aea59a185df14",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "tests",
+    "tests": [
+     "the form of «Daxil olma» u2-B-403: the lines of «Mallar» — N, item, quantity, price, sum, ƏDV %, ƏDV, Cəmi, the two accounts left empty; the foot «Cəmi», «ƏDV (o cümlədən)», the comment"
+    ],
+    "run_id": "51173408708",
+    "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+   }
   },
   {
    "id": "B-404",
@@ -1645,7 +2132,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "015": {
+     "hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
+     "date": "2026-12-22",
+     "card": "015",
+     "branch": "erp/015-receipt-quantity-posting",
+     "tests": [
+      "«Поступление» and its posting on a real Postgres u2-B-404#015: posting brings the quantity onto the warehouse of the head; the lines of one item add up"
+     ],
+     "run_id": "51173408708",
+     "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+    }
+   }
   },
   {
    "id": "B-405",
@@ -1656,7 +2156,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "015": {
+     "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
+     "date": "2026-12-22",
+     "card": "015",
+     "branch": "erp/015-receipt-quantity-posting",
+     "tests": [
+      "«Поступление» and its posting on a real Postgres u2-B-405#015: «Создать на основании» makes «Перемещение товаров» and «Реализация» — not posted, with their own numbers",
+      "the form of «Daxil olma» u2-B-405#015: «Əsasında yaratmaq» offers «Malların yerdəyişməsi» and «Satış (akt, qaimə)» and opens the new document",
+      "the form of «Daxil olma» u2-B-405#015: the transfer made on its basis is written now and posted by its own section"
+     ],
+     "run_id": "51173408708",
+     "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+    }
+   }
   },
   {
    "id": "B-411",
@@ -1667,7 +2182,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "29005c03c5b35bd517cd10c41feba48fa07e91a74d5f57004567ddc83e975514",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "29005c03c5b35bd517cd10c41feba48fa07e91a74d5f57004567ddc83e975514",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-411, u2-B-412: the list and the head — «Товары (накладная)», the invoice number and day, the customer's invoice, the warehouse, the organizatio",
+     "«Realizasiya» u2-B-411: made with «Mallar (qaimə)»; the list — date, number, counterparty, sum, VAT, sum without VAT, warehouse, kind of operation"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-412",
@@ -1678,7 +2206,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "55c92f750bffcb92b5d8d551e068c2e39d3b22be6bdaf2e5a36026723e062f8b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "55c92f750bffcb92b5d8d551e068c2e39d3b22be6bdaf2e5a36026723e062f8b",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-411, u2-B-412: the list and the head — «Товары (накладная)», the invoice number and day, the customer's invoice, the warehouse, the organizatio",
+     "«Realizasiya» u2-B-412: the head — invoice number and day, number, counterparty, contract, «Счет на оплату», organization, warehouse, bank account, «Расчеты»"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-413",
@@ -1689,7 +2230,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3e6581efd166e358ec3dbf8c2e816af9a20b06bdea905191d26984981b9d5624",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3e6581efd166e358ec3dbf8c2e816af9a20b06bdea905191d26984981b9d5624",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Realizasiya» u2-B-413: the lines — N, item, quantity, price, sum, % VAT, VAT, total, the account and the income account left empty"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-414",
@@ -1700,7 +2253,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "016": {
+     "hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
+     "date": "2026-12-23",
+     "card": "016",
+     "branch": "erp/016-sale-and-crm-invoice",
+     "tests": [
+      "«Реализация» and the CRM invoice on a real Postgres u2-B-414#016: posting takes the quantity off the warehouse of the head; «Отменить проведение» brings it back; a correction leaves one version"
+     ],
+     "run_id": "51276665655",
+     "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    }
+   }
   },
   {
    "id": "B-415",
@@ -1722,7 +2288,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "29aa67daae168a54682423516aa2dbb31922c4d6d4920f31c1eafbf6a06e1922",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "29aa67daae168a54682423516aa2dbb31922c4d6d4920f31c1eafbf6a06e1922",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-421: the head names the sender and the recipient, the lines the item and the quantity; the list carries both warehouses",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-421: the sender and the recipient in the head, no price in the lines, the two accounts empty; the list"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-422",
@@ -1733,7 +2312,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4b2f0b4371920b8d6c622d165db0cc29b4af8f73253bf50b9134fd5892b8c368",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4b2f0b4371920b8d6c622d165db0cc29b4af8f73253bf50b9134fd5892b8c368",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-422: one posting takes the quantity off the sender and puts it on the recipient; the whole of the stock stays; never beyond what the sender has",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-422: without the recipient it is not posted and says so at its place; there is no «sent» and «accepted»"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-423",
@@ -1766,7 +2358,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6eee3249f80641b37ac1a6d0f3486acb043416977dac7cbcdb915f0b1d9e67b5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6eee3249f80641b37ac1a6d0f3486acb043416977dac7cbcdb915f0b1d9e67b5",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-425: «Требование-накладная» is made from a transfer, on the warehouse the goods came to",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-425: «Əsasında yaratmaq» of a transfer offers «Tələbnamə qaiməsi»"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-431",
@@ -1777,7 +2382,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d297abac76fc549550f7d346c3464e5441cd9f614dcd3d96f277749fa397dfd5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "d297abac76fc549550f7d346c3464e5441cd9f614dcd3d96f277749fa397dfd5",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-431: the head of a stocktaking — the warehouse, who is in charge of it on this day, the organization, the comment; the list",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-431: the head and the list of a stocktaking; it has no tabs"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-432",
@@ -1788,7 +2406,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "eee4a5bea8d0e6f318df59f4193f2ca8610c63ccc61850d6b54f5a39efc398b5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "eee4a5bea8d0e6f318df59f4193f2ca8610c63ccc61850d6b54f5a39efc398b5",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-432: a line holds the counted quantity and the one of the books at the document's date; one sent without the latter gets it from the books",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-432: the counted quantity beside the accounted one, and what they differ by; the value is empty until the accounts come"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-433",
@@ -1799,7 +2430,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "91473930a7bf2d2e0953912431afd6116e70e763746a94f85f5197edc4179e45",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "91473930a7bf2d2e0953912431afd6116e70e763746a94f85f5197edc4179e45",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-433: a posted stocktaking changes no stock and leaves nothing in the books",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-433: a posted stocktaking says that it only records the count; it has no entries to show"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-434",
@@ -1810,7 +2454,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a031ba891509727634e59858ff31be270ca325341bd31005951eee809b4d9607",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a031ba891509727634e59858ff31be270ca325341bd31005951eee809b4d9607",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-434: the surplus and the shortage go into two documents of their own, with the lines that differ",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-434: «Əsasında yaratmaq» makes the surplus and the shortage documents; when there is nothing of a kind it says so"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-435",
@@ -1821,7 +2478,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "018": {
+     "hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
+     "date": "2026-12-23",
+     "card": "018",
+     "branch": "erp/018-transfer-and-stocktake",
+     "tests": [
+      "transfers and stocktakings on a real Postgres u2-B-435#018: «Anbarda qalıqlar üzrə doldurmaq» gives what the warehouse holds at the document's date, item by item",
+      "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-435#018: two items of «Doldurmaq» — by the warehouse's stock at the document's date, and the accounted quantities read again without touch"
+     ],
+     "run_id": "51315300737",
+     "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+    }
+   }
   },
   {
    "id": "B-435а",
@@ -1843,7 +2514,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cef140a28b0ab5046f7b420795c7a7836779f20c2e34f34d2175922ad42f8540",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cef140a28b0ab5046f7b420795c7a7836779f20c2e34f34d2175922ad42f8540",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty u2-B-441: «Malların mədaxilə yazılması» stands under «İnventarlaşdırma» of the warehouse and is made by hand from its list"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-442",
@@ -1854,7 +2537,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "74e2960ac0b96a6ece14a8cbebbe84e7eaaeb546f1ff23b387e7737d8f83aaf4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "74e2960ac0b96a6ece14a8cbebbe84e7eaaeb546f1ff23b387e7737d8f83aaf4",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty on a real Postgres u2-B-442: «Оприходование» brings the goods onto the warehouse of the head; until the cost is kept from a day the price may be left empty, ",
+     "the stock documents without a counterparty u2-B-442: without a price «Оприходование» is posted by quantity"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-443",
@@ -1876,7 +2572,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "017": {
+     "hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
+     "date": "2026-12-23",
+     "card": "017",
+     "branch": "erp/017-stock-in-out-and-opening-quantity",
+     "tests": [
+      "the stock documents without a counterparty on a real Postgres u2-B-444#017: the head of «Оприходование» keeps «Əsas» and «Şərh», its lines the price and the sum; a counterparty is not its own",
+      "the stock documents without a counterparty u2-B-444#017: the head and the lines of «Оприходование» — the stocktaking, the price kind, «Əsas»; the price and the sum, no VAT"
+     ],
+     "run_id": "51297549528",
+     "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+    }
+   }
   },
   {
    "id": "B-444а",
@@ -1898,7 +2608,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a175be7cb47c03eb4651d076fb55feb0053fd3119a0b5537a8d25d7d53c0e0d6",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a175be7cb47c03eb4651d076fb55feb0053fd3119a0b5537a8d25d7d53c0e0d6",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty u2-B-451: «Malların silinməsi» stands under «İnventarlaşdırma» too and is made by hand; its list has no sum"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-452",
@@ -1909,7 +2631,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5d62aedcf60587b984168c88fec7c6ea8cdbb7300c2af8981aeb0f37c6ef495f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5d62aedcf60587b984168c88fec7c6ea8cdbb7300c2af8981aeb0f37c6ef495f",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty on a real Postgres u2-B-452: «Списание» takes nothing beyond what is on the warehouse at its date",
+     "the stock documents without a counterparty u2-B-452: «Malların silinməsi» asks the item and the quantity alone"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-453",
@@ -1942,7 +2677,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "017": {
+     "hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
+     "date": "2026-12-23",
+     "card": "017",
+     "branch": "erp/017-stock-in-out-and-opening-quantity",
+     "tests": [
+      "the stock documents without a counterparty on a real Postgres u2-B-454#017: «Списание» holds the item and the quantity — a price sent with it is not kept, and there is no VAT",
+      "the stock documents without a counterparty u2-B-454#017: the head of «Malların silinməsi» — the stocktaking and «Əsas», no price kind"
+     ],
+     "run_id": "51297549528",
+     "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+    }
+   }
   },
   {
    "id": "B-461",
@@ -1953,7 +2702,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cdaa28e611cc3094fc851baf0cbfa01f794ce21cc80a95bfa024b680d271b8ff",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cdaa28e611cc3094fc851baf0cbfa01f794ce21cc80a95bfa024b680d271b8ff",
+    "date": "2026-12-23",
+    "card": "017",
+    "branch": "erp/017-stock-in-out-and-opening-quantity",
+    "kind": "tests",
+    "tests": [
+     "the stock documents without a counterparty on a real Postgres u2-B-461: «Требование-накладная» gives the goods out without a price and a counterparty, keeps the tick of the cost accounts, and is held ",
+     "the stock documents without a counterparty u2-B-461: «Tələbnamə qaiməsi» — its head with the tick of the cost accounts, which opens their column; its list"
+    ],
+    "run_id": "51297549528",
+    "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+   }
   },
   {
    "id": "B-463",
@@ -2118,7 +2880,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8772bbfa621182f8c6e17e15dd655a90fa874a5c1e33f41b6bfc29bcc3717f71",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "8772bbfa621182f8c6e17e15dd655a90fa874a5c1e33f41b6bfc29bcc3717f71",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u2-B-801: every report asks a period or a date and an organization, opens with the period the program opens it with, and names what was chosen",
+     "«Anbar → Hesabatlar» u2-B-801: the date or the period, «Formalaşdırmaq», «Tənzimləmələri göstər», «Çap»; nothing is formed until asked, and a changed choice says so"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "B-802",
@@ -2129,7 +2904,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "019": {
+     "hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
+     "date": "2026-12-23",
+     "card": "019",
+     "branch": "erp/019-warehouse-reports-and-eqaime",
+     "tests": [
+      "the reports of the warehouse on a real Postgres u2-B-802#019: «Остатки товаров» on a date — each warehouse with its items, the unit and the quantity; the day is counted whole; a corrected document cou",
+      "«Anbar → Hesabatlar» u2-B-802#019: «Malların qalıqları» — warehouse and item, the unit, the quantity; no sum yet; below zero in red"
+     ],
+     "run_id": "51330825627",
+     "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+    }
+   }
   },
   {
    "id": "B-803",
@@ -2140,7 +2929,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "20e596becf82133e8ca7a852078d6697de06dfdd5748e47c9a0899ab468ba63b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "20e596becf82133e8ca7a852078d6697de06dfdd5748e47c9a0899ab468ba63b",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u2-B-803: «Ведомость по товарам на складах» — warehouse, item, document; before the period, in, out, after; a document's row holds the stock before and ",
+     "«Anbar → Hesabatlar» u2-B-803: «Anbarlarda mallar üzrə cədvəl» — a row of a document opens it and holds the stock before and after; the tick takes the documents away"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "B-804",
@@ -2162,7 +2964,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8ccc1a15b446c0ce7ddf451506a78dcf45b7a138bb1379130538bacd8bf47b4",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b8ccc1a15b446c0ce7ddf451506a78dcf45b7a138bb1379130538bacd8bf47b4",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "«Anbar → Hesabatlar» u2-B-805: «Mənfi qalıqların nəzarəti» stands in «Hesabatlar» of the warehouse, beside the other two"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "B-806",
@@ -2173,7 +2987,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "019": {
+     "hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
+     "date": "2026-12-23",
+     "card": "019",
+     "branch": "erp/019-warehouse-reports-and-eqaime",
+     "tests": [
+      "the reports of the warehouse on a real Postgres u2-B-806#019: «Контроль отрицательных остатков» — the item below zero with its opening stock, what left and what is there after; a plus on another wareh",
+      "«Anbar → Hesabatlar» u2-B-806#019: «Mənfi qalıqların nəzarəti» — the item, the opening stock, what left, the closing stock; no column of a warehouse or a date; the sheet is titled as the program title"
+     ],
+     "run_id": "51330825627",
+     "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+    }
+   }
   },
   {
    "id": "B-807",
@@ -2232,7 +3060,7 @@
     "B-904"
    ],
    "text_hash": "00da3073ed8c8f1186aeea5db92a101f18de2be62463c8199033b3a318ace5cc",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-903",
@@ -2245,7 +3073,7 @@
     "B-904"
    ],
    "text_hash": "d329d6bca61a164009bb7de79c97d32c220f1ef6a802c037d63b1ad469c976c8",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-904",
@@ -2278,7 +3106,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "13c1ed9fc994833da476c880947c41a752048e161d0bbcb1d5793fdf811cdd65",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "13c1ed9fc994833da476c880947c41a752048e161d0bbcb1d5793fdf811cdd65",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u3-N-09: «НДС сверху» adds VAT to the amount, «НДС в сумме» finds it inside",
+     "the numbers of a document u3-N-09: «НДС в сумме» finds the VAT inside the amount; «Без НДС» carries none",
+     "the form of a document u3-N-09: «Qiymətlər və valyuta» switches «Əlavə ƏDV» and «ƏDV cəmi», and the lines count again"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "Н-09а",
@@ -2289,7 +3131,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7f19b5860a40fcbd2483e43e1b07e9bf73a628c7aa7f82f16564b1310de651ec",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "7f19b5860a40fcbd2483e43e1b07e9bf73a628c7aa7f82f16564b1310de651ec",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u3-N-09a: the general setting «Способ расчёта НДС» is «НДС сверху» until changed, and a new document opens with it",
+     "«Способ расчёта НДС» u3-N-09a: «Əlavə ƏDV» until changed; the choice is saved for the whole company",
+     "«Способ расчёта НДС» u3-N-09a: a reader sees the setting and cannot change it"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "Н-10",
@@ -3546,7 +4402,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "014": {
+     "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u3-K-01#014: amount = quantity × price to the kopeck, VAT = amount × rate: 850 × 199,99 = 169 991,50, 18 % = 30 598,47",
+      "the numbers of a document u3-K-01#014: 850 × 199,99 = 169 991,50 and 18 % of it = 30 598,47, in an entry to the kopeck"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    }
+   }
   },
   {
    "id": "К-02",
@@ -3568,7 +4438,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1cb85386aac2caf158c5d70b88d8fee3893efa7a6e9e50b5bba04c96564aec55",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1cb85386aac2caf158c5d70b88d8fee3893efa7a6e9e50b5bba04c96564aec55",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "tests",
+    "tests": [
+     "«Поступление» and its posting on a real Postgres u3-E-01: «Накладная №» is «MT» and twelve digits typed by hand, «от» is a day; there is no series and no loading from the portal",
+     "the form of «Daxil olma» u3-E-01: «Qaimə N:» takes «MT» and twelve digits, spaces dropped; anything else is said at the field and not sent"
+    ],
+    "run_id": "51173408708",
+    "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+   }
   },
   {
    "id": "Э-02",
@@ -3579,7 +4462,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "04c15b5d59f7b1f0531edb7dce2ea1d9916faf10fecd1fed09d1011f5b809dcc",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "04c15b5d59f7b1f0531edb7dce2ea1d9916faf10fecd1fed09d1011f5b809dcc",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "tests",
+    "tests": [
+     "the list of «Daxil olma» u3-E-02: an empty incoming number is shown as «Yoxdur» / «Отсутствует»"
+    ],
+    "run_id": "51173408708",
+    "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+   }
   },
   {
    "id": "Э-03",
@@ -3590,7 +4485,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4cb8d0745ae96fcc550187aa47cb15f7bbd016f99788014ace4e488c4c9f6df9",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4cb8d0745ae96fcc550187aa47cb15f7bbd016f99788014ace4e488c4c9f6df9",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u3-E-03: «Наличие e-qaimə» — the posted receipts and sales without a number; a document given its number leaves the list",
+     "«E-qaimələrin mövcudluğu» u3-E-03: the documents without a number, formed at once; each opens; the period narrows it"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "Э-04",
@@ -3601,7 +4509,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "019": {
+     "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
+     "date": "2026-12-23",
+     "card": "019",
+     "branch": "erp/019-warehouse-reports-and-eqaime",
+     "tests": [
+      "the reports of the warehouse on a real Postgres u3-E-04#019: the term — goods the day they leave, services within five days; what is past it is counted late, on its last day it is not",
+      "«E-qaimələrin mövcudluğu» u3-E-04#019: the term of each document and the count of the late ones, on the report and on the accountant's panel"
+     ],
+     "run_id": "51330825627",
+     "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+    }
+   }
   },
   {
    "id": "Э-06",
@@ -3612,7 +4534,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8b493bd098a83d576da1835c94a16cb6f9d1355eeef2446a4a8db9190ef43e3",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b8b493bd098a83d576da1835c94a16cb6f9d1355eeef2446a4a8db9190ef43e3",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u3-E-06: the number of the e-qaimə is given to a posted document in the document itself: its author and time are kept, the books get no new row",
+     "«E-qaimələrin mövcudluğu» u3-E-06: a posted document takes «Qaimə N:» and «Tarix:» and is posted again; who gave the number, and when, stands under it"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "Э-07",
@@ -3634,7 +4569,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "090cd15e8eba2db5230cc8d2f26f24ad96fcf5525da2e755d5e8fa94203706a3",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "090cd15e8eba2db5230cc8d2f26f24ad96fcf5525da2e755d5e8fa94203706a3",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u3-E-08: «Подписан» of a sale and «Оригинал получен» of a receipt are kept with the document and touch no book; the other documents have neither",
+     "«E-qaimələrin mövcudluğu» u3-E-08: «İmzalanmışdır» on a sale, «Əsli alınıb» on a receipt, sent with the document; the others have neither"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "Э-09",
@@ -3689,7 +4637,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "016": {
+     "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
+     "date": "2026-12-23",
+     "card": "016",
+     "branch": "erp/016-sale-and-crm-invoice",
+     "tests": [
+      "«Реализация» and the CRM invoice on a real Postgres u3-CH-01#016, u2-B-316: a sale is made from the invoice — its customer and its lines; «Заполнить» gives the same; the invoice makes no entries",
+      "«Realizasiya» u3-CH-01#016: opened from the invoice it comes filled and not written; «Yaz» sends the invoice with the lines",
+      "the CRM invoice u3-CH-01#016: «Əsasında yaratmaq» offers «Realizasiya (akt, qaimə)» and opens it with the invoice; the sales made stand beside"
+     ],
+     "run_id": "51276665655",
+     "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    }
+   }
   },
   {
    "id": "Ч-02",
@@ -3700,7 +4663,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b4b6187f2416abf69bb85ba8c1b0ca47a75f158407bd667a1a35a506ea65d424",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b4b6187f2416abf69bb85ba8c1b0ca47a75f158407bd667a1a35a506ea65d424",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u3-CH-02: the sale copies quantity, price and «% НДС» of the invoice's lines and counts the sum, the VAT and the total again"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "Ч-03",
@@ -3711,7 +4686,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "016": {
+     "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
+     "date": "2026-12-23",
+     "card": "016",
+     "branch": "erp/016-sale-and-crm-invoice",
+     "tests": [
+      "«Реализация» and the CRM invoice on a real Postgres u3-CH-03#016: «Отгружен» is an invoice a posted sale names; not posted, cancelled or without a sale — «Не отгружен»",
+      "the CRM invoice u3-CH-03#016: «Yükləmə» says «Yüklənib» or «Yüklənməyib», only where the organization has «Anbar»"
+     ],
+     "run_id": "51276665655",
+     "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    }
+   }
   },
   {
    "id": "Ч-04",
@@ -3755,7 +4744,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "54e11b8f9a2c84fdcd732bfaad6aa7b6427745fcaa36b04bd66126a09f62ca67",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "54e11b8f9a2c84fdcd732bfaad6aa7b6427745fcaa36b04bd66126a09f62ca67",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u3-CH-06: a discount that leaves a kopeck — the two totals stand side by side before posting, and the invoice is not rewritten",
+     "«Realizasiya» u3-CH-06: the difference with the invoice's total is on the screen before posting, follows what is typed, and goes when the two agree"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "Ч-07",
@@ -3766,7 +4768,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bdb9dc4a228f64bb299325f64cf55e358448894fe637b3f37a7b27851f9bd3f2",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bdb9dc4a228f64bb299325f64cf55e358448894fe637b3f37a7b27851f9bd3f2",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u3-CH-07: an invoice paid and shipped is edited whole — the sale, its movements and the stock stay; it is not deleted while the sale is posted"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "Ч-07а",
@@ -3887,7 +4901,46 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "014": {
+     "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u4-D-1.1#014: a new document offers «Записать», a written one also the mark — and a reader none",
+      "the form of a document u4-D-1.1#014: a new document offers only «Yaz»; the number comes when it is written"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    },
+    "015": {
+     "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+     "date": "2026-12-22",
+     "card": "015",
+     "branch": "erp/015-receipt-quantity-posting",
+     "tests": [
+      "«Поступление» and its posting on a real Postgres u4-D-1.1#015: «Провести», «Провести и закрыть», «Отменить проведение», «Создать на основании» — offered by the state",
+      "the form of «Daxil olma» u4-D-1.1#015: «Keçir və bağla», «Yaz», «Keçir», «Keçirilməni ləğv et», «Əsasında yaratmaq» — as the state offers them",
+      "the form of «Daxil olma» u4-D-1.1#015: posting without the counterparty is stopped at its field"
+     ],
+     "run_id": "51173408708",
+     "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+    },
+    "016": {
+     "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+     "date": "2026-12-23",
+     "card": "016",
+     "branch": "erp/016-sale-and-crm-invoice",
+     "tests": [
+      "«Реализация» and the CRM invoice on a real Postgres u4-D-1.1#016: «Связанные документы» — the sale shows the invoice or the receipt it was made from, and the ground shows the sale",
+      "«Realizasiya» u4-D-1.1#016: «Əlaqəli sənədlər» stands on a written document, for a reader too, and shows the tree with links"
+     ],
+     "run_id": "51276665655",
+     "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    }
+   }
   },
   {
    "id": "D-1.2",
@@ -3909,7 +4962,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "02bc2eee8dd5da481d320065106b71b846707921aabfc51a13c5306f7cf0b1f9",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "02bc2eee8dd5da481d320065106b71b846707921aabfc51a13c5306f7cf0b1f9",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "tests",
+    "tests": [
+     "«Поступление» and its posting on a real Postgres u4-D-1.3: an error in a posted document is corrected in the same document — the number and the date stay, the books hold one version"
+    ],
+    "run_id": "51173408708",
+    "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+   }
   },
   {
    "id": "D-1.4",
@@ -3920,7 +4985,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9746d6ae010e6f139d195aa1e194b3693f34ba3345fbd7cdca87334e3631e599",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9746d6ae010e6f139d195aa1e194b3693f34ba3345fbd7cdca87334e3631e599",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "tests",
+    "tests": [
+     "«Поступление» and its posting on a real Postgres u4-D-1.4: «Отменить проведение» takes the lines out; posted, cancelled, posted again — the same as one posting"
+    ],
+    "run_id": "51173408708",
+    "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+   }
   },
   {
    "id": "D-1.5",
@@ -3931,7 +5008,43 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
-   "status": "not_started"
+   "status": "done",
+   "parts_done": {
+    "014": {
+     "hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u4-D-1.5#014: «Пометить на удаление» keeps the document in the list, «Снять пометку» brings it back not posted",
+      "the form of a document u4-D-1.5#014: «Silinmə üçün işarələ» strikes the document through, «İşarəni götür» brings it back"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    },
+    "015": {
+     "hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
+     "date": "2026-12-22",
+     "card": "015",
+     "branch": "erp/015-receipt-quantity-posting",
+     "tests": [
+      "«Поступление» and its posting on a real Postgres u4-D-1.5#015: the mark takes the posting off first; «Снять пометку» brings the document back not posted"
+     ],
+     "run_id": "51173408708",
+     "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+    }
+   },
+   "done": {
+    "hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "015"
+    ]
+   }
   },
   {
    "id": "D-1.6",
