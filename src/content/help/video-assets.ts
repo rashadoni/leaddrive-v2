@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261223-personnel"
+const HELP_VIDEO_ASSET_VERSION = "20261223-inbox-sections"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -181,7 +181,12 @@ const HELP_VIDEO_ENTRIES_RAW = [
   },
   // «AI agent» (filmed 2026-12-22 on a made-up developer): a price from the company's own list, a price the list does not
   // have, and a number whose rules keep prices for the office. Before it the page had only its written help.
-  { slug: "inbox-ai-agent", routes: ["/inbox/ai-agent"], helpSlugs: ["inbox-ai-agent"] },
+  { slug: "inbox-ai-agent", routes: ["/inbox/ai-agent"], helpSlugs: ["inbox-ai-agent"], more: ["inbox-ai-memory"] },
+  // Three sections of the inbox, filmed 2026-12-23 on a made-up developer: what the AI remembers of a customer, the
+  // alert about a customer left without an answer, and the reminders to a customer who went silent.
+  { slug: "inbox-ai-memory", routes: [] },
+  { slug: "inbox-unanswered-alert", routes: ["/inbox/analytics/unanswered-alert"] },
+  { slug: "inbox-silent-customers", routes: ["/inbox/chatbot-rules"], helpSlugs: ["chatbot-rules"] },
   { slug: "escalation", routes: ["/settings/escalation"], helpSlugs: ["escalation"] },
   { slug: "complaints", routes: ["/complaints"] },
   { slug: "agent-desktop", routes: ["/support/agent-desktop"] },
@@ -374,6 +379,9 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "forecast-waterfall": "Forecast Waterfall",
   "invoice-settings": "Invoice Settings",
   "inbox-ai-agent": "AI Agent: Price Questions",
+  "inbox-ai-memory": "AI Remembers the Customer",
+  "inbox-unanswered-alert": "Unanswered Customer Alert",
+  "inbox-silent-customers": "Silent Customers",
   "inbox-automation": "Inbox Automation",
   "lead-rules": "Lead Rules",
   "loyalty-builder": "Loyalty Builder",
@@ -635,6 +643,9 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "record-discussion": { az: "Müzakirə", ru: "Обсуждение" },
   "voip-insights": { az: "Söhbət analitikası", ru: "AI-аналитика звонков" },
   "inbox-ai-agent": { az: "AI agent: qiymət sualları", ru: "AI agent: вопросы о цене" },
+  "inbox-ai-memory": { az: "AI müştərini xatırlayır", ru: "ИИ помнит клиента" },
+  "inbox-unanswered-alert": { az: "Cavabsız müştəri xəbərdarlığı", ru: "Оповещение о клиенте без ответа" },
+  "inbox-silent-customers": { az: "Susan müştərilər", ru: "Молчащие клиенты" },
   "voip-insights-call": { az: "Zəngin kartı", ru: "Карточка звонка" },
   "voip-insights-people": { az: "Operatorlar və keyfiyyət siyahısı", ru: "Операторы и чек-лист" },
   "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },

@@ -489,6 +489,9 @@ async function recordSection(context, slug, lang, audio, out, poster) {
       const targetEnd = offsets[i] + durMs + TAIL_MS;
       const remain = targetEnd - (Date.now() - t0);
       if (remain > 0) await sleep(remain);
+      // With GUIDE_TIGHT whatever a scene does after its voice is cut away: on a slowed-down computer the film
+      // talks about a press nobody sees (2026-12-23). The take says so — it is recorded again.
+      else if (TIGHT && remain < -400) console.log(`    ! scene ${i + 1} ran over its voice by ${-remain} ms`);
     }
 
     await sleep(END_PAD_MS); // ensure the video always outlasts the last voice
