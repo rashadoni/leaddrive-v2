@@ -743,12 +743,15 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
     const res = await sendForSignature(CONTRACT_3, [{ fullName: "Nigar Əliyeva", phone: "+994 70 555 03 31" }])
     const token = tokenOf(res.links[0].signingLink)
     refuse.set("leaddrive_login_code", 131026) // the number is not on WhatsApp
+    const before = bell.sent.length
     const asked = await askCode(token)
     refuse.clear()
     expect(asked.status).toBe(502)
     expect(asked.body.code).toBe("CODE_NOT_SENT")
     expect(await signer(res.links[0].signerId)).toMatchObject({ codeHash: null, codeExpiresAt: null, status: "sent" })
     expect((await events(res.links[0].signerId)).at(-1)).toMatchObject({ eventType: "signer_code_failed", metadata: { stage: "delivery", reason: "meta_131026" } })
+    // The page is answered first and the sender told after it, so the notice is waited for, not read at once.
+    await vi.waitFor(() => expect(rung(CONTRACT_3, before)).toEqual([ADMIN]), { timeout: 15_000, interval: 100 })
     expect(bell.sent.at(-1)).toMatchObject({ organizationId: ORG, userId: ADMIN, entityType: "contract", entityId: CONTRACT_3 })
     expect(String(bell.sent.at(-1)!.title)).toContain("Nigar Əliyeva")
 
