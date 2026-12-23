@@ -14,13 +14,13 @@
  */
 import { randomUUID } from "node:crypto"
 import bcrypt from "bcryptjs"
-import { PrismaClient } from "@prisma/client"
+import { makeScriptPrisma } from "../_rls.mjs"
 
 const BASE = process.env.NEXTAUTH_URL, PASSWORD = process.env.FILM_SEED_PASSWORD, TZ = process.env.FILM_TZ || "Asia/Baku"
 for (const url of [process.env.DATABASE_URL, BASE]) if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("Only a stand on this computer")
 if (!PASSWORD || PASSWORD.length < 10) throw new Error("FILM_SEED_PASSWORD")
 const ORG = `org-film-personnel-${Date.now().toString(36)}`, SLUG = "demo", LOGIN = "nergiz@numune.example"
-const db = new PrismaClient()
+const db = await makeScriptPrisma()
 const began = Date.now(), step = (what) => console.error(`${Math.round((Date.now() - began) / 1000)}s ${what}`)
 const sql = (text, ...values) => db.$transaction(async (tx) => { await tx.$executeRawUnsafe("SELECT set_config('app.rls_bypass','on',true)"); return tx.$executeRawUnsafe(text, ...values) })
 const rows = (text, ...values) => db.$transaction(async (tx) => { await tx.$executeRawUnsafe("SELECT set_config('app.rls_bypass','on',true)"); return tx.$queryRawUnsafe(text, ...values) })
