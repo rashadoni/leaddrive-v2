@@ -363,6 +363,9 @@ describe("inbox thread header — every action reachable in a narrow column", ()
     try {
       act(() => root.unmount())
       root = createRoot(container)
+      // The address stopped naming the thread when it went to the trash.
+      expect(window.location.search).toBe("")
+      window.history.replaceState(null, "", "/inbox?conversation=sc-mirvari")
       await renderInbox(COLUMN.at1280)
       await openMore()
       expect(menuItem("trash"), "an agent cannot undo it, so it is not offered").toBeNull()
