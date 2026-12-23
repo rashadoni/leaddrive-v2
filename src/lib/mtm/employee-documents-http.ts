@@ -48,7 +48,7 @@ export async function readUpload(req: Request, maxBytes: number): Promise<{ form
 }
 
 /** What a send asks: JSON, or a form with the PDF in `file` and the rest as JSON in `input`. */
-export async function readDocumentSend(req: NextRequest): Promise<{ input: unknown; file: { bytes: Buffer; fileName: string } | null }> {
+export async function readDocumentSend(req: NextRequest, maxJson = 16_384): Promise<{ input: unknown; file: { bytes: Buffer; fileName: string } | null }> {
   if ((req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
     const upload = await readUpload(req, SIGN_FILE_MAX_BYTES)
     if (upload && "tooLarge" in upload) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_FILE", "TOO_LARGE", 413)
@@ -58,7 +58,11 @@ export async function readDocumentSend(req: NextRequest): Promise<{ input: unkno
     try { input = typeof raw === "string" ? JSON.parse(raw) : null } catch { input = null }
     return { input, file: upload.file ? { bytes: Buffer.from(await upload.file.arrayBuffer()), fileName: upload.file.name } : null }
   }
-  const body = await readJsonRequestWithinLimit(req, 16_384)
+  return { input: await readSmallJson(req, maxJson), file: null }
+}
+
+export async function readSmallJson(req: NextRequest, maxBytes = 16_384): Promise<unknown> {
+  const body = await readJsonRequestWithinLimit(req, maxBytes)
   if (!body.ok) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_INVALID", null, body.reason === "too_large" ? 413 : 400)
-  return { input: body.value, file: null }
+  return body.value
 }

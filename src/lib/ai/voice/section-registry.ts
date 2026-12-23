@@ -395,6 +395,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   mtm_attendance_timesheet: "surface",
   mtm_attendance_leave: "surface",
   mtm_attendance_people: "surface",
+  mtm_attendance_positions: "surface",
   mtm_attendance_documents: "surface",
   mtm_attendance_announcements: "surface",
   mtm_attendance_settings: "config",

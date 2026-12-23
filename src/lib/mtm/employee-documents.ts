@@ -62,7 +62,8 @@ export function employeeFileDownloadName(fileName: string, ext: string): string 
 }
 
 export const EMPLOYEE_DOCUMENT_SOURCES = ["leave_order", "file", "template"] as const
-export type EmployeeDocumentSource = (typeof EMPLOYEE_DOCUMENT_SOURCES)[number]
+/** What the send panel offers, and two papers sent from their own places: a change of position or pay, a job description. */
+export type EmployeeDocumentSource = (typeof EMPLOYEE_DOCUMENT_SOURCES)[number] | "change" | "instruction"
 
 const linkDays = z.number().int().refine((days) => (EMPLOYEE_DOCUMENT_LINK_DAYS as readonly number[]).includes(days))
 const id = z.string().min(1).max(191)
@@ -126,6 +127,8 @@ export interface EmployeeDocumentRow {
   /** The ready template it was made from, and an order's number. */
   templateKey: EmployeeTemplateKey | null
   orderNumber: string | null
+  /** The change of position or pay it is the paper of (employment-changes.ts): sent again from there. */
+  changeId?: string | null
   /** The sending «Hamıya göndər» this copy is one of. */
   batchId: string | null
   employee: { id: string; name: string }
@@ -157,6 +160,8 @@ export interface EmployeeDocumentBatch {
   signedAt: string | null
   /** The people, those still to answer first — as many as the line shows. */
   people: EmployeeDocumentFace[]
+  /** A job description is sent again from «Vəzifələr», which knows who has not read it. */
+  source?: EmployeeDocumentSource
 }
 
 /** One face in a document's chain: who, and where they stand. */
@@ -165,7 +170,7 @@ export interface EmployeeDocumentFace { id: string; name: string; state: Employe
 /** Faces a sending's line carries; the rest are «+N» there and all of them when it is opened. */
 export const EMPLOYEE_BATCH_FACES = 12
 
-type BatchCopy = Pick<EmployeeDocumentRow, "title" | "status" | "sentAt"> & Partial<Pick<EmployeeDocumentRow, "employee" | "signedAt" | "signers">>
+type BatchCopy = Pick<EmployeeDocumentRow, "title" | "status" | "sentAt"> & Partial<Pick<EmployeeDocumentRow, "employee" | "signedAt" | "signers" | "source">>
 const notDelivered = (row: Partial<Pick<EmployeeDocumentRow, "signers">>) => (row.signers ?? []).some((signer) => signer.notDelivered)
 
 /** The sending's numbers, read from its copies. */
@@ -182,6 +187,7 @@ export function employeeDocumentBatch(id: string, copies: readonly BatchCopy[]):
     undelivered: copies.filter((copy) => copy.status === "waiting" && notDelivered(copy)).length,
     signedAt: status === "signed" ? copies.map((copy) => copy.signedAt).filter((at): at is string => Boolean(at)).sort().at(-1) ?? null : null,
     people,
+    ...(copies[0]?.source ? { source: copies[0].source } : {}),
   }
 }
 

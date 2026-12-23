@@ -37,6 +37,7 @@ import {
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
   MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
   ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
+  BriefcaseBusiness,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -544,6 +545,8 @@ export const navItems: NavItem[] = [
   // Leave: requests, the team's calendar, balances and orders (owner, 2026-12-13).
   { tenantCapability: "personnel", href: "/mtm/attendance/leave", icon: Palmtree, tKey: "personnelLeave", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/people", icon: Users, tKey: "personnelPeople", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // Positions, the staff list, salaries and job descriptions (owner, 2026-12-23, docs/module-plans/hr-pay-and-orders.md, step 1).
+  { tenantCapability: "personnel", href: "/mtm/attendance/positions", icon: BriefcaseBusiness, tKey: "personnelPositions", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Documents sent to employees for signature and the files HR keeps for them (owner, 2026-12-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/documents", icon: FileSignature, tKey: "personnelDocuments", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Announcements to employees and the coming birthdays (owner, 2026-12-21, step 6 of the kabinet mock).

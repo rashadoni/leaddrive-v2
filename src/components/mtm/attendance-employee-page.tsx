@@ -15,6 +15,7 @@ import { LeaveEmployeeSection } from "@/components/mtm/leave/leave-employee"
 import { MtmAttendanceEmployeePreparation } from "@/components/mtm/attendance-employee-preparation"
 import { DOSSIER_TABS, DossierGuide, DossierPanel, dossierTabOf, dossierTile, jumpToDossierField, useEmployeeDossier, type DossierTab } from "@/components/mtm/attendance-employee-dossier"
 import { EmployeeDocumentsPanel } from "@/components/mtm/attendance-employee-documents"
+import { EmployeePayPanel } from "@/components/mtm/attendance-employee-pay"
 import { jumpToProblem } from "@/components/contracts/field-problem"
 import { leaveNumber } from "@/components/mtm/leave/leave-format"
 import { createDateFormatter, formatTime } from "@/lib/format-date"
@@ -31,12 +32,12 @@ const SAVE_ERRORS: Record<string, string> = {
   MTM_ATTENDANCE_EMPLOYEE_WORK_PHONE_INVALID: "employeeWorkPhoneInvalid",
 }
 /** The two blocks of tiles, and what «Daha çox» opens. */
-const PERSONAL = ["person", "address", "family", "education"] as const, WORK = ["main", "contract", "leave", "documents"] as const, RARE = ["setup", "history", "remove"] as const
+const PERSONAL = ["person", "address", "family", "education"] as const, WORK = ["main", "pay", "contract", "leave", "documents"] as const, RARE = ["setup", "history", "remove"] as const
 type TileTab = (typeof PERSONAL)[number] | (typeof WORK)[number]
 type CardTab = TileTab | (typeof RARE)[number]
 const CARD_TABS: readonly CardTab[] = [...PERSONAL, ...WORK, ...RARE]
 /** The drawings are the ones of «Kabinetim»: an employee sees the same sections under the same pictures. */
-const ICON: Record<TileTab, string> = { person: "me", address: "home", family: "colleagues", education: "education", main: "account", contract: "sign", leave: "leave", documents: "docs" }
+const ICON: Record<TileTab, string> = { person: "me", address: "home", family: "colleagues", education: "education", main: "account", pay: "pay", contract: "sign", leave: "leave", documents: "docs" }
 const isDossierTab = (tab: CardTab | null): tab is DossierTab => (DOSSIER_TABS as readonly (string | null)[]).includes(tab)
 type Employee = AttendanceEmployeeDetail["employee"]
 type Form = { name: string; phone: string; email: string; position: string; workPhone: string; department: DepartmentValue; managerId: string; hireDate: string }
@@ -54,17 +55,19 @@ const Picture = ({ name, className }: { name: string; className: string }) => <s
   <img src={`/icons/kabinet/${name}.svg`} alt="" className="h-[70%] w-[70%]" /></span>
 
 /** What the leave and documents tiles say; null — not read yet or not readable here, and the tile says what is inside. */
-type Counts = { leaveLeft: number | null; waiting: number | null }
+type Counts = { leaveLeft: number | null; waiting: number | null; /** «Maaş və keçirilmə»: no salary written, a change nobody has signed, or neither; never the sum. */ pay: "missing" | "waiting" | null; positions: string[] }
 function useCardCounts(agentId: string, revision: unknown): Counts {
-  const [counts, setCounts] = useState<Counts>({ leaveLeft: null, waiting: null })
+  const [counts, setCounts] = useState<Counts>({ leaveLeft: null, waiting: null, pay: null, positions: [] })
   useEffect(() => {
     const controller = new AbortController(), id = encodeURIComponent(agentId)
     const read = (url: string) => fetch(url, { cache: "no-store", signal: controller.signal }).then(async response => response.ok ? (await response.json())?.data : null).catch(() => null)
-    void Promise.all([read(`/api/v1/mtm/attendance/leave/employees/${id}`), read(`${ENDPOINT}/${id}/documents`)]).then(([leave, sent]) => {
+    void Promise.all([read(`/api/v1/mtm/attendance/leave/employees/${id}`), read(`${ENDPOINT}/${id}/documents`), read(`${ENDPOINT}/${id}/changes`)]).then(([leave, sent, terms]) => {
       if (controller.signal.aborted) return
       const balance = leave?.person?.balance
       setCounts({ leaveLeft: balance?.state === "READY" && typeof balance.remainingDays === "number" ? balance.remainingDays : null,
-        waiting: Array.isArray(sent?.documents) ? sent.documents.filter((row: { status?: string }) => row.status === "waiting").length : null })
+        waiting: Array.isArray(sent?.documents) ? sent.documents.filter((row: { status?: string }) => row.status === "waiting").length : null,
+        pay: !terms?.seesPay ? null : terms.changes?.some((row: { state?: string }) => row.state === "unsigned" || row.state === "late") ? "waiting" : terms.current?.pay ? null : "missing",
+        positions: Array.isArray(terms?.positions) ? [...new Set(terms.positions.map((row: { name: string }) => row.name) as string[])] : [] })
     })
     return () => controller.abort()
   }, [agentId, revision])
@@ -92,7 +95,9 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
   // Each press of «Sənəd göndər» opens the documents on a fresh send form.
   const [sends, setSends] = useState(0)
   // Read again when leave or the documents were open: that is where the figures change.
-  const counts = useCardCounts(agentId, tab === "leave" || tab === "documents")
+  // A salary written or a change signed says so at once: its tile stands in sight above the open section.
+  const [payChanges, setPayChanges] = useState(0)
+  const counts = useCardCounts(agentId, `${tab === "leave" || tab === "documents" || tab === "pay"}:${payChanges}`)
   const dossier = useEmployeeDossier(agentId, detail?.today ?? new Date().toISOString().slice(0, 10))
   // The address names the tab, so a reload or a link opens the same one.
   useEffect(() => { const named = new URLSearchParams(window.location.search).get("tab") as CardTab | null; if (named && CARD_TABS.includes(named)) setTab(named) }, [])
@@ -186,6 +191,7 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
   const mainChanged = JSON.stringify(form) !== JSON.stringify(formOf(employee))
   const tileOf = (name: TileTab): { text: string; missing: boolean } => isDossierTab(name) ? dossierTile(dossier, name, d) ?? { text: d(`tiles.${name}`), missing: false }
     : name === "main" ? lacking.length ? { text: d("tileMissing", { fields: lacking.map(item => item[1]).join(", ") }), missing: true } : { text: [unit, manager ? p("employeeTileManager", { name: manager }) : null].filter(Boolean).join(" · ") || d("tiles.main"), missing: false }
+    : name === "pay" ? { text: counts.pay === "missing" ? d("tilePayMissing") : counts.pay === "waiting" ? d("tilePayWaiting") : d("tiles.pay"), missing: counts.pay !== null }
     : name === "leave" ? { text: counts.leaveLeft === null ? d("tiles.leave") : d("tileLeave", { count: counts.leaveLeft, days: leaveNumber(counts.leaveLeft, locale) }), missing: false }
     : { text: counts.waiting ? d("tileWaiting", { count: counts.waiting }) : d("tiles.documents"), missing: false }
   const unsaved = (name: TileTab) => isDossierTab(name) ? dossier.changed(name) : name === "main" && mainChanged
@@ -220,6 +226,7 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
 
   const content = !tab ? null : isDossierTab(tab) ? <DossierPanel state={dossier} tab={tab} editing={editNow} onEdit={field => { if (field) openField(tab, field); else edit(tab, true) }} />
     : tab === "documents" ? <EmployeeDocumentsPanel key={sends} agentId={agentId} name={employee.name} sendNow={sends > 0} />
+    : tab === "pay" ? <EmployeePayPanel agentId={agentId} name={employee.name} onChanged={() => { setPayChanges(count => count + 1); void load() }} />
     : tab === "leave" ? <LeaveEmployeeSection agentId={agentId} revision={employee.history.length} />
     : tab === "remove" ? <MtmAttendanceEmployeeRemove detail={detail} back={back} onDismissed={() => { void load(); setSaved("removeDismissed") }} />
     : tab === "setup" ? <div className="space-y-5">
@@ -251,8 +258,9 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
         {terminated ? <p className="mt-5 text-sm font-semibold text-destructive">{p("employeeCardTerminated", { date: date(terminated.date) })}</p> : null}</>
     : <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
       <Field id="employee-name" label={p("addEmployeeName")}><Input id="employee-name" required maxLength={200} className="min-h-11" value={form.name} onChange={event => set("name")(event.target.value)} /></Field>
-      <Field id="employee-position" label={p("employeeCardPosition")}>
-        <Input id="employee-position" maxLength={ATTENDANCE_EMPLOYEE_POSITION_MAX} className="min-h-11" placeholder={p("employeeCardPositionPlaceholder")} value={form.position} onChange={event => set("position")(event.target.value)} /></Field>
+      <Field id="employee-position" label={p("employeeCardPosition")} hint={employee.position?.trim() ? <>{p("employeePositionByOrder")} <button type="button" className="font-semibold underline" onClick={() => open("pay")}>{d("tabs.pay")}</button></> : null}>
+        <datalist id="employee-positions">{counts.positions.map(name => <option key={name} value={name} />)}</datalist>
+        <Input id="employee-position" list="employee-positions" maxLength={ATTENDANCE_EMPLOYEE_POSITION_MAX} className="min-h-11" placeholder={p("employeeCardPositionPlaceholder")} value={form.position} onChange={event => set("position")(event.target.value)} /></Field>
       <MtmAttendanceDepartmentField id="employee-department" teams={detail.teams} departments={detail.departments ?? []} value={form.department} onChange={set("department")}
         onRenamed={renamed => setDetail(current => current && { ...applyAttendanceUnitRename(current, renamed), employee: { ...current.employee,
           ...(renamed.kind === "DEPARTMENT" && current.employee.departmentId === renamed.id ? { departmentName: renamed.name } : {}),
