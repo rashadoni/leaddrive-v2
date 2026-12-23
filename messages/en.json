@@ -494,6 +494,7 @@
     "territories": "Sales territories",
     "integrations": "Connected apps",
     "apiKeys": "API access keys",
+    "mcpConnect": "The CRM in your own Claude or ChatGPT",
     "macros": "Quick action macros",
     "fieldPermissions": "Field-level permissions",
     "voip": "Telephony settings",
@@ -938,6 +939,7 @@
     "quotasFormer": "Quotas",
     "integrations": "Integrations",
     "apiKeys": "API Keys",
+    "mcpConnect": "MCP Connect",
     "macros": "One-click actions",
     "macrosFormer": "Macros",
     "reportBuilder": "Report Builder",
@@ -31187,6 +31189,62 @@
     "deletedDone": "{name} deleted",
     "deletedWithHandover": "{name} deleted. Open records moved to you: {count}",
     "deletedWithHandoverChats": "{name} deleted. Open records moved to you: {count}, of them inbox conversations: {conversations}"
+  },
+  "mcpConnect": {
+    "consent": {
+      "title": "Connect {app} to LeadDrive CRM?",
+      "as": "The CRM will be read as you: {person}, {company}.",
+      "sees": "It sees only what you see in the CRM: the same sections, records and hidden fields.",
+      "cannot": "It cannot create, change, send or delete anything.",
+      "goesTo": {
+        "claude": "What it reads goes to Claude (Anthropic) under the terms of your own account there.",
+        "chatgpt": "What it reads goes to ChatGPT (OpenAI) under the terms of your own account there.",
+        "local": "What it reads goes to a program on this computer. Allow it only if you started it yourself just now."
+      },
+      "onlyIfYou": "Allow it only if you have just started the connection yourself. An administrator can end it at any time.",
+      "allow": "Allow",
+      "refuse": "Refuse",
+      "failed": "It did not work. Start the connection again from your assistant.",
+      "apps": {
+        "claude": "Claude",
+        "chatgpt": "ChatGPT",
+        "local": "a program on this computer"
+      },
+      "badTitle": "This link cannot be used",
+      "badText": "It is incomplete or was not made by Claude, ChatGPT or a program on this computer. Start the connection again from your assistant.",
+      "refusedTitle": "The connection is not available",
+      "toCrm": "Back to the CRM",
+      "reasons": {
+        "gone": "Your access to the CRM has ended or your password has changed. Sign in again.",
+        "not_allowed": "This kind of account cannot be connected.",
+        "not_opened": "MCP Connect is not open for your company. Ask LeadDrive to open it.",
+        "turned_off": "Your company's administrator has not turned MCP Connect on: Settings → MCP Connect.",
+        "trial_ended": "Your company's trial is over.",
+        "two_factor": "Your company requires two-step sign-in. Set it up in the CRM first."
+      }
+    },
+    "settings": {
+      "subtitle": "Employees ask your CRM questions in their own Claude or ChatGPT. Each signs in as themselves and sees only what they may see here. Read only.",
+      "switch": "MCP Connect",
+      "isOn": "On: employees can connect their assistant.",
+      "isOff": "Off: nobody can connect, and connected assistants get no answer.",
+      "privacy": "Turning it on lets an employee's questions take CRM records to Anthropic (Claude) or OpenAI (ChatGPT), under that employee's own account there. Decide whether your customers' data may go there.",
+      "notOpened": "MCP Connect is not open for your company yet. Ask LeadDrive to open it.",
+      "failed": "It did not work. Reload the page and try again.",
+      "howTitle": "How an employee connects",
+      "howText": "Give them this address. They sign in with their own CRM login and press «Allow».",
+      "copy": "Copy",
+      "copied": "Copied",
+      "claude": "Claude: Settings → Connectors → Add custom connector, paste the address.",
+      "chatgpt": "ChatGPT: a custom connector (app) is added in settings. On company plans the workspace administrator may have to allow it first.",
+      "connected": "Connected now: {count}",
+      "nobody": "Nobody has connected yet.",
+      "used": "Last used {day}, {calls, plural, one {# request} other {# requests}}",
+      "neverUsed": "Connected, not used yet",
+      "end": "Disconnect",
+      "endSure": "Yes, disconnect",
+      "keep": "Keep"
+    }
   },
   "apiKeys": {
     "title": "API Keys",

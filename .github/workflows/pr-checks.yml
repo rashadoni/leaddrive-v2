@@ -528,6 +528,15 @@ jobs:
           TRIAL_SIGNUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           TRIAL_SIGNUP_DB_GATE: required
 
+      - name: MCP Connect database gate
+        # A person's own Claude or ChatGPT reading the CRM (src/lib/mcp), on a real
+        # Postgres: the whole sign-in, each person sees only what is open to them,
+        # and access ends with the person, the password, the switch or the trial.
+        run: npx vitest run src/__tests__/mcp-connect-postgres.test.ts
+        env:
+          MCP_CONNECT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MCP_CONNECT_DB_GATE: required
+
       - name: Cash desk database gate
         # «Kassa» (src/lib/pos), on a real Postgres: the module and the person's card
         # decide who is let in, a cashier has one open shift, the receipt's money is

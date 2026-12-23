@@ -494,6 +494,7 @@
     "territories": "Satış əraziləri",
     "integrations": "İnteqrasiyalar",
     "apiKeys": "API açarları",
+    "mcpConnect": "CRM öz Claude və ya ChatGPT-nizdə",
     "macros": "Əməliyyat makroları",
     "fieldPermissions": "Sahə icazələri",
     "voip": "Telefoniya parametrləri",
@@ -938,6 +939,7 @@
     "quotasFormer": "Kvotalar",
     "integrations": "İnteqrasiyalar",
     "apiKeys": "API açarları",
+    "mcpConnect": "MCP Connect",
     "macros": "Bir düyməlik əməliyyatlar",
     "macrosFormer": "Makrolar",
     "reportBuilder": "Hesabat qurucusu",
@@ -31183,6 +31185,62 @@
     "deletedDone": "{name} silindi",
     "deletedWithHandover": "{name} silindi. Sizə keçən açıq qeydlər: {count}",
     "deletedWithHandoverChats": "{name} silindi. Sizə keçən açıq qeydlər: {count}, onlardan gələnlərdəki söhbətlər: {conversations}"
+  },
+  "mcpConnect": {
+    "consent": {
+      "title": "LeadDrive CRM-ə qoşulsun: {app}?",
+      "as": "CRM-i bu adla oxuyacaq: {person}, {company}.",
+      "sees": "Yalnız sizin CRM-də gördüyünüzü görür: eyni bölmələr, qeydlər və gizli sahələr.",
+      "cannot": "Heç nə yarada, dəyişə, göndərə və ya silə bilmir.",
+      "goesTo": {
+        "claude": "Oxuduqları Claude-a (Anthropic) gedir, oradakı öz hesabınızın şərtləri ilə.",
+        "chatgpt": "Oxuduqları ChatGPT-yə (OpenAI) gedir, oradakı öz hesabınızın şərtləri ilə.",
+        "local": "Oxuduqları bu kompüterdəki proqrama gedir. Yalnız onu indi özünüz işə salmısınızsa, icazə verin."
+      },
+      "onlyIfYou": "Yalnız qoşulmağa indi özünüz başlamısınızsa, icazə verin. Administrator onu istənilən vaxt ayıra bilər.",
+      "allow": "İcazə ver",
+      "refuse": "İmtina et",
+      "failed": "Alınmadı. Köməkçinizdə qoşulmağa yenidən başlayın.",
+      "apps": {
+        "claude": "Claude",
+        "chatgpt": "ChatGPT",
+        "local": "bu kompüterdəki proqram"
+      },
+      "badTitle": "Bu link işləmir",
+      "badText": "Link tam deyil və ya onu Claude, ChatGPT, yaxud bu kompüterdəki proqram yaratmayıb. Köməkçinizdə qoşulmağa yenidən başlayın.",
+      "refusedTitle": "Qoşulmaq mümkün deyil",
+      "toCrm": "CRM-ə qayıt",
+      "reasons": {
+        "gone": "CRM-ə girişiniz bitib və ya şifrəniz dəyişib. Yenidən daxil olun.",
+        "not_allowed": "Belə hesabı qoşmaq olmur.",
+        "not_opened": "MCP Connect şirkətiniz üçün açılmayıb. LeadDrive-dan açmasını xahiş edin.",
+        "turned_off": "Şirkətin administratoru MCP Connect-i yandırmayıb: Parametrlər → MCP Connect.",
+        "trial_ended": "Şirkətinizin sınaq müddəti bitib.",
+        "two_factor": "Şirkət ikiaddımlı giriş tələb edir. Əvvəlcə onu CRM-də qurun."
+      }
+    },
+    "settings": {
+      "subtitle": "Əməkdaşlar CRM-ə sualları öz Claude və ya ChatGPT-lərində verir. Hər kəs öz adı ilə daxil olur və yalnız burada ona açıq olanı görür. Yalnız oxumaq.",
+      "switch": "MCP Connect",
+      "isOn": "Yanılıdır: əməkdaşlar köməkçilərini qoşa bilər.",
+      "isOff": "Sönülüdür: qoşulmaq olmur, qoşulmuş köməkçilər cavab almır.",
+      "privacy": "Yandırmaqla icazə verirsiniz: əməkdaşın sualı ilə CRM qeydləri Anthropic-ə (Claude) və ya OpenAI-a (ChatGPT), onun oradakı öz hesabına gedir. Müştərilərinizin məlumatının ora ötürülə biləcəyinə qərar verin.",
+      "notOpened": "MCP Connect şirkətiniz üçün hələ açılmayıb. LeadDrive-dan açmasını xahiş edin.",
+      "failed": "Alınmadı. Səhifəni yeniləyib bir də yoxlayın.",
+      "howTitle": "Əməkdaş necə qoşulur",
+      "howText": "Ona bu ünvanı verin. O, öz CRM girişi ilə daxil olub «İcazə ver» düyməsini basacaq.",
+      "copy": "Kopyala",
+      "copied": "Kopyalandı",
+      "claude": "Claude: Settings → Connectors → Add custom connector, ünvanı yapışdırın.",
+      "chatgpt": "ChatGPT: öz konnektorunuz (tətbiq) parametrlərdə əlavə olunur. Şirkət tariflərində əvvəlcə iş sahəsinin administratoru icazə verməli ola bilər.",
+      "connected": "İndi qoşulub: {count}",
+      "nobody": "Hələ heç kim qoşulmayıb.",
+      "used": "Son istifadə {day}, {calls, plural, one {# sorğu} other {# sorğu}}",
+      "neverUsed": "Qoşulub, hələ soruşmayıb",
+      "end": "Ayır",
+      "endSure": "Bəli, ayır",
+      "keep": "Saxla"
+    }
   },
   "apiKeys": {
     "title": "API Açarları",
