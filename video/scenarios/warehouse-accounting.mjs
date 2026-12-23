@@ -818,7 +818,7 @@ export default {
         voice: v("Öz subhesabınız lazımdırsa, «Yarat» basın: hansı hesaba əlavə etdiyinizi yazırsınız, kodu proqram özü təklif edir. Sizə qalan addır. Hazır hesablar isə silinmir.",
           "Нужен свой субсчёт — нажмите «Создать»: укажите, к какому счёту добавляете, код программа предложит сама. Вам остаётся название. А готовые счета не удаляются.",
           "If you need your own sub-account, press Create: name the account you add it to, and the program suggests the code itself. You only write the name. The supplied accounts are not deleted."),
-        do: async (p, l, h) => { await top(p); await h.holdUntil(0.25); await h.click([BUTTON(l, { az: "Yarat", ru: "Создать", en: "Create" })]); await waitFor(p, "#erp-account-parent"); await type(p, h, "#erp-account-parent", "205", 0.5); await type(p, h, "#erp-account-name", "Mağazadakı mallar", 0.86); },
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.1); await h.click([BUTTON(l, { az: "Yarat", ru: "Создать", en: "Create" })]); await waitFor(p, "#erp-account-parent"); await type(p, h, "#erp-account-parent", "205", 0.36); await type(p, h, "#erp-account-name", "Mağazadakı mallar", 0.74); },
       },
     ],
   },
