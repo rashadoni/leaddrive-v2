@@ -9,8 +9,8 @@ import { ACCESS_LIFETIME_MS } from "./config"
  *
  * The prefix must never begin with `ld_` — that is the API keys' own, and they act as an administrator.
  */
-type Kind = "client" | "code" | "access" | "refresh"
-const PREFIX: Record<Kind, string> = { client: "ldm_i_", code: "ldm_c_", access: "ldm_a_", refresh: "ldm_r_" }
+type Kind = "client" | "code" | "access" | "refresh" | "confirm"
+const PREFIX: Record<Kind, string> = { client: "ldm_i_", code: "ldm_c_", access: "ldm_a_", refresh: "ldm_r_", confirm: "ldm_y_" }
 
 function mac(kind: Kind, body: string): string {
   return createHmac("sha256", requireAuthSecret()).update(`leaddrive-mcp-v1\0${kind}\0${body}`).digest("base64url")
