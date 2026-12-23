@@ -11,6 +11,12 @@ const CAPTION_CHARS = 300
  */
 export function messageForModel(body: string, metadata: unknown): string {
   const text = String(body ?? "").trim()
+  // A file from «Materiallar» is stored as «[Изображение]»: the model is told which one it was, beside whatever was written with it.
+  const material = metadata && typeof metadata === "object" ? (metadata as { material?: { name?: unknown } | null }).material : null
+  if (typeof material?.name === "string" && material.name.trim()) {
+    const sent = `[Отправлен файл: ${material.name.replace(/[[\]\s]+/g, " ").trim().slice(0, 120)}]`
+    return /^\[[^\]]*\]$/.test(text) || !text ? sent : `${text}\n${sent}`
+  }
   const comment = storedInstagramComment(metadata)
   if (!comment) return text
   const caption = comment.caption?.replace(/\s+/g, " ").trim()
