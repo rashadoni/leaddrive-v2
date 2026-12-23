@@ -1603,7 +1603,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "А-82",
@@ -1614,7 +1614,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "567396a19ddd48409ce1d0cc23bee24485ffdc3f653f3ba1aa50885800422072",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "А-83",
@@ -2382,7 +2382,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cef140a28b0ab5046f7b420795c7a7836779f20c2e34f34d2175922ad42f8540",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-442",
@@ -2393,7 +2393,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "74e2960ac0b96a6ece14a8cbebbe84e7eaaeb546f1ff23b387e7737d8f83aaf4",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-443",
@@ -2415,7 +2415,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-444а",
@@ -2437,7 +2437,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a175be7cb47c03eb4651d076fb55feb0053fd3119a0b5537a8d25d7d53c0e0d6",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-452",
@@ -2448,7 +2448,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5d62aedcf60587b984168c88fec7c6ea8cdbb7300c2af8981aeb0f37c6ef495f",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-453",
@@ -2481,7 +2481,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-461",
@@ -2492,7 +2492,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cdaa28e611cc3094fc851baf0cbfa01f794ce21cc80a95bfa024b680d271b8ff",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-463",

@@ -1,0 +1,15 @@
+{
+ "key": "017",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/017-stock-in-out-and-opening-quantity",
+  "taken_at": "2026-12-23",
+  "history": [
+   {
+    "date": "2026-12-23",
+    "what": "take",
+    "branch": "erp/017-stock-in-out-and-opening-quantity"
+   }
+  ]
+ }
+}
