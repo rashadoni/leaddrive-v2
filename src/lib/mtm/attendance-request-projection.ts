@@ -14,6 +14,15 @@ export function isAttendanceApprovedAbsence(period: AttendanceApprovedPeriod) {
   return ABSENCE_KINDS.has(period.details.kind) || (period.details.kind === "HR_RECORD" && ["PAID_LEAVE", "UNPAID_LEAVE"].includes(period.details.dayKind.group))
 }
 
+/** Owner, 2026-12-23: in «who worked less, who worked more» a day of an approved business trip counts as worked by
+ * the schedule. This is what the day lacks up to its norm — whoever also marked hours that day keeps them, and hours
+ * over the norm stay over it. The timesheet's worked hours are never touched: nobody measured these. */
+export function attendanceBusinessTripCreditSeconds(row: MtmAttendanceReportRow): number {
+  if (row.factsState === "INVALID" || !row.approvedRequests?.some((entry) => entry.details.unit === "DAYS" && entry.details.dayKind.key === "BUSINESS_TRIP"
+    && entry.startDate <= row.date && entry.endDate >= row.date)) return 0
+  return Math.max(0, row.expectedWorkSeconds - (row.workedSeconds ?? 0))
+}
+
 /** Frozen request clocks are interpreted in their original timezone. A broken
  * or ambiguous legacy clock must never silently excuse a violation. */
 export function attendanceApprovedPeriodWindow(period: AttendanceApprovedPeriod): [number, number] | null {
