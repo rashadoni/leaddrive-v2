@@ -84,7 +84,7 @@ const MODEL_OPTIONS = [
     id: "claude-opus-4-8",
     name: "Da Vinci Ultra",
     descKey: "modelOpusDesc",
-    price: "$15 / $75 per 1M tokens",
+    price: "$5 / $25 per 1M tokens",
     icon: Sparkles,
     color: "from-purple-400 to-pink-500",
     bgSelected: "border-purple-400 bg-purple-50/50",
