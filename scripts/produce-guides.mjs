@@ -358,10 +358,11 @@ async function produceLanguage(lang) {
     headless: true,
     // A machine whose Chromium is not the one this Playwright downloads (a cloud container) names its own.
     ...(process.env.GUIDE_CHROMIUM_PATH ? { executablePath: process.env.GUIDE_CHROMIUM_PATH } : {}),
-    args: deviceScale > 1
-      ? [`--force-device-scale-factor=${deviceScale}`, `--window-size=${viewport.width},${viewport.height}`, "--hide-scrollbars"]
-      // Without these headless Chromium snaps letters to whole pixels, and Azerbaijani words run together in the frame.
-      : ["--font-render-hinting=none", "--enable-font-subpixel-positioning"],
+    // Without these two, headless glyph hinting packs letters together («ASANxidmət», «Təcilihalda»).
+    args: [
+      "--font-render-hinting=none", "--enable-font-subpixel-positioning",
+      ...(deviceScale > 1 ? [`--force-device-scale-factor=${deviceScale}`, `--window-size=${viewport.width},${viewport.height}`, "--hide-scrollbars"] : []),
+    ],
   });
   globalThis.__guideViewport = viewport; // scenarios read it: viewportSize() is null without emulation
   const context = await browser.newContext({
@@ -429,9 +430,11 @@ async function recordSection(context, slug, lang, audio, out, poster) {
   try {
     let currentRoute = null;
 
-    const gotoRoute = async (route) => {
+    // A page without an <h1> (the employee kabinet, the signing page) names what it waits for in the scene's
+    // `ready`; otherwise the take sat 20 s on a finished page before its voice began.
+    const gotoRoute = async (route, ready = []) => {
       await page.goto(`${baseUrl}${route}`, { waitUntil: "domcontentloaded", timeout: 60000 });
-      await page.locator("h1").first().waitFor({ state: "visible", timeout: 20000 })
+      await page.locator(["h1", ...ready].join(", ")).first().waitFor({ state: "visible", timeout: 20000 })
         .catch(() => page.locator("main, body").first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {}));
       await applyGuideStyles(page); // hide tour/widget + style cursor BEFORE the poster
       await page.waitForTimeout(PREROLL_SETTLE_MS);
@@ -458,7 +461,7 @@ async function recordSection(context, slug, lang, audio, out, poster) {
       const durMs = audio[i]?.durationMs ?? 6000;
 
       if (unit.route && unit.route !== currentRoute) {
-        await gotoRoute(unit.route);
+        await gotoRoute(unit.route, [unit.ready ?? []].flat().filter(Boolean));
         await injectCursor(page); // navigation blew away the overlay
       }
       // A scene may name the element its picture depends on (`ready`); the
@@ -546,7 +549,7 @@ async function performAction(page, step) {
       const field = await firstLocator(page, step.fillTarget || step.target);
       if (field && step.value) {
         await field.click({ timeout: 6000 }).catch(() => {});
-        await field.selectText().catch(() => {});           // replace, don't append
+        await field.selectText({ timeout: 4000 }).catch(() => {});           // replace, don't append
         await field.pressSequentially(localized(step.value, step.__lang), { delay: 24, timeout: 20000 }).catch(() => {});
       }
       break;
@@ -1052,7 +1055,7 @@ function makeHelpers(page, scene) {
     async fill(sel, text) {
       const { loc } = await point(sel);
       await loc?.click({ timeout: 6000 }).catch(() => {});
-      await loc?.selectText().catch(() => {});
+      await loc?.selectText({ timeout: 4000 }).catch(() => {});
       await loc?.pressSequentially(String(text), { delay: 26, timeout: 20000 }).catch(() => {});
     },
     // A longer text, replaced and typed so that it ends at `until` (0…1) of the scene's narration.
