@@ -27,7 +27,7 @@
 4. Файлы для загрузки (`mallar.xlsx`, `qaliqlar.xlsx`) — в `video/.tmp-guides/files` или `FILM_FILES_DIR`.
 5. Репетиция без голоса — `TTS_ENGINE=rehearsal`; строка «! not on the screen» значит, что ролик показывает не то.
 
-Кадр: `GUIDE_VIDEO_W=1920 GUIDE_VIDEO_H=1080 GUIDE_DEVICE_SCALE=1.3333333 GUIDE_TIGHT=1`, `GUIDE_BROWSER_LOCALE=en-GB` и
+Кадр: `GUIDE_VIDEO_W=1920 GUIDE_VIDEO_H=1080 GUIDE_DEVICE_SCALE=1.3333333 GUIDE_TIGHT=1 GUIDE_TIGHT_GRACE=1800`, `GUIDE_BROWSER_LOCALE=en-GB` и
 `LANG=en_GB.UTF-8` — даты «23/12/2026».
 
 ## Что переснимать

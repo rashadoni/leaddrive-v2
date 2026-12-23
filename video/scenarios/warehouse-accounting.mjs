@@ -634,7 +634,7 @@ export default {
         voice: v("Malın kartında sənədlərin soruşduğu hər şey var: vahid, artikul, qovluq. Vahid vacibdir — qalıq məhz onunla sayılır.",
           "В карточке товара есть всё, что спрашивают документы: единица, артикул, папка. Единица важна — именно в ней считается остаток.",
           "The item's card holds everything the documents ask for: the unit, the article, the folder. The unit matters: the balance is counted in it."),
-        do: async (p, l, h) => { await h.click([`${tid("items-table")} a:has-text('Qəhvə dənəli')`]); await waitFor(p, tid("item-form")); await h.holdUntil(0.4); await h.moveTo(["#item-sku"]); await h.holdUntil(0.65); await show(p, h, "#item-unit"); },
+        do: async (p, l, h) => { await h.click([`${tid("items-table")} a:has-text('Qəhvə dənəli')`]); await waitFor(p, tid("item-form")); await h.holdUntil(0.55); await show(p, h, "#item-unit"); },
       },
       {
         ready: tid("default-prices"),
@@ -654,7 +654,7 @@ export default {
         voice: v("Yeni mal üçün adı və vahidi bəsdir. Yazıb bağlayırıq — və onu elə indi qəbul sənədinə əlavə etmək olar.",
           "Для нового товара хватит названия и единицы. Записываем и закрываем — и его уже можно добавить в приёмку.",
           "For a new item a name and a unit are enough. Save and close, and it can go into a receipt right away."),
-        do: async (p, l, h) => { await type(p, h, "#item-name", "Kakao tozu 200 q", 0.35); await type(p, h, "#item-sku", "QH-003", 0.5); await h.holdUntil(0.68); await press(p, h, tid("item-save-close")); },
+        do: async (p, l, h) => { await type(p, h, "#item-name", "Kakao tozu 200 q", 0.32); await h.holdUntil(0.55); await press(p, h, tid("item-save-close")); },
       },
       {
         route: "/warehouse/nomenclature", ready: tid("items-table"),
