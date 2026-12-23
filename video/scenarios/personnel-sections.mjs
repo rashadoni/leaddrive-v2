@@ -1,6 +1,6 @@
 /**
  * «Kadr uçotu», the other sections (owner 2026-12-22: «видео гайды… по всем разделам полноценные»): Bu gün, Tabel,
- * Əməkdaşlar, İzahatlar, Hesabatlar, Parametrlər. The personal file, documents, «Kabinetim» and announcements are in
+ * Əməkdaşlar, Vəzifələr, İzahatlar, Hesabatlar, Parametrlər. The personal file, documents, «Kabinetim» and announcements are in
  * personnel.mjs.
  *
  * Recorded on a stand with an invented company (scripts/help-video/personnel-film-seed.mjs): thirteen people and a
@@ -26,6 +26,7 @@ const REQUEST = (name) => `[data-testid^='attendance-today-request-']:has-text('
 const ATTENTION = tid("attendance-today-attention");
 const PERSON = (name) => `${tid("attendance-month-person")}:has-text('${name}')`;
 const CELL = (name, day) => `${PERSON(name)} button >> nth=${day - 1}`;
+const POSITION = (name) => `${tid("position-row")}[data-position="${name}"] button`;
 const REPORT = (key) => tid(`attendance-report-card-${key}`);
 const SETTING = (key) => tid(`attendance-settings-card-${key}`);
 
@@ -174,6 +175,63 @@ export default {
     ],
   },
 
+  // ── Vəzifələr ────────────────────────────────────────────────────────────
+  "personnel-positions": {
+    route: `${BASE}/positions`, title: v("Vəzifələr və maaş", "Должности и оклад", "Positions and pay"),
+    scenes: [
+      { voice: v(
+        "«Vəzifələr» — şirkətin ştatı. Neçə yer var, neçəsi tutulub, neçəsi boşdur və aylıq maaş fondu nə qədərdir. Siyahını sıfırdan yazmaq lazım deyil: CRM onu əməkdaşların kartlarından bir düymə ilə yığır.",
+        "«Должности» — это штат компании. Сколько мест есть, сколько занято, сколько свободно и какой фонд зарплаты в месяц. Список не нужно писать с нуля: CRM собирает его из карточек сотрудников одной кнопкой.",
+        "«Positions» is the company's staff list. How many places there are, how many are taken, how many are vacant and what the monthly pay fund is. No need to write the list from scratch: the CRM gathers it from the employees' cards with one button."),
+        ready: [tid("position-row")], do: async (p, l, h) => { await waitFor(p, tid("position-row")); await h.hover([tid("positions-figure-places")]); await h.holdUntil(0.35); await h.hover([tid("positions-figure-vacant")]); await h.holdUntil(0.6); await h.hover([tid("positions-figure-fund")]); } },
+      { voice: v(
+        "Vəzifəyə basırıq — onu tutan adamlar açılır. Vəzifə təlimatını burada yazır, nümunədən başlayır və ya öz PDF faylınızı qoyursunuz. Bir düymə ilə o, hamıya imzaya gedir, kimin imzaladığı isə adının altında görünür.",
+        "Нажимаем на должность — открываются люди, которые её занимают. Должностную инструкцию здесь пишут, начинают с образца или прикладывают свой PDF. Одной кнопкой она уходит всем на подпись, а кто подписал, видно под именем.",
+        "Press a position and the people who hold it open. The job description is written here, started from a sample, or added as your own PDF. One button sends it to everyone to sign, and who has signed is shown under the name."),
+        do: async (p, l, h) => { await press(p, h, POSITION("Satış meneceri")); await waitFor(p, tid("position-people")); await h.hover([`${tid("position-people")} a`]); await h.holdUntil(0.4); await h.hover([tid("position-instruction-edit")]); await h.holdUntil(0.65); await h.hover([tid("position-instruction-send")]); } },
+      { voice: v(
+        "«Ştat cədvəli» direktorun imzası üçün hazır PDF-dir, yanında Excel də var. «Maaşlar»da isə hamının indiki maaşını bir dəfəyə yazırsınız, bunun üçün əmr lazım deyil.",
+        "«Штатное расписание» — готовый PDF под подпись директора, рядом есть и Excel. А в «Окладах» нынешние суммы вписывают сразу всем, приказ для этого не нужен.",
+        "«Staff list» is a PDF ready for the director's signature, with Excel next to it. In «Salaries» you write everyone's present salary at once; no order is needed for that."),
+        do: async (p, l, h) => { await top(p); await h.hover([tid("positions-table-pdf")]); await h.holdUntil(0.4); await press(p, h, tid("positions-tab-pay")); await waitFor(p, tid("pay-roster")); await h.holdUntil(0.65); await show(p, h, `${tid("pay-roster")} [data-person] >> nth=2`); } },
+      { voice: v(
+        "Kadrlar şöbəsi məbləğləri görməməlidirsə, səhifənin sonundakı işarəni qoyun: maaşları yalnız administrator görəcək. Vəzifələr və təlimatlar kadrlar şöbəsində qalır.",
+        "Если отделу кадров суммы видеть не нужно, поставьте галочку внизу страницы: оклады увидит только администратор. Должности и инструкции останутся у кадровиков.",
+        "If HR should not see the sums, tick the box at the bottom of the page: only an administrator will see salaries. Positions and job descriptions stay with HR."),
+        do: async (p, l, h) => { await show(p, h, tid("positions-pay-admin-only")); } },
+      { voice: v(
+        "Günelin adına basırıq — kartında «Maaş və keçirilmə» açılır. İndiki vəzifəsi, şöbəsi, maaşı və üç seçim: başqa vəzifəyə keçir, maaşı dəyiş və ya kimisə müvəqqəti əvəz edir.",
+        "Нажимаем на имя Гюнель — в её карточке открывается «Оклад и перевод». Нынешняя должность, отдел, оклад и три варианта: перевести на другую должность, изменить оклад или временно заместить другого.",
+        "Press Günel's name — «Pay and transfer» opens on her card. The present position, the department, the salary and three choices: move to another position, change the salary, or stand in for somebody for a while."),
+        do: async (p, l, h) => {
+          const GUNEL = `${tid("position-people")} a:has-text('Günel')`;
+          await top(p); await press(p, h, tid("positions-tab-list")); if (!(await visible(p, GUNEL))) await press(p, h, POSITION("Satış meneceri"));
+          await waitFor(p, GUNEL); await press(p, h, GUNEL); await waitFor(p, tid("pay-now-salary"), 20000); await show(p, h, tid("pay-now-salary")); await h.holdUntil(0.5); await h.hover([tid("pay-start-transfer")]); await h.holdUntil(0.68); await h.hover([tid("pay-start-salary")]); await h.holdUntil(0.84); await h.hover([tid("pay-start-acting")]); } },
+      { voice: v(
+        "Günel satış rəhbəri olur. Vəzifəni seçirik — yeni maaş özü yazılır, sağda isə əmr hazırlanır. Onunla birlikdə əmək müqaviləsinə əlavə razılaşma və yeni vəzifənin təlimatı da imzalanır.",
+        "Гюнель становится руководителем продаж. Выбираем должность — новый оклад подставляется сам, а справа готовится приказ. Вместе с ним подписывают дополнительное соглашение к трудовому договору и инструкцию новой должности.",
+        "Günel becomes head of sales. We choose the position, the new salary fills in by itself, and the order takes shape on the right. The additional agreement to the labour contract and the new job description are signed together with it."),
+        do: async (p, l, h) => {
+          await press(p, h, tid("pay-start-transfer")); await waitFor(p, "#pay-positionId"); await centre(p, "#pay-form");
+          const boss = await p.locator("#pay-positionId option").allTextContents().then((all) => all.findIndex((one) => one.startsWith("Satış rəhbəri"))).catch(() => -1);
+          await h.hover(["#pay-positionId"]); if (boss > 0) await p.locator("#pay-positionId").selectOption({ index: boss }); else console.log("    ! not on the screen: Satış rəhbəri");
+          await h.holdUntil(0.35); await h.hover(["#pay-pay"]); await h.holdUntil(0.55); await h.hover([tid("document-paper")]); await h.holdUntil(0.75); await show(p, h, tid("pay-papers")); } },
+      { voice: v(
+        "Şərtləri şirkət özü dəyişirsə, CRM xatırladır: əməkdaşa ən azı bir ay əvvəl yazılı bildirilir. Razılaşmısınızsa, günü birlikdə seçirsiniz. Dəyişikliyi ƏMAS sistemində də qeyd edin: CRM ora yazmır.",
+        "Если условия меняет сама компания, CRM напомнит: сотрудника предупреждают письменно не позже чем за месяц. Если договорились, день выбираете вместе. Отметьте изменение и в государственной системе: CRM туда не пишет.",
+        "If the company changes the terms by itself, the CRM reminds you: the employee is told in writing at least a month ahead. If you agreed, you choose the day together. Record the change in the state system as well: the CRM does not write there."),
+        do: async (p, l, h) => { await press(p, h, tid("pay-initiative-company")); await h.holdUntil(0.3); await show(p, h, tid("pay-notice")); await h.holdUntil(0.55); await press(p, h, tid("pay-initiative-agreed")); } },
+      { voice: v(
+        "İmza keçidlə, telefona gələn kodla və ya kağızda qoyulur. İmzalanana və günü çatana qədər kart dəyişmir. Sonra vəzifə və maaş özü yenilənir, tarixçədə isə nə vaxt, nə qədər və hansı əmrlə olduğu qalır.",
+        "Подписывают по ссылке, кодом из телефона, или на бумаге. Пока не подписано и не наступил день, карточка не меняется. Потом должность и оклад обновляются сами, а в истории остаётся, когда, на сколько и каким приказом.",
+        "They sign by a link with a code from the phone, or on paper. Until it is signed and the day has come, the card does not change. Then the position and the salary update by themselves, and the history keeps when, how much and by which order."),
+        do: async (p, l, h) => {
+          await press(p, h, tid("pay-submit-paper")); await waitFor(p, `${tid("pay-change")} ${tid("change-paper")}`); await h.holdUntil(0.3);
+          await press(p, h, tid("change-paper")); await waitFor(p, tid("change-ask-yes")); await h.holdUntil(0.48); await press(p, h, tid("change-ask-yes"));
+          await p.waitForFunction(() => /400/.test(document.querySelector("[data-testid='pay-now-salary']")?.textContent ?? ""), null, { timeout: 6000 }).catch(() => console.log("    ! the new salary is not on the card"));
+          await h.holdUntil(0.7); await show(p, h, tid("pay-now-salary")); await h.holdUntil(0.86); await show(p, h, tid("pay-change")); } },
+    ],
+  },
   // ── İzahatlar ────────────────────────────────────────────────────────────
   "personnel-explanations": {
     route: `${BASE}/explanations`, title: v("İzahatlar", "Объяснительные", "Explanations"),
