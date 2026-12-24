@@ -546,7 +546,7 @@ export default {
         voice: v("İndi silinmə. Mağazada iki şüşə zeytun yağı sınıb. Mağaza anbarını və səbəbi seçirik: «Sınıb».",
           "Теперь списание. В магазине разбились две бутылки масла. Выбираем склад магазина и причину: «Разбилось».",
           "Now a write-off. Two bottles of oil broke in the shop. We choose the shop's warehouse and the reason: Broken."),
-        do: async (p, l, h) => { await h.holdUntil(0.46); await press(p, h, PLACE("Mağaza")); await h.holdUntil(0.72); await press(p, h, tid("reason-three")); await h.holdUntil(0.92); await press(p, h, tid("step-next")); },
+        do: async (p, l, h) => { await h.holdUntil(0.36); await press(p, h, PLACE("Mağaza")); await h.holdUntil(0.56); await press(p, h, tid("reason-three")); await h.holdUntil(0.76); await press(p, h, tid("step-next")); },
       },
       {
         ready: `${tid("goods-cards")} button`,
