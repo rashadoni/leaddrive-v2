@@ -1443,6 +1443,10 @@ model Lead {
   pipelineId             String?
   pipeline               Pipeline?        @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
   convertedAt            DateTime?
+  /// The contact this lead became or was found to be (src/lib/person-card/feed.ts): the contact's card shows the
+  /// calls, messages and tasks written while the person was a lead. Set by the conversion and by a lead made from
+  /// a conversation whose person already has a card. The foreign key is in the migration, without a relation here.
+  contactId              String?
   /// Where the person came from when the lead was captured: ad click ids
   /// (fbclid/fbc, fbp, gclid), GA client id, UTM tags, landing page and the
   /// browser's user agent. Read by src/lib/ad-conversions/*; copied to the
@@ -1459,6 +1463,7 @@ model Lead {
 
   @@index([organizationId])
   @@index([organizationId, status])
+  @@index([organizationId, contactId])
   @@index([organizationId, phone])
   @@index([organizationId, phoneWhatsApp])
   @@index([organizationId, customerStage])
@@ -21111,6 +21116,7 @@ model SurveyInvitation {
   status         String    @default("sending") // sending | sent | failed
   createdAt      DateTime  @default(now())
   sentAt         DateTime?
+  remindedAt     DateTime? // written to once more, by a press; never twice
 
   @@index([surveyId, createdAt], map: "survey_invitations_recent_idx")
   @@index([organizationId, createdAt], map: "survey_invitations_org_idx")

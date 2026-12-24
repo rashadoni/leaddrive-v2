@@ -194,8 +194,28 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
 
   contactDetail: {
     steps: [
-      { targetId: "contact-kpi", titleKey: "kpiTitle", descKey: "kpiDesc" },
-      { targetId: "contact-comm", titleKey: "commTitle", descKey: "commDesc" },
+      { targetId: "contact-step", titleKey: "stepTitle", descKey: "stepDesc" },
+      { targetId: "contact-mood", titleKey: "moodTitle", descKey: "moodDesc" },
+      { targetId: "contact-widgets", titleKey: "widgetsTitle", descKey: "widgetsDesc" },
+      { targetId: "contact-history", titleKey: "feedTitle", descKey: "feedDesc" },
+    ],
+  },
+
+  surveyDetail: {
+    steps: [
+      { targetId: "survey-step", titleKey: "stepTitle", descKey: "stepDesc" },
+      { targetId: "survey-mood", titleKey: "moodTitle", descKey: "moodDesc" },
+      { targetId: "survey-scores", titleKey: "scoresTitle", descKey: "scoresDesc" },
+      { targetId: "survey-answers", titleKey: "answersTitle", descKey: "answersDesc" },
+    ],
+  },
+
+  leadDetail: {
+    steps: [
+      { targetId: "lead-step", titleKey: "stepTitle", descKey: "stepDesc" },
+      { targetId: "lead-mood", titleKey: "moodTitle", descKey: "moodDesc" },
+      { targetId: "lead-widgets", titleKey: "widgetsTitle", descKey: "widgetsDesc" },
+      { targetId: "lead-history", titleKey: "feedTitle", descKey: "feedDesc" },
     ],
   },
 

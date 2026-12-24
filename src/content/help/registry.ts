@@ -2624,9 +2624,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "lead-detail": {
     title: { en: "Lead Detail", ru: "Карточка лида", az: "Lid kartı" },
     subtitle: {
-      en: "Open a lead, read its sections, log activity, and convert or move it down the pipeline.",
-      ru: "Откройте лид, изучите разделы, фиксируйте активность и конвертируйте или двигайте по воронке.",
-      az: "Lidi açın, bölmələrini oxuyun, fəaliyyət qeyd edin və konvert edin və ya boru xətti ilə irəlilədin.",
+      en: "What to do with a lead now, how to write down a call, and when to turn it into a deal.",
+      ru: "Что сделать с лидом сейчас, как записать звонок и когда превратить его в сделку.",
+      az: "Lidlə indi nə etmək, zəngi necə yazmaq və onu nə vaxt sövdələşməyə çevirmək.",
     },
     content: {
       en: lazy(() => import("./lead-detail/en")),
@@ -2793,9 +2793,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "survey-detail": {
     title: { en: "Survey detail page", ru: "Страница опроса", az: "Sorğu səhifəsi" },
     subtitle: {
-      en: "Read a survey's results, tune questions and auto-send triggers, export responses as CSV.",
-      ru: "Читайте результаты опроса, настраивайте вопросы и триггеры автоотправки, выгружайте ответы в CSV.",
-      az: "Sorğunun nəticələrini oxuyun, suallarını və avtomatik göndərmə tetiklərini tənzimləyin, CSV ixrac edin.",
+      en: "Who is unhappy and waits for a call, what the answers speak about, and reminding those who have not answered.",
+      ru: "Кто недоволен и ждёт звонка, о чём говорят ответы и как напомнить тем, кто не ответил.",
+      az: "Kim narazıdır və zəng gözləyir, cavablar nədən danışır, cavab verməyənlərə necə xatırlatmaq olar.",
     },
     content: {
       en: lazy(() => import("./survey-detail/en")),

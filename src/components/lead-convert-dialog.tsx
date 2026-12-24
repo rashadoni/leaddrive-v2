@@ -62,16 +62,16 @@ interface LeadConvertDialogProps {
   lead: {
     id: string
     contactName: string
-    companyName?: string
+    companyName?: string | null
     /** The linked company card (src/lib/leads/lead-company.ts). */
     company?: PickedCompany | null
-    email?: string
-    phone?: string
-    estimatedValue?: number
-    source?: string
+    email?: string | null
+    phone?: string | null
+    estimatedValue?: number | null
+    source?: string | null
     /** What the person asked for: with the customer's name it makes the deal's name. The table's rows do not carry it. */
     interest?: string | null
-    pipelineId?: string
+    pipelineId?: string | null
   }
   orgId?: string
 }
@@ -95,13 +95,14 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
   const [companyText, setCompanyText] = useState(lead.company?.name ?? lead.companyName ?? "")
   const [noCompany, setNoCompany] = useState(false)
   const tl = useTranslations("leadCompany")
+  const tcard = useTranslations("personCard")
   const [pipelines, setPipelines] = useState<DealPipeline[]>([])
   const [pipelineId, setPipelineId] = useState("")
   const [pipelineStages, setPipelineStages] = useState<PipelineStage[]>(FALLBACK_STAGES)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
-  const isOmnichannelLead = isOmnichannelLeadSource(lead.source)
+  const isOmnichannelLead = isOmnichannelLeadSource(lead.source ?? undefined)
 
   const selectPipeline = useCallback((nextPipelineId: string, availablePipelines: DealPipeline[]) => {
     const selected = availablePipelines.find((pipeline) => pipeline.id === nextPipelineId)
@@ -195,6 +196,7 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
 
           <div className="grid gap-4">
             <div className="text-sm font-medium text-muted-foreground">{t("thisWillCreate")}</div>
+            <p className="text-sm leading-relaxed text-muted-foreground">{tcard("lead.historyMoves")}</p>
 
             <div className="border border-border rounded-lg p-3 space-y-3">
               <p className="text-sm font-medium">1. {t("contactFrom")} {lead.contactName}</p>

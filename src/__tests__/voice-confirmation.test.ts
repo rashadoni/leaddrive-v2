@@ -323,7 +323,7 @@ describe("the saved record is shown", () => {
   it("re-reads the card the user is already on instead of navigating to it", () => {
     expect(showResult).toMatch(/if \(pathname === href\)[\s\S]{0,200}VOICE_RECORD_CHANGED_EVENT/)
     expect(leadPage).toMatch(
-      /detail\?\.entityType === "lead" && detail\.entityId === id\) void fetchLead\(\)[\s\S]{0,100}addEventListener\(VOICE_RECORD_CHANGED_EVENT/,
+      /detail\?\.entityType === "lead" && detail\.entityId === id\) void load\(\)[\s\S]{0,100}addEventListener\(VOICE_RECORD_CHANGED_EVENT/,
     )
   })
 })
