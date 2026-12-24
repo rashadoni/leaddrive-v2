@@ -1,0 +1,15 @@
+{
+ "key": "026",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/026-dtkt-window-and-sale-postings",
+  "taken_at": "2026-12-24",
+  "history": [
+   {
+    "date": "2026-12-24",
+    "what": "take",
+    "branch": "erp/026-dtkt-window-and-sale-postings"
+   }
+  ]
+ }
+}
