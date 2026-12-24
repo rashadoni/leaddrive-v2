@@ -132,6 +132,11 @@ describe.skipIf(!databaseUrl)("what a posted document writes to the accounts on 
   const open = async (kind: string, id: string) => card(await call(document.GET(req(`${WAREHOUSE}/documents/${kind}/${id}`), ctx({ kind, id }))))
   const repost = async (kind: string, id: string) => card(await call(post.POST(req(`${WAREHOUSE}/documents/${kind}/${id}/post`, "POST", {}), ctx({ kind, id }))))
   const unposting = async (kind: string, id: string) => card(await call(unpost.POST(req(`${WAREHOUSE}/documents/${kind}/${id}/unpost`, "POST", {}), ctx({ kind, id }))))
+  /** «Записать» over the document as it stands now. */
+  const rewrite = async (kind: string, id: string, body: object) => {
+    const { updatedAt } = card(await call(document.GET(req(`${WAREHOUSE}/documents/${kind}/${id}`), ctx({ kind, id }))))
+    return call(document.PATCH(req(`${WAREHOUSE}/documents/${kind}/${id}`, "PATCH", { comment: "", legalEntityId: "ld", warehouseId: "main", ...body, updatedAt }), ctx({ kind, id })))
+  }
   const inTenant = <T>(run: () => Promise<T>, orgId = ORG) => rls.runWithTenant(orgId, run)
   const rows = <T>(statement: string, ...values: unknown[]) => inTenant(() => prisma.$queryRawUnsafe(statement, ...values)) as Promise<T[]>
   const asked = (id: string) => call(movements.GET(req(`${ACCOUNTING}/movements?document=${id}`)))
@@ -358,7 +363,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const [goods, customer] = [await item(), await party("customer", "split")]
     await bought(goods, "500", "100", "split")
     const sold = await sell(customer.id, [line(goods, "10", "200")], "split")
-    const change = await call(document.PATCH(req(`${WAREHOUSE}/documents/sale/${sold.id}`, "PATCH", { comment: "", legalEntityId: "split", warehouseId: "main", counterpartyId: customer.id, date: at("2026-02-05"), lines: [line(goods, "20", "200")] }), ctx({ kind: "sale", id: sold.id })))
+    const change = await rewrite("sale", sold.id, { legalEntityId: "split", counterpartyId: customer.id, date: at("2026-02-05"), lines: [line(goods, "20", "200")] })
     expect(change.status, JSON.stringify(change.body)).toBe(200)
     const seen = await moves(sold.id)
     expect(brief(seen)).toEqual([["sale.cost", "701.01", "205.01", "2000.00"], ["sale.revenue", "211.01", "601.01.1", "4000.00"], ["sale.vat", "211.01", "217.АВ", "720.00"]])
@@ -445,7 +450,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(found.costAccount).toBe("")
     expect(brief(await moves(found.id))).toEqual([["surplus.goods", "205.01", null, "23.00"]])
     expect((await call(missing.GET(req(`${ACCOUNTING}/not-reflected`)))).body.data.missing).toEqual(expect.arrayContaining([expect.objectContaining({ role: "ownIncome", groupKey: "" })]))
-    const change = async (costAccount: string, more: object = {}) => call(document.PATCH(req(`${WAREHOUSE}/documents/surplus/${found.id}`, "PATCH", { comment: "", legalEntityId: "ld", warehouseId: "main", date: at("2026-02-10"), lines: [{ itemId: goods, quantity: "2", price: "11.50" }], costAccount, ...more }), ctx({ kind: "surplus", id: found.id })))
+    const change = (costAccount: string, more: object = {}) => rewrite("surplus", found.id, { date: at("2026-02-10"), lines: [{ itemId: goods, quantity: "2", price: "11.50" }], costAccount, ...more })
     expect((await change("611.10")).status).toBe(200)
     expect(brief(await moves(found.id))).toEqual([["surplus.goods", "205.01", "611.10", "23.00"]])
     // «Прочие доходы» stands under an account that keeps them; an account of costs is not an income.
@@ -478,7 +483,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     as("storekeeper")
     const seen = card(await call(document.GET(req(`${WAREHOUSE}/documents/writeoff/${other.id}`), ctx({ kind: "writeoff", id: other.id }))))
     expect([seen.accountsOpen, seen.costAccount]).toEqual([false, ""])
-    const again = await call(document.PATCH(req(`${WAREHOUSE}/documents/writeoff/${other.id}`, "PATCH", { comment: "yaş", legalEntityId: "ld", warehouseId: "main", date: at("2026-02-11"), lines: [{ itemId: goods, quantity: "3" }] }), ctx({ kind: "writeoff", id: other.id })))
+    const again = await rewrite("writeoff", other.id, { comment: "yaş", date: at("2026-02-11"), lines: [{ itemId: goods, quantity: "3" }] })
     expect(again.status, JSON.stringify(again.body)).toBe(200)
     as("admin")
     expect(brief(await moves(other.id))).toEqual([["writeoff.cost", "731.10", "205.01", "30.00"]])
