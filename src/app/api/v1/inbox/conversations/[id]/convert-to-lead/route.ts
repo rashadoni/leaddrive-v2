@@ -386,6 +386,8 @@ export const POST = withInboxSessionWrite(withConversationChannelAccess(async (r
         lead: leadData,
         postCommitEffects: contactEffects,
       })
+      // The contact's card shows what is written while he is a lead (lib/person-card/feed).
+      if (leadContact.contact) await tx.lead.update({ where: { id: lead.id }, data: { contactId: leadContact.contact.id } })
       // A card born from this very conversation is its customer. Instagram and Messenger keep that on
       // the conversation, where «Ayır» undoes it; the other channels find their customer by phone.
       const tiedContactId = leadContact.state === "created" && leadContact.contact

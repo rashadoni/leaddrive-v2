@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest"
 const ROUTE = readFileSync(join(process.cwd(), "src/app/api/v1/calls/route.ts"), "utf8")
 const PROVIDER = readFileSync(join(process.cwd(), "src/lib/voip/providers/asterisk.ts"), "utf8")
 const CARD = readFileSync(
-  join(process.cwd(), "src/app/(dashboard)/leads/[id]/page.tsx"),
+  join(process.cwd(), "src/components/person-card/lead-card.tsx"),
   "utf8",
 )
 

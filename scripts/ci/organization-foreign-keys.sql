@@ -381,6 +381,7 @@ BEGIN
     'mtm_employee_files',
     'mtm_employee_sign_documents',
     'mtm_employment_changes',
+    'mtm_employment_exits',
     'mtm_external_sales_documents',
     'mtm_external_sales_lines',
     'mtm_field_potential_evidence',

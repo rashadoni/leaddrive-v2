@@ -962,10 +962,16 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
 
     const journalRow = async (id: string) => (await (await journal.GET(get(`/api/v1/calls?id=${id}&limit=1`))).json()).data?.[0]
     const heard = async (id: string) => (await playback.GET(get(`/api/v1/calls/${id}/recording`), params(id))).status
-    const contactLine = async (id: string): Promise<Line | undefined> =>
-      ((await (await contactTimeline.GET(get("/api/v1/contacts/ct-buyer/timeline"), params("ct-buyer"))).json()).data.timeline as Line[]).find((line) => line.id === `call:${id}`)
-    const leadLine = async (id: string): Promise<Line | undefined> =>
-      ((await (await leadTimeline.GET(get("/api/v1/leads/ld-buyer/timeline"), params("ld-buyer"))).json()).data.timeline as Line[]).find((line) => line.id === `call:${id}`)
+    const contactLine = async (id: string): Promise<Line | undefined> => {
+      const items = (await (await contactTimeline.GET(get("/api/v1/contacts/ct-buyer/timeline"), params("ct-buyer"))).json()).data.items as Array<{ id: string; text: string | null }>
+      const line = items.find((item) => item.id === `call:${id}`)
+      return line && { id: line.id, subtitle: line.text ?? undefined }
+    }
+    const leadLine = async (id: string): Promise<Line | undefined> => {
+      const items = (await (await leadTimeline.GET(get("/api/v1/leads/ld-buyer/timeline"), params("ld-buyer"))).json()).data.items as Array<{ id: string; text: string | null }>
+      const line = items.find((item) => item.id === `call:${id}`)
+      return line && { id: line.id, subtitle: line.text ?? undefined }
+    }
     const summarised = async () =>
       ((await (await leadSummaries.GET(get("/api/v1/leads/ld-buyer/call-insights"), params("ld-buyer"))).json()).data.calls as Array<{ id: string }>).map((entry) => entry.id).sort()
     const inThread = async (userId: keyof typeof PEOPLE, id: string) => {
@@ -1031,12 +1037,14 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
       }
       // The lead's card (the lead is not Aysel's any more, so here it is the team's lead who reads it).
       as("u-manager")
-      expect((await leadLine("c-staff"))!.subtitle).toBe(SUMMARY)
       expect(await summarised()).toEqual(["c-plain", "c-staff"])
-      // With no note on the call the contact's line reads from its words — for those who may read them.
+      // A person's note comes first in either history; with none the line reads from the call's words — for those who may read them.
+      expect((await leadLine("c-staff"))!.subtitle).toBe(NOTE)
       await admin.callLog.update({ where: { id: "c-staff" }, data: { notes: null } })
+      expect((await leadLine("c-staff"))!.subtitle).toBe(SUMMARY)
       as("u-sales")
-      expect((await contactLine("c-staff"))!.subtitle).toMatch(WORDS)
+      // The contact's history says it as the lead's does: the summary, not the first words of the talk.
+      expect((await contactLine("c-staff"))!.subtitle).toBe(SUMMARY)
 
       // ---- Kept as an example for the team: heard by everyone who has the section, as before. ----
       expect(await analyse(minutesOn(now, 2))).toMatchObject({ analysed: 1 })

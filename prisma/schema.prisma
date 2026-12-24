@@ -1445,6 +1445,10 @@ model Lead {
   pipelineId             String?
   pipeline               Pipeline?        @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
   convertedAt            DateTime?
+  /// The contact this lead became or was found to be (src/lib/person-card/feed.ts): the contact's card shows the
+  /// calls, messages and tasks written while the person was a lead. Set by the conversion and by a lead made from
+  /// a conversation whose person already has a card. The foreign key is in the migration, without a relation here.
+  contactId              String?
   /// Where the person came from when the lead was captured: ad click ids
   /// (fbclid/fbc, fbp, gclid), GA client id, UTM tags, landing page and the
   /// browser's user agent. Read by src/lib/ad-conversions/*; copied to the
@@ -1461,6 +1465,7 @@ model Lead {
 
   @@index([organizationId])
   @@index([organizationId, status])
+  @@index([organizationId, contactId])
   @@index([organizationId, phone])
   @@index([organizationId, phoneWhatsApp])
   @@index([organizationId, customerStage])
@@ -6967,6 +6972,7 @@ model MtmAgent {
   employeeFiles MtmEmployeeFile[]
   employeeSignDocuments MtmEmployeeSignDocument[]
   employmentChanges MtmEmploymentChange[]
+  employmentExits MtmEmploymentExit[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -21113,6 +21119,7 @@ model SurveyInvitation {
   status         String    @default("sending") // sending | sent | failed
   createdAt      DateTime  @default(now())
   sentAt         DateTime?
+  remindedAt     DateTime? // written to once more, by a press; never twice
 
   @@index([surveyId, createdAt], map: "survey_invitations_recent_idx")
   @@index([organizationId, createdAt], map: "survey_invitations_org_idx")
@@ -24972,6 +24979,9 @@ model MtmEmployeeSignDocument {
   /** The version of a job description this paper carries: who signed the paper read that version. */
   instructionId String?
   instruction MtmPositionInstruction? @relation(fields: [instructionId], references: [id], onDelete: SetNull)
+  /** The order of leaving this paper is (src/lib/mtm/employment-exits.ts). */
+  exitId String?
+  exit MtmEmploymentExit? @relation(fields: [exitId], references: [id], onDelete: Cascade)
   createdBy String?
   createdAt DateTime @default(now())
   @@index([organizationId, agentId, createdAt])
@@ -24979,6 +24989,7 @@ model MtmEmployeeSignDocument {
   @@index([leaveOrderId])
   @@index([changeId])
   @@index([instructionId])
+  @@index([exitId])
   @@map("mtm_employee_sign_documents")
 }
 
@@ -25030,6 +25041,42 @@ model MtmPositionInstruction {
   @@unique([positionId, version])
   @@index([organizationId])
   @@map("mtm_position_instructions")
+}
+
+/**
+ * Personnel → an employee's «İşdən çıxma»: why a person leaves, the last day, the order and what is handed over (owner
+ * 2026-12-24, step 2 of docs/module-plans/hr-pay-and-orders.md; rules — src/lib/mtm/employment-exits.ts). Not rewritten.
+ */
+model MtmEmploymentExit {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** own | agreed | term | probation | cut | breach | other */
+  reason String
+  lastDay DateTime @db.Date
+  /** The person's request, or the company's warning. */
+  noticeOn DateTime? @db.Date
+  issuedOn DateTime @db.Date
+  orderYear Int
+  orderNumber String
+  details String
+  /** What is handed over: [{ id, text, doneOn, doneBy }] — the only part that changes. */
+  handover Json @default("[]")
+  paperSignedOn DateTime? @db.Date
+  signedAt DateTime?
+  /** When the card and the sign-in were closed. */
+  appliedAt DateTime?
+  cancelledAt DateTime?
+  cancelledBy String?
+  cancelReason String?
+  createdBy String
+  createdAt DateTime @default(now())
+  signDocuments MtmEmployeeSignDocument[]
+  @@unique([organizationId, orderYear, orderNumber], map: "mtm_employment_exits_order_number_key")
+  @@index([organizationId, agentId, createdAt])
+  @@index([organizationId, appliedAt, lastDay])
+  @@map("mtm_employment_exits")
 }
 
 /**

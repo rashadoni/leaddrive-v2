@@ -239,3 +239,5 @@ export const PERSONNEL_DEMO_CHANGES: ReadonlyArray<{ person: string; kind: "sala
   { person: "p07", kind: "acting", sum: 150, from: -3, to: 18, actingFor: "p06", reason: "Rəhbər məzuniyyətdədir", signed: true },
   { person: "p12", kind: "salary", sum: 2300, from: 9, reason: "Sınaq müddətindən sonra razılaşdırılıb", signed: false },
 ]
+/** Who leaves in the demo: the order is signed by hand, the last day is ahead and part of the things is handed over. `from` counts days from today. */
+export const PERSONNEL_DEMO_EXIT = { person: "p08", reason: "own", lastDay: 18, noticeOn: -12, handedOver: 2 } as const

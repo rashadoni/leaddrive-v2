@@ -8101,10 +8101,34 @@
       "newDesc": "Link to company, add phone + email. More contact data = better AI scoring and campaign targeting."
     },
     "contactDetail": {
-      "kpiTitle": "Engagement Profile",
-      "kpiDesc": "Activity count, last contact date, engagement score. Score decays if no interaction for 30+ days.",
-      "commTitle": "Reach Out",
-      "commDesc": "Call, email, or WhatsApp directly from here. Every interaction logs to timeline and boosts engagement score."
+      "stepTitle": "Look here first",
+      "stepDesc": "The card picks the most important thing to do and says why. The rest wait under it in order.",
+      "moodTitle": "How things stand",
+      "moodDesc": "A number from 0 to 100 with its reasons. When a reason is gone, the number rises.",
+      "widgetsTitle": "Do it right here",
+      "widgetsDesc": "Answer, close a task, change a stage, record a payment. No need to go to another page.",
+      "feedTitle": "One history",
+      "feedDesc": "Calls, messages, sales, payments and reviews together, the time as a lead included. Press a row to open it."
+    },
+    "leadDetail": {
+      "stepTitle": "Look here first",
+      "stepDesc": "The card picks the most important thing to do and says why. The rest wait under it in order.",
+      "moodTitle": "The lead's score",
+      "moodDesc": "The higher the score, the closer the sale. Beside it is what raises it and what lowers it.",
+      "widgetsTitle": "Do it right here",
+      "widgetsDesc": "Answer, close a task, change a stage, record a payment. No need to go to another page.",
+      "feedTitle": "One history",
+      "feedDesc": "The request, calls, messages, notes and tasks together. When the lead becomes a deal, the history moves to the contact."
+    },
+    "surveyDetail": {
+      "stepTitle": "The unhappy come first",
+      "stepDesc": "Those who gave a low score and have not been called yet stand here. Press the button to start with the first.",
+      "moodTitle": "How they feel overall",
+      "moodDesc": "Every score in one number. Under it is how many are happy and how many are not.",
+      "scoresTitle": "Press a column or a word",
+      "scoresDesc": "Choose a score or a word and only its answers stay below.",
+      "answersTitle": "Every answer has something to do",
+      "answersDesc": "Call the unhappy, thank the happy, or open the customer's card."
     },
     "tasks": {
       "statsTitle": "Workload Dashboard",
@@ -39294,23 +39318,16 @@
     "timeUnitCount": "{signed} of {total}",
     "timeUnitMissing": "{count} not yet",
     "removeTitle": "Remove employee",
-    "removeHint": "If the employee was added by mistake and has no marks yet, they can be deleted completely. Otherwise they are dismissed: their marks stay in the timesheet.",
+    "removeHint": "If the employee was added by mistake and has no marks yet, they can be deleted completely. If they are leaving, do not delete them: write the order in “Leaving”.",
     "removeButton": "Remove employee",
+    "removeHasHistory": "{name} already has marks and history and can't be deleted: the timesheet needs them. If they are leaving, write the order and the sign-in closes by itself.",
+    "removeToExit": "Write the order of leaving",
     "removeConfirm": "Delete {name} for good? Their app sign-in will close.",
     "removeConfirmButton": "Delete for good",
     "removeBusy": "Please wait…",
     "removeCrmUser": "This is a CRM user and is not removed from Personnel. To stop their marks, turn off «Track working day» in “More” → “Check-in and the app”; the account is changed in Settings → Users.",
     "removeDismissedAlready": "The employee is dismissed: app sign-in is closed, marks are kept in the timesheet.",
-    "removeHireRequired": "First record the hire date in the employment history, then the dismissal.",
-    "removeDateInvalid": "The last working day is today or earlier. Record a future dismissal in the employment history.",
     "removeFailed": "Couldn't do it. Refresh the page and try again.",
-    "removeReasonShort": "Give a reason (at least 3 characters).",
-    "removeDismissed": "Employee dismissed",
-    "dismissTitle": "Dismiss employee",
-    "dismissHint": "{name} already has marks and history — they can't be deleted, the timesheet needs them. You can dismiss them: app sign-in closes, they leave the list, the history stays.",
-    "dismissLastDay": "Last working day",
-    "dismissReason": "Reason",
-    "dismissButton": "Dismiss",
     "employeesFilterDismissed": "Dismissed",
     "employeesSearchPlaceholder": "Name, position, department or phone",
     "employeesSearchLabel": "Find an employee",
@@ -46164,6 +46181,7 @@
       "documents": "Documents",
       "setup": "Check-in and the app",
       "history": "Employment history",
+      "exit": "Leaving",
       "remove": "Delete employee"
     },
     "complete": "The personal file is complete",
@@ -46355,8 +46373,9 @@
     "writeLeave": "Record leave",
     "rare": {
       "setup": "Workday tracking, sign-in to the app, schedule",
-      "history": "Hiring, dismissal, reinstatement",
-      "remove": "Added by mistake, or the person has left"
+      "history": "Hiring and reinstatement",
+      "exit": "Order, final settlement, handover list",
+      "remove": "Added by mistake"
     },
     "showNumbers": "Show the numbers",
     "hideNumbers": "Hide the numbers",
@@ -48636,6 +48655,203 @@
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "The job description’s file could not be opened."
     }
   },
+  "personnelExit": {
+    "loading": "Loading…",
+    "loadFailed": "Leaving could not be opened.",
+    "retry": "Try again",
+    "back": "Back",
+    "own": "Your own leaving is written by an administrator, not by you.",
+    "hireMissing": "The hire date is not written. The order and the settlement start from it.",
+    "writeHire": "Write the date",
+    "leftByHand": "The last working day was {date}. No order was written in the CRM.",
+    "leftUnknown": "The employee's sign-in is closed.",
+    "why": "Why do they leave?",
+    "reasons": {
+      "own": {
+        "name": "Their own wish",
+        "hint": "Keep the written request. It is usually given a month ahead; to leave sooner, agree on it."
+      },
+      "agreed": {
+        "name": "We agreed",
+        "hint": "Both sides agree and choose the last day together."
+      },
+      "term": {
+        "name": "Contract has ended",
+        "hint": "Check the last day against the labour contract."
+      },
+      "probation": {
+        "name": "Probation not passed",
+        "hint": "The probation has to be written in the contract and not be over yet."
+      },
+      "cut": {
+        "name": "Position cut",
+        "hint": "The employee is warned in writing beforehand. Your accountant or lawyer names the term and the payment."
+      },
+      "breach": {
+        "name": "Serious breach",
+        "hint": "First take a written explanation and keep the evidence."
+      },
+      "other": {
+        "name": "Another reason",
+        "hint": "Write the ground in your own words; it goes into the order."
+      }
+    },
+    "openExplanations": "Open explanations",
+    "lastDay": "Last working day",
+    "lastDayHint": "The person still works on this day. The sign-in closes by itself the day after.",
+    "contractEnds": "The contract ends on {date}.",
+    "requestDay": "Date of the request",
+    "warningDay": "When they were warned",
+    "ground": "Ground",
+    "groundOptional": "Ground (optional)",
+    "groundExample": "For example, the explanation of 22.12.2026",
+    "article": "Article of the law (optional)",
+    "articleHint": "Write it if your lawyer names one. The CRM does not choose an article.",
+    "list": "What do they hand over?",
+    "listHint": "One thing to a line. The list is kept for the next time.",
+    "orderNumber": "Order number",
+    "orderDate": "Order date",
+    "companySigner": "Who signs for the company",
+    "choose": "Choose",
+    "warnings": {
+      "ill": "The employee is on sick leave. The company cannot dismiss them on these days: talk to your lawyer.",
+      "away": "The employee is on leave. The company cannot dismiss them on these days: talk to your lawyer.",
+      "leaveAfter": "There is approved leave after the last working day. Withdraw it in “Leave”."
+    },
+    "contractMissing": "The personal file has no contract number, so the order will have an empty line.",
+    "openContract": "Write the contract",
+    "unreachable": "The card has neither a mobile number nor an e-mail, so there is nowhere to send the link. The order can be signed by hand.",
+    "crmBefore": "This person signs in to the CRM as well. An administrator closes that account in “Settings → Users”.",
+    "paperCaption": "This is how the order will look",
+    "preview": "See the order as a PDF",
+    "sample": "The text is a sample: have your lawyer read it.",
+    "papersTitle": "Ready together with the order",
+    "papersList": {
+      "order": "Order of dismissal",
+      "settlement": "Final settlement sheet for the accountant",
+      "handover": "Handover list"
+    },
+    "submit": "Send the order to sign",
+    "sending": "Sending…",
+    "submitPaper": "We will sign on paper",
+    "emas": "Record the end of the contract in ƏMAS as well: the CRM writes nothing there.",
+    "sent": "The order is written, and the link to sign went to {name} first.",
+    "sentNoDelivery": "The order is written, but the link did not reach {name}. Press “Remind” in “Documents”.",
+    "written": "The order is written. Print it, and once signed press “Signed on paper”.",
+    "headAhead": "Leaves on {date}",
+    "headLeft": "Left on {date}",
+    "worked": "Time in the company",
+    "years": "{count, plural, one {# year} other {# years}}",
+    "months": "{count, plural, one {# month} other {# months}}",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "reason": "Reason",
+    "leaveLeft": "Unused leave",
+    "leaveUnknown": "not written",
+    "closesOn": "On {date} the employee leaves the list and the app sign-in closes by itself.",
+    "closed": "The employee is off the list and the app sign-in is closed. Their marks stay in the timesheet.",
+    "crmAfter": "The CRM sign-in is still open: an administrator closes it in “Settings → Users”.",
+    "closeNow": "Close the sign-in now",
+    "closeNowAsk": "Has {name} finished work today? The sign-in closes at once.",
+    "closeNowDone": "The sign-in is closed.",
+    "stays": "They stay, cancel the order",
+    "whyCancel": "Why it is cancelled",
+    "cancelOrder": "Cancel the order",
+    "cancelled": "The order is cancelled, the employee goes on working.",
+    "order": {
+      "title": "Order of dismissal",
+      "number": "Order No. {number}, {date}",
+      "signedCode": "Both sides signed, {date}",
+      "signedPaper": "Signed on paper, {date}",
+      "unsigned": "Not signed",
+      "waitingFor": "Waits for {name} to sign",
+      "declined": "Signing was declined",
+      "recalled": "Taken back",
+      "expired": "The link has run out",
+      "draft": "Not sent"
+    },
+    "settlement": {
+      "title": "Final settlement",
+      "detail": "One sheet for the accountant: days worked, the salary of a year, unused leave. The accountant writes the sums."
+    },
+    "handover": {
+      "title": "Handover list",
+      "count": "{done} of {total} handed over",
+      "empty": "The list is empty.",
+      "doneBy": "{name}, {date}",
+      "add": "Add",
+      "addPlaceholder": "What else is handed over?",
+      "remove": "Remove the line “{item}”"
+    },
+    "open": "See",
+    "print": "See and print",
+    "send": "Send to sign",
+    "signedOnPaper": "Signed on paper",
+    "whenSigned": "When it was signed",
+    "signedDone": "The signature is recorded.",
+    "sentAgain": "The order was sent to sign.",
+    "earlier": "Cancelled orders",
+    "earlierLine": "Order No. {number}, last day {date}: {reason}",
+    "bandAhead": "Last working day: {date}",
+    "bandLeft": "Left on {date}",
+    "bandUnsigned": "order not signed",
+    "bandHandover": "{done} of {total} handed over",
+    "bandOpen": "Open",
+    "problems": {
+      "any": {
+        "required": "Fill this in.",
+        "date": "Write the date correctly.",
+        "range": "This day is too far.",
+        "long": "Too long, shorten it.",
+        "order": "The dates are not in order."
+      },
+      "reason": {
+        "required": "Choose the reason."
+      },
+      "lastDay": {
+        "required": "Choose the last working day.",
+        "order": "This day is before the hire date.",
+        "range": "The day can be at most a year from today."
+      },
+      "noticeOn": {
+        "required": "Write this date.",
+        "order": "This date cannot be later than today or the last working day.",
+        "range": "This date is before the hiring."
+      },
+      "ground": {
+        "required": "Write the ground; it goes into the order."
+      },
+      "items": {
+        "many": "The list cannot have more than 30 lines.",
+        "long": "A line cannot be longer than 120 characters.",
+        "required": "This is in the list already."
+      },
+      "number": {
+        "required": "Write the order number.",
+        "taken": "This number is already taken this year."
+      },
+      "issuedOn": {
+        "range": "The date cannot be later than today."
+      },
+      "companySignerId": {
+        "required": "Choose who signs."
+      }
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "MTM_ATTENDANCE_EXIT_OWN": "Your own leaving is written by an administrator.",
+      "MTM_ATTENDANCE_EXIT_OPEN": "There is an order for this employee already. Open the section again.",
+      "MTM_ATTENDANCE_EXIT_LEFT": "The employee has left already. If they come back, reinstate them in “Employment history”.",
+      "MTM_ATTENDANCE_EXIT_STALE": "The card changed meanwhile. Look at the order again and send it.",
+      "MTM_ATTENDANCE_EXIT_SIGNED": "The order is signed already.",
+      "MTM_ATTENDANCE_EXIT_CANCELLED": "This order is cancelled.",
+      "MTM_ATTENDANCE_EXIT_ADMIN_ONLY": "Only an administrator cancels a signed order.",
+      "MTM_ATTENDANCE_EXIT_TOO_EARLY": "The last working day has not come yet.",
+      "MTM_ATTENDANCE_EXIT_NOT_FOUND": "The order was not found.",
+      "MTM_ATTENDANCE_EXIT_ITEM_GONE": "This line is gone.",
+      "MTM_ATTENDANCE_EXIT_ITEM_DONE": "What is handed over cannot be removed.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Write the hire date first."
+    }
+  },
   "personnelPositions": {
     "pageTitle": "Positions",
     "pageHint": "Which positions the company has, who holds them, the salary, and who has signed the job description.",
@@ -48895,5 +49111,599 @@
     "ruleMax": "At most {max} files. Each goes as its own message after the text.",
     "ruleNotHere": "{channels}: will not go, only the text",
     "ruleWithFiles": "{count, plural, one {+ # file} other {+ # files}}"
+  },
+  "personCard": {
+    "head": {
+      "how": "How does it work?",
+      "howHint": "We show the parts of the card one by one, four steps.",
+      "back": "Contacts",
+      "at": "Last contact: {what}",
+      "never": "No contact yet",
+      "atHint": "A call, a message, a letter, a meeting or a survey answer: whichever came last.",
+      "pathLabel": "The customer's path",
+      "copy": "Copy the number",
+      "copied": "Copied"
+    },
+    "when": {
+      "today": "today {time}",
+      "yesterday": "yesterday {time}",
+      "tomorrow": "tomorrow {time}",
+      "todayOnly": "today",
+      "yesterdayOnly": "yesterday",
+      "tomorrowOnly": "tomorrow"
+    },
+    "touch": {
+      "call": "{when}, call",
+      "messageIn": "{when}, wrote on {channel}",
+      "messageOut": "{when}, we wrote on {channel}",
+      "email": "{when}, letter",
+      "meeting": "{when}, meeting",
+      "review": "{when}, answered a survey",
+      "event": "{when}, event",
+      "note": "{when}, note"
+    },
+    "path": {
+      "came": "Contact created",
+      "lead": "Sent a request",
+      "event": "Came to an event",
+      "met": "Met",
+      "spoke": "Talked",
+      "quote": "Quote sent",
+      "agreed": "Accepted the quote",
+      "deal": "Deal opened",
+      "won": "Sale made",
+      "lost": "Sale lost",
+      "review": "Scored {score}",
+      "nextTalk": "First talk",
+      "nextDeal": "Deal"
+    },
+    "step": {
+      "review_call": {
+        "title": "Gave {score} of {max} in the survey",
+        "why": "Call and ask what happened: this talk is what usually settles it.",
+        "whyFell": "It was {previous} before. Call and ask what happened.",
+        "go": "Call",
+        "short": "Unhappy"
+      },
+      "reply": {
+        "title": "No answer to the question for {time}",
+        "why": "{channel}. The answer goes straight from here.",
+        "go": "Answer",
+        "short": "Answer"
+      },
+      "pay": {
+        "title": "Owes {amount}, {days, plural, one {# day} other {# days}} late",
+        "why": "Invoice {number}. Send a reminder or record the payment.",
+        "go": "Go to the payment",
+        "short": "Owes {amount}"
+      },
+      "quote_ask": {
+        "titleSeen": "Opened the quote {count, plural, one {once} other {# times}}, no answer",
+        "titleUnseen": "Has not opened the quote yet",
+        "why": "{number}, {amount}. Sent: {date}.",
+        "go": "Call and ask for a decision",
+        "short": "Ask about the quote"
+      },
+      "ticket": {
+        "title": "The ticket is overdue",
+        "why": "{number}. The answer is late and the customer is waiting.",
+        "go": "Open the ticket",
+        "short": "Ticket overdue"
+      },
+      "task": {
+        "titleLate": "A task is overdue",
+        "titleToday": "There is a task for today",
+        "why": "If it is done, close it right here.",
+        "go": "Done",
+        "short": "Task"
+      },
+      "birthday": {
+        "title0": "It is the birthday today",
+        "title1": "The birthday is tomorrow",
+        "why": "The greeting is ready, read it before sending.",
+        "go": "Write a greeting",
+        "short": "Greet"
+      },
+      "first_call": {
+        "title": "Get acquainted: nobody has called yet",
+        "why": "There is a number. Write down how it went, the card will show the rest.",
+        "go": "Make the first call",
+        "short": "First call"
+      },
+      "first_deal": {
+        "title": "You have talked. If there is a sale, open a deal",
+        "why": "The customer is filled in, only the name and the amount are left.",
+        "go": "Create a deal",
+        "short": "Deal"
+      },
+      "kicker": "Do this now",
+      "then": "Then:",
+      "thenHint": "You can do it now, without waiting for its turn.",
+      "doneTitle": "All done",
+      "doneMeeting": "Next meeting: {when}",
+      "doneWhy": "The next thing to do will appear here.",
+      "lead_call": {
+        "title": "Waiting for a call for {time}",
+        "why": "The sooner a new request is called, the likelier the sale.",
+        "go": "Call",
+        "short": "Call"
+      },
+      "add_phone": {
+        "title": "A number is needed to call",
+        "why": "The lead has neither a number nor a conversation. Add a number and the card will offer the call.",
+        "go": "Add a number",
+        "short": "Add a number"
+      },
+      "meet": {
+        "title": "You have talked. Set a meeting",
+        "why": "Choose a day to see the free times. If no meeting is needed, turn it into a deal now.",
+        "go": "Set a meeting",
+        "short": "Meeting"
+      },
+      "convert": {
+        "titleQualified": "Ready: turn it into a deal",
+        "titleMet": "You have met. Turn it into a deal",
+        "titleSpoken": "You have talked. If there is a sale, turn it into a deal",
+        "why": "The contact, the company and the deal are made at once. The history stays with the contact.",
+        "go": "Turn into a deal",
+        "short": "Turn into a deal"
+      },
+      "open_deal": {
+        "title": "The lead became a deal",
+        "why": "{name}. The work goes on in the deal.",
+        "go": "Open the deal",
+        "short": "Deal"
+      }
+    },
+    "span": {
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} d"
+    },
+    "call": {
+      "kicker": "Call",
+      "how": "How will you call?",
+      "phone": "From the phone",
+      "byStation": "Let the CRM dial",
+      "after": "When the talk is over, press:",
+      "talked": "We talked",
+      "missed": "No answer",
+      "back": "Back",
+      "whatTitle": "What did you agree on?",
+      "whatHint": "Choose one or more, add a note if you like.",
+      "note": "A note, if you like",
+      "save": "Save",
+      "saved": "The talk is in the history",
+      "subject": "Call, we talked",
+      "missedTitle": "When to call again?",
+      "missedHint": "A task is made and you are reminded in time.",
+      "missedSubject": "Called, no answer",
+      "missedTask": "Call again: {name}",
+      "missedSaved": "Written down. Reminder: {when}",
+      "missedOnly": "No reminder",
+      "inHour": "In an hour",
+      "evening": "Today at 18:00",
+      "tomorrow": "Tomorrow at 10:00",
+      "noPhone": "There is no number. Add one first."
+    },
+    "out": {
+      "sorry": "Apologised",
+      "willFix": "We will fix it",
+      "unhappy": "Still unhappy",
+      "refund": "Wants a refund",
+      "agrees": "Agrees",
+      "discount": "Asks for a discount",
+      "boss": "The boss must approve",
+      "later": "Put it off",
+      "willPay": "Will pay",
+      "needsTime": "Needs time",
+      "disputes": "Disputes the invoice",
+      "interested": "Interested",
+      "askedPrice": "Asked the price",
+      "callLater": "Call later",
+      "notInterested": "Not interested",
+      "potential": "May buy",
+      "sold": "Sold",
+      "notSold": "Will not buy",
+      "noResult": "No result"
+    },
+    "mood": {
+      "unknown": "Not acquainted yet",
+      "unknownWhy": "After the first talk you will see how things stand.",
+      "bad": "May leave",
+      "watch": "Needs attention",
+      "good": "Things are good",
+      "hint": "0 is bad, 100 is great. Built from reviews, unanswered questions, debt, tickets and the last contact. The reasons stand beside it.",
+      "review_low": "Last score {value}",
+      "review_talked": "Was unhappy, you talked",
+      "review_high": "Last score {value}",
+      "waiting": "Waiting for an answer for {value} h",
+      "overdue": "Payment is {value} d late",
+      "ticket": "Open tickets: {value}",
+      "silent": "No contact for {value} d",
+      "recent": "In touch lately",
+      "meeting": "A meeting is set"
+    },
+    "act": {
+      "call": "Call",
+      "callHint": "Call, then write down the result in one press.",
+      "write": "Write",
+      "writeHint": "In the channel you already talk in, WhatsApp or e-mail.",
+      "meet": "Meeting",
+      "meetHint": "Choose a day, the free times appear.",
+      "deal": "Deal",
+      "dealHint": "A new deal: the customer is filled in.",
+      "task": "Task",
+      "taskHint": "A task for yourself, with a reminder."
+    },
+    "more": {
+      "quote": "Create a quote",
+      "quoteSub": "Prices, PDF and a link",
+      "contract": "Prepare a contract",
+      "contractSub": "The party is filled in",
+      "sequence": "Add to a sequence",
+      "sequenceSub": "Calls and letters by day",
+      "task": "Give a task",
+      "taskSub": "For yourself, with a date",
+      "lost": "Mark as lost",
+      "lostSub": "Stays in the list, asks for nothing",
+      "convert": "Turn into a deal",
+      "convertSub": "Makes the contact and the company",
+      "delete": "Delete the lead",
+      "deleteSub": "Asks first"
+    },
+    "write": {
+      "title": "Where to write?",
+      "hint": "There is no conversation yet. WhatsApp opens on your device.",
+      "whatsapp": "Open WhatsApp",
+      "email": "Write a letter",
+      "none": "Neither a number nor an e-mail. Add one with «Edit»."
+    },
+    "w": {
+      "title": "About this customer",
+      "here": "Everything can be done right here",
+      "none": "Not yet, you can add:",
+      "what": "What is this?",
+      "open": "Open",
+      "cancel": "Cancel",
+      "failed": "It did not work. Try again."
+    },
+    "chat": {
+      "title": "Conversation",
+      "hint": "The customer's latest conversation. An answer from here goes to the same channel.",
+      "waiting": "no answer for {time}",
+      "auto": "automatic",
+      "fastHint": "The text goes into the field below, you can change it before sending.",
+      "fast": {
+        "checking": "Hello! We will check and write back.",
+        "callYou": "Hello! When may we call you?",
+        "quote": "Hello! Have you had a chance to see our quote?",
+        "pay": "Hello! The invoice is past due, when may we expect the payment?",
+        "greeting": "Hello! Happy birthday! We wish you health and good days."
+      },
+      "placeholder": "Write your answer",
+      "send": "Send",
+      "sent": "Sent",
+      "inbox": "Whole conversation",
+      "refusedWindow": "The customer has not written for over 24 hours, and the channel refuses a plain message. A template can be sent from the whole conversation.",
+      "refused": "The channel did not take the message. The text is still here, check in the whole conversation.",
+      "elsewhere": "This channel is answered from the inbox."
+    },
+    "rev": {
+      "title": "Reviews",
+      "hint": "Scores given in surveys, the latest on the right.",
+      "fell": "down {n}",
+      "rose": "up {n}",
+      "all": "All answers",
+      "noWords": "No words, only the score."
+    },
+    "money": {
+      "title": "Money",
+      "hint": "Invoices and payments come from Finance. The green part of the ring is paid.",
+      "debt": "owes",
+      "paidUp": "nothing owed",
+      "late": "{n} d late",
+      "total": "Total",
+      "paid": "Paid",
+      "alsoDue": "Also owes: {amounts}",
+      "list": "Invoices: {n}",
+      "less": "Hide",
+      "record": "Record a payment",
+      "recordFor": "Payment for {number}",
+      "amount": "Amount",
+      "date": "Date",
+      "recorded": "Payment recorded: {amount}",
+      "remind": "Remind",
+      "remindFor": "Send {number} again?",
+      "email": "Customer's e-mail",
+      "reminded": "Invoice sent: {email}",
+      "dueOn": "due {date}",
+      "paidRow": "paid"
+    },
+    "quote": {
+      "title": "Quote",
+      "hint": "Shows how many times and when the customer opened the link.",
+      "draft": "draft",
+      "waiting": "no answer",
+      "accepted": "accepted",
+      "rejected": "declined",
+      "expired": "expired",
+      "seen": "Opened {n, plural, one {once} other {# times}}, last {when}",
+      "unseen": "Not opened yet",
+      "notSent": "Not sent yet",
+      "send": "Send to the customer",
+      "again": "Send again"
+    },
+    "deals": {
+      "title": "Deals",
+      "hint": "Press a bar to change the stage.",
+      "days": "{stage}, {n} d",
+      "to": "Stage: {stage}",
+      "moved": "Stage changed: {stage}",
+      "sure": "Did the customer agree? The deal will close.",
+      "sureYes": "Yes, it is sold",
+      "sureNo": "No",
+      "guard": "To move to this stage:",
+      "new": "New deal"
+    },
+    "task": {
+      "title": "Tasks",
+      "hint": "Things to do for this customer. Press the circle to close one.",
+      "done": "Done: {title}",
+      "undone": "Put back: {title}",
+      "new": "New task",
+      "add": "Add",
+      "late": "{date}, overdue",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "week": "In a week",
+      "when": "By when?",
+      "noDate": "no date"
+    },
+    "meet": {
+      "title": "Meeting",
+      "hint": "Choose a day to see the free times. The customer is reminded as set in Meetings.",
+      "pick": "Which day?",
+      "on": "Book a meeting for {date}"
+    },
+    "doc": {
+      "title": "Contract",
+      "hint": "The bar shows how much of the term has passed.",
+      "left": "until {date}, {n} d left",
+      "over": "ended {date}",
+      "open": "open-ended",
+      "active": "in force",
+      "draft": "in progress"
+    },
+    "pts": {
+      "title": "Loyalty",
+      "hint": "Shows how far the next reward is.",
+      "points": "{n} points",
+      "left": "{n} left to «{name}»",
+      "enough": "Enough points for any reward"
+    },
+    "bday": {
+      "title": "Birthday",
+      "in": "{n, plural, =0 {today} =1 {tomorrow} other {in # days}}",
+      "hint": "You send the greeting: read it and change it if you like."
+    },
+    "tic": {
+      "title": "Tickets",
+      "hint": "Tickets that are still open.",
+      "late": "overdue",
+      "open": "{n} open"
+    },
+    "feed": {
+      "title": "History",
+      "hint": "Calls, messages, deals, payments, meetings and reviews in one list. Press a row to open it.",
+      "note": "Write down what happened and what you agreed",
+      "write": "Save",
+      "noted": "Note saved",
+      "all": "All",
+      "talk": "Talks and calls",
+      "sale": "Sales",
+      "money": "Money",
+      "meet": "Meetings and events",
+      "review": "Reviews",
+      "notes": "Notes and tasks",
+      "more": "Show earlier",
+      "empty": "Nothing here yet.",
+      "failed": "The history did not open.",
+      "retry": "Try again",
+      "lead": "Below is the time as a lead",
+      "planned": "Planned: {when}",
+      "full": "Open in full",
+      "kind": {
+        "callTalked": "{minutes, select, 0 {Call, talked} other {Call, {minutes} min}}",
+        "callMissedOut": "Called, no answer",
+        "callMissedIn": "Called, nobody answered",
+        "messageIn": "{channel}: wrote",
+        "messageOut": "{channel}: we wrote",
+        "messages": "{channel}: conversation, {n} messages",
+        "emailIn": "Letter received",
+        "emailOut": "Letter sent",
+        "emailCampaign": "Campaign letter sent",
+        "note": "Note",
+        "task": "Task: {title}",
+        "ticket": "Ticket {number}",
+        "deal": "Deal created: {title}",
+        "quote_sent": "Quote {number} sent",
+        "quote_viewed": "Opened quote {number}",
+        "quote_accepted": "Accepted quote {number}",
+        "quote_rejected": "Declined quote {number}",
+        "quote_question": "Asked about quote {number}",
+        "contract": "Contract {number} prepared",
+        "invoice": "Invoice {number} issued",
+        "payment": "Paid {amount}",
+        "meeting": "Meeting: {title}",
+        "meeting_no_show": "Did not come: {title}",
+        "meeting_cancelled": "Meeting cancelled: {title}",
+        "event": "Event: {title}",
+        "event_attended": "Came to: {title}",
+        "review": "Scored {score} of {max}",
+        "reviewNoScore": "Answered a survey",
+        "form": "Filled in a form",
+        "converted": "The lead became a contact"
+      }
+    },
+    "lead": {
+      "report": "Seller's report",
+      "back": "Leads",
+      "pathLabel": "The lead's stage",
+      "here": "now here",
+      "moveTo": "Change the stage: {stage}",
+      "moved": "Stage changed: {stage}",
+      "stage": {
+        "new": "New",
+        "contacted": "Talked",
+        "qualified": "Fits",
+        "converted": "Deal",
+        "lost": "Lost"
+      },
+      "lost": "The lead is lost. Change the stage to come back to it.",
+      "closedDeal": "The lead has already become a deal.",
+      "strong": "Strong lead",
+      "middle": "Promising lead",
+      "weak": "Weak lead so far",
+      "noScore": "No score yet",
+      "noScoreWhy": "It is usually counted within minutes.",
+      "scoreHint": "The higher the score, the closer the sale. It updates after calls, messages and filled details.",
+      "widgets": "About this lead",
+      "want": "What they want",
+      "wantHint": "What the request says and your note. The note can be changed right here.",
+      "interest": "Interest",
+      "value": "Expected amount",
+      "product": "Line",
+      "priority": "Priority",
+      "note": "Note: what is needed, when, for how much",
+      "noteSave": "Save",
+      "noteSaved": "Note saved",
+      "owner": "Responsible",
+      "nobody": "Nobody",
+      "taskMade": "Made",
+      "fillIn": "Let Da Vinci fill it in",
+      "historyMoves": "The history moves to the contact too: calls, messages, notes and tasks are not lost.",
+      "outcomeKept": "The call is saved, but the result is set only by the responsible seller or a manager."
+    },
+    "facts": {
+      "title": "Details",
+      "position": "Position",
+      "department": "Department",
+      "source": "Source",
+      "birthday": "Birthday",
+      "brand": "Brand",
+      "category": "Category",
+      "tags": "Tags",
+      "since": "In the base since",
+      "inactive": "Inactive",
+      "addSource": "Say where they came from",
+      "addEmail": "Add an e-mail",
+      "addPhone": "Add a number",
+      "addBirthday": "Add the birthday",
+      "email": "E-mail",
+      "phones": "Other numbers"
+    },
+    "extra": {
+      "title": "More about them",
+      "contracts": "Contracts",
+      "web": "On the website",
+      "engagement": "Activity in 3 months",
+      "products": "What to offer",
+      "document": "Identity document",
+      "signatures": "Signatures",
+      "risk": "Da Vinci's view",
+      "calls": "Call analysis",
+      "score": "What makes the score",
+      "text": "A text by Da Vinci",
+      "aiTasks": "Tasks by Da Vinci",
+      "mood": "Mood",
+      "details": "Where the lead came from"
+    },
+    "failed": {
+      "title": "Part of the card did not open",
+      "why": "Nothing is lost, it just could not be read now."
+    }
+  },
+  "surveyResults": {
+    "back": "Surveys",
+    "send": "Send invitations",
+    "download": "Download the answers",
+    "downloadHint": "Every answer in a CSV file that opens in Excel",
+    "step": {
+      "title": "{n, plural, one {# unhappy customer has not been called yet} other {# unhappy customers have not been called yet}}",
+      "why": "{name}, score {score}. The sooner the call, the easier it is to keep an unhappy customer.",
+      "go": "Start with the first",
+      "doneTitle": "Every unhappy customer has been talked to",
+      "doneWhy": "A new unhappy answer will show up here at once.",
+      "emptyTitle": "Nobody has answered yet",
+      "emptyWhy": "Send the survey to your customers. The answers will appear here at once.",
+      "emptyWait": "The survey went to {n}. The answers will appear here at once."
+    },
+    "figure": {
+      "title": "How customers feel",
+      "npsHint": "The share of the happy minus the share of the unhappy (NPS). Above 0 is good, above 50 is excellent.",
+      "averageHint": "The average of all the scores.",
+      "of": "out of {max}",
+      "split": "{good} happy, {mid} neutral, {bad} unhappy",
+      "change": "{n} in 30 days"
+    },
+    "scores": {
+      "title": "Who gave which score",
+      "hint": "Press a column: only the answers with that score stay below.",
+      "bar": "Score {score}, answers: {n}"
+    },
+    "topics": {
+      "title": "What they speak about",
+      "hint": "The words met most often in the comments. Green are the happy, red the unhappy. Press a word to keep its answers.",
+      "empty": "No word repeats in the comments yet.",
+      "row": "{word}: happy {good}, unhappy {bad}"
+    },
+    "sent": {
+      "title": "How many answered",
+      "hint": "How many were asked and how many answered. Those who have not can be reminded once by e-mail.",
+      "invited": "Sent",
+      "answered": "Answered",
+      "byLink": "By the common link",
+      "remind": "Remind {n}",
+      "ask": "The same link will go by e-mail once more, to {n}. Send it?",
+      "yes": "Send",
+      "no": "Back",
+      "done": "Reminded: {n}",
+      "some": "Reminded: {n}. Not delivered: {failed}",
+      "noMail": "Connect the company's mail first: Settings → Company mail.",
+      "closed": "The survey is closed. Start it to send reminders."
+    },
+    "list": {
+      "title": "Answers, those waiting for a call first",
+      "score": "Gave {score}: {n}",
+      "topic": "Wrote «{word}»: {n}",
+      "all": "Show all",
+      "more": "{n} more",
+      "last": "The latest {n} are shown. All of them are in the downloaded file.",
+      "none": "There are no such answers."
+    },
+    "answer": {
+      "waiting": "waiting for a call",
+      "talked": "talked to",
+      "talkedHint": "{when}, {by}",
+      "call": "Call",
+      "thank": "Say thank you",
+      "thankHint": "Your WhatsApp opens with the text ready; you send it yourself.",
+      "thankText": "Hello! Thank you very much for your feedback, it means a lot to us.",
+      "open": "Open the card",
+      "nobody": "No name given",
+      "noScore": "No score",
+      "ticket": "Ticket {number}",
+      "others": "Other answers: {n}",
+      "removed": "A removed question"
+    },
+    "extra": {
+      "title": "The survey's settings",
+      "triggers": "When it sends itself",
+      "questions": "Questions",
+      "stats": "Statistics over time",
+      "refused": "Opted out"
+    },
+    "questionsSaved": "Questions saved"
   }
 }

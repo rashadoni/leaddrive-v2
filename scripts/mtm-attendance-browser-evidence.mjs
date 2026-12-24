@@ -49,7 +49,7 @@ const destinations = {
 const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/positions', '/mtm/attendance/documents', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/reports', '/mtm/attendance/settings']
 const caseNames = ['fixture-rls', 'credentials-and-roles', 'hr-read-grant', 'mobile-workday', 'report-scope-exports', 'views-crud', 'deliveries-crud', 'rules-calendar', 'day-kinds-quotas', 'employee-participation', 'employment-history', 'branches-assignments', 'geo-policy-consent', 'requests-decisions', 'hr-recording-batch', 'installation-decisions', 'shift-day-night', 'leave-policy-profile', 'month-freeze', 'risk-dismissal', ...routes.map(route => `page:${route || 'report'}`), 'browser-report-tabs-filters-pagination', 'browser-views-save-rename-delete-cancel', 'browser-employee-search-switch-history', 'browser-branch-create-edit-archive-cancel', 'browser-request-approve-reject-revoke', 'browser-qr-branch-screen-pair-show-revoke', 'browser-locales-mobile-width', 'hr-revoke-fresh-session', 'final-privacy-invariants', 'browser-settings-hr-catalogue-quotas', 'browser-delivery-create-edit-cancel-delete', 'browser-batch-recording-and-decision-journal', 'browser-shift-publish-cancel-and-leave-profile', 'browser-geo-off-legal-block-and-branch-summary', 'browser-installation-approve-revoke-history', 'browser-month-frozen-download']
 caseNames.push('browser-rules-calendar-crud', 'browser-hr-grant-revoke', 'browser-kind-create-archive-restore', 'browser-employment-record', 'browser-primary-branch-assignment', 'browser-risk-dismissal', 'browser-leave-policy-publication', 'browser-month-preview-close-blockers', 'browser-sidebar-click-traversal', 'browser-branch-lost-acknowledgement-retry', 'browser-catalogue-competing-tabs', 'browser-private-document-download-and-permissions')
-caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire')
+caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire', 'browser-position-and-raise', 'browser-leaving-order')
 const manifest = {
   version: 1, status: 'RUNNING', headSha: head, workflowSha: process.env.GITHUB_SHA,
   runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
@@ -1155,6 +1155,31 @@ try {
     await clickResponse(page.getByTestId('change-ask-yes'), `${apiRoot}/employees/${card.id}/changes/${change.id}`)
     await poll(async () => (await page.getByTestId('pay-now-salary').innerText()).includes('950.50'), 'The raise on the card')
     const now = await terms(); assert.equal(now.current.pay.cents, 95050); assert.equal(now.changes[0].state, 'active')
+  })
+  // Leaving (2026-12-24): the order, the three papers, the handover list, and the sign-in closed on the last day.
+  await run('browser-leaving-order', 'browser-action+database-backed-http', async () => {
+    const card = await rosterCard('Fixture roster 01'), base = `${apiRoot}/employees/${card.id}/exit`, leaving = async () => (await api('admin', `/employees/${card.id}/exit`))
+    await page.goto(`/mtm/attendance/people/${card.id}`)
+    await page.getByTestId('employee-more').click(); await page.getByTestId('employee-more-exit').click()
+    await page.getByTestId('exit-reason-agreed').click()
+    // Nothing is written without the last day, and the words stand at its field.
+    await clickResponse(page.getByTestId('exit-submit-paper'), base, 'POST', 400)
+    await poll(async () => await page.evaluate(() => document.activeElement?.id) === 'exit-lastDay', 'The cursor at the last day')
+    await page.locator('#exit-lastDay').fill(date(0)); await page.locator('#exit-items').fill('Fixture laptop\nFixture key')
+    await clickResponse(page.getByTestId('exit-submit-paper'), base, 'POST', 201)
+    await page.getByTestId('exit-order-state').waitFor()
+    const { exit } = await leaving(); assert.equal(exit.state, 'ahead'); assert.deepEqual(exit.items.map(item => item.text), ['Fixture laptop', 'Fixture key'])
+    for (const what of ['order', 'settlement', 'handover']) {
+      const paper = await page.request.get(await page.getByTestId(`exit-file-${what}`).getAttribute('href'))
+      assert.equal(paper.status(), 200, what); assert.equal((await paper.body()).subarray(0, 4).toString(), '%PDF', what)
+    }
+    await clickResponse(page.getByTestId('exit-item').filter({ hasText: 'Fixture laptop' }).getByRole('checkbox'), `${base}/${exit.id}`)
+    await page.locator('[data-testid="exit-item"] [aria-checked="true"]').waitFor()
+    await page.getByTestId('exit-paper').click(); await clickResponse(page.getByTestId('exit-ask-yes'), `${base}/${exit.id}`)
+    await page.getByTestId('exit-paper').waitFor({ state: 'detached' })
+    await page.getByTestId('exit-close').click(); await clickResponse(page.getByTestId('exit-ask-yes'), `${base}/${exit.id}`)
+    await page.locator('[data-testid="employee-exit"][data-state="left"]').waitFor()
+    const left = await leaving(); assert.equal(left.exit.state, 'left'); assert.equal(left.dismissed, true); assert.equal(left.leftOn, date(0))
   })
   await run('browser-primary-branch-assignment', 'browser-action+database-backed-http', async () => {
     assert.ok(state.branch)

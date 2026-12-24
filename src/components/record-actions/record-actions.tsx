@@ -132,7 +132,7 @@ export const ActionTile = forwardRef<HTMLButtonElement, ActionTileProps>(functio
             </span>
           )}
         </span>
-        <span className="text-[13px] leading-snug text-muted-foreground">{sub}</span>
+        {sub && <span className="text-[13px] leading-snug text-muted-foreground">{sub}</span>}
       </span>
       {mark.isNew && <NewMark className="absolute -top-2 right-3" />}
     </button>
@@ -151,7 +151,7 @@ export interface MoreItem {
 }
 
 /** «Daha çox»: the rare actions, each with a line of what it does. Closes on a choice, a click outside or Esc. */
-export function MoreActions({ items, testId = "record-more" }: { items: MoreItem[]; testId?: string }) {
+export function MoreActions({ items, testId = "record-more", className, triggerClassName }: { items: MoreItem[]; testId?: string; className?: string; triggerClassName?: string }) {
   const t = useTranslations("recordActions")
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -166,7 +166,7 @@ export function MoreActions({ items, testId = "record-more" }: { items: MoreItem
   }, [open])
   if (items.length === 0) return null
   return (
-    <div ref={box} className="relative flex flex-[1_1_calc(50%-6px)] sm:flex-none">
+    <div ref={box} className={cn("relative flex flex-[1_1_calc(50%-6px)] sm:flex-none", className)}>
       <button
         ref={trigger}
         type="button"
@@ -174,7 +174,7 @@ export function MoreActions({ items, testId = "record-more" }: { items: MoreItem
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((now) => !now)}
-        className="flex min-h-16 w-full items-center justify-center gap-1.5 rounded-xl border bg-card px-4 text-[15px] font-semibold transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn("flex min-h-16 w-full items-center justify-center gap-1.5 rounded-xl border bg-card px-4 text-[15px] font-semibold transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", triggerClassName)}
       >
         {t("more")} <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
       </button>

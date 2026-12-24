@@ -1,0 +1,112 @@
+/**
+ * The papers of leaving (src/lib/mtm/employment-exits.ts): the order, signed on its own lines; «Son haqq-hesab» — the
+ * facts the accountant counts from, with empty lines for the sums —; and the handover list, to be signed by hand.
+ *
+ * A table's row is never cut by the edge of a page, and the lines to sign never stand on a page alone.
+ */
+import { jsPDF } from "jspdf"
+import { PDF_FONT, registerUnicodeFont } from "@/lib/pdf/unicode-font"
+import { drawPersonnelPaper } from "@/lib/mtm/leave-order-pdf"
+import type { PaperSignLine } from "@/lib/mtm/position-paper-pdf"
+import type { PersonnelPaperText } from "@/lib/mtm/employee-templates"
+import type { HandoverText, SettlementText } from "@/lib/mtm/employment-exits"
+
+const LEFT = 22, RIGHT = 188, WIDTH = RIGHT - LEFT, TOP = 24, BOTTOM = 278, CENTER = (LEFT + RIGHT) / 2
+
+export function drawExitOrder(text: PersonnelPaperText): { bytes: Buffer; signLines: PaperSignLine[] } {
+  const { bytes, signLine } = drawPersonnelPaper(text)
+  return { bytes, signLines: [{ ...signLine, page: 0 }] }
+}
+
+function sheet(company: string, title: string, subject: string) {
+  const doc = new jsPDF({ unit: "mm", format: "a4" })
+  registerUnicodeFont(doc)
+  let y = TOP
+  const page = {
+    doc,
+    get y() { return y },
+    down(height: number) { y += height },
+    room(height: number) { if (y + height > BOTTOM) { doc.addPage(); y = TOP } },
+    font(size: number, bold = false) { doc.setFont(PDF_FONT, bold ? "bold" : "normal"); doc.setFontSize(size) },
+    wrap: (value: string, width: number) => doc.splitTextToSize(value, width) as string[],
+    line(shade: number) { doc.setDrawColor(shade); doc.line(LEFT, y, RIGHT, y) },
+  }
+  page.font(11); const name = page.wrap(company, WIDTH); doc.text(name, CENTER, y, { align: "center" }); y += name.length * 5.4 + 3
+  page.font(15, true); doc.text(title, CENTER, y, { align: "center" }); y += 6
+  if (subject) { page.font(10.5); doc.text(subject, CENTER, y, { align: "center" }); y += 5 }
+  y += 4
+  return page
+}
+type Page = ReturnType<typeof sheet>
+const bytesOf = (page: Page) => Buffer.from(page.doc.output("arraybuffer"))
+
+/** Label and value, a thin line under each. */
+function facts(page: Page, rows: ReadonlyArray<[string, string]>) {
+  for (const [label, value] of rows) {
+    page.font(10, true); const lines = page.wrap(value, WIDTH - 66)
+    page.room(lines.length * 4.6 + 2.6)
+    page.doc.text(lines, LEFT + 66, page.y + 4.2)
+    page.font(10); page.doc.text(label, LEFT, page.y + 4.2)
+    page.down(lines.length * 4.6 + 2.2); page.line(222)
+  }
+}
+/** The same facts two to a line: the accountant's sheet stays one page. */
+function pairs(page: Page, rows: ReadonlyArray<[string, string]>) {
+  const half = (WIDTH - 8) / 2, label = 32
+  for (let index = 0; index < rows.length; index += 2) {
+    page.font(9.5, true)
+    const cells = rows.slice(index, index + 2).map(([name, value]) => ({ name, lines: page.wrap(value, half - label) })), height = Math.max(...cells.map((cell) => cell.lines.length)) * 4.4 + 2.4
+    page.room(height)
+    cells.forEach((cell, at) => {
+      const x = LEFT + at * (half + 8)
+      page.font(9.5, true); page.doc.text(cell.lines, x + label, page.y + 4.2)
+      page.font(9.5); page.doc.text(page.wrap(cell.name, label - 1).slice(0, 1), x, page.y + 4.2)
+    })
+    page.down(height); page.line(222)
+  }
+}
+function signs(page: Page, [left, right]: [string, string], extra = 0) {
+  page.room(30 + extra); page.down(20 + extra)
+  const half = (WIDTH - 14) / 2
+  page.font(9.5); page.doc.setDrawColor(40)
+  page.doc.line(LEFT, page.y, LEFT + half, page.y); page.doc.text(page.wrap(left, half).slice(0, 2), LEFT, page.y + 4.6)
+  page.doc.line(RIGHT - half, page.y, RIGHT, page.y); page.doc.text(page.wrap(right, half).slice(0, 2), RIGHT - half, page.y + 4.6)
+}
+
+export function drawSettlement(text: SettlementText): Buffer {
+  const page = sheet(text.company, text.title, text.subject)
+  for (const section of text.sections) {
+    page.room(18); page.font(11, true); page.doc.text(section.heading, LEFT, page.y + 4); page.down(6.4); page.line(150)
+    if (section.wide) facts(page, section.rows); else pairs(page, section.rows)
+    if (section.note) { page.font(9); const lines = page.wrap(section.note, WIDTH); page.room(lines.length * 4.2 + 2); page.doc.text(lines, LEFT, page.y + 4.4); page.down(lines.length * 4.2 + 1.6) }
+    page.down(3.4)
+  }
+  // The sums stay together with the lines to sign: half a table on the next page is a sheet nobody trusts.
+  page.room(12 + text.sums.length * 8 + 30)
+  page.font(11, true); page.doc.text("Hesablama (mühasib yazır)", LEFT, page.y + 4); page.doc.text("Məbləğ", RIGHT, page.y + 4, { align: "right" }); page.down(6.4); page.line(60)
+  text.sums.forEach(([label, how], index) => {
+    const last = index === text.sums.length - 1
+    page.font(10.5, last); page.doc.text(label, LEFT, page.y + 5.6)
+    if (how) { page.font(10); page.doc.text(how, LEFT + 84, page.y + 5.6) }
+    page.down(8); page.line(last ? 60 : 190)
+  })
+  signs(page, text.signs)
+  return bytesOf(page)
+}
+
+export function drawHandover(text: HandoverText): Buffer {
+  const page = sheet(text.company, text.title, "")
+  facts(page, text.rows); page.down(8)
+  const columns = [{ name: "№", x: LEFT, w: 9 }, { name: "Nə təhvil verilir", x: LEFT + 9, w: 70 }, { name: "Kim qəbul etdi", x: LEFT + 79, w: 38 }, { name: "Tarix", x: LEFT + 117, w: 25 }, { name: "İmza", x: LEFT + 142, w: 24 }]
+  const head = () => { page.font(9.5, true); columns.forEach((one) => page.doc.text(one.name, one.x + 1, page.y + 4)); page.down(6); page.line(60) }
+  head()
+  text.items.forEach((item, index) => {
+    page.font(10)
+    const cells = [String(index + 1), item.text, item.doneBy, item.doneOn, ""].map((value, at) => page.wrap(value, columns[at].w - 2)), height = Math.max(11, Math.max(...cells.map((lines) => lines.length)) * 4.6 + 4)
+    if (page.y + height > BOTTOM) { page.room(height); head(); page.font(10) }
+    cells.forEach((lines, at) => page.doc.text(lines, columns[at].x + 1, page.y + 5))
+    page.down(height); page.line(200)
+  })
+  signs(page, text.signs, 4)
+  return bytesOf(page)
+}

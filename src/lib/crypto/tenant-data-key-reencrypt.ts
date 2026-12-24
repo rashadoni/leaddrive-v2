@@ -83,6 +83,8 @@ export const APPEND_ONLY_COLUMNS: Readonly<Record<string, readonly string[]>> = 
   workforce_attendance_evidence: ["rawEnvelopeCiphertext"],
   // Changes of position and pay are not rewritten (src/lib/mtm/employment-changes-store.ts).
   mtm_employment_changes: ["details"],
+  // An order of leaving is not rewritten (src/lib/mtm/employment-exits-store.ts).
+  mtm_employment_exits: ["details"],
 }
 
 const V1_SHAPE = (column: string) =>

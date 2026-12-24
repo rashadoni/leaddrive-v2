@@ -8101,10 +8101,34 @@
       "newDesc": "Şirkətə bağlayın, telefon + email əlavə edin. Daha çox məlumat = daha dəqiq AI qiymətləndirmə."
     },
     "contactDetail": {
-      "kpiTitle": "Aktivlik profili",
-      "kpiDesc": "Fəaliyyət sayı, son əlaqə tarixi, aktivlik balı. 30+ gün əlaqə olmasa bal düşür.",
-      "commTitle": "Əlaqə saxlayın",
-      "commDesc": "Zəng, email və ya WhatsApp buradan birbaşa. Hər əlaqə qeydə alınır və aktivlik balını artırır."
+      "stepTitle": "Əvvəlcə bura baxın",
+      "stepDesc": "Kart ən vacib işi özü seçir və səbəbini yazır. Qalan işlər altında növbə ilə durur.",
+      "moodTitle": "Münasibət necədir",
+      "moodDesc": "0-dan 100-ə bal və yanında səbəbləri. Səbəb aradan qalxanda bal da qalxır.",
+      "widgetsTitle": "İşi elə burada görün",
+      "widgetsDesc": "Cavab yazın, tapşırığı bağlayın, mərhələni dəyişin, ödənişi yazın. Başqa səhifəyə keçmək lazım deyil.",
+      "feedTitle": "Bir tarixçə",
+      "feedDesc": "Zəng, mesaj, satış, ödəniş və rəylər bir yerdə, lid olduğu vaxt da daxil. Sətrə basın, təfərrüatı açılacaq."
+    },
+    "leadDetail": {
+      "stepTitle": "Əvvəlcə bura baxın",
+      "stepDesc": "Kart ən vacib işi özü seçir və səbəbini yazır. Qalan işlər altında növbə ilə durur.",
+      "moodTitle": "Lidin balı",
+      "moodDesc": "Bal nə qədər yüksəkdirsə, almağa o qədər yaxındır. Yanında onu nəyin qaldırdığı və nəyin endirdiyi yazılıb.",
+      "widgetsTitle": "İşi elə burada görün",
+      "widgetsDesc": "Cavab yazın, tapşırığı bağlayın, mərhələni dəyişin, ödənişi yazın. Başqa səhifəyə keçmək lazım deyil.",
+      "feedTitle": "Bir tarixçə",
+      "feedDesc": "Müraciət, zəng, mesaj, qeyd və tapşırıqlar bir yerdə. Lid sövdələşməyə çevriləndə tarixçə kontakta keçir."
+    },
+    "surveyDetail": {
+      "stepTitle": "Əvvəlcə narazılar",
+      "stepDesc": "Aşağı bal verib hələ zəng almayanlar burada çıxır. Düyməyə basın, birincidən başlayacaqsınız.",
+      "moodTitle": "Ümumi əhval",
+      "moodDesc": "Bütün ballar bir rəqəmdə. Altında neçə nəfərin razı, neçəsinin narazı olduğu yazılıb.",
+      "scoresTitle": "Sütun və sözə basın",
+      "scoresDesc": "Bal sütunu və ya söz seçiləndə aşağıda yalnız onun cavabları qalır.",
+      "answersTitle": "Hər cavabın altında iş var",
+      "answersDesc": "Narazıya zəng edin, razıya təşəkkür yazın və ya müştərinin kartını açın."
     },
     "tasks": {
       "statsTitle": "İş yükü paneli",
@@ -39290,23 +39314,16 @@
     "timeUnitCount": "{total}-dən {signed}",
     "timeUnitMissing": "{count} daxil olmayıb",
     "removeTitle": "Əməkdaşı sil",
-    "removeHint": "Əməkdaş səhvən əlavə edilibsə və hələ qeydi yoxdursa, onu tamamilə silmək olar. Əks halda işdən azad edilir: qeydlər tabeldə qalır.",
+    "removeHint": "Əməkdaş səhvən əlavə edilibsə və hələ qeydi yoxdursa, onu tamamilə silmək olar. İşdən çıxırsa, silməyin: «İşdən çıxma»da əmr yazın.",
     "removeButton": "Əməkdaşı sil",
+    "removeHasHistory": "{name} artıq qeydlərə və tarixçəyə malikdir, onu silmək olmaz: qeydlər tabel üçün lazımdır. İşdən çıxırsa, əmr yazın, girişi özü bağlanacaq.",
+    "removeToExit": "İşdən çıxmanı rəsmiləşdir",
     "removeConfirm": "{name} həmişəlik silinsin? Tətbiqə giriş bağlanacaq.",
     "removeConfirmButton": "Həmişəlik sil",
     "removeBusy": "Gözləyin…",
     "removeCrmUser": "Bu CRM istifadəçisidir, «Kadr uçotu»ndan silinmir. Qeyd etməməsi üçün «Daha çox» → «Qeyd və tətbiq» bölməsində «İş gününü uçota al» söndürün; hesab Parametrlər → İstifadəçilər bölməsində dəyişdirilir.",
     "removeDismissedAlready": "Əməkdaş işdən azad edilib: tətbiqə giriş bağlıdır, qeydlər tabeldə saxlanılır.",
-    "removeHireRequired": "Əvvəlcə əmək tarixçəsində işə qəbul tarixini, sonra işdən azadı qeyd edin.",
-    "removeDateInvalid": "Son iş günü — bu gün və ya daha əvvəl. Gələcək azadı əmək tarixçəsində qeyd edin.",
     "removeFailed": "Alınmadı. Səhifəni yeniləyin və yenidən cəhd edin.",
-    "removeReasonShort": "Səbəbi göstərin (ən azı 3 simvol).",
-    "removeDismissed": "Əməkdaş işdən azad edildi",
-    "dismissTitle": "Əməkdaşı işdən azad et",
-    "dismissHint": "{name} artıq qeydlərə və tarixçəyə malikdir — silmək olmaz, onlar tabel üçün lazımdır. İşdən azad etmək olar: tətbiqə giriş bağlanacaq, əməkdaş siyahıdan çıxacaq, tarixçə qalacaq.",
-    "dismissLastDay": "Son iş günü",
-    "dismissReason": "Səbəb",
-    "dismissButton": "İşdən azad et",
     "employeesFilterDismissed": "İşdən azad edilənlər",
     "employeesSearchPlaceholder": "Ad, vəzifə, şöbə və ya telefon",
     "employeesSearchLabel": "Əməkdaşı tap",
@@ -46160,6 +46177,7 @@
       "documents": "Sənədlər",
       "setup": "Qeyd və tətbiq",
       "history": "Əmək tarixçəsi",
+      "exit": "İşdən çıxma",
       "remove": "Əməkdaşı sil"
     },
     "complete": "Şəxsi iş tam doludur",
@@ -46351,8 +46369,9 @@
     "writeLeave": "Məzuniyyət yaz",
     "rare": {
       "setup": "İş gününün uçota alınması, tətbiqə giriş, qrafik",
-      "history": "İşə qəbul, işdən azad, bərpa",
-      "remove": "Səhvən əlavə edilibsə və ya işdən çıxıbsa"
+      "history": "İşə qəbul və bərpa",
+      "exit": "Əmr, son haqq-hesab, təhvil siyahısı",
+      "remove": "Səhvən əlavə edilibsə"
     },
     "showNumbers": "Nömrələri göstər",
     "hideNumbers": "Nömrələri gizlət",
@@ -48632,6 +48651,203 @@
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "Vəzifə təlimatının faylını açmaq alınmadı."
     }
   },
+  "personnelExit": {
+    "loading": "Yüklənir…",
+    "loadFailed": "İşdən çıxma bölməsini açmaq alınmadı.",
+    "retry": "Yenidən cəhd et",
+    "back": "Geri",
+    "own": "Öz işdən çıxmanızı siz yox, administrator yazır.",
+    "hireMissing": "İşə qəbul tarixi yazılmayıb. Əmr və hesablama ondan başlayır.",
+    "writeHire": "Tarixi yaz",
+    "leftByHand": "{date} tarixində işdən çıxıb. Əmr CRM-də yazılmayıb.",
+    "leftUnknown": "Əməkdaşın girişi bağlıdır.",
+    "why": "Niyə çıxır?",
+    "reasons": {
+      "own": {
+        "name": "Özü istəyir",
+        "hint": "Yazılı ərizəsini saxlayın. Adətən ərizə bir ay əvvəl verilir, daha tez çıxmaq üçün razılaşın."
+      },
+      "agreed": {
+        "name": "Razılaşdıq",
+        "hint": "Hər iki tərəf razıdır, son günü birlikdə seçirsiniz."
+      },
+      "term": {
+        "name": "Müqavilənin vaxtı bitir",
+        "hint": "Son günü əmək müqaviləsi ilə tutuşdurun."
+      },
+      "probation": {
+        "name": "Sınaqdan keçmədi",
+        "hint": "Sınaq müddəti müqavilədə yazılmalı və hələ bitməməlidir."
+      },
+      "cut": {
+        "name": "İxtisar",
+        "hint": "Əməkdaşa əvvəlcədən yazılı xəbərdarlıq edilir. Müddəti və müavinəti mühasib və ya hüquqşünas deyir."
+      },
+      "breach": {
+        "name": "Kobud pozuntu",
+        "hint": "Əvvəlcə yazılı izahat alın və sübutları saxlayın."
+      },
+      "other": {
+        "name": "Başqa səbəb",
+        "hint": "Əsası öz sözlərinizlə yazın, o, əmrə düşəcək."
+      }
+    },
+    "openExplanations": "İzahatlara bax",
+    "lastDay": "Son iş günü",
+    "lastDayHint": "Bu gün hələ işləyir. Səhəri gün girişi özü bağlanır.",
+    "contractEnds": "Müqavilə {date} tarixində bitir.",
+    "requestDay": "Ərizənin tarixi",
+    "warningDay": "Nə vaxt xəbərdarlıq edilib",
+    "ground": "Əsas",
+    "groundOptional": "Əsas (istəyə görə)",
+    "groundExample": "Məsələn, 22.12.2026 tarixli izahat vərəqi",
+    "article": "Qanunun maddəsi (istəyə görə)",
+    "articleHint": "Hüquqşünasınız deyirsə, yazın. CRM maddəni özü seçmir.",
+    "list": "Nəyi təhvil verir?",
+    "listHint": "Hər sətirdə bir şey. Siyahı növbəti dəfə üçün yadda qalacaq.",
+    "orderNumber": "Əmrin nömrəsi",
+    "orderDate": "Əmrin tarixi",
+    "companySigner": "Şirkət adından kim imzalayır",
+    "choose": "Seçin",
+    "warnings": {
+      "ill": "Əməkdaş xəstəlik vərəqindədir. Şirkət onu bu günlərdə özü işdən çıxara bilmir: hüquqşünasla danışın.",
+      "away": "Əməkdaş məzuniyyətdədir. Şirkət onu bu günlərdə özü işdən çıxara bilmir: hüquqşünasla danışın.",
+      "leaveAfter": "Son iş günündən sonraya təsdiqlənmiş məzuniyyəti var. Onu «Məzuniyyətlər»də geri çağırın."
+    },
+    "contractMissing": "Şəxsi işdə müqavilənin nömrəsi yoxdur, əmrdə boş xətt qalacaq.",
+    "openContract": "Müqaviləni yaz",
+    "unreachable": "Kartda nə mobil nömrə, nə e-poçt var: keçidi göndərmək olmur. Əmri kağızda imzalada bilərsiniz.",
+    "crmBefore": "Bu şəxs CRM-ə də daxil olur. Həmin girişi administrator «Parametrlər → İstifadəçilər»də bağlayır.",
+    "paperCaption": "Əmr belə görünəcək",
+    "preview": "Əmrə PDF kimi bax",
+    "sample": "Mətn nümunədir: hüquqşünasınız oxusun.",
+    "papersTitle": "Əmrlə birlikdə hazır olacaq",
+    "papersList": {
+      "order": "İşdən azad etmə əmri",
+      "settlement": "Mühasib üçün son haqq-hesab vərəqi",
+      "handover": "Təhvil siyahısı"
+    },
+    "submit": "Əmri imzaya göndər",
+    "sending": "Göndərilir…",
+    "submitPaper": "Kağızda imzalanacaq",
+    "emas": "Müqavilənin ləğvini ƏMAS-da da qeyd edin: CRM ora heç nə yazmır.",
+    "sent": "Əmr yazıldı, imza üçün keçidi ilk {name} aldı.",
+    "sentNoDelivery": "Əmr yazıldı, amma keçid {name} adlı şəxsə çatmadı. «Sənədlər»də «Xatırlat» basın.",
+    "written": "Əmr yazıldı. Çap edin, imzalananda «Kağızda imzalanıb» basın.",
+    "headAhead": "İşdən çıxır: {date}",
+    "headLeft": "İşdən çıxıb: {date}",
+    "worked": "Şirkətdə işləyib",
+    "years": "{count, plural, one {# il} other {# il}}",
+    "months": "{count, plural, one {# ay} other {# ay}}",
+    "days": "{count, plural, one {# gün} other {# gün}}",
+    "reason": "Səbəb",
+    "leaveLeft": "Məzuniyyət qalığı",
+    "leaveUnknown": "yazılmayıb",
+    "closesOn": "{date} tarixində əməkdaş siyahıdan çıxacaq və tətbiqə girişi özü bağlanacaq.",
+    "closed": "Əməkdaş siyahıdan çıxarılıb, tətbiqə girişi bağlıdır. Qeydləri tabeldə qalır.",
+    "crmAfter": "CRM-ə girişi hələ açıqdır: administrator onu «Parametrlər → İstifadəçilər»də bağlasın.",
+    "closeNow": "Girişi indi bağla",
+    "closeNowAsk": "{name} bu gün işini bitirib? Girişi dərhal bağlanacaq.",
+    "closeNowDone": "Giriş bağlandı.",
+    "stays": "Çıxmır, əmri ləğv et",
+    "whyCancel": "Niyə ləğv edilir",
+    "cancelOrder": "Əmri ləğv et",
+    "cancelled": "Əmr ləğv edildi, əməkdaş işləməyə davam edir.",
+    "order": {
+      "title": "İşdən azad etmə əmri",
+      "number": "Əmr № {number}, {date}",
+      "signedCode": "Hər iki tərəf imzalayıb, {date}",
+      "signedPaper": "Kağızda imzalanıb, {date}",
+      "unsigned": "İmzalanmayıb",
+      "waitingFor": "İmza gözləyir: {name}",
+      "declined": "İmzadan imtina edilib",
+      "recalled": "İmzadan geri götürülüb",
+      "expired": "Keçidin müddəti bitib",
+      "draft": "Göndərilməyib"
+    },
+    "settlement": {
+      "title": "Son haqq-hesab",
+      "detail": "Mühasib üçün bir vərəq: işlədiyi günlər, son bir ilin maaşı, məzuniyyət qalığı. Məbləğləri mühasib yazır."
+    },
+    "handover": {
+      "title": "Təhvil siyahısı",
+      "count": "{done} / {total} təhvil alınıb",
+      "empty": "Siyahı boşdur.",
+      "doneBy": "{name}, {date}",
+      "add": "Əlavə et",
+      "addPlaceholder": "Daha nə təhvil verilir?",
+      "remove": "«{item}» sətrini sil"
+    },
+    "open": "Bax",
+    "print": "Bax və çap et",
+    "send": "İmzaya göndər",
+    "signedOnPaper": "Kağızda imzalanıb",
+    "whenSigned": "Nə vaxt imzalanıb",
+    "signedDone": "İmza qeyd olundu.",
+    "sentAgain": "Əmr imzaya göndərildi.",
+    "earlier": "Ləğv edilmiş əmrlər",
+    "earlierLine": "Əmr № {number}, son gün {date}: {reason}",
+    "bandAhead": "Son iş günü: {date}",
+    "bandLeft": "İşdən çıxıb: {date}",
+    "bandUnsigned": "əmr imzalanmayıb",
+    "bandHandover": "təhvil {done} / {total}",
+    "bandOpen": "Aç",
+    "problems": {
+      "any": {
+        "required": "Bunu doldurun.",
+        "date": "Tarixi düz yazın.",
+        "range": "Bu gün həddən kənardır.",
+        "long": "Çox uzundur, qısaldın.",
+        "order": "Tarixlərin ardıcıllığı düz deyil."
+      },
+      "reason": {
+        "required": "Səbəbi seçin."
+      },
+      "lastDay": {
+        "required": "Son iş gününü seçin.",
+        "order": "Bu gün işə qəbul tarixindən əvvəldir.",
+        "range": "Gün bu gündən ən çox bir il aralı ola bilər."
+      },
+      "noticeOn": {
+        "required": "Bu tarixi yazın.",
+        "order": "Bu tarix bu gündən və son iş günündən sonra ola bilməz.",
+        "range": "Bu tarix işə qəbuldan əvvəldir."
+      },
+      "ground": {
+        "required": "Əsası yazın, o, əmrə düşür."
+      },
+      "items": {
+        "many": "Siyahıda 30 sətirdən çox ola bilməz.",
+        "long": "Bir sətir 120 işarədən uzun ola bilməz.",
+        "required": "Bu artıq siyahıdadır."
+      },
+      "number": {
+        "required": "Əmrin nömrəsini yazın.",
+        "taken": "Bu nömrə bu il artıq verilib."
+      },
+      "issuedOn": {
+        "range": "Bu gündən sonrakı tarix olmaz."
+      },
+      "companySignerId": {
+        "required": "Kimin imzalayacağını seçin."
+      }
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "MTM_ATTENDANCE_EXIT_OWN": "Öz işdən çıxmanızı administrator yazır.",
+      "MTM_ATTENDANCE_EXIT_OPEN": "Bu əməkdaş üçün əmr artıq var. Bölməni yenidən açın.",
+      "MTM_ATTENDANCE_EXIT_LEFT": "Əməkdaş artıq işdən çıxıb. Qayıdırsa, «Əmək tarixçəsi»ndə bərpa edin.",
+      "MTM_ATTENDANCE_EXIT_STALE": "Kart bu vaxt dəyişib. Əmrə yenidən baxın və göndərin.",
+      "MTM_ATTENDANCE_EXIT_SIGNED": "Əmr artıq imzalanıb.",
+      "MTM_ATTENDANCE_EXIT_CANCELLED": "Bu əmr ləğv edilib.",
+      "MTM_ATTENDANCE_EXIT_ADMIN_ONLY": "İmzalanmış əmri yalnız administrator ləğv edir.",
+      "MTM_ATTENDANCE_EXIT_TOO_EARLY": "Son iş günü hələ gəlməyib.",
+      "MTM_ATTENDANCE_EXIT_NOT_FOUND": "Əmr tapılmadı.",
+      "MTM_ATTENDANCE_EXIT_ITEM_GONE": "Bu sətir artıq yoxdur.",
+      "MTM_ATTENDANCE_EXIT_ITEM_DONE": "Təhvil alınmış sətri silmək olmur.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Əvvəlcə işə qəbul tarixini yazın."
+    }
+  },
   "personnelPositions": {
     "pageTitle": "Vəzifələr",
     "pageHint": "Şirkətdə hansı vəzifələr var, kim tutur, maaş nə qədərdir və vəzifə təlimatını kim imzalayıb.",
@@ -48891,5 +49107,599 @@
     "ruleMax": "Ən çox {max} fayl. Hər biri mətndən sonra ayrıca mesaj kimi gedir.",
     "ruleNotHere": "{channels}: getməyəcək, yalnız mətn gedir",
     "ruleWithFiles": "{count, plural, other {+ # fayl}}"
+  },
+  "personCard": {
+    "head": {
+      "how": "Necə işləyir?",
+      "howHint": "Kartın hissələrini bir-bir göstərəcəyik, dörd addım.",
+      "back": "Kontaktlar",
+      "at": "Son əlaqə: {what}",
+      "never": "Hələ əlaqə olmayıb",
+      "atHint": "Zəng, mesaj, məktub, görüş və ya sorğu cavabı: hansı sonuncudursa, o yazılır.",
+      "pathLabel": "Müştərinin yolu",
+      "copy": "Nömrəni kopyala",
+      "copied": "Kopyalandı"
+    },
+    "when": {
+      "today": "bu gün {time}",
+      "yesterday": "dünən {time}",
+      "tomorrow": "sabah {time}",
+      "todayOnly": "bu gün",
+      "yesterdayOnly": "dünən",
+      "tomorrowOnly": "sabah"
+    },
+    "touch": {
+      "call": "{when}, zəng",
+      "messageIn": "{when}, {channel} mesajı",
+      "messageOut": "{when}, {channel} ilə yazdıq",
+      "email": "{when}, e-poçt",
+      "meeting": "{when}, görüş",
+      "review": "{when}, sorğuya cavab verib",
+      "event": "{when}, tədbir",
+      "note": "{when}, qeyd"
+    },
+    "path": {
+      "came": "Kontakt yaradıldı",
+      "lead": "Müraciət etdi",
+      "event": "Tədbirə gəldi",
+      "met": "Görüşdük",
+      "spoke": "Danışdıq",
+      "quote": "Təklif göndərildi",
+      "agreed": "Təklifi qəbul etdi",
+      "deal": "Sövdələşmə açıldı",
+      "won": "Satış oldu",
+      "lost": "Satış alınmadı",
+      "review": "{score} bal verdi",
+      "nextTalk": "İlk söhbət",
+      "nextDeal": "Sövdələşmə"
+    },
+    "step": {
+      "review_call": {
+        "title": "Sorğuda {max} baldan {score} verib",
+        "why": "Zəng edib səbəbini soruşun: çox vaxt narazılığı elə bu söhbət bağlayır.",
+        "whyFell": "Əvvəl {previous} vermişdi. Zəng edib nə baş verdiyini soruşun.",
+        "go": "Zəng et",
+        "short": "Narazıdır"
+      },
+      "reply": {
+        "title": "Sualına {time} cavab yoxdur",
+        "why": "{channel}. Cavab elə buradan gedəcək.",
+        "go": "Cavab yaz",
+        "short": "Cavab yaz"
+      },
+      "pay": {
+        "title": "{amount} borcu var, {days} gün gecikib",
+        "why": "Hesab {number}. Xatırlatmaq və ya ödənişi yazmaq olar.",
+        "go": "Ödənişə keç",
+        "short": "Borc: {amount}"
+      },
+      "quote_ask": {
+        "titleSeen": "Təklifi {count} dəfə açıb, cavab verməyib",
+        "titleUnseen": "Təklifi hələ açmayıb",
+        "why": "{number}, {amount}. Göndərilib: {date}.",
+        "go": "Zəng edib qərarını soruş",
+        "short": "Təklifi soruş"
+      },
+      "ticket": {
+        "title": "Müraciətinin vaxtı keçib",
+        "why": "{number}. Cavab vaxtı bitib, müştəri gözləyir.",
+        "go": "Müraciəti aç",
+        "short": "Müraciət gecikir"
+      },
+      "task": {
+        "titleLate": "Tapşırığın vaxtı keçib",
+        "titleToday": "Bu günə tapşırıq var",
+        "why": "Edibsinizsə, elə buradan bağlayın.",
+        "go": "Edildi",
+        "short": "Tapşırıq"
+      },
+      "birthday": {
+        "title0": "Bu gün doğum günüdür",
+        "title1": "Sabah doğum günüdür",
+        "why": "Təbrik mətni hazırdır, göndərməzdən əvvəl oxuyun.",
+        "go": "Təbrik yaz",
+        "short": "Təbrik et"
+      },
+      "first_call": {
+        "title": "Tanış olun: hələ heç kim zəng etməyib",
+        "why": "Nömrəsi var. Söhbətin nəticəsini yazın, qalanı kartda özü görünəcək.",
+        "go": "İlk zəngi et",
+        "short": "İlk zəng"
+      },
+      "first_deal": {
+        "title": "Danışmısınız. Satış varsa, sövdələşmə açın",
+        "why": "Müştəri özü yazılacaq, sizə ad və məbləğ qalır.",
+        "go": "Sövdələşmə yarat",
+        "short": "Sövdələşmə"
+      },
+      "kicker": "Əsas addım",
+      "then": "Sonra:",
+      "thenHint": "Növbəni gözləmədən indi də edə bilərsiniz.",
+      "doneTitle": "Hər şey edilib",
+      "doneMeeting": "Növbəti görüş: {when}",
+      "doneWhy": "Yeni iş çıxanda burada görünəcək.",
+      "lead_call": {
+        "title": "{time} zəng gözləyir",
+        "why": "Yeni müraciətə nə qədər tez zəng edilsə, satış ehtimalı o qədər yüksəkdir.",
+        "go": "Zəng et",
+        "short": "Zəng et"
+      },
+      "add_phone": {
+        "title": "Zəng etmək üçün nömrə lazımdır",
+        "why": "Lidin nə nömrəsi, nə də yazışması var. Nömrəni yazın, kart zəngi təklif edəcək.",
+        "go": "Nömrə yaz",
+        "short": "Nömrə yaz"
+      },
+      "meet": {
+        "title": "Danışmısınız. Görüş təyin edin",
+        "why": "Günü seçin, boş vaxtlar özü çıxacaq. Görüş lazım deyilsə, elə indi sövdələşməyə çevirin.",
+        "go": "Görüş təyin et",
+        "short": "Görüş"
+      },
+      "convert": {
+        "titleQualified": "Hazırdır: sövdələşməyə çevirin",
+        "titleMet": "Görüşdünüz. Sövdələşməyə çevirin",
+        "titleSpoken": "Danışmısınız. Satış varsa, sövdələşməyə çevirin",
+        "why": "Kontakt, şirkət və sövdələşmə bir dəfəyə yaranacaq. Tarixçə kontaktda qalacaq.",
+        "go": "Sövdələşməyə çevir",
+        "short": "Sövdələşməyə çevir"
+      },
+      "open_deal": {
+        "title": "Lid sövdələşməyə çevrilib",
+        "why": "{name}. Davamı sövdələşmədədir.",
+        "go": "Sövdələşməni aç",
+        "short": "Sövdələşmə"
+      }
+    },
+    "span": {
+      "minutes": "{n} dəqiqədir",
+      "hours": "{n} saatdır",
+      "days": "{n} gündür"
+    },
+    "call": {
+      "kicker": "Zəng",
+      "how": "Necə zəng edirsiniz?",
+      "phone": "Telefondan",
+      "byStation": "CRM zəng etsin",
+      "after": "Söhbət bitəndə basın:",
+      "talked": "Danışdıq",
+      "missed": "Götürmədi",
+      "back": "Geri",
+      "whatTitle": "Nə danışdınız?",
+      "whatHint": "Bir və ya bir neçəsini seçin, istəsəniz qeyd yazın.",
+      "note": "Qeyd, istəsəniz",
+      "save": "Yadda saxla",
+      "saved": "Söhbət tarixçəyə yazıldı",
+      "subject": "Zəng, danışdıq",
+      "missedTitle": "Nə vaxt yenidən zəng edək?",
+      "missedHint": "Sizə tapşırıq yaranacaq və vaxtı çatanda xatırladılacaq.",
+      "missedSubject": "Zəng etdik, götürmədi",
+      "missedTask": "Yenidən zəng et: {name}",
+      "missedSaved": "Yazıldı. {when} xatırladacağıq",
+      "missedOnly": "Xatırlatma lazım deyil",
+      "inHour": "1 saat sonra",
+      "evening": "Bu axşam 18:00",
+      "tomorrow": "Sabah 10:00",
+      "noPhone": "Nömrə yoxdur. Əvvəlcə nömrəni yazın."
+    },
+    "out": {
+      "sorry": "Üzr istədik",
+      "willFix": "Düzəldəcəyik",
+      "unhappy": "Hələ də narazıdır",
+      "refund": "Pulu geri istəyir",
+      "agrees": "Razıdır",
+      "discount": "Endirim istəyir",
+      "boss": "Rəhbəri təsdiqləməlidir",
+      "later": "Sonraya saxladı",
+      "willPay": "Ödəyəcək",
+      "needsTime": "Vaxt istəyir",
+      "disputes": "Hesabla razı deyil",
+      "interested": "Maraqlanır",
+      "askedPrice": "Qiyməti soruşdu",
+      "callLater": "Sonra zəng et",
+      "notInterested": "Maraqlı deyil",
+      "potential": "Ala bilər",
+      "sold": "Satış oldu",
+      "notSold": "Almayacaq",
+      "noResult": "Nəticə olmadı"
+    },
+    "mood": {
+      "unknown": "Hələ tanış deyilik",
+      "unknownWhy": "İlk söhbətdən sonra münasibət burada görünəcək.",
+      "bad": "Gedə bilər",
+      "watch": "Diqqət istəyir",
+      "good": "Münasibət yaxşıdır",
+      "hint": "0 pis, 100 əla deməkdir. Rəy, cavabsız sual, borc, müraciət və son əlaqədən yığılır. Səbəblər yanında yazılıb.",
+      "review_low": "Son balı {value}",
+      "review_talked": "Narazı idi, danışmısınız",
+      "review_high": "Son balı {value}",
+      "waiting": "{value} saatdır cavab gözləyir",
+      "overdue": "Ödəniş {value} gün gecikir",
+      "ticket": "Açıq müraciət: {value}",
+      "silent": "{value} gündür əlaqə yoxdur",
+      "recent": "Bu yaxınlarda əlaqə olub",
+      "meeting": "Görüş təyin olunub"
+    },
+    "act": {
+      "call": "Zəng et",
+      "callHint": "Zəng edin, sonra nəticəni bir toxunuşla yazın.",
+      "write": "Mesaj yaz",
+      "writeHint": "Yazışması olan kanalda, WhatsApp və ya e-poçtla.",
+      "meet": "Görüş",
+      "meetHint": "Günü seçin, boş vaxtlar özü çıxacaq.",
+      "deal": "Sövdələşmə",
+      "dealHint": "Yeni sövdələşmə: müştəri özü yazılacaq.",
+      "task": "Tapşırıq",
+      "taskHint": "Özünüzə tapşırıq yazın, vaxtında xatırladacağıq."
+    },
+    "more": {
+      "quote": "Kommersiya təklifi yarat",
+      "quoteSub": "Qiymətlər, PDF və müştəriyə link",
+      "contract": "Müqavilə hazırla",
+      "contractSub": "Tərəf özü yazılacaq",
+      "sequence": "Ssenariyə əlavə et",
+      "sequenceSub": "Zəng və mesajlar günlərə bölünür",
+      "task": "Tapşırıq ver",
+      "taskSub": "Özünüzə, vaxtı ilə",
+      "lost": "İtirilmiş kimi işarələ",
+      "lostSub": "Lid siyahıda qalır, iş təklif olunmur",
+      "convert": "Sövdələşməyə çevir",
+      "convertSub": "Kontakt və şirkət də yaranır",
+      "delete": "Lidi sil",
+      "deleteSub": "Əvvəlcə soruşacaq"
+    },
+    "write": {
+      "title": "Haradan yazaq?",
+      "hint": "Hələ yazışma yoxdur. WhatsApp-ı seçsəniz, mesaj telefonunuzdakı WhatsApp-da açılacaq.",
+      "whatsapp": "WhatsApp-da aç",
+      "email": "E-poçt yaz",
+      "none": "Nə nömrə, nə də e-poçt var. «Redaktə et» ilə yazın."
+    },
+    "w": {
+      "title": "Bu müştəri üzrə",
+      "here": "Hər şeyi elə burada edə bilərsiniz",
+      "none": "Hələ yoxdur, əlavə edin:",
+      "what": "Bu nədir?",
+      "open": "Aç",
+      "cancel": "Ləğv et",
+      "failed": "Alınmadı. Yenidən cəhd edin."
+    },
+    "chat": {
+      "title": "Yazışma",
+      "hint": "Müştərinin sonuncu yazışması. Buradan yazılan cavab həmin kanala gedir.",
+      "waiting": "{time} cavabsız",
+      "auto": "avtomatik",
+      "fastHint": "Mətn aşağıdakı xanaya düşəcək, göndərməzdən əvvəl dəyişə bilərsiniz.",
+      "fast": {
+        "checking": "Salam! Dəqiqləşdirib sizə yazacağıq.",
+        "callYou": "Salam! Sizə nə vaxt zəng edə bilərik?",
+        "quote": "Salam! Təklifimizə baxa bildinizmi?",
+        "pay": "Salam! Hesabın vaxtı keçib, ödənişi nə vaxt gözləyək?",
+        "greeting": "Salam! Ad gününüz mübarək! Sizə sağlamlıq və xoş günlər arzulayırıq."
+      },
+      "placeholder": "Cavabınızı yazın",
+      "send": "Göndər",
+      "sent": "Göndərildi",
+      "inbox": "Bütün yazışma",
+      "refusedWindow": "Müştəri 24 saatdan çoxdur yazmayıb, kanal adi mesajı qəbul etmir. «Bütün yazışma»da şablon göndərmək olar.",
+      "refused": "Kanal mesajı qəbul etmədi. Mətn yerindədir, «Bütün yazışma»dan yoxlayın.",
+      "elsewhere": "Bu kanala cavab «Gələn qutusu»ndan yazılır."
+    },
+    "rev": {
+      "title": "Rəyi",
+      "hint": "Sorğulara verdiyi ballar, sonuncusu sağda.",
+      "fell": "{n} bal düşüb",
+      "rose": "{n} bal qalxıb",
+      "all": "Bütün cavablar",
+      "noWords": "Söz yazmayıb, ancaq bal verib."
+    },
+    "money": {
+      "title": "Pul",
+      "hint": "Hesablar və ödənişlər «Maliyyə»dən gəlir. Dairənin yaşıl hissəsi ödənilib.",
+      "debt": "borc",
+      "paidUp": "borc yoxdur",
+      "late": "{n} gün gecikib",
+      "total": "Cəmi",
+      "paid": "Ödənilib",
+      "alsoDue": "Həmçinin: {amounts}",
+      "list": "Hesablar: {n}",
+      "less": "Yığ",
+      "record": "Ödəniş yaz",
+      "recordFor": "{number} üzrə ödəniş",
+      "amount": "Məbləğ",
+      "date": "Tarix",
+      "recorded": "Ödəniş yazıldı: {amount}",
+      "remind": "Xatırlat",
+      "remindFor": "{number} yenidən göndərilsin?",
+      "email": "Müştərinin e-poçtu",
+      "reminded": "Hesab göndərildi: {email}",
+      "dueOn": "son gün {date}",
+      "paidRow": "ödənilib"
+    },
+    "quote": {
+      "title": "Kommersiya təklifi",
+      "hint": "Müştəri linki açanda burada görünür: neçə dəfə və nə vaxt.",
+      "draft": "qaralama",
+      "waiting": "cavab yoxdur",
+      "accepted": "razılaşdı",
+      "rejected": "imtina etdi",
+      "expired": "vaxtı bitib",
+      "seen": "{n} dəfə açılıb, son dəfə {when}",
+      "unseen": "Hələ açılmayıb",
+      "notSent": "Hələ göndərilməyib",
+      "send": "Müştəriyə göndər",
+      "again": "Yenidən göndər"
+    },
+    "deals": {
+      "title": "Sövdələşmələr",
+      "hint": "Mərhələni dəyişmək üçün zolağa basın.",
+      "days": "{stage}, {n} gündür",
+      "to": "Mərhələ: {stage}",
+      "moved": "Mərhələ dəyişdi: {stage}",
+      "sure": "Müştəri razılaşdı? Sövdələşmə bağlanacaq.",
+      "sureYes": "Bəli, satış oldu",
+      "sureNo": "Xeyr",
+      "guard": "Bu mərhələyə keçmək üçün:",
+      "new": "Yeni sövdələşmə"
+    },
+    "task": {
+      "title": "Tapşırıqlar",
+      "hint": "Bu müştəri üzrə işlər. Dairəyə basın, edilmiş sayılacaq.",
+      "done": "Edildi: {title}",
+      "undone": "Geri qaytar: {title}",
+      "new": "Yeni tapşırıq",
+      "add": "Əlavə et",
+      "late": "{date}, vaxtı keçib",
+      "today": "Bu gün",
+      "tomorrow": "Sabah",
+      "week": "1 həftəyə",
+      "when": "Nə vaxta?",
+      "noDate": "tarixsiz"
+    },
+    "meet": {
+      "title": "Görüş",
+      "hint": "Günü seçin, boş vaxtlar açılacaq. Müştəriyə xatırlatma «Görüşlər»in ayarı ilə gedir.",
+      "pick": "Hansı günə yazaq?",
+      "on": "{date} üçün görüş yaz"
+    },
+    "doc": {
+      "title": "Müqavilə",
+      "hint": "Zolaq müqavilə müddətinin nə qədər keçdiyini göstərir.",
+      "left": "{date} tarixinədək, {n} gün qalıb",
+      "over": "{date} tarixində bitib",
+      "open": "müddətsiz",
+      "active": "qüvvədədir",
+      "draft": "hazırlanır"
+    },
+    "pts": {
+      "title": "Loyallıq",
+      "hint": "Növbəti hədiyyəyə nə qədər qaldığını göstərir.",
+      "points": "{n} bal",
+      "left": "«{name}» üçün {n} bal qalıb",
+      "enough": "Bütün hədiyyələrə balı çatır"
+    },
+    "bday": {
+      "title": "Doğum günü",
+      "in": "{n, plural, =0 {bu gün} =1 {sabah} other {# gün qalıb}}",
+      "hint": "Təbriki siz göndərirsiniz: mətni oxuyun, istəsəniz dəyişin."
+    },
+    "tic": {
+      "title": "Müraciətlər",
+      "hint": "Hələ bağlanmayan müraciətlər.",
+      "late": "vaxtı keçib",
+      "open": "{n} açıq"
+    },
+    "feed": {
+      "title": "Tarixçə",
+      "hint": "Zəng, mesaj, sövdələşmə, ödəniş, görüş və rəylər bir siyahıda. Sətrə basın, təfərrüatı açılacaq.",
+      "note": "Qeyd yazın: nə baş verdi, nə razılaşdınız",
+      "write": "Yaz",
+      "noted": "Qeyd yazıldı",
+      "all": "Hamısı",
+      "talk": "Söhbət və zəng",
+      "sale": "Satış",
+      "money": "Pul",
+      "meet": "Görüş və tədbir",
+      "review": "Rəylər",
+      "notes": "Qeyd və tapşırıq",
+      "more": "Daha əvvəl",
+      "empty": "Burada hələ heç nə yoxdur.",
+      "failed": "Tarixçə açılmadı.",
+      "retry": "Yenidən yoxla",
+      "lead": "Buradan aşağı lid olduğu vaxtdır",
+      "planned": "Vaxtı: {when}",
+      "full": "Tam aç",
+      "kind": {
+        "callTalked": "{minutes, select, 0 {Zəng, danışdıq} other {Zəng, {minutes} dəqiqə}}",
+        "callMissedOut": "Zəng etdik, götürmədi",
+        "callMissedIn": "Zəng etdi, cavab verilmədi",
+        "messageIn": "{channel}: yazdı",
+        "messageOut": "{channel}: yazdıq",
+        "messages": "{channel}: yazışma, {n} mesaj",
+        "emailIn": "Məktub gəldi",
+        "emailOut": "Məktub göndərildi",
+        "emailCampaign": "Reklam məktubu göndərildi",
+        "note": "Qeyd",
+        "task": "Tapşırıq: {title}",
+        "ticket": "Müraciət {number}",
+        "deal": "Sövdələşmə yaradıldı: {title}",
+        "quote_sent": "Təklif göndərildi: {number}",
+        "quote_viewed": "Təklifi açdı: {number}",
+        "quote_accepted": "Təklifi qəbul etdi: {number}",
+        "quote_rejected": "Təklifdən imtina etdi: {number}",
+        "quote_question": "Təklif haqqında soruşdu: {number}",
+        "contract": "Müqavilə hazırlandı: {number}",
+        "invoice": "Hesab yazıldı: {number}",
+        "payment": "{amount} ödədi",
+        "meeting": "Görüş: {title}",
+        "meeting_no_show": "Görüşə gəlmədi: {title}",
+        "meeting_cancelled": "Görüş ləğv olundu: {title}",
+        "event": "Tədbir: {title}",
+        "event_attended": "Tədbirə gəldi: {title}",
+        "review": "Sorğuda {score} / {max} bal verdi",
+        "reviewNoScore": "Sorğuya cavab verdi",
+        "form": "Formanı doldurdu",
+        "converted": "Lid kontakta çevrildi"
+      }
+    },
+    "lead": {
+      "report": "Satıcının hesabatı",
+      "back": "Lidlər",
+      "pathLabel": "Lidin mərhələsi",
+      "here": "indi buradadır",
+      "moveTo": "Mərhələni dəyiş: {stage}",
+      "moved": "Mərhələ dəyişdi: {stage}",
+      "stage": {
+        "new": "Yeni",
+        "contacted": "Danışılıb",
+        "qualified": "Uyğundur",
+        "converted": "Sövdələşmə",
+        "lost": "İtirilib"
+      },
+      "lost": "Lid itirilib. Yenidən danışmaq istəsəniz, mərhələsini dəyişin.",
+      "closedDeal": "Lid artıq sövdələşməyə çevrilib.",
+      "strong": "Güclü lid",
+      "middle": "Maraqlı lid",
+      "weak": "Hələ zəif lid",
+      "noScore": "Bal hələ hesablanmayıb",
+      "noScoreWhy": "Adətən bir neçə dəqiqəyə özü hesablanır.",
+      "scoreHint": "Bal nə qədər yüksəkdirsə, almağa o qədər yaxındır. Zəng, mesaj və doldurulan məlumatdan sonra özü yenilənir.",
+      "widgets": "Bu lid üzrə",
+      "want": "Nə istəyir",
+      "wantHint": "Müraciətdə yazılanlar və sizin qeydiniz. Qeydi elə burada dəyişə bilərsiniz.",
+      "interest": "Maraq",
+      "value": "Gözlənilən məbləğ",
+      "product": "İstiqamət",
+      "priority": "Prioritet",
+      "note": "Qeyd: nə lazımdır, nə vaxt, neçəyə",
+      "noteSave": "Yadda saxla",
+      "noteSaved": "Qeyd yadda saxlanıldı",
+      "owner": "Məsul",
+      "nobody": "Heç kim",
+      "taskMade": "Yaradıldı",
+      "fillIn": "Da Vinci doldursun",
+      "historyMoves": "Tarixçə də kontakta keçir: zənglər, mesajlar, qeydlər və tapşırıqlar itmir.",
+      "outcomeKept": "Zəng yazıldı, amma nəticəni yalnız məsul satıcı və ya menecer qeyd edə bilər."
+    },
+    "facts": {
+      "title": "Məlumatlar",
+      "position": "Vəzifə",
+      "department": "Şöbə",
+      "source": "Mənbə",
+      "birthday": "Doğum günü",
+      "brand": "Brend",
+      "category": "Kateqoriya",
+      "tags": "Etiketlər",
+      "since": "Bazada",
+      "inactive": "Aktiv deyil",
+      "addSource": "Haradan gəldiyini yaz",
+      "addEmail": "E-poçt yaz",
+      "addPhone": "Nömrə yaz",
+      "addBirthday": "Doğum gününü yaz",
+      "email": "E-poçt",
+      "phones": "Digər nömrələr"
+    },
+    "extra": {
+      "title": "Əlavə",
+      "contracts": "Müqavilələr",
+      "web": "Saytda nə edib",
+      "engagement": "Son 3 ayın fəallığı",
+      "products": "Nə təklif etmək olar",
+      "document": "Şəxsiyyət sənədi",
+      "signatures": "İmzalar",
+      "risk": "Da Vinci-nin rəyi",
+      "calls": "Zənglərin təhlili",
+      "score": "Bal necə yığılıb",
+      "text": "Da Vinci mətn yazsın",
+      "aiTasks": "Da Vinci tapşırıq təklif etsin",
+      "mood": "Əhval təhlili",
+      "details": "Lidin mənbəyi"
+    },
+    "failed": {
+      "title": "Kartın bir hissəsi açılmadı",
+      "why": "Məlumatlar yerindədir, sadəcə indi oxunmadı."
+    }
+  },
+  "surveyResults": {
+    "back": "Sorğular",
+    "send": "Dəvət göndər",
+    "download": "Cavabları yüklə",
+    "downloadHint": "Bütün cavablar CSV faylında, Excel-də açılır",
+    "step": {
+      "title": "{n, plural, one {# narazı müştəriyə hələ zəng edilməyib} other {# narazı müştəriyə hələ zəng edilməyib}}",
+      "why": "{name}, {score} bal. Tez zəng edəndə narazı müştərini saxlamaq asandır.",
+      "go": "Birincidən başla",
+      "doneTitle": "Bütün narazılarla danışılıb",
+      "doneWhy": "Yeni narazı cavab gələn kimi burada çıxacaq.",
+      "emptyTitle": "Hələ heç kim cavab verməyib",
+      "emptyWhy": "Sorğunu müştərilərə göndərin. Cavab gələn kimi burada görəcəksiniz.",
+      "emptyWait": "Sorğu {n} nəfərə gedib. Cavab gələn kimi burada görəcəksiniz."
+    },
+    "figure": {
+      "title": "Müştərilərin əhvalı",
+      "npsHint": "Razıların faizindən narazıların faizi çıxılır (NPS). 0-dan yuxarı yaxşı, 50-dən yuxarı əladır.",
+      "averageHint": "Bütün balların orta qiyməti.",
+      "of": "/ {max}",
+      "split": "{good} razı, {mid} neytral, {bad} narazı",
+      "change": "son 30 gündə {n}"
+    },
+    "scores": {
+      "title": "Kim neçə bal verib",
+      "hint": "Sütuna basın: aşağıda yalnız o balla olan cavablar qalacaq.",
+      "bar": "{score} bal, cavab: {n}"
+    },
+    "topics": {
+      "title": "Nədən danışırlar",
+      "hint": "Rəylərdə ən çox keçən sözlər. Yaşıl razılar, qırmızı narazılardır. Sözə basın, onun cavabları qalacaq.",
+      "empty": "Rəylərdə hələ təkrar olunan söz yoxdur.",
+      "row": "{word}: razı {good}, narazı {bad}"
+    },
+    "sent": {
+      "title": "Neçəsi cavab verib",
+      "hint": "Neçə nəfərə göndərilib və neçəsi cavab verib. Cavab verməyənlərə e-poçtla bir dəfə xatırlatmaq olar.",
+      "invited": "Göndərildi",
+      "answered": "Cavab verdi",
+      "byLink": "Ümumi linklə",
+      "remind": "{n} nəfərə xatırlat",
+      "ask": "Eyni link e-poçtla bir dəfə də gedəcək. {n} nəfərə göndərək?",
+      "yes": "Göndər",
+      "no": "Geri",
+      "done": "Xatırlatma getdi: {n}",
+      "some": "Xatırlatma getdi: {n}. Çatmadı: {failed}",
+      "noMail": "Əvvəlcə şirkətin poçtunu qoşun: Parametrlər → Şirkət poçtu.",
+      "closed": "Sorğu bağlıdır. Xatırlatmaq üçün onu başladın."
+    },
+    "list": {
+      "title": "Cavablar, zəng gözləyənlər əvvəldə",
+      "score": "{score} bal verənlər: {n}",
+      "topic": "«{word}» yazanlar: {n}",
+      "all": "Hamısını göstər",
+      "more": "Daha {n} cavab",
+      "last": "Son {n} cavab göstərilir. Hamısı yüklənən fayldadır.",
+      "none": "Belə cavab yoxdur."
+    },
+    "answer": {
+      "waiting": "zəng gözləyir",
+      "talked": "danışılıb",
+      "talkedHint": "{when}, {by}",
+      "call": "Zəng et",
+      "thank": "Təşəkkür et",
+      "thankHint": "WhatsApp-ınız hazır mətnlə açılacaq, göndərən siz olacaqsınız.",
+      "thankText": "Salam! Rəyiniz üçün çox sağ olun, bizim üçün çox dəyərlidir.",
+      "open": "Kartını aç",
+      "nobody": "Adını yazmayıb",
+      "noScore": "Bal verməyib",
+      "ticket": "Müraciət {number}",
+      "others": "Digər cavablar: {n}",
+      "removed": "Silinmiş sual"
+    },
+    "extra": {
+      "title": "Sorğunun ayarları",
+      "triggers": "Nə vaxt özü göndərsin",
+      "questions": "Suallar",
+      "stats": "Vaxt üzrə statistika",
+      "refused": "İmtina edənlər"
+    },
+    "questionsSaved": "Suallar yadda saxlanıldı"
   }
 }
