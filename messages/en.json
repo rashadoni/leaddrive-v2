@@ -49557,7 +49557,8 @@
       "MTM_ATTENDANCE_EXIT_ITEM_GONE": "This line is gone.",
       "MTM_ATTENDANCE_EXIT_ITEM_DONE": "What is handed over cannot be removed.",
       "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Write the hire date first.",
-      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "This is an issued thing: return or delete it in “Property”."
+      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "This is an issued thing: return or delete it in “Property”.",
+      "MTM_ATTENDANCE_EXIT_ITEM_TAKEN": "The thing with this number is already with somebody else. See “Property”."
     },
     "property": "What the employee still has joins the list by itself:",
     "propertyHint": "Ticked in the list, it is returned in “Property” too."
@@ -50490,7 +50491,8 @@
       "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "This request was answered already. Refresh the page.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "The certificate was not found.",
       "MTM_ATTENDANCE_DOCUMENTS_OWN": "An administrator issues your own certificate.",
-      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Only an administrator sees salaries."
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Only an administrator sees salaries.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "On the certificate’s date the employee has not started yet."
     }
   },
   "personnelProperty": {

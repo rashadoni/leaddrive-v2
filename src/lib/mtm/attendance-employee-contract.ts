@@ -126,8 +126,8 @@ export function officeAttendanceMobilePath(method: string, path: string) {
   if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/documents\/[a-z0-9][a-z0-9-]{19,39}\/(?:sign|copy)$/.test(path)) return true
   // «Arayışlar» (2026-12-24): ask HR for a certificate, take the request back, save the ready one.
   if (method === "POST" && path === "/api/v2/mtm/mobile/route-field/attendance/certificates") return true
-  if (method === "DELETE" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/certificates\/[a-z0-9]{20,40}$/.test(path)) return true
-  if (method === "GET" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/certificates\/[a-z0-9]{20,40}\/file$/.test(path)) return true
+  if (method === "DELETE" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/certificates\/[a-z0-9][a-z0-9-]{19,39}$/.test(path)) return true
+  if (method === "GET" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/certificates\/[a-z0-9][a-z0-9-]{19,39}\/file$/.test(path)) return true
   // «Elanlar və ad günləri» (step 6): the person hides their birthday from colleagues, or shows it again.
   if (method === "POST" && path === "/api/v2/mtm/mobile/route-field/attendance/birthday") return true
   // A manager's decision on his person's request: the kabinet's `decideTeamRequest`, so the CRM's review rights decide.

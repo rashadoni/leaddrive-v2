@@ -91,6 +91,10 @@ export const APPEND_ONLY_COLUMNS: Readonly<Record<string, readonly string[]>> = 
   mtm_certificates: ["details"],
 }
 
+/** The column that names a row, where it is not `id`: the sweep pages by it and writes back by it. */
+const ROW_KEYS: Readonly<Record<string, string>> = { mtm_employee_sign_documents: "signDocumentId" }
+export const rowKeyOf = (table: string): string => ROW_KEYS[table] ?? "id"
+
 const V1_SHAPE = (column: string) =>
   `"${column}" IS NOT NULL AND "${column}" !~ '^v[2-9]:' AND length("${column}") >= 40 AND "${column}" ~ '^[A-Za-z0-9+/]+=*$'`
 
@@ -123,13 +127,14 @@ export async function reencryptTenantColumns(options: { limit: number }): Promis
   const counts = emptyColumnSweepCounts()
   let budget = options.limit
   for (const [table, columns] of Object.entries(REENCRYPTABLE_COLUMNS)) {
+    const key = `"${rowKeyOf(table)}"`
     for (const column of columns) {
       let after = ""
       for (;;) {
         const rows: Array<{ id: string; organizationId: string; value: string }> = await prisma.$queryRawUnsafe(
-          `SELECT id, "organizationId", "${column}" AS value FROM "${table}"
-            WHERE ${V1_SHAPE(column)} AND id > $1
-            ORDER BY id ASC LIMIT ${PAGE_ROWS}`,
+          `SELECT ${key} AS id, "organizationId", "${column}" AS value FROM "${table}"
+            WHERE ${V1_SHAPE(column)} AND ${key} > $1
+            ORDER BY ${key} ASC LIMIT ${PAGE_ROWS}`,
           after,
         )
         if (rows.length === 0) break
@@ -150,7 +155,7 @@ export async function reencryptTenantColumns(options: { limit: number }): Promis
           }
           budget -= 1
           const changed: number = await prisma.$executeRawUnsafe(
-            `UPDATE "${table}" SET "${column}" = $1 WHERE id = $2 AND "organizationId" = $3 AND "${column}" = $4`,
+            `UPDATE "${table}" SET "${column}" = $1 WHERE ${key} = $2 AND "organizationId" = $3 AND "${column}" = $4`,
             next,
             row.id,
             row.organizationId,

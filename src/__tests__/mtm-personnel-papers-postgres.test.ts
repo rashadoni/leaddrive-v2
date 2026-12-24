@@ -23,6 +23,7 @@ import { NextRequest } from "next/server"
 import { PDFDocument } from "pdf-lib"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
+import type { ContractFields } from "@/lib/mtm/employee-templates"
 import type { CertificatesPage, OwnCertificate } from "@/lib/mtm/certificates-store"
 import type { CertificateText } from "@/lib/mtm/certificates"
 import type { DocumentChoices } from "@/components/mtm/attendance-document-send"
@@ -257,6 +258,11 @@ pgDescribe("Personnel → papers, property and deadlines on real PostgreSQL", ()
     const row = await bypass(() => prisma.mtmCertificate.findUniqueOrThrow({ where: { id } }))
     expect(row.details).toMatch(/^v2:\d+:/)
     expect(() => sql(scratch!.adminDb, `UPDATE mtm_certificates SET addressee = 'Başqa yer'`)).toThrow(/rewritten/)
+    // The company's signature goes away: what was issued keeps the one it was issued with.
+    const signature = (value: string | null) => bypass(async () => { const { settings } = await prisma.organization.findUniqueOrThrow({ where: { id: "pap-a" }, select: { settings: true } }) as { settings: { invoice: Record<string, unknown> } }; await prisma.organization.update({ where: { id: "pap-a" }, data: { settings: { ...settings, invoice: { ...settings.invoice, [MARK_FILE_FIELD.signature]: value } } } }) })
+    await signature(null); expect((await get<CertificatesPage>("certificates", "certificates")).marks.signature).toBe(false)
+    await tenant("pap-a", () => certificates.openOwnCertificate(self("pap-elcin"), id)); expect(lastSheet().signed).toBe(true)
+    await signature(file)
     // Still the salary of its day after a raise, and still theirs on the page.
     expect((await mine("pap-elcin"))[0]).toMatchObject({ state: "ready", number: "1-A", kind: "pay" })
   })
@@ -267,6 +273,8 @@ pgDescribe("Personnel → papers, property and deadlines on real PostgreSQL", ()
     expect(await post("certificates", "certificates", { agentId: "pap-gunel", kind: "pay", number: "2-A", issuedOn: day(0), delivery: "paper" })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_CERTIFICATE_NO_PAY" } })
     expect(await post("certificates", "certificates", { agentId: "pap-gunel", kind: "work", number: "1-A", issuedOn: day(0), delivery: "paper" })).toMatchObject({ status: 409, body: { problem: "number:taken" } })
     expect(await post("certificates", "certificates", { agentId: "pap-hr-card", kind: "work", number: "2-A", issuedOn: day(0), delivery: "paper" })).toMatchObject({ status: 403, body: { code: "MTM_ATTENDANCE_DOCUMENTS_OWN" } })
+    // Dated before the first working day, it would say what was not so.
+    expect(await post("certificates", "certificates", { agentId: "pap-elcin", kind: "work", number: "2-A", issuedOn: day(-6), delivery: "paper" })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED" } })
     const made = await post("certificates", "certificates", { agentId: "pap-gunel", kind: "work", number: "2-A", issuedOn: day(0), delivery: "paper" })
     expect(made).toMatchObject({ status: 201, body: { data: { asked: false, delivery: "paper" } } })
     expect((await routes.certificateFile.GET(request(`certificates/${made.body.data.id}/file`), params({ id: made.body.data.id }))).status).toBe(200)
@@ -324,6 +332,15 @@ pgDescribe("Personnel → papers, property and deadlines on real PostgreSQL", ()
     // The number is free again once the thing is back.
     expect((await give("pap-gunel", [{ name: "Noutbuk", number: "SN-204", note: "", issuedOn: day(0) }])).status).toBe(201)
     expect(await change("pap-elcin", returned[0].id, { action: "keep" })).toMatchObject({ status: 409, body: { problem: "number:taken" } })
+    expect(await line({ itemId: (await one("Dell")).id, done: false }), "the list says it too").toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_EXIT_ITEM_TAKEN" } }); expect((await one("Dell")).doneOn).toBe(day(0))
+    // Two things that read the same, and one with a long name, do not stand in the way of a new line.
+    expect((await give("pap-elcin", [{ name: "Monitor", number: "", note: "", issuedOn: day(0) }, { name: "Monitor", number: "", note: "", issuedOn: day(0) }, { name: "Uzun ad ".repeat(12).trim(), number: "N".repeat(50), note: "", issuedOn: day(0) }])).status).toBe(201)
+    expect((await line({ add: "Parol siyahısı" })).status).toBe(200); expect(await one("Parol")).toMatchObject({ doneOn: null })
+    expect(await line({ add: "parol siyahısı" })).toMatchObject({ status: 400, body: { problem: "items:required" } })
+    // Returned on one page and ticked on the other at the same moment: one waits for the other, neither fails.
+    const monitor = await one("Monitor"), thing = monitor.propertyId!
+    const both = await Promise.all([change("pap-elcin", thing, { action: "return" }), line({ itemId: monitor.id, done: true })])
+    expect(both.map(answer => answer.status)).toEqual([200, 200]); expect((await one("Monitor")).doneOn).toBe(day(0))
   })
 
   it("tells HR of a day that is near once, once more a week before, and not after it is dealt with", async () => {
@@ -347,6 +364,27 @@ pgDescribe("Personnel → papers, property and deadlines on real PostgreSQL", ()
     // Written anew on the card: the old day is gone, the new one is told when it comes near.
     await dossier("pap-gunel", file => { file.contract.endsOn = day(200) })
     expect(await near("pap-gunel")).toEqual([]); expect(await post("deadlines", "deadlines", { agentId: "pap-gunel", kind: "contract", dueOn: day(20) })).toMatchObject({ status: 404 })
+  })
+
+  it("keeps the day of a contract signed long ago, and the key sweep rewrites it by its own key", async () => {
+    hr()
+    const from = (await choices("pap-gunel")).templates.contract!, old = await send("pap-gunel", { source: "template", templateKey: "contract", companySignerId: "pap-admin", fields: { ...from, number: "7", issuedOn: "1998-05-04", startDate: "1998-05-04", pay: "900", probationMonths: null, weeklyHours: 40, leaveDays: 21 } })
+    expect(old, JSON.stringify(old.body)).toMatchObject({ status: 201 })
+    const where = { agentId: "pap-gunel", templateKey: "contract" }, row = await bypass(() => prisma.mtmEmployeeSignDocument.findFirstOrThrow({ where }))
+    expect(row).toMatchObject({ orderYear: 1998, orderNumber: "7" })
+    // Its salary is today's: known from the day it was written, not from 1998.
+    await signAll(row.signDocumentId); expect(await bypass(() => contracts.runSignedContracts(at(0)))).toMatchObject({ filed: 1 })
+    const pay = await bypass(() => prisma.mtmEmploymentChange.findFirstOrThrow({ where: { agentId: "pap-gunel", kind: "start" }, select: { effectiveFrom: true } }))
+    expect(pay.effectiveFrom.toISOString().slice(0, 10)).toBe(row.createdAt.toISOString().slice(0, 10))
+
+    // A value sealed before the organization had its own key: the sweep finds the row, though its key is not called «id».
+    const { forgetTenantDataKeyRings } = await import("@/lib/crypto/tenant-data-key-cache"), { encryptForTenantBound } = await import("@/lib/crypto/tenant-pii-encryption"), { reencryptTenantColumns } = await import("@/lib/crypto/tenant-data-key-reencrypt"), { openPaperFields } = await import("@/lib/mtm/employee-documents-store")
+    const said = await tenant("pap-a", () => openPaperFields<ContractFields>("pap-a", row.sealedFields!)); forgetTenantDataKeyRings()
+    const before = encryptForTenantBound("pap-a", "mtm_employee_sign_documents", "sealedFields", JSON.stringify(said)); expect(before).not.toMatch(/^v2:/)
+    sql(scratch!.adminDb, `UPDATE mtm_employee_sign_documents SET "sealedFields" = '${before}' WHERE "signDocumentId" = '${row.signDocumentId}'`)
+    expect((await bypass(() => reencryptTenantColumns({ limit: 500 }))).counts.rewritten).toBeGreaterThan(0)
+    const after = await bypass(() => prisma.mtmEmployeeSignDocument.findFirstOrThrow({ where }))
+    expect(after.sealedFields).toMatch(/^v2:\d+:/); expect(await tenant("pap-a", () => openPaperFields<ContractFields>("pap-a", after.sealedFields!))).toEqual(said)
   })
 
   it("shows another organization nothing, and goes with a deleted company", async () => {

@@ -49557,7 +49557,8 @@
       "MTM_ATTENDANCE_EXIT_ITEM_GONE": "Этой строки уже нет.",
       "MTM_ATTENDANCE_EXIT_ITEM_DONE": "Сданное убрать из списка нельзя.",
       "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Сначала запишите дату приёма.",
-      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "Это выданная вещь: верните или удалите её в разделе «Имущество»."
+      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "Это выданная вещь: верните или удалите её в разделе «Имущество».",
+      "MTM_ATTENDANCE_EXIT_ITEM_TAKEN": "Вещь с этим номером уже у другого сотрудника. Посмотрите раздел «Имущество»."
     },
     "property": "Что числится за сотрудником, встанет в список само:",
     "propertyHint": "Отметите в списке — вернётся и в «Имуществе»."
@@ -50490,7 +50491,8 @@
       "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "На эту просьбу уже ответили. Обновите страницу.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "Справка не найдена.",
       "MTM_ATTENDANCE_DOCUMENTS_OWN": "Вашу справку выдаёт администратор.",
-      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Оклад видит только администратор."
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Оклад видит только администратор.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "На дату справки сотрудник ещё не начал работать."
     }
   },
   "personnelProperty": {

@@ -11,7 +11,7 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { decryptForTenantBound, encryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
-import { readCompanyMark } from "@/lib/company-marks"
+import { markDataUrl, markImageFromDataUrl, readCompanyMark, type MarkImage } from "@/lib/company-marks"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { certificateAskedNotice } from "@/lib/notifications/crm-notice-text"
 import { mtmAppLanguage } from "@/lib/mtm/agent-language"
@@ -43,9 +43,11 @@ const SHOWN = 100
 const refuse = (code: string, status = 409): never => { throw new AttendanceRequestError(code, status) }
 const invalid = (what: string, status = 400) => new EmployeeDocumentProblemError("MTM_ATTENDANCE_CERTIFICATE_INVALID", what, status)
 const dayOf = (value: Date) => value.toISOString().slice(0, 10)
-const seal = (organizationId: string, details: CertificateDetails) => encryptForTenantBound(organizationId, CERTIFICATES_TABLE, "details", JSON.stringify(details))
-function open(organizationId: string, sealed: string): CertificateDetails {
-  let details: CertificateDetails | null = null
+/** The company's signature and stamp as they were on the day, inside the sealed details: a new director does not sign old certificates. */
+type Frozen = CertificateDetails & { marks?: { signature: string | null; stamp: string | null } }
+const seal = (organizationId: string, details: Frozen) => encryptForTenantBound(organizationId, CERTIFICATES_TABLE, "details", JSON.stringify(details))
+function open(organizationId: string, sealed: string): Frozen {
+  let details: Frozen | null = null
   try { details = readCertificateDetails(JSON.parse(decryptForTenantBound(organizationId, CERTIFICATES_TABLE, "details", sealed))) } catch { details = null }
   return details ?? refuse("MTM_ATTENDANCE_CERTIFICATE_UNREADABLE")
 }
@@ -121,6 +123,8 @@ async function certificateCard(tx: Tx, organizationId: string, agentId: string):
 async function certificateFacts(tx: Tx, organizationId: string, card: Card, kind: CertificateKind, day: string, timezone: string): Promise<CertificateDetails> {
   const employment = await readAttendanceEmploymentState(tx, organizationId, card.id, timezone)
   if (employment.state === "TERMINATED") refuse("MTM_ATTENDANCE_CERTIFICATE_LEFT")
+  // «Works since …» is said of a day on which they do.
+  if (employment.hiredOn && employment.hiredOn > day) refuse("MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED")
   const pay = kind === "pay" ? await payInForce(tx, organizationId, card.id, day) : null
   // Everything the card lacks at once: HR open it once, not once for each blank.
   const lacks = [employment.hiredOn ? null : "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED", card.position?.trim() ? null : "MTM_ATTENDANCE_CERTIFICATE_NO_POSITION", kind === "pay" && !pay ? "MTM_ATTENDANCE_CERTIFICATE_NO_PAY" : null].filter((one): one is string => one !== null)
@@ -160,7 +164,7 @@ export async function issueCertificate(actor: AttendanceReviewer, id: string | n
       // One number in a year: two issued at once wait for each other here, the index is the last word.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mtm-certificates:${organizationId}`}, 0))`
       if (await tx.mtmCertificate.findFirst({ where: { organizationId, orderYear: year, number: input.number }, select: { id: true } })) throw invalid("number:taken", 409)
-      const data = { addressee: input.addressee, issuedAt: now, issuedBy: actor.userId, issuedOn: new Date(`${input.issuedOn}T00:00:00.000Z`), orderYear: year, number: input.number, delivery: input.delivery, details: seal(organizationId, details) }
+      const data = { addressee: input.addressee, issuedAt: now, issuedBy: actor.userId, issuedOn: new Date(`${input.issuedOn}T00:00:00.000Z`), orderYear: year, number: input.number, delivery: input.delivery, details: seal(organizationId, input.delivery === "file" ? { ...details, marks: { signature: marks.signature && markDataUrl(marks.signature), stamp: marks.stamp && markDataUrl(marks.stamp) } } : details) }
       const row = (kept ? await tx.mtmCertificate.update({ where: { id: kept.id }, data, select: SELECT }) : await tx.mtmCertificate.create({ data: { organizationId, agentId, kind, asked: false, ...data }, select: SELECT })) as Row
       await audit(tx, organizationId, actor.userId, agentId, "MTM_ATTENDANCE_CERTIFICATE_ISSUED", row.id, { kind, number: input.number, delivery: input.delivery, asked: row.asked })
       return row
@@ -215,8 +219,9 @@ async function tellPerson(organizationId: string, agentId: string, what: keyof (
 /** The PDF of an issued one: with the company's signature and stamp when it went out as a file, to be signed by hand otherwise. */
 async function drawIssued(organizationId: string, row: { kind: string; number: string | null; issuedOn: Date | null; addressee: string; delivery: string | null; details: string | null }): Promise<{ bytes: Buffer; fileName: string }> {
   if (!row.number || !row.issuedOn || !row.details) return refuse("MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND", 404)
-  const text = certificateText({ kind: row.kind as CertificateKind, number: row.number, issuedOn: dayOf(row.issuedOn), addressee: row.addressee, details: open(organizationId, row.details) })
-  return { bytes: drawCertificate(text, row.delivery === "file" ? await readMarks(organizationId) : null), fileName: `Arayış ${row.number.replace(/[\\/:*?"<>|]+/g, "-")}.pdf` }
+  const details = open(organizationId, row.details), text = certificateText({ kind: row.kind as CertificateKind, number: row.number, issuedOn: dayOf(row.issuedOn), addressee: row.addressee, details })
+  const picture = (kept: string | null | undefined): MarkImage | null => { const image = kept ? markImageFromDataUrl(kept) : null; return image && typeof image === "object" ? image : null }
+  return { bytes: drawCertificate(text, row.delivery === "file" ? { signature: picture(details.marks?.signature), stamp: picture(details.marks?.stamp) } : null), fileName: `Arayış ${row.number.replace(/[\\/:*?"<>|]+/g, "-")}.pdf` }
 }
 const FILE_SELECT = { agentId: true, kind: true, number: true, issuedOn: true, addressee: true, delivery: true, details: true } satisfies Prisma.MtmCertificateSelect
 export async function openCertificate(actor: AttendanceReviewer, id: string): Promise<{ bytes: Buffer; fileName: string }> {

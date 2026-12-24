@@ -84,3 +84,11 @@ export function labourContractText(fields: ContractFields, company: ContractComp
     sections, approved: `İşəgötürən: ${director}`, acquainted: `İşçi: ${or(person.name)}`,
   }
 }
+
+/** How long before the contract was written its first day may lie and still be the salary's first day. */
+const PAY_BACK_DAYS = 60
+/**
+ * Since when the contract's salary is known. For a new employee — from their first day. A contract written again for somebody
+ * hired years ago says what they earn now, not what they earned then: the salary counts from the day it was written.
+ */
+export const payFromOfContract = (startDate: string, writtenOn: string): string => (Date.parse(`${writtenOn}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`) > PAY_BACK_DAYS * 86_400_000 ? writtenOn : startDate)

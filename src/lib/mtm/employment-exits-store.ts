@@ -43,7 +43,7 @@ import { payAccess } from "@/lib/mtm/positions-store"
 import { paperPlaces } from "@/lib/mtm/position-paper-pdf"
 import { drawExitOrder, drawHandover, drawSettlement } from "@/lib/mtm/exit-paper-pdf"
 import {
-  EXIT_LIST_DEFAULT, exitDocumentTitle, exitOrderText, exitState, handoverText, isExitDay, nextExitNumber, paySpans, readExitDetails, readExitInput, readExitItems, readExitList, settlementText,
+  EXIT_LIST_DEFAULT, EXIT_LIST_MAX, exitDocumentTitle, exitOrderText, exitState, handoverText, isExitDay, nextExitNumber, paySpans, readExitDetails, readExitInput, readExitItems, readExitList, settlementText,
   type ExitAbsence, type ExitDetails, type ExitInput, type ExitItem, type ExitPaperFacts, type ExitReason, type ExitState, type SettlementFacts,
 } from "@/lib/mtm/employment-exits"
 import { ensureSignedFile } from "@/lib/sign-docs/files"
@@ -359,6 +359,8 @@ type OwnExit = { row: ExitRecord; facts: ExitPaperFacts; state: ExitState; today
 async function ownExit(tx: Tx, actor: AttendanceReviewer, agentId: string, exitId: string, now: Date, lock: boolean): Promise<OwnExit> {
   const organizationId = actor.organizationId, access = await attendanceEmployeeManager(tx, actor), card = await exitCard(tx, organizationId, agentId)
   if (isOwnEmployeeCard(access, card, actor)) refuse("MTM_ATTENDANCE_EXIT_OWN", 403)
+  // The person first, then their leaving, then a thing of theirs: every path takes them in this order (employee-property-store.ts too).
+  if (lock) await tx.$queryRaw`SELECT id FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId} FOR UPDATE`
   if (lock) await tx.$queryRaw`SELECT id FROM mtm_employment_exits WHERE "organizationId" = ${organizationId} AND id = ${exitId} FOR UPDATE`
   const row = (await readExits(tx, organizationId, agentId)).find((one) => one.id === exitId)
   if (!row) return refuse("MTM_ATTENDANCE_EXIT_NOT_FOUND", 404)
@@ -437,10 +439,11 @@ export async function changeHandover(actor: AttendanceReviewer, agentId: string,
     if (exit.state === "cancelled") refuse("MTM_ATTENDANCE_EXIT_CANCELLED")
     let items = readExitItems(exit.row.handover)
     if (typeof r.add === "string") {
-      const list = readExitList([...items.map((one) => one.text), r.add])
-      if (!list.ok) throw invalid(list.problem)
-      const text = list.items.at(-1)
-      if (list.items.length === items.length || !text) throw invalid("items:required")
+      // Only the new line is judged, and only the company's own lines are counted: two issued things may read the same, and a long name is theirs.
+      const added = readExitList([r.add]), text = added.ok ? added.items[0] : null, own = items.filter((one) => !one.propertyId)
+      if (!added.ok) throw invalid(added.problem)
+      if (!text || items.some((one) => one.text.toLocaleLowerCase("az") === text.toLocaleLowerCase("az"))) throw invalid("items:required")
+      if (own.length >= EXIT_LIST_MAX) throw invalid("items:many")
       items = [...items, { id: randomUUID().slice(0, 8), text, doneOn: null, doneBy: null }]
     } else {
       const wanted = typeof r.remove === "string" ? r.remove : r.itemId, item = items.find((one) => one.id === wanted)
@@ -455,6 +458,8 @@ export async function changeHandover(actor: AttendanceReviewer, agentId: string,
         items = items.map((one) => (one === item ? { ...one, doneOn: r.done === true ? exit.today : null, doneBy: r.done === true ? me?.name ?? me?.email ?? "" : null } : one))
         // The thing itself is returned, or is with the person again.
         if (item.propertyId) await tx.mtmEmployeeProperty.updateMany({ where: { organizationId: actor.organizationId, agentId, id: item.propertyId, returnedOn: r.done === true ? null : { not: null } }, data: r.done === true ? { returnedOn: dateOf(exit.today), returnedBy: actor.userId } : { returnedOn: null, returnedBy: null } })
+          // Its number is with somebody else by now: one thing cannot be with both.
+          .catch((error: unknown) => (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" ? refuse("MTM_ATTENDANCE_EXIT_ITEM_TAKEN") : Promise.reject(error)))
       }
     }
     await tx.mtmEmploymentExit.update({ where: { id: exitId }, data: { handover: items as unknown as Prisma.InputJsonValue } })

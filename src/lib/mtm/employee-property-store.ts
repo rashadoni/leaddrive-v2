@@ -130,6 +130,8 @@ export async function changeProperty(actor: AttendanceReviewer, agentId: string,
     return await prisma.$transaction(async (tx: Tx) => {
       const access = await attendanceEmployeeManager(tx, actor), today = currentDateKey(now, access.timezone), card = await propertyCard(tx, organizationId, agentId)
       if (isOwnEmployeeCard(access, card, actor)) refuse("MTM_ATTENDANCE_DOCUMENTS_OWN", 403)
+      // The person first, as everywhere: their leaving, written or changed this moment, waits (employment-exits-store.ts).
+      await tx.$queryRaw`SELECT id FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId} FOR UPDATE`
       await tx.$queryRaw`SELECT id FROM mtm_employee_property WHERE "organizationId" = ${organizationId} AND id = ${id} FOR UPDATE`
       const row = await tx.mtmEmployeeProperty.findFirst({ where: { organizationId, agentId, id }, select: SELECT }) as Row | null
       if (!row) return refuse("MTM_ATTENDANCE_PROPERTY_NOT_FOUND", 404)

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 import { certificateState, certificateText, nextCertificateNumber, readCertificateAsk, readCertificateIssue, type CertificateDetails } from "@/lib/mtm/certificates"
 import { propertyActText, propertyLine, readPropertyInput } from "@/lib/mtm/employee-property"
 import { readTemplateFields, templatePaperText, templateStart, templateSum, type ContractFields } from "@/lib/mtm/employee-templates"
-import { contractGaps, labourContractText, type ContractCompany, type ContractPerson } from "@/lib/mtm/labour-contract"
+import { contractGaps, labourContractText, payFromOfContract, type ContractCompany, type ContractPerson } from "@/lib/mtm/labour-contract"
 import { deadlineNear, deadlineNotice, deadlinesOf } from "@/lib/mtm/personnel-deadlines"
 import { officeAttendanceMobilePath } from "@/lib/mtm/attendance-employee-contract"
 
@@ -26,6 +26,10 @@ describe("the labour contract", () => {
     expect(whole(labourContractText(contract, company, bare, "AZN"))).toContain("FİN ______")
     // A foreigner's passport has no FİN, and that is not a gap.
     expect(contractGaps(company, { ...person, docKind: "passport", fin: null })).toEqual([])
+  })
+
+  it("a new employee's salary counts from their first day; a contract written again years later — from the day it is written", () => {
+    expect([payFromOfContract("2026-12-10", TODAY), payFromOfContract("2027-01-05", TODAY), payFromOfContract("2020-03-02", TODAY)]).toEqual(["2026-12-10", "2027-01-05", TODAY])
   })
 
   it("a fixed term needs its last day; every line of one's own terms is a point", () => {

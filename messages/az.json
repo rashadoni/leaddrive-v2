@@ -49553,7 +49553,8 @@
       "MTM_ATTENDANCE_EXIT_ITEM_GONE": "Bu sətir artıq yoxdur.",
       "MTM_ATTENDANCE_EXIT_ITEM_DONE": "Təhvil alınmış sətri silmək olmur.",
       "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Əvvəlcə işə qəbul tarixini yazın.",
-      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "Bu, verilmiş əşyadır: «Əmlak» bölməsində qaytarın və ya silin."
+      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "Bu, verilmiş əşyadır: «Əmlak» bölməsində qaytarın və ya silin.",
+      "MTM_ATTENDANCE_EXIT_ITEM_TAKEN": "Bu nömrəli əşya artıq başqa əməkdaşdadır. «Əmlak» bölməsinə baxın."
     },
     "property": "Əməkdaşda olan əmlak siyahıya özü düşür:",
     "propertyHint": "Siyahıda qeyd edəndə «Əmlak»da da qaytarılmış olacaq."
@@ -50486,7 +50487,8 @@
       "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "Bu müraciətə artıq cavab verilib. Səhifəni yeniləyin.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "Arayış tapılmadı.",
       "MTM_ATTENDANCE_DOCUMENTS_OWN": "Öz arayışınızı administrator verir.",
-      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşı yalnız administrator görür."
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşı yalnız administrator görür.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "Arayışın tarixində əməkdaş hələ işə başlamayıb."
     }
   },
   "personnelProperty": {

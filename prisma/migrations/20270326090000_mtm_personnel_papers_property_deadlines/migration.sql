@@ -30,7 +30,8 @@ ALTER TABLE "mtm_employee_sign_documents"
     ("orderNumber" IS NULL) = ("orderYear" IS NULL)
     -- `IS NOT NULL` is written out: `NULL IN (…)` is unknown, and a CHECK lets unknown through.
     AND ("orderNumber" IS NULL OR ("templateKey" IS NOT NULL AND "templateKey" IN ('hire', 'trip', 'contract', 'bonus', 'thanks', 'reprimand')
-      AND length(btrim("orderNumber")) BETWEEN 1 AND 30 AND "orderYear" BETWEEN 2000 AND 2200))
+      -- A contract written again for somebody hired long ago keeps the day it was signed.
+      AND length(btrim("orderNumber")) BETWEEN 1 AND 30 AND "orderYear" BETWEEN 1950 AND 2200))
   );
 
 CREATE TABLE "mtm_certificates" (
