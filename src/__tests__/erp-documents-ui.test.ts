@@ -99,6 +99,9 @@ describe("the numbers of a document", () => {
     expect(formatFigure("1000", 2)).toBe("1 000,00")
     expect(lineFigures({ quantity: "1 200,5", price: "1.234,567", vatRate: "0" }, "on_top")).toMatchObject({ quantity: "1200.500", price: "1234.57", amount: "1482101.29" })
     expect(lineFigures({ quantity: "bir", price: "1", vatRate: "18" }, "on_top")).toEqual({ problem: "quantity" })
+    // Two numbers run into one («100,500» and «90.5») are no number, not ten million.
+    expect(lineFigures({ quantity: "100,50090.5", price: "1", vatRate: "18" }, "on_top")).toEqual({ problem: "quantity" })
+    expect(lineFigures({ quantity: "1,234,567.5", price: "1", vatRate: "0" }, "on_top")).toMatchObject({ quantity: "1234567.500" })
   })
 
   it("u3-N-09: «НДС в сумме» finds the VAT inside the amount; «Без НДС» carries none", () => {

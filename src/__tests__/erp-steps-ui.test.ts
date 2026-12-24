@@ -186,6 +186,17 @@ describe("a receipt in three steps", () => {
     expect(calls.some((one) => one.method === "POST")).toBe(false)
   })
 
+  it("the quantity reached by Tab is chosen whole, so what is typed takes its place and is not added to it", async () => {
+    respond = (call) => call.url === `${API}/documents/receipt/d1` ? ok({ document: card("draft", "receipt", { lines: [{ ...LINE, quantity: "100.500" }] }), legalEntities: ENTITIES }) : around("receipt")(call)
+    await show(page("d1"))
+    if (!find("line-quantity-1")) await press("step-goods")
+    const field = at<HTMLInputElement>("line-quantity-1")
+    expect(field.value).toBe("100,5")
+    await act(async () => field.focus())
+    expect(field.value).toBe("100,500")
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length])
+  })
+
   it("the sheet of the accountant holds what was pressed in the steps, and is remembered", async () => {
     respond = around("receipt")
     await show(page("new"))

@@ -44,7 +44,7 @@ export function DocumentPage({ title, ...source }: DocumentSource & { title: Rea
   }
   return (
     <div className="flex-1 space-y-4 p-4 md:p-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <Link href={source.back.href} className="inline-flex min-h-8 min-w-0 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300">
           <ArrowLeft className="size-4 shrink-0" aria-hidden /> {source.back.label}
         </Link>
