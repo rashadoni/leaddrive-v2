@@ -432,7 +432,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   it("before the account of the goods is changed, the sales and the transfers are counted with the receipts", async () => {
     as("admin")
     const asked = async (role: string) => (await call(affected.GET(req(`${ACCOUNTING}/account-rules/affected?${new URLSearchParams({ role, groupKey: "goods", legalEntityId: "ld", accountCode: role === "stock" ? "205.02" : "701.02", validFrom: "2026-01-01" })}`)))).body.data.count as number
-    const kinds = async (names: string) => (await rows<{ n: number }>(`SELECT COUNT(DISTINCT "documentId")::int AS n FROM (SELECT "documentId" FROM erp_facts WHERE "legalEntityId" = 'ld' AND kind = ANY(string_to_array($1, ',')) GROUP BY "documentId", kind, "itemId", "layerId" HAVING SUM(amount) <> 0) f`, names))[0].n
+    const kinds = async (names: string) => (await rows<{ n: number }>(`SELECT COUNT(DISTINCT "documentId")::int AS n FROM (SELECT "documentId" FROM erp_facts WHERE "legalEntityId" = 'ld' AND date >= '2026-01-01' AND kind = ANY(string_to_array($1, ',')) GROUP BY "documentId", kind, "itemId", "layerId" HAVING SUM(amount) <> 0) f`, names))[0].n
     expect(await asked("stock")).toBe(await kinds("purchase.goods,sale.cost,transfer.goods,surplus.goods,opening.goods,writeoff.cost,requisition.cost"))
     expect(await asked("expense")).toBe(await kinds("sale.cost"))
   })
