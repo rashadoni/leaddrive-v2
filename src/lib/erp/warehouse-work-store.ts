@@ -132,7 +132,7 @@ export async function readWarehouseSummary(orgId: string, userId: string, mayWri
     glances(orgId, draftRows), glances(orgId, recentRows),
     prisma.company.findMany({ where: { organizationId: orgId, id: { in: lateParties } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
   ])
-  const nameOf = new Map(names.map((one) => [one.id, one.name]))
+  const nameOf = new Map<string, string>(names.map((one) => [one.id, one.name]))
   const held = new Map(stock.map((one) => [one.warehouseId, one]))
   return {
     today,
