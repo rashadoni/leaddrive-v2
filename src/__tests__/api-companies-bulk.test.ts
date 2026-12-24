@@ -12,6 +12,9 @@ vi.mock("@/lib/prisma", () => ({
     erpDocument: {
       findMany: vi.fn().mockResolvedValue([]),
     },
+    erpContract: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
   },
   logAudit: vi.fn(),
 }))

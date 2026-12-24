@@ -50,7 +50,9 @@ const CARD = {
   invoiceId: "inv1", invoice: INVOICE, bankAccount: "AZ00TEST, Test Bank ASC", lines: [LINE], commands: commandsOf("draft", "sale"), basedOn: [], updatedAt: "2026-12-22T10:00:00.000Z",
 }
 const opened = (document: object = {}) => ok({ document: { ...CARD, ...document }, legalEntities: ENTITIES, mayWrite: true, invoicesOpen: true })
-const common = (call: Call) => (call.url === "/api/v1/warehouse/warehouses" ? ok({ warehouses: WAREHOUSES, mainId: "main", mayWrite: true }) : null)
+/** «Без договора» stands by itself in every document: the question of contracts has its own tests (erp-contracts-debt-ui.test.ts). */
+const CONTRACTS = [{ id: "none", kind: "customer", legalEntityId: "ld", legalEntityName: "LD TEST MMC", counterpartyId: "buyer", counterpartyName: "", number: "", date: null, name: "Müqaviləsiz", validTo: null, closed: false, signed: false, without: true, updatedAt: "2026-12-22T10:00:00.000Z" }]
+const common = (call: Call) => (call.url === "/api/v1/warehouse/warehouses" ? ok({ warehouses: WAREHOUSES, mainId: "main", mayWrite: true }) : call.url.startsWith("/api/v1/warehouse/contracts?") ? ok({ contracts: CONTRACTS, mayWrite: true }) : null)
 
 beforeEach(() => {
   // The accountant's sheet: every field and column of the program at once. The steps are in erp-steps-ui.test.ts.

@@ -170,10 +170,13 @@ const ACCOUNTS = parseSupply(CHART_SUPPLY).map(({ area: _area, ...account }) => 
 const EDITIONS = Object.entries(SUPPLIED_RULES).flatMap(([groupKey, roles]) => Object.entries(roles!).map(([role, accountCode]) => ({
   id: `${role}-${groupKey}`, role, groupKey, legalEntityId: "", validFrom: BEGINNING, revision: 1, accountCode, supplied: true, reason: "", authorName: "", createdAt: "2026-12-01T10:00:00",
 })))
+/** No posted document asks for the account: a change is made without a question (card 024 asks it, erp-contracts-debt-ui). */
+const UNTOUCHED = { count: 0, from: null, to: null, days: [], documents: [] }
 const books = (more: { mayWrite?: boolean; editions?: object[] } = {}) => {
   const editions: object[] = [...EDITIONS, ...(more.editions ?? [])]
   const answer = () => ({ editions: [...editions], accounts: ACCOUNTS, legalEntities: [{ id: "ld", name: "LD TEST MMC" }], today: "2026-12-24", mayWrite: more.mayWrite !== false })
   return (call: Call) => {
+    if (call.url.startsWith(`${BOOKS}/account-rules/affected?`)) return ok(UNTOUCHED)
     if (call.url !== `${BOOKS}/account-rules`) return null
     if (call.method === "POST") {
       if (call.body!.accountCode === "601.04") return { status: 400, body: { code: "ACCOUNT_NOT_IN_LIST" } }

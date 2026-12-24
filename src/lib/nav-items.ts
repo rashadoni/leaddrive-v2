@@ -485,6 +485,9 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting", icon: NotebookText, tKey: "accountingPanel", group: "Accounting", permissionScope: "accounting" },
   // «Наличие e-qaimə» (ERP card 019): the accountant's list of documents without a number.
   { module: "accounting", href: "/accounting/eqaime", icon: FileWarning, tKey: "accountingEqaime", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 024: whom we owe and by which contract; the documents that found no account open from the panel.
+  { module: "accounting", href: "/accounting/contracts", icon: FileSignature, tKey: "accountingContracts", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/not-reflected", icon: AlertTriangle, tKey: "accountingNotReflected", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

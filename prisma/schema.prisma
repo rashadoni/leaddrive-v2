@@ -27095,6 +27095,8 @@ model ErpDocument {
   /// «Подписан» of «Реализация» and «Оригинал получен» of «Поступление» (card 019).
   signed         Boolean  @default(false)
   originalReceived Boolean @default(false)
+  /// «Договор» of «Поступление» and «Реализация» (card 024).
+  contractId     String?
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27104,6 +27106,7 @@ model ErpDocument {
   @@unique([organizationId, legalEntityId, kind, numberYear, number], map: "erp_documents_number_key")
   @@index([organizationId, kind, date(sort: Desc)], map: "erp_documents_list_idx")
   @@index([invoiceId], map: "erp_documents_invoice_idx")
+  @@index([organizationId, contractId], map: "erp_documents_contract_idx")
   @@index([organizationId, basedOnId], map: "erp_documents_based_on_idx")
   @@map("erp_documents")
 }
@@ -27234,6 +27237,102 @@ model WhBalance {
 
   @@id([organizationId, legalEntityId, itemId, warehouseId])
   @@map("wh_balances")
+}
+
+/// ERP card 024 «Договоры»: the second analytics of the settlement accounts. The counterparty, the organization and the
+/// foreign keys live in the migration.
+model ErpContract {
+  organizationId String
+  id             String   @default(cuid())
+  legalEntityId  String
+  counterpartyId String
+  /// "supplier" — «С поставщиком», "customer" — «С покупателем».
+  kind           String
+  number         String   @default("")
+  date           DateTime? @db.Date
+  name           String
+  /// «Срок действия»; empty — without an end.
+  validTo        DateTime? @db.Date
+  closed         Boolean  @default(false)
+  signed         Boolean  @default(false)
+  /// «Без договора».
+  without        Boolean  @default(false)
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, id, legalEntityId, counterpartyId], map: "erp_contracts_party_key")
+  @@index([organizationId, counterpartyId, legalEntityId], map: "erp_contracts_counterparty_idx")
+  @@map("erp_contracts")
+}
+
+/// The books of money (card 024), only ever added to: written and read in src/lib/erp/money-books.ts.
+model ErpFact {
+  organizationId String
+  postingId      String
+  lineNo         Int
+  documentId     String
+  legalEntityId  String
+  /// purchase.goods | purchase.vat
+  kind           String
+  date           DateTime            @db.Timestamp(0)
+  amount         Decimal             @db.Decimal(18, 2)
+  itemId         String?
+  costItemId     String?
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+
+  @@id([organizationId, postingId, lineNo])
+  @@index([organizationId, documentId], map: "erp_facts_document_idx")
+  @@index([organizationId, date], map: "erp_facts_date_idx")
+  @@map("erp_facts")
+}
+
+model ErpSettlement {
+  organizationId       String
+  postingId            String
+  lineNo               Int
+  documentId           String
+  legalEntityId        String
+  /// "supplier" | "customer"
+  side                 String
+  counterpartyId       String
+  contractId           String
+  settlementDocumentId String
+  /// "debt" | "advance"
+  debtKind             String
+  date                 DateTime            @db.Timestamp(0)
+  amount               Decimal             @db.Decimal(18, 2)
+  txid                 Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+
+  @@id([organizationId, postingId, lineNo])
+  @@index([organizationId, documentId], map: "erp_settlements_document_idx")
+  @@index([organizationId, side, counterpartyId, contractId, settlementDocumentId], map: "erp_settlements_debt_idx")
+  @@map("erp_settlements")
+}
+
+model ErpVatEvent {
+  organizationId       String
+  postingId            String
+  lineNo               Int
+  documentId           String
+  legalEntityId        String
+  /// "purchase" | "sale"
+  side                 String
+  counterpartyId       String
+  settlementDocumentId String
+  /// "charged" — «начислено», "paid" — «оплачено», "recognized" — «зачтено».
+  event                String
+  date                 DateTime            @db.Timestamp(0)
+  /// Without VAT.
+  amount               Decimal             @db.Decimal(18, 2)
+  vat                  Decimal             @db.Decimal(18, 2)
+  txid                 Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+
+  @@id([organizationId, postingId, lineNo])
+  @@index([organizationId, documentId], map: "erp_vat_events_document_idx")
+  @@index([organizationId, settlementDocumentId], map: "erp_vat_events_settlement_idx")
+  @@map("erp_vat_events")
 }
 
 /// The answer to a pressed «Провести» / «Отменить проведение» (ERP card 015): the same key, the same answer.

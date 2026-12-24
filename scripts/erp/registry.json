@@ -1434,7 +1434,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c08e6ef5d35095b6ae8a51fd660d7f515ffe8ac52a84fbb2ae4be3d058b47766",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "c08e6ef5d35095b6ae8a51fd660d7f515ffe8ac52a84fbb2ae4be3d058b47766",
+    "date": "2026-12-24",
+    "card": "024",
+    "branch": "erp/024-contracts-debt-purchase-postings",
+    "kind": "tests",
+    "tests": [
+     "contracts, debts and the entries of a receipt on a real Postgres u1-A-58: «Договоры» — kind, number, date, name, organization, counterparty, term, closed, signed; the name is the number and the date u",
+     "«Müqavilələr və borclar» u1-A-58: the card of a contract — what is missing is said at its field, the name may be left empty; an old one is changed and closed in the same card",
+     "the contract of a document u1-A-58: the accountant's sheet has the field with the same choice, and an existing document keeps its contract"
+    ],
+    "run_id": "51597341031",
+    "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+   }
   },
   {
    "id": "А-59",
@@ -1445,7 +1459,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ec4d39d0cbf812e54d23d2e3a982d6fd6f48d5527aaa721cb99ce00404cfa4b5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ec4d39d0cbf812e54d23d2e3a982d6fd6f48d5527aaa721cb99ce00404cfa4b5",
+    "date": "2026-12-24",
+    "card": "024",
+    "branch": "erp/024-contracts-debt-purchase-postings",
+    "kind": "tests",
+    "tests": [
+     "contracts, debts and the entries of a receipt on a real Postgres u1-A-59: a new counterparty has no contract and the field is asked; «Без договора» makes one of that name; the next document takes it b",
+     "the contract of a document u1-A-59: with a new supplier it is asked once, said at its place, written when the person goes on, and the document takes it",
+     "the contract of a document u1-A-59: «Müqaviləsiz» is one press; the only contract stands by itself; of two one is chosen"
+    ],
+    "run_id": "51597341031",
+    "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+   }
   },
   {
    "id": "А-60",
@@ -3972,7 +4000,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "41ec1f9a0e0488f1186e912297e28afe65616d73b3af157566c5931c9d90e7ff",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "41ec1f9a0e0488f1186e912297e28afe65616d73b3af157566c5931c9d90e7ff",
+    "date": "2026-12-24",
+    "card": "024",
+    "branch": "erp/024-contracts-debt-purchase-postings",
+    "kind": "tests",
+    "tests": [
+     "contracts, debts and the entries of a receipt on a real Postgres u3-R-01: the debt stands on the counterparty, the contract and the invoice, with VAT in one sum",
+     "«Müqavilələr və borclar» u3-R-01: whom we owe, by which contract and for which invoice, in az",
+     "«Müqavilələr və borclar» u3-R-01: whom we owe, by which contract and for which invoice, in ru",
+     "«Müqavilələr və borclar» u3-R-01: whom we owe, by which contract and for which invoice, in en"
+    ],
+    "run_id": "51597341031",
+    "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+   }
   },
   {
    "id": "Р-02",
@@ -4095,7 +4138,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "024": {
+     "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
+     "date": "2026-12-24",
+     "card": "024",
+     "branch": "erp/024-contracts-debt-purchase-postings",
+     "tests": [
+      "contracts, debts and the entries of a receipt on a real Postgres u3-P-01#024: a receipt gives the goods to 205.01 and their VAT to 241.03, both against 531.01, by item and with the quantity"
+     ],
+     "run_id": "51597341031",
+     "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+    }
+   }
   },
   {
    "id": "П-02",
@@ -4106,7 +4162,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "024": {
+     "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
+     "date": "2026-12-24",
+     "card": "024",
+     "branch": "erp/024-contracts-debt-purchase-postings",
+     "tests": [
+      "contracts, debts and the entries of a receipt on a real Postgres u3-P-02#024: the four numbers of a supplier's invoice — the receipt writes «начислено», the paid ones wait for a payment",
+      "«Müqavilələr və borclar» u3-P-02#024: a press on an invoice shows its four numbers and leads to the receipt"
+     ],
+     "run_id": "51597341031",
+     "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+    }
+   }
   },
   {
    "id": "П-03",
@@ -5224,7 +5294,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "dd0a28bc4c1138da2a2274b22610ec81436e5fc2479f6367cc91a1512d30d780",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "dd0a28bc4c1138da2a2274b22610ec81436e5fc2479f6367cc91a1512d30d780",
+    "date": "2026-12-24",
+    "card": "024",
+    "branch": "erp/024-contracts-debt-purchase-postings",
+    "kind": "tests",
+    "tests": [
+     "contracts, debts and the entries of a receipt on a real Postgres u4-D-1.2: «Провести» gives the entries, the debt and «начислено» at once; a correction and «Отменить проведение» take them back whole"
+    ],
+    "run_id": "51597341031",
+    "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+   }
   },
   {
    "id": "D-1.3",
@@ -5361,7 +5443,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b91dae28932c4845797597f10b84c3128dfbf2cfd34d2acebde2e487b2339634",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b91dae28932c4845797597f10b84c3128dfbf2cfd34d2acebde2e487b2339634",
+    "date": "2026-12-24",
+    "card": "024",
+    "branch": "erp/024-contracts-debt-purchase-postings",
+    "kind": "tests",
+    "tests": [
+     "contracts, debts and the entries of a receipt on a real Postgres u4-D-1.9: without an account the document is posted, the goods and the debt are there, and the fact has no entry at all — neither side"
+    ],
+    "run_id": "51597341031",
+    "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+   }
   },
   {
    "id": "D-1.10",
@@ -5438,7 +5532,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a4ce704b90efd536f809345f5b3a60b63b31e705b7c3996e4e701b3487315177",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a4ce704b90efd536f809345f5b3a60b63b31e705b7c3996e4e701b3487315177",
+    "date": "2026-12-24",
+    "card": "024",
+    "branch": "erp/024-contracts-debt-purchase-postings",
+    "kind": "tests",
+    "tests": [
+     "contracts, debts and the entries of a receipt on a real Postgres u4-D-3.3: «Не отражено» names the document, the account that was not found and the group it is for",
+     "«Uçot üçün nə çatmır» and the change of an account u4-D-3.3: which account, for which kind, which documents — and the press opens that very cell, in az",
+     "«Uçot üçün nə çatmır» and the change of an account u4-D-3.3: which account, for which kind, which documents — and the press opens that very cell, in ru",
+     "«Uçot üçün nə çatmır» and the change of an account u4-D-3.3: which account, for which kind, which documents — and the press opens that very cell, in en",
+     "«Uçot üçün nə çatmır» and the change of an account u4-D-3.3: who does not set accounts is told who does; with nothing missing the page says so"
+    ],
+    "run_id": "51597341031",
+    "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+   }
   },
   {
    "id": "D-3.3а",
@@ -5449,7 +5559,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "43c761af5201807107dcb6354334e0a78c2da7ffd676b2df228b9ce90751d6fe",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "43c761af5201807107dcb6354334e0a78c2da7ffd676b2df228b9ce90751d6fe",
+    "date": "2026-12-24",
+    "card": "024",
+    "branch": "erp/024-contracts-debt-purchase-postings",
+    "kind": "tests",
+    "tests": [
+     "contracts, debts and the entries of a receipt on a real Postgres u4-D-3.3a: an account set, the entries are there at the next look and nothing was done to the document",
+     "«Uçot üçün nə çatmır» and the change of an account u4-D-3.3a: the cell opens by its address, from the beginning — the documents that wait are the earlier ones — and leads back"
+    ],
+    "run_id": "51597341031",
+    "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+   }
   },
   {
    "id": "D-3.4",
@@ -5460,7 +5583,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0f783967d993a03e6f426e8a1b0f77cda651fd1bec18d7220dd0ceed3f1901a0",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0f783967d993a03e6f426e8a1b0f77cda651fd1bec18d7220dd0ceed3f1901a0",
+    "date": "2026-12-24",
+    "card": "024",
+    "branch": "erp/024-contracts-debt-purchase-postings",
+    "kind": "tests",
+    "tests": [
+     "contracts, debts and the entries of a receipt on a real Postgres u4-D-3.4: before an account is changed the program says how many documents and of which days; changed, their entries are the new ones",
+     "«Uçot üçün nə çatmır» and the change of an account u4-D-3.4: before the account is changed the person sees how many documents, of which days and which ones; «Dəyişmə» changes nothing"
+    ],
+    "run_id": "51597341031",
+    "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+   }
   },
   {
    "id": "D-3.5",
