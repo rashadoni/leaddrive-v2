@@ -553,6 +553,7 @@
     "accountingNotReflected": "Not in the books: no account is set",
     "warehouseEqaime": "Take goods in by a loaded e-qaimə without typing",
     "accountingCost": "From which month the cost of goods is counted",
+    "personnelProperty": "Laptops, phones and keys: who has what",
     "accountingEntries": "The entries of a posted document",
     "accountingOperations": "Entries made by hand and documents reversed"
   },
@@ -1182,6 +1183,7 @@
     "accountingNotReflected": "What the books are missing",
     "warehouseEqaime": "Receive by invoice",
     "accountingCost": "Cost of goods",
+    "personnelProperty": "Property",
     "accountingEntries": "What a document wrote into the books",
     "accountingOperations": "Entered by hand"
   },
@@ -1903,6 +1905,7 @@
     "modalSending": "Sending...",
     "modalAiAnalysis": "Da Vinci Analysis",
     "modalRecalculate": "Recalculate with Da Vinci",
+    "modalRecalculateSilent": "Da Vinci did not answer. This score follows the CRM’s own rules. Try again a little later.",
     "modalRecalculating": "Analyzing...",
     "modalGrade": "Grade",
     "modalScore": "Score",
@@ -34685,7 +34688,9 @@
       "signature_undelivered": "A signing code did not arrive",
       "contract_approval_overdue": "Contract approval is taking too long",
       "contract_milestone_reminder": "Contract deadline reminder",
-      "contract_monthly_invoice": "Monthly contract invoice drafted"
+      "contract_monthly_invoice": "Monthly contract invoice drafted",
+      "mtm_attendanceCertificate_asked": "Personnel: an employee asks for a certificate",
+      "mtm_attendanceDeadline_near": "Personnel: a deadline is near"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -38980,7 +38985,8 @@
       "personnelAnnouncements": "Announcements: what HR writes to employees, the pinned ones and the coming birthdays.",
       "personnelExplanations": "Every explanation of the month: asked for or written unasked, with the decision.",
       "personnelReports": "Every report: late arrivals, absences, the timesheet for accounting and more.",
-      "personnelSettings": "Working hours, holidays, day kinds, requests and checks."
+      "personnelSettings": "Working hours, holidays, day kinds, requests and checks.",
+      "personnelProperty": "Property: what the company gave out and what came back."
     },
     "settingsTabs": "Settings sections",
     "tabs": {
@@ -39679,7 +39685,8 @@
     "employeeCardWorkPhone": "Work phone",
     "employeeCardWorkPhoneHint": "Colleagues see it in «Kabinetim». The sign-in number is not shown.",
     "employeeCardWorkPhonePlaceholder": "+994 12 555 12 34, ext. 105",
-    "employeeWorkPhoneInvalid": "Check the work phone: it needs digits and no more than 40 characters."
+    "employeeWorkPhoneInvalid": "Check the work phone: it needs digits and no more than 40 characters.",
+    "explanationsOrder": "Write a reprimand order"
   },
   "fieldAppDownload": {
     "pageTitle": "LeadDrive Route Field for Android",
@@ -47128,7 +47135,9 @@
       "personMissing": "The employee was not found — they may no longer be tracked.",
       "pickPeople": "Choose at least one employee.",
       "tooManyPeople": "No more than {max} people at a time.",
-      "someUnreachable": "Some of the people chosen have neither a number nor an e-mail — they are marked in the list. Remove them and send again."
+      "someUnreachable": "Some of the people chosen have neither a number nor an e-mail — they are marked in the list. Remove them and send again.",
+      "signerRequired": "Who signs the contract for the company? Choose somebody.",
+      "payHidden": "This paper names a salary, and you do not see salaries. An administrator sends it."
     },
     "allTeams": "All teams",
     "ownCardShort": "your own card",
@@ -47153,6 +47162,22 @@
       "acquaintance": {
         "name": "Acknowledgement sheet",
         "detail": "“I have read this”"
+      },
+      "contract": {
+        "name": "Labour contract",
+        "detail": "Written from the card, no Word needed"
+      },
+      "bonus": {
+        "name": "Bonus order",
+        "detail": "How much, for what, which month"
+      },
+      "thanks": {
+        "name": "Order of thanks",
+        "detail": "What we are thankful for"
+      },
+      "reprimand": {
+        "name": "Reprimand order",
+        "detail": "What happened, and the explanation"
       }
     },
     "templateFields": {
@@ -47168,7 +47193,21 @@
       "from": "From",
       "to": "To",
       "purpose": "Purpose",
-      "document": "Which document they read"
+      "document": "Which document they read",
+      "pay": "Monthly salary",
+      "term": "Term of the contract",
+      "endsOn": "Last day",
+      "weeklyHours": "Working hours a week",
+      "leaveDays": "Leave a year",
+      "workplace": "Place of work",
+      "extra": "Extra terms",
+      "amount": "Bonus",
+      "month": "Paid with the salary for",
+      "bonusReason": "For what",
+      "thanksReason": "For what",
+      "reprimandReason": "What happened",
+      "happenedOn": "When it happened",
+      "explainedOn": "Date of the explanation"
     },
     "optional": "optional",
     "noProbation": "No probation",
@@ -47176,10 +47215,11 @@
     "fieldProblem": {
       "required": "Fill this in.",
       "date": "Not a valid date.",
-      "order": "The last day cannot be before the first.",
+      "order": "Check the order of the dates.",
       "range": "Too far away — check it.",
       "long": "Too long.",
-      "taken": "This number was already given this year — use another."
+      "taken": "This number was already given this year — use another.",
+      "number": "Write the sum in digits: 1 200 or 1 200,50."
     },
     "preview": "See the PDF",
     "templateSample": "The text is a sample: no lawyer or accountant has read it.",
@@ -47202,7 +47242,11 @@
       "pdfOne": "Any PDF, with a signature page",
       "pdfMany": "To one person or to everyone",
       "add": "A PDF you send often",
-      "allTemplates": "All templates ({count})"
+      "allTemplates": "All templates ({count})",
+      "certificateWork": "Certificate of employment",
+      "certificateWorkFor": "Where, as what and since when",
+      "certificatePay": "Salary certificate",
+      "certificatePayFor": "For a bank: with the monthly salary"
     },
     "less": "Show less",
     "steps": {
@@ -47233,7 +47277,11 @@
     "placeholders": {
       "destination": "For example, Ganja",
       "purpose": "For example, a meeting with a customer",
-      "document": "For example, Fire safety rules"
+      "document": "For example, Fire safety rules",
+      "extra": "For example, Works from home one day a week",
+      "bonusReason": "For example, exceeded the yearly sales plan",
+      "thanksReason": "For example, patiently trains new colleagues",
+      "reprimandReason": "For example, came 3 hours late without a word"
     },
     "notWritten": "not filled in",
     "change": "Change",
@@ -47296,7 +47344,39 @@
     "sendAgain": "Send again",
     "look": "View",
     "showPeople": "People",
-    "hidePeople": "Hide"
+    "hidePeople": "Hide",
+    "occasions": {
+      "hiring": "Hiring",
+      "work": "At work",
+      "certificates": "Certificates",
+      "own": "Your files"
+    },
+    "terms": {
+      "indefinite": "Open-ended",
+      "fixed": "Fixed-term"
+    },
+    "hoursCount": "{count, plural, one {# hour} other {# hours}}",
+    "daysCount": "{count, plural, one {# calendar day} other {# calendar days}}",
+    "extraHint": "Each line becomes a clause of its own.",
+    "askBonus": "How much, for what and with which month’s salary?",
+    "askThanks": "What are we thanking for?",
+    "askReprimand": "What happened?",
+    "contractCaption": "This is how it will look. Scroll to read it all.",
+    "contractEmas": "The company enters the contract into ƏMAS itself: the CRM does not.",
+    "contractGaps": "The contract would leave blank:",
+    "gapsPerson": "Fill in on the card",
+    "gapsCompany": "written in “Our details”",
+    "gaps": {
+      "voen": "the company’s VÖEN",
+      "companyAddress": "the company’s address",
+      "director": "the director’s name",
+      "fin": "FİN",
+      "docNumber": "document number",
+      "address": "the employee’s address"
+    },
+    "payHidden": "It names a salary — an administrator opens it",
+    "certificatesAsked": "Asking for a certificate",
+    "certificatesTitle": "Certificates"
   },
   "personnelDossier": {
     "tabs": {
@@ -47312,7 +47392,8 @@
       "setup": "Check-in and the app",
       "history": "Employment history",
       "exit": "Leaving",
-      "remove": "Delete employee"
+      "remove": "Delete employee",
+      "property": "Property"
     },
     "complete": "The personal file is complete",
     "gap": {
@@ -47489,7 +47570,8 @@
       "pay": "Raise, another position, standing in, history",
       "contract": "Number, date, term",
       "leave": "Balance, history, orders",
-      "documents": "Send for signature, keep files"
+      "documents": "Send for signature, keep files",
+      "property": "Laptop, phone, keys"
     },
     "tileLeave": "{count, plural, one {{days} day left} other {{days} days left}}",
     "tileWaiting": "{count, plural, one {# document awaits a signature} other {# documents await a signature}}",
@@ -47509,7 +47591,10 @@
     },
     "showNumbers": "Show the numbers",
     "hideNumbers": "Hide the numbers",
-    "revealShort": "Who looked is written to the journal."
+    "revealShort": "Who looked is written to the journal.",
+    "docExpiresOn": "Valid until",
+    "docExpiresHint": "We will remind you a month before.",
+    "tileThings": "{count, plural, one {Has # thing} other {Has # things}}"
   },
   "personnelLeave": {
     "title": "Leave",
@@ -48264,7 +48349,11 @@
       "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "You cannot decide your own request.",
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "The request was not found — it may have been withdrawn.",
       "MTM_ATTENDANCE_SCOPE_DENIED": "This employee is not in your team.",
-      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "HR have not written your birthday yet."
+      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "HR have not written your birthday yet.",
+      "MTM_ATTENDANCE_CERTIFICATE_ASKED": "You asked for this one already — it is being made.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "HR have answered already. Refresh the page.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "The certificate was not found.",
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Check the fields."
     },
     "bar": {
       "signOut": "Sign out"
@@ -48316,7 +48405,7 @@
       "sign": "Documents to sign",
       "signDesc": "Waiting for your signature",
       "docs": "My documents",
-      "docsDesc": "Orders, contract, certificates",
+      "docsDesc": "Orders and contracts",
       "me": "My details",
       "meDesc": "Personal, family, education",
       "waiting": "waiting",
@@ -48336,7 +48425,10 @@
       "tabelDays": "{count, plural, one {# day} other {# days}}",
       "people": "{count, plural, one {# person} other {# people}}",
       "requests": "requests",
-      "noRequests": "empty"
+      "noRequests": "empty",
+      "certificates": "Certificates",
+      "certificatesDesc": "Of employment, of the salary",
+      "certificatesReady": "{count} ready"
     },
     "account": {
       "title": "My account",
@@ -48561,6 +48653,34 @@
       "ownHidden": "Your birthday is hidden from colleagues.",
       "hideMine": "Hide",
       "showMine": "Show"
+    },
+    "certificates": {
+      "about": "Ask for a certificate of employment or of your salary. Time will tell you when it is ready.",
+      "mine": "My certificates",
+      "none": "You have not asked for any yet.",
+      "new": "Ask for a certificate",
+      "which": "Which one",
+      "kinds": {
+        "work": "Certificate of employment",
+        "pay": "Salary certificate"
+      },
+      "where": "Where it is for (optional)",
+      "whereExample": "For example, a bank, an embassy, a kindergarten",
+      "note": "A note to HR (optional)",
+      "ask": "Ask",
+      "sent": "The request went to HR.",
+      "withdrawn": "The request was taken back.",
+      "askedOn": "You asked on {date}",
+      "readyOn": "No. {number}, {date}",
+      "readyPaper": "No. {number}, {date}. Ready on paper, pick it up from HR",
+      "declinedWhy": "Declined: {reason}",
+      "download": "Download",
+      "state": {
+        "asked": "being made",
+        "ready": "ready",
+        "declined": "declined",
+        "withdrawn": "taken back"
+      }
     }
   },
   "firstLook": {
@@ -49998,8 +50118,12 @@
       "MTM_ATTENDANCE_EXIT_NOT_FOUND": "The order was not found.",
       "MTM_ATTENDANCE_EXIT_ITEM_GONE": "This line is gone.",
       "MTM_ATTENDANCE_EXIT_ITEM_DONE": "What is handed over cannot be removed.",
-      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Write the hire date first."
-    }
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Write the hire date first.",
+      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "This is an issued thing: return or delete it in “Property”.",
+      "MTM_ATTENDANCE_EXIT_ITEM_TAKEN": "The thing with this number is already with somebody else. See “Property”."
+    },
+    "property": "What the employee still has joins the list by itself:",
+    "propertyHint": "Ticked in the list, it is returned in “Property” too."
   },
   "personnelPositions": {
     "pageTitle": "Positions",
@@ -50857,5 +50981,185 @@
       "refused": "Opted out"
     },
     "questionsSaved": "Questions saved"
+  },
+  "personnelCertificates": {
+    "kinds": {
+      "work": "Certificate of employment",
+      "pay": "Salary certificate"
+    },
+    "forWhom": "Who is the certificate for?",
+    "search": "Type a name",
+    "nobody": "No such employee.",
+    "loading": "Loading…",
+    "cancel": "Cancel",
+    "openCard": "Open the card",
+    "optional": "optional",
+    "own": "An administrator issues your own",
+    "payHidden": "An administrator sees salaries",
+    "addressee": "Where it is for",
+    "addresseeExample": "For example, a bank or an embassy",
+    "how": "How do we give it?",
+    "file": "As a file",
+    "fileHint": "Signed and stamped. {name} downloads it in the kabinet",
+    "fileShut": "The company’s signature image is not added",
+    "paper": "On paper",
+    "paperHint": "You print it and sign by hand",
+    "marksWhere": "An administrator adds the signature and the stamp in “Settings → Invoices”.",
+    "number": "Number",
+    "date": "Date",
+    "numberLine": "No. {number}, {date}",
+    "change": "Change",
+    "issue": "Make the certificate",
+    "issueFile": "Make and send",
+    "issuePaper": "Make and print",
+    "making": "Making…",
+    "withoutPay": "Issue one without the salary",
+    "sheetCaption": "This is how it will look. All of it comes from the card.",
+    "sheetSignature": "signature",
+    "sheetStamp": "stamp",
+    "sheetByHand": "signed by hand",
+    "done": "The certificate for {name} is ready, No. {number}. It can be downloaded in the kabinet too.",
+    "doneSent": "{name}: certificate No. {number} is sent, Time has been notified.",
+    "donePaper": "Certificate No. {number} is ready. Print and sign it.",
+    "open": "Open",
+    "print": "Print",
+    "make": "Make it",
+    "decline": "Decline",
+    "declineWhy": "Why not? The employee will read this",
+    "declineSend": "Decline",
+    "before": "Issued before",
+    "numbered": "No. {number}, {date}",
+    "declined": "Declined: {reason}",
+    "withdrawn": "The employee took the request back",
+    "showAll": "All ({count})",
+    "problems": {
+      "any": {
+        "required": "Fill this in.",
+        "long": "Too long.",
+        "date": "This is not a date.",
+        "range": "A certificate is dated a month ago at the earliest.",
+        "taken": "This number was given this year already."
+      },
+      "delivery": {
+        "marks": "A file needs the company’s signature image. Issue it on paper."
+      }
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "MTM_ATTENDANCE_CERTIFICATE_NO_POSITION": "The employee’s position is not written.",
+      "MTM_ATTENDANCE_CERTIFICATE_NO_PAY": "The employee’s salary is not written.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "The employee’s hire date is not written.",
+      "MTM_ATTENDANCE_CERTIFICATE_LEFT": "The employee no longer works here.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "This request was answered already. Refresh the page.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "The certificate was not found.",
+      "MTM_ATTENDANCE_DOCUMENTS_OWN": "An administrator issues your own certificate.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Only an administrator sees salaries.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "On the certificate’s date the employee has not started yet."
+    }
+  },
+  "personnelProperty": {
+    "pageTitle": "Property",
+    "managersOnly": "HR and administrators keep the company’s property.",
+    "loading": "Loading…",
+    "loadFailed": "It did not open.",
+    "retry": "Try again",
+    "own": "This is your own card: an administrator writes property here.",
+    "none": "{name} has nothing from the company yet.",
+    "since": "since {date}",
+    "span": "{from} – {to}",
+    "returned": "Returned",
+    "mistake": "Written by mistake, delete",
+    "removeAsk": "Delete “{thing}”? Only if it was written by mistake.",
+    "undo": "Not returned after all",
+    "add": "Give a thing",
+    "whatGiven": "What are we giving?",
+    "name": "Name",
+    "nameExample": "For example, a Dell Latitude laptop",
+    "number": "Number",
+    "numberExample": "Serial or inventory number",
+    "day": "Given on",
+    "note": "Note",
+    "noteExample": "For example, with a bag and a charger",
+    "optional": "optional",
+    "give": "Give",
+    "saving": "Saving…",
+    "done": "Done",
+    "usual": {
+      "laptop": "Laptop",
+      "phone": "Phone",
+      "sim": "SIM card",
+      "monitor": "Monitor",
+      "keys": "Keys",
+      "badge": "Access card",
+      "car": "Car",
+      "uniform": "Work clothes"
+    },
+    "given": "Written: {thing}. You can give something more.",
+    "cameBack": "Returned: {thing}.",
+    "kept": "{thing} is with the employee again.",
+    "removed": "Deleted: {thing}.",
+    "actOpen": "Send the act to sign",
+    "actLook": "Look at the act",
+    "actTitle": "Act of issued property",
+    "actHow": "The act will list {count, plural, one {# thing} other {# things}} held by {name}. The signing link goes to WhatsApp.",
+    "actSigner": "Who signs for the company",
+    "actAlone": "Only the employee signs",
+    "actSend": "Send",
+    "cancel": "Cancel",
+    "pastShow": "Returned ({count})",
+    "pastHide": "Hide what was returned",
+    "toWhom": "Who gets it?",
+    "searchPerson": "Type a name",
+    "search": "A thing, a number or an employee",
+    "count": "{things, plural, one {# thing} other {# things}} with {people, plural, one {# employee} other {# employees}}",
+    "leftKept": "{count, plural, one {# thing is} other {# things are}} still with people who have left.",
+    "left": "has left",
+    "notFound": "Nothing found.",
+    "morePeople": "{count} more — type in the search.",
+    "emptyTitle": "Here you will see who has what",
+    "emptyHow": "Write it down when you give a laptop, a phone or keys. When somebody leaves, what they have not returned stands in the handover list by itself.",
+    "problems": {
+      "any": {
+        "required": "Fill this in.",
+        "long": "Too long.",
+        "date": "This is not a date.",
+        "range": "The date cannot be in the future.",
+        "many": "One employee may have at most 60 things."
+      },
+      "numberTaken": "Somebody else has a thing with this number.",
+      "numberTakenBy": "{name} has the thing with this number."
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "MTM_ATTENDANCE_PROPERTY_NOT_FOUND": "This thing is no longer in the list. Refresh the page.",
+      "MTM_ATTENDANCE_PROPERTY_RETURNED": "It was returned already.",
+      "MTM_ATTENDANCE_PROPERTY_EMPTY": "The employee has nothing: there is nothing to write in the act."
+    }
+  },
+  "personnelDeadlines": {
+    "title": "Deadlines ahead",
+    "kinds": {
+      "probation": "The trial period ends",
+      "contract": "The labour contract ends",
+      "document": "The identity document expires"
+    },
+    "left": "{count, plural, one {# day left} other {# days left}}",
+    "today": "today",
+    "passed": "{count, plural, one {# day ago} other {# days ago}}",
+    "act": {
+      "probation": "Leaving",
+      "contract": "See the contract",
+      "document": "Write the new one"
+    },
+    "openCard": "Open the card",
+    "close": {
+      "probation": "Passed the trial",
+      "contract": "Dealt with",
+      "document": "Dealt with"
+    },
+    "closed": "{name}: marked, no more reminders.",
+    "undo": "Undo",
+    "showAll": "All ({count})",
+    "failed": "That did not work. Refresh the page."
   }
 }

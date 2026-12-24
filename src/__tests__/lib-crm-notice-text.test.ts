@@ -62,6 +62,11 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   ],
   deliveryBreakdownNotice: [[notices.deliveryBreakdownNotice({ platform: "tiktok", failures: 3, contact: "Kamran", providerError: "40002" }), ["3", "Kamran", "40002"]]],
   coverageBreakageNotice: [[notices.coverageBreakageNotice({ sources: 4, sample: "tiktok" }), ["4", "tiktok"]]],
+  certificateAskedNotice: (["work", "pay"] as const).map((kind) => [notices.certificateAskedNotice({ name: "Kamran", kind }), ["Kamran"]]),
+  personnelDeadlinesNotice: [
+    [notices.personnelDeadlinesNotice([{ name: "Kamran", kind: "probation", dueOn: "2027-01-19" }]), ["Kamran", "19"]],
+    [notices.personnelDeadlinesNotice([{ name: "Kamran", kind: "contract", dueOn: "2027-01-19" }, { name: "Nigar", kind: "document", dueOn: "2027-01-21" }, { name: "Rauf", kind: "probation", dueOn: "2027-01-22" }, { name: "Samir", kind: "contract", dueOn: "2027-01-23" }]), ["Kamran", "Nigar", "Rauf", "4", "+1"]],
+  ],
   visitChangeNotice: (["assigned", "unassigned", "cancelled"] as const).map((change) => [notices.visitChangeNotice(change), []]),
   invoicePaidNotice: [[notices.invoicePaidNotice({ number: "INV-1" }), ["INV-1"]]],
   invoiceOverdueNotice: [[notices.invoiceOverdueNotice({ number: "INV-1" }), ["INV-1"]]],

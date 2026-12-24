@@ -52,7 +52,8 @@ export interface ExitDetails {
   ground: string
   article: string
 }
-export interface ExitItem { id: string; text: string; doneOn: string | null; doneBy: string | null }
+/** `propertyId` — the line is a thing issued to the person (employee-property.ts): taking it over returns it there too. */
+export interface ExitItem { id: string; text: string; doneOn: string | null; doneBy: string | null; propertyId?: string }
 
 const DAY = 86_400_000
 export const isExitDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
@@ -153,7 +154,7 @@ export function readExitDetails(value: unknown): ExitDetails | null {
 export function readExitItems(value: unknown): ExitItem[] {
   return (Array.isArray(value) ? value : []).flatMap((one): ExitItem[] => {
     const r = one && typeof one === "object" ? (one as Partial<ExitItem>) : {}
-    return typeof r.id === "string" && typeof r.text === "string" ? [{ id: r.id, text: r.text, doneOn: typeof r.doneOn === "string" ? r.doneOn : null, doneBy: typeof r.doneBy === "string" ? r.doneBy : null }] : []
+    return typeof r.id === "string" && typeof r.text === "string" ? [{ id: r.id, text: r.text, doneOn: typeof r.doneOn === "string" ? r.doneOn : null, doneBy: typeof r.doneBy === "string" ? r.doneBy : null, ...(typeof r.propertyId === "string" ? { propertyId: r.propertyId } : {}) }] : []
   })
 }
 

@@ -241,3 +241,22 @@ export const PERSONNEL_DEMO_CHANGES: ReadonlyArray<{ person: string; kind: "sala
 ]
 /** Who leaves in the demo: the order is signed by hand, the last day is ahead and part of the things is handed over. `from` counts days from today. */
 export const PERSONNEL_DEMO_EXIT = { person: "p08", reason: "own", lastDay: 18, noticeOn: -12, handedOver: 2 } as const
+
+/** What the company gave to whom; `days` — how long ago. The one who leaves (PERSONNEL_DEMO_EXIT) has something to return. */
+export const PERSONNEL_DEMO_PROPERTY: ReadonlyArray<{ person: string; name: string; number: string | null; note?: string; days: number; returned?: number }> = [
+  { person: "p02", name: "Noutbuk Dell Latitude", number: "LD-014", note: "çanta və adapterlə", days: 110 }, { person: "p02", name: "Telefon", number: "LD-031", days: 110 }, { person: "p02", name: "Xidməti avtomobil", number: null, note: "açar və texpasport", days: 64 },
+  { person: "p03", name: "Noutbuk HP ProBook", number: "LD-015", days: 108 }, { person: "p03", name: "SIM kart", number: "050 000 00 03", days: 108 },
+  { person: "p05", name: "Noutbuk Lenovo ThinkPad", number: "LD-042", days: 36 }, { person: "p05", name: "Giriş kartı", number: "113", days: 36 },
+  { person: "p08", name: "Noutbuk Lenovo ThinkPad", number: "LD-027", days: 95 }, { person: "p08", name: "Qulaqlıq", number: null, days: 95 },
+  { person: "p10", name: "Noutbuk MacBook Pro", number: "LD-003", days: 112 }, { person: "p10", name: "Monitor 27\"", number: "LD-052", days: 80 },
+  { person: "p11", name: "Noutbuk MacBook Pro", number: "LD-004", days: 101 }, { person: "p11", name: "Köhnə noutbuk", number: "LD-001", days: 112, returned: 101 },
+  { person: "p16", name: "Ofisin açarları", number: null, note: "3 ədəd", days: 90 },
+]
+/** One asks and waits, two were given before; `days` — how long ago. */
+export const PERSONNEL_DEMO_CERTIFICATES: ReadonlyArray<{ person: string; kind: "work" | "pay"; addressee: string; note?: string; days: number; given: boolean }> = [
+  { person: "p07", kind: "work", addressee: "Uşaq bağçası", days: 21, given: true },
+  { person: "p11", kind: "work", addressee: "Səfirlik", days: 9, given: true },
+  { person: "p14", kind: "pay", addressee: "Bank", note: "İpoteka krediti üçün, cümə gününə qədər lazımdır", days: 0, given: false },
+]
+/** Days that are near when the company is filled: whose, and in how many days. */
+export const PERSONNEL_DEMO_DEADLINES = { contract: { person: "p09", inDays: 26 }, document: { person: "p12", inDays: 18 } } as const

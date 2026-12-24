@@ -60,6 +60,8 @@ export interface EmployeeDossier {
     docNumber: string | null
     docIssuedOn: string | null
     docIssuedBy: string | null
+    /** The day the document runs out: HR are told a month before (src/lib/mtm/personnel-deadlines.ts). */
+    docExpiresOn: string | null
     registeredAddress: string | null
     livingAddress: string | null
     emergencyName: string | null
@@ -89,7 +91,7 @@ export function emptyDossier(): EmployeeDossier {
   return {
     person: {
       legalName: null, birthDate: null, gender: null, citizenship: null, docKind: null, fin: null, docNumber: null, docIssuedOn: null,
-      docIssuedBy: null, registeredAddress: null, livingAddress: null, emergencyName: null, emergencyRelation: null, emergencyPhone: null,
+      docIssuedBy: null, docExpiresOn: null, registeredAddress: null, livingAddress: null, emergencyName: null, emergencyRelation: null, emergencyPhone: null,
     },
     family: { maritalStatus: null, members: [] },
     education: [],
@@ -109,7 +111,7 @@ const named = (max: number) => z.string().trim().min(1).max(max).transform((valu
 
 const personShape = {
   legalName: text(200), birthDate: day, gender: pick(DOSSIER_GENDERS), citizenship: text(80), docKind: pick(DOSSIER_DOC_KINDS),
-  docIssuedOn: day, docIssuedBy: text(200), registeredAddress: text(500), livingAddress: text(500),
+  docIssuedOn: day, docIssuedBy: text(200), docExpiresOn: day, registeredAddress: text(500), livingAddress: text(500),
   emergencyName: text(200), emergencyRelation: text(80), emergencyPhone: text(40),
 }
 const family = z.object({
@@ -192,6 +194,9 @@ export function dossierProblem(input: EmployeeDossierParsed, today: string): Dos
     const problem = pastDay(field, value, today)
     if (problem) return problem
   }
+  // It is ahead, or has just run out: only a real date after the day of issue is asked of it.
+  if (person.docExpiresOn && !realDay(person.docExpiresOn)) return { field: "person.docExpiresOn", code: "NOT_A_DAY" }
+  if (person.docExpiresOn && person.docIssuedOn && person.docExpiresOn <= person.docIssuedOn) return { field: "person.docExpiresOn", code: "ENDS_BEFORE_START" }
   if (person.emergencyPhone && !/^\+?[0-9][0-9 ()-]{4,24}$/.test(person.emergencyPhone)) return { field: "person.emergencyPhone", code: "PHONE_INVALID" }
   const year = Number(today.slice(0, 4))
   const ahead = input.education.findIndex((entry) => entry.graduatedYear !== null && entry.graduatedYear > year + 8)

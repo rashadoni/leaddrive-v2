@@ -6974,6 +6974,9 @@ model MtmAgent {
   employeeSignDocuments MtmEmployeeSignDocument[]
   employmentChanges MtmEmploymentChange[]
   employmentExits MtmEmploymentExit[]
+  certificates MtmCertificate[]
+  issuedProperty MtmEmployeeProperty[]
+  personnelDeadlines MtmPersonnelDeadline[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -24967,13 +24970,17 @@ model MtmEmployeeSignDocument {
   source String
   leaveOrderId String?
   leaveOrder MtmLeaveOrder? @relation(fields: [leaveOrderId], references: [id], onDelete: NoAction)
-  /** hire | trip | acquaintance — a ready template of the module (src/lib/mtm/employee-templates.ts). */
+  /** hire | trip | acquaintance | contract | bonus | thanks | reprimand | property — a ready paper of the module (src/lib/mtm/employee-templates.ts). */
   templateKey String?
   /** An order's number, one per template in a year (a partial unique index in the migration). */
   orderYear Int?
   orderNumber String?
   /** What was filled in, frozen as sent. */
   fields Json?
+  /** The same for a paper about money or a person's conduct (contract, bonus, reprimand): sealed, in place of `fields`. */
+  sealedFields String?
+  /** A labour contract both have signed was written to the personal file (src/lib/mtm/labour-contract-store.ts). */
+  settledAt DateTime?
   /** A change of position or pay this paper is of (src/lib/mtm/employment-changes.ts). */
   changeId String?
   change MtmEmploymentChange? @relation(fields: [changeId], references: [id], onDelete: Cascade)
@@ -25118,6 +25125,73 @@ model MtmEmploymentChange {
   @@index([organizationId, agentId, effectiveFrom])
   @@index([organizationId, appliedAt, effectiveFrom])
   @@map("mtm_employment_changes")
+}
+
+/// A certificate a person asked for in «Kabinetim» or Time, or HR made (src/lib/mtm/certificates.ts).
+model MtmCertificate {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** work | pay */
+  kind String
+  addressee String @default("")
+  note String?
+  /** The person asked for it; false — HR made it themselves. */
+  asked Boolean
+  createdAt DateTime @default(now())
+  issuedAt DateTime?
+  issuedBy String?
+  issuedOn DateTime? @db.Date
+  orderYear Int?
+  number String?
+  /** file | paper */
+  delivery String?
+  details String?
+  declinedAt DateTime?
+  declinedBy String?
+  declineReason String?
+  withdrawnAt DateTime?
+  @@index([organizationId, agentId, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("mtm_certificates")
+}
+
+/// What the company gave a person to work with, until they return it (src/lib/mtm/employee-property.ts).
+model MtmEmployeeProperty {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  name String
+  number String?
+  note String?
+  issuedOn DateTime @db.Date
+  issuedBy String
+  returnedOn DateTime? @db.Date
+  returnedBy String?
+  createdAt DateTime @default(now())
+  @@index([organizationId, agentId, issuedOn])
+  @@index([organizationId, returnedOn])
+  @@map("mtm_employee_property")
+}
+
+/// Whom HR were told about, and what is dealt with: the days themselves are in the personal file (src/lib/mtm/personnel-deadlines.ts).
+model MtmPersonnelDeadline {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** probation | contract | document */
+  kind String
+  dueOn DateTime @db.Date
+  toldAt DateTime?
+  toldAgainAt DateTime?
+  closedAt DateTime?
+  closedBy String?
+  createdAt DateTime @default(now())
+  @@unique([organizationId, agentId, kind, dueOn])
+  @@map("mtm_personnel_deadlines")
 }
 
 /** A PDF of the company's own kept to send to employees again — «Sizin şablonlar» (src/lib/mtm/employee-documents-store.ts). */

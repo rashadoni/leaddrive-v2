@@ -30,3 +30,14 @@ beforeEach(() => {
     expect(JSON.stringify(body)).not.toContain("PRIVATE_ATTENDANCE_REASON")
   })
 
+  it("does not tell the general feed who was sent a reprimand, asked about a salary or holds what", async () => {
+    const kinds = { mtm_attendance_documents: { templateKey: "reprimand" }, mtm_attendance_certificates: { kind: "pay" }, mtm_attendance_property: { name: "Laptop" }, mtm_attendance_deadlines: { kind: "contract" }, mtm_attendance_changes: { kind: "salary" }, mtm_attendance_exits: { orderNumber: "1-X" } }
+    vi.mocked(prisma.mtmAuditLog.findMany).mockResolvedValue(Object.entries(kinds).map(([metadataKind, newData]) => ({
+      id: metadataKind, organizationId: ORG, agentId: "agent-1", agent: { id: "agent-1", name: "Fictional employee", avatar: null }, action: "MTM_ATTENDANCE_ANY", entity: "mtm_any", entityId: "x", metadataKind,
+      actorUserId: null, createdAt: new Date("2026-12-24T10:00:00Z"), oldData: null, newData,
+    })) as never)
+    const body = await (await GET(makeReq("/api/v1/mtm/activity?period=all"))).json()
+    expect(body.data.logs).toHaveLength(Object.keys(kinds).length)
+    for (const log of body.data.logs) expect(log.newData, log.id).toBeNull()
+  })
+

@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { formatDate, formatTime } from "@/lib/format-date"
 import { Button } from "@/components/ui/button"
@@ -110,6 +111,9 @@ export function MtmAttendanceExplanations() {
                 <Button size="sm" className="min-h-10" disabled={busy !== null} onClick={() => void decide(item, "ACCEPTED")}>{t("explainAccept")}</Button>
                 <Button size="sm" variant="outline" className="min-h-10" disabled={busy !== null} onClick={() => void decide(item, "REJECTED")}>{t("explainReject")}</Button>
               </div> : null}
+              {/* Not accepted: the next step, when there is to be one, is an order (owner 2026-12-24). */}
+              {item.status === "REJECTED" ? <Button asChild size="sm" variant="outline" className="min-h-10 rounded-full"><Link prefetch={false} data-testid="attendance-explanation-order"
+                href={`/mtm/attendance/documents?${new URLSearchParams({ template: "reprimand", person: item.employeeId, happenedOn: item.date, ...(item.answeredAt ? { explainedOn: item.answeredAt.slice(0, 10) } : {}) })}`}>{t("explanationsOrder")}</Link></Button> : null}
             </li>
           ))}
         </ul>}

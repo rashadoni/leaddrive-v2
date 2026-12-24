@@ -17,6 +17,8 @@ import { runPendingOutcomes } from "@/lib/requests/outcome"
 import { runTrialUpkeep } from "@/lib/trial/owner-trials"
 import { runEmploymentChanges } from "@/lib/mtm/employment-changes-store"
 import { runEmploymentExits } from "@/lib/mtm/employment-exits-store"
+import { runSignedContracts } from "@/lib/mtm/labour-contract-store"
+import { runPersonnelDeadlines } from "@/lib/mtm/personnel-deadlines-store"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summary-tick"
 import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
@@ -116,6 +118,20 @@ export async function POST(req: NextRequest) {
                 return null
               })
             : null
+          // A labour contract both have signed goes to the personal file (lib/mtm/labour-contract-store); once a morning HR
+          // hear which trials, contracts and documents end soon (lib/mtm/personnel-deadlines-store).
+          const signedContracts = now.getUTCMinutes() % 10 === 9
+            ? await runSignedContracts(now).catch((error) => {
+                console.error("[commitment-escalation] signed contracts failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
+          const personnelDeadlines = now.getUTCMinutes() % 10 === 9
+            ? await runPersonnelDeadlines(now).catch((error) => {
+                console.error("[commitment-escalation] personnel deadlines failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
           // Trials companies registered for themselves (lib/trial): once an hour, the nudges to whoever
           // sells and the mark for deletion thirty days after a trial's end.
           const trials = now.getUTCMinutes() === 17
@@ -131,6 +147,8 @@ export async function POST(req: NextRequest) {
             ...(trials ? { trials } : {}),
             ...(employmentChanges && employmentChanges.organizations > 0 ? { employmentChanges } : {}),
             ...(employmentExits && employmentExits.organizations > 0 ? { employmentExits } : {}),
+            ...(signedContracts && signedContracts.organizations > 0 ? { signedContracts } : {}),
+            ...(personnelDeadlines && personnelDeadlines.told > 0 ? { personnelDeadlines } : {}),
           }
         },
       )

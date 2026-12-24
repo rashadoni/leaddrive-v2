@@ -140,6 +140,30 @@ export async function saveEmployeeDossier(actor: AttendanceReviewer, agentId: st
   }
 }
 
+/**
+ * A labour contract both have signed (labour-contract-store.ts): its number, date, term and trial go to the file, the rest
+ * of it stays as it was. In the caller's transaction; the journal says it came from the contract.
+ */
+export async function fileSignedContract(tx: Prisma.TransactionClient, organizationId: string, agentId: string, signed: Pick<EmployeeDossier["contract"], "number" | "signedOn" | "term" | "endsOn" | "probationMonths">, by: string | null): Promise<void> {
+  const kept = await keptFile(tx, organizationId, agentId), dossier: EmployeeDossier = { ...kept.dossier, contract: { ...kept.dossier.contract, ...signed } }
+  if (!changedSections(kept.dossier, dossier).length) return
+  const data = { dossier: seal(organizationId, dossier), updatedBy: by }
+  if (kept.version === 0) await tx.mtmEmployeeDossier.create({ data: { organizationId, agentId, ...data, birthdayRead: true } })
+  else if ((await tx.mtmEmployeeDossier.updateMany({ where: { organizationId, agentId, version: kept.version }, data: { ...data, version: kept.version + 1 } })).count !== 1) throw new AttendanceRequestError("MTM_ATTENDANCE_DOSSIER_STALE", 409)
+  await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: by, agentId, entity: "mtm_employee_dossier", entityId: agentId,
+    action: "MTM_ATTENDANCE_DOSSIER_SAVED", metadataKind: AUDIT_KIND, newData: { version: kept.version + 1, sections: ["contract"], secrets: [], from: "signed_contract" } } })
+}
+
+/** The files of many people at once, for what is counted from them (personnel-deadlines-store.ts). One that does not open is left out. */
+export async function readEmployeeDossierFiles(tx: Prisma.TransactionClient, organizationId: string, agentIds: readonly string[]): Promise<Map<string, EmployeeDossier>> {
+  const files = new Map<string, EmployeeDossier>()
+  if (!agentIds.length) return files
+  for (const row of await tx.mtmEmployeeDossier.findMany({ where: { organizationId, agentId: { in: [...agentIds] } }, select: { agentId: true, dossier: true } })) {
+    try { files.set(row.agentId, open(organizationId, row.dossier)) } catch { /* HR's to fix on the card, which says so */ }
+  }
+  return files
+}
+
 /** The three whole numbers, for the person who pressed «show» — and a line in the journal that they did. */
 export async function revealEmployeeDossierSecrets(actor: AttendanceReviewer, agentId: string): Promise<DossierSecrets> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {

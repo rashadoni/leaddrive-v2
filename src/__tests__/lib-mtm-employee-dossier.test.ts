@@ -13,7 +13,7 @@ const TODAY = "2026-12-20"
 const filled = (): EmployeeDossier => ({
   person: {
     legalName: "Məmmədova Aynur Rauf qızı", birthDate: "1992-04-11", gender: "female", citizenship: "Azərbaycan", docKind: "id_card", fin: "5JK2P7Q",
-    docNumber: "AA 1234567", docIssuedOn: "2021-06-02", docIssuedBy: "ASAN xidmət", registeredAddress: "Bakı şəh., Nümunə küç. 12, m. 45", livingAddress: null,
+    docNumber: "AA 1234567", docIssuedOn: "2021-06-02", docIssuedBy: "ASAN xidmət", docExpiresOn: "2031-06-01", registeredAddress: "Bakı şəh., Nümunə küç. 12, m. 45", livingAddress: null,
     emergencyName: "Rauf Məmmədov", emergencyRelation: "ata", emergencyPhone: "+994 50 123 45 67",
   },
   family: { maritalStatus: "married", members: [{ relation: "spouse", name: "Elçin Quliyev", birthDate: "1990-01-30" }, { relation: "child", name: "Leyla Quliyeva", birthDate: "2019-09-01" }] },
@@ -108,6 +108,9 @@ describe("an employee's personal file", () => {
   it("reads back a kept file section by section: one damaged section is empty, the rest stand", () => {
     const kept = JSON.parse(JSON.stringify(filled()))
     expect(readEmployeeDossier(kept)).toEqual(filled())
+    // A file kept before the document's last day was asked for (2026-12-24) reads as one that does not say it.
+    const older = JSON.parse(JSON.stringify(filled())); delete older.person.docExpiresOn
+    expect(readEmployeeDossier(older)).toEqual({ ...filled(), person: { ...filled().person, docExpiresOn: null } })
     kept.family = { maritalStatus: "engaged", members: "nobody" }
     const read = readEmployeeDossier(kept)
     expect(read.family).toEqual(emptyDossier().family)
