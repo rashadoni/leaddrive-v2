@@ -30,14 +30,14 @@ export type OutcomeCode = "sorry" | "willFix" | "unhappy" | "refund" | "agrees" 
 const BOX = "flex min-w-0 flex-col justify-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-5 sm:p-6 dark:border-orange-500/25 dark:bg-orange-500/10"
 const KICKER = "text-sm font-semibold text-orange-800 dark:text-orange-300"
 
-export function MainStep({ steps, done }: { steps: readonly StepView[]; done: string }) {
+export function MainStep({ steps, done, doneTitle }: { steps: readonly StepView[]; done: string; doneTitle?: string }) {
   const t = useTranslations("personCard")
   const step = steps[0]
   if (!step) {
     return (
       <section data-testid="card-step" data-step="none" className="flex min-w-0 flex-col justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:p-6 dark:border-emerald-500/25 dark:bg-emerald-500/10">
         <PartyPopper aria-hidden className="h-7 w-7 text-emerald-700 dark:text-emerald-300" />
-        <h2 className="text-xl font-bold leading-snug">{t("step.doneTitle")}</h2>
+        <h2 className="text-xl font-bold leading-snug">{doneTitle ?? t("step.doneTitle")}</h2>
         <p className="text-[15px] text-muted-foreground">{done}</p>
       </section>
     )

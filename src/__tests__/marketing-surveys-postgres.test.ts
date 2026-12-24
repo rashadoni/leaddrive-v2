@@ -56,6 +56,7 @@ const ORG = "org-surveys"
 const OTHER = "org-surveys-other"
 const RLS_TABLES = ["surveys", "survey_responses", "contacts", "tickets", "channel_preferences", "survey_unsubscribes", "notifications"]
 const MIGRATION = "prisma/migrations/20270318090000_survey_invitations/migration.sql"
+const REMINDER_MIGRATION = "prisma/migrations/20270322090000_survey_invitation_reminder/migration.sql"
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string): string {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -95,6 +96,8 @@ async function fakeResend(input: RequestInfo | URL, init?: RequestInit): Promise
   let list!: typeof import("@/app/api/v1/surveys/route")
   let one!: typeof import("@/app/api/v1/surveys/[id]/route")
   let send!: typeof import("@/app/api/v1/surveys/[id]/send/route").POST
+  let results!: typeof import("@/app/api/v1/surveys/[id]/results/route").GET
+  let remind!: typeof import("@/app/api/v1/surveys/[id]/remind/route").POST
   let open!: typeof import("@/app/api/v1/public/surveys/[slug]/route")
   let pay!: typeof import("@/app/api/v1/invoices/[id]/payments/route").POST
   let triggers!: typeof import("@/lib/survey-triggers")
@@ -119,10 +122,12 @@ async function fakeResend(input: RequestInfo | URL, init?: RequestInit): Promise
     return survey
   }
   const press = (id: string, body: Json) => read(send(req(`/api/v1/surveys/${id}/send`, "POST", body), { params: Promise.resolve({ id }) }))
+  const resultsOf = (id: string) => read(results(req(`/api/v1/surveys/${id}/results`), { params: Promise.resolve({ id }) }))
+  const remindAll = (id: string) => read(remind(req(`/api/v1/surveys/${id}/remind`, "POST", {}), { params: Promise.resolve({ id }) }))
   const linkIn = (text: string) => new URL(/https:\/\/app\.test\/s\/[^\s"<]+/.exec(text)![0].replace(/&amp;/g, "&"))
   const answer = (slug: string, body: Json) => read(open.POST(req(`/api/v1/public/surveys/${slug}`, "POST", body), { params: Promise.resolve({ slug }) }))
   const look = (slug: string, query: string) => read(open.GET(req(`/api/v1/public/surveys/${slug}${query}`), { params: Promise.resolve({ slug }) }))
-  const invitations = (surveyId: string): Promise<Json[]> => bypass(() => prisma.surveyInvitation.findMany({ where: { surveyId }, orderBy: { createdAt: "asc" } }))
+  const invitations = (surveyId: string): Promise<Json[]> => bypass(() => prisma.surveyInvitation.findMany({ where: { surveyId }, orderBy: [{ createdAt: "asc" }, { email: { sort: "asc", nulls: "last" } }] }))
   const responses = (surveyId: string): Promise<Json[]> => bypass(() => prisma.surveyResponse.findMany({ where: { surveyId } }))
   const eventually = async (check: () => boolean | Promise<boolean>) => {
     for (let i = 0; i < 100; i += 1) { if (await check()) return; await new Promise((resolve) => setTimeout(resolve, 50)) }
@@ -141,12 +146,15 @@ async function fakeResend(input: RequestInfo | URL, init?: RequestInit): Promise
       GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "${scratch!.role}";
       ALTER TABLE "surveys" OWNER TO "${scratch!.role}"; ALTER TABLE "survey_responses" OWNER TO "${scratch!.role}"; ALTER TABLE "contacts" OWNER TO "${scratch!.role}";`)
     sql(scratch!.appDb, readFileSync(path.join(ROOT, MIGRATION), "utf8"))
+    sql(scratch!.appDb, readFileSync(path.join(ROOT, REMINDER_MIGRATION), "utf8"))
 
     prisma = (await import("@/lib/prisma")).prisma
     rls = await import("@/lib/rls-context")
     list = await import("@/app/api/v1/surveys/route")
     one = await import("@/app/api/v1/surveys/[id]/route")
     send = (await import("@/app/api/v1/surveys/[id]/send/route")).POST
+    results = (await import("@/app/api/v1/surveys/[id]/results/route")).GET
+    remind = (await import("@/app/api/v1/surveys/[id]/remind/route")).POST
     open = await import("@/app/api/v1/public/surveys/[slug]/route")
     pay = (await import("@/app/api/v1/invoices/[id]/payments/route")).POST
     triggers = await import("@/lib/survey-triggers")
@@ -290,6 +298,34 @@ async function fakeResend(input: RequestInfo | URL, init?: RequestInit): Promise
       expect((await press(survey.id, { emails: ["aynur@x.test"] })).data).toMatchObject({ sent: 0, skipped: { answered: 1 } })
     })
 
+    it("reminds once, by the same link, those who were asked two days ago and have not answered", async () => {
+      const survey = await newSurvey()
+      await press(survey.id, { segmentId: "s-vip" })
+      expect(mail.letters).toHaveLength(2)
+      // The day it was sent nobody is reminded.
+      expect((await resultsOf(survey.id)).data.sent).toMatchObject({ invited: 2, answered: 0, remind: 0 })
+      expect((await remindAll(survey.id)).data).toMatchObject({ sent: 0, remaining: 0 })
+      await bypass(() => prisma.surveyInvitation.updateMany({ where: { surveyId: survey.id }, data: { sentAt: new Date(Date.now() - 3 * 86_400_000) } }))
+      const toIvan = mail.letters.find((letter) => letter.to.includes("ivan"))!
+      const toAynur = mail.letters.find((letter) => letter.to.toLowerCase().includes("aynur"))!
+      await answer(survey.publicSlug, { score: 9, invitation: linkIn(toIvan.html).searchParams.get("i") })
+      expect((await resultsOf(survey.id)).data.sent).toMatchObject({ invited: 2, answered: 1, remind: 1 })
+      mail.letters = []
+      // Two people press at once: one letter, with the very link of the first one.
+      const presses = await Promise.all([remindAll(survey.id), remindAll(survey.id)])
+      expect(presses.reduce((sum, one) => sum + one.data.sent, 0)).toBe(1)
+      expect(mail.letters).toHaveLength(1)
+      expect(mail.letters[0].to.toLowerCase()).toContain("aynur")
+      expect(mail.letters[0].html).toContain("hələ açıqdır")
+      expect(linkIn(mail.letters[0].html).href).toBe(linkIn(toAynur.html).href)
+      expect((await remindAll(survey.id)).data).toMatchObject({ sent: 0, remaining: 0 })
+      // It is no new invitation: she was asked once.
+      expect(await invitations(survey.id)).toHaveLength(2)
+      as("viewer")
+      expect((await remindAll(survey.id)).status).toBe(403)
+      expect((await resultsOf(survey.id)).data).toMatchObject({ setup: null, sent: { remind: 0 }, can: { edit: false } })
+    })
+
     it("an address typed by hand of somebody in the contacts is that contact", async () => {
       const survey = await newSurvey()
       await press(survey.id, { emails: ["AYNUR@x.test", "stranger@x.test"] })
@@ -385,6 +421,44 @@ async function fakeResend(input: RequestInfo | URL, init?: RequestInit): Promise
     expect(await invitations(survey.id)).toEqual([])
     // Another company sees no invitation of ours.
     expect(await inOrg(() => prisma.surveyInvitation.count(), OTHER)).toBe(0)
+  })
+
+  it("the answers' screen: the unhappy wait for a call until somebody has spoken to them", async () => {
+    const survey = await newSurvey({ name: "Dekabr" })
+    const DAY = 86_400_000
+    const ago = (days: number) => new Date(Date.now() - days * DAY)
+    await bypass(async () => {
+      await prisma.contact.createMany({ data: ["one", "two", "old", "calm", "glad"].map((name) => ({ id: `r-${name}`, organizationId: ORG, fullName: name, phone: `+99450111000${name.length}` })) })
+      const row = (id: string, contactId: string | null, score: number | null, days: number, comment: string | null = null, extra: Json = {}) => ({ id, organizationId: ORG, surveyId: survey.id, contactId, score, comment, completedAt: ago(days), channel: contactId ? "email" : "link", answers: { score, ...extra }, email: contactId ? null : "guest@x.test" })
+      await prisma.surveyResponse.createMany({ data: [
+        row("a-one", "r-one", 3, 2, "Müəllim dərsə gəlmədi"), row("a-two", "r-two", 5, 1, "Müəllimin səsi eşidilmir"), row("a-old", "r-old", 2, 60, "Köhnə"),
+        // Unhappy first, content later: what he says now is what counts.
+        row("a-calm-1", "r-calm", 1, 5), row("a-calm-2", "r-calm", 8, 1), row("a-glad", "r-glad", 10, 3, "Gözəl"), row("a-guest", null, 0, 1, "Qiymət bahadır"),
+      ] })
+      await prisma.surveyResponse.create({ data: { id: "a-foreign", organizationId: OTHER, surveyId: (await prisma.survey.create({ data: { organizationId: OTHER, name: "X", type: "nps", publicSlug: "sv_foreign_answers" } })).id, contactId: "c-foreign", score: 1 } })
+    })
+    const first = (await resultsOf(survey.id)).data
+    expect(first.total).toBe(7)
+    expect(first.moods).toEqual({ good: 1, mid: 1, bad: 5 })
+    expect(first.figure).toMatchObject({ kind: "nps", value: -57, change: null })
+    expect(first.scores.find((one: Json) => one.score === 3)).toEqual({ score: 3, count: 1, mood: "bad" })
+    // The unhappiest first; an old answer, a changed mind and a guest without a card are not in the queue.
+    expect(first.answers.filter((one: Json) => one.call?.state === "waiting").map((one: Json) => one.id)).toEqual(["a-one", "a-two"])
+    expect(first.answers.slice(0, 2).map((one: Json) => one.id)).toEqual(["a-one", "a-two"])
+    expect(first.answers.find((one: Json) => one.id === "a-guest").person).toEqual({ id: null, name: "guest@x.test", phone: null, phones: [] })
+    expect(first.topics).toEqual([expect.objectContaining({ word: "müəllim", total: 2, bad: 2, good: 0 })])
+
+    // Not picked up is a note and settles nothing; a talk does, with who it was.
+    await bypass(() => prisma.activity.create({ data: { organizationId: ORG, contactId: "r-one", type: "note", subject: "Götürmədi" } }))
+    await bypass(() => prisma.activity.create({ data: { organizationId: ORG, contactId: "r-two", type: "call", subject: "Üzr istədik", createdBy: `manager-${ORG}` } }))
+    const next = (await resultsOf(survey.id)).data
+    expect(next.answers.filter((one: Json) => one.call?.state === "waiting").map((one: Json) => one.id)).toEqual(["a-one"])
+    expect(next.answers.find((one: Json) => one.id === "a-two").call).toMatchObject({ state: "done", by: "Orxan" })
+
+    // Another company: no such survey.
+    session.current = { user: { id: `admin-${OTHER}`, organizationId: OTHER, role: "admin", email: "o@x.test", name: "O" } }
+    expect((await resultsOf(survey.id)).status).toBe(404)
+    expect((await remindAll(survey.id)).status).toBe(404)
   })
 
   it("a survey's page opens in the company's language", async () => {

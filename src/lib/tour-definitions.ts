@@ -201,6 +201,15 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
     ],
   },
 
+  surveyDetail: {
+    steps: [
+      { targetId: "survey-step", titleKey: "stepTitle", descKey: "stepDesc" },
+      { targetId: "survey-mood", titleKey: "moodTitle", descKey: "moodDesc" },
+      { targetId: "survey-scores", titleKey: "scoresTitle", descKey: "scoresDesc" },
+      { targetId: "survey-answers", titleKey: "answersTitle", descKey: "answersDesc" },
+    ],
+  },
+
   leadDetail: {
     steps: [
       { targetId: "lead-step", titleKey: "stepTitle", descKey: "stepDesc" },

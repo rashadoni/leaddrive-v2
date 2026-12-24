@@ -9,7 +9,7 @@ import { showBlock } from "./kit"
 
 export interface ExtraPart { id: string; label: string; count?: number; body: () => ReactNode }
 
-export function CardExtra({ parts, open: first }: { parts: readonly ExtraPart[]; /** The part a link names (`?tab=contracts`); opened once it is there. */ open?: string | null }) {
+export function CardExtra({ parts, open: first, title }: { parts: readonly ExtraPart[]; title?: string; /** The part a link names (`?tab=contracts`); opened once it is there. */ open?: string | null }) {
   const t = useTranslations("personCard")
   const [open, setOpen] = useState<string | null>(null)
   const named = first && parts.some((part) => part.id === first) ? first : null
@@ -17,7 +17,7 @@ export function CardExtra({ parts, open: first }: { parts: readonly ExtraPart[];
   const shown = parts.find((part) => part.id === open)
   return (
     <section id="card-extra" data-testid="card-extra" className="flex scroll-mt-24 flex-col gap-3">
-      <h2 className="text-lg font-bold">{t("extra.title")}</h2>
+      <h2 className="text-lg font-bold">{title ?? t("extra.title")}</h2>
       <div className="flex flex-wrap gap-2">
         {parts.map((part) => (
           <button

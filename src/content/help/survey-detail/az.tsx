@@ -1,42 +1,72 @@
-/**
- * Survey card — help article (Azerbaijani). The names of buttons and fields are the screen's own words (messages, the module's namespace).
- */
-import { HelpCallout, HelpKey, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
+"use client"
+
+/** The answers of a survey (/surveys/[id], src/components/surveys/survey-results.tsx) — help article, Azerbaijani. The names of buttons are the screen's own words. */
+import { HelpCallout, HelpDef, HelpKey, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
 
 export default function SurveyDetailHelpAz() {
   return (
     <div className="space-y-6">
-      <HelpScenario
-        persona="Bir sorğunu aparırsınız"
-        goal="Cavabları oxumaq, sualları dəyişmək və özü gedən göndərməni açmaq"
-      >
-        Sorğunu siyahıdan açın. Yuxarıda seçdiyiniz dövrün rəqəmləri, aşağıda ayarlar və cavabların özü durur.
-      </HelpScenario>
+      <HelpScenario persona="Müştərilərin rəyini toplayan əməkdaş" goal="Kimin narazı olduğunu görüb dərhal zəng etmək və cavabların nə dediyini anlamaq">Sorğunu siyahıdan açın. Yuxarıda indi nə etmək lazım olduğu, aşağıda rəqəmlər və hər cavab ayrıca durur.</HelpScenario>
 
-      <HelpSection title="Cavabları oxumaq">
-        <p><HelpKey>Son cavablar</HelpKey> blokunda hər cavabın balı, müştərinin adı və şərhi var. Ad müştərinin kartına, müraciətin nömrəsi müraciətə aparır.</p>
-        <p>Adam ümumi linklə cavab verib və özünü təqdim etməyibsə, ad olmur.</p>
-        <p>NPS-də 0-dan 6-ya qədər bal veriləndə administratorlar, menecerlər və dəstək dərhal bal və şərhlə bildiriş və məktub alır.</p>
+      <HelpSection title="Səhifədə nə var">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Əsas addım">Aşağı bal verib hələ zəng almayan müştərilərin sayı. Yalnız son 45 günün cavabları sayılır, sonra danışılıbsa, sıradan çıxır.</HelpDef>
+          <HelpDef term="Müştərilərin əhvalı">Bütün ballar bir rəqəmdə. Tövsiyə sualında bu, razıların faizi ilə narazıların faizinin fərqidir (NPS), digər sorğularda orta baldır.</HelpDef>
+          <HelpDef term="Kim neçə bal verib">Hər balı neçə nəfərin verdiyi.</HelpDef>
+          <HelpDef term="Nədən danışırlar">Rəylərdə ən azı iki nəfərin yazdığı sözlər: yaşıl razılar, qırmızı narazılar.</HelpDef>
+          <HelpDef term="Neçəsi cavab verib">Neçə nəfərə göndərildiyi və neçəsinin cavab verdiyi.</HelpDef>
+        </dl>
       </HelpSection>
 
-      <HelpSection title="Özü göndərsin">
-        <HelpStep n={1}><HelpKey>Nə vaxt özü göndərsin</HelpKey> blokunda hadisələri seçin: <HelpKey>Müraciət həll olunanda</HelpKey>, <HelpKey>Sövdələşmə qazanılanda</HelpKey>, <HelpKey>Lid sövdələşməyə çevriləndə</HelpKey>, <HelpKey>Hesab ödəniləndə</HelpKey>.</HelpStep>
-        <HelpStep n={2}><HelpKey>SMS ilə də göndər</HelpKey> eyni linki SMS ilə də göndərəcək. SMS ödənişlidir.</HelpStep>
-        <HelpStep n={3}><HelpKey>Yadda saxla</HelpKey> düyməsini basın.</HelpStep>
-        <HelpCallout kind="tip">Sorğu bir adamdan 90 gündə bir dəfədən çox soruşmur. Hər müraciət barədə isə bir dəfə, müraciət yenidən açılsa belə.</HelpCallout>
+      <HelpSection title="Narazı müştəriyə zəng etmək">
+        <HelpStep n={1}>
+          <p><HelpKey>Birincidən başla</HelpKey> və ya cavabın altında <HelpKey>Zəng et</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Müştərinin nömrəsi açılır. Zəng telefonunuzdan, telefoniya qoşulubsa, brauzerdən də gedir.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Söhbətdən sonra <HelpKey>Danışdıq</HelpKey> basın, nəticəni seçin və yadda saxlayın.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Söhbət müştərinin kartına yazılır, cavabda «danışılıb» görünür, növbəti narazı irəli çıxır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Götürmədisə, <HelpKey>Götürmədi</HelpKey> basın və vaxt seçin.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Tapşırıq yaranır. Müştəri «zəng gözləyir» sırasında qalır.</HelpCallout>
+        </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Sualları dəyişmək">
-        <p><HelpKey>Suallar</HelpKey> blokunda mətni düzəldin, sual əlavə edin və məcburi olanları seçin, sonra <HelpKey>Sualları yadda saxla</HelpKey> düyməsini basın. Əvvəlki cavablar qalır.</p>
+      <HelpSection title="Cavabları seçmək">
+        <HelpStep n={1}>
+          <p>Bal sütununa və ya sözə basın.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Aşağıda yalnız həmin cavablar qalır. <HelpKey>Hamısını göstər</HelpKey> siyahını qaytarır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Razı müştərinin cavabında <HelpKey>Təşəkkür et</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə olacaq">WhatsApp-ınız hazır mətnlə açılır, mesajı özünüz göndərirsiniz.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p><HelpKey>Kartını aç</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Müştərinin bütün tarixçəsi olan kartı açılır.</HelpCallout>
+        </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Kimə yazmamaq">
-        <p><HelpKey>Abunəlikdən imtina</HelpKey> — məktubda «Abunəlikdən çıx» basanlar və SMS-ə STOP cavabı verənlər. Müştəri bunu başqa cür xahiş edibsə, ünvanı və ya telefonu özünüz əlavə edə bilərsiniz.</p>
+      <HelpSection title="Cavab verməyənlərə xatırlatmaq">
+        <HelpStep n={1}>
+          <p><HelpKey>… nəfərə xatırlat</HelpKey> basın və təsdiqləyin.</p>
+          <HelpCallout kind="see" label="Nə olacaq">E-poçtla dəvət alıb iki gün ərzində cavab verməyənlərə eyni link bir dəfə də gedir. Hər adama yalnız bir dəfə xatırladılır.</HelpCallout>
+        </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Yükləmək">
-        <p><HelpKey>CSV ixrac</HelpKey> bütün cavabları cədvəl kimi saxlayır.</p>
+      <HelpSection title="Sorğunun ayarları">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Nə vaxt özü göndərsin">Müraciət həll olunanda, sövdələşmə qazanılanda, lid çevriləndə və ya hesab ödəniləndə sorğu özü gedir. Bir adamdan 90 gündə bir dəfədən çox soruşulmur.</HelpDef>
+          <HelpDef term="Suallar">Mətni dəyişin, sual əlavə edin və yadda saxlayın. Əvvəlki cavablar qalır.</HelpDef>
+          <HelpDef term="Vaxt üzrə statistika">Günlər və kanallar üzrə qrafiklər.</HelpDef>
+          <HelpDef term="İmtina edənlər">Sorğu almaq istəməyənlər. Ünvanı və ya nömrəni özünüz də əlavə edə bilərsiniz.</HelpDef>
+        </dl>
       </HelpSection>
+
+      <HelpCallout kind="tip"><p>Müştəri ümumi linklə cavab verib adını yazmayıbsa, ona zəng etmək olmur: şəxsi linki «Dəvət göndər» göndərir.</p></HelpCallout>
+      <HelpCallout kind="tip"><p><HelpKey>Cavabları yüklə</HelpKey> bütün cavabları cədvəl kimi yükləyir.</p></HelpCallout>
+      <HelpCallout kind="security"><p>Müştərilərin nömrələri sizdən gizlədilibsə, burada da görünmür.</p></HelpCallout>
     </div>
   )
 }

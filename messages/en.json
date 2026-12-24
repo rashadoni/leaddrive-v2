@@ -8116,6 +8116,16 @@
       "feedTitle": "One history",
       "feedDesc": "The request, calls, messages, notes and tasks together. When the lead becomes a deal, the history moves to the contact."
     },
+    "surveyDetail": {
+      "stepTitle": "The unhappy come first",
+      "stepDesc": "Those who gave a low score and have not been called yet stand here. Press the button to start with the first.",
+      "moodTitle": "How they feel overall",
+      "moodDesc": "Every score in one number. Under it is how many are happy and how many are not.",
+      "scoresTitle": "Press a column or a word",
+      "scoresDesc": "Choose a score or a word and only its answers stay below.",
+      "answersTitle": "Every answer has something to do",
+      "answersDesc": "Call the unhappy, thank the happy, or open the customer's card."
+    },
     "tasks": {
       "statsTitle": "Workload Dashboard",
       "statsDesc": "Red = overdue, needs action NOW. 'Today' shows what's due. Use 'My Tasks' toggle to focus on yours.",
@@ -49057,5 +49067,87 @@
       "title": "Part of the card did not open",
       "why": "Nothing is lost, it just could not be read now."
     }
+  },
+  "surveyResults": {
+    "back": "Surveys",
+    "send": "Send invitations",
+    "download": "Download the answers",
+    "downloadHint": "Every answer in a CSV file that opens in Excel",
+    "step": {
+      "title": "{n, plural, one {# unhappy customer has not been called yet} other {# unhappy customers have not been called yet}}",
+      "why": "{name}, score {score}. The sooner the call, the easier it is to keep an unhappy customer.",
+      "go": "Start with the first",
+      "doneTitle": "Every unhappy customer has been talked to",
+      "doneWhy": "A new unhappy answer will show up here at once.",
+      "emptyTitle": "Nobody has answered yet",
+      "emptyWhy": "Send the survey to your customers. The answers will appear here at once.",
+      "emptyWait": "The survey went to {n}. The answers will appear here at once."
+    },
+    "figure": {
+      "title": "How customers feel",
+      "npsHint": "The share of the happy minus the share of the unhappy (NPS). Above 0 is good, above 50 is excellent.",
+      "averageHint": "The average of all the scores.",
+      "of": "out of {max}",
+      "split": "{good} happy, {mid} neutral, {bad} unhappy",
+      "change": "{n} in 30 days"
+    },
+    "scores": {
+      "title": "Who gave which score",
+      "hint": "Press a column: only the answers with that score stay below.",
+      "bar": "Score {score}, answers: {n}"
+    },
+    "topics": {
+      "title": "What they speak about",
+      "hint": "The words met most often in the comments. Green are the happy, red the unhappy. Press a word to keep its answers.",
+      "empty": "No word repeats in the comments yet.",
+      "row": "{word}: happy {good}, unhappy {bad}"
+    },
+    "sent": {
+      "title": "How many answered",
+      "hint": "How many were asked and how many answered. Those who have not can be reminded once by e-mail.",
+      "invited": "Sent",
+      "answered": "Answered",
+      "byLink": "By the common link",
+      "remind": "Remind {n}",
+      "ask": "The same link will go by e-mail once more, to {n}. Send it?",
+      "yes": "Send",
+      "no": "Back",
+      "done": "Reminded: {n}",
+      "some": "Reminded: {n}. Not delivered: {failed}",
+      "noMail": "Connect the company's mail first: Settings → Company mail.",
+      "closed": "The survey is closed. Start it to send reminders."
+    },
+    "list": {
+      "title": "Answers, those waiting for a call first",
+      "score": "Gave {score}: {n}",
+      "topic": "Wrote «{word}»: {n}",
+      "all": "Show all",
+      "more": "{n} more",
+      "last": "The latest {n} are shown. All of them are in the downloaded file.",
+      "none": "There are no such answers."
+    },
+    "answer": {
+      "waiting": "waiting for a call",
+      "talked": "talked to",
+      "talkedHint": "{when}, {by}",
+      "call": "Call",
+      "thank": "Say thank you",
+      "thankHint": "Your WhatsApp opens with the text ready; you send it yourself.",
+      "thankText": "Hello! Thank you very much for your feedback, it means a lot to us.",
+      "open": "Open the card",
+      "nobody": "No name given",
+      "noScore": "No score",
+      "ticket": "Ticket {number}",
+      "others": "Other answers: {n}",
+      "removed": "A removed question"
+    },
+    "extra": {
+      "title": "The survey's settings",
+      "triggers": "When it sends itself",
+      "questions": "Questions",
+      "stats": "Statistics over time",
+      "refused": "Opted out"
+    },
+    "questionsSaved": "Questions saved"
   }
 }

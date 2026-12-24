@@ -8116,6 +8116,16 @@
       "feedTitle": "Bir tarixçə",
       "feedDesc": "Müraciət, zəng, mesaj, qeyd və tapşırıqlar bir yerdə. Lid sövdələşməyə çevriləndə tarixçə kontakta keçir."
     },
+    "surveyDetail": {
+      "stepTitle": "Əvvəlcə narazılar",
+      "stepDesc": "Aşağı bal verib hələ zəng almayanlar burada çıxır. Düyməyə basın, birincidən başlayacaqsınız.",
+      "moodTitle": "Ümumi əhval",
+      "moodDesc": "Bütün ballar bir rəqəmdə. Altında neçə nəfərin razı, neçəsinin narazı olduğu yazılıb.",
+      "scoresTitle": "Sütun və sözə basın",
+      "scoresDesc": "Bal sütunu və ya söz seçiləndə aşağıda yalnız onun cavabları qalır.",
+      "answersTitle": "Hər cavabın altında iş var",
+      "answersDesc": "Narazıya zəng edin, razıya təşəkkür yazın və ya müştərinin kartını açın."
+    },
     "tasks": {
       "statsTitle": "İş yükü paneli",
       "statsDesc": "Qırmızı = vaxtı keçib, İNDİ hərəkət edin. 'Bu gün' = son tarix olan tapşırıqlar. 'Mənim' filtrini istifadə edin.",
@@ -49053,5 +49063,87 @@
       "title": "Kartın bir hissəsi açılmadı",
       "why": "Məlumatlar yerindədir, sadəcə indi oxunmadı."
     }
+  },
+  "surveyResults": {
+    "back": "Sorğular",
+    "send": "Dəvət göndər",
+    "download": "Cavabları yüklə",
+    "downloadHint": "Bütün cavablar CSV faylında, Excel-də açılır",
+    "step": {
+      "title": "{n, plural, one {# narazı müştəriyə hələ zəng edilməyib} other {# narazı müştəriyə hələ zəng edilməyib}}",
+      "why": "{name}, {score} bal. Tez zəng edəndə narazı müştərini saxlamaq asandır.",
+      "go": "Birincidən başla",
+      "doneTitle": "Bütün narazılarla danışılıb",
+      "doneWhy": "Yeni narazı cavab gələn kimi burada çıxacaq.",
+      "emptyTitle": "Hələ heç kim cavab verməyib",
+      "emptyWhy": "Sorğunu müştərilərə göndərin. Cavab gələn kimi burada görəcəksiniz.",
+      "emptyWait": "Sorğu {n} nəfərə gedib. Cavab gələn kimi burada görəcəksiniz."
+    },
+    "figure": {
+      "title": "Müştərilərin əhvalı",
+      "npsHint": "Razıların faizindən narazıların faizi çıxılır (NPS). 0-dan yuxarı yaxşı, 50-dən yuxarı əladır.",
+      "averageHint": "Bütün balların orta qiyməti.",
+      "of": "/ {max}",
+      "split": "{good} razı, {mid} neytral, {bad} narazı",
+      "change": "son 30 gündə {n}"
+    },
+    "scores": {
+      "title": "Kim neçə bal verib",
+      "hint": "Sütuna basın: aşağıda yalnız o balla olan cavablar qalacaq.",
+      "bar": "{score} bal, cavab: {n}"
+    },
+    "topics": {
+      "title": "Nədən danışırlar",
+      "hint": "Rəylərdə ən çox keçən sözlər. Yaşıl razılar, qırmızı narazılardır. Sözə basın, onun cavabları qalacaq.",
+      "empty": "Rəylərdə hələ təkrar olunan söz yoxdur.",
+      "row": "{word}: razı {good}, narazı {bad}"
+    },
+    "sent": {
+      "title": "Neçəsi cavab verib",
+      "hint": "Neçə nəfərə göndərilib və neçəsi cavab verib. Cavab verməyənlərə e-poçtla bir dəfə xatırlatmaq olar.",
+      "invited": "Göndərildi",
+      "answered": "Cavab verdi",
+      "byLink": "Ümumi linklə",
+      "remind": "{n} nəfərə xatırlat",
+      "ask": "Eyni link e-poçtla bir dəfə də gedəcək. {n} nəfərə göndərək?",
+      "yes": "Göndər",
+      "no": "Geri",
+      "done": "Xatırlatma getdi: {n}",
+      "some": "Xatırlatma getdi: {n}. Çatmadı: {failed}",
+      "noMail": "Əvvəlcə şirkətin poçtunu qoşun: Parametrlər → Şirkət poçtu.",
+      "closed": "Sorğu bağlıdır. Xatırlatmaq üçün onu başladın."
+    },
+    "list": {
+      "title": "Cavablar, zəng gözləyənlər əvvəldə",
+      "score": "{score} bal verənlər: {n}",
+      "topic": "«{word}» yazanlar: {n}",
+      "all": "Hamısını göstər",
+      "more": "Daha {n} cavab",
+      "last": "Son {n} cavab göstərilir. Hamısı yüklənən fayldadır.",
+      "none": "Belə cavab yoxdur."
+    },
+    "answer": {
+      "waiting": "zəng gözləyir",
+      "talked": "danışılıb",
+      "talkedHint": "{when}, {by}",
+      "call": "Zəng et",
+      "thank": "Təşəkkür et",
+      "thankHint": "WhatsApp-ınız hazır mətnlə açılacaq, göndərən siz olacaqsınız.",
+      "thankText": "Salam! Rəyiniz üçün çox sağ olun, bizim üçün çox dəyərlidir.",
+      "open": "Kartını aç",
+      "nobody": "Adını yazmayıb",
+      "noScore": "Bal verməyib",
+      "ticket": "Müraciət {number}",
+      "others": "Digər cavablar: {n}",
+      "removed": "Silinmiş sual"
+    },
+    "extra": {
+      "title": "Sorğunun ayarları",
+      "triggers": "Nə vaxt özü göndərsin",
+      "questions": "Suallar",
+      "stats": "Vaxt üzrə statistika",
+      "refused": "İmtina edənlər"
+    },
+    "questionsSaved": "Suallar yadda saxlanıldı"
   }
 }

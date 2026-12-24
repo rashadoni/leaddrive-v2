@@ -21116,6 +21116,7 @@ model SurveyInvitation {
   status         String    @default("sending") // sending | sent | failed
   createdAt      DateTime  @default(now())
   sentAt         DateTime?
+  remindedAt     DateTime? // written to once more, by a press; never twice
 
   @@index([surveyId, createdAt], map: "survey_invitations_recent_idx")
   @@index([organizationId, createdAt], map: "survey_invitations_org_idx")
