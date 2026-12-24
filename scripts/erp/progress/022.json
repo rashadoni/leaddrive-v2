@@ -9,7 +9,40 @@
     "date": "2026-12-24",
     "what": "take",
     "branch": "erp/022-look-session-client-copy"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-24",
+    "what": "note"
    }
-  ]
+  ],
+  "steps_done": [
+   1,
+   2
+  ],
+  "note": {
+   "date": "2026-12-24",
+   "branch": "erp/022-look-session-client-copy",
+   "steps_at_note": 2,
+   "steps_done": [
+    1,
+    2
+   ],
+   "next_step": 3,
+   "rules_done": [],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "client",
+   "blocked_rules": []
+  }
  }
 }
