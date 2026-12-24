@@ -21,6 +21,8 @@ vi.mock("@/lib/api-auth", () => ({
 const roleAccess = vi.hoisted(() => ({ map: null as Record<string, Record<string, string>> | null }))
 vi.mock("@/lib/role-access-server", () => ({ orgRoleAccess: () => roleAccess.map }))
 const create = vi.fn()
+const readPhoto = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/ai/photo-read", () => ({ readPhoto }))
 vi.mock("@/lib/ai/gateway/anthropic", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/ai/gateway/anthropic")>()
   return { ...real, anthropicFor: vi.fn(async () => ({ messages: { create } })) }
@@ -52,6 +54,7 @@ const BILL = {
 beforeEach(() => {
   vi.clearAllMocks()
   create.mockReset()
+  readPhoto.mockReset()
   // each test is its own person: the read is limited to six a minute per person
   vi.mocked(requireAuth).mockResolvedValue({ orgId: ORG, userId: `user-${++user}`, role: "manager", email: "m@x.az", name: "M" } as never)
   db.organization.findUnique.mockResolvedValue({ name: "Nümunə Texnologiya", settings: { invoice: { companyName: "Nümunə Texnologiya MMC", companyVoen: "1700000001" } } })
@@ -79,10 +82,16 @@ describe("reading a supplier's bill from a file", () => {
     expect(db.billFile.create).not.toHaveBeenCalled()
   })
 
-  it("a photo goes as an image", async () => {
-    answer(BILL)
-    expect((await post(photo())).status).toBe(200)
-    expect(create.mock.calls[0][0].messages[0].content[0]).toMatchObject({ type: "image", source: { media_type: "image/jpeg" } })
+  it("a photo goes to the photo reader, and a refusal there is told as any other", async () => {
+    readPhoto.mockResolvedValueOnce(BILL)
+    const res = await post(photo())
+    expect((await res.json()).data.values).toEqual(BILL)
+    expect(readPhoto.mock.calls[0][0]).toMatchObject({ orgId: ORG, feature: "finance-bills", photo: { mime: "image/jpeg" } })
+    expect(create).not.toHaveBeenCalled()
+    readPhoto.mockRejectedValueOnce(new AiUnavailableError("budget_exceeded"))
+    expect((await post(photo())).status).toBe(503)
+    readPhoto.mockRejectedValueOnce(new Error("photo not read (OpenAI HTTP 500)"))
+    expect((await post(photo())).status).toBe(502)
   })
 
   it("finds the supplier's card by the VÖEN the file names, and by nothing looser than the very same name", async () => {

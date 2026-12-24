@@ -45,7 +45,7 @@ const scratch = vi.hoisted(() => {
   process.env.NEXTAUTH_SECRET = "loyalty-campaign-test-secret-0123456789" // gitleaks:allow — synthetic test key
   process.env.NEXT_PUBLIC_APP_URL = "https://app.test"
   process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
-  process.env.ANTHROPIC_API_KEY = "test-anthropic-key" // gitleaks:allow — synthetic test key
+  process.env.OPENAI_API_KEY = "test-openai-key" // gitleaks:allow — synthetic test key
   process.env.MTM_LOGIN_CODE_SENDER_ORGANIZATION_ID = "org-leaddrive"
   process.env.MTM_LOGIN_CODE_SENDER_PHONE_NUMBER_ID = "pn-leaddrive"
   const name = `loyalty_campaign_${process.pid}_${Date.now()}`
@@ -98,7 +98,7 @@ function migrationRules(): string {
   return `${rules}\n${rivals[0]}`
 }
 
-/* ---------- the outside: Meta and Claude ---------- */
+/* ---------- the outside: Meta and the photo reader ---------- */
 
 const outside = { codes: new Map<string, string>(), reads: 0, readings: new Map<string, Record<string, unknown> | "down">() }
 const photo = (label: string) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`photo:${label}`)])
@@ -111,13 +111,13 @@ async function fakeOutside(input: string | URL | Request, init?: RequestInit): P
     outside.codes.set(body.to.replace(/\D/g, ""), body.template.components.find((component) => component.type === "body")!.parameters[0].text)
     return json(200, { messages: [{ id: `wamid.${outside.codes.size}` }] })
   }
-  if (url.host === "api.anthropic.com") {
+  if (url.host === "api.openai.com") {
     outside.reads += 1
-    const body = JSON.parse(String(init?.body)) as { model: string; messages: Array<{ content: Array<{ type: string; source?: { data: string } }> }> }
-    const label = Buffer.from(body.messages[0].content.find((block) => block.type === "image")!.source!.data, "base64").subarray(4).toString().replace("photo:", "")
+    const body = JSON.parse(String(init?.body)) as { model: string; input: Array<{ content: Array<{ type: string; image_url?: string }> }> }
+    const label = Buffer.from(body.input[0].content.find((block) => block.type === "input_image")!.image_url!.split(",")[1], "base64").subarray(4).toString().replace("photo:", "")
     const reading = outside.readings.get(label)
-    if (!reading || reading === "down") return json(400, { type: "error", error: { type: "invalid_request_error", message: "no reading" } })
-    return json(200, { id: "msg", type: "message", role: "assistant", model: body.model, stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 900, output_tokens: 120 }, content: [{ type: "tool_use", id: "tool", name: "receipt", input: reading }] })
+    if (!reading || reading === "down") return json(400, { error: { message: "no reading" } })
+    return json(200, { status: "completed", model: body.model, usage: { input_tokens: 900, output_tokens: 120 }, output: [{ type: "function_call", name: "receipt", arguments: JSON.stringify(reading) }] })
   }
   return json(404, {})
 }
@@ -126,7 +126,7 @@ const today = dayInZone(new Date(), "Asia/Baku")
 const plusDays = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 const YESTERDAY = plusDays(-1)
 let fiscal = 0
-/** A receipt Claude reads: three campaign products bought yesterday, its own fiscal number. */
+/** A receipt as the reader answers it: three campaign products bought yesterday, its own fiscal number. */
 const reading = (over: Record<string, unknown> = {}) => ({
   readable: true, handwritten: false, store: "Nur market", date: YESTERDAY, time: "12:30", number: String(100 + ++fiscal), fiscalId: `FiscalNr${String(fiscal).padStart(4, "0")}w`, total: "12.40",
   items: [{ text: "CAY BREND 100Q", quantity: 3, product: 1 }], ...over,

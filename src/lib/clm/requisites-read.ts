@@ -50,11 +50,15 @@ export function ibanValid(raw: string): boolean {
   return remainder === 1
 }
 
+const NAME_LABEL = /^(?:tərəf|şirkət|şirkətin adı|ad|sifarişçi|icraçı|наименование|название|компания|сторона|company|company name|name|party)\s*:\s*/iu
+
 /** A value as the card stores it: spaces collapsed, an account and a SWIFT without spaces and in capitals. */
 export function normaliseRead(field: ReadField, raw: unknown): string | null {
   if (typeof raw !== "string") return null
   const value = raw.normalize("NFC").replace(/\s+/g, " ").trim()
   if (!value || value.length > 300) return null
+  // «Tərəf: Nümunə MMC»: the document's own label is not a part of the name.
+  if (field === "name") return value.replace(NAME_LABEL, "") || null
   if (ACCOUNT_FIELDS.includes(field)) return value.replace(/\s+/g, "").toUpperCase()
   if (field === "bankSwift") return value.replace(/\s+/g, "").toUpperCase()
   if (field === "voen" || field === "bankVoen" || field === "bankCode") return value.replace(/\s+/g, "")
