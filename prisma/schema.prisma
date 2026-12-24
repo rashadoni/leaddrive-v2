@@ -5848,6 +5848,7 @@ model EQaimeInvoice {
   bill                  Bill?        @relation(fields: [billId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, ownVoen, direction, portalId, priorSystem])
+  @@unique([organizationId, id])
   @@index([organizationId, direction, issuedAt])
   @@index([organizationId, serialNumber])
   @@index([organizationId, counterpartyVoen])
@@ -27097,6 +27098,9 @@ model ErpDocument {
   originalReceived Boolean @default(false)
   /// «Договор» of «Поступление» and «Реализация» (card 024).
   contractId     String?
+  /// The incoming e-qaimə a «Поступление» was made from, and what each of its lines was said to be (card 024a).
+  eqaimeId       String?
+  eqaimeLines    Json?
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27237,6 +27241,29 @@ model WhBalance {
 
   @@id([organizationId, legalEntityId, itemId, warehouseId])
   @@map("wh_balances")
+}
+
+/// What a supplier calls an item of ours in the e-qaimə, and how many units of storage one of theirs holds (card 024a,
+/// rule E-12a). `itemId` null — the line is not put on a shelf. Partial unique index of the receipts — in the migration.
+model ErpSupplierItem {
+  organizationId String
+  id             String   @default(cuid())
+  /// The VÖEN of the invoice, or the name where it has none.
+  supplierKey    String
+  nameKey        String
+  unitKey        String   @default("")
+  name           String
+  unit           String   @default("")
+  itemId         String?
+  factor         Decimal  @default(1) @db.Decimal(15, 6)
+  authorId       String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, supplierKey, nameKey, unitKey], map: "erp_supplier_items_words_key")
+  @@index([organizationId, itemId], map: "erp_supplier_items_item_idx")
+  @@map("erp_supplier_items")
 }
 
 /// ERP card 024 «Договоры»: the second analytics of the settlement accounts. The counterparty, the organization and the

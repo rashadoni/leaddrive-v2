@@ -15,6 +15,8 @@ export const lineWithoutSums = <T extends Partial<Figures>>(line: T): T => ({
 export const headWithoutSums = <T extends Pick<DocumentHead, "totals">>(head: T): T => ({ ...head, totals: NOTHING })
 export const cardWithoutSums = <T extends DocumentCard>(card: T): T & { sums: false } => ({
   ...headWithoutSums(card), lines: card.lines.map(lineWithoutSums), invoice: null, sums: false,
+  // What did not come is said by its quantity; what is not goods — by its name.
+  eqaime: card.eqaime ? { ...card.eqaime, total: "0.00", difference: "0.00", outside: card.eqaime.outside.filter((one) => one.kind === "line").map((one) => ({ ...one, total: "0.00" })) } : null,
 })
 /** The accounts of a document are for whoever reads «Бухгалтерия» (rule A-46); the lines of a count stay apart by theirs. */
 export const accountsSeenBy = <T extends DocumentCard>(open: boolean, card: T): T & { accountsOpen: boolean } => (open ? { ...card, accountsOpen: true } : {

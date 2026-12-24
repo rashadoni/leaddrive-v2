@@ -192,6 +192,7 @@ BEGIN
     'erp_accounting_policies',
     'erp_accounts',
     'erp_contracts',
+    'erp_supplier_items',
     'erp_cost_items',
     'erp_counterparty_folders',
     'erp_document_counters',
