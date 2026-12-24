@@ -400,7 +400,13 @@ describe("the shelf counted", () => {
     expect(text("count-rest-sure")).toContain("Sayılmamış 2 mal")
     await press("count-rest-yes")
     expect(text("count-said")).toContain("Hamısı sayılıb: düz 2, çatmır 1, artıq 0")
+    // Finished far down a long shelf: the page comes back to its top, where «Fərqi bağlayaq» stands.
+    const brought: string[] = []
+    const measured = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: -900 } as DOMRect)
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) { brought.push(this.dataset.testid ?? "") }
     await press("count-finish")
+    measured.mockRestore(); delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    expect(brought).toContain("document-text")
     expect(sent("PATCH")).toMatchObject({ post: true, lines: [{ itemId: "bean", quantity: "4,000" }, { itemId: "sugar", quantity: "45,5" }, { itemId: "honey", quantity: "3" }] })
     // Written, it is not kept once more by the page that is left.
     expect(calls.filter((one) => one.method === "PATCH")).toHaveLength(1)
