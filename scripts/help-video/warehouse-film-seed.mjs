@@ -9,11 +9,10 @@
  *   requisition; two sales and a receipt have no e-qaimə number, so the accountant's queue has something to say.
  *
  * Only the company and its people are written to the database. Everything else goes through the application's own API, the
- * way the screens do it, so the films show what the program made. Local stands only. FILM_APP_DIR — the unpacked build
- * whose Prisma client matches the stand's database.
+ * way the screens do it, so the films show what the program made. Local stands only.
  */
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { makeScriptPrisma } from "../_rls.mjs";
 
 const [base = "", stage = "month"] = process.argv.slice(2);
 const password = process.env.FILM_SEED_PASSWORD || "";
@@ -22,10 +21,8 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || "")) throw
 if (password.length < 10) throw new Error("FILM_SEED_PASSWORD: ten characters or more");
 if (!["start", "month"].includes(stage)) throw new Error("start or month");
 
-const need = createRequire(join(process.env.FILM_APP_DIR || process.cwd(), "package.json"));
-const { PrismaClient } = need("@prisma/client");
 const bcrypt = createRequire(import.meta.url)("bcryptjs");
-const db = new PrismaClient();
+const db = await makeScriptPrisma();
 const ORG = "warehouse-film";
 export const PEOPLE = [
   ["film-anbar", "admin", "anbar@numune.example", "Rauf Qasımov"],
