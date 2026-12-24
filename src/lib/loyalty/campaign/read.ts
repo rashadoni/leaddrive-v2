@@ -4,8 +4,7 @@
  * receipt is accepted is decided by check.ts.
  */
 import type Anthropic from "@anthropic-ai/sdk"
-import { anthropicFor } from "@/lib/ai/gateway/anthropic"
-import { smallTask } from "@/lib/ai/small-task"
+import { readPhoto } from "@/lib/ai/photo-read"
 import { normaliseRead, type ReceiptRead } from "./check"
 import type { ReceiptPhotoType } from "./photos"
 import type { CampaignProduct } from "./rules"
@@ -65,25 +64,16 @@ export async function readReceipt(
   products: readonly CampaignProduct[],
   today: string,
 ): Promise<ReceiptRead> {
-  const claude = await anthropicFor(orgId, "loyalty-receipts", { timeout: 45_000, maxRetries: 1 })
-  const response = await claude.messages.create({
-    // A price and a sum on every line: a long basket must not be cut off, or a person would have to read it.
-    ...smallTask(8_000),
+  // A cut-off answer is half a receipt: readPhoto throws, and a person looks at it.
+  return normaliseRead(await readPhoto({
+    orgId,
+    feature: "loyalty-receipts",
+    photo: { bytes: photo.bytes, mime: photo.type },
     system: systemPrompt(products, today),
-    tools: [TOOL],
-    tool_choice: { type: "tool", name: "receipt" },
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: photo.type, data: photo.bytes.toString("base64") } },
-          { type: "text", text: "Return the receipt with the receipt tool." },
-        ],
-      },
-    ],
-  })
-  const call = response.content.find((block): block is Anthropic.ToolUseBlock => block.type === "tool_use" && block.name === "receipt")
-  // A cut-off answer is half a receipt: a person looks at it.
-  if (!call || response.stop_reason === "max_tokens") throw new Error("receipt not transcribed")
-  return normaliseRead(call.input as Record<string, unknown>)
+    ask: "Return the receipt with the receipt tool.",
+    tool: TOOL,
+    // A price and a sum on every line: a long basket must not be cut off, or a person would have to read it.
+    answerTokens: 8_000,
+    timeoutMs: 60_000,
+  }))
 }

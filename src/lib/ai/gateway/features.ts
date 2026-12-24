@@ -99,7 +99,8 @@ export function aiFeatureLabel(feature: string, locale?: string | null): string 
  *  - Gemini: the voice assistant (Live), the phone order line (reading an
  *    order back out of a call's transcript).
  *  - OpenAI: VoIP calls (transcription, after-call analysis), voice messages
- *    in the inbox (Instagram, TikTok), video in social monitoring.
+ *    in the inbox (Instagram, TikTok), video in social monitoring, photos of
+ *    receipts, suppliers' bills and requisites (since 2026-12-24).
  *  - Voyage: semantic search in the knowledge base (also behind inbox replies)
  *    and in contracts.
  *  - Google Vision: text in photos and videos of social monitoring.
@@ -120,6 +121,7 @@ export const AI_USES = {
   social: { label: { group: "Social Monitoring" }, module: "social" },
   analytics: { label: { group: "Analytics" }, module: "analytics" },
   finance: { label: { group: "Finance" }, module: "finance" },
+  loyalty: { label: { group: "Loyalty Program" }, module: "loyalty" },
   voice: { label: { nav: "voiceControl" }, module: "ai" },
   phoneOrders: { label: { nav: "pharmacyPhoneOrders" }, module: "sales", feature: "pharmacy_phone_orders" },
   voipCalls: { label: { nav: "voipCalls" }, module: "voip" },
@@ -131,7 +133,7 @@ export type AiUseId = keyof typeof AI_USES
 export const PROVIDER_USES: Record<(typeof SELF_KEY_PROVIDERS)[number], readonly AiUseId[]> = {
   anthropic: ["davinci", "inbox", "sales", "contracts", "support", "social", "analytics", "finance"],
   gemini: ["voice", "phoneOrders", "voipCalls"],
-  openai: ["voipCalls", "inbox", "social"],
+  openai: ["voipCalls", "inbox", "social", "finance", "contracts", "loyalty"],
   voyage: ["knowledgeBase", "inbox", "contracts"],
   google_vision: ["social"],
   google_speech: ["phoneOrders"],

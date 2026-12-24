@@ -24,6 +24,8 @@ export const MODEL_PRICING: Record<string, TokenPrice & { long?: TokenPrice & { 
   "gemini-3.8-flash": { input: 0.75, output: 3.75 },
   // GPT-5.6 Luna after the 2026-07-30 price cut.
   "gpt-5.6-luna": { input: 0.2, output: 1.2 },
+  // OpenAI's own model page, read 2026-12-24: photos of documents (src/lib/ai/photo-read.ts).
+  "gpt-6.1-terra": { input: 1, output: 5, long: { overPromptTokens: 272_000, input: 2, output: 7.5 } },
   // Voyage voyage-3-lite: input only.
   "voyage-3-lite": { input: 0.02, output: 0 },
 }

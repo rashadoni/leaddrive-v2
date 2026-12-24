@@ -20,6 +20,8 @@ vi.mock("@/lib/companies/az-taxpayer-registry", async (importOriginal) => {
   return { ...real, lookupTaxpayer: vi.fn() }
 })
 const create = vi.fn()
+const readPhoto = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/ai/photo-read", () => ({ readPhoto }))
 vi.mock("@/lib/ai/gateway/anthropic", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/ai/gateway/anthropic")>()
   return { ...real, anthropicFor: vi.fn(async () => ({ messages: { create } })) }
@@ -127,17 +129,18 @@ describe("reading the client's requisites file", () => {
     expect(system).toContain("never by the word «our»")
   })
 
-  it("a photo goes as an image; a file that is neither PDF, Word nor a photo is refused before the model", async () => {
-    answer({ voen: "1400000123" })
+  it("a photo goes to the photo reader; a file that is neither PDF, Word nor a photo is refused before the model", async () => {
+    readPhoto.mockResolvedValueOnce({ voen: "1400000123" })
     const png = new File([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])], "photo.png", { type: "image/png" })
     await post({ file: png })
-    expect(create.mock.calls[0][0].messages[0].content[0]).toMatchObject({ type: "image", source: { media_type: "image/png" } })
+    expect(readPhoto.mock.calls[0][0]).toMatchObject({ orgId: ORG, feature: "contracts", photo: { mime: "image/png" } })
 
     const exe = new File([Buffer.from("MZ\x90\x00")], "rekvizitler.pdf", { type: "application/pdf" })
     const res = await post({ file: exe })
     expect(res.status).toBe(400)
     expect((await res.json()).code).toBe("UNSUPPORTED_FILE")
-    expect(create).toHaveBeenCalledTimes(1)
+    expect(readPhoto).toHaveBeenCalledTimes(1)
+    expect(create).not.toHaveBeenCalled()
   })
 
   it("no AI for the organization and the register down are told in words, not as a crash", async () => {
