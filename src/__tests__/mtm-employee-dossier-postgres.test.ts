@@ -140,8 +140,10 @@ pgDescribe("Personnel → an employee's personal file on real PostgreSQL", () =>
     // At rest: one row, nothing of the person readable in it, the FİN only as its blind index.
     const [row] = await rows("dossier-aynur")
     expect(row).toMatchObject({ organizationId: "dossier-a", version: 1, updatedBy: "dossier-admin" })
-    const atRest = JSON.stringify(row)
-    for (const text of [FIN, "1234567", SSN, "Məmmədova", "Leyla", "ASAN", "Nümunə"]) expect(atRest).not.toContain(text)
+    const { dossier: sealed, ...open } = row!
+    // The sealed file is known by its form: four letters of a name turn up in random ones too («ASAN», 2026-12-24).
+    expect(sealed).toMatch(/^v2:\d+:[A-Za-z0-9+/]+=*$/)
+    for (const text of [FIN, "1234567", SSN, "Məmmədova", "Leyla", "ASAN", "Nümunə"]) expect(JSON.stringify(open)).not.toContain(text)
     expect(row!.finBlindIndex).toBeTruthy(); expect(row!.finBlindIndex).not.toContain(FIN)
     expect(await journal("MTM_ATTENDANCE_DOSSIER_REVEALED")).toEqual([])
     expect(await show("dossier-aynur")).toEqual({ status: 200, body: { success: true, data: { fin: FIN, docNumber: NUMBER, ssn: SSN } } })

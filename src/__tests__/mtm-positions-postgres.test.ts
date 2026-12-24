@@ -63,6 +63,10 @@ const BASE = "http://localhost/api/v1/mtm/attendance"
 const as = (userId: string, role: string, orgId = "pos-a", principalType: "session" | "api_key" = "session") => { Object.assign(caller, { userId, role, orgId, principalType }) }
 const admin = () => as("pos-admin", "admin"), hr = () => as("pos-hr", "manager")
 const json = async (response: Response) => ({ status: response.status, body: await response.json() })
+/** A sealed value is letters and digits of its own: a number is not looked for in it, its form is what is checked (2026-12-24). */
+const SEALED = /^v2:\d+:[A-Za-z0-9+/]+=*$/
+/** What rows say, without their ids and times: a cuid minted at «…14» with the counter «0009» reads as «1400». */
+const saidIn = (rows: unknown) => JSON.stringify(rows, (key, value) => (/^id$|Id$|At$/.test(key) ? undefined : value))
 const pgDescribe = adminUrl ? describe : describe.skip
 /** A day of Baku, counted from today: the routes read the real clock. */
 const day = (offset: number) => new Date(Date.now() + 4 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10)
@@ -189,8 +193,8 @@ pgDescribe("Personnel → positions, pay and changes on real PostgreSQL", () => 
     admin()
     const kept = await bypass(() => prisma.mtmPosition.findMany({ where: { pay: { not: null } }, select: { pay: true } }))
     expect(kept).toHaveLength(2)
-    for (const row of kept) expect(row.pay).not.toMatch(/900|1400|AZN/)
-    expect(JSON.stringify(await bypass(() => prisma.mtmAuditLog.findMany({ where: { metadataKind: "mtm_attendance_positions" } })))).not.toMatch(/90050|140000|900[.,]5|1 ?400/)
+    for (const row of kept) expect(row.pay).toMatch(SEALED)
+    expect(saidIn(await bypass(() => prisma.mtmAuditLog.findMany({ where: { metadataKind: "mtm_attendance_positions" } })))).not.toMatch(/90050|140000|900[.,]5|1 ?400/)
     hr()
     expect((await json(await settings.PUT(request("positions/settings", "PUT", { payAdminOnly: true }), {}))).status).toBe(403)
     admin()
@@ -268,7 +272,7 @@ pgDescribe("Personnel → positions, pay and changes on real PostgreSQL", () => 
     expect(roster.people.find((row: { id: string }) => row.id === "pos-gunel")).toMatchObject({ pay: { cents: 90000 }, suggested: { cents: 90050 }, open: true, own: false })
     expect(roster.people.find((row: { id: string }) => row.id === "pos-hr-card")).toMatchObject({ pay: null, own: true })
     const stored = await bypass(() => prisma.mtmEmploymentChange.findMany({ select: { details: true } }))
-    for (const row of stored) expect(row.details).not.toMatch(/Günel|Orxan|90000|88000/)
+    for (const row of stored) expect(row.details).toMatch(SEALED)
   })
 
   const base = { effectiveFrom: day(0), initiative: "agreed", reason: "", issuedOn: day(0), companySignerId: "pos-admin" }
@@ -310,7 +314,7 @@ pgDescribe("Personnel → positions, pay and changes on real PostgreSQL", () => 
     expect((await positionNamed("Satış rəhbəri")).people).toEqual([{ id: "pos-gunel", name: "Günel Həsənova", instruction: "signed" }])
     // The first salary is history now: it is not corrected from under the change.
     expect(await firstPay([{ agentId: "pos-gunel", pay: "910" }])).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_CHANGE_STANDS" } })
-    const journal = JSON.stringify(await bypass(() => prisma.mtmAuditLog.findMany({ where: { agentId: "pos-gunel" } })))
+    const journal = saidIn(await bypass(() => prisma.mtmAuditLog.findMany({ where: { agentId: "pos-gunel" } })))
     expect(journal).toContain("MTM_ATTENDANCE_CHANGE_APPLIED")
     expect(journal).not.toMatch(/140000|90000|1 ?400/)
   })
