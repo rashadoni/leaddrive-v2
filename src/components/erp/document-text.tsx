@@ -10,6 +10,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Network, Pencil, Trash2, Undo2 } from "lucide-react"
 import { DocumentAccountsBlock } from "@/components/erp/document-accounts"
+import { EntriesOfDocument } from "@/components/erp/document-entries"
 import { EqaimeOfDocument } from "@/components/erp/document-eqaime"
 import { CostBeside, CostOfDocument } from "@/components/erp/document-cost"
 import { DocumentPaper } from "@/components/erp/document-paper"
@@ -39,6 +40,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   if (!card) return null
   const way = STOCK_DIRECTION[kind]
   const mayEdit = commands.includes("write")
+  const wrote = posted && work.accountsOpen && kind !== "stocktaking"
   const needsNumber = posted && WITH_COUNTERPARTY.includes(kind) && !card.incomingNumber
   // What a count makes stands in «Fərqi bağlayaq», each with what it is for.
   const making = commands.includes("basedOn") && !counting ? card.basedOn : []
@@ -123,6 +125,8 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               </div>
             )}
           </section>
+          {/* Posted, it says what it wrote (rule D-1.1); a count writes nothing. */}
+          {wrote && <EntriesOfDocument id={card.id} version={card.updatedAt} />}
           <CostOfDocument card={card} />
           {linked && <LinkedDocuments kind={kind} id={card.id} version={card.updatedAt} onClose={() => setLinked(false)} />}
           {making.length > 0 && posted && (
@@ -133,7 +137,8 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
             </Block>
           )}
           <EqaimeOfDocument card={card} />
-          <DocumentAccountsBlock work={work} />
+          {/* Not posted, it says which accounts it would take (rule A-46). */}
+          {!wrote && <DocumentAccountsBlock work={work} />}
         </div>
         <aside className="min-w-0"><DocumentPaper work={work} /><CostBeside card={card} /></aside>
       </div>

@@ -6,7 +6,6 @@
  */
 import { useTranslations } from "next-intl"
 import { PROBLEM_FIELD } from "@/components/contracts/field-problem"
-import { CostFields } from "@/components/erp/document-accounts"
 import { ContractField } from "@/components/erp/document-contract"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import type { DocumentWork, HeadField } from "@/components/erp/document-state"
@@ -142,7 +141,6 @@ export function HeadFields({ work, only, plain = false }: { work: DocumentWork; 
           {t("head.costAccounts")}
         </label>
       )}
-      {on("costAccounts") && work.accountsOpen && !form.costAccountsInLines && <CostFields work={work} value={form} idPrefix="document-cost" onChange={(next) => change(next)} />}
       {/* As in the program: an organization without a bank account has no such field. */}
       {on("bank") && bankAccount && (
         <div>

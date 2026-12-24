@@ -345,6 +345,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     ...(has("invoice") ? { invoiceId: written.invoiceId || null } : {}),
     ...(has("basis") ? { basis: written.basis } : {}),
     ...(has("costAccounts") ? { costAccountsInLines: written.costAccountsInLines, ...(!written.costAccountsInLines && written.costAccount ? { costAccount: written.costAccount, costItemId: written.costItemId || null } : {}) } : {}),
+    // «Счёт расходов» of «Списание», «Счёт доходов» of «Оприходование» (rules B-444, B-454): said by whoever sees it.
+    ...((kind === "writeoff" || kind === "surplus") && accountsOpen ? { costAccount: written.costAccount || null, costItemId: written.costItemId || null } : {}),
     ...(has("toWarehouse") ? { toWarehouseId: written.toWarehouseId || null } : {}),
     ...(has("responsible") ? { responsible: written.responsible } : {}),
     ...(has("inventory") ? { stocktakingId: written.stocktakingId || null } : {}),

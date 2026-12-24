@@ -1,21 +1,25 @@
 "use client"
 
 /**
- * The accounts a document takes (ERP card 023, rules A-46, A-46a): put by the program from «Nə hansı hesaba düşür», read
- * here for whoever reads «Бухгалтерия». Nothing of them is kept in the document but «Счёт затрат» of
- * «Требование-накладная», which a person may choose.
+ * The accounts a document takes (ERP cards 023, 026; rules A-46, A-46a, B-444, B-454, B-463): put by the program from «Nə
+ * hansı hesaba düşür», read here for whoever reads «Бухгалтерия». The document keeps only the one it names itself: «Счёт
+ * затрат» of «Требование-накладная», «Счёт расходов» of «Списание», «Счёт доходов» of «Оприходование».
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
+import { Check } from "lucide-react"
+import { EntryRow } from "@/components/erp/document-entries"
 import type { AccountColumn, DocumentWork, FormLine } from "@/components/erp/document-state"
 import { erpRequest } from "@/components/erp/request"
 import { Block, Tag } from "@/components/erp/work-parts"
 import { SearchableSelect } from "@/components/ui/searchable-select"
+import { namesAccount } from "@/lib/erp/account-rules"
 import type { CostChoice, DocumentAccounts } from "@/lib/erp/account-rules-store"
 import type { DocumentKind } from "@/lib/erp/documents"
 import type { ItemKind } from "@/lib/erp/nomenclature"
-import { formatFigure, SCALE } from "@/lib/erp/document-math"
+import { formatFigure, readNumber, SCALE } from "@/lib/erp/document-math"
+import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
 /** So many goods in one question, as the server takes them. */
@@ -56,7 +60,7 @@ export function useTakenAccounts({ kind, open, organization, day, itemIds }: { k
   useEffect(() => {
     if (!needed) return
     let live = true
-    const query = new URLSearchParams({ organization, day, ...(missing ? { items: missing } : {}), ...(kind === "requisition" ? { costs: "1" } : {}) })
+    const query = new URLSearchParams({ organization, day, ...(missing ? { items: missing } : {}), ...(namesAccount(kind) ? { costs: kind === "requisition" ? "1" : kind } : {}) })
     erpRequest<Answer>(`/document-accounts?${query.toString()}`).then((answer) => {
       if (!live) return
       setTaken({ of: place, answer })
@@ -88,11 +92,14 @@ export function AccountCode({ code, name, testId }: { code: string | null; name?
   return <span title={name || undefined} className="inline-block whitespace-nowrap rounded-lg border bg-card px-2 py-0.5 font-semibold tabular-nums" data-testid={testId}>{code}</span>
 }
 
-/** «Счёт затрат» and its cost item (rule A-46a): the program's own until a person chooses another. */
+/** «Счёт затрат» and its cost item (rule A-46a), «Счёт расходов», «Счёт доходов»: the program's own until a person chooses another. */
 export function CostFields({ work, value, onChange, idPrefix, narrow = false }: {
   work: DocumentWork; value: { costAccount: string; costItemId: string }; onChange: (next: { costAccount: string; costItemId: string }) => void; idPrefix: string; narrow?: boolean
 }) {
   const t = useTranslations("erpWork.accounts")
+  const own = useTranslations("erpWork.own")
+  const named = work.kind === "surplus" ? own("incomeAccount") : work.kind === "writeoff" ? own("expenseAccount") : t("costAccount")
+  const item = work.kind === "surplus" ? own("incomeItem") : t("costItem")
   const costs = work.taken.costs
   const options = useMemo(() => (costs?.accounts ?? []).map((one) => ({ value: one.code, label: `${one.code} ${one.name}` })), [costs])
   if (!costs) return null
@@ -102,20 +109,86 @@ export function CostFields({ work, value, onChange, idPrefix, narrow = false }: 
   return (
     <div className={cn("grid gap-3", narrow ? "min-w-[14rem] gap-1.5" : "sm:grid-cols-2 md:col-span-3")}>
       <div>
-        <label htmlFor={`${idPrefix}-account`} className={cn("text-sm font-medium", narrow && "sr-only")}>{t("costAccount")}</label>
+        <label htmlFor={`${idPrefix}-account`} className={cn("text-sm font-medium", narrow && "sr-only")}>{named}</label>
         <div className={narrow ? "" : "mt-1.5"}><SearchableSelect id={`${idPrefix}-account`} value={account} options={options} disabled={!work.editable} onValueChange={(costAccount) => onChange({ costAccount, costItemId: "" })} searchPlaceholder={t("find")} noResultsLabel={t("notInList")} /></div>
       </div>
       {byItem && (
         <div>
-          <label htmlFor={`${idPrefix}-item`} className={cn("text-sm font-medium", narrow && "sr-only")}>{t("costItem")}</label>
-          <select id={`${idPrefix}-item`} value={itemId} disabled={!work.editable} onChange={(event) => onChange({ costAccount: account, costItemId: event.target.value })} aria-label={t("costItem")}
+          <label htmlFor={`${idPrefix}-item`} className={cn("text-sm font-medium", narrow && "sr-only")}>{item}</label>
+          <select id={`${idPrefix}-item`} value={itemId} disabled={!work.editable} onChange={(event) => onChange({ costAccount: account, costItemId: event.target.value })} aria-label={item}
             className={cn("h-9 w-full rounded-lg border border-input bg-background px-3 text-sm", !narrow && "mt-1.5")} data-testid={`${idPrefix}-item`}>
-            {account !== costs.usual.account && <option value="">{t("noItem")}</option>}
+            {(account !== costs.usual.account || !costs.usual.itemId) && <option value="">{t("noItem")}</option>}
             {costs.items.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
           </select>
         </div>
       )}
     </div>
+  )
+}
+
+/** What the goods found are usually written to: offered first, never put by the program (rule B-444a). */
+const OFFERED_INCOME = "611.10"
+const PREVIEWED = 3
+
+/**
+ * «Bu itkini hara yazaq?»: the account the document names itself, asked of the accountant in the last step — the usual one
+ * or another of the chart — with the entry it will make. Whoever does not read the books is not asked.
+ */
+export function OwnAccount({ work }: { work: DocumentWork }) {
+  const t = useTranslations("erpWork.own")
+  const [choosing, setChoosing] = useState(false)
+  const { kind, form, taken, accountsOpen, change, totals, sums } = work
+  const { costs } = taken
+  if (!namesAccount(kind) || !accountsOpen || !form || !costs || form.costAccountsInLines) return null
+  const income = kind === "surplus"
+  const usual = income ? OFFERED_INCOME : costs.usual.account
+  const nameOf = (code: string) => costs.accounts.find((one) => one.code === code)?.name ?? taken.names[code] ?? ""
+  const account = form.costAccount || costs.usual.account
+  const other = choosing || (account !== "" && account !== usual)
+  const byItem = costs.accounts.find((one) => one.code === account)?.byItem === true
+  const itemName = costs.items.find((one) => one.id === (form.costItemId || (account === costs.usual.account ? costs.usual.itemId : "")))?.name ?? ""
+  /** The goods by the account they stand on: materials and goods are two entries. */
+  const goods = new Map<string | null, string[]>()
+  for (const line of form.lines) {
+    if (!line.itemId) continue
+    const code = taken.rows(line.itemId)?.stock ?? null
+    goods.set(code, [...(goods.get(code) ?? []), `${line.itemName}, ${readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} ${line.unit}`])
+  }
+  const named = { code: account, name: nameOf(account), lines: byItem && itemName ? [itemName] : [] }
+  const amount = !income ? t("byCost") : sums && goods.size === 1 ? `${formatFigure(totals.total, SCALE.money)} ₼` : ""
+  return (
+    <section className="mt-5 border-t pt-5" data-testid="own-account">
+      <h2 className="text-xl font-extrabold leading-tight">{t(`ask.${kind}`)}</h2>
+      <p className="mb-3 text-sm text-muted-foreground">{t(income ? "person" : "itself")}</p>
+      <div className="grid gap-2.5 @[34rem]:grid-cols-2">
+        <Choice on={!other && account === usual} name={t(income ? "offered" : "usual")} text={t("account", { code: usual, name: nameOf(usual) })} onPress={() => { setChoosing(false); change({ costAccount: usual, costItemId: "" }) }} testId="own-usual" />
+        <Choice on={other} name={t("other")} text={other && account && account !== usual ? t("account", { code: account, name: nameOf(account) }) : t("otherText")} onPress={() => setChoosing(true)} testId="own-other" />
+      </div>
+      {(other || (income && byItem && costs.items.length > 0)) && <div className="mt-3.5"><CostFields work={work} value={form} idPrefix="document-cost" onChange={(next) => change(next)} /></div>}
+      {account === "" ? (
+        <div className="mt-3.5 rounded-2xl bg-primary/10 p-3.5" data-testid="own-none"><b className="block leading-snug">{t("noneTitle")}</b><span className="text-sm leading-snug text-muted-foreground">{t("noneText")}</span></div>
+      ) : (
+        <>
+          <h3 className="mb-2 mt-4 font-bold">{t("preview")}</h3>
+          <ul className="grid gap-2.5">
+            {[...goods].map(([code, names]) => {
+              const stock = { code, name: code ? taken.names[code] ?? "" : "", lines: names.length > PREVIEWED ? [...names.slice(0, PREVIEWED), t("more", { count: names.length - PREVIEWED })] : names }
+              return <EntryRow key={code ?? "none"} debit={income ? stock : named} credit={income ? named : stock} amount={<span className={income ? "" : "text-base font-semibold text-muted-foreground"}>{amount}</span>} testId="own-entry" />
+            })}
+          </ul>
+        </>
+      )}
+      <p className="mt-3 text-sm leading-snug text-muted-foreground">{t("forBooks")}</p>
+    </section>
+  )
+}
+function Choice({ on, name, text, onPress, testId }: { on: boolean; name: string; text: string; onPress: () => void; testId: string }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onPress} data-testid={testId}
+      className={cn("flex min-h-14 items-center gap-3 rounded-2xl border-2 border-transparent bg-muted/60 px-3.5 py-2.5 text-left transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "border-primary bg-primary/10 hover:border-primary")}>
+      <span className="min-w-0 flex-1"><b className="block leading-snug">{name}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{text}</span></span>
+      {on && <Check className="size-5 shrink-0 text-orange-600" aria-hidden />}
+    </button>
   )
 }
 
