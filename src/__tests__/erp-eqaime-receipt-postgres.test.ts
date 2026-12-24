@@ -368,7 +368,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     expect(both.find((one) => one.status === 409)!.body).toMatchObject({ code: "EQAIME_TAKEN", documentId: first.id })
     expect([await stock(salt), (await read(id)).receipt?.id]).toEqual(["10.000", first.id])
     // The database holds the same without the program.
-    await expect(rows(`INSERT INTO erp_documents ("organizationId", id, "legalEntityId", kind, number, "numberYear", date, state, "priceMode", operation, "counterpartyId", "warehouseId", "postingNo", "updatedAt", "eqaimeId") VALUES ($1, 'second', 'ld', 'receipt', 'X', 2026, '2026-05-10 10:00', 'draft', 'on_top', 'goods', $2, 'main', 0, now(), $3)`, ORG, duz.id, id)).rejects.toThrow(/erp_documents_eqaime_key|23505/)
+    await expect(rows(`INSERT INTO erp_documents ("organizationId", id, "legalEntityId", kind, number, "numberYear", date, state, "priceMode", operation, "counterpartyId", "warehouseId", "postingNo", "updatedAt", "eqaimeId") VALUES ($1, 'second', 'ld', 'receipt', 'NT00-999999', 2026, '2026-05-10 10:00', 'draft', 'on_top', 'goods', $2, 'main', 0, now(), $3)`, ORG, duz.id, id)).rejects.toThrow(/erp_documents_eqaime_key|23505/)
     // Marked for deletion it lets the invoice go; taken by another receipt, it does not come back.
     expect(card(await press(mark, first.id)).state).toBe("marked")
     expect((await list()).rows.map((row) => row.id)).toContain(id)
