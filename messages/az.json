@@ -28279,6 +28279,16 @@
       }
     },
     "loyaltyCampaigns": {
+      "ended": {
+        "title": "Kampaniya {day} tarixində başa çatıb",
+        "titleNoDay": "Kampaniya başa çatıb",
+        "row": "{day} tarixində başa çatıb",
+        "early": "Vaxtından əvvəl bitirilib: planda son gün {day} idi.",
+        "earlyBy": "{name} vaxtından əvvəl bitirib: planda son gün {day} idi.",
+        "qr": "QR kod artıq qəbz qəbul etmir. Mağazalarda asılı qalıbsa, yığışdırın.",
+        "prizes": "{count} hədiyyə hələ təhvil verilməyib. Qalib koduna alıcı səhifəsində öz nömrəsi ilə baxır. Hədiyyəni almağın son günü: {day}.",
+        "open": "Alıcı səhifəsini aç"
+      },
       "prices": {
         "product": "Məhsulunuz",
         "legend": "Rənglər",
@@ -28380,7 +28390,7 @@
       "export": "Excel-ə yüklə",
       "sure": {
         "start": "Başlayandan sonra QR kod işləyəcək, qaydaları isə yalnız ikinci əməkdaşın təsdiqi ilə dəyişmək olacaq.",
-        "finish": "Kampaniya bitəcək və yenidən başlamayacaq. Yeni qəbz qəbul edilməyəcək, qazanılmış hədiyyələri təhvil vermək olacaq.",
+        "finish": "Kampaniya bitəcək və yenidən başlamayacaq: QR kod yeni qəbz qəbul etməyəcək, qazanılmış hədiyyələri təhvil vermək olacaq. Fasilə lazımdırsa, «Dayandır» kifayətdir: sonra davam etdirmək olur.",
         "delete": "Qaralama silinəcək. Bunu geri qaytarmaq olmur."
       },
       "yes": {

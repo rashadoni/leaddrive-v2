@@ -41,6 +41,9 @@ export default function LoyaltyCampaignsHelpAz() {
         <HelpStep n={4}>
           <strong>Qiymətlər.</strong> <HelpKey>Qiymətlər</HelpKey> vərəqi qəbzlərə əsasən məhsulunuzun hansı satış yerində neçəyə satıldığını göstərir. Aşağıdakı siyahıda rəqibin məhsulunu tapıb <HelpKey>Rəqibdir</HelpKey> basın: qiyməti sizinki ilə yanaşı düşəcək. Yalnız bu kampaniyaya göndərilən qəbzlər sayılır, bütün bazar yox.
         </HelpStep>
+        <HelpStep n={5}>
+          <strong>Fasilə və son.</strong> <HelpKey>Dayandır</HelpKey> müvəqqətidir: kampaniya sonra həmin QR kodla davam edir. <HelpKey>Bitir</HelpKey> isə həmişəlikdir: səhifədə bitmə tarixi yazılır, QR kod qəbz qəbul etmir və çap üçün verilmir. Qazanılmış hədiyyələri təhvil vermək olur.
+        </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip" label="Məsləhət">

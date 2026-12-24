@@ -1,14 +1,13 @@
 "use client"
 
 /** A receipt campaign at a glance: what to do now, the shopper's way in pictures, the days, the prizes, the QR to print. */
-import { useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowRight, BarChart3, CheckCircle2, CircleX, Copy, Download, ExternalLink, Gift, MapPin, Printer, QrCode, ReceiptText, Smartphone, type LucideIcon } from "lucide-react"
 import { IconTile, type Tint } from "@/components/loyalty/guided/guided"
 import { Button } from "@/components/ui/button"
 import type { CampaignState } from "@/lib/loyalty/campaign/admin"
 import { percentText, type RulesChange } from "@/lib/loyalty/campaign/rules"
-import { Block, dayText } from "./campaign-parts"
+import { Block, dayText, useCopy } from "./campaign-parts"
 
 /** One side of a change as it is read: a day, a chance in percent, a number, a name. */
 export function useChangeValue() {
@@ -61,7 +60,6 @@ const FEW_LEFT = 0.1
 
 export function CampaignOverview({ state, onTab }: { state: CampaignState; onTab: (tab: "receipts" | "prizes" | "setup") => void }) {
   const t = useTranslations("slice2.loyaltyCampaigns")
-  const [copied, setCopied] = useState<"yes" | "no" | null>(null)
   const { figures } = state
   const busiest = Math.max(1, ...figures.days.map((row) => row.count))
   const refused = Math.max(1, figures.receipts.rejected)
@@ -69,20 +67,13 @@ export function CampaignOverview({ state, onTab }: { state: CampaignState; onTab
   const few = state.phase === "open" ? stock.filter((prize) => prize.left <= prize.total * FEW_LEFT) : []
   const review = figures.receipts.review
   const quiet = review === 0 && few.length === 0
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(state.url ?? "")
-      setCopied("yes")
-    } catch {
-      setCopied("no")
-    }
-  }
+  // What a campaign that is over still asks for stands in its own banner, and its QR is not for printing any more.
+  const over = state.phase === "over"
 
   return (
     <div className="space-y-5">
       {/* A change waiting for approval stands above the tabs: «nothing to do» must not be said under it. */}
-      {!(quiet && state.pending) && <Block title={t("now.title")} testId="campaign-now">
+      {!(quiet && (state.pending || over)) && <Block title={t("now.title")} testId="campaign-now">
         <ul className="divide-y divide-border">
           {review > 0 && <Todo icon={ReceiptText} tint="green" title={t("waiting", { count: review })} testId="campaign-waiting" action={<Button onClick={() => onTab("receipts")}>{t("waitingGo")} <ArrowRight /></Button>}>{t("waitingText")}</Todo>}
           {few.map((prize) => <Todo key={prize.id} icon={Gift} tint="orange" title={prize.left > 0 ? t("now.few", { prize: prize.name, count: prize.left }) : t("now.gone", { prize: prize.name })} testId="campaign-few" action={state.mayManage && <Button variant="outline" onClick={() => onTab("setup")}>{t("now.fewGo")}</Button>}>{t("now.fewText")}</Todo>)}
@@ -90,7 +81,7 @@ export function CampaignOverview({ state, onTab }: { state: CampaignState; onTab
         </ul>
       </Block>}
 
-      {state.url && figures.receipts.all === 0 && <QrBlock state={state} copied={copied} onCopy={() => void copy()} onTab={onTab} />}
+      {state.url && !over && figures.receipts.all === 0 && <QrBlock state={state} onTab={onTab} />}
 
       <Block title={t("funnel.title")} hint={t("funnel.hint")} testId="campaign-funnel">
         <ol className="grid gap-4 sm:grid-cols-5 sm:gap-0">
@@ -140,13 +131,14 @@ export function CampaignOverview({ state, onTab }: { state: CampaignState; onTab
         )}
       </div>
 
-      {state.url && figures.receipts.all > 0 && <QrBlock state={state} copied={copied} onCopy={() => void copy()} onTab={onTab} />}
+      {state.url && !over && figures.receipts.all > 0 && <QrBlock state={state} onTab={onTab} />}
     </div>
   )
 }
 
-function QrBlock({ state, copied, onCopy, onTab }: { state: CampaignState; copied: "yes" | "no" | null; onCopy: () => void; onTab: (tab: "setup") => void }) {
+function QrBlock({ state, onTab }: { state: CampaignState; onTab: (tab: "setup") => void }) {
   const t = useTranslations("slice2.loyaltyCampaigns.qr")
+  const { copied, copy } = useCopy(state.url)
   const how: Array<[string, LucideIcon]> = [["how1", Download], ["how2", Printer], ["how3", MapPin]]
   return (
     <Block title={t("title")} hint={t("hint")} icon={QrCode} tint="teal" testId="campaign-qr">
@@ -163,7 +155,7 @@ function QrBlock({ state, copied, onCopy, onTab }: { state: CampaignState; copie
           <div className="flex flex-wrap gap-2">
             <Button asChild><a href={`/api/v1/loyalty-campaigns/${encodeURIComponent(state.id)}/qr`} download><Download /> {t("download")}</a></Button>
             <Button variant="outline" asChild><a href={state.url ?? "#"} target="_blank" rel="noopener noreferrer"><ExternalLink /> {t("open")}</a></Button>
-            <Button variant="outline" onClick={onCopy}><Copy /> {copied === "yes" ? t("copied") : t("copy")}</Button>
+            <Button variant="outline" onClick={copy}><Copy /> {copied === "yes" ? t("copied") : t("copy")}</Button>
           </div>
           {copied === "no" && <p className="text-sm text-red-700 dark:text-red-300" role="alert">{t("copyFailed")}</p>}
           <p className="select-all break-all font-mono text-xs text-muted-foreground" data-testid="campaign-url">{state.url}</p>

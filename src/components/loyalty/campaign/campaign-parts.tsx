@@ -1,6 +1,7 @@
 "use client"
 
 /** Receipt campaigns, the staff's screens: what they share — asking the server, dates, states. */
+import { useState } from "react"
 import { useTranslations } from "next-intl"
 import type { LucideIcon } from "lucide-react"
 import { IconTile, type Tint } from "@/components/loyalty/guided/guided"
@@ -23,6 +24,20 @@ export async function ask<T>(url: string, body?: unknown, method = body === unde
 
 export const dayText = (day: string) => day.split("-").reverse().join(".")
 export const momentText = (iso: string) => new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })
+
+/** Copies a link and remembers whether it went. */
+export function useCopy(text: string | null) {
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text ?? "")
+      setCopied("yes")
+    } catch {
+      setCopied("no")
+    }
+  }
+  return { copied, copy: () => void copy() }
+}
 
 export type Tone = "good" | "wait" | "bad" | "calm"
 const TONES: Record<Tone, string> = {
