@@ -530,7 +530,7 @@ export default {
       {
         ready: tid("reasons"),
         voice: v("Vitrin üçün lent lazımdır. «Əsas anbar» seçilib, səbəbə basırıq: «Vitrin üçün nümunə». Başqa səbəb varsa, öz sözünüzlə yazırsınız.",
-          "Для витрины нужна лента. Основной склад выбран, нажимаем причину: «Образец на витрину». Если причина другая, напишите своими словами.",
+          "Для витрины нужна лента. Основной склад выбран, нажимаем причину: «Образец для витрины». Если причина другая, напишите своими словами.",
           "We need ribbon for the shop window. The main warehouse is chosen; we press the reason: Sample for the window. If the reason is different, write it in your own words."),
         do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, PLACE("Əsas anbar")); await h.holdUntil(0.42); await press(p, h, tid("reason-two")); await h.holdUntil(0.72); await h.moveTo([tid("own-reason")]); await h.holdUntil(0.92); await press(p, h, tid("step-next")); },
       },
@@ -544,7 +544,7 @@ export default {
       {
         route: "/warehouse/write-offs/new", ready: tid("reasons"),
         voice: v("İndi silinmə. Mağazada iki şüşə zeytun yağı sınıb. Mağaza anbarını və səbəbi seçirik: «Sınıb».",
-          "Теперь списание. В магазине разбились две бутылки масла. Выбираем склад магазина и причину: «Разбилось».",
+          "Теперь списание. В магазине разбились две бутылки масла. Выбираем склад магазина и причину: «Разбито».",
           "Now a write-off. Two bottles of oil broke in the shop. We choose the shop's warehouse and the reason: Broken."),
         do: async (p, l, h) => { await h.holdUntil(0.36); await press(p, h, PLACE("Mağaza")); await h.holdUntil(0.56); await press(p, h, tid("reason-three")); await h.holdUntil(0.76); await press(p, h, tid("step-next")); },
       },
