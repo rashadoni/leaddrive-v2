@@ -3637,10 +3637,22 @@ pgDescribe("client categories on a real Postgres", () => {
       const requestId = await ask("wrong", "Fictivova Ayselə", "Oftalmoloq")
       const refused = await decide(requestId, { existingContactId: ids.own })
       expect(refused).toMatchObject({ status: 409, body: { code: "MTM_CONTACT_CREATE_MATCH_GONE" } })
-      // «Another doctor — create a new one»: the manager's word overrides the name.
-      const created = await decide(requestId, { newDoctor: true })
-      expect(created.status).toBe(200)
-      expect(await named("Ayselə Fictivova")).toHaveLength(2)
+      // «Another doctor — create a new one» asks for the patronymic first: two
+      // doctors of one name are told apart by it (owner 2026-12-24).
+      expect((await decide(requestId, { newDoctor: true })).body.code).toBe("MTM_CONTACT_CREATE_MIDDLE_NAME_REQUIRED")
+      const created = await decide(requestId, { newDoctor: true, middleName: "Vüqar qızı" })
+      expect(created.status, JSON.stringify(created.body).slice(0, 300)).toBe(200)
+      expect(await named("Ayselə Fictivova")).toHaveLength(1)
+      const second = await bypass(() => prisma.mtmContact.findFirstOrThrow({ where: { organizationId: ORG, displayName: "Ayselə Fictivova Vüqar qızı" }, select: { firstName: true, lastName: true, middleName: true } }))
+      expect(second).toEqual({ firstName: "Ayselə", lastName: "Fictivova", middleName: "Vüqar qızı" })
+
+      // The same name and patronymic once more is the same doctor: refused.
+      const third = await ask("third", "Ayselə Fictivova", "Oftalmoloq")
+      const queued = (await queue()).find((item) => item.id === third)
+      // The doctor with the patronymic is shown beside her, as a similar one.
+      expect(queued?.matches.filter((match) => match.exact).map((match) => match.id)).toEqual([ids.doctor])
+      expect(queued?.matches.filter((match) => !match.exact)).toHaveLength(1)
+      expect((await decide(third, { newDoctor: true, middleName: "Vüqar qızı" })).body.code).toBe("MTM_CONTACT_CREATE_SAME_FULL_NAME")
     })
 
     it("does not hold back a namesake of another specialty", async () => {

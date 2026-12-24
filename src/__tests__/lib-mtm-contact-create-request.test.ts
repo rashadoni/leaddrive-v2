@@ -44,6 +44,15 @@ describe("contact create request helpers", () => {
     expect(rankContactDuplicates({ displayName: "Aynur Məmmədova" }, base).every((match) => match.exact)).toBe(true)
   })
 
+  it("shows a doctor whose name differs by a patronymic as similar, never the same", () => {
+    expect(rankContactDuplicates({ displayName: "Məmmədova Ülviyyə" }, [
+      { id: "with", displayName: "Ülviyyə Məmmədova Əli qızı" },
+      { id: "other", displayName: "Ülviyyə Həsənova" },
+    ])).toEqual([expect.objectContaining({ id: "with", exact: false, reasons: ["NAME"] })])
+    expect(rankContactDuplicates({ displayName: "Ülviyyə Məmmədova Əli qızı" }, [{ id: "without", displayName: "Ülviyyə Məmmədova" }]))
+      .toEqual([expect.objectContaining({ id: "without", exact: false })])
+  })
+
   it("hashes the reviewed payload deterministically", () => {
     const payload = { displayName: "Aydin", clinicName: "Clinic" }
     expect(contactRequestHash(payload)).toBe(contactRequestHash(payload))

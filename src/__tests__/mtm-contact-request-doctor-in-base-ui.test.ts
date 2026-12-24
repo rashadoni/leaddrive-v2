@@ -85,11 +85,24 @@ describe("a request for a doctor the base already has", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Agent bazadakı həkimə bağlandı")
   })
 
-  it("creates another doctor when the manager says she is someone else", async () => {
+  // Owner 2026-12-24: «если есть 2 врача с одним и тем же именем и фамилией,
+  // мы будем туда добавлять отчество».
+  it("asks the new doctor's patronymic when the manager says she is someone else", async () => {
     const queue = await open([doctor])
-    fetchMock.mockResolvedValueOnce(answer(200, { success: true, data: { status: "APPROVED" } }))
     await act(async () => { button(queue, "Başqa həkimdir — yenisini yarat")?.click() })
-    expect(sentBody()).toMatchObject({ decision: "APPROVED", newDoctor: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(queue.querySelector('[data-testid="mtm-contact-request-patronymic"]')?.textContent).toContain("Ata adı")
+    const create = queue.querySelector<HTMLButtonElement>('[data-testid="mtm-contact-request-create"]')!
+    expect(create.disabled).toBe(true)
+
+    const input = queue.querySelector<HTMLInputElement>('[data-testid="mtm-contact-request-patronymic-input"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Vüqar qızı")
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    fetchMock.mockResolvedValueOnce(answer(200, { success: true, data: { status: "APPROVED" } }))
+    await act(async () => { create.click() })
+    expect(sentBody()).toMatchObject({ decision: "APPROVED", newDoctor: true, middleName: "Vüqar qızı" })
     expect(toastSuccess).toHaveBeenCalledWith("Həkim əlavə edildi")
   })
 

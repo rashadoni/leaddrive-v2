@@ -23,6 +23,10 @@ const decisionSchema = z.object({
   existingContactId: z.string().trim().min(1).max(64).optional(),
   // A namesake: the manager says the doctor of the base is someone else.
   newDoctor: z.boolean().optional(),
+  // The new doctor's patronymic. Owner 2026-12-24: «если есть 2 врача с одним
+  // и тем же именем и фамилией, мы будем туда добавлять отчество» — a second
+  // doctor of the same name is told apart by it, so it is asked for then.
+  middleName: z.string().trim().max(80).optional(),
 })
 
 class DecisionConflict extends Error {
@@ -83,6 +87,21 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
           "A matching contact already exists",
           await describeDoctorMatches(tx as never, auth.orgId, ranked),
         )
+      }
+      const names = splitContactName(requestRecord.displayName)
+      const middleName = parsed.data.middleName || null
+      const fullName = composePersonName({ ...names, middleName })
+      if (!existingContactId && ranked.some((match) => match.exact)) {
+        if (!middleName) throw new DecisionConflict("MTM_CONTACT_CREATE_MIDDLE_NAME_REQUIRED", "A doctor of the same name exists: give the patronymic")
+        const sameFull = rankContactDuplicates({ ...requestRecord, displayName: fullName }, await loadContactPool(tx as never, auth.orgId))
+          .filter((match) => match.exact)
+        if (sameFull.length) {
+          throw new DecisionConflict(
+            "MTM_CONTACT_CREATE_SAME_FULL_NAME",
+            "A doctor of the same full name exists",
+            await describeDoctorMatches(tx as never, auth.orgId, sameFull),
+          )
+        }
       }
 
       // The clinic the agent picked from the base (2026-12-02); otherwise the
@@ -211,12 +230,12 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
         return { ...requestRecord, status: "APPROVED", approvedContact: contact, approvedCustomerId: customer.id, linkedToExisting: true }
       }
 
-      const names = splitContactName(requestRecord.displayName)
       const contact = await tx.mtmContact.create({
         data: {
           organizationId: auth.orgId,
           ...names,
-          displayName: composePersonName(names),
+          middleName,
+          displayName: fullName,
           type: "DOCTOR",
           specialtyName: requestRecord.specialtyName,
           phone: requestRecord.phone,

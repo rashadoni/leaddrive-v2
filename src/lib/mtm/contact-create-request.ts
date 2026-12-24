@@ -50,11 +50,19 @@ export function rankContactDuplicates(
 ) {
   // The order of the words aside: the same doctor is asked for as «Name Surname» and «Surname Name».
   const name = personNameKey(input.displayName)
+  const words = name.split(" ").filter(Boolean)
   const phone = normalizeContactPhone(input.phone)
   return contacts.flatMap((contact) => {
-    const sameName = personNameKey(contact.displayName) === name
+    const key = personNameKey(contact.displayName)
+    const sameName = key === name
+    // One of the two carries a patronymic the other lacks («Ülviyyə Məmmədova»
+    // and «Ülviyyə Məmmədova Əli qızı»): shown as a similar doctor, never the
+    // same one — the patronymic is what tells namesakes apart (owner 2026-12-24).
+    const theirs = key.split(" ").filter(Boolean)
+    const [shorter, longer] = theirs.length < words.length ? [theirs, words] : [words, theirs]
+    const nearName = !sameName && shorter.length >= 2 && shorter.length < longer.length && shorter.every((word) => longer.includes(word))
     const samePhone = Boolean(phone) && normalizeContactPhone(contact.phone) === phone
-    if (!sameName && !samePhone) return []
+    if (!sameName && !nearName && !samePhone) return []
     const askedSpecialty = specialtyKey(input.specialtyName)
     const baseSpecialty = specialtyKey(contact.specialtyName)
     const otherSpecialty = Boolean(askedSpecialty && baseSpecialty && askedSpecialty !== baseSpecialty)
@@ -64,7 +72,7 @@ export function rankContactDuplicates(
       specialtyName: contact.specialtyName ?? null,
       phone: contact.phone ?? null,
       exact: sameName && (phone ? samePhone : true) && !otherSpecialty,
-      reasons: [sameName ? "NAME" : null, samePhone ? "PHONE" : null].filter(Boolean),
+      reasons: [sameName || nearName ? "NAME" : null, samePhone ? "PHONE" : null].filter(Boolean),
     }]
   })
 }
