@@ -173,7 +173,7 @@ function Roles({ data, table, groupKey, entity, onOpen }: { data: Rules; table: 
           return (
             <li key={role} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl bg-muted/60 p-3.5" data-testid={`rule-${role}`}>
               <Picture name={picture} from={from} />
-              <div className="min-w-0 flex-1 basis-44"><b className="block leading-snug">{words(role, groupKey).name}</b><span className="block text-sm leading-snug text-muted-foreground">{example ? t(`roles.${role}.example` as never, { sum: EXAMPLE[role] ?? "" }) : words(role, groupKey).text}</span></div>
+              <div className="min-w-0 flex-1 basis-44"><b className="block leading-snug">{words(role, groupKey).name}</b><span className="block text-sm leading-snug text-muted-foreground">{example ? t(`roles.${role}.example` as "roles.stock.example", { sum: EXAMPLE[role] ?? "" }) : words(role, groupKey).text}</span></div>
               <div className="flex min-w-0 items-center justify-end gap-3.5 max-sm:w-full">
                 <span className="min-w-0 text-right max-sm:flex-1 max-sm:text-left">
                   {code ? <><b className="inline-block rounded-xl border bg-card px-3 py-1 text-lg tabular-nums" data-testid={`code-${role}`}>{code}</b><span className="block max-w-[16rem] break-words text-sm leading-snug text-muted-foreground">{names.get(code)}</span></>

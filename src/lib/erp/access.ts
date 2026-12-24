@@ -59,7 +59,7 @@ export function rightsOfProfile(profile: ErpProfile): ErpRights {
 export interface ErpPerson { role: string; erpProfile?: string | null }
 
 /** What this person may do. Without a profile — the role's own rights, prices seen as they always were by whoever reads. */
-export function erpRights(person: ErpPerson, roleAccess?: RoleAccessMap): ErpRights {
+export function erpRights(person: ErpPerson, roleAccess?: RoleAccessMap | null): ErpRights {
   const profile = effectiveProfile(person.role, person.erpProfile)
   if (profile) return rightsOfProfile(profile)
   const has = (scope: ErpScope, action: Action) => checkPermission(person.role as Role, scope, action, roleAccess)
