@@ -496,7 +496,7 @@ export default {
         voice: v("Sayım bitdi, amma qalıq hələ əvvəlki kimidir. Proqram nə etmək lazım olduğunu deyir: iyirmi stəkan çatmır, iki çay artıqdır. Əvvəl «Çatışmayanı sil» basırıq.",
           "Подсчёт закончен, но остаток пока прежний. Программа говорит, что делать: двадцати стаканов не хватает, две пачки чая лишние. Сначала нажимаем «Списать недостачу».",
           "The count is finished, but the balance is still the old one. The program says what to do: twenty cups are missing, two packs of tea are extra. First we press Write off the shortage."),
-        do: async (p, l, h) => { await h.holdUntil(0.2); await h.moveTo([tid("count-difference-text")]); await h.holdUntil(0.5); await h.moveTo([tid("close-writeoff")]); await h.holdUntil(0.64); await h.moveTo([tid("close-surplus")]); await h.holdUntil(0.86); await press(p, h, tid("make-writeoff")); },
+        do: async (p, l, h) => { await top(p); await h.holdUntil(0.2); await h.moveTo([tid("count-difference-text")]); await h.holdUntil(0.5); await h.moveTo([tid("close-writeoff")]); await h.holdUntil(0.64); await h.moveTo([tid("close-surplus")]); await h.holdUntil(0.86); await press(p, h, tid("make-writeoff")); },
       },
       {
         ready: tid("document-facts"),

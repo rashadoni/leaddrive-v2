@@ -5,7 +5,7 @@
  * twelve digits, the next one. The number is written into the document itself (rules E-01, E-06), as from its own page.
  * The report «Наличие e-qaimə» with its period, print and file is the other look of the same page (rules E-03, E-04).
  */
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Check, Loader2 } from "lucide-react"
@@ -62,11 +62,13 @@ function Queue({ filter, looks, ready, onSheet }: { filter?: ReactNode; looks: R
   }, [done, later, list])
   const mine = waiting.turn.filter((one) => side === "all" || one.kind === side)
   const [picked, setPicked] = useState("")
+  /** The page scrolls inside the CRM's own frame, not the window. */
+  const page = useRef<HTMLDivElement>(null)
   const now = mine.find((one) => one.id === picked) ?? mine[0]
   const next = mine.filter((one) => one.id !== now?.id)
   const amount = (kind: Side) => waiting.left.filter((one) => kind === "all" || one.kind === kind).length
   return (
-    <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="eqaime-queue">
+    <div ref={page} className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="eqaime-queue">
       <div className="flex items-center justify-between gap-3">
         <Link href="/accounting" className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300"><ArrowLeft className="size-4" aria-hidden /> {t("panel")}</Link>
         {looks}
@@ -91,7 +93,7 @@ function Queue({ filter, looks, ready, onSheet }: { filter?: ReactNode; looks: R
           )}
       {next.length > 0 && (
         <Block title={t("next")} side={<Tag>{next.length}</Tag>} testId="eqaime-next">
-          <ul className="divide-y">{next.slice(0, 20).map((one) => <Row key={one.id} one={one} onPress={() => { setPicked(one.id); window.scrollTo?.({ top: 0 }) }} />)}</ul>
+          <ul className="divide-y">{next.slice(0, 20).map((one) => <Row key={one.id} one={one} onPress={() => { setPicked(one.id); page.current?.scrollIntoView?.({ block: "start" }) }} />)}</ul>
           {next.length > 20 && <p className="pt-3 text-sm text-muted-foreground">{t("andMore", { count: next.length - 20 })}</p>}
         </Block>
       )}
