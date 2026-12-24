@@ -82,6 +82,10 @@ describe.skipIf(!databaseUrl)("the panel and the steps on a real Postgres", () =
   let one!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/route")
   let based!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/based-on/route")
   let linked!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/linked/route")
+  let places!: typeof import("@/app/api/v1/warehouse/places/route")
+  let partners!: typeof import("@/app/api/v1/warehouse/partners/route")
+  let books!: typeof import("@/app/api/v1/accounting/summary/route")
+  let place!: typeof import("@/app/api/v1/warehouse/warehouses/[id]/route")
   let unpost!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/unpost/route")
   let runtime = ""
   let logs = ""
@@ -147,6 +151,10 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     one = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/route")
     based = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/based-on/route")
     linked = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/linked/route")
+    places = await import("@/app/api/v1/warehouse/places/route")
+    partners = await import("@/app/api/v1/warehouse/partners/route")
+    books = await import("@/app/api/v1/accounting/summary/route")
+    place = await import("@/app/api/v1/warehouse/warehouses/[id]/route")
     unpost = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/unpost/route")
     await rls.runWithRlsBypass(async () => {
       for (const id of [ORG, OTHER, MINUS]) {
@@ -318,8 +326,62 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     expect((await cards()).items).toEqual([])
   })
 
+  const placeCards = async () => read(places.GET(req(`${WAREHOUSE}/places`)))
+  const partnerCards = (query = "") => read(partners.GET(req(`${WAREHOUSE}/partners${query ? `?${query}` : ""}`)))
+  const booksOf = async (query = "") => (await read(books.GET(req(`http://localhost:3000/api/v1/accounting/summary${query ? `?${query}` : ""}`)))).summary
+
+  it("the warehouses as cards: what lies there by folder, who is in charge and since when", async () => {
+    as("admin")
+    const { warehouse } = await read(place.GET(req(`${WAREHOUSE}/warehouses/shop`), ctx({ id: "shop" })))
+    const named = await read(place.PATCH(req(`${WAREHOUSE}/warehouses/shop`, "PATCH", { responsible: "Nigar Səfərova", updatedAt: warehouse.updatedAt }), ctx({ id: "shop" })))
+    expect(named.warehouse.name).toBe("Mağaza anbarı")
+    const all = await placeCards()
+    expect(all.places.map((one: { id: string; items: number; negative: number }) => [one.id, one.items, one.negative])).toEqual([["main", 2, 0], ["shop", 1, 0]])
+    expect(all.places[0].folders).toEqual(expect.arrayContaining([{ id: "coffee-folder", name: "Qəhvə", count: 1 }, { id: "", name: "", count: 1 }]))
+    // The first person of a warehouse is in charge from its beginning, as in the program: there is no day to say.
+    expect(all.places[1]).toMatchObject({ responsible: "Nigar Səfərova", since: null, folders: [{ id: "coffee-folder", name: "Qəhvə", count: 1 }], counted: null, counting: null })
+    expect([all.mainId, all.mayWrite]).toEqual([null, true])
+    as("admin", OTHER)
+    expect((await placeCards()).places.map((one: { id: string; items: number }) => [one.id, one.items])).toEqual([["other-main", 0]])
+  })
+
+  it("the companies as cards: who sells to us, who buys from us, the last time with each; the search looks through all", async () => {
+    as("admin")
+    const dealt = await partnerCards()
+    expect(dealt.counts).toEqual({ dealt: 3, suppliers: 2, buyers: 1, all: 3 })
+    expect(ids(dealt.partners)).toEqual(["hotel", "coffee", "grocer"])
+    expect(dealt.partners[0]).toMatchObject({ sells: false, buys: true, last: { kind: "sale", id: written.today.id, count: 1, items: ["Qara çay 100 q"], total: "354.00" } })
+    expect(dealt.partners[1]).toMatchObject({ sells: true, buys: false, last: { kind: "receipt", id: written.came.id, count: 2, date: `${day(3)}T10:00:00` } })
+    // A draft and a marked document are not a time with the company.
+    expect(dealt.partners[2].last.id).toBe(written.old.id)
+    expect(ids((await partnerCards("view=suppliers")).partners)).toEqual(["coffee", "grocer"])
+    expect(ids((await partnerCards("search=erzaq")).partners)).toEqual(["grocer"])
+    for (const query of ["view=nothing", "skip=-1"]) expect((await partners.GET(req(`${WAREHOUSE}/partners?${query}`))).status, query).toBe(400)
+    as("admin", OTHER)
+    const strange = await partnerCards("view=all")
+    expect([strange.counts, ids(strange.partners), strange.partners[0].last]).toEqual([{ dealt: 0, suppliers: 0, buyers: 0, all: 1 }, ["stranger"], null])
+  })
+
+  it("the accountant's panel: the numbers that wait, the month so far with VAT, the rules; one organization narrows it", async () => {
+    as("admin")
+    const said = await booksOf()
+    expect(said.eqaime).toEqual({ missing: 1, late: 1, withNumber: 2 })
+    // The days of the documents go back from today: near the first of a month some of them are of the month before.
+    const month = (back: number) => day(back).slice(0, 7) === day(0).slice(0, 7)
+    const sum = (...amounts: [number, number][]) => amounts.reduce((all, [back, amount]) => all + (month(back) ? amount : 0), 0).toFixed(2)
+    expect(said.month).toEqual({ bought: sum([40, 1180], [3, 944]), sold: sum([1, 88.5], [0, 354]), vat: sum([1, 13.5], [0, 54]), documents: [40, 3, 1, 0].filter(month).length })
+    // The organization of the test has no VÖEN: that rule is not said yet, and there is no opening stock.
+    expect(said.rules).toMatchObject({ organization: { count: 1, name: "ld", ready: false }, valuation: "average", vatPayer: true, opening: false })
+    expect(await booksOf("organization=ld")).toEqual(said)
+    expect(await booksOf("organization=another")).toMatchObject({ eqaime: { missing: 0, late: 0, withNumber: 0 }, month: { bought: "0.00", sold: "0.00", documents: 0 } })
+    as("admin", OTHER)
+    expect((await booksOf()).month.documents).toBe(0)
+  })
+
   it("who only reads gets the panel without the right to write", async () => {
     as("viewer")
+    expect((await placeCards()).mayWrite).toBe(false)
+    expect((await partnerCards()).mayWrite).toBe(false)
     expect((await cards()).mayWrite).toBe(false)
     expect((await read(summary.GET(req(`${WAREHOUSE}/summary`)))).mayWrite).toBe(false)
     expect((await shelf()).mayWrite).toBe(false)

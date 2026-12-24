@@ -17,9 +17,13 @@ vi.mock("next/link", async () => {
   const react = await import("react")
   return { default: react.forwardRef(({ href, children, ...rest }: { href: string; children?: ReactNode }, ref) => react.createElement("a", { href, ref, ...rest }, children)) }
 })
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u1", role: "superadmin" } }, status: "authenticated" }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
+import { AccountingPanel } from "@/components/erp/accounting-panel"
+import { PartnersPage, PlacesPage } from "@/components/erp/directory-cards"
 import { DocumentsPage } from "@/components/erp/documents-feed"
+import { EqaimePage } from "@/components/erp/eqaime-queue"
 import { StockPage } from "@/components/erp/stock-cards"
 import { StockDocumentPage } from "@/components/erp/stock-documents"
 import { WarehousePanel } from "@/components/erp/warehouse-panel"
@@ -612,6 +616,181 @@ describe("all documents", () => {
     await press("shelf-all")
     await press("feed-day")
     expect(nav.replaced).toEqual(["/warehouse/documents?shelf=all&day=2026-12-22&organization=ld", "/warehouse/documents?shelf=eqaime&organization=ld"])
+  })
+})
+
+const BOOKS = "/api/v1/accounting"
+const links = (id: string) => [...at(id).querySelectorAll("a")].map((one) => one.getAttribute("href"))
+
+describe("the warehouses as cards", () => {
+  const PLACE = { id: "main", code: "00-000001", name: "Əsas anbar", comment: "Bakı, Nizami küç. 45", responsible: "Rauf Qasımov", since: "2026-09-04", items: 10, negative: 0, folders: [{ id: "f1", name: "Qəhvə", count: 7 }, { id: "", name: "", count: 3 }], counted: "2026-11-30", counting: null }
+  const SHOP = { ...PLACE, id: "shop", code: "00-000002", name: "Mağaza anbarı", responsible: null, since: null, items: 8, negative: 2, counted: null, counting: "count-1" }
+  const answers = (call: Call) => (call.url === `${API}/places` ? ok({ places: [PLACE, SHOP], mainId: "main", mayWrite: true }) : null)
+
+  it("say who is in charge, what lies there and when it was counted; each leads to its count and its goods", async () => {
+    respond = answers
+    await show(createElement(PlacesPage))
+    expect(text("place-card-main")).toContain("Rauf Qasımovcavabdehdir, 4 sentyabr tarixindən")
+    expect(text("place-card-main")).toContain("10 malSayılıb: 30 noyabr")
+    expect(text("place-card-main")).toContain("Qəhvə 7Qrupsuz 3")
+    expect(text("place-mine")).toContain("mənim anbarım")
+    expect(find("make-mine-main")).toBeNull()
+    expect(links("place-card-main")).toEqual(["/warehouse/warehouses/main", "/warehouse/stocktakings/new?warehouse=main", "/warehouse/reports/stock?warehouse=main"])
+    // A count under way is gone on with, not begun again.
+    expect(text("place-card-shop")).toContain("Cavabdeh yoxdur")
+    expect(text("place-card-shop")).toContain("Sayım gedir")
+    expect(links("place-card-shop")).toEqual(["/warehouse/warehouses/shop", "/warehouse/reports/negative", "/warehouse/stocktakings/count-1", "/warehouse/reports/stock?warehouse=shop"])
+  })
+
+  it("the person in charge is changed on the card: only the name goes, over the version just read", async () => {
+    respond = (call) => answers(call) ?? (call.url === `${API}/warehouses/shop` ? ok({ warehouse: { id: "shop", name: "Mağaza anbarı", updatedAt: "2026-12-23T07:08:00.000Z" } }) : call.url === `${API}/warehouses/shop/main` ? ok({}) : null)
+    await show(createElement(PlacesPage))
+    await press("change-person-shop")
+    await type("person-shop", "Nigar Səfərova")
+    await press("person-save-shop")
+    expect(calls.filter((one) => one.method === "PATCH")).toEqual([{ method: "PATCH", url: `${API}/warehouses/shop`, body: { responsible: "Nigar Səfərova", updatedAt: "2026-12-23T07:08:00.000Z" } }])
+    expect(find("person-shop")).toBeNull()
+    await press("make-mine-shop")
+    expect(calls.filter((one) => one.url === `${API}/places`)).toHaveLength(3)
+  })
+
+  it("who only reads is offered no change; the list of the program is the other look", async () => {
+    respond = (call) => (call.url === `${API}/places` ? ok({ places: [PLACE], mainId: null, mayWrite: false }) : call.url === `${API}/warehouses` ? ok({ warehouses: [{ ...WAREHOUSES[0], code: "00-000001", kind: "wholesale", comment: "" }], mainId: null, mayWrite: false }) : null)
+    await show(createElement(PlacesPage))
+    expect([find("change-person-main"), find("count-main"), find("place-new")]).toEqual([null, null, null])
+    await press("look-sheet")
+    await settle(20)
+    expect(find("place-cards")).toBeNull()
+    expect(container.querySelector("table")).toBeTruthy()
+  })
+})
+
+describe("the companies as cards", () => {
+  const COFFEE = { id: "coffee", name: "Kofe İdxal MMC", voen: "1402233441", sells: true, buys: false, last: { kind: "receipt", id: "d1", date: "2026-12-23T11:08:00", count: 5, total: "383.50", items: ["Qəhvə dənəli 1 kq", "Yaşıl çay", "Bal"] } }
+  const HOTEL = { id: "hotel", name: "Dəniz Otel MMC", voen: "", sells: false, buys: true, last: { kind: "sale", id: "d2", date: "2026-12-22T16:20:00", count: 1, total: "279.90", items: ["Bal"] } }
+  const NEW = { id: "fresh", name: "Yeni MMC", voen: "", sells: false, buys: false, last: null }
+  const answer = (more: object = {}) => ok({ partners: [COFFEE, HOTEL], counts: { dealt: 2, suppliers: 1, buyers: 1, all: 3 }, more: false, today: "2026-12-23", mayWrite: true, ...more })
+  const asked = () => Object.fromEntries(new URL(`http://x${calls.filter((one) => one.url.startsWith(`${API}/partners?`)).at(-1)!.url}`).searchParams)
+
+  it("say who sells and who buys, what the last time was, and go on with the same", async () => {
+    respond = (call) => (call.url.startsWith(`${API}/partners?`) ? answer() : null)
+    await show(createElement(PartnersPage))
+    expect(asked()).toEqual({ view: "dealt" })
+    expect(text("partner-coffee")).toContain("bizə satır")
+    expect(text("partner-coffee")).toContain("Son dəfə: bu gün, 5 malQəhvə dənəli 1 kq, Yaşıl çay, Bal və daha 2")
+    expect(text("partner-hotel")).toContain("Son dəfə: 22 dekabr, 279,90 ₼Bal")
+    expect(text("partner-hotel")).toContain("VÖEN yazılmayıb")
+    expect(links("partner-coffee")).toEqual(["/warehouse/counterparties/coffee", "/warehouse/receipts/d1", "/warehouse/receipts/new?counterparty=coffee"])
+    expect(links("partner-hotel").at(-1)).toBe("/warehouse/sales/new?counterparty=hotel")
+    await press("partners-buyers")
+    expect(asked()).toEqual({ view: "buyers" })
+    await type("partner-search", "kofe")
+    await settle(300)
+    expect(asked()).toEqual({ view: "buyers", search: "kofe" })
+  })
+
+  it("a company without a document yet shows all its companies at once, each ready for either", async () => {
+    respond = (call) => (call.url.startsWith(`${API}/partners?`) ? answer({ partners: call.url.includes("view=all") ? [NEW] : [], counts: { dealt: 0, suppliers: 0, buyers: 0, all: 1 } }) : null)
+    await show(createElement(PartnersPage))
+    await settle(20)
+    expect(asked()).toEqual({ view: "all" })
+    expect(links("partner-fresh")).toEqual(["/warehouse/counterparties/fresh", "/warehouse/receipts/new?counterparty=fresh", "/warehouse/sales/new?counterparty=fresh"])
+  })
+
+  it("the new document opens with the company and the warehouse the card named", async () => {
+    nav.query = "counterparty=hotel&warehouse=shop"
+    respond = (call) => (call.url === `${API}/counterparties/hotel` ? ok({ counterparty: { id: "hotel", name: "Dəniz Otel MMC" } }) : around("sale")(call))
+    await show(page("new", "sale"))
+    expect(at("step-who").textContent).toContain("Dəniz Otel MMC")
+    await press("step-next")
+    const goods = new URL(`http://x${calls.filter((one) => one.url.includes("/goods?")).at(-1)!.url}`).searchParams
+    expect([goods.get("counterparty"), goods.get("warehouse")]).toEqual(["hotel", "shop"])
+  })
+})
+
+describe("the accountant's panel", () => {
+  const SAID = {
+    today: "2026-12-23", eqaime: { missing: 5, late: 2, withNumber: 9 }, month: { bought: "3482.60", sold: "5214.90", vat: "795.49", documents: 17 },
+    rules: { organization: { count: 1, name: "LD TEST MMC", ready: true }, valuation: "average", vatPayer: true, accounts: 0, opening: false },
+  }
+
+  it("says what is late, the month so far, and how each rule is set; a press tells what the rule means", async () => {
+    nav.query = "organization=ld"
+    respond = (call) => (call.url.startsWith(`${BOOKS}/summary`) ? ok({ summary: SAID }) : null)
+    await show(createElement(AccountingPanel, { filter: createElement("i", { "data-testid": "the-filter" }) }))
+    expect(calls.map((one) => one.url)).toEqual([`${BOOKS}/summary?organization=ld`])
+    expect(find("the-filter")).toBeTruthy()
+    expect(text("panel-eqaime")).toContain("Gecikmiş e-qaimə: 2")
+    expect(text("panel-eqaime")).toContain("nömrəsi var 9bu gün yazılmalıdır 3gecikib 2")
+    expect(at("panel-write-numbers").getAttribute("href")).toBe("/accounting/eqaime?organization=ld")
+    expect(["month-bought", "month-sold", "month-vat"].map(text)).toEqual(["Alınıb, ƏDV ilə3 482,60 ₼", "Satılıb, ƏDV ilə5 214,90 ₼", "Satışın ƏDV-si795,49 ₼"])
+    expect(text("rules-ready")).toBe("5 qaydadan 4 hazırdır")
+    expect(text("rule-opening")).toContain("Hələ yazılmayıb")
+    await press("rule-cost")
+    expect(text("cost-average")).toContain("sizdə belədir")
+    // The second rule is shown, not promised: it does not work in the first version.
+    expect(text("cost-fifo")).toContain("hələ işləmir")
+    expect(at("rule-form").getAttribute("href")).toBe("/accounting/settings/policy")
+    await press("rule-opening")
+    expect(at("rule-form").getAttribute("href")).toBe("/warehouse/opening-stock")
+  })
+
+  it("nothing waits — it says so", async () => {
+    respond = (call) => (call.url === `${BOOKS}/summary` ? ok({ summary: { ...SAID, eqaime: { missing: 0, late: 0, withNumber: 0 } } }) : null)
+    await show(createElement(AccountingPanel))
+    expect(text("panel-eqaime")).toContain("E-qaimələr qaydasındadır")
+    expect(find("panel-late-eqaime")).toBeNull()
+  })
+})
+
+describe("the numbers of the e-qaimə one after another", () => {
+  const WAITS = [
+    { id: "d1", kind: "sale", number: "LD00-000036", date: "2026-12-22T16:20:00", legalEntityName: "LD TEST MMC", counterpartyName: "Dəniz Otel MMC", total: "335.12", due: "2026-12-22", late: true },
+    { id: "d2", kind: "receipt", number: "LD00-000037", date: "2026-12-23T11:08:00", legalEntityName: "LD TEST MMC", counterpartyName: "Kofe İdxal MMC", total: "335.12", due: "2026-12-23", late: false },
+  ]
+  const opened = (call: Call) => {
+    const [, kind, id] = call.url.match(/documents\/(\w+)\/(d\d)$/) ?? []
+    if (!id) return null
+    const more = { id, counterpartyName: id === "d1" ? "Dəniz Otel MMC" : "Kofe İdxal MMC", ...(call.method === "PATCH" ? { incomingNumber: (call.body as { incomingNumber: string }).incomingNumber } : {}) }
+    return ok({ document: card("posted", kind as "sale", more), legalEntities: ENTITIES, mayWrite: true })
+  }
+  const answers = (call: Call) => (call.url.startsWith(`${BOOKS}/eqaime`) ? ok({ list: { documents: WAITS, count: 2, late: 1, more: false } }) : opened(call) ?? around("sale")(call) ?? around("receipt")(call))
+
+  it("the one that waits longest first; twelve digits, pasted with «MT» or typed; written, the next one stands", async () => {
+    respond = answers
+    await show(createElement(EqaimePage, { filter: createElement("i", { "data-testid": "the-filter" }) }))
+    expect(find("the-filter")).toBeTruthy()
+    expect(text("eqaime-one")).toContain("Dəniz Otel MMC")
+    expect(["eqaime-all", "eqaime-sale", "eqaime-receipt"].map(text)).toEqual(["Hamısı · 2", "Satışlar · 1", "Alışlar · 1"])
+    await type("eqaime-digits", "26120000")
+    await press("eqaime-write")
+    expect(text("eqaime-short")).toBe("Daha 4 rəqəm lazımdır")
+    expect(sent("PATCH")).toBeUndefined()
+    await type("eqaime-digits", "MT 2612 0000 0074")
+    expect(at<HTMLInputElement>("eqaime-digits").value).toBe("261200000074")
+    await press("eqaime-write")
+    expect(calls.filter((one) => one.method === "PATCH").map((one) => one.url)).toEqual([`${API}/documents/sale/d1`])
+    expect(sent("PATCH")).toMatchObject({ incomingNumber: "MT261200000074" })
+    // The number alone: the document is not posted again.
+    expect(sent("PATCH")).not.toHaveProperty("post")
+    expect(text("eqaime-one")).toContain("Kofe İdxal MMC")
+    expect(text("eqaime-written")).toContain("MT261200000074")
+    expect(find("eqaime-later")).toBeNull()
+    await type("eqaime-digits", "261200000075")
+    await press("eqaime-write")
+    expect(text("eqaime-done")).toContain("Hamısı yazılıb")
+  })
+
+  it("«Hələ yoxdur» puts one off behind the others; the report of the program is the other look", async () => {
+    respond = answers
+    await show(createElement(EqaimePage))
+    await press("eqaime-later")
+    expect(text("eqaime-one")).toContain("Kofe İdxal MMC")
+    await press("turn-d1")
+    expect(text("eqaime-one")).toContain("Dəniz Otel MMC")
+    await press("look-sheet")
+    await settle(20)
+    expect(find("report-table")).toBeTruthy()
   })
 })
 

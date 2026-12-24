@@ -42979,16 +42979,168 @@
           "text": "Where stock is negative"
         }
       }
-    }
-  },
-  "erpSections": {
+    },
+    "directories": {
+      "panel": "Warehouse",
+      "which": "Warehouses or companies",
+      "places": {
+        "title": "Warehouses",
+        "new": "New warehouse",
+        "newText": "A shop, a branch, a second warehouse",
+        "mine": "my warehouse",
+        "since": "in charge since {day}",
+        "inCharge": "in charge of this warehouse",
+        "nobody": "Nobody is in charge",
+        "nobodyText": "The signature line of a document stays empty",
+        "change": "Change",
+        "name": "Appoint",
+        "person": "First and last name",
+        "save": "Save",
+        "cancel": "Cancel",
+        "items": "{count, plural, one {# item} other {# items}}",
+        "counting": "Being counted",
+        "counted": "Counted: {day}",
+        "neverCounted": "Never counted",
+        "noFolder": "No group",
+        "negative": "{count, plural, one {# item below zero} other {# items below zero}}",
+        "goOnCounting": "Go on counting",
+        "count": "Count",
+        "goods": "Show the goods",
+        "makeMine": "Make it mine",
+        "mineHint": "New documents will open with this warehouse. Only for you."
+      },
+      "partners": {
+        "title": "Companies",
+        "find": "Name or VÖEN",
+        "views": {
+          "dealt": "We work with",
+          "suppliers": "Sell to us",
+          "buyers": "Buy from us",
+          "all": "All"
+        },
+        "new": "Add a company",
+        "newText": "A name and a VÖEN are enough",
+        "notFound": "There is no such company.",
+        "empty": "No companies here yet.",
+        "more": "More companies",
+        "noVoen": "No VÖEN written",
+        "sells": "sells to us",
+        "buys": "buys from us",
+        "lastReceipt": "Last time: {day}, {count, plural, one {# item} other {# items}}",
+        "lastSale": "Last time: {day}, {total} ₼",
+        "andMore": "and {count} more",
+        "nothingYet": "Nothing bought or sold yet",
+        "receipt": "Receive",
+        "sale": "Sell"
+      }
+    },
     "accounting": {
-      "openEqaime": "Missing e-qaimə",
       "title": "Accounting",
-      "subtitle": "Chart of accounts, documents and reports",
-      "emptyTitle": "The settings are ready",
-      "emptyText": "Start with your organization and who signs its documents. The chart of accounts, taxes and documents will open here as they are ready.",
-      "openSettings": "Open the settings"
+      "hint": "What needs a look today?",
+      "settings": "All settings",
+      "eqaime": {
+        "lateCount": "Late e-qaimə: {count}",
+        "waits": "Waiting for a number: {count}",
+        "fine": "Every e-qaimə is in order",
+        "lateText": "The goods have moved, the number is missing",
+        "waitsText": "Due today",
+        "fineText": "Every document has its number",
+        "parts": {
+          "with": "has a number",
+          "today": "due today",
+          "late": "late"
+        },
+        "write": "Write the numbers",
+        "open": "See the list"
+      },
+      "month": {
+        "bought": "Bought, with VAT",
+        "sold": "Sold, with VAT",
+        "vat": "VAT on sales",
+        "documents": "{count, plural, one {# document} other {# documents}}"
+      },
+      "rules": {
+        "title": "Rules of the books",
+        "ready": "{count} of {all} ready",
+        "isReady": "Ready",
+        "notReady": "Not ready",
+        "organization": {
+          "name": "Organization",
+          "several": "{count, plural, one {# organization} other {# organizations}}",
+          "noVoen": "{name}: no VÖEN written",
+          "none": "Not written yet",
+          "question": "Who issues the documents?",
+          "text": "Every document carries your company name, VÖEN, bank account and the people who sign. With several companies, each has its own books.",
+          "form": "Open organizations"
+        },
+        "cost": {
+          "name": "Cost",
+          "average": "Average price",
+          "fifo": "First in, first out (FIFO)",
+          "question": "What did the sold item cost us?",
+          "text": "The same item was bought at 12, 14 and 16 manats. When one is sold, its cost is counted like this:",
+          "averageText": "Each at one price: 14 manats.",
+          "fifoText": "The one bought at 12 goes first, then 14, then 16.",
+          "ours": "this is yours",
+          "later": "not working yet",
+          "form": "Open the accounting policy"
+        },
+        "vat": {
+          "name": "VAT",
+          "payer": "18%, you pay VAT",
+          "exempt": "You do not pay VAT",
+          "question": "Is VAT charged on sales?",
+          "text": "A VAT payer adds 18% to the price and issues an e-qaimə. VAT on purchases is kept separately.",
+          "form": "Open tax settings"
+        },
+        "chart": {
+          "name": "Chart of accounts",
+          "accounts": "{count, plural, one {# account ready} other {# accounts ready}}",
+          "supplied": "Comes ready",
+          "question": "Where are the figures written?",
+          "text": "Every document goes to its accounts: goods, buyer, supplier, VAT. The accounts come ready, and you add your own when needed.",
+          "form": "See the accounts"
+        },
+        "opening": {
+          "name": "Opening stock",
+          "done": "Written",
+          "waits": "Not written yet",
+          "question": "What do you start the books with?",
+          "text": "The goods on your shelves on the first day: which warehouse, how many and at what cost. Without them the first sale takes the balance below zero. Loaded once from a table.",
+          "form": "Write the opening stock"
+        }
+      }
+    },
+    "eqaime": {
+      "panel": "Accounting",
+      "title": "E-qaimə numbers",
+      "print": "Print and Excel",
+      "sides": {
+        "all": "All",
+        "sale": "Sales",
+        "receipt": "Purchases"
+      },
+      "allDone": "All written",
+      "allDoneText": "No document is left without a number.",
+      "next": "Next",
+      "andMore": "and {count} more",
+      "written": "Written just now",
+      "kinds": {
+        "sale": "Sale",
+        "receipt": "Purchase"
+      },
+      "late": "late",
+      "question": "What is the e-qaimə number?",
+      "left": "{count, plural, one {# document left} other {# documents left}}",
+      "digits": "Type 12 digits, “MT” is already there",
+      "short": "{count, plural, one {# digit missing} other {# digits missing}}",
+      "date": "Date of the e-qaimə",
+      "stopped": "Something is missing in the document. Open it and fill it in.",
+      "reader": "A colleague who may write in the warehouse can enter the number.",
+      "write": "Save, next",
+      "writeLast": "Save",
+      "later": "No number yet",
+      "open": "Open the document"
     }
   },
   "erpSettings": {

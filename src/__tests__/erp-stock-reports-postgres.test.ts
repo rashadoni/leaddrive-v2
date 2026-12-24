@@ -388,7 +388,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
       const { list } = await listed()
       expect(list.documents.map((one: { id: string; due: string; late: boolean }) => [one.id, one.due, one.late])).toEqual([[late.id, "2026-06-09", true], [today.id, "2026-06-10", false]])
       expect([list.count, list.late]).toEqual([2, 1])
-      expect(await listed("count=1")).toEqual({ late: 1 })
+      // The accountant's panel says the same number (erp-steps-postgres.test.ts holds the rest of it).
+      const panel = await import("@/app/api/v1/accounting/summary/route")
+      expect((await call(panel.GET(req("http://localhost:3000/api/v1/accounting/summary")))).body.data.summary.eqaime).toMatchObject({ missing: 2, late: 1 })
     } finally {
       vi.useRealTimers()
     }

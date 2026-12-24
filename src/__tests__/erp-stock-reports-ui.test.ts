@@ -242,6 +242,10 @@ describe("«Anbar → Hesabatlar»", () => {
 })
 
 const EQAIME = "/api/v1/accounting/eqaime"
+const SUMMARY = {
+  today: "2026-12-23", eqaime: { missing: 4, late: 3, withNumber: 9 }, month: { bought: "106.20", sold: "1770.00", vat: "270.00", documents: 2 },
+  rules: { organization: { count: 1, name: "LD TEST MMC", ready: true }, valuation: "average", vatPayer: true, accounts: 0, opening: true },
+}
 const MISSING = { documents: [
   { id: "r1", kind: "receipt", number: "LD00-000003", date: "2026-12-21T10:00:00", legalEntityName: "LD TEST MMC", counterpartyName: "Təchizatçı MMC", total: "106.20", due: "2026-12-21", late: true },
   { id: "s1", kind: "sale", number: "LD00-000009", date: "2026-12-23T11:30:00", legalEntityName: "LD TEST MMC", counterpartyName: "Alıcı MMC", total: "1770.00", due: "2026-12-23", late: false },
@@ -264,7 +268,7 @@ describe("«E-qaimələrin mövcudluğu»", () => {
   })
 
   it("u3-E-04#019: the term of each document and the count of the late ones, on the report and on the accountant's panel", async () => {
-    respond = (call) => (call.url === `${EQAIME}?count=1` ? ok({ late: 3 }) : call.url.startsWith(EQAIME) ? ok({ list: MISSING }) : null)
+    respond = (call) => (call.url === "/api/v1/accounting/summary" ? ok({ summary: SUMMARY }) : call.url === "/api/v1/accounting/legal-entities" ? ok({ organizations: [] }) : call.url.startsWith(EQAIME) ? ok({ list: MISSING }) : null)
     await show(createElement(EqaimeReportPage))
     expect(rows().map((row) => row[4])).toEqual(["21.12.2026, gecikib", "23.12.2026"])
     expect(text('[data-testid="eqaime-late"]')).toBe("Gecikmiş e-qaimə: 1")

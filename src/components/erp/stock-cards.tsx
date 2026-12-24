@@ -35,10 +35,11 @@ function StockCards({ filter, looks, onSheet, ready }: { filter?: ReactNode; loo
   const t = useTranslations("erpWork.stock")
   const problemText = useErpProblem()
   const [organization] = useLegalEntityFilter()
-  const wanted = useSearchParams().get("item") ?? ""
+  const params = useSearchParams()
+  const wanted = params.get("item") ?? ""
   const [view, setView] = useState<StockView>("there")
   const [folder, setFolder] = useState("")
-  const [place, setPlace] = useState("")
+  const [place, setPlace] = useState(() => params.get("warehouse") ?? "")
   const [search, setSearch] = useState("")
   const [data, setData] = useState<StockShelf | null>(null)
   const [failed, setFailed] = useState("")

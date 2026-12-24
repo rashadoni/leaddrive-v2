@@ -124,7 +124,11 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   /** The lines of the invoice this document does not take, said until the page is left. */
   const [left, setLeft] = useState<LeftLine[]>([])
   /** «Создать на основании» of a CRM invoice opens the new sale with it in the address. */
-  const fromInvoice = useSearchParams().get("invoice") ?? ""
+  const params = useSearchParams()
+  const fromInvoice = params.get("invoice") ?? ""
+  /** A card of a warehouse or of a company opens the new document with itself in the address. */
+  const fromPlace = params.get("warehouse") ?? ""
+  const fromParty = params.get("counterparty") ?? ""
   const base = `/documents/${kind}`
   /** The version of the document as it was last written, and the quiet writing that is on its way (`keep`). */
   const version = useRef<string | null>(null)
@@ -150,12 +154,15 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
           counterpartyId?: string | null; counterpartyName?: string; invoice?: InvoiceGlance | null; lines?: FilledLine[]; left?: LeftLine[]
           responsible?: string
         }; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/new${fromInvoice ? `?invoice=${encodeURIComponent(fromInvoice)}` : ""}`)
+        const party = fromParty && !answer.document.counterpartyId && fields.includes("counterparty")
+          ? await warehouseRequest<{ counterparty: { id: string; name: string } }>(`/counterparties/${encodeURIComponent(fromParty)}`).then(({ counterparty }) => counterparty).catch(() => null)
+          : null
         setEntities(answer.legalEntities)
         setCommands(answer.document.commands)
         setForm({
           legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
-          operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? "", counterpartyName: answer.document.counterpartyName ?? "",
-          warehouseId: answer.document.warehouseId ?? "", incomingNumber: "", incomingDate: "", invoiceId: answer.document.invoice?.id ?? "",
+          operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? party?.id ?? "", counterpartyName: answer.document.counterpartyName ?? party?.name ?? "",
+          warehouseId: fromPlace || (answer.document.warehouseId ?? ""), incomingNumber: "", incomingDate: "", invoiceId: answer.document.invoice?.id ?? "",
           basis: "", costAccountsInLines: false, toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false,
         })
         setInvoice(answer.document.invoice ?? null)
@@ -171,7 +178,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     } catch (error) {
       setFailed(problemText(error))
     }
-  }, [base, fromInvoice, id, problemText, take])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the head's fields do not change on a page
+  }, [base, fromInvoice, fromParty, fromPlace, id, problemText, take])
   useEffect(() => { void load() }, [load])
   useEffect(() => {
     if (!has("warehouse") && !byWarehouse) return

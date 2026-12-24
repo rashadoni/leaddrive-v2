@@ -42975,16 +42975,168 @@
           "text": "Harada mal sıfırdan aşağıdır"
         }
       }
-    }
-  },
-  "erpSections": {
+    },
+    "directories": {
+      "panel": "Anbar",
+      "which": "Anbarlar və ya şirkətlər",
+      "places": {
+        "title": "Anbarlar",
+        "new": "Yeni anbar",
+        "newText": "Mağaza, filial, ikinci anbar",
+        "mine": "mənim anbarım",
+        "since": "cavabdehdir, {day} tarixindən",
+        "inCharge": "bu anbara cavabdehdir",
+        "nobody": "Cavabdeh yoxdur",
+        "nobodyText": "Sənəddə imza yeri boş qalacaq",
+        "change": "Dəyiş",
+        "name": "Təyin et",
+        "person": "Ad və soyad",
+        "save": "Yadda saxla",
+        "cancel": "Ləğv et",
+        "items": "{count, plural, other {# mal}}",
+        "counting": "Sayım gedir",
+        "counted": "Sayılıb: {day}",
+        "neverCounted": "Hələ sayılmayıb",
+        "noFolder": "Qrupsuz",
+        "negative": "{count, plural, other {# mal mənfidədir}}",
+        "goOnCounting": "Sayıma davam et",
+        "count": "Say",
+        "goods": "Mallara bax",
+        "makeMine": "Mənim anbarım olsun",
+        "mineHint": "Yeni sənəddə bu anbar özü seçiləcək. Yalnız sizin üçün."
+      },
+      "partners": {
+        "title": "Şirkətlər",
+        "find": "Şirkətin adı və ya VÖEN",
+        "views": {
+          "dealt": "İşlədiklərimiz",
+          "suppliers": "Bizə satır",
+          "buyers": "Bizdən alır",
+          "all": "Hamısı"
+        },
+        "new": "Yeni şirkət",
+        "newText": "Ad və VÖEN kifayətdir",
+        "notFound": "Belə şirkət tapılmadı.",
+        "empty": "Burada hələ şirkət yoxdur.",
+        "more": "Daha çox şirkət",
+        "noVoen": "VÖEN yazılmayıb",
+        "sells": "bizə satır",
+        "buys": "bizdən alır",
+        "lastReceipt": "Son dəfə: {day}, {count, plural, other {# mal}}",
+        "lastSale": "Son dəfə: {day}, {total} ₼",
+        "andMore": "və daha {count}",
+        "nothingYet": "Hələ heç nə almamışıq və satmamışıq",
+        "receipt": "Qəbul et",
+        "sale": "Sat"
+      }
+    },
     "accounting": {
-      "openEqaime": "E-qaimələrin mövcudluğu",
-      "title": "Mühasibat uçotu",
-      "subtitle": "Hesablar planı, sənədlər və hesabatlar",
-      "emptyTitle": "Sazlanmalar açıqdır",
-      "emptyText": "Əvvəlcə təşkilatınızı və imza edənləri yazın. Hesablar planı, vergilər və sənədlər hazır olduqca burada açılacaq.",
-      "openSettings": "Sazlanmaları aç"
+      "title": "Mühasibat",
+      "hint": "Bu gün nəyə baxaq?",
+      "settings": "Bütün parametrlər",
+      "eqaime": {
+        "lateCount": "Gecikmiş e-qaimə: {count}",
+        "waits": "Nömrə gözləyir: {count}",
+        "fine": "E-qaimələr qaydasındadır",
+        "lateText": "Mal gedib və ya gəlib, nömrə hələ yazılmayıb",
+        "waitsText": "Vaxtı bu gündür",
+        "fineText": "Bütün sənədlərin nömrəsi var",
+        "parts": {
+          "with": "nömrəsi var",
+          "today": "bu gün yazılmalıdır",
+          "late": "gecikib"
+        },
+        "write": "Nömrələri yaz",
+        "open": "Siyahıya bax"
+      },
+      "month": {
+        "bought": "Alınıb, ƏDV ilə",
+        "sold": "Satılıb, ƏDV ilə",
+        "vat": "Satışın ƏDV-si",
+        "documents": "{count, plural, other {# sənəd}}"
+      },
+      "rules": {
+        "title": "Uçotun qaydaları",
+        "ready": "{all} qaydadan {count} hazırdır",
+        "isReady": "Hazırdır",
+        "notReady": "Hazır deyil",
+        "organization": {
+          "name": "Təşkilat",
+          "several": "{count, plural, other {# təşkilat}}",
+          "noVoen": "{name}: VÖEN yazılmayıb",
+          "none": "Hələ yazılmayıb",
+          "question": "Sənədləri kim verir?",
+          "text": "Hər sənəddə şirkətinizin adı, VÖEN-i, bank hesabı və imza edənlər dayanır. Bir neçə şirkətiniz varsa, hərəsinin öz uçotu olur.",
+          "form": "Təşkilatları aç"
+        },
+        "cost": {
+          "name": "Maya dəyəri",
+          "average": "Orta qiymətlə",
+          "fifo": "İlk gələn, ilk gedir (FİFO)",
+          "question": "Satılan mal bizə neçəyə başa gəlib?",
+          "text": "Eyni malı 12, 14 və 16 manata almısınız. Birini satanda proqram onun maya dəyərini belə hesablayır:",
+          "averageText": "Hamısı bir qiymətlə: 14 manat.",
+          "fifoText": "Əvvəl 12 manata alınan gedir, sonra 14, sonra 16.",
+          "ours": "sizdə belədir",
+          "later": "hələ işləmir",
+          "form": "Uçot siyasətini aç"
+        },
+        "vat": {
+          "name": "ƏDV",
+          "payer": "18%, ödəyicisiniz",
+          "exempt": "Ödəyici deyilsiniz",
+          "question": "Satışda ƏDV hesablanır?",
+          "text": "ƏDV ödəyicisi satdığı malın qiymətinə 18% əlavə edir və e-qaimə yazır. Aldığınız malın ƏDV-si ayrıca uçota düşür.",
+          "form": "Vergi parametrlərini aç"
+        },
+        "chart": {
+          "name": "Hesablar planı",
+          "accounts": "{count, plural, other {# hesab hazırdır}}",
+          "supplied": "Hazır gəlir",
+          "question": "Rəqəmlər hara yazılır?",
+          "text": "Hər sənəd öz hesablarına düşür: mal, alıcı, təchizatçı, ƏDV. Hesablar hazır gəlir, lazım olsa, özünüz əlavə edirsiniz.",
+          "form": "Hesablara bax"
+        },
+        "opening": {
+          "name": "İlk qalıqlar",
+          "done": "Yazılıb",
+          "waits": "Hələ yazılmayıb",
+          "question": "Uçota nə ilə başlayırsınız?",
+          "text": "Birinci gün rəflərdə olan mal: hansı anbarda, neçə ədəd və neçəyə. Onsuz ilk satışda qalıq mənfiyə düşər. Cədvəldən bir dəfə yüklənir.",
+          "form": "İlk qalıqları yaz"
+        }
+      }
+    },
+    "eqaime": {
+      "panel": "Mühasibat",
+      "title": "E-qaimə nömrələri",
+      "print": "Çap və Excel",
+      "sides": {
+        "all": "Hamısı",
+        "sale": "Satışlar",
+        "receipt": "Alışlar"
+      },
+      "allDone": "Hamısı yazılıb",
+      "allDoneText": "Nömrəsiz sənəd qalmayıb.",
+      "next": "Sonrakılar",
+      "andMore": "və daha {count}",
+      "written": "İndi yazdıqlarınız",
+      "kinds": {
+        "sale": "Satış",
+        "receipt": "Alış"
+      },
+      "late": "gecikib",
+      "question": "E-qaimənin nömrəsi neçədir?",
+      "left": "{count, plural, other {# sənəd qalıb}}",
+      "digits": "12 rəqəm yazın, «MT» artıq var",
+      "short": "{count, plural, other {Daha # rəqəm lazımdır}}",
+      "date": "E-qaimənin tarixi",
+      "stopped": "Sənəddə nəsə çatmır. Onu açıb tamamlayın.",
+      "reader": "Nömrəni anbarda yazmaq hüququ olan əməkdaş yaza bilər.",
+      "write": "Yaz, sonrakı",
+      "writeLast": "Yaz",
+      "later": "Hələ yoxdur",
+      "open": "Sənədi aç"
     }
   },
   "erpSettings": {
