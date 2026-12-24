@@ -11453,6 +11453,10 @@
           "name": "Funds",
           "what": "Money set aside for taxes, salaries, reserve"
         },
+        "risks": {
+          "name": "Tax risks",
+          "what": "Whether counterparties are on the risky list or in tax debt"
+        },
         "eqaime": {
           "name": "E-invoices",
           "what": "Electronic invoices read from e-Taxes"
@@ -11950,6 +11954,95 @@
     },
     "eqaime": {
       "tab": "E-qaimə",
+      "views": {
+        "invoices": "Invoices",
+        "analysis": "Analysis",
+        "risks": "Tax risks"
+      },
+      "analysis": {
+        "compared": "{from} – {to}, compared with {from2} – {to2}",
+        "noBefore": "none in the period before",
+        "bought": "Purchases, excluding VAT",
+        "sold": "Sales, excluding VAT",
+        "sideNote": "Invoices: {count} · VAT {vat} · {before} in the period before",
+        "months": "Last 12 months",
+        "prices": "Goods whose price changed",
+        "pricesNote": "same supplier, same goods, excluding VAT",
+        "pricesNone": "No prices changed in this period.",
+        "paidMore": "{sum} more",
+        "paidLess": "{sum} less",
+        "suppliers": "Who you buy from",
+        "customers": "Who you sell to",
+        "ofAll": "{shown} of {all}",
+        "boughtProducts": "What you buy",
+        "soldProducts": "What you sell",
+        "invoicesShare": "invoices: {count} · {share}%",
+        "basis": "Worked out from the invoices read from e-Taxes. Cancelled and refused ones are left out, returns are subtracted.",
+        "leftOut": "Advance, commission and other invoices not in the sums: {count}.",
+        "capped": "There are many invoices: only the latest 10,000 are counted."
+      },
+      "risks": {
+        "badBought": "Bought from those that need attention",
+        "badBoughtNote": "companies: {count} · VAT {vat} · last 12 months",
+        "waiting": "Invoices waiting for your approval",
+        "waitingNote": "for {sum}, the oldest of {day}",
+        "waitingNone": "No such invoices",
+        "checked": "Checked",
+        "checkedNote": "counterparties of the last 12 months",
+        "running": "Asking the tax service: {done} of {all}",
+        "silent": "The tax registry is not answering. Try again a little later.",
+        "howItAsks": "One press checks up to 10 companies, one by one: first those not checked and with the biggest sums.",
+        "allChecked": "All were checked in the last 30 days.",
+        "checkNext": "Check the next {count}",
+        "own": "Your company",
+        "parties": "Counterparties",
+        "none": "No counterparties with a VÖEN in the last 12 months.",
+        "more": "Show {count} more",
+        "checkedOn": "checked {day}",
+        "old": "older than 30 days",
+        "boughtFor": "bought {sum}",
+        "soldFor": "sold {sum}",
+        "basis": "From the tax service’s open registry. A reason to look, not an accusation.",
+        "withoutVoen": "Counterparties without a VÖEN cannot be checked: {count}.",
+        "capped": "There are many invoices: only the latest 10,000 are counted.",
+        "state": {
+          "bad": "Needs attention",
+          "warn": "Something changed",
+          "unchecked": "Not checked",
+          "partly": "Incomplete answer",
+          "good": "Nothing to note"
+        },
+        "reason": {
+          "activity": "no longer active",
+          "risky": "on the risky list",
+          "debt": "overdue tax debt",
+          "changes": "changes in 12 months",
+          "representative": "director",
+          "vat": "VAT"
+        }
+      },
+      "bill": {
+        "make": "Make a bill",
+        "makeHint": "Makes the supplier’s bill from the invoice — a draft, in Payables.",
+        "open": "Bill",
+        "openDraft": "Bill · draft",
+        "openHint": "Supplier’s bill {number}",
+        "made": "The bill is made as a draft. Enter the due date and take it into work.",
+        "tied": "The invoice is tied to that bill",
+        "similarTitle": "Is this bill already entered?",
+        "similarText": "{supplier} already has a bill for the same sum. If it is the same purchase, tie the invoice to it so the debt is not written twice.",
+        "tie": "This is it",
+        "another": "Another purchase, make a new one",
+        "cancel": "Cancel",
+        "failed": "The bill could not be made",
+        "refused": {
+          "BILL_EXISTS": "This invoice already has a bill",
+          "BILL_TIED": "That bill is tied to another invoice",
+          "INVOICE_DEAD": "The invoice was cancelled or refused",
+          "NOT_A_PURCHASE": "No bill is made from this kind of invoice",
+          "NUMBER_TAKEN": "The supplier already has a bill with this number"
+        }
+      },
       "syncedTitle": "Loaded from e-Taxes {when}",
       "syncedSub": "Company in e-Taxes: “{name}”, VÖEN {voen}",
       "syncedBy": "loaded by {name}",
