@@ -18,3 +18,6 @@ c50310215033d5781b80973264e4070cf67fed38:src/__tests__/lib-loyalty-till-scanner.
 
 # A made-up, wrongly signed token in the MCP Connect test («forged»): it was refused by design and opens nothing.
 80667c3112cb8a994874d8aac5f25c8f05672975:src/__tests__/mcp-connect-postgres.test.ts:generic-api-key:430
+
+# «linkedin: "sourceLinkedin"» on the lead's page: the name of a translation (the source «LinkedIn»), not a LinkedIn client id.
+6c9ae686ac859af09648d5445b0f5fe6865c1ccc:src/app/(dashboard)/leads/[id]/page.tsx:linkedin-client-id:82
