@@ -1,0 +1,15 @@
+{
+ "key": "024a",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/024a-receipt-from-eqaime",
+  "taken_at": "2026-12-24",
+  "history": [
+   {
+    "date": "2026-12-24",
+    "what": "take",
+    "branch": "erp/024a-receipt-from-eqaime"
+   }
+  ]
+ }
+}
