@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils"
 
 import { pharmacyNeedsManagerCheck } from "@/lib/pharmacy-orders/pharmacy-identity-trust"
 import { OrderPharmacy, type OrderPharmacyValue } from "./order-pharmacy"
+import { OrderFieldProof, type OrderFieldProofValue } from "./order-field-proof"
 import { PhoneOrderStatus, formatMoney, formatOrderDate, type PhoneOrderStatusValue } from "./phone-order-format"
 import { PhoneOrderTranscript, type TranscriptTurn } from "./phone-order-transcript"
 
@@ -31,6 +32,8 @@ type Order = {
   source?: string; conversationId?: string | null
   /** A field agent took it on his phone: who, and the store of his visit. */
   agentName?: string | null; storeName?: string | null
+  /** «Harada yazılıb»: what the order rules found, the visit and its photos; null — not an agent's order. */
+  field?: OrderFieldProofValue | null
   pharmacy: OrderPharmacyValue & { guid: string | null }
   /** `from1c: false` — the organization has no 1C: the products are its own. */
   catalog: { version: string; observedAt: string; from1c?: boolean }
@@ -196,6 +199,8 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
         </span>}>{pharmacyName}</Kpi>
         <Kpi title={t(byAgent ? "kpiTaken" : chat ? "kpiWrote" : "kpiCall")} sub={byAgent ? order.agentName ?? "" : order.callerPhoneMasked}>{formatOrderDate(order.callStartedAt, locale, "time")}</Kpi>
       </div>
+
+      {byAgent && order.field ? <OrderFieldProof field={order.field} takenAt={order.callStartedAt} /> : null}
 
       <section className={cn(CARD, "overflow-hidden")}>
         <div className="flex items-center justify-between border-b border-border px-4 py-2.5">

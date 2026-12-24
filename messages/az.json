@@ -22244,6 +22244,35 @@
     "optCustomerEtaAgentsAllWhat": "Hər agentin müştərisi link alır.",
     "routeTargetNow": "<b>İndi:</b> agent marşruta müştəri əlavə edəndə <b>{count} düymə</b> görür: {list}.",
     "evalQuestionsNow": "<b>İndi:</b> rəhbər birgə ziyarətdə agenti <b>{count} sual</b> üzrə 1-dən 5-ə qiymətləndirir. Agent qiyməti görmür.",
+    "orderRules": {
+      "atClient": {
+        "name": "Sifariş müştərinin yanında",
+        "what": "Sifariş vizitdən yazılır, vizit də müştərinin zonasında başlayır — «Gəldim»in yoxladığı zona. Göndərəndə telefonun yeri də saxlanılır.",
+        "off": "İndi: sifariş istənilən yerdən, vizitsiz də yazılır.",
+        "ask": "İndi: telefon xatırladır, sifariş yenə gedir; menecer sifarişdə «müştərinin yanında deyil» görür.",
+        "required": "İndi: vizitdən kənar və ya zonadan uzaqda yazılan sifariş getmir — telefonda səbəbi ilə qalır."
+      },
+      "routeDay": {
+        "name": "Yalnız marşrut günündə",
+        "what": "Vizitin müştərisi agentin həmin günkü marşrutunda olmalıdır. Marşrutdan kənar vizit əvvəlki kimi olur — qayda yalnız sifarişə aiddir.",
+        "off": "İndi: sifariş istənilən gün yazılır.",
+        "ask": "İndi: marşrutdan kənar sifariş gedir, menecer bunu sifarişdə görür.",
+        "required": "İndi: müştəri həmin günkü marşrutda deyilsə, sifariş getmir."
+      },
+      "shelfPhoto": {
+        "name": "Rəf şəkli",
+        "what": "Göndərmədən əvvəl agent bu vizitdə rəfin ən azı bir şəklini çəkir. Şəkillər sifarişin içində görünür.",
+        "off": "İndi: şəkil istənmir.",
+        "ask": "İndi: telefon şəkil çəkməyi təklif edir, şəkilsiz də göndərmək olar; menecer bunu görür.",
+        "required": "İndi: vizitdə şəkil yoxdursa, sifariş getmir."
+      },
+      "levels": {
+        "off": "Yoxdur",
+        "ask": "Var",
+        "required": "Məcburi"
+      },
+      "note": "Qaydalar bütün agentlərə aiddir və hər şirkətin özünündür. Kim sifariş yaza bilər — əvvəlki kimi agentin kartında «Sifariş». «Məcburi» qaydanı server yoxlayır: tətbiqin köhnə versiyası da onu keçə bilmir."
+    },
     "wall": {
       "hero": "Sahə işinin qaydaları. Plitəyə basın — altında açılır. Hər plitədə indiki vəziyyət görünür.",
       "searchLabel": "Parametr axtar",
@@ -22279,6 +22308,7 @@
         "photos": "Bir ziyarətdə foto",
         "watermark": "Fotonun üstündə yazı",
         "evaluation": "Birgə ziyarətdə qiymət",
+        "orderRules": "Sifariş qaydaları",
         "longVisit": "Ziyarət çox uzun çəkir",
         "wrongPlace": "Olmalı olduğu yerdə deyil",
         "requestRoles": "Agentlərin sorğuları kimə",
@@ -22314,6 +22344,7 @@
         "photos": "Ən çox neçə şəkil çəkmək olar.",
         "watermark": "Şəklin üstünə vaxt, agent, müştəri və yer yazılsın?",
         "evaluation": "Rəhbər agentlə birgə ziyarətdə onu hansı suallar üzrə qiymətləndirir.",
+        "orderRules": "Agent sifarişi nə vaxt və harada yaza bilər.",
         "longVisit": "Agent gəlişi qeyd edib, çıxışı unudubsa.",
         "wrongPlace": "Gəliş müştəridən uzaqda qeyd olunanda və ya agent marşrutdan çıxanda.",
         "requestRoles": "Yeni həkim, yeni yer, həkim üzrə dəyişiklik — bildiriş kimə gəlsin.",
@@ -22347,6 +22378,7 @@
         "geofence": "{meters} m",
         "photos": "{count} foto",
         "evaluation": "{count} sual",
+        "orderRules": "{count} qayda",
         "longVisit": "{minutes} dəq sonra",
         "wrongPlace": "2 hal · {meters} m",
         "late": "{time}",
@@ -40632,6 +40664,21 @@
     "ga4MissingSecret": "Əvvəlcə API sirrini yapışdırın."
   },
   "pharmacyPhoneOrders": {
+    "field": {
+      "title": "Harada yazılıb",
+      "atClient": "Müştərinin zonasında · agent {distance} m məsafədə idi (zona {radius} m)",
+      "outside": "Zonadan kənar · agent {distance} m məsafədə idi (zona {radius} m)",
+      "placeUnknown": "Yeri bilinmir — GPS yox idi",
+      "noVisit": "Vizitdən kənar yazılıb",
+      "onRoute": "Marşrut günü — müştəri həmin günkü marşrutda idi",
+      "offRoute": "Müştəri həmin günkü marşrutda deyildi",
+      "visitTime": "Vizit başladı: {start} · sifariş yazıldı: {order}",
+      "photos": "Vizitdə rəf şəkli: {count}",
+      "photosLater": "Vizitdə rəf şəkli: {count} (sifariş gələndə {atOrder} idi)",
+      "ruleMissed": "Şirkətin qaydası yerinə yetirilməyib",
+      "openPhoto": "Şəkli aç: {index}",
+      "photoTitle": "Şəkil {index}"
+    },
     "sourceAgent": "Agent",
     "metaAgent": "{date} · qəbul edib: {name}",
     "kpiTaken": "Qəbul edilib",

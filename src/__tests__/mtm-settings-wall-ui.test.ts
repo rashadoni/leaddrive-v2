@@ -475,3 +475,40 @@ describe("attendance reminders are not in these settings", () => {
     expect(settingRow("taskSelfCreate")).not.toBeNull()
   })
 })
+
+describe("«Правила заказа»: three rules for an agent's order, each «Нет / Есть / Обязательно»", () => {
+  const rules = page.orderRules as unknown as Record<string, Record<string, string>>
+  const rule = (name: string) => container.querySelector(`[data-order-rule="${name}"]`) as HTMLElement
+  const level = (name: string, chosen: string) => rule(name).querySelector(`[role="radio"][data-level="${chosen}"]`) as HTMLButtonElement
+
+  it("is off for a company that never touched it, and says so on its tile", async () => {
+    await open()
+    expect(blockOf("orderRules")).toBe("visit")
+    expect(container.querySelector('[data-testid="mtm-tile-state-orderRules"]')?.textContent).toBe((wall as Record<string, string>).off)
+    await openTile("orderRules")
+    for (const name of ["atClient", "routeDay", "shelfPhoto"]) {
+      expect(rule(name).getAttribute("data-level")).toBe("off")
+      expect(rule(name).textContent).toContain(rules[name].name)
+      expect(container.querySelector(`[data-testid="mtm-order-rule-now-${name}"]`)?.textContent).toBe(rules[name].off)
+    }
+  })
+
+  it("sends with the page's one save only the rules that were changed, and the tile counts them", async () => {
+    await open()
+    await openTile("orderRules")
+    await press(level("shelfPhoto", "required"))
+    await press(level("atClient", "ask"))
+    expect(container.querySelector('[data-testid="mtm-order-rule-now-shelfPhoto"]')?.textContent).toBe(rules.shelfPhoto.required)
+    expect(container.querySelector('[data-testid="mtm-tile-mark-orderRules"]')?.getAttribute("data-mark")).toBe("unsaved")
+    await pressSave()
+    expect(writes).toEqual([{ agentOrderShelfPhoto: "required", agentOrderAtClient: "ask" }])
+    expect(container.querySelector('[data-testid="mtm-tile-state-orderRules"]')?.textContent).toBe("2 правила")
+  })
+
+  it("reads a stored value that is none of the three as «Нет»", async () => {
+    stored = { ...stored, agentOrderRouteDay: "always" }
+    await open()
+    await openTile("orderRules")
+    expect(rule("routeDay").getAttribute("data-level")).toBe("off")
+  })
+})

@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261224-person-cards"
+const HELP_VIDEO_ASSET_VERSION = "20261224-personnel-lessons"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -346,10 +346,11 @@ const HELP_VIDEO_ENTRIES_RAW = [
     slug: "personnel-today",
     routes: ["/mtm/attendance"],
     tour: true,
-    more: ["personnel-timesheet", "personnel-leave", "personnel-people", "personnel-dossier", "personnel-documents", "personnel-announcements", "personnel-explanations", "personnel-reports", "personnel-settings", "personnel-kabinet"],
+    more: ["personnel-timesheet", "personnel-leave", "personnel-people", "personnel-positions", "personnel-dossier", "personnel-documents", "personnel-announcements", "personnel-explanations", "personnel-reports", "personnel-settings", "personnel-kabinet"],
   },
   { slug: "personnel-timesheet", routes: ["/mtm/attendance/timesheet"] },
   { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-dossier", "personnel-kabinet"] },
+  { slug: "personnel-positions", routes: ["/mtm/attendance/positions"] },
   { slug: "personnel-explanations", routes: ["/mtm/attendance/explanations"] },
   { slug: "personnel-reports", routes: ["/mtm/attendance/reports"] },
   { slug: "personnel-settings", routes: ["/mtm/attendance/settings"] },
@@ -511,6 +512,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "personnel-today": "Personnel · Today",
   "personnel-timesheet": "Personnel · Timesheet",
   "personnel-people": "Personnel · Employees",
+  "personnel-positions": "Personnel · Positions and Pay",
   "personnel-explanations": "Personnel · Explanations",
   "personnel-reports": "Personnel · Reports",
   "personnel-settings": "Personnel · Settings",
@@ -747,6 +749,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "personnel-today": { az: "Bu gün", ru: "Сегодня" },
   "personnel-timesheet": { az: "Tabel", ru: "Табель" },
   "personnel-people": { az: "Əməkdaşlar", ru: "Сотрудники" },
+  "personnel-positions": { az: "Vəzifələr və maaş", ru: "Должности и оклад" },
   "personnel-explanations": { az: "İzahatlar", ru: "Объяснительные" },
   "personnel-reports": { az: "Hesabatlar", ru: "Отчёты" },
   "personnel-settings": { az: "Parametrlər", ru: "Настройки" },

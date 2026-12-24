@@ -22248,6 +22248,35 @@
     "optCustomerEtaAgentsAllWhat": "Any agent's customer gets the link.",
     "routeTargetNow": "<b>Now:</b> adding a client to a route, the agent sees <b>{count, plural, one {# button} other {# buttons}}</b>: {list}.",
     "evalQuestionsNow": "<b>Now:</b> on a joint visit the manager rates the agent on <b>{count, plural, one {# question} other {# questions}}</b> from 1 to 5. The agent does not see the rating.",
+    "orderRules": {
+      "atClient": {
+        "name": "Order at the client",
+        "what": "The order is written from a visit begun inside the client's zone — the zone «I've arrived» checks. Where the phone stood when sending is kept too.",
+        "off": "Now: an order may be written anywhere, without a visit too.",
+        "ask": "Now: the phone reminds, the order goes anyway; the manager sees «not at the client» on it.",
+        "required": "Now: an order outside a visit or away from the zone does not go — it stays on the phone with the reason."
+      },
+      "routeDay": {
+        "name": "On the route day only",
+        "what": "The visit's client must be on the agent's route for that day. A visit off the route is allowed as before — the rule is about the order only.",
+        "off": "Now: an order may be written on any day.",
+        "ask": "Now: an order off the route goes, and the manager sees it on the order.",
+        "required": "Now: if the client is not on that day's route, the order does not go."
+      },
+      "shelfPhoto": {
+        "name": "Shelf photo",
+        "what": "Before sending, the agent takes at least one shelf photo on this visit. The photos show inside the order.",
+        "off": "Now: no photo is asked for.",
+        "ask": "Now: the phone offers to take a photo, it can be sent without one; the manager sees that.",
+        "required": "Now: if the visit has no photo, the order does not go."
+      },
+      "levels": {
+        "off": "None",
+        "ask": "Ask",
+        "required": "Required"
+      },
+      "note": "The rules apply to every agent, and each company has its own. Who may write orders is as before — «Order» on the agent's card. «Required» is checked by the server: an old version of the app cannot get round it either."
+    },
     "wall": {
       "hero": "The rules of field work. Press a tile — its settings open under it. Every tile shows how it is set now.",
       "searchLabel": "Find a setting",
@@ -22283,6 +22312,7 @@
         "photos": "Photos per visit",
         "watermark": "Text on the photo",
         "evaluation": "Rating on a joint visit",
+        "orderRules": "Order rules",
         "longVisit": "Visit takes too long",
         "wrongPlace": "Not where they should be",
         "requestRoles": "Who gets agents' requests",
@@ -22318,6 +22348,7 @@
         "photos": "The most pictures a visit can take.",
         "watermark": "Print the time, agent, client and place on the picture?",
         "evaluation": "What a manager rates an agent on during a joint visit.",
+        "orderRules": "When and where an agent may write an order.",
         "longVisit": "The agent checked in and forgot to check out.",
         "wrongPlace": "A check-in far from the client, or the agent left the route.",
         "requestRoles": "New doctor, new place, a change to a doctor — who is told.",
@@ -22351,6 +22382,7 @@
         "geofence": "{meters} m",
         "photos": "{count} photos",
         "evaluation": "{count, plural, one {# question} other {# questions}}",
+        "orderRules": "{count, plural, one {# rule} other {# rules}}",
         "longVisit": "after {minutes} min",
         "wrongPlace": "2 cases · {meters} m",
         "late": "{time}",
@@ -40636,6 +40668,21 @@
     "ga4MissingSecret": "Paste the API secret first."
   },
   "pharmacyPhoneOrders": {
+    "field": {
+      "title": "Where it was written",
+      "atClient": "In the client's zone · the agent was {distance} m away (zone {radius} m)",
+      "outside": "Outside the zone · the agent was {distance} m away (zone {radius} m)",
+      "placeUnknown": "Place unknown — there was no GPS",
+      "noVisit": "Written outside a visit",
+      "onRoute": "Route day — the client was on that day's route",
+      "offRoute": "The client was not on that day's route",
+      "visitTime": "Visit began at {start} · order written at {order}",
+      "photos": "Shelf photos on the visit: {count}",
+      "photosLater": "Shelf photos on the visit: {count} ({atOrder} when the order arrived)",
+      "ruleMissed": "The company's rule was not met",
+      "openPhoto": "Open photo {index}",
+      "photoTitle": "Photo {index}"
+    },
     "sourceAgent": "Agent",
     "metaAgent": "{date} · taken by {name}",
     "kpiTaken": "Taken",

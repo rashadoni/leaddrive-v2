@@ -28,6 +28,7 @@ import {
   MTM_VISIT_EVALUATION_QUESTION_DEFAULTS,
   type MtmVisitEvaluationQuestion,
 } from "@/lib/mtm/visit-evaluation-questions"
+import { coerceOrderRuleLevel } from "@/lib/mtm/agent-order-rules"
 
 // F-11: replaces scattered magic numbers in locations/route.ts and mobile/location/route.ts.
 // Defaults match the historical hardcoded values so behavior is identical for orgs
@@ -239,6 +240,14 @@ export const MTM_SETTING_DEFAULTS = {
   // OFF, so nobody finds a section he did not ask for. OFF hides and refuses,
   // it deletes nothing (src/lib/mtm/planogram).
   planogramsEnabled: false,
+  // «Sifariş qaydaları» (Global Selfcare's brief, owner 2026-12-24): what an
+  // agent's order needs — written at the client, on the client's route day,
+  // with a shelf photo. Each «off» | «ask» | «required» («Yoxdur / Var /
+  // Məcburi»); «off» until a company chooses, so nobody's orders change on the
+  // day this ships. Read by POST /mobile/orders (src/lib/mtm/agent-order-rules.ts).
+  agentOrderAtClient: "off",
+  agentOrderRouteDay: "off",
+  agentOrderShelfPhoto: "off",
 } as const
 
 type WidenSetting<T> = T extends boolean
@@ -299,6 +308,9 @@ function coerce<K extends keyof MtmSettingsShape>(
       return coerceAgentRequestNotifyRoles(raw) as MtmSettingsShape[K]
     }
     return (Array.isArray(raw) ? raw : fallback) as MtmSettingsShape[K]
+  }
+  if (key === "agentOrderAtClient" || key === "agentOrderRouteDay" || key === "agentOrderShelfPhoto") {
+    return coerceOrderRuleLevel(raw) as MtmSettingsShape[K]
   }
   return (typeof raw === "string" ? raw : fallback) as MtmSettingsShape[K]
 }
