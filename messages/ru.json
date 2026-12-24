@@ -1901,6 +1901,7 @@
     "modalSending": "Отправляем...",
     "modalAiAnalysis": "Da Vinci Анализ",
     "modalRecalculate": "Пересчитать с Da Vinci",
+    "modalRecalculateSilent": "Da Vinci не ответил. Этот балл посчитан по правилам CRM. Попробуйте ещё раз чуть позже.",
     "modalRecalculating": "Анализ...",
     "modalGrade": "Грейд",
     "modalScore": "Балл",

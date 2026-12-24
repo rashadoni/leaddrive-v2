@@ -39,12 +39,13 @@ const scratch = vi.hoisted(() => {
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
 vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
-const claude = vi.hoisted(() => ({ prompts: [] as string[] }))
+const claude = vi.hoisted(() => ({ prompts: [] as string[], says: null as string | null }))
 vi.mock("@/lib/ai/gateway", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   anthropicOrRefusal: async () => ({ messages: { create: async ({ messages }: { messages: Array<{ content: string }> }) => {
     claude.prompts.push(messages[0].content)
-    return { content: [{ type: "text", text: JSON.stringify({ score: 71, conversionProb: 40, factors: { recency: 15 }, reasoning: "Uyğundur." }) }] }
+    // As the real model answers (production, 2026-12-24): asked for bare JSON, it wraps it.
+    return { content: [{ type: "text", text: claude.says ?? `\`\`\`json\n${JSON.stringify({ score: 71, conversionProb: 40, factors: { recency: 15 }, reasoning: "Uyğundur." }, null, 2)}\n\`\`\`` }] }
   } } }),
 }))
 vi.mock("@/lib/rate-limit", async (importOriginal) => ({ ...(await importOriginal<object>()), checkRateLimit: () => true }))
@@ -393,7 +394,9 @@ CREATE POLICY tenant_isolation ON "${table}"
     })
     as("admin")
     const score = (leadId: string) => POST(new NextRequest("http://localhost:3000/api/v1/lead-scoring", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ leadId, locale: "az" }) }))
-    expect((await score("l-score")).status).toBe(200)
+    const answered = await score("l-score")
+    expect(answered.status).toBe(200)
+    expect((await answered.json()).data).toMatchObject({ scored: 1, aiPowered: true })
     const told = claude.prompts.at(-1)!
     expect(told).toContain("Akademiya")
     expect(told).toContain("Riyaziyyat kursu")
@@ -408,6 +411,12 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(told).not.toContain("Yay məktəbi")
     expect(told).toContain("MUST be written in Azerbaijani")
     expect(await bypass(() => prisma.lead.findFirst({ where: { id: "l-score" }, select: { score: true, scoreDetails: true } }))).toMatchObject({ score: 71, scoreDetails: { aiPowered: true, reasoning: "Uyğundur." } })
+
+    // Da Vinci answered with no score: the rules counted it, and the answer says so instead of «there is a key».
+    claude.says = "Bu lidi qiymətləndirə bilmirəm."
+    expect((await (await score("l-alone")).json()).data).toMatchObject({ scored: 1, aiPowered: false })
+    expect(await bypass(() => prisma.lead.findFirst({ where: { id: "l-alone" }, select: { scoreDetails: true } }))).toMatchObject({ scoreDetails: { aiPowered: false } })
+    claude.says = null
 
     await score("l-alone")
     expect(claude.prompts.at(-1)).toContain("Deals of this customer (0):")

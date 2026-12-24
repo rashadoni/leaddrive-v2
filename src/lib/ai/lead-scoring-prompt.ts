@@ -58,6 +58,41 @@ export function leadFacts(input: {
   ].join("\n")
 }
 
+export interface LeadScoreAnswer {
+  score: number
+  factors: Record<string, number>
+  /** Null — the model gave none; never 0%. */
+  conversionProb: number | null
+  reasoning: string | null
+}
+
+const percent = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : null
+
+/**
+ * The model's answer read back; null — it holds no score, and the lead is scored by the rules.
+ *
+ * Asked for bare JSON it still wraps it in «```json … ```»: until 2026-12-25 that answer was thrown away, so «Da Vinci ilə
+ * yenidən hesabla» paid for a call and showed the rules' score. The names are put back after the JSON is read, not
+ * before: a company's name with quotes in it (««Nümunə» MMC» typed as "Nümunə" MMC) broke the text around it.
+ */
+export function readLeadScore(answer: string, unmask: (text: string) => string = (text) => text): LeadScoreAnswer | null {
+  const from = answer.indexOf("{")
+  const to = answer.lastIndexOf("}")
+  if (from < 0 || to < from) return null
+  let parsed: Record<string, unknown>
+  try { parsed = JSON.parse(answer.slice(from, to + 1)) as Record<string, unknown> } catch { return null }
+  const score = percent(parsed.score)
+  if (score === null) return null
+  const factors = parsed.factors && typeof parsed.factors === "object" ? Object.entries(parsed.factors) : []
+  return {
+    score: Math.round(score),
+    factors: Object.fromEntries(factors.filter((pair): pair is [string, number] => typeof pair[1] === "number" && Number.isFinite(pair[1]))),
+    conversionProb: percent(parsed.conversionProb),
+    reasoning: typeof parsed.reasoning === "string" && parsed.reasoning.trim() ? unmask(parsed.reasoning).trim() : null,
+  }
+}
+
 export function leadScoringPrompt(input: { business: string; facts: string; today: Date; locale: string }): string {
   const language = LANGUAGE[input.locale] ?? "English"
   return `You are Da Vinci, the lead scoring assistant of a CRM. ${input.business} Score how likely this lead is to buy from this company.

@@ -1901,6 +1901,7 @@
     "modalSending": "Sending...",
     "modalAiAnalysis": "Da Vinci Analysis",
     "modalRecalculate": "Recalculate with Da Vinci",
+    "modalRecalculateSilent": "Da Vinci did not answer. This score follows the CRM’s own rules. Try again a little later.",
     "modalRecalculating": "Analyzing...",
     "modalGrade": "Grade",
     "modalScore": "Score",

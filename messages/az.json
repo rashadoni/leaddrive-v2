@@ -1899,6 +1899,7 @@
     "modalSending": "Göndərilir...",
     "modalAiAnalysis": "Da Vinci Təhlil",
     "modalRecalculate": "Da Vinci ilə yenidən hesabla",
+    "modalRecalculateSilent": "Da Vinci cavab vermədi. Bu bal CRM-in öz qaydaları ilə hesablanıb. Bir azdan yenidən yoxlayın.",
     "modalRecalculating": "Təhlil...",
     "modalGrade": "Dərəcə",
     "modalScore": "Bal",
