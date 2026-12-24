@@ -388,7 +388,7 @@ export default {
         voice: v("Hesabı açdıq. «Yükləmə» sətrində «Əsasında yaratmaq» düyməsi var. «Realizasiya» seçirik.",
           "Мы открыли счёт. В строке «Отгрузка» есть кнопка «Создать на основании». Выбираем «Реализация».",
           "The invoice is open. In the shipment line there is the button Create from this. We choose the sale."),
-        do: async (p, l, h) => { await show(p, h, tid("invoice-shipment")); await h.holdUntil(0.4); await h.click([tid("invoice-based-on")]); await h.holdUntil(0.72); await h.click([tid("invoice-based-on-sale")]); },
+        do: async (p, l, h) => { await show(p, h, tid("invoice-shipment")); await h.holdUntil(0.32); await h.click([tid("invoice-based-on")]); await h.holdUntil(0.6); await h.click([tid("invoice-based-on-sale")]); },
       },
       {
         ready: tid("document-by-steps"),
@@ -602,7 +602,7 @@ export default {
   // ── What is there: the cards, any day, the month ─────────────────────────
   "warehouse-reports": {
     route: "/warehouse/reports/stock", title: v("Qalıqlar və hesabatlar", "Остатки и отчёты", "Stock and Reports"),
-    posterAfterScene: 2,
+    read: ["panel"], posterAfterScene: 2,
     scenes: [
       {
         ready: `${tid("stock-cards")} button`,
@@ -634,14 +634,14 @@ export default {
         voice: v("«Malın hərəkəti» ayın hekayəsidir: əvvəldə nə vardı, nə gəldi, nə getdi və sonda nə qaldı. Paneldə onu «Daha çox» içində tapırsınız.",
           "«Движение товара» — это история месяца: что было в начале, что пришло, что ушло и что осталось. На панели он лежит под «Ещё».",
           "Stock movement is the story of the month: what there was at the start, what came in, what went out, and what is left. On the panel you find it under More."),
-        do: async (p, l, h) => { await h.holdUntil(0.1); await h.click([tid("report-form")]); await waitFor(p, tid("report-table")); await h.holdUntil(0.34); await h.moveTo([`${tid("report-table")} th[data-column='opening']`]); await h.holdUntil(0.46); await h.moveTo([`${tid("report-table")} th[data-column='income']`]); await h.holdUntil(0.56); await h.moveTo([`${tid("report-table")} th[data-column='expense']`]); await h.holdUntil(0.68); await h.moveTo([`${tid("report-table")} th[data-column='closing']`]); },
+        do: async (p, l, h) => { await setDay(p, h, tid("report-from"), "2026-12-01"); await setDay(p, h, tid("report-to"), "2026-12-31"); await h.click([tid("report-form")]); await waitFor(p, tid("report-table")); await h.holdUntil(0.34); await h.moveTo([`${tid("report-table")} th[data-column='opening']`]); await h.holdUntil(0.46); await h.moveTo([`${tid("report-table")} th[data-column='income']`]); await h.holdUntil(0.56); await h.moveTo([`${tid("report-table")} th[data-column='expense']`]); await h.holdUntil(0.68); await h.moveTo([`${tid("report-table")} th[data-column='closing']`]); },
       },
       {
-        route: "/warehouse/reports/negative", ready: tid("report-form"),
-        voice: v("Sonuncusu nəzarət üçündür: harada mal sıfırdan aşağı düşüb. Boşdursa, hər şey qaydasındadır. Boş deyilsə, deməli, qəbul yazılmayıb.",
-          "Последний — для контроля: где товар ушёл ниже нуля. Пусто — всё в порядке. Не пусто — значит, где-то не записали приход.",
-          "The last one is a check: where the goods went below zero. If it is empty, all is well. If not, a delivery was not written down."),
-        do: async (p, l, h) => { await h.holdUntil(0.3); await h.click([tid("report-form")]); await waitFor(p, tid("report-table")); await h.holdUntil(0.62); await h.moveTo([tid("report-empty")]); },
+        route: "/warehouse", ready: tid("panel-waiting"),
+        voice: v("Mal sıfırdan aşağı düşübmü, bunu ayrıca axtarmaq lazım deyil: panel özü deyir. «Mənfi qalıq yoxdur» yazılıbsa, hər şey qaydasındadır. Varsa, deməli, haradasa qəbul yazılmayıb.",
+          "Проверять, не ушёл ли товар ниже нуля, отдельно не нужно: панель скажет сама. Написано «Минусовых остатков нет» — всё в порядке. Есть — значит, где-то не записали приход.",
+          "You don't have to look separately for goods below zero: the panel tells you itself. If it says there is no negative stock, all is well. If there is, a delivery was not written down somewhere."),
+        do: async (p, l, h) => { await h.holdUntil(0.24); await show(p, h, tid("fine-negative")); },
       },
     ],
   },
