@@ -119,6 +119,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   mtm_attendance_public_calendar: "mtm",
   // An employee's explanation for a late or absent day (ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY).
   mtm_attendance_explanation: "mtm",
+  // Somebody asks for a certificate; a trial, a contract or a document is about to end (src/lib/mtm/personnel-notices.ts).
+  mtm_attendance_certificate: "mtm",
+  mtm_attendance_deadline: "mtm",
   // Purchasing for a customer order (src/lib/procurement/notify.ts). Both open in the
   // Procurement module, as the screens do: an order needs the `procurement` scope
   // (/procurement/orders), a request the `purchase-requests` one (/procurement/requests).
@@ -315,6 +318,8 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "mtm.attendanceReminder.detected", entityType: "mtm_attendance_reminder" },
     { kind: "mtm.attendancePublicCalendar.found", entityType: "mtm_attendance_public_calendar" },
     { kind: "mtm.attendanceExplanation.answered", entityType: "mtm_attendance_explanation" },
+    { kind: "mtm.attendanceCertificate.asked", entityType: "mtm_attendance_certificate" },
+    { kind: "mtm.attendanceDeadline.near", entityType: "mtm_attendance_deadline" },
     // Procurement: the kinds src/lib/procurement/notify.ts writes (`procurement.<event.kind>`).
     // «The deal changed» is told about requests and orders alike — same section either way.
     { kind: "procurement.request.submitted",      entityType: "purchase_request" },

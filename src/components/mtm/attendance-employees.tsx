@@ -11,6 +11,7 @@ import { HomePill, type HomeTone } from "@/components/mtm/home-parts"
 import { createDateFormatter, formatTime } from "@/lib/format-date"
 import { MtmAttendanceAddEmployee } from "@/components/mtm/attendance-add-employee"
 import { MtmAttendanceEmployeeImport } from "@/components/mtm/attendance-employee-import"
+import { PersonnelDeadlines } from "@/components/mtm/attendance-deadlines"
 import { MtmAttendanceTimeRollout, type TimeFilter } from "@/components/mtm/attendance-time-rollout"
 import type { AttendanceEmployeeDirectory } from "@/lib/mtm/attendance-employee-contract"
 import { useDebouncedValue } from "@/lib/client/use-debounced-value"
@@ -125,6 +126,7 @@ export function MtmAttendanceEmployees() {
     {added && <p role="status" className="max-w-prose rounded-xl border border-l-4 border-border border-l-emerald-500 bg-card text-foreground dark:border-l-emerald-500 p-4 text-sm" data-testid="attendance-employee-added">{p("addEmployeeDone", added)}</p>}
     {loading && !directory && <p role="status" className="text-sm text-muted-foreground">{t("employeesLoading")}</p>}
     {error && <p role="alert" className="max-w-prose text-sm text-destructive">{t(error)}</p>}
+    {directory && !denied && <PersonnelDeadlines revision={directory} />}
     {directory && !denied && <MtmAttendanceTimeRollout employees={active} companySlug={directory.companySlug} onShowMissing={unit => { setDepartment(unit); setTimeFilter("OUT"); setParticipation("ALL"); reset() }} />}
     {directory && !denied && <section className="space-y-4 rounded-2xl border bg-card p-5" data-testid="employees-roster" aria-label={t("employeesRoster")} onClickCapture={followRow}>
       <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_14rem_14rem_12rem]">

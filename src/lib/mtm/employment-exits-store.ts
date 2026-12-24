@@ -36,6 +36,8 @@ import { readEmployeeDossierFile } from "@/lib/mtm/employee-dossier-store"
 import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-errors"
 import { EMPLOYEE_DOCUMENT_DEFAULT_DAYS } from "@/lib/mtm/employee-documents"
 import { auditEmployeeDocument, isOwnEmployeeCard, readSigningSide, recallEmployeeDocument, sendPreparedPaper, type SendEmployeeDocumentDeps } from "@/lib/mtm/employee-documents-store"
+import { heldProperty } from "@/lib/mtm/employee-property-store"
+import { propertyLine } from "@/lib/mtm/employee-property"
 import { payHistoryOf } from "@/lib/mtm/employment-changes-store"
 import { payAccess } from "@/lib/mtm/positions-store"
 import { paperPlaces } from "@/lib/mtm/position-paper-pdf"
@@ -187,6 +189,8 @@ export interface ExitPage {
   /** Unused days of the whole work year, as on «Məzuniyyətlər»; null — not known. */
   leaveLeft: number | null
   items: string[]
+  /** What the company gave them and they still have: the first lines of the list, by themselves. */
+  property: string[]
   companySigners: Array<{ id: string; name: string }>
   reachable: boolean
   nextNumber: string
@@ -250,7 +254,7 @@ export async function readExitPage(actor: AttendanceReviewer, agentId: string, n
       position: card.position?.trim() || null, unit: unitOf(card), contract, company: await companyFacts(tx, organizationId),
       exit: current ? view(current) : null, cancelled: records.filter((row) => stateOf(row) === "cancelled").map(view),
       absences: await readAbsences(tx, organizationId, agentId, addDateKeyDays(today, -31)), leaveLeft: balance?.state === "READY" ? balance.remainingDays : null,
-      items: await companyList(tx, organizationId), companySigners: users.filter((user) => user.email).map((user) => ({ id: user.id, name: user.name ?? user.email ?? "" })),
+      items: await companyList(tx, organizationId), property: (await heldProperty(tx, organizationId, agentId)).map(propertyLine), companySigners: users.filter((user) => user.email).map((user) => ({ id: user.id, name: user.name ?? user.email ?? "" })),
       reachable: Boolean(card.phone?.trim() || card.email?.trim()), nextNumber: nextExitNumber(await lastNumber(tx, organizationId, Number(today.slice(0, 4)))),
     }
     return { page, closed: settled.closed }
@@ -301,7 +305,9 @@ async function insertExit(tx: Tx, actor: AttendanceReviewer, agentId: string, ra
   const { input, details } = ready, year = Number(input.issuedOn.slice(0, 4))
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mtm-exit-orders:${organizationId}`}, 0))`
   if (await tx.mtmEmploymentExit.findFirst({ where: { organizationId, orderYear: year, orderNumber: input.number }, select: { id: true } })) throw invalid("number:taken", 409)
-  const items: ExitItem[] = input.items.map((text) => ({ id: randomUUID().slice(0, 8), text, doneOn: null, doneBy: null }))
+  const line = (text: string) => ({ id: randomUUID().slice(0, 8), text, doneOn: null, doneBy: null })
+  // What was issued to the person stands first and is tied to its row; the company's own list follows.
+  const items: ExitItem[] = [...(await heldProperty(tx, organizationId, agentId)).map((one) => ({ ...line(propertyLine(one)), propertyId: one.id })), ...input.items.map(line)]
   const row = await tx.mtmEmploymentExit.create({ data: {
     organizationId, agentId, reason: input.reason, lastDay: dateOf(input.lastDay), noticeOn: input.noticeOn ? dateOf(input.noticeOn) : null, issuedOn: dateOf(input.issuedOn), orderYear: year, orderNumber: input.number, details: seal(organizationId, details),
     handover: items as unknown as Prisma.InputJsonValue, createdBy: actor.userId,
@@ -441,10 +447,14 @@ export async function changeHandover(actor: AttendanceReviewer, agentId: string,
       if (!item) return refuse("MTM_ATTENDANCE_EXIT_ITEM_GONE")
       if (typeof r.remove === "string") {
         if (item.doneOn) refuse("MTM_ATTENDANCE_EXIT_ITEM_DONE")
+        // An issued thing leaves the list by being returned, or from «Əmlak» when it was never given.
+        if (item.propertyId) refuse("MTM_ATTENDANCE_EXIT_ITEM_PROPERTY")
         items = items.filter((one) => one !== item)
       } else {
         const me = r.done === true ? await tx.user.findFirst({ where: { organizationId: actor.organizationId, id: actor.userId }, select: { name: true, email: true } }) : null
         items = items.map((one) => (one === item ? { ...one, doneOn: r.done === true ? exit.today : null, doneBy: r.done === true ? me?.name ?? me?.email ?? "" : null } : one))
+        // The thing itself is returned, or is with the person again.
+        if (item.propertyId) await tx.mtmEmployeeProperty.updateMany({ where: { organizationId: actor.organizationId, agentId, id: item.propertyId, returnedOn: r.done === true ? null : { not: null } }, data: r.done === true ? { returnedOn: dateOf(exit.today), returnedBy: actor.userId } : { returnedOn: null, returnedBy: null } })
       }
     }
     await tx.mtmEmploymentExit.update({ where: { id: exitId }, data: { handover: items as unknown as Prisma.InputJsonValue } })

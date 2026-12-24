@@ -31,6 +31,8 @@ async function textOf(bytes: Buffer) {
   })
 }
 
+const FIRST = { contract: "1-ƏM", hire: "1-K", trip: "1-E", bonus: "1-P", thanks: "1-Ş", reprimand: "1-T" }
+
 describe("what a ready template asks", () => {
   it("takes what the form sends, tidied", () => {
     const read = readTemplateFields("hire", { ...hire, position: "  Baş   mühasib ", probationMonths: "2" }, TODAY)
@@ -52,10 +54,10 @@ describe("what a ready template asks", () => {
   })
 
   it("starts from the card, the personal file and the hire date, today and the next numbers", () => {
-    const start = templateStart({ today: TODAY, nextNumbers: { hire: "31-K", trip: "9-E" }, position: "Mühasib", department: "Mühasibatlıq", hireDate: "2027-01-05", contract: { number: "ƏM-2027/001", signedOn: "2026-12-28", probationMonths: 3 } })
+    const start = templateStart({ today: TODAY, nextNumbers: { ...FIRST, hire: "31-K", trip: "9-E" }, position: "Mühasib", department: "Mühasibatlıq", hireDate: "2027-01-05", contract: { number: "ƏM-2027/001", signedOn: "2026-12-28", probationMonths: 3 } })
     expect(start.hire).toEqual(hire)
     expect(start.trip).toMatchObject({ number: "9-E", issuedOn: TODAY, destination: "" })
-    expect(templateStart({ today: TODAY, nextNumbers: { hire: "1-K", trip: "1-E" }, position: null, department: null, hireDate: null, contract: { number: null, signedOn: null, probationMonths: null } }).hire)
+    expect(templateStart({ today: TODAY, nextNumbers: FIRST, position: null, department: null, hireDate: null, contract: { number: null, signedOn: null, probationMonths: null } }).hire)
       .toMatchObject({ startDate: TODAY, position: "", probationMonths: null, contractNumber: "", contractDate: null })
   })
 
@@ -65,7 +67,7 @@ describe("what a ready template asks", () => {
     expect(nextTemplateNumber("hire", "30-K")).toBe("31-K")
     expect(nextTemplateNumber("trip", "ƏM/009")).toBe("ƏM/010")
     expect(templateOrderYear(hire)).toBe(2026)
-    expect(EMPLOYEE_TEMPLATE_KEYS.filter(templateTakesCompanySigner)).toEqual(["hire", "trip"])
+    expect(EMPLOYEE_TEMPLATE_KEYS.filter(templateTakesCompanySigner)).toEqual(["contract", "hire", "trip", "bonus", "thanks", "reprimand"])
   })
 
   it("names the document in the organization's language", () => {
@@ -135,7 +137,8 @@ describe("where the signatures go on the paper", () => {
 describe("what the panels may send", () => {
   it("a send names a ready template and what was filled in; a sending to everybody names its people once each", () => {
     expect(employeeDocumentSendInput.safeParse({ source: "template", templateKey: "hire", fields: hire }).success).toBe(true)
-    expect(employeeDocumentSendInput.safeParse({ source: "template", templateKey: "contract" }).success).toBe(false)
+    expect(employeeDocumentSendInput.safeParse({ source: "template", templateKey: "contract" }).success, "a template with nothing filled in is refused by its own rules").toBe(true)
+    expect(employeeDocumentSendInput.safeParse({ source: "template", templateKey: "property", fields: {} }).success, "the act is sent from «Əmlak», not from the panel").toBe(false)
     expect(employeeDocumentBatchInput.safeParse({ agentIds: ["a", "b"], savedTemplateId: "t1" }).success).toBe(true)
     expect(employeeDocumentBatchInput.safeParse({ agentIds: [] }).success).toBe(false)
     expect(employeeDocumentBatchInput.safeParse({ agentIds: ["a", "a"] }).success).toBe(false)

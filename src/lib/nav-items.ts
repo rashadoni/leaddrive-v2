@@ -19,7 +19,7 @@ import { profileAnswer } from "@/lib/erp/access"
 import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
 import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import {
-  FolderOpen, Megaphone,
+  FolderOpen, Laptop, Megaphone,
   CalendarCheck, Palmtree,
   LayoutDashboard, Building2, Users, Handshake, UserPlus, BookUser,
   CheckSquare, FileText, FileSpreadsheet, Receipt, Calculator, Brain,
@@ -562,6 +562,8 @@ export const navItems: NavItem[] = [
   { tenantCapability: "personnel", href: "/mtm/attendance/positions", icon: BriefcaseBusiness, tKey: "personnelPositions", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Documents sent to employees for signature and the files HR keeps for them (owner, 2026-12-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/documents", icon: FileSignature, tKey: "personnelDocuments", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // Laptops, phones, keys: what the company gave to whom (owner, 2026-12-24, step 4 of docs/module-plans/hr-pay-and-orders.md).
+  { tenantCapability: "personnel", href: "/mtm/attendance/property", icon: Laptop, tKey: "personnelProperty", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Announcements to employees and the coming birthdays (owner, 2026-12-21, step 6 of the kabinet mock).
   { tenantCapability: "personnel", href: "/mtm/attendance/announcements", icon: Megaphone, tKey: "personnelAnnouncements", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Explanations for being late or absent, all in one place (owner, 2026-11-20).

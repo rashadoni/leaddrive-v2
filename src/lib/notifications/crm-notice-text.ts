@@ -1068,6 +1068,33 @@ export function orderShippedNotice(input: { order: string }): NoticeText {
   })
 }
 
+/** An employee asks HR for a certificate (src/lib/mtm/certificates-store.ts). Which one is said: it is a request, not a secret. */
+export function certificateAskedNotice(ask: { name: string; kind: "work" | "pay" }): NoticeText {
+  return say({
+    az: { title: "Arayış istəyir", message: `${ask.name}: ${ask.kind === "pay" ? "əmək haqqı barədə arayış" : "iş yerindən arayış"} istəyir` },
+    ru: { title: "Просит справку", message: `${ask.name} просит ${ask.kind === "pay" ? "справку о зарплате" : "справку с места работы"}` },
+    en: { title: "Asks for a certificate", message: `${ask.name} asks for ${ask.kind === "pay" ? "a salary certificate" : "a certificate of employment"}` },
+  })
+}
+
+const DEADLINE_WORDS: Record<Locale, Record<"probation" | "contract" | "document", string>> = {
+  az: { probation: "sınaq müddəti bitir", contract: "əmək müqaviləsi bitir", document: "şəxsiyyət sənədinin vaxtı bitir" },
+  ru: { probation: "кончается испытательный срок", contract: "кончается трудовой договор", document: "кончается срок удостоверения" },
+  en: { probation: "the trial period ends", contract: "the labour contract ends", document: "the identity document expires" },
+}
+/** Days HR must not miss (src/lib/mtm/personnel-deadlines-store.ts): one by name, several by their number and the first names. */
+export function personnelDeadlinesNotice(list: ReadonlyArray<{ name: string; kind: "probation" | "contract" | "document"; dueOn: string }>): NoticeText {
+  const line = (locale: Locale) => {
+    const day = (value: string) => formatDate(`${value}T12:00:00.000Z`, locale, { day: "numeric", month: "long", timeZone: "UTC" })
+    return list.slice(0, 3).map((one) => `${one.name}: ${DEADLINE_WORDS[locale][one.kind]}, ${day(one.dueOn)}`).join("; ") + (list.length > 3 ? ` +${list.length - 3}` : "")
+  }
+  return say({
+    az: { title: list.length > 1 ? `Yaxınlaşan müddətlər: ${list.length}` : "Müddət yaxınlaşır", message: line("az") },
+    ru: { title: list.length > 1 ? `Сроки подходят: ${list.length}` : "Подходит срок", message: line("ru") },
+    en: { title: list.length > 1 ? `Deadlines ahead: ${list.length}` : "A deadline is near", message: line("en") },
+  })
+}
+
 /** Nothing about the person in any of them: a notice for everybody must not carry a patient's or a citizen's name. */
 const RECORD_FILED = {
   claim: say({
