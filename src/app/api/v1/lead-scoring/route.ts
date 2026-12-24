@@ -4,7 +4,9 @@ import { withRls } from "@/lib/with-rls"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import type Anthropic from "@anthropic-ai/sdk"
 import { anthropicOrRefusal, isAiUnavailable } from "@/lib/ai/gateway"
-import { decimalToNumber } from "@/lib/prisma-decimal"
+import { describeCompanyBusiness } from "@/lib/ai/company-business"
+import { leadFacts, leadScoringPrompt } from "@/lib/ai/lead-scoring-prompt"
+import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { modelConversionProbability } from "@/lib/leads/conversion-probability"
 
 function getGrade(score: number): string {
@@ -47,8 +49,6 @@ function localizeValue(map: Record<string, Record<string, string>>, locale: stri
   const table = map[locale] || map.en
   return table[value] || value
 }
-
-const LANG_NAMES: Record<string, string> = { en: "English", ru: "Russian", az: "Azerbaijani" }
 
 const LANG_FALLBACKS: Record<string, { ruleBasedFallback: string; aiComplete: string }> = {
   en: { ruleBasedFallback: "Da Vinci — rule-based analysis", aiComplete: "Da Vinci analysis complete" },
@@ -116,65 +116,20 @@ function scoreLeadRuleBased(lead: any, locale: string = "en"): ScoreResult {
   return { score, factors, conversionProb: null, reasoning, aiPowered: false }
 }
 
-// AI-powered scoring with Claude
+// AI-powered scoring with Claude: what it is told is src/lib/ai/lead-scoring-prompt.ts
 async function scoreLeadWithAI(
   client: Anthropic,
   lead: any,
-  activities: any[],
-  deals: any[],
+  context: { business: string; currency: string; activities: any[]; deals: any[] },
   locale: string = "en",
 ): Promise<ScoreResult> {
-  const leadContext = `
-Lead: ${lead.contactName}
-Company: ${lead.companyName || "Unknown"}
-Email: ${lead.email || "None"}
-Phone: ${lead.phone || "None"}
-Source: ${lead.source || "Unknown"}
-Status: ${lead.status}
-Priority: ${lead.priority}
-Estimated Value: ${lead.estimatedValue ? `$${lead.estimatedValue}` : "Not set"}
-Notes: ${lead.notes || "None"}
-Created: ${lead.createdAt}
-
-Activities (${activities.length}):
-${activities.length > 0
-  ? activities.slice(0, 10).map(a => `- ${a.type}: ${a.subject || a.description || "No details"} (${a.createdAt})`).join("\n")
-  : "No activities recorded"}
-
-Related Deals (${deals.length}):
-${deals.length > 0
-  ? deals.map(d => `- ${d.name}: stage=${d.stage}, value=$${decimalToNumber(d.valueAmount)} ${d.currency}`).join("\n")
-  : "No deals"}
-`.trim()
-
   try {
     const piiMasker = new PiiMasker()
-    const maskedLeadContext = piiMasker.mask(leadContext)
+    const facts = piiMasker.mask(leadFacts({ lead, currency: context.currency, activities: context.activities, deals: context.deals }))
     const response = await client.messages.create({
       model: "claude-sonnet-4-6",
       max_tokens: 500,
-      messages: [{
-        role: "user",
-        content: `You are a CRM lead scoring Da Vinci for an IT outsourcing company. Analyze this lead and provide a quality score.
-
-${maskedLeadContext}
-
-IMPORTANT: The "reasoning" field MUST be written in ${LANG_NAMES[locale] || "English"} language. Do NOT use English if the requested language is different.
-
-Respond ONLY with valid JSON (no markdown, no explanation outside JSON):
-{
-  "score": <0-100 integer>,
-  "conversionProb": <0-100 integer, realistic conversion probability>,
-  "factors": {
-    "contactCompleteness": <0-20>,
-    "sourceQuality": <0-20>,
-    "engagementLevel": <0-20>,
-    "dealPotential": <0-20>,
-    "recency": <0-20>
-  },
-  "reasoning": "<1-2 sentence explanation in ${LANG_NAMES[locale] || "English"}>"
-}`
-      }],
+      messages: [{ role: "user", content: leadScoringPrompt({ business: context.business, facts, today: new Date(), locale }) }],
     })
 
     const rawText = response.content[0].type === "text" ? response.content[0].text : ""
@@ -251,6 +206,9 @@ export const POST = withRls(async (req, { orgId }) => {
   const client: Anthropic | null = isAiUnavailable(ai) ? null : ai
   const useAI = client !== null
 
+  // The same for every lead of this press.
+  const [business, currency] = useAI ? await Promise.all([describeCompanyBusiness(orgId), resolveOrgDefaultCurrency(orgId)]) : ["", ""]
+
   let scored = 0
   const results: Array<{ id: string; name: string; score: number; grade: string }> = []
 
@@ -265,13 +223,18 @@ export const POST = withRls(async (req, { orgId }) => {
           orderBy: { createdAt: "desc" },
           take: 10,
         }).catch(() => []),
-        prisma.deal.findMany({
-          where: { organizationId: orgId },
-          take: 5,
-        }).catch(() => []),
+        // This customer's own deals: the person he became, or the company card he is tied to. Five deals of anybody
+        // stood here, and the model took a stranger's purchase for this lead's.
+        lead.contactId || lead.companyId
+          ? prisma.deal.findMany({
+              where: { organizationId: orgId, OR: [...(lead.contactId ? [{ contactId: lead.contactId }] : []), ...(lead.companyId ? [{ companyId: lead.companyId }] : [])] },
+              orderBy: { createdAt: "desc" },
+              take: 5,
+            }).catch(() => [])
+          : [],
       ])
 
-      result = await scoreLeadWithAI(client, lead, activities, deals, locale)
+      result = await scoreLeadWithAI(client, lead, { business, currency, activities, deals }, locale)
     } else {
       result = scoreLeadRuleBased(lead, locale)
     }

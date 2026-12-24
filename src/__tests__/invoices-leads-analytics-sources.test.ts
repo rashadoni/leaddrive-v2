@@ -20,6 +20,11 @@ vi.mock("@/lib/prisma", () => ({
     lead: { findMany: vi.fn(), update: vi.fn() },
     activity: { findMany: vi.fn().mockResolvedValue([]) },
     deal: { findMany: vi.fn().mockResolvedValue([]) },
+    currency: { findFirst: vi.fn().mockResolvedValue(null) },
+    // Whose CRM it is: the prompt names the company and what it sells (src/lib/ai/company-business.ts).
+    organization: { findFirst: vi.fn().mockResolvedValue({ name: "Demo Mebel" }), findUnique: vi.fn().mockResolvedValue({ settings: {} }) },
+    product: { findMany: vi.fn().mockResolvedValue([]) },
+    bookingPage: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 vi.mock("@/lib/api-auth", () => ({ getOrgId: vi.fn(), getSession: vi.fn() }))
@@ -110,6 +115,8 @@ describe("POST /api/v1/lead-scoring stores a probability only when the model pro
     status: "qualified",
     estimatedValue: 8740,
     notes: "Büdcə təsdiqlənib, təklif bu həftə gözlənilir.",
+    // The column is a list and is never null: a lead nobody called has an empty one.
+    salesCallOutcomes: [],
     createdAt: new Date("2026-09-12T08:00:00.000Z"),
   }
 

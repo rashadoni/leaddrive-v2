@@ -39,6 +39,14 @@ const scratch = vi.hoisted(() => {
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
 vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
+const claude = vi.hoisted(() => ({ prompts: [] as string[] }))
+vi.mock("@/lib/ai/gateway", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  anthropicOrRefusal: async () => ({ messages: { create: async ({ messages }: { messages: Array<{ content: string }> }) => {
+    claude.prompts.push(messages[0].content)
+    return { content: [{ type: "text", text: JSON.stringify({ score: 71, conversionProb: 40, factors: { recency: 15 }, reasoning: "Uyğundur." }) }] }
+  } } }),
+}))
 vi.mock("@/lib/rate-limit", async (importOriginal) => ({ ...(await importOriginal<object>()), checkRateLimit: () => true }))
 
 const ROOT = process.cwd()
@@ -367,5 +375,37 @@ CREATE POLICY tenant_isolation ON "${table}"
     // Sections the organisation has not got are not empty lists: they are absent.
     as("admin", PLAIN)
     expect((await leadCard("l-plain")).data).toMatchObject({ conversation: null, meetings: null, tickets: null, can: { reply: false, meetings: false } })
+  })
+
+  it("recalculates a lead's score by the company's own business and this customer's own deals", async () => {
+    const { POST } = await import("@/app/api/v1/lead-scoring/route")
+    await bypass(async () => {
+      await prisma.product.createMany({ data: [{ organizationId: ORG, name: "Riyaziyyat kursu", price: 100 }, { organizationId: ORG, name: "Köhnə kurs", price: 1, isActive: false }, { organizationId: OTHER, name: "Foreign goods", price: 1 }] })
+      await prisma.company.create({ data: { id: "co-lead", organizationId: ORG, name: "Nümunə Ticarət" } })
+      const pipeline = await prisma.pipeline.findFirst({ where: { organizationId: ORG }, select: { id: true } }) as Json
+      await prisma.deal.create({ data: { id: "d-own", organizationId: ORG, name: "Öz sövdələşməsi", companyId: "co-lead", pipelineId: pipeline.id, stage: "PROPOSAL", valueAmount: 700, currency: "AZN" } })
+      await prisma.lead.create({ data: { id: "l-score", organizationId: ORG, contactName: "Rauf", companyId: "co-lead", companyName: "Nümunə Ticarət", phone: "+994504440044", interest: "10 nəfərlik kurs", estimatedValue: 1500, salesCallOutcomes: ["interested"], customerStageReason: "Yanvarda başlayacaq" } })
+      await prisma.lead.create({ data: { id: "l-alone", organizationId: ORG, contactName: "Tək" } })
+    })
+    as("admin")
+    const score = (leadId: string) => POST(new NextRequest("http://localhost:3000/api/v1/lead-scoring", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ leadId, locale: "az" }) }))
+    expect((await score("l-score")).status).toBe(200)
+    const told = claude.prompts.at(-1)!
+    expect(told).toContain("Akademiya")
+    expect(told).toContain("Riyaziyyat kursu")
+    for (const wrong of ["outsourcing", "Köhnə kurs", "Foreign goods", "$"]) expect(told, wrong).not.toContain(wrong)
+    // What he asked for and what the salesperson concluded were not told at all.
+    expect(told).toContain("10 nəfərlik kurs")
+    expect(told).toContain("interested (Yanvarda başlayacaq)")
+    expect(told).toContain("Expected amount: 1500")
+    // His own deal and nobody else's: the organisation has others.
+    expect(told).toContain("Deals of this customer (1):")
+    expect(told).toContain("Öz sövdələşməsi: stage=PROPOSAL, value=700 AZN")
+    expect(told).not.toContain("Yay məktəbi")
+    expect(told).toContain("MUST be written in Azerbaijani")
+    expect(await bypass(() => prisma.lead.findFirst({ where: { id: "l-score" }, select: { score: true, scoreDetails: true } }))).toMatchObject({ score: 71, scoreDetails: { aiPowered: true, reasoning: "Uyğundur." } })
+
+    await score("l-alone")
+    expect(claude.prompts.at(-1)).toContain("Deals of this customer (0):")
   })
 })
