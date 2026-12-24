@@ -43,3 +43,11 @@ export function takeFromLayers(layers: readonly Layer[], quantity: bigint): Take
   if (left > 0n) taken.push({ layerId: "", quantity: left, amount: 0n })
   return taken
 }
+/** What the batches hold once this was taken. */
+export function leftOf(layers: readonly Layer[], taken: readonly Taken[]): Layer[] {
+  const gone = new Map(taken.map((part) => [part.layerId, part]))
+  return layers.map((layer) => {
+    const part = gone.get(layer.layerId)
+    return part ? { ...layer, quantity: layer.quantity - part.quantity, amount: layer.amount - part.amount } : layer
+  })
+}

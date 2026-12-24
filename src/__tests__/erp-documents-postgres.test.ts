@@ -132,6 +132,7 @@ ${readFileSync("prisma/migrations/20270321090000_erp_access_and_account_rules/mi
 ${readFileSync("prisma/migrations/20270323090000_erp_contracts_debt_facts/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270324090000_erp_receipt_from_eqaime/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270325090000_erp_cost_of_goods/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270326090000_erp_document_entries/migration.sql", "utf8")}
 ${CONTRACTS_STAND_BY_THEMSELVES}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 

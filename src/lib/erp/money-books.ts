@@ -1,8 +1,8 @@
 /**
- * The books of money of a posting (ERP cards 024, 025; rules R-01, P-01, P-02, D-1.2, B-501a): the facts — what happened,
- * without accounts —, the debt by counterparty, contract and settlement document, the VAT of the supplier's invoice, and
+ * The books of money of a posting (ERP cards 024–026; rules R-01, P-01, P-02, C-01, C-01a, C-03, D-1.2, B-501a): the facts
+ * — what happened, with an account only where the document or the policy names it —, the debt by counterparty, contract and settlement document, the VAT of the supplier's invoice, and
  * the value of the goods by batch. They are written and taken back together with the quantities (posting-store.ts), only
- * ever added to; the database holds that they agree (migrations 20270323090000 and 20270325090000).
+ * ever added to; the database holds that they agree (migrations 20270323090000, 20270325090000, 20270326090000).
  */
 import { Prisma } from "@prisma/client"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
@@ -10,9 +10,13 @@ import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
 
-export type FactKind = "purchase.goods" | "purchase.vat" | "sale.cost" | "transfer.goods"
-/** `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). */
-export interface FactLine { legalEntityId: string; kind: FactKind; date: string; itemId: string; layerId: string; quantity: string; amount: string }
+export type FactKind = "purchase.goods" | "purchase.vat" | "sale.revenue" | "sale.vat" | "sale.cost" | "transfer.goods" | "surplus.goods" | "opening.goods" | "writeoff.cost" | "requisition.cost"
+/**
+ * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
+ * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
+ */
+export interface FactLine { legalEntityId: string; kind: FactKind; date: string; itemId: string; layerId: string; account: string; costItemId: string; vatRate: string; quantity: string; amount: string }
+export const factOf = (fact: Pick<FactLine, "legalEntityId" | "kind" | "date" | "itemId" | "amount"> & Partial<FactLine>): FactLine => ({ layerId: "", account: "", costItemId: "", vatRate: "", quantity: "0", ...fact })
 export interface SettlementLine {
   legalEntityId: string; side: "supplier" | "customer"; counterpartyId: string; contractId: string
   /** The document the debt stands on: the invoice itself. */
@@ -45,7 +49,7 @@ export function purchaseMoney(
     const net = toUnits(line.total, SCALE.money) - tax
     goods += net
     vat += tax
-    const fact = (kind: FactKind, units: bigint): FactLine[] => (units === 0n ? [] : [{ legalEntityId, kind, date, itemId: line.itemId, layerId: "", quantity: "0", amount: fromUnits(units, SCALE.money) }])
+    const fact = (kind: FactKind, units: bigint): FactLine[] => (units === 0n ? [] : [factOf({ legalEntityId, kind, date, itemId: line.itemId, amount: fromUnits(units, SCALE.money) })])
     return [...fact("purchase.goods", net), ...fact("purchase.vat", tax)]
   })
   // A receipt written without prices has goods and no debt yet: the accountant puts the prices, and the books follow.
@@ -57,13 +61,53 @@ export function purchaseMoney(
   }
 }
 
+/** «Выделение НДС из дохода» of the policy of the sale's month (rules A-22, A-22b), `account` — where the VAT waits for the payment. */
+export interface SaleVatMode { split: boolean; account: string }
+/** «Əlavə dəyər vergisi»: where the VAT of a sale goes the same day when it is not split off (rule C-01a). */
+export const BUDGET_VAT = "521.02"
+/** The other side of an opening stock (rule A-86). */
+export const OPENING_ACCOUNT = "000"
+
+/**
+ * What a posted «Реализация» says besides the cost: the revenue by item and rate, its VAT, the customer's debt, «начислено».
+ * Split off, the revenue stands without VAT and the VAT waits on its account (rule C-01); not split, the revenue stands
+ * with VAT, the VAT once more on 521.02, and it is recognized the day of the sale (rule C-01a) — as the program does.
+ */
+export function saleMoney(
+  head: { id: string; legalEntityId: string; counterpartyId: string; contractId: string; date: string },
+  lines: readonly { itemId: string; quantity: string; vatRate: string; /** With VAT. */ total: string; /** To the kopeck. */ vatEntry: string }[],
+  mode: SaleVatMode,
+): MoneyLines {
+  const { legalEntityId, counterpartyId, date } = head
+  let net = 0n
+  let vat = 0n
+  const facts = lines.flatMap((line): FactLine[] => {
+    const total = toUnits(line.total, SCALE.money)
+    const tax = toUnits(line.vatEntry, SCALE.money)
+    net += total - tax
+    vat += tax
+    const of = { legalEntityId, date, itemId: line.itemId, vatRate: line.vatRate }
+    return [
+      ...(total === 0n ? [] : [factOf({ ...of, kind: "sale.revenue", quantity: line.quantity, amount: fromUnits(mode.split ? total - tax : total, SCALE.money) })]),
+      ...(tax === 0n ? [] : [factOf({ ...of, kind: "sale.vat", account: mode.split ? mode.account : BUDGET_VAT, amount: fromUnits(tax, SCALE.money) })]),
+    ]
+  })
+  if (net + vat === 0n) return NO_MONEY
+  const event = (name: VatLine["event"]): VatLine => ({ legalEntityId, side: "sale", counterpartyId, settlementDocumentId: head.id, event: name, date, amount: fromUnits(net, SCALE.money), vat: fromUnits(vat, SCALE.money) })
+  return {
+    ...NO_MONEY, facts,
+    settlements: [{ legalEntityId, side: "customer", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(net + vat, SCALE.money) }],
+    vat: [event("charged"), ...(mode.split ? [] : [event("recognized")])],
+  }
+}
+
 // One shape for the four: which columns name a line, which ones are its sums.
 
 interface Sum<L> { name: keyof L & string; scale: number }
 interface Book<L> { table: string; keys: readonly (keyof L & string)[]; sums: readonly Sum<L>[] }
 const AMOUNT = { name: "amount", scale: SCALE.money } as const
 const QUANTITY = { name: "quantity", scale: SCALE.quantity } as const
-const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId"], sums: [AMOUNT, QUANTITY] }
+const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId", "account", "costItemId", "vatRate"], sums: [AMOUNT, QUANTITY] }
 const SETTLEMENTS: Book<SettlementLine> = { table: "erp_settlements", keys: ["legalEntityId", "side", "counterpartyId", "contractId", "settlementDocumentId", "debtKind", "date"], sums: [AMOUNT] }
 const VAT: Book<VatLine> = { table: "erp_vat_events", keys: ["legalEntityId", "side", "counterpartyId", "settlementDocumentId", "event", "date"], sums: [AMOUNT, { name: "vat", scale: SCALE.money }] }
 const VALUE: Book<ValueLine> = { table: "wh_value_entries", keys: ["legalEntityId", "itemId", "layerId", "date", "direction"], sums: [AMOUNT, QUANTITY] }
@@ -130,15 +174,15 @@ export async function writeMoney(tx: Tx, orgId: string, postingId: string, docum
   await writeBook(tx, orgId, postingId, documentId, VALUE, money.value)
 }
 
-/** The four numbers of a supplier's invoice (rule P-02): «начислено» and «оплачено», each without VAT and its VAT. */
+/** The four numbers of an invoice, a supplier's or our own (rules P-02, C-03): «начислено» and «оплачено», each without VAT and its VAT. */
 export interface InvoiceVat { charged: string; chargedVat: string; paid: string; paidVat: string }
-export async function vatOfInvoices(tx: Tx, orgId: string, documentIds: readonly string[]): Promise<Map<string, InvoiceVat>> {
+export async function vatOfInvoices(tx: Tx, orgId: string, documentIds: readonly string[], side: VatLine["side"] = "purchase"): Promise<Map<string, InvoiceVat>> {
   if (!documentIds.length) return new Map()
   const rows = (await tx.$queryRaw`
     SELECT "settlementDocumentId" AS "id",
            COALESCE(SUM("amount") FILTER (WHERE "event" = 'charged'), 0)::text AS "charged", COALESCE(SUM("vat") FILTER (WHERE "event" = 'charged'), 0)::text AS "chargedVat",
            COALESCE(SUM("amount") FILTER (WHERE "event" = 'paid'), 0)::text AS "paid", COALESCE(SUM("vat") FILTER (WHERE "event" = 'paid'), 0)::text AS "paidVat"
-      FROM "erp_vat_events" WHERE "organizationId" = ${orgId} AND "side" = 'purchase' AND "settlementDocumentId" IN (${Prisma.join([...documentIds])})
+      FROM "erp_vat_events" WHERE "organizationId" = ${orgId} AND "side" = ${side} AND "settlementDocumentId" IN (${Prisma.join([...documentIds])})
      GROUP BY 1`) as ({ id: string } & InvoiceVat)[]
   const money = (text: string) => fromUnits(toUnits(text, SCALE.money), SCALE.money)
   return new Map(rows.map(({ id, charged, chargedVat, paid, paidVat }) => [id, { charged: money(charged), chargedVat: money(chargedVat), paid: money(paid), paidVat: money(paidVat) }]))
