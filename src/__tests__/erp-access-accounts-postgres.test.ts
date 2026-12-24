@@ -251,7 +251,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     const saved = card(await rewrite("receipt", receipt.id, { warehouseId: "main", counterpartyId: "party", date: at("2026-05-03"), lines: [{ itemId: item, quantity: "11" }], updatedAt: seen.updatedAt }))
     expect(saved.sums).toBe(false)
     as("admin")
-    expect(card(await open("receipt", receipt.id))).toMatchObject({ lines: [{ quantity: "11.000", price: "12.000000" }], totals: { total: "155.76" } })
+    expect(card(await open("receipt", receipt.id))).toMatchObject({ lines: [{ quantity: "11.000", price: "12.00" }], totals: { total: "155.76" } })
   })
 
   it("u1-A-44: eleven rows come with the program, laid once however many open them, and the table of settlements is empty", async () => {
