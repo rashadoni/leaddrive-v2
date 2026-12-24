@@ -733,7 +733,7 @@ describe("the companies as cards", () => {
 describe("the accountant's panel", () => {
   const SAID = {
     today: "2026-12-23", eqaime: { missing: 5, late: 2, withNumber: 9 }, month: { bought: "3482.60", sold: "5214.90", vat: "795.49", documents: 17 },
-    rules: { organization: { count: 1, name: "LD TEST MMC", ready: true }, valuation: "average", vatPayer: true, accounts: 0, opening: false },
+    rules: { organization: { count: 1, name: "LD TEST MMC", ready: true }, valuation: "fifo", vatPayer: true, accounts: 0, opening: false, costFrom: null },
   }
 
   it("says what is late, the month so far, and how each rule is set; a press tells what the rule means", async () => {
@@ -746,13 +746,14 @@ describe("the accountant's panel", () => {
     expect(text("panel-eqaime")).toContain("nömrəsi var 9bu gün yazılmalıdır 3gecikib 2")
     expect(at("panel-write-numbers").getAttribute("href")).toBe("/accounting/eqaime?organization=ld")
     expect(["month-bought", "month-sold", "month-vat"].map(text)).toEqual(["Alınıb, ƏDV ilə3 482,60 ₼", "Satılıb, ƏDV ilə5 214,90 ₼", "Satışın ƏDV-siödəniləcək məbləğ deyil795,49 ₼"])
-    expect(text("rules-ready")).toBe("5 qaydadan 4 hazırdır")
+    expect(text("rules-ready")).toBe("5 qaydadan 3 hazırdır")
     expect(text("rule-opening")).toContain("Hələ yazılmayıb")
     await press("rule-cost")
-    expect(text("cost-average")).toContain("sizdə belədir")
-    // The second rule is shown, not promised: it does not work in the first version.
-    expect(text("cost-fifo")).toContain("hələ işləmir")
-    expect(at("rule-form").getAttribute("href")).toBe("/accounting/settings/policy")
+    expect(text("cost-fifo")).toContain("sizdə belədir")
+    // The other way is shown, not promised: it does not work in the first version.
+    expect(text("cost-average")).toContain("sonra olacaq")
+    expect([text("rule-cost"), text("rule-form")]).toEqual([expect.stringContaining("Hələ hesablanmır"), "Hansı aydan başlayaq?"])
+    expect(at("rule-form").getAttribute("href")).toBe("/accounting/cost")
     await press("rule-opening")
     expect(at("rule-form").getAttribute("href")).toBe("/warehouse/opening-stock")
   })

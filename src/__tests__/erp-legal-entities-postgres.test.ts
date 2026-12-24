@@ -310,7 +310,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
   const readTaxes = async (id: string) => (await call(taxes.GET(req(`/${id}/taxes`), ctx({ id })))).body.data as { taxSystem: History; vat: History; mayWrite: boolean }
   const postPolicy = (id: string, body: unknown) => call(policy.POST(req(`/${id}/policy`, "POST", body), ctx({ id })))
   const postTaxes = (id: string, body: unknown) => call(taxes.POST(req(`/${id}/taxes`, "POST", body), ctx({ id })))
-  const NEW = { stockValuation: "average", costAccount: "721", vatWholesale: false, vatRetail: false, vatAccount: "" }
+  const NEW = { stockValuation: "fifo", costAccount: "721", vatWholesale: false, vatRetail: false, vatAccount: "" }
   /** An organization entered in October 2026, as the ones the program was watched on. */
   const entered = async (shortName: string) => {
     books.posted = null
@@ -418,11 +418,11 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
 
   it("u1-A-19#010, u1-A-21, u1-A-22#010: the valuation, the cost account and the VAT fields live in the history", async () => {
     const id = await entered("Sahələr MMC")
-    expect(await writePolicy(id, "2026-02", { stockValuation: "fifo" })).toMatchObject({ status: 409, body: { code: "NOT_IN_FIRST_VERSION" } })
+    expect(await writePolicy(id, "2026-02", { stockValuation: "average" })).toMatchObject({ status: 409, body: { code: "NOT_IN_FIRST_VERSION" } })
     expect((await writePolicy(id, "2026-02", { costAccount: "721.05" })).status).toBe(200)
     expect((await writePolicy(id, "2026-03", { vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" })).status).toBe(200)
     expect((await readPolicy(id)).policy.records.map(({ id: _id, ...record }) => record)).toEqual([
-      { validFrom: "2026-03", stockValuation: "average", costAccount: "721.05", vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" },
+      { validFrom: "2026-03", stockValuation: "fifo", costAccount: "721.05", vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" },
       { validFrom: "2026-02", ...NEW, costAccount: "721.05" },
       { validFrom: "2025-01", ...NEW },
     ])

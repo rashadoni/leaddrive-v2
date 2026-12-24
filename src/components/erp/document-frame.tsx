@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { fromUnits, PRICE_MODES, SCALE, toUnits, VAT_RATES, type VatRate } from "@/lib/erp/document-math"
+import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits, VAT_RATES, type VatRate } from "@/lib/erp/document-math"
 import { deviationOf, DOCUMENT_LIMITS, documentDateText, hasSums, type DocumentKind } from "@/lib/erp/documents"
 import type { DocumentHead } from "@/lib/erp/documents-store"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
@@ -43,6 +43,26 @@ const TABS: readonly DocumentKind[] = ["surplus", "writeoff", "requisition"]
 /** A long opening stock is drawn by parts: thousands of rows of fields at once would hold the page. */
 const LINES_AT_ONCE = 100
 
+const hasSum = (line: FormLine) => /[1-9]/.test(readNumber(line.cost) ?? "")
+/** What one of them costs, for the eye: the books keep the sum. */
+const oneCosts = (amount: string, quantity: string) => { const whole = toUnits(quantity, SCALE.quantity); return shown(fromUnits((2n * toUnits(amount, SCALE.money) * 1000n + whole) / (2n * whole), SCALE.money), SCALE.money) }
+
+/** The opening stock at a glance (rule A-81): how many goods, for how much, and how many still have no sum (rule B-485). */
+function OpeningSums({ work }: { work: DocumentWork }) {
+  const t = useTranslations("erpWork.openingSums")
+  const lines = (work.form?.lines ?? []).filter((line) => line.itemId)
+  const without = lines.filter((line) => !hasSum(line)).length
+  const figure = (key: "goods" | "sum" | "without", value: string, hot = false) => (
+    <div className={cn("rounded-2xl p-3.5", hot ? "bg-primary/10 text-orange-800 dark:text-orange-300" : "bg-muted/60")} data-testid={`opening-${key}`}><p className={cn("text-sm leading-snug", !hot && "text-muted-foreground")}>{t(key)}</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{value}</p></div>
+  )
+  return (
+    <section className="@container rounded-xl border bg-card p-4" data-testid="opening-sums">
+      <div className="grid grid-cols-2 gap-2.5 @[34rem]:grid-cols-3">{figure("goods", String(lines.length))}{figure("sum", `${shown(work.totals.total, SCALE.money)} ₼`)}{without > 0 && figure("without", String(without), true)}</div>
+      {without > 0 && <p className="mt-3 text-sm leading-snug text-muted-foreground">{t("text")}</p>}
+    </section>
+  )
+}
+
 /** The accountant's sheet: every field of the head and every column of the lines at once, as the program shows them. */
 export function DocumentSheet({ work, title, extra, looks }: {
   work: DocumentWork; title: ReactNode
@@ -53,6 +73,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
 }) {
   const t = useTranslations("erpDocuments")
   const words = useTranslations("erpWork.accounts")
+  const opening = useTranslations("erpWork.openingSums")
   const {
     kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals, sums, accountsOpen, accountsShown, showAccounts, taken,
     isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
@@ -171,6 +192,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
           )}
 
           {byWarehouse && editable && <OpeningFile replaces={form.lines.length > 0} onTake={takeOpening} />}
+          {byWarehouse && sums && form.lines.length > 0 && <OpeningSums work={work} />}
 
           <div className="rounded-xl border bg-card">
             {(TABS.includes(kind) || accountsOpen) && (
@@ -222,7 +244,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                     const ok = one && !("problem" in one) ? one : null
                     const no = index + 1
                     return (
-                      <tr key={line.key} className="border-b align-top last:border-b-0" data-line={no}>
+                      <tr key={line.key} className={cn("border-b align-top last:border-b-0", byWarehouse && sums && line.itemId && !hasSum(line) && "bg-primary/8")} data-line={no}>
                         <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
                         {byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}
                         <td className="px-3 py-1.5">
@@ -258,8 +280,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
                             <td className="px-3 py-1.5">
                               <Input value={line.price} disabled={!editable} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })}
                                 onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
-                                aria-label={t("lines.price")} className={cn("ml-auto h-8 w-28 text-right tabular-nums", isProblem("price", no) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} />
-                              {problemLine("price", no)}
+                                aria-label={t("lines.price")} className={cn("ml-auto h-8 w-28 text-right tabular-nums", (isProblem("price", no) || isProblem("priceNeeded", no)) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} />
+                              {problemLine("price", no)}{problemLine("priceNeeded", no)}
                             </td>
                             <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right tabular-nums" data-testid={`line-amount-${no}`}>{ok ? shown(ok.amount, SCALE.money) : "—"}</td>
                           </>
@@ -282,6 +304,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                               onBlur={() => ok && line.cost.trim() && changeLine(line.key, { cost: shown(ok.amount, SCALE.money) })}
                               aria-label={t("lines.cost")} className={cn("ml-auto h-8 w-32 text-right tabular-nums", isProblem("cost", no) && PROBLEM_FIELD)} data-testid={`line-cost-${no}`} />
                             {problemLine("cost", no)}
+                            {line.itemId && ok && !isProblem("cost", no) && <p className="mt-1 text-right text-xs leading-snug text-muted-foreground" data-testid={`line-one-costs-${no}`}>{hasSum(line) ? /[1-9]/.test(ok.quantity) ? opening("each", { price: oneCosts(ok.amount, ok.quantity), unit: line.unit }) : "" : opening("lastPrice")}</p>}
                           </td>
                         )}
                         {!byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}

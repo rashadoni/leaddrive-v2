@@ -12,6 +12,8 @@ import { accountNames, costPlaces, documentAccounts, kindsOfItems, stockByAccoun
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { contractKindOf, type Contract } from "@/lib/erp/contracts"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
+import { carriesCost } from "@/lib/erp/cost-layers"
+import { lastPrices, readCostFrom, readDocumentCost, type DocumentCost } from "@/lib/erp/cost-store"
 import { NO_MONEY, purchaseMoney } from "@/lib/erp/money-books"
 import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
 import { linePrices } from "@/lib/erp/nomenclature-store"
@@ -118,6 +120,10 @@ export interface DocumentCard extends DocumentHead {
   eqaimeEntry: EqaimeEntry | null
   /** The incoming e-qaimə this «Поступление» was made from, and what of it did not come (card 024a). */
   eqaime: EqaimeGlance | null
+  /** What the goods it took cost and the batches they came from (rule B-508); null — it took none, or the cost is not kept. */
+  cost: DocumentCost | null
+  /** The day the cost is kept from; null — it is not. */
+  costFrom: string | null
   updatedAt: string
   /** false — the person's profile shows no sums and the answer has none (lib/erp/hidden-sums.ts). */
   sums?: boolean
@@ -300,6 +306,8 @@ interface LineRow {
   stockAccount: string | null; costAccount: string | null; costItemId: string | null
 }
 const decimal = (value: unknown, scale: number) => fromUnits(toUnits(String(value), scale), scale)
+/** A line without its VAT, both to the kopeck: what its goods cost. */
+const netOf = (line: { total: unknown; vat: unknown }) => fromUnits(toUnits(String(line.total), SCALE.money) - toUnits(decimal(line.vat, SCALE.lineVat), SCALE.money), SCALE.money)
 
 function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; unit: string }>, warehouses: Map<string, string> = new Map(), costItems: Map<string, string> = new Map()): (DocumentLine & { vatEntry: string })[] {
   return rows.map((row) => {
@@ -381,7 +389,7 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
   if (!row) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   const lineRows: LineRow[] = await prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" } })
   const costItemIds = ids([row.costItemId, ...lineRows.map((line) => line.costItemId)])
-  const [items, names, invoice, banks, warehouses, stocktaking, eqaimeEntry, costItems, contracts] = await Promise.all([
+  const [items, names, invoice, banks, warehouses, stocktaking, eqaimeEntry, costItems, contracts, cost, costFrom] = await Promise.all([
     itemsOf(orgId, lineRows.map((line) => line.itemId)), namesOf(orgId, [row]),
     row.invoiceId ? readInvoiceGlance(orgId, row.invoiceId) : null, bankAccounts(orgId, [row.legalEntityId]),
     warehouseNames(orgId, ids(lineRows.map((line) => line.warehouseId))),
@@ -389,6 +397,8 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     readEqaimeEntry(orgId, id),
     costItemIds.length ? (prisma.erpCostItem.findMany({ where: { organizationId: orgId, id: { in: costItemIds } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>) : [],
     row.contractId ? readContracts(orgId, { ids: [row.contractId] }) : [],
+    row.state === "posted" && STOCK_DIRECTION[kind] === "out" ? readDocumentCost(prisma, orgId, id) : null,
+    readCostFrom(prisma, orgId),
   ])
   const costNames = new Map(costItems.map((one) => [one.id, one.name]))
   const lines = linesOf(lineRows, items, warehouses, costNames)
@@ -399,7 +409,7 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     commands: commandsOf(row.state as DocumentState, kind),
     basedOn: [...BASED_ON[kind]],
     costItemName: row.costItemId ? costNames.get(row.costItemId) ?? "" : "",
-    invoice, contract: contracts[0] ? glanceOf(contracts[0]) : null, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry, eqaime: eqaime?.glance ?? null,
+    invoice, contract: contracts[0] ? glanceOf(contracts[0]) : null, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry, eqaime: eqaime?.glance ?? null, cost, costFrom,
     updatedAt: row.updatedAt.toISOString(),
   }
 }
@@ -436,6 +446,8 @@ export interface NewDocument {
   incomingNumber: string; incomingDate: string | null
   /** «Məsul şəxs» of a stocktaking: who is in charge of the warehouse on this day. */
   responsible: string
+  /** The day the cost is kept from (rule B-112): what is found needs a price from then on. */
+  costFrom: string | null
 }
 
 /**
@@ -443,13 +455,14 @@ export interface NewDocument {
  * the person's main warehouse, «Товары (накладная)».
  */
 export async function newDocument(orgId: string, userId: string, kind: DocumentKind, invoiceId?: string, eqaimeId?: string): Promise<NewDocument> {
-  const [entities, date, priceMode, warehouses, filled, received] = await Promise.all([
+  const [entities, date, priceMode, warehouses, filled, received, costFrom] = await Promise.all([
     prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true }, take: 2 }) as Promise<{ id: string }[]>,
     organizationNow(orgId),
     readVatCalculation(orgId),
     readWarehouses(orgId, userId),
     kind === "sale" && invoiceId ? fillFromInvoice(orgId, invoiceId) : null,
     kind === "receipt" && eqaimeId ? fillFromEqaime(orgId, eqaimeId) : null,
+    readCostFrom(prisma, orgId),
   ])
   const warehouseId = warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
   return {
@@ -459,7 +472,7 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
     counterpartyId: received?.counterpartyId ?? filled?.invoice.counterpartyId ?? null,
     counterpartyName: received?.counterpartyName ?? (filled?.invoice.counterpartyId ? filled.invoice.counterpartyName : ""),
     invoice: filled?.invoice ?? null, lines: received?.lines ?? filled?.lines ?? [], left: filled?.left ?? [],
-    incomingNumber: received?.incomingNumber ?? "", incomingDate: received?.incomingDate ?? null,
+    incomingNumber: received?.incomingNumber ?? "", incomingDate: received?.incomingDate ?? null, costFrom,
   }
 }
 
@@ -506,6 +519,11 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
     where: { organizationId: orgId, documentId: id }, select: { itemId: true, quantity: true, warehouseId: true, vat: true, total: true },
   })
   const date = wallClock(head.date)
+  // «Цена» of what was found (rule B-112): without one the goods would be sold as if they cost nothing.
+  if (kind === "surplus" && carriesCost(await readCostFrom(tx, orgId), kind, date)) {
+    const free = lines.filter((line) => toUnits(String(line.total), SCALE.money) <= 0n).map((line) => line.itemId)
+    if (free.length) throw new ErpRefusal("PRICE_REQUIRED", 409, { items: free.slice(0, 20) })
+  }
   const wanted: StockLine[] = lines.flatMap((line) => {
     const move = {
       legalEntityId: head.legalEntityId, itemId: line.itemId, warehouseId: (ownWarehouse ? line.warehouseId : head.warehouseId) as string,
@@ -519,7 +537,11 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
       itemId: line.itemId, total: decimal(line.total, SCALE.money), vatEntry: decimal(decimal(line.vat, SCALE.lineVat), SCALE.money),
     })))
     : NO_MONEY
-  const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date, kind: kind === "opening" ? "opening" : "regular" }, wanted, now, money)
+  const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date, kind: kind === "opening" ? "opening" : "regular" }, wanted, now, money, {
+    document: { id, kind, legalEntityId: head.legalEntityId, date },
+    // Without VAT: «Сумма» of a receipt less its VAT, «Сумма» of what was found, «Стоимость» of the opening stock.
+    lines: lines.map((line) => ({ itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), amount: netOf(line) })),
+  })
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
 }
@@ -565,7 +587,9 @@ async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKi
   // A new receipt of an e-qaimə has the invoice's own sums: who sees none does not lose them (card 024a).
   const from: { lines: readonly { itemId: string; quantity: string; price: string; amount: string; vatRate?: VatRate }[]; priceMode?: PriceMode } =
     id ? await readDocument(orgId, kind, id) : { lines: invoiced.map((line) => ({ ...line, price: "0" })) }
-  const card = await linePrices(orgId, kind, [...new Set(input.lines.map((line) => line.itemId))], true)
+  const items = [...new Set(input.lines.map((line) => line.itemId))]
+  // What is found has no paper: whoever sees no prices finds the last purchase written for them (rule B-112).
+  const card = kind === "surplus" ? await lastPrices(prisma, orgId, input.legalEntityId, items) : await linePrices(orgId, kind, items, true)
   const taken = new Set<number>()
   const lines = input.lines.map(({ price: _price, amount: _amount, cost: _cost, vatRate: _rate, ...line }) => {
     const at = from.lines.findIndex((one, index) => one.itemId === line.itemId && !taken.has(index))
@@ -577,7 +601,7 @@ async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKi
     if (form === "vat" && stood && typed && (!id || sumCameFirst(stood))) {
       return { ...line, price: stood.price, amount: partOf(stood.amount, stood.quantity, typed), ...(stood.vatRate ? { vatRate: stood.vatRate } : {}) }
     }
-    const price = stood?.price ?? card.get(line.itemId)
+    const price = kind === "surplus" && !/[1-9]/.test(stood?.price ?? "") ? card.get(line.itemId) : stood?.price ?? card.get(line.itemId)
     return { ...line, ...(form === "vat" ? { price: price ?? "0", ...(stood?.vatRate ? { vatRate: stood.vatRate } : {}) } : price && /[1-9]/.test(price) ? { price } : {}) }
   })
   return { ...input, lines, ...(from.priceMode ? { priceMode: from.priceMode } : {}) }

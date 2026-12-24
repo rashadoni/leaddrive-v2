@@ -244,7 +244,7 @@ describe("«Anbar → Hesabatlar»", () => {
 const EQAIME = "/api/v1/accounting/eqaime"
 const SUMMARY = {
   today: "2026-12-23", eqaime: { missing: 4, late: 3, withNumber: 9 }, month: { bought: "106.20", sold: "1770.00", vat: "270.00", documents: 2 },
-  rules: { organization: { count: 1, name: "LD TEST MMC", ready: true }, valuation: "average", vatPayer: true, accounts: 0, opening: true },
+  rules: { organization: { count: 1, name: "LD TEST MMC", ready: true }, valuation: "fifo", vatPayer: true, accounts: 0, opening: true, costFrom: "2026-01-01" },
 }
 const MISSING = { documents: [
   { id: "r1", kind: "receipt", number: "LD00-000003", date: "2026-12-21T10:00:00", legalEntityName: "LD TEST MMC", counterpartyName: "Təchizatçı MMC", total: "106.20", due: "2026-12-21", late: true },

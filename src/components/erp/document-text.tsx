@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Network, Pencil, Trash2, Undo2 } from "lucide-react"
 import { DocumentAccountsBlock } from "@/components/erp/document-accounts"
 import { EqaimeOfDocument } from "@/components/erp/document-eqaime"
+import { CostBeside, CostOfDocument } from "@/components/erp/document-cost"
 import { DocumentPaper } from "@/components/erp/document-paper"
 import { CountDifference, CountedGoods } from "@/components/erp/document-count"
 import { EqaimeNumber } from "@/components/erp/document-steps"
@@ -122,6 +123,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               </div>
             )}
           </section>
+          <CostOfDocument card={card} />
           {linked && <LinkedDocuments kind={kind} id={card.id} version={card.updatedAt} onClose={() => setLinked(false)} />}
           {making.length > 0 && posted && (
             <Block title={t("basedOn")} testId="based-on" className="@container">
@@ -133,7 +135,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
           <EqaimeOfDocument card={card} />
           <DocumentAccountsBlock work={work} />
         </div>
-        <aside className="min-w-0"><DocumentPaper work={work} /></aside>
+        <aside className="min-w-0"><DocumentPaper work={work} /><CostBeside card={card} /></aside>
       </div>
     </div>
   )
