@@ -24,6 +24,8 @@ import { RouteTargetTypeSettings } from "./route-target-type-settings"
 import { VisitEvaluationQuestionSettings } from "./visit-evaluation-question-settings"
 import { CustomerEtaAgentChoice } from "./customer-eta-agent-choice"
 import { AgentRequestNotifyRoles } from "./agent-request-notify-roles"
+import { AgentOrderRuleSettings } from "./agent-order-rule-settings"
+import { ORDER_RULE_KEYS, ORDER_RULE_SETTING, coerceOrderRuleLevel } from "@/lib/mtm/agent-order-rules"
 import { SettingsTileIcon } from "./settings-tile-icon"
 import {
   WALL_CATEGORY_OF_OLD_TAB, WALL_ROWS, WALL_TILES, foldSettingsText, timezoneLabel, wallTileOfKey,
@@ -773,6 +775,8 @@ export default function MtmSettingsPage() {
   const hour = (value: number) => `${String(value).padStart(2, "0")}:00`
   const etaChannel = settings.customerEtaLinkChannel === "whatsapp" ? "WhatsApp" : "SMS"
   const listLength = (value: unknown) => (Array.isArray(value) ? value.length : 0)
+  // «Sifariş qaydaları»: how many of the three rules are set to «Var» or «Məcburi».
+  const orderRulesOn = ORDER_RULE_KEYS.filter((rule) => coerceOrderRuleLevel(settings[ORDER_RULE_SETTING[rule]]) !== "off").length
 
   /** The switch a tile carries on its face, if it has one. */
   const tileSwitchKey = (tile: WallTile): string | null => {
@@ -799,6 +803,7 @@ export default function MtmSettingsPage() {
       case "timezone": return { text: zone, tone: "value" }
       case "dayClose": return { text: ts("wall.s.dayClose", { hour: num("workdayAutoCloseHour") }), tone: "on" }
       case "support": return supportContact() ? { text: supportContact(), tone: "value" } : { text: ts("wall.s.supportEmpty"), tone: "off" }
+      case "orderRules": return orderRulesOn ? { text: ts("wall.s.orderRules", { count: orderRulesOn }), tone: "on" } : { text: ts("wall.off"), tone: "off" }
       case "visitSteps": case "clientCard": case "gpsHistory": case "implementer": return { text: ts(`wall.s.${tile.id}`), tone: "plain" }
     }
     return switchKey ? { text: ts("wall.on"), tone: "on" } : { text: "", tone: "plain" }
@@ -951,6 +956,8 @@ export default function MtmSettingsPage() {
             onChange={(roles) => updateSetting("agentRequestNotifyRoles", roles)}
           />
         )
+      case "orderRules":
+        return <AgentOrderRuleSettings settings={settings} disabled={false} onChange={(key, level) => updateSetting(key, level)} />
       case "routeButtons":
         return <RouteTargetTypeSettings value={settings.routeTargetTypes} onChange={(value) => updateSetting("routeTargetTypes", value)} />
       case "clientCard":

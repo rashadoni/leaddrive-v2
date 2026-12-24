@@ -1,6 +1,13 @@
 import { Prisma, type PrismaClient } from "@prisma/client"
 
 import { encryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
+import { getMtmSettings } from "@/lib/mtm-settings"
+import {
+  anyOrderRule, judgeAgentOrder, orderInsideVisit, orderRulesOf,
+  type OrderFieldCheck, type OrderFieldFacts, type OrderRuleMiss, type OrderRules,
+} from "@/lib/mtm/agent-order-rules"
+import { visitPlaceSummary } from "@/lib/mtm/visit-place-check"
+import { dateInputValueInTimezone, isValidTimezone } from "@/lib/timezone"
 import { foldWorkplaceSearch } from "@/lib/mtm/workplace-clinics"
 import { newAgentOrderNotice } from "@/lib/notifications/agent-order-text"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
@@ -37,6 +44,8 @@ export type AgentOrderInput = {
   visitId: string | null
   takenAt: Date
   lines: Array<{ externalId: string; name: string; quantity: number }>
+  /** Where the phone stood when «Göndər» was pressed; null — it did not say (old app, no GPS). */
+  point?: { latitude: number; longitude: number; accuracyMeters: number | null } | null
 }
 
 export async function agentTakesOrders(orgId: string, agentId: string): Promise<boolean> {
@@ -120,7 +129,7 @@ function phoneOrder(order: OrderRow) {
  */
 export async function agentOrdersPage(orgId: string, agentId: string) {
   if (!(await agentTakesOrders(orgId, agentId))) return { enabled: false as const, from1c: false, orders: [], storeClients: {}, products: [] }
-  const [orders, stores, taken, feed] = await Promise.all([
+  const [orders, stores, taken, feed, rules] = await Promise.all([
     prisma.pharmacyPhoneOrder.findMany({ where: { organizationId: orgId, agentId }, orderBy: [{ callStartedAt: "desc" }, { number: "desc" }], take: AGENT_ORDERS_SHOWN, select: ORDER_SELECT }) as Promise<OrderRow[]>,
     prisma.pharmacyPhoneOrder.findMany({
       where: { organizationId: orgId, mtmCustomerId: { not: null }, status: { not: "rejected" }, company: { is: (await orderClientsWhere(orgId)).where } },
@@ -129,12 +138,15 @@ export async function agentOrdersPage(orgId: string, agentId: string) {
     prisma.pharmacyPhoneOrderLine.groupBy({ by: ["externalId"], where: { organizationId: orgId, externalId: { not: null }, order: { is: { source: "agent" } },
       createdAt: { gte: new Date(Date.now() - 120 * 24 * 60 * 60_000) } }, _count: { _all: true }, orderBy: { _count: { externalId: "desc" } }, take: KNOWN_PRODUCTS }),
     organizationFeed(orgId),
+    agentOrderRules(orgId),
   ])
   const ids = taken.flatMap((row) => (row.externalId ? [row.externalId] : []))
   // A catalog that cannot be read costs the list of familiar products, not the page.
   const known = ids.length ? await organizationCatalog(orgId).then((catalog) => catalog.find(ids)).catch(() => new Map<string, CatalogRow>()) : new Map<string, CatalogRow>()
   return {
     enabled: true as const, from1c: Boolean(feed),
+    // «Sifariş qaydaları»: an app from before them reads past the key; the server refuses what «Məcburi» refuses either way.
+    rules,
     orders: orders.map(phoneOrder),
     storeClients: Object.fromEntries(stores.flatMap((row) => (row.mtmCustomerId && row.company ? [[row.mtmCustomerId, asClient(row.company)] as const] : []))),
     products: ids.flatMap((id) => { const row = known.get(id); return row ? [phoneProduct(row)] : [] }),
@@ -154,7 +166,7 @@ export async function searchOrderProducts(orgId: string, text: string) {
 const PREFIX = "agent:"
 export type AgentOrderResult =
   | { ok: true; created: boolean; order: ReturnType<typeof phoneOrder> }
-  | { ok: false; code: "DISABLED" | "CLIENT_GONE" | "VISIT_NOT_FOUND" }
+  | { ok: false; code: "DISABLED" | "CLIENT_GONE" | "VISIT_NOT_FOUND" | OrderRuleMiss }
 
 /** One product asked twice is one line. */
 function merged(lines: AgentOrderInput["lines"]) {
@@ -179,12 +191,23 @@ export async function saveAgentOrder(orgId: string, agentId: string, input: Agen
   if (before) return { ok: true, created: false, order: phoneOrder(before) }
   if (!(await agentTakesOrders(orgId, agentId))) return { ok: false, code: "DISABLED" }
 
-  const [company, visit] = await Promise.all([
+  const [company, visit, settings] = await Promise.all([
     prisma.company.findFirst({ where: { ...(await orderClientsWhere(orgId)).where, id: input.companyId }, select: { ...clientCard, externalSource: true, externalId: true, managerId: true } }),
-    input.visitId ? prisma.mtmVisit.findFirst({ where: { id: input.visitId, organizationId: orgId, agentId, deletedAt: null }, select: { id: true, customerId: true } }) : null,
+    input.visitId ? prisma.mtmVisit.findFirst({ where: { id: input.visitId, organizationId: orgId, agentId, deletedAt: null }, select: VISIT_FOR_RULES }) as Promise<VisitForRules | null> : null,
+    getMtmSettings(orgId),
   ])
   if (!company) return { ok: false, code: "CLIENT_GONE" }
   if (input.visitId && !visit && now.getTime() - input.takenAt.getTime() < VISIT_AWAITED_MS) return { ok: false, code: "VISIT_NOT_FOUND" }
+  // A phone whose clock runs ahead does not take orders tomorrow.
+  const takenAt = input.takenAt > now ? now : input.takenAt
+  const rules = orderRulesOf(settings as unknown as Record<string, unknown>)
+  let fieldCheck: OrderFieldCheck | null = null
+  if (anyOrderRule(rules)) {
+    const facts = await orderFieldFacts(orgId, agentId, visit, { takenAt, point: input.point ?? null }, settings)
+    const verdict = judgeAgentOrder(rules, facts)
+    if (verdict.refusal) return { ok: false, code: verdict.refusal }
+    fieldCheck = { ...facts, rules, missed: verdict.missed }
+  }
 
   const catalog = await organizationCatalog(orgId)
   const asked = merged(input.lines)
@@ -200,8 +223,6 @@ export async function saveAgentOrder(orgId: string, agentId: string, input: Agen
     spoken: rows.has(line.externalId) ? "—" : line.name.trim().slice(0, 160) || "—" })))
   const total = lines.reduce((sum, line) => (line.lineTotal ? sum.add(line.lineTotal) : sum), new Prisma.Decimal(0)).toDecimalPlaces(2)
   const from1c = company.externalSource === PHARMACY_COMPANY_SOURCE
-  // A phone whose clock runs ahead does not take orders tomorrow.
-  const takenAt = input.takenAt > now ? now : input.takenAt
 
   const saved = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     // The same lock and numbering as a call's order (savePhoneOrderFromCall).
@@ -213,6 +234,8 @@ export async function saveAgentOrder(orgId: string, agentId: string, input: Agen
       data: {
         organizationId: orgId, number: (last._max.number ?? 1000) + 1, providerCallId, source: "agent", callStartedAt: takenAt, finishedOnCallAt: takenAt,
         agentId, visitId: visit?.id ?? null, mtmCustomerId: visit?.customerId ?? null,
+        ...(input.point ? { agentLatitude: input.point.latitude, agentLongitude: input.point.longitude, agentAccuracyMeters: input.point.accuracyMeters } : {}),
+        ...(fieldCheck ? { fieldCheck: fieldCheck as unknown as Prisma.InputJsonValue } : {}),
         // Nobody called: there is no number to ring back or to write to.
         callerPhone: encryptForTenantBound(orgId, PHONE_ORDERS_TABLE, "callerPhone", "-"),
         pharmacyIdentification: "agent_selected", companyId: company.id, pharmacyName: company.name, pharmacyAddress: asClient(company).address,
@@ -231,6 +254,59 @@ export async function saveAgentOrder(orgId: string, agentId: string, input: Agen
       console.warn("[agent-orders] reviewers not told", error instanceof Error ? error.name : typeof error))
   }
   return { ok: true, created: saved.created, order: phoneOrder(saved.order) }
+}
+
+/* ─── «Sifariş qaydaları» ──────────────────────────────────────────── */
+
+const VISIT_FOR_RULES = {
+  id: true, customerId: true, routeId: true, routePointId: true, status: true, checkInAt: true, checkOutAt: true,
+  checkInLat: true, checkInLng: true, checkOutLat: true, checkOutLng: true,
+  checkInCustomerLat: true, checkInCustomerLng: true, checkInGeofenceRadius: true,
+  customer: { select: { latitude: true, longitude: true, geofenceRadius: true } },
+  _count: { select: { photos: true } },
+} satisfies Prisma.MtmVisitSelect
+type VisitForRules = Prisma.MtmVisitGetPayload<{ select: typeof VISIT_FOR_RULES }>
+
+/** Routes an agent works from: everything but a draft nobody published and a cancelled day. */
+const WORKED_ROUTE = { notIn: ["DRAFT", "CANCELLED"] as Array<"DRAFT" | "CANCELLED"> }
+
+/**
+ * What the rules are judged on, as it was when the order was written: where the
+ * agent stood (the visit's check-in, and the phone's own fix when it sent one —
+ * both measured as every page measures a visit), whether the visit's client
+ * is on his route of that day, and how many photos the visit has.
+ */
+async function orderFieldFacts(
+  orgId: string, agentId: string, visit: VisitForRules | null,
+  order: { takenAt: Date; point: AgentOrderInput["point"] },
+  settings: { geofenceRadius: number; timezone: string },
+): Promise<OrderFieldFacts> {
+  if (!visit || !orderInsideVisit(order.takenAt, visit)) {
+    return { place: "no_visit", distanceMeters: null, radiusMeters: null, onRoute: visit ? false : null, photos: visit?._count.photos ?? 0 }
+  }
+  const checkIn = visitPlaceSummary({ ...visit, status: "CHECKED_IN" }, settings.geofenceRadius).checkIn
+  // The phone's fix at «Göndər», against the same pin and zone the check-in was measured on.
+  const sent = order.point
+    ? visitPlaceSummary({ ...visit, status: "CHECKED_IN", checkInLat: order.point.latitude, checkInLng: order.point.longitude }, settings.geofenceRadius).checkIn
+    : null
+  const worst = [checkIn, sent].find((check) => check?.state === "outside") ?? checkIn
+  const place = worst.state === "at_point" ? "at_client" as const : worst.state === "outside" ? "outside" as const : "unknown" as const
+
+  const timezone = isValidTimezone(settings.timezone) ? settings.timezone : "Asia/Baku"
+  const day = new Date(`${dateInputValueInTimezone(order.takenAt, timezone)}T00:00:00.000Z`)
+  const onRoute = Boolean(await prisma.mtmRoutePoint.findFirst({
+    where: {
+      organizationId: orgId, customerId: visit.customerId, deletedAt: null,
+      route: { is: { organizationId: orgId, agentId, date: day, deletedAt: null, status: WORKED_ROUTE } },
+    },
+    select: { id: true },
+  }))
+  return { place, distanceMeters: worst.distanceMeters, radiusMeters: worst.radiusMeters, onRoute, photos: visit._count.photos }
+}
+
+/** The rules as the phone needs them before it sends: what to remind of, and what it must not send without. */
+export async function agentOrderRules(orgId: string): Promise<OrderRules> {
+  return orderRulesOf(await getMtmSettings(orgId) as unknown as Record<string, unknown>)
 }
 
 /** The client's manager and the agent's own; nobody of the two has a CRM login — the administrators. */

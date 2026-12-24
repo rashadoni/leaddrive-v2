@@ -13,6 +13,7 @@ import { CRM_PRODUCTS_SOURCE, orderCatalog, type PickedItem } from "@/lib/pharma
 import { PhoneOrderError } from "@/lib/pharmacy-orders/order-error"
 import { readableProductName } from "@/lib/pharmacy-orders/product-label"
 import { prisma } from "@/lib/prisma"
+import { readOrderFieldCheck } from "@/lib/mtm/agent-order-rules"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { PHONE_ORDERS_TABLE, phoneOrderLabel } from "@/lib/voice-agent/pharmacy/phone-orders"
 import { storedTranscriptTurns } from "@/lib/voice-agent/post-call"
@@ -103,9 +104,15 @@ export async function getPhoneOrder(orgId: string, id: string) {
   const order = await prisma.pharmacyPhoneOrder.findFirst({
     where: { id, organizationId: orgId },
     include: { lines: { orderBy: { position: "asc" } }, company: { select: { id: true, name: true, address: true, city: true } },
-      agent: { select: { name: true } }, mtmCustomer: { select: { name: true } } },
+      agent: { select: { name: true } }, mtmCustomer: { select: { name: true } },
+      visit: { select: { id: true, checkInAt: true, checkOutAt: true } } },
   })
   if (!order) throw new PhoneOrderError("not_found", 404)
+  // «Harada yazılıb»: what the order rules found when it arrived, and the visit's photos as they are now.
+  const visitPhotos = order.source === "agent" && order.visit
+    ? await prisma.mtmPhoto.findMany({ where: { organizationId: orgId, visitId: order.visit.id }, orderBy: { createdAt: "asc" }, take: 12,
+      select: { id: true, url: true, thumbnailUrl: true, createdAt: true } })
+    : []
   // An agent's order has no caller.
   const phone = order.source === "agent" ? "" : decryptForTenantBound(orgId, PHONE_ORDERS_TABLE, "callerPhone", order.callerPhone)
   const people = [order.confirmedById, order.rejectedById].filter((value): value is string => Boolean(value))
@@ -138,6 +145,13 @@ export async function getPhoneOrder(orgId: string, id: string) {
     source: order.source, conversationId: order.conversationId,
     // Taken by a field agent: who, and the store of the visit he was in.
     agentName: order.agent?.name ?? null, storeName: order.mtmCustomer?.name ?? null,
+    field: order.source === "agent" ? {
+      check: readOrderFieldCheck(order.fieldCheck),
+      point: order.agentLatitude !== null && order.agentLongitude !== null
+        ? { latitude: order.agentLatitude, longitude: order.agentLongitude, accuracyMeters: order.agentAccuracyMeters } : null,
+      visit: order.visit ? { id: order.visit.id, checkInAt: order.visit.checkInAt.toISOString(), checkOutAt: order.visit.checkOutAt?.toISOString() ?? null } : null,
+      photos: visitPhotos.map((photo) => ({ id: photo.id, url: photo.url, thumbnailUrl: photo.thumbnailUrl, createdAt: photo.createdAt.toISOString() })),
+    } : null,
     // `callerPhone` is masked for operators by withCustomerPhonePrivacy when the
     // organization hides customer phones; the masked twin is for display.
     callerPhone: phone, callerPhoneMasked: phone ? maskPhone(phone) : "",

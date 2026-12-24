@@ -17,7 +17,7 @@ export const WALL_ROWS: WallCategory[][] = [["visit", "alerts"], ["map", "routes
 
 /** Tiles whose settings are a block of their own, not rows of switches and numbers. */
 export type WallCustomPanel =
-  | "visitSteps" | "evaluation" | "requestRoles" | "routeButtons" | "clientCard" | "support" | "advanced" | "implementer"
+  | "visitSteps" | "evaluation" | "requestRoles" | "routeButtons" | "clientCard" | "support" | "advanced" | "implementer" | "orderRules"
 
 export type WallTile = {
   id: string
@@ -37,6 +37,7 @@ export const WALL_TILES: WallTile[] = [
   { id: "photos", category: "visit", icon: "camera", keys: ["maxPhotosPerVisit"] },
   { id: "watermark", category: "visit", icon: "photoText", keys: ["photoWatermarkEnabled"] },
   { id: "evaluation", category: "visit", icon: "evaluation", keys: ["visitEvaluationQuestions"], custom: "evaluation" },
+  { id: "orderRules", category: "visit", icon: "orderRules", keys: ["agentOrderAtClient", "agentOrderRouteDay", "agentOrderShelfPhoto"], custom: "orderRules" },
 
   { id: "longVisit", category: "alerts", icon: "timer", keys: ["alertLongBreak", "autoCheckoutMinutes"] },
   { id: "wrongPlace", category: "alerts", icon: "wrongPlace", keys: ["alertOutOfZone", "deviationThresholdMeters", "deviationAlertThrottleMinutes"] },

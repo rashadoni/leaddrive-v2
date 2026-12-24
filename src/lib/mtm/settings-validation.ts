@@ -45,6 +45,10 @@ export const MTM_SETTING_CHOICES = {
   customerEtaLinkChannel: ["sms", "whatsapp"],
   // Whose customers it is for: everybody's, or the chosen agents' only.
   customerEtaAgentScope: ["all", "selected"],
+  // «Sifariş qaydaları»: «Yoxdur / Var / Məcburi» (agent-order-rules.ts).
+  agentOrderAtClient: ["off", "ask", "required"],
+  agentOrderRouteDay: ["off", "ask", "required"],
+  agentOrderShelfPhoto: ["off", "ask", "required"],
 } as const satisfies Record<string, readonly string[]>
 
 export const MTM_SETTING_ERROR_CODES = {
