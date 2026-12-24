@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Minus, Plus, Search, X } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { OwnAccount } from "@/components/erp/document-accounts"
 import { HeadFields } from "@/components/erp/document-head"
 import { asksContract, ContractQuestion, useDocumentContract, WhyContract } from "@/components/erp/document-contract"
 import { DocumentPaper, StockChange } from "@/components/erp/document-paper"
@@ -592,7 +593,8 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
           </div>
         )}
       </dl>
-      <div className="mt-3 rounded-2xl border">
+      <OwnAccount work={work} />
+      <div className="mt-5 rounded-2xl border">
         <button type="button" aria-expanded={more} onClick={() => setMore((open) => !open)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="for-accountant">
           {t("forAccountant")} <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", more && "rotate-180")} aria-hidden />
         </button>

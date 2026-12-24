@@ -13,11 +13,12 @@
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Check, CheckCheck, ChevronDown, CircleDashed, FileCheck, ListPlus, Network, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
+import { Check, CheckCheck, ChevronDown, CircleDashed, FileCheck, ListPlus, Network, NotebookText, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
 import { PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { HeadFields } from "@/components/erp/document-head"
 import { ItemPicker, PickWindow } from "@/components/erp/document-pickers"
 import { AccountCode, CostFields } from "@/components/erp/document-accounts"
+import { entriesAddress } from "@/components/erp/document-entries"
 import { ACCOUNT_CELL, shown, useDocument, type AccountColumn, type DocumentSource, type DocumentWork, type FormLine } from "@/components/erp/document-state"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
@@ -38,7 +39,7 @@ import { cn } from "@/lib/utils"
 
 export type { AccountColumn, HeadField } from "@/components/erp/document-state"
 
-/** The kinds whose lines stand on a tab of their own name (rules B-444, B-454, B-461); its neighbour, the accounts, comes with card 026. */
+/** The kinds whose lines stand on a tab of their own name, beside the one of the account the document names (rules B-444, B-454, B-461, B-463). */
 const TABS: readonly DocumentKind[] = ["surplus", "writeoff", "requisition"]
 /** A long opening stock is drawn by parts: thousands of rows of fields at once would hold the page. */
 const LINES_AT_ONCE = 100
@@ -74,6 +75,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const t = useTranslations("erpDocuments")
   const words = useTranslations("erpWork.accounts")
   const opening = useTranslations("erpWork.openingSums")
+  const own = useTranslations("erpWork.own")
   const {
     kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals, sums, accountsOpen, accountsShown, showAccounts, taken,
     isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
@@ -82,6 +84,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const [basedOpen, setBasedOpen] = useState(false)
   const [linkedOpen, setLinkedOpen] = useState(false)
   const [linesShown, setLinesShown] = useState(LINES_AT_ONCE)
+  const [onAccounts, setOnAccounts] = useState(false)
   /** The lines drawn: the first parts, and always as far as the line that has a problem. */
   const drawn = Math.max(linesShown, shownProblem?.line ?? 0)
   const primaryIs = commands.includes("postAndClose") ? "postAndClose" : "write"
@@ -96,6 +99,9 @@ export function DocumentSheet({ work, title, extra, looks }: {
   }
   /** «Реализация» says them in its own line «Расчеты» (rule B-412). */
   const party = kind === "receipt" ? (["supplier", "advanceOut"] as const) : null
+  /** «Gəlirlər hesabı», «Xərclər hesabı»: with the tick of «Требование-накладная» the accounts stand in the lines instead. */
+  const ownTab = TABS.includes(kind) && accountsOpen && Boolean(form) && !form?.costAccountsInLines
+  const accountsTab = ownTab && onAccounts
 
   return (
     <SettingsPage title={<span className={cn(marked && "text-muted-foreground line-through")}>{title}{card && <> <span className="sm:whitespace-nowrap">{t("numberOfDate", { number: card.number, date: documentDateText(card.date) })}</span></>}</span>} back={back}
@@ -144,6 +150,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
               <Network className="size-4" aria-hidden /> {t("commands.linked")}
             </Button>
           )}
+          {/* «ДтКт» (rule D-1.1): of a posted document, for whoever reads the books. */}
+          {card && posted && accountsOpen && <Button asChild variant="outline" data-testid="command-entries"><Link href={entriesAddress(card.id)}><NotebookText className="size-4" aria-hidden /> {t("commands.entries")}</Link></Button>}
           {commands.includes("mark") && (
             <Button variant="outline" onClick={() => void pressOn("mark")} disabled={busy} data-testid="command-mark">
               <Trash2 className="size-4" aria-hidden /> {t("commands.mark")}
@@ -197,12 +205,20 @@ export function DocumentSheet({ work, title, extra, looks }: {
           <div className="rounded-xl border bg-card">
             {(TABS.includes(kind) || accountsOpen) && (
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-2.5">
-                {TABS.includes(kind) ? <h2 className="text-sm font-semibold" data-testid="document-tab">{t(`tabs.${kind}` as never)}</h2> : <span />}
+                {!TABS.includes(kind) ? <span /> : !ownTab ? <h2 className="text-sm font-semibold" data-testid="document-tab">{t(`tabs.${kind}` as never)}</h2> : (
+                  <div className="flex gap-1" role="tablist">
+                    {([[false, t(`tabs.${kind}` as never), "document-tab"], [true, own(`tab.${kind}` as never), "document-tab-accounts"]] as const).map(([open, name, testId]) => (
+                      <button key={testId} type="button" role="tab" aria-selected={accountsTab === open} onClick={() => setOnAccounts(open)} data-testid={testId}
+                        className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold", accountsTab === open ? "bg-primary/10 text-orange-800 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}>{name}</button>
+                    ))}
+                  </div>
+                )}
                 {/* «Счета учёта в документах: Показывать» (rule A-46). */}
                 {accountsOpen && <button type="button" className="text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" aria-pressed={accountsShown} onClick={() => showAccounts(!accountsShown)} data-testid="accounts-toggle">{words(accountsShown ? "hide" : "show")}</button>}
               </div>
             )}
-            <div className="relative overflow-x-auto">
+            {accountsTab && <div className="p-4 md:p-5" data-testid="document-own-account"><CostFields work={work} value={form} idPrefix="document-cost" onChange={(next) => change(next)} /></div>}
+            <div className={cn("relative overflow-x-auto", accountsTab && "hidden")}>
               <table className="w-full text-sm" data-testid="document-lines">
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -321,12 +337,12 @@ export function DocumentSheet({ work, title, extra, looks }: {
                 </tbody>
               </table>
             </div>
-            {form.lines.length > drawn && (
+            {!accountsTab && form.lines.length > drawn && (
               <div className="border-t p-3 text-center">
                 <Button variant="outline" size="sm" onClick={() => setLinesShown(drawn + LINES_AT_ONCE)} data-testid="lines-more">{t("lines.more", { shown: drawn, all: form.lines.length })}</Button>
               </div>
             )}
-            <div className="flex flex-wrap items-start justify-between gap-4 border-t p-3 md:p-4">
+            <div className={cn("flex flex-wrap items-start justify-between gap-4 border-t p-3 md:p-4", accountsTab && "hidden")}>
               {editable ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" onClick={addLine} data-testid="line-add"><Plus className="size-4" aria-hidden /> {t("lines.add")}</Button>
@@ -417,17 +433,19 @@ export function DocumentList({ kind, title, back, pathOf, columns: named = FRAME
   const t = useTranslations("erpDocuments")
   const problemText = useErpProblem()
   const [chosen] = useLegalEntityFilter()
-  const [data, setData] = useState<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean; sums?: boolean } | null>(null)
+  const [data, setData] = useState<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean; sums?: boolean; accountsOpen?: boolean } | null>(null)
   const [failed, setFailed] = useState("")
   useEffect(() => {
     let live = true
-    warehouseRequest<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean; sums?: boolean }>(`/documents/${kind}${chosen ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(chosen)}` : ""}`)
+    warehouseRequest<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean; sums?: boolean; accountsOpen?: boolean }>(`/documents/${kind}${chosen ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(chosen)}` : ""}`)
       .then((answer) => { if (live) setData(answer) })
       .catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [chosen, kind, problemText])
   // Someone whose profile shows no sums gets none: their columns do not stand empty.
   const columns = data?.sums === false ? named.filter((column) => !RIGHT.includes(column)) : named
+  /** «ДтКт» in the list (rule D-1.1); a count writes nothing. */
+  const entries = data?.accountsOpen === true && kind !== "stocktaking"
   const cell = (row: DocumentHead, column: ListColumn): ReactNode => {
     switch (column) {
       case "date": return <Link href={pathOf(row.id)} className="hover:underline">{documentDateText(row.date)}</Link>
@@ -468,10 +486,11 @@ export function DocumentList({ kind, title, back, pathOf, columns: named = FRAME
                 {columns.map((column) => (
                   <th key={column} className={cn("px-3 py-2.5", RIGHT.includes(column) && "text-right", NARROW_HIDDEN[column])} data-column={column}>{t(`list.${column}`)}</th>
                 ))}
+                {entries && <th className="px-3 py-2.5"><span className="sr-only">{t("commands.entries")}</span></th>}
               </tr>
             </thead>
             <tbody>
-              {data.documents.length === 0 && <tr><td colSpan={columns.length + 1} className="px-3 py-8 text-center text-muted-foreground" data-testid="documents-empty">{t("list.empty")}</td></tr>}
+              {data.documents.length === 0 && <tr><td colSpan={columns.length + (entries ? 2 : 1)} className="px-3 py-8 text-center text-muted-foreground" data-testid="documents-empty">{t("list.empty")}</td></tr>}
               {data.documents.map((row) => {
                 const Icon = STATE_ICON[row.state]
                 const marked = row.state === "marked"
@@ -482,6 +501,7 @@ export function DocumentList({ kind, title, back, pathOf, columns: named = FRAME
                       <td key={column} className={cn("px-3 py-2.5", RIGHT.includes(column) && "whitespace-nowrap text-right tabular-nums", (column === "date" || column === "number" || column === "incomingDate") && "whitespace-nowrap tabular-nums", NARROW_HIDDEN[column])}
                         data-cell={column}>{cell(row, column)}</td>
                     ))}
+                    {entries && <td className="whitespace-nowrap px-3 py-2.5 text-right">{row.state === "posted" && <Link href={entriesAddress(row.id)} className="font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid={`entries-of-${row.number}`}>{t("commands.entries")}</Link>}</td>}
                   </tr>
                 )
               })}

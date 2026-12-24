@@ -491,6 +491,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/not-reflected", icon: AlertTriangle, tKey: "accountingNotReflected", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
   // ERP card 025: from which month the goods have a cost; opened from the panel's rule «Себестоимость».
   { module: "accounting", href: "/accounting/cost", icon: PieChart, tKey: "accountingCost", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
+  // ERP card 026: what a posted document wrote to the accounts; opened from the document itself.
+  { module: "accounting", href: "/accounting/entries", icon: NotebookText, tKey: "accountingEntries", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

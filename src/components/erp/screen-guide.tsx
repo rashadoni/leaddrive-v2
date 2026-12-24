@@ -30,6 +30,7 @@ export const GUIDES = {
   contracts: ["party", "receive", "cost"],
   missing: ["receive", "chart", "documents"],
   cost: ["opening", "receive", "sale"],
+  entries: ["sale", "transfer", "documents"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */
