@@ -10,7 +10,7 @@ import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-proble
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { chartListHtml, printHtml } from "@/components/erp/chart-print"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
-import { SettingsPage, SoonMark } from "@/components/erp/settings-page"
+import { SettingsPage } from "@/components/erp/settings-page"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -101,8 +101,8 @@ export function ChartOfAccounts() {
     )}>
       <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm" data-testid="erp-chart-links">
         <li><Link href="/accounting/settings/parameters/chart" className="font-medium underline underline-offset-4">{t("links.setup")}</Link></li>
-        <li className="flex items-center gap-2 text-muted-foreground">{t("links.items")} <SoonMark /></li>
-        <li className="flex items-center gap-2 text-muted-foreground">{t("links.counterparties")} <SoonMark /></li>
+        <li><Link href="/accounting/settings/accounts" className="font-medium underline underline-offset-4" data-testid="link-item-accounts">{t("links.items")}</Link></li>
+        <li><Link href="/accounting/settings/accounts?table=settlements" className="font-medium underline underline-offset-4" data-testid="link-settlement-accounts">{t("links.counterparties")}</Link></li>
         <li className="text-muted-foreground">{t("links.inDocuments")} <span className="font-medium text-foreground">{t("links.show")}</span></li>
       </ul>
 

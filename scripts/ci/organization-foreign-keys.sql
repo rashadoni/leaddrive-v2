@@ -187,6 +187,7 @@ BEGIN
     'entitlement_milestone_templates',
     'entitlement_ticket_milestones',
     'entitlements',
+    'erp_account_rules',
     'erp_accounting_parameters',
     'erp_accounting_policies',
     'erp_accounts',

@@ -26773,6 +26773,30 @@ model ErpAccount {
   @@map("erp_accounts")
 }
 
+/// Which account takes what (ERP card 023): a role, whom it is for, from which day. Only ever added to: an edition stands over the one before it.
+model ErpAccountRule {
+  organizationId String
+  id             String   @default(cuid())
+  /// src/lib/erp/account-rules.ts: stock, income, expense, inputVat, saleVat, supplier, advanceOut, customer, advanceIn, money.
+  role           String
+  /// "" — every organization.
+  legalEntityId  String   @default("")
+  /// The kind of the item, the bank account or the cash desk; "" — any.
+  groupKey       String   @default("")
+  validFrom      DateTime @db.Date
+  revision       Int      @default(1)
+  /// Empty — this edition takes the rule away.
+  accountCode    String?
+  supplied       Boolean  @default(false)
+  reason         String   @default("")
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@unique([organizationId, role, legalEntityId, groupKey, validFrom, revision], map: "erp_account_rules_edition_key")
+  @@map("erp_account_rules")
+}
+
 /// A page of «Налоги и отчёты» of an organization of the books, from a month (ERP card 010, src/lib/erp/settings-store.ts).
 model ErpTaxSetting {
   organizationId  String
@@ -27014,6 +27038,9 @@ model ErpDocument {
   basis          String   @default("")
   /// «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
   costAccountsInLines Boolean @default(false)
+  /// «Счёт затрат» of «Требование-накладная» and its cost item (card 023); empty when each line names its own.
+  costAccount    String?
+  costItemId     String?
   /// «Получатель» of «Перемещение» (card 018): the warehouse the goods go to; `warehouseId` is the one they leave.
   toWarehouseId  String?
   /// «Məsul şəxs» of «Инвентаризация» (card 018).
@@ -27050,6 +27077,11 @@ model ErpDocumentLine {
   warehouseId    String?
   /// «Кол-во учет» of a line of «Инвентаризация» (card 018); `quantity` is «Кол-во факт».
   accountedQuantity Decimal? @db.Decimal(15, 3)
+  /// «Счёт затрат» of a line of «Требование-накладная» (card 023).
+  costAccount    String?
+  costItemId     String?
+  /// «Счёт учёта» of a line of «Инвентаризация»: one item goes in separate lines by its accounts (card 023).
+  stockAccount   String?
 
   @@id([organizationId, documentId, lineNo])
   @@map("erp_document_lines")

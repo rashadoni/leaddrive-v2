@@ -1,0 +1,156 @@
+"use client"
+
+/**
+ * The accounts a document takes (ERP card 023, rules A-46, A-46a): put by the program from «Nə hansı hesaba düşür», read
+ * here for whoever reads «Бухгалтерия». Nothing of them is kept in the document but «Счёт затрат» of
+ * «Требование-накладная», which a person may choose.
+ */
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
+import Link from "next/link"
+import { useTranslations } from "next-intl"
+import type { AccountColumn, DocumentWork, FormLine } from "@/components/erp/document-state"
+import { erpRequest } from "@/components/erp/request"
+import { Block, Tag } from "@/components/erp/work-parts"
+import { SearchableSelect } from "@/components/ui/searchable-select"
+import type { CostChoice, DocumentAccounts } from "@/lib/erp/account-rules-store"
+import type { DocumentKind } from "@/lib/erp/documents"
+import type { ItemKind } from "@/lib/erp/nomenclature"
+import { formatFigure, SCALE } from "@/lib/erp/document-math"
+import { cn } from "@/lib/utils"
+
+/** So many goods in one question, as the server takes them. */
+const AT_ONCE = 100
+type Answer = DocumentAccounts & { items: Record<string, ItemKind>; costs: CostChoice | null }
+type Rows = DocumentAccounts["kinds"][ItemKind]
+
+/** «Счета учёта в документах: Показывать» (rule A-46), remembered by the browser. */
+const SHOW = "ld-erp-accounts"
+const listeners = new Set<() => void>()
+const subscribe = (changed: () => void) => { listeners.add(changed); return () => { listeners.delete(changed) } }
+const readShown = () => { try { return window.localStorage.getItem(SHOW) !== "hidden" } catch { return true } }
+export function useAccountsShown(): [boolean, (shown: boolean) => void] {
+  const shown = useSyncExternalStore(subscribe, readShown, () => true)
+  const set = useCallback((next: boolean) => {
+    try { window.localStorage.setItem(SHOW, next ? "shown" : "hidden") } catch { /* shown next time again */ }
+    for (const changed of listeners) changed()
+  }, [])
+  return [shown, set]
+}
+
+export interface TakenAccounts {
+  /** What each account of a line is; null — not known yet, "" — there is no account for it. */
+  of: (line: Pick<FormLine, "itemId" | "account">, column: AccountColumn) => string | null
+  rows: (itemId: string) => Rows | null
+  settlement: DocumentAccounts["settlement"] | null
+  names: Record<string, string>
+  costs: CostChoice | null
+}
+
+/** Asked by the organization, the day and the goods of the document; without an answer the cells stay empty. */
+export function useTakenAccounts({ kind, open, organization, day, itemIds }: { kind: DocumentKind; open: boolean; organization: string; day: string; itemIds: readonly string[] }): TakenAccounts {
+  const [taken, setTaken] = useState<{ of: string; answer: Answer } | null>(null)
+  const [kinds, setKinds] = useState<Record<string, ItemKind>>({})
+  const place = open && organization && day ? `${organization}|${day}` : ""
+  const missing = [...new Set(itemIds)].filter((id) => id && !(id in kinds)).slice(0, AT_ONCE).join(",")
+  const needed = place !== "" && (taken?.of !== place || missing !== "")
+  useEffect(() => {
+    if (!needed) return
+    let live = true
+    const query = new URLSearchParams({ organization, day, ...(missing ? { items: missing } : {}), ...(kind === "requisition" ? { costs: "1" } : {}) })
+    erpRequest<Answer>(`/document-accounts?${query.toString()}`).then((answer) => {
+      if (!live) return
+      setTaken({ of: place, answer })
+      // An item that is gone is goods, so that it is not asked about for ever.
+      if (missing) setKinds((before) => ({ ...before, ...Object.fromEntries(missing.split(",").map((id) => [id, answer.items?.[id] ?? "goods"])) }))
+    }).catch(() => { /* the document works without its accounts */ })
+    return () => { live = false }
+  }, [day, kind, missing, needed, organization, place])
+  return useMemo(() => {
+    const answer = taken && taken.of === place ? taken.answer : null
+    const rows = (itemId: string): Rows | null => (answer?.kinds && itemId && kinds[itemId] ? answer.kinds[kinds[itemId]] : null)
+    const code = (value: string | null | undefined, known: boolean) => (known ? value ?? "" : null)
+    return {
+      rows, settlement: answer?.settlement ?? null, names: answer?.names ?? {}, costs: answer?.costs ?? null,
+      of: (line, column) => {
+        const row = rows(line.itemId)
+        if (column === "account" || column === "senderAccount" || column === "recipientAccount") return line.account || code(row?.stock, row !== null)
+        if (column === "vatAccount") return code(kind === "sale" ? row?.saleVat : row?.inputVat, row !== null)
+        return column === "incomeAccount" ? code(row?.income, row !== null) : null
+      },
+    }
+  }, [kind, kinds, place, taken])
+}
+
+export function AccountCode({ code, name, testId }: { code: string | null; name?: string; testId?: string }) {
+  const t = useTranslations("erpWork.accounts")
+  if (code === null) return <span data-testid={testId} />
+  if (code === "") return <span className="text-sm text-orange-800 dark:text-orange-300" data-testid={testId}>{t("none")}</span>
+  return <span title={name || undefined} className="inline-block whitespace-nowrap rounded-lg border bg-card px-2 py-0.5 font-semibold tabular-nums" data-testid={testId}>{code}</span>
+}
+
+/** «Счёт затрат» and its cost item (rule A-46a): the program's own until a person chooses another. */
+export function CostFields({ work, value, onChange, idPrefix, narrow = false }: {
+  work: DocumentWork; value: { costAccount: string; costItemId: string }; onChange: (next: { costAccount: string; costItemId: string }) => void; idPrefix: string; narrow?: boolean
+}) {
+  const t = useTranslations("erpWork.accounts")
+  const costs = work.taken.costs
+  const options = useMemo(() => (costs?.accounts ?? []).map((one) => ({ value: one.code, label: `${one.code} ${one.name}` })), [costs])
+  if (!costs) return null
+  const account = value.costAccount || costs.usual.account
+  const byItem = costs.accounts.find((one) => one.code === account)?.byItem === true
+  const itemId = value.costItemId || (account === costs.usual.account ? costs.usual.itemId : "")
+  return (
+    <div className={cn("grid gap-3", narrow ? "min-w-[14rem] gap-1.5" : "sm:grid-cols-2 md:col-span-3")}>
+      <div>
+        <label htmlFor={`${idPrefix}-account`} className={cn("text-sm font-medium", narrow && "sr-only")}>{t("costAccount")}</label>
+        <div className={narrow ? "" : "mt-1.5"}><SearchableSelect id={`${idPrefix}-account`} value={account} options={options} disabled={!work.editable} onValueChange={(costAccount) => onChange({ costAccount, costItemId: "" })} searchPlaceholder={t("find")} noResultsLabel={t("notInList")} /></div>
+      </div>
+      {byItem && (
+        <div>
+          <label htmlFor={`${idPrefix}-item`} className={cn("text-sm font-medium", narrow && "sr-only")}>{t("costItem")}</label>
+          <select id={`${idPrefix}-item`} value={itemId} disabled={!work.editable} onChange={(event) => onChange({ costAccount: account, costItemId: event.target.value })} aria-label={t("costItem")}
+            className={cn("h-9 w-full rounded-lg border border-input bg-background px-3 text-sm", !narrow && "mt-1.5")} data-testid={`${idPrefix}-item`}>
+            {account !== costs.usual.account && <option value="">{t("noItem")}</option>}
+            {costs.items.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
+          </select>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** «Счета в документе»: for the accountant, beside the document written as text. */
+export function DocumentAccountsBlock({ work }: { work: DocumentWork }) {
+  const t = useTranslations("erpWork.accounts")
+  const { card, kind, taken, accountsOpen, sums } = work
+  if (!card || !accountsOpen || !card.lines.length || !taken.rows(card.lines[0].itemId)) return null
+  const party = kind === "sale" ? "customer" : kind === "receipt" ? "supplier" : null
+  const vat = card.lines.find((line) => line.vatRate === "18")
+  const vatCode = vat && (kind === "sale" ? taken.rows(vat.itemId)?.saleVat : kind === "receipt" ? taken.rows(vat.itemId)?.inputVat : null)
+  const money = (value: string) => (sums ? formatFigure(value, SCALE.money) : "")
+  const codes = (values: readonly (string | null | undefined)[]) => <span className="flex flex-wrap justify-end gap-1.5">{values.map((code, index) => <AccountCode key={index} code={code ?? ""} name={code ? taken.names[code] : undefined} />)}</span>
+  const row = (key: string, name: ReactNode, amount: string, accounts: readonly (string | null | undefined)[]) => (
+    <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5" data-testid={`accounts-of-${key}`}>
+      <span className="min-w-0 flex-1 basis-32"><b className="block break-words leading-snug">{name}</b>{amount && <span className="text-sm tabular-nums text-muted-foreground">{amount} ₼</span>}</span>{codes(accounts)}
+    </li>
+  )
+  const inLines = card.costAccountsInLines
+  return (
+    <Block title={t("inDocument")} testId="document-accounts" className="mt-4" side={<Tag>{t("forBooks")}</Tag>}>
+      <ul className="-mt-2 divide-y">
+        {card.lines.slice(0, 20).map((line) => {
+          const accounts = taken.rows(line.itemId)
+          return row(String(line.lineNo), line.itemName, kind === "receipt" || kind === "sale" || kind === "surplus" || kind === "opening" ? money(line.amount) : "", [
+            line.account || accounts?.stock, ...(kind === "sale" ? [accounts?.income, accounts?.expense] : []), ...(kind === "requisition" && inLines ? [line.costAccount || taken.costs?.usual.account] : []),
+          ])
+        })}
+        {card.lines.length > 20 && <li className="py-2.5 text-sm text-muted-foreground">{t("andMore", { count: card.lines.length - 20 })}</li>}
+        {party && row("settlement", t(`settlement.${party}`), money(card.totals.total), [taken.settlement?.[party]])}
+        {party && row("advance", t(`settlement.${party === "customer" ? "advanceIn" : "advanceOut"}`), "", [taken.settlement?.[party === "customer" ? "advanceIn" : "advanceOut"]])}
+        {vat && vatCode !== undefined && party && row("vat", t(kind === "sale" ? "saleVat" : "inputVat"), money(card.totals.vat), [vatCode])}
+        {kind === "requisition" && !inLines && row("cost", <>{t("costAccount")}{card.costItemName && <span className="block text-sm font-normal text-muted-foreground">{card.costItemName}</span>}</>, "", [card.costAccount || taken.costs?.usual.account])}
+      </ul>
+      <Link href="/accounting/settings/accounts" className="mt-2 inline-flex min-h-9 items-center font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid="accounts-from">{t("from")}</Link>
+    </Block>
+  )
+}

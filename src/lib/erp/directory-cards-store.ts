@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma"
 import { hiddenFields } from "@/lib/erp/counterparties-store"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { organizationNow } from "@/lib/erp/documents-store"
+import { organizationNow } from "@/lib/erp/organization-clock"
 import type { AccountingSummary, PartnerCard, PartnerCards, PartnerView, PlaceCards } from "@/lib/erp/directory-cards"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
 import { readWarehouses } from "@/lib/erp/warehouses-store"

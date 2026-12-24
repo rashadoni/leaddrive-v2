@@ -42779,6 +42779,21 @@
           "text": "Their rights come with the role in the CRM and do not change here."
         },
         "trouble": "Gave the wrong job? Press another tile and save: it changes at once."
+      },
+      "accounts": {
+        "one": {
+          "name": "The program puts the account",
+          "text": "When a document is written, the accounts it needs come by themselves. Nobody looks for numbers."
+        },
+        "two": {
+          "name": "Which one, you see here",
+          "text": "Choose a kind: goods in stock, a sale, VAT — each has its own account."
+        },
+        "three": {
+          "name": "Changing it — from which day?",
+          "text": "The new account works from the day you choose. Earlier documents stay on the old one."
+        },
+        "trouble": "Put the wrong account? In «Who changed it and when» press «Put it back»."
       }
     },
     "start": {
@@ -42999,7 +43014,8 @@
       "begun": "Document {number} is begun, not posted",
       "closed": "Closed by document {number}",
       "continue": "Continue",
-      "look": "Look"
+      "look": "Look",
+      "account": "account {code}"
     },
     "stock": {
       "panel": "Warehouse",
@@ -43541,6 +43557,217 @@
         "party": "Companies",
         "turnover": "Turnover"
       }
+    },
+    "accounts": {
+      "none": "no account",
+      "costAccount": "Cost account",
+      "costItem": "Cost item",
+      "noItem": "No item",
+      "find": "Account number or name",
+      "notInList": "No such account in the list",
+      "inDocument": "Accounts in the document",
+      "forBooks": "for the accountant",
+      "from": "Where do these accounts come from?",
+      "andMore": "{count, plural, one {# more line} other {# more lines}}",
+      "hide": "Hide accounts",
+      "show": "Show accounts",
+      "settlements": "Settlements",
+      "saleVat": "VAT on the sale",
+      "inputVat": "VAT paid to the supplier",
+      "settlement": {
+        "supplier": "Owed to the supplier",
+        "advanceOut": "Advance to the supplier",
+        "customer": "Owed by the customer",
+        "advanceIn": "Advance from the customer"
+      }
+    },
+    "rules": {
+      "back": "Accounting: settings",
+      "title": "What goes to which account",
+      "text": "The program puts the accounts into the documents. Here you see which ones and can change them.",
+      "loading": "Opening",
+      "organization": "Organization",
+      "everyOrganization": "All organizations",
+      "everyKind": "All kinds",
+      "whatIsIt": "What is it?",
+      "moreKinds": "{count, plural, one {# more kind} other {# more kinds}}",
+      "byProgram": "accounts put by the program",
+      "changed": "changed by you",
+      "example": "Example: we bought 10 packs of coffee at 12 ₼ and sold them at 20 ₼. Where it goes:",
+      "kindReady": "The item card does not offer this kind yet. Its accounts stand ready, as in 1C.",
+      "noAccount": "no account",
+      "ahead": "{day}: {code}",
+      "change": "Change",
+      "put": "Put an account",
+      "look": "Look",
+      "moneyEmpty": "Bank accounts and cash desks will appear here together with money documents, each with its own account. The table is empty for now.",
+      "which": "Which account to put?",
+      "find": "Account number or name",
+      "notInList": "Account «{code}» does not fit here. These do:",
+      "nowIs": "now",
+      "all": "Show all: {count}",
+      "since": "From which day?",
+      "fromDay": "{day}",
+      "fromToday": "From today",
+      "fromBeginning": "From the very beginning",
+      "fromBeginningInside": "from the very beginning",
+      "earlierStay": "Documents before this day stay on the old account.",
+      "everyDocument": "Every document, old ones too, will show this account.",
+      "save": "Change the account",
+      "cancel": "Back",
+      "choose": "Choose an account first",
+      "onlyChief": "The accounts are changed by the chief accountant or an administrator.",
+      "saved": "Account {code}: {day}",
+      "undone": "Put back",
+      "history": "Who changed it and when",
+      "putByProgram": "Put by the program",
+      "someone": "A person who no longer works here",
+      "takenBack": "taken back",
+      "since_": "in force from: {day}",
+      "undo": "Put it back",
+      "tables": {
+        "items": {
+          "name": "Goods and services",
+          "text": "stock, revenue, cost"
+        },
+        "settlements": {
+          "name": "Customers and suppliers",
+          "text": "debts and advances"
+        },
+        "money": {
+          "name": "Cash and bank",
+          "text": "which account each cash desk has"
+        }
+      },
+      "roles": {
+        "stock": {
+          "name": "Goods lie in the warehouse",
+          "text": "at the purchase price",
+          "example": "bought for {sum} ₼"
+        },
+        "inputVat": {
+          "name": "VAT paid to the supplier",
+          "text": "on a purchase",
+          "example": "{sum} ₼"
+        },
+        "income": {
+          "name": "Revenue from the sale",
+          "text": "when sold to a customer",
+          "example": "sold for {sum} ₼"
+        },
+        "expense": {
+          "name": "What the sold goods cost us",
+          "text": "when the goods leave the warehouse",
+          "example": "{sum} ₼"
+        },
+        "saleVat": {
+          "name": "VAT on the sale",
+          "text": "when sold to a customer",
+          "example": "{sum} ₼"
+        },
+        "supplier": {
+          "name": "We owe the supplier",
+          "text": "the goods came, the money is not paid yet"
+        },
+        "advanceOut": {
+          "name": "Advance to the supplier",
+          "text": "the money is paid, the goods have not come"
+        },
+        "customer": {
+          "name": "The customer owes us",
+          "text": "the goods left, the money has not come"
+        },
+        "advanceIn": {
+          "name": "Advance from the customer",
+          "text": "the money came, the goods have not left"
+        },
+        "money": {
+          "name": "Money",
+          "text": "a cash desk or a bank account"
+        }
+      },
+      "columns": {
+        "stock": "Stock account",
+        "income": "Income account",
+        "expense": "Expense account",
+        "inputVat": "Input VAT",
+        "saleVat": "VAT on sales",
+        "supplier": "Supplier settlements",
+        "advanceOut": "Advances paid",
+        "customer": "Customer settlements",
+        "advanceIn": "Advances received",
+        "money": "Account"
+      },
+      "kinds": {
+        "goods": {
+          "name": "Goods",
+          "text": "coffee, tea, honey"
+        },
+        "materials": {
+          "name": "Materials",
+          "text": "for our own use"
+        },
+        "services": {
+          "name": "Services",
+          "text": "delivery"
+        },
+        "product": {
+          "name": "Finished products",
+          "text": "made by us"
+        },
+        "inventory": {
+          "name": "Inventory and supplies",
+          "text": "tables, dishes"
+        },
+        "semifinished": {
+          "name": "Semi-finished products",
+          "text": "not ready yet"
+        },
+        "equipment": {
+          "name": "Equipment",
+          "text": "a machine, a car"
+        },
+        "mounting": {
+          "name": "Equipment to be installed",
+          "text": "not installed yet"
+        },
+        "workwear": {
+          "name": "Workwear",
+          "text": "uniform, shoes"
+        },
+        "tools": {
+          "name": "Special tools",
+          "text": "tools"
+        },
+        "customerProduct": {
+          "name": "Products from the customer's materials",
+          "text": "from their raw materials"
+        },
+        "commission": {
+          "name": "Goods on commission",
+          "text": "we sell someone else's"
+        },
+        "safekeeping": {
+          "name": "Goods in safekeeping",
+          "text": "we keep someone else's"
+        },
+        "tare": {
+          "name": "Returnable packaging",
+          "text": "crates, bottles"
+        }
+      },
+      "sheet": {
+        "items": "Item accounts",
+        "settlements": "Settlement accounts",
+        "add": "Add a row",
+        "organization": "Organization",
+        "kind": "Kind of item",
+        "which": "Which account:",
+        "validFrom": "In force from",
+        "empty": "An empty cell is for all",
+        "none": "The table is empty: the program puts the accounts itself.",
+        "program": "When no row fits, the program puts the account itself:"
+      }
     }
   },
   "erpSettings": {
@@ -43954,7 +44181,7 @@
       "MONTH_CLOSED": "This month is closed. Choose a later month",
       "MONTH_HAS_DOCUMENTS": "This month already has posted documents. Choose a later month",
       "NOT_IN_FIRST_VERSION": "This is not available in the first version",
-      "ACCOUNT_IN_USE": "The accounting policy names this account",
+      "ACCOUNT_IN_USE": "This account is named in the accounting policy, in a rule of accounts or in a document",
       "ACCOUNT_NOT_FOUND": "There is no such account any more",
       "PARENT_NOT_ALLOWED": "A subaccount cannot stand under this account",
       "CODE_TAKEN": "An account with this code already exists",
@@ -43970,7 +44197,12 @@
       "PERSON_IS_ADMIN": "The rights of the organization's administrator come with the role.",
       "OWN_PROFILE": "Your own rights are changed by another administrator.",
       "PROFILE_UNKNOWN": "There is no such job. Refresh the page.",
-      "CHANGED": "Someone has just changed this person's rights. Refresh the page."
+      "CHANGED": "Someone has just changed this person's rights. Refresh the page.",
+      "ACCOUNT_NOT_IN_LIST": "This account does not fit here. Choose from the list.",
+      "RULE_SAME": "This account already stands from this day.",
+      "RULE_NOT_FOUND": "This change has already been taken back. Refresh the page.",
+      "RULE_KIND_UNKNOWN": "There is no such kind. Refresh the page.",
+      "RULE_TABLE_EMPTY": "The accounts of cash desks and banks come with money documents."
     }
   },
   "dealFiles": {

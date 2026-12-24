@@ -126,6 +126,11 @@ export const documentLineSchema = z.object({
   cost: amountText.optional(),
   /** «Кол-во учет» of a line of «Инвентаризация»; not given — the server reads it from the books (rule B-432). */
   accounted: amountText.optional(),
+  /** «Счёт учёта» of that line: one item goes in separate lines by its accounts (rule B-435). */
+  account: z.string().trim().max(40).optional(),
+  /** «Счёт затрат» and its cost item of a line of «Требование-накладная» (rule A-46a); left out — they stay as they are. */
+  costAccount: z.string().trim().max(40).nullable().optional(),
+  costItemId: z.string().trim().max(64).nullable().optional(),
 }).strict()
 
 export interface LineEntry { quantity: string | number; price?: string | number; vatRate?: VatRate; cost?: string | number }
@@ -170,6 +175,9 @@ export const documentSchema = z.object({
   // «Основание» of «Оприходование» and «Списание»; «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
   basis: z.string().trim().max(DOCUMENT_LIMITS.basis).optional(),
   costAccountsInLines: z.boolean().optional(),
+  // «Счёт затрат» and its cost item in the head (card 023); left out — they stay as they are, a new document takes the program's own.
+  costAccount: z.string().trim().max(40).nullable().optional(),
+  costItemId: z.string().trim().max(64).nullable().optional(),
   // «Подписан» of «Реализация», «Оригинал получен» of «Поступление» (card 019); left out — they stay as they are.
   signed: z.boolean().optional(),
   originalReceived: z.boolean().optional(),

@@ -22,5 +22,5 @@ export const GET = withRlsAuth<Ctx>("warehouse", "write", (req, auth, { params }
   if (invoiceId && !mayInvoices) return refuse("INVOICES_CLOSED", 403)
   const [draft, legalEntities] = await Promise.all([newDocument(orgId, userId, kind, invoiceId), listLegalEntities(orgId)])
   const banks = await bankAccounts(orgId, legalEntities.map(({ id }) => id))
-  return ok({ document: draft, sums: seesSums(rightsOf(auth), kind), legalEntities: legalEntities.map(({ id, name }) => ({ id, name, bankAccount: banks.get(id) ?? "" })), invoicesOpen: mayInvoices })
+  return ok({ document: draft, sums: seesSums(rightsOf(auth), kind), accountsOpen: rightsOf(auth).reads.accounting, legalEntities: legalEntities.map(({ id, name }) => ({ id, name, bankAccount: banks.get(id) ?? "" })), invoicesOpen: mayInvoices })
 }))

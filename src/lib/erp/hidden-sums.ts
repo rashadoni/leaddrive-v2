@@ -16,3 +16,8 @@ export const headWithoutSums = <T extends Pick<DocumentHead, "totals">>(head: T)
 export const cardWithoutSums = <T extends DocumentCard>(card: T): T & { sums: false } => ({
   ...headWithoutSums(card), lines: card.lines.map(lineWithoutSums), invoice: null, sums: false,
 })
+/** The accounts of a document are for whoever reads «Бухгалтерия» (rule A-46); the lines of a count stay apart by theirs. */
+export const accountsSeenBy = <T extends DocumentCard>(open: boolean, card: T): T & { accountsOpen: boolean } => (open ? { ...card, accountsOpen: true } : {
+  ...card, accountsOpen: false, costAccount: "", costItemId: "", costItemName: "",
+  lines: card.lines.map((line) => ({ ...line, costAccount: "", costItemId: "", costItemName: "" })),
+})

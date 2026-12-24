@@ -8,7 +8,7 @@ import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { decimalToFixed } from "@/lib/prisma-decimal"
 import { checkPermission, type Role } from "@/lib/permissions"
 import type { DocumentCard } from "@/lib/erp/documents-store"
-import { cardWithoutSums } from "@/lib/erp/hidden-sums"
+import { accountsSeenBy, cardWithoutSums } from "@/lib/erp/hidden-sums"
 import { rightsOf, seesSums } from "@/lib/erp/warehouse-rights"
 import { orgRoleAccess } from "@/lib/role-access-server"
 import { readerHasModule } from "@/lib/org-module-check"
@@ -24,8 +24,10 @@ export async function invoicesOpen(auth: { orgId: string; role: string; hiddenMo
 
 /** A document as this person sees it: who does not see the CRM's invoices sees that a sale has one, not what it says. */
 export async function seenBy(auth: { orgId: string; role: string; hiddenModules?: string[]; erpProfile?: string }, document: DocumentCard): Promise<DocumentCard> {
-  if (!seesSums(rightsOf(auth), document.kind)) return cardWithoutSums(document)
-  return document.invoice && !(await invoicesOpen(auth)) ? { ...document, invoice: null } : document
+  const may = rightsOf(auth)
+  const seen = accountsSeenBy(may.reads.accounting, document)
+  if (!seesSums(may, document.kind)) return cardWithoutSums(seen)
+  return seen.invoice && !(await invoicesOpen(auth)) ? { ...seen, invoice: null } : seen
 }
 
 interface InvoiceRow {

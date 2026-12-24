@@ -1,6 +1,6 @@
 import { withRlsAuth } from "@/lib/with-rls"
 import { answer, ok, refuse } from "@/lib/erp/http"
-import { organizationNow } from "@/lib/erp/documents-store"
+import { organizationNow } from "@/lib/erp/organization-clock"
 import { defaultPeriod, isStockReport } from "@/lib/erp/stock-reports"
 import { formStockReport, reportRequest } from "@/lib/erp/stock-reports-store"
 
