@@ -246,7 +246,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     for (const locale of LOCALES) {
       expect(films("/warehouse", locale)).toEqual([
         "warehouse", "warehouse-start", "warehouse-receipts", "warehouse-sales", "invoice-shipment", "warehouse-transfers",
-        "warehouse-stocktaking", "warehouse-own-use", "warehouse-reports", "warehouse-nomenclature", "warehouse-directories",
+        "warehouse-stocktaking", "warehouse-own-use", "warehouse-documents", "warehouse-reports", "warehouse-nomenclature", "warehouse-directories",
       ])
       expect(films("/accounting", locale)).toEqual(["accounting", "accounting-policy", "accounting-chart", "accounting-eqaime"])
       for (const [path, slug] of [
@@ -256,6 +256,7 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
         ["/warehouse/transfers", "warehouse-transfers"],
         ["/warehouse/surpluses/new", "warehouse-stocktaking"],
         ["/warehouse/write-offs", "warehouse-own-use"],
+        ["/warehouse/documents", "warehouse-documents"],
         ["/warehouse/reports/turnover", "warehouse-reports"],
         ["/warehouse/nomenclature/cm1", "warehouse-nomenclature"],
         ["/warehouse/counterparties", "warehouse-directories"],

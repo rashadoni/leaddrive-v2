@@ -427,6 +427,8 @@ async function recordSection(context, slug, lang, audio, out, poster) {
   const units = unitsOf(scenario);
   const isDo = Boolean(scenario.scenes);
   const page = await context.newPage();
+  // Hints «Necə işləyir?» the person of the film has already read (`read: ["panel"]`): they do not open themselves again.
+  if (scenario.read?.length) await page.addInitScript((ids) => { for (const id of ids) localStorage.setItem(`ld-erp-guide:${id}`, "read"); }, scenario.read);
   // recordVideo for this page starts ~now; anchor scene offsets to this instant.
   const t0 = Date.now();
   let posterSaved = false;
