@@ -28,6 +28,22 @@ describe("contact create request helpers", () => {
       .toEqual([expect.objectContaining({ id: "c1", exact: true })])
   })
 
+  // Zeytun, 2026-12-24: «Aynur Məmmədova, terapevt» was held back by a
+  // gastroenterologist of the same name.
+  it("does not call a namesake of another specialty the same doctor — but still names her", () => {
+    const base = [
+      { id: "gastro", displayName: "Aynur Məmmədova", specialtyName: "Qastroenteroloq" },
+      { id: "same", displayName: "Aynur Məmmədova", specialtyName: "Terapevt" },
+      { id: "unknown", displayName: "Aynur Məmmədova", specialtyName: null },
+    ]
+    expect(rankContactDuplicates({ displayName: "Məmmədova Aynur", specialtyName: "terapevt" }, base)).toEqual([
+      expect.objectContaining({ id: "gastro", exact: false }),
+      expect.objectContaining({ id: "same", exact: true }),
+      expect.objectContaining({ id: "unknown", exact: true }),
+    ])
+    expect(rankContactDuplicates({ displayName: "Aynur Məmmədova" }, base).every((match) => match.exact)).toBe(true)
+  })
+
   it("hashes the reviewed payload deterministically", () => {
     const payload = { displayName: "Aydin", clinicName: "Clinic" }
     expect(contactRequestHash(payload)).toBe(contactRequestHash(payload))

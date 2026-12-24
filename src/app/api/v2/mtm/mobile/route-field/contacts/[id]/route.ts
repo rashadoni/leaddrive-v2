@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { withMobileRls } from "@/lib/with-mobile-rls"
 import { requireMobilePermission } from "@/lib/mtm/mobile-capabilities"
 import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
-import { contactScopeForActor, customerScopeForActor } from "@/lib/mtm/field-scope"
+import { agentVisibleWorkplaceWhere, contactScopeForActor, customerScopeForActor } from "@/lib/mtm/field-scope"
 import { getMtmSettings } from "@/lib/mtm-settings"
 import { currentDateKey } from "@/lib/mtm/mobile-week"
 import { isValidTimezone } from "@/lib/timezone"
@@ -20,7 +20,7 @@ const ROUTE_FIELD_WORKPLACE_LIMIT = 20
  * currently in that same agent's field scope. This avoids leaking a contact's
  * other employers merely because one employer is route-scoped.
  */
-const routeFieldContactSelect = (customerScope: Prisma.MtmCustomerWhereInput) => ({
+const routeFieldContactSelect = (workplaceWhere: Prisma.MtmContactWorkplaceWhereInput) => ({
   id: true,
   displayName: true,
   // The parts of the name and the version stamp exist for one purpose: the
@@ -34,14 +34,7 @@ const routeFieldContactSelect = (customerScope: Prisma.MtmCustomerWhereInput) =>
   category: true,
   status: true,
   workplaces: {
-    where: {
-      deletedAt: null,
-      endedOn: null,
-      customer: {
-        deletedAt: null,
-        AND: [customerScope],
-      },
-    },
+    where: workplaceWhere,
     orderBy: [{ isPrimary: "desc" }, { startedOn: "desc" }, { id: "asc" }],
     take: ROUTE_FIELD_WORKPLACE_LIMIT,
     select: {
@@ -74,7 +67,12 @@ function noStoreJson(body: unknown, init?: ResponseInit) {
   return NextResponse.json(body, { ...init, headers })
 }
 
-function projectRouteFieldContact(source: RouteFieldContactSource) {
+/**
+ * `opensCard`: the organizations of the agent's scope. A workplace shown only
+ * because the doctor is his own carries no `customerId`, so the card has no
+ * button to an organization card that would answer «not found».
+ */
+function projectRouteFieldContact(source: RouteFieldContactSource, opensCard: Set<string>) {
   return {
     id: source.id,
     name: source.displayName,
@@ -87,7 +85,7 @@ function projectRouteFieldContact(source: RouteFieldContactSource) {
     status: source.status,
     workplaces: source.workplaces.map((workplace) => ({
       id: workplace.id,
-      customerId: workplace.customer.id,
+      customerId: opensCard.has(workplace.customer.id) ? workplace.customer.id : null,
       name: workplace.customer.name,
       city: workplace.customer.city,
       address: workplace.customer.address,
@@ -145,9 +143,17 @@ export const GET = withMobileRls(async (_req, auth, { params }: { params: Promis
       status: "ACTIVE",
       AND: [contactScopeForActor(actor, asOf)],
     },
-    select: routeFieldContactSelect(customerScopeForActor(actor, asOf)),
+    select: routeFieldContactSelect(agentVisibleWorkplaceWhere(actor, asOf)),
   })
   if (!contact) return noStoreJson({ error: "Not found", code: "MTM_ROUTE_FIELD_CONTACT_NOT_FOUND" }, { status: 404 })
+  const workplaceCustomerIds = contact.workplaces.map((workplace) => workplace.customer.id)
+  const inScope: Array<{ id: string }> = workplaceCustomerIds.length
+    ? await prisma.mtmCustomer.findMany({
+        where: { organizationId: auth.orgId, id: { in: workplaceCustomerIds }, AND: [customerScopeForActor(actor, asOf)] },
+        select: { id: true },
+      })
+    : []
+  const opensCard = new Set(inScope.map((row) => row.id))
 
   const latestRequest = await prisma.mtmContactChangeRequest.findFirst({
     where: {
@@ -163,7 +169,7 @@ export const GET = withMobileRls(async (_req, auth, { params }: { params: Promis
   return noStoreJson({
     success: true,
     data: {
-      contact: projectRouteFieldContact(contact),
+      contact: projectRouteFieldContact(contact, opensCard),
       changeRequest: {
         ...routeFieldContactChangeOffer(settings, { category: contact.category, specialtyName: contact.specialtyName }),
         latest: latestRequest ?? null,

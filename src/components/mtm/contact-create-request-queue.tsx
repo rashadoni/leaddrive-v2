@@ -8,6 +8,17 @@ import { Badge } from "@/components/mtm/mtm-badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 
+type DoctorMatch = {
+  id: string
+  displayName: string
+  specialtyName?: string | null
+  phone?: string | null
+  exact: boolean
+  reasons?: string[]
+  clinics?: string[]
+  agents?: string[]
+}
+
 type RequestRow = {
   id: string
   displayName: string
@@ -17,13 +28,15 @@ type RequestRow = {
   address?: string | null
   notes?: string | null
   duplicateSnapshot?: Array<{ id: string; displayName: string; exact: boolean; reasons: string[] }> | null
+  /** The doctors of the base as it is now (GET and a refused approval). */
+  matches?: DoctorMatch[]
   requestedByAgent: { id: string; name: string }
 }
 
 const COPY = {
-  ru: { waitingOne: "Новый врач от агента ждёт решения", waitingMany: "Новые врачи от агентов ждут решения", andMore: "и ещё {count}", review: "Рассмотреть", collapse: "Свернуть", title: "Заявки на новых врачей", hint: "Проверьте возможные дубли. Одобрение создаст врача, клинику и привязку к агенту.", empty: "Новых заявок нет.", refresh: "Обновить", approve: "Одобрить", reject: "Отклонить", comment: "Комментарий к решению", duplicate: "Возможные дубли", from: "Агент", failed: "Не удалось выполнить действие", approved: "Врач добавлен", rejected: "Заявка отклонена" },
-  az: { waitingOne: "Agentdən yeni həkim qərar gözləyir", waitingMany: "Agentlərdən yeni həkimlər qərar gözləyir", andMore: "və daha {count}", review: "Nəzərdən keçir", collapse: "Yığ", title: "Yeni həkim sorğuları", hint: "Mümkün dubları yoxlayın. Təsdiq həkimi, klinikanı və agent əlaqəsini yaradacaq.", empty: "Yeni sorğu yoxdur.", refresh: "Yenilə", approve: "Təsdiq et", reject: "Rədd et", comment: "Qərar şərhi", duplicate: "Mümkün dublar", from: "Agent", failed: "Əməliyyat alınmadı", approved: "Həkim əlavə edildi", rejected: "Sorğu rədd edildi" },
-  en: { waitingOne: "A new doctor from an agent awaits a decision", waitingMany: "New doctors from agents await a decision", andMore: "and {count} more", review: "Review", collapse: "Collapse", title: "New doctor requests", hint: "Review possible duplicates. Approval creates the doctor, clinic and agent assignment.", empty: "No new requests.", refresh: "Refresh", approve: "Approve", reject: "Reject", comment: "Decision comment", duplicate: "Possible duplicates", from: "Agent", failed: "The action failed", approved: "Doctor added", rejected: "Request rejected" },
+  ru: { waitingOne: "Новый врач от агента ждёт решения", waitingMany: "Новые врачи от агентов ждут решения", andMore: "и ещё {count}", review: "Рассмотреть", collapse: "Свернуть", title: "Заявки на новых врачей", hint: "Проверьте возможные дубли. Одобрение создаст врача, клинику и привязку к агенту.", empty: "Новых заявок нет.", refresh: "Обновить", approve: "Одобрить", reject: "Отклонить", comment: "Комментарий к решению", from: "Агент", failed: "Не удалось выполнить действие", approved: "Врач добавлен", rejected: "Заявка отклонена", inBase: "Этот врач уже есть в базе", inBaseHint: "Если это он — агент получит врача, а клиника станет его местом работы. Второго врача не будет.", similar: "Похожий врач в базе", worksAt: "Работает", hasAgents: "Агенты", noAgent: "нет агента", sameOne: "Это он — привязать к агенту", otherOne: "Другой врач — создать нового", linked: "Агент привязан к врачу из базы", refusals: { MTM_CONTACT_CREATE_DUPLICATE: "Этот врач уже есть в базе — выберите ниже, тот ли это врач.", MTM_CONTACT_CREATE_MATCH_GONE: "Врача из базы уже нет среди совпадений. Обновите список.", MTM_CONTACT_CREATE_ALREADY_DECIDED: "По заявке уже решили.", MTM_CONTACT_CREATE_CONFLICT: "Заявку сейчас решает кто-то другой. Обновите список.", MTM_WORKPLACE_REFERENCE_INVALID: "Клиники, которую выбрал агент, больше нет.", MTM_SELF_REVIEW_DENIED: "Свою заявку решать нельзя." } },
+  az: { waitingOne: "Agentdən yeni həkim qərar gözləyir", waitingMany: "Agentlərdən yeni həkimlər qərar gözləyir", andMore: "və daha {count}", review: "Nəzərdən keçir", collapse: "Yığ", title: "Yeni həkim sorğuları", hint: "Mümkün dubları yoxlayın. Təsdiq həkimi, klinikanı və agent əlaqəsini yaradacaq.", empty: "Yeni sorğu yoxdur.", refresh: "Yenilə", approve: "Təsdiq et", reject: "Rədd et", comment: "Qərar şərhi", from: "Agent", failed: "Əməliyyat alınmadı", approved: "Həkim əlavə edildi", rejected: "Sorğu rədd edildi", inBase: "Bu həkim bazada artıq var", inBaseHint: "Odursa — həkim agentə bağlanacaq, klinika onun iş yeri olacaq. İkinci həkim yaranmayacaq.", similar: "Bazada oxşar həkim", worksAt: "İşləyir", hasAgents: "Agentlər", noAgent: "agent yoxdur", sameOne: "Bu odur — agentə bağla", otherOne: "Başqa həkimdir — yenisini yarat", linked: "Agent bazadakı həkimə bağlandı", refusals: { MTM_CONTACT_CREATE_DUPLICATE: "Bu həkim bazada artıq var — aşağıda onun olub-olmadığını seçin.", MTM_CONTACT_CREATE_MATCH_GONE: "Bazadakı həkim artıq uyğun gəlmir. Siyahını yeniləyin.", MTM_CONTACT_CREATE_ALREADY_DECIDED: "Bu sorğu artıq həll olunub.", MTM_CONTACT_CREATE_CONFLICT: "Sorğunu indi başqası həll edir. Siyahını yeniləyin.", MTM_WORKPLACE_REFERENCE_INVALID: "Agentin seçdiyi klinika artıq yoxdur.", MTM_SELF_REVIEW_DENIED: "Öz sorğunuzu həll edə bilməzsiniz." } },
+  en: { waitingOne: "A new doctor from an agent awaits a decision", waitingMany: "New doctors from agents await a decision", andMore: "and {count} more", review: "Review", collapse: "Collapse", title: "New doctor requests", hint: "Review possible duplicates. Approval creates the doctor, clinic and agent assignment.", empty: "No new requests.", refresh: "Refresh", approve: "Approve", reject: "Reject", comment: "Decision comment", from: "Agent", failed: "The action failed", approved: "Doctor added", rejected: "Request rejected", inBase: "This doctor is already in the base", inBaseHint: "If it is them, the agent gets the doctor and the clinic becomes their workplace. No second doctor is made.", similar: "A similar doctor in the base", worksAt: "Works at", hasAgents: "Agents", noAgent: "no agent", sameOne: "It is them — attach to the agent", otherOne: "Another doctor — create a new one", linked: "The agent is attached to the doctor of the base", refusals: { MTM_CONTACT_CREATE_DUPLICATE: "This doctor is already in the base — choose below whether it is them.", MTM_CONTACT_CREATE_MATCH_GONE: "The doctor of the base no longer matches. Refresh the list.", MTM_CONTACT_CREATE_ALREADY_DECIDED: "The request has already been decided.", MTM_CONTACT_CREATE_CONFLICT: "Someone else is deciding the request right now. Refresh the list.", MTM_WORKPLACE_REFERENCE_INVALID: "The clinic the agent picked no longer exists.", MTM_SELF_REVIEW_DENIED: "You cannot decide your own request." } },
 } as const
 
 function language(value: string): keyof typeof COPY {
@@ -71,22 +84,31 @@ export function ContactCreateRequestQueue({ openOnArrival = false }: { openOnArr
 
   useEffect(() => { void load() }, [load])
 
-  const decide = async (id: string, decision: "APPROVED" | "REJECTED") => {
+  const refusalText = (code: unknown): string =>
+    (typeof code === "string" && (copy.refusals as Record<string, string>)[code]) || copy.failed
+
+  const decide = async (
+    id: string,
+    decision: "APPROVED" | "REJECTED",
+    choice: { existingContactId?: string; newDoctor?: boolean } = {},
+  ) => {
     setBusy(id)
     try {
       const response = await fetch(`/api/v1/mtm/contact-create-requests/${id}/decision`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision, comment: comments[id]?.trim() || null }),
+        body: JSON.stringify({ decision, comment: comments[id]?.trim() || null, ...choice }),
       })
       const body = await response.json().catch(() => null)
       if (!response.ok || !body?.success) {
-        const duplicateNames = Array.isArray(body?.duplicateCandidates)
-          ? body.duplicateCandidates.map((item: { displayName?: string }) => item.displayName).filter(Boolean).join(", ")
-          : ""
-        throw new Error(duplicateNames ? `${body?.error || copy.failed}: ${duplicateNames}` : body?.error || copy.failed)
+        // The base got the doctor after the card was loaded: the card shows
+        // them now, with the choice, instead of a refusal and nothing to do.
+        if (body?.code === "MTM_CONTACT_CREATE_DUPLICATE" && Array.isArray(body.duplicateCandidates)) {
+          setRows((current) => current.map((row) => (row.id === id ? { ...row, matches: body.duplicateCandidates } : row)))
+        }
+        throw new Error(refusalText(body?.code))
       }
-      toast.success(decision === "APPROVED" ? copy.approved : copy.rejected)
+      toast.success(decision === "REJECTED" ? copy.rejected : choice.existingContactId ? copy.linked : copy.approved)
       setRows((current) => current.filter((row) => row.id !== id))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : copy.failed)
@@ -132,17 +154,38 @@ export function ContactCreateRequestQueue({ openOnArrival = false }: { openOnArr
           {rows.length === 0 ? <p className="p-5 text-sm text-muted-foreground">{copy.empty}</p> : (
             <div className="grid gap-3 p-4 lg:grid-cols-2 sm:p-5">
               {rows.map((row) => {
-                const duplicates = Array.isArray(row.duplicateSnapshot) ? row.duplicateSnapshot : []
+                const matches = Array.isArray(row.matches) ? row.matches : []
+                const inBase = matches.some((match) => match.exact)
                 return (
-                  <article key={row.id} className="rounded-lg border border-border p-4">
+                  <article key={row.id} data-testid={`mtm-contact-request-${row.id}`} className="rounded-lg border border-border p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div><h3 className="font-semibold">{row.displayName}</h3><p className="text-sm text-muted-foreground">{[row.specialtyName, row.phone].filter(Boolean).join(" · ") || "—"}</p></div>
                       <Badge variant="outline">{copy.from}: {row.requestedByAgent.name}</Badge>
                     </div>
                     <div className="mt-3 rounded-md bg-muted/40 p-3 text-sm"><div className="font-medium">{row.clinicName}</div>{row.address ? <div className="text-muted-foreground">{row.address}</div> : null}{row.notes ? <div className="mt-2 text-muted-foreground">{row.notes}</div> : null}</div>
-                    {duplicates.length ? <div className="mt-3 rounded-md border border-l-4 border-border border-l-amber-500 bg-card text-foreground dark:border-l-amber-500 p-3 text-sm"><div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" />{copy.duplicate}</div><ul className="mt-1 list-inside list-disc">{duplicates.map((item) => <li key={item.id}>{item.displayName}{item.exact ? " — exact" : ""}</li>)}</ul></div> : null}
+                    {matches.length ? (
+                      <div data-testid="mtm-contact-request-matches" className="mt-3 rounded-md border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground dark:border-l-amber-500">
+                        <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" />{inBase ? copy.inBase : copy.similar}</div>
+                        {inBase ? <p className="mt-1 text-muted-foreground">{copy.inBaseHint}</p> : null}
+                        <ul className="mt-2 space-y-2">
+                          {matches.map((match) => (
+                            <li key={match.id} className="rounded-md bg-muted/40 p-2">
+                              <div className="font-medium">{match.displayName}{match.specialtyName ? <span className="font-normal text-muted-foreground"> · {match.specialtyName}</span> : null}{match.phone ? <span className="font-normal text-muted-foreground"> · {match.phone}</span> : null}</div>
+                              {match.clinics?.length ? <div className="text-muted-foreground">{copy.worksAt}: {match.clinics.join(", ")}</div> : null}
+                              <div className="text-muted-foreground">{copy.hasAgents}: {match.agents?.length ? match.agents.join(", ") : copy.noAgent}</div>
+                              <Button type="button" size="sm" variant={match.exact ? "default" : "outline"} className="mt-2" data-testid="mtm-contact-request-link" onClick={() => void decide(row.id, "APPROVED", { existingContactId: match.id })} disabled={busy === row.id}><Check className="mr-1 h-4 w-4" />{copy.sameOne}</Button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                     <Textarea className="mt-3" rows={2} placeholder={copy.comment} value={comments[row.id] || ""} onChange={(event) => setComments((current) => ({ ...current, [row.id]: event.target.value }))} />
-                    <div className="mt-3 flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={() => void decide(row.id, "REJECTED")} disabled={busy === row.id}><X className="mr-1 h-4 w-4" />{copy.reject}</Button><Button type="button" onClick={() => void decide(row.id, "APPROVED")} disabled={busy === row.id}><Check className="mr-1 h-4 w-4" />{copy.approve}</Button></div>
+                    <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <Button type="button" variant="outline" onClick={() => void decide(row.id, "REJECTED")} disabled={busy === row.id}><X className="mr-1 h-4 w-4" />{copy.reject}</Button>
+                      {inBase
+                        ? <Button type="button" variant="outline" data-testid="mtm-contact-request-new-doctor" onClick={() => void decide(row.id, "APPROVED", { newDoctor: true })} disabled={busy === row.id}><UserPlus className="mr-1 h-4 w-4" />{copy.otherOne}</Button>
+                        : <Button type="button" onClick={() => void decide(row.id, "APPROVED")} disabled={busy === row.id}><Check className="mr-1 h-4 w-4" />{copy.approve}</Button>}
+                    </div>
                   </article>
                 )
               })}

@@ -5,7 +5,12 @@ import { prisma } from "@/lib/prisma"
 import { withRouteFieldRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { canManageFieldMasterData } from "@/lib/mtm/field-scope"
-import { rankContactDuplicates, splitContactName } from "@/lib/mtm/contact-create-request"
+import {
+  describeDoctorMatches,
+  loadContactPool,
+  rankContactDuplicates,
+  splitContactName,
+} from "@/lib/mtm/contact-create-request"
 import { normalizeMtmCoordinates } from "@/lib/mtm/geo-coordinates"
 import { composePersonName } from "@/lib/mtm/person-name"
 
@@ -13,6 +18,11 @@ type RouteContext = { params: Promise<{ id: string }> }
 const decisionSchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
   comment: z.string().trim().max(1000).nullable().optional(),
+  // The doctor of the base this request is about: the agent is attached to
+  // them and the clinic becomes their workplace; no second doctor is made.
+  existingContactId: z.string().trim().min(1).max(64).optional(),
+  // A namesake: the manager says the doctor of the base is someone else.
+  newDoctor: z.boolean().optional(),
 })
 
 class DecisionConflict extends Error {
@@ -62,13 +72,18 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
         })
       }
 
-      const contacts = await tx.mtmContact.findMany({
-        where: { organizationId: auth.orgId, deletedAt: null },
-        select: { id: true, displayName: true, specialtyName: true, phone: true },
-        take: 5000,
-      })
-      const duplicates = rankContactDuplicates(requestRecord, contacts).filter((candidate) => candidate.exact)
-      if (duplicates.length) throw new DecisionConflict("MTM_CONTACT_CREATE_DUPLICATE", "A matching contact already exists", duplicates)
+      const ranked = rankContactDuplicates(requestRecord, await loadContactPool(tx as never, auth.orgId))
+      const existingContactId = parsed.data.existingContactId ?? null
+      if (existingContactId && !ranked.some((match) => match.id === existingContactId)) {
+        throw new DecisionConflict("MTM_CONTACT_CREATE_MATCH_GONE", "The doctor named is not a match of this request")
+      }
+      if (!existingContactId && !parsed.data.newDoctor && ranked.some((match) => match.exact)) {
+        throw new DecisionConflict(
+          "MTM_CONTACT_CREATE_DUPLICATE",
+          "A matching contact already exists",
+          await describeDoctorMatches(tx as never, auth.orgId, ranked),
+        )
+      }
 
       // The clinic the agent picked from the base (2026-12-02); otherwise the
       // one named so, and failing that a new clinic — at the agent's point
@@ -132,6 +147,70 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
           },
         })
       }
+      if (existingContactId) {
+        const activeWorkplace = await tx.mtmContactWorkplace.findFirst({
+          where: { organizationId: auth.orgId, contactId: existingContactId, customerId: customer.id, deletedAt: null, endedOn: null },
+          select: { id: true },
+        })
+        if (!activeWorkplace) {
+          const anyWorkplace = await tx.mtmContactWorkplace.findFirst({
+            where: { organizationId: auth.orgId, contactId: existingContactId, deletedAt: null, endedOn: null },
+            select: { id: true },
+          })
+          await tx.mtmContactWorkplace.create({
+            data: {
+              organizationId: auth.orgId,
+              contactId: existingContactId,
+              customerId: customer.id,
+              isPrimary: !anyWorkplace,
+              phone: requestRecord.phone,
+              source: "FIELD_APPROVED",
+              createdBy: auth.userId || null,
+            },
+          })
+        }
+        const contactAssignments = await tx.mtmContactAgentAssignment.findMany({
+          where: {
+            organizationId: auth.orgId,
+            contactId: existingContactId,
+            deletedAt: null,
+            effectiveFrom: { lte: assignmentDate },
+            OR: [{ effectiveTo: null }, { effectiveTo: { gt: assignmentDate } }],
+          },
+          select: { agentId: true },
+        })
+        if (!contactAssignments.some((row: { agentId: string }) => row.agentId === requestRecord.requestedByAgentId)) {
+          await tx.mtmContactAgentAssignment.create({
+            data: {
+              organizationId: auth.orgId,
+              contactId: existingContactId,
+              agentId: requestRecord.requestedByAgentId,
+              // A doctor another employee already has stays theirs; the agent
+              // is added beside them, as with an existing clinic above.
+              role: contactAssignments.length ? "SECONDARY" : "PRIMARY",
+              effectiveFrom: assignmentDate,
+              source: "CONTACT_CREATE_APPROVAL",
+              assignedBy: auth.userId || null,
+              reason: "Approved doctor request for a doctor of the base",
+            },
+          })
+        }
+        const contact = await tx.mtmContact.findFirst({
+          where: { id: existingContactId, organizationId: auth.orgId },
+          select: { id: true, displayName: true },
+        })
+        await tx.mtmContactCreateRequest.update({
+          where: { id },
+          data: {
+            status: "APPROVED",
+            approvedContactId: existingContactId,
+            approvedCustomerId: customer.id,
+            reviewedAt: new Date(),
+          },
+        })
+        return { ...requestRecord, status: "APPROVED", approvedContact: contact, approvedCustomerId: customer.id, linkedToExisting: true }
+      }
+
       const names = splitContactName(requestRecord.displayName)
       const contact = await tx.mtmContact.create({
         data: {

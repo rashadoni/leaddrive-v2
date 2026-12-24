@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { withMobileRls } from "@/lib/with-mobile-rls"
 import { requireMobilePermission } from "@/lib/mtm/mobile-capabilities"
 import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
-import { contactScopeForActor, customerScopeForActor } from "@/lib/mtm/field-scope"
+import { agentVisibleWorkplaceWhere, contactScopeForActor } from "@/lib/mtm/field-scope"
 import { getMtmSettings } from "@/lib/mtm-settings"
 import { currentDateKey } from "@/lib/mtm/mobile-week"
 import { personNameContains } from "@/lib/mtm/person-name"
@@ -21,21 +21,14 @@ const ROUTE_FIELD_CONTACT_SEARCH_MAX_LENGTH = 120
 const ROUTE_FIELD_CONTACT_TYPES = new Set(["DOCTOR", "PHARMACIST", "OTHER"])
 
 /** Fixed, no-manager-data projection for Route Field catalog cards. */
-const routeFieldContactListSelect = (customerScope: Prisma.MtmCustomerWhereInput) => ({
+const routeFieldContactListSelect = (workplaceWhere: Prisma.MtmContactWorkplaceWhereInput) => ({
   id: true,
   displayName: true,
   specialtyName: true,
   type: true,
   category: true,
   workplaces: {
-    where: {
-      deletedAt: null,
-      endedOn: null,
-      customer: {
-        deletedAt: null,
-        AND: [customerScope],
-      },
-    },
+    where: workplaceWhere,
     orderBy: [{ isPrimary: "desc" }, { startedOn: "desc" }, { id: "asc" }],
     take: 1,
     select: {
@@ -65,7 +58,7 @@ function pageSize(value: string | null): number {
   return Math.min(ROUTE_FIELD_CONTACT_MAX_PAGE_SIZE, Math.max(1, Number(value)))
 }
 
-function contactSearchWhere(search: string, customerScope: Prisma.MtmCustomerWhereInput): Prisma.MtmContactWhereInput | null {
+function contactSearchWhere(search: string, workplaceWhere: Prisma.MtmContactWorkplaceWhereInput): Prisma.MtmContactWhereInput | null {
   if (!search) return null
   return {
     OR: [
@@ -74,13 +67,7 @@ function contactSearchWhere(search: string, customerScope: Prisma.MtmCustomerWhe
       {
         workplaces: {
           some: {
-            deletedAt: null,
-            endedOn: null,
-            customer: {
-              deletedAt: null,
-              AND: [customerScope],
-              name: { contains: search, mode: "insensitive" },
-            },
+            AND: [workplaceWhere, { customer: { name: { contains: search, mode: "insensitive" } } }],
           },
         },
       },
@@ -155,10 +142,10 @@ export const GET = withMobileRls(async (req, auth) => {
   }
 
   const asOfDate = new Date(`${asOf}T00:00:00.000Z`)
-  const customerScope = customerScopeForActor(actor, asOfDate)
+  const workplaceWhere = agentVisibleWorkplaceWhere(actor, asOfDate)
   const filters: Prisma.MtmContactWhereInput[] = [contactScopeForActor(actor, asOfDate)]
   if (requestedType) filters.push({ type: requestedType as "DOCTOR" | "PHARMACIST" | "OTHER" })
-  const searchWhere = contactSearchWhere(search, customerScope)
+  const searchWhere = contactSearchWhere(search, workplaceWhere)
   if (searchWhere) filters.push(searchWhere)
   if (page) {
     filters.push({
@@ -179,7 +166,7 @@ export const GET = withMobileRls(async (req, auth) => {
     },
     orderBy: [{ displayName: "asc" }, { id: "asc" }],
     take: limit + 1,
-    select: routeFieldContactListSelect(customerScope),
+    select: routeFieldContactListSelect(workplaceWhere),
   })
   const pageRows = rows.slice(0, limit)
   const last = pageRows.at(-1)
