@@ -207,7 +207,7 @@ describe("one incoming e-qaimə received", () => {
     expect(text("difference-note")).toContain("Anbara və borca gələn qədər yazılacaq")
     await press("accept")
     expect(written()).toMatchObject({ eqaimeId: "q1", counterpartyId: "kofe", contractId: "c1", warehouseId: "main", incomingNumber: "MT261200004518", incomingDate: "2026-12-24", post: true })
-    expect((written()!.lines as { itemId: string; quantity: string; amount: string }[]).map(({ itemId, quantity, amount }) => [itemId, Number(quantity), amount])).toEqual([["bean", 46, "667.00"], ["sugar", 100, "115.00"]])
+    expect((written()!.lines as { itemId: string; quantity: string; amount: string }[]).map(({ itemId, quantity, amount }) => [itemId, Number(quantity.replace(",", ".")), amount])).toEqual([["bean", 46, "667.00"], ["sugar", 100, "115.00"]])
     // On the shelf: what was there and is now, one debt — of what came.
     expect(at("eqaime-done").querySelector('[data-shelf="bean"]')!.textContent).toContain("55 idi, 101 oldu")
     expect(text("debt-row")).toContain("Gəlməyən mal üçün 34,22 ₼ borca yazılmayıb")

@@ -43302,7 +43302,8 @@
         "warehouseFileLoad": "Load a list from Excel",
         "warehouseOtherIncomeExpenses": "Income and expense other than sales",
         "warehouseCostItems": "What it was spent on: office, repairs",
-        "warehousePosting": "Whether stock may go below zero, and other rules"
+        "warehousePosting": "Whether stock may go below zero, and other rules",
+        "warehouseCounterparties": "Whom we buy from and sell to"
       },
       "title": "Warehouse",
       "hint": "What shall we do in the warehouse today?",
@@ -43394,10 +43395,6 @@
           "name": "Write off",
           "text": "Spoiled or lost"
         },
-        "party": {
-          "name": "Counterparties",
-          "text": "Whom we buy from and sell to"
-        },
         "surplus": {
           "name": "Enter a surplus",
           "text": "Found over in a count"
@@ -43413,6 +43410,10 @@
         "negative": {
           "name": "Below zero",
           "text": "Where stock is negative"
+        },
+        "eqaime": {
+          "name": "Receive by invoice",
+          "text": "From a loaded e-qaimə"
         }
       }
     },
@@ -44233,8 +44234,6 @@
         "differs": "differs",
         "matchesMark": "matches"
       },
-      "waitingTile": "Receive by invoice",
-      "waitingText": "{count, plural, =0 {no invoice is waiting} one {# invoice waits for its goods} other {# invoices wait for their goods}}",
       "typeLess": "Is the invoice loaded?",
       "typeLessText": "{count, plural, one {# invoice waits for its goods} other {# invoices wait for their goods}}. Choose it: we fill in the number, the goods and the prices.",
       "fromEqaime": "Choose the invoice",

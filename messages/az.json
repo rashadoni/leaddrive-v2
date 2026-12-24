@@ -42886,7 +42886,7 @@
       "incoming": {
         "one": {
           "name": "Qaimə artıq buradadır",
-          "text": "Təchizatçının e-qaiməsi «Maliyyə»də yüklənib. Nömrəni, malları və qiymətləri yazmağa ehtiyac yoxdur."
+          "text": "Təchizatçının e-qaiməsi maliyyə bölməsində yüklənib. Nömrəni, malları və qiymətləri yazmağa ehtiyac yoxdur."
         },
         "two": {
           "name": "Maşındakını sayın",
@@ -43298,7 +43298,8 @@
         "warehouseFileLoad": "Siyahını Excel-dən yükləmək",
         "warehouseOtherIncomeExpenses": "Satışdan kənar gəlir və xərc",
         "warehouseCostItems": "Xərc nəyə gedib: ofis, təmir",
-        "warehousePosting": "Mənfi qalığa icazə və başqa qaydalar"
+        "warehousePosting": "Mənfi qalığa icazə və başqa qaydalar",
+        "warehouseCounterparties": "Kimdən alırıq, kimə satırıq"
       },
       "title": "Anbar",
       "hint": "Bu gün anbarda nə edək?",
@@ -43390,10 +43391,6 @@
           "name": "Malı sil",
           "text": "Xarab olub, itib"
         },
-        "party": {
-          "name": "Kontragentlər",
-          "text": "Kimdən alırıq, kimə satırıq"
-        },
         "surplus": {
           "name": "Artığı yaz",
           "text": "Sayımda artıq çıxan mal"
@@ -43409,6 +43406,10 @@
         "negative": {
           "name": "Mənfi qalıqlar",
           "text": "Harada mal sıfırdan aşağıdır"
+        },
+        "eqaime": {
+          "name": "Qaimə ilə qəbul et",
+          "text": "Yüklənmiş e-qaimədən"
         }
       }
     },
@@ -44229,8 +44230,6 @@
         "differs": "fərq var",
         "matchesMark": "düz gəlir"
       },
-      "waitingTile": "Qaimə ilə qəbul et",
-      "waitingText": "{count, plural, =0 {gözləyən qaimə yoxdur} other {# qaimə mal gözləyir}}",
       "typeLess": "Qaimə yüklənib?",
       "typeLessText": "{count} qaimə malını gözləyir. Seçin: nömrəni, malları və qiymətləri biz yazaq.",
       "fromEqaime": "Qaiməni seç",

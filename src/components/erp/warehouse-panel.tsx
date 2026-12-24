@@ -24,8 +24,8 @@ import { cn } from "@/lib/utils"
 
 /** The jobs of every day. A tile opens the job itself for who may do it, and its list for who only reads. */
 export const WAREHOUSE_WALL = [
-  ["receive", "/warehouse/receipts"], ["sale", "/warehouse/sales"], ["transfer", "/warehouse/transfers"], ["count", "/warehouse/stocktakings"],
-  ["stock", "/warehouse/reports/stock"], ["own", "/warehouse/requisitions"], ["writeoff", "/warehouse/write-offs"], ["party", "/warehouse/counterparties"],
+  ["receive", "/warehouse/receipts"], ["eqaime", "/warehouse/eqaime"], ["sale", "/warehouse/sales"], ["transfer", "/warehouse/transfers"],
+  ["count", "/warehouse/stocktakings"], ["stock", "/warehouse/reports/stock"], ["own", "/warehouse/requisitions"], ["writeoff", "/warehouse/write-offs"],
 ] as const
 const OPENS_NEW: Partial<Record<string, DocumentKind>> = { receive: "receipt", sale: "sale", transfer: "transfer", count: "stocktaking", own: "requisition", writeoff: "writeoff" }
 /** Rarer jobs, with their drawings. */
@@ -34,7 +34,7 @@ export const WAREHOUSE_MORE = [
 ] as const
 /** The directories and the settings, by the name the menu gives them. */
 export const WAREHOUSE_DIRECTORIES = [
-  ["warehouseNomenclature", "/warehouse/nomenclature"], ["warehouseWarehouses", "/warehouse/warehouses"],
+  ["warehouseCounterparties", "/warehouse/counterparties"], ["warehouseNomenclature", "/warehouse/nomenclature"], ["warehouseWarehouses", "/warehouse/warehouses"],
   ["warehouseUnits", "/warehouse/units"], ["warehouseNomenclatureGroups", "/warehouse/nomenclature-groups"], ["warehouseFileLoad", "/warehouse/file-load"],
   ["warehouseOtherIncomeExpenses", "/warehouse/other-income-expenses"], ["warehouseCostItems", "/warehouse/cost-items"], ["warehousePosting", "/warehouse/posting"],
 ] as const
@@ -292,7 +292,7 @@ function Rest() {
           {WAREHOUSE_MORE.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={href} testId={`panel-${tile}`} stacked />)}
         </div>
         {/* The names are the program's; what each is for is said in plain words beside it. */}
-        <div className="grid gap-2 sm:grid-cols-2 @[56rem]:grid-cols-4" data-testid="warehouse-directories">
+        <div className="grid gap-2 @[34rem]:grid-cols-3" data-testid="warehouse-directories">
           {WAREHOUSE_DIRECTORIES.map(([key, href]) => <Link key={href} href={href} className="rounded-2xl border p-3 transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><b className="block leading-snug">{menu(key)}</b><span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t(`directories.${key}`)}</span></Link>)}
         </div>
       </div>
