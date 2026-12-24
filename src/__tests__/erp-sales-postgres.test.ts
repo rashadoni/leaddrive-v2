@@ -51,7 +51,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
+  "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
   "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
   "erp_posting_settings", "erp_cost_items", "erp_other_income_expenses", "erp_warehouse_responsibles", "erp_warehouses",
   "erp_counterparty_folders", "erp_item_vat_rates", "erp_units", "erp_nomenclature_groups", "erp_item_folders",
@@ -61,7 +61,7 @@ const MIGRATIONS = [
   "20270302090000_erp_legal_entities", "20270303090000_erp_accounts", "20270304090000_erp_accounting_settings", "20270305090000_erp_nomenclature",
   "20270306090000_erp_nomenclature_item_links", "20270308090000_erp_warehouses_counterparties", "20270310090000_erp_document_frame",
   "20270311090000_erp_receipt_posting", "20270314090000_erp_sale_posting", "20270315090000_erp_stock_in_out",
-  "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks",
+  "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules",
 ]
 
 interface Line { lineNo: number; itemId: string; quantity: string; price: string; amount: string; vatRate: string; vat: string; total: string }
@@ -175,11 +175,12 @@ describe.skipIf(!databaseUrl)("«Реализация» and the CRM invoice on a
 DROP INDEX "products_organizationId_id_key";
 DROP INDEX "companies_organizationId_id_key";
 ALTER TABLE "products" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "vatCode", DROP COLUMN "nomenclatureGroupId", DROP COLUMN "comment";
+ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "erpContactPersonId";
 ${MIGRATIONS.map((one) => readFileSync(`prisma/migrations/${one}/migration.sql`, "utf8")).join("\n")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
-REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries" FROM "${scratch!.role}";
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules" FROM "${scratch!.role}";
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.role}";`)
 
     prisma = (await import("@/lib/prisma")).prisma

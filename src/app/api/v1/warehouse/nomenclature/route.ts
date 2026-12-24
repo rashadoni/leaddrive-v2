@@ -3,24 +3,24 @@ import { itemCreateSchema } from "@/lib/erp/nomenclature"
 import { createItem, linePrices, readItems } from "@/lib/erp/nomenclature-store"
 import { isWarehouseKind } from "@/lib/erp/documents"
 import { answer, ok, refuse } from "@/lib/erp/http"
-import { rights } from "@/lib/erp/warehouse-rights"
+import { rights, seesPrice } from "@/lib/erp/warehouse-rights"
 
 /**
  * «Номенклатура» (ERP card 012): one level of the list — its folders and items — or a search through all of them. Asked
  * for a line of a document (`document` — its kind), every item brings the price such a line takes (rule B-205).
  */
-export const GET = withRlsAuth("warehouse", "read", (req, { orgId, role }) => answer(async () => {
+export const GET = withRlsAuth("warehouse", "read", (req, { orgId, role, erpProfile }) => answer(async () => {
   const query = req.nextUrl.searchParams
   const kind = query.get("document") ?? ""
-  const may = rights(orgId, role)
+  const may = rights({ orgId, role, erpProfile })
   const list = await readItems(orgId, { folderId: query.get("folder") || null, search: query.get("search") ?? "" })
   if (!isWarehouseKind(kind)) return ok({ ...list, ...may })
-  const prices = await linePrices(orgId, kind, list.items.map((item) => item.id), may.seesCost)
+  const prices = await linePrices(orgId, kind, list.items.map((item) => item.id), seesPrice({ orgId, role, erpProfile }, kind))
   return ok({ ...list, items: list.items.map((item) => ({ ...item, price: prices.get(item.id) ?? "" })), ...may })
 }))
 
-export const POST = withRlsAuth("warehouse", "write", (req, { orgId, userId, role }) => answer(async () => {
+export const POST = withRlsAuth("warehouse", "write", (req, { orgId, userId, role, erpProfile }) => answer(async () => {
   const parsed = itemCreateSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return refuse("INVALID", 400)
-  return ok({ id: await createItem(orgId, userId, parsed.data, rights(orgId, role).seesCost) }, 201)
+  return ok({ id: await createItem(orgId, userId, parsed.data, rights({ orgId, role, erpProfile }).seesCost) }, 201)
 }))

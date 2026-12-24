@@ -959,7 +959,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "928a6ae2f862e660fbb749f286b3cf9e59518db96f4bc0809093d9f1c08f8d6d",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "928a6ae2f862e660fbb749f286b3cf9e59518db96f4bc0809093d9f1c08f8d6d",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-36: the database refuses an account of another part of the books, and takes every account the screen offers"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-37",
@@ -970,7 +982,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b974600dc75054eaed520dc37e06c10b17186457dc209b2e7944359c5f9ca1ae",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b974600dc75054eaed520dc37e06c10b17186457dc209b2e7944359c5f9ca1ae",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-37: an account that does not suit the cell is refused by its number, whatever is sent",
+     "«Nə hansı hesaba düşür» u1-A-37: the choice is narrowed to what suits the cell; a number that is not in the list is refused at its place"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-38",
@@ -992,7 +1017,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4630b242e8b27295731accc35307ca07fa24311d2bfed585ff44d56f5cb79063",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4630b242e8b27295731accc35307ca07fa24311d2bfed585ff44d56f5cb79063",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "«Nə hansı hesaba düşür» u1-A-39: the table «items» has the conditions and the accounts of the program for its columns",
+     "«Nə hansı hesaba düşür» u1-A-39: the table «settlements» has the conditions and the accounts of the program for its columns",
+     "«Nə hansı hesaba düşür» u1-A-39: the third table waits for the bank accounts and the cash desks, and says so"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-40",
@@ -1003,7 +1042,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f790e33bb7e6906ee7942a6db4069f022159794b411a463523b14f5e9e113917",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f790e33bb7e6906ee7942a6db4069f022159794b411a463523b14f5e9e113917",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "«Nə hansı hesaba düşür» u1-A-40: goods on an example — what lies, what is sold, the VAT — and every kind has its words, in az",
+     "«Nə hansı hesaba düşür» u1-A-40: goods on an example — what lies, what is sold, the VAT — and every kind has its words, in ru",
+     "«Nə hansı hesaba düşür» u1-A-40: goods on an example — what lies, what is sold, the VAT — and every kind has its words, in en"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-41",
@@ -1014,7 +1067,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6711ae0785ffd2ae773971441e8c8f9eff68f1af03515e18273f580adc0ca8f0",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6711ae0785ffd2ae773971441e8c8f9eff68f1af03515e18273f580adc0ca8f0",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "«Nə hansı hesaba düşür» u1-A-41: a row of settlements is added by the organization alone"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-42",
@@ -1025,7 +1090,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cf08e0d1d4e627f8167280a8abfccb4f222059c2197df5b1e2d0a73714977b10",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cf08e0d1d4e627f8167280a8abfccb4f222059c2197df5b1e2d0a73714977b10",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-42: an empty condition is for all, and the most particular row wins"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-43",
@@ -1036,7 +1113,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cb596ddfd8ce5c3153c25bca88cc5d586bb6616e9f0a7ca3af66e65b4417667f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cb596ddfd8ce5c3153c25bca88cc5d586bb6616e9f0a7ca3af66e65b4417667f",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-43: goods, materials, services and the settlements take the program's own accounts where no row stands"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-44",
@@ -1047,7 +1136,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1f1e67e13cd5c4978b84836924b36ccbe138198a23f51ce278bb26a5d1371655",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1f1e67e13cd5c4978b84836924b36ccbe138198a23f51ce278bb26a5d1371655",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-44: eleven rows come with the program, laid once however many open them, and the table of settlements is empty"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-45",
@@ -1058,7 +1159,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "012": {
      "hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
@@ -1071,7 +1172,29 @@
      ],
      "run_id": "51011511019",
      "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+    },
+    "023": {
+     "hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
+     "date": "2026-12-24",
+     "card": "023",
+     "branch": "erp/023-access-profiles-and-account-rules",
+     "tests": [
+      "profiles of access and rules of accounts on a real Postgres u1-A-45#023: a row's condition is the kind of the item: the rule of one kind leaves the others as they are"
+     ],
+     "run_id": "51586979523",
+     "sha": "57da0c775ae824b709482307db94979044babfb1"
     }
+   },
+   "done": {
+    "hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "parts",
+    "parts": [
+     "012",
+     "023"
+    ]
    }
   },
   {
@@ -1083,7 +1206,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5780a0f6f43614cc238ce0d39baecafb7f96450849b3218dda5faf732303a887",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5780a0f6f43614cc238ce0d39baecafb7f96450849b3218dda5faf732303a887",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-46: a document is told the accounts of its own day and organization — to whoever reads the books",
+     "the accounts in a document u1-A-46: the sheet shows the accounts of the lines and of the settlements, and hides them on a press",
+     "the accounts in a document u1-A-46: the document as text has them beside it for the accountant; whoever does not read the books is not shown and does not ask"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-46а",
@@ -1094,7 +1231,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "023": {
+     "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
+     "date": "2026-12-24",
+     "card": "023",
+     "branch": "erp/023-access-profiles-and-account-rules",
+     "tests": [
+      "profiles of access and rules of accounts on a real Postgres u1-A-46a#023: a new «Требование-накладная» takes 721.05 with «Materialların silinməsi»; another may be chosen, for the document or for a lin",
+      "the accounts in a document u1-A-46a#023: «Tələbnamə qaiməsi» stands on 721.05 with its cost item, and another is chosen for the document or for a line"
+     ],
+     "run_id": "51586979523",
+     "sha": "57da0c775ae824b709482307db94979044babfb1"
+    }
+   }
   },
   {
    "id": "А-46б",
@@ -1116,7 +1267,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7c7f6be6798851bf19607c56291de8c5643c7f5ef95d869530a22e2e5bd26fb8",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "7c7f6be6798851bf19607c56291de8c5643c7f5ef95d869530a22e2e5bd26fb8",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-47: a change begins on its day, says who made it and when, and is never rewritten",
+     "«Nə hansı hesaba düşür» u1-A-47: another account from a day on; the change waits for its day, says who made it, and is put back in one press"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-51",
@@ -1696,7 +1860,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8d6ed1327a16adc2b0479549239ef5dc37aba775733702121f4daa3c3312b100",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "8d6ed1327a16adc2b0479549239ef5dc37aba775733702121f4daa3c3312b100",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-87: the rights are given by a profile, by an administrator alone; the person's sections open with it and close without it",
+     "«Kim nə edir» u1-A-87: one press gives the whole job, another takes it away; an administrator's and one's own stay",
+     "«Kim nə edir» u1-A-87: the panel of a sales opens only the jobs of the profile",
+     "«Kim nə edir» u1-A-87: the panel of a storekeeper opens only the jobs of the profile",
+     "«Kim nə edir» u1-A-87: the panel of a viewer opens only the jobs of the profile"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-88",
@@ -1707,7 +1887,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c41bf25e0acd8d00a95f17145259ace1d06cfd57dfd0b1273418af7964b85220",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "c41bf25e0acd8d00a95f17145259ace1d06cfd57dfd0b1273418af7964b85220",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-88: six profiles, and each opens on the real routes what its job needs and nothing more",
+     "«Kim nə edir» u1-A-88: six profiles by their names, with what each opens and closes, in az",
+     "«Kim nə edir» u1-A-88: six profiles by their names, with what each opens and closes, in ru",
+     "«Kim nə edir» u1-A-88: six profiles by their names, with what each opens and closes, in en"
+    ],
+    "run_id": "51586979523",
+    "sha": "57da0c775ae824b709482307db94979044babfb1"
+   }
   },
   {
    "id": "А-88а",
@@ -2478,7 +2673,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "018": {
      "hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
@@ -2491,7 +2686,30 @@
      ],
      "run_id": "51315300737",
      "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+    },
+    "023": {
+     "hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
+     "date": "2026-12-24",
+     "card": "023",
+     "branch": "erp/023-access-profiles-and-account-rules",
+     "tests": [
+      "profiles of access and rules of accounts on a real Postgres u2-B-435#023: one item goes in separate lines by its accounts, each with what the books hold there",
+      "the accounts in a document u2-B-435#023: a warehouse that holds one item on two accounts is counted by both, each card naming its own"
+     ],
+     "run_id": "51586979523",
+     "sha": "57da0c775ae824b709482307db94979044babfb1"
     }
+   },
+   "done": {
+    "hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "parts",
+    "parts": [
+     "018",
+     "023"
+    ]
    }
   },
   {

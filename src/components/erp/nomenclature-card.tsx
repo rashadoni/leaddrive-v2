@@ -52,7 +52,7 @@ export function NomenclatureCard({ id }: { id: string | null }) {
   const [form, setForm] = useState<Form>(() => empty(params.get("folder") ?? ""))
   const [fullNameTouched, setFullNameTouched] = useState(false)
   const [lists, setLists] = useState<Lists | null>(null)
-  const [may, setMay] = useState<{ mayWrite: boolean; seesCost: boolean } | null>(null)
+  const [may, setMay] = useState<{ mayWrite: boolean; seesCost: boolean; seesPrice: boolean } | null>(null)
   const [problems, setProblems] = useState<ItemProblems>({})
   const [tried, setTried] = useState(false)
   const [failed, setFailed] = useState("")
@@ -72,13 +72,13 @@ export function NomenclatureCard({ id }: { id: string | null }) {
   const load = useCallback(async () => {
     try {
       const [units, groups, folders, card] = await Promise.all([
-        warehouseRequest<{ units: Unit[]; mayWrite: boolean; seesCost: boolean }>("/units"),
+        warehouseRequest<{ units: Unit[]; mayWrite: boolean; seesCost: boolean; seesPrice?: boolean }>("/units"),
         warehouseRequest<{ groups: NamedRow[] }>("/nomenclature-groups"),
         warehouseRequest<{ folders: Folder[] }>("/nomenclature/folders"),
         id ? warehouseRequest<{ item: Item }>(`/nomenclature/${id}`) : Promise.resolve(null),
       ])
       setLists({ units: units.units, groups: groups.groups, folders: folders.folders })
-      setMay({ mayWrite: units.mayWrite, seesCost: units.seesCost })
+      setMay({ mayWrite: units.mayWrite, seesCost: units.seesCost, seesPrice: units.seesPrice !== false })
       if (card) take(card.item)
     } catch (error) {
       setFailed(problemText(error))
@@ -130,7 +130,7 @@ export function NomenclatureCard({ id }: { id: string | null }) {
         method: "PATCH",
         body: {
           ...fields, updatedAt: item.updatedAt,
-          ...(item.priceFromOffer ? {} : { price: price ?? 0 }),
+          ...(item.priceFromOffer || !may?.seesPrice ? {} : { price: price ?? 0 }),
           ...(may?.seesCost ? { purchasePrice: purchase } : {}),
         },
       })
@@ -226,7 +226,7 @@ export function NomenclatureCard({ id }: { id: string | null }) {
           <button type="submit" hidden aria-hidden tabIndex={-1} />
         </form>
 
-        <aside className="h-fit space-y-4 rounded-xl border bg-card p-4" data-testid="default-prices">
+        {(may.seesPrice || may.seesCost) && <aside className="h-fit space-y-4 rounded-xl border bg-card p-4" data-testid="default-prices">
           <h2 className="font-semibold">{t("prices.title")}</h2>
           <div>
             <Label htmlFor="item-purchasePrice">{t("prices.purchase")}</Label>
@@ -250,7 +250,7 @@ export function NomenclatureCard({ id }: { id: string | null }) {
             <p className="mt-1 text-xs text-muted-foreground">{item?.priceFromOffer ? t("prices.byOffer") : t("prices.saleIsCatalog")}</p>
           </div>
           <p className="text-xs leading-5 text-muted-foreground">{t("prices.intoDocuments")}</p>
-        </aside>
+        </aside>}
       </div>
       {item && <VatHistory open={history} onOpenChange={setHistory} item={item} mayWrite={may.mayWrite} onChange={(vatHistory) => setItem({ ...item, vatHistory, vatRate: currentRate(vatHistory) })} />}
     </SettingsPage>

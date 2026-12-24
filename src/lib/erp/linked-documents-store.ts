@@ -17,7 +17,8 @@ export interface LinkedDocument {
   /** The moment of a document; the day of an invoice. */
   date: string
   state: DocumentState | null
-  total: string
+  /** null — the person sees no sums of this kind. */
+  total: string | null
   currency: string
   /** How deep it stands under the first document: 0 — the first. */
   depth: number
@@ -30,9 +31,10 @@ const FIELDS = { id: true, kind: true, number: true, date: true, state: true, ba
 /** A chain of documents longer than this is cut: nothing makes one. */
 const MOST = 200
 
-export async function linkedDocuments(orgId: string, kind: DocumentKind, id: string, options: { invoices: boolean }): Promise<LinkedDocument[]> {
+export async function linkedDocuments(orgId: string, kind: DocumentKind, id: string, options: { invoices: boolean; sees?: (kind: DocumentKind) => boolean }): Promise<LinkedDocument[]> {
   const opened: Row | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind, id }, select: FIELDS })
   if (!opened) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
+  const sees = options.sees ?? (() => true)
 
   // Up: what the document was made from, to the first one. The invoice — of the document itself, or of the first.
   let first = opened
@@ -68,7 +70,7 @@ export async function linkedDocuments(orgId: string, kind: DocumentKind, id: str
   // Read as a tree: each document right under the one it was made from.
   const tree = (row: Row, depth: number): LinkedDocument[] => [{
     kind: row.kind as DocumentKind, id: row.id, number: row.number, date: row.date.toISOString().slice(0, 19), state: row.state as DocumentState,
-    total: totals.get(row.id) ?? "0.00", currency: BOOK_CURRENCY, depth, current: row.id === id,
+    total: sees(row.kind as DocumentKind) ? totals.get(row.id) ?? "0.00" : null, currency: BOOK_CURRENCY, depth, current: row.id === id,
   }, ...(madeFrom.get(row.id) ?? []).flatMap((one) => tree(one, depth + 1))]
   return [
     ...(invoice ? [{ kind: "invoice" as const, id: invoice.id, number: invoice.number, date: invoice.date, state: null, total: invoice.total, currency: invoice.currency, depth: 0, current: false }] : []),

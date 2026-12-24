@@ -33,7 +33,8 @@ const SHOWN = 30
 /** A draft is kept this often while the count goes on. */
 const KEEP_EVERY = 25_000
 
-interface ShelfItem { id: string; name: string; unit: string; accounted: string }
+interface ShelfItem { id: string; name: string; unit: string; accounted: string; /** «Счёт учёта»: one item stands on the shelf by its accounts (rule B-435). */ account?: string }
+const keyOf = (one: { id: string; account?: string }) => `${one.id}|${one.account ?? ""}`
 interface ShelfRow extends ShelfItem { quantity: string | null; deviation: string | null }
 
 export function DocumentCount({ work }: { work: DocumentWork }) {
@@ -89,8 +90,8 @@ function useShelf(work: DocumentWork) {
   useEffect(() => {
     if (!legalEntityId || !warehouseId || !date) return
     let live = true
-    warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string }[] }>(`${base}/fill?${new URLSearchParams({ organization: legalEntityId, warehouse: warehouseId, at: date }).toString()}`)
-      .then(({ lines }) => { if (live) { setItems(lines.map((line) => ({ id: line.itemId, name: line.itemName, unit: line.unit, accounted: line.quantity }))); setFailed("") } })
+    warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string; account?: string }[] }>(`${base}/fill?${new URLSearchParams({ organization: legalEntityId, warehouse: warehouseId, at: date }).toString()}`)
+      .then(({ lines }) => { if (live) { setItems(lines.map((line) => ({ id: line.itemId, name: line.itemName, unit: line.unit, accounted: line.quantity, account: line.account ?? "" }))); setFailed("") } })
       .catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [base, date, legalEntityId, problemText, warehouseId])
@@ -132,11 +133,11 @@ function Shelf({ work }: { work: DocumentWork }) {
   const [unread, setUnread] = useState("")
 
   const rows = useMemo<ShelfRow[]>(() => {
-    const lines = new Map((form?.lines ?? []).map((line) => [line.itemId, line]))
-    const known = new Set((items ?? []).map((one) => one.id))
-    const extra: ShelfItem[] = (form?.lines ?? []).filter((line) => line.itemId && !known.has(line.itemId)).map((line) => ({ id: line.itemId, name: line.itemName, unit: line.unit, accounted: line.accounted || "0.000" }))
+    const typed = form?.lines ?? []
+    const same = (line: { itemId: string; account: string }, one: ShelfItem) => line.itemId === one.id && (!one.account || !line.account || line.account === one.account)
+    const extra: ShelfItem[] = typed.filter((line) => line.itemId && !(items ?? []).some((one) => same(line, one))).map((line) => ({ id: line.itemId, name: line.itemName, unit: line.unit, accounted: line.accounted || "0.000", account: line.account }))
     return [...extra, ...(items ?? [])].map((one) => {
-      const line = lines.get(one.id)
+      const line = typed.find((each) => same(each, one))
       const accounted = line?.accounted || one.accounted
       const number = line ? readNumber(line.quantity) : null
       return { ...one, accounted, quantity: line ? line.quantity : null, deviation: number !== null && !number.startsWith("-") ? deviationOf(number, accounted) : null }
@@ -148,18 +149,20 @@ function Shelf({ work }: { work: DocumentWork }) {
   const more = counted.filter((row) => !row.deviation!.startsWith("-") && /[1-9]/.test(row.deviation!)).length
   const words = foldForSearch(search.trim())
   const known = useMemo(() => new Set(rows.map((row) => row.id)), [rows])
+  /** The items that stand on two accounts: their cards name them. */
+  const twice = useMemo(() => new Set(rows.map((row) => row.id).filter((id, index, all) => all.indexOf(id) !== index)), [rows])
   const others = useOthers(work, search.trim(), known)
 
   const open = (next: View) => { setView(next); setHere(new Set()); setMost(SHOWN) }
   const count = (row: ShelfItem, quantity: string | null) => {
-    setHere((before) => new Set(before).add(row.id))
+    setHere((before) => new Set(before).add(keyOf(row)))
     countItems([{ ...row, quantity }])
   }
   const inView = rows.filter((row) => (words ? foldForSearch(row.name).includes(words)
-    : view === "all" ? true : view === "different" ? row.deviation !== null && /[1-9]/.test(row.deviation) : row.deviation === null || here.has(row.id)))
+    : view === "all" ? true : view === "different" ? row.deviation !== null && /[1-9]/.test(row.deviation) : row.deviation === null || here.has(keyOf(row))))
 
   // The draft is kept while the count goes on, when the page is put away, and when it is left.
-  const typed = (form?.lines ?? []).map((line) => `${line.itemId}:${line.quantity}`).join("|")
+  const typed = (form?.lines ?? []).map((line) => `${line.itemId}:${line.account}:${line.quantity}`).join("|")
   const last = useRef(typed)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const draft = card?.state === "draft"
@@ -229,7 +232,7 @@ function Shelf({ work }: { work: DocumentWork }) {
       {!items && !notRead ? <div className="flex justify-center py-12"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("find")} /></div> : (
         <>
           <div className="grid gap-3 @[34rem]:grid-cols-2 @[60rem]:grid-cols-3" data-testid="count-cards">
-            {inView.slice(0, most).map((row) => <ShelfCard key={row.id} row={row} onCount={(quantity) => count(row, quantity)} />)}
+            {inView.slice(0, most).map((row) => <ShelfCard key={keyOf(row)} row={row} account={twice.has(row.id) ? row.account ?? "" : ""} onCount={(quantity) => count(row, quantity)} />)}
           </div>
           {inView.length > most && <Button variant="outline" className="min-h-11 w-full bg-card" onClick={() => setMost((before) => before + SHOWN)} data-testid="count-more">{t("showMore", { count: inView.length - most })}</Button>}
           {!words && view === "todo" && waiting > 0 && inView.every((row) => row.deviation !== null) && <Button variant="outline" className="min-h-11 w-full bg-card" onClick={() => open("todo")} data-testid="count-next">{t("next", { count: waiting })}</Button>}
@@ -272,7 +275,7 @@ function Difference({ deviation, unit }: { deviation: string; unit: string }) {
   return <Tag tone="hot">{t(short ? "short" : "over", { amount: plainQuantity(short ? deviation.slice(1) : deviation), unit })}</Tag>
 }
 
-function ShelfCard({ row, onCount }: { row: ShelfRow; onCount: (quantity: string | null) => void }) {
+function ShelfCard({ row, account, onCount }: { row: ShelfRow; /** Named when the item stands on two. */ account: string; onCount: (quantity: string | null) => void }) {
   const t = useTranslations("erpWork.count")
   const words = useTranslations("erpDocuments")
   const done = row.deviation !== null
@@ -285,7 +288,7 @@ function ShelfCard({ row, onCount }: { row: ShelfRow; onCount: (quantity: string
     <article className={cn("flex flex-col gap-3 rounded-2xl border-2 border-transparent bg-card p-4 shadow-sm", done && (differs ? "border-primary/60" : "border-emerald-600/40"))} data-testid={`shelf-${row.id}`} data-counted={done}>
       <div className="flex items-center gap-3">
         <Badge name={row.name || "?"} size="sm" />
-        <div className="min-w-0"><h2 className="break-words font-bold leading-snug">{row.name}</h2><p className="text-sm text-muted-foreground">{t("booked", { amount: plainQuantity(row.accounted), unit: row.unit })}</p></div>
+        <div className="min-w-0"><h2 className="break-words font-bold leading-snug">{row.name}</h2><p className="text-sm text-muted-foreground">{t("booked", { amount: plainQuantity(row.accounted), unit: row.unit })}{account && ` · ${t("account", { code: account })}`}</p></div>
       </div>
       <Quantity wide value={row.quantity ?? ""} from={booked} label={`${t("onShelf")}: ${row.name}`} invalid={wrong} onChange={(quantity) => onCount(quantity)} onLeave={() => { if (row.quantity !== null && !row.quantity.trim()) onCount(null) }} testId={`shelf-quantity-${row.id}`} />
       {wrong && <FieldProblem text={words("problems.quantity")} testId={`problem-shelf-${row.id}`} />}

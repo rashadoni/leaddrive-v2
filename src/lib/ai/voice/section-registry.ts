@@ -382,6 +382,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   accounting_settings_policy: "config",
   accounting_settings_taxes: "config",
   accounting_settings_chart: "config",
+  accounting_settings_accounts: "config",
+  accounting_settings_access: "config",
   accounting_settings_parameters_chart: "config",
   accounting_settings_parameters_vat: "config",
   signatures: "surface",

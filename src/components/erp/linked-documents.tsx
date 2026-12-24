@@ -50,7 +50,7 @@ export function LinkedDocuments({ kind, id, version, onClose }: { kind: Document
                 {one.current
                   ? <span className="font-semibold" aria-current="true">{name}</span>
                   : <Link href={one.kind === "invoice" ? `/invoices/${one.id}` : `${DOCUMENT_PAGES[one.kind]}/${one.id}`} className="hover:underline">{name}</Link>}
-                {(one.kind === "invoice" || hasSums(one.kind)) && <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">{formatFigure(one.total, SCALE.money)} {one.currency}</span>}
+                {one.total !== null && (one.kind === "invoice" || hasSums(one.kind)) && <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">{formatFigure(one.total, SCALE.money)} {one.currency}</span>}
               </li>
             )
           })}

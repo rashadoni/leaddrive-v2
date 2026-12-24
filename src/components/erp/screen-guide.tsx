@@ -24,6 +24,8 @@ export const GUIDES = {
   partners: ["party", "receive", "sale"],
   books: ["documents", "eqaime", "cost"],
   eqaime: ["eqaime", "sale", "receive"],
+  access: ["own", "stock", "organization"],
+  accounts: ["documents", "chart", "cost"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */

@@ -3,14 +3,14 @@
 /** «Главное → Настройки» of the books (ERP card 008): the forms and the order they are filled in. */
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { BookOpen, Building2, ChevronRight, ClipboardList, FileCheck, ListChecks, Percent, SlidersHorizontal, ToggleRight, type LucideIcon } from "lucide-react"
+import { BookOpen, Building2, ChevronRight, ClipboardList, FileCheck, ListChecks, Percent, SlidersHorizontal, ToggleRight, UsersRound, Waypoints, type LucideIcon } from "lucide-react"
 import { PageHeader } from "@/components/page-header"
 import { SoonMark } from "@/components/erp/settings-page"
 import { settingsHref, SETTINGS_GROUPS, SETUP_ORDER, type SettingsItemId } from "@/lib/erp/settings-menu"
 
 const ICONS: Record<SettingsItemId, LucideIcon> = {
   functionality: ToggleRight, organizations: Building2, policy: BookOpen, taxes: Percent, chart: ClipboardList,
-  opening: ListChecks, parameters: SlidersHorizontal, posting: FileCheck,
+  accountRules: Waypoints, access: UsersRound, opening: ListChecks, parameters: SlidersHorizontal, posting: FileCheck,
 }
 
 export default function AccountingSettingsPage() {

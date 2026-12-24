@@ -21,6 +21,7 @@ import type { PartnerCard, PartnerCards, PartnerView, PlaceCard, PlaceCards } fr
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { DOCUMENT_PAGES } from "@/lib/erp/documents"
 import { WAREHOUSE_LIMITS } from "@/lib/erp/warehouses"
+import { useMayWriteKind } from "@/components/erp/use-may-write"
 import { cn } from "@/lib/utils"
 
 const PAGES = { places: "/warehouse/warehouses", partners: "/warehouse/counterparties" } as const
@@ -93,6 +94,7 @@ function Places() {
 }
 
 function Place({ one, mine, mayWrite, onMine, onChanged }: { one: PlaceCard; mine: boolean; mayWrite: boolean; onMine: () => void; onChanged: () => void }) {
+  const mayWriteKind = useMayWriteKind()
   const t = useTranslations("erpWork.directories.places")
   const { day } = useDays()
   const problemText = useErpProblem()
@@ -148,7 +150,7 @@ function Place({ one, mine, mayWrite, onMine, onChanged }: { one: PlaceCard; min
         {one.negative > 0 && <Link href="/warehouse/reports/negative" className="inline-block text-sm font-semibold text-destructive hover:underline">{t("negative", { count: one.negative })}</Link>}
       </div>
       <div className="flex flex-wrap gap-2">
-        {mayWrite && <Button asChild variant={one.counting ? "default" : "outline"} className="min-h-11"><Link href={one.counting ? `${DOCUMENT_PAGES.stocktaking}/${one.counting}` : `${DOCUMENT_PAGES.stocktaking}/new?warehouse=${encodeURIComponent(one.id)}`} data-testid={`count-${one.id}`}>{t(one.counting ? "goOnCounting" : "count")}</Link></Button>}
+        {mayWrite && mayWriteKind("stocktaking") && <Button asChild variant={one.counting ? "default" : "outline"} className="min-h-11"><Link href={one.counting ? `${DOCUMENT_PAGES.stocktaking}/${one.counting}` : `${DOCUMENT_PAGES.stocktaking}/new?warehouse=${encodeURIComponent(one.id)}`} data-testid={`count-${one.id}`}>{t(one.counting ? "goOnCounting" : "count")}</Link></Button>}
         <Button asChild variant="outline" className="min-h-11"><Link href={`/warehouse/reports/stock?warehouse=${encodeURIComponent(one.id)}`}>{t("goods")}</Link></Button>
         {!mine && <Hint text={t("mineHint")}><Button variant="ghost" className="min-h-11 text-orange-800 max-sm:px-2 dark:text-orange-300" onClick={onMine} data-testid={`make-mine-${one.id}`}><Star className="size-4" aria-hidden /> {t("makeMine")}</Button></Hint>}
       </div>
@@ -216,6 +218,7 @@ function Partners() {
 }
 
 function Partner({ one, today, mayWrite }: { one: PartnerCard; today: string; mayWrite: boolean }) {
+  const mayWriteKind = useMayWriteKind()
   const t = useTranslations("erpWork.directories.partners")
   const { day } = useDays(today, true)
   const going = one.last?.kind ?? null
@@ -235,7 +238,7 @@ function Partner({ one, today, mayWrite }: { one: PartnerCard; today: string; ma
             <span className="block break-words text-sm leading-snug text-muted-foreground">{one.last.items.join(", ")}{one.last.count > one.last.items.length ? ` ${t("andMore", { count: one.last.count - one.last.items.length })}` : ""}</span>
           </Link>
         ) : <span className="min-w-0 flex-1 basis-40 text-sm text-muted-foreground">{t("nothingYet")}</span>}
-        {mayWrite && <span className="flex flex-wrap gap-1.5 max-sm:w-full">{going ? start(going, true) : [start("receipt", true), start("sale", true)]}</span>}
+        {mayWrite && <span className="flex flex-wrap gap-1.5 max-sm:w-full">{(going && mayWriteKind(going) ? [going] : (["receipt", "sale"] as const).filter(mayWriteKind)).map((kind) => start(kind, true))}</span>}
       </div>
     </section>
   )

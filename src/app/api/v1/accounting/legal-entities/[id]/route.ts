@@ -1,18 +1,17 @@
-import { checkPermission, type Role } from "@/lib/permissions"
-import { orgRoleAccess } from "@/lib/role-access-server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { answer, ok, refuse } from "@/lib/erp/http"
+import { rightsOf } from "@/lib/erp/warehouse-rights"
 import { legalEntityPatchSchema, legalEntityProblems } from "@/lib/erp/legal-entity"
 import { readLegalEntity, updateLegalEntity } from "@/lib/erp/legal-entity-store"
 
 type Ctx = { params: Promise<{ id: string }> }
 
-export const GET = withRlsAuth<Ctx>("accounting", "read", (_req, { orgId, role }, { params }) => answer(async () => {
+export const GET = withRlsAuth<Ctx>("accounting", "read", (_req, { orgId, role, erpProfile }, { params }) => answer(async () => {
   const card = await readLegalEntity(orgId, (await params).id)
   if (!card) return refuse("NOT_FOUND", 404)
   return ok({
     organization: card.entity, signers: card.signers,
-    mayWrite: checkPermission(role as Role, "accounting", "write", orgRoleAccess(orgId)),
+    mayWrite: rightsOf({ orgId, role, erpProfile }).settings,
   })
 }))
 

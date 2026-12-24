@@ -294,7 +294,7 @@ function Party({ work, asked }: { work: DocumentWork; asked: boolean }) {
       {!parties ? <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={words("loading")} /> : (
         <div className="grid gap-2.5 @[34rem]:grid-cols-2" data-testid="usual-parties">
           {other && party({ id: form.counterpartyId, name: form.counterpartyName }, "")}
-          {known.map((one) => party(one, kindWords("last", { day: day(one.last.date), count: one.last.count, total: shown(one.last.total, SCALE.money) })))}
+          {known.map((one) => party(one, one.last.total === null ? t("lastNoSum", { day: day(one.last.date), count: one.last.count }) : kindWords("last", { day: day(one.last.date), count: one.last.count, total: shown(one.last.total, SCALE.money) })))}
         </div>
       )}
       <div className="mt-3 grid items-end gap-3 @[34rem]:grid-cols-[minmax(0,1fr)_auto]">
@@ -493,12 +493,12 @@ function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWor
         <>
           <label className="col-start-2 flex items-center gap-2 text-sm text-muted-foreground @[40rem]:col-start-4">
             <span className="@[40rem]:sr-only">{t("price")}</span>
-            <span className="text-foreground/60 max-@[40rem]:hidden" aria-hidden>×</span>
+            <span className="text-foreground/60 @max-[40rem]:hidden" aria-hidden>×</span>
             <Input value={line.price} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })} onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
               aria-label={`${t("price")}: ${line.itemName}`} placeholder={t("price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && problem === "price" && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
             <span>₼</span>
           </label>
-          <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "max-@[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
+          <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "@max-[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
         </>
       )}
       <Button size="icon" variant="ghost" className={cn("col-start-3 row-start-1 size-10 text-muted-foreground", priced ? "@[40rem]:col-start-6" : "@[40rem]:col-start-4")} onClick={() => removeLine(line.key)} title={words("lines.remove")} data-testid={`line-remove-${no}`}><X className="size-5" aria-hidden /><span className="sr-only">{words("lines.remove")}</span></Button>

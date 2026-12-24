@@ -48,7 +48,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings", "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
+  "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings", "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
   "erp_posting_settings", "erp_cost_items", "erp_other_income_expenses", "erp_warehouse_responsibles", "erp_warehouses",
   "erp_counterparty_folders", "erp_item_vat_rates", "erp_units", "erp_nomenclature_groups", "erp_item_folders",
   "erp_tax_settings", "erp_accounting_policies", "erp_legal_entity_signers", "erp_legal_entities", "erp_accounts",
@@ -111,6 +111,7 @@ describe.skipIf(!databaseUrl)("the frame of a document on a real Postgres", () =
 DROP INDEX "products_organizationId_id_key";
 DROP INDEX "companies_organizationId_id_key";
 ALTER TABLE "products" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "vatCode", DROP COLUMN "nomenclatureGroupId", DROP COLUMN "comment";
+ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "erpContactPersonId";
 ${readFileSync("prisma/migrations/20270302090000_erp_legal_entities/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270303090000_erp_accounts/migration.sql", "utf8")}
@@ -124,6 +125,7 @@ ${readFileSync("prisma/migrations/20270314090000_erp_sale_posting/migration.sql"
 ${readFileSync("prisma/migrations/20270315090000_erp_stock_in_out/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270316090000_erp_transfer_stocktaking/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270317090000_erp_eqaime_marks/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270321090000_erp_access_and_account_rules/migration.sql", "utf8")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma

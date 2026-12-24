@@ -6,12 +6,14 @@
  */
 import { useTranslations } from "next-intl"
 import { PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { CostFields } from "@/components/erp/document-accounts"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import type { DocumentWork, HeadField } from "@/components/erp/document-state"
 import { InvoiceField } from "@/components/erp/sale-invoice-field"
 import { StocktakingField } from "@/components/erp/stocktaking-field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { PROGRAM_SETTLEMENT_ACCOUNTS } from "@/lib/erp/account-rules"
 import { DOCUMENT_LIMITS, documentDateText, incomingNumberOf } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
@@ -144,6 +146,7 @@ export function HeadFields({ work, only, plain = false }: { work: DocumentWork; 
           {t("head.costAccounts")}
         </label>
       )}
+      {on("costAccounts") && work.accountsOpen && !form.costAccountsInLines && <CostFields work={work} value={form} idPrefix="document-cost" onChange={(next) => change(next)} />}
       {/* As in the program: an organization without a bank account has no such field. */}
       {on("bank") && bankAccount && (
         <div>
@@ -151,10 +154,10 @@ export function HeadFields({ work, only, plain = false }: { work: DocumentWork; 
           <Input id="document-bank" value={bankAccount} readOnly className="mt-1.5 bg-muted/40 tabular-nums" data-testid="document-bank" />
         </div>
       )}
-      {on("settlement") && (
+      {on("settlement") && work.accountsOpen && (
         <div className="md:col-span-2">
           <span className="text-sm font-medium">{t("head.settlement")}</span>
-          <p className="mt-2.5 text-sm text-muted-foreground" data-testid="document-settlement">{t("head.settlementText", { date: documentDateText(form.date).slice(0, 10) })}</p>
+          <p className="mt-2.5 text-sm text-muted-foreground" data-testid="document-settlement">{t("head.settlementText", { date: documentDateText(form.date).slice(0, 10), customer: work.taken.settlement?.customer ?? PROGRAM_SETTLEMENT_ACCOUNTS.customer ?? "", advance: work.taken.settlement?.advanceIn ?? PROGRAM_SETTLEMENT_ACCOUNTS.advanceIn ?? "" })}</p>
         </div>
       )}
     </>

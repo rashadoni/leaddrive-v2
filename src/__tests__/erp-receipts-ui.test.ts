@@ -216,7 +216,7 @@ describe("the form of «Daxil olma»", () => {
     const choose = async (name: string) => { await type(at<HTMLInputElement>('tr[data-line="1"] input'), name); await settle(300); await press(at('[data-testid="item-results"] button')) }
     const price = (no: number) => at<HTMLInputElement>(`[data-testid="line-price-${no}"]`).value
     await choose("Un")
-    expect(calls.at(-1)!.url).toContain("document=receipt")
+    expect(calls.filter((one) => one.url.includes("/nomenclature?")).at(-1)!.url).toContain("document=receipt")
     expect(price(1)).toBe("0,86")
     await choose("Şəkər")
     expect(price(1)).toBe("")

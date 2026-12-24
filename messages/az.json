@@ -546,7 +546,9 @@
     "personnelAnnouncements": "Kadrlar şöbəsinin elanları və yaxın ad günləri",
     "personnelExplanations": "Niyə gecikib və ya gəlməyib — əməkdaşların cavabları",
     "personnelReports": "N-1t tabeli, xülasələr, gecikmələr, məzuniyyətlər, Excel/PDF",
-    "personnelSettings": "İş vaxtı, qrafiklər, məzuniyyətlər və yoxlamalar"
+    "personnelSettings": "İş vaxtı, qrafiklər, məzuniyyətlər və yoxlamalar",
+    "accountingAccess": "Anbarda və mühasibatda kimin hansı hüququ var",
+    "accountingAccountRules": "Mal, borc və pul hansı uçot hesabına yazılır"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1167,7 +1169,9 @@
     "personnelAnnouncements": "Elanlar",
     "personnelExplanations": "İzahatlar",
     "personnelReports": "Hesabatlar",
-    "personnelSettings": "Parametrlər"
+    "personnelSettings": "Parametrlər",
+    "accountingAccess": "Kim nə edir",
+    "accountingAccountRules": "Nə hansı hesaba düşür"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -42812,6 +42816,36 @@
           "text": "Nömrə onun sizə göndərdiyi e-qaimədədir."
         },
         "trouble": "Nömrə hələ yoxdur? «Hələ yoxdur» basın, sonra qayıdarsınız."
+      },
+      "access": {
+        "one": {
+          "name": "Hər kəsə bir iş",
+          "text": "Adamı seçin, işinin kartına basın. Hüquqlar özü yazılır."
+        },
+        "two": {
+          "name": "Nə görəcəyi dərhal bəllidir",
+          "text": "Kartın altında: nə edə bilər, nə bağlıdır, ekranı necə olacaq."
+        },
+        "three": {
+          "name": "Təşkilatın admini",
+          "text": "Onun hüququ CRM-dəki rolundan gəlir, burada dəyişmir."
+        },
+        "trouble": "Səhv iş vermisiniz? Başqa karta basın və yadda saxlayın: dərhal dəyişir."
+      },
+      "accounts": {
+        "one": {
+          "name": "Hesabı proqram yazır",
+          "text": "Sənəd yazılanda lazım olan hesabları proqram özü qoyur. Heç kim nömrə axtarmır."
+        },
+        "two": {
+          "name": "Hansı hesab, burada görünür",
+          "text": "Növü seçin: mal anbarda, satış, ƏDV — hər birinin öz hesabı var."
+        },
+        "three": {
+          "name": "Dəyişmək — hansı gündən?",
+          "text": "Yeni hesab seçdiyiniz gündən işləyir. Ondan əvvəlki sənədlər köhnə hesabda qalır."
+        },
+        "trouble": "Səhv hesab qoymusunuz? «Kim və nə vaxt dəyişib» bölməsində «Əvvəlki kimi qaytar» basın."
       }
     },
     "start": {
@@ -43032,7 +43066,8 @@
       "begun": "{number} nömrəli sənəd başlanıb, keçirilməyib",
       "closed": "{number} nömrəli sənədlə bağlanıb",
       "continue": "Davam et",
-      "look": "Bax"
+      "look": "Bax",
+      "account": "hesab {code}"
     },
     "stock": {
       "panel": "Anbar",
@@ -43140,7 +43175,8 @@
         "in_sum": "Qiymətin içində"
       },
       "forAccountant": "Mühasib üçün: nömrə, tarix, hesablar",
-      "inSheet": "Sətirlərin ƏDV faizi və hesabları «Cədvəl» görünüşündədir."
+      "inSheet": "Sətirlərin ƏDV faizi və hesabları «Cədvəl» görünüşündədir.",
+      "lastNoSum": "Son dəfə: {day}, {count} mal"
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -43483,6 +43519,315 @@
       "writeLast": "Yaz",
       "later": "Hələ yoxdur",
       "open": "Sənədi aç"
+    },
+    "access": {
+      "back": "Mühasibat: sazlamalar",
+      "title": "Kim nə edir",
+      "text": "Adamı və işini seçin. Hüquqlar özü yazılacaq.",
+      "loading": "Açılır",
+      "people": "Adamlar",
+      "waiting": "{count} nəfər hüquqsuz",
+      "search": "Adı ilə tapın",
+      "reads": "Rolu ilə yalnız baxır",
+      "none": "Hələ hüququ yoxdur",
+      "notFound": "Belə adam yoxdur",
+      "all": "Hamısını göstər: {count}",
+      "missing": "Adam siyahıda yoxdur?",
+      "missingText": "Əvvəlcə onu CRM-ə əlavə edin.",
+      "addPerson": "Əməkdaş əlavə et",
+      "what": "{name} nə iş görür?",
+      "press": "Bir karta basın",
+      "fixed": {
+        "byRole": "Təşkilatın admini hər şeyi edə bilər. Hüququ CRM-dəki rolundan gəlir.",
+        "own": "Öz hüququnuzu burada dəyişə bilməzsiniz: bunu başqa admin edir."
+      },
+      "can": "Edə bilər",
+      "cannot": "Bağlıdır",
+      "sees": "Ekranı belə olacaq",
+      "section": "Anbar",
+      "save": "Hüquqları yadda saxla",
+      "take": "Hüququ götür",
+      "now": "İndi: {job}",
+      "nowReads": "İndi yalnız baxır",
+      "nowNone": "İndi hüququ yoxdur",
+      "saved": "{name}: {job}",
+      "taken": "{name}: hüquq götürüldü",
+      "jobs": {
+        "storekeeper": {
+          "name": "Anbardar",
+          "text": "Malı qəbul edir, buraxır və sayır"
+        },
+        "accountant": {
+          "name": "Mühasib",
+          "text": "Anbar sənədləri, qiymətlər və e-qaimə"
+        },
+        "chief": {
+          "name": "Baş mühasib",
+          "text": "Üstəlik uçot hesabları və uçot qaydaları"
+        },
+        "sales": {
+          "name": "Satış meneceri",
+          "text": "Satır və qalıqları görür"
+        },
+        "viewer": {
+          "name": "Yalnız baxış",
+          "text": "Hər şeyi görür, heç nə dəyişmir"
+        },
+        "administrator": {
+          "name": "Administrator",
+          "text": "Hər şeyi edir və hüquq verir"
+        }
+      },
+      "deeds": {
+        "receive": "Təchizatçıdan mal qəbul etmək",
+        "sell": "Mal satmaq",
+        "move": "Yerini dəyişmək, silmək, saymaq",
+        "stock": "Anbarlardakı qalıqlara baxmaq",
+        "eqaime": "E-qaimə nömrələrini yazmaq",
+        "seeBooks": "Mühasibata baxmaq",
+        "accounts": "Uçot hesablarını dəyişmək",
+        "settings": "Təşkilat, vergi və uçot qaydaları",
+        "people": "Başqalarına hüquq vermək"
+      },
+      "closed": {
+        "documents": "Sənəd yazmaq",
+        "otherDocuments": "Mal qəbulu, yerdəyişmə və sayım",
+        "prices": "Qiymətlər və maya dəyəri",
+        "cost": "Alış qiyməti və maya dəyəri",
+        "money": "Mühasibat bölməsi",
+        "accounts": "Uçot hesabları",
+        "settings": "Təşkilat, vergi və uçot qaydaları",
+        "people": "Hüquq vermək"
+      },
+      "tiles": {
+        "receive": "Qəbul et",
+        "sale": "Sat",
+        "eqaime": "E-qaimə",
+        "transfer": "Yerini dəyiş",
+        "count": "Say",
+        "stock": "Qalıqlar",
+        "party": "Şirkətlər",
+        "turnover": "Dövriyyə"
+      }
+    },
+    "accounts": {
+      "none": "hesab yoxdur",
+      "costAccount": "Xərclər hesabı",
+      "costItem": "Xərc maddəsi",
+      "noItem": "Maddəsiz",
+      "find": "Hesabın nömrəsi və ya adı",
+      "notInList": "Belə hesab siyahıda yoxdur",
+      "inDocument": "Sənəddəki hesablar",
+      "forBooks": "mühasib üçün",
+      "from": "Bu hesablar haradandır?",
+      "andMore": "daha {count} sətir",
+      "hide": "Hesabları gizlət",
+      "show": "Hesabları göstər",
+      "settlements": "Hesablaşmalar",
+      "saleVat": "Satışdan ƏDV",
+      "inputVat": "Təchizatçıya ödənən ƏDV",
+      "settlement": {
+        "supplier": "Təchizatçıya borc",
+        "advanceOut": "Təchizatçıya avans",
+        "customer": "Müştərinin borcu",
+        "advanceIn": "Müştəridən avans"
+      },
+      "short": {
+        "stock": "anbar",
+        "income": "gəlir",
+        "expense": "maya dəyəri",
+        "cost": "xərc"
+      }
+    },
+    "rules": {
+      "back": "Mühasibat: sazlamalar",
+      "title": "Nə hansı hesaba düşür",
+      "text": "Hesabları sənədlərə proqram özü yazır. Burada hansı olduğunu görmək və dəyişmək olar.",
+      "loading": "Açılır",
+      "organization": "Təşkilat",
+      "everyOrganization": "Bütün təşkilatlar",
+      "everyKind": "Bütün növlər",
+      "whatIsIt": "Bu nədir?",
+      "moreKinds": "Daha {count} növ",
+      "byProgram": "hesabları proqram qoyub",
+      "changed": "siz dəyişmisiniz",
+      "example": "Misal: 10 paçka kofe aldıq, biri 12 ₼. 20 ₼-dan satdıq. Pul hara düşür:",
+      "kindReady": "Mal kartında belə növ hələ seçilmir. Hesabları hazır durur.",
+      "noAccount": "hesab qoyulmayıb",
+      "ahead": "{day}: {code}",
+      "change": "Dəyiş",
+      "put": "Hesab qoy",
+      "look": "Bax",
+      "moneyEmpty": "Bank hesablarınız və kassalarınız pul sənədləri ilə birlikdə burada görünəcək: hərəsinin öz uçot hesabı olacaq. Hələlik cədvəl boşdur.",
+      "which": "Hansı hesabı qoyaq?",
+      "find": "Hesabın nömrəsi və ya adı",
+      "notInList": "«{code}» hesabı bura uyğun deyil. Uyğun olanlar:",
+      "nowIs": "indi",
+      "all": "Hamısını göstər: {count}",
+      "since": "Hansı gündən?",
+      "fromDay": "{day}",
+      "fromToday": "Bu gündən",
+      "fromBeginning": "Lap əvvəldən",
+      "fromBeginningInside": "lap əvvəldən",
+      "earlierStay": "Bu günə qədərki sənədlər əvvəlki hesabda qalır.",
+      "everyDocument": "Bütün sənədlər, köhnələr də, bu hesabla görünəcək.",
+      "save": "Hesabı dəyiş",
+      "cancel": "Geri",
+      "choose": "Əvvəlcə hesabı seçin",
+      "onlyChief": "Hesabları baş mühasib və ya administrator dəyişir.",
+      "saved": "Hesab {code}: {day}",
+      "undone": "Əvvəlki kimi qaytarıldı",
+      "history": "Kim və nə vaxt dəyişib",
+      "putByProgram": "Proqram özü qoyub",
+      "someone": "Artıq işləməyən əməkdaş",
+      "takenBack": "geri qaytarılıb",
+      "since_": "başlayır: {day}",
+      "undo": "Əvvəlki kimi qaytar",
+      "tables": {
+        "items": {
+          "name": "Mallar və xidmətlər",
+          "text": "anbar, satış, maya dəyəri"
+        },
+        "settlements": {
+          "name": "Müştərilər və təchizatçılar",
+          "text": "borclar və avanslar"
+        },
+        "money": {
+          "name": "Kassa və bank",
+          "text": "hər kassanın öz hesabı"
+        }
+      },
+      "roles": {
+        "stock": {
+          "name": "Mal anbarda durur",
+          "text": "alış qiyməti ilə",
+          "example": "alış: {sum} ₼"
+        },
+        "inputVat": {
+          "name": "Təchizatçıya ödənən ƏDV",
+          "text": "alış zamanı",
+          "example": "{sum} ₼"
+        },
+        "income": {
+          "name": "Satışdan gəlir",
+          "text": "müştəriyə satılanda",
+          "example": "satış: {sum} ₼"
+        },
+        "expense": {
+          "name": "Satılan malın maya dəyəri",
+          "text": "mal anbardan çıxanda",
+          "example": "{sum} ₼",
+          "service": "Göstərilən xidmətin maya dəyəri",
+          "serviceText": "xidmət satılanda"
+        },
+        "saleVat": {
+          "name": "Satışdan ƏDV",
+          "text": "müştəriyə satılanda",
+          "example": "{sum} ₼"
+        },
+        "supplier": {
+          "name": "Təchizatçıya borcumuz",
+          "text": "mal gəlib, pulu hələ verilməyib"
+        },
+        "advanceOut": {
+          "name": "Təchizatçıya avans",
+          "text": "pul verilib, mal hələ gəlməyib"
+        },
+        "customer": {
+          "name": "Müştərinin bizə borcu",
+          "text": "mal gedib, pul hələ gəlməyib"
+        },
+        "advanceIn": {
+          "name": "Müştəridən avans",
+          "text": "pul gəlib, mal hələ getməyib"
+        },
+        "money": {
+          "name": "Pul",
+          "text": "kassa və ya bank hesabı"
+        }
+      },
+      "columns": {
+        "stock": "Uçot hesabı",
+        "income": "Gəlirlərin hesabı",
+        "expense": "Xərclərin hesabı",
+        "inputVat": "Əldə edilmiş dəyərlər üzrə ƏDV",
+        "saleVat": "Realizasiya üzrə ƏDV",
+        "supplier": "Təchizatçı ilə hesablaşma",
+        "advanceOut": "Verilmiş avanslar",
+        "customer": "Alıcı ilə hesablaşma",
+        "advanceIn": "Alınmış avanslar",
+        "money": "Uçot hesabı"
+      },
+      "kinds": {
+        "goods": {
+          "name": "Mallar",
+          "text": "kofe, çay, bal"
+        },
+        "materials": {
+          "name": "Materiallar",
+          "text": "özümüz üçün"
+        },
+        "services": {
+          "name": "Xidmətlər",
+          "text": "çatdırılma"
+        },
+        "product": {
+          "name": "Məhsul",
+          "text": "özümüz düzəltmişik"
+        },
+        "inventory": {
+          "name": "İnventar və təsərrüfat ləvazimatları",
+          "text": "masa, qab-qacaq"
+        },
+        "semifinished": {
+          "name": "Yarımfabrikatlar",
+          "text": "yarımçıq məhsul"
+        },
+        "equipment": {
+          "name": "Avadanlıq (əsas vəsait obyektləri)",
+          "text": "dəzgah, maşın"
+        },
+        "mounting": {
+          "name": "Quraşdırılacaq avadanlıq",
+          "text": "hələ quraşdırılmayıb"
+        },
+        "workwear": {
+          "name": "İş geyimi",
+          "text": "forma, ayaqqabı"
+        },
+        "tools": {
+          "name": "İş ləvazimatları",
+          "text": "alətlər"
+        },
+        "customerProduct": {
+          "name": "Müştəri materiallarından məhsul",
+          "text": "sifarişçinin malından"
+        },
+        "commission": {
+          "name": "Komissiyada olan mallar",
+          "text": "başqasının malını satırıq"
+        },
+        "safekeeping": {
+          "name": "Məsuliyyətli saxlamada olan mallar",
+          "text": "başqasının malını saxlayırıq"
+        },
+        "tare": {
+          "name": "Qaytarılan tara",
+          "text": "yeşik, butulka"
+        }
+      },
+      "sheet": {
+        "items": "Nomenklaturanın uçotu hesabları",
+        "settlements": "Kontragentlərlə hesablaşma hesabları",
+        "add": "Sətir əlavə et",
+        "organization": "Təşkilat",
+        "kind": "Nomenklaturanın növü",
+        "which": "Hansı hesab:",
+        "validFrom": "Nə vaxtdan",
+        "empty": "Boş xana hamısı üçündür",
+        "none": "Cədvəl boşdur: hesabları proqram özü qoyur.",
+        "program": "Uyğun sətir yoxdursa, hesabı proqram özü qoyur:"
+      }
     }
   },
   "erpSettings": {
@@ -43725,6 +44070,14 @@
       "opening": {
         "name": "Qalıqların daxil edilməsi köməkçisi",
         "text": "Təşkilat uçota nə ilə başlayır"
+      },
+      "access": {
+        "name": "Kim nə edir",
+        "text": "Anbardar, mühasib, baş mühasib: kimin hansı hüququ var"
+      },
+      "accountRules": {
+        "name": "Nə hansı hesaba düşür",
+        "text": "Mallar, borclar və pul üçün uçot hesabları"
       }
     },
     "functionality": {
@@ -43888,7 +44241,7 @@
       "MONTH_CLOSED": "Bu ay bağlanıb. Daha sonrakı ayı seçin",
       "MONTH_HAS_DOCUMENTS": "Bu ayda artıq keçirilmiş sənədlər var. Daha sonrakı ayı seçin",
       "NOT_IN_FIRST_VERSION": "Birinci versiyada bu mümkün deyil",
-      "ACCOUNT_IN_USE": "Bu hesab uçot siyasətində göstərilib",
+      "ACCOUNT_IN_USE": "Bu hesab uçot siyasətində, hesab qaydasında və ya sənəddə göstərilib",
       "ACCOUNT_NOT_FOUND": "Belə hesab artıq yoxdur",
       "PARENT_NOT_ALLOWED": "Bu hesaba subhesab əlavə olunmur",
       "CODE_TAKEN": "Bu kodla hesab artıq var",
@@ -43898,7 +44251,18 @@
       "FORBIDDEN": "Buna icazəniz yoxdur",
       "INVALID": "Doldurduğunuz sahələri yoxlayın",
       "NOT_FOUND": "Təşkilat tapılmadı",
-      "STALE": "Kartı artıq başqası dəyişib"
+      "STALE": "Kartı artıq başqası dəyişib",
+      "RIGHTS": "Bu səhifəni yalnız administrator açır.",
+      "PERSON_NOT_FOUND": "Bu adam artıq CRM-də işləmir. Səhifəni yeniləyin.",
+      "PERSON_IS_ADMIN": "Təşkilatın admininin hüququ rolundan gəlir.",
+      "OWN_PROFILE": "Öz hüququnuzu dəyişə bilməzsiniz: bunu başqa admin edir.",
+      "PROFILE_UNKNOWN": "Belə iş yoxdur. Səhifəni yeniləyin.",
+      "CHANGED": "Bu adamın hüququnu indicə başqası dəyişib. Səhifəni yeniləyin.",
+      "ACCOUNT_NOT_IN_LIST": "Bu hesab bura uyğun deyil. Siyahıdan seçin.",
+      "RULE_SAME": "Bu gündən elə bu hesab durur.",
+      "RULE_NOT_FOUND": "Bu dəyişiklik artıq geri qaytarılıb. Səhifəni yeniləyin.",
+      "RULE_KIND_UNKNOWN": "Belə növ yoxdur. Səhifəni yeniləyin.",
+      "RULE_TABLE_EMPTY": "Kassa və bank hesabları pul sənədləri ilə birlikdə gələcək."
     }
   },
   "dealFiles": {
@@ -47583,7 +47947,7 @@
       "invoice": "Hesab-faktura",
       "bank": "Bank hesabı",
       "settlement": "Hesablaşmalar",
-      "settlementText": "Müddət {date}, 211.01, 543.01, avansı avtomatik hesaba al",
+      "settlementText": "Müddət {date}, {customer}, {advance}, avansı avtomatik hesaba al",
       "operation": "Əməliyyat növü",
       "incomingNumber": "Qaimə N:",
       "incomingDate": "Tarix:",

@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma"
 import { documentTotals, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { organizationNow } from "@/lib/erp/documents-store"
+import { organizationNow } from "@/lib/erp/organization-clock"
 import type { DocumentKind } from "@/lib/erp/documents"
 import { eqaimeDue, isEqaimeLate } from "@/lib/erp/eqaime"
 import { legalEntityFilter } from "@/lib/erp/legal-entity"

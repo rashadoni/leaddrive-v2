@@ -20,8 +20,9 @@ export const KIND_PICTURE: Record<DocumentKind, string> = {
 }
 const PICTURE = { sm: ["size-10 rounded-xl", 28], md: ["size-13 rounded-2xl", 36], lg: ["size-16 rounded-[1.15rem]", 46] } as const
 
+export type PictureFolder = "warehouse" | "modules" | "kabinet" | "documents"
 /** The drawing stands on white in the dark theme too: its dark blue would be lost there. */
-export function Picture({ name, size = "md", from = "warehouse" }: { name: string; size?: keyof typeof PICTURE; from?: "warehouse" | "modules" }) {
+export function Picture({ name, size = "md", from = "warehouse" }: { name: string; size?: keyof typeof PICTURE; from?: PictureFolder }) {
   const [box, px] = PICTURE[size]
   return (
     <span className={cn("grid shrink-0 place-items-center bg-white shadow-sm", box)}>
@@ -53,8 +54,8 @@ export function Block({ title, side, children, className, testId }: { title?: Re
 
 const TILE = "flex min-h-20 w-full items-center gap-3.5 rounded-2xl border-2 border-transparent bg-muted/60 p-3 text-left transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 /** One job: a drawing, its name, a line of what it is. A link, or a press. */
-export function Tile({ picture, name, text, href, onPress, on, testId, stacked = false, small = false }: {
-  picture: string; name: ReactNode; text?: ReactNode; href?: string; onPress?: () => void; /** A tile that chooses. */ on?: boolean; testId?: string
+export function Tile({ picture, from, name, text, href, onPress, on, testId, stacked = false, small = false }: {
+  picture: string; from?: PictureFolder; name: ReactNode; text?: ReactNode; href?: string; onPress?: () => void; /** A tile that chooses. */ on?: boolean; testId?: string
   /** On a phone two stand in a row: the drawing over the words. */
   stacked?: boolean
   /** A shelf with a number: a smaller drawing, so that its word fits on a phone. */
@@ -63,7 +64,7 @@ export function Tile({ picture, name, text, href, onPress, on, testId, stacked =
   const className = cn(TILE, stacked && "max-sm:flex-col max-sm:items-start max-sm:gap-2.5", small && "max-sm:gap-2.5 max-sm:p-2.5", on && "border-primary bg-card hover:border-primary")
   const inside = (
     <>
-      <Picture name={picture} size={small ? "sm" : "md"} />
+      <Picture name={picture} from={from} size={small ? "sm" : "md"} />
       <span className="min-w-0">
         <span className="block break-words font-bold leading-snug">{name}</span>
         {text && <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{text}</span>}

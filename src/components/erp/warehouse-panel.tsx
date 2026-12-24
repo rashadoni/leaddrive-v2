@@ -17,8 +17,9 @@ import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen
 import { Badge, Block, BLOCK, Picture, Pill, PlacesBar, PlacesLegend, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { DOCUMENT_PAGES, type DocumentKind } from "@/lib/erp/documents"
 import { movesByDay, plainQuantity, weekOf, type DocumentGlance, type StockGlance, type WarehouseSummary } from "@/lib/erp/warehouse-work"
+import { useMayWriteKind } from "@/components/erp/use-may-write"
 import { cn } from "@/lib/utils"
 
 /** The jobs of every day. A tile opens the job itself for who may do it, and its list for who only reads. */
@@ -26,7 +27,7 @@ export const WAREHOUSE_WALL = [
   ["receive", "/warehouse/receipts"], ["sale", "/warehouse/sales"], ["transfer", "/warehouse/transfers"], ["count", "/warehouse/stocktakings"],
   ["stock", "/warehouse/reports/stock"], ["own", "/warehouse/requisitions"], ["writeoff", "/warehouse/write-offs"], ["party", "/warehouse/counterparties"],
 ] as const
-const OPENS_NEW = ["receive", "sale", "transfer", "count", "own", "writeoff"]
+const OPENS_NEW: Partial<Record<string, DocumentKind>> = { receive: "receipt", sale: "sale", transfer: "transfer", count: "stocktaking", own: "requisition", writeoff: "writeoff" }
 /** Rarer jobs, with their drawings. */
 export const WAREHOUSE_MORE = [
   ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
@@ -46,6 +47,9 @@ export function WarehousePanel() {
   const [place, setPlace] = useState<string | null>(null)
   const [day, setDay] = useState<string | null>(null)
   const guide = useScreenGuide("panel")
+  const mayWriteKind = useMayWriteKind()
+  /** A job opens for whoever may do it; its list — for whoever reads (lib/erp/access.ts). */
+  const opensNew = (tile: string) => { const kind = OPENS_NEW[tile]; return Boolean(kind && data?.mayWrite && mayWriteKind(kind)) }
   useEffect(() => {
     let live = true
     warehouseRequest<WarehouseSummary>("/summary").then((answer) => { if (live) setData(answer) }).catch((error) => { if (live) setFailed(problemText(error)) })
@@ -54,7 +58,7 @@ export function WarehousePanel() {
   const week = useMemo(() => (data ? movesByDay(weekOf(data.today), data.days, place) : []), [data, place])
   const several = (data?.warehouses.length ?? 0) > 1
   /** The first day: nothing to count, nothing that waits — the figures would all be zeros. */
-  const empty = Boolean(data?.start && data.mayWrite && !data.items && !data.drafts.count)
+  const empty = Boolean(data?.start && data.mayWrite && mayWriteKind("receipt") && !data.items && !data.drafts.count)
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="warehouse-panel">
       <section className={cn(BLOCK, "grid items-start gap-x-6 gap-y-4 @[56rem]:grid-cols-2")}>
@@ -76,11 +80,11 @@ export function WarehousePanel() {
       </section>
       <GuidePanel guide={guide} />
       {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="panel-failed">{failed}</p>}
-      {data?.start && data.mayWrite && <FirstSteps start={data.start} />}
+      {data?.start && data.mayWrite && mayWriteKind("receipt") && <FirstSteps start={data.start} />}
       {data && !empty && <Figures data={data} week={week} place={place} />}
       <section className={BLOCK} aria-label={t("jobs")}>
         <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-4" data-testid="warehouse-wall">
-          {WAREHOUSE_WALL.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={data?.mayWrite && OPENS_NEW.includes(tile) ? `${href}/new` : href} testId={`panel-${tile}`} stacked />)}
+          {WAREHOUSE_WALL.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={opensNew(tile) ? `${href}/new` : href} testId={`panel-${tile}`} stacked />)}
         </div>
       </section>
       {!data && !failed && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>}
@@ -222,6 +226,7 @@ function Latest({ data, place, day }: { data: WarehouseSummary; place: string | 
 
 /** «Mal axtar»: where the item is and how much, without leaving the panel. */
 function StockSearch({ warehouses, mayWrite }: { warehouses: readonly { id: string; name: string }[]; mayWrite: boolean }) {
+  const mayWriteKind = useMayWriteKind()
   const t = useTranslations("erpWork.panel.search")
   const [query, setQuery] = useState("")
   const [found, setFound] = useState<{ query: string; items: StockGlance[] } | null>(null)
@@ -257,7 +262,7 @@ function StockSearch({ warehouses, mayWrite }: { warehouses: readonly { id: stri
                   <Link href={`/warehouse/nomenclature/${item.id}`} className="block break-words font-bold leading-snug hover:underline">{item.name}</Link>
                   {there.length ? <><span className="my-1.5 block"><PlacesBar places={places.map((one) => ({ id: one.id, amount: Number(one.quantity) }))} /></span><PlacesLegend places={places.map((one) => ({ id: one.id, name: nameOf(one.id), text: `${plainQuantity(one.quantity)} ${item.unit}` }))} /></> : <span className="block text-sm text-muted-foreground">{t("nowhere")}</span>}
                 </span>
-                {mayWrite && <Button asChild variant="outline" size="sm" className="min-h-9"><Link href={`/warehouse/${there.length ? "sales" : "receipts"}/new?item=${item.id}`}>{t(there.length ? "sell" : "receive")}</Link></Button>}
+                {mayWrite && mayWriteKind(there.length ? "sale" : "receipt") && <Button asChild variant="outline" size="sm" className="min-h-9"><Link href={`/warehouse/${there.length ? "sales" : "receipts"}/new?item=${item.id}`}>{t(there.length ? "sell" : "receive")}</Link></Button>}
               </li>
             )
           })}
