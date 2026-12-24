@@ -9,7 +9,51 @@
     "date": "2026-12-24",
     "what": "take",
     "branch": "erp/025-cost-of-goods"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 7
    }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
   ]
  }
 }
