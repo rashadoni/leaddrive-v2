@@ -214,7 +214,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                   </div>
                 )}
                 {/* «Счета учёта в документах: Показывать» (rule A-46). */}
-                {accountsOpen && <button type="button" className="text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" aria-pressed={accountsShown} onClick={() => showAccounts(!accountsShown)} data-testid="accounts-toggle">{words(accountsShown ? "hide" : "show")}</button>}
+                {accountsOpen && !accountsTab && <button type="button" className="text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" aria-pressed={accountsShown} onClick={() => showAccounts(!accountsShown)} data-testid="accounts-toggle">{words(accountsShown ? "hide" : "show")}</button>}
               </div>
             )}
             {accountsTab && <div className="p-4 md:p-5" data-testid="document-own-account"><CostFields work={work} value={form} idPrefix="document-cost" onChange={(next) => change(next)} /></div>}

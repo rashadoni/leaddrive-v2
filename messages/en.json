@@ -44651,7 +44651,7 @@
       "tab": {
         "surplus": "Income account",
         "writeoff": "Expense account",
-        "requisition": "Expense account"
+        "requisition": "Cost account"
       },
       "incomeAccount": "Income account",
       "incomeItem": "Other income and expenses",

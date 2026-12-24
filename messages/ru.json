@@ -44651,7 +44651,7 @@
       "tab": {
         "surplus": "Счёт доходов",
         "writeoff": "Счёт расходов",
-        "requisition": "Счёт расходов"
+        "requisition": "Счёт затрат"
       },
       "incomeAccount": "Счёт доходов",
       "incomeItem": "Прочие доходы и расходы",
