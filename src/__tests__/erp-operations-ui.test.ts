@@ -26,7 +26,7 @@ import { OperationsPage } from "@/components/erp/operations-list"
 import { CHART_SUPPLY } from "@/lib/erp/chart-supply"
 import type { DocumentKind } from "@/lib/erp/documents"
 import type { MovementEntry, Movements } from "@/lib/erp/movements-store"
-import type { OperationAccount, OperationType } from "@/lib/erp/operations"
+import { operationPatchSchema, operationSchema, type OperationAccount, type OperationType } from "@/lib/erp/operations"
 import type { Effect, OperationCard, ReversedGlance } from "@/lib/erp/operations-store"
 import { navItems } from "@/lib/nav-items"
 
@@ -95,6 +95,8 @@ const books = (call: Call) => {
   const url = new URL(call.url, "http://x")
   const query = url.searchParams
   if (url.pathname === OPERATIONS && call.method === "GET") return ok({ operations: journal, more: false, today: NOW.slice(0, 10), mayWrite })
+  // The form is taken by the route's own strict shape, or not at all.
+  if (call.method === "PATCH" ? !operationPatchSchema.safeParse(call.body).success : url.pathname === OPERATIONS && !operationSchema.safeParse(call.body).success) return { status: 400, body: { code: "INVALID" } }
   if (url.pathname === OPERATIONS) {
     const taken = call.body!.reversedId ? RECEIPT : null
     return ok({ operation: card("o5", taken ? "reversal" : "manual", "NT00-000005", { content: String(call.body!.content), ...(taken ? { reversed: taken } : {}) }), mayWrite })

@@ -224,7 +224,7 @@ function ReversalSimple({ work, looks, organization, reading, written, onEdit, o
                   {early && <p className="mt-2.5 rounded-2xl bg-primary/10 px-4 py-3 leading-snug" role="alert" data-testid="day-early">{t("early", { day: inside.day(document.date) })}</p>}
                 </>
               )}
-              {effect && !marked && <><h2 className="mb-2.5 mt-6 text-xl font-extrabold leading-tight">{t(onlyLess(effect) ? (reading ? "whatMinusDone" : "whatMinus") : reading ? "whatTaken" : "whatTake")}</h2><EffectTiles effect={effect} kind={document.kind} /></>}
+              {effect && !marked && <><h2 className="mb-2.5 mt-6 text-xl font-extrabold leading-tight">{t(onlyLess(effect) ? (reading ? "whatMinusDone" : "whatMinus") : reading ? "whatTaken" : "whatTake")}</h2><EffectTiles effect={effect} kind={document.kind} done={reading} /></>}
               {entries.length > 0 && movements && <><h3 className="mb-2.5 mt-6 text-lg font-bold leading-tight">{t("onAccounts")}</h3><TakenEntries entries={entries} movements={movements} /></>}
               {!reading && (
                 <div className="mt-5">
@@ -266,16 +266,16 @@ const choice = (on: boolean) => cn("min-h-16 w-full rounded-2xl border-2 border-
 /** Everything of it is taken away: said as such. */
 const onlyLess = ({ goods, debts, vat }: Effect) => goods.length + debts.length + vat.length > 0 && goods.every((one) => isBelow(one.quantity)) && [...debts, ...vat].every((one) => isBelow(one.amount))
 /** What leaves the shelf, a debt and the VAT of invoices; what comes back stands with a plus. */
-function EffectTiles({ effect, kind }: { effect: Effect; kind: ReversedGlance["kind"] }) {
+function EffectTiles({ effect, kind, done }: { effect: Effect; kind: ReversedGlance["kind"]; /** Of a written storno: it has happened. */ done: boolean }) {
   const t = useTranslations("erpWork.operations.effect")
   const { goods, debts, vat } = effect
   const first = goods[0]
   const plus = (text: string, amount: string) => (isBelow(amount) ? text : `+${text}`)
   const tiles: { key: string; picture: string; from?: PictureFolder; name: string; value: string; below: boolean; text: string }[] = [
     ...(first ? [{
-      key: "goods", picture: "stock", name: t(isBelow(first.quantity) ? "goodsOut" : "goodsBack"), below: isBelow(first.quantity),
+      key: "goods", picture: "stock", name: t(isBelow(first.quantity) ? "goodsOut" : done ? "goodsBackDone" : "goodsBack"), below: isBelow(first.quantity),
       value: goods.length > 1 ? t("goodsCount", { count: goods.length }) : `${plus(plainQuantity(first.quantity).replace("-", "−"), first.quantity)} ${first.unit}`.trim(), text: goods.slice(0, 3).map((one) => one.name).join(", ") + (goods.length > 3 ? "…" : ""),
-    }] : kind === "transfer" ? [{ key: "goods", picture: "transfer", name: t("moved"), value: t("movedBack"), below: false, text: t("movedText") }] : []),
+    }] : kind === "transfer" ? [{ key: "goods", picture: "transfer", name: t("moved"), value: t("movedBack"), below: false, text: t(done ? "movedTextDone" : "movedText") }] : []),
     ...debts.map((one, index) => ({ key: `debt-${one.side}-${index}`, picture: "party", name: t(`debt.${one.side}`), value: `${plus(signed(one.amount), one.amount)} ₼`, below: isBelow(one.amount), text: one.party })),
     ...vat.map((one) => ({ key: `vat-${one.side}`, picture: "vat", name: t(`vat.${one.side}`), value: `${plus(signed(one.amount), one.amount)} ₼`, below: isBelow(one.amount), text: t(`vatText.${one.side}`) })),
   ]
@@ -283,9 +283,9 @@ function EffectTiles({ effect, kind }: { effect: Effect; kind: ReversedGlance["k
   return (
     <div className={cn("grid gap-2.5", tiles.length === 2 && "@[36rem]:grid-cols-2", tiles.length > 2 && "@[36rem]:grid-cols-3")} data-testid="reversal-effect">
       {tiles.map((one) => (
-        <div key={one.key} className="flex items-center gap-3.5 rounded-2xl bg-muted/60 p-3.5 @[36rem]:block" data-testid={`effect-${one.key}`}>
+        <div key={one.key} className={cn("flex items-center gap-3.5 rounded-2xl bg-muted/60 p-3.5", tiles.length > 1 && "@[36rem]:block")} data-testid={`effect-${one.key}`}>
           <Picture name={one.picture} size="sm" />
-          <span className="block min-w-0 @[36rem]:mt-2.5">
+          <span className={cn("block min-w-0", tiles.length > 1 && "@[36rem]:mt-2.5")}>
             <span className="block text-sm leading-snug text-muted-foreground">{one.name}</span>
             <span className={cn("block break-words text-xl font-extrabold leading-tight tabular-nums @[44rem]:text-2xl", one.below && MINUS)}>{one.value}</span>
             <span className="block break-words text-sm leading-snug text-muted-foreground">{one.text}</span>
@@ -433,7 +433,7 @@ function ReversalSheet({ work, looks, organization, onWrite, onPrint }: { work: 
             {work.asked && !document && <FieldProblem text={t("pickDocument")} testId="problem-reversed" />}
           </div>
         </SheetHead>
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="relative overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm" data-testid="operation-table">
             <thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"><th className="w-10 px-3 py-2.5">{words("lines.no")}</th><th className="px-3 py-2.5">{t("debit")}</th><th className="px-3 py-2.5">{t("credit")}</th><th className="px-3 py-2.5 text-right">{t("amount")}</th></tr></thead>
             <tbody>

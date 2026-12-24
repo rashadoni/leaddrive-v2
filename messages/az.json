@@ -44704,7 +44704,27 @@
       "expenseAccount": "Xərclər hesabı"
     },
     "operations": {
-      "note": "Arayış",
+      "note": {
+        "title": "Mühasibat arayışı № {number}, {date}",
+        "organization": "Təşkilat",
+        "phone": "tel. {phone}",
+        "bankAccount": "h/h {account}",
+        "content": "Əməliyyatın məzmunu",
+        "reversal": "Sənədin ləğvi: {document}",
+        "paper": "{name} {number}, {date}",
+        "debit": "Debet",
+        "credit": "Kredit",
+        "account": "Hesab",
+        "about": "Analitika",
+        "quantity": "Miqdar",
+        "amount": "Məbləğ",
+        "entryContent": "Yazılışın məzmunu",
+        "total": "Cəmi",
+        "performer": "İcraçı",
+        "signature": "imza",
+        "name": "ad, soyad"
+      },
+      "noteButton": "Arayış",
       "title": "Uçota əl ilə yazılanlar",
       "text": "Satışı, gəlişi, silinməni proqram özü yazır. Buraya qalan hər şey: bank haqqı, maaş, faiz, səhvin düzəlişi.",
       "jobs": {
@@ -44893,10 +44913,12 @@
       "effect": {
         "goodsOut": "Anbardan",
         "goodsBack": "Anbara qayıdır",
+        "goodsBackDone": "Anbara qayıtdı",
         "goodsCount": "{count} mal",
         "moved": "Anbarlar",
         "movedBack": "Geri",
         "movedText": "mal getdiyi yerə qayıdır",
+        "movedTextDone": "mal gəldiyi anbara qayıtdı",
         "debt": {
           "supplier": "Təchizatçıya borcdan",
           "customer": "Alıcının borcundan"

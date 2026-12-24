@@ -44708,7 +44708,27 @@
       "expenseAccount": "Счёт расходов"
     },
     "operations": {
-      "note": "Справка",
+      "note": {
+        "title": "Бухгалтерская справка № {number} от {date}",
+        "organization": "Организация",
+        "phone": "тел. {phone}",
+        "bankAccount": "р/с {account}",
+        "content": "Содержание операции",
+        "reversal": "Отмена документа: {document}",
+        "paper": "{name} {number} от {date}",
+        "debit": "Дебет",
+        "credit": "Кредит",
+        "account": "Счёт",
+        "about": "Аналитика",
+        "quantity": "Количество",
+        "amount": "Сумма",
+        "entryContent": "Содержание проводки",
+        "total": "Итого",
+        "performer": "Исполнитель",
+        "signature": "подпись",
+        "name": "расшифровка подписи"
+      },
+      "noteButton": "Справка",
       "title": "Записано в учёт вручную",
       "text": "Продажи, приходы и списания программа записывает сама. Здесь всё остальное: плата банку, зарплата, проценты, исправление ошибки.",
       "jobs": {
@@ -44897,10 +44917,12 @@
       "effect": {
         "goodsOut": "Со склада",
         "goodsBack": "Вернётся на склад",
+        "goodsBackDone": "Вернулось на склад",
         "goodsCount": "{count, plural, one {# товар} few {# товара} many {# товаров} other {# товара}}",
         "moved": "Склады",
         "movedBack": "Обратно",
         "movedText": "товар вернётся туда, откуда уехал",
+        "movedTextDone": "товар вернулся туда, откуда уехал",
         "debt": {
           "supplier": "Из долга поставщику",
           "customer": "Из долга покупателя"

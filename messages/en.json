@@ -44708,7 +44708,27 @@
       "expenseAccount": "Expense account"
     },
     "operations": {
-      "note": "Note",
+      "note": {
+        "title": "Accounting note No. {number} of {date}",
+        "organization": "Organization",
+        "phone": "tel. {phone}",
+        "bankAccount": "acc. {account}",
+        "content": "What the operation is",
+        "reversal": "Reversal of a document: {document}",
+        "paper": "{name} {number} of {date}",
+        "debit": "Debit",
+        "credit": "Credit",
+        "account": "Account",
+        "about": "Analytics",
+        "quantity": "Quantity",
+        "amount": "Amount",
+        "entryContent": "What the entry is",
+        "total": "Total",
+        "performer": "Made by",
+        "signature": "signature",
+        "name": "name"
+      },
+      "noteButton": "Note",
       "title": "Entered into the books by hand",
       "text": "Sales, receipts and write-offs are entered by the program itself. Everything else is here: bank fees, wages, interest, the correction of a mistake.",
       "jobs": {
@@ -44899,10 +44919,12 @@
       "effect": {
         "goodsOut": "From the warehouse",
         "goodsBack": "Back to the warehouse",
+        "goodsBackDone": "Came back to the warehouse",
         "goodsCount": "{count, plural, one {# item} other {# items}}",
         "moved": "Warehouses",
         "movedBack": "Back",
         "movedText": "the goods return to where they left",
+        "movedTextDone": "the goods are back where they came from",
         "debt": {
           "supplier": "From the debt to the supplier",
           "customer": "From the customer's debt"

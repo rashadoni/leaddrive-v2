@@ -106,7 +106,7 @@ function Written({ journal, several }: { journal: Journal; several: boolean }) {
   if (!operations.length) {
     return (
       <section className={cn(BLOCK, "flex flex-wrap items-center gap-4")} data-testid="operations-empty">
-        <Picture name="documents" /><div className="min-w-0 flex-1 basis-56"><h2 className="text-lg font-bold leading-tight">{t("empty")}</h2><p className="text-muted-foreground">{t("emptyText")}</p></div>
+        <Picture name="manual" /><div className="min-w-0 flex-1 basis-56"><h2 className="text-lg font-bold leading-tight">{t("empty")}</h2><p className="text-muted-foreground">{t("emptyText")}</p></div>
       </section>
     )
   }
@@ -133,7 +133,7 @@ function Written({ journal, several }: { journal: Journal; several: boolean }) {
                   <Picture name={one.type === "manual" ? "manual" : "reversal"} />
                   <span className="min-w-0 flex-1 basis-52"><Link href={`${OPERATIONS_PAGE}/${one.id}`} className={cn("block break-words text-[1.05rem] font-bold leading-snug hover:underline", marked && "text-muted-foreground line-through")}>{one.content || (one.type === "manual" ? t("noContent") : words.taken(one.reversed))}</Link><span className="block text-sm leading-snug text-muted-foreground">{about}</span></span>
                   {marked ? <Tag>{t("marked")}</Tag> : <b className={cn("whitespace-nowrap text-xl font-extrabold tabular-nums @max-[44rem]:order-last @max-[44rem]:mr-auto", isBelow(amount) && MINUS)}>{signed(amount)} ₼</b>}
-                  <span className="flex gap-2 @max-[44rem]:order-last @max-[44rem]:basis-full"><Button asChild variant="outline" className="min-h-11 bg-card @max-[44rem]:flex-1"><Link href={`${OPERATIONS_PAGE}/${one.id}`} data-testid={`open-${one.id}`}>{t("whatWritten")}</Link></Button>{!marked && <Button asChild variant="outline" className="min-h-11 bg-card @max-[44rem]:flex-1"><a href={noteAddress(one.id)} target="_blank" rel="noreferrer" data-testid={`note-${one.id}`}>{t("note")}</a></Button>}</span>
+                  <span className="flex gap-2 @max-[44rem]:order-last @max-[44rem]:basis-full"><Button asChild variant="outline" className="min-h-11 bg-card @max-[44rem]:flex-1"><Link href={`${OPERATIONS_PAGE}/${one.id}`} data-testid={`open-${one.id}`}>{t("whatWritten")}</Link></Button>{!marked && <Button asChild variant="outline" className="min-h-11 bg-card @max-[44rem]:flex-1"><a href={noteAddress(one.id)} target="_blank" rel="noreferrer" data-testid={`note-${one.id}`}>{t("noteButton")}</a></Button>}</span>
                 </li>
               )
             })}
@@ -171,7 +171,7 @@ function JournalTable({ journal, query, filter }: { journal: Journal; query: str
         <Button variant="outline" disabled={!stands} onClick={() => one && window.open(noteAddress(one.id), "_blank")} data-testid="command-note"><Printer className="size-4" aria-hidden /> {t("note")}</Button>
         {filter && <span className="ml-auto">{filter}</span>}
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm" data-testid="operations-table">
           <thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"><th className={head}>{words("head.date")}</th><th className={head}>{words("head.number")}</th><th className={cn(head, "text-right")}>{t("amount")}</th><th className={head}>{t("content")}</th><th className={head}>{words("head.organization")}</th><th className={head}>{words("head.comment")}</th><th className={head}>{words("head.responsible")}</th></tr></thead>
           <tbody>

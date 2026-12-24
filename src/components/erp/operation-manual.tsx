@@ -89,8 +89,8 @@ function ManualSimple({ work, looks, reading, written, onEdit, onWrite, onPrint 
             <Picture name="manual" size="lg" />
             <div className="min-w-0 flex-1 basis-60">
               <h1 className={cn("break-words text-2xl font-extrabold leading-tight sm:text-3xl", marked && "text-muted-foreground line-through")} data-testid="operation-title">{reading ? form.content || t("noContent") : t("whatManual")}</h1>
-              <p className="text-muted-foreground">{[...(reading && saved ? [saved.number] : []), work.organizationName, form.date.slice(0, 10) === today ? `${inside.day(today)}, ${plain.day(today)}` : inside.day(form.date), ...(reading && saved?.authorName ? [saved.authorName] : [])].filter(Boolean).join(" · ")}
-                {!reading && !whereOpen && <button type="button" onClick={() => setWhere(true)} className={cn("ml-2 inline-flex min-h-8 items-center rounded-md text-[0.95rem] font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", TEXT)} data-testid="change-day">{t("change")}</button>}</p>
+              <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">{[...(reading && saved ? [saved.number] : []), work.organizationName, form.date.slice(0, 10) === today ? `${inside.day(today)}, ${plain.day(today)}` : inside.day(form.date), ...(reading && saved?.authorName ? [saved.authorName] : [])].filter(Boolean).join(" · ")}
+                {!reading && !whereOpen && <button type="button" onClick={() => setWhere(true)} className={cn("inline-flex min-h-8 items-center rounded-md text-[0.95rem] font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", TEXT)} data-testid="change-day">{t("change")}</button>}</p>
               <GuideButton guide={guide} />
             </div>
             {looks}
@@ -149,7 +149,7 @@ function ManualSimple({ work, looks, reading, written, onEdit, onWrite, onPrint 
           )}
         </section>
         {/* A marked one is not in the books: it changes nothing. */}
-        {!marked && <aside className="grid gap-4">
+        {!marked && <aside className="grid gap-4 @[44rem]:grid-cols-2 @[64rem]:grid-cols-1">
           <AccountChanges title={t(reading ? "changesDone" : "changes")} changes={work.changes} />
           <section className={BLOCK} data-testid="operation-keeps">
             <h2 className="mb-3 text-lg font-bold leading-tight">{t(reading ? "keptTitle" : "keepsTitle")}</h2>
@@ -292,7 +292,7 @@ function ManualSheet({ work, looks, onWrite, onPrint }: { work: ManualWork; look
       <div className="space-y-5" data-testid="operation-sheet">
         <SheetHead saved={saved} date={form.date} legalEntityId={form.legalEntityId} start={start} editable={editable} noOrganization={work.noOrganization} onDate={(date) => work.change({ date })} onOrganization={(legalEntityId) => work.change({ legalEntityId })} content={form.content} onContent={(content) => work.change({ content })} amount={signed(work.total)} />
         <div className="rounded-xl border bg-card">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm" data-testid="operation-table">
               <thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"><th className="w-10 px-3 py-2.5">{words("lines.no")}</th><th className="px-3 py-2.5">{t("debit")}</th><th className="px-3 py-2.5">{t("credit")}</th><th className="px-3 py-2.5 text-right">{t("amount")}</th><th className="px-3 py-2.5">{t("lineContent")}</th><th className="w-10 px-2 py-2.5"><span className="sr-only">{words("lines.remove")}</span></th></tr></thead>
               <tbody>{form.lines.map((line, index) => (
