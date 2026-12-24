@@ -1,0 +1,130 @@
+/**
+ * «Договоры и долги» (ERP card 024, rules R-01, P-02): the debt read from the book of settlements — by counterparty, by
+ * contract, by invoice. Payments come with their documents (slice 3); until then a debt only grows.
+ */
+import { prisma } from "@/lib/prisma"
+import { daysLeft, type Contract, type ContractKind } from "@/lib/erp/contracts"
+import { readContracts } from "@/lib/erp/contracts-store"
+import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
+import { postDocument } from "@/lib/erp/documents-store"
+import { vatOfInvoices, type InvoiceVat } from "@/lib/erp/money-books"
+import { organizationNow } from "@/lib/erp/organization-clock"
+
+interface DebtRow { counterpartyId: string; contractId: string; documentId: string; amount: string }
+/** What is not nothing: a counterparty, its contract, the invoice the debt stands on. */
+async function debtRows(orgId: string, side: ContractKind, legalEntityId?: string, counterpartyId?: string): Promise<DebtRow[]> {
+  return (await prisma.$queryRaw`
+    SELECT "counterpartyId", "contractId", "settlementDocumentId" AS "documentId", SUM("amount")::text AS "amount"
+      FROM "erp_settlements"
+     WHERE "organizationId" = ${orgId} AND "side" = ${side} AND "debtKind" = 'debt'
+       AND (${legalEntityId ?? ""} = '' OR "legalEntityId" = ${legalEntityId ?? ""}) AND (${counterpartyId ?? ""} = '' OR "counterpartyId" = ${counterpartyId ?? ""})
+     GROUP BY 1, 2, 3 HAVING SUM("amount") <> 0`) as DebtRow[]
+}
+const units = (text: string) => toUnits(text, SCALE.money)
+const money = (sum: bigint) => fromUnits(sum, SCALE.money)
+
+/** The figure of the panel: what we owe and by how many invoices. */
+export async function owedToSuppliers(orgId: string, legalEntityId?: string): Promise<{ total: string; invoices: number }> {
+  const rows = await debtRows(orgId, "supplier", legalEntityId)
+  return { total: money(rows.reduce((sum, row) => sum + units(row.amount), 0n)), invoices: rows.length }
+}
+
+export interface DebtParty { id: string; name: string; debt: string; invoices: number; contracts: number; /** Every contract of it is «Без договора». */ without: boolean }
+export interface Debts {
+  side: ContractKind
+  total: string
+  invoices: number
+  parties: DebtParty[]
+  /** Open contracts whose term ends within a month. */
+  ending: number
+  /** Receipts posted before the program kept debts: their books are brought up by `recountOld`. */
+  uncounted: number
+  legalEntities: { id: string; name: string }[]
+  today: string
+}
+const SOON_DAYS = 31
+export const endsSoon = (contract: Pick<Contract, "validTo" | "closed">, today: string) => {
+  const left = contract.closed ? null : daysLeft(contract.validTo, today)
+  return left !== null && left >= 0 && left <= SOON_DAYS
+}
+
+export async function readDebts(orgId: string, side: ContractKind, legalEntityId?: string): Promise<Debts> {
+  const [rows, contracts, uncounted, legalEntities, now] = await Promise.all([
+    debtRows(orgId, side, legalEntityId), readContracts(orgId, { kind: side, legalEntityId }), side === "supplier" ? uncountedOf(orgId) : [],
+    prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }) as Promise<{ id: string; name: string }[]>,
+    organizationNow(orgId),
+  ])
+  const today = now.slice(0, 10)
+  const parties = new Map<string, { debt: bigint; invoices: number; contracts: Contract[]; name: string }>()
+  for (const contract of contracts) {
+    const one = parties.get(contract.counterpartyId) ?? { debt: 0n, invoices: 0, contracts: [], name: contract.counterpartyName }
+    one.contracts.push(contract)
+    parties.set(contract.counterpartyId, one)
+  }
+  let total = 0n
+  for (const row of rows) {
+    const one = parties.get(row.counterpartyId)
+    // A debt stands on a contract, so its counterparty is among them.
+    if (!one) continue
+    one.debt += units(row.amount)
+    one.invoices += 1
+    total += units(row.amount)
+  }
+  return {
+    side, total: money(total), invoices: rows.length, ending: contracts.filter((one) => endsSoon(one, today)).length, uncounted: uncounted.length, legalEntities, today,
+    parties: [...parties.entries()]
+      .sort(([, a], [, b]) => (a.debt === b.debt ? a.name.localeCompare(b.name, "az") : a.debt > b.debt ? -1 : 1))
+      .map(([id, one]) => ({ id, name: one.name, debt: money(one.debt), invoices: one.invoices, contracts: one.contracts.length, without: one.contracts.every((contract) => contract.without) })),
+  }
+}
+
+export interface DebtInvoice extends InvoiceVat { id: string; number: string; date: string; incomingNumber: string; amount: string }
+export interface DebtContract extends Contract { debt: string; endsSoon: boolean; invoices: DebtInvoice[] }
+/** «Договоры» as the program lists them: every contract of a side with what is owed by it. */
+export async function readContractList(orgId: string, side: ContractKind, legalEntityId?: string): Promise<(Contract & { debt: string })[]> {
+  const [rows, contracts] = await Promise.all([debtRows(orgId, side, legalEntityId), readContracts(orgId, { kind: side, legalEntityId })])
+  const owed = new Map<string, bigint>()
+  for (const row of rows) owed.set(row.contractId, (owed.get(row.contractId) ?? 0n) + units(row.amount))
+  return contracts.map((one) => ({ ...one, debt: money(owed.get(one.id) ?? 0n) }))
+}
+
+/** One counterparty: its contracts, and under each the invoices that are owed. */
+export async function readPartyDebts(orgId: string, side: ContractKind, counterpartyId: string, legalEntityId?: string): Promise<{ contracts: DebtContract[]; debt: string }> {
+  const [rows, contracts, now] = await Promise.all([debtRows(orgId, side, legalEntityId, counterpartyId), readContracts(orgId, { kind: side, counterpartyId, legalEntityId }), organizationNow(orgId)])
+  const ids = rows.map((row) => row.documentId)
+  const [documents, vat] = await Promise.all([
+    (ids.length ? prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, number: true, date: true, incomingNumber: true }, orderBy: [{ date: "desc" }, { number: "desc" }] }) : []) as Promise<{ id: string; number: string; date: Date; incomingNumber: string }[]>,
+    vatOfInvoices(prisma, orgId, ids),
+  ])
+  const rowOf = new Map(rows.map((row) => [row.documentId, row]))
+  const sum = (list: readonly DebtRow[]) => money(list.reduce((total, row) => total + units(row.amount), 0n))
+  return {
+    debt: sum(rows),
+    contracts: contracts.map((contract) => ({
+      ...contract, endsSoon: endsSoon(contract, now.slice(0, 10)), debt: sum(rows.filter((row) => row.contractId === contract.id)),
+      invoices: documents.filter((document) => rowOf.get(document.id)?.contractId === contract.id).map((document) => ({
+        id: document.id, number: document.number, date: document.date.toISOString().slice(0, 19), incomingNumber: document.incomingNumber, amount: money(units(rowOf.get(document.id)!.amount)),
+        ...(vat.get(document.id) ?? { charged: "0.00", chargedVat: "0.00", paid: "0.00", paidVat: "0.00" }),
+      })),
+    })),
+  }
+}
+
+/** The posted receipts with sums that say nothing to the books of money: they were posted before this card. */
+async function uncountedOf(orgId: string): Promise<string[]> {
+  const rows = (await prisma.$queryRaw`
+    SELECT d."id" FROM "erp_documents" d
+     WHERE d."organizationId" = ${orgId} AND d."kind" = 'receipt' AND d."state" = 'posted' AND d."contractId" IS NOT NULL
+       AND EXISTS (SELECT 1 FROM "erp_document_lines" l WHERE l."organizationId" = d."organizationId" AND l."documentId" = d."id" AND l."total" > 0)
+       AND NOT EXISTS (SELECT 1 FROM "erp_facts" f WHERE f."organizationId" = d."organizationId" AND f."documentId" = d."id")
+     ORDER BY d."date"`) as { id: string }[]
+  return rows.map((row) => row.id)
+}
+const AT_ONCE = 100
+/** Brings the books of those receipts up to what is written in them, as pressing «Провести» on each would; gives how many are left. */
+export async function recountOld(orgId: string, userId: string): Promise<{ done: number; left: number }> {
+  const waiting = await uncountedOf(orgId)
+  const now = waiting.slice(0, AT_ONCE)
+  for (const id of now) await postDocument(orgId, userId, "receipt", id)
+  return { done: now.length, left: waiting.length - now.length }
+}

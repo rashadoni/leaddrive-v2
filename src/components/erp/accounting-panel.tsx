@@ -11,7 +11,7 @@ import { Check, Loader2, TriangleAlert } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
-import { Block, BLOCK, Picture, Tag } from "@/components/erp/work-parts"
+import { Block, BLOCK, Picture, Tag, Tile } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import type { AccountingSummary } from "@/lib/erp/directory-cards"
@@ -53,6 +53,7 @@ export function AccountingPanel({ filter }: { /** «Организация:» (r
       {!data ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("title")} /></div> : (
         <>
           <div className="grid gap-4 @[56rem]:grid-cols-2"><Eqaime data={data} href={`/accounting/eqaime${query}`} /><Month data={data} /></div>
+          <Debts data={data} query={query} />
           <Rules data={data} />
         </>
       )}
@@ -91,6 +92,20 @@ function Month({ data }: { data: AccountingSummary }) {
   return (
     <Block title={monthName(data.today.slice(0, 7))} side={<Tag>{t("documents", { count: data.month.documents })}</Tag>} testId="panel-month">
       <ul className="grid gap-2">{row("bought", "receive", data.month.bought)}{row("sold", "sale", data.month.sold)}{row("vat", "vat", data.month.vat)}</ul>
+    </Block>
+  )
+}
+
+/** What we owe, and whether every document found its accounts (card 024). */
+function Debts({ data, query }: { data: AccountingSummary; query: string }) {
+  const t = useTranslations("erpWork.accounting.debts")
+  if (!data.debt) return null
+  return (
+    <Block title={t("title")} testId="panel-debts" className="@container">
+      <div className="grid gap-2.5 @[40rem]:grid-cols-2">
+        <Tile picture="contracts" from="modules" name={t("owe")} text={data.debt.invoices ? t("oweText", { sum: `${formatFigure(data.debt.total, SCALE.money)} ₼`, count: data.debt.invoices }) : t("oweNone")} href={`/accounting/contracts${query}`} testId="panel-owe" />
+        <Tile picture={data.waiting ? "negative" : "chart"} name={t("missing")} text={data.waiting ? t("missingText", { count: data.waiting }) : t("missingNone")} href="/accounting/not-reflected" testId="panel-missing" />
+      </div>
     </Block>
   )
 }

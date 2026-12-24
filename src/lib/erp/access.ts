@@ -66,10 +66,11 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/warehouse\/documents\/sale(\/|$)/, "sell"],
   [/^\/api\/v1\/warehouse\/invoices(\/|$)/, "sell"],
   [/^\/api\/v1\/warehouse\/documents(\/|$)/, "stock"],
-  [/^\/api\/v1\/warehouse\/(nomenclature|nomenclature-groups|units|counterparties|warehouses|cost-items|other-income-expenses)(\/|$)/, "directories"],
+  [/^\/api\/v1\/warehouse\/(nomenclature|nomenclature-groups|units|counterparties|contracts|warehouses|cost-items|other-income-expenses)(\/|$)/, "directories"],
   [/^\/api\/v1\/warehouse\/(file-load|posting-settings)(\/|$)/, "settings"],
   [/^\/api\/v1\/accounting\/(accounts|account-rules)(\/|$)/, "accounts"],
   [/^\/api\/v1\/accounting\/access(\/|$)/, "people"],
+  [/^\/api\/v1\/accounting\/contracts(\/|$)/, "stock"],
   [/^\/api\/v1\/accounting\/(legal-entities|parameters)(\/|$)/, "settings"],
 ]
 export const switchOfPath = (pathname: string): ErpSwitch | null => NEEDS.find(([address]) => address.test(pathname))?.[1] ?? null

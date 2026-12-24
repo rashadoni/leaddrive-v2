@@ -548,7 +548,9 @@
     "personnelReports": "N-1t tabeli, xülasələr, gecikmələr, məzuniyyətlər, Excel/PDF",
     "personnelSettings": "İş vaxtı, qrafiklər, məzuniyyətlər və yoxlamalar",
     "accountingAccess": "Anbarda və mühasibatda kimin hansı hüququ var",
-    "accountingAccountRules": "Mal, borc və pul hansı uçot hesabına yazılır"
+    "accountingAccountRules": "Mal, borc və pul hansı uçot hesabına yazılır",
+    "accountingContracts": "Kimə, hansı müqavilə ilə nə qədər borcumuz var",
+    "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1171,7 +1173,9 @@
     "personnelReports": "Hesabatlar",
     "personnelSettings": "Parametrlər",
     "accountingAccess": "Kim nə edir",
-    "accountingAccountRules": "Nə hansı hesaba düşür"
+    "accountingAccountRules": "Nə hansı hesaba düşür",
+    "accountingContracts": "Müqavilələr və borclar",
+    "accountingNotReflected": "Uçot üçün nə çatmır"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -42846,6 +42850,36 @@
           "text": "Yeni hesab seçdiyiniz gündən işləyir. Ondan əvvəlki sənədlər köhnə hesabda qalır."
         },
         "trouble": "Səhv hesab qoymusunuz? «Kim və nə vaxt dəyişib» bölməsində «Əvvəlki kimi qaytar» basın."
+      },
+      "contracts": {
+        "one": {
+          "name": "Müqavilə bir dəfə yazılır",
+          "text": "İlk dəfə mal qəbul edəndə proqram soruşur: müqavilə var? Sonra özü yazır."
+        },
+        "two": {
+          "name": "Mal gəldi, borc yarandı",
+          "text": "Qəbul keçirilən kimi borc burada görünür: ƏDV ilə birlikdə, qaimə üzrə."
+        },
+        "three": {
+          "name": "Hər müqavilə ayrıca",
+          "text": "Şirkəti basın: hansı müqavilə ilə hansı qaimələrə borclu olduğunuzu görəcəksiniz."
+        },
+        "trouble": "Borc yanlışdır? Mal qəbulunun özünü düzəldin, borc özü dəyişəcək."
+      },
+      "missing": {
+        "one": {
+          "name": "Anbar gözləmir",
+          "text": "Hesab olmasa da, sənəd keçirilir: mal və borc düzgün sayılır."
+        },
+        "two": {
+          "name": "Hesabı qoyursunuz",
+          "text": "«Hesab qoy» basın: lazım olan xana özü açılır."
+        },
+        "three": {
+          "name": "Sənədlər özü düşür",
+          "text": "Hesab qoyulan kimi köhnə sənədlər də uçota düşür. Heç nəyi yenidən keçirmək lazım deyil."
+        },
+        "trouble": "Hansı hesabı qoymağı bilmirsiniz? Mühasibinizdən soruşun: tələsmək lazım deyil, anbar işləyir."
       }
     },
     "start": {
@@ -43188,7 +43222,8 @@
       "vat": "ƏDV",
       "vatInside": "O cümlədən ƏDV",
       "total": "Cəmi",
-      "change": "Anbarda nə dəyişəcək"
+      "change": "Anbarda nə dəyişəcək",
+      "contract": "Müqavilə:"
     },
     "text": {
       "editMeans": "Səhv var? «Dəyiş» basın, düzəldin: qalıq özü yenidən hesablanacaq.",
@@ -43487,6 +43522,15 @@
           "text": "Birinci gün rəflərdə olan mal: hansı anbarda, neçə ədəd və neçəyə. Onsuz ilk satışda qalıq mənfiyə düşər. Cədvəldən bir dəfə yüklənir.",
           "form": "İlk qalıqları yaz"
         }
+      },
+      "debts": {
+        "title": "Borclar və hesablar",
+        "owe": "Təchizatçılara borcumuz",
+        "oweText": "{sum}, {count} qaimə üzrə",
+        "oweNone": "borc yoxdur",
+        "missing": "Uçot üçün nə çatmır",
+        "missingText": "{count} qaimə hesab gözləyir",
+        "missingNone": "hər şey uçota düşüb"
       }
     },
     "eqaime": {
@@ -43828,6 +43872,170 @@
         "none": "Cədvəl boşdur: hesabları proqram özü qoyur.",
         "program": "Uyğun sətir yoxdursa, hesabı proqram özü qoyur:"
       }
+    },
+    "contract": {
+      "none": "Müqaviləsiz",
+      "ofDate": "№ {number}, {date}",
+      "ofNumber": "№ {number}",
+      "question": "Onlarla müqavilə var?",
+      "once": "Bir dəfə soruşuruq. Növbəti dəfə müqavilə özü yazılacaq.",
+      "stands": "Hansı müqavilə ilə?",
+      "standsText": "Müqavilə özü yazılıb. Başqadırsa, dəyişin.",
+      "which": "Hansı müqavilə ilə?",
+      "whichText": "Müqavilə bir neçədir: birini seçin.",
+      "yes": "Bəli, müqavilə var",
+      "yesText": "nömrəsini və tarixini yazaq",
+      "another": "Başqa müqavilə",
+      "noneText": "sadəcə qaimə",
+      "add": "Başqa müqavilə yaz",
+      "validUntil": "{date} tarixinə qədər",
+      "number": "Müqavilənin nömrəsi",
+      "date": "Hansı gündən",
+      "validTo": "Hansı günə qədər",
+      "noEnd": "Boş qalsa, müddətsizdir",
+      "newOne": "Yeni müqavilə…",
+      "why": "Müqaviləni niyə soruşuruq?",
+      "whyText": "Nə qədər borcumuz olduğunu proqram müqavilə üzrə sayır. Müqavilə ikidirsə, hər birinin borcu ayrıca görünür."
+    },
+    "contracts": {
+      "title": "Müqavilələr və borclar",
+      "text": "Mal üçün kimə və hansı müqavilə ilə borcluyuq.",
+      "new": "Yeni müqavilə",
+      "whom": "Kimə",
+      "customers": "Kimlə",
+      "sides": {
+        "supplier": "Təchizatçılar",
+        "customer": "Alıcılar"
+      },
+      "find": "Şirkətin adı",
+      "without": "müqaviləsiz",
+      "count": "{count} müqavilə",
+      "invoices": "{count} qaimə",
+      "noDebt": "borc yoxdur",
+      "all": "Hamısını göstər: {count}",
+      "notFound": "«{search}» tapılmadı.",
+      "nobody": {
+        "supplier": "Təchizatçılarla hələ müqavilə yoxdur.",
+        "customer": "Alıcılarla hələ müqavilə yoxdur."
+      },
+      "customersLater": "Alıcıların borcunu proqram hələ saymır. Burada yalnız onlarla müqavilələrdir.",
+      "uncounted": "{count} mal qəbulu borclar sayılmağa başlamazdan əvvəl yazılıb",
+      "uncountedText": "Onların borcu bu siyahıda hələ yoxdur. Sənədlərin özündə heç nə dəyişməyəcək.",
+      "recount": "Borcu hesabla",
+      "weOwe": "təchizatçılara borcumuz",
+      "notPaid": "hələ ödənilməyib",
+      "ending": "bir ay ərzində bitir",
+      "withCustomers": "alıcılarla",
+      "start": {
+        "title": "Müqavilə harada yaranır?",
+        "supplier": "Mal qəbul edəndə proqram müqaviləni bir dəfə soruşur. Buradan da əlavə edə bilərsiniz: «Yeni müqavilə».",
+        "customer": "Mal satanda proqram müqaviləni bir dəfə soruşur. Buradan da əlavə edə bilərsiniz: «Yeni müqavilə».",
+        "supplierButton": "Mal qəbul et",
+        "customerButton": "Mal sat"
+      },
+      "isClosed": "bağlanıb",
+      "endless": "müddətsiz",
+      "over": "{day} bitib",
+      "ends": "{day} bitir",
+      "until": "{day} tarixinə qədər",
+      "owed": "Borcumuz {sum}",
+      "contract": "Müqavilə {name}",
+      "open": "Aç",
+      "noDebtByIt": "Bu müqavilə üzrə borc yoxdur.",
+      "add": "Bir müqavilə də əlavə et",
+      "invoice": "Qaimə {number}",
+      "receipt": "Mal qəbulu {number}",
+      "numbers": {
+        "charged": "ƏDV-siz məbləğ",
+        "chargedVat": "ƏDV",
+        "paid": "Ödənilib, ƏDV-siz",
+        "paidVat": "Ödənilən ƏDV"
+      },
+      "openReceipt": "Mal qəbulunu aç",
+      "directory": "Müqavilələr",
+      "yes": "bəli",
+      "columns": {
+        "name": "Ad",
+        "kind": "Müqavilənin növü",
+        "number": "Nömrə",
+        "date": "Tarix",
+        "validTo": "Qüvvədə olma müddəti",
+        "party": "Kontragent",
+        "organization": "Təşkilat",
+        "signed": "İmzalanıb",
+        "closed": "Bağlanıb",
+        "debt": "Borcumuz"
+      },
+      "kinds": {
+        "supplier": "Təchizatçı ilə",
+        "customer": "Alıcı ilə"
+      },
+      "saved": "Müqavilə yazıldı",
+      "edit": "Müqavilə",
+      "newText": "Nömrəsi kifayətdir, qalanını sonra yazmaq olar.",
+      "withoutText": "Bu şirkətlə müqaviləsiz işləyirik.",
+      "withWhom": "Kimlə müqavilədir?",
+      "company": "Şirkət: adı və ya VÖEN",
+      "changeParty": "Dəyiş",
+      "ofWhom": "Hansı təşkilatımız?",
+      "name": "Ad",
+      "nameText": "Boş qalsa, ad nömrə və tarixdən yaranır.",
+      "signed": {
+        "name": "Müqavilə imzalanıb",
+        "text": "İmzalı nüsxə əlinizdədirsə, işarələyin."
+      },
+      "closed": {
+        "name": "Müqavilə bağlanıb",
+        "text": "Yeni sənədlərdə daha təklif olunmayacaq. Borc yerində qalır."
+      },
+      "save": "Yadda saxla",
+      "cancel": "Geri"
+    },
+    "change": {
+      "none": "hesab yoxdur",
+      "since": "{day} tarixindən",
+      "sinceToday": "bu gündən",
+      "count": "{count} qaimə dəyişəcək",
+      "days": "{from} – {to} arasında qəbul edilən mallar.",
+      "oneDay": "Qəbul günü: {day}.",
+      "stays": "Uçotda yeni hesab yazılacaq. Məbləğlər, qalıqlar və borclar olduğu kimi qalır.",
+      "per": {
+        "day": "gündə neçə qaimə",
+        "month": "ayda neçə qaimə"
+      },
+      "yes": "Bəli, hesabı dəyiş",
+      "no": "Dəyişmə",
+      "which": "Hansı qaimələrdir",
+      "receipts": "{count} qəbul",
+      "more": "Daha {count} qaimə",
+      "rest": "və daha {count} qaimə",
+      "will": "{count} qaimənin hesabı dəyişəcək: basanda hansılar olduğunu göstərəcəyik.",
+      "nothing": "Heç bir sənədin hesabı dəyişmir."
+    },
+    "missing": {
+      "back": "Mühasibat uçotu",
+      "title": "Uçot üçün nə çatmır",
+      "text": "Mal anbarda düzgün sayılıb. Amma proqram bilmir ki, mühasibatda onu hansı hesaba yazsın.",
+      "fine": "Hər şey uçota düşüb",
+      "fineText": "Bütün sənədlərin hesabı var. Biri çatmasa, burada görünəcək.",
+      "look": "Hesablara bax",
+      "set": "{count} hesab qoyun",
+      "wait": "{count} qaimə gözləyir",
+      "documents": "{count} qaimə",
+      "put": "Hesab qoy",
+      "itself": "Hesabı qoyun, sənədlər uçota özü düşəcək. Onları yenidən açmaq lazım deyil.",
+      "onlyChief": "Hesabları baş mühasib və ya administrator qoyur. Sonra sənədlər uçota özü düşəcək.",
+      "which": "Hansı sənədlər gözləyir",
+      "receiptOf": "mal qəbulu · {day}",
+      "rest": "və daha {count}",
+      "roles": {
+        "stock": "malın hesabı",
+        "inputVat": "ƏDV hesabı",
+        "supplier": "təchizatçıya borc hesabı",
+        "other": "uçot hesabı"
+      },
+      "ofKind": "{kind}: {account}",
+      "ofAll": "Bütün sənədlər: {account}"
     }
   },
   "erpSettings": {
@@ -44262,7 +44470,10 @@
       "RULE_SAME": "Bu gündən elə bu hesab durur.",
       "RULE_NOT_FOUND": "Bu dəyişiklik artıq geri qaytarılıb. Səhifəni yeniləyin.",
       "RULE_KIND_UNKNOWN": "Belə növ yoxdur. Səhifəni yeniləyin.",
-      "RULE_TABLE_EMPTY": "Kassa və bank hesabları pul sənədləri ilə birlikdə gələcək."
+      "RULE_TABLE_EMPTY": "Kassa və bank hesabları pul sənədləri ilə birlikdə gələcək.",
+      "CONTRACT_NOT_FOUND": "Bu müqavilə tapılmadı. Səhifəni yeniləyin.",
+      "CONTRACT_STALE": "Siz yazarkən müqaviləni başqası dəyişib. Yenidən açın.",
+      "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın."
     }
   },
   "dealFiles": {
@@ -47744,7 +47955,10 @@
       "COMPANY_WRITE_DENIED": "Şirkətləri dəyişmək hüququnuz yoxdur.",
       "FIELD_LOCKED": "Bəzi sahələr sizə bağlıdır — onlar qeyd olunub.",
       "SOURCE_MANAGED": "Bu şirkətin adı, ünvanı və telefonu 1C-dən gəlir və orada dəyişir.",
-      "INVALID_VOEN": "VÖEN on rəqəmdir."
+      "INVALID_VOEN": "VÖEN on rəqəmdir.",
+      "CONTRACT_NOT_FOUND": "Bu müqavilə tapılmadı. Səhifəni yeniləyin.",
+      "CONTRACT_STALE": "Siz yazarkən müqaviləni başqası dəyişib. Yenidən açın.",
+      "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın."
     }
   },
   "erpReports": {
@@ -47954,7 +48168,6 @@
       "counterparty": "Kontragent",
       "pickCounterparty": "Adı və ya VÖEN ilə tapın",
       "contract": "Müqavilə",
-      "noContract": "Hələ müqaviləsiz",
       "warehouse": "Anbar",
       "chooseWarehouse": "Anbarı seçin",
       "number": "Nömrə",
@@ -47962,7 +48175,9 @@
       "date": "Tarix",
       "organization": "Təşkilat",
       "chooseOrganization": "Təşkilatı seçin",
-      "comment": "Şərh"
+      "comment": "Şərh",
+      "chooseContract": "Müqaviləni seçin",
+      "contractLater": "Əvvəlcə kontragenti seçin"
     },
     "prices": {
       "title": "Qiymətlər və valyuta",
@@ -48031,7 +48246,10 @@
       "itemId": "Nomenklaturanı seçin",
       "quantity": "Miqdarı yazın: sıfırdan az olmayan rəqəm",
       "price": "Qiyməti yazın: sıfırdan az olmayan rəqəm",
-      "tooBig": "Məbləğ çox böyükdür"
+      "tooBig": "Məbləğ çox böyükdür",
+      "contractId": "Müqaviləni seçin: ya nömrəsini yazın, ya da «Müqaviləsiz» basın",
+      "contractNumber": "Müqavilənin nömrəsini yazın",
+      "contractTo": "Son gün müqavilənin tarixindən əvvəl ola bilməz"
     },
     "list": {
       "sender": "Göndərən",

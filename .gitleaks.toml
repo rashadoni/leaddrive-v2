@@ -156,3 +156,10 @@ regexes = [
   '''^numune-parol-2027$''',
   '''^trial-test-secret-0123456789$''',
 ]
+
+[[allowlists]]
+description = "Name of a migration that follows the word «access» in the lists of the ERP book tests; not a key"
+condition = "AND"
+paths = ['''^src/__tests__/erp-[a-z-]+-postgres\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^20270323090000_erp_contracts_debt_facts$''']

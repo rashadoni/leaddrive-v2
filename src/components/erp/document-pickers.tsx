@@ -55,7 +55,7 @@ export function ItemPicker({ kind, line, disabled, invalid, onPick }: { kind: Do
 }
 
 /** «Контрагент»: a search through the companies, as «Контрагенты» finds them — by name or VÖEN. */
-export function CounterpartyPicker({ form, disabled, invalid, onPick, keeps = true }: { form: Form; disabled: boolean; invalid: boolean; onPick: (party: { id: string; name: string }) => void; /** The found name stays in the field; where the chosen one stands on a card of its own, the field is free again. */ keeps?: boolean }) {
+export function CounterpartyPicker({ form, disabled, invalid, onPick, keeps = true }: { form: Pick<Form, "counterpartyName">; disabled: boolean; invalid: boolean; onPick: (party: { id: string; name: string }) => void; /** The found name stays in the field; where the chosen one stands on a card of its own, the field is free again. */ keeps?: boolean }) {
   const t = useTranslations("erpDocuments")
   const problemText = useErpProblem()
   const [query, setQuery] = useState(form.counterpartyName)

@@ -104,6 +104,10 @@ async function month() {
     parties[name] = (party.counterparty ?? party).id;
   }
 
+  // The contracts the debts stand on; with one supplier and one café there is none, as it happens.
+  for (const [name, kind, number, date, validTo] of [["Kofe İdxal MMC", "supplier", "12", "2026-01-10", "2027-12-31"], ["Ərzaq Baza MMC", "supplier", "4/K", "2025-03-03", "2026-12-31"], ["Çay Evi MMC", "supplier"], ["Sahil Kafe MMC", "customer", "31", "2026-02-02"], ["Bağ Restoranı MMC", "customer"], ["Dəniz Otel MMC", "customer", "DO-7", "2026-05-15", "2027-05-14"]])
+    await api("POST", "/api/v1/warehouse/contracts", { kind, legalEntityId, counterpartyId: parties[name], ...(number ? { number, date, validTo: validTo ?? null, signed: true } : { without: true }) });
+
   const rate = Object.fromEntries(GOODS.map((one) => [one[0], one[5]]));
   const bought = Object.fromEntries(GOODS.map((one) => [one[0], one[6]]));
   const sold = Object.fromEntries(GOODS.map((one) => [one[0], one[7]]));

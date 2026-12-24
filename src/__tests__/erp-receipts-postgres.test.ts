@@ -13,6 +13,7 @@ import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { CONTRACTS_STAND_BY_THEMSELVES } from "./helpers/erp-contracts"
 import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const databaseUrl = process.env.ERP_TEST_DATABASE_URL
@@ -50,6 +51,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
+  "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
   "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
   "erp_posting_settings", "erp_cost_items", "erp_other_income_expenses", "erp_warehouse_responsibles", "erp_warehouses",
@@ -157,9 +159,11 @@ ${readFileSync("prisma/migrations/20270315090000_erp_stock_in_out/migration.sql"
 ${readFileSync("prisma/migrations/20270316090000_erp_transfer_stocktaking/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270317090000_erp_eqaime_marks/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270321090000_erp_access_and_account_rules/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270323090000_erp_contracts_debt_facts/migration.sql", "utf8")}
+${CONTRACTS_STAND_BY_THEMSELVES}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migration takes from the application role in production, where it is not the owner.
-REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules" FROM "${scratch!.role}";
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events" FROM "${scratch!.role}";
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.role}";`)
 
     prisma = (await import("@/lib/prisma")).prisma

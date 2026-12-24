@@ -7,6 +7,7 @@
 import { useTranslations } from "next-intl"
 import { PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { CostFields } from "@/components/erp/document-accounts"
+import { ContractField } from "@/components/erp/document-contract"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import type { DocumentWork, HeadField } from "@/components/erp/document-state"
 import { InvoiceField } from "@/components/erp/sale-invoice-field"
@@ -88,12 +89,7 @@ export function HeadFields({ work, only, plain = false }: { work: DocumentWork; 
           {problemLine("counterpartyId")}
         </div>
       )}
-      {on("contract") && (
-        <div>
-          <Label htmlFor="document-contract">{t("head.contract")}</Label>
-          <Input id="document-contract" value="" readOnly placeholder={t("head.noContract")} className="mt-1.5 bg-muted/40" data-testid="document-contract" />
-        </div>
-      )}
+      {on("contract") && <ContractField work={work} />}
       {/* The CRM's invoice: for who sees invoices; the one that stands stays with everyone's change. */}
       {on("invoice") && invoicesOpen && (
         <InvoiceField chosen={invoice} counterpartyId={form.counterpartyId} disabled={!editable}
