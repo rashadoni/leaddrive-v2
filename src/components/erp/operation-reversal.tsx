@@ -47,7 +47,7 @@ export function useReversedWords() {
   const name = useCallback((one: ReversedGlance & { content?: string }) => (one.kind === OPERATION_KIND ? one.content || entries("papers.operation") : say({ kind: one.kind, state: "posted", counterpartyName: one.counterpartyName, warehouseName: one.counterpartyName || entries(`papers.${one.kind}`), toWarehouseName: "", count: one.items })), [entries, say])
   const about = useCallback((one: ReversedGlance) => [`${entries(`papers.${one.kind}`)} ${one.number}`, day(one.date), isSome(one.sum) ? `${signed(one.sum)} ₼` : ""].filter(Boolean).join(" · "), [day, entries])
   /** «Отменён приход от Kofe İdxal MMC»: the storno by the document it took back. */
-  const taken = useCallback((one: ReversedGlance | null) => (one ? t(one.counterpartyName ? `takenOf.${one.kind}` as never : `taken.${one.kind}` as never, { party: one.counterpartyName }) : t("taken.operation")), [t])
+  const taken = useCallback((one: ReversedGlance | null) => (one ? t(`${one.counterpartyName ? "takenOf" : "taken"}.${one.kind}` as never, { party: one.counterpartyName } as never) : t("taken.operation")), [t])
   return { name, about, taken }
 }
 
@@ -175,7 +175,7 @@ function ReversalSimple({ work, looks, organization, reading, written, onEdit, o
   const words = useReversedWords()
   const marked = saved?.state === "marked"
   const [other, setOther] = useState(Boolean(saved))
-  const document: Found | null = reading ? saved?.reversed && { ...saved.reversed, content: "", reversals: [] } : preview?.document ?? null
+  const document: Found | null = !reading ? preview?.document ?? null : saved?.reversed ? { ...saved.reversed, content: "", reversals: [] } : null
   // A written one shows what it took itself; a marked one took nothing.
   const effect = reading ? saved?.effect ?? null : preview && turnedEffect(preview.effect)
   const entries = reading ? saved?.movements?.entries ?? [] : (preview?.movements.entries ?? []).map(turned)
