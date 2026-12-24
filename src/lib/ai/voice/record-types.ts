@@ -113,6 +113,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "warehouse/warehouses/[id]": "pending",
   "warehouse/counterparties/[id]": "pending",
   // The stock documents (ERP cards 015–018).
+  "warehouse/eqaime/[id]": "pending",
   "warehouse/receipts/[id]": "pending",
   "warehouse/sales/[id]": "pending",
   "warehouse/requisitions/[id]": "pending",

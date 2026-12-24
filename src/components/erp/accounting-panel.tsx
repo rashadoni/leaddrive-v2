@@ -53,6 +53,7 @@ export function AccountingPanel({ filter }: { /** «Организация:» (r
       {!data ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("title")} /></div> : (
         <>
           <div className="grid gap-4 @[56rem]:grid-cols-2"><Eqaime data={data} href={`/accounting/eqaime${query}`} /><Month data={data} /></div>
+          <Cancelled data={data} />
           <Debts data={data} query={query} />
           <Rules data={data} />
         </>
@@ -97,6 +98,23 @@ function Month({ data }: { data: AccountingSummary }) {
 }
 
 /** What we owe, and whether every document found its accounts (card 024). */
+/** The supplier took the invoice back after the goods had come: what to ask of whom (rule E-12v). */
+function Cancelled({ data }: { data: AccountingSummary }) {
+  const t = useTranslations("erpWork.incoming")
+  if (!data.cancelled?.count) return null
+  return (
+    <section className={cn(BLOCK, "flex flex-wrap items-center gap-4 border-destructive/30")} role="alert" data-testid="panel-cancelled">
+      <Picture name="negative" />
+      <div className="min-w-0 flex-1 basis-64">
+        <h2 className="text-lg font-bold leading-tight">{t("cancelledTitle", { count: data.cancelled.count })}</h2>
+        <p className="text-muted-foreground">{t("cancelledText")}</p>
+        <ul className="mt-1.5 space-y-0.5">{data.cancelled.first.map((one) => <li key={one.documentId}><Link href={`${DOCUMENT_PAGES.receipt}/${one.documentId}`} className="inline-flex min-h-6 flex-wrap items-center gap-x-2 font-semibold text-orange-800 hover:underline dark:text-orange-300">{one.supplier} · {one.serial}</Link></li>)}</ul>
+      </div>
+      <Button asChild variant="outline" className="min-h-11"><Link href="/warehouse/eqaime">{t("list")}</Link></Button>
+    </section>
+  )
+}
+
 function Debts({ data, query }: { data: AccountingSummary; query: string }) {
   const t = useTranslations("erpWork.accounting.debts")
   if (!data.debt) return null

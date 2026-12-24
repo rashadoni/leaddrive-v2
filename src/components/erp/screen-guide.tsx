@@ -24,6 +24,7 @@ export const GUIDES = {
   partners: ["party", "receive", "sale"],
   books: ["documents", "eqaime", "cost"],
   eqaime: ["eqaime", "sale", "receive"],
+  incoming: ["eqaime", "count", "receive"],
   access: ["own", "stock", "organization"],
   accounts: ["documents", "chart", "cost"],
   contracts: ["party", "receive", "cost"],

@@ -36,6 +36,8 @@ export interface AccountingSummary {
   /** What we owe our suppliers, and how many documents wait for an account (card 024). */
   debt: { total: string; invoices: number }
   waiting: number
+  /** Receipts whose e-qaimə the supplier took back after the goods had come (card 024a). */
+  cancelled: { count: number; first: { documentId: string; number: string; serial: string; supplier: string }[] }
   rules: {
     organization: { count: number; name: string; ready: boolean }
     valuation: StockValuation; vatPayer: boolean; accounts: number

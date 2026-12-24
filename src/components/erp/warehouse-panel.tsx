@@ -155,11 +155,14 @@ function Waiting({ data }: { data: WarehouseSummary }) {
       <span className="grid size-8 place-items-center rounded-full bg-emerald-600/12 text-emerald-700 dark:text-emerald-300"><Check className="size-4.5" aria-label={t("fine")} /></span>
     </li>
   )
-  const count = (missing ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0)
+  const mayReceive = useMayWriteKind()("receipt")
+  const incoming = mayReceive ? data.incoming ?? 0 : 0
+  const count = (missing ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0) + (incoming ? 1 : 0)
   const draftName = (one: DocumentGlance) => (one.kind === "stocktaking" ? t("count", { place: one.warehouseName }) : t("draft", { said: say(one) }))
   return (
     <Block title={t("title")} side={count > 0 ? <Tag tone="hot">{t("jobs", { count })}</Tag> : <Tag tone="good" testId="waiting-none">{t("nothing")}</Tag>} testId="panel-waiting">
       <ul className="grid gap-2">
+        {incoming > 0 && row("incoming", "receive", t("incoming", { count: incoming }), t("incomingText"), "/warehouse/eqaime", t("receive"), true)}
         {late > 0 && row("eqaime", "eqaime", t("eqaime", { count: late }), lateNames.join(", "), "/warehouse/documents?shelf=eqaime", t("writeNumber"), true)}
         {late === 0 && missing > 0 && row("eqaime", "eqaime", t("eqaimeToday", { count: missing }), t("eqaimeTodayText"), "/warehouse/documents?shelf=eqaime", t("writeNumber"))}
         {data.negative > 0 && row("negative", "negative", t("negative", { count: data.negative }), t("negativeText"), "/warehouse/reports/negative", t("look"))}

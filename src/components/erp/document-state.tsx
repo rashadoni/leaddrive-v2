@@ -317,7 +317,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
 
   const bodyOf = (written: Form) => ({
     legalEntityId: written.legalEntityId, date: written.date, priceMode: written.priceMode, comment: written.comment,
-    lines: written.lines.map((line) => ({
+    // Of an e-qaimə, what did not come at all is not a line of the receipt.
+    lines: written.lines.filter((line) => !eqaimeId || /[1-9]/.test(readNumber(line.quantity) ?? "1")).map((line) => ({
       itemId: line.itemId, quantity: line.quantity,
       ...(lineForm === "vat" ? { price: line.price, vatRate: line.vatRate, ...("amount" in lineEntry(line) ? { amount: (lineEntry(line) as { amount: string }).amount } : {}) } : {}),
       ...(lineForm === "price" && line.price.trim() ? { price: line.price } : {}),

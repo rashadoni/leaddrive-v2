@@ -25,9 +25,9 @@ export const EQAIME_PAGE = "/warehouse/eqaime"
 const FIRST = 10
 
 export function EqaimeList({ filter }: { /** «Организация:» (rule A-04). */ filter?: ReactNode }) {
-  const t = useTranslations("erpWork.eqaime")
+  const t = useTranslations("erpWork.incoming")
   const problemText = useErpProblem()
-  const guide = useScreenGuide("eqaime")
+  const guide = useScreenGuide("incoming")
   const [organization] = useLegalEntityFilter()
   const [view, setView] = useState<IncomingView>("waiting")
   const [older, setOlder] = useState(false)
@@ -89,7 +89,7 @@ export function EqaimeList({ filter }: { /** «Организация:» (rule A
 const money = (total: string | null) => (total === null ? null : <b className="whitespace-nowrap text-lg font-bold tabular-nums">{formatFigure(total, SCALE.money)} ₼</b>)
 
 function Row({ row, view, mayWrite }: { row: IncomingRow; view: IncomingView; mayWrite: boolean }) {
-  const t = useTranslations("erpWork.eqaime")
+  const t = useTranslations("erpWork.incoming")
   const { day } = useDays(undefined, true)
   const goods = row.more > 0 ? t("goodsMore", { goods: row.goods.join(", "), count: row.more }) : row.goods.join(", ")
   return (
@@ -113,7 +113,7 @@ function Row({ row, view, mayWrite }: { row: IncomingRow; view: IncomingView; ma
 
 /** An invoice that is not received, with the reason in words (rule E-12v). */
 function Refused({ row }: { row: IncomingRow }) {
-  const t = useTranslations("erpWork.eqaime")
+  const t = useTranslations("erpWork.incoming")
   const reason = row.refusal ?? "other"
   return (
     <article className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-muted/60 p-3" data-testid={`refused-${row.id}`}>

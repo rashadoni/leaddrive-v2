@@ -11,6 +11,7 @@ import { hasSums, STOCK_DIRECTION, WITH_COUNTERPARTY, type DocumentKind, type Do
 import { ratesOn } from "@/lib/erp/documents-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
+import { countIncoming } from "@/lib/erp/eqaime-receipt-store"
 import { linePrices } from "@/lib/erp/nomenclature-store"
 import { stockOfWarehouse } from "@/lib/erp/posting-store"
 import { readWarehouses } from "@/lib/erp/warehouses-store"
@@ -108,7 +109,7 @@ export async function readWarehouseSummary(orgId: string, userId: string, may: E
   const week = weekOf(today)
   const monthAgo = startOf(daysBefore(today, 30))
   const withEqaime = { organizationId: orgId, kind: { in: WITH_EQAIME }, state: "posted" }
-  const [{ warehouses }, stock, [there], days, missing, withNumber, late, lateRows, draftCount, draftRows, recentRows] = await Promise.all([
+  const [{ warehouses }, stock, [there], days, missing, withNumber, late, lateRows, draftCount, draftRows, recentRows, incoming] = await Promise.all([
     readWarehouses(orgId, userId),
     prisma.$queryRaw`
       SELECT s."warehouseId", COUNT(*) FILTER (WHERE s."sum" <> 0)::int AS "items", COUNT(*) FILTER (WHERE s."sum" < 0)::int AS "negative"
@@ -128,6 +129,7 @@ export async function readWarehouseSummary(orgId: string, userId: string, may: E
     prisma.erpDocument.count({ where: { organizationId: orgId, state: "draft" } }) as Promise<number>,
     prisma.erpDocument.findMany({ where: { organizationId: orgId, state: "draft" }, orderBy: { updatedAt: "desc" }, take: 3, select: GLANCE }) as Promise<GlanceRow[]>,
     prisma.erpDocument.findMany({ where: { organizationId: orgId, state: "posted" }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 6, select: GLANCE }) as Promise<GlanceRow[]>,
+    countIncoming(orgId),
   ])
   const lateParties = [...new Set(lateRows.map((row) => row.counterpartyId).filter((id): id is string => Boolean(id)))]
   const [start, first, recent, names] = await Promise.all([
@@ -142,7 +144,7 @@ export async function readWarehouseSummary(orgId: string, userId: string, may: E
     warehouses: warehouses.map(({ id, name }) => ({ id, name, items: held.get(id)?.items ?? 0, negative: held.get(id)?.negative ?? 0 })),
     items: there?.items ?? 0, negative: stock.reduce((sum, one) => sum + one.negative, 0), days,
     eqaime: { missing, withNumber, late, lateNames: lateParties.map((id) => nameOf.get(id) ?? "").filter(Boolean) },
-    start,
+    start, incoming,
     drafts: { count: draftCount, first }, recent, mayWrite: may.stock || may.sell,
   }
 }

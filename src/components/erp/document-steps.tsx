@@ -236,6 +236,7 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
           <Button asChild variant="outline"><Link href="/accounting/settings/organizations">{t("writeOrganization")}</Link></Button>
         </div>
       )}
+      {kind === "receipt" && !work.card && <LoadedInvoices />}
       {has("counterparty") && <Party work={work} asked={asked} />}
       {has("contract") && <ContractQuestion work={work} asked={asked} />}
       <Question second={has("counterparty")}>{kindWords("where")}</Question>
@@ -256,6 +257,25 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
         </>
       )}
     </>
+  )
+}
+
+/** The supplier's e-qaimə is loaded already: the goods are received by it, nothing is typed (card 024a). */
+function LoadedInvoices() {
+  const t = useTranslations("erpWork.incoming")
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    let live = true
+    warehouseRequest<{ counts?: { waiting: number } }>("/eqaime").then((answer) => { if (live) setCount(answer?.counts?.waiting ?? 0) }).catch(() => {})
+    return () => { live = false }
+  }, [])
+  if (!count) return null
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-3.5 rounded-2xl bg-primary/8 p-3.5" data-testid="loaded-invoices">
+      <Picture name="eqaime" size="sm" />
+      <div className="min-w-0 flex-1 basis-56"><p className="font-bold leading-snug">{t("typeLess")}</p><p className="text-sm text-muted-foreground">{t("typeLessText", { count })}</p></div>
+      <Button asChild variant="outline" className="min-h-11"><Link href="/warehouse/eqaime">{t("fromEqaime")}</Link></Button>
+    </div>
   )
 }
 
