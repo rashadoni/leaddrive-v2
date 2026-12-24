@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 import { findSalesPipeline } from "@/lib/pipeline-routing"
+import { useCategoryLabel } from "@/lib/status-labels"
 import { OwnFieldsFormBlock, OwnFieldsWorthButtons, OwnFieldsWorthNotice, useOwnFieldsForm } from "@/components/custom-fields/own-fields-form"
 import { readOwnFieldsSave } from "@/components/custom-fields/own-fields-panel"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
@@ -25,6 +26,14 @@ interface LeadPipeline {
   name: string
   isDefault: boolean
   isActive: boolean
+}
+
+/** How many of the company's other pipelines the hint names; the rest are a number. */
+const PIPELINES_NAMED = 3
+
+/** The pipeline a new lead starts on: the sales one, else the company's default, else the first. */
+function startingPipeline(available: LeadPipeline[]): LeadPipeline | undefined {
+  return findSalesPipeline(available) ?? available.find((pipeline) => pipeline.isDefault) ?? available[0]
 }
 
 interface LeadFormInitialData {
@@ -86,7 +95,9 @@ interface LeadFormProps {
 export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSubmit }: LeadFormProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
+  const tl = useTranslations("leads")
   const tcp = useTranslations("companyPicker")
+  const categoryLabel = useCategoryLabel("common", ["vip", "regular", "partner", "prospect", "inactive"])
   const isEdit = !!initialData?.id
   const [form, setForm] = useState({
     contactName: initialData?.contactName || "",
@@ -188,9 +199,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
         setPipelines(available)
         setForm((current) => {
           if (current.pipelineId) return current
-          const preferred = findSalesPipeline(available)
-            ?? available.find((pipeline) => pipeline.isDefault)
-            ?? available[0]
+          const preferred = startingPipeline(available)
           return preferred ? { ...current, pipelineId: preferred.id } : current
         })
       })
@@ -248,7 +257,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
           body: JSON.stringify(payload),
         })
         const saved = await readOwnFieldsSave(res)
-        if (!saved.ok) throw new Error(saved.problem ? own.refused(saved.problem) : saved.message || "Failed")
+        if (!saved.ok) throw new Error(saved.problem ? own.refused(saved.problem) : saved.message || tc("failedToSave"))
         const id = isEdit ? null : (await res.json().catch(() => null))?.data?.id
         if (typeof id === "string") {
           created = {
@@ -260,13 +269,24 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
       onSaved(created)
       onOpenChange(false)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to save lead")
+      setError(err instanceof Error ? err.message : tc("failedToSave"))
     } finally {
       setSaving(false)
     }
   }
 
   const u = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
+
+  // The company's own pipelines: until 2026-12-24 the hint named one client's («Memarlar, Ustalar, SMM») to everybody.
+  const pipelineHint = () => {
+    const start = isEdit ? undefined : startingPipeline(pipelines)
+    if (!start) return null
+    const others = pipelines.filter((pipeline) => pipeline.id !== start.id).map((pipeline) => pipeline.name)
+    return others.length === 0
+      ? t("leadPipelineOnly", { name: start.name })
+      : t("leadPipelineHelp", { name: start.name, others: others.slice(0, PIPELINES_NAMED).join(", "), more: Math.max(0, others.length - PIPELINES_NAMED) })
+  }
+  const hint = pipelineHint()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -302,7 +322,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
             <div className="grid grid-cols-2 gap-3">
               <div><Label>{tc("email")}</Label><Input type="email" value={form.email} onChange={e => u("email", e.target.value)} autoComplete={NO_AUTOFILL} /></div>
               <div>
-                <Label>{tc("phone")} <span className="text-muted-foreground text-[11px]">(SMS / voice)</span></Label>
+                <Label>{tc("phone")} <span className="text-muted-foreground text-[11px]">{t("phoneUseHint")}</span></Label>
                 <Input autoComplete={NO_AUTOFILL} value={form.phone} onChange={e => u("phone", e.target.value)} placeholder="+994 ..." />
               </div>
             </div>
@@ -317,8 +337,8 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <div><Label>{tc("source")}</Label><Select value={form.source} onChange={e => u("source", e.target.value)}><option value="">{tc("select")}...</option><option value="website">Website</option><option value="referral">Referral</option><option value="cold_call">Cold Call</option><option value="inbound_call">{t("sourceInboundCall")}</option><option value="linkedin">LinkedIn</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="vkontakte">VKontakte</option><option value="sms">SMS</option><option value="social">Social</option><option value="email">Email</option><option value="event">{t("sourceEvent")}</option><option value="other">{t("sourceOther")}</option></Select></div>
-              <div><Label>{tc("priority")}</Label><Select value={form.priority} onChange={e => u("priority", e.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></Select></div>
+              <div><Label>{tc("source")}</Label><Select value={form.source} onChange={e => u("source", e.target.value)}><option value="">{tc("select")}...</option><option value="website">{tc("website")}</option><option value="referral">{tc("referral")}</option><option value="cold_call">{tc("coldCall")}</option><option value="inbound_call">{t("sourceInboundCall")}</option><option value="linkedin">LinkedIn</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="vkontakte">VKontakte</option><option value="sms">SMS</option><option value="social">{tc("social")}</option><option value="email">{tc("email")}</option><option value="event">{t("sourceEvent")}</option><option value="other">{t("sourceOther")}</option></Select></div>
+              <div><Label>{tc("priority")}</Label><Select value={form.priority} onChange={e => u("priority", e.target.value)}><option value="low">{tl("priorityLow")}</option><option value="medium">{tl("priorityMedium")}</option><option value="high">{tl("priorityHigh")}</option></Select></div>
               <div><Label>{t("estValue")}</Label><Input type="number" value={form.estimatedValue} onChange={e => u("estimatedValue", e.target.value)} placeholder="0" /></div>
             </div>
             <div>
@@ -335,7 +355,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
                   <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>
                 ))}
               </Select>
-              <p className="mt-1 text-xs text-muted-foreground">{t("leadPipelineHelp")}</p>
+              {hint && <p className="mt-1 text-xs text-muted-foreground" data-testid="lead-form-pipeline-hint">{hint}</p>}
             </div>
             {!isEdit && (
               <div>
@@ -377,21 +397,21 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
               <Textarea value={form.interest} onChange={e => u("interest", e.target.value)} rows={2} placeholder={t("leadInterestPlaceholder")} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Brand</Label><Input value={form.brand} onChange={e => u("brand", e.target.value)} placeholder="Product brand" /></div>
+              <div><Label>{tc("brand")}</Label><Input value={form.brand} onChange={e => u("brand", e.target.value)} /></div>
               <div>
-                <Label>Category</Label>
+                <Label>{tc("category")}</Label>
                 <Select value={form.category} onChange={e => u("category", e.target.value)}>
                   <option value="">{tc("select")}...</option>
-                  <option value="vip">VIP</option>
-                  <option value="regular">Regular</option>
-                  <option value="partner">Partner</option>
-                  <option value="prospect">Prospect</option>
-                  <option value="inactive">Inactive</option>
+                  <option value="vip">{categoryLabel("vip")}</option>
+                  <option value="regular">{categoryLabel("regular")}</option>
+                  <option value="partner">{categoryLabel("partner")}</option>
+                  <option value="prospect">{categoryLabel("prospect")}</option>
+                  <option value="inactive">{categoryLabel("inactive")}</option>
                 </Select>
               </div>
             </div>
             {isEdit && (
-              <div><Label>{tc("status")}</Label><Select value={form.status} onChange={e => u("status", e.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option>{initialData?.status === "converted" && <option value="converted">Converted</option>}<option value="lost">Lost</option></Select></div>
+              <div><Label>{tc("status")}</Label><Select value={form.status} onChange={e => u("status", e.target.value)}><option value="new">{tl("statusNew")}</option><option value="contacted">{tl("statusContacted")}</option><option value="qualified">{tl("statusQualified")}</option>{initialData?.status === "converted" && <option value="converted">{tl("statusConverted")}</option>}<option value="lost">{tl("statusLost")}</option></Select></div>
             )}
             <OwnFieldsFormBlock form={own} disabled={saving} />
             <div><Label>{tc("notes")}</Label><Textarea value={form.notes} onChange={e => u("notes", e.target.value)} rows={2} /></div>
