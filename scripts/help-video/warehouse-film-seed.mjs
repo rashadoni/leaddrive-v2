@@ -6,7 +6,7 @@
  *
  * `start` — the company and its people, nothing kept yet: the film about the first day begins here.
  * `month` — the same company after three weeks of work: the first balances, receipts, sales, transfers, a write-off, a
- *   requisition; two sales have no e-qaimə number, so the accountant's report has something to say.
+ *   requisition; two sales and a receipt have no e-qaimə number, so the accountant's queue has something to say.
  *
  * Only the company and its people are written to the database. Everything else goes through the application's own API, the
  * way the screens do it, so the films show what the program made. Local stands only. FILM_APP_DIR — the unpacked build
@@ -130,8 +130,12 @@ async function month() {
   await receipt("16T10:10:00", "Kofe İdxal MMC", "MT261216000455", [["Qəhvə dənəli 1 kq", 40]]);
   await post("transfer", "17T17:30:00", { warehouseId: main, toWarehouseId: shop, lines: counted([["Şəkər tozu", 40], ["Un əla növ", 60]]) });
   await sale("18T13:15:00", "Dəniz Otel MMC", main, "", [["Zeytun yağı 1 l", 12], ["Bal", 3.5]]);
-  await receipt("21T11:40:00", "Ərzaq Baza MMC", "MT261221001189", [["Bal", 12.25], ["Zeytun yağı 1 l", 30]]);
+  await sale("19T11:30:00", "Bağ Restoranı MMC", main, "MT261219000141", [["Un əla növ", 25], ["Şəkər tozu", 20]]);
+  await receipt("21T11:40:00", "Ərzaq Baza MMC", "", [["Bal", 12.25], ["Zeytun yağı 1 l", 30]]);
+  await receipt("22T10:00:00", "Kofe İdxal MMC", "MT261222000461", [["Qəhvə üyüdülmüş 250 q", 60]]);
   await sale("22T12:05:00", "Bağ Restoranı MMC", shop, "MT261222000142", [["Qara çay 100 q", 10], ["Şəkər tozu", 15]]);
+  await sale("23T12:40:00", "Sahil Kafe MMC", main, "MT261223000143", [["Yaşıl çay 100 q", 20], ["Kağız stəkan 200 ml", 300]]);
+  await sale("23T16:05:00", "Bağ Restoranı MMC", main, "MT261223000144", [["Un əla növ", 30]]);
 
   // The CRM's invoice the goods will leave for (the film about an invoice and «Realizasiya»).
   await api("POST", "/api/v1/invoices", { title: "Dekabr sifarişi: qəhvə və çay", companyId: parties["Dəniz Otel MMC"], recipientName: "Dəniz Otel MMC", currency: "AZN", taxRate: 0.18, status: "sent", issueDate: "2026-12-22", dueDate: "2026-12-29",

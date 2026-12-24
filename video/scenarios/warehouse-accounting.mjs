@@ -86,8 +86,8 @@ export default {
       },
       {
         voice: v("Paneldə bu günün mənzərəsi durur: neçə növ mal var, bu həftə neçə dəfə gəlib, neçə dəfə gedib və neçə sənəd e-qaimə nömrəsi gözləyir.",
-          "На панели — картина сегодняшнего дня: сколько видов товара, сколько раз за неделю он пришёл и ушёл, сколько документов ждут номер e-qaimə.",
-          "The panel shows today at a glance: how many kinds of goods there are, how often they came and went this week, and how many documents wait for an e-qaimə number."),
+          "На панели — картина сегодняшнего дня: сколько видов товара, сколько раз за неделю он пришёл и ушёл, сколько документов ждут номер электронной накладной.",
+          "The panel shows today at a glance: how many kinds of goods there are, how often they came and went this week, and how many documents wait for an e-invoice number."),
         do: async (p, l, h) => { await top(p); await h.holdUntil(0.3); await h.moveTo([tid("figure-items")]); await h.holdUntil(0.46); await h.moveTo([tid("figure-in")]); await h.holdUntil(0.62); await h.moveTo([tid("figure-out")]); await h.holdUntil(0.78); await h.moveTo([tid("figure-eqaime")]); },
       },
       {
@@ -207,8 +207,8 @@ export default {
       {
         ready: `${tid("usual-parties")} button`,
         voice: v("Birinci sual: malı kim gətirib? Tanış təchizatçılar kart kimi qarşınızdadır, «Kofe İdxal» seçirik. Başqasını adı və ya VÖEN ilə tapırsınız. Mal «Əsas anbar»a gedir, davam edirik.",
-          "Первый вопрос: кто привёз товар? Знакомые поставщики стоят карточками, выбираем «Kofe İdxal». Другого найдёте по названию или ВОЕН. Товар кладём на основной склад и идём дальше.",
-          "First question: who brought the goods? The suppliers you know are here as cards; we choose Kofe İdxal. Find anyone else by name or tax number. The goods go to the main warehouse, and we go on."),
+          "Первый вопрос: кто привёз товар? Знакомые поставщики стоят карточками, выбираем «Кофе Идхал». Другого найдёте по названию или ВОЕН. Товар кладём на основной склад и идём дальше.",
+          "First question: who brought the goods? The suppliers you know are here as cards; we choose Kofe Idkhal. Find anyone else by name or tax number. The goods go to the main warehouse, and we go on."),
         do: async (p, l, h) => { await h.holdUntil(0.3); await h.click([PARTY("Kofe İdxal")]); await h.holdUntil(0.5); await h.moveTo([tid("document-counterparty")]); await h.holdUntil(0.7); await show(p, h, PLACE("Əsas anbar")); await h.holdUntil(0.9); await press(p, h, tid("step-next")); await waitFor(p, tid("goods-cards")); },
       },
       {
@@ -232,15 +232,15 @@ export default {
       },
       {
         voice: v("Təchizatçının e-qaimə nömrəsi əlinizdədirsə, elə burada yazın. Yoxdursa, sonra da yazmaq olar. «Keçir» basırıq.",
-          "Если номер e-qaimə поставщика под рукой, впишите его прямо здесь. Нет — можно и потом. Нажимаем «Провести».",
-          "If you have the supplier's e-qaimə number at hand, write it right here. If not, you can do it later. Press Post."),
-        do: async (p, l, h) => { await h.holdUntil(0.06); await press(p, h, `${tid("fact-eqaime")} button`); await waitFor(p, tid("document-incoming-number")); await type(p, h, tid("document-incoming-number"), "MT261224000518", 0.5); await h.holdUntil(0.84); await press(p, h, tid("step-post")); await said(p); },
+          "Если номер электронной накладной поставщика под рукой, впишите его прямо здесь. Нет — можно и потом. Нажимаем «Провести».",
+          "If you have the supplier's e-invoice number at hand, write it right here. If not, you can do it later. Press Post."),
+        do: async (p, l, h) => { await h.holdUntil(0.06); await press(p, h, `${tid("fact-eqaime")} button`); await waitFor(p, tid("document-incoming-number")); await type(p, h, tid("document-incoming-number"), `MT${TODAY.slice(2).replaceAll("-", "")}000518`, 0.5); await h.holdUntil(0.84); await press(p, h, tid("step-post")); await said(p); },
       },
       {
         ready: tid("document-done"),
         voice: v("Mal anbardadır. Nə baş verdiyi sadə cümlə ilə yazılıb: «Kofe İdxal», iki mal gəldi. Sənədin özü yanındadır.",
-          "Товар на складе. Что произошло, написано простой фразой: «Kofe İdxal», пришло два товара. Сам документ рядом.",
-          "The goods are in stock. What happened is written in a plain sentence: Kofe İdxal, two items came. The document itself is beside it."),
+          "Товар на складе. Что произошло, написано простой фразой: «Кофе Идхал», пришло два товара. Сам документ рядом.",
+          "The goods are in stock. What happened is written in a plain sentence: Kofe Idkhal, two items came. The document itself is beside it."),
         do: async (p, l, h) => { await h.moveTo([tid("document-done")]); await h.holdUntil(0.4); await h.moveTo([tid("document-said")]); await h.holdUntil(0.78); await h.moveTo([tid("document-paper")]); },
       },
       {
@@ -273,8 +273,8 @@ export default {
       {
         ready: `${tid("usual-parties")} button`,
         voice: v("Kimə satırıq? «Dəniz Otel» kartını seçirik: altında son satışın günü və məbləği yazılıb. Malı «Əsas anbar»dan veririk. Davam edirik.",
-          "Кому продаём? Выбираем карточку «Dəniz Otel»: на ней дата и сумма прошлой продажи. Отпускаем с основного склада. Дальше.",
-          "Who are we selling to? We choose the card of Dəniz Otel: it shows the day and the sum of the last sale. The goods leave the main warehouse. We go on."),
+          "Кому продаём? Выбираем карточку «Дениз Отель»: на ней дата и сумма прошлой продажи. Отпускаем с основного склада. Дальше.",
+          "Who are we selling to? We choose the card of Deniz Hotel: it shows the day and the sum of the last sale. The goods leave the main warehouse. We go on."),
         do: async (p, l, h) => { await h.holdUntil(0.16); await h.click([PARTY("Dəniz Otel")]); await h.holdUntil(0.6); await show(p, h, PLACE("Əsas anbar")); await h.holdUntil(0.88); await press(p, h, tid("step-next")); await waitFor(p, tid("goods-cards")); },
       },
       {
@@ -299,15 +299,15 @@ export default {
       {
         ready: tid("document-done"),
         voice: v("Mal satıldı və anbardan çıxdı. Qalır bir iş: e-qaimə. Onu vergi portalında yazırsınız, nömrəni portal verir, proqram isə onu gözləyir.",
-          "Товар продан и ушёл со склада. Осталось одно дело: e-qaimə. Её вы выписываете на налоговом портале, номер даёт портал, а программа его ждёт.",
-          "The goods are sold and have left the warehouse. One thing remains: the e-qaimə. You write it on the tax portal, the portal gives the number, and the program waits for it."),
+          "Товар продан и ушёл со склада. Осталось одно дело: электронная накладная. Её вы выписываете на налоговом портале, номер даёт портал, а программа его ждёт.",
+          "The goods are sold and have left the warehouse. One thing remains: the e-invoice. You write it on the tax portal, the portal gives the number, and the program waits for it."),
         do: async (p, l, h) => { await h.moveTo([tid("document-done")]); await h.holdUntil(0.4); await h.moveTo([tid("needs-eqaime")]); await h.holdUntil(0.8); await h.moveTo([tid("write-eqaime")]); },
       },
       {
         voice: v("«Nömrəni yaz» basırıq, nömrəni və tarixi yazıb yadda saxlayırıq. Vaxt bu gündür: sabahdan sənəd paneldə gecikmiş kimi görünəcək.",
           "Нажимаем «Вписать номер», вводим номер и дату, сохраняем. Срок — сегодня: с завтрашнего дня документ на панели будет числиться опаздывающим.",
           "Press Write the number, enter the number and the date, and save. The deadline is today: from tomorrow the panel shows the document as late."),
-        do: async (p, l, h) => { await press(p, h, tid("write-eqaime")); await waitFor(p, tid("eqaime-form")); await type(p, h, tid("document-incoming-number"), "MT261224000143", 0.36); await setDay(p, h, tid("document-incoming-date"), TODAY); await h.holdUntil(0.56); await press(p, h, tid("eqaime-save")); await h.holdUntil(0.85); await show(p, h, tid("document-said")); },
+        do: async (p, l, h) => { await press(p, h, tid("write-eqaime")); await waitFor(p, tid("eqaime-form")); await type(p, h, tid("document-incoming-number"), `MT${TODAY.slice(2).replaceAll("-", "")}000145`, 0.36); await setDay(p, h, tid("document-incoming-date"), TODAY); await h.holdUntil(0.56); await press(p, h, tid("eqaime-save")); await h.holdUntil(0.85); await show(p, h, tid("document-said")); },
       },
     ],
   },
@@ -433,15 +433,15 @@ export default {
       },
       {
         ready: `${tid("goods-cards")} button`,
-        voice: v("Nə gedir? Qara çaya və yaşıl çaya basırıq, miqdarı yazırıq: altmış və otuz. Sağda hər iki anbarda nə dəyişəcəyi görünür.",
-          "Что едет? Нажимаем чёрный чай и зелёный чай, вписываем количество: шестьдесят и тридцать. Справа видно, что изменится на складе.",
-          "What is going? We press black tea and green tea and write the quantity: sixty and thirty. On the right you see what will change in stock."),
+        voice: v("Nə gedir? Qara çaya və yaşıl çaya basırıq, miqdarı yazırıq: altmış və otuz. Sağda anbarda nə qədər qalacağı görünür.",
+          "Что едет? Нажимаем чёрный чай и зелёный чай, вписываем количество: шестьдесят и тридцать. Справа видно, сколько останется на складе.",
+          "What is going? We press black tea and green tea and write the quantity: sixty and thirty. On the right you see what will be left in the warehouse."),
         do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, GOODS("Qara çay")); await h.holdUntil(0.26); await press(p, h, GOODS("Yaşıl çay")); await count(p, h, "line-quantity-1", "60", 0.5); await count(p, h, "line-quantity-2", "30", 0.64); await p.keyboard.press("Tab"); await h.holdUntil(0.76); await show(p, h, tid("stock-change")); },
       },
       {
         voice: v("Yoxlayırıq və «Keçir» basırıq. Burada qiymət və e-qaimə yoxdur: mal satılmadı, şirkətin içində qaldı.",
-          "Проверяем и нажимаем «Провести». Цены и e-qaimə здесь нет: товар не продан, он остался внутри компании.",
-          "We check and press Post. There is no price and no e-qaimə here: the goods were not sold, they stayed inside the company."),
+          "Проверяем и нажимаем «Провести». Цены и электронной накладной здесь нет: товар не продан, он остался внутри компании.",
+          "We check and press Post. There is no price and no e-invoice here: the goods were not sold, they stayed inside the company."),
         do: async (p, l, h) => { await press(p, h, tid("step-next")); await waitFor(p, tid("document-facts")); await h.holdUntil(0.22); await h.moveTo([tid("fact-way")]); await h.holdUntil(0.42); await press(p, h, tid("step-post")); await said(p); await h.holdUntil(0.75); await h.moveTo([tid("document-said")]); },
       },
       {
@@ -449,7 +449,7 @@ export default {
         voice: v("Qalıqlara baxaq. Kartın hər rəngi bir anbardır: çay indi həm anbarda, həm mağazadadır, ümumi sayı isə dəyişməyib. Tarixçəsində yerdəyişmə də görünür.",
           "Посмотрим на остатки. Каждый цвет на карточке — свой склад: чай теперь и на складе, и в магазине, а общее число не изменилось. В истории видно и перемещение.",
           "Let's look at the stock. Each colour on the card is a warehouse: the tea is now both in the warehouse and in the shop, and the total has not changed. The history shows the move too."),
-        do: async (p, l, h) => { await type(p, h, tid("stock-search"), "çay", 0.14); await p.waitForTimeout(700); await h.holdUntil(0.26); await press(p, h, STOCK("Qara çay")); await h.holdUntil(0.78); await show(p, h, `${tid("story-moves")} li >> nth=0`); },
+        do: async (p, l, h) => { await type(p, h, tid("stock-search"), "çay", 0.14); await p.waitForTimeout(700); await h.holdUntil(0.26); await press(p, h, STOCK("Qara çay")); await waitFor(p, `${tid("stock-story")} li`); await h.holdUntil(0.78); await show(p, h, `${tid("stock-story")} li >> nth=0`); },
       },
     ],
   },
@@ -572,8 +572,8 @@ export default {
       },
       {
         voice: v("Səhvi necə düzəldirlər? Məsələn, «Çay Evi»ndən gələn malı yanlış yazmışıq. «Gəldi» bölməsində onu tapıb açırıq.",
-          "Как исправить ошибку? Например, приход от «Çay Evi» записан неверно. Находим его на полке «Пришло» и открываем.",
-          "How do you correct a mistake? For example, the delivery from Çay Evi was written wrong. We find it on the shelf Came in and open it."),
+          "Как исправить ошибку? Например, приход от «Чай Эви» записан неверно. Находим его на полке «Пришло» и открываем.",
+          "How do you correct a mistake? For example, the delivery from Chay Evi was written wrong. We find it on the shelf Came in and open it."),
         do: async (p, l, h) => { await h.holdUntil(0.5); await h.click([tid("shelf-in")]); await h.holdUntil(0.86); await press(p, h, `${tid("documents-feed")} a:has-text('Çay Evi')`); await waitFor(p, tid("document-said")); },
       },
       {
@@ -615,7 +615,7 @@ export default {
         voice: v("Rəqəm sizə qəribə gəlir? Malın üstünə basın: yanında tarixçəsi açılır. Nə vaxt gəlib, kimə satılıb, nə vaxt mağazaya gedib. Sətrə basanda sənədin özü açılır.",
           "Число кажется странным? Нажмите на товар: рядом откроется его история. Когда пришёл, кому продан, когда ушёл в магазин. Нажатие на строку открывает сам документ.",
           "Does a number look odd? Press the item: its history opens beside it. When it came, who bought it, when it went to the shop. Press a line, and the document itself opens."),
-        do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, STOCK("Qəhvə dənəli")); await h.holdUntil(0.44); await show(p, h, `${tid("story-moves")} li >> nth=0`); await h.holdUntil(0.6); await h.moveTo([`${tid("story-moves")} li >> nth=2`]); await h.holdUntil(0.8); await h.moveTo([`${tid("story-moves")} li >> nth=3`]); },
+        do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, STOCK("Qəhvə dənəli")); await waitFor(p, `${tid("stock-story")} li`); await h.holdUntil(0.44); await show(p, h, `${tid("stock-story")} li >> nth=0`); await h.holdUntil(0.6); await h.moveTo([`${tid("stock-story")} li >> nth=2`]); await h.holdUntil(0.8); await h.moveTo([`${tid("stock-story")} li >> nth=3`]); },
       },
       {
         voice: v("Keçmiş gün lazımdırsa, «Cədvəl» görünüşünə keçin. Bu, mühasibin tanıdığı hesabatdır: tarixi yazıb «Formalaşdırmaq» basırsınız.",
@@ -733,7 +733,7 @@ export default {
       },
       {
         voice: v("Elə buradan işə başlamaq olar: «Sahil Kafe»yə satırıqsa, kartdakı «Sat» düyməsi sənədi bu şirkətlə açır. Alıcını axtarmaq lazım deyil.",
-          "Отсюда же можно начать работу: если продаём «Sahil Kafe», кнопка «Продать» на карточке откроет документ сразу с этой компанией. Искать покупателя не нужно.",
+          "Отсюда же можно начать работу: если продаём «Сахиль Кафе», кнопка «Продать» на карточке откроет документ сразу с этой компанией. Искать покупателя не нужно.",
           "You can start working right from here: if we are selling to Sahil Kafe, the Sell button on the card opens the document with this company. No need to look for the buyer."),
         do: async (p, l, h) => { await h.holdUntil(0.4); await press(p, h, `${PARTNER("Sahil Kafe")} a[href*='/warehouse/sales/new']`); await waitFor(p, tid("usual-parties")); await h.holdUntil(0.75); await h.moveTo([PARTY("Sahil Kafe")]); },
       },
@@ -754,8 +754,8 @@ export default {
       },
       {
         voice: v("Birinci baxdığınız şey e-qaimələrdir: neçəsinin nömrəsi var, neçəsi bu gün yazılmalıdır, neçəsi gecikib. «Nömrələri yaz» onları bir-bir açır.",
-          "Первое, на что смотрят, — e-qaimə: у скольких есть номер, сколько нужно вписать сегодня, сколько опаздывает. «Вписать номера» открывает их по одной.",
-          "The first thing to look at is the e-qaimə: how many have a number, how many must be written today, how many are late. Write the numbers opens them one by one."),
+          "Первое, на что смотрят, — электронные накладные: у скольких есть номер, сколько нужно вписать сегодня, сколько опаздывает. «Вписать номера» открывает их по одной.",
+          "The first thing to look at is the e-invoices: how many have a number, how many must be written today, how many are late. Write the numbers opens them one by one."),
         do: async (p, l, h) => { await top(p); await h.holdUntil(0.2); await h.moveTo([tid("panel-eqaime")]); await h.holdUntil(0.76); await h.moveTo([tid("panel-write-numbers")]); },
       },
       {
@@ -856,14 +856,14 @@ export default {
       {
         ready: tid("eqaime-one"),
         voice: v("Mal gedib, amma e-qaimənin nömrəsi yazılmayıb. Belə sənədlər burada növbə ilə durur, ən gecikəni birincidir. Sağda sənədin özü var: kimə, nə, neçəyə.",
-          "Товар ушёл, а номер e-qaimə не вписан. Такие документы стоят здесь в очереди, самый опоздавший — первым. Справа сам документ: кому, что, на сколько.",
-          "The goods have gone, but the e-qaimə number is not written. Such documents stand here in a queue, the latest one first. On the right is the document itself: to whom, what, for how much."),
+          "Товар ушёл, а номер электронной накладной не вписан. Такие документы стоят здесь в очереди, самый опоздавший — первым. Справа сам документ: кому, что, на сколько.",
+          "The goods have gone, but the e-invoice number is not written. Such documents stand here in a queue, the most overdue first. On the right is the document itself: to whom, what, for how much."),
         do: async (p, l, h) => { await h.holdUntil(0.3); await show(p, h, tid("eqaime-one")); await h.holdUntil(0.52); await h.moveTo([tid("eqaime-next"), tid("eqaime-one")]); await h.holdUntil(0.74); await h.moveTo([tid("document-paper")]); },
       },
       {
         voice: v("Nömrəni vergi portalı verir: e-qaiməni orada yazırsınız, proqram özü göndərmir. «MT» artıq durur, on iki rəqəmi yazırıq. Portaldan köçürüb yapışdırmaq da olar.",
-          "Номер даёт налоговый портал: e-qaimə вы выписываете там, сама программа её не отправляет. «MT» уже стоит, вписываем двенадцать цифр. Можно и вставить, скопировав с портала.",
-          "The number comes from the tax portal: you write the e-qaimə there, the program does not send it. MT is already in place; we type twelve digits. You can also paste the number copied from the portal."),
+          "Номер даёт налоговый портал: накладную вы выписываете там, сама программа её не отправляет. Буквы уже стоят, вписываем двенадцать цифр. Можно и вставить, скопировав с портала.",
+          "The number comes from the tax portal: you write the e-invoice there, the program does not send it. The letters are already in place; we type twelve digits. You can also paste the number copied from the portal."),
         do: async (p, l, h) => { await top(p); await h.holdUntil(0.45); await type(p, h, tid("eqaime-digits"), "261215000140", 0.76); },
       },
       {
