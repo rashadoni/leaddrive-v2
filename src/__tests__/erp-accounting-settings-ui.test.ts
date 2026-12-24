@@ -367,12 +367,12 @@ describe("«Учётная политика»", () => {
     expect(bar()!.textContent).toContain("Дальше действует запись «Февраль 2026 г.»")
   })
 
-  it("u1-A-19#010: both ways to value stock are seen, «Average» stands and the other cannot be chosen", async () => {
+  it("u1-A-19#010: both ways to value stock are seen, «FIFO» stands and the other cannot be chosen", async () => {
     respond = server()
     await show(createElement(PolicyPage))
     const ways = [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
     expect(ways.map((way) => [way.closest("label")!.textContent, way.checked, way.disabled])).toEqual([
-      ["Orta üzrə", true, false], ["FİFO üzrə— birinci versiyada mümkün deyil", false, true],
+      ["Orta üzrə— birinci versiyada mümkün deyil", false, true], ["FİFO üzrə", true, false],
     ])
   })
 
@@ -601,6 +601,7 @@ describe("the «Organization» filter", () => {
     const SHARED: Record<string, string> = {
       "accounting/settings": "the menu of the settings",
       "accounting/not-reflected": "a rule of accounts is missing for the whole company or for one organization: the list names every document that waits",
+      "accounting/cost": "the month the cost is kept from is one for the whole company",
       "accounting/settings/functionality": "one for the whole company",
       "accounting/settings/parameters": "one for the whole company",
       "accounting/settings/parameters/chart": "one for the whole company",

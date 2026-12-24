@@ -33,6 +33,8 @@ export function CostOfDocument({ card }: { card: DocumentCard }) {
   const { day } = useDays(undefined, true)
   const { cost } = card
   if (!cost) return null
+  // A purchase of another year than the document's says its year.
+  const dayOf = (date: string) => `${day(date)}${date.slice(0, 4) === card.date.slice(0, 4) ? "" : ` ${date.slice(0, 4)}`}`
   const sale = card.kind === "sale" && card.sums !== false
   const total = units(cost.total)
   const sold = units(card.totals.total) - units(card.totals.vat)
@@ -78,7 +80,7 @@ export function CostOfDocument({ card }: { card: DocumentCard }) {
                 <li key={part.documentId} className="flex items-start gap-3 py-2.5" data-testid="cost-part">
                   <span className="mt-1.5 size-3 shrink-0 rounded" style={{ background: BATCHES[Math.min(index, BATCHES.length - 1)] }} aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <Link href={`${DOCUMENT_PAGES[part.kind]}/${part.documentId}`} className="break-words font-semibold leading-snug hover:underline">{t(part.kind === "opening" ? "partOpening" : part.kind === "surplus" ? "partSurplus" : "part", { amount: `${plainQuantity(part.quantity)} ${one.unit}`, day: day(part.date) })}</Link>
+                    <Link href={`${DOCUMENT_PAGES[part.kind]}/${part.documentId}`} className="break-words font-semibold leading-snug hover:underline">{t(part.kind === "opening" ? "partOpening" : part.kind === "surplus" ? "partSurplus" : "part", { amount: `${plainQuantity(part.quantity)} ${one.unit}`, day: dayOf(part.date) })}</Link>
                     <span className="block text-sm text-muted-foreground">{[part.counterpartyName, t("each", { price: priceOf(part.amount, part.quantity), unit: one.unit }).replace(" ₼", "\u00a0₼")].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="whitespace-nowrap font-semibold tabular-nums">{money(units(part.amount))}</span>
