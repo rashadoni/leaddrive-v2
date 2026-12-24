@@ -8,18 +8,20 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { usePathname, useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Check, Loader2, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { ChangeConfirm } from "@/components/erp/account-change"
 import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { Block, BLOCK, LookSwitch, Picture, Pill, Tag, Tile, useDays, useLook, type PictureFolder } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { RuleEdition } from "@/lib/erp/account-rules-store"
-import { accountFor, BEGINNING, groupCodes, RULE_KINDS, RULE_TABLES, rulesInForce, suits, type RuleKind, type RuleRole, type RuleTable } from "@/lib/erp/account-rules"
+import { accountFor, BEGINNING, groupCodes, RULE_KINDS, RULE_ROLES, RULE_TABLES, rulesInForce, suits, type RuleKind, type RuleRole, type RuleTable } from "@/lib/erp/account-rules"
+import type { Affected } from "@/lib/erp/reflection-store"
 import { ITEM_KINDS, type ItemKind } from "@/lib/erp/nomenclature"
 import type { ChartAccount } from "@/lib/erp/chart"
 import { foldWallText } from "@/lib/module-wall"
@@ -32,13 +34,13 @@ interface Cell { role: RuleRole; groupKey: string; legalEntityId: string }
 const TABLES: readonly { table: RuleTable; picture: string; from: PictureFolder }[] = [
   { table: "items", picture: "receive", from: "warehouse" }, { table: "settlements", picture: "party", from: "warehouse" }, { table: "money", picture: "finance", from: "modules" },
 ]
-const KIND_PICTURES: Partial<Record<RuleKind, readonly [string, PictureFolder]>> = {
+export const KIND_PICTURES: Partial<Record<RuleKind, readonly [string, PictureFolder]>> = {
   goods: ["receive", "warehouse"], materials: ["own", "warehouse"], services: ["clock", "kabinet"], product: ["manufacturing", "modules"], inventory: ["documents", "warehouse"],
 }
-const PLAIN: readonly [string, PictureFolder] = ["documents", "warehouse"]
+export const PLAIN: readonly [string, PictureFolder] = ["documents", "warehouse"]
 /** The kinds one meets every day; the rest of the program's stand behind a press. */
 const FIRST_KINDS: readonly RuleKind[] = ["goods", "materials", "services", "product", "inventory"]
-const ROLE_PICTURES: Record<RuleRole, readonly [string, PictureFolder]> = {
+export const ROLE_PICTURES: Record<RuleRole, readonly [string, PictureFolder]> = {
   stock: ["stock", "warehouse"], inputVat: ["vat", "warehouse"], income: ["sale", "warehouse"], expense: ["cost", "warehouse"], saleVat: ["vat", "warehouse"],
   supplier: ["receive", "warehouse"], advanceOut: ["pay", "kabinet"], customer: ["sale", "warehouse"], advanceIn: ["finance", "modules"], money: ["finance", "modules"],
 }
@@ -55,15 +57,23 @@ export function AccountRules() {
   const problemText = useErpProblem()
   const guide = useScreenGuide("accounts")
   const [look, setLook] = useLook()
-  const asked = useSearchParams().get("table")
+  const params = useSearchParams()
+  const asked = params.get("table")
   const path = usePathname()
+  const router = useRouter()
   const table: RuleTable = asked === "settlements" || asked === "money" ? asked : "items"
   const [data, setData] = useState<Rules | null>(null)
   const [failed, setFailed] = useState("")
-  const [kind, setKind] = useState<RuleKind>("goods")
+  /** «Поставить счёт» of «Чего не хватает» opens its own cell and takes the person back (rule D-3.3). */
+  const sent = useMemo<Cell | null>(() => {
+    const role = RULE_ROLES.find((one) => one === params.get("role"))
+    const groupKey = RULE_KINDS.find((one) => one === params.get("kind")) ?? ""
+    return role && (groupKey || RULE_TABLES.settlements.includes(role as never)) ? { role, groupKey, legalEntityId: "" } : null
+  }, [params])
+  const [kind, setKind] = useState<RuleKind>((sent?.groupKey || "goods") as RuleKind)
   const [allKinds, setAllKinds] = useState(false)
   const [entity, setEntity] = useState("")
-  const [cell, setCell] = useState<Cell | null>(null)
+  const [cell, setCell] = useState<Cell | null>(sent)
   useEffect(() => {
     let live = true
     erpRequest<Rules>("/account-rules").then((answer) => { if (live) setData(answer) }).catch((error) => { if (live) setFailed(problemText(error)) })
@@ -97,7 +107,7 @@ export function AccountRules() {
       )}
       {!data ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>
         : table === "money" ? <Block title={t("tables.money.name")} testId="rules-money"><p className="max-w-3xl text-muted-foreground">{t("moneyEmpty")}</p></Block>
-          : cell ? <Change key={[cell.role, cell.groupKey, cell.legalEntityId].join("|")} data={data} cell={cell} onSaved={setData} onClose={() => setCell(null)} />
+          : cell ? <Change key={[cell.role, cell.groupKey, cell.legalEntityId].join("|")} data={data} cell={cell} onSaved={(next, changed) => { setData(next); if (sent && changed) router.push("/accounting/not-reflected") }} onClose={() => (sent ? router.push("/accounting/not-reflected") : setCell(null))} />
             : look === "sheet" ? <Sheet data={data} table={table} onOpen={open} />
               : table === "items" ? (
                 <div className="grid items-start gap-4 @[56rem]:grid-cols-[20rem_minmax(0,1fr)]">
@@ -191,8 +201,9 @@ function Roles({ data, table, groupKey, entity, onOpen }: { data: Rules; table: 
 }
 
 /** Another account in a cell: only the ones that suit it are offered, another is refused by its number (rule A-37). */
-function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onSaved: (data: Rules) => void; onClose: () => void }) {
+function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onSaved: (data: Rules, /** An account was put, not taken back. */ changed: boolean) => void; onClose: () => void }) {
   const t = useTranslations("erpWork.rules")
+  const changes = useTranslations("erpWork.change")
   const roleWords = useRoleWords()
   const problemText = useErpProblem()
   const { day } = useDays(data.today)
@@ -206,10 +217,22 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
   const [query, setQuery] = useState("")
   const [all, setAll] = useState(false)
   const [code, setCode] = useState<string | null>(null)
-  const [from, setFrom] = useState(nextMonth)
+  // Where there was no account at all, the documents that wait are the earlier ones: from the beginning.
+  const [from, setFrom] = useState(now ? nextMonth : BEGINNING)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState("")
   const [refused, setRefused] = useState("")
+  /** What the change that is being thought of does to the posted documents (rule D-3.4), and the change that waits for «Да». */
+  const [effect, setEffect] = useState<Affected | null>(null)
+  const [pending, setPending] = useState<{ validFrom: string; accountCode: string | null; done: string; next: string | null; affected: Affected } | null>(null)
+  const ask = useCallback((validFrom: string, accountCode: string | null) => erpRequest<Affected>(`/account-rules/affected?${new URLSearchParams({ role, legalEntityId, groupKey, validFrom, ...(accountCode ? { accountCode } : {}) }).toString()}`), [groupKey, legalEntityId, role])
+  useEffect(() => {
+    setEffect(null)
+    if (!code || !data.mayWrite) return
+    let live = true
+    ask(from, code).then((answer) => { if (live) setEffect(answer) }).catch(() => {})
+    return () => { live = false }
+  }, [ask, code, data.mayWrite, from])
 
   const near = useMemo(() => {
     const family = (now ?? "").slice(0, 3)
@@ -229,7 +252,8 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
     setBusy(true)
     setFailed("")
     try {
-      onSaved(await erpRequest<Rules>("/account-rules", { method: "POST", body: { ...cell, ...body } }))
+      onSaved(await erpRequest<Rules>("/account-rules", { method: "POST", body: { ...cell, ...body } }), body.accountCode !== null)
+      setPending(null)
       toast.success(done)
       return true
     } catch (error) {
@@ -240,7 +264,22 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
       setBusy(false)
     }
   }
-  const save = async () => { if (code && (await send({ validFrom: from, accountCode: code }, t("saved", { code, day: from === BEGINNING ? t("fromBeginningInside") : dayInside(from) })))) setCode(null) }
+  /** Asked first: a change that touches posted documents is shown before it is made, another is made at once. */
+  const propose = async (body: { validFrom: string; accountCode: string | null }, done: string, next: string | null) => {
+    setBusy(true)
+    setFailed("")
+    try {
+      const affected = await ask(body.validFrom, body.accountCode)
+      if (affected.count > 0) { setPending({ ...body, done, next, affected }); return }
+    } catch (error) {
+      setFailed(problemText(error))
+      return
+    } finally {
+      setBusy(false)
+    }
+    if (await send(body, done)) setCode(null)
+  }
+  const save = () => code && propose({ validFrom: from, accountCode: code }, t("saved", { code, day: from === BEGINNING ? t("fromBeginningInside") : dayInside(from) }), code)
 
   // Who changed this cell and when: every edition of its rules, the newest first, with what stood before it (rule A-47).
   const history = useMemo(() => {
@@ -254,11 +293,20 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
   const programs = !history.some((one) => one.supplied)
   const [picture, folder] = ROLE_PICTURES[role]
   const organization = data.legalEntities.find((one) => one.id === legalEntityId)?.name
+  const about = [groupKey ? t(`kinds.${groupKey as RuleKind}.name`) : role in { stock: 1, inputVat: 1, income: 1, expense: 1, saleVat: 1 } ? t("everyKind") : "", organization ?? (data.legalEntities.length > 1 ? t("everyOrganization") : "")].filter(Boolean).join(" · ")
+  if (pending) {
+    return (
+      <ChangeConfirm picture={picture} from={folder} name={roleWords(role, groupKey).name} about={about} today={data.today} affected={pending.affected} busy={busy} failed={failed}
+        was={accountFor(inForce, { role, legalEntityId, groupKey, day: pending.validFrom }).code} next={pending.next}
+        since={pending.validFrom === BEGINNING ? t("fromBeginningInside") : pending.validFrom === data.today ? changes("sinceToday") : changes("since", { day: day(pending.validFrom) })}
+        onYes={() => void send({ validFrom: pending.validFrom, accountCode: pending.accountCode }, pending.done).then((done) => { if (done) setCode(null) })} onNo={() => { setPending(null); setFailed("") }} />
+    )
+  }
   return (
     <div className="grid items-start gap-4 @[56rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" data-testid="rule-change">
       <section className={BLOCK}>
         <div className="mb-4 flex items-center gap-3.5"><Picture name={picture} from={folder} />
-          <div className="min-w-0"><h2 className="text-xl font-bold leading-tight">{roleWords(role, groupKey).name}</h2><p className="text-muted-foreground">{[groupKey ? t(`kinds.${groupKey as RuleKind}.name`) : role in { stock: 1, inputVat: 1, income: 1, expense: 1, saleVat: 1 } ? t("everyKind") : "", organization ?? (data.legalEntities.length > 1 ? t("everyOrganization") : "")].filter(Boolean).join(" · ")}</p></div>
+          <div className="min-w-0"><h2 className="text-xl font-bold leading-tight">{roleWords(role, groupKey).name}</h2><p className="text-muted-foreground">{about}</p></div>
         </div>
         {failed && <p className="mb-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="change-failed">{failed}</p>}
         {!data.mayWrite ? <p className="text-lg"><b className="tabular-nums">{now ?? t("noAccount")}</b> {now && names.get(now)}<span className="mt-2 block text-sm text-muted-foreground">{t("onlyChief")}</span></p> : (
@@ -286,6 +334,7 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
               <Input type="date" value={from === BEGINNING ? "" : from} onChange={(event) => event.target.value && setFrom(event.target.value)} aria-label={t("since")} className="h-10 w-40 rounded-xl tabular-nums" data-testid="since-date" />
             </div>
             <p className="mt-2.5 text-sm text-muted-foreground" data-testid="since-means">{t(from === BEGINNING ? "everyDocument" : "earlierStay")}</p>
+            {effect && <p className={cn("mt-1.5 font-semibold", effect.count > 0 ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")} data-testid="rule-effect">{effect.count > 0 ? changes("will", { count: effect.count }) : changes("nothing")}</p>}
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
               <Button size="lg" className="min-h-12 max-sm:w-full" disabled={busy || !code} onClick={() => void save()} data-testid="rule-save">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />}{t("save")}</Button>
               <Button variant="ghost" className="min-h-11 text-orange-800 dark:text-orange-300" onClick={onClose} data-testid="rule-cancel">{t("cancel")}</Button>
@@ -303,7 +352,7 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
               {(index < history.length - 1 || programs) && <span className="absolute bottom-0 left-[0.55rem] top-5 w-0.5 bg-border" aria-hidden />}
               <b className="block tabular-nums">{one.supplied || one.before === one.after ? one.after ?? "—" : `${one.before ?? "—"} → ${one.after ?? "—"}`}</b>
               <span className="block text-sm leading-snug text-muted-foreground">{one.supplied ? t("putByProgram") : `${one.authorName || t("someone")}, ${dayInside(one.createdAt)} · ${one.accountCode === null ? t("takenBack") : one.validFrom === BEGINNING ? t("fromBeginningInside") : t("since_", { day: dayInside(one.validFrom) })}`}{one.reason && ` · ${one.reason}`}</span>
-              {data.mayWrite && !one.supplied && standing.has(one.id) && <Button variant="ghost" size="sm" className="-ml-3 min-h-9 text-orange-800 dark:text-orange-300" disabled={busy} onClick={() => void send({ validFrom: one.validFrom, accountCode: null }, t("undone"))} data-testid={`undo-${index}`}>{t("undo")}</Button>}
+              {data.mayWrite && !one.supplied && standing.has(one.id) && <Button variant="ghost" size="sm" className="-ml-3 min-h-9 text-orange-800 dark:text-orange-300" disabled={busy} onClick={() => void propose({ validFrom: one.validFrom, accountCode: null }, t("undone"), accountFor(inForce.filter((rule) => rule.id !== one.id), { role, legalEntityId, groupKey, day: one.validFrom }).code)} data-testid={`undo-${index}`}>{t("undo")}</Button>}
             </li>
           ))}
           {programs && <li className="relative pl-7" data-testid="edition-program"><span className="absolute left-1 top-1.5 size-3 rounded-full bg-muted-foreground/40" aria-hidden /><b className="block tabular-nums">{accountFor([], { role, legalEntityId, groupKey, day: data.today }).code ?? "—"}</b><span className="block text-sm text-muted-foreground">{t("putByProgram")}</span></li>}

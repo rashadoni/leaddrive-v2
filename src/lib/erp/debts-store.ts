@@ -23,6 +23,12 @@ async function debtRows(orgId: string, side: ContractKind, legalEntityId?: strin
 const units = (text: string) => toUnits(text, SCALE.money)
 const money = (sum: bigint) => fromUnits(sum, SCALE.money)
 
+/** The figure of the panel: what we owe and by how many invoices. */
+export async function owedToSuppliers(orgId: string, legalEntityId?: string): Promise<{ total: string; invoices: number }> {
+  const rows = await debtRows(orgId, "supplier", legalEntityId)
+  return { total: money(rows.reduce((sum, row) => sum + units(row.amount), 0n)), invoices: rows.length }
+}
+
 export interface DebtParty { id: string; name: string; debt: string; invoices: number; contracts: number; /** Every contract of it is «Без договора». */ without: boolean }
 export interface Debts {
   side: ContractKind
@@ -74,6 +80,14 @@ export async function readDebts(orgId: string, side: ContractKind, legalEntityId
 
 export interface DebtInvoice extends InvoiceVat { id: string; number: string; date: string; incomingNumber: string; amount: string }
 export interface DebtContract extends Contract { debt: string; endsSoon: boolean; invoices: DebtInvoice[] }
+/** «Договоры» as the program lists them: every contract of a side with what is owed by it. */
+export async function readContractList(orgId: string, side: ContractKind, legalEntityId?: string): Promise<(Contract & { debt: string })[]> {
+  const [rows, contracts] = await Promise.all([debtRows(orgId, side, legalEntityId), readContracts(orgId, { kind: side, legalEntityId })])
+  const owed = new Map<string, bigint>()
+  for (const row of rows) owed.set(row.contractId, (owed.get(row.contractId) ?? 0n) + units(row.amount))
+  return contracts.map((one) => ({ ...one, debt: money(owed.get(one.id) ?? 0n) }))
+}
+
 /** One counterparty: its contracts, and under each the invoices that are owed. */
 export async function readPartyDebts(orgId: string, side: ContractKind, counterpartyId: string, legalEntityId?: string): Promise<{ contracts: DebtContract[]; debt: string }> {
   const [rows, contracts, now] = await Promise.all([debtRows(orgId, side, legalEntityId, counterpartyId), readContracts(orgId, { kind: side, counterpartyId, legalEntityId }), organizationNow(orgId)])

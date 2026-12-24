@@ -600,6 +600,7 @@ describe("the «Organization» filter", () => {
     /** Pages without documents, balances or reports. A new list or report does not belong here: it shows the filter. */
     const SHARED: Record<string, string> = {
       "accounting/settings": "the menu of the settings",
+      "accounting/not-reflected": "a rule of accounts is missing for the whole company or for one organization: the list names every document that waits",
       "accounting/settings/functionality": "one for the whole company",
       "accounting/settings/parameters": "one for the whole company",
       "accounting/settings/parameters/chart": "one for the whole company",

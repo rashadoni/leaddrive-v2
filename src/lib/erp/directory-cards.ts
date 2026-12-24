@@ -33,6 +33,9 @@ export interface AccountingSummary {
   eqaime: { missing: number; late: number; withNumber: number }
   /** The month so far, with VAT; `vat` — of the sales. */
   month: { bought: string; sold: string; vat: string; documents: number }
+  /** What we owe our suppliers, and how many documents wait for an account (card 024). */
+  debt: { total: string; invoices: number }
+  waiting: number
   rules: {
     organization: { count: number; name: string; ready: boolean }
     valuation: StockValuation; vatPayer: boolean; accounts: number

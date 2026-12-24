@@ -40,7 +40,9 @@ export interface MissingAccount {
   /** A few of the goods it is about. */
   items: string[]
 }
-export interface NotReflected { missing: MissingAccount[]; documents: WaitingDocument[]; count: number }
+/** A document and what it waits for: the account not found and the group it was asked for (rule D-3.3). */
+export interface NotReflectedDocument extends WaitingDocument { missing: { role: RuleRole; groupKey: string }[] }
+export interface NotReflected { missing: MissingAccount[]; documents: NotReflectedDocument[]; count: number }
 const SHOWN = 30
 
 async function glances(orgId: string, amounts: ReadonlyMap<string, bigint>, ids: readonly string[]): Promise<WaitingDocument[]> {
@@ -76,7 +78,7 @@ export async function readNotReflected(orgId: string): Promise<NotReflected> {
   const waiting = await glances(orgId, amounts, [...amounts.keys()])
   return {
     missing: few.map((cell) => ({ role: cell.role, groupKey: cell.groupKey, documents: cell.documents.size, items: cell.some.flatMap((id) => nameOf.get(id) ?? []) })).sort((a, b) => b.documents - a.documents),
-    documents: waiting.slice(0, SHOWN), count: waiting.length,
+    documents: waiting.slice(0, SHOWN).map((one) => ({ ...one, missing: few.filter((cell) => cell.documents.has(one.id)).map(({ role, groupKey }) => ({ role, groupKey })) })), count: waiting.length,
   }
 }
 /** How many documents wait for an account: the figure of the panel. */

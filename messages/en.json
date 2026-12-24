@@ -548,7 +548,9 @@
     "personnelReports": "N-1t timesheet, summaries, lateness, leave, Excel/PDF",
     "personnelSettings": "Work hours, schedules, leave and checks",
     "accountingAccess": "Who has which rights in the warehouse and the books",
-    "accountingAccountRules": "Which account takes goods, debts and money"
+    "accountingAccountRules": "Which account takes goods, debts and money",
+    "accountingContracts": "Whom we owe and by which contract",
+    "accountingNotReflected": "Not in the books: no account is set"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1171,7 +1173,9 @@
     "personnelReports": "Reports",
     "personnelSettings": "Settings",
     "accountingAccess": "Who does what",
-    "accountingAccountRules": "What goes to which account"
+    "accountingAccountRules": "What goes to which account",
+    "accountingContracts": "Contracts and debts",
+    "accountingNotReflected": "What the books are missing"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -42850,6 +42854,36 @@
           "text": "The new account works from the day you choose. Earlier documents stay on the old one."
         },
         "trouble": "Put the wrong account? In «Who changed it and when» press «Put it back»."
+      },
+      "contracts": {
+        "one": {
+          "name": "A contract is written once",
+          "text": "The first time you receive goods the program asks: is there a contract? After that it stands there by itself."
+        },
+        "two": {
+          "name": "The goods came, the debt is here",
+          "text": "Post the receipt and the debt is here at once: with VAT, by invoice."
+        },
+        "three": {
+          "name": "Each contract apart",
+          "text": "Press a company: you see by which contract and for which invoices you owe."
+        },
+        "trouble": "Is the debt wrong? Correct the receipt itself, the debt follows."
+      },
+      "missing": {
+        "one": {
+          "name": "The warehouse does not wait",
+          "text": "A document is posted without the account too: goods and debt are counted right."
+        },
+        "two": {
+          "name": "You set the account",
+          "text": "Press “Set the account”: the right place opens by itself."
+        },
+        "three": {
+          "name": "The documents follow",
+          "text": "Once the account is set, earlier documents are in the books too. Nothing is posted again."
+        },
+        "trouble": "Not sure which account to set? Ask your accountant: there is no hurry, the warehouse works."
       }
     },
     "start": {
@@ -43192,7 +43226,8 @@
       "vat": "VAT",
       "vatInside": "Including VAT",
       "total": "Total",
-      "change": "What changes in stock"
+      "change": "What changes in stock",
+      "contract": "Contract:"
     },
     "text": {
       "editMeans": "Made a mistake? Press “Change” and correct it: the stock is counted again by itself.",
@@ -43491,6 +43526,15 @@
           "text": "The goods on your shelves on the first day: which warehouse, how many and at what cost. Without them the first sale takes the balance below zero. Loaded once from a table.",
           "form": "Write the opening stock"
         }
+      },
+      "debts": {
+        "title": "Debts and accounts",
+        "owe": "We owe our suppliers",
+        "oweText": "{sum}, {count, plural, one {# invoice} other {# invoices}}",
+        "oweNone": "no debt",
+        "missing": "What the books are missing",
+        "missingText": "{count, plural, one {# invoice waits for an account} other {# invoices wait for an account}}",
+        "missingNone": "everything is in the books"
       }
     },
     "eqaime": {
@@ -43832,6 +43876,170 @@
         "none": "The table is empty: the program puts the accounts itself.",
         "program": "When no row fits, the program puts the account itself:"
       }
+    },
+    "contract": {
+      "none": "No contract",
+      "ofDate": "No. {number} of {date}",
+      "ofNumber": "No. {number}",
+      "question": "Is there a contract with them?",
+      "once": "We ask once. Next time the contract stands there by itself.",
+      "stands": "By which contract?",
+      "standsText": "The contract stands there by itself. Change it if another is needed.",
+      "which": "By which contract?",
+      "whichText": "There are several contracts: choose one.",
+      "yes": "Yes, there is one",
+      "yesText": "we write its number and date",
+      "another": "Another contract",
+      "noneText": "just an invoice",
+      "add": "Write another contract",
+      "validUntil": "valid until {date}",
+      "number": "Contract number",
+      "date": "From which day",
+      "validTo": "Valid until",
+      "noEnd": "Empty means no end",
+      "newOne": "New contract…",
+      "why": "Why do we ask about the contract?",
+      "whyText": "The program counts what we owe by it. With two contracts each has its own debt."
+    },
+    "contracts": {
+      "title": "Contracts and debts",
+      "text": "Whom we owe for goods and by which contract.",
+      "new": "New contract",
+      "whom": "Whom",
+      "customers": "With whom",
+      "sides": {
+        "supplier": "Suppliers",
+        "customer": "Customers"
+      },
+      "find": "Company name",
+      "without": "no contract",
+      "count": "{count, plural, one {# contract} other {# contracts}}",
+      "invoices": "{count, plural, one {# invoice} other {# invoices}}",
+      "noDebt": "no debt",
+      "all": "Show all: {count}",
+      "notFound": "“{search}” was not found.",
+      "nobody": {
+        "supplier": "There are no contracts with suppliers yet.",
+        "customer": "There are no contracts with customers yet."
+      },
+      "customersLater": "The program does not count the customers’ debts yet. Only the contracts with them are here.",
+      "uncounted": "{count, plural, one {# receipt was written} other {# receipts were written}} before the program began to count debts",
+      "uncountedText": "Their debt is not in this list yet. Nothing changes in the documents themselves.",
+      "recount": "Count the debt",
+      "weOwe": "we owe our suppliers",
+      "notPaid": "not paid for yet",
+      "ending": "ending within a month",
+      "withCustomers": "with customers",
+      "start": {
+        "title": "Where does a contract come from?",
+        "supplier": "When you receive goods, the program asks about the contract once. You can also add it here: “New contract”.",
+        "customer": "When you sell goods, the program asks about the contract once. You can also add it here: “New contract”.",
+        "supplierButton": "Receive goods",
+        "customerButton": "Sell goods"
+      },
+      "isClosed": "closed",
+      "endless": "no end date",
+      "over": "ended on {day}",
+      "ends": "ends {day}",
+      "until": "valid until {day}",
+      "owed": "We owe {sum}",
+      "contract": "Contract {name}",
+      "open": "Open",
+      "noDebtByIt": "There is no debt by this contract.",
+      "add": "Add another contract",
+      "invoice": "Invoice {number}",
+      "receipt": "Receipt {number}",
+      "numbers": {
+        "charged": "Amount without VAT",
+        "chargedVat": "VAT",
+        "paid": "Paid without VAT",
+        "paidVat": "VAT paid"
+      },
+      "openReceipt": "Open the receipt",
+      "directory": "Contracts",
+      "yes": "yes",
+      "columns": {
+        "name": "Name",
+        "kind": "Kind of contract",
+        "number": "Number",
+        "date": "Date",
+        "validTo": "Valid until",
+        "party": "Counterparty",
+        "organization": "Organization",
+        "signed": "Signed",
+        "closed": "Closed",
+        "debt": "We owe"
+      },
+      "kinds": {
+        "supplier": "With a supplier",
+        "customer": "With a customer"
+      },
+      "saved": "The contract is written",
+      "edit": "Contract",
+      "newText": "The number is enough, the rest can be added later.",
+      "withoutText": "We work with this company without a contract.",
+      "withWhom": "Whom is it with?",
+      "company": "Company: name or VÖEN",
+      "changeParty": "Change",
+      "ofWhom": "Which organization of ours?",
+      "name": "Name",
+      "nameText": "Left empty, the name is made of the number and the date.",
+      "signed": {
+        "name": "The contract is signed",
+        "text": "Tick it when you have the signed copy."
+      },
+      "closed": {
+        "name": "The contract is closed",
+        "text": "New documents will not offer it. The debt stays where it is."
+      },
+      "save": "Save",
+      "cancel": "Back"
+    },
+    "change": {
+      "none": "no account",
+      "since": "from {day}",
+      "sinceToday": "from today",
+      "count": "{count, plural, one {# invoice will change} other {# invoices will change}}",
+      "days": "Receipts from {from} to {to}.",
+      "oneDay": "Day of the receipt: {day}.",
+      "stays": "They get the new account in the books. Amounts, stock and debts stay as they are.",
+      "per": {
+        "day": "invoices a day",
+        "month": "invoices a month"
+      },
+      "yes": "Yes, change the account",
+      "no": "Do not change",
+      "which": "Which invoices these are",
+      "receipts": "{count, plural, one {# receipt} other {# receipts}}",
+      "more": "Show {count} more",
+      "rest": "and {count} more",
+      "will": "The account changes for {count, plural, one {# invoice} other {# invoices}}: we show which ones before the change.",
+      "nothing": "No document gets another account."
+    },
+    "missing": {
+      "back": "Accounting",
+      "title": "What the books are missing",
+      "text": "The goods are counted right on the warehouse. But the program does not know which account to put them on.",
+      "fine": "Everything is in the books",
+      "fineText": "Every document has its accounts. If one is missing, it shows up here.",
+      "look": "Look at the accounts",
+      "set": "Set {count, plural, one {# account} other {# accounts}}",
+      "wait": "{count, plural, one {# invoice waits} other {# invoices wait}}",
+      "documents": "{count, plural, one {# invoice} other {# invoices}}",
+      "put": "Set the account",
+      "itself": "Set the account, and the documents enter the books by themselves. There is no need to open them again.",
+      "onlyChief": "Accounts are set by the chief accountant or an administrator. Then the documents enter the books by themselves.",
+      "which": "Which documents wait",
+      "receiptOf": "receipt · {day}",
+      "rest": "and {count} more",
+      "roles": {
+        "stock": "account of the goods",
+        "inputVat": "VAT account",
+        "supplier": "account of the debt to the supplier",
+        "other": "account"
+      },
+      "ofKind": "{kind}: {account}",
+      "ofAll": "All documents: {account}"
     }
   },
   "erpSettings": {
@@ -44266,7 +44474,10 @@
       "RULE_SAME": "This account already stands from this day.",
       "RULE_NOT_FOUND": "This change has already been taken back. Refresh the page.",
       "RULE_KIND_UNKNOWN": "There is no such kind. Refresh the page.",
-      "RULE_TABLE_EMPTY": "The accounts of cash desks and banks come with money documents."
+      "RULE_TABLE_EMPTY": "The accounts of cash desks and banks come with money documents.",
+      "CONTRACT_NOT_FOUND": "This contract was not found. Refresh the page.",
+      "CONTRACT_STALE": "Somebody else changed the contract while you were writing. Open it again.",
+      "CONTRACT_FIELD": "Check the marked fields."
     }
   },
   "dealFiles": {
@@ -47748,7 +47959,10 @@
       "COMPANY_WRITE_DENIED": "You have no right to change companies.",
       "FIELD_LOCKED": "Some fields are closed to you: they are marked.",
       "SOURCE_MANAGED": "The name, address and phone of this company come from 1C and are changed there.",
-      "INVALID_VOEN": "VÖEN is ten digits."
+      "INVALID_VOEN": "VÖEN is ten digits.",
+      "CONTRACT_NOT_FOUND": "This contract was not found. Refresh the page.",
+      "CONTRACT_STALE": "Somebody else changed the contract while you were writing. Open it again.",
+      "CONTRACT_FIELD": "Check the marked fields."
     }
   },
   "erpReports": {
@@ -47958,7 +48172,6 @@
       "counterparty": "Counterparty",
       "pickCounterparty": "Find by name or VÖEN",
       "contract": "Contract",
-      "noContract": "No contract yet",
       "warehouse": "Warehouse",
       "chooseWarehouse": "Choose a warehouse",
       "number": "Number",
@@ -47966,7 +48179,9 @@
       "date": "Date",
       "organization": "Organization",
       "chooseOrganization": "Choose an organization",
-      "comment": "Comment"
+      "comment": "Comment",
+      "chooseContract": "Choose the contract",
+      "contractLater": "Choose the counterparty first"
     },
     "prices": {
       "title": "Prices and currency (Qiymətlər və valyuta)",
@@ -48035,7 +48250,10 @@
       "itemId": "Choose the item",
       "quantity": "Enter the quantity: a number not below zero",
       "price": "Enter the price: a number not below zero",
-      "tooBig": "The amount is too large"
+      "tooBig": "The amount is too large",
+      "contractId": "Choose the contract: write its number or press “No contract”",
+      "contractNumber": "Write the number of the contract",
+      "contractTo": "The last day cannot be before the date of the contract"
     },
     "list": {
       "sender": "From",

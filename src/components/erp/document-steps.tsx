@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Minus, Plus, Search, X } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { HeadFields } from "@/components/erp/document-head"
+import { asksContract, ContractQuestion, useDocumentContract, WhyContract } from "@/components/erp/document-contract"
 import { DocumentPaper, StockChange } from "@/components/erp/document-paper"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { shown, type DocumentWork, type FormLine } from "@/components/erp/document-state"
@@ -138,8 +139,10 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
     setReached((before) => Math.max(before, STEPS.indexOf(next)))
     if ((top.current?.getBoundingClientRect().top ?? 0) < 0) top.current?.scrollIntoView({ block: "start" })
   }
-  const forward = () => {
+  const forward = async () => {
     if (!complete(step) || (step === "goods" && short)) { setAsked(step); return }
+    // A contract typed in the first step is written now: the next document finds it.
+    if (step === "who" && (await work.settleContract()) === null) return
     go(STEPS[STEPS.indexOf(step) + 1])
   }
   const post = () => {
@@ -174,14 +177,14 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
           {step === "who" && (
             <>
               <WhoStep work={work} asked={asked === "who"} />
-              {buttons(<Button className={MAIN} onClick={forward} disabled={!entities.length} data-testid="step-next">{t("next")}</Button>)}
+              {buttons(<Button className={MAIN} onClick={() => void forward()} disabled={!entities.length} data-testid="step-next">{t("next")}</Button>)}
             </>
           )}
           {step === "goods" && (
             <>
               <GoodsStep work={work} goods={goods} search={search} onSearch={setSearch} all={all} onAll={() => setAll(true)} asked={asked === "goods"} missingOf={missingOf} />
               {invoice && <div className="mt-4"><InvoiceDifference invoice={invoice} total={totals.total} left={left} /></div>}
-              {buttons(<Button className={MAIN} onClick={forward} data-testid="step-next">{t("toCheck")}</Button>)}
+              {buttons(<Button className={MAIN} onClick={() => void forward()} data-testid="step-next">{t("toCheck")}</Button>)}
               {asked === "goods" && form.lines.length === 0 && <FieldProblem text={t("noGoods")} testId="problem-goods" />}
             </>
           )}
@@ -202,6 +205,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
         </section>
         <aside className="min-w-0">
           <DocumentPaper work={work} />
+          {step === "who" && asksContract(work) && <WhyContract />}
           <StockChange work={work} held={goods.held} />
         </aside>
       </div>
@@ -233,6 +237,7 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
         </div>
       )}
       {has("counterparty") && <Party work={work} asked={asked} />}
+      {has("contract") && <ContractQuestion work={work} asked={asked} />}
       <Question second={has("counterparty")}>{kindWords("where")}</Question>
       {/* The goods do not go to the warehouse they leave: chosen as the first, it stops being the second. */}
       <WarehouseCards work={work} field="warehouseId" asked={asked} onChoose={(id) => { chooseWarehouse(id); if (parting && form.toWarehouseId === id) change({ toWarehouseId: "" }) }} />
@@ -521,6 +526,7 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
   const { kind, card, form, entities, warehouses, change, has, isProblem, lineForm } = work
   const [numberOpen, setNumberOpen] = useState(false)
   const [more, setMore] = useState(false)
+  const contract = useDocumentContract(work)
   const problem = isProblem("incomingNumber")
   if (!form) return null
   const fact = (name: string, value: React.ReactNode, onChange?: () => void, testId?: string) => (
@@ -539,6 +545,7 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
       <Question>{t("right")}</Question>
       <dl className="divide-y" data-testid="document-facts">
         {has("counterparty") && fact(kindWords("step.who"), form.counterpartyName || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-counterparty")}
+        {has("contract") && fact(words("head.contract"), contract || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-contract")}
         {has("toWarehouse") ? fact(kindWords("step.who"), `${warehouse} → ${toWarehouse}`, () => onGo("who"), "fact-way") : fact(words("head.warehouse"), warehouse, () => onGo("who"), "fact-warehouse")}
         {asksReason(kind) && (reason || !card?.stocktaking) && fact(t("reason"), reason || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-reason")}
         {has("inventory") && card?.stocktaking && fact(words("head.inventory"), words("numberOfDate", { number: card.stocktaking.number, date: documentDateText(card.stocktaking.date) }))}
@@ -562,7 +569,7 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
         </button>
         {more && (
           <div className="space-y-4 px-4 pb-4 pt-1" data-testid="accountant-fields">
-            <div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["number", "date", "organization", "contract", "bank", "settlement", "inventory", "costAccounts"]} /></div>
+            <div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["number", "date", "organization", "bank", "settlement", "inventory", "costAccounts"]} /></div>
             {(has("signed") || has("original")) && (
               <label className="flex w-fit items-center gap-2 text-sm">
                 <input type="checkbox" checked={has("signed") ? form.signed : form.originalReceived} className="size-4" data-testid={has("signed") ? "document-signed" : "document-original"}
