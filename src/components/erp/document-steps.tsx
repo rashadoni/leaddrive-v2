@@ -6,7 +6,7 @@
  * document as the accountant's sheet: the same form, commands and refusals (`document-state.tsx`); what a step does not
  * ask stands in one line «Mühasib üçün».
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -448,6 +448,10 @@ export function Quantity({ value, label, invalid, onChange, testId, from = "0", 
   const [typing, setTyping] = useState(false)
   /** The press that brought the person here chooses the whole number: what is typed next takes its place. */
   const arriving = useRef(false)
+  const field = useRef<HTMLInputElement>(null)
+  // The figure shown («100,5») gives way to the one written («100,500») as the person arrives, and a new value drops the
+  // choice made on arrival: reached by Tab, «90.5» was added to the old number instead of taking its place.
+  useLayoutEffect(() => { if (typing) field.current?.select() }, [typing])
   const number = readNumber(value)
   const step = (by: 1 | -1) => {
     const next = toUnits(number ?? from, SCALE.quantity) + BigInt(by) * 1000n
@@ -457,7 +461,7 @@ export function Quantity({ value, label, invalid, onChange, testId, from = "0", 
   return (
     <span className={cn("items-center overflow-hidden rounded-xl border bg-card", wide ? "flex" : "inline-flex", invalid && "border-destructive")}>
       <button type="button" className={button} onClick={() => step(-1)} title={t("less")} aria-label={`${label}: ${t("less")}`} data-testid={`${testId}-less`}><Minus className="size-4" aria-hidden /></button>
-      <input value={typing || number === null ? value : plainQuantity(number)} inputMode="decimal" aria-label={label} onFocus={(event) => { setTyping(true); arriving.current = true; event.target.select() }} onBlur={() => { setTyping(false); arriving.current = false; onLeave?.() }}
+      <input ref={field} value={typing || number === null ? value : plainQuantity(number)} inputMode="decimal" aria-label={label} onFocus={() => { setTyping(true); arriving.current = true }} onBlur={() => { setTyping(false); arriving.current = false; onLeave?.() }}
         onMouseUp={(event) => { if (arriving.current) { event.preventDefault(); event.currentTarget.select() } arriving.current = false }}
         onChange={(event) => onChange(event.target.value)} placeholder={onLeave ? "?" : undefined} className={cn("h-11 bg-transparent text-center text-lg font-bold tabular-nums focus:bg-primary/8 focus:outline-none", wide ? "w-full min-w-0 flex-1" : "w-20")} data-testid={testId} autoComplete="off" />
       <button type="button" className={button} onClick={() => step(1)} title={t("more")} aria-label={`${label}: ${t("more")}`} data-testid={`${testId}-more`}><Plus className="size-4" aria-hidden /></button>
