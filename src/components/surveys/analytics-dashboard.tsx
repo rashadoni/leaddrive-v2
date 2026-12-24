@@ -30,6 +30,11 @@ interface Props {
   surveyType: string
 }
 
+/** How an answer came, in the reader's words: the chart stood with «email» and «link» until 2026-12-24. */
+const CHANNEL_KEYS: Record<string, string> = {
+  email: "channelEmail", sms: "channelSms", whatsapp: "channelWhatsapp", web_chat: "channelWebChat", link: "channelLink", portal: "channelPortal",
+}
+
 export function SurveyAnalyticsDashboard({ surveyId, orgId, surveyType }: Props) {
   // The recommendation index is an NPS survey's alone; the others are read by their average score.
   const isNps = surveyType === "nps"
@@ -140,10 +145,10 @@ export function SurveyAnalyticsDashboard({ surveyId, orgId, surveyType }: Props)
               <p className="text-xs text-muted-foreground">{t("noChannelData")}</p>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={channels} layout="vertical" margin={{ left: 40, right: 10 }}>
+                <BarChart data={channels.map((row) => ({ ...row, channel: CHANNEL_KEYS[row.channel] ? t(CHANNEL_KEYS[row.channel]) : row.channel }))} layout="vertical" margin={{ left: 40, right: 10 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="currentColor" strokeOpacity={0.1} />
                   <XAxis type="number" tick={{ fontSize: 10 }} />
-                  <YAxis type="category" dataKey="channel" tick={{ fontSize: 11 }} width={80} />
+                  <YAxis type="category" dataKey="channel" tick={{ fontSize: 11 }} width={90} />
                   <Tooltip />
                   <Bar dataKey="count" fill="#3b82f6" radius={[0, 4, 4, 0]} />
                 </BarChart>

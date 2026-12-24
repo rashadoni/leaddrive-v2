@@ -109,7 +109,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // A change to a doctor: decided on the doctor's card; a new place: in «Routes → Approvals».
     case MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY: return contactChangeRequestNotificationUrl(entityId)
     case MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY: return MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL
-    case "survey":  return `/surveys`
+    case "survey":  return `/surveys/${entityId}`
     case "loyalty": return `/loyalty/dashboard`
     default:        return "/notifications"
   }

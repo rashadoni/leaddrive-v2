@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261224-inbox-materials"
+const HELP_VIDEO_ASSET_VERSION = "20261224-events-surveys"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -168,8 +168,14 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "campaign-roi", routes: ["/campaign-roi"] },
   { slug: "ai-scoring", routes: ["/ai-scoring"] },
   { slug: "journeys", routes: ["/journeys"] },
-  { slug: "events", routes: ["/events"] },
-  { slug: "surveys", routes: ["/surveys"] },
+  // Events and surveys, filmed 2026-12-24 on a made-up training centre (owner: «Переснять»), the day after both were
+  // redone: three films each. The list plays them in the order of the work; a card starts with the one about itself.
+  { slug: "events", routes: ["/events"], more: ["events-registration", "events-report"] },
+  { slug: "events-registration", routes: ["/events/*"], helpSlugs: ["event-detail"], more: ["events-report", "events"] },
+  { slug: "events-report", routes: [] },
+  { slug: "surveys", routes: ["/surveys"], more: ["surveys-send", "survey-answers"] },
+  { slug: "survey-answers", routes: ["/surveys/*"], helpSlugs: ["survey-detail"], more: ["surveys", "surveys-send"] },
+  { slug: "surveys-send", routes: [] },
   { slug: "account-engagement", routes: ["/accounts/engagement"], helpSlugs: ["account-engagement"] },
   { slug: "ai-actions", routes: ["/ai/actions"], helpSlugs: ["ai-actions"] },
   { slug: "tickets", routes: ["/tickets"] },
@@ -383,6 +389,12 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "inbox-ai-memory": "AI Remembers the Customer",
   "inbox-unanswered-alert": "Unanswered Customer Alert",
   "inbox-silent-customers": "Silent Customers",
+  events: "Create an Event and Invite Guests",
+  "events-registration": "How a Guest Signs Up",
+  "events-report": "Who Came and What It Brought",
+  surveys: "Create a Survey",
+  "surveys-send": "Send a Survey to Clients",
+  "survey-answers": "Read the Answers",
   "inbox-materials": "Materials",
   "inbox-automation": "Inbox Automation",
   "lead-rules": "Lead Rules",
@@ -650,6 +662,12 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "inbox-ai-memory": { az: "AI müştərini xatırlayır", ru: "ИИ помнит клиента" },
   "inbox-unanswered-alert": { az: "Cavabsız müştəri xəbərdarlığı", ru: "Оповещение о клиенте без ответа" },
   "inbox-silent-customers": { az: "Susan müştərilər", ru: "Молчащие клиенты" },
+  events: { az: "Tədbir qurmaq və qonaq çağırmaq", ru: "Создать мероприятие и позвать гостей" },
+  "events-registration": { az: "Qonaq necə yazılır", ru: "Как записывается гость" },
+  "events-report": { az: "Kim gəldi və nə qazandıq", ru: "Кто пришёл и что это принесло" },
+  surveys: { az: "Sorğu yaratmaq", ru: "Создать опрос" },
+  "surveys-send": { az: "Sorğunu müştərilərə göndərmək", ru: "Отправить опрос клиентам" },
+  "survey-answers": { az: "Cavabları oxumaq", ru: "Читать ответы" },
   "inbox-materials": { az: "Materiallar", ru: "Материалы" },
   "voip-insights-call": { az: "Zəngin kartı", ru: "Карточка звонка" },
   "voip-insights-people": { az: "Operatorlar və keyfiyyət siyahısı", ru: "Операторы и чек-лист" },

@@ -369,6 +369,8 @@ async function produceLanguage(lang) {
     storageState: await api.storageState(),
     ...(deviceScale > 1 ? { viewport: null } : { viewport, deviceScaleFactor: 1 }),
     recordVideo: { dir: tmpRoot, size: videoSize },
+    // The app's service worker fetches pages itself, past page.route(): a scenario's own page (a drawn telephone) got a 404.
+    serviceWorkers: "block",
     ...(process.env.GUIDE_TIMEZONE ? { timezoneId: process.env.GUIDE_TIMEZONE } : {}),
     ...(process.env.GUIDE_BROWSER_LOCALE ? { locale: process.env.GUIDE_BROWSER_LOCALE } : {}),
   });
