@@ -28404,6 +28404,7 @@
         "no_day": "Tarix oxunmur",
         "no_number": "Qəbz nömrəsi oxunmur",
         "product_unsure": "Məhsulun adı dəqiq deyil",
+        "lines_slipped": "Say və qiymətlər sürüşüb",
         "many_numbers": "Bir telefondan bir neçə nömrə"
       },
       "decided": {
@@ -28727,6 +28728,7 @@
         "no_day": "Tarix oxunmur. Şəkildə tapın: alış kampaniya günlərində olub?",
         "no_number": "Qəbzin nömrəsi oxunmur, təkrar olduğunu sistem bilmir. Tanış gəlirmi?",
         "product_unsure": "Mağaza məhsulun adını öz bildiyi kimi yazıb. Şəklə baxın: bu, sizin məhsulunuzdur?",
+        "lines_slipped": "Şəkil əyridir: sistem say və qiymətləri başqa məhsula aid oxuyub. Şəklə baxın: müştəri sizin məhsuldan neçə ədəd alıb?",
         "many_numbers": "Bir telefondan bir neçə nömrə ilə qəbz gəlib. Sui-istifadə ola bilər."
       },
       "now": {

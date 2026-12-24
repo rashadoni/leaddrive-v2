@@ -34,6 +34,9 @@ describe("a value as the card keeps it", () => {
     expect(normaliseRead("bankSwift", "numu az22")).toBe("NUMUAZ22")
     expect(normaliseRead("address", "  Bakı,   Nəsimi r.  ")).toBe("Bakı, Nəsimi r.")
     expect(normaliseRead("name", 42)).toBeNull()
+    // The document's own label is not a part of the name; a name that only begins alike is left alone.
+    expect(normaliseRead("name", "Tərəf: Dağ Çeşməsi Nümunə MMC")).toBe("Dağ Çeşməsi Nümunə MMC")
+    expect(normaliseRead("name", "Adil Nümunə MMC")).toBe("Adil Nümunə MMC")
     expect(normaliseRead("name", "   ")).toBeNull()
   })
 })

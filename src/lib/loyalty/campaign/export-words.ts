@@ -12,6 +12,7 @@ const REASONS: Record<string, [string, string, string]> = {
   no_day: ["Tarix oxunmur", "Дата не читается", "Date unreadable"],
   no_number: ["Qəbz nömrəsi oxunmur", "Номер чека не читается", "Receipt number unreadable"],
   product_unsure: ["Məhsulun adı dəqiq deyil", "Название товара не распознано", "Product name uncertain"],
+  lines_slipped: ["Say və qiymətlər sürüşüb", "Количество и цены съехали", "Quantities and prices slipped"],
   many_numbers: ["Bir telefondan bir neçə nömrə", "Несколько номеров с одного телефона", "Several numbers from one phone"],
 }
 

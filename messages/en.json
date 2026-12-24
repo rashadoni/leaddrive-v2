@@ -28408,6 +28408,7 @@
         "no_day": "Date unreadable",
         "no_number": "No receipt number",
         "product_unsure": "Product uncertain",
+        "lines_slipped": "Quantities and prices slipped",
         "many_numbers": "Several numbers, one phone"
       },
       "decided": {
@@ -28731,6 +28732,7 @@
         "no_day": "The date cannot be read. Find it on the photo: was it bought during the campaign?",
         "no_number": "The receipt number cannot be read, so the system cannot tell a repeat. Have you seen it before?",
         "product_unsure": "The store wrote the product’s name its own way. Look at the photo: is it your product?",
+        "lines_slipped": "The photo is tilted: the system read the quantities and prices against the wrong product. Look at the photo: how many of your product were bought?",
         "many_numbers": "Receipts came from one phone under several numbers. This may be abuse."
       },
       "now": {

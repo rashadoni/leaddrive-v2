@@ -78,6 +78,32 @@ it("the reader's answer of a wrong shape is «not on the receipt»", () => {
   expect(normaliseRead({ readable: true, items: [] }).readable).toBe(false)
 })
 
+describe("figures that slipped to the neighbouring product", () => {
+  // Haiku's own answers to one tilted receipt, 2026-12-24: tea 1 × 7.45, bread 2 × 0.70, eggs 1 × 2.95, cola 4 × 1.20 = 16.60.
+  const row = (text: string, quantity: number, price: string, sum: string) => ({ text, quantity, price, sum, product: 0 })
+  const slippedRows = [row("ÇAY BREND 100Q", 1, "7.45", "7.45"), row("ÇÖRƏK ZAVOD", 1, "7.45", "7.45"), row("YUMURTA 10-LU", 2, "0.70", "1.40"), row("KOLA 0.5L", 1, "2.95", "2.95")]
+  const read = (items: unknown[], total = "16.60") => normaliseRead({ readable: true, handwritten: false, date: "2027-01-20", time: "10:00", fiscalId: "Hq7WnR3cYd0P", total, items })
+  it.each([
+    ["figures left with no name", [...slippedRows, row("", 4, "1.20", "4.80")]],
+    ["figures given as a name", [...slippedRows, row("4.000 x 1.20", 4, "1.20", "4.80")]],
+    ["the last name told twice", [...slippedRows, row("KOLA 0.5L", 4, "1.20", "4.80")]],
+    ["a name left with no figures", [{ text: "ÇAY BREND 100Q", quantity: 1, price: "", sum: "", product: 1 }, row("ÇÖRƏK ZAVOD", 1, "7.45", "7.45"), row("YUMURTA 10-LU", 2, "0.70", "1.40"), row("KOLA 0.5L", 1, "2.95", "2.95"), row("KOLA 0.5L", 4, "1.20", "4.80")]],
+    ["only the quantities moved", [row("ÇAY BREND 100Q", 1, "7.45", "7.45"), row("ÇÖRƏK ZAVOD", 1, "0.70", "1.40"), row("YUMURTA 10-LU", 2, "2.95", "2.95"), row("KOLA 0.5L", 1, "1.20", "4.80")]],
+  ])("%s: a person counts, and no price is kept", (_, items) => {
+    const result = read(items)
+    expect(result.items.every((item) => item.price === null)).toBe(true)
+    expect(judge(result)).toMatchObject({ status: "review", reason: "lines_slipped", checks: { items: "unsure" } })
+  })
+  it.each([
+    ["two equal purchases in a row", [row("ÇAY", 1, "2.00", "2.00"), row("QƏND", 1, "2.00", "2.00")], "4.00"],
+    ["a discount off the total", [row("ÇAY", 1, "4.90", "4.90"), row("SÜD", 3, "2.30", "6.90")], "10.62"],
+    ["two kilos on the scales", [row("ÇAY", 1, "4.90", "4.90"), { ...row("KARTOF", 1, "1.80", "3.60"), weighed: true }], "8.50"],
+    ["a gift printed at zero", [row("ÇAY", 2, "4.90", "9.80"), row("STƏKAN", 1, "0.00", "0.00")], "9.80"],
+    ["only the sums printed", [{ text: "ÇAY", quantity: 3, sum: "14.70", product: 0 }], "14.70"],
+    ["no total on the paper", [row("ÇAY", 1, "2.00", "2.00"), row("QƏND", 1, "2.00", "2.00")], ""],
+  ])("an honest receipt stays one: %s", (_, items, total) => expect(read(items, total).slipped).toBeUndefined())
+})
+
 describe("the price of one piece", () => {
   const priceOf = (item: Record<string, unknown>) => normaliseRead({ readable: true, items: [{ text: "ÇAY", ...item }] }).items[0].price
   it.each([

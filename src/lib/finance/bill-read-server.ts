@@ -8,9 +8,8 @@
  */
 import type Anthropic from "@anthropic-ai/sdk"
 import { anthropicFor } from "@/lib/ai/gateway/anthropic"
+import { smallTask } from "@/lib/ai/small-task"
 import { BILL_READ_FIELDS, normaliseBillRead, type BillReadField, type BillReadValues } from "@/lib/finance/bill-read"
-
-export const BILL_READ_MODEL = "claude-sonnet-4-6"
 
 export type BillFileInput =
   | { source: "pdf"; bytes: Buffer }
@@ -66,9 +65,7 @@ export async function readBillFile(
   ]
   const claude = client ?? (await anthropicFor(orgId, "finance-bills", { timeout: 60_000, maxRetries: 1 }))
   const response = await claude.messages.create({
-    model: BILL_READ_MODEL,
-    max_tokens: 1024,
-    temperature: 0,
+    ...smallTask(1024),
     system: systemPrompt(our),
     tools: [TOOL],
     tool_choice: { type: "tool", name: "bill" },
