@@ -27169,8 +27169,10 @@ model ErpDocument {
   /// «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
   costAccountsInLines Boolean @default(false)
   /// «Счёт затрат» of «Требование-накладная» and its cost item (card 023); empty when each line names its own.
+  /// «Счёт расходов» of «Списание» and «Счёт доходов» of «Оприходование» stand here too, with «Прочие доходы» (card 026).
   costAccount    String?
   costItemId     String?
+  otherIncomeId  String?
   /// «Получатель» of «Перемещение» (card 018): the warehouse the goods go to; `warehouseId` is the one they leave.
   toWarehouseId  String?
   /// «Məsul şəxs» of «Инвентаризация» (card 018).
@@ -27420,12 +27422,16 @@ model ErpFact {
   lineNo         Int
   documentId     String
   legalEntityId  String
-  /// purchase.goods | purchase.vat | sale.cost | transfer.goods
+  /// FactKind of src/lib/erp/money-books.ts
   kind           String
   date           DateTime            @db.Timestamp(0)
   amount         Decimal             @db.Decimal(18, 2)
   itemId         String?
-  costItemId     String?
+  /// The account the document or the policy of its month names, "" — the rules of accounts say it (card 026).
+  account        String              @default("")
+  /// «Статья затрат» or «Прочие доходы» of that account.
+  costItemId     String              @default("")
+  vatRate        String              @default("")
   /// Of a cost: the batch it left, "" — none, and how much of it (card 025).
   layerId        String              @default("")
   quantity       Decimal?            @db.Decimal(15, 3)

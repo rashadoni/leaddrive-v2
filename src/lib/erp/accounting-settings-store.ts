@@ -7,6 +7,7 @@ import {
 import { closedThrough, lastPostedDay } from "@/lib/erp/books-state"
 import { ensureChart } from "@/lib/erp/chart-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
+import type { SaleVatMode } from "@/lib/erp/money-books"
 
 /** Reads and writes of the settings with a history. Runs under the tenant's RLS scope of the route. */
 type Tx = Prisma.TransactionClient
@@ -69,6 +70,17 @@ export async function readSettingsOn(orgId: string, legalEntityId: string, day: 
   const policy = await readPolicy(orgId, legalEntityId)
   const { taxSystem, vat } = await taxRows(prisma, orgId, legalEntityId)
   return { policy: recordOn(policy.records, day), taxSystem: recordOn(taxSystem.records, day), vat: recordOn(vat.records, day) }
+}
+
+/**
+ * How a sale of this day takes its VAT (rules A-22, A-22b): «(Оптовая продажа)» alone decides, «(Розничная продажа)» changes
+ * nothing by itself; before the first record — as a new organization has it. Read in the posting's own transaction.
+ */
+export async function saleVatMode(db: Tx, orgId: string, legalEntityId: string, day: string): Promise<SaleVatMode> {
+  const policy: { vatWholesale: boolean; vatAccount: string | null } | null = await db.erpAccountingPolicy.findFirst({
+    where: { organizationId: orgId, legalEntityId, validFrom: { lte: new Date(`${day}T00:00:00Z`) } }, orderBy: { validFrom: "desc" }, select: { vatWholesale: true, vatAccount: true },
+  })
+  return { split: policy?.vatWholesale === true, account: policy?.vatAccount ?? "" }
 }
 
 /** One write at a time per organization, and only over the history its author saw. */

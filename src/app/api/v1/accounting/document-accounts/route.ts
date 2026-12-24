@@ -1,5 +1,6 @@
 import { withRlsAuth } from "@/lib/with-rls"
 import { documentAccounts, kindsOfItems, readCostChoice } from "@/lib/erp/account-rules-store"
+import { namesAccount } from "@/lib/erp/account-rules"
 import { answer, ok, refuse } from "@/lib/erp/http"
 
 /** So many goods in one question: their ids stand in the address. */
@@ -7,15 +8,17 @@ const ITEMS = 100
 
 /**
  * The accounts a document of this organization and day takes (ERP card 023, rule A-46): by the kind of the item and for
- * the settlements. `items` — which kind each of these goods is; `costs=1` — what «Счёт затрат» may be (rule A-46a).
+ * the settlements. `items` — which kind each of these goods is; `costs=<kind>` — what the account may
+ * be that a document of this kind names itself: «Счёт затрат», «Счёт расходов», «Счёт доходов» (rules A-46a, B-444, B-454).
  */
 export const GET = withRlsAuth("accounting", "read", (req, { orgId }) => answer(async () => {
   const query = req.nextUrl.searchParams
   const day = (query.get("day") ?? "").slice(0, 10)
   const items = [...new Set((query.get("items") ?? "").split(",").filter(Boolean))]
+  const naming = query.get("costs") ?? ""
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || items.length > ITEMS) return refuse("INVALID", 400)
   const [accounts, kinds, costs] = await Promise.all([
-    documentAccounts(orgId, query.get("organization") ?? "", day), kindsOfItems(orgId, items), query.get("costs") === "1" ? readCostChoice(orgId) : null,
+    documentAccounts(orgId, query.get("organization") ?? "", day), kindsOfItems(orgId, items), namesAccount(naming) ? readCostChoice(orgId, naming) : naming === "1" ? readCostChoice(orgId) : null,
   ])
   return ok({ ...accounts, items: kinds, costs })
 }))

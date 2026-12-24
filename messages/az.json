@@ -553,7 +553,8 @@
     "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb",
     "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et",
     "accountingCost": "Malın maya dəyəri hansı aydan hesablanır",
-    "personnelProperty": "Noutbuk, telefon və açarlar: kimdə nə var"
+    "personnelProperty": "Noutbuk, telefon və açarlar: kimdə nə var",
+    "accountingEntries": "Keçirilmiş sənədin yazılışları"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1181,7 +1182,8 @@
     "accountingNotReflected": "Uçot üçün nə çatmır",
     "warehouseEqaime": "Qaimə ilə mal qəbulu",
     "accountingCost": "Maya dəyəri",
-    "personnelProperty": "Əmlak"
+    "personnelProperty": "Əmlak",
+    "accountingEntries": "Sənəd uçotda nə yazıb"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -42970,6 +42972,21 @@
           "text": "Satış keçirilən kimi malın dəyəri və qazanc sənəddə yazılır."
         },
         "trouble": "Köhnə tarixlə sənəd əlavə etmisiniz? «Yenidən hesabla» basın: sonrakı satışlar düzələcək."
+      },
+      "entries": {
+        "one": {
+          "name": "Hər məbləğ ayrıca",
+          "text": "Satışın pulu, ƏDV və maya dəyəri: məbləğə basın, yalnız onun yazılışları qalacaq."
+        },
+        "two": {
+          "name": "Haradan haraya",
+          "text": "Ox məbləğin hansı hesabdan çıxıb hansına düşdüyünü göstərir."
+        },
+        "three": {
+          "name": "Mühasibə tanış görünüş",
+          "text": "«Cədvəl» eyni yazılışları əlfəcinlərlə, debet və kreditlə göstərir."
+        },
+        "trouble": "Məbləğ səhvdir? Sənədin özünü düzəldin: uçotdakı yazılışlar onunla birlikdə dəyişəcək."
       }
     },
     "start": {
@@ -43629,7 +43646,7 @@
         "oweText": "{sum}, {count} qaimə üzrə",
         "oweNone": "borc yoxdur",
         "missing": "Uçot üçün nə çatmır",
-        "missingText": "{count} qaimə hesab gözləyir",
+        "missingText": "{count} sənəd hesab gözləyir",
         "missingNone": "hər şey uçota düşüb"
       }
     },
@@ -44095,48 +44112,66 @@
       "none": "hesab yoxdur",
       "since": "{day} tarixindən",
       "sinceToday": "bu gündən",
-      "count": "{count} qaimə dəyişəcək",
-      "days": "{from} – {to} arasında qəbul edilən mallar.",
+      "count": "{count} sənəd dəyişəcək",
+      "days": "{from} – {to} arasındakı sənədlər.",
       "oneDay": "Qəbul günü: {day}.",
       "stays": "Uçotda yeni hesab yazılacaq. Məbləğlər, qalıqlar və borclar olduğu kimi qalır.",
       "per": {
-        "day": "gündə neçə qaimə",
-        "month": "ayda neçə qaimə"
+        "day": "gündə neçə sənəd",
+        "month": "ayda neçə sənəd"
       },
       "yes": "Bəli, hesabı dəyiş",
       "no": "Dəyişmə",
-      "which": "Hansı qaimələrdir",
+      "which": "Hansı sənədlərdir",
       "receipts": "{count} qəbul",
-      "more": "Daha {count} qaimə",
-      "rest": "və daha {count} qaimə",
-      "will": "{count} qaimənin hesabı dəyişəcək: basanda hansılar olduğunu göstərəcəyik.",
+      "more": "Daha {count} sənəd",
+      "rest": "və daha {count} sənəd",
+      "will": "{count} sənədin hesabı dəyişəcək: basanda hansılar olduğunu göstərəcəyik.",
       "nothing": "Heç bir sənədin hesabı dəyişmir."
     },
     "missing": {
       "back": "Mühasibat uçotu",
       "title": "Uçot üçün nə çatmır",
-      "text": "Mal anbarda düzgün sayılıb. Amma proqram bilmir ki, mühasibatda onu hansı hesaba yazsın.",
+      "text": "Mal anbarda düzgün sayılıb. Amma proqram bilmir ki, bu sənədləri mühasibatda hansı hesaba yazsın.",
       "fine": "Hər şey uçota düşüb",
       "fineText": "Bütün sənədlərin hesabı var. Biri çatmasa, burada görünəcək.",
       "look": "Hesablara bax",
       "set": "{count} hesab qoyun",
-      "wait": "{count} qaimə gözləyir",
-      "documents": "{count} qaimə",
+      "wait": "{count} sənəd gözləyir",
+      "documents": "{count} sənəd",
       "put": "Hesab qoy",
-      "itself": "Hesabı qoyun, sənədlər uçota özü düşəcək. Onları yenidən açmaq lazım deyil.",
+      "itself": "Hesabı qoyun, sənədlər uçota özü düşəcək.",
       "onlyChief": "Hesabları baş mühasib və ya administrator qoyur. Sonra sənədlər uçota özü düşəcək.",
       "which": "Hansı sənədlər gözləyir",
-      "receiptOf": "mal qəbulu · {day}",
+      "receiptOf": "{kind} · {day}",
       "rest": "və daha {count}",
       "roles": {
         "stock": "malın hesabı",
         "inputVat": "ƏDV hesabı",
         "supplier": "təchizatçıya borc hesabı",
         "other": "uçot hesabı",
-        "expense": "maya dəyəri hesabı"
+        "expense": "maya dəyəri hesabı",
+        "income": "gəlir hesabı",
+        "customer": "alıcının borc hesabı",
+        "ownIncome": "sənədin özündəki gəlir hesabı",
+        "ownCost": "sənədin özündəki xərc hesabı",
+        "splitVat": "uçot siyasətindəki satış ƏDV-si hesabı"
       },
       "ofKind": "{kind}: {account}",
-      "ofAll": "Bütün sənədlər: {account}"
+      "ofAll": "Bütün sənədlər: {account}",
+      "kinds": {
+        "receipt": "mal qəbulu",
+        "sale": "satış",
+        "transfer": "yerdəyişmə",
+        "surplus": "tapılan mal",
+        "writeoff": "silinmə",
+        "requisition": "özümüz üçün",
+        "opening": "ilkin qalıq",
+        "stocktaking": "sayım"
+      },
+      "toDocument": "Sənədi aç",
+      "toPolicy": "Siyasəti aç",
+      "inDocument": "Hesabı sənədin özündə seçin və yadda saxlayın: sənəd dərhal uçota düşəcək."
     },
     "incoming": {
       "title": "Qaimə ilə mal qəbulu",
@@ -44402,6 +44437,228 @@
       "text": "Məbləği köhnə proqramın cədvəlindən yazın, ƏDV-siz. Yazılana qədər son alış qiyməti götürülür.",
       "each": "1 {unit}: {price} ₼",
       "lastPrice": "məbləğ yoxdur: hələlik son alış qiyməti"
+    },
+    "entries": {
+      "back": "Mühasibat uçotu",
+      "dt": "Dt",
+      "ct": "Kt",
+      "from": "haradan",
+      "noAccount": "hesab yoxdur",
+      "rate": "ƏDV: {rate}",
+      "open": "Aç",
+      "inDocument": "Uçotda nə yazılıb",
+      "forBooks": "mühasib üçün",
+      "nothing": "bu sənəd heç nə yazmayıb",
+      "readOnly": "yalnız baxmaq üçün",
+      "title": "{document} sənədinin hərəkətləri",
+      "waits": "hesab gözləyir",
+      "waitTitle": "Hamısı yazılmayıb: hesab çatmır.",
+      "waitText": "Hesab qoyulan kimi yazılış özü yaranacaq.",
+      "toMissing": "Nə çatmadığına bax",
+      "empty": "Bu sənəd uçotda heç nə yazmayıb. Sənəddə məbləğ yoxdursa və ya həmin gün üçün maya dəyəri hələ hesablanmırsa, belə olur.",
+      "emptyCount": "Sayım yalnız rəfdə nə qədər mal olduğunu yadda saxlayır. Uçota ondan yaranan silinmə və tapılan mal yazılır.",
+      "noDocument": "Sənədi açın",
+      "noDocumentText": "Keçirilmiş sənəddə «Uçotda nə yazılıb» sətrinə basın.",
+      "toDocuments": "Bütün sənədlər",
+      "asks": {
+        "sale": "Bu satış uçotda nə yazdı?",
+        "receipt": "Bu mal qəbulu uçotda nə yazdı?",
+        "transfer": "Bu yerdəyişmə uçotda nə yazdı?",
+        "surplus": "Tapılan mal uçotda nə yazdı?",
+        "writeoff": "Bu silinmə uçotda nə yazdı?",
+        "requisition": "Özümüz üçün götürülən mal uçotda nə yazdı?",
+        "opening": "Başlanğıc qalıqlar uçotda nə yazdı?",
+        "stocktaking": "Bu sayım uçotda nə yazdı?"
+      },
+      "papers": {
+        "sale": "Satış",
+        "receipt": "Mal qəbulu",
+        "transfer": "Yerdəyişmə",
+        "surplus": "Tapılan mal",
+        "writeoff": "Silinmə",
+        "requisition": "Özümüz üçün",
+        "opening": "Başlanğıc qalıqlar",
+        "stocktaking": "Sayım"
+      },
+      "groups": {
+        "sale_revenue": {
+          "name": "Satışın pulu",
+          "short": "gəlir",
+          "means": "alıcı borcludur, biz gəlir əldə etdik"
+        },
+        "sale_vat": {
+          "name": "Satışın ƏDV-si",
+          "short": "ƏDV",
+          "means": "ödəniş gələndə büdcəyə keçəcək"
+        },
+        "sale_cost": {
+          "name": "Malın maya dəyəri",
+          "short": "maya dəyəri",
+          "means": "mal anbardan çıxdı"
+        },
+        "purchase_goods": {
+          "name": "Mal",
+          "short": "mal",
+          "means": "anbardadır, təchizatçıya borcluyuq"
+        },
+        "purchase_vat": {
+          "name": "Təchizatçının ƏDV-si",
+          "short": "ƏDV",
+          "means": "ödəyəndə əvəzləşdirəcəyik"
+        },
+        "transfer_goods": {
+          "name": "Malın yeri dəyişdi",
+          "short": "yeri dəyişdi",
+          "means": "məbləğ eynidir, yalnız yeri dəyişib"
+        },
+        "surplus_goods": {
+          "name": "Tapılan mal",
+          "short": "gəlir",
+          "means": "anbarda artdı, bu gəlirdir"
+        },
+        "opening_goods": {
+          "name": "Başlanğıc qalıq",
+          "short": "qalıq",
+          "means": "uçot bundan başlayır"
+        },
+        "writeoff_cost": {
+          "name": "İtki",
+          "short": "xərc",
+          "means": "mal anbardan çıxdı, bu xərcdir"
+        },
+        "requisition_cost": {
+          "name": "Özümüz üçün götürdük",
+          "short": "xərc",
+          "means": "mal anbardan çıxdı, bu xərcdir"
+        }
+      },
+      "budget": {
+        "sale_revenue": "alıcı borcludur, məbləğ ƏDV ilə birlikdədir",
+        "sale_vat": "dərhal büdcəyə yazılıb"
+      },
+      "plain": {
+        "goods": "Anbardakı mallar",
+        "materials": "Anbardakı materiallar",
+        "customer": "Alıcıların borcu",
+        "supplier": "Təchizatçılara borc",
+        "income": "Satışdan gəlir",
+        "expense": "Satılan malın maya dəyəri",
+        "vatWaits": "ƏDV: ödəniş gözləyir",
+        "vatBudget": "Büdcəyə ƏDV",
+        "inputVat": "Təchizatçıların ƏDV-si",
+        "lost": "Əvəzsiz verilən və itən mallar",
+        "otherIncome": "Digər gəlirlər",
+        "ownNeeds": "Öz ehtiyaclarımıza xərc",
+        "opening": "Başlanğıc qalıqlar"
+      },
+      "roles": {
+        "stock": "malın hesabı",
+        "inputVat": "ƏDV hesabı",
+        "income": "gəlir hesabı",
+        "expense": "maya dəyəri hesabı",
+        "supplier": "təchizatçıya borc hesabı",
+        "customer": "alıcının borc hesabı",
+        "ownIncome": "gəlir hesabı: onu sənəddə seçin",
+        "ownCost": "xərc hesabı: onu sənəddə seçin",
+        "splitVat": "ƏDV hesabı: onu uçot siyasətində qoyun",
+        "opening": "qalıqlar hesabı"
+      },
+      "content": {
+        "sale_revenue": "Malların satışı",
+        "sale_vat": "Malların satışı",
+        "sale_cost": "Malların satışı",
+        "purchase_goods": "Malların daxil olması",
+        "purchase_vat": "Malların daxil olması",
+        "transfer_goods": "Malların yerdəyişməsi",
+        "surplus_goods": "Artıq materialların mədaxilə yazılması",
+        "opening_goods": "Bölmə üzrə qalıqlar: Mallar",
+        "writeoff_cost": "Materialların silinməsi",
+        "requisition_cost": "Materialların istehsalata silinməsi"
+      },
+      "tab": "{name} ({count})",
+      "comes": "Gəlir",
+      "sold": "Realizasiya",
+      "no": "Xeyr",
+      "allColumns": "Bütün sütunları göstər: daha {count}",
+      "fewColumns": "Boş sütunları gizlət",
+      "tabs": {
+        "entries": "Mühasibat uçotu",
+        "owed": "Kreditor borcları",
+        "due": "Debitor borcları",
+        "vatOffsets": "ƏDV əvəzləşdirilmələri",
+        "saleVat": "ƏDV Satışlar",
+        "saleSettlements": "ƏDV Alıcılarla bölünmüş qarşılıqlı hesablamalar"
+      },
+      "columns": {
+        "n": "N",
+        "move": "Hərəkətin növü",
+        "date": "Tarix",
+        "debit": "Debet",
+        "credit": "Kredit",
+        "quantity": "Miqdar",
+        "amount": "Məbləğ",
+        "content": "Məzmun",
+        "supplier": "Təchizatçı",
+        "buyer": "Alıcı",
+        "contract": "Kontragentin müqaviləsi",
+        "document": "Hesablaşma sənədi",
+        "net": "ƏDV-siz məbləğ",
+        "vat": "ƏDV məbləği",
+        "netNone": "ƏDV-siz dərəcə ilə məbləğ",
+        "net0": "ƏDV 0% ilə məbləğ",
+        "net18": "ƏDV 18% ilə məbləğ",
+        "net20": "ƏDV 20% ilə məbləğ",
+        "simplified": "Sadələşdirilmiş",
+        "charged": "Hesablanmış məbləğ",
+        "chargedVat": "Hesablanmış ƏDV",
+        "paid": "Ödənilmiş məbləğ",
+        "paidVat": "Ödənilmiş ƏDV",
+        "invoice": "Hesab-faktura",
+        "valueKind": "Dəyərin növü",
+        "rate": "ƏDV dərəcəsi",
+        "payDay": "Ödəniş tarixi",
+        "payDocument": "Ödəniş sənədi",
+        "event": "Hadisə",
+        "eventDay": "Hadisənin tarixi",
+        "extraSheet": "Əlavə vərəqin yazılışı",
+        "corrected": "Düzəliş edilən dövr",
+        "reversal": "Əlavə vərəqin storno yazılışı",
+        "correctedInvoice": "Düzəldilmiş hesab-faktura",
+        "vatOnly": "ƏDV",
+        "payNumber": "Ödəniş sənədinin nömrəsi",
+        "payDate": "Ödəniş sənədinin tarixi",
+        "operationCode": "Əməliyyat növünün kodu"
+      },
+      "contractOf": "Müqavilə {name}",
+      "withoutContract": "Müqaviləsiz"
+    },
+    "own": {
+      "ask": {
+        "writeoff": "Bu itkini hara yazaq?",
+        "requisition": "Hansı xərcə yazaq?",
+        "surplus": "Tapılan malı hansı gəlirə yazaq?"
+      },
+      "itself": "Adi hesabı proqram artıq özü qoyub",
+      "person": "Hesabı mühasib seçir, proqram özü qoymur",
+      "usual": "Adi qaydada",
+      "offered": "Digər gəlirlər",
+      "account": "hesab {code}: {name}",
+      "other": "Başqa hesab seç",
+      "otherText": "hesablar planından",
+      "preview": "Uçotda belə yazılacaq",
+      "byCost": "maya dəyəri ilə",
+      "noneTitle": "Hesab hələ seçilməyib",
+      "noneText": "Malı indi də keçirmək olar: anbarda sayılacaq, uçotda isə hesabı gözləyəcək.",
+      "forBooks": "Bu sualı mühasib görür. Anbardar yalnız malı və sayı yazır.",
+      "more": "və daha {count}",
+      "tab": {
+        "surplus": "Gəlirlər hesabı",
+        "writeoff": "Xərclər hesabı",
+        "requisition": "Xərclər hesabı"
+      },
+      "incomeAccount": "Gəlirlər hesabı",
+      "incomeItem": "Sair gəlir və xərclər",
+      "expenseAccount": "Xərclər hesabı"
     }
   },
   "erpSettings": {
@@ -48606,7 +48863,8 @@
       "create": "Yarat",
       "write": "Yaz",
       "mark": "Silinmə üçün işarələ",
-      "unmark": "İşarəni götür"
+      "unmark": "İşarəni götür",
+      "entries": "DtKt"
     },
     "kinds": {
       "stocktaking": "Malların inventarizasiyası",

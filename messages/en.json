@@ -553,7 +553,8 @@
     "accountingNotReflected": "Not in the books: no account is set",
     "warehouseEqaime": "Take goods in by a loaded e-qaimə without typing",
     "accountingCost": "From which month the cost of goods is counted",
-    "personnelProperty": "Laptops, phones and keys: who has what"
+    "personnelProperty": "Laptops, phones and keys: who has what",
+    "accountingEntries": "The entries of a posted document"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1181,7 +1182,8 @@
     "accountingNotReflected": "What the books are missing",
     "warehouseEqaime": "Receive by invoice",
     "accountingCost": "Cost of goods",
-    "personnelProperty": "Property"
+    "personnelProperty": "Property",
+    "accountingEntries": "What a document wrote into the books"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -42974,6 +42976,21 @@
           "text": "Once a sale is posted, it says what the goods cost and what was earned."
         },
         "trouble": "Added a document with an earlier date? Press “Count again”: later sales will be corrected."
+      },
+      "entries": {
+        "one": {
+          "name": "Each sum apart",
+          "text": "Money for the goods, VAT and cost: press a sum to see only its entries."
+        },
+        "two": {
+          "name": "From where to where",
+          "text": "The arrow shows which account the sum left and which one it came to."
+        },
+        "three": {
+          "name": "The accountant's view",
+          "text": "“Sheet” shows the same with tabs, debit and credit."
+        },
+        "trouble": "A sum is wrong? Correct the document itself: its entries change with it."
       }
     },
     "start": {
@@ -43633,7 +43650,7 @@
         "oweText": "{sum}, {count, plural, one {# invoice} other {# invoices}}",
         "oweNone": "no debt",
         "missing": "What the books are missing",
-        "missingText": "{count, plural, one {# invoice waits for an account} other {# invoices wait for an account}}",
+        "missingText": "{count, plural, one {# document waits for an account} other {# documents wait for an account}}",
         "missingNone": "everything is in the books"
       }
     },
@@ -44099,48 +44116,66 @@
       "none": "no account",
       "since": "from {day}",
       "sinceToday": "from today",
-      "count": "{count, plural, one {# invoice will change} other {# invoices will change}}",
-      "days": "Receipts from {from} to {to}.",
+      "count": "{count, plural, one {# document will change} other {# documents will change}}",
+      "days": "Documents from {from} to {to}.",
       "oneDay": "Day of the receipt: {day}.",
       "stays": "They get the new account in the books. Amounts, stock and debts stay as they are.",
       "per": {
-        "day": "invoices a day",
-        "month": "invoices a month"
+        "day": "documents a day",
+        "month": "documents a month"
       },
       "yes": "Yes, change the account",
       "no": "Do not change",
-      "which": "Which invoices these are",
+      "which": "Which documents these are",
       "receipts": "{count, plural, one {# receipt} other {# receipts}}",
       "more": "Show {count} more",
       "rest": "and {count} more",
-      "will": "The account changes for {count, plural, one {# invoice} other {# invoices}}: we show which ones before the change.",
+      "will": "The account changes for {count, plural, one {# document} other {# documents}}: we show which ones before the change.",
       "nothing": "No document gets another account."
     },
     "missing": {
       "back": "Accounting",
       "title": "What the books are missing",
-      "text": "The goods are counted right on the warehouse. But the program does not know which account to put them on.",
+      "text": "The goods are counted right on the warehouse. But the program does not know which account to put these documents on.",
       "fine": "Everything is in the books",
       "fineText": "Every document has its accounts. If one is missing, it shows up here.",
       "look": "Look at the accounts",
       "set": "Set {count, plural, one {# account} other {# accounts}}",
-      "wait": "{count, plural, one {# invoice waits} other {# invoices wait}}",
-      "documents": "{count, plural, one {# invoice} other {# invoices}}",
+      "wait": "{count, plural, one {# document waits} other {# documents wait}}",
+      "documents": "{count, plural, one {# document} other {# documents}}",
       "put": "Set the account",
-      "itself": "Set the account, and the documents enter the books by themselves. There is no need to open them again.",
+      "itself": "Set the account, and the documents enter the books by themselves.",
       "onlyChief": "Accounts are set by the chief accountant or an administrator. Then the documents enter the books by themselves.",
       "which": "Which documents wait",
-      "receiptOf": "receipt · {day}",
+      "receiptOf": "{kind} · {day}",
       "rest": "and {count} more",
       "roles": {
         "stock": "account of the goods",
         "inputVat": "VAT account",
         "supplier": "account of the debt to the supplier",
         "other": "account",
-        "expense": "cost of sales account"
+        "expense": "cost of sales account",
+        "income": "income account",
+        "customer": "account of the customer's debt",
+        "ownIncome": "income account in the document itself",
+        "ownCost": "expense account in the document itself",
+        "splitVat": "account of the VAT on sales in the accounting policy"
       },
       "ofKind": "{kind}: {account}",
-      "ofAll": "All documents: {account}"
+      "ofAll": "All documents: {account}",
+      "kinds": {
+        "receipt": "receipt",
+        "sale": "sale",
+        "transfer": "transfer",
+        "surplus": "goods found",
+        "writeoff": "write-off",
+        "requisition": "own use",
+        "opening": "opening stock",
+        "stocktaking": "count"
+      },
+      "toDocument": "Open the document",
+      "toPolicy": "Open the policy",
+      "inDocument": "Choose the account in the document itself and save it: it enters the books at once."
     },
     "incoming": {
       "title": "Receive goods by invoice",
@@ -44406,6 +44441,228 @@
       "text": "Write the sum from the earlier program’s table, without VAT. Until then the price of the last purchase is taken.",
       "each": "1 {unit}: {price} ₼",
       "lastPrice": "no sum: for now the last purchase price"
+    },
+    "entries": {
+      "back": "Accounting",
+      "dt": "Dr",
+      "ct": "Cr",
+      "from": "from",
+      "noAccount": "no account",
+      "rate": "VAT: {rate}",
+      "open": "Open",
+      "inDocument": "What went into the books",
+      "forBooks": "for the accountant",
+      "nothing": "this document wrote nothing",
+      "readOnly": "read only",
+      "title": "Movements of the document: {document}",
+      "waits": "waits for an account",
+      "waitTitle": "Not all of it is written: an account is missing.",
+      "waitText": "Once the account is set, the entry appears by itself.",
+      "toMissing": "See what is missing",
+      "empty": "This document wrote nothing into the books. That happens when it has no sums, or when the cost is not counted yet for its day.",
+      "emptyCount": "A count only remembers how much is on the shelf. The write-off and the goods found made from it go into the books.",
+      "noDocument": "Open a document",
+      "noDocumentText": "In a posted document press “What went into the books”.",
+      "toDocuments": "All documents",
+      "asks": {
+        "sale": "What did this sale write into the books?",
+        "receipt": "What did this receipt write into the books?",
+        "transfer": "What did this transfer write into the books?",
+        "surplus": "What did the goods found write into the books?",
+        "writeoff": "What did this write-off write into the books?",
+        "requisition": "What did the goods for own use write into the books?",
+        "opening": "What did the opening stock write into the books?",
+        "stocktaking": "What did this count write into the books?"
+      },
+      "papers": {
+        "sale": "Sale",
+        "receipt": "Receipt",
+        "transfer": "Transfer",
+        "surplus": "Goods found",
+        "writeoff": "Write-off",
+        "requisition": "Own use",
+        "opening": "Opening stock",
+        "stocktaking": "Count"
+      },
+      "groups": {
+        "sale_revenue": {
+          "name": "Money for the goods",
+          "short": "income",
+          "means": "the customer owes us, we have an income"
+        },
+        "sale_vat": {
+          "name": "VAT on the sale",
+          "short": "VAT",
+          "means": "goes to the budget when they pay"
+        },
+        "sale_cost": {
+          "name": "Cost of the goods",
+          "short": "cost",
+          "means": "the goods left the warehouse"
+        },
+        "purchase_goods": {
+          "name": "Goods",
+          "short": "goods",
+          "means": "on the warehouse, we owe the supplier"
+        },
+        "purchase_vat": {
+          "name": "Supplier's VAT",
+          "short": "VAT",
+          "means": "offset when we pay"
+        },
+        "transfer_goods": {
+          "name": "The goods moved",
+          "short": "moved",
+          "means": "the sum is the same, only the place changed"
+        },
+        "surplus_goods": {
+          "name": "Goods found",
+          "short": "income",
+          "means": "the stock went up, this is an income"
+        },
+        "opening_goods": {
+          "name": "Opening stock",
+          "short": "stock",
+          "means": "the books start from it"
+        },
+        "writeoff_cost": {
+          "name": "Loss",
+          "short": "expense",
+          "means": "the goods left the warehouse, this is an expense"
+        },
+        "requisition_cost": {
+          "name": "Taken for ourselves",
+          "short": "expense",
+          "means": "the goods left the warehouse, this is an expense"
+        }
+      },
+      "budget": {
+        "sale_revenue": "the customer owes us, the sum includes VAT",
+        "sale_vat": "written to the budget at once"
+      },
+      "plain": {
+        "goods": "Goods on the warehouse",
+        "materials": "Materials on the warehouse",
+        "customer": "Owed by customers",
+        "supplier": "Owed to suppliers",
+        "income": "Income from sales",
+        "expense": "Cost of goods sold",
+        "vatWaits": "VAT: waits for the payment",
+        "vatBudget": "VAT to the budget",
+        "inputVat": "Suppliers' VAT",
+        "lost": "Given away and lost",
+        "otherIncome": "Other income",
+        "ownNeeds": "Own expenses",
+        "opening": "Opening balances"
+      },
+      "roles": {
+        "stock": "account of the goods",
+        "inputVat": "VAT account",
+        "income": "income account",
+        "expense": "cost of sales account",
+        "supplier": "account of the debt to the supplier",
+        "customer": "account of the customer's debt",
+        "ownIncome": "income account: choose it in the document",
+        "ownCost": "expense account: choose it in the document",
+        "splitVat": "VAT account: set it in the accounting policy",
+        "opening": "account of the opening balances"
+      },
+      "content": {
+        "sale_revenue": "Sale of goods",
+        "sale_vat": "Sale of goods",
+        "sale_cost": "Sale of goods",
+        "purchase_goods": "Receipt of goods",
+        "purchase_vat": "Receipt of goods",
+        "transfer_goods": "Transfer of goods",
+        "surplus_goods": "Surplus materials taken in",
+        "opening_goods": "Balances of the section: Goods",
+        "writeoff_cost": "Materials written off",
+        "requisition_cost": "Materials written off to production"
+      },
+      "tab": "{name} ({count})",
+      "comes": "In",
+      "sold": "Sale",
+      "no": "No",
+      "allColumns": "Show all columns: {count} more",
+      "fewColumns": "Hide empty columns",
+      "tabs": {
+        "entries": "Accounting",
+        "owed": "Owed to creditors",
+        "due": "Owed by debtors",
+        "vatOffsets": "VAT offsets",
+        "saleVat": "VAT Sales",
+        "saleSettlements": "VAT Separate settlements with customers"
+      },
+      "columns": {
+        "n": "N",
+        "move": "Kind of movement",
+        "date": "Date",
+        "debit": "Debit",
+        "credit": "Credit",
+        "quantity": "Qty",
+        "amount": "Amount",
+        "content": "Content",
+        "supplier": "Supplier",
+        "buyer": "Customer",
+        "contract": "Contract",
+        "document": "Settlement document",
+        "net": "Sum without VAT",
+        "vat": "VAT sum",
+        "netNone": "Sum at the rate “Without VAT”",
+        "net0": "Sum with VAT 0%",
+        "net18": "Sum with VAT 18%",
+        "net20": "Sum with VAT 20%",
+        "simplified": "Simplified",
+        "charged": "Charged, sum",
+        "chargedVat": "Charged, VAT",
+        "paid": "Paid, sum",
+        "paidVat": "Paid, VAT",
+        "invoice": "Tax invoice",
+        "valueKind": "Kind of value",
+        "rate": "VAT rate",
+        "payDay": "Day of payment",
+        "payDocument": "Payment document",
+        "event": "Event",
+        "eventDay": "Day of the event",
+        "extraSheet": "Record of an additional sheet",
+        "corrected": "Corrected period",
+        "reversal": "Reversing record of an additional sheet",
+        "correctedInvoice": "Corrected tax invoice",
+        "vatOnly": "VAT",
+        "payNumber": "Number of the payment document",
+        "payDate": "Date of the payment document",
+        "operationCode": "Code of the operation"
+      },
+      "contractOf": "Contract {name}",
+      "withoutContract": "No contract"
+    },
+    "own": {
+      "ask": {
+        "writeoff": "Where should this loss go?",
+        "requisition": "Which expense is it?",
+        "surplus": "Which income are the goods found?"
+      },
+      "itself": "The program has already set the usual account",
+      "person": "The accountant chooses the account, the program does not set it",
+      "usual": "As usual",
+      "offered": "Other income",
+      "account": "account {code}: {name}",
+      "other": "Choose another account",
+      "otherText": "from the chart of accounts",
+      "preview": "In the books it will be",
+      "byCost": "at cost",
+      "noneTitle": "No account is chosen yet",
+      "noneText": "You can post the goods now: they are counted on the warehouse, and in the books they wait for the account.",
+      "forBooks": "The accountant sees this question. The storekeeper writes only the goods and the quantity.",
+      "more": "and {count} more",
+      "tab": {
+        "surplus": "Income account",
+        "writeoff": "Expense account",
+        "requisition": "Cost account"
+      },
+      "incomeAccount": "Income account",
+      "incomeItem": "Other income and expenses",
+      "expenseAccount": "Expense account"
     }
   },
   "erpSettings": {
@@ -48610,7 +48867,8 @@
       "create": "Create",
       "write": "Write",
       "mark": "Mark for deletion",
-      "unmark": "Unmark"
+      "unmark": "Unmark",
+      "entries": "DrCr"
     },
     "kinds": {
       "stocktaking": "Stocktakings",

@@ -602,6 +602,7 @@ describe("the «Organization» filter", () => {
       "accounting/settings": "the menu of the settings",
       "accounting/not-reflected": "a rule of accounts is missing for the whole company or for one organization: the list names every document that waits",
       "accounting/cost": "the month the cost is kept from is one for the whole company",
+      "accounting/entries": "the entries of one document, opened from the document itself",
       "accounting/settings/functionality": "one for the whole company",
       "accounting/settings/parameters": "one for the whole company",
       "accounting/settings/parameters/chart": "one for the whole company",

@@ -199,7 +199,7 @@ describe("«Müqavilələr və borclar»", () => {
     respond = (call) => (call.url.startsWith(`${BOOKS}/summary`) ? ok({ summary: said }) : null)
     await show(createElement(AccountingPanel), "ru")
     expect([text("panel-owe"), at("panel-owe").getAttribute("href")]).toEqual(["Мы должны поставщикам4 720,00 ₼, 3 накладные", "/accounting/contracts"])
-    expect([text("panel-missing"), at("panel-missing").getAttribute("href")]).toEqual(["Чего не хватает для учёта4 накладные ждут счёта", "/accounting/not-reflected"])
+    expect([text("panel-missing"), at("panel-missing").getAttribute("href")]).toEqual(["Чего не хватает для учёта4 документа ждут счёта", "/accounting/not-reflected"])
   })
 })
 
@@ -322,6 +322,16 @@ describe("«Uçot üçün nə çatmır» and the change of an account", () => {
     expect(text("missing-itself")).toBe(w.missing.itself)
   })
 
+  it("u4-D-3.3: an account the document names itself opens the document, the one of the VAT split off — the policy; each document says what it is", async () => {
+    const waits = { ...document("s1", "2026-12-22", "23.00"), kind: "surplus", counterpartyName: "", missing: [{ role: "ownIncome", groupKey: "" }] }
+    const sale = { ...document("s2", "2026-12-23", "180.00"), kind: "sale", missing: [{ role: "splitVat", groupKey: "" }] }
+    respond = () => ok({ count: 2, mayWrite: false, missing: [{ role: "ownIncome", groupKey: "", documents: 1, items: ["Bal"] }, { role: "splitVat", groupKey: "", documents: 1, items: [] }], documents: [sale, waits] })
+    await show(createElement(NotReflectedPage), "ru")
+    expect([text("missing-ownIncome-"), at("set-ownIncome-").getAttribute("href")]).toEqual([expect.stringContaining("Счёт дохода в самом документе"), "/warehouse/surpluses/s1"])
+    expect(at("set-splitVat-").getAttribute("href")).toBe("/accounting/settings/policy")
+    expect([text("waiting-s1").includes("найденный товар"), text("waiting-s2").includes("продажа")]).toEqual([true, true])
+  })
+
   it("u4-D-3.3: who does not set accounts is told who does; with nothing missing the page says so", async () => {
     respond = () => ok({ ...MISSING, mayWrite: false })
     await show(createElement(NotReflectedPage), "ru")
@@ -353,12 +363,12 @@ describe("«Uçot üçün nə çatmır» and the change of an account", () => {
     await press("change-stock")
     await press("choice-205.02")
     await press("since-today")
-    expect(text("rule-effect")).toContain("Счёт изменится у 3 накладных")
+    expect(text("rule-effect")).toContain("Счёт изменится у 3 документов")
     expect(new URL(calls.filter((one) => one.url.includes("/affected?")).at(-1)!.url, "http://x").searchParams.toString()).toBe("role=stock&legalEntityId=&groupKey=goods&validFrom=2026-12-24&accountCode=205.02")
     await press("rule-save")
     expect(sent()).toBeUndefined()
     expect(text("change-accounts")).toBe("205.01205.02с сегодняшнего дня")
-    expect([text("change-count"), text("change-days")]).toEqual(["Изменятся 3 накладные", "Приходы с 1 декабря по 5 декабря. В учёте у них станет новый счёт. Суммы, остатки и долги останутся прежними."])
+    expect([text("change-count"), text("change-days")]).toEqual(["Изменятся 3 документа", "Документы с 1 декабря по 5 декабря. В учёте у них станет новый счёт. Суммы, остатки и долги останутся прежними."])
     expect(at("change-documents").querySelectorAll("li")).toHaveLength(3)
     expect(text("change-documents")).toContain("LD00-a · 5 декабря")
     await press("change-no")
