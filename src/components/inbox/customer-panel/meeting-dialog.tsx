@@ -18,8 +18,10 @@ type BookingContext = {
  * with the conversation's customer already filled in and linked. A booking made here is the same
  * Booking as one made in «Görüşlər» — its host's task, reminders and calendar follow by themselves.
  */
-export function MeetingDialog({ open, onOpenChange, client }: {
+export function MeetingDialog({ open, onOpenChange, client, day }: {
   open: boolean
+  /** The day already pressed on the card's week (YYYY-MM-DD): the form opens on it. */
+  day?: string
   onOpenChange: (open: boolean) => void
   client: { type: "contact" | "lead"; id: string; name: string; phone: string; email: string | null }
 }) {
@@ -58,6 +60,7 @@ export function MeetingDialog({ open, onOpenChange, client }: {
               pages={pages}
               hosts={hosts}
               timezone={context.data.timezone}
+              initial={day ? { day } : undefined}
               initialClient={{
                 link: { type: client.type, id: client.id, name: client.name, subtitle: client.phone || client.email || "" },
                 phone: client.phone,

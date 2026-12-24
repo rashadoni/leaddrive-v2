@@ -194,8 +194,10 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
 
   contactDetail: {
     steps: [
-      { targetId: "contact-kpi", titleKey: "kpiTitle", descKey: "kpiDesc" },
-      { targetId: "contact-comm", titleKey: "commTitle", descKey: "commDesc" },
+      { targetId: "contact-step", titleKey: "stepTitle", descKey: "stepDesc" },
+      { targetId: "contact-mood", titleKey: "moodTitle", descKey: "moodDesc" },
+      { targetId: "contact-widgets", titleKey: "widgetsTitle", descKey: "widgetsDesc" },
+      { targetId: "contact-history", titleKey: "feedTitle", descKey: "feedDesc" },
     ],
   },
 

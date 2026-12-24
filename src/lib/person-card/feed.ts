@@ -100,6 +100,30 @@ export function foldMessages(items: readonly FeedItem[], day: (iso: string) => s
   return folded
 }
 
+/** How long after a call its result is still written down about that call. */
+const TALK_WRITTEN_WITHIN_MS = 2 * 3_600_000
+
+/**
+ * A call made from the CRM leaves its own row, and what was agreed is written down after it — one talk, not two rows.
+ * The call takes the words; a talk written with no call before it stays as it is.
+ */
+export function foldTalks(items: readonly FeedItem[]): FeedItem[] {
+  const taken = new Map<string, FeedItem>()
+  const said = new Set<string>()
+  for (const note of items) {
+    if (note.kind !== "note" || note.meta.type !== "call") continue
+    const written = Date.parse(note.at)
+    const call = items.find((item) => item.kind === "call" && !taken.has(item.id) && item.by === note.by && written >= Date.parse(item.at) && written - Date.parse(item.at) <= TALK_WRITTEN_WITHIN_MS)
+    if (!call) continue
+    taken.set(call.id, note)
+    said.add(note.id)
+  }
+  return items.filter((item) => !said.has(item.id)).map((item) => {
+    const note = taken.get(item.id)
+    return note ? { ...item, title: note.title, text: note.text ?? item.text, tone: "good", meta: { ...item.meta, answered: true } } : item
+  })
+}
+
 export async function readContactFeed(viewer: CardViewer, contactId: string, options: { group?: FeedGroup | null; before?: Date | null; day: (iso: string) => string }): Promise<FeedPage | null> {
   const { orgId } = viewer
   const visibleContact = await applyRecordFilter(orgId, viewer.userId, viewer.role, "contact", { id: contactId, organizationId: orgId })
@@ -224,5 +248,5 @@ export async function readFeed(viewer: CardViewer, person: { contactId: string |
   if (contactId && viewer.can("invoices")) groups.push("money")
   if (viewer.can("bookings") || viewer.can("events")) groups.push("meet")
   if (contactId && viewer.can("campaigns")) groups.push("review")
-  return { items: foldMessages(named, options.day), next, groups: FEED_GROUPS.filter((one) => groups.includes(one)) }
+  return { items: foldMessages(foldTalks(named), options.day), next, groups: FEED_GROUPS.filter((one) => groups.includes(one)) }
 }

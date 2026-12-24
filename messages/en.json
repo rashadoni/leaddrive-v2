@@ -8097,10 +8097,14 @@
       "newDesc": "Link to company, add phone + email. More contact data = better AI scoring and campaign targeting."
     },
     "contactDetail": {
-      "kpiTitle": "Engagement Profile",
-      "kpiDesc": "Activity count, last contact date, engagement score. Score decays if no interaction for 30+ days.",
-      "commTitle": "Reach Out",
-      "commDesc": "Call, email, or WhatsApp directly from here. Every interaction logs to timeline and boosts engagement score."
+      "stepTitle": "Look here first",
+      "stepDesc": "The card picks the most important thing to do and says why. The rest wait under it in order.",
+      "moodTitle": "How things stand",
+      "moodDesc": "A number from 0 to 100 with its reasons. When a reason is gone, the number rises.",
+      "widgetsTitle": "Do it right here",
+      "widgetsDesc": "Answer, close a task, change a stage, record a payment. No need to go to another page.",
+      "feedTitle": "One history",
+      "feedDesc": "Calls, messages, sales, payments and reviews together, the time as a lead included. Press a row to open it."
     },
     "tasks": {
       "statsTitle": "Workload Dashboard",
@@ -48482,5 +48486,429 @@
     "ruleMax": "At most {max} files. Each goes as its own message after the text.",
     "ruleNotHere": "{channels}: will not go, only the text",
     "ruleWithFiles": "{count, plural, one {+ # file} other {+ # files}}"
+  },
+  "personCard": {
+    "head": {
+      "how": "How does it work?",
+      "howHint": "We show the parts of the card one by one, four steps.",
+      "back": "Contacts",
+      "at": "Last contact: {what}",
+      "never": "No contact yet",
+      "atHint": "A call, a message, a letter, a meeting or a survey answer: whichever came last.",
+      "pathLabel": "The customer's path",
+      "copy": "Copy the number",
+      "copied": "Copied"
+    },
+    "when": {
+      "today": "today {time}",
+      "yesterday": "yesterday {time}",
+      "tomorrow": "tomorrow {time}",
+      "todayOnly": "today",
+      "yesterdayOnly": "yesterday",
+      "tomorrowOnly": "tomorrow"
+    },
+    "touch": {
+      "call": "{when}, call",
+      "messageIn": "{when}, wrote on {channel}",
+      "messageOut": "{when}, we wrote on {channel}",
+      "email": "{when}, letter",
+      "meeting": "{when}, meeting",
+      "review": "{when}, answered a survey",
+      "event": "{when}, event",
+      "note": "{when}, note"
+    },
+    "path": {
+      "came": "Contact created",
+      "lead": "Sent a request",
+      "event": "Came to an event",
+      "met": "Met",
+      "spoke": "Talked",
+      "quote": "Quote sent",
+      "agreed": "Accepted the quote",
+      "deal": "Deal opened",
+      "won": "Sale made",
+      "lost": "Sale lost",
+      "review": "Scored {score}",
+      "nextTalk": "First talk",
+      "nextDeal": "Deal"
+    },
+    "step": {
+      "review_call": {
+        "title": "Gave {score} of {max} in the survey",
+        "why": "Call and ask what happened: this talk is what usually settles it.",
+        "whyFell": "It was {previous} before. Call and ask what happened.",
+        "go": "Call",
+        "short": "Unhappy"
+      },
+      "reply": {
+        "title": "No answer to the question for {time}",
+        "why": "{channel}. The answer goes straight from here.",
+        "go": "Answer",
+        "short": "Answer"
+      },
+      "pay": {
+        "title": "Owes {amount}, {days, plural, one {# day} other {# days}} late",
+        "why": "Invoice {number}. Send a reminder or record the payment.",
+        "go": "Go to the payment",
+        "short": "Owes {amount}"
+      },
+      "quote_ask": {
+        "titleSeen": "Opened the quote {count, plural, one {once} other {# times}}, no answer",
+        "titleUnseen": "Has not opened the quote yet",
+        "why": "{number}, {amount}. Sent: {date}.",
+        "go": "Call and ask for a decision",
+        "short": "Ask about the quote"
+      },
+      "ticket": {
+        "title": "The ticket is overdue",
+        "why": "{number}. The answer is late and the customer is waiting.",
+        "go": "Open the ticket",
+        "short": "Ticket overdue"
+      },
+      "task": {
+        "titleLate": "A task is overdue",
+        "titleToday": "There is a task for today",
+        "why": "If it is done, close it right here.",
+        "go": "Done",
+        "short": "Task"
+      },
+      "birthday": {
+        "title0": "It is the birthday today",
+        "title1": "The birthday is tomorrow",
+        "why": "The greeting is ready, read it before sending.",
+        "go": "Write a greeting",
+        "short": "Greet"
+      },
+      "first_call": {
+        "title": "Get acquainted: nobody has called yet",
+        "why": "There is a number. Write down how it went, the card will show the rest.",
+        "go": "Make the first call",
+        "short": "First call"
+      },
+      "first_deal": {
+        "title": "You have talked. If there is a sale, open a deal",
+        "why": "The customer is filled in, only the name and the amount are left.",
+        "go": "Create a deal",
+        "short": "Deal"
+      },
+      "kicker": "Do this now",
+      "then": "Then:",
+      "thenHint": "You can do it now, without waiting for its turn.",
+      "doneTitle": "All done",
+      "doneMeeting": "Next meeting: {when}",
+      "doneWhy": "The next thing to do will appear here."
+    },
+    "span": {
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} d"
+    },
+    "call": {
+      "kicker": "Call",
+      "how": "How will you call?",
+      "phone": "From the phone",
+      "byStation": "Let the CRM dial",
+      "after": "When the talk is over, press:",
+      "talked": "We talked",
+      "missed": "No answer",
+      "back": "Back",
+      "whatTitle": "What did you agree on?",
+      "whatHint": "Choose one or more, add a note if you like.",
+      "note": "A note, if you like",
+      "save": "Save",
+      "saved": "The talk is in the history",
+      "subject": "Call, we talked",
+      "missedTitle": "When to call again?",
+      "missedHint": "A task is made and you are reminded in time.",
+      "missedSubject": "Called, no answer",
+      "missedTask": "Call again: {name}",
+      "missedSaved": "Written down. Reminder: {when}",
+      "missedOnly": "No reminder",
+      "inHour": "In an hour",
+      "evening": "Today at 18:00",
+      "tomorrow": "Tomorrow at 10:00",
+      "noPhone": "There is no number. Add one first."
+    },
+    "out": {
+      "sorry": "Apologised",
+      "willFix": "We will fix it",
+      "unhappy": "Still unhappy",
+      "refund": "Wants a refund",
+      "agrees": "Agrees",
+      "discount": "Asks for a discount",
+      "boss": "The boss must approve",
+      "later": "Put it off",
+      "willPay": "Will pay",
+      "needsTime": "Needs time",
+      "disputes": "Disputes the invoice",
+      "interested": "Interested",
+      "askedPrice": "Asked the price",
+      "callLater": "Call later",
+      "notInterested": "Not interested"
+    },
+    "mood": {
+      "unknown": "Not acquainted yet",
+      "unknownWhy": "After the first talk you will see how things stand.",
+      "bad": "May leave",
+      "watch": "Needs attention",
+      "good": "Things are good",
+      "hint": "0 is bad, 100 is great. Built from reviews, unanswered questions, debt, tickets and the last contact. The reasons stand beside it.",
+      "review_low": "Last score {value}",
+      "review_talked": "Was unhappy, you talked",
+      "review_high": "Last score {value}",
+      "waiting": "Waiting for an answer for {value} h",
+      "overdue": "Payment is {value} d late",
+      "ticket": "Open tickets: {value}",
+      "silent": "No contact for {value} d",
+      "recent": "In touch lately",
+      "meeting": "A meeting is set"
+    },
+    "act": {
+      "call": "Call",
+      "callHint": "Call, then write down the result in one press.",
+      "write": "Write",
+      "writeHint": "In the channel you already talk in, WhatsApp or e-mail.",
+      "meet": "Meeting",
+      "meetHint": "Choose a day, the free times appear.",
+      "deal": "Deal",
+      "dealHint": "A new deal: the customer is filled in.",
+      "task": "Task",
+      "taskHint": "A task for yourself, with a reminder."
+    },
+    "more": {
+      "quote": "Create a quote",
+      "quoteSub": "Prices, PDF and a link",
+      "contract": "Prepare a contract",
+      "contractSub": "The party is filled in",
+      "sequence": "Add to a sequence",
+      "sequenceSub": "Calls and letters by day",
+      "task": "Give a task",
+      "taskSub": "For yourself, with a date"
+    },
+    "write": {
+      "title": "Where to write?",
+      "hint": "There is no conversation yet. WhatsApp opens on your device.",
+      "whatsapp": "Open WhatsApp",
+      "email": "Write a letter",
+      "none": "Neither a number nor an e-mail. Add one with «Edit»."
+    },
+    "w": {
+      "title": "About this customer",
+      "here": "Everything can be done right here",
+      "none": "Not yet, you can add:",
+      "what": "What is this?",
+      "open": "Open",
+      "cancel": "Cancel",
+      "failed": "It did not work. Try again."
+    },
+    "chat": {
+      "title": "Conversation",
+      "hint": "The customer's latest conversation. An answer from here goes to the same channel.",
+      "waiting": "no answer for {time}",
+      "auto": "automatic",
+      "fastHint": "The text goes into the field below, you can change it before sending.",
+      "fast": {
+        "checking": "Hello! We will check and write back.",
+        "callYou": "Hello! When may we call you?",
+        "quote": "Hello! Have you had a chance to see our quote?",
+        "pay": "Hello! The invoice is past due, when may we expect the payment?",
+        "greeting": "Hello! Happy birthday! We wish you health and good days."
+      },
+      "placeholder": "Write your answer",
+      "send": "Send",
+      "sent": "Sent",
+      "inbox": "Whole conversation",
+      "refusedWindow": "The customer has not written for over 24 hours, and the channel refuses a plain message. A template can be sent from the whole conversation.",
+      "refused": "The channel did not take the message. The text is still here, check in the whole conversation.",
+      "elsewhere": "This channel is answered from the inbox."
+    },
+    "rev": {
+      "title": "Reviews",
+      "hint": "Scores given in surveys, the latest on the right.",
+      "fell": "down {n}",
+      "rose": "up {n}",
+      "all": "All answers",
+      "noWords": "No words, only the score."
+    },
+    "money": {
+      "title": "Money",
+      "hint": "Invoices and payments come from Finance. The green part of the ring is paid.",
+      "debt": "owes",
+      "paidUp": "nothing owed",
+      "late": "{n} d late",
+      "total": "Total",
+      "paid": "Paid",
+      "alsoDue": "Also owes: {amounts}",
+      "list": "Invoices: {n}",
+      "less": "Hide",
+      "record": "Record a payment",
+      "recordFor": "Payment for {number}",
+      "amount": "Amount",
+      "date": "Date",
+      "recorded": "Payment recorded: {amount}",
+      "remind": "Remind",
+      "remindFor": "Send {number} again?",
+      "email": "Customer's e-mail",
+      "reminded": "Invoice sent: {email}",
+      "dueOn": "due {date}",
+      "paidRow": "paid"
+    },
+    "quote": {
+      "title": "Quote",
+      "hint": "Shows how many times and when the customer opened the link.",
+      "draft": "draft",
+      "waiting": "no answer",
+      "accepted": "accepted",
+      "rejected": "declined",
+      "expired": "expired",
+      "seen": "Opened {n, plural, one {once} other {# times}}, last {when}",
+      "unseen": "Not opened yet",
+      "notSent": "Not sent yet",
+      "send": "Send to the customer",
+      "again": "Send again"
+    },
+    "deals": {
+      "title": "Deals",
+      "hint": "Press a bar to change the stage.",
+      "days": "{stage}, {n} d",
+      "to": "Stage: {stage}",
+      "moved": "Stage changed: {stage}",
+      "sure": "Did the customer agree? The deal will close.",
+      "sureYes": "Yes, it is sold",
+      "sureNo": "No",
+      "guard": "To move to this stage:",
+      "new": "New deal"
+    },
+    "task": {
+      "title": "Tasks",
+      "hint": "Things to do for this customer. Press the circle to close one.",
+      "done": "Done: {title}",
+      "undone": "Put back: {title}",
+      "new": "New task",
+      "add": "Add",
+      "late": "{date}, overdue",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "week": "In a week",
+      "when": "By when?",
+      "noDate": "no date"
+    },
+    "meet": {
+      "title": "Meeting",
+      "hint": "Choose a day to see the free times. The customer is reminded as set in Meetings.",
+      "pick": "Which day?",
+      "on": "Book a meeting for {date}"
+    },
+    "doc": {
+      "title": "Contract",
+      "hint": "The bar shows how much of the term has passed.",
+      "left": "until {date}, {n} d left",
+      "over": "ended {date}",
+      "open": "open-ended",
+      "active": "in force",
+      "draft": "in progress"
+    },
+    "pts": {
+      "title": "Loyalty",
+      "hint": "Shows how far the next reward is.",
+      "points": "{n} points",
+      "left": "{n} left to «{name}»",
+      "enough": "Enough points for any reward"
+    },
+    "bday": {
+      "title": "Birthday",
+      "in": "{n, plural, =0 {today} =1 {tomorrow} other {in # days}}",
+      "hint": "You send the greeting: read it and change it if you like."
+    },
+    "tic": {
+      "title": "Tickets",
+      "hint": "Tickets that are still open.",
+      "late": "overdue",
+      "open": "{n} open"
+    },
+    "feed": {
+      "title": "History",
+      "hint": "Calls, messages, deals, payments, meetings and reviews in one list. Press a row to open it.",
+      "note": "Write down what happened and what you agreed",
+      "write": "Save",
+      "noted": "Note saved",
+      "all": "All",
+      "talk": "Talks and calls",
+      "sale": "Sales",
+      "money": "Money",
+      "meet": "Meetings and events",
+      "review": "Reviews",
+      "notes": "Notes and tasks",
+      "more": "Show earlier",
+      "empty": "Nothing here yet.",
+      "failed": "The history did not open.",
+      "retry": "Try again",
+      "lead": "Below is the time as a lead",
+      "full": "Open in full",
+      "kind": {
+        "callTalked": "{minutes, select, 0 {Call, talked} other {Call, {minutes} min}}",
+        "callMissedOut": "Called, no answer",
+        "callMissedIn": "Called, nobody answered",
+        "messageIn": "{channel}: wrote",
+        "messageOut": "{channel}: we wrote",
+        "messages": "{channel}: conversation, {n} messages",
+        "emailIn": "Letter received",
+        "emailOut": "Letter sent",
+        "emailCampaign": "Campaign letter sent",
+        "note": "Note",
+        "task": "Task: {title}",
+        "ticket": "Ticket {number}",
+        "deal": "Deal created: {title}",
+        "quote_sent": "Quote {number} sent",
+        "quote_viewed": "Opened quote {number}",
+        "quote_accepted": "Accepted quote {number}",
+        "quote_rejected": "Declined quote {number}",
+        "quote_question": "Asked about quote {number}",
+        "contract": "Contract {number} prepared",
+        "invoice": "Invoice {number} issued",
+        "payment": "Paid {amount}",
+        "meeting": "Meeting: {title}",
+        "meeting_no_show": "Did not come: {title}",
+        "meeting_cancelled": "Meeting cancelled: {title}",
+        "event": "Event: {title}",
+        "event_attended": "Came to: {title}",
+        "review": "Scored {score} of {max}",
+        "reviewNoScore": "Answered a survey",
+        "form": "Filled in a form",
+        "converted": "The lead became a contact"
+      }
+    },
+    "facts": {
+      "title": "Details",
+      "position": "Position",
+      "department": "Department",
+      "source": "Source",
+      "birthday": "Birthday",
+      "brand": "Brand",
+      "category": "Category",
+      "tags": "Tags",
+      "since": "In the base since",
+      "inactive": "Inactive",
+      "addSource": "Say where they came from",
+      "addEmail": "Add an e-mail",
+      "addPhone": "Add a number",
+      "addBirthday": "Add the birthday",
+      "email": "E-mail",
+      "phones": "Other numbers"
+    },
+    "extra": {
+      "title": "More about them",
+      "contracts": "Contracts",
+      "web": "On the website",
+      "engagement": "Activity in 3 months",
+      "products": "What to offer",
+      "document": "Identity document",
+      "signatures": "Signatures",
+      "risk": "Da Vinci's view"
+    },
+    "failed": {
+      "title": "Part of the card did not open",
+      "why": "Nothing is lost, it just could not be read now."
+    }
   }
 }

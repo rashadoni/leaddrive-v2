@@ -568,6 +568,16 @@ jobs:
           MARKETING_EVENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MARKETING_EVENTS_DB_GATE: required
 
+      - name: Person card database gate
+        # The contact's card on a real Postgres under the tenant policy: what it
+        # asks for first and when it stops, every block with its own section's
+        # rights, one history paged without a skipped row, and the lead's time
+        # in it — for leads converted before the migration too.
+        run: npx vitest run src/__tests__/person-card-postgres.test.ts
+        env:
+          PERSON_CARD_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PERSON_CARD_DB_GATE: required
+
       - name: Campaign attribution database gate
         # Same gate as in pr-checks: attribution counts itself — the default
         # model, the drain, the nightly sweep (see the test's header).
