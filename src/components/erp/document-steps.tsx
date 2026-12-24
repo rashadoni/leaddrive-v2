@@ -44,8 +44,8 @@ type ReasonKind = "requisition" | "writeoff" | "surplus"
 const asksReason = (kind: DocumentKind): kind is ReasonKind => kind === "requisition" || kind === "writeoff" || kind === "surplus"
 const REASON_FIELD: Record<ReasonKind, "comment" | "basis"> = { requisition: "comment", writeoff: "basis", surplus: "basis" }
 
-const CHOICE = "flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border-2 border-transparent bg-muted/60 p-2.5 text-left transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-const chosen = (on: boolean) => cn(CHOICE, on && "border-primary bg-primary/8 hover:border-primary")
+export const CHOICE = "flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border-2 border-transparent bg-muted/60 p-2.5 text-left transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+export const chosen = (on: boolean) => cn(CHOICE, on && "border-primary bg-primary/8 hover:border-primary")
 const MAIN = "min-h-12 px-7 text-base font-semibold max-sm:grow max-sm:px-4"
 const SIDE = "min-h-12 px-5 text-base max-sm:px-3"
 
@@ -53,7 +53,7 @@ const SIDE = "min-h-12 px-5 text-base max-sm:px-3"
 const stepOf = (problem: { field: string; line: number }): Step => (problem.line > 0 ? "goods" : problem.field === "incomingNumber" ? "check" : "who")
 
 /** The stock of the document's warehouse, with what this posted document itself has already moved put back. */
-function useStepItems(work: DocumentWork, search: string, all: boolean, first: string) {
+export function useStepItems(work: DocumentWork, search: string, all: boolean, first: string) {
   const { base, kind, card, form, posted } = work
   const [data, setData] = useState<StepItems | null>(null)
   const [failed, setFailed] = useState(false)
