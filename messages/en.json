@@ -42533,6 +42533,156 @@
     }
   },
   "erpWork": {
+    "guide": {
+      "button": "How does it work?",
+      "clear": "Got it",
+      "panel": {
+        "one": {
+          "name": "Goods came in",
+          "text": "Record it with “Receive goods”: the stock goes up by itself."
+        },
+        "two": {
+          "name": "Goods are on the shelf",
+          "text": "“See the stock” shows where and how much. To check a shelf, press “Count a shelf”."
+        },
+        "three": {
+          "name": "Goods went out",
+          "text": "Sold, moved, broken, taken for ourselves: each case has its own button."
+        },
+        "trouble": "Made a mistake? Open the document and press “Change”: the stock corrects itself."
+      },
+      "documents": {
+        "one": {
+          "name": "Everything you recorded is here",
+          "text": "The buttons on top sort it: what came, what left, what waits for a number."
+        },
+        "two": {
+          "name": "Draft and posted",
+          "text": "A draft has changed nothing yet. A posted document has already changed the stock."
+        },
+        "three": {
+          "name": "Open and look",
+          "text": "Press a row: what came, what left, with the document itself beside it."
+        },
+        "trouble": "Found a mistake? Open the document and press “Change”: the stock corrects itself."
+      },
+      "stock": {
+        "one": {
+          "name": "One card is one item",
+          "text": "Each colour of the bar is a warehouse, named below it."
+        },
+        "two": {
+          "name": "Its story is beside it",
+          "text": "Press an item: when it came and who it went to."
+        },
+        "three": {
+          "name": "Below zero",
+          "text": "The goods left, but nobody recorded how they came. Record the missed receipt."
+        },
+        "trouble": "The number does not match the shelf? Press “Count a shelf” on the panel."
+      },
+      "count": {
+        "one": {
+          "name": "Check against the shelf",
+          "text": "Each card shows the number in the program. If it matches, press once. If not, type what is there."
+        },
+        "two": {
+          "name": "Finish the count",
+          "text": "The stock does not change yet: the program only shows the difference."
+        },
+        "three": {
+          "name": "Close the difference",
+          "text": "Write off what is missing, record what is extra. Then the stock matches the shelf."
+        },
+        "trouble": "Out of time? Press “I will go on later”: what you counted is kept."
+      },
+      "places": {
+        "one": {
+          "name": "A warehouse is a place",
+          "text": "A shop, a branch, a storeroom: each has its own stock."
+        },
+        "two": {
+          "name": "Who is in charge",
+          "text": "The name is shown in documents. If you change it, old documents stay as they were."
+        },
+        "three": {
+          "name": "My warehouse",
+          "text": "New documents choose it for you. Only for you, a colleague has their own."
+        },
+        "trouble": "The goods went to another place? Do not change the warehouse, record a “Move”."
+      },
+      "partners": {
+        "one": {
+          "name": "A company is written once",
+          "text": "It is the same list as in the “Companies” section."
+        },
+        "two": {
+          "name": "Sells to us, buys from us",
+          "text": "This mark appears by itself after the first document."
+        },
+        "three": {
+          "name": "Receive or sell",
+          "text": "The new document opens with this company, no need to search."
+        },
+        "trouble": "Cannot find a company? Press “All” or search by VÖEN."
+      },
+      "books": {
+        "one": {
+          "name": "The figures come from documents",
+          "text": "The warehouse posts a document and it shows here at once. Nothing is typed by hand."
+        },
+        "two": {
+          "name": "The e-qaimə number",
+          "text": "It is written on the day the goods left or came. The next day it is already late."
+        },
+        "three": {
+          "name": "Rules of the books",
+          "text": "Set once. Press a tile and it explains what the rule means."
+        },
+        "trouble": "A figure is wrong? Correct the document itself, and it changes here."
+      },
+      "eqaime": {
+        "one": {
+          "name": "The number comes from the portal",
+          "text": "You issue the e-qaimə on the tax portal, which gives the number. The program does not send it."
+        },
+        "two": {
+          "name": "A sale: your number",
+          "text": "Type the 12 digits of the e-qaimə you issued."
+        },
+        "three": {
+          "name": "A purchase: the supplier’s",
+          "text": "It stands on the e-qaimə the supplier sent you."
+        },
+        "trouble": "No number yet? Press “No number yet” and come back to it later."
+      }
+    },
+    "start": {
+      "title": "Where to start?",
+      "text": "Four steps. This card leaves when the first goods come in.",
+      "done": "Done",
+      "organization": {
+        "name": "Write your organization",
+        "text": "Name and VÖEN: it issues the documents.",
+        "do": "Write the organization"
+      },
+      "goods": {
+        "name": "Add your goods",
+        "text": "Load the list from Excel or add items one by one in “Nomenclature”.",
+        "there": "{count, plural, one {# item is there} other {# items are there}}",
+        "do": "Load from Excel"
+      },
+      "opening": {
+        "name": "Record what is on the shelves",
+        "text": "How much is in which warehouse today. If the shelves are empty, skip it.",
+        "do": "Write the opening stock"
+      },
+      "first": {
+        "name": "Receive the first goods",
+        "text": "From here the program counts the stock itself.",
+        "do": "Receive goods"
+      }
+    },
     "today": "Today",
     "todayInside": "today",
     "looks": {
@@ -42557,6 +42707,7 @@
     },
     "kinds": {
       "receipt": {
+        "means": "A supplier brought goods: the stock goes up.",
         "title": "Receiving goods",
         "edit": "Correcting the receipt",
         "step": {
@@ -42571,6 +42722,7 @@
         "another": "Another receipt"
       },
       "sale": {
+        "means": "Goods go to a customer: the stock goes down.",
         "title": "Selling goods",
         "edit": "Correcting the sale",
         "step": {
@@ -42585,6 +42737,7 @@
         "another": "Another sale"
       },
       "transfer": {
+        "means": "The goods stay yours, only the place changes.",
         "title": "Moving goods",
         "edit": "Correcting the transfer",
         "step": {
@@ -42598,6 +42751,7 @@
         "another": "Another transfer"
       },
       "requisition": {
+        "means": "You use the goods yourselves, they will not be sold. Taking them to the shop is a “Move”.",
         "title": "Taking for ourselves",
         "edit": "Correcting what we took",
         "step": {
@@ -42608,7 +42762,7 @@
         "why": "What for?",
         "reasons": {
           "one": "For the office",
-          "two": "For the display",
+          "two": "A display sample",
           "three": "For tasting",
           "four": "For repairs"
         },
@@ -42617,6 +42771,7 @@
         "another": "Take more"
       },
       "writeoff": {
+        "means": "The goods are gone: broken, spoiled, lost.",
         "title": "Writing goods off",
         "edit": "Correcting the write-off",
         "step": {
@@ -42636,6 +42791,7 @@
         "another": "Another write-off"
       },
       "surplus": {
+        "means": "There is more on the shelf than in the program. If a supplier brought it, use “Receive goods”.",
         "title": "Writing the surplus in",
         "edit": "Correcting the surplus",
         "step": {
@@ -42660,6 +42816,10 @@
       }
     },
     "count": {
+      "notListed": "On the shelf but not here? Find the item by name and type how many there are.",
+      "partMeans": "“Finish with what is counted” records only what you counted",
+      "closedTitle": "The difference is closed",
+      "closedText": "The stock in the program now matches the shelf.",
       "startTitle": "Counting the shelf",
       "startText": "We compare what the program says with what is there",
       "which": "Which warehouse do we count?",
@@ -42697,13 +42857,13 @@
       "later": "I will go on later",
       "booked": "In the program: {amount} {unit}",
       "onShelf": "On the shelf",
-      "sameIs": "Matches: {amount}",
+      "sameIs": "Yes, {amount} on the shelf",
       "same": "matches",
       "short": "{amount} {unit} short",
       "over": "{amount} {unit} over",
       "again": "Count again",
       "close": "Let us close the difference",
-      "closeText": "The count itself does not change the stock",
+      "closeText": "The stock is still as before. Press the button and it will match the shelf.",
       "noDifferenceText": "The program and the shelf say the same.",
       "missing": "Short",
       "extra": "Over",
@@ -42767,6 +42927,14 @@
       }
     },
     "steps": {
+      "price": "Price",
+      "eqaimeDate": "Date of the e-qaimə",
+      "postMeans": "“Post” records the document in the books: the stock changes. No money is moved, and a mistake can be corrected later.",
+      "postAgainMeans": "The stock will be counted again from the new numbers.",
+      "vatOfReceipt": "Look at the supplier’s invoice: if VAT is already in the price, choose “Inside the price”.",
+      "vatOfSale": "If the price you told the customer already includes VAT, choose “Inside the price”.",
+      "invoiceOptional": "If you have already issued an invoice in the CRM, choose it. If not, leave it empty.",
+      "notInList": "Not in the list?",
       "postPlain": "Post",
       "oneWarehouse": "There is one warehouse so far: nowhere to move the goods.",
       "newWarehouse": "Add a warehouse",
@@ -42830,12 +42998,14 @@
       "change": "What changes in stock"
     },
     "text": {
+      "editMeans": "Made a mistake? Press “Change” and correct it: the stock is counted again by itself.",
+      "editCount": "Counted it wrong? Press “Change” and correct the number.",
       "toCount": "Back to the count",
       "byCount": "From count {number}",
       "doneText": "Document {number} is posted",
       "toPanel": "Back to the warehouse",
       "noNumber": "The e-qaimə number is not given",
-      "noNumberText": "The number does not change the stock",
+      "noNumberText": "It can be written later, the stock does not depend on it",
       "writeNumber": "Write the number",
       "saveNumber": "Save",
       "edit": "Change",
@@ -42875,6 +43045,16 @@
       }
     },
     "panel": {
+      "directories": {
+        "warehouseNomenclature": "The list of goods: name, unit, VAT",
+        "warehouseWarehouses": "The places goods are kept",
+        "warehouseUnits": "Piece, kilogram, box",
+        "warehouseNomenclatureGroups": "Groups of goods for reports",
+        "warehouseFileLoad": "Load a list from Excel",
+        "warehouseOtherIncomeExpenses": "Income and expense other than sales",
+        "warehouseCostItems": "What it was spent on: office, repairs",
+        "warehousePosting": "Whether stock may go below zero, and other rules"
+      },
       "title": "Warehouse",
       "hint": "What shall we do in the warehouse today?",
       "place": "Warehouse",
@@ -42884,13 +43064,15 @@
       "rest": "More",
       "restText": "Reports, directories and settings",
       "figures": {
-        "items": "{count, plural, one {item in stock} other {items in stock}}",
-        "in": "receipts in 7 days",
-        "out": "outgoing in 7 days",
-        "eqaime": "sales with e-qaimə in 30 days",
-        "noSales": "no sales in 30 days"
+        "eqaimeNone": "documents wait: every e-qaimə is written",
+        "items": "{count, plural, one {kind of goods in stock} other {kinds of goods in stock}}",
+        "in": "{count, plural, one {time goods came in, 7 days} other {times goods came in, 7 days}}",
+        "out": "{count, plural, one {time goods went out, 7 days} other {times goods went out, 7 days}}",
+        "eqaime": "{count, plural, one {document waits for an e-qaimə number} other {documents wait for an e-qaimə number}}"
       },
       "waiting": {
+        "eqaimeToday": "{count, plural, one {# document waits for an e-qaimə number} other {# documents wait for an e-qaimə number}}",
+        "eqaimeTodayText": "The number is due today",
         "title": "Waiting for you",
         "jobs": "{count, plural, one {# job} other {# jobs}}",
         "eqaime": "{count, plural, one {# document is} other {# documents are}} late with the e-qaimə number",
@@ -42904,7 +43086,7 @@
         "continue": "Continue",
         "nothing": "Everything is in order",
         "fine": "In order",
-        "eqaimeFine": "The e-qaimə numbers are written on time",
+        "eqaimeFine": "Every document has its e-qaimə number",
         "negativeFine": "Nothing is below zero",
         "draftsFine": "There are no unfinished documents",
         "allDrafts": "All drafts · {count}"
@@ -42915,7 +43097,7 @@
         "out": "left",
         "today": "Today",
         "day": "{day}: {came} came, {went} left",
-        "hint": "Press a day: its documents stay below."
+        "hint": "How many documents brought goods in and took them out. Press a day: its documents stay below."
       },
       "latest": {
         "title": "Latest documents",
@@ -43056,6 +43238,7 @@
         "open": "See the list"
       },
       "month": {
+        "vatText": "not yet the amount to pay",
         "bought": "Bought, with VAT",
         "sold": "Sold, with VAT",
         "vat": "VAT on sales",

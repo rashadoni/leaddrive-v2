@@ -11,8 +11,10 @@ import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2, Plus, Search, Star } from "lucide-react"
 import { CounterpartiesList } from "@/components/erp/counterparties"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
+import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { WarehousesList } from "@/components/erp/warehouses"
 import { Badge, BLOCK, LookSwitch, Picture, Pill, PLACE_COLOURS, Tag, useDays, useLook } from "@/components/erp/work-parts"
+import { Hint } from "@/components/hint"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { PartnerCard, PartnerCards, PartnerView, PlaceCard, PlaceCards } from "@/lib/erp/directory-cards"
@@ -28,6 +30,7 @@ type Page = keyof typeof PAGES
 function TwoLooks({ page, cards, list }: { page: Page; cards: ReactNode; list: ReactNode }) {
   const t = useTranslations("erpWork.directories")
   const [look, setLook] = useLook()
+  const guide = useScreenGuide(page)
   const looks = look && <LookSwitch look={look} onChange={setLook} />
   if (look === "sheet") return <><div className="flex justify-end px-4 pt-4 md:px-6">{looks}</div>{list}</>
   return (
@@ -37,13 +40,14 @@ function TwoLooks({ page, cards, list }: { page: Page; cards: ReactNode; list: R
         {looks}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold leading-tight">{t(`${page}.title`)}</h1>
+        <div><h1 className="text-3xl font-extrabold leading-tight">{t(`${page}.title`)}</h1><GuideButton guide={guide} /></div>
         <nav className="inline-flex gap-1 rounded-full border bg-card p-1" aria-label={t("which")}>
           {(Object.keys(PAGES) as Page[]).map((one) => (
             <Link key={one} href={PAGES[one]} aria-current={one === page ? "page" : undefined} className={cn("inline-flex min-h-9 items-center rounded-full px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", one === page ? "bg-primary/10 text-orange-800 dark:text-orange-300" : "text-muted-foreground hover:text-foreground")}>{t(`${one}.title`)}</Link>
           ))}
         </nav>
       </div>
+      <GuidePanel guide={guide} />
       {look && cards}
     </div>
   )
@@ -119,7 +123,7 @@ function Place({ one, mine, mayWrite, onMine, onChanged }: { one: PlaceCard; min
       <div className="flex flex-wrap items-center gap-3.5">
         <Picture name="warehouse" from="modules" />
         <div className="min-w-0 flex-1"><h2 className="break-words text-xl font-extrabold leading-snug"><Link href={`/warehouse/warehouses/${one.id}`} className="hover:underline">{one.name}</Link></h2><p className="break-words text-sm text-muted-foreground">{one.comment || one.code}</p></div>
-        {mine && <Tag tone="hot" testId="place-mine"><Star className="size-3.5 fill-current" aria-hidden /> {t("mine")}</Tag>}
+        {mine && <Hint text={t("mineHint")}><span><Tag tone="hot" testId="place-mine"><Star className="size-3.5 fill-current" aria-hidden /> {t("mine")}</Tag></span></Hint>}
       </div>
       <div className="rounded-2xl bg-muted/60 p-3">
         {naming === null ? (
@@ -146,7 +150,7 @@ function Place({ one, mine, mayWrite, onMine, onChanged }: { one: PlaceCard; min
       <div className="flex flex-wrap gap-2">
         {mayWrite && <Button asChild variant={one.counting ? "default" : "outline"} className="min-h-11"><Link href={one.counting ? `${DOCUMENT_PAGES.stocktaking}/${one.counting}` : `${DOCUMENT_PAGES.stocktaking}/new?warehouse=${encodeURIComponent(one.id)}`} data-testid={`count-${one.id}`}>{t(one.counting ? "goOnCounting" : "count")}</Link></Button>}
         <Button asChild variant="outline" className="min-h-11"><Link href={`/warehouse/reports/stock?warehouse=${encodeURIComponent(one.id)}`}>{t("goods")}</Link></Button>
-        {!mine && <Button variant="ghost" className="min-h-11 text-orange-800 max-sm:px-2 dark:text-orange-300" onClick={onMine} title={t("mineHint")} data-testid={`make-mine-${one.id}`}><Star className="size-4" aria-hidden /> {t("makeMine")}</Button>}
+        {!mine && <Hint text={t("mineHint")}><Button variant="ghost" className="min-h-11 text-orange-800 max-sm:px-2 dark:text-orange-300" onClick={onMine} data-testid={`make-mine-${one.id}`}><Star className="size-4" aria-hidden /> {t("makeMine")}</Button></Hint>}
       </div>
     </section>
   )

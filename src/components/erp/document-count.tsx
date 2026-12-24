@@ -17,6 +17,7 @@ import type { DocumentWork } from "@/components/erp/document-state"
 import { Organizations, Quantity, WarehouseCards } from "@/components/erp/document-steps"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Badge, Block, BLOCK, Picture, Pill, Tag } from "@/components/erp/work-parts"
+import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
@@ -45,14 +46,16 @@ function Start({ work }: { work: DocumentWork }) {
   const steps = useTranslations("erpWork.steps")
   const { form, entities, busy, failed, change, chooseWarehouse, write } = work
   const [asked, setAsked] = useState(false)
+  const guide = useScreenGuide("count")
   if (!form) return null
   const start = () => {
     setAsked(true)
     if (form.warehouseId && form.legalEntityId) void write("write", undefined, true)
   }
   return (
-    <section className={cn(BLOCK, "@container mx-auto max-w-4xl")} data-testid="count-start">
-      <div className="mb-5 flex items-center gap-3.5"><Picture name="count" /><div><h1 className="text-2xl font-extrabold leading-tight">{t("startTitle")}</h1><p className="text-sm text-muted-foreground">{t("startText")}</p></div></div>
+    <div className="mx-auto max-w-4xl space-y-4"><GuidePanel guide={guide} />
+    <section className={cn(BLOCK, "@container")} data-testid="count-start">
+      <div className="mb-5 flex items-center gap-3.5"><Picture name="count" /><div><h1 className="text-2xl font-extrabold leading-tight">{t("startTitle")}</h1><p className="text-sm text-muted-foreground">{t("startText")}</p><GuideButton guide={guide} /></div></div>
       {failed && <p className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>}
       {!entities.length && <p className="mb-4 rounded-2xl bg-primary/8 p-4 font-semibold">{steps("noOrganization")} <Link href="/accounting/settings/organizations" className="text-primary hover:underline">{steps("writeOrganization")}</Link></p>}
       <h2 className="mb-3 text-xl font-extrabold">{t("which")}</h2>
@@ -61,7 +64,7 @@ function Start({ work }: { work: DocumentWork }) {
       <Input value={form.responsible} maxLength={DOCUMENT_LIMITS.responsible} onChange={(event) => change({ responsible: event.target.value })} placeholder={t("whoHint")} aria-label={t("who")} className="h-12 max-w-md rounded-xl text-base" data-testid="document-responsible" autoComplete="off" />
       {entities.length > 1 && <><h2 className="mb-3 mt-7 text-xl font-extrabold">{steps("organization")}</h2><Organizations work={work} asked={asked} /></>}
       <div className="mt-7"><Button className={MAIN} onClick={start} disabled={busy || !entities.length} data-testid="count-begin">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />}{t("begin")}</Button></div>
-    </section>
+    </section></div>
   )
 }
 
@@ -222,6 +225,7 @@ function Shelf({ work }: { work: DocumentWork }) {
         </div>
       </div>
 
+      {!words && <p className="px-1 text-sm text-muted-foreground" data-testid="count-not-listed">{t("notListed")}</p>}
       {!items && !notRead ? <div className="flex justify-center py-12"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("find")} /></div> : (
         <>
           <div className="grid gap-3 @[34rem]:grid-cols-2 @[60rem]:grid-cols-3" data-testid="count-cards">
@@ -249,7 +253,7 @@ function Shelf({ work }: { work: DocumentWork }) {
       <section className={cn(BLOCK, "sticky bottom-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-2.5 shadow-lg max-sm:bottom-1.5 max-sm:gap-x-2 max-sm:p-3")} data-testid="count-foot">
         <p className="min-w-0 flex-1 basis-48 font-semibold max-sm:basis-full max-sm:text-sm" data-testid="count-said">
           {waiting > 0 || !rows.length ? t("left", { count: waiting }) : t("complete", { same: counted.length - less - more, less, more })}
-          {unread ? <span className="block text-sm text-destructive" role="alert" data-testid="count-unread">{t("fixNumber", { name: unread })}</span> : <span className="block text-sm font-normal text-muted-foreground max-sm:hidden">{t(posted ? "corrects" : "keeps")}</span>}
+          {unread ? <span className="block text-sm text-destructive" role="alert" data-testid="count-unread">{t("fixNumber", { name: unread })}</span> : <span className="block text-sm font-normal text-muted-foreground max-sm:hidden">{t(posted ? "corrects" : waiting > 0 && counted.length > 0 ? "partMeans" : "keeps")}</span>}
         </p>
         {rows.length > 0 && (waiting === 0
           ? <Button className={MAIN} onClick={() => void finish()} disabled={busy} data-testid="count-finish">{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {t("finish")}</Button>
@@ -334,9 +338,11 @@ export function CountDifference({ work }: { work: DocumentWork }) {
     { kind: "writeoff" as const, picture: "writeoff", rows: rows.filter((row) => row.deviation.startsWith("-")) },
     { kind: "surplus" as const, picture: "surplus", rows: rows.filter((row) => !row.deviation.startsWith("-")) },
   ].filter((side) => side.rows.length)
+  const closed = sides.every((side) => linked?.some((one) => one.kind === side.kind && one.state === "posted"))
   if (!sides.length) return <Block title={t("noDifference")} testId="count-difference"><p className="text-muted-foreground">{t("noDifferenceText")}</p></Block>
   return (
-    <Block title={t("close")} side={<span className="text-sm text-muted-foreground">{t("closeText")}</span>} testId="count-difference">
+    <Block title={t(closed ? "closedTitle" : "close")} testId="count-difference">
+      <p className="-mt-2 mb-3.5 text-[1.05rem] leading-snug" data-testid="count-difference-text">{t(closed ? "closedText" : "closeText")}</p>
       <ul className="grid gap-2">
         {sides.map((side) => {
           const made = linked?.find((one) => one.kind === side.kind && one.state !== "marked")

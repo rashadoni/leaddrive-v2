@@ -9,6 +9,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, Loader2, TriangleAlert } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
+import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { Block, BLOCK, Picture, Tag } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
@@ -32,6 +33,7 @@ export function AccountingPanel({ filter }: { /** «Организация:» (r
   const [data, setData] = useState<AccountingSummary | null>(null)
   const [failed, setFailed] = useState("")
   const [organization] = useLegalEntityFilter()
+  const guide = useScreenGuide("books")
   const query = organization ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(organization)}` : ""
   useEffect(() => {
     let live = true
@@ -42,10 +44,11 @@ export function AccountingPanel({ filter }: { /** «Организация:» (r
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="accounting-panel">
       <section className={cn(BLOCK, "flex flex-wrap items-center gap-4")}>
         <Picture name="accounting" from="modules" size="lg" />
-        <div className="min-w-0 flex-1 basis-56"><h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1><p className="text-muted-foreground">{t("hint")}</p></div>
+        <div className="min-w-0 flex-1 basis-56"><h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1><p className="text-muted-foreground">{t("hint")}</p><GuideButton guide={guide} /></div>
         {filter}
         <Button asChild variant="outline" className="min-h-11"><Link href="/accounting/settings">{t("settings")}</Link></Button>
       </section>
+      <GuidePanel guide={guide} />
       {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="panel-failed">{failed}</p>}
       {!data ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("title")} /></div> : (
         <>
@@ -83,7 +86,7 @@ function Month({ data }: { data: AccountingSummary }) {
   const t = useTranslations("erpWork.accounting.month")
   const monthName = useMonthName()
   const row = (key: "bought" | "sold" | "vat", picture: string, amount: string) => (
-    <li className="flex items-center gap-3.5 rounded-2xl bg-muted/60 p-3" data-testid={`month-${key}`}><Picture name={picture} size="sm" /><span className="min-w-0 flex-1 font-semibold leading-snug">{t(key)}</span><b className="whitespace-nowrap text-lg tabular-nums">{formatFigure(amount, SCALE.money)} ₼</b></li>
+    <li className="flex items-center gap-3.5 rounded-2xl bg-muted/60 p-3" data-testid={`month-${key}`}><Picture name={picture} size="sm" /><span className="min-w-0 flex-1 font-semibold leading-snug">{t(key)}{key === "vat" && <span className="block text-sm font-normal text-muted-foreground">{t("vatText")}</span>}</span><b className="whitespace-nowrap text-lg tabular-nums">{formatFigure(amount, SCALE.money)} ₼</b></li>
   )
   return (
     <Block title={monthName(data.today.slice(0, 7))} side={<Tag>{t("documents", { count: data.month.documents })}</Tag>} testId="panel-month">

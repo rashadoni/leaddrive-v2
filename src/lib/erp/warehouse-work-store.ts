@@ -89,12 +89,23 @@ export async function readShelf(orgId: string, shelf: Shelf, { warehouseId = nul
   return { documents: await glances(orgId, rows.slice(0, SHELF_PAGE)), counts: { all, in: came, out: went, eqaime, draft }, more: rows.length > SHELF_PAGE }
 }
 
+/** «Haradan başlayaq?»: only while nothing but the opening stock has been posted. */
+async function startOfWork(orgId: string, posted: readonly GlanceRow[]): Promise<WarehouseStart | null> {
+  if (posted.some((one) => one.kind !== "opening")) return null
+  const [moved, organizations, goodsCount] = await Promise.all([
+    prisma.erpDocument.count({ where: { organizationId: orgId, state: "posted", kind: { not: "opening" } } }) as Promise<number>,
+    prisma.erpLegalEntity.count({ where: { organizationId: orgId } }) as Promise<number>,
+    prisma.product.count({ where: { organizationId: orgId, isActive: true, OR: [{ erpKind: null }, { erpKind: { not: "services" } }] } }) as Promise<number>,
+  ])
+  return moved ? null : { organization: organizations > 0, goods: goodsCount, opening: posted.length > 0 }
+}
+
 export async function readWarehouseSummary(orgId: string, userId: string, mayWrite: boolean): Promise<WarehouseSummary> {
   const today = (await organizationNow(orgId)).slice(0, 10)
   const week = weekOf(today)
   const monthAgo = startOf(daysBefore(today, 30))
-  const sales = { organizationId: orgId, kind: "sale", state: "posted", date: { gte: monthAgo } }
-  const [{ warehouses }, stock, [there], days, salesCount, withNumber, late, lateRows, draftCount, draftRows, recentRows] = await Promise.all([
+  const withEqaime = { organizationId: orgId, kind: { in: WITH_EQAIME }, state: "posted" }
+  const [{ warehouses }, stock, [there], days, missing, withNumber, late, lateRows, draftCount, draftRows, recentRows] = await Promise.all([
     readWarehouses(orgId, userId),
     prisma.$queryRaw`
       SELECT s."warehouseId", COUNT(*) FILTER (WHERE s."sum" <> 0)::int AS "items", COUNT(*) FILTER (WHERE s."sum" < 0)::int AS "negative"
@@ -105,18 +116,19 @@ export async function readWarehouseSummary(orgId: string, userId: string, mayWri
       SELECT to_char("date", 'YYYY-MM-DD') AS "day", "kind", "warehouseId", "toWarehouseId", COUNT(*)::int AS "count" FROM "erp_documents"
        WHERE "organizationId" = ${orgId} AND "state" = 'posted' AND "date" >= ${`${week[0]}T00:00:00`}::timestamp AND "date" <= ${`${today}T23:59:59`}::timestamp
        GROUP BY 1, 2, 3, 4` as Promise<DayCount[]>,
-    prisma.erpDocument.count({ where: sales }) as Promise<number>,
-    prisma.erpDocument.count({ where: { ...sales, incomingNumber: { not: "" } } }) as Promise<number>,
+    prisma.erpDocument.count({ where: { ...withEqaime, incomingNumber: "" } }) as Promise<number>,
+    prisma.erpDocument.count({ where: { ...withEqaime, incomingNumber: { not: "" }, date: { gte: monthAgo } } }) as Promise<number>,
     countLateEqaime(orgId),
     prisma.erpDocument.findMany({
-      where: { organizationId: orgId, kind: { in: WITH_EQAIME }, state: "posted", incomingNumber: "", date: { lt: startOf(today) } }, orderBy: { date: "asc" }, take: 3, select: { counterpartyId: true },
+      where: { ...withEqaime, incomingNumber: "", date: { lt: startOf(today) } }, orderBy: { date: "asc" }, take: 3, select: { counterpartyId: true },
     }) as Promise<{ counterpartyId: string | null }[]>,
     prisma.erpDocument.count({ where: { organizationId: orgId, state: "draft" } }) as Promise<number>,
     prisma.erpDocument.findMany({ where: { organizationId: orgId, state: "draft" }, orderBy: { updatedAt: "desc" }, take: 3, select: GLANCE }) as Promise<GlanceRow[]>,
     prisma.erpDocument.findMany({ where: { organizationId: orgId, state: "posted" }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 6, select: GLANCE }) as Promise<GlanceRow[]>,
   ])
   const lateParties = [...new Set(lateRows.map((row) => row.counterpartyId).filter((id): id is string => Boolean(id)))]
-  const [first, recent, names] = await Promise.all([
+  const [start, first, recent, names] = await Promise.all([
+    startOfWork(orgId, recentRows),
     glances(orgId, draftRows), glances(orgId, recentRows),
     prisma.company.findMany({ where: { organizationId: orgId, id: { in: lateParties } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
   ])
@@ -126,7 +138,8 @@ export async function readWarehouseSummary(orgId: string, userId: string, mayWri
     today,
     warehouses: warehouses.map(({ id, name }) => ({ id, name, items: held.get(id)?.items ?? 0, negative: held.get(id)?.negative ?? 0 })),
     items: there?.items ?? 0, negative: stock.reduce((sum, one) => sum + one.negative, 0), days,
-    eqaime: { sales: salesCount, withNumber, late, lateNames: lateParties.map((id) => nameOf.get(id) ?? "").filter(Boolean) },
+    eqaime: { missing, withNumber, late, lateNames: lateParties.map((id) => nameOf.get(id) ?? "").filter(Boolean) },
+    start,
     drafts: { count: draftCount, first }, recent, mayWrite,
   }
 }

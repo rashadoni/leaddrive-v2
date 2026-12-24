@@ -16,7 +16,7 @@ const Provider = NextIntlClientProvider as FunctionComponent<Omit<ComponentProps
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "loading" }) }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/warehouse", useSearchParams: () => new URLSearchParams() }))
 // The figures are still on their way: the jobs do not wait for them.
-beforeEach(() => { vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {}))) })
+beforeEach(() => { for (const id of ["panel", "books"]) window.localStorage.setItem(`ld-erp-guide:${id}`, "read"); vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {}))) })
 afterEach(() => { vi.unstubAllGlobals() })
 
 it.each(["az", "ru", "en"])("both sections open under the name the menu gives them, in %s", async (locale) => {
@@ -37,7 +37,7 @@ it.each(["az", "ru", "en"])("both sections open under the name the menu gives th
         expect(link?.textContent).toBe(`${messages.erpWork.panel.tiles[tile].name}${messages.erpWork.panel.tiles[tile].text}`)
         expect(link?.querySelector("img")?.getAttribute("src")).toBe(`/icons/warehouse/${tile}.svg`)
       }
-      expect([...container.querySelectorAll(`[data-testid="warehouse-directories"] a`)].map((one) => one.textContent)).toEqual(WAREHOUSE_DIRECTORIES.map(([name]) => messages.nav[name]))
+      expect([...container.querySelectorAll(`[data-testid="warehouse-directories"] a`)].map((one) => one.textContent)).toEqual(WAREHOUSE_DIRECTORIES.map(([name]) => `${messages.nav[name]}${messages.erpWork.panel.directories[name]}`))
     }
     expect(container.textContent).not.toMatch(/\d/)
     await act(async () => root.unmount())

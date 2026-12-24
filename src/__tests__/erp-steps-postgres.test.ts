@@ -211,7 +211,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     expect(moves("main")).toEqual(["0/0", "0/0", "0/0", "1/0", "0/1", "0/1", "0/1"])
     expect(moves("shop")).toEqual(["0/0", "0/0", "0/0", "0/0", "1/0", "0/0", "0/0"])
     // Yesterday's sale is late with its number; the receipts have theirs.
-    expect(panel.eqaime).toEqual({ sales: 2, withNumber: 1, late: 1, lateNames: ["Dəniz Otel MMC"] })
+    expect(panel.eqaime).toEqual({ missing: 1, withNumber: 2, late: 1, lateNames: ["Dəniz Otel MMC"] })
+    // Goods have moved here: nobody is told where to begin.
+    expect(panel.start).toBeNull()
     expect([panel.drafts.count, panel.drafts.first.map((one: { id: string }) => one.id)]).toEqual([1, [written.draft.id]])
     expect(panel.recent.map((one: { id: string }) => one.id)).toEqual([written.today, written.sold, written.moved, written.came, written.old].map((one) => one.id))
     expect(panel.recent[1]).toMatchObject({ kind: "sale", counterpartyName: "Dəniz Otel MMC", items: ["Qəhvə dənəli 1 kq", "Şəkər tozu"], count: 2, total: "88.50", needsEqaime: true })
@@ -279,6 +281,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     as("admin", OTHER)
     const panel = await read(summary.GET(req(`${WAREHOUSE}/summary`)))
     expect([panel.items, panel.days, panel.recent, panel.drafts.count, panel.eqaime.late]).toEqual([0, [], [], 0, 0])
+    // Its first day: the organization and one item are there, nothing has moved.
+    expect(panel.start).toEqual({ organization: true, goods: 1, opening: false })
     expect((await shelf()).counts).toEqual({ all: 0, in: 0, out: 0, eqaime: 0, draft: 0 })
     expect((await read(parties.GET(req(`${WAREHOUSE}/documents/receipt/parties`), ctx({ kind: "receipt" })))).parties).toEqual([])
     expect((await read(stock.GET(req(`${WAREHOUSE}/stock?search=q%C9%99hv%C9%99`)))).items.map((one: { id: string }) => one.id)).toEqual(["other-item"])

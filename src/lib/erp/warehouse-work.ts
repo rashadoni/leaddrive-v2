@@ -56,6 +56,8 @@ export function movesByDay(days: readonly string[], counts: readonly DayCount[],
   return days.map((day) => moves.get(day)!)
 }
 
+/** What a warehouse where nothing has moved yet already has. */
+export interface WarehouseStart { organization: boolean; goods: number; opening: boolean }
 export interface WarehouseSummary {
   /** The organization's day. */
   today: string
@@ -63,8 +65,10 @@ export interface WarehouseSummary {
   /** Items there are at all, and places below zero. */
   items: number; negative: number
   days: DayCount[]
-  /** Posted sales of the last thirty days, and how many of them have their e-qaimə; the late documents of any day. */
-  eqaime: { sales: number; withNumber: number; late: number; lateNames: string[] }
+  /** Posted receipts and sales without the number of the e-qaimə, the late of them, and those of the last thirty days that have it. */
+  eqaime: { missing: number; late: number; lateNames: string[]; withNumber: number }
+  /** null — something has moved here already. */
+  start: WarehouseStart | null
   drafts: { count: number; first: DocumentGlance[] }
   recent: DocumentGlance[]
   mayWrite: boolean

@@ -13,6 +13,7 @@ import { DocumentPaper } from "@/components/erp/document-paper"
 import { useDocument } from "@/components/erp/document-state"
 import { EqaimeReportPage } from "@/components/erp/eqaime-report"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
+import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { HEADS } from "@/components/erp/stock-documents"
 import { Badge, Block, BLOCK, KIND_PICTURE, LookSwitch, Picture, Pill, Tag, useDays, useLook } from "@/components/erp/work-parts"
@@ -40,6 +41,7 @@ function Queue({ filter, looks, ready, onSheet }: { filter?: ReactNode; looks: R
   const t = useTranslations("erpWork.eqaime")
   const problemText = useErpProblem()
   const [organization] = useLegalEntityFilter()
+  const guide = useScreenGuide("eqaime")
   const [list, setList] = useState<MissingEqaimeList | null>(null)
   const [failed, setFailed] = useState("")
   const [side, setSide] = useState<Side>("all")
@@ -70,9 +72,10 @@ function Queue({ filter, looks, ready, onSheet }: { filter?: ReactNode; looks: R
         {looks}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1>
+        <div><h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1><GuideButton guide={guide} /></div>
         <Button variant="outline" className="min-h-11 bg-card" onClick={onSheet}>{t("print")}</Button>
       </div>
+      <GuidePanel guide={guide} />
       <div className="flex flex-wrap items-center gap-2">
         {list && (["all", "sale", "receipt"] as const).map((one) => <Pill key={one} on={side === one} onPress={() => { setSide(one); setPicked("") }} testId={`eqaime-${one}`}>{t(`sides.${one}`)} · {amount(one)}</Pill>)}
         {filter && <span className="ml-auto max-sm:ml-0">{filter}</span>}
@@ -103,11 +106,11 @@ function Queue({ filter, looks, ready, onSheet }: { filter?: ReactNode; looks: R
 
 function Row({ one, number, onPress }: { one: MissingEqaime; number?: string; onPress?: () => void }) {
   const t = useTranslations("erpWork.eqaime")
-  const { day } = useDays()
+  const { moment } = useDays()
   const inside = (
     <>
       <Picture name={KIND_PICTURE[one.kind]} size="sm" />
-      <span className="min-w-0 flex-1"><b className="block break-words leading-snug">{one.counterpartyName || one.number}</b><span className="block text-sm text-muted-foreground">{number ?? `${t(`kinds.${one.kind === "sale" ? "sale" : "receipt"}`)}, ${day(one.date)}`}</span></span>
+      <span className="min-w-0 flex-1"><b className="block break-words leading-snug">{one.counterpartyName || one.number}</b><span className="block text-sm text-muted-foreground">{number ?? `${t(`kinds.${one.kind === "sale" ? "sale" : "receipt"}`)}, ${moment(one.date)}`}</span></span>
       <span className="text-right"><b className="block whitespace-nowrap tabular-nums">{formatFigure(one.total, SCALE.money)} ₼</b>{!number && one.late && <Tag tone="hot">{t("late")}</Tag>}</span>
     </>
   )

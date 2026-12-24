@@ -101,6 +101,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               {mayEdit && !marked && <Button variant="outline" className="min-h-11 px-6 text-base" onClick={onEdit} disabled={busy} data-testid="document-edit"><Pencil className="size-4" aria-hidden /> {t("edit")}</Button>}
               <Button variant="ghost" className="min-h-11 px-5 text-base text-orange-800 dark:text-orange-300" aria-expanded={more} onClick={() => setMore((open) => !open)} data-testid="document-more">{t("more")} <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} aria-hidden /></Button>
               {busy && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={words("loading")} />}
+              {mayEdit && posted && <p className="min-w-0 basis-full text-sm text-muted-foreground" data-testid="edit-means">{t(counting ? "editCount" : "editMeans")}</p>}
             </div>
             {more && (
               <div className="mt-3 rounded-2xl bg-muted/60 p-3.5" data-testid="document-quiet">

@@ -56,6 +56,14 @@ function useStepItems(work: DocumentWork, search: string, all: boolean, first: s
   const { base, kind, card, form, posted } = work
   const [data, setData] = useState<StepItems | null>(null)
   const [failed, setFailed] = useState(false)
+  /** Another window was opened to add an item: on coming back the goods are asked for once more. */
+  const awaited = useRef(false)
+  const [again, setAgain] = useState(0)
+  useEffect(() => {
+    const back = () => { if (awaited.current) { awaited.current = false; setAgain((times) => times + 1) } }
+    window.addEventListener("focus", back)
+    return () => window.removeEventListener("focus", back)
+  }, [])
   const own = useMemo(() => [...new Set((form?.lines ?? []).map((line) => line.itemId).filter(Boolean))].slice(0, 100), [form?.lines])
   const latest = useRef(own)
   useEffect(() => { latest.current = own }, [own])
@@ -65,7 +73,7 @@ function useStepItems(work: DocumentWork, search: string, all: boolean, first: s
   const { legalEntityId = "", warehouseId = "", date = "", counterpartyId = "" } = form ?? {}
   useEffect(() => {
     if (!legalEntityId || !warehouseId || !date) return
-    const place = [legalEntityId, warehouseId, date, counterpartyId, search, all].join("|")
+    const place = [legalEntityId, warehouseId, date, counterpartyId, search, all, again].join("|")
     if (answered.current === place && !unknown) return
     let live = true
     const timer = setTimeout(() => {
@@ -75,14 +83,14 @@ function useStepItems(work: DocumentWork, search: string, all: boolean, first: s
         .catch(() => { if (live) setFailed(true) })
     }, search ? 250 : 0)
     return () => { live = false; clearTimeout(timer) }
-  }, [all, base, counterpartyId, date, first, legalEntityId, search, unknown, warehouseId])
+  }, [again, all, base, counterpartyId, date, first, legalEntityId, search, unknown, warehouseId])
   const held = useCallback((itemId: string): string | undefined => {
     const stock = data?.items.find((one) => one.id === itemId)?.stock ?? data?.held[itemId]
     if (stock === undefined || !posted || !card || card.warehouseId !== warehouseId || card.legalEntityId !== legalEntityId) return stock
     const mine = card.lines.filter((line) => line.itemId === itemId).reduce((sum, line) => sum + toUnits(line.quantity, SCALE.quantity), 0n)
     return fromUnits(toUnits(stock, SCALE.quantity) + (STOCK_DIRECTION[kind] === "out" ? mine : -mine), SCALE.quantity)
   }, [card, data, kind, legalEntityId, posted, warehouseId])
-  return { data, failed, held }
+  return { data, failed, held, awaitNew: () => { awaited.current = true } }
 }
 
 export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork; /** The step left for the accountant's sheet: the way back leads to it. */ at?: Step | null; onStep: (step: Step) => void }) {
@@ -157,6 +165,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
             <div className="min-w-0 flex-1">
               <h1 className="text-2xl font-extrabold leading-tight">{kindWords(posted ? "edit" : "title")}</h1>
               <p className="text-sm text-muted-foreground">{words(`kinds.${kind}`)}{card ? ` ${card.number}` : ""}</p>
+              <p className="mt-1 leading-snug" data-testid="kind-means">{kindWords("means")}</p>
             </div>
           </div>
           <StepsBar steps={STEPS.map((key) => ({ key, name: key === "check" ? t("check") : kindWords(`step.${key}`) }))} at={step} reached={reached} onGo={go} />
@@ -180,6 +189,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
             <>
               <CheckStep work={work} onGo={go} />
               {invoice && <div className="mt-4"><InvoiceDifference invoice={invoice} total={totals.total} left={left} /></div>}
+              <p className="-mb-2 mt-5 text-sm leading-snug text-muted-foreground" data-testid="post-means">{t(posted ? "postAgainMeans" : "postMeans")}</p>
               {buttons(
                 <Button className={MAIN} onClick={post} disabled={busy} data-testid="step-post">
                   {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {/[1-9]/.test(totals.total) ? t("post", { total: shown(totals.total, SCALE.money) }) : t("postPlain")}
@@ -383,6 +393,7 @@ function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf
         <div className={cn("mb-5 grid items-end gap-3 rounded-2xl bg-muted/60 p-3.5", form.invoiceId && byInvoice && "@[34rem]:grid-cols-[minmax(0,1fr)_auto]")} data-testid="by-invoice">
           <InvoiceField chosen={invoice} counterpartyId={form.counterpartyId} disabled={false} onPick={(one) => { setInvoice(one); setLeft([]); change({ invoiceId: one?.id ?? "" }) }} />
           {form.invoiceId && byInvoice && <Button variant="outline" className="min-h-10" onClick={byInvoice.onFill} disabled={busy} data-testid="fill-by-invoice">{t(form.lines.length ? "refillByInvoice" : "fillByInvoice")}</Button>}
+          {!form.invoiceId && <p className="-mt-1 text-sm text-muted-foreground" data-testid="invoice-optional">{t("invoiceOptional")}</p>}
         </div>
       )}
       <Question>{kindWords("what")}</Question>
@@ -410,9 +421,11 @@ function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf
               )
             })}
           </div>
-          {!shownItems.length && <p className="py-3 text-muted-foreground" data-testid="goods-none">{search ? t("nothingFound", { search }) : t("noNomenclature")} <Link href="/warehouse/nomenclature/new" target="_blank" className="font-semibold text-primary hover:underline">{t("newGoods")}</Link></p>}
+          {!shownItems.length && <p className="py-3 text-muted-foreground" data-testid="goods-none">{search ? t("nothingFound", { search }) : t("noNomenclature")}</p>}
           {!search && !all && rest > 0 && <Button variant="outline" className="mt-3 min-h-11 w-full" onClick={onAll} data-testid="goods-all"><Plus className="size-4" aria-hidden /> {t("otherGoods", { count: rest })}</Button>}
           {(search || all) && rest > 0 && <p className="mt-3 text-sm text-muted-foreground">{t("typeMore", { count: rest })}</p>}
+          {/* A new item is made in a window of its own; back here, the list is read again. */}
+          <p className="mt-3 text-sm text-muted-foreground" data-testid="goods-new">{t("notInList")} <Link href="/warehouse/nomenclature/new" target="_blank" onClick={goods.awaitNew} className="inline-flex min-h-6 items-center font-semibold text-orange-800 hover:underline dark:text-orange-300">{t("newGoods")}</Link></p>
         </>
       )}
       {form.lines.length > 0 && (
@@ -475,10 +488,10 @@ function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWor
       {priced && (
         <>
           <label className="col-start-2 flex items-center gap-2 text-sm text-muted-foreground @[40rem]:col-start-4">
-            <span className="@[40rem]:sr-only">{words("lines.price")}</span>
+            <span className="@[40rem]:sr-only">{t("price")}</span>
             <span className="text-foreground/60 max-@[40rem]:hidden" aria-hidden>×</span>
             <Input value={line.price} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })} onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
-              aria-label={`${words("lines.price")}: ${line.itemName}`} placeholder={words("lines.price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && problem === "price" && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
+              aria-label={`${t("price")}: ${line.itemName}`} placeholder={t("price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && problem === "price" && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
             <span>₼</span>
           </label>
           <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "max-@[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
@@ -529,12 +542,13 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
         {fact(t("goods"), form.lines.slice(0, 5).map((line) => <span key={line.key} className="block">{line.itemName}, {readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} {line.unit}</span>)
           .concat(form.lines.length > 5 ? [<span key="more" className="block font-normal text-muted-foreground">{t("andMore", { count: form.lines.length - 5 })}</span>] : []), () => onGo("goods"), "fact-goods")}
         {has("incoming") && (numberOpen || problem ? (
-          <div className="py-3" data-testid="fact-eqaime"><div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} /></div></div>
+          <div className="py-3" data-testid="fact-eqaime"><div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} plain /></div></div>
         ) : fact(t("eqaime"), form.incomingNumber || <Missing text={t("later")} />, () => setNumberOpen(true), "fact-eqaime"))}
         {lineForm === "vat" && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
             <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{words("lines.vat")}</dt>
             <dd className="m-0 flex flex-wrap gap-2">{PRICE_MODES.map((mode) => <Pill key={mode} on={form.priceMode === mode} onPress={() => change({ priceMode: mode })} testId={`price-mode-${mode}`}>{t(`vat.${mode}`)}</Pill>)}</dd>
+            <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="vat-means">{t(kind === "receipt" ? "vatOfReceipt" : "vatOfSale")}</p>
           </div>
         )}
       </dl>
@@ -581,7 +595,7 @@ export function EqaimeNumber({ work, onDone }: { work: DocumentWork; onDone: () 
   }
   return (
     <form className="@container space-y-3" onSubmit={(event) => { event.preventDefault(); void save() }} data-testid="eqaime-form">
-      <div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} /></div>
+      <div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} plain /></div>
       {wrong && <FieldProblem text={words("problems.incomingNumber")} testId="problem-eqaime" />}
       <Button type="submit" className="min-h-11" disabled={busy} data-testid="eqaime-save">{t("saveNumber")}</Button>
     </form>

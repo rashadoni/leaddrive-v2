@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2, Search } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
+import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { StockReportPage } from "@/components/erp/stock-reports"
 import { Badge, BLOCK, LookSwitch, Pill, PlacesBar, PlacesLegend, Tag, useDays, useLook } from "@/components/erp/work-parts"
@@ -66,6 +67,7 @@ function StockCards({ filter, looks, onSheet, ready }: { filter?: ReactNode; loo
       setBusy(false)
     }
   }
+  const guide = useScreenGuide("stock")
   const open = chosen || data?.items[0]?.id || ""
   const { story, failed: untold } = useStory(open, place, organization)
   const choose = (next: { view?: StockView; folder?: string }) => { setView(next.view ?? "there"); setFolder(next.folder ?? ""); setChosen("") }
@@ -80,9 +82,10 @@ function StockCards({ filter, looks, onSheet, ready }: { filter?: ReactNode; loo
         {looks}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1>
+        <div><h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1><GuideButton guide={guide} /></div>
         <Button variant="outline" className="min-h-11 bg-card" onClick={onSheet} data-testid="stock-print">{t("print")}</Button>
       </div>
+      <GuidePanel guide={guide} />
       <section className={cn(BLOCK, "space-y-3 max-sm:p-3.5")}>
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-0 flex-1 basis-64">

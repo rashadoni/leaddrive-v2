@@ -24,6 +24,7 @@ import { AccountingPanel } from "@/components/erp/accounting-panel"
 import { PartnersPage, PlacesPage } from "@/components/erp/directory-cards"
 import { DocumentsPage } from "@/components/erp/documents-feed"
 import { EqaimePage } from "@/components/erp/eqaime-queue"
+import { GUIDES } from "@/components/erp/screen-guide"
 import { StockPage } from "@/components/erp/stock-cards"
 import { StockDocumentPage } from "@/components/erp/stock-documents"
 import { WarehousePanel } from "@/components/erp/warehouse-panel"
@@ -547,7 +548,7 @@ const SUMMARY = {
     { day: "2026-12-23", kind: "receipt", warehouseId: "main", toWarehouseId: null, count: 2 }, { day: "2026-12-22", kind: "sale", warehouseId: "main", toWarehouseId: null, count: 1 },
     { day: "2026-12-22", kind: "transfer", warehouseId: "main", toWarehouseId: "shop", count: 1 },
   ],
-  eqaime: { sales: 5, withNumber: 3, late: 2, lateNames: ["Dəniz Otel MMC"] },
+  eqaime: { missing: 5, withNumber: 3, late: 2, lateNames: ["Dəniz Otel MMC"] }, start: null,
   drafts: { count: 1, first: [{ ...GLANCE, id: "d9", kind: "receipt", state: "draft", counterpartyName: "Ərzaq Baza MMC", count: 2, needsEqaime: false }] },
   recent: [GLANCE], mayWrite: true,
 }
@@ -556,27 +557,27 @@ describe("the panel", () => {
   it("counts what is there and what moved, says what waits, and a warehouse narrows it", async () => {
     respond = (call) => (call.url === `${API}/summary` ? ok(SUMMARY) : call.url.startsWith(`${API}/documents?`) ? ok({ documents: [], counts: {}, more: false, mayWrite: true }) : null)
     await show(createElement(WarehousePanel))
-    expect(text("figure-items")).toContain("10mal anbardadır")
-    expect(text("figure-in")).toContain("2qəbul")
+    expect(text("figure-items")).toContain("10növ mal anbardadır")
+    expect(text("figure-in")).toContain("2dəfə mal gəlib")
     // A transfer is not a leaving for the whole company.
-    expect(text("figure-out")).toContain("1çıxış")
-    expect(text("figure-eqaime")).toContain("3 / 5")
+    expect(text("figure-out")).toContain("1dəfə mal gedib")
+    expect(text("figure-eqaime")).toContain("5sənəd e-qaimə nömrəsi gözləyir")
     expect(text("waiting-eqaime")).toContain("2 sənədin e-qaimə nömrəsi gecikir")
     expect(text("waiting-negative")).toContain("1 yerdə qalıq mənfidir")
     expect(text("waiting-draft-d9")).toContain("Qaralama. Ərzaq Baza MMC: 2 mal gəldi")
     expect(at("panel-receive").getAttribute("href")).toBe("/warehouse/receipts/new")
     expect(text("panel-latest")).toContain("Dəniz Otel MMC: 2 mal satıldı")
     await press("place-main")
-    expect(text("figure-out")).toContain("2çıxış")
+    expect(text("figure-out")).toContain("2dəfə mal gedib")
     await press("place-shop")
-    expect(text("figure-in")).toContain("1qəbul")
+    expect(text("figure-in")).toContain("1dəfə mal gəlib")
     await press("day-2026-12-22")
     expect(calls.at(-1)!.url).toBe(`${API}/documents?warehouse=shop&day=2026-12-22`)
     expect(text("latest-none")).toBe("Bu gün sənəd olmayıb.")
   })
 
   it("nothing waits — it says so; who only reads is led to the lists", async () => {
-    respond = (call) => (call.url === `${API}/summary` ? ok({ ...SUMMARY, negative: 0, eqaime: { sales: 0, withNumber: 0, late: 0, lateNames: [] }, drafts: { count: 0, first: [] }, recent: [], mayWrite: false }) : null)
+    respond = (call) => (call.url === `${API}/summary` ? ok({ ...SUMMARY, negative: 0, eqaime: { missing: 0, withNumber: 0, late: 0, lateNames: [] }, drafts: { count: 0, first: [] }, recent: [], mayWrite: false }) : null)
     await show(createElement(WarehousePanel), "ru")
     expect(text("waiting-none")).toBe("Всё в порядке")
     expect(["eqaime", "negative", "drafts"].every((one) => find(`fine-${one}`))).toBe(true)
@@ -791,6 +792,99 @@ describe("the numbers of the e-qaimə one after another", () => {
     await press("look-sheet")
     await settle(20)
     expect(find("report-table")).toBeTruthy()
+  })
+})
+
+describe("the hints of a person who is here for the first time", () => {
+  const EMPTY = { ...SUMMARY, items: 0, negative: 0, days: [], recent: [], drafts: { count: 0, first: [] }, eqaime: { missing: 0, late: 0, lateNames: [], withNumber: 0 }, warehouses: [{ id: "main", name: "Əsas anbar", items: 0, negative: 0 }] }
+  const summary = (more: object) => (call: Call) => (call.url === `${API}/summary` ? ok({ ...EMPTY, ...more }) : null)
+
+  it("the panel explains itself once; the button brings the words back", async () => {
+    respond = (call) => (call.url === `${API}/summary` ? ok(SUMMARY) : null)
+    await show(createElement(WarehousePanel))
+    expect(text("guide")).toContain("Mal gəldi")
+    expect(text("guide")).toContain("Səhv yazmısınız? Sənədi açın, «Dəyiş» basın")
+    await press("guide-close")
+    expect(find("guide")).toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await show(createElement(WarehousePanel))
+    expect(find("guide")).toBeNull()
+    await press("guide-open")
+    expect(text("guide")).toContain("Mal getdi")
+  })
+
+  it("a screen that is not a beginning waits to be asked", async () => {
+    respond = (call) => (call.url.startsWith(`${API}/documents?`) ? ok({ documents: [], counts: { all: 0, in: 0, out: 0, eqaime: 0, draft: 0 }, more: false, mayWrite: true }) : null)
+    await show(createElement(DocumentsPage, {}))
+    expect(find("guide")).toBeNull()
+    await press("guide-open")
+    expect(text("guide")).toContain("Qaralama hələ heç nəyi dəyişməyib")
+  })
+
+  it("the first day: four things in their order, the next one to press; no row of zeros", async () => {
+    respond = summary({ start: { organization: true, goods: 0, opening: false } })
+    await show(createElement(WarehousePanel))
+    expect(["organization", "goods", "opening", "first"].map((step) => at(`start-${step}`).dataset.done)).toEqual(["true", "false", "false", "false"])
+    expect(links("start-goods")).toEqual(["/warehouse/file-load"])
+    expect(links("start-first")).toEqual(["/warehouse/receipts/new"])
+    expect([find("panel-figures"), find("panel-waiting"), find("panel-week"), find("panel-latest")]).toEqual([null, null, null, null])
+  })
+
+  it("who only reads is not told to begin; after the first goods the card is gone", async () => {
+    respond = summary({ start: { organization: true, goods: 3, opening: false }, mayWrite: false })
+    await show(createElement(WarehousePanel))
+    expect(find("first-steps")).toBeNull()
+    expect(find("panel-figures")).toBeTruthy()
+  })
+
+  it("numbers that are due today wait for the person: «hamısı yazılıb» is said only when none is missing", async () => {
+    respond = summary({ start: null, eqaime: { missing: 6, late: 0, lateNames: [], withNumber: 3 } })
+    await show(createElement(WarehousePanel))
+    expect(text("waiting-eqaime")).toContain("6 sənəd e-qaimə nömrəsi gözləyir")
+    expect(text("waiting-eqaime")).toContain("Nömrənin son günü bu gündür")
+    expect(find("fine-eqaime")).toBeNull()
+    expect(find("waiting-none")).toBeNull()
+  })
+
+  it("beside the button that posts it is said what it does; a new item is offered though the list is not empty", async () => {
+    respond = around("receipt")
+    await show(page("new"))
+    expect(text("kind-means")).toContain("Təchizatçı mal gətirib")
+    await press("party-supplier")
+    await press("step-next")
+    expect(text("goods-new")).toBe("Siyahıda yoxdur? Yeni mal əlavə et")
+    // The item is made in another window: on coming back the list is read once more.
+    const asked = () => calls.filter((one) => one.url.includes("/goods?")).length
+    const before = asked()
+    await act(async () => { window.dispatchEvent(new Event("focus")) })
+    await settle(20)
+    expect(asked()).toBe(before)
+    await act(async () => { at("goods-new").querySelector("a")!.addEventListener("click", (event) => event.preventDefault()); at("goods-new").querySelector("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })) })
+    await act(async () => { window.dispatchEvent(new Event("focus")) })
+    await settle(20)
+    expect(asked()).toBe(before + 1)
+    await press("goods-bean")
+    await press("step-next")
+    expect(text("post-means")).toContain("Pul köçürülmür")
+    expect(text("vat-means")).toContain("«Qiymətin içində»")
+  })
+
+  /** Every hint: the guides, the first day and the lines beside the buttons. */
+  const HINT = /^(guide\.|start\.)|\.means$|^count\.(notListed|partMeans|closeText|closedText)$|^text\.(editMeans|editCount)$|^steps\.(postMeans|postAgainMeans|vatOf\w+|invoiceOptional|notInList)$/
+  const flat = (node: Record<string, unknown>, at = ""): [string, string][] => Object.entries(node).flatMap(([key, value]) => (typeof value === "string" ? [[at + key, value] as [string, string]] : flat(value as Record<string, unknown>, `${at}${key}.`)))
+  it.each(["az", "ru", "en"])("a hint names only buttons that are there, by the names they have, in %s", (locale) => {
+    const all = words(locale)
+    const said = flat(all.erpWork)
+    const names = new Set([...said.filter(([key]) => !HINT.test(key)).map(([, value]) => value), ...Object.values(all.nav as Record<string, unknown>).filter((one) => typeof one === "string")])
+    const hints = said.filter(([key]) => HINT.test(key))
+    expect(hints.length).toBeGreaterThan(80)
+    const unknown = hints.flatMap(([key, value]) => [...value.matchAll(/«([^»]+)»|“([^”]+)”/g)].map((found) => found[1] ?? found[2]).filter((name) => !names.has(name)).map((name) => `${key}: ${name}`))
+    expect(unknown).toEqual([])
+    for (const [id, pictures] of Object.entries(GUIDES)) {
+      expect(Object.keys(all.erpWork.guide[id])).toEqual(["one", "two", "three", "trouble"])
+      for (const picture of pictures) expect(readFileSync(`public/icons/warehouse/${picture}.svg`, "utf8")).toContain("<svg")
+    }
   })
 })
 

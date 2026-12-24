@@ -19,8 +19,9 @@ import { cn } from "@/lib/utils"
 export type AnyHeadField = HeadField | "number" | "date" | "organization"
 const EVERYWHERE: readonly AnyHeadField[] = ["number", "date", "organization"]
 
-export function HeadFields({ work, only }: { work: DocumentWork; /** None — all of them. */ only?: readonly AnyHeadField[] }) {
+export function HeadFields({ work, only, plain = false }: { work: DocumentWork; /** None — all of them. */ only?: readonly AnyHeadField[]; /** The simple look calls the number what everybody calls it. */ plain?: boolean }) {
   const t = useTranslations("erpDocuments")
+  const steps = useTranslations("erpWork.steps")
   const { card, form, entities, editable, has, change, chooseWarehouse, isProblem, problemLine, invoice, setInvoice, setLeft, invoicesOpen, warehouses, bankAccount } = work
   if (!form) return null
   const on = (field: AnyHeadField) => (EVERYWHERE.includes(field) || has(field as HeadField)) && (!only || only.includes(field))
@@ -35,7 +36,7 @@ export function HeadFields({ work, only }: { work: DocumentWork; /** None — al
       {on("incoming") && (
         <>
           <div>
-            <Label htmlFor="document-incoming-number">{t("head.incomingNumber")}</Label>
+            <Label htmlFor="document-incoming-number">{plain ? steps("eqaime") : t("head.incomingNumber")}</Label>
             <Input id="document-incoming-number" value={form.incomingNumber} disabled={!editable} maxLength={40} onChange={(event) => change({ incomingNumber: event.target.value })}
               onBlur={() => { const kept = incomingNumberOf(form.incomingNumber); if (kept !== null) change({ incomingNumber: kept }) }}
               placeholder="MT000000000000" className={cn("mt-1.5 tabular-nums", isProblem("incomingNumber") && PROBLEM_FIELD)} data-testid="document-incoming-number" autoComplete="off" />
@@ -46,7 +47,7 @@ export function HeadFields({ work, only }: { work: DocumentWork; /** None — al
             )}
           </div>
           <div>
-            <Label htmlFor="document-incoming-date">{t("head.incomingDate")}</Label>
+            <Label htmlFor="document-incoming-date">{plain ? steps("eqaimeDate") : t("head.incomingDate")}</Label>
             <Input id="document-incoming-date" type="date" value={form.incomingDate} disabled={!editable} onChange={(event) => change({ incomingDate: event.target.value })}
               className="mt-1.5 tabular-nums" data-testid="document-incoming-date" />
           </div>

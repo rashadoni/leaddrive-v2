@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2, X } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
+import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Block, KIND_PICTURE, Picture, Pill, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
@@ -31,7 +32,9 @@ export function DocumentRow({ one, today }: { one: DocumentGlance; today?: strin
       </span>
       <span className="text-right max-sm:col-start-2 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:text-left">
         {one.total !== null && <b className="block whitespace-nowrap tabular-nums">{formatFigure(one.total, SCALE.money)} ₼</b>}
-        {one.needsEqaime ? <Tag tone="hot">{t("noEqaime")}</Tag> : one.state === "draft" ? <Tag>{words("states.draft")}</Tag> : <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">{moment(one.date)}</span>}
+        {/* The day stands on every row: two documents of one company with one sum are told apart by it. */}
+        <span className="block whitespace-nowrap text-sm tabular-nums text-muted-foreground">{moment(one.date)}</span>
+        {one.needsEqaime ? <Tag tone="hot">{t("noEqaime")}</Tag> : one.state === "draft" && <Tag>{words("states.draft")}</Tag>}
       </span>
     </Link>
   )
@@ -52,6 +55,7 @@ export function DocumentsPage({ filter }: { /** «Организация:» over
   const shelf: Shelf = isShelf(asked) ? asked : "all"
   const day = params.get("day") ?? ""
   const [organization] = useLegalEntityFilter()
+  const guide = useScreenGuide("documents")
   const [data, setData] = useState<Answer | null>(null)
   const [failed, setFailed] = useState("")
   const [loading, setLoading] = useState(false)
@@ -85,7 +89,7 @@ export function DocumentsPage({ filter }: { /** «Организация:» over
     <div className="flex-1 space-y-4 p-4 md:p-6">
       <Link href="/warehouse" className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300"><ArrowLeft className="size-4" aria-hidden /> {t("panel")}</Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1>
+        <div><h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1><GuideButton guide={guide} /></div>
         {data?.mayWrite && (
           <div className="flex flex-wrap gap-2">
             <Button asChild className="min-h-11 px-6"><Link href="/warehouse/receipts/new">{t("receive")}</Link></Button>
@@ -93,6 +97,7 @@ export function DocumentsPage({ filter }: { /** «Организация:» over
           </div>
         )}
       </div>
+      <GuidePanel guide={guide} />
       {filter}
       {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert">{failed}</p>}
       {!data ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={words("loading")} /></div> : (
