@@ -34269,6 +34269,8 @@
     "messageAuthorAi": "AI agent",
     "messageAuthorOperator": "Operator",
     "messageAuthorUnknown": "Author not recorded",
+    "messageAuthorRule": "Auto-reply",
+    "messageAuthorRuleHint": "Sent by a rule in Auto-replies",
     "messageAuthorReminder": "Reminder",
     "messageAuthorReminderHint": "An automatic reminder to a silent customer (Auto-replies → Silent customers)",
     "messageAuthorApp": "From the {app} app",

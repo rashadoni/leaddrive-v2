@@ -38,6 +38,7 @@ globalThis.fetch = async (input, init) => {
     const answer = ANSWERS.find(([asked]) => asked.test(question))
     return answer ? says(answer[1]) : json({ error: { type: "invalid_request_error", message: "the film has no answer to this" } }, 400)
   }
-  if (host === "graph.facebook.com") return json({ messaging_product: "whatsapp", messages: [{ id: `wamid.film.out.${++sent}` }], success: true })
+  // `id` — what an uploaded file is called («Materiallar»).
+  if (host === "graph.facebook.com") return json({ messaging_product: "whatsapp", id: `film.media.${++sent}`, messages: [{ id: `wamid.film.out.${sent}` }], success: true })
   return json({})
 }
