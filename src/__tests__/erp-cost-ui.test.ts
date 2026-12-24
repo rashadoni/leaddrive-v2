@@ -254,9 +254,8 @@ describe("the prices the cost needs", () => {
   it("before the month the cost is kept from, a price is not asked", async () => {
     respond = paper(draft({ costFrom: null }))
     await open("surplus")
-    await press("step-next")
-    await press("step-next")
-    expect(find("step-post")).toBeTruthy()
+    // Nothing is missing: the draft opens on its last step.
+    expect([Boolean(find("step-post")), find("step-next")]).toEqual([true, null])
   })
 
   it("u1-A-81#025: the opening stock says how many goods have no sum and marks them", async () => {
