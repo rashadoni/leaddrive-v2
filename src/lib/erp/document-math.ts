@@ -41,9 +41,10 @@ export function readNumber(input: string | number): string | null {
   if (comma >= 0 && dot >= 0) {
     const mark = comma > dot ? "," : "."
     const other = mark === "," ? "." : ","
-    text = text.split(other).join("")
-    if (text.split(mark).length > 2) return null
-    text = text.replace(mark, ".")
+    // The other mark may only part thousands: «1.200,50», never «100,50090.5» — two numbers run into one.
+    const [first, ...groups] = text.slice(0, text.lastIndexOf(mark)).split(other)
+    if (!/^-?\d{1,3}$/.test(first) || !groups.every((group) => /^\d{3}$/.test(group))) return null
+    text = text.split(other).join("").replace(mark, ".")
   } else if (comma >= 0) {
     if (text.split(",").length > 2) return null
     text = text.replace(",", ".")
