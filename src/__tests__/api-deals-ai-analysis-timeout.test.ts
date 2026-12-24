@@ -12,6 +12,10 @@ import { NextRequest } from "next/server"
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     deal: { findMany: vi.fn() },
+    // Whose pipeline it is: the prompt names the company and what it sells (src/lib/ai/company-business.ts).
+    organization: { findFirst: vi.fn().mockResolvedValue({ name: "Acme Print" }) },
+    product: { findMany: vi.fn().mockResolvedValue([{ name: "Business cards" }]) },
+    bookingPage: { findMany: vi.fn().mockResolvedValue([]) },
     // Da Vinci теперь сворачивает стадии по смыслу — словарь читается до отчёта.
     pipelineStage: { findMany: vi.fn().mockResolvedValue([]) },
   },

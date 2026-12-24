@@ -3,6 +3,7 @@ import { withRls } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { PAGE_SIZE } from "@/lib/constants"
 import { PiiMasker } from "@/lib/ai/pii-masker"
+import { describeCompanyBusiness } from "@/lib/ai/company-business"
 import { aiUnavailableText, anthropicOrRefusal, isAiUnavailable } from "@/lib/ai/gateway"
 
 const MODEL = process.env.MANAGER_MODEL || "claude-sonnet-4-5-20250929"
@@ -75,7 +76,7 @@ export const POST = withRls(async (req, { orgId }) => {
   const recentSent = recentLogs.filter((l: any) => l.status === "sent" || l.status === "delivered").length
   const recentFailed = recentLogs.filter((l: any) => l.status === "failed" || l.status === "bounced").length
 
-  const prompt = `You are Da Vinci, an AI email analytics assistant for an IT outsourcing company CRM.
+  const prompt = `You are Da Vinci, the email analyst of a CRM. ${await describeCompanyBusiness(orgId)}
 
 ${langCfg.instruction}
 
