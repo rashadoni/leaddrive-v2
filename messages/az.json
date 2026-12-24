@@ -11449,6 +11449,10 @@
           "name": "Fondlar",
           "what": "Vergi, maaş, ehtiyat üçün ayrılan pul"
         },
+        "risks": {
+          "name": "Vergi riskləri",
+          "what": "Tərəfdaşlarınız riskli siyahıdadırmı, vergi borcu varmı"
+        },
         "eqaime": {
           "name": "E-qaimə",
           "what": "e-Taxes-dən oxunan elektron qaimələr"
@@ -11946,6 +11950,95 @@
     },
     "eqaime": {
       "tab": "E-qaimə",
+      "views": {
+        "invoices": "Qaimələr",
+        "analysis": "Analiz",
+        "risks": "Vergi riskləri"
+      },
+      "analysis": {
+        "compared": "{from} – {to}, müqayisə: {from2} – {to2}",
+        "noBefore": "əvvəlki dövrdə olmayıb",
+        "bought": "Alışlar, ƏDV-siz",
+        "sold": "Satışlar, ƏDV-siz",
+        "sideNote": "{count} qaimə · ƏDV {vat} · əvvəlki dövrdə {before}",
+        "months": "Son 12 ay",
+        "prices": "Qiyməti dəyişən mallar",
+        "pricesNote": "eyni təchizatçı, eyni mal, ƏDV-siz",
+        "pricesNone": "Bu dövrdə qiyməti dəyişən mal tapılmadı.",
+        "paidMore": "{sum} artıq",
+        "paidLess": "{sum} az",
+        "suppliers": "Kimdən alırsınız",
+        "customers": "Kimə satırsınız",
+        "ofAll": "{all} tərəfdən {shown}",
+        "boughtProducts": "Nə alırsınız",
+        "soldProducts": "Nə satırsınız",
+        "invoicesShare": "{count} qaimə · {share}%",
+        "basis": "Hesablama e-Taxes-dən oxunan qaimələrə əsaslanır. Ləğv və imtina edilmişlər daxil deyil, qaytarmalar çıxılıb.",
+        "leftOut": "Avans, komisyon və digər növ qaimələr məbləğə daxil deyil: {count}.",
+        "capped": "Qaimələr çoxdur: yalnız son 10 000 qaimə sayılıb."
+      },
+      "risks": {
+        "badBought": "Diqqət tələb edən təchizatçılardan alış",
+        "badBoughtNote": "{count} tərəf · ƏDV {vat} · son 12 ay",
+        "waiting": "Təsdiqinizi gözləyən qaimələr",
+        "waitingNote": "{sum} məbləğində, ən köhnəsi {day}",
+        "waitingNone": "Gözləyən qaimə yoxdur",
+        "checked": "Yoxlanılıb",
+        "checkedNote": "son 12 ayın qarşı tərəfləri",
+        "running": "Vergi orqanından soruşulur: {done} / {all}",
+        "silent": "Vergi orqanının reyestri cavab vermir. Bir az sonra yenidən yoxlayın.",
+        "howItAsks": "Bir basışda ən çox 10 şirkət bir-bir soruşulur: əvvəlcə yoxlanılmamış və məbləği böyük olanlar.",
+        "allChecked": "Hamısı son 30 gündə yoxlanılıb.",
+        "checkNext": "Növbəti {count} şirkəti yoxla",
+        "own": "Sizin şirkətiniz",
+        "parties": "Qarşı tərəflər",
+        "none": "Son 12 ayda VÖEN-li qarşı tərəf yoxdur.",
+        "more": "Daha {count} şirkət göstər",
+        "checkedOn": "{day} yoxlanılıb",
+        "old": "30 gündən köhnədir",
+        "boughtFor": "alış {sum}",
+        "soldFor": "satış {sum}",
+        "basis": "Məlumat vergi orqanının açıq reyestrindəndir. Bu, baxmaq üçün səbəbdir, ittiham deyil.",
+        "withoutVoen": "VÖEN-i olmayan tərəflər yoxlanıla bilmir: {count}.",
+        "capped": "Qaimələr çoxdur: yalnız son 10 000 qaimə sayılıb.",
+        "state": {
+          "bad": "Diqqət tələb edir",
+          "warn": "Dəyişiklik var",
+          "unchecked": "Yoxlanılmayıb",
+          "partly": "Tam cavab yoxdur",
+          "good": "Qeyd yoxdur"
+        },
+        "reason": {
+          "activity": "fəaliyyəti dayanıb",
+          "risky": "riskli siyahıdadır",
+          "debt": "vaxtı keçmiş vergi borcu",
+          "changes": "son 12 ayda dəyişiklik",
+          "representative": "direktor",
+          "vat": "ƏDV"
+        }
+      },
+      "bill": {
+        "make": "Hesab yarat",
+        "makeHint": "Qaimədən təchizatçı hesabı yaradır — qaralama kimi, «Kreditor borcu»nda.",
+        "open": "Hesab",
+        "openDraft": "Hesab · qaralama",
+        "openHint": "Təchizatçı hesabı {number}",
+        "made": "Hesab qaralama kimi yaradıldı. Ödəmə vaxtını yazın və işə salın.",
+        "tied": "Qaimə həmin hesaba bağlandı",
+        "similarTitle": "Bu hesab artıq yazılıb?",
+        "similarText": "{supplier} üçün eyni məbləğdə hesab var. Eyni alışdırsa, qaiməni ona bağlayın — borc iki dəfə yazılmasın.",
+        "tie": "Bu hesabdır",
+        "another": "Başqa alışdır, yenisini yarat",
+        "cancel": "Ləğv et",
+        "failed": "Hesab yaratmaq alınmadı",
+        "refused": {
+          "BILL_EXISTS": "Bu qaimənin hesabı artıq var",
+          "BILL_TIED": "Bu hesab başqa qaiməyə bağlıdır",
+          "INVOICE_DEAD": "Qaimə ləğv edilib və ya ondan imtina olunub",
+          "NOT_A_PURCHASE": "Bu növ qaimədən hesab yaradılmır",
+          "NUMBER_TAKEN": "Bu təchizatçının həmin nömrəli hesabı artıq var"
+        }
+      },
       "syncedTitle": "e-Taxes-dən yükləndi: {when}",
       "syncedSub": "e-Taxes-dəki şirkət: «{name}», VÖEN {voen}",
       "syncedBy": "yükləyən: {name}",

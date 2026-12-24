@@ -79,7 +79,13 @@ const lockOrganization = (tx: Prisma.TransactionClient, orgId: string) => tx.$ex
 
 export type NewBill = BillFields & Required<Pick<BillFields, "billNumber" | "vendorName" | "title" | "totalAmount">>
 
-export async function createBill(orgId: string, userId: string | null, input: NewBill): Promise<Bill> {
+/** What else belongs to the same transaction: a bill made from an e-qaimə is tied to it, or neither is written. */
+export interface WithBill {
+  before?: (tx: Prisma.TransactionClient) => Promise<void>
+  after?: (tx: Prisma.TransactionClient, bill: Bill) => Promise<void>
+}
+
+export async function createBill(orgId: string, userId: string | null, input: NewBill, along: WithBill = {}): Promise<Bill> {
   const total = moneyOf(input.totalAmount)
   const currency = input.currency ?? await resolveOrgDefaultCurrency(orgId)
   const issueDate = input.issueDate ? dayOf(input.issueDate) : new Date()
@@ -87,6 +93,7 @@ export async function createBill(orgId: string, userId: string | null, input: Ne
 
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await lockOrganization(tx, orgId)
+    await along.before?.(tx)
     const vendorName = await supplierOf(tx, orgId, input.vendorId, input.vendorName) ?? input.vendorName
     await refuseTakenNumber(tx, orgId, { id: "", vendorName, billNumber: input.billNumber, issueDate })
     const org = await tx.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
@@ -111,6 +118,7 @@ export async function createBill(orgId: string, userId: string | null, input: Ne
     await logAudit(orgId, "create", "bill", bill.id, bill.billNumber, {
       newValue: { vendorName, totalAmount: total.toString(), currency }, userId: userId ?? undefined,
     }, tx)
+    await along.after?.(tx, bill)
     return bill
   })
 }
