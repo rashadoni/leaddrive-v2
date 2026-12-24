@@ -551,7 +551,8 @@
     "accountingAccountRules": "Mal, borc və pul hansı uçot hesabına yazılır",
     "accountingContracts": "Kimə, hansı müqavilə ilə nə qədər borcumuz var",
     "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb",
-    "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et"
+    "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et",
+    "accountingCost": "Malın maya dəyəri hansı aydan hesablanır"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1177,7 +1178,8 @@
     "accountingAccountRules": "Nə hansı hesaba düşür",
     "accountingContracts": "Müqavilələr və borclar",
     "accountingNotReflected": "Uçot üçün nə çatmır",
-    "warehouseEqaime": "Qaimə ilə mal qəbulu"
+    "warehouseEqaime": "Qaimə ilə mal qəbulu",
+    "accountingCost": "Maya dəyəri"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -42897,6 +42899,21 @@
           "text": "Təchizatçı malı öz sözü ilə yazır. Bir dəfə deyirsiniz ki, bu hansı maldır, sonra proqram özü tanıyır."
         },
         "trouble": "Səhv qəbul etdiniz? Sənədi açın, düzəldin və yenidən «Keçir» basın. Sənədi silinmə üçün işarələsəniz, qaimə yenə gözləyənlərə qayıdır."
+      },
+      "cost": {
+        "one": {
+          "name": "Qalıqların məbləği",
+          "text": "Başlanğıc qalıqda hər malın sayı və məbləği olmalıdır."
+        },
+        "two": {
+          "name": "Hər gəliş ayrıca partiyadır",
+          "text": "Proqram hansı malın neçəyə alındığını yadda saxlayır."
+        },
+        "three": {
+          "name": "Satışda qazanc görünür",
+          "text": "Satış keçirilən kimi malın dəyəri və qazanc sənəddə yazılır."
+        },
+        "trouble": "Köhnə tarixlə sənəd əlavə etmisiniz? «Yenidən hesabla» basın: sonrakı satışlar düzələcək."
       }
     },
     "start": {
@@ -43227,7 +43244,10 @@
       },
       "forAccountant": "Mühasib üçün: nömrə, tarix, hesablar",
       "inSheet": "Sətirlərin ƏDV faizi və hesabları «Cədvəl» görünüşündədir.",
-      "lastNoSum": "Son dəfə: {day}, {count} mal"
+      "lastNoSum": "Son dəfə: {day}, {count} mal",
+      "lastPrice": "son alış: {price} ₼",
+      "takeLast": "{price} ₼ götür",
+      "whyPrice": "Tapılan malın sənədi yoxdur, ona görə qiyməti siz deyirsiniz. Qiymətsiz satılsa, proqram artıq qazanc göstərər."
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -43516,8 +43536,11 @@
           "averageText": "Hamısı bir qiymətlə: 14 manat.",
           "fifoText": "Əvvəl 12 manata alınan gedir, sonra 14, sonra 16.",
           "ours": "sizdə belədir",
-          "later": "hələ işləmir",
-          "form": "Uçot siyasətini aç"
+          "later": "sonra olacaq",
+          "form": "Maya dəyərini aç",
+          "from": "Hesablanır: {month} ayından",
+          "waits": "Hələ hesablanmır",
+          "begin": "Hansı aydan başlayaq?"
         },
         "vat": {
           "name": "ƏDV",
@@ -44053,7 +44076,8 @@
         "stock": "malın hesabı",
         "inputVat": "ƏDV hesabı",
         "supplier": "təchizatçıya borc hesabı",
-        "other": "uçot hesabı"
+        "other": "uçot hesabı",
+        "expense": "maya dəyəri hesabı"
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "Bütün sənədlər: {account}"
@@ -44239,6 +44263,89 @@
       "financeReceived": "Anbarda: {number}",
       "refusedTitle": "Bu qaiməni qəbul etmək olmaz",
       "toList": "Başqa qaiməni seç"
+    },
+    "cost": {
+      "saleTitle": "Bu satışdan nə qazandıq?",
+      "title": "Bu mal bizə neçəyə başa gəlib?",
+      "how": "Proqram alış qiymətini özü tapır: əvvəl gələn əvvəl gedir.",
+      "sold": "Satdıq (ƏDV-siz)",
+      "cost": "Maya dəyəri",
+      "earned": "Qazandıq",
+      "lost": "İtirdik",
+      "from": "Hansı alışdan, neçəyə?",
+      "part": "{amount}: {day} gələn mal",
+      "partOpening": "{amount}: başlanğıc qalıqdan ({day})",
+      "partSurplus": "{amount}: {day} tapılan mal",
+      "each": "1 {unit}: {price} ₼",
+      "best": "Nədən çox qazandıq?",
+      "soldFor": "{sold} satdıq, {cost} başa gəlib",
+      "unknown": "Dəyəri bilinmir: {goods}",
+      "unknownText": "Bu tarixdə belə mal gəlməmişdi. Gəlişin tarixini yoxlayın, sonra bu sənədi yenidən keçirin.",
+      "whoTitle": "Bunu kim görür?",
+      "whoSale": "Alış qiymətini və qazancı yalnız qiymətləri görən adam görür. Anbardar bu bloku görmür.",
+      "who": "Alış qiymətini yalnız qiymətləri görən adam görür. Anbardar bu bloku görmür.",
+      "notYet": "hələ bilinmir"
+    },
+    "costStart": {
+      "back": "Mühasibat",
+      "title": "Hansı aydan malın maya dəyərini hesablayaq?",
+      "text": "Bu aya qədər sənədlərdə yalnız say olur, sonra həm say, həm pul.",
+      "running": "Maya dəyəri {month} ayından hesablanır",
+      "runningText": "Hər satışda malın neçəyə başa gəldiyi və qazanc görünür.",
+      "fromBeginning": "ilk sənədlərin ayı",
+      "thisMonth": "bu ay",
+      "nextMonth": "gələn ay",
+      "other": "Başqa ay seç",
+      "after": "Bundan sonra nə olacaq",
+      "now": "İndi necədir",
+      "will": "{count, plural, one {# sənəd} other {# sənəd}} hesablanacaq",
+      "have": "{count, plural, one {# sənəd} other {# sənəd}} hesablanıb",
+      "noDocuments": "Hesablanası sənəd yoxdur",
+      "noDocumentsText": "Yeni sənədlər keçiriləndə dəyəri özü yazılacaq.",
+      "unknown": "{count, plural, one {# malın} other {# malın}} dəyəri bilinməyəcək",
+      "unknownText": "Onlar bu aydan əvvəl anbarda idi. Hesabı {month} ayından başlasanız, hamısının dəyəri bilinər.",
+      "unpriced": "Qalıqda {count, plural, one {# malın} other {# malın}} məbləği yoxdur",
+      "unpricedText": "Məbləğ yazılana qədər son alış qiyməti götürülür.",
+      "writeSums": "Məbləği yaz",
+      "begin": "Hesabla: {month} ayından",
+      "later": "Sonra",
+      "cancel": "Ləğv et",
+      "changeMonth": "Ayı dəyiş",
+      "recount": "Yenidən hesabla",
+      "recountText": "Köhnə tarixlə sənəd əlavə etmisinizsə, basın: sonrakı satışların dəyəri düzələcək.",
+      "counting": "Sənədləri hesablayırıq",
+      "counted": "{done} / {all} sənəd",
+      "done": "Hazırdır: maya dəyəri {month} ayından hesablanır",
+      "toPanel": "Mühasibata qayıt",
+      "refused": "{count, plural, one {# sənəd} other {# sənəd}} hesablanmadı",
+      "refusedText": "Sənədi açın və yenidən keçirin: orada nəyin çatmadığı yazılacaq.",
+      "readOnly": "Ayı baş mühasib seçir.",
+      "howTitle": "Necə hesablayırıq",
+      "howText": "Eyni qəhvə üç dəfə alınıb. Əvvəl gələn əvvəl satılır.",
+      "first": "indi bu satılır",
+      "second": "sonra bu",
+      "third": "ən sonda",
+      "average": "Orta qiymətlə",
+      "averageLater": "sonra olacaq",
+      "averageText": "Görünür, amma hələ seçilmir.",
+      "kinds": {
+        "receipt": "{count, plural, one {# daxil olma} other {# daxil olma}}",
+        "sale": "{count, plural, one {# satış} other {# satış}}",
+        "transfer": "{count, plural, one {# yerdəyişmə} other {# yerdəyişmə}}",
+        "surplus": "{count, plural, one {# mədaxil} other {# mədaxil}}",
+        "writeoff": "{count, plural, one {# silinmə} other {# silinmə}}",
+        "requisition": "{count, plural, one {# öz ehtiyacımıza} other {# öz ehtiyacımıza}}",
+        "opening": "{count, plural, one {# başlanğıc qalıq} other {# başlanğıc qalıq}}",
+        "stocktaking": "{count, plural, one {# sayım} other {# sayım}}"
+      }
+    },
+    "openingSums": {
+      "goods": "Mal",
+      "sum": "Ümumi məbləğ",
+      "without": "Məbləği yoxdur",
+      "text": "Məbləği köhnə proqramın cədvəlindən yazın, ƏDV-siz. Yazılana qədər son alış qiyməti götürülür.",
+      "each": "1 {unit}: {price} ₼",
+      "lastPrice": "məbləğ yoxdur: hələlik son alış qiyməti"
     }
   },
   "erpSettings": {
@@ -44676,7 +44783,9 @@
       "RULE_TABLE_EMPTY": "Kassa və bank hesabları pul sənədləri ilə birlikdə gələcək.",
       "CONTRACT_NOT_FOUND": "Bu müqavilə tapılmadı. Səhifəni yeniləyin.",
       "CONTRACT_STALE": "Siz yazarkən müqaviləni başqası dəyişib. Yenidən açın.",
-      "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın."
+      "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın.",
+      "PRICE_REQUIRED": "Tapılan malın qiyməti bilinmir. Qaralama saxlayın: qiyməti mühasib yazacaq.",
+      "COST_NOT_STARTED": "Əvvəlcə ayı seçin."
     }
   },
   "dealFiles": {
@@ -48459,7 +48568,8 @@
       "tooBig": "Məbləğ çox böyükdür",
       "contractId": "Müqaviləni seçin: ya nömrəsini yazın, ya da «Müqaviləsiz» basın",
       "contractNumber": "Müqavilənin nömrəsini yazın",
-      "contractTo": "Son gün müqavilənin tarixindən əvvəl ola bilməz"
+      "contractTo": "Son gün müqavilənin tarixindən əvvəl ola bilməz",
+      "priceNeeded": "Qiymət lazımdır"
     },
     "list": {
       "sender": "Göndərən",

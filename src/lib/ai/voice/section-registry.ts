@@ -375,6 +375,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   accounting_eqaime: "surface",
   accounting_contracts: "surface",
   "accounting_not-reflected": "surface",
+  accounting_cost: "config",
   // The cash desk: the assistant opens the till and the shift, it reads no receipts.
   pos: "surface",
   pos_shift: "surface",

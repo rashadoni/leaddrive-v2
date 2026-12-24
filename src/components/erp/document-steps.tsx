@@ -456,7 +456,8 @@ function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf
       {form.lines.length > 0 && (
         <div ref={list} className="mt-6" data-testid="goods-lines">
           <h3 className="mb-1 font-bold">{t("inDocument", { count: form.lines.length })}</h3>
-          {form.lines.map((line, index) => <GoodsLine key={line.key} work={work} line={line} no={index + 1} asked={asked} held={goods.held(line.itemId)} missing={missingOf(line)} />)}
+          {work.needsPrice && <p className="mb-2 text-sm leading-snug text-muted-foreground" data-testid="why-price">{t("whyPrice")}</p>}
+          {form.lines.map((line, index) => <GoodsLine key={line.key} work={work} line={line} no={index + 1} asked={asked} held={goods.held(line.itemId)} missing={missingOf(line)} last={goods.data?.lastPrices?.[line.itemId]} />)}
         </div>
       )}
     </>
@@ -494,7 +495,7 @@ export function Quantity({ value, label, invalid, onChange, testId, from = "0", 
   )
 }
 
-function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWork; line: FormLine; no: number; asked: boolean; held: string | undefined; missing: bigint }) {
+function GoodsLine({ work, line, no, asked, held, missing, last }: { work: DocumentWork; line: FormLine; no: number; asked: boolean; held: string | undefined; missing: bigint; /** The price of the last purchase of what was found. */ last?: string }) {
   const t = useTranslations("erpWork.steps")
   const words = useTranslations("erpDocuments")
   const { lineForm, figures, changeLine, removeLine, shownProblem } = work
@@ -504,6 +505,7 @@ function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWor
   const ok = one && !("problem" in one) ? one : null
   const problem = one && "problem" in one ? one.problem : null
   const say = asked || shownProblem?.line === no
+  const needsPrice = work.withoutPrice(line)
   return (
     <div className={cn("grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2 border-t py-3 first-of-type:border-t-0", priced ? "@[40rem]:grid-cols-[2.5rem_minmax(0,1fr)_auto_auto_7rem_2.5rem]" : "@[40rem]:grid-cols-[2.5rem_minmax(0,1fr)_auto_2.5rem]", missing > 0n && "rounded-2xl border-t-0 bg-destructive/8 px-3")} data-item={line.itemId} data-line={no}>
       <Badge name={line.itemName || "?"} size="sm" />
@@ -520,7 +522,7 @@ function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWor
             <span className="@[40rem]:sr-only">{t("price")}</span>
             <span className="text-foreground/60 @max-[40rem]:hidden" aria-hidden>×</span>
             <Input value={line.price} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })} onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
-              aria-label={`${t("price")}: ${line.itemName}`} placeholder={t("price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && problem === "price" && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
+              aria-label={`${t("price")}: ${line.itemName}`} placeholder={t("price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && (problem === "price" || needsPrice) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
             <span>₼</span>
           </label>
           <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "@max-[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
@@ -532,6 +534,13 @@ function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWor
           {t("short", { there: plainQuantity(held.startsWith("-") ? "0" : held), missing: plainQuantity(fromUnits(missing, SCALE.quantity)), unit: line.unit })}
           {/[1-9]/.test(held) && !held.startsWith("-") && <Button size="sm" variant="outline" onClick={() => changeLine(line.key, { quantity: plainQuantity(held) })} data-testid={`line-take-there-${no}`}>{t("takeThere", { there: plainQuantity(held) })}</Button>}
         </p>
+      )}
+      {lineForm === "price" && (last || (needsPrice && say)) && (
+        <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm @[40rem]:col-start-2" data-testid={`line-last-price-${no}`}>
+          {needsPrice && say && <FieldProblem text={words("problems.priceNeeded")} testId={`problem-priceNeeded-${no}`} />}
+          {last && <span className="text-muted-foreground">{t("lastPrice", { price: shown(last, SCALE.price) })}</span>}
+          {last && !line.price.trim() && <Button size="sm" variant="outline" className="min-h-9 border-primary/60 text-orange-800 dark:text-orange-300" onClick={() => changeLine(line.key, { price: shown(last, SCALE.price) })} data-testid={`line-take-last-${no}`}>{t("takeLast", { price: shown(last, SCALE.price) })}</Button>}
+        </div>
       )}
       {say && (problem || !line.itemId) && <div className="col-span-full"><FieldProblem text={words(`problems.${line.itemId ? problem! : "itemId"}`)} testId={`problem-${line.itemId ? problem : "itemId"}-${no}`} /></div>}
     </div>

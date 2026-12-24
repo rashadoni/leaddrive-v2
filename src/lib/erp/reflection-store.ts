@@ -93,7 +93,7 @@ export async function countNotReflected(orgId: string): Promise<number> {
 
 export interface Affected { count: number; from: string | null; to: string | null; days: { day: string; count: number }[]; documents: WaitingDocument[] }
 /** Which facts ask this role. */
-const FACTS_OF: Partial<Record<RuleRole, readonly string[]>> = { stock: ["purchase.goods"], inputVat: ["purchase.vat"], supplier: ["purchase.goods", "purchase.vat"] }
+const FACTS_OF: Partial<Record<RuleRole, readonly string[]>> = { stock: ["purchase.goods", "sale.cost", "transfer.goods"], expense: ["sale.cost"], inputVat: ["purchase.vat"], supplier: ["purchase.goods", "purchase.vat"] }
 
 export async function affectedByRule(orgId: string, input: AccountRuleInput): Promise<Affected> {
   const kinds = FACTS_OF[input.role]
