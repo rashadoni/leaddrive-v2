@@ -7,9 +7,11 @@ ALTER TABLE "pharmacy_phone_orders"
   ADD COLUMN "agentAccuracyMeters" DOUBLE PRECISION,
   ADD COLUMN "fieldCheck" JSONB;
 
--- A position is a pair inside the globe, or nothing.
+-- A position is a pair inside the globe, or nothing. «IS NOT NULL» is written out: a comparison with NULL is
+-- NULL, and a CHECK lets NULL through — a latitude without its longitude would pass.
 ALTER TABLE "pharmacy_phone_orders" ADD CONSTRAINT "pharmacy_phone_orders_agent_point_check" CHECK (
   ("agentLatitude" IS NULL AND "agentLongitude" IS NULL AND "agentAccuracyMeters" IS NULL)
-  OR ("agentLatitude" BETWEEN -90 AND 90 AND "agentLongitude" BETWEEN -180 AND 180
+  OR ("agentLatitude" IS NOT NULL AND "agentLongitude" IS NOT NULL
+      AND "agentLatitude" BETWEEN -90 AND 90 AND "agentLongitude" BETWEEN -180 AND 180
       AND ("agentAccuracyMeters" IS NULL OR "agentAccuracyMeters" >= 0))
 );
