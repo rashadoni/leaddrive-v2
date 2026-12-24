@@ -19,7 +19,7 @@ const stable = vi.hoisted(() => ({
   session: { data: { user: { id: "u1", role: "admin", organizationId: "o1", modules: { crm: true, sales: true } } } },
   router: { push: vi.fn() },
   query: { value: "" },
-  fields: { isVisible: (_field: string) => true, isEditable: () => true },
+  fields: { isVisible: (_field: string): boolean => true, isEditable: () => true },
   deal: { opened: null as Json | null },
 }))
 vi.mock("next-auth/react", () => ({ useSession: () => stable.session }))
