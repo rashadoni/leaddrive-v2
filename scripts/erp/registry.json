@@ -14,7 +14,7 @@
    "done",
    "blocked_to_look"
   ],
-  "exported": "2026-12-21"
+  "exported": "2026-12-24"
  },
  "rules": [
   {
@@ -509,7 +509,7 @@
    "slug": "u1-A-20",
    "title": "Период расчёта средней стоимости",
    "mark": "as_1c",
-   "slice": 2,
+   "slice": "later",
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2de2ee0c4e29c4b824f937d4c9a21465682bdc4e855ce0dfc96a122edf935e87",
@@ -680,6 +680,17 @@
    "blocked_by": [],
    "text_hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
    "status": "done",
+   "done": {
+    "hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "parts",
+    "parts": [
+     "013",
+     "015"
+    ]
+   },
    "parts_done": {
     "013": {
      "hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
@@ -703,17 +714,6 @@
      "run_id": "51173408708",
      "sha": "245361b8f1f2f7e687237a80a31487b111670633"
     }
-   },
-   "done": {
-    "hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
-    "date": "2026-12-22",
-    "card": "015",
-    "branch": "erp/015-receipt-quantity-posting",
-    "kind": "parts",
-    "parts": [
-     "013",
-     "015"
-    ]
    }
   },
   {
@@ -1895,6 +1895,17 @@
    "blocked_by": [],
    "text_hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
    "status": "done",
+   "done": {
+    "hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "015"
+    ]
+   },
    "parts_done": {
     "014": {
      "hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
@@ -1919,17 +1930,6 @@
      "run_id": "51173408708",
      "sha": "245361b8f1f2f7e687237a80a31487b111670633"
     }
-   },
-   "done": {
-    "hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
-    "date": "2026-12-22",
-    "card": "015",
-    "branch": "erp/015-receipt-quantity-posting",
-    "kind": "parts",
-    "parts": [
-     "014",
-     "015"
-    ]
    }
   },
   {
@@ -2777,7 +2777,7 @@
    "slug": "u2-B-501",
    "title": "Стоимость расхода «По средней» при проведении",
    "mark": "as_1c",
-   "slice": 2,
+   "slice": "later",
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "78b6a2579af35acf32b004ef7eed555a9446f5f2430da484ddd030cb2aeefee0",
@@ -5009,6 +5009,17 @@
    "blocked_by": [],
    "text_hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
    "status": "done",
+   "done": {
+    "hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
+    "date": "2026-12-22",
+    "card": "015",
+    "branch": "erp/015-receipt-quantity-posting",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "015"
+    ]
+   },
    "parts_done": {
     "014": {
      "hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
@@ -5033,17 +5044,6 @@
      "run_id": "51173408708",
      "sha": "245361b8f1f2f7e687237a80a31487b111670633"
     }
-   },
-   "done": {
-    "hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
-    "date": "2026-12-22",
-    "card": "015",
-    "branch": "erp/015-receipt-quantity-posting",
-    "kind": "parts",
-    "parts": [
-     "014",
-     "015"
-    ]
    }
   },
   {
@@ -5073,7 +5073,7 @@
    "slug": "u4-D-1.8",
    "title": "Предварительная стоимость расхода при «По средней»",
    "mark": "as_1c",
-   "slice": 2,
+   "slice": "later",
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a44c784573ab5dd03128b7a6d5270481034255d2d73af14fc6274e8371a63e62",
