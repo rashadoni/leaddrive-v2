@@ -1,0 +1,15 @@
+{
+ "key": "023",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/023-access-profiles-and-account-rules",
+  "taken_at": "2026-12-24",
+  "history": [
+   {
+    "date": "2026-12-24",
+    "what": "take",
+    "branch": "erp/023-access-profiles-and-account-rules"
+   }
+  ]
+ }
+}
