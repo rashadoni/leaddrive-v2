@@ -350,6 +350,12 @@ async function fakeResend(input: RequestInfo | URL, init?: RequestInit): Promise
       expect((await bell(`manager-${ORG}`))[0].title).toBe("Aşağı bal: 10-dan 3")
       await eventually(() => mail.letters.length >= 2)
       expect(mail.letters.map((letter) => letter.to).sort()).toEqual(["admin@studiya.test", "manager@studiya.test"])
+      // Pressed in the bell, it opens this survey: until 2026-12-24 the row had no address, and the letter led to the list.
+      as("admin")
+      const { GET } = await import("@/app/api/v1/notifications/route")
+      const rows: Json[] = (await read(GET(req("/api/v1/notifications")))).data.notifications
+      expect(rows.find((row) => row.title === "Низкая оценка: 3 из 10")).toMatchObject({ url: `/surveys/${survey.id}` })
+      expect(mail.letters[0].html).toContain(`/surveys/${survey.id}`)
     })
   })
 
