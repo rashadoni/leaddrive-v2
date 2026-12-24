@@ -86,13 +86,17 @@ export type LiveMapZone = LiveMapZoneShape & {
 }
 
 /**
- * What can be done to a zone that is already on the map. Its shape is not
- * among them: a district outlined wrongly is removed and outlined again.
+ * What the small form does to a zone that is already on the map. Its shape is
+ * changed elsewhere — on the map itself, with handles, or as a list of
+ * coordinates (zone-shape-edit.ts, owner 2026-12-24) — and sent whole.
  */
 export type LiveMapZoneChange =
   | { kind: "rename"; name: string }
   | { kind: "color"; color: MtmAgentMapColorKey | null }
   | { kind: "delete" }
+
+/** What a zone's balloon or row offers: the form's three, and «Formanı dəyiş». */
+export type LiveMapZoneAction = LiveMapZoneChange["kind"] | "shape"
 
 /** The shape's part of a create or update request — the columns of the table. */
 export type LiveMapZoneShapeBody =

@@ -22,6 +22,8 @@ describe("MTM Route & Field compatibility gates", () => {
       // «Свои зоны» of the live map (2026-10-10): drawn and seen at a browser, never from the phone.
       ["src/app/api/v1/mtm/locations/zones/route.ts", ["GET", "POST"]],
       ["src/app/api/v1/mtm/locations/zones/[id]/route.ts", ["PUT", "DELETE"]],
+      // «Rayon və ya şəhər tap» (2026-12-24): a district's boundary found for a manager drawing zones.
+      ["src/app/api/v1/mtm/locations/zones/boundaries/route.ts", ["GET"]],
       // «Ссылка на местоположение» (2026-10-10): made, listed and revoked by a manager at a browser.
       ["src/app/api/v1/mtm/locations/share-links/route.ts", ["GET", "POST"]],
       ["src/app/api/v1/mtm/locations/share-links/[id]/route.ts", ["DELETE"]],

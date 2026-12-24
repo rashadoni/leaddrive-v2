@@ -899,15 +899,17 @@ describe("a zone as the map draws it", () => {
     expect(balloon.closest("[data-balloon]")?.getAttribute("data-balloon")).toBe("popupPane")
   })
 
-  it("offers the three changes in the balloon, in words, to somebody who may make them — and reports the one pressed", async () => {
+  it("offers the changes in the balloon, in words, to somebody who may make them — and reports the one pressed", async () => {
     await drawMap()
     const buttons = () => [...byTestId("live-map-zone-zone-north")!.querySelectorAll("button")]
-    expect(buttons().map((button) => button.textContent)).toEqual(["Переименовать", "Цвет", "Удалить"])
-    await press(buttons()[2])
+    // «Изменить форму» since 2026-12-24 (owner: «чтоб их можно было редактировать растягивая или же координатами»).
+    expect(buttons().map((button) => button.textContent)).toEqual(["Переименовать", "Цвет", "Изменить форму", "Удалить"])
+    await press(buttons()[3])
     await press(buttons()[0])
-    expect(actions).toEqual([["zone-north", "delete"], ["zone-north", "rename"]])
+    await press(buttons()[2])
+    expect(actions).toEqual([["zone-north", "delete"], ["zone-north", "rename"], ["zone-north", "shape"]])
     // The balloon steps aside for the form the page opens.
-    expect(leaflet.closedBalloons).toBe(2)
+    expect(leaflet.closedBalloons).toBe(3)
     // Nothing was removed or renamed here: the map only reports the button.
     expect(pane().querySelectorAll('[data-shape="polygon"]')).toHaveLength(1)
 
