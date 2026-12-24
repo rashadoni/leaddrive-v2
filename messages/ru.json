@@ -34267,6 +34267,8 @@
     "messageAuthorAi": "ИИ-агент",
     "messageAuthorOperator": "Оператор",
     "messageAuthorUnknown": "Автор не зафиксирован",
+    "messageAuthorRule": "Автоответ",
+    "messageAuthorRuleHint": "Отправило правило из раздела «Автоответы»",
     "messageAuthorReminder": "Напоминание",
     "messageAuthorReminderHint": "Автоматическое напоминание молчащему клиенту («Автоответы → Молчащие клиенты»)",
     "messageAuthorApp": "Из приложения {app}",

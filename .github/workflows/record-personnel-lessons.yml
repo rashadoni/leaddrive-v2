@@ -71,7 +71,8 @@ jobs:
           set -euo pipefail
           command -v ffmpeg >/dev/null || { sudo apt-get update -q; sudo apt-get install -yq ffmpeg; }
           python3 -m venv "$RUNNER_TEMP/voice"
-          "$RUNNER_TEMP/voice/bin/pip" install -q edge-tts faster-whisper
+          # PyAV 17 dropped an argument faster-whisper still passes: every sound failed to open (2026-12-23).
+          "$RUNNER_TEMP/voice/bin/pip" install -q edge-tts faster-whisper "av<17"
           echo "$RUNNER_TEMP/voice/bin" >> "$GITHUB_PATH"
       - name: Narrate
         run: |
