@@ -5,7 +5,7 @@
  * each did to the warehouse, what is made on its basis. «Dəyiş» opens the steps; the rest of the program's commands
  * (rule D-1.1) stands under «Daha çox».
  */
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Network, Pencil, Trash2, Undo2 } from "lucide-react"
@@ -30,6 +30,9 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const [more, setMore] = useState(false)
   const [linked, setLinked] = useState(false)
   const [numbering, setNumbering] = useState(false)
+  // Pressed far down a long shelf, the page would open in its middle: what came of it stands at the top.
+  const page = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (fresh && (page.current?.getBoundingClientRect().top ?? 0) < 0) page.current?.scrollIntoView?.({ block: "start" }) }, [fresh])
   if (!card) return null
   const way = STOCK_DIRECTION[kind]
   const mayEdit = commands.includes("write")
@@ -38,7 +41,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const making = commands.includes("basedOn") && !counting ? card.basedOn : []
   const quiet = commands.filter((one) => one === "unpost" || one === "mark" || one === "unmark")
   return (
-    <div className="@container" data-testid="document-text">
+    <div ref={page} className="@container scroll-mt-20" data-testid="document-text">
       <div className="grid items-start gap-4 @[60rem]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="min-w-0 space-y-4">
           {fresh && posted && (

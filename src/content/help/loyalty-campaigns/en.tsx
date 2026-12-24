@@ -41,6 +41,9 @@ export default function LoyaltyCampaignsHelpEn() {
         <HelpStep n={4}>
           <strong>Prices.</strong> The <HelpKey>Prices</HelpKey> tab shows from the receipts where your product is sold and for how much. Find the competitor’s product in the list below and press <HelpKey>A competitor</HelpKey>: its price joins yours. Only receipts sent to this campaign are counted, not the whole market.
         </HelpStep>
+        <HelpStep n={5}>
+          <strong>A break and the end.</strong> <HelpKey>Pause</HelpKey> is for a while: the campaign goes on later with the same QR code. <HelpKey>Finish</HelpKey> is for good: the page names the day it ended, the QR code takes no receipts and is no longer offered for printing. Prizes already won can still be handed over.
+        </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">

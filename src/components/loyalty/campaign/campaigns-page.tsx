@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { startVisibleInterval } from "@/lib/client/visible-interval"
 import type { CampaignListRow, CampaignState } from "@/lib/loyalty/campaign/admin"
 import { daysBetween, localDay } from "./campaign-draft"
+import { CampaignEnded, EndedRow } from "./campaign-ended"
 import { CampaignForm } from "./campaign-form"
 import { CampaignLog } from "./campaign-log"
 import { CampaignOverview } from "./campaign-overview"
@@ -104,10 +105,11 @@ function CampaignList() {
               <button type="button" onClick={() => openAddress(row.id)} className="group flex h-full w-full flex-col gap-4 rounded-2xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 sm:p-6" data-testid="campaign-row">
                 <span className="flex w-full items-start gap-4 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-2">
                   <IconTile icon={Gift} tint={row.phase === "open" ? "orange" : "stone"} />
-                  <span className="min-w-36 flex-1"><b className="block break-words text-lg font-semibold leading-snug">{row.name}</b><span className="mt-0.5 block text-sm text-muted-foreground">{dayText(row.startsOn)} – {dayText(row.endsOn)}</span></span>
-                  <CampaignMark status={row.status} phase={row.phase} />
+                  <span className="min-w-36 flex-1"><b className="block break-words text-lg font-semibold leading-snug">{row.name}</b>{!row.ended && <span className="mt-0.5 block text-sm text-muted-foreground">{dayText(row.startsOn)} – {dayText(row.endsOn)}</span>}</span>
+                  {!row.ended && <CampaignMark status={row.status} phase={row.phase} />}
                 </span>
                 {row.phase === "open" && <Progress from={row.startsOn} to={row.endsOn} />}
+                {row.ended && <EndedRow ended={row.ended} />}
                 <span className="mt-auto flex w-full flex-wrap items-center gap-x-5 gap-y-2 text-sm">
                   <span className="inline-flex items-center gap-1.5"><ReceiptText className="h-4 w-4 text-muted-foreground" aria-hidden />{t("list.receipts", { count: row.receipts })}</span>
                   <span className="inline-flex items-center gap-1.5"><Gift className="h-4 w-4 text-muted-foreground" aria-hidden />{t("list.won", { count: row.won })}</span>
@@ -254,7 +256,7 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
               <h1 className="min-w-0 break-words text-3xl font-bold leading-tight tracking-tight">{state.name}</h1>
               {state.mayManage && !draft && state.status !== "finished" && <RecordEditButton label={tc("edit")} hint={t("editHint")} onClick={edit} testId="campaign-edit" />}
             </div>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground"><CampaignMark status={state.status} phase={state.phase} /> {dayText(state.rules.startsOn)} – {dayText(state.rules.endsOn)}</p>
+            {!state.ended && <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground"><CampaignMark status={state.status} phase={state.phase} /> {dayText(state.rules.startsOn)} – {dayText(state.rules.endsOn)}</p>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -286,6 +288,7 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
 
       {draft ? <CampaignForm state={state} onSaved={saved} /> : (
         <>
+          {state.ended && <CampaignEnded state={state} ended={state.ended} />}
           {state.pending && state.status !== "finished" && <div ref={banner} className="scroll-mt-4"><CampaignPending state={state} busy={busy} onAct={(action) => void act(action)} /></div>}
           {state.phase === "open" && <div className="mb-5 rounded-2xl border border-border bg-card px-5 py-4 sm:px-6"><Progress from={state.rules.startsOn} to={state.rules.endsOn} today={state.today} /></div>}
           {/* Five in a row where the page is wide enough, else three over two: no tile is left alone. */}

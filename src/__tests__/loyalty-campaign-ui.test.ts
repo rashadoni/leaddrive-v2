@@ -16,6 +16,7 @@ import { CampaignPrices } from "@/components/loyalty/campaign/campaign-prices"
 import { CampaignReceipts } from "@/components/loyalty/campaign/campaign-receipts"
 import { CampaignsPage } from "@/components/loyalty/campaign/campaigns-page"
 import { WinView } from "@/components/loyalty/campaign/win-view"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import az from "../../messages/az.json"
 
 // The page keeps its tab in the address: the stand-in follows `history.pushState`, as Next does.
@@ -379,7 +380,7 @@ describe("a running campaign is changed from its title", () => {
       products: [{ id: "t1", name: "Brend çay", printed: ["CAY BREND"] }],
       prizes: [{ id: "p1", name: "Termos", total: 10, chance: 2_000, daily: 2 }],
     },
-    stores: [], url: null, qr: null, collectNote: "", pending: null, log: [], mayManage: true, mayHand: true,
+    ended: null, stores: [], url: null, qr: null, collectNote: "", pending: null, log: [], mayManage: true, mayHand: true,
     figures: { scans: 0, players: 0, senders: 0, accepted: 0, winners: 0, receipts: { all: 0, approved: 0, rejected: 0, review: 0 }, reasons: [], won: 0, handed: 0, days: [], prizes: [] },
   }
   const openPage = async (over: Partial<CampaignState> = {}) => {
@@ -419,6 +420,51 @@ describe("a running campaign is changed from its title", () => {
     root = createRoot(container)
     await openPage({ status: "finished", phase: "over" })
     expect(at("campaign-edit")).toBeNull()
+  })
+
+  it("a finished campaign first says the day it stopped, not its planned dates, and offers no QR to print", async () => {
+    const url = "https://crm.example/k/win/abc"
+    await openPage({ url, qr: "data:image/png;base64,AA" })
+    expect(at("campaign-qr")).not.toBeNull()
+    expect(at("campaign-ended")).toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+
+    const FINISHED: Partial<CampaignState> = { status: "finished", phase: "over", ended: { on: "2027-01-20", early: true, by: "Leyla" }, url, stores: [{ id: "s1", name: "Bravo", url: null }] }
+    await openPage(FINISHED)
+    const banner = at("campaign-ended")!
+    expect(banner.querySelector("h2")?.textContent).toBe("Kampaniya 20.01.2027 tarixində başa çatıb")
+    expect(at("campaign-ended-early")?.textContent).toBe("Leyla vaxtından əvvəl bitirib: planda son gün 28.02.2027 idi.")
+    expect(text().split("28.02.2027"), "the planned day stands once, called planned").toHaveLength(2)
+    expect(at("campaign-qr")).toBeNull()
+    expect(at("campaign-quiet"), "«the campaign is running, hang the QR» is not said").toBeNull()
+    expect(at("campaign-ended-prizes")).toBeNull()
+    await click(at("campaign-tab-setup"))
+    await click(at("step-stores"))
+    expect(at("stores-list")?.textContent).toBeDefined()
+    expect(container.querySelector('a[href*="/qr"]'), "nor a store's own QR").toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+
+    // Prizes nobody has collected yet: the page's link stays, for the winner to find the code.
+    await openPage({ ...FINISHED, figures: { ...RUNNING.figures, won: 3, handed: 1 } })
+    expect(at("campaign-ended-prizes")?.textContent).toContain("2 hədiyyə hələ təhvil verilməyib")
+    expect(at("campaign-ended-prizes")?.querySelector("a")?.getAttribute("href")).toBe(url)
+  })
+
+  it("the list says when a campaign ended in place of its dates", async () => {
+    window.history.replaceState(null, "", "/loyalty/campaigns")
+    const row = { startsOn: "2026-12-23", endsOn: "2027-01-21", receipts: 3, review: 0, won: 0 }
+    await show(createElement(TooltipProvider, null, createElement(CampaignsPage)), () => [200, { success: true, data: { mayManage: true, campaigns: [
+      { ...row, id: "c1", name: "Al və Qazan", status: "finished", phase: "over", ended: { on: "2026-12-23", early: true, by: null } },
+      { ...row, id: "c2", name: "Yeni il", status: "active", phase: "open", ended: null },
+    ] } }])
+    await settle()
+    const [finished, running] = [...container.querySelectorAll('[data-testid="campaign-row"]')]
+    expect(finished.querySelector('[data-testid="campaign-row-ended"]')?.textContent).toBe("23.12.2026 tarixində başa çatıb")
+    expect(finished.textContent).not.toContain("2027")
+    expect(running.textContent).toContain("23.12.2026 – 21.01.2027")
+    expect(running.querySelector('[data-testid="campaign-row-ended"]')).toBeNull()
   })
 
   const LATER = { ...RUNNING.rules, startsOn: "2027-01-01", products: [...RUNNING.rules.products, { id: "t2", name: "Brend qəhvə", printed: [] }] }

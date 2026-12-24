@@ -60,6 +60,8 @@
  *              e.g. Asia/Baku + az-AZ so on-screen times read like a Baku user's
  *   GUIDE_TIGHT=1  cut the silent page-load gaps between scenes (every route
  *              change otherwise leaves 2–4 s of loading with no voice)
+ *   GUIDE_TIGHT_GRACE=1800  with GUIDE_TIGHT: a press that finishes up to this many ms after its voice stays in
+ *              the picture (a short pause) instead of being cut in the middle; default 0
  *   FORCE=1    re-record/overwrite existing valid videos (else resume = skip)
  *   CLEAN=1    delete the target {slug}.{lang}.VOICE.mp4/.poster.jpg first
  *              (implied by FORCE)
@@ -159,6 +161,7 @@ const videoSize = {
 const deviceScale = Number(process.env.GUIDE_DEVICE_SCALE || 1);
 const BURN_SUBS = envFlag("GUIDE_BURN_SUBS");
 const TIGHT = envFlag("GUIDE_TIGHT");
+const TIGHT_GRACE_MS = Math.max(0, Number(process.env.GUIDE_TIGHT_GRACE || 0) || 0);
 const viewport = { width: Math.round(videoSize.width / deviceScale), height: Math.round(videoSize.height / deviceScale) };
 
 // CSS injected at document-start on EVERY page (so it also covers the clean
@@ -424,10 +427,13 @@ async function recordSection(context, slug, lang, audio, out, poster) {
   const units = unitsOf(scenario);
   const isDo = Boolean(scenario.scenes);
   const page = await context.newPage();
+  // Hints «Necə işləyir?» the person of the film has already read (`read: ["panel"]`): they do not open themselves again.
+  if (scenario.read?.length) await page.addInitScript((ids) => { for (const id of ids) localStorage.setItem(`ld-erp-guide:${id}`, "read"); }, scenario.read);
   // recordVideo for this page starts ~now; anchor scene offsets to this instant.
   const t0 = Date.now();
   let posterSaved = false;
   const offsets = []; // video-ms at which each scene's voice should start
+  const finished = []; // …and at which its last press was done
 
   try {
     let currentRoute = null;
@@ -487,13 +493,14 @@ async function recordSection(context, slug, lang, audio, out, poster) {
       // that screen, not by the one it starts on: its scenario names the scene the poster is taken after.
       if (scenario.posterAfterScene === i + 1) await cleanPoster(page, poster);
 
+      finished[i] = Date.now() - t0;
       // Hold the scene for exactly its narration length (+ tail).
       const targetEnd = offsets[i] + durMs + TAIL_MS;
       const remain = targetEnd - (Date.now() - t0);
       if (remain > 0) await sleep(remain);
       // With GUIDE_TIGHT whatever a scene does after its voice is cut away: on a slowed-down computer the film
       // talks about a press nobody sees (2026-12-23). The take says so — it is recorded again.
-      else if (TIGHT && remain < -400) console.log(`    ! scene ${i + 1} ran over its voice by ${-remain} ms`);
+      else if (TIGHT && remain < -400 - TIGHT_GRACE_MS) console.log(`    ! scene ${i + 1} ran over its voice by ${-remain} ms`);
     }
 
     await sleep(END_PAD_MS); // ensure the video always outlasts the last voice
@@ -509,7 +516,11 @@ async function recordSection(context, slug, lang, audio, out, poster) {
   await page.video().saveAs(webm);
   rmSync(recorded, { force: true });
   const cues = isDo ? buildCues(units, audio, offsets, lang) : [];
-  const ends = units.map((_, i) => (typeof offsets[i] === "number" ? offsets[i] + (audio[i]?.durationMs ?? 0) + TAIL_MS : undefined));
+  const ends = units.map((_, i) => {
+    if (typeof offsets[i] !== "number") return undefined;
+    const voiceEnd = offsets[i] + (audio[i]?.durationMs ?? 0) + TAIL_MS;
+    return Math.min(Math.max(voiceEnd, (finished[i] ?? 0) + 150), voiceEnd + TIGHT_GRACE_MS);
+  });
   muxSection(webm, audio, offsets, out, cues, ends);
   rmSync(webm, { force: true });
 
@@ -627,7 +638,9 @@ function muxSection(webm, audio, offsetsMs, out, cues = [], endsMs = []) {
   // which used to truncate the final narration. Pad the video by cloning its
   // last frame past the last voice, then cut the output exactly at the voice end
   // (+ a short tail) — so every scene's narration plays fully, with no dead air.
-  const outSec = ((audioEndMs + 900) / 1000).toFixed(2);
+  // The last scene's press may finish after its voice (GUIDE_TIGHT_GRACE): the film ends with it, not in its middle.
+  const lastEnd = segments && TIGHT_GRACE_MS ? map(endsMs.findLast((end) => typeof end === "number") - 1) : 0;
+  const outSec = ((Math.max(audioEndMs, lastEnd) + 900) / 1000).toFixed(2);
   // Subtitles: cue times are video-ms; shift them by the same head trim as the
   // audio. The .srt always lands next to the mp4; burning is opt-in.
   let subsFilter = "";

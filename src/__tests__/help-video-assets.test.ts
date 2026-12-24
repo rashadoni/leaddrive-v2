@@ -238,6 +238,37 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("loyalty-campaigns-prizes", "az")).toBe("Hədiyyəni təhvil vermək")
   })
 
+  it("«Склад» and «Бухгалтерия»: the panel plays the whole path, every document and directory its own film", () => {
+    const films = (path: string, locale: HelpVideoLocale) => {
+      const screen = getHelpVideoForPath(path, locale)!
+      return getHelpVideoPlaylist(screen, locale, screen).map((film) => film.slug)
+    }
+    for (const locale of LOCALES) {
+      expect(films("/warehouse", locale)).toEqual([
+        "warehouse", "warehouse-start", "warehouse-receipts", "warehouse-sales", "invoice-shipment", "warehouse-transfers",
+        "warehouse-stocktaking", "warehouse-own-use", "warehouse-documents", "warehouse-reports", "warehouse-nomenclature", "warehouse-directories",
+      ])
+      expect(films("/accounting", locale)).toEqual(["accounting", "accounting-policy", "accounting-chart", "accounting-eqaime"])
+      for (const [path, slug] of [
+        ["/warehouse/opening-stock/new", "warehouse-start"],
+        ["/warehouse/receipts/cm1", "warehouse-receipts"],
+        ["/warehouse/sales/new", "warehouse-sales"],
+        ["/warehouse/transfers", "warehouse-transfers"],
+        ["/warehouse/surpluses/new", "warehouse-stocktaking"],
+        ["/warehouse/write-offs", "warehouse-own-use"],
+        ["/warehouse/documents", "warehouse-documents"],
+        ["/warehouse/reports/turnover", "warehouse-reports"],
+        ["/warehouse/nomenclature/cm1", "warehouse-nomenclature"],
+        ["/warehouse/counterparties", "warehouse-directories"],
+        ["/accounting/settings/taxes", "accounting-policy"],
+        ["/accounting/settings/chart", "accounting-chart"],
+        ["/accounting/eqaime", "accounting-eqaime"],
+        ["/invoices", "invoices"],
+      ]) expect(getHelpVideoForPath(path, locale)?.slug, path).toBe(slug)
+    }
+    expect(formatHelpVideoTitle("warehouse-stocktaking", "ru")).toBe("Инвентаризация: недостача и излишек")
+  })
+
   it("«Tədbirlər» and «Sorğular»: three films each, in every language", () => {
     // Filmed on 2026-12-24, the first films these screens have. A card starts with the film about itself.
     const lists = {
@@ -329,10 +360,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261224-events-surveys",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261224-warehouse-accounting",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261224-events-surveys",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261224-warehouse-accounting",
     )
   })
 

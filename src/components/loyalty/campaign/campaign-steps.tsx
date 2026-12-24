@@ -249,7 +249,7 @@ export function StoresStep({ draft, change, problem, state, readOnly }: StepProp
                   <li key={row.id ?? `n${index}`} className="flex flex-wrap items-center justify-end gap-x-1 gap-y-1.5 rounded-xl bg-muted/50 p-2 pl-3">
                     <span className="flex min-w-48 flex-1 items-center gap-2"><Store className="h-5 w-5 shrink-0 text-teal-700 dark:text-teal-300" aria-hidden />
                     <Input value={row.name} maxLength={120} aria-label={t("name")} className="h-10 bg-card" onChange={(event) => change({ stores: replaced(draft.stores, index, { name: event.target.value }) })} /></span>
-                    {state && row.id && <Button type="button" size="sm" variant="outline" className="px-3" asChild><a href={`/api/v1/loyalty-campaigns/${encodeURIComponent(state.id)}/qr?store=${encodeURIComponent(row.id)}`} download><Download /> QR</a></Button>}
+                    {state && state.phase !== "over" && row.id && <Button type="button" size="sm" variant="outline" className="px-3" asChild><a href={`/api/v1/loyalty-campaigns/${encodeURIComponent(state.id)}/qr?store=${encodeURIComponent(row.id)}`} download><Download /> QR</a></Button>}
                     {!readOnly && <Button type="button" variant="ghost" size="sm" className="px-3" onClick={() => change({ stores: without(draft.stores, index) })} aria-label={t("remove", { name: row.name })}><Trash2 /> {t("removeWord")}</Button>}
                   </li>
                 ))}
