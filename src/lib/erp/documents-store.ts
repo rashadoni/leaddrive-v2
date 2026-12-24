@@ -14,7 +14,9 @@ import { contractKindOf, type Contract } from "@/lib/erp/contracts"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
 import { carriesCost } from "@/lib/erp/cost-layers"
 import { lastPrices, readCostFrom, readDocumentCost, type DocumentCost } from "@/lib/erp/cost-store"
-import { NO_MONEY, purchaseMoney } from "@/lib/erp/money-books"
+import { NO_MONEY, OPENING_ACCOUNT, purchaseMoney, saleMoney } from "@/lib/erp/money-books"
+import { namesAccount } from "@/lib/erp/account-rules"
+import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
 import { linePrices } from "@/lib/erp/nomenclature-store"
 import { readWarehouses, responsibleOnDay } from "@/lib/erp/warehouses-store"
@@ -230,23 +232,24 @@ async function stockAccounts(orgId: string, legalEntityId: string, day: string, 
 }
 
 /**
- * «Счёт затрат» of «Требование-накладная» (rules A-46, A-46a): the document keeps what a person chose; not said — it stays
- * as it is, and a new one takes the program's own. With the tick each line has its account, without it the head.
+ * The account the document names itself (rules A-46, A-46a, B-444, B-454): it keeps what a person chose; not said — it
+ * stays as it is, and a new one takes the program's own, where there is one. With the tick of «Требование-накладная» each
+ * line has its account, without it the head.
  */
 async function costsOf(orgId: string, kind: DocumentKind, input: DocumentInput, id?: string): Promise<{ head: CostPlace; lines: CostPlace[] }> {
   const none: CostPlace = { costAccount: null, costItemId: null }
-  if (kind !== "requisition") return { head: none, lines: [] }
+  if (!namesAccount(kind)) return { head: none, lines: [] }
   const before = id ? await readDocument(orgId, kind, id) : null
   const said = (one: { costAccount?: string | null; costItemId?: string | null }, stood?: { costAccount: string; costItemId: string }): Partial<CostPlace> =>
     (one.costAccount === undefined && stood?.costAccount ? { costAccount: stood.costAccount, costItemId: stood.costItemId || null } : { costAccount: one.costAccount ?? null, costItemId: one.costItemId ?? null })
-  if (input.costAccountsInLines !== true) return { head: (await costPlaces(orgId, [said(input, before ?? undefined)]))[0], lines: [] }
+  if (kind !== "requisition" || input.costAccountsInLines !== true) return { head: (await costPlaces(orgId, kind, [said(input, before ?? undefined)]))[0], lines: [] }
   const taken = new Set<number>()
   const lines = input.lines.map((line) => {
     const at = (before?.lines ?? []).findIndex((one, index) => one.itemId === line.itemId && !taken.has(index))
     if (at >= 0) taken.add(at)
     return said(line, at >= 0 ? before!.lines[at] : undefined)
   })
-  return { head: none, lines: await costPlaces(orgId, lines) }
+  return { head: none, lines: await costPlaces(orgId, kind, lines) }
 }
 
 /** «Договор» of the document (rule A-59): the one named, the one it has while its organization and counterparty stay, or the only open one. */
@@ -297,7 +300,7 @@ interface HeadRow {
   id: string; kind: string; legalEntityId: string; number: string; date: Date; state: string; priceMode: string
   comment: string; authorId: string; updatedAt: Date; operation: string | null; counterpartyId: string | null; contractId: string | null
   warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
-  invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean; costAccount: string | null; costItemId: string | null
+  invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean; costAccount: string | null; costItemId: string | null; otherIncomeId: string | null
   toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean; eqaimeId: string | null; eqaimeLines: unknown
 }
 interface LineRow {
@@ -348,7 +351,7 @@ function headOf(row: HeadRow, lines: readonly { amount: string; vatEntry: string
     contractId: row.contractId,
     warehouseId: row.warehouseId, warehouseName: row.warehouseId ? names.warehouse.get(row.warehouseId) ?? "" : "",
     incomingNumber: row.incomingNumber, incomingDate: dayOf(row.incomingDate), invoiceId: row.invoiceId,
-    basis: row.basis, costAccountsInLines: row.costAccountsInLines, costAccount: row.costAccount ?? "", costItemId: row.costItemId ?? "",
+    basis: row.basis, costAccountsInLines: row.costAccountsInLines, costAccount: row.costAccount ?? "", costItemId: row.costItemId ?? row.otherIncomeId ?? "",
     toWarehouseId: row.toWarehouseId, toWarehouseName: row.toWarehouseId ? names.warehouse.get(row.toWarehouseId) ?? "" : "", responsible: row.responsible,
     signed: row.signed, originalReceived: row.originalReceived,
   }
@@ -395,7 +398,8 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     warehouseNames(orgId, ids(lineRows.map((line) => line.warehouseId))),
     MADE_FROM_STOCKTAKING.includes(kind) && row.basedOnId ? readStocktaking(orgId, row.basedOnId) : null,
     readEqaimeEntry(orgId, id),
-    costItemIds.length ? (prisma.erpCostItem.findMany({ where: { organizationId: orgId, id: { in: costItemIds } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>) : [],
+    row.otherIncomeId ? (prisma.erpOtherIncomeExpense.findMany({ where: { organizationId: orgId, id: row.otherIncomeId }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>)
+      : costItemIds.length ? (prisma.erpCostItem.findMany({ where: { organizationId: orgId, id: { in: costItemIds } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>) : [],
     row.contractId ? readContracts(orgId, { ids: [row.contractId] }) : [],
     row.state === "posted" && STOCK_DIRECTION[kind] === "out" ? readDocumentCost(prisma, orgId, id) : null,
     readCostFrom(prisma, orgId),
@@ -408,7 +412,7 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     lines: lines.map(({ vatEntry: _entry, ...line }) => line),
     commands: commandsOf(row.state as DocumentState, kind),
     basedOn: [...BASED_ON[kind]],
-    costItemName: row.costItemId ? costNames.get(row.costItemId) ?? "" : "",
+    costItemName: costNames.get(row.costItemId ?? row.otherIncomeId ?? "") ?? "",
     invoice, contract: contracts[0] ? glanceOf(contracts[0]) : null, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry, eqaime: eqaime?.glance ?? null, cost, costFrom,
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -515,8 +519,9 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   if (!direction) throw new ErpRefusal("DOCUMENT_KIND_NOT_POSTED", 409)
   // The invoice of a sale is held while the sale is posted: deleted at the same moment it would pass the check that keeps it.
   if (head.invoiceId) await tx.$queryRaw`SELECT 1 AS "held" FROM "invoices" WHERE "organizationId" = ${orgId} AND "id" = ${head.invoiceId} FOR KEY SHARE`
-  const lines: { itemId: string; quantity: unknown; warehouseId: string | null; vat: unknown; total: unknown }[] = await tx.erpDocumentLine.findMany({
-    where: { organizationId: orgId, documentId: id }, select: { itemId: true, quantity: true, warehouseId: true, vat: true, total: true },
+  const lines: { itemId: string; quantity: unknown; warehouseId: string | null; vatRate: string; vat: unknown; total: unknown; costAccount: string | null; costItemId: string | null }[] = await tx.erpDocumentLine.findMany({
+    where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" },
+    select: { itemId: true, quantity: true, warehouseId: true, vatRate: true, vat: true, total: true, costAccount: true, costItemId: true },
   })
   const date = wallClock(head.date)
   // «Цена» of what was found (rule B-112): without one the goods would be sold as if they cost nothing.
@@ -531,16 +536,25 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
     }
     return kind === "transfer" ? [move, { ...move, warehouseId: head.toWarehouseId as string, direction: "in" as const }] : [move]
   })
-  // «Поступление» says the goods, their VAT, the debt and «начислено» in the same transaction (rules P-01, P-02, R-01, D-1.2).
-  const money = kind === "receipt" && head.counterpartyId && head.contractId
-    ? purchaseMoney({ id, legalEntityId: head.legalEntityId, counterpartyId: head.counterpartyId, contractId: head.contractId, date }, lines.map((line) => ({
-      itemId: line.itemId, total: decimal(line.total, SCALE.money), vatEntry: decimal(decimal(line.vat, SCALE.lineVat), SCALE.money),
-    })))
-    : NO_MONEY
+  // «Поступление» says the goods, their VAT, the debt and «начислено» in the same transaction, «Реализация» its revenue,
+  // its VAT and the customer's debt, by the policy of its own day (rules P-01, P-02, R-01, D-1.2, C-01, C-01a, C-03, A-16).
+  const party = head.counterpartyId && head.contractId ? { id, legalEntityId: head.legalEntityId, counterpartyId: head.counterpartyId, contractId: head.contractId, date } : null
+  const summed = lines.map((line) => ({
+    itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), vatRate: line.vatRate, total: decimal(line.total, SCALE.money), vatEntry: decimal(decimal(line.vat, SCALE.lineVat), SCALE.money),
+  }))
+  const money = party && kind === "receipt" ? purchaseMoney(party, summed)
+    : party && kind === "sale" ? saleMoney(party, summed, await saleVatMode(tx, orgId, head.legalEntityId, date.slice(0, 10)))
+      : NO_MONEY
+  /** The account the document names for the other side: its own, a line's with the tick, 000 for an opening stock. */
+  const placeOf = (line: { costAccount: string | null; costItemId: string | null }) => {
+    if (kind === "opening") return { account: OPENING_ACCOUNT, costItemId: "" }
+    const { costAccount, costItemId } = head.costAccountsInLines ? line : { costAccount: head.costAccount, costItemId: head.costItemId ?? head.otherIncomeId }
+    return { account: costAccount ?? "", costItemId: costItemId ?? "" }
+  }
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date, kind: kind === "opening" ? "opening" : "regular" }, wanted, now, money, {
     document: { id, kind, legalEntityId: head.legalEntityId, date },
     // Without VAT: «Сумма» of a receipt less its VAT, «Сумма» of what was found, «Стоимость» of the opening stock.
-    lines: lines.map((line) => ({ itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), amount: netOf(line) })),
+    lines: lines.map((line) => ({ itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), amount: netOf(line), ...placeOf(line) })),
   })
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
@@ -645,7 +659,8 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
     date: asWallClock(date), priceMode: mode, comment: input.comment,
     operation: input.operation ?? (OPERATION_KINDS.includes(kind) ? "goods" : null),
     counterpartyId: WITH_COUNTERPARTY.includes(kind) ? input.counterpartyId ?? null : null, contractId, warehouseId: LINE_FORM[kind] === "cost" ? null : input.warehouseId ?? null, invoiceId,
-    basis: input.basis ?? "", costAccountsInLines: kind === "requisition" && input.costAccountsInLines === true, ...costs.head,
+    basis: input.basis ?? "", costAccountsInLines: kind === "requisition" && input.costAccountsInLines === true,
+    costAccount: costs.head.costAccount, costItemId: kind === "surplus" ? null : costs.head.costItemId, otherIncomeId: kind === "surplus" ? costs.head.costItemId : null,
     toWarehouseId: kind === "transfer" ? input.toWarehouseId ?? null : null, responsible: kind === "stocktaking" ? input.responsible ?? "" : "",
     incomingNumber, incomingDate: input.incomingDate ? new Date(`${input.incomingDate}T00:00:00.000Z`) : null,
     ...(kind === "sale" && input.signed !== undefined ? { signed: input.signed } : {}),

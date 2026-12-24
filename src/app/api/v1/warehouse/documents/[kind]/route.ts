@@ -22,7 +22,7 @@ export const GET = withRlsAuth<Ctx>("warehouse", "read", (req, { orgId, role, er
   const sums = seesSums(may, kind)
   return ok({
     ...list, ...(sums ? {} : { documents: list.documents.map(headWithoutSums) }), sums,
-    legalEntities: legalEntities.map(({ id, name }) => ({ id, name })), mayWrite: mayWriteKind(may, kind),
+    legalEntities: legalEntities.map(({ id, name }) => ({ id, name })), accountsOpen: may.reads.accounting, mayWrite: mayWriteKind(may, kind),
   })
 }))
 

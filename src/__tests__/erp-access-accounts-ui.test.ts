@@ -353,7 +353,8 @@ describe("the accounts in a document", () => {
   })
 
   it("u1-A-46: the document as text has them beside it for the accountant; whoever does not read the books is not shown and does not ask", async () => {
-    respond = page("sale")
+    // Not posted, it says which accounts it would take; a posted one says what it wrote (erp-entries-ui).
+    respond = page("sale", { state: "marked", commands: commandsOf("marked", "sale") })
     await open("sale", "ru")
     expect(text("accounts-of-1")).toContain("склад205.01выручка601.01.1себестоимость701.01")
     expect(text("accounts-of-settlement")).toContain("236,00 ₼211.01")
@@ -372,14 +373,15 @@ describe("the accounts in a document", () => {
     window.localStorage.setItem("ld-erp-look", "sheet")
     respond = page("requisition", { costAccount: "721.05", costItemId: "off", costItemName: "Materialların silinməsi" })
     await open("requisition")
-    expect(at("document-head").textContent).toContain("721.05 İnzibati")
+    await press("document-tab-accounts")
+    expect(text("document-own-account")).toContain("721.05 İnzibati")
     const item = at<HTMLSelectElement>("document-cost-item")
     expect(item.value).toBe("off")
     await act(async () => { item.value = "ofis"; item.dispatchEvent(new Event("change", { bubbles: true })) })
     await press("command-write")
     expect(sent()!.body).toMatchObject({ costAccountsInLines: false, costAccount: "721.05", costItemId: "ofis" })
     await press("document-cost-accounts")
-    expect(find("document-cost-item")).toBeNull()
+    expect([find("document-cost-item"), find("document-tab-accounts")]).toEqual([null, null])
     expect(at("line-cost-account-1").textContent).toContain("721.05")
     await press("command-write")
     expect(sent()!.body).toMatchObject({ costAccountsInLines: true })

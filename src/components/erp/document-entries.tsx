@@ -1,0 +1,312 @@
+"use client"
+
+/**
+ * What a posted document wrote to the accounts (ERP card 026, rules D-2.1–D-2.4, C-02, C-02a, C-03; the owner's mock-up
+ * docs/mockups/erp-entries). «Sadə» tells it by sums — what each is and between which accounts it went, in plain words;
+ * «Cədvəl» is the program's window «Движения документа» with its tabs and columns. Only read; seen by whoever reads the
+ * books. The line of it stands in the posted document itself.
+ */
+import { useEffect, useMemo, useState, type ReactNode } from "react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { useTranslations } from "next-intl"
+import { ArrowLeft, ArrowRight, Loader2, MoveLeft } from "lucide-react"
+import { erpRequest, useErpProblem } from "@/components/erp/request"
+import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
+import { BLOCK, LookSwitch, Picture, Pill, useDays, useLook } from "@/components/erp/work-parts"
+import { Button } from "@/components/ui/button"
+import { useOrgModules } from "@/lib/client/use-org-modules"
+import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
+import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
+import { DOCUMENT_PAGES, documentDateText } from "@/lib/erp/documents"
+import type { FactKind } from "@/lib/erp/money-books"
+import type { DocumentGlance, EntrySide, MovementEntry, Movements } from "@/lib/erp/movements-store"
+import { plainQuantity } from "@/lib/erp/warehouse-work"
+import { cn } from "@/lib/utils"
+
+export const entriesAddress = (id: string) => `/accounting/entries?document=${encodeURIComponent(id)}`
+const units = (text: string) => toUnits(text, SCALE.money)
+const figure = (text: string) => formatFigure(text, SCALE.money)
+/** «sale.revenue» of the books is `sale_revenue` of the messages. */
+const word = <K extends FactKind>(kind: K) => kind.replace(".", "_") as K extends `${infer A}.${infer B}` ? `${A}_${B}` : never
+/** As a person asks: the money first, then its VAT, then what the goods cost. */
+const TOLD: readonly FactKind[] = ["sale.revenue", "sale.vat", "sale.cost", "purchase.goods", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost"]
+const PICTURES: Record<FactKind, string> = {
+  "sale.revenue": "sale", "sale.vat": "vat", "sale.cost": "cost", "purchase.goods": "receive", "purchase.vat": "vat", "transfer.goods": "transfer",
+  "surplus.goods": "surplus", "opening.goods": "opening", "writeoff.cost": "writeoff", "requisition.cost": "own",
+}
+/** The accounts a person meets every day have a name of plain words; the others — the one of the chart. */
+const PLAIN = {
+  "205.01": "goods", "201.01": "materials", "211.01": "customer", "531.01": "supplier", "601.01.1": "income", "701.01": "expense", "217.АВ": "vatWaits", "521.02": "vatBudget",
+  "241.03": "inputVat", "731.09": "lost", "611.10": "otherIncome", "721.05": "ownNeeds", "000": "opening",
+} as const
+export function usePlainAccount() {
+  const t = useTranslations("erpWork.entries.plain")
+  return (code: string, name: string) => (code in PLAIN ? t(PLAIN[code as keyof typeof PLAIN]) : name)
+}
+
+/** «Topdan satış» off: the VAT of a sale stands on 521.02 the same day, and the revenue stands with it (rule C-01a). */
+const inBudget = (entries: readonly MovementEntry[]) => entries.some((one) => one.kind === "sale.vat" && one.credit.code === "521.02")
+const groupsOf = (entries: readonly MovementEntry[]) => TOLD.flatMap((kind) => {
+  const rows = entries.filter((one) => one.kind === kind)
+  return rows.length ? [{ kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), waits: rows.some((one) => one.debit.code === null || one.credit.code === null) }] : []
+})
+
+export interface RowSide { code: string | null; name: string; lines: readonly string[] }
+/** An entry in words: where the sum came to ← where it came from. */
+export function EntryRow({ debit, credit, amount, testId }: { debit: RowSide; credit: RowSide; amount: ReactNode; testId?: string }) {
+  const t = useTranslations("erpWork.entries")
+  const plain = usePlainAccount()
+  const side = (one: RowSide, letter: "dt" | "ct") => (
+    <div className="min-w-0" data-testid={testId && `${testId}-${letter}`}>
+      {one.code === null
+        ? <span className="inline-block rounded-lg bg-primary/10 px-2 py-0.5 text-sm font-bold text-orange-800 dark:text-orange-300">{t("noAccount")}</span>
+        : <span title={one.name || undefined} className="inline-block whitespace-nowrap rounded-lg border bg-card px-2 py-0.5 text-sm font-bold tabular-nums">{t(letter)} {one.code}</span>}
+      <b className="mt-1.5 block break-words leading-snug">{one.code === null ? one.name : plain(one.code, one.name)}</b>
+      {one.lines.map((line, index) => <span key={index} className="block break-words text-sm leading-snug text-muted-foreground">{line}</span>)}
+    </div>
+  )
+  return (
+    <li className="grid gap-x-3 gap-y-2 rounded-2xl bg-muted/60 p-3.5 @[40rem]:grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)_auto]" data-testid={testId}>
+      <b className="order-first whitespace-nowrap text-lg font-extrabold tabular-nums @[40rem]:order-last @[40rem]:min-w-28 @[40rem]:self-center @[40rem]:text-right">{amount}</b>
+      {side(debit, "dt")}
+      <MoveLeft className="size-6 self-center text-orange-600 @max-[40rem]:rotate-90" aria-label={t("from")} />
+      {side(credit, "ct")}
+    </li>
+  )
+}
+
+/** «Müqaviləsiz» of the books in the reader's language; a contract known by its number is said to be one. */
+function useContractWords() {
+  const t = useTranslations("erpWork.entries")
+  return (name: string) => (name === WITHOUT_CONTRACT ? t("withoutContract") : /^\d/.test(name) ? t("contractOf", { name }) : name)
+}
+
+/** What stands under an account, for the eye: the goods and where they came from, the counterparty, its contract. */
+function useSideWords(document: Movements["document"] | null) {
+  const t = useTranslations("erpWork.entries")
+  const parts = useTranslations("erpWork.cost")
+  const words = useTranslations("erpDocuments")
+  const { day } = useDays(undefined, true)
+  const contractOf = useContractWords()
+  return (side: EntrySide): RowSide => {
+    const batch = side.about.find((one) => one.kind === "batches")?.document
+    const own = batch && batch.id === document?.id
+    const dayOf = (one: DocumentGlance) => `${day(one.date)}${one.date.slice(0, 4) === document?.date.slice(0, 4) ? "" : ` ${one.date.slice(0, 4)}`}`
+    const amount = side.quantity === null ? "" : `${plainQuantity(side.quantity)} ${side.unit}`
+    const lines = side.about.flatMap((one): string[] => {
+      switch (one.kind) {
+        case "batches": case "itemGroups": case "settlementDocuments": return []
+        case "contracts": return [contractOf(one.text)]
+        case "vatRates": return one.text === "18" ? [] : [t("rate", { rate: words(`rates.${one.text}` as never) })]
+        case "issuedInvoices": case "receivedInvoices": return one.document ? [`${t(`papers.${one.document.kind}`)} ${one.document.number}`] : []
+        default: return [one.text]
+      }
+    })
+    if (amount && (batch || side.role === "stock")) lines.push(!batch || own ? amount : parts(batch.kind === "opening" ? "partOpening" : batch.kind === "surplus" ? "partSurplus" : "part", { amount, day: dayOf(batch) }))
+    return { code: side.code, name: side.code === null ? t(`roles.${side.role}` as never) : side.name, lines }
+  }
+}
+
+function SimpleEntries({ data }: { data: Movements }) {
+  const t = useTranslations("erpWork.entries")
+  const sideOf = useSideWords(data.document)
+  const [only, setOnly] = useState<FactKind | null>(null)
+  const groups = groupsOf(data.entries)
+  const budget = inBudget(data.entries)
+  const means = (kind: FactKind) => t(budget && (kind === "sale.revenue" || kind === "sale.vat") ? `budget.${word(kind)}` as never : `groups.${word(kind)}.means`)
+  return (
+    <>
+      <div className={cn("grid gap-2.5", groups.length > 1 && "@[34rem]:grid-cols-2", groups.length > 2 && "@[52rem]:grid-cols-3")} data-testid="entry-groups">
+        {groups.map(({ kind, sum, waits }) => {
+          const inside = (
+            <>
+              <Picture name={PICTURES[kind]} size="sm" />
+              <span className="mt-2 block text-sm leading-snug text-muted-foreground">{t(`groups.${word(kind)}.name`)}</span>
+              <span className="block whitespace-nowrap text-2xl font-extrabold tabular-nums">{figure(sum)} ₼</span>
+              <span className={cn("block text-sm leading-snug", waits ? "font-semibold text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>{waits ? t("waits") : means(kind)}</span>
+            </>
+          )
+          // One sum has nothing to choose from: it is told, not pressed.
+          return groups.length === 1 ? <div key={kind} className="rounded-2xl bg-muted/60 p-3.5" data-testid={`group-${kind}`}>{inside}</div> : (
+            <button key={kind} type="button" aria-pressed={only === kind} onClick={() => setOnly(only === kind ? null : kind)} data-testid={`group-${kind}`}
+              className={cn("rounded-2xl border-2 border-transparent bg-muted/60 p-3 text-left transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", only === kind && "border-primary bg-primary/10 hover:border-primary")}>{inside}</button>
+          )
+        })}
+      </div>
+      {groups.filter(({ kind }) => !only || only === kind).map(({ kind, rows }) => (
+        <section key={kind} className="mt-6" data-testid={`entries-${kind}`}>
+          <h2 className="mb-2.5 text-lg font-bold leading-tight">{t(`groups.${word(kind)}.name`)}</h2>
+          <ul className="grid gap-2.5">{rows.map((row, index) => <EntryRow key={index} debit={sideOf(row.debit)} credit={sideOf(row.credit)} amount={`${figure(row.amount)} ₼`} testId={`entry-${kind}-${index + 1}`} />)}</ul>
+        </section>
+      ))}
+    </>
+  )
+}
+
+interface Column<R> { key: string; value: (row: R, index: number) => ReactNode; right?: true; /** The program writes it in every row the same: shown with the empty ones. */ quiet?: true }
+interface Tab { key: string; count: number; table: (all: boolean) => ReactNode; hidden: number }
+
+/** «Движения документа»: the program's tabs, each with the number of its lines, and its columns by name (rule D-2.4). */
+function SheetEntries({ data }: { data: Movements }) {
+  const t = useTranslations("erpWork.entries")
+  const words = useTranslations("erpDocuments")
+  const kinds = useTranslations("erpWork.rules.kinds")
+  const [tab, setTab] = useState("entries")
+  const [all, setAll] = useState(false)
+  const contractOf = useContractWords()
+  const paper = (one: DocumentGlance) => `${words(`kinds.${one.kind}`)} ${words("numberOfDate", { number: one.number, date: documentDateText(one.date) })}`
+  const rate = (value: string) => words(`rates.${value}` as never)
+  const side = (one: EntrySide) => (
+    <>
+      <b className="block whitespace-nowrap tabular-nums" title={one.name || undefined}>{one.code ?? t("noAccount")}</b>
+      {one.about.map((each, index) => <span key={index} className="block text-muted-foreground">{each.document ? paper(each.document) : each.kind === "vatRates" ? rate(each.text) : each.kind === "contracts" ? contractOf(each.text) : each.text}</span>)}
+    </>
+  )
+  const tabOf = <R,>(key: string, rows: readonly R[], columns: readonly Column<R>[]): Tab => {
+    const drawn = columns.map((column) => ({ column, cells: rows.map(column.value) }))
+    const spare = drawn.filter(({ column, cells }) => column.quiet || cells.every((cell) => cell === ""))
+    return {
+      key, count: rows.length, hidden: spare.length,
+      table: (whole) => {
+        const shown = whole ? drawn : drawn.filter((one) => !spare.includes(one))
+        return (
+          <table className="w-full text-sm" data-testid={`movements-${key}`}>
+            <thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold leading-snug text-muted-foreground">{shown.map(({ column }) => <th key={column.key} className={cn("px-3 py-2.5 align-bottom", column.right && "text-right")}>{t(`columns.${column.key}` as never)}</th>)}</tr></thead>
+            <tbody>{rows.map((_row, index) => <tr key={index} className="border-b align-top last:border-b-0">{shown.map(({ column, cells }) => <td key={column.key} className={cn("px-3 py-2.5", column.right && "whitespace-nowrap text-right tabular-nums")} data-cell={column.key}>{cells[index]}</td>)}</tr>)}</tbody>
+          </table>
+        )
+      },
+    }
+  }
+  const no = { key: "n", value: (_row: unknown, index: number) => String(index + 1) }
+  const move = { key: "move", value: () => t("comes") }
+  const tabs: Tab[] = [
+    tabOf("entries", data.entries, [
+      { key: "date", value: (row) => documentDateText(row.date) }, { key: "debit", value: (row) => side(row.debit) }, { key: "credit", value: (row) => side(row.credit) },
+      { key: "quantity", right: true, value: (row) => { const kept = row.credit.quantity ?? row.debit.quantity; return kept === null ? "" : formatFigure(kept, SCALE.quantity) } },
+      { key: "amount", right: true, value: (row) => <b>{figure(row.amount)}</b> }, { key: "content", value: (row) => t(`content.${word(row.kind)}`) },
+    ]),
+    tabOf("owed", data.owed, [
+      no, move, { key: "supplier", value: (row) => row.party }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") }, { key: "document", value: (row) => paper(row.document) },
+      { key: "net", right: true, value: (row) => figure(row.net) }, { key: "vat", right: true, value: (row) => figure(row.vat) },
+    ]),
+    tabOf("due", data.due, [
+      no, move, { key: "buyer", value: (row) => row.party }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") }, { key: "document", value: (row) => paper(row.document) },
+      ...([["netNone", "none"], ["net0", "0"], ["net18", "18"], ["net20", "20"]] as const).map(([key, of]) => ({
+        key, right: true as const, value: (row: Movements["due"][number]) => { const found = row.byRate.find((one) => one.rate === of); return found ? figure(found.net) : "" },
+      })),
+      { key: "simplified", value: () => "" }, { key: "vat", right: true, value: (row) => figure(row.vat) },
+    ]),
+    tabOf("vatOffsets", data.vatOffsets, [
+      no, move, { key: "supplier", value: (row) => row.party }, { key: "document", value: (row) => paper(row.document) },
+      ...(["charged", "chargedVat", "paid", "paidVat"] as const).map((key) => ({ key, right: true as const, value: (row: Movements["vatOffsets"][number]) => figure(row[key]) })),
+    ]),
+    tabOf("saleVat", data.saleVat, [
+      no, { key: "buyer", value: (row) => row.party }, { key: "invoice", value: () => paper(data.document) }, { key: "valueKind", value: (row) => kinds(`${row.itemKind}.name`) }, { key: "rate", value: (row) => rate(row.rate) },
+      { key: "payDay", value: () => "" }, { key: "payDocument", value: () => "" }, { key: "event", value: () => t("sold") }, { key: "eventDay", value: (row) => documentDateText(row.date) },
+      { key: "extraSheet", quiet: true, value: () => t("no") }, { key: "corrected", value: () => "" }, { key: "reversal", quiet: true, value: () => t("no") }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") },
+      { key: "correctedInvoice", value: () => "" }, { key: "net", right: true, value: (row) => figure(row.net) }, { key: "vatOnly", right: true, value: (row) => figure(row.vat) },
+      { key: "payNumber", value: () => "" }, { key: "payDate", value: () => "" }, { key: "operationCode", value: () => "" },
+    ]),
+    tabOf("saleSettlements", data.saleSettlements, [
+      no, move, { key: "buyer", value: (row) => row.party }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") }, { key: "document", value: (row) => paper(row.document) },
+      { key: "net", right: true, value: (row) => figure(row.charged) }, { key: "vat", right: true, value: (row) => figure(row.chargedVat) },
+    ]),
+  ].filter((one) => one.key === "entries" || one.count > 0)
+  const open = tabs.find((one) => one.key === tab) ?? tabs[0]
+  return (
+    <div data-testid="movements">
+      <div className="mb-3.5 flex flex-wrap gap-2" role="group">{tabs.map((one) => <Pill key={one.key} on={one.key === open.key} onPress={() => setTab(one.key)} testId={`tab-${one.key}`}>{t("tab", { name: t(`tabs.${one.key}` as never), count: one.count })}</Pill>)}</div>
+      <div className="overflow-x-auto rounded-xl border">{open.table(all)}</div>
+      {open.hidden > 0 && <button type="button" className="mt-2.5 min-h-9 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" aria-pressed={all} onClick={() => setAll((shown) => !shown)} data-testid="all-columns">{t(all ? "fewColumns" : "allColumns", { count: open.hidden })}</button>}
+    </div>
+  )
+}
+
+function useMovements(id: string | null, version = ""): { data: Movements | null; failed: string } {
+  const problemText = useErpProblem()
+  const [answer, setAnswer] = useState<{ of: string; data: Movements | null; failed: string } | null>(null)
+  const of = `${id}|${version}`
+  useEffect(() => {
+    if (!id) return
+    let live = true
+    erpRequest<{ movements: Movements }>(`/movements?document=${encodeURIComponent(id)}`)
+      .then(({ movements }) => { if (live) setAnswer({ of, data: movements, failed: "" }) })
+      .catch((error) => { if (live) setAnswer({ of, data: null, failed: problemText(error) }) })
+    return () => { live = false }
+  }, [id, of, problemText])
+  return answer?.of === of ? answer : { data: null, failed: "" }
+}
+
+export function DocumentEntriesPage() {
+  const t = useTranslations("erpWork.entries")
+  const words = useTranslations("erpDocuments")
+  const waiting = useTranslations("erpWork.missing")
+  const guide = useScreenGuide("entries")
+  const modules = useOrgModules()
+  const [look, setLook] = useLook()
+  const id = useSearchParams()?.get("document") ?? null
+  const { data, failed } = useMovements(id)
+  const document = data?.document
+  const sheet = look === "sheet"
+  const missing = (data?.entries ?? []).flatMap((one) => [one.debit, one.credit]).filter((one) => one.code === null)
+  /** The account is chosen in the document itself: that is where the button leads (rules B-444a, B-454). */
+  const inItself = missing.every((one) => one.role === "ownIncome" || one.role === "ownCost")
+  const back = document && modules.has("warehouse") ? { href: `${DOCUMENT_PAGES[document.kind]}/${document.id}`, label: `${t(`papers.${document.kind}`)} ${document.number}` } : { href: "/accounting", label: t("back") }
+  return (
+    <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="document-entries-page">
+      <Link href={back.href} className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid="entries-back"><ArrowLeft className="size-4 shrink-0" aria-hidden /> {back.label}</Link>
+      <GuidePanel guide={guide} />
+      {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="entries-failed">{failed}</p>}
+      {!id ? (
+        <section className={cn(BLOCK, "flex flex-wrap items-center gap-4")} data-testid="entries-none">
+          <Picture name="documents" size="lg" /><div className="min-w-0 flex-1 basis-56"><h1 className="text-2xl font-extrabold leading-tight">{t("noDocument")}</h1><p className="text-muted-foreground">{t("noDocumentText")}</p></div>
+          <Button asChild className="min-h-11 max-sm:w-full"><Link href="/warehouse/documents">{t("toDocuments")}</Link></Button>
+        </section>
+      ) : !data || !document || !look ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={words("loading")} /></div> : (
+        <section className={BLOCK}>
+          <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+            <Picture name="documents" size="lg" />
+            <div className="min-w-0 flex-1 basis-64">
+              <h1 className={cn("break-words font-extrabold leading-tight max-sm:text-2xl", sheet ? "text-2xl" : "text-3xl")} data-testid="entries-title">{sheet
+                ? t("title", { document: `${words(`kinds.${document.kind}`)} ${words("numberOfDate", { number: document.number, date: documentDateText(document.date) })}` })
+                : t(`asks.${document.kind}`)}</h1>
+              <p className="text-muted-foreground">{[document.counterpartyName || document.legalEntityName, documentDateText(document.date).slice(0, 10), t("readOnly")].join(" · ")}</p>
+              <GuideButton guide={guide} />
+            </div>
+            <LookSwitch look={look} onChange={setLook} />
+          </div>
+          {data.entries.length === 0 ? <p className="rounded-2xl bg-muted/60 p-4 text-muted-foreground" data-testid="entries-empty">{t(document.kind === "stocktaking" ? "emptyCount" : "empty")}</p> : sheet ? <SheetEntries data={data} /> : <SimpleEntries data={data} />}
+          {missing.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-primary/10 p-4" data-testid="entries-wait">
+              <p className="min-w-0 flex-1 basis-56 leading-snug"><b>{t("waitTitle")}</b> {t("waitText")}</p>
+              <Button asChild className="min-h-11 max-sm:w-full">{inItself && back.href !== "/accounting" ? <Link href={back.href}>{waiting("toDocument")}</Link> : <Link href="/accounting/not-reflected">{t("toMissing")}</Link>}</Button>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** The line of a posted document: what it wrote, in a few sums, and the way to the whole of it. */
+export function EntriesOfDocument({ id, version }: { id: string; version: string }) {
+  const t = useTranslations("erpWork.entries")
+  const { data } = useMovements(id, version)
+  const groups = useMemo(() => groupsOf(data?.entries ?? []), [data])
+  const waits = groups.some((one) => one.waits)
+  return (
+    <Link href={entriesAddress(id)} data-testid="document-entries"
+      className={cn(BLOCK, "flex flex-wrap items-center gap-x-3.5 gap-y-2 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+      <Picture name="documents" />
+      <span className="min-w-0 flex-1 basis-48">
+        <b className="block text-lg leading-tight">{t("inDocument")}</b>
+        <span className={cn("mt-0.5 block text-sm leading-snug", waits ? "font-semibold text-orange-800 dark:text-orange-300" : "text-muted-foreground")} data-testid="document-entries-sums">
+          {!data ? t("forBooks") : waits ? t("waitTitle") : groups.length ? groups.map(({ kind, sum }) => `${t(`groups.${word(kind)}.short`)} ${figure(sum)}`).join(" · ") : t("nothing")}
+        </span>
+      </span>
+      <span className="inline-flex items-center gap-1.5 font-semibold text-orange-800 dark:text-orange-300">{t("open")} <ArrowRight className="size-4" aria-hidden /></span>
+    </Link>
+  )
+}
