@@ -38,7 +38,7 @@ import {
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
   MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
   ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
-  BriefcaseBusiness,
+  BriefcaseBusiness, Waypoints, UsersRound,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"

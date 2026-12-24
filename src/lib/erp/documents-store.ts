@@ -20,7 +20,7 @@ import {
   type DocumentTotals, type LineFigures, type PriceMode,
 } from "@/lib/erp/document-math"
 import {
-  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, deviationOf, documentNumber, figuresOf, incomingNumberOf, LINE_FORM, linesLimit, OPERATION_KINDS,
+  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, deviationOf, documentNumber, figuresOf, hasSums, incomingNumberOf, LINE_FORM, linesLimit, OPERATION_KINDS,
   POSTED_KINDS, STOCK_DIRECTION, WITH_COUNTERPARTY, WITHOUT_MOVES,
   type DocumentCommand, type DocumentInput, type DocumentKind, type DocumentState, type Operation,
 } from "@/lib/erp/documents"
