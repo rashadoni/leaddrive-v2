@@ -353,9 +353,9 @@ describe("the accounts in a document", () => {
   })
 
   it("u1-A-46: the document as text has them beside it for the accountant; whoever does not read the books is not shown and does not ask", async () => {
-    respond = page("sale", { state: "draft", commands: commandsOf("draft", "sale") })
+    // Not posted, it says which accounts it would take; a posted one says what it wrote (erp-entries-ui).
+    respond = page("sale", { state: "marked", commands: commandsOf("marked", "sale") })
     await open("sale", "ru")
-    await press("text-more")
     expect(text("accounts-of-1")).toContain("склад205.01выручка601.01.1себестоимость701.01")
     expect(text("accounts-of-settlement")).toContain("236,00 ₼211.01")
     expect(text("accounts-of-vat")).toContain("36,00 ₼701.05.1")
