@@ -74,6 +74,8 @@ CREATE POLICY tenant_isolation ON "${table}"
   let rls!: typeof import("@/lib/rls-context")
   let cardRoute!: typeof import("@/app/api/v1/contacts/[id]/card/route").GET
   let feedRoute!: typeof import("@/app/api/v1/contacts/[id]/timeline/route").GET
+  let leadCardRoute!: typeof import("@/app/api/v1/leads/[id]/card/route").GET
+  let leadFeedRoute!: typeof import("@/app/api/v1/leads/[id]/timeline/route").GET
   let convert!: typeof import("@/app/api/v1/leads/[id]/convert/route").POST
   let created = false
 
@@ -88,6 +90,14 @@ CREATE POLICY tenant_isolation ON "${table}"
   }
   const feed = async (id: string, query = ""): Promise<{ status: number; data: Json }> => {
     const response = await feedRoute(new NextRequest(`http://localhost:3000/api/v1/contacts/${id}/timeline${query}`), params(id))
+    return { status: response.status, data: (await response.json()).data }
+  }
+  const leadCard = async (id: string): Promise<{ status: number; data: Json }> => {
+    const response = await leadCardRoute(new NextRequest(`http://localhost:3000/api/v1/leads/${id}/card`), params(id))
+    return { status: response.status, data: (await response.json()).data }
+  }
+  const leadFeed = async (id: string, query = ""): Promise<{ status: number; data: Json }> => {
+    const response = await leadFeedRoute(new NextRequest(`http://localhost:3000/api/v1/leads/${id}/timeline${query}`), params(id))
     return { status: response.status, data: (await response.json()).data }
   }
   const codes = (data: Json): string[] => data.steps.map((step: Json) => step.code)
@@ -117,6 +127,8 @@ CREATE POLICY tenant_isolation ON "${table}"
     rls = await import("@/lib/rls-context")
     cardRoute = (await import("@/app/api/v1/contacts/[id]/card/route")).GET
     feedRoute = (await import("@/app/api/v1/contacts/[id]/timeline/route")).GET
+    leadCardRoute = (await import("@/app/api/v1/leads/[id]/card/route")).GET
+    leadFeedRoute = (await import("@/app/api/v1/leads/[id]/timeline/route")).GET
     convert = (await import("@/app/api/v1/leads/[id]/convert/route")).POST
     await bypass(async () => {
       await prisma.organization.update({ where: { id: ORG }, data: { modules: { crm: true, sales: true, marketing: true, finance: true, support: true, omnichannel: true, booking: true, contracts: true, loyalty: true, boards: true }, settings: { language: "az", timezone: "Asia/Baku" } } })
@@ -293,5 +305,67 @@ CREATE POLICY tenant_isolation ON "${table}"
     const converted = await bypass(() => prisma.lead.findFirst({ where: { id: "l-now" }, select: { contactId: true } })) as Json
     expect(converted.contactId).toBeTruthy()
     expect((await feed(converted.contactId)).data.items.map((item: Json) => item.kind)).toEqual(expect.arrayContaining(["converted", "deal"]))
+  })
+
+  it("leads a lead his own way: call, meeting, deal — and then to the deal that was made", async () => {
+    as("admin")
+    await bypass(() => prisma.lead.createMany({ data: [
+      { id: "l-way", organizationId: ORG, contactName: "Nigar", phone: "+994501110011", status: "new", interest: "Rəssamlıq kursu", createdAt: ago(0, 190) },
+      { id: "l-mute", organizationId: ORG, contactName: "Nömrəsiz", status: "new", createdAt: ago(1) },
+    ] }))
+    const first = await leadCard("l-way")
+    expect(first.status).toBe(200)
+    expect(first.data.steps).toEqual([{ code: "lead_call", since: expect.any(String) }])
+    expect(Math.round((Date.now() - Date.parse(first.data.steps[0].since)) / 60_000)).toBe(190)
+    expect(first.data).toMatchObject({ lastTouch: null, conversation: null, can: { edit: true, convert: true, meetings: true, tasks: true, remove: true } })
+    // Nobody can be called without a number, so the number is what is asked for.
+    expect(codes((await leadCard("l-mute")).data)).toEqual(["add_phone"])
+
+    // Not picked up is not a talk; a talk is. After it — a meeting, and when one stands ahead, nothing.
+    await bypass(() => prisma.activity.create({ data: { organizationId: ORG, type: "note", subject: "Zəng etdik, götürmədi", relatedType: "lead", relatedId: "l-way", createdAt: ago(0, 100) } }))
+    expect(codes((await leadCard("l-way")).data)).toEqual(["lead_call"])
+    await bypass(() => prisma.activity.create({ data: { organizationId: ORG, type: "call", subject: "Maraqlanır", relatedType: "lead", relatedId: "l-way", createdBy: `admin-${ORG}`, createdAt: ago(0, 60) } }))
+    const spoken = (await leadCard("l-way")).data
+    expect(codes(spoken)).toEqual(["meet"])
+    expect(spoken.lastTouch).toMatchObject({ kind: "call", by: "Aynur" })
+    const page = await bypass(() => prisma.bookingPage.findFirst({ where: { organizationId: ORG }, select: { id: true } })) as Json
+    await bypass(() => prisma.booking.create({ data: { id: "bk-way", organizationId: ORG, bookingPageId: page.id, hostUserId: `admin-${ORG}`, leadId: "l-way", startsAt: new Date(Date.now() + 2 * DAY), endsAt: new Date(Date.now() + 2 * DAY + 1_800_000), name: "Nigar", phone: "+994501110011", status: "confirmed", cancelTokenHash: "way" } }))
+    const ahead = (await leadCard("l-way")).data
+    expect(codes(ahead)).toEqual([])
+    expect(ahead.meetings).toHaveLength(1)
+
+    await bypass(() => prisma.lead.update({ where: { id: "l-way" }, data: { status: "qualified" } }))
+    expect((await leadCard("l-way")).data.steps).toEqual([{ code: "convert", why: "qualified" }])
+    const made = await convert(new NextRequest("http://localhost:3000/api/v1/leads/l-way/convert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dealTitle: "Rəssamlıq", dealValue: 300 }) }), params("l-way"))
+    expect(made.status).toBeLessThan(300)
+    const after = (await leadCard("l-way")).data
+    expect(after.steps[0]).toMatchObject({ code: "open_deal", deal: { name: "Rəssamlıq" } })
+    expect(after.lead.contactId).toBeTruthy()
+    // The talk is one line in both histories: the lead's own and, from the day he became a customer, the contact's.
+    const own = (await leadFeed("l-way", "?group=talk")).data.items as Json[]
+    expect(own.map((item) => item.title)).toEqual(["Maraqlanır"])
+    expect(((await feed(after.lead.contactId, "?group=talk")).data.items as Json[]).map((item) => item.title)).toContain("Maraqlanır")
+  })
+
+  it("answers a lead who wrote before it asks for anything else, and gives each part with its own right", async () => {
+    await bypass(async () => {
+      await prisma.lead.create({ data: { id: "l-chat", organizationId: ORG, contactName: "Elşən", phone: "+994502220022", status: "new", createdAt: ago(2) } })
+      const channel = await prisma.channelConfig.findFirst({ where: { organizationId: ORG }, select: { id: true } }) as Json
+      await prisma.socialConversation.create({ data: { id: "t-chat", organizationId: ORG, platform: "whatsapp", externalId: "994502220022", channelConfigId: channel.id, lastMessageAt: ago(0, 50) } })
+      await prisma.channelMessage.create({ data: { organizationId: ORG, conversationId: "t-chat", leadId: "l-chat", channelConfigId: channel.id, channelType: "whatsapp", direction: "inbound", from: "994502220022", to: "1", body: "Qiymət neçədir?", status: "delivered", createdAt: ago(0, 50) } })
+      await prisma.lead.create({ data: { id: "l-other", organizationId: OTHER, contactName: "Foreign", phone: "+994503330033" } })
+      await prisma.lead.create({ data: { id: "l-plain", organizationId: PLAIN, contactName: "Plain", phone: "+994503330034" } })
+    })
+    as("admin")
+    const chat = (await leadCard("l-chat")).data
+    expect(chat.steps[0]).toMatchObject({ code: "reply", channel: "whatsapp", text: "Qiymət neçədir?" })
+    expect(codes(chat)).toContain("lead_call")
+    expect(chat.conversation).toMatchObject({ channel: "whatsapp", answerable: true })
+    // Another organisation's lead is not there, by the card and by the history.
+    expect((await leadCard("l-other")).status).toBe(404)
+    expect((await leadFeed("l-other")).status).toBe(404)
+    // Sections the organisation has not got are not empty lists: they are absent.
+    as("admin", PLAIN)
+    expect((await leadCard("l-plain")).data).toMatchObject({ conversation: null, meetings: null, tickets: null, can: { reply: false, meetings: false } })
   })
 })

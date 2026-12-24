@@ -8106,6 +8106,16 @@
       "feedTitle": "Bir tarixçə",
       "feedDesc": "Zəng, mesaj, satış, ödəniş və rəylər bir yerdə, lid olduğu vaxt da daxil. Sətrə basın, təfərrüatı açılacaq."
     },
+    "leadDetail": {
+      "stepTitle": "Əvvəlcə bura baxın",
+      "stepDesc": "Kart ən vacib işi özü seçir və səbəbini yazır. Qalan işlər altında növbə ilə durur.",
+      "moodTitle": "Lidin balı",
+      "moodDesc": "Bal nə qədər yüksəkdirsə, almağa o qədər yaxındır. Yanında onu nəyin qaldırdığı və nəyin endirdiyi yazılıb.",
+      "widgetsTitle": "İşi elə burada görün",
+      "widgetsDesc": "Cavab yazın, tapşırığı bağlayın, mərhələni dəyişin, ödənişi yazın. Başqa səhifəyə keçmək lazım deyil.",
+      "feedTitle": "Bir tarixçə",
+      "feedDesc": "Müraciət, zəng, mesaj, qeyd və tapşırıqlar bir yerdə. Lid sövdələşməyə çevriləndə tarixçə kontakta keçir."
+    },
     "tasks": {
       "statsTitle": "İş yükü paneli",
       "statsDesc": "Qırmızı = vaxtı keçib, İNDİ hərəkət edin. 'Bu gün' = son tarix olan tapşırıqlar. 'Mənim' filtrini istifadə edin.",
@@ -48641,7 +48651,39 @@
       "thenHint": "Növbəni gözləmədən indi də edə bilərsiniz.",
       "doneTitle": "Hər şey edilib",
       "doneMeeting": "Növbəti görüş: {when}",
-      "doneWhy": "Yeni iş çıxanda burada görünəcək."
+      "doneWhy": "Yeni iş çıxanda burada görünəcək.",
+      "lead_call": {
+        "title": "{time} zəng gözləyir",
+        "why": "Yeni müraciətə nə qədər tez zəng edilsə, satış ehtimalı o qədər yüksəkdir.",
+        "go": "Zəng et",
+        "short": "Zəng et"
+      },
+      "add_phone": {
+        "title": "Zəng etmək üçün nömrə lazımdır",
+        "why": "Lidin nə nömrəsi, nə də yazışması var. Nömrəni yazın, kart zəngi təklif edəcək.",
+        "go": "Nömrə yaz",
+        "short": "Nömrə yaz"
+      },
+      "meet": {
+        "title": "Danışmısınız. Görüş təyin edin",
+        "why": "Günü seçin, boş vaxtlar özü çıxacaq. Görüş lazım deyilsə, elə indi sövdələşməyə çevirin.",
+        "go": "Görüş təyin et",
+        "short": "Görüş"
+      },
+      "convert": {
+        "titleQualified": "Hazırdır: sövdələşməyə çevirin",
+        "titleMet": "Görüşdünüz. Sövdələşməyə çevirin",
+        "titleSpoken": "Danışmısınız. Satış varsa, sövdələşməyə çevirin",
+        "why": "Kontakt, şirkət və sövdələşmə bir dəfəyə yaranacaq. Tarixçə kontaktda qalacaq.",
+        "go": "Sövdələşməyə çevir",
+        "short": "Sövdələşməyə çevir"
+      },
+      "open_deal": {
+        "title": "Lid sövdələşməyə çevrilib",
+        "why": "{name}. Davamı sövdələşmədədir.",
+        "go": "Sövdələşməni aç",
+        "short": "Sövdələşmə"
+      }
     },
     "span": {
       "minutes": "{n} dəqiqədir",
@@ -48689,7 +48731,11 @@
       "interested": "Maraqlanır",
       "askedPrice": "Qiyməti soruşdu",
       "callLater": "Sonra zəng et",
-      "notInterested": "Maraqlı deyil"
+      "notInterested": "Maraqlı deyil",
+      "potential": "Ala bilər",
+      "sold": "Satış oldu",
+      "notSold": "Almayacaq",
+      "noResult": "Nəticə olmadı"
     },
     "mood": {
       "unknown": "Hələ tanış deyilik",
@@ -48728,7 +48774,13 @@
       "sequence": "Ssenariyə əlavə et",
       "sequenceSub": "Zəng və mesajlar günlərə bölünür",
       "task": "Tapşırıq ver",
-      "taskSub": "Özünüzə, vaxtı ilə"
+      "taskSub": "Özünüzə, vaxtı ilə",
+      "lost": "İtirilmiş kimi işarələ",
+      "lostSub": "Lid siyahıda qalır, iş təklif olunmur",
+      "convert": "Sövdələşməyə çevir",
+      "convertSub": "Kontakt və şirkət də yaranır",
+      "delete": "Lidi sil",
+      "deleteSub": "Əvvəlcə soruşacaq"
     },
     "write": {
       "title": "Haradan yazaq?",
@@ -48889,6 +48941,7 @@
       "failed": "Tarixçə açılmadı.",
       "retry": "Yenidən yoxla",
       "lead": "Buradan aşağı lid olduğu vaxtdır",
+      "planned": "Vaxtı: {when}",
       "full": "Tam aç",
       "kind": {
         "callTalked": "{minutes, select, 0 {Zəng, danışdıq} other {Zəng, {minutes} dəqiqə}}",
@@ -48923,6 +48976,45 @@
         "converted": "Lid kontakta çevrildi"
       }
     },
+    "lead": {
+      "report": "Satıcının hesabatı",
+      "back": "Lidlər",
+      "pathLabel": "Lidin mərhələsi",
+      "here": "indi buradadır",
+      "moveTo": "Mərhələni dəyiş: {stage}",
+      "moved": "Mərhələ dəyişdi: {stage}",
+      "stage": {
+        "new": "Yeni",
+        "contacted": "Danışılıb",
+        "qualified": "Uyğundur",
+        "converted": "Sövdələşmə",
+        "lost": "İtirilib"
+      },
+      "lost": "Lid itirilib. Yenidən danışmaq istəsəniz, mərhələsini dəyişin.",
+      "closedDeal": "Lid artıq sövdələşməyə çevrilib.",
+      "strong": "Güclü lid",
+      "middle": "Maraqlı lid",
+      "weak": "Hələ zəif lid",
+      "noScore": "Bal hələ hesablanmayıb",
+      "noScoreWhy": "Adətən bir neçə dəqiqəyə özü hesablanır.",
+      "scoreHint": "Bal nə qədər yüksəkdirsə, almağa o qədər yaxındır. Zəng, mesaj və doldurulan məlumatdan sonra özü yenilənir.",
+      "widgets": "Bu lid üzrə",
+      "want": "Nə istəyir",
+      "wantHint": "Müraciətdə yazılanlar və sizin qeydiniz. Qeydi elə burada dəyişə bilərsiniz.",
+      "interest": "Maraq",
+      "value": "Gözlənilən məbləğ",
+      "product": "İstiqamət",
+      "priority": "Prioritet",
+      "note": "Qeyd: nə lazımdır, nə vaxt, neçəyə",
+      "noteSave": "Yadda saxla",
+      "noteSaved": "Qeyd yadda saxlanıldı",
+      "owner": "Məsul",
+      "nobody": "Heç kim",
+      "taskMade": "Yaradıldı",
+      "fillIn": "Da Vinci doldursun",
+      "historyMoves": "Tarixçə də kontakta keçir: zənglər, mesajlar, qeydlər və tapşırıqlar itmir.",
+      "outcomeKept": "Zəng yazıldı, amma nəticəni yalnız məsul satıcı və ya menecer qeyd edə bilər."
+    },
     "facts": {
       "title": "Məlumatlar",
       "position": "Vəzifə",
@@ -48949,7 +49041,13 @@
       "products": "Nə təklif etmək olar",
       "document": "Şəxsiyyət sənədi",
       "signatures": "İmzalar",
-      "risk": "Da Vinci-nin rəyi"
+      "risk": "Da Vinci-nin rəyi",
+      "calls": "Zənglərin təhlili",
+      "score": "Bal necə yığılıb",
+      "text": "Da Vinci mətn yazsın",
+      "aiTasks": "Da Vinci tapşırıq təklif etsin",
+      "mood": "Əhval təhlili",
+      "details": "Lidin mənbəyi"
     },
     "failed": {
       "title": "Kartın bir hissəsi açılmadı",

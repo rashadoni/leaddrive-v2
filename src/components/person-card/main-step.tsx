@@ -25,7 +25,7 @@ export interface StepView {
   run: () => void
 }
 
-export type OutcomeCode = "sorry" | "willFix" | "unhappy" | "refund" | "agrees" | "discount" | "boss" | "later" | "willPay" | "needsTime" | "disputes" | "interested" | "askedPrice" | "callLater" | "notInterested"
+export type OutcomeCode = "sorry" | "willFix" | "unhappy" | "refund" | "agrees" | "discount" | "boss" | "later" | "willPay" | "needsTime" | "disputes" | "interested" | "potential" | "sold" | "notSold" | "noResult" | "askedPrice" | "callLater" | "notInterested"
 
 const BOX = "flex min-w-0 flex-col justify-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-5 sm:p-6 dark:border-orange-500/25 dark:bg-orange-500/10"
 const KICKER = "text-sm font-semibold text-orange-800 dark:text-orange-300"
@@ -73,14 +73,18 @@ function callBackTimes(now: Date): Array<{ key: "inHour" | "evening" | "tomorrow
   ]
 }
 
-export function CallPanel({ target, phones, ways, outcomes, userId, mayTask, onClose, onSaved }: {
+export function CallPanel({ target, phones, ways, outcomes, oneOf, userId, mayTask, also, onClose, onSaved }: {
   target: CallTarget
   phones: readonly string[]
   /** The company's own telephony, when it has one: the browser and the station. */
   ways?: ReactNode
   outcomes: readonly OutcomeCode[]
+  /** Outcomes of which only one can be true: choosing one lets the other go. */
+  oneOf?: readonly OutcomeCode[]
   userId?: string | null
   mayTask: boolean
+  /** What else the result changes, after the talk is written down (a lead's stage). */
+  also?: (result: { talked: boolean; outcomes: readonly OutcomeCode[]; words: string }) => Promise<unknown>
   onClose: () => void
   onSaved: () => void
 }) {
@@ -103,12 +107,17 @@ export function CallPanel({ target, phones, ways, outcomes, userId, mayTask, onC
       onSaved()
     } catch { toast.error(t("w.failed")) } finally { setBusy(false) }
   }
-  const saveTalk = () => write({ type: "call", subject: picked.length ? picked.map((code) => t(`out.${code}`)).join(" · ") : t("call.subject"), description: note.trim() || undefined }, t("call.saved"))
+  const spoken = picked.length ? picked.map((code) => t(`out.${code}`)).join(" · ") : t("call.subject")
+  const pick = (code: OutcomeCode) => setPicked((now) => (now.includes(code) ? now.filter((one) => one !== code) : [...now.filter((one) => !(oneOf?.includes(code) && oneOf.includes(one))), code]))
+  const saveTalk = () => write({ type: "call", subject: spoken, description: note.trim() || undefined }, t("call.saved"), also && (() => also({ talked: true, outcomes: picked, words: note.trim() || spoken })))
   // Nobody picked up: that is a note, not a talk — the card goes on asking for the call, and a task brings it back in time.
   const saveMissed = (at: Date | null) => write(
     { type: "note", subject: t("call.missedSubject") },
     at ? t("call.missedSaved", { when: moment(at.toISOString()) }) : t("call.missedSubject"),
-    at ? () => sendJson("/api/v1/tasks", "POST", { title: t("call.missedTask", { name: target.name }), dueDate: at.toISOString(), remindAt: at.toISOString(), relatedType: target.kind, relatedId: target.id, ...(userId ? { assignedTo: userId } : {}) }) : undefined,
+    async () => {
+      if (at) await sendJson("/api/v1/tasks", "POST", { title: t("call.missedTask", { name: target.name }).slice(0, 200), dueDate: at.toISOString(), remindAt: at.toISOString(), relatedType: target.kind, relatedId: target.id, ...(userId ? { assignedTo: userId } : {}) })
+      await also?.({ talked: false, outcomes: [], words: t("call.missedSubject") })
+    },
   )
 
   const back = <button type="button" onClick={() => (part === "dial" ? onClose() : setPart("dial"))} className="inline-flex w-fit items-center gap-1.5 rounded text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft aria-hidden className="h-4 w-4" />{t("call.back")}</button>
@@ -142,7 +151,7 @@ export function CallPanel({ target, phones, ways, outcomes, userId, mayTask, onC
           <p className="text-sm text-muted-foreground">{t("call.whatHint")}</p>
           <div className="flex flex-wrap gap-2">
             {outcomes.map((code) => (
-              <Chip key={code} testId={`card-out-${code}`} pressed={picked.includes(code)} icon={picked.includes(code) ? <Check aria-hidden /> : undefined} onClick={() => setPicked((now) => (now.includes(code) ? now.filter((one) => one !== code) : [...now, code]))}>{t(`out.${code}`)}</Chip>
+              <Chip key={code} testId={`card-out-${code}`} pressed={picked.includes(code)} icon={picked.includes(code) ? <Check aria-hidden /> : undefined} onClick={() => pick(code)}>{t(`out.${code}`)}</Chip>
             ))}
           </div>
           <Textarea aria-label={t("call.note")} placeholder={t("call.note")} value={note} onChange={(event) => setNote(event.target.value)} rows={2} className="bg-card text-[15px]" />

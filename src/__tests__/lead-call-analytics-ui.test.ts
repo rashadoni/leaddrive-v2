@@ -5,10 +5,9 @@ const component = readFileSync("src/components/leads/lead-call-analytics.tsx", "
 const leadPage = readFileSync("src/app/(dashboard)/leads/[id]/page.tsx", "utf8")
 
 describe("lead call analytics UI contract", () => {
-  it("renders the analytics block in the default lead details flow", () => {
+  it("is the first part of the lead card's «Əlavə»", () => {
     expect(leadPage).toContain('import { LeadCallAnalytics }')
-    expect(leadPage.indexOf("<LeadCallAnalytics")).toBeGreaterThan(leadPage.indexOf("<LeadStatBoxes"))
-    expect(leadPage.indexOf("<LeadCallAnalytics")).toBeLessThan(leadPage.indexOf("<CustomerDetailsCards"))
+    expect(leadPage).toMatch(/const parts: ExtraPart\[\] = \[\s*\{ id: "calls"[^\n]*<LeadCallAnalytics leadId=\{id\}/)
   })
 
   it("loads only the lead-scoped endpoint and covers loading, retry and empty states", () => {

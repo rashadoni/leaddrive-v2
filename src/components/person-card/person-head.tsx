@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 import type { CardTouch, PathPoint } from "@/lib/person-card/model"
 import { channelName, useMoments } from "./kit"
 
-export interface HeadPoint { title: string; sub: string; tone: "done" | "now" | "bad" | "todo" }
+export interface HeadPoint { title: string; sub: string; tone: "done" | "now" | "bad" | "todo"; /** The turn can be made here: the lead's stages are pressed. */ press?: { hint: string; run: () => void; disabled?: boolean; testId?: string } }
 
 export function touchWords(t: ReturnType<typeof useTranslations>, touch: CardTouch, when: string): string {
   const what = touch.kind === "message" ? t(touch.inbound ? "touch.messageIn" : "touch.messageOut", { when, channel: channelName(touch.channel) }) : t(`touch.${touch.kind}`, { when })
@@ -41,6 +41,25 @@ const DOT: Record<HeadPoint["tone"], string> = {
   todo: "border-border bg-card",
 }
 
+function Turn({ point }: { point: HeadPoint }) {
+  const inner = (
+    <>
+      <span aria-hidden className={cn("relative mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border-2 @[720px]:mt-0", DOT[point.tone])} />
+      <span className="min-w-0">
+        <span className={cn("block text-sm font-semibold leading-snug", point.tone === "todo" && "font-medium text-muted-foreground", point.tone === "bad" && "text-red-700 dark:text-red-300")}>{point.title}</span>
+        {point.sub && <span className="block text-[13px] leading-snug text-muted-foreground">{point.sub}</span>}
+      </span>
+    </>
+  )
+  const box = "flex min-w-0 gap-3 text-left @[720px]:flex-col @[720px]:gap-2"
+  if (!point.press) return <span className={box}>{inner}</span>
+  return (
+    <Hint text={point.press.hint}>
+      <button type="button" disabled={point.press.disabled} data-testid={point.press.testId} onClick={point.press.run} className={cn(box, "rounded-lg underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:no-underline")}>{inner}</button>
+    </Hint>
+  )
+}
+
 export function PersonPath({ points, label }: { points: readonly HeadPoint[]; label: string }) {
   return (
     <ol aria-label={label} data-testid="card-path" className="flex flex-col gap-0 @[720px]:flex-row">
@@ -49,11 +68,7 @@ export function PersonPath({ points, label }: { points: readonly HeadPoint[]; la
           {index < points.length - 1 && (
             <span aria-hidden className={cn("absolute left-[6px] top-4 h-[calc(100%-8px)] w-0.5 @[720px]:left-4 @[720px]:top-[6px] @[720px]:h-0.5 @[720px]:w-[calc(100%-20px)]", points[index + 1].tone === "todo" ? "bg-border" : "bg-emerald-700/40 dark:bg-emerald-400/40")} />
           )}
-          <span aria-hidden className={cn("relative mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border-2 @[720px]:mt-0", DOT[point.tone])} />
-          <span className="min-w-0">
-            <span className={cn("block text-sm font-semibold leading-snug", point.tone === "todo" && "font-medium text-muted-foreground", point.tone === "bad" && "text-red-700 dark:text-red-300")}>{point.title}</span>
-            {point.sub && <span className="block text-[13px] leading-snug text-muted-foreground">{point.sub}</span>}
-          </span>
+          <Turn point={point} />
         </li>
       ))}
     </ol>

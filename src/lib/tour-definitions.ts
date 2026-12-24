@@ -201,6 +201,15 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
     ],
   },
 
+  leadDetail: {
+    steps: [
+      { targetId: "lead-step", titleKey: "stepTitle", descKey: "stepDesc" },
+      { targetId: "lead-mood", titleKey: "moodTitle", descKey: "moodDesc" },
+      { targetId: "lead-widgets", titleKey: "widgetsTitle", descKey: "widgetsDesc" },
+      { targetId: "lead-history", titleKey: "feedTitle", descKey: "feedDesc" },
+    ],
+  },
+
   tasks: {
     steps: [
       { targetId: "tasks-stats", titleKey: "statsTitle", descKey: "statsDesc" },

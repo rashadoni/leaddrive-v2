@@ -2624,9 +2624,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "lead-detail": {
     title: { en: "Lead Detail", ru: "Карточка лида", az: "Lid kartı" },
     subtitle: {
-      en: "Open a lead, read its sections, log activity, and convert or move it down the pipeline.",
-      ru: "Откройте лид, изучите разделы, фиксируйте активность и конвертируйте или двигайте по воронке.",
-      az: "Lidi açın, bölmələrini oxuyun, fəaliyyət qeyd edin və konvert edin və ya boru xətti ilə irəlilədin.",
+      en: "What to do with a lead now, how to write down a call, and when to turn it into a deal.",
+      ru: "Что сделать с лидом сейчас, как записать звонок и когда превратить его в сделку.",
+      az: "Lidlə indi nə etmək, zəngi necə yazmaq və onu nə vaxt sövdələşməyə çevirmək.",
     },
     content: {
       en: lazy(() => import("./lead-detail/en")),

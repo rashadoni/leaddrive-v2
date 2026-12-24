@@ -39,15 +39,15 @@ const OUTCOMES: Record<string, readonly OutcomeCode[]> = {
   other: ["interested", "askedPrice", "callLater", "notInterested"],
 }
 
-export function usePersonCard(url: string) {
-  const [card, setCard] = useState<PersonCard | null>(null)
+export function usePersonCard<T = PersonCard>(url: string) {
+  const [card, setCard] = useState<T | null>(null)
   const [failed, setFailed] = useState(false)
   const reads = useRef(0)
   const reload = useCallback(async () => {
     const mine = ++reads.current
     try {
       const response = await fetch(url)
-      const body = (await response.json()) as { data?: PersonCard }
+      const body = (await response.json()) as { data?: T }
       if (mine !== reads.current) return
       if (!response.ok || !body.data) throw new Error(String(response.status))
       setCard(body.data); setFailed(false)
@@ -211,7 +211,7 @@ export function ContactCard({ contact, orgId, userId, head, facts, extra, extraM
               <span className="text-sm text-muted-foreground">{t("w.here")}</span>
             </div>
             <div className="flex flex-wrap items-stretch gap-4 empty:hidden">
-              {talk && <ConversationWidget talk={talk} contactId={contact.id} draft={draft} onDraft={setDraft} fast={fast} mayReply={Boolean(can?.reply)} onSent={changed} />}
+              {talk && <ConversationWidget talk={talk} person={{ contactId: contact.id }} draft={draft} onDraft={setDraft} fast={fast} mayReply={Boolean(can?.reply)} onSent={changed} />}
               {card.reviews && card.reviews.length > 0 && <ReviewsWidget reviews={card.reviews} />}
               {card.tickets && card.tickets.length > 0 && <TicketsWidget tickets={card.tickets} />}
               {card.money && <MoneyWidget money={card.money} email={contact.email ?? null} mayPay={Boolean(can?.pay)} form={money} onForm={setMoney} onChanged={changed} />}

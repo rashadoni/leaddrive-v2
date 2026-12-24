@@ -79,11 +79,14 @@ export async function visibleTasks(viewer: CardViewer): Promise<Record<string, u
   return access.blocked ? null : access.where
 }
 
-async function readConversation(viewer: CardViewer, contactId: string, leadIds: string[], now: Date): Promise<{ conversation: CardConversation | null; spokeAt: Date | null; touches: CardTouch[] }> {
+/** Rows of this person: the contact's own, and those written while he was a lead. */
+const whoIs = (contactId: string | null, leadIds: string[]) => ({ OR: [...(contactId ? [{ contactId }] : []), ...(leadIds.length ? [{ leadId: { in: leadIds } }] : [])] })
+
+export async function readConversation(viewer: CardViewer, contactId: string | null, leadIds: string[], now: Date): Promise<{ conversation: CardConversation | null; spokeAt: Date | null; touches: CardTouch[] }> {
   const none = { conversation: null, spokeAt: null, touches: [] }
   if (!viewer.can("inbox")) return none
   const visible = visibleChannelWhere(await hiddenChannelIdsFor(viewer.auth))
-  const person = { OR: [{ contactId }, ...(leadIds.length ? [{ leadId: { in: leadIds } }] : [])] }
+  const person = whoIs(contactId, leadIds)
   // The thread is known by its messages too: not every channel ties the conversation itself to the contact.
   const newest = (await prisma.channelMessage.findFirst({
     where: { organizationId: viewer.orgId, conversationId: { not: null }, AND: [person, ...(visible ? [visible] : [])] },
@@ -93,7 +96,7 @@ async function readConversation(viewer: CardViewer, contactId: string, leadIds: 
   const row = (await prisma.socialConversation.findFirst({
     where: {
       organizationId: viewer.orgId, deletedAt: null,
-      OR: [{ contactId }, ...(newest ? [{ id: newest.conversationId }] : [])],
+      OR: [...(contactId ? [{ contactId }] : []), { id: newest?.conversationId ?? "" }],
       ...(visible ? { AND: [visible] } : {}),
     },
     orderBy: { lastMessageAt: "desc" },
@@ -240,10 +243,10 @@ async function readQuote(viewer: CardViewer, contactId: string, today: string): 
   }
 }
 
-async function readTasks(viewer: CardViewer, contactId: string, leadIds: string[], now: Date): Promise<CardTask[] | null> {
+export async function readTasks(viewer: CardViewer, contactId: string | null, leadIds: string[], now: Date): Promise<CardTask[] | null> {
   const visible = await visibleTasks(viewer)
   if (!visible) return null
-  const about = { OR: [{ relatedType: "contact", relatedId: contactId }, ...(leadIds.length ? [{ relatedType: "lead", relatedId: { in: leadIds } }] : [])] }
+  const about = { OR: [...(contactId ? [{ relatedType: "contact", relatedId: contactId }] : []), ...(leadIds.length ? [{ relatedType: "lead", relatedId: { in: leadIds } }] : [])] }
   const select = { id: true, title: true, dueDate: true, status: true }
   const [open, done] = (await Promise.all([
     prisma.task.findMany({ where: { AND: [visible, about, openTaskWhere()] }, orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }], take: 8, select }),
@@ -255,10 +258,10 @@ async function readTasks(viewer: CardViewer, contactId: string, leadIds: string[
   }))
 }
 
-async function readMeetings(viewer: CardViewer, contactId: string, leadIds: string[], now: Date): Promise<{ meetings: CardMeeting[]; held: CardMeeting | null; first: Date | null } | null> {
+export async function readMeetings(viewer: CardViewer, contactId: string | null, leadIds: string[], now: Date): Promise<{ meetings: CardMeeting[]; held: CardMeeting | null; first: Date | null } | null> {
   if (!viewer.can("bookings")) return null
   const access = await bookingAccessOf({ orgId: viewer.orgId, userId: viewer.userId, role: viewer.role })
-  const base = { AND: [bookingScope(access), { OR: [{ contactId }, ...(leadIds.length ? [{ leadId: { in: leadIds } }] : [])] }] }
+  const base = { AND: [bookingScope(access), whoIs(contactId, leadIds)] }
   const select = { id: true, startsAt: true, status: true, bookingPage: { select: { title: true } }, hostUser: { select: { name: true } } }
   type Row = { id: string; startsAt: Date; status: string; bookingPage: { title: string }; hostUser: { name: string | null } }
   const [ahead, past, first] = (await Promise.all([
@@ -301,19 +304,19 @@ async function readLoyalty(viewer: CardViewer, contactId: string, locale: Locale
   }
 }
 
-async function readTickets(viewer: CardViewer, contactId: string, leadIds: string[], now: Date): Promise<CardTicket[] | null> {
+export async function readTickets(viewer: CardViewer, contactId: string | null, leadIds: string[], now: Date): Promise<CardTicket[] | null> {
   if (!viewer.can("tickets")) return null
   const where = await applyRecordFilter(viewer.orgId, viewer.userId, viewer.role, "ticket", {
-    organizationId: viewer.orgId, OR: [{ contactId }, ...(leadIds.length ? [{ leadId: { in: leadIds } }] : [])], AND: [openTicketWhere()],
+    organizationId: viewer.orgId, AND: [whoIs(contactId, leadIds), openTicketWhere()],
   })
   const rows = (await prisma.ticket.findMany({ where, orderBy: { createdAt: "desc" }, take: 3, select: { id: true, ticketNumber: true, subject: true, status: true, slaDueAt: true, createdAt: true } })) as Array<{ id: string; ticketNumber: string; subject: string; status: string; slaDueAt: Date | null; createdAt: Date }>
   return rows.map((row) => ({ id: row.id, number: row.ticketNumber, subject: oneLine(row.subject, 160), status: row.status, late: row.slaDueAt !== null && row.slaDueAt < now, at: row.createdAt.toISOString() }))
 }
 
 /** Calls, notes of a talk, letters and visits — for «the last contact» and for whether anybody spoke to him at all. */
-async function readTouches(viewer: CardViewer, contactId: string, leadIds: string[], now: Date): Promise<{ touches: CardTouch[]; spokeAt: Date | null; points: PathPoint[] }> {
-  const person = { OR: [{ contactId }, ...(leadIds.length ? [{ leadId: { in: leadIds } }] : [])] }
-  const about = { OR: [{ contactId }, ...(leadIds.length ? [{ relatedType: "lead", relatedId: { in: leadIds } }] : [])] }
+export async function readTouches(viewer: CardViewer, contactId: string | null, leadIds: string[], now: Date): Promise<{ touches: CardTouch[]; spokeAt: Date | null; points: PathPoint[] }> {
+  const person = whoIs(contactId, leadIds)
+  const about = { OR: [...(contactId ? [{ contactId }] : []), ...(leadIds.length ? [{ relatedType: "lead", relatedId: { in: leadIds } }] : [])] }
   const [call, noted, letter, visits] = (await Promise.all([
     prisma.callLog.findMany({ where: { organizationId: viewer.orgId, ...person }, orderBy: { createdAt: "desc" }, take: 10, select: { startedAt: true, createdAt: true, duration: true, wasAnswered: true, status: true, direction: true, userId: true } }),
     prisma.activity.findFirst({ where: { organizationId: viewer.orgId, AND: [about, { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] }], type: { in: ["call", "meeting"] } }, orderBy: { createdAt: "desc" }, select: { type: true, createdAt: true, createdBy: true } }),

@@ -19,9 +19,9 @@ const localDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth()
 
 /* ── The conversation ── */
 
-export function ConversationWidget({ talk, contactId, draft, onDraft, fast, mayReply, onSent }: {
+export function ConversationWidget({ talk, person, draft, onDraft, fast, mayReply, onSent }: {
   talk: CardConversation
-  contactId: string | null
+  person: { contactId: string } | { leadId: string }
   draft: string
   onDraft: (text: string) => void
   fast: readonly string[]
@@ -41,7 +41,7 @@ export function ConversationWidget({ talk, contactId, draft, onDraft, fast, mayR
     setBusy(true)
     setRefused(null)
     try {
-      await sendJson("/api/v1/inbox", "POST", { to: talk.to, body: text, channel: talk.channel, conversationId: talk.id, ...(contactId ? { contactId } : {}), deliveryIdempotencyKey: operation.current.key })
+      await sendJson("/api/v1/inbox", "POST", { to: talk.to, body: text, channel: talk.channel, conversationId: talk.id, ...person, deliveryIdempotencyKey: operation.current.key })
       operation.current = null
       onDraft("")
       toast.success(t("chat.sent"))

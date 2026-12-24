@@ -2,6 +2,7 @@
  * What a person's card says, as rules (src/lib/person-card/model.ts and the folding of feed.ts): the order of what to do,
  * when each thing stops being asked, the number and its reasons, the path, and one history out of many sources.
  */
+import { leadSteps, scoreLines, scoreParts, type LeadStepsInput } from "@/lib/person-card/lead-model"
 import { describe, expect, it } from "vitest"
 import { cardMood, cardPath, cardSteps, lastTouch, type CardConversation, type CardInvoice, type CardMoney, type CardQuote, type CardReview, type PathPoint, type StepsInput } from "@/lib/person-card/model"
 import { FEED_PAGE, foldMessages, foldTalks, mergePage, type FeedItem } from "@/lib/person-card/feed"
@@ -146,5 +147,47 @@ describe("one history", () => {
     expect(foldTalks([{ ...said, by: "Orxan" }, call])).toHaveLength(2)
     expect(foldTalks([call, { ...said, at: ago(0, 3) }])).toHaveLength(2)
     expect(foldTalks([said, { ...call, at: ago(1) }])).toHaveLength(2)
+  })
+})
+
+describe("what a lead asks for", () => {
+  const now = new Date("2026-12-24T12:00:00Z")
+  const hours = (n: number) => new Date(now.getTime() - n * 3_600_000).toISOString()
+  const input = (over: Partial<LeadStepsInput> = {}): LeadStepsInput => ({
+    now, status: "new", createdAt: hours(3), hasPhone: true, spokeAt: null, conversation: null, tasks: [], tickets: [], meetingAhead: false, meetingHeld: false, deal: null, can: { reply: true, meet: true, convert: true, edit: true }, ...over,
+  })
+  const codes = (over: Partial<LeadStepsInput> = {}) => leadSteps(input(over)).map((step) => step.code)
+
+  it("goes his way: a call, a meeting, a deal", () => {
+    expect(leadSteps(input())).toEqual([{ code: "lead_call", since: hours(3) }])
+    expect(codes({ spokeAt: hours(1) })).toEqual(["meet"])
+    expect(codes({ spokeAt: hours(1), meetingAhead: true })).toEqual([])
+    expect(leadSteps(input({ spokeAt: hours(1), meetingHeld: true }))).toEqual([{ code: "convert", why: "met" }])
+    // «Fits» is somebody's word: the deal is offered whether or not a talk is written down.
+    expect(codes({ status: "qualified", spokeAt: hours(1) })).toEqual(["convert"])
+    // No meetings in the company: a talk leads straight to the deal.
+    expect(leadSteps(input({ spokeAt: hours(1), can: { reply: true, meet: false, convert: true, edit: true } }))).toEqual([{ code: "convert", why: "spoken" }])
+  })
+
+  it("asks for a number only where he can be reached no other way", () => {
+    expect(codes({ hasPhone: false })).toEqual(["add_phone"])
+    const conversation = { id: "t", channel: "instagram", to: "1", waitingSince: null, answerable: true, messages: [] }
+    expect(codes({ hasPhone: false, conversation })).toEqual([])
+    expect(codes({ hasPhone: false, can: { reply: true, meet: true, convert: true, edit: false } })).toEqual([])
+  })
+
+  it("a closed lead is not called: the deal is opened, the lost one rests", () => {
+    expect(leadSteps(input({ status: "converted", deal: { id: "d", name: "Kurs" } }))).toEqual([{ code: "open_deal", deal: { id: "d", name: "Kurs" } }])
+    expect(codes({ status: "converted" })).toEqual([])
+    expect(codes({ status: "lost" })).toEqual([])
+  })
+
+  it("puts every scorer's parts on one scale, and shows the two strongest and the two weakest", () => {
+    // The automatic scorer writes shares; a recalculation writes points of 20, its rules — points of their own.
+    expect(scoreParts({ factors: { a: 90, b: 35 } })).toEqual([{ key: "a", value: 90 }, { key: "b", value: 35 }])
+    expect(scoreParts({ aiPowered: true, factors: { recency: 20, dealPotential: 5 } })).toEqual([{ key: "recency", value: 100 }, { key: "dealPotential", value: 25 }])
+    expect(scoreParts({ aiPowered: false, factors: { source: 20, email: 15, status: 10 } }).map((line) => line.value)).toEqual([100, 100, 50])
+    expect(scoreLines({ factors: { a: 90, b: 80, c: 70, d: 60, e: 50 } }).map((line) => line.key)).toEqual(["a", "b", "d", "e"])
+    for (const nothing of [null, undefined, "x", {}, { factors: [1] }, { factors: { a: "x" } }]) expect(scoreParts(nothing)).toEqual([])
   })
 })

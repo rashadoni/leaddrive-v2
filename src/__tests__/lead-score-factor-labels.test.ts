@@ -14,7 +14,7 @@ const translateAz = (key: LeadScoreFactorTranslationKey): string => azMessages.l
 const scoringSurfaces = [
   "src/components/leads/lead-overview.tsx",
   "src/components/lead-item-modal.tsx",
-  "src/app/(dashboard)/leads/[id]/page.tsx",
+  "src/components/leads/lead-ai-tools.tsx",
 ]
 
 describe("lead score factor labels", () => {

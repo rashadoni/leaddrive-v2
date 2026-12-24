@@ -1,9 +1,9 @@
 "use client"
 
-/** What is looked at now and then: contracts, the identity document, the website, activity, what to offer. One opens at a time. */
+/** A contact's «Əlavə»: contracts, the identity document, the website, activity, what to offer, Da Vinci's view. */
 import { useEffect, useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { ChevronDown, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { PersonDocumentPanel } from "@/components/contacts/person-document-panel"
@@ -11,46 +11,21 @@ import { ContactWebActivity } from "@/components/contacts/contact-web-activity"
 import { PartyContracts, usePartyContracts } from "@/components/contracts/company-contracts"
 import { formatDate } from "@/lib/format-date"
 import { useCategoryLabel, useDavinciReason } from "@/lib/status-labels"
-import { cn } from "@/lib/utils"
-import { cardAmount, showBlock } from "./kit"
+import { CardExtra, type ExtraPart } from "./card-extra"
+import { cardAmount } from "./kit"
 
-type PartId = "contracts" | "document" | "engagement" | "web" | "products" | "risk"
-
-export function ContactExtra({ contactId, contactName, orgId, open: first, mayAi }: { contactId: string; contactName: string; orgId?: string; /** `?tab=contracts` opens the part it names. */ open?: string | null; mayAi: boolean }) {
+export function ContactExtra({ contactId, contactName, orgId, open, mayAi }: { contactId: string; contactName: string; orgId?: string; open?: string | null; mayAi: boolean }) {
   const t = useTranslations("personCard")
   const { rows, available } = usePartyContracts({ kind: "contact", id: contactId })
-  const [open, setOpen] = useState<PartId | null>(null)
-  useEffect(() => { if (first === "contracts" && available) { setOpen("contracts"); showBlock("extra") } }, [first, available])
-  const parts: Array<{ id: PartId; label: string; count?: number }> = [
-    ...(available ? [{ id: "contracts" as const, label: t("extra.contracts"), count: rows?.length ?? 0 }] : []),
-    { id: "document", label: t("extra.document") },
-    { id: "engagement", label: t("extra.engagement") },
-    { id: "web", label: t("extra.web") },
-    { id: "products", label: t("extra.products") },
-    ...(mayAi ? [{ id: "risk" as const, label: t("extra.risk") }] : []),
+  const parts: ExtraPart[] = [
+    ...(available ? [{ id: "contracts", label: t("extra.contracts"), count: rows?.length ?? 0, body: () => <PartyContracts party={{ kind: "contact", id: contactId }} rows={rows} /> }] : []),
+    { id: "document", label: t("extra.document"), body: () => <PersonDocumentPanel contactId={contactId} contactName={contactName} /> },
+    { id: "engagement", label: t("extra.engagement"), body: () => <Engagement contactId={contactId} /> },
+    { id: "web", label: t("extra.web"), body: () => <ContactWebActivity contactId={contactId} orgId={orgId} /> },
+    { id: "products", label: t("extra.products"), body: () => <Products contactId={contactId} /> },
+    ...(mayAi ? [{ id: "risk", label: t("extra.risk"), body: () => <AdvisorRecordWidget entityType="contact" entityId={contactId} orgId={orgId} title={t("extra.risk")} /> }] : []),
   ]
-  const body: Record<PartId, () => ReactNode> = {
-    contracts: () => <PartyContracts party={{ kind: "contact", id: contactId }} rows={rows} />,
-    document: () => <PersonDocumentPanel contactId={contactId} contactName={contactName} />,
-    engagement: () => <Engagement contactId={contactId} />,
-    web: () => <ContactWebActivity contactId={contactId} orgId={orgId} />,
-    products: () => <Products contactId={contactId} />,
-    risk: () => <AdvisorRecordWidget entityType="contact" entityId={contactId} orgId={orgId} title={t("extra.risk")} />,
-  }
-  return (
-    <section id="card-extra" data-testid="card-extra" className="flex scroll-mt-24 flex-col gap-3">
-      <h2 className="text-lg font-bold">{t("extra.title")}</h2>
-      <div className="flex flex-wrap gap-2">
-        {parts.map((part) => (
-          <button
-            key={part.id} type="button" data-crm-color-role="toggle" data-testid={`card-extra-${part.id}`} aria-expanded={open === part.id} onClick={() => setOpen(open === part.id ? null : part.id)}
-            className={cn("inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", open === part.id ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30 hover:bg-muted/50")}
-          >{part.label}{part.count ? <span className="tabular-nums opacity-75">{part.count}</span> : null}<ChevronDown aria-hidden className={cn("h-4 w-4 transition-transform", open === part.id && "rotate-180")} /></button>
-        ))}
-      </div>
-      {open && <div data-testid="card-extra-open" className="min-w-0 rounded-2xl border bg-card p-4 sm:p-5">{body[open]()}</div>}
-    </section>
-  )
+  return <CardExtra parts={parts} open={open} />
 }
 
 interface EngagementData { activities: Record<"calls" | "emails" | "meetings" | "notes" | "tasks", number>; email: { sent: number; openRate: number; clickRate: number }; lastActivity: { subject: string | null; date: string } | null }

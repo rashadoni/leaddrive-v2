@@ -40,11 +40,8 @@ describe("call disposition consumers use the canonical vocabulary", () => {
     expect(page.includes("const dispositionKey")).toBe(false)
   })
 
-  it("translates a raw disposition before rendering either entity timeline", () => {
-    const timeline = source("src/components/interaction-timeline.tsx")
-    expect(timeline.includes('from "@/lib/calls/disposition"')).toBe(true)
-    expect(timeline.includes('useTranslations("voip")')).toBe(true)
-    expect(timeline.includes("isCallDisposition(e.meta?.disposition)")).toBe(true)
-    expect(timeline.includes("CALL_DISPOSITION_I18N_KEYS[e.meta.disposition]")).toBe(true)
+  it("never prints a raw disposition in the history of a contact or a lead", () => {
+    const history = source("src/components/person-card/history.tsx")
+    expect(history.includes("disposition")).toBe(false)
   })
 })

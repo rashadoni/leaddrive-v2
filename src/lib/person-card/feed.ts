@@ -67,6 +67,7 @@ function source<T>(rows: readonly T[], item: (row: T) => Omit<FeedItem, "group">
   return { items, full: rows.length >= TAKE, users }
 }
 
+export interface FeedOptions { group?: FeedGroup | null; before?: Date | null; /** The organisation's day a moment falls on. */ day: (iso: string) => string }
 export interface FeedPage { items: FeedItem[]; next: string | null; groups: FeedGroup[] }
 
 /**
@@ -124,7 +125,7 @@ export function foldTalks(items: readonly FeedItem[]): FeedItem[] {
   })
 }
 
-export async function readContactFeed(viewer: CardViewer, contactId: string, options: { group?: FeedGroup | null; before?: Date | null; day: (iso: string) => string }): Promise<FeedPage | null> {
+export async function readContactFeed(viewer: CardViewer, contactId: string, options: FeedOptions): Promise<FeedPage | null> {
   const { orgId } = viewer
   const visibleContact = await applyRecordFilter(orgId, viewer.userId, viewer.role, "contact", { id: contactId, organizationId: orgId })
   const contact = (await prisma.contact.findFirst({ where: visibleContact, select: { id: true } })) as { id: string } | null
@@ -133,8 +134,14 @@ export async function readContactFeed(viewer: CardViewer, contactId: string, opt
   return readFeed(viewer, { contactId, leadIds }, options)
 }
 
+export async function readLeadFeed(viewer: CardViewer, leadId: string, options: FeedOptions): Promise<FeedPage | null> {
+  const where = await applyRecordFilter(viewer.orgId, viewer.userId, viewer.role, "lead", { id: leadId, organizationId: viewer.orgId })
+  const lead = (await prisma.lead.findFirst({ where, select: { id: true } })) as { id: string } | null
+  return lead ? readFeed(viewer, { contactId: null, leadIds: [lead.id] }, options) : null
+}
+
 /** The same history for a person known only as a lead: `contactId` is null, and every row is the lead's own. */
-export async function readFeed(viewer: CardViewer, person: { contactId: string | null; leadIds: string[] }, options: { group?: FeedGroup | null; before?: Date | null; day: (iso: string) => string }): Promise<FeedPage> {
+export async function readFeed(viewer: CardViewer, person: { contactId: string | null; leadIds: string[] }, options: FeedOptions): Promise<FeedPage> {
   const { orgId } = viewer
   const { contactId, leadIds } = person
   const group = options.group ?? null
@@ -188,12 +195,12 @@ export async function readFeed(viewer: CardViewer, person: { contactId: string |
           { OR: [{ type: { notIn: ["call", "email"] } }, { type: { in: ["call", "email"] }, createdBy: { not: null } }] },
         ],
       }, orderBy: newest, take: TAKE,
-      select: { id: true, contactId: true, type: true, subject: true, description: true, createdAt: true, createdBy: true },
+      select: { id: true, contactId: true, type: true, subject: true, description: true, createdAt: true, createdBy: true, scheduledAt: true },
     }).then(async (rows: any[]) => {
       const calls = rows.filter((row) => row.type === "call").map((row) => row.id)
       const mirrored = new Set(calls.length ? ((await prisma.callLog.findMany({ where: { organizationId: orgId, activityId: { in: calls } }, select: { activityId: true } })) as Array<{ activityId: string }>).map((row) => row.activityId) : [])
       const made = source(rows.filter((row) => !mirrored.has(row.id)), (row: any) => ({
-        id: `activity:${row.id}`, kind: "note", at: row.createdAt.toISOString(), lead: isLead(row), tone: "plain", title: line(row.subject, 200), text: line(row.description, 600), href: null, by: null, user: row.createdBy, meta: { type: row.type },
+        id: `activity:${row.id}`, kind: "note", at: row.createdAt.toISOString(), lead: isLead(row), tone: "plain", title: line(row.subject, 200), text: line(row.description, 600), href: null, by: null, user: row.createdBy, meta: { type: row.type, scheduledAt: row.scheduledAt ? row.scheduledAt.toISOString() : null },
       }))
       // A talk written down by hand is a talk: it stands with the calls when they are asked for.
       for (const item of made.items) if (["call", "email"].includes(String(item.meta.type))) item.group = "talk"; else if (item.meta.type === "meeting") item.group = "meet"

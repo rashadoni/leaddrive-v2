@@ -26,7 +26,7 @@ const TINT: Record<FeedItem["tone"], string> = {
 
 function useRowWords() {
   const t = useTranslations("personCard")
-  const { amount } = useMoments()
+  const { amount, moment } = useMoments()
   return (item: FeedItem): { title: string; sub: string | null } => {
     const { meta } = item
     const money = typeof meta.amount === "number" && meta.amount > 0 && typeof meta.currency === "string" ? amount(meta.amount, meta.currency) : null
@@ -36,7 +36,8 @@ function useRowWords() {
       case "call": return { title: meta.answered ? k("callTalked", { minutes: String(meta.minutes ?? 0) }) : k(meta.direction === "inbound" ? "callMissedIn" : "callMissedOut"), sub: item.title }
       case "message": return { title: Number(meta.count ?? 1) > 1 ? k("messages", { channel: channelName(String(meta.channel ?? "")), n: Number(meta.count) }) : k(meta.direction === "inbound" ? "messageIn" : "messageOut", { channel: channelName(String(meta.channel ?? "")) }), sub: null }
       case "email": return { title: k(meta.campaign ? "emailCampaign" : meta.direction === "inbound" ? "emailIn" : "emailOut"), sub: item.title }
-      case "note": return { title: title || k("note"), sub: null }
+      // A call promised for an hour keeps its hour: the promise is the point of the row.
+      case "note": return { title: title || k("note"), sub: typeof meta.scheduledAt === "string" ? t("feed.planned", { when: moment(meta.scheduledAt) }) : null }
       case "task": return { title: k("task", { title }), sub: null }
       case "ticket": return { title: k("ticket", { number: String(meta.number ?? "") }), sub: item.title }
       case "deal": return { title: k("deal", { title }), sub: money }
