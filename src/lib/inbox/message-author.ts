@@ -9,6 +9,7 @@
  *   • the platform's own app on a phone (lib/inbox/meta-dm-app-echo, whatsapp-app-echo). Meta
  *     reports only the account, never which person held the phone, so this says WHERE it was
  *     written instead of pretending to know WHO;
+ *   • a rule of «Автоответы» — its words and its files, sent by themselves;
  *   • unknown — rows older than any of the above.
  */
 export type MessageAuthor =
@@ -16,6 +17,7 @@ export type MessageAuthor =
   | { kind: "app"; app: string }
   | { kind: "person"; name: string }
   | { kind: "operator" }
+  | { kind: "rule" }
   | { kind: "unknown" }
 
 /** A message's stored metadata — any shape; only the keys below are read. */
@@ -37,5 +39,6 @@ export function messageAuthor(metadata: MessageAuthorMetadata, channelType: stri
   }
   if (typeof meta.authorName === "string" && meta.authorName.trim()) return { kind: "person", name: meta.authorName.trim() }
   if (meta.authorType === "operator") return { kind: "operator" }
+  if (typeof meta.chatbotRuleId === "string" && meta.chatbotRuleId) return { kind: "rule" }
   return { kind: "unknown" }
 }

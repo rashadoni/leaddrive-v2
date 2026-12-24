@@ -64,6 +64,7 @@ beforeEach(() => {
     message("m-3", "outbound", "Orxan, sualınız qaldısa, buradayam.", 119, { followUp: true, followUpRunId: "run-1", followUpStep: 1 }),
     message("m-4", "inbound", "Bəli, göndərin.", 60),
     message("m-5", "outbound", "Planlar burada.", 59, { aiGenerated: true, aiAutoReply: true }),
+    message("m-6", "outbound", "Kataloqu göndərirəm.", 58, { autoReply: true, chatbotRuleId: "rule-1" }),
   ]
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const url = String(input)
@@ -101,8 +102,8 @@ describe("a reminder to a silent customer, in the thread", () => {
 
     const signed = [...container.querySelectorAll<HTMLElement>('[data-testid="inbox-message-author"]')]
       .map((node) => ({ text: node.textContent?.replace(/\s+/g, " ").trim(), reminder: node.dataset.reminder ?? null, title: node.getAttribute("title") }))
-    expect(signed.map((one) => one.text)).toEqual(["Aynur Həsənova", "Xatırlatma", "AI agent"])
-    expect(signed.map((one) => one.reminder)).toEqual([null, "true", null])
+    expect(signed.map((one) => one.text)).toEqual(["Aynur Həsənova", "Xatırlatma", "AI agent", "Avtomatik cavab"])
+    expect(signed.map((one) => one.reminder)).toEqual([null, "true", null, null])
     expect(signed[1].title).toBe("Susan müştəriyə avtomatik xatırlatma («Avtomatik cavablar → Susan müştərilər»)")
   })
 })
