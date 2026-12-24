@@ -226,9 +226,9 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
         // The one that stands stays; otherwise the only open one stands by itself (rule A-59).
         setForm((before) => before && ({ ...before, contractId: found.some((one) => one.id === before.contractId) ? before.contractId : usualContract(found)?.id ?? "" }))
       })
-      .catch(() => {})
+      .catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
-  }, [contractKind, ofEntity, ofParty])
+  }, [contractKind, ofEntity, ofParty, problemText])
 
   const figures = useMemo(() => (form ? form.lines.map((line) => figuresOf(sums ? kind : "transfer", line, form.priceMode)) : []), [form, kind, sums])
   const totals = useMemo(() => documentTotals(figures.filter((one): one is LineFigures => !("problem" in one))), [figures])

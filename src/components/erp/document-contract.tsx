@@ -97,7 +97,7 @@ export function ContractQuestion({ work, asked }: { work: DocumentWork; asked: b
     <section data-testid="contract-question">
       <h2 className="mb-1 mt-7 text-xl font-extrabold leading-snug">{t(open.length > 1 ? "which" : open.length ? "stands" : "question")}</h2>
       <p className="mb-3 text-muted-foreground">{t(open.length > 1 ? "whichText" : open.length ? "standsText" : "once")}</p>
-      {!contracts ? <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("question")} /> : (
+      {!contracts ? !work.failed && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("question")} /> : (
         <>
           {open.length > 0 && (
             <div className="grid gap-2.5 @[34rem]:grid-cols-2" data-testid="contract-cards">

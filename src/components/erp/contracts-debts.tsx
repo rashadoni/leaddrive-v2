@@ -80,7 +80,7 @@ export function ContractsAndDebts({ filter }: { /** «Организация:» 
   }
   const party = data?.parties.find((one) => one.id === chosen) ?? null
   const start: ContractStart = { kind: side, party: null }
-  const form_ = form && data && (
+  const contractCard = form && data && (
     <ContractForm key={form.contract?.id ?? `new-${form.start.party?.id ?? ""}`} contract={form.contract} start={form.start} legalEntities={data.legalEntities} organization={organization}
       onClose={() => setForm(null)} onSaved={(saved) => { setForm(null); setSide(saved.kind); setChosen(saved.counterpartyId); setVersion((times) => times + 1) }} />
   )
@@ -120,14 +120,14 @@ export function ContractsAndDebts({ filter }: { /** «Организация:» 
           )}
           {look === "sheet" ? (
             <>
-              {form_}
+              {contractCard}
               <ContractsTable place={place} version={version} side={side} onSide={(next) => { setForm(null); setSide(next) }} mayWrite={data.mayWrite} onOpen={(contract) => { setForm({ contract, start }); if ((typeof window !== "undefined" ? window.scrollY : 0) > 0) window.scrollTo?.({ top: 0 }) }} />
             </>
           ) : (
             <div className="grid items-start gap-4 @[60rem]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
               <Parties data={data} side={side} chosen={form ? null : chosen} onSide={(next) => { setForm(null); setSide(next) }} onChoose={(id) => { setForm(null); setChosen(id); show() }} />
               <div ref={beside} className="min-w-0 scroll-mt-20">
-                {form_ ?? (party ? (
+                {contractCard ?? (party ? (
                   <Party key={`${party.id}|${place}`} party={party} side={side} place={place} today={data.today} version={version} mayWrite={data.mayWrite} several={data.legalEntities.length > 1}
                     onOpen={(contract) => open({ contract, start })} onAdd={() => open({ contract: null, start: { kind: side, party: { id: party.id, name: party.name } } })} />
                 ) : <Nobody side={side} />)}
@@ -248,8 +248,10 @@ function Party({ party, side, place, today, version, mayWrite, several, onOpen, 
             <article key={one.id} className="rounded-2xl bg-muted/60 p-3.5" data-testid={`debt-contract-${one.id}`}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <h3 className="min-w-0 flex-1 basis-40 break-words text-[1.05rem] font-bold leading-snug">{one.without ? say(one) : t("contract", { name: say(one) })}{several && <span className="block text-sm font-normal text-muted-foreground">{one.legalEntityName}</span>}</h3>
-                <Term contract={one} today={today} soon={one.endsSoon} />
-                {mayWrite && <Button variant="outline" size="sm" className="min-h-9 bg-card" onClick={() => onOpen(one)} data-testid={`open-contract-${one.id}`}>{t("open")}</Button>}
+                <span className="flex items-center gap-2">
+                  <Term contract={one} today={today} soon={one.endsSoon} />
+                  {mayWrite && <Button variant="outline" size="sm" className="min-h-9 bg-card" onClick={() => onOpen(one)} data-testid={`open-contract-${one.id}`}>{t("open")}</Button>}
+                </span>
               </div>
               {one.invoices.length > 0 ? <ul className="mt-2.5 divide-y border-t">{one.invoices.map((invoice) => <Invoice key={invoice.id} invoice={invoice} today={today} />)}</ul>
                 : side === "supplier" && <p className="mt-1.5 text-sm text-muted-foreground">{t("noDebtByIt")}</p>}
