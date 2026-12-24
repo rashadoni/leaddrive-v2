@@ -1,8 +1,8 @@
 import type { ErpAccountRule } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import {
-  accountFor, BEGINNING, groupCodes, REQUISITION_COST, RULE_KINDS, RULE_TABLES, rulesInForce, SUPPLIED_RULES, suits, takesCosts,
-  type AccountRule, type AccountRuleInput, type RuleKind, type RuleRole, type RuleTable,
+  accountFor, BEGINNING, groupCodes, REQUISITION_COST, RULE_KINDS, RULE_TABLES, rulesInForce, SUPPLIED_RULES, suits, takesCosts, takesIncome, WRITEOFF_COST,
+  type AccountRule, type AccountRuleInput, type NamingKind, type RuleKind, type RuleRole, type RuleTable,
 } from "@/lib/erp/account-rules"
 import { closedThrough } from "@/lib/erp/books-state"
 import type { ChartAccount } from "@/lib/erp/chart"
@@ -119,9 +119,14 @@ export async function kindsOfItems(orgId: string, ids: readonly string[]): Promi
   return Object.fromEntries(rows.map((row) => [row.id, (row.erpKind ?? "goods") as ItemKind]))
 }
 
-// «Счёт затрат» of «Требование-накладная» (rule A-46a)
+// The account a document names itself (rules A-46a, B-444, B-454): «Счёт затрат», «Счёт расходов», «Счёт доходов»
 
-export interface CostChoice { accounts: { code: string; name: string; /** Kept by «Статьи затрат». */ byItem: boolean }[]; items: { id: string; name: string }[]; usual: { account: string; itemId: string } }
+export interface CostChoice {
+  accounts: { code: string; name: string; /** Kept by «Статьи затрат», of an income — by «Прочие доходы и расходы». */ byItem: boolean }[]
+  items: { id: string; name: string }[]
+  /** What a new document starts with; "" — nothing, a person names it. */
+  usual: { account: string; itemId: string }
+}
 const SUPPLIED_COST_ITEM = "supplied:materials-written-off"
 /** «Materialların silinməsi»: the cost item the program puts; a person's own of that name is taken as it is. */
 async function usualCostItem(orgId: string): Promise<string> {
@@ -130,25 +135,31 @@ async function usualCostItem(orgId: string): Promise<string> {
   await prisma.erpCostItem.createMany({ data: [{ organizationId: orgId, id: SUPPLIED_COST_ITEM, name: REQUISITION_COST.item }], skipDuplicates: true })
   return SUPPLIED_COST_ITEM
 }
-export async function readCostChoice(orgId: string): Promise<CostChoice> {
-  const [accounts, itemId] = [await readChart(orgId), await usualCostItem(orgId)]
-  const items: { id: string; name: string }[] = await prisma.erpCostItem.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } })
+export async function readCostChoice(orgId: string, kind: NamingKind = "requisition"): Promise<CostChoice> {
+  const accounts = await readChart(orgId)
+  const itemId = kind === "requisition" ? await usualCostItem(orgId) : ""
+  const income = kind === "surplus"
+  const named = { where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } } as const
+  const items: { id: string; name: string }[] = income ? await prisma.erpOtherIncomeExpense.findMany(named) : await prisma.erpCostItem.findMany(named)
   const groups = groupCodes(accounts)
+  const fits = income ? takesIncome : takesCosts
   return {
-    accounts: accounts.filter((account) => takesCosts(account, groups)).map((account) => ({ code: account.code, name: account.name, byItem: account.subkonto.some((one) => one.kind === "costItems") })),
-    items, usual: { account: REQUISITION_COST.account, itemId },
+    accounts: accounts.filter((account) => fits(account, groups))
+      .map((account) => ({ code: account.code, name: account.name, byItem: account.subkonto.some((one) => one.kind === (income ? "otherIncomeExpenses" : "costItems")) })),
+    items, usual: { account: income ? "" : kind === "writeoff" ? WRITEOFF_COST : REQUISITION_COST.account, itemId },
   }
 }
 export interface CostPlace { costAccount: string | null; costItemId: string | null }
 /** What stands in the document: the account a person chose, or the program's own; an account that keeps no cost items has none. */
-export async function costPlaces(orgId: string, asked: readonly Partial<CostPlace>[]): Promise<CostPlace[]> {
-  const choice = await readCostChoice(orgId)
+export async function costPlaces(orgId: string, kind: NamingKind, asked: readonly Partial<CostPlace>[]): Promise<CostPlace[]> {
+  const choice = await readCostChoice(orgId, kind)
   return asked.map((one) => {
     const code = one.costAccount || choice.usual.account
+    if (!code) return { costAccount: null, costItemId: null }
     const account = choice.accounts.find((each) => each.code === code)
     if (!account) throw new ErpRefusal("ACCOUNT_NOT_IN_LIST", 400, { account: code, field: "costAccount" })
     if (!account.byItem) return { costAccount: code, costItemId: null }
-    const costItemId = one.costItemId || (code === choice.usual.account ? choice.usual.itemId : null)
+    const costItemId = one.costItemId || (code === choice.usual.account ? choice.usual.itemId : "") || null
     if (costItemId && !choice.items.some((each) => each.id === costItemId)) throw new ErpRefusal("ITEM_NOT_FOUND", 404, { field: "costItemId" })
     return { costAccount: code, costItemId }
   })

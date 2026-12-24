@@ -121,7 +121,8 @@ describe.skipIf(!databaseUrl)("what goods cost on a real Postgres", () => {
   const unposting = async (kind: string, id: string) => card(await call(unpost.POST(req(`${WAREHOUSE}/documents/${kind}/${id}/unpost`, "POST", {}), ctx({ kind, id }))))
   const inTenant = <T>(run: () => Promise<T>, orgId = ORG) => rls.runWithTenant(orgId, run)
   const rows = <T>(statement: string, ...values: unknown[]) => inTenant(() => prisma.$queryRawUnsafe(statement, ...values)) as Promise<T[]>
-  const entries = async (id: string, orgId = ORG) => ((await inTenant(() => reflection.readReflection(orgId, { documentId: id }), orgId)) as Entry[])
+  /** The cost of a document in its entries; the revenue and the VAT of a sale are the card 026's (erp-entries-postgres). */
+  const entries = async (id: string, orgId = ORG) => ((await inTenant(() => reflection.readReflection(orgId, { documentId: id }), orgId)) as Entry[]).filter((one) => !["sale.revenue", "sale.vat"].includes(one.kind))
     .map(({ kind, layerId, debit, credit, amount, quantity }) => ({ kind, layerId, debit, credit, amount, quantity }))
   /** What is left of an item's batches; the total always equals the book. */
   const batches = async (itemId: string, orgId = ORG) => {
@@ -176,7 +177,8 @@ ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "erpContactPersonId";
 ${MIGRATIONS.map((one) => readFileSync(`prisma/migrations/${one}/migration.sql`, "utf8")).join("\n")}`)
     sql(scratch!.adminDb, BEFORE_THE_CARD)
-    sql(scratch!.adminDb, `BEGIN; ${readFileSync(`prisma/migrations/${THIS_CARD}/migration.sql`, "utf8")} COMMIT;
+    sql(scratch!.adminDb, `BEGIN; ${readFileSync(`prisma/migrations/${THIS_CARD}/migration.sql`, "utf8")}
+${readFileSync("prisma/migrations/20270326090000_erp_document_entries/migration.sql", "utf8")} COMMIT;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries" FROM "${scratch!.role}";
@@ -372,13 +374,14 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(costs(moved)!.total).toBe("74.00")
   })
 
-  it("the goods written off and taken for own use have their cost, and no entry yet", async () => {
+  it("the goods written off and taken for own use have their cost, and one entry of it", async () => {
     as("admin")
     const [supplier, goods] = [await party("supplier"), await item()]
     const bought = await buy(supplier, "2026-01-05", [[goods, "10", "10"]])
     const lost = await posted("writeoff", "2026-01-10", [{ itemId: goods, quantity: "2" }])
     const used = await posted("requisition", "2026-01-11", [{ itemId: goods, quantity: "3" }])
-    expect([costs(lost)!.total, costs(used)!.total, await entries(lost.id), await entries(used.id)]).toEqual(["20.00", "30.00", [], []])
+    expect([costs(lost)!.total, costs(used)!.total]).toEqual(["20.00", "30.00"])
+    expect([...(await entries(lost.id)), ...(await entries(used.id))].map(({ layerId, credit, amount, quantity }) => [layerId, credit, amount, quantity])).toEqual([[bought.id, "205.01", "20.00", "2.000"], [bought.id, "205.01", "30.00", "3.000"]])
     expect(await batches(goods)).toEqual({ [bought.id]: ["5.000", "50.00"] })
   })
 
