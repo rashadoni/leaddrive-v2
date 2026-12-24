@@ -269,6 +269,15 @@ async function ask(service: Service, url: string, deps: GeocodeDeps): Promise<un
   }
 }
 
+/**
+ * One question to the exact search (Nominatim), in the same line as the
+ * address search: whatever asks, the service gets one request a second.
+ * The zones' search for a district's boundary (zone-boundaries.ts) asks here.
+ */
+export function askNominatim(url: string, deps: GeocodeDeps = defaultDeps): Promise<unknown | null> {
+  return ask("exact", url, deps)
+}
+
 export async function geocodeAddress(input: GeocodeQuery, deps: GeocodeDeps = defaultDeps): Promise<GeocodeResult> {
   const key = cacheKey(input)
   const cached = cache.get(key)

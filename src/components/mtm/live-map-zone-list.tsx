@@ -51,7 +51,7 @@ export function useLiveMapNoZonesWords(): (canWrite: boolean) => string {
  * A change is made where the zone's row is: the row opens the small form and
  * keeps it until the server has answered.
  */
-export function LiveMapZoneList({ zones, canWrite, formatArea, onChange, onShowOnMap }: {
+export function LiveMapZoneList({ zones, canWrite, formatArea, onChange, onShowOnMap, onReshape }: {
   /** In the order to show them. */
   zones: readonly LiveMapZone[]
   /** Said by the server about this viewer; a reader gets the list and «На карте» only. */
@@ -61,6 +61,8 @@ export function LiveMapZoneList({ zones, canWrite, formatArea, onChange, onShowO
   onChange: (zone: LiveMapZone, change: LiveMapZoneChange) => Promise<LiveMapZoneWriteProblem | null>
   /** «На карте»: the map moves so that the whole zone is in view. Changes nothing, so it is everybody's. */
   onShowOnMap: (zone: LiveMapZone) => void
+  /** «Formanı dəyiş»: the zone's corners on the map, to drag or to type. */
+  onReshape?: (zone: LiveMapZone) => void
 }) {
   const tMap = useTranslations("mtmMap")
   const noZonesWords = useLiveMapNoZonesWords()
@@ -113,6 +115,13 @@ export function LiveMapZoneList({ zones, canWrite, formatArea, onChange, onShowO
                           {tMap("areas.recolor")}
                         </button>
                       </Hint>
+                      {onReshape ? (
+                        <Hint text={tMap("hint.areaReshape")}>
+                          <button type="button" className={ACTION} aria-label={`${tMap("areas.reshape")}: ${zone.name}`} onClick={() => onReshape(zone)} data-testid={`live-map-zone-reshape-row-${zone.id}`}>
+                            {tMap("areas.reshape")}
+                          </button>
+                        </Hint>
+                      ) : null}
                       <Hint text={tMap("hint.areaRemove")}>
                         <button type="button" className={`${ACTION} text-red-700 dark:text-red-400`} aria-label={`${tMap("areas.remove")}: ${zone.name}`} onClick={() => setEditing({ zoneId: zone.id, kind: "delete" })} data-testid={`live-map-zone-remove-${zone.id}`}>
                           {tMap("areas.remove")}

@@ -57,9 +57,15 @@ import { liveMapDuration, liveMapStateSince } from "@/lib/mtm/live-map-state-sin
 import { parseLiveMapClients, type LiveMapClient, type LiveMapClientsAnswer } from "@/lib/mtm/live-map-clients"
 import { LiveMapZoneForm, LiveMapZoneGone, liveMapZoneFormChange, type LiveMapZoneFormValues } from "@/components/mtm/live-map-zone-form"
 import { LiveMapZonesCard } from "@/components/mtm/live-map-zones-card"
+import { LiveMapZoneShapeEditor, type LiveMapFoundPlace } from "@/components/mtm/live-map-zone-shape-editor"
+import type { LiveMapFoundBoundary } from "@/components/mtm/live-map-zone-search"
+import type { LiveMapZoneDraft } from "@/components/mtm/live-map-zone-draft"
+import type { MtmAgentMapColorKey } from "@/lib/mtm/agent-tags"
 import { useLiveMapNoZonesWords } from "@/components/mtm/live-map-zone-list"
 import { bringMapFrameIntoView } from "@/lib/mtm/live-map-frame-view"
+import { sameShape } from "@/lib/mtm/zone-shape-edit"
 import {
+  liveMapZoneHex,
   liveMapZoneOutlineProblem,
   liveMapZoneShapeBody,
   liveMapZoneWriteProblem,
@@ -69,6 +75,7 @@ import {
   withLiveMapZone,
   withoutLiveMapZone,
   type LiveMapZone,
+  type LiveMapZoneAction,
   type LiveMapZoneChange,
   type LiveMapZoneShape,
   type LiveMapZonesAnswer,
@@ -337,6 +344,21 @@ export default function MtmMapPage() {
   // «На карте» on a zone's row: which zone the map is asked to bring into
   // view, and which press it was — the same zone asked for again is a new turn.
   const [zoneAsked, setZoneAsked] = useState<{ zoneId: string; turn: number } | null>(null)
+  // «Formanı dəyiş» on a zone, or a place found by name and not kept yet: the
+  // shape as it stands now, what it was, and every step back (zone-shape-edit.ts).
+  const [shapeDraft, setShapeDraft] = useState<{
+    zoneId: string | null
+    name: string
+    color: MtmAgentMapColorKey | null
+    found: LiveMapFoundPlace | null
+    original: LiveMapZoneShape
+    shape: LiveMapZoneShape
+    history: LiveMapZoneShape[]
+    selected: number | null
+    fitTurn: number
+  } | null>(null)
+  // The zones as last drawn, by id: «Formanı dəyiş» in a balloon names only the id.
+  const zonesByIdRef = useRef(new Map<string, LiveMapZone>())
   // The tools on the map: a ruler, and a point — an address found or a place
   // pressed — that the list then measures everybody against.
   const [rulerActive, setRulerActive] = useState(false)
@@ -910,6 +932,9 @@ export default function MtmMapPage() {
   // By name, as the viewer's language sorts: the server answers oldest first.
   const sortedZones = useMemo(() => (zonesAnswer ? sortLiveMapZones(zonesAnswer.zones, locale) : NO_ZONES), [zonesAnswer, locale])
   const mapZones = zonesLayerOn ? sortedZones : NO_ZONES
+  useEffect(() => {
+    zonesByIdRef.current = new Map(sortedZones.map((zone) => [zone.id, zone]))
+  }, [sortedZones])
   const retryZones = useCallback(() => {
     zonesRetriesRef.current = 0
     setZonesRevision((turn) => turn + 1)
@@ -1008,10 +1033,78 @@ export default function MtmMapPage() {
     zonesChanged(identity, (answer) => (saved ? withLiveMapZone(answer, saved) : answer), saved === null)
     return null
   }
-  const openZoneForm = useCallback((zoneId: string, kind: LiveMapZoneChange["kind"]) => {
+  const startReshape = useCallback((zone: LiveMapZone) => {
+    const shape: LiveMapZoneShape = zone.kind === "CIRCLE"
+      ? { kind: "CIRCLE", center: zone.center, radiusMeters: zone.radiusMeters }
+      : { kind: "POLYGON", outline: zone.outline }
+    setZoneEdit(null)
+    setZoneGone(null)
+    setShapeDraft((held) => ({ zoneId: zone.id, name: zone.name, color: zone.color, found: null, original: shape, shape, history: [], selected: null, fitTurn: (held?.fitTurn ?? 0) + 1 }))
+  }, [])
+  const openZoneForm = useCallback((zoneId: string, kind: LiveMapZoneAction) => {
+    if (kind === "shape") {
+      const zone = zonesByIdRef.current.get(zoneId)
+      if (zone) startReshape(zone)
+      return
+    }
+    setShapeDraft(null)
     setZoneEdit({ zoneId, kind })
     setZoneGone(null)
+  }, [startReshape])
+  const pickFoundPlace = (place: LiveMapFoundBoundary) => {
+    const shape: LiveMapZoneShape = { kind: "POLYGON", outline: place.outline }
+    setZoneEdit(null)
+    setZoneGone(null)
+    if (!mapLook.areas) changeMapLook({ areas: true })
+    setShapeDraft((held) => ({
+      zoneId: null,
+      name: place.name,
+      color: null,
+      found: { name: place.name, label: place.label, cutAtSea: place.cutAtSea, piecesLeftOut: place.piecesLeftOut },
+      original: shape,
+      shape,
+      history: [],
+      selected: null,
+      fitTurn: (held?.fitTurn ?? 0) + 1,
+    }))
+    bringMapFrameIntoView(mapFrameRef.current)
+  }
+  const draftShape = useCallback((shape: LiveMapZoneShape) => {
+    setShapeDraft((held) => (held ? { ...held, history: [...held.history, held.shape].slice(-50), shape } : held))
   }, [])
+  const selectDraftCorner = useCallback((index: number | null) => {
+    setShapeDraft((held) => (held && held.selected !== index ? { ...held, selected: index } : held))
+  }, [])
+  const undoDraft = () => {
+    setShapeDraft((held) => (held && held.history.length > 0 ? { ...held, shape: held.history[held.history.length - 1], history: held.history.slice(0, -1), selected: null } : held))
+  }
+  // The draft kept: a zone's new shape through PUT, a found place as a new zone through POST — the zones route checks both.
+  const saveDraft = async (values: { name: string; color: MtmAgentMapColorKey | null }): Promise<LiveMapZoneWriteProblem | null> => {
+    const draft = shapeDraft
+    if (!draft) return null
+    const identity = identityKey
+    if (draft.zoneId) {
+      const sent = await sendZone("PUT", draft.zoneId, liveMapZoneShapeBody(draft.shape))
+      if ("problem" in sent) {
+        if (sent.problem !== "gone") return sent.problem
+        zonesChanged(identity, (answer) => withoutLiveMapZone(answer, draft.zoneId as string))
+        setShapeDraft(null)
+        setZoneGone("map")
+        return null
+      }
+      const saved = parseLiveMapZone(sent.kept)
+      zonesChanged(identity, (answer) => (saved ? withLiveMapZone(answer, saved) : answer), saved === null)
+      setShapeDraft(null)
+      return null
+    }
+    const sent = await sendZone("POST", null, { name: values.name, color: values.color, ...liveMapZoneShapeBody(draft.shape) })
+    if ("problem" in sent) return sent.problem === "gone" ? "failed" : sent.problem
+    const zone = parseLiveMapZone(sent.kept)
+    setZoneGone(null)
+    zonesChanged(identity, (answer) => (zone ? withLiveMapZone(answer, zone) : answer), zone === null)
+    setShapeDraft(null)
+    return null
+  }
   const showZoneOnMap = (zone: LiveMapZone) => {
     setZoneAsked((asked) => ({ zoneId: zone.id, turn: (asked?.turn ?? 0) + 1 }))
     // «Следить» would take the map back to the employee at his next position: the button pressed in words wins.
@@ -1020,6 +1113,15 @@ export default function MtmMapPage() {
     bringMapFrameIntoView(mapFrameRef.current)
   }
   // Only a zone that is on the map now, for somebody who may change it.
+  const zoneDraft = useMemo<LiveMapZoneDraft | null>(() => (shapeDraft && zonesLayerOn && zonesCanWrite ? {
+    zoneId: shapeDraft.zoneId,
+    shape: shapeDraft.shape,
+    hex: liveMapZoneHex(shapeDraft.color),
+    selectedCorner: shapeDraft.selected,
+    onShape: draftShape,
+    onSelectCorner: selectDraftCorner,
+    fitTurn: shapeDraft.fitTurn,
+  } : null), [shapeDraft, zonesLayerOn, zonesCanWrite, draftShape, selectDraftCorner])
   const editedZone = zoneEdit && zonesLayerOn && zonesCanWrite ? sortedZones.find((zone) => zone.id === zoneEdit.zoneId) ?? null : null
   const formatArea = (squareMeters: number) => formatMtmArea(squareMeters, locale, (unit, value) => tMap(`areaUnits.${unit}`, { value }))
 
@@ -1872,6 +1974,7 @@ export default function MtmMapPage() {
               canEditZones={zonesCanWrite}
               onZoneAction={openZoneForm}
               focusZone={zoneAsked}
+              zoneDraft={zoneDraft}
               geofenceRadius={effectiveGeofenceRadius(null, contract?.geofenceRadiusMeters)}
             />
           )}
@@ -1893,7 +1996,7 @@ export default function MtmMapPage() {
                 { id: "zones", label: tMap("layers.zones"), hint: tMap("layers.zonesHint"), on: showGeofence, onToggle: () => setShowGeofence((on) => !on) },
                 { id: "heat", label: tMap("layers.heat"), hint: tMap("layers.heatHint"), on: showHeatmap, onToggle: () => setShowHeatmap((current) => !current), testId: "mtm-map-heatmap-toggle" },
                 // The switch and how many there are; the zones themselves are listed on the page, above the employees (LiveMapZonesCard).
-                { id: "areas", label: tMap("layers.areas"), hint: areasHint, on: mapLook.areas, onToggle: () => { changeMapLook({ areas: !mapLook.areas }); setZoneEdit(null); setZoneGone(null) } },
+                { id: "areas", label: tMap("layers.areas"), hint: areasHint, on: mapLook.areas, onToggle: () => { changeMapLook({ areas: !mapLook.areas }); setZoneEdit(null); setZoneGone(null); setShapeDraft(null) } },
               ]}
               quick={["agents", "clients", "areas"]}
               hiddenAgentCount={hiddenOnMapCount}
@@ -1923,7 +2026,22 @@ export default function MtmMapPage() {
               fullscreenSupported={fullscreenSupported}
               onShowEveryone={showEveryone}
               zoneDrawing={zonesCanWrite ? { outlineProblem: rulerOutlineProblem, onCreate: createZone } : null}
-              zoneEditor={editedZone && zoneEdit ? (
+              zoneEditor={shapeDraft && zonesCanWrite ? (
+                <LiveMapZoneShapeEditor
+                  key={`${shapeDraft.zoneId ?? "found"}:${shapeDraft.found?.label ?? ""}`}
+                  zoneName={shapeDraft.name}
+                  found={shapeDraft.found}
+                  shape={shapeDraft.shape}
+                  changed={shapeDraft.found != null || !sameShape(shapeDraft.original, shapeDraft.shape)}
+                  canUndo={shapeDraft.history.length > 0}
+                  selectedCorner={shapeDraft.selected}
+                  onShape={draftShape}
+                  onSelectCorner={selectDraftCorner}
+                  onUndo={undoDraft}
+                  onSave={saveDraft}
+                  onCancel={() => setShapeDraft(null)}
+                />
+              ) : editedZone && zoneEdit ? (
                 <LiveMapZoneForm
                   key={`${zoneEdit.kind}:${editedZone.id}`}
                   className="shadow-lg"
@@ -1980,6 +2098,9 @@ export default function MtmMapPage() {
             formatArea={formatArea}
             onChange={(zone, change) => changeZone(zone, change, "list")}
             onShowOnMap={showZoneOnMap}
+            onReshape={startReshape}
+            near={mapAgents[0] ? { latitude: mapAgents[0].latitude, longitude: mapAgents[0].longitude } : null}
+            onPickPlace={pickFoundPlace}
           />
         ) : null}
         {/* The employee list: one line per person, a filter in every column
