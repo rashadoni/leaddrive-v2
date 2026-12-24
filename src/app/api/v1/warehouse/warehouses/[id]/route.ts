@@ -7,8 +7,8 @@ import { rights } from "@/lib/erp/warehouse-rights"
 type Ctx = { params: Promise<{ id: string }> }
 
 /** The card of a warehouse with the history of who is in charge. */
-export const GET = withRlsAuth<Ctx>("warehouse", "read", (_req, { orgId, role }, { params }) => answer(async () =>
-  ok({ warehouse: await readWarehouse(orgId, (await params).id), mayWrite: rights(orgId, role).mayWrite })))
+export const GET = withRlsAuth<Ctx>("warehouse", "read", (_req, { orgId, role, erpProfile }, { params }) => answer(async () =>
+  ok({ warehouse: await readWarehouse(orgId, (await params).id), mayWrite: rights({ orgId, role, erpProfile }).mayWrite })))
 
 export const PATCH = withRlsAuth<Ctx>("warehouse", "write", (req, { orgId, userId }, { params }) => answer(async () => {
   const parsed = warehousePatchSchema.safeParse(await req.json().catch(() => null))

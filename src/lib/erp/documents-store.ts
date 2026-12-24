@@ -93,6 +93,8 @@ export interface DocumentCard extends DocumentHead {
   bankAccount: string
   eqaimeEntry: EqaimeEntry | null
   updatedAt: string
+  /** false — the person's profile shows no sums and the answer has none (lib/erp/hidden-sums.ts). */
+  sums?: boolean
 }
 
 const wallClock = (date: Date) => date.toISOString().slice(0, 19)
@@ -476,13 +478,36 @@ async function inTransaction<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
 }
 
 /**
+ * What someone who sees no sums wrote, with the sums the document has: a line keeps its item's price as it stood, a new
+ * line takes the card's, and one without either waits for the accountant at zero.
+ */
+async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKind, input: T, id?: string): Promise<T> {
+  const form = LINE_FORM[kind]
+  if (!hasSums(kind)) return input
+  const from: { lines: readonly { itemId: string; price: string; amount: string; vatRate?: VatRate }[]; priceMode?: PriceMode } =
+    id ? await readDocument(orgId, kind, id) : { lines: [] }
+  const card = await linePrices(orgId, kind, [...new Set(input.lines.map((line) => line.itemId))], true)
+  const taken = new Set<number>()
+  const lines = input.lines.map(({ price: _price, cost: _cost, vatRate: _rate, ...line }) => {
+    const at = from.lines.findIndex((one, index) => one.itemId === line.itemId && !taken.has(index))
+    if (at >= 0) taken.add(at)
+    const stood = at >= 0 ? from.lines[at] : null
+    if (form === "cost") return stood && /[1-9]/.test(stood.amount) ? { ...line, cost: stood.amount } : line
+    const price = stood?.price ?? card.get(line.itemId)
+    return { ...line, ...(form === "vat" ? { price: price ?? "0", ...(stood?.vatRate ? { vatRate: stood.vatRate } : {}) } : price && /[1-9]/.test(price) ? { price } : {}) }
+  })
+  return { ...input, lines, ...(from.priceMode ? { priceMode: from.priceMode } : {}) }
+}
+
+/**
  * Writes a document — and posts it when asked («Провести», «Провести и закрыть») or when it is posted already: a
  * posted document is corrected in the same document, its number and date stay (rule D-1.3). The first write gives it
  * its number in the same transaction. Another organization gives the document a number of its own.
  */
-export async function writeDocument(orgId: string, userId: string, kind: DocumentKind, input: DocumentInput & { updatedAt?: string }, id?: string, basedOnId?: string): Promise<DocumentCard> {
-  const before = await pressedBefore(orgId, input.key)
+export async function writeDocument(orgId: string, userId: string, kind: DocumentKind, asked: DocumentInput & { updatedAt?: string }, id?: string, basedOnId?: string, seesSums = true): Promise<DocumentCard> {
+  const before = await pressedBefore(orgId, asked.key)
   if (before) return readDocument(orgId, kind, before.documentId)
+  const input = seesSums ? asked : await keepSums(orgId, kind, asked, id)
   const entity = await prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: input.legalEntityId }, select: { id: true } })
   if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404, { field: "legalEntityId" })
   if (input.warehouseId && !(await prisma.erpWarehouse.findFirst({ where: { organizationId: orgId, id: input.warehouseId }, select: { id: true } }))) {

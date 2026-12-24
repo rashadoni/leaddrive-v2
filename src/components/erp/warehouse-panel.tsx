@@ -17,7 +17,7 @@ import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen
 import { Badge, Block, BLOCK, Picture, Pill, PlacesBar, PlacesLegend, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { DOCUMENT_PAGES, type DocumentKind } from "@/lib/erp/documents"
 import { movesByDay, plainQuantity, weekOf, type DocumentGlance, type StockGlance, type WarehouseSummary } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
@@ -26,7 +26,9 @@ export const WAREHOUSE_WALL = [
   ["receive", "/warehouse/receipts"], ["sale", "/warehouse/sales"], ["transfer", "/warehouse/transfers"], ["count", "/warehouse/stocktakings"],
   ["stock", "/warehouse/reports/stock"], ["own", "/warehouse/requisitions"], ["writeoff", "/warehouse/write-offs"], ["party", "/warehouse/counterparties"],
 ] as const
-const OPENS_NEW = ["receive", "sale", "transfer", "count", "own", "writeoff"]
+const OPENS_NEW: Partial<Record<string, DocumentKind>> = { receive: "receipt", sale: "sale", transfer: "transfer", count: "stocktaking", own: "requisition", writeoff: "writeoff" }
+/** A job opens for whoever may do it; its list — for whoever reads (lib/erp/access.ts). */
+const opensNew = (data: WarehouseSummary | null, tile: string) => { const kind = OPENS_NEW[tile]; return Boolean(kind && data?.writes?.includes(kind)) }
 /** Rarer jobs, with their drawings. */
 export const WAREHOUSE_MORE = [
   ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
@@ -80,7 +82,7 @@ export function WarehousePanel() {
       {data && !empty && <Figures data={data} week={week} place={place} />}
       <section className={BLOCK} aria-label={t("jobs")}>
         <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-4" data-testid="warehouse-wall">
-          {WAREHOUSE_WALL.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={data?.mayWrite && OPENS_NEW.includes(tile) ? `${href}/new` : href} testId={`panel-${tile}`} stacked />)}
+          {WAREHOUSE_WALL.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={opensNew(data, tile) ? `${href}/new` : href} testId={`panel-${tile}`} stacked />)}
         </div>
       </section>
       {!data && !failed && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>}

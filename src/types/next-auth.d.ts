@@ -34,6 +34,8 @@ declare module "next-auth" {
       hiddenChannelConfigIds?: string[]
       /** Sections of Settings an admin ticked for this user (lib/settings-sections); empty for admins. */
       settingsSections?: string[]
+      /** The profile of «Склад» and «Бухгалтерия» this person works under (lib/erp/access). */
+      erpProfile?: string
       /** The organization's own rights for its roles (lib/role-access.ts). */
       roleAccess?: Record<string, Record<string, "full" | "edit" | "view" | "none">>
       /** The organization's unmasked modules, only for a person with ticked sections and hidden modules (lib/auth.ts). */

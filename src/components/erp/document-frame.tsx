@@ -52,7 +52,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
 }) {
   const t = useTranslations("erpDocuments")
   const {
-    kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals,
+    kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals, sums,
     isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
   } = work
   const [picking, setPicking] = useState(false)
@@ -180,7 +180,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                         <th className="px-3 py-2.5 text-right">{t("lines.total")}</th>
                       </>
                     )}
-                    {byWarehouse && <th className="px-3 py-2.5 text-right">{t("lines.cost")}</th>}
+                    {byWarehouse && sums && <th className="px-3 py-2.5 text-right">{t("lines.cost")}</th>}
                     {!byWarehouse && accountColumns.map((column) => <th key={column} className="px-3 py-2.5" data-account={column}>{t(`lines.${column}`)}</th>)}
                     <th className="w-10 px-2 py-2.5"><span className="sr-only">{t("lines.remove")}</span></th>
                   </tr>
@@ -248,7 +248,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                             <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right font-medium tabular-nums" data-testid={`line-total-${no}`}>{ok ? shown(ok.total, SCALE.money) : "—"}</td>
                           </>
                         )}
-                        {byWarehouse && (
+                        {byWarehouse && sums && (
                           <td className="px-3 py-1.5">
                             <Input value={line.cost} disabled={!editable} inputMode="decimal" onChange={(event) => changeLine(line.key, { cost: event.target.value })}
                               onBlur={() => ok && line.cost.trim() && changeLine(line.key, { cost: shown(ok.amount, SCALE.money) })}
@@ -359,7 +359,7 @@ const NARROW_HIDDEN: Partial<Record<ListColumn, string>> = {
 const netOf = (totals: DocumentHead["totals"]) => fromUnits(toUnits(totals.total, SCALE.money) - toUnits(totals.vat, SCALE.money), SCALE.money)
 
 /** A kind's list of documents: the newest first; a marked one struck through. */
-export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMNS, filter }: {
+export function DocumentList({ kind, title, back, pathOf, columns: named = FRAME_COLUMNS, filter }: {
   kind: DocumentKind; title: ReactNode; back: { href: string; label: string }; pathOf: (id: string) => string; columns?: readonly ListColumn[]
   /** «Организация:» over the list (rule A-04): the page puts `LegalEntityFilter` here; the list reads what it chose. */
   filter?: ReactNode
@@ -367,15 +367,17 @@ export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMN
   const t = useTranslations("erpDocuments")
   const problemText = useErpProblem()
   const [chosen] = useLegalEntityFilter()
-  const [data, setData] = useState<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean } | null>(null)
+  const [data, setData] = useState<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean; sums?: boolean } | null>(null)
   const [failed, setFailed] = useState("")
   useEffect(() => {
     let live = true
-    warehouseRequest<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean }>(`/documents/${kind}${chosen ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(chosen)}` : ""}`)
+    warehouseRequest<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean; sums?: boolean }>(`/documents/${kind}${chosen ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(chosen)}` : ""}`)
       .then((answer) => { if (live) setData(answer) })
       .catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [chosen, kind, problemText])
+  // Someone whose profile shows no sums gets none: their columns do not stand empty.
+  const columns = data?.sums === false ? named.filter((column) => !RIGHT.includes(column)) : named
   const cell = (row: DocumentHead, column: ListColumn): ReactNode => {
     switch (column) {
       case "date": return <Link href={pathOf(row.id)} className="hover:underline">{documentDateText(row.date)}</Link>

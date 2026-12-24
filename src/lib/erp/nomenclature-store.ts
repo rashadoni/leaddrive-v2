@@ -233,7 +233,7 @@ export async function readItems(orgId: string, options: { folderId: string | nul
   }
 }
 
-export async function readItem(orgId: string, id: string, seesCost: boolean): Promise<Item> {
+export async function readItem(orgId: string, id: string, seesCost: boolean, seesPrice = true): Promise<Item> {
   const row = await prisma.product.findFirst({ where: { organizationId: orgId, id }, select: ITEM_SELECT })
   if (!row) throw new ErpRefusal("ITEM_NOT_FOUND", 404)
   const [history, on, cost] = await Promise.all([
@@ -245,7 +245,7 @@ export async function readItem(orgId: string, id: string, seesCost: boolean): Pr
     id: row.id, name: row.name, sku: row.sku ?? "", unit: row.unit ?? "", folderId: row.folderId ?? "",
     erpKind: (row.erpKind as ItemKind | null) ?? NEW_ITEM.erpKind, kindSaid: row.erpKind !== null,
     fullName: row.fullName ?? "", vatCode: row.vatCode ?? "", nomenclatureGroupId: row.nomenclatureGroupId ?? "", comment: row.comment ?? "",
-    price: row.price, currency: row.currency, priceFromOffer: row.priceMode !== "fixed",
+    price: seesPrice ? row.price : 0, currency: row.currency, priceFromOffer: row.priceMode !== "fixed",
     ...(seesCost ? { purchasePrice: cost?.purchasePrice == null ? null : Number(cost.purchasePrice) } : {}),
     vatHistory: history, vatRate: rateOn(history, on), updatedAt: row.updatedAt.toISOString(),
   }
@@ -481,9 +481,9 @@ export const LINE_PRICE: Partial<Record<DocumentKind, "purchase" | "sale">> = { 
  * price — when its card keeps none, keeps it in another money, works it out by quantity or on request, or when it is a
  * purchase price this person does not see.
  */
-export async function linePrices(orgId: string, kind: DocumentKind, productIds: string[], seesCost: boolean): Promise<Map<string, string>> {
+export async function linePrices(orgId: string, kind: DocumentKind, productIds: string[], sees: boolean): Promise<Map<string, string>> {
   const which = LINE_PRICE[kind]
-  if (!which || !productIds.length || (which === "purchase" && !seesCost)) return new Map()
+  if (!which || !productIds.length || !sees) return new Map()
   const [products, costs] = await readPrices(orgId, productIds)
   const kept = which === "sale"
     ? products.filter((product) => product.priceMode === "fixed").map((product) => ({ id: product.id, price: product.price as unknown, currency: product.currency as string | null }))

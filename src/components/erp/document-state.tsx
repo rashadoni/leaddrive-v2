@@ -134,7 +134,9 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const version = useRef<string | null>(null)
   const keeping = useRef<Promise<boolean> | null>(null)
   const has = (field: HeadField) => fields.includes(field)
-  const lineForm = LINE_FORM[kind]
+  /** false — this person's profile shows no sums: the answer has none, the lines ask for a quantity alone (lib/erp/access.ts). */
+  const [sums, setSums] = useState(true)
+  const lineForm = sums || LINE_FORM[kind] === "count" || LINE_FORM[kind] === "cost" ? LINE_FORM[kind] : "quantity"
   /** The opening stock names a warehouse in each line, the program's column «Hesab» standing first (rule A-81). */
   const byWarehouse = lineForm === "cost"
   const counting = lineForm === "count"
@@ -145,6 +147,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     setCommands(next.commands)
     setForm(toForm(next))
     setInvoice(next.invoice ?? null)
+    setSums(next.sums !== false)
   }, [])
   const load = useCallback(async () => {
     try {
@@ -153,7 +156,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
           legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId?: string | null; operation?: Operation | null; commands: DocumentCommand[]
           counterpartyId?: string | null; counterpartyName?: string; invoice?: InvoiceGlance | null; lines?: FilledLine[]; left?: LeftLine[]
           responsible?: string
-        }; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/new${fromInvoice ? `?invoice=${encodeURIComponent(fromInvoice)}` : ""}`)
+        }; legalEntities: Entity[]; invoicesOpen?: boolean; sums?: boolean }>(`${base}/new${fromInvoice ? `?invoice=${encodeURIComponent(fromInvoice)}` : ""}`)
         const party = fromParty && !answer.document.counterpartyId && fields.includes("counterparty")
           ? await warehouseRequest<{ counterparty: { id: string; name: string } }>(`/counterparties/${encodeURIComponent(fromParty)}`).then(({ counterparty }) => counterparty).catch(() => null)
           : null
@@ -167,6 +170,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
         })
         setInvoice(answer.document.invoice ?? null)
         setLeft(answer.document.left ?? [])
+        setSums(answer.sums !== false)
         setInvoicesOpen(answer.invoicesOpen === true)
       } else {
         const answer = await warehouseRequest<{ document: DocumentCard; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/${id}`)
@@ -191,7 +195,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the head's fields do not change on a page
   }, [])
 
-  const figures = useMemo(() => (form ? form.lines.map((line) => figuresOf(kind, line, form.priceMode)) : []), [form, kind])
+  const figures = useMemo(() => (form ? form.lines.map((line) => figuresOf(sums ? kind : "transfer", line, form.priceMode)) : []), [form, kind, sums])
   const totals = useMemo(() => documentTotals(figures.filter((one): one is LineFigures => !("problem" in one))), [figures])
   const editable = commands.includes("write")
   const marked = card?.state === "marked"
@@ -442,7 +446,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   return {
     kind, id, back, base, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
-    failed, busy, figures, totals, editable, marked, posted, canPick, fillings,
+    failed, busy, figures, totals, sums, editable, marked, posted, canPick, fillings,
     change, chooseWarehouse, changeLine, addLine, addItem, countItems, removeLine, priceAfter, takePicked, takeOpening,
     problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn,
   }

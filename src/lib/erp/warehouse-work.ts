@@ -72,6 +72,8 @@ export interface WarehouseSummary {
   drafts: { count: number; first: DocumentGlance[] }
   recent: DocumentGlance[]
   mayWrite: boolean
+  /** The kinds of documents this person writes (lib/erp/access.ts). */
+  writes: DocumentKind[]
 }
 /** An item with what each warehouse holds of it. */
 export interface StockGlance { id: string; name: string; unit: string; places: { warehouseId: string; quantity: string }[] }
@@ -92,7 +94,7 @@ export interface ItemMove { documentId: string; kind: DocumentKind; number: stri
 export interface ItemStory { id: string; name: string; unit: string; article: string; places: { warehouseId: string; quantity: string }[]; salePrice: string; purchasePrice: string; moves: ItemMove[]; more: boolean }
 
 /** A counterparty this kind of document was last made with. */
-export interface UsualParty { id: string; name: string; last: { date: string; count: number; total: string } }
+export interface UsualParty { id: string; name: string; last: { date: string; count: number; /** null — the person sees no sums. */ total: string | null } }
 /** An item of the second step: its price for this document and what the document's warehouse holds. */
 export interface StepItem { id: string; name: string; unit: string; vatRate: "18" | "0" | "none" | null; price: string; stock: string; usual: boolean }
 export interface StepItems {

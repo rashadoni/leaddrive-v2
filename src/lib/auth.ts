@@ -32,6 +32,7 @@ import { requireAuthSecret } from "./auth-secret"
 import { moduleRecordFromOrgFields } from "./modules"
 import { applyUserModuleMask, effectiveHiddenChannels, effectiveHiddenModules } from "./user-module-access"
 import { effectiveSettingsSections } from "./settings-sections"
+import { effectiveProfile } from "./erp/access"
 import { readTenantLandingPath } from "./tenant-landing"
 import { applyVerifiedTwoFactorSessionUpdate } from "./two-factor-nonce"
 import { requiresTwoFactorSetup, resolveTwoFactorMethod } from "./two-factor-policy"
@@ -104,6 +105,7 @@ async function readSessionFacts(refreshWhere: { id: string }, identityCrmHint: u
       hiddenModules: true,
       hiddenChannelConfigIds: true,
       settingsSections: true,
+      erpProfile: true,
       platformSupport: true,
       organization: {
         select: { isActive: true, slug: true, plan: true, addons: true, features: true, modules: true, settings: true },
@@ -527,6 +529,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.hiddenModules = effectiveHiddenModules(dbUser.role, dbUser.hiddenModules)
         token.hiddenChannelConfigIds = effectiveHiddenChannels(dbUser.role, dbUser.hiddenChannelConfigIds)
         token.settingsSections = effectiveSettingsSections(dbUser.role, dbUser.settingsSections)
+        token.erpProfile = effectiveProfile(dbUser.role, dbUser.erpProfile) ?? undefined
         const signInTenantModules = moduleRecordFromOrgFields({
           features: dbUser.organization?.features,
           modules: dbUser.organization?.modules,
@@ -619,6 +622,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           token.hiddenModules = effectiveHiddenModules(freshUser.role, freshUser.hiddenModules)
           token.hiddenChannelConfigIds = effectiveHiddenChannels(freshUser.role, freshUser.hiddenChannelConfigIds)
           token.settingsSections = effectiveSettingsSections(freshUser.role, freshUser.settingsSections)
+          token.erpProfile = effectiveProfile(freshUser.role, freshUser.erpProfile) ?? undefined
           const freshTenantModules = moduleRecordFromOrgFields({
             features: freshUser.organization?.features,
             modules: freshUser.organization?.modules,
@@ -708,6 +712,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           hiddenModules: (token.hiddenModules as string[] | undefined) || [],
           hiddenChannelConfigIds: (token.hiddenChannelConfigIds as string[] | undefined) || [],
           settingsSections: (token.settingsSections as string[] | undefined) || [],
+          erpProfile: (token.erpProfile as string | undefined) || undefined,
           sectionTenantModules: (token.sectionTenantModules as Record<string, boolean> | undefined) || undefined,
           landingPath: (token.landingPath as string | undefined) || undefined,
           roleAccess: (token.roleAccess as RoleAccessMap | undefined) || {},

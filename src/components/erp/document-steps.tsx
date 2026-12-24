@@ -294,7 +294,7 @@ function Party({ work, asked }: { work: DocumentWork; asked: boolean }) {
       {!parties ? <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={words("loading")} /> : (
         <div className="grid gap-2.5 @[34rem]:grid-cols-2" data-testid="usual-parties">
           {other && party({ id: form.counterpartyId, name: form.counterpartyName }, "")}
-          {known.map((one) => party(one, kindWords("last", { day: day(one.last.date), count: one.last.count, total: shown(one.last.total, SCALE.money) })))}
+          {known.map((one) => party(one, one.last.total === null ? t("lastNoSum", { day: day(one.last.date), count: one.last.count }) : kindWords("last", { day: day(one.last.date), count: one.last.count, total: shown(one.last.total, SCALE.money) })))}
         </div>
       )}
       <div className="mt-3 grid items-end gap-3 @[34rem]:grid-cols-[minmax(0,1fr)_auto]">

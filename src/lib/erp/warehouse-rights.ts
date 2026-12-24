@@ -1,14 +1,34 @@
 import { checkPermission, type Role } from "@/lib/permissions"
 import { orgRoleAccess } from "@/lib/role-access-server"
+import { effectiveProfile, erpRights, type ErpRights } from "@/lib/erp/access"
+import type { DocumentKind } from "@/lib/erp/documents"
 
-/** What the person may do in «Номенклатура»: change it, see purchase prices, load files (until card 023 — the settings right). */
-export function rights(orgId: string, role: string) {
-  const access = orgRoleAccess(orgId)
+/** Whoever asks, as a route has them: the profile of «Склад» and «Бухгалтерия» comes with the session. */
+export interface ErpAsker { orgId: string; role: string; erpProfile?: string | null }
+
+/** What the person's profile — or, without one, the role — lets them do (lib/erp/access.ts, ERP card 023). */
+export const rightsOf = ({ orgId, role, erpProfile }: ErpAsker): ErpRights => erpRights({ role, erpProfile }, orgRoleAccess(orgId))
+
+/** Which documents these rights write: «Реализация» — whoever sells, the others — whoever keeps the stock. */
+export const mayWriteKind = (may: ErpRights, kind: DocumentKind): boolean => (kind === "sale" ? may.sell : may.stock)
+/** Whether the sums of a document are shown: what was sold for, or what was bought for. */
+export const seesSums = (may: ErpRights, kind: DocumentKind): boolean => (kind === "sale" ? may.salePrices : may.cost)
+
+/** Whether a new line of this kind may be offered the price of the item's card: the sale price, or what it is bought for. */
+export const seesPrice = (asker: ErpAsker, kind: DocumentKind): boolean => (kind === "sale" ? rightsOf(asker).salePrices : rights(asker).seesCost)
+
+/** «Номенклатура» and the directories: change them, see purchase prices, load files. */
+export function rights(asker: ErpAsker) {
+  const access = orgRoleAccess(asker.orgId)
+  const may = rightsOf(asker)
+  const profile = effectiveProfile(asker.role, asker.erpProfile)
   return {
-    mayWrite: checkPermission(role as Role, "warehouse", "write", access),
-    // The viewer's wildcard would open purchase prices to anyone given that role, as in production (manufacturing/access.ts).
-    seesCost: role !== "viewer" && checkPermission(role as Role, "procurement-costs", "read", access),
-    mayLoad: checkPermission(role as Role, "warehouse", "write", access) && checkPermission(role as Role, "settings", "write", access),
+    mayWrite: may.directories,
+    // Without a profile the costs of the CRM are asked by the role; the viewer's wildcard would open them to anyone given that role.
+    seesCost: profile ? may.cost : asker.role !== "viewer" && checkPermission(asker.role as Role, "procurement-costs", "read", access),
+    /** The sale price on the item's card. */
+    seesPrice: may.salePrices,
+    mayLoad: profile ? may.settings : may.directories && checkPermission(asker.role as Role, "settings", "write", access),
   }
 }
 
@@ -16,11 +36,11 @@ export function rights(orgId: string, role: string) {
  * «Контрагенты» are the CRM's companies (ERP card 013): seeing them asks the companies' right as well, changing them
  * the companies' write; a new contact person is a new contact of the CRM.
  */
-export function counterpartyRights(orgId: string, role: string) {
-  const access = orgRoleAccess(orgId)
+export function counterpartyRights(asker: ErpAsker) {
+  const access = orgRoleAccess(asker.orgId)
   return {
-    mayRead: checkPermission(role as Role, "companies", "read", access),
-    mayWrite: checkPermission(role as Role, "warehouse", "write", access) && checkPermission(role as Role, "companies", "write", access),
-    mayAddContacts: checkPermission(role as Role, "contacts", "write", access),
+    mayRead: checkPermission(asker.role as Role, "companies", "read", access),
+    mayWrite: rightsOf(asker).directories && checkPermission(asker.role as Role, "companies", "write", access),
+    mayAddContacts: checkPermission(asker.role as Role, "contacts", "write", access),
   }
 }
