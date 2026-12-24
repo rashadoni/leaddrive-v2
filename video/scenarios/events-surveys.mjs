@@ -14,26 +14,26 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const words = Object.fromEntries(["az", "ru", "en"].map((l) => [l, JSON.parse(readFileSync(join(root, `messages/${l}.json`), "utf8"))]));
 /** The words of the screen, as they stand in this language: a button is found by what is written on it. */
-const say = (l, key) => key.split(".").reduce((at, part) => at?.[part], words[l]) ?? key;
-const quoted = (text) => JSON.stringify(String(text).replace(/\s*\{[^}]*\}\s*/g, "").trim());
-const button = (l, key, inside = "main") => `${inside} button:has-text(${quoted(say(l, key))})`;
-const v = (az, ru, en) => ({ az, ru, en });
+export const say = (l, key) => key.split(".").reduce((at, part) => at?.[part], words[l]) ?? key;
+export const quoted = (text) => JSON.stringify(String(text).replace(/\s*\{[^}]*\}\s*/g, "").trim());
+export const button = (l, key, inside = "main") => `${inside} button:has-text(${quoted(say(l, key))})`;
+export const v = (az, ru, en) => ({ az, ru, en });
 
 const missing = (selector) => console.log(`    ! not on the screen: ${selector}`);
-const visible = (p, selector) => p.locator(selector).first().isVisible().catch(() => false);
-const waitFor = (p, selector, ms = 12_000) => p.locator(selector).first().waitFor({ state: "visible", timeout: ms }).catch(() => missing(selector));
+export const visible = (p, selector) => p.locator(selector).first().isVisible().catch(() => false);
+export const waitFor = (p, selector, ms = 12_000) => p.locator(selector).first().waitFor({ state: "visible", timeout: ms }).catch(() => missing(selector));
 const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" }), null, { timeout: 4000 }).catch(() => {});
 // h.click falls back to the middle of <main> when nothing matches: here that would press a random button.
-const press = async (p, h, selector) => { await centre(p, selector); await h.sleep(350); if (await visible(p, selector)) await h.click([selector]); else missing(selector); };
+export const press = async (p, h, selector) => { await centre(p, selector); await h.sleep(350); if (await visible(p, selector)) await h.click([selector]); else missing(selector); };
 /** A part of a long page brought right under the header: what stands above it is out of the frame. */
-const lift = async (p, h, selector) => {
+export const lift = async (p, h, selector) => {
   await p.locator(selector).first().evaluate((el) => { el.style.scrollMarginTop = "24px"; el.scrollIntoView({ block: "start", behavior: "smooth" }); }, null, { timeout: 4000 }).catch(() => missing(selector));
   await h.sleep(700);
 };
-const show = async (p, h, selector) => { await centre(p, selector); await h.sleep(350); if (await visible(p, selector)) await h.moveTo([selector]); else missing(selector); };
+export const show = async (p, h, selector) => { await centre(p, selector); await h.sleep(350); if (await visible(p, selector)) await h.moveTo([selector]); else missing(selector); };
 /** A native list opens outside the page and is never in the frame: the cursor comes to it and the choice changes. */
 const choose = async (p, h, selector, value) => { await show(p, h, selector); await p.locator(selector).first().selectOption(value, { timeout: 4000 }).catch(() => missing(`${selector} = ${JSON.stringify(value)}`)); };
-const write = async (p, h, selector, text, until) => { if (await visible(p, selector)) await h.typeIn([selector], text, until); else missing(selector); };
+export const write = async (p, h, selector, text, until) => { if (await visible(p, selector)) await h.typeIn([selector], text, until); else missing(selector); };
 
 /** An ordinary link reloads the page, with an empty frame and the menu open. The press is shown, the next scene opens its address. */
 let opened = "";
@@ -48,7 +48,7 @@ const pressLink = async (p, h, selector) => {
 const DIALOG = "[role='dialog']";
 const TAB = (l, key) => `main [role='tab']:has-text(${quoted(say(l, key))}), main button:has-text(${quoted(say(l, key))})`;
 const ROW = (name) => `main tr:has-text(${JSON.stringify(name)})`;
-const film = () => JSON.parse(readFileSync(join(process.env.FILM_DIR ?? "", "film.json"), "utf8"));
+export const film = () => JSON.parse(readFileSync(join(process.env.FILM_DIR ?? "", "film.json"), "utf8"));
 
 /** The day the film's own event is held on, as the field of the browser wants it. */
 const inTwelveDays = (hour) => { const day = new Date(Date.now() + 12 * 86_400_000 + 4 * 3_600_000); return `${day.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:00`; };
@@ -100,6 +100,8 @@ async function givePhone(p, l) {
     return route.fulfill({ response, headers });
   });
 }
+
+const R = (id) => `main [data-testid='${id}']`;
 
 export default {
   // ── Tədbirlər 1: an event and its guests ─────────────────────────────────
@@ -584,16 +586,17 @@ export default {
   },
 
   // ── Sorğular 3: reading the answers ──────────────────────────────────────
+  // Re-filmed the same day: the answers screen was rebuilt around whom to call (src/components/surveys/survey-results.tsx).
   "survey-answers": {
-    route: "/surveys", title: v("Cavabları oxumaq", "Читать ответы", "Read the Answers"),
+    route: "/surveys", title: v("Cavabları oxumaq və zəng etmək", "Читать ответы и звонить недовольным", "Read the Answers and Call the Unhappy"),
     posterAfterScene: 2,
     scenes: [
       {
         ready: "main h3",
         voice: v(
-          "Müştəri aşağı bal verəndə CRM dərhal xəbər verir. Zəng işarəsində balı və kimin verdiyi görünür. Bildirişə basın: sorğu açılır.",
-          "Когда клиент ставит низкую оценку, система сразу сообщает. В колокольчике видно оценку и кто её поставил. Нажмите на уведомление: откроется опрос.",
-          "When a client gives a low score, you are told at once. The bell shows the score and who gave it. Press the notification, and the survey opens."),
+          "Müştəri aşağı bal verəndə CRM dərhal xəbər verir. Zəng işarəsində balı və kimin verdiyi görünür. Bildirişə basın.",
+          "Когда клиент ставит низкую оценку, система сразу сообщает. В колокольчике видно оценку и кто её поставил. Нажмите на уведомление.",
+          "When a client gives a low score, you are told at once. The bell shows the score and who gave it. Press the notification."),
         do: async (p, l, h) => {
           await h.holdUntil(0.28);
           await h.click(["[data-testid='global-header-actions'] button:has(svg.lucide-bell)"]);
@@ -605,53 +608,81 @@ export default {
         },
       },
       {
-        ready: "main h1:has(button)",
+        ready: R("card-step"),
         voice: v(
-          "NPS sizi tövsiyə edənlərlə etməyənlərin fərqidir: mənfi yüzdən müsbət yüzə qədər. Yanında orta bal, cavabların sayı və göndərilənlərin neçə faizinin cavab verdiyi yazılıb.",
-          "NPS — это разница между теми, кто вас порекомендует, и теми, кто нет: от минус ста до плюс ста. Рядом средний балл, число ответов и какой процент ответил.",
-          "NPS is the difference between those who would recommend you and those who would not, from minus one hundred to plus one hundred. Next to it are the average score, the number of answers and the response rate."),
+          "Sorğunun səhifəsi sizə ilk işi göstərir: narazı müştəriyə hələ zəng edilməyib. Yanında bütün müştərilərin əhvalı var: razılar nə qədər çoxdursa, ox bir o qədər sağdadır.",
+          "Страница опроса сразу показывает первое дело: недовольному клиенту ещё не звонили. Рядом настроение всех клиентов: чем больше довольных, тем правее стрелка.",
+          "The survey's page shows the first thing to do: an unhappy client has not been called yet. Next to it is the mood of all clients: the more happy ones, the further right the hand."),
         do: async (p, l, h) => {
-          const tile = (key) => `main .grid p:text-is(${quoted(say(l, key))})`;
-          await waitFor(p, tile("surveys.responseRate"));
-          await h.moveTo([tile("surveys.nps")]);
-          for (const [key, until] of [["surveys.avgScore", 0.6], ["surveys.responses", 0.74], ["surveys.responseRate", 0.86]]) { await h.holdUntil(until); await h.moveTo([tile(key)]); }
+          await h.holdUntil(0.15);
+          await h.moveTo([`${R("card-step")} h2`]);
+          await h.holdUntil(0.55);
+          await h.moveTo([R("survey-mood")]);
         },
       },
       {
         voice: v(
-          "Aşağıda süni intellekt şərhləri oxuyub: neçəsi müsbət, neçəsi mənfidir. Ən çox təkrarlanan sözlər də buradadır.",
-          "Ниже искусственный интеллект прочитал комментарии: сколько хороших, сколько плохих. Здесь же слова, которые повторяются чаще всего.",
-          "Below, the AI has read the comments: how many are good and how many are bad. The words people repeat most are here too."),
+          "«Birincidən başla» basın, zəng edin, sonra «Danışdıq» və nəticəni seçin.",
+          "Нажмите «Начать с первого», позвоните, потом выберите «Поговорили» и итог.",
+          "Press «Start with the first», make the call, then choose «We talked» and the result."),
         do: async (p, l, h) => {
-          const tone = `main div:has(> h4:has-text(${quoted(say(l, "surveys.commentSentimentAI"))}))`;
-          await lift(p, h, tone);
-          await h.moveTo([tone]);
-          await h.holdUntil(0.65);
-          await h.moveTo([`main h4:has-text(${quoted(say(l, "surveys.topWords"))})`]);
+          await press(p, h, R("card-step-go"));
+          await h.holdUntil(0.45);
+          await press(p, h, R("card-talked"));
+          await press(p, h, R("card-out-sorry"));
         },
       },
       {
         voice: v(
-          "«Son cavablar» hər balın arxasındakı adamı göstərir: adı, telefonu və yazdığı sözlər. Narazı müştərinin adına basın.",
-          "«Последние ответы» показывают человека за каждой оценкой: имя, телефон и его слова. Нажмите на имя недовольного клиента.",
-          "«Recent responses» show the person behind every score: the name, the phone number and the words. Press the unhappy client's name."),
+          "Yadda saxlayın. Söhbət müştərinin öz kartına da yazılır, cavabı isə «danışılıb» olur.",
+          "Сохраните. Разговор попадёт и в карточку клиента, а у ответа появится отметка «поговорили».",
+          "Save it. The talk is written on the client's own card too, and the answer is marked as talked."),
         do: async (p, l, h) => {
-          const answer = `main .divide-y > div:has-text(${JSON.stringify(film().low.client)})`;
-          await lift(p, h, "main div:has(> .divide-y)");
-          await h.moveTo([answer]);
-          await h.holdUntil(0.78);
-          await pressLink(p, h, `${answer} a[href^='/contacts/']`);
+          await press(p, h, R("card-talk-save"));
+          await waitFor(p, `main article[data-call='done']`);
+          await h.holdUntil(0.6);
+          await show(p, h, `main article[data-call='done']`);
         },
       },
       {
-        get route() { return opened; }, ready: "main h1",
         voice: v(
-          "Kartı açılır. Bir zəng edin və məsələni həll edin: vaxtında edilən zəng müştərini saxlayır.",
-          "Откроется его карточка. Позвоните и решите вопрос: вовремя сделанный звонок сохраняет клиента.",
-          "Their card opens. Call and sort it out: a call made in time keeps a client."),
+          "Sütunlar kimin neçə bal verdiyini göstərir. Sütuna basın: aşağıda yalnız həmin cavablar qalır.",
+          "Столбики показывают, кто сколько поставил. Нажмите на столбик: ниже останутся только эти ответы.",
+          "The columns show who gave which score. Press a column, and only those answers stay below."),
         do: async (p, l, h) => {
-          await h.holdUntil(0.2);
-          await h.moveTo(["main h1"]);
+          await lift(p, h, R("card-scores"));
+          await h.moveTo([R("card-scores")]);
+          await h.holdUntil(0.45);
+          await press(p, h, R("survey-score-9"));
+          await h.holdUntil(0.7);
+          await show(p, h, `${R("survey-answers")} article >> nth=0`);
+        },
+      },
+      {
+        voice: v(
+          "«Nədən danışırlar» rəylərdə təkrarlanan sözlərdir. Yaşıl razılar, qırmızı narazılardır. Sözə basın və onu yazanları oxuyun.",
+          "«О чём говорят» — слова, которые повторяются в отзывах. Зелёное — довольные, красное — недовольные. Нажмите на слово и прочитайте, кто его написал.",
+          "«What they speak about» are the words repeated in the reviews. Green is happy, red is unhappy. Press a word to read who wrote it."),
+        do: async (p, l, h) => {
+          await lift(p, h, R("card-topics"));
+          await h.moveTo([R("card-topics")]);
+          await h.holdUntil(0.6);
+          await press(p, h, `${R("card-topics")} [data-testid^='survey-topic-'] >> nth=0`);
+          await h.holdUntil(0.82);
+          await show(p, h, `${R("survey-answers")} article >> nth=0`);
+        },
+      },
+      {
+        voice: v(
+          "Cavab verməyənlərə bir dəfə xatırlada bilərsiniz. Eyni link e-poçtla gedir, artıq cavab verənlərə isə heç nə getmir.",
+          "Тем, кто не ответил, можно один раз напомнить. Та же ссылка уйдёт на почту, а ответившим ничего не придёт.",
+          "You can remind those who have not answered, once. The same link goes by e-mail, and those who have answered get nothing."),
+        do: async (p, l, h) => {
+          await show(p, h, R("card-sent"));
+          await h.holdUntil(0.4);
+          await press(p, h, R("survey-remind"));
+          await h.holdUntil(0.72);
+          await press(p, h, R("survey-remind-yes"));
         },
       },
     ],

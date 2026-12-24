@@ -28,6 +28,8 @@ if (DIR && process.env.DATABASE_URL) {
       fs.writeFileSync(path.join(DIR, "letters", `${address}.subject`), subject)
       return json({ id: `film-${Date.now()}` })
     }
+    // A WhatsApp answer written from a client's card (person-cards-film-seed.ts) is «taken» and goes nowhere.
+    if (url.startsWith("https://graph.facebook.com/")) return json({ messaging_product: "whatsapp", messages: [{ id: `wamid.film.${Date.now()}` }], success: true })
     let host = ""
     try { host = new URL(url).hostname } catch { /* a relative address stays inside */ }
     if (host && !LOCAL.includes(host)) return json({ error: "the film's stand has no outside" }, 503)

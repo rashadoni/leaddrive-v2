@@ -6921,6 +6921,10 @@ Meta (её `request_id` или отказ) лежит в `settings.historyImport
   нового лида на «Danışılıb» и заполняет отчёт продавца (`salesCallOutcomes`) — отчёт только у ответственного и менеджеров. Баллы разных
   счётчиков приводит к одной шкале `scoreParts`. Редкое (разбор звонков, инструменты Da Vinci) — в «Əlavə», читается по нажатию.
 - Прежний «балл здоровья» (`/api/v1/health-scores`) на карточке был всегда пуст: его задача не стоит в расписании.
+- **Что сделка пишет в историю сама («Stage: A → B», «Value: …»), в базе лежит по-английски; экран говорит это словами читателя** (`dealChange`
+  в `src/lib/deals/deal-change.ts`, `useDealChangeWords`, 2026-12-24): карточка, сделка, компания. Новый экран с `activities` — через них.
+- Уроки обеих карточек, обоих списков и ответов на опрос (az, ru, en) сняты на учебном центре «Мероприятий»: `person-cards-film-seed.ts` поверх
+  `events-surveys-film-seed.ts`, сценарии — `video/scenarios/person-cards.mjs`. Ролики — по одному: уведомление одного всплывает в другом.
 - Стерегут `person-card-postgres.test.ts` (гейт «Person card database gate» в `static-checks` и в деплое), `contact-card-ui.test.ts`, `lead-card-ui.test.ts`.
 
 ## Лид из переписки, когда продавцов нет — `src/lib/inbox/sales-assignment.ts` (2026-12-06)
