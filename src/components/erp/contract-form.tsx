@@ -64,7 +64,7 @@ export function ContractForm({ contract, start, legalEntities, organization, onS
   }
   const tick = (field: "signed" | "closed") => (
     <label className="flex min-h-11 items-start gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5">
-      <input type="checkbox" checked={fields[field]} onChange={(event) => type({ [field]: event.target.checked })} className="mt-1 size-4 shrink-0" data-testid={`contract-${field}`} />
+      <input type="checkbox" checked={fields[field]} onChange={(event) => type(field === "signed" ? { signed: event.target.checked } : { closed: event.target.checked })} className="mt-1 size-4 shrink-0" data-testid={`contract-${field}`} />
       <span><span className="block font-semibold leading-snug">{t(`${field}.name`)}</span><span className="block text-sm leading-snug text-muted-foreground">{t(`${field}.text`)}</span></span>
     </label>
   )
