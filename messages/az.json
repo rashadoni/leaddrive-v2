@@ -22241,11 +22241,6 @@
     "routeTargetNow": "<b>İndi:</b> agent marşruta müştəri əlavə edəndə <b>{count} düymə</b> görür: {list}.",
     "evalQuestionsNow": "<b>İndi:</b> rəhbər birgə ziyarətdə agenti <b>{count} sual</b> üzrə 1-dən 5-ə qiymətləndirir. Agent qiyməti görmür.",
     "orderRules": {
-      "levels": {
-        "off": "Yoxdur",
-        "ask": "Var",
-        "required": "Məcburi"
-      },
       "atClient": {
         "name": "Sifariş müştərinin yanında",
         "what": "Sifariş vizitdən yazılır, vizit də müştərinin zonasında başlayır — «Gəldim»in yoxladığı zona. Göndərəndə telefonun yeri də saxlanılır.",
@@ -22266,6 +22261,11 @@
         "off": "İndi: şəkil istənmir.",
         "ask": "İndi: telefon şəkil çəkməyi təklif edir, şəkilsiz də göndərmək olar; menecer bunu görür.",
         "required": "İndi: vizitdə şəkil yoxdursa, sifariş getmir."
+      },
+      "levels": {
+        "off": "Yoxdur",
+        "ask": "Var",
+        "required": "Məcburi"
       },
       "note": "Qaydalar bütün agentlərə aiddir və hər şirkətin özünündür. Kim sifariş yaza bilər — əvvəlki kimi agentin kartında «Sifariş». «Məcburi» qaydanı server yoxlayır: tətbiqin köhnə versiyası da onu keçə bilmir."
     },

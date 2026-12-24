@@ -22245,11 +22245,6 @@
     "routeTargetNow": "<b>Now:</b> adding a client to a route, the agent sees <b>{count, plural, one {# button} other {# buttons}}</b>: {list}.",
     "evalQuestionsNow": "<b>Now:</b> on a joint visit the manager rates the agent on <b>{count, plural, one {# question} other {# questions}}</b> from 1 to 5. The agent does not see the rating.",
     "orderRules": {
-      "levels": {
-        "off": "None",
-        "ask": "Ask",
-        "required": "Required"
-      },
       "atClient": {
         "name": "Order at the client",
         "what": "The order is written from a visit begun inside the client's zone — the zone «I've arrived» checks. Where the phone stood when sending is kept too.",
@@ -22270,6 +22265,11 @@
         "off": "Now: no photo is asked for.",
         "ask": "Now: the phone offers to take a photo, it can be sent without one; the manager sees that.",
         "required": "Now: if the visit has no photo, the order does not go."
+      },
+      "levels": {
+        "off": "None",
+        "ask": "Ask",
+        "required": "Required"
       },
       "note": "The rules apply to every agent, and each company has its own. Who may write orders is as before — «Order» on the agent's card. «Required» is checked by the server: an old version of the app cannot get round it either."
     },
