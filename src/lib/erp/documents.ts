@@ -167,6 +167,8 @@ export const documentSchema = z.object({
   // The head of a stock document (cards 015, 016): the operation, the counterparty, the warehouse, «Накладная №» and «от».
   operation: z.enum(OPERATIONS).optional(),
   counterpartyId: id.nullable().optional(),
+  /** «Договор» (rule A-59); left out or empty — the only open one of this counterparty stands there by itself. */
+  contractId: id.nullable().optional(),
   warehouseId: id.nullable().optional(),
   incomingNumber: z.string().max(40).optional(),
   incomingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
