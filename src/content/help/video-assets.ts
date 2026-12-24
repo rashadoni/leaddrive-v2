@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261224-warehouse-accounting"
+const HELP_VIDEO_ASSET_VERSION = "20261224-person-cards"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -579,9 +579,10 @@ export function resolveHelpVideoRouteEntry(
   const deepest = mostSpecificMatch(matches, cleanPath)
   if (deepest && !deepest.route.endsWith("/*")) return isEligible(deepest.entry) ? deepest.entry : null
 
-  return (
-    matches.find(isEligible) ?? null
-  )
+  // The route that matched decides, not the longest one the entry has: «contacts» also owns /contacts/segments, and by that
+  // length it stood before the card's own «/contacts/*».
+  const matched = (entry: HelpVideoEntry) => Math.max(...entry.routes.filter((route) => routeMatches(route, cleanPath)).map((route) => route.length))
+  return [...matches].sort((a, b) => matched(b) - matched(a)).find(isEligible) ?? null
 }
 
 function routeMatches(route: string, path: string): boolean {
