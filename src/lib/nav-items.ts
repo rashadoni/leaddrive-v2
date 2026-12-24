@@ -492,6 +492,9 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/settings/policy", icon: BookOpen, tKey: "accountingPolicy", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/taxes", icon: Percent, tKey: "accountingTaxes", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/chart", icon: ClipboardList, tKey: "accountingChart", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  // ERP card 023: which account takes what, and who does what.
+  { module: "accounting", href: "/accounting/settings/accounts", icon: Waypoints, tKey: "accountingAccountRules", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  { module: "accounting", href: "/accounting/settings/access", icon: UsersRound, tKey: "accountingAccess", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/parameters/chart", icon: SlidersHorizontal, tKey: "accountingChartSetup", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   // «Параметры учёта → НДС → Способ расчёта НДС» (ERP card 014).
   { module: "accounting", href: "/accounting/settings/parameters/vat", icon: Percent, tKey: "accountingVatCalculation", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

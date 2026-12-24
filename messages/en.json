@@ -546,7 +546,9 @@
     "personnelAnnouncements": "HR's announcements and the coming birthdays",
     "personnelExplanations": "Why someone was late or absent — employees' answers",
     "personnelReports": "N-1t timesheet, summaries, lateness, leave, Excel/PDF",
-    "personnelSettings": "Work hours, schedules, leave and checks"
+    "personnelSettings": "Work hours, schedules, leave and checks",
+    "accountingAccess": "Who has which rights in the warehouse and the books",
+    "accountingAccountRules": "Which account takes goods, debts and money"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1167,7 +1169,9 @@
     "personnelAnnouncements": "Announcements",
     "personnelExplanations": "Explanations",
     "personnelReports": "Reports",
-    "personnelSettings": "Settings"
+    "personnelSettings": "Settings",
+    "accountingAccess": "Who does what",
+    "accountingAccountRules": "What goes to which account"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -42760,6 +42764,21 @@
           "text": "It stands on the e-qaimə the supplier sent you."
         },
         "trouble": "No number yet? Press “No number yet” and come back to it later."
+      },
+      "access": {
+        "one": {
+          "name": "One job for each person",
+          "text": "Choose a person and press the tile of their job. The rights follow."
+        },
+        "two": {
+          "name": "You see at once what opens",
+          "text": "Under the tiles: what they can do, what stays closed, how their screen looks."
+        },
+        "three": {
+          "name": "The organization's administrator",
+          "text": "Their rights come with the role in the CRM and do not change here."
+        },
+        "trouble": "Gave the wrong job? Press another tile and save: it changes at once."
       }
     },
     "start": {
@@ -43088,7 +43107,8 @@
         "in_sum": "Inside the price"
       },
       "forAccountant": "For the accountant: number, date, accounts",
-      "inSheet": "The VAT rate and the accounts of each line are in the “Sheet” view."
+      "inSheet": "The VAT rate and the accounts of each line are in the “Sheet” view.",
+      "lastNoSum": "Last time: {day}, {count, plural, one {# item} other {# items}}"
     },
     "paper": {
       "buyer": "Buyer:",
@@ -43431,6 +43451,96 @@
       "writeLast": "Save",
       "later": "No number yet",
       "open": "Open the document"
+    },
+    "access": {
+      "back": "Accounting: settings",
+      "title": "Who does what",
+      "text": "Choose a person and their job. The rights follow.",
+      "loading": "Opening",
+      "people": "People",
+      "waiting": "{count} without rights",
+      "search": "Find by name",
+      "reads": "Only looks, by the role",
+      "none": "No rights yet",
+      "notFound": "Nobody like that",
+      "all": "Show everyone: {count}",
+      "missing": "Someone is not listed?",
+      "missingText": "Add them to the CRM first.",
+      "addPerson": "Add an employee",
+      "what": "What does {name} do?",
+      "press": "Press one tile",
+      "fixed": {
+        "byRole": "The organization's administrator can do everything. The rights come with the role in the CRM.",
+        "own": "Your own rights are changed by another administrator."
+      },
+      "can": "Can",
+      "cannot": "Closed",
+      "sees": "How they will see the CRM",
+      "section": "Warehouse",
+      "save": "Save the rights",
+      "take": "Take the rights away",
+      "now": "Now: {job}",
+      "nowReads": "Now only looks",
+      "nowNone": "No rights now",
+      "saved": "{name}: {job}",
+      "taken": "{name}: rights taken away",
+      "jobs": {
+        "storekeeper": {
+          "name": "Storekeeper",
+          "text": "Receives, hands out and counts the goods"
+        },
+        "accountant": {
+          "name": "Accountant",
+          "text": "Warehouse documents, prices and e-qaimə"
+        },
+        "chief": {
+          "name": "Chief accountant",
+          "text": "Also the accounts and the rules of the books"
+        },
+        "sales": {
+          "name": "Sales manager",
+          "text": "Sells and sees the stock"
+        },
+        "viewer": {
+          "name": "View only",
+          "text": "Sees everything, changes nothing"
+        },
+        "administrator": {
+          "name": "Administrator",
+          "text": "Does everything and gives rights"
+        }
+      },
+      "deeds": {
+        "receive": "Receive goods from a supplier",
+        "sell": "Sell goods",
+        "move": "Move, write off, count",
+        "stock": "See the stock by warehouse",
+        "eqaime": "Write e-qaimə numbers",
+        "seeBooks": "See the accounting",
+        "accounts": "Change the accounts",
+        "settings": "Organization, taxes and accounting rules",
+        "people": "Give rights to others"
+      },
+      "closed": {
+        "documents": "Writing documents",
+        "otherDocuments": "Receiving, moving and counting",
+        "prices": "Prices and cost",
+        "cost": "Purchase price and cost",
+        "money": "The Accounting section",
+        "accounts": "The accounts",
+        "settings": "Organization, taxes and accounting rules",
+        "people": "Giving rights"
+      },
+      "tiles": {
+        "receive": "Receive",
+        "sale": "Sell",
+        "eqaime": "E-qaimə",
+        "transfer": "Move",
+        "count": "Count",
+        "stock": "Stock",
+        "party": "Companies",
+        "turnover": "Turnover"
+      }
     }
   },
   "erpSettings": {
@@ -43673,6 +43783,14 @@
       "opening": {
         "name": "Opening balances assistant",
         "text": "What an organization starts its books with"
+      },
+      "access": {
+        "name": "Who does what",
+        "text": "Storekeeper, accountant, chief accountant: who has which rights"
+      },
+      "accountRules": {
+        "name": "What goes to which account",
+        "text": "The accounts for goods, debts and money"
       }
     },
     "functionality": {
@@ -43846,7 +43964,13 @@
       "FORBIDDEN": "You do not have access to this",
       "INVALID": "Check the fields you filled in",
       "NOT_FOUND": "Organization not found",
-      "STALE": "Someone else has already changed this card"
+      "STALE": "Someone else has already changed this card",
+      "RIGHTS": "Only an administrator opens this page.",
+      "PERSON_NOT_FOUND": "This person no longer works in the CRM. Refresh the page.",
+      "PERSON_IS_ADMIN": "The rights of the organization's administrator come with the role.",
+      "OWN_PROFILE": "Your own rights are changed by another administrator.",
+      "PROFILE_UNKNOWN": "There is no such job. Refresh the page.",
+      "CHANGED": "Someone has just changed this person's rights. Refresh the page."
     }
   },
   "dealFiles": {

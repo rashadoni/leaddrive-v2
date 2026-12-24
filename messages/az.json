@@ -546,7 +546,9 @@
     "personnelAnnouncements": "Kadrlar şöbəsinin elanları və yaxın ad günləri",
     "personnelExplanations": "Niyə gecikib və ya gəlməyib — əməkdaşların cavabları",
     "personnelReports": "N-1t tabeli, xülasələr, gecikmələr, məzuniyyətlər, Excel/PDF",
-    "personnelSettings": "İş vaxtı, qrafiklər, məzuniyyətlər və yoxlamalar"
+    "personnelSettings": "İş vaxtı, qrafiklər, məzuniyyətlər və yoxlamalar",
+    "accountingAccess": "Anbarda və mühasibatda kimin hansı hüququ var",
+    "accountingAccountRules": "Mal, borc və pul hansı uçot hesabına yazılır"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1167,7 +1169,9 @@
     "personnelAnnouncements": "Elanlar",
     "personnelExplanations": "İzahatlar",
     "personnelReports": "Hesabatlar",
-    "personnelSettings": "Parametrlər"
+    "personnelSettings": "Parametrlər",
+    "accountingAccess": "Kim nə edir",
+    "accountingAccountRules": "Nə hansı hesaba düşür"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -42756,6 +42760,21 @@
           "text": "Nömrə onun sizə göndərdiyi e-qaimədədir."
         },
         "trouble": "Nömrə hələ yoxdur? «Hələ yoxdur» basın, sonra qayıdarsınız."
+      },
+      "access": {
+        "one": {
+          "name": "Hər kəsə bir iş",
+          "text": "Adamı seçin, işinin kartına basın. Hüquqlar özü yazılır."
+        },
+        "two": {
+          "name": "Nə görəcəyi dərhal bəllidir",
+          "text": "Kartın altında: nə edə bilər, nə bağlıdır, ekranı necə olacaq."
+        },
+        "three": {
+          "name": "Təşkilatın admini",
+          "text": "Onun hüququ CRM-dəki rolundan gəlir, burada dəyişmir."
+        },
+        "trouble": "Səhv iş vermisiniz? Başqa karta basın və yadda saxlayın: dərhal dəyişir."
       }
     },
     "start": {
@@ -43084,7 +43103,8 @@
         "in_sum": "Qiymətin içində"
       },
       "forAccountant": "Mühasib üçün: nömrə, tarix, hesablar",
-      "inSheet": "Sətirlərin ƏDV faizi və hesabları «Cədvəl» görünüşündədir."
+      "inSheet": "Sətirlərin ƏDV faizi və hesabları «Cədvəl» görünüşündədir.",
+      "lastNoSum": "Son dəfə: {day}, {count} mal"
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -43427,6 +43447,96 @@
       "writeLast": "Yaz",
       "later": "Hələ yoxdur",
       "open": "Sənədi aç"
+    },
+    "access": {
+      "back": "Mühasibat: sazlamalar",
+      "title": "Kim nə edir",
+      "text": "Adamı və işini seçin. Hüquqlar özü yazılacaq.",
+      "loading": "Açılır",
+      "people": "Adamlar",
+      "waiting": "{count} nəfər hüquqsuz",
+      "search": "Adı ilə tapın",
+      "reads": "Rolu ilə yalnız baxır",
+      "none": "Hələ hüququ yoxdur",
+      "notFound": "Belə adam yoxdur",
+      "all": "Hamısını göstər: {count}",
+      "missing": "Adam siyahıda yoxdur?",
+      "missingText": "Əvvəlcə onu CRM-ə əlavə edin.",
+      "addPerson": "Əməkdaş əlavə et",
+      "what": "{name} nə iş görür?",
+      "press": "Bir karta basın",
+      "fixed": {
+        "byRole": "Təşkilatın admini hər şeyi edə bilər. Hüququ CRM-dəki rolundan gəlir.",
+        "own": "Öz hüququnuzu burada dəyişə bilməzsiniz: bunu başqa admin edir."
+      },
+      "can": "Edə bilər",
+      "cannot": "Bağlıdır",
+      "sees": "CRM-i belə görəcək",
+      "section": "Anbar",
+      "save": "Hüquqları yadda saxla",
+      "take": "Hüququ götür",
+      "now": "İndi: {job}",
+      "nowReads": "İndi yalnız baxır",
+      "nowNone": "İndi hüququ yoxdur",
+      "saved": "{name}: {job}",
+      "taken": "{name}: hüquq götürüldü",
+      "jobs": {
+        "storekeeper": {
+          "name": "Anbardar",
+          "text": "Malı qəbul edir, buraxır və sayır"
+        },
+        "accountant": {
+          "name": "Mühasib",
+          "text": "Anbar sənədləri, qiymətlər və e-qaimə"
+        },
+        "chief": {
+          "name": "Baş mühasib",
+          "text": "Üstəlik uçot hesabları və uçot qaydaları"
+        },
+        "sales": {
+          "name": "Satış meneceri",
+          "text": "Satır və qalıqları görür"
+        },
+        "viewer": {
+          "name": "Yalnız baxış",
+          "text": "Hər şeyi görür, heç nə dəyişmir"
+        },
+        "administrator": {
+          "name": "Administrator",
+          "text": "Hər şeyi edir və hüquq verir"
+        }
+      },
+      "deeds": {
+        "receive": "Təchizatçıdan mal qəbul etmək",
+        "sell": "Mal satmaq",
+        "move": "Yerini dəyişmək, silmək, saymaq",
+        "stock": "Anbarlardakı qalıqlara baxmaq",
+        "eqaime": "E-qaimə nömrələrini yazmaq",
+        "seeBooks": "Mühasibata baxmaq",
+        "accounts": "Uçot hesablarını dəyişmək",
+        "settings": "Təşkilat, vergi və uçot qaydaları",
+        "people": "Başqalarına hüquq vermək"
+      },
+      "closed": {
+        "documents": "Sənəd yazmaq",
+        "otherDocuments": "Mal qəbulu, yerdəyişmə və sayım",
+        "prices": "Qiymətlər və maya dəyəri",
+        "cost": "Alış qiyməti və maya dəyəri",
+        "money": "Mühasibat bölməsi",
+        "accounts": "Uçot hesabları",
+        "settings": "Təşkilat, vergi və uçot qaydaları",
+        "people": "Hüquq vermək"
+      },
+      "tiles": {
+        "receive": "Qəbul et",
+        "sale": "Sat",
+        "eqaime": "E-qaimə",
+        "transfer": "Yerini dəyiş",
+        "count": "Say",
+        "stock": "Qalıqlar",
+        "party": "Şirkətlər",
+        "turnover": "Dövriyyə"
+      }
     }
   },
   "erpSettings": {
@@ -43669,6 +43779,14 @@
       "opening": {
         "name": "Qalıqların daxil edilməsi köməkçisi",
         "text": "Təşkilat uçota nə ilə başlayır"
+      },
+      "access": {
+        "name": "Kim nə edir",
+        "text": "Anbardar, mühasib, baş mühasib: kimin hansı hüququ var"
+      },
+      "accountRules": {
+        "name": "Nə hansı hesaba düşür",
+        "text": "Mallar, borclar və pul üçün uçot hesabları"
       }
     },
     "functionality": {
@@ -43842,7 +43960,13 @@
       "FORBIDDEN": "Buna icazəniz yoxdur",
       "INVALID": "Doldurduğunuz sahələri yoxlayın",
       "NOT_FOUND": "Təşkilat tapılmadı",
-      "STALE": "Kartı artıq başqası dəyişib"
+      "STALE": "Kartı artıq başqası dəyişib",
+      "RIGHTS": "Bu səhifəni yalnız administrator açır.",
+      "PERSON_NOT_FOUND": "Bu adam artıq CRM-də işləmir. Səhifəni yeniləyin.",
+      "PERSON_IS_ADMIN": "Təşkilatın admininin hüququ rolundan gəlir.",
+      "OWN_PROFILE": "Öz hüququnuzu dəyişə bilməzsiniz: bunu başqa admin edir.",
+      "PROFILE_UNKNOWN": "Belə iş yoxdur. Səhifəni yeniləyin.",
+      "CHANGED": "Bu adamın hüququnu indicə başqası dəyişib. Səhifəni yeniləyin."
     }
   },
   "dealFiles": {
