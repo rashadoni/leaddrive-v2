@@ -8,6 +8,8 @@
 import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { DocumentForm, DocumentList, type AccountColumn, type HeadField, type ListColumn } from "@/components/erp/document-frame"
+import { DocumentPage } from "@/components/erp/document-page"
+import { STEP_KINDS } from "@/components/erp/document-steps"
 import { DOCUMENT_PAGES, type DocumentKind } from "@/lib/erp/documents"
 
 /** The head of each kind, in the program's order (rules B-402, E-01, B-412, B-421, B-431, B-444, B-454, B-461); the marks of E-08 stand at the foot. */
@@ -46,8 +48,9 @@ const OPENING_LIST_COLUMNS: readonly ListColumn[] = ["date", "number", "organiza
 export function StockDocumentPage({ kind, id }: { kind: DocumentKind; id: string }) {
   const t = useTranslations("erpDocuments")
   const page = DOCUMENT_PAGES[kind]
+  const Page = STEP_KINDS.includes(kind) ? DocumentPage : DocumentForm
   return (
-    <DocumentForm key={id} kind={kind} id={id === "new" ? null : id} title={t(`kinds.${kind}`)} back={{ href: page, label: t(`lists.${kind}` as never) }}
+    <Page key={id} kind={kind} id={id === "new" ? null : id} title={t(`kinds.${kind}`)} back={{ href: page, label: t(`lists.${kind}` as never) }}
       pathOf={(one) => `${page}/${one}`} fields={HEADS[kind]} accounts={ACCOUNTS[kind]} />
   )
 }

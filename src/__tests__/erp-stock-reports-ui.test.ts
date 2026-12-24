@@ -273,6 +273,10 @@ describe("«E-qaimələrin mövcudluğu»", () => {
     expect(at('[data-testid="panel-late-eqaime"]').getAttribute("href")).toBe("/accounting/eqaime")
   })
 
+  // The accountant's part of a receipt and of a sale is on the sheet («Cədvəl»); the steps ask the number only.
+  beforeEach(() => window.localStorage.setItem("ld-erp-look", "sheet"))
+  afterEach(() => window.localStorage.clear())
+
   it("u3-E-06: a posted document takes «Qaimə N:» and «Tarix:» and is posted again; who gave the number, and when, stands under it", async () => {
     const written = { state: "posted", commands: commandsOf("posted", "receipt"), operation: "goods", counterpartyId: "p1", counterpartyName: "Təchizatçı MMC", lines: [{ ...LINE, price: "2.00", amount: "6.00", vatRate: "18", total: "7.08" }] }
     respond = (call) => (call.method === "PATCH"

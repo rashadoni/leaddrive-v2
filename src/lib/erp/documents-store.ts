@@ -142,7 +142,7 @@ async function itemsOf(orgId: string, ids: readonly string[]): Promise<Map<strin
 }
 
 /** «% НДС» of each item on the document's day, from the item's history; an item without one has 18 %. */
-async function ratesOn(orgId: string, ids: readonly string[], day: string): Promise<Map<string, VatRate>> {
+export async function ratesOn(orgId: string, ids: readonly string[], day: string): Promise<Map<string, VatRate>> {
   const rows: { productId: string; validFrom: Date | null; rate: string }[] = ids.length
     ? await prisma.erpItemVatRate.findMany({ where: { organizationId: orgId, productId: { in: [...new Set(ids)] } }, select: { productId: true, validFrom: true, rate: true } })
     : []

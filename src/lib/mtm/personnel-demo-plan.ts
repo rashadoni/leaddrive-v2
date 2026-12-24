@@ -9,6 +9,7 @@
  * Every name, date and number is made up. The numbers are of a kind nobody has: the FİN begins with «7DEMO», the
  * phones are extensions or have 000 where a subscriber would be.
  */
+import type { InstructionBody } from "@/lib/mtm/positions"
 import { between, dayKeyWeekday, random, seedOf } from "@/lib/mtm/demo-pulse-plan"
 import { minutesOfDay, type MtmAttendanceRule } from "@/lib/mtm/attendance-rules"
 import type { EmployeeDossierInput } from "@/lib/mtm/employee-dossier"
@@ -214,4 +215,27 @@ export const PERSONNEL_DEMO_ANNOUNCEMENTS: ReadonlyArray<{ title: string; body: 
   { title: "Müştəri görüşlərinin aylıq xülasəsi", body: "Hər ayın ilk bazar ertəsi saat 10:00-da böyük otaqda. Hər kəs bir uğurlu və bir çətin görüşü danışır.", pinned: false, department: SALES },
   { title: "İngilis dili kursu başlayır", body: "Dərslər çərşənbə axşamı və cümə axşamı saat 17:00-da, ofisdə. Qoşulmaq istəyənlər Günay xanıma yazsın.", pinned: false, department: null },
   { title: "Gəliş və gedişi telefonda qeyd edirik", body: "Səhər ofisə girəndə «İşə başla», axşam çıxanda «Günü bitir» düyməsini basın. Məzuniyyət və icazə müraciətləri də oradadır.", pinned: true, department: null },
+]
+
+/** What a place pays a month and how many places there are when it is not one: «Vəzifələr» of the demonstration company. */
+export const PERSONNEL_DEMO_POSITIONS: Readonly<Record<string, { pay: number; places?: number }>> = {
+  "İcraçı direktor": { pay: 4500 }, "Satış şöbəsinin rəhbəri": { pay: 2200 }, "Böyük satış meneceri": { pay: 1400 }, "Satış meneceri": { pay: 950, places: 3 },
+  "Müştəri xidmətinin rəhbəri": { pay: 1900 }, "Dəstək mütəxəssisi": { pay: 850, places: 3 }, "Tətbiq üzrə mütəxəssis": { pay: 1200 }, "Texniki direktor": { pay: 3800 }, "Proqramçı": { pay: 2100, places: 2 },
+  "Baş mühasib": { pay: 1800 }, "Mühasib": { pay: 1050 }, "Kadrlar üzrə menecer": { pay: 1300 }, "Ofis administratoru": { pay: 750 },
+}
+/** Job descriptions of two of them, so the list shows both kinds of row. */
+export const PERSONNEL_DEMO_INSTRUCTIONS: Readonly<Record<string, InstructionBody>> = {
+  "Satış meneceri": {
+    duties: "Yeni müştərilərlə danışır və ehtiyaclarını öyrənir\nTəklif hazırlayır və müştəriyə göndərir\nHər danışığın nəticəsini CRM-də qeyd edir\nSatış planını yerinə yetirir",
+    rights: "5 %-ə qədər güzəşt təklif etmək\nMüştəri ilə görüş təyin etmək", responsibility: "Müştəri məlumatlarının məxfiliyinə görə\nTəklifdəki qiymətlərin düzgünlüyünə görə", requirements: "Ali təhsil\nSatışda ən azı 1 il təcrübə",
+  },
+  "Baş mühasib": {
+    duties: "Şirkətin mühasibat uçotunu aparır\nVergi hesabatlarını vaxtında təqdim edir\nƏmək haqqını hesablayır", rights: "Bütün maliyyə sənədlərini tələb etmək", responsibility: "Hesabatların düzgünlüyünə və vaxtına görə", requirements: "Ali iqtisadi təhsil\nMühasibatda ən azı 5 il təcrübə",
+  },
+}
+/** Changes the cards have been through: a raise in force, somebody standing in, and one order that waits for its signature. Days are counted from the day the company is filled. */
+export const PERSONNEL_DEMO_CHANGES: ReadonlyArray<{ person: string; kind: "salary" | "acting"; sum: number; from: number; to?: number; actingFor?: string; reason: string; signed: boolean }> = [
+  { person: "p03", kind: "salary", sum: 1550, from: -22, reason: "Rübün satış planı artıqlaması ilə yerinə yetirilib", signed: true },
+  { person: "p07", kind: "acting", sum: 150, from: -3, to: 18, actingFor: "p06", reason: "Rəhbər məzuniyyətdədir", signed: true },
+  { person: "p12", kind: "salary", sum: 2300, from: 9, reason: "Sınaq müddətindən sonra razılaşdırılıb", signed: false },
 ]

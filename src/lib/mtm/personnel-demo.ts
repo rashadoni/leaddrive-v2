@@ -13,13 +13,15 @@ import type { AttendanceReviewer } from "@/lib/mtm/attendance-request-decision"
 import { readAttendanceRules } from "@/lib/mtm/attendance-rule-store"
 import { attendanceRuleForDate, type MtmAttendanceRule } from "@/lib/mtm/attendance-rules"
 import { saveAnnouncement } from "@/lib/mtm/announcements-store"
+import { createEmploymentChange, readEmploymentTerms, signChangeOnPaper, writeFirstPay } from "@/lib/mtm/employment-changes-store"
+import { saveInstruction, savePosition } from "@/lib/mtm/positions-store"
 import { saveEmployeeDossier } from "@/lib/mtm/employee-dossier-store"
 import { issueLeaveOrder, readLeaveOrders } from "@/lib/mtm/leave-orders"
 import { leaveTimezone, readLeaveFacts, readLeaveHolidays, saveLeaveEntitlement } from "@/lib/mtm/leave-store"
 import { leaveBalance, leaveChargedDates } from "@/lib/mtm/leave-year"
 import {
   demoDossier, demoFirstDay, demoLeaveOpening, demoSomebodyAway, demoWaitingRequest, demoYear, isPersonnelDemoCode, personnelDemoCode, planDemoDay,
-  PERSONNEL_DEMO_ANNOUNCEMENTS, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_START, type DemoAbsence, type DemoDay, type DemoPerson,
+  PERSONNEL_DEMO_ANNOUNCEMENTS, PERSONNEL_DEMO_CHANGES, PERSONNEL_DEMO_INSTRUCTIONS, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_POSITIONS, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_START, type DemoAbsence, type DemoDay, type DemoPerson,
 } from "@/lib/mtm/personnel-demo-plan"
 import { applyMtmWorkdayEvent, WORKFORCE_ATTENDANCE_REVIEW_POLICY_VERSION } from "@/lib/mtm/workday"
 
@@ -51,9 +53,9 @@ const AHEAD_DAYS = 35
 const WAITING_REQUESTS = 3
 
 type Tx = Prisma.TransactionClient
-type State = { people: string[]; extras: boolean }
+type State = { people: string[]; extras: boolean; positions: boolean }
 type Card = { id: string; person: DemoPerson }
-export type PersonnelDemoResult = { state: "off" | "no_admin" | "ready"; created: number; days: number; marks: number; absences: number; waiting: number; orders: number }
+export type PersonnelDemoResult = { state: "off" | "no_admin" | "ready"; created: number; days: number; marks: number; absences: number; waiting: number; orders: number; positions: number }
 
 const dayDate = (key: string) => new Date(`${key}T00:00:00.000Z`)
 const keyOf = (value: Date) => value.toISOString().slice(0, 10)
@@ -68,10 +70,10 @@ const workdayIdOf = (person: DemoPerson, date: string) => `${PERSONNEL_DEMO_PREF
 async function readState(organizationId: string): Promise<State> {
   const row = await prisma.mtmSetting.findUnique({ where: { organizationId_key: { organizationId, key: PERSONNEL_DEMO_STATE_KEY } }, select: { value: true } })
   const value = (row?.value ?? {}) as Partial<State>
-  return { people: Array.isArray(value.people) ? value.people.filter((one) => typeof one === "string") : [], extras: value.extras === true }
+  return { people: Array.isArray(value.people) ? value.people.filter((one) => typeof one === "string") : [], extras: value.extras === true, positions: value.positions === true }
 }
 async function writeState(organizationId: string, state: State) {
-  const value = { people: state.people, extras: state.extras }
+  const value = { people: state.people, extras: state.extras, positions: state.positions }
   await prisma.mtmSetting.upsert({ where: { organizationId_key: { organizationId, key: PERSONNEL_DEMO_STATE_KEY } }, create: { organizationId, key: PERSONNEL_DEMO_STATE_KEY, value }, update: { value } })
 }
 
@@ -310,8 +312,39 @@ async function ensureExtras(actor: AttendanceReviewer, clock: Clock, cards: read
   return orders
 }
 
+/** Once: the staff list of the invented people, what each of them earns, two job descriptions and three changes with their orders. Nothing is sent: every paper is «signed by hand». */
+async function ensurePositions(actor: AttendanceReviewer, clock: Clock, cards: readonly Card[]): Promise<number> {
+  const { organizationId } = actor, payOf = (position: string) => PERSONNEL_DEMO_POSITIONS[position]?.pay ?? null
+  const units = new Map((await prisma.mtmAgent.findMany({ where: { organizationId, id: { in: cards.map((card) => card.id) } }, select: { id: true, departmentId: true } })).map((row: { id: string; departmentId: string | null }) => [row.id, row.departmentId]))
+  let made = 0
+  for (const position of new Set(cards.map((card) => card.person.position))) {
+    const people = cards.filter((card) => card.person.position === position), departmentId = units.get(people[0].id) ?? null
+    // The company may have a list of its own by now: a place it already has stays as it is.
+    if (await prisma.mtmPosition.findFirst({ where: { organizationId, archivedAt: null, name: { equals: position, mode: "insensitive" } }, select: { id: true } })) continue
+    const saved = await savePosition(actor, null, { name: position, departmentId, teamId: null, headcount: Math.max(people.length, PERSONNEL_DEMO_POSITIONS[position]?.places ?? 1), pay: payOf(position) })
+    made += 1
+    const text = PERSONNEL_DEMO_INSTRUCTIONS[position]
+    if (text) await saveInstruction(actor, saved.id, text, null)
+  }
+  const written = new Set((await prisma.mtmEmploymentChange.findMany({ where: { organizationId, agentId: { in: cards.map((card) => card.id) } }, select: { agentId: true } })).map((row: { agentId: string }) => row.agentId))
+  const unpaid = cards.filter((card) => !written.has(card.id) && payOf(card.person.position))
+  for (const from of new Set(unpaid.map((card) => demoFirstDay(card.person)))) {
+    await writeFirstPay(actor, { from, people: unpaid.filter((card) => demoFirstDay(card.person) === from).map((card) => ({ agentId: card.id, pay: payOf(card.person.position) })) }, clock.now)
+  }
+  const deps = { baseUrl: "", actor: { userId: actor.userId, ip: null, ua: null }, now: clock.now }
+  for (const plan of PERSONNEL_DEMO_CHANGES) {
+    const card = unpaid.find((one) => one.person.key === plan.person), other = plan.actingFor ? cards.find((one) => one.person.key === plan.actingFor) : null
+    if (!card || (plan.actingFor && !other)) continue
+    const terms = await readEmploymentTerms(actor, card.id, clock.now), from = addDateKeyDays(clock.today, plan.from), issued = addDateKeyDays(clock.today, Math.min(plan.from - 2, 0))
+    const { id } = await createEmploymentChange(actor, card.id, { kind: plan.kind, how: "paper", effectiveFrom: from, initiative: "agreed", reason: plan.reason, number: terms.nextNumber, issuedOn: issued,
+      ...(plan.kind === "acting" ? { allowance: plan.sum, actingFor: `agent:${other!.id}`, effectiveTo: addDateKeyDays(clock.today, plan.to ?? 14) } : { pay: plan.sum }) }, deps)
+    if (plan.signed) await signChangeOnPaper(actor, card.id, id, { signedOn: issued }, deps)
+  }
+  return made
+}
+
 export async function fillPersonnelDemo(organizationId: string, now: Date = new Date()): Promise<PersonnelDemoResult> {
-  const result: PersonnelDemoResult = { state: "ready", created: 0, days: 0, marks: 0, absences: 0, waiting: 0, orders: 0 }
+  const result: PersonnelDemoResult = { state: "ready", created: 0, days: 0, marks: 0, absences: 0, waiting: 0, orders: 0, positions: 0 }
   if (!(await readAttendanceFeature(prisma, organizationId))) return { ...result, state: "off" }
   // What HR would have written is written in an administrator's name: the tables ask for a user of the company.
   const admin = await prisma.user.findFirst({ where: { organizationId, isActive: true, anonymizedAt: null, platformSupport: false, role: { in: ["admin", "superadmin"] } }, select: { id: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })
@@ -334,8 +367,14 @@ export async function fillPersonnelDemo(organizationId: string, now: Date = new 
   Object.assign(result, await ensureDays(clock, cards, rules, holidays))
   if (!state.extras) {
     // Marked before it is written: a second announcement of the same thing is worse than a missing one.
-    await writeState(organizationId, { ...state, extras: true })
+    state.extras = true
+    await writeState(organizationId, state)
     result.orders = await ensureExtras(actor, clock, cards, rules)
+  }
+  if (!state.positions && cards.length) {
+    state.positions = true
+    await writeState(organizationId, state)
+    result.positions = await ensurePositions(actor, clock, cards)
   }
   result.waiting = await ensureWaiting(actor, clock, cards)
   return result
