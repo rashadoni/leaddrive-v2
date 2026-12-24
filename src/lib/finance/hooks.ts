@@ -673,6 +673,9 @@ export interface EQaimeRowView {
   sourceSerials: string[]
   hasPdf: boolean
   bill: { id: string; number: string; status: string } | null
+  /** The warehouse receipt made from it (ERP card 024a), and whether it brings goods at all. */
+  receipt?: { id: string; number: string } | null
+  goods?: boolean
   portalSyncedAt: string
 }
 

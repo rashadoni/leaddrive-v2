@@ -120,6 +120,8 @@ export const documentLineSchema = z.object({
   quantity: amountText,
   /** A document that needs a price says so at its line; «Оприходование» does without (rule B-442). */
   price: amountText.optional(),
+  /** «Сумма» of a line of an e-qaimə: it stands, the price follows from it (rule E-12b). */
+  amount: amountText.optional(),
   vatRate: z.enum(VAT_RATES).optional(),
   /** «Склад» and «Стоимость» of a line of the opening stock (rule A-81). */
   warehouseId: z.string().trim().min(1).max(64).optional(),
@@ -133,7 +135,7 @@ export const documentLineSchema = z.object({
   costItemId: z.string().trim().max(64).nullable().optional(),
 }).strict()
 
-export interface LineEntry { quantity: string | number; price?: string | number; vatRate?: VatRate; cost?: string | number }
+export interface LineEntry { quantity: string | number; price?: string | number; amount?: string | number; vatRate?: VatRate; cost?: string | number }
 /**
  * A line's figures as its kind counts them, the same on the screen and on the server. A price left empty is a problem
  * where a document needs one, and nothing in «Оприходование»: until the day the cost of goods is kept from is set
@@ -141,7 +143,7 @@ export interface LineEntry { quantity: string | number; price?: string | number;
  */
 export function figuresOf(kind: DocumentKind, line: LineEntry, mode: PriceMode): LineFigures | { problem: LineProblem | "cost" } {
   const form = LINE_FORM[kind]
-  if (form === "vat") return lineFigures({ quantity: line.quantity, price: line.price ?? "", vatRate: line.vatRate ?? "18" }, mode)
+  if (form === "vat") return lineFigures({ quantity: line.quantity, price: line.price ?? "", vatRate: line.vatRate ?? "18", amount: line.amount }, mode)
   const bare = (value: string | number | undefined) => value === undefined || String(value).trim() === ""
   if (form === "price") return lineFigures({ quantity: line.quantity, price: bare(line.price) ? "0" : (line.price as string), vatRate: "none" }, "on_top")
   const counted = lineFigures({ quantity: line.quantity, price: "0", vatRate: "none" }, "on_top")
@@ -174,6 +176,8 @@ export const documentSchema = z.object({
   incomingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   // «Счет на оплату» of a «Реализация» (card 016): the CRM invoice.
   invoiceId: id.nullable().optional(),
+  /** The incoming e-qaimə a new «Поступление» is made from (card 024a); a written document keeps its own. */
+  eqaimeId: id.optional(),
   // «Основание» of «Оприходование» and «Списание»; «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
   basis: z.string().trim().max(DOCUMENT_LIMITS.basis).optional(),
   costAccountsInLines: z.boolean().optional(),

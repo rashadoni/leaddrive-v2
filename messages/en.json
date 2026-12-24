@@ -550,7 +550,8 @@
     "accountingAccess": "Who has which rights in the warehouse and the books",
     "accountingAccountRules": "Which account takes goods, debts and money",
     "accountingContracts": "Whom we owe and by which contract",
-    "accountingNotReflected": "Not in the books: no account is set"
+    "accountingNotReflected": "Not in the books: no account is set",
+    "warehouseEqaime": "Take goods in by a loaded e-qaimə without typing"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1175,7 +1176,8 @@
     "accountingAccess": "Who does what",
     "accountingAccountRules": "What goes to which account",
     "accountingContracts": "Contracts and debts",
-    "accountingNotReflected": "What the books are missing"
+    "accountingNotReflected": "What the books are missing",
+    "warehouseEqaime": "Receive by invoice"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -42884,6 +42886,21 @@
           "text": "Once the account is set, earlier documents are in the books too. Nothing is posted again."
         },
         "trouble": "Not sure which account to set? Ask your accountant: there is no hurry, the warehouse works."
+      },
+      "incoming": {
+        "one": {
+          "name": "The invoice is here already",
+          "text": "The supplier's e-qaimə is loaded in Finance. The number, the goods and the prices need no typing."
+        },
+        "two": {
+          "name": "Count what is in the van",
+          "text": "The quantities come from the invoice. If less or more came, correct them: what came goes on the shelf."
+        },
+        "three": {
+          "name": "Name an item once",
+          "text": "A supplier has its own words for goods. Say once which item of yours it is, and the program knows it from then on."
+        },
+        "trouble": "Received by mistake? Open the document, correct it and post it again. Mark it for deletion and the invoice goes back to those that wait."
       }
     },
     "start": {
@@ -43285,7 +43302,8 @@
         "warehouseFileLoad": "Load a list from Excel",
         "warehouseOtherIncomeExpenses": "Income and expense other than sales",
         "warehouseCostItems": "What it was spent on: office, repairs",
-        "warehousePosting": "Whether stock may go below zero, and other rules"
+        "warehousePosting": "Whether stock may go below zero, and other rules",
+        "warehouseCounterparties": "Whom we buy from and sell to"
       },
       "title": "Warehouse",
       "hint": "What shall we do in the warehouse today?",
@@ -43321,7 +43339,10 @@
         "eqaimeFine": "Every document has its e-qaimə number",
         "negativeFine": "Nothing is below zero",
         "draftsFine": "There are no unfinished documents",
-        "allDrafts": "All drafts · {count}"
+        "allDrafts": "All drafts · {count}",
+        "incoming": "{count, plural, one {# invoice waits for its goods} other {# invoices wait for their goods}}",
+        "incomingText": "The invoice is loaded: compare the goods, no typing",
+        "receive": "Receive"
       },
       "week": {
         "title": "The week's movement",
@@ -43374,10 +43395,6 @@
           "name": "Write off",
           "text": "Spoiled or lost"
         },
-        "party": {
-          "name": "Counterparties",
-          "text": "Whom we buy from and sell to"
-        },
         "surplus": {
           "name": "Enter a surplus",
           "text": "Found over in a count"
@@ -43393,6 +43410,10 @@
         "negative": {
           "name": "Below zero",
           "text": "Where stock is negative"
+        },
+        "eqaime": {
+          "name": "Receive by invoice",
+          "text": "From a loaded e-qaimə"
         }
       }
     },
@@ -44040,6 +44061,188 @@
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "All documents: {account}"
+    },
+    "incoming": {
+      "title": "Receive goods by invoice",
+      "text": "The invoice is loaded in Finance. Nothing to type: compare the goods and accept.",
+      "back": "Warehouse",
+      "list": "Invoices",
+      "views": {
+        "waiting": "Waiting",
+        "accepted": "Received",
+        "outside": "Not for the warehouse"
+      },
+      "heads": {
+        "waiting": "Goods arrived? Find their invoice",
+        "accepted": "Received into the warehouse",
+        "outside": "Invoices without goods"
+      },
+      "empty": {
+        "waiting": "No invoice is waiting for its goods.",
+        "accepted": "Nothing has been received by an invoice yet.",
+        "outside": "There are no such invoices."
+      },
+      "count": "{count, plural, one {# invoice} other {# invoices}}",
+      "showAll": "Show {count} more",
+      "older": "Show old invoices too",
+      "goodsMore": "{goods} and {count} more",
+      "asks": "{count, plural, one {# item to name} other {# items to name}}",
+      "known": "goods are known",
+      "received": "received, {number}",
+      "draft": "{number} is not posted yet",
+      "cancelledAfter": "The supplier cancelled the invoice",
+      "openDocument": "Open the document",
+      "receive": "Receive",
+      "look": "Look",
+      "notLoaded": "No invoices have been loaded yet",
+      "notLoadedText": "E-qaimə are loaded in Finance. Once loaded, they show up here. For now goods can be entered by hand.",
+      "byHand": "Enter by hand",
+      "refused": "These cannot be received",
+      "reasons": {
+        "cancelled": "The supplier cancelled the invoice. If the goods came, ask for a new one.",
+        "advance": "This is an advance invoice: it is for money, the goods will have their own.",
+        "return": "This is a return invoice. Goods are not received by it.",
+        "commission": "The goods were handed over on commission. They are not received this way.",
+        "outgoing": "This is your own invoice: the goods left you.",
+        "other": "This invoice is not for buying goods.",
+        "cancelledAfter": "The goods are in the warehouse, but the invoice is no longer valid. Ask the supplier for a new one."
+      },
+      "marks": {
+        "cancelled": "cancelled",
+        "advance": "advance",
+        "return": "return",
+        "commission": "commission",
+        "outgoing": "yours",
+        "other": "not a purchase"
+      },
+      "steps": {
+        "what": "Which item?",
+        "came": "What came?",
+        "done": "Done"
+      },
+      "receiving": "{supplier}: receiving goods",
+      "once": "Say it once, we will know it in the next invoice",
+      "question": "Question {at} of {count}",
+      "knownOne": "{item}: known",
+      "knownMany": "{count} items known",
+      "supplierWrote": "The supplier wrote",
+      "bringsFor": "{quantity} {unit}, {price} ₼ each",
+      "which": "Which item of yours is it?",
+      "there": "{amount} {unit} in stock",
+      "nothingLikely": "We found nothing similar. Find it yourself or add it as new.",
+      "findOther": "Find another item",
+      "addNew": "Add as new",
+      "notGoods": "This is not goods",
+      "chooseItem": "Choose the item",
+      "howMany": "1 {from} is how many {to}?",
+      "oneUnit": "unit",
+      "typeHowMany": "Type the number",
+      "factorNeeded": "Type a number above zero",
+      "sameUnit": "The unit is the same: {unit}.",
+      "unitDiffers": "No, it differs",
+      "laterText": "This answer is for the next invoices. The received document does not change.",
+      "saveNext": "Remember and go on",
+      "saveOnly": "Remember",
+      "backStep": "Back",
+      "findPlaceholder": "Item name",
+      "findNothing": "No such item.",
+      "newName": "Item name",
+      "newUnit": "Unit",
+      "make": "Add",
+      "nameNeeded": "Type the item name",
+      "nameTooLong": "The name is too long: up to 100 characters",
+      "unitNeeded": "Choose a unit",
+      "newText": "Name it the way that suits you: we remember the supplier's words too.",
+      "countTitle": "What is in the van? Count it",
+      "countText": "The quantities are from the invoice. If less or more came, correct them",
+      "noSupplier": "{supplier} is not in your list yet",
+      "noSupplierText": "We will make the card with the name and VÖEN.",
+      "noSupplierAsk": "An administrator makes the card. Tell them.",
+      "makeSupplier": "Make the card",
+      "whichWarehouse": "Which warehouse?",
+      "whichOrganization": "For which organization?",
+      "howMuch": "How much came?",
+      "inInvoice": "{amount} {unit} in the invoice",
+      "inInvoiceBy": "{theirs} {theirUnit} in the invoice = {amount} {unit}",
+      "matches": "matches",
+      "missing": "{amount} {unit} missing",
+      "over": "{amount} {unit} too many",
+      "nothingCame": "If nothing came, there is nothing to receive",
+      "outsideText": "Not goods, not put on a shelf",
+      "differenceTitle": "The accountant sees the difference too",
+      "differenceText": "What came goes into the stock and the debt. You can ask the supplier for a corrected invoice.",
+      "acceptCame": "Receive what came",
+      "acceptAll": "All correct, receive",
+      "keepDraft": "Keep as a draft",
+      "doneTitle": "The goods are in the warehouse",
+      "doneText": "{supplier}: {count, plural, one {# item} other {# items}} received, document {number}",
+      "next": "Next invoice",
+      "shelf": "Put on the shelf",
+      "wasIs": "was {was}, now {now}",
+      "seeDocument": "See the document",
+      "sendOn": "Send to another warehouse",
+      "oneDebt": "One invoice, one debt",
+      "numberInDocument": "The number and the date are in the document",
+      "tied": "tied",
+      "receiptNumber": "Receipt {number}",
+      "notTwice": "This invoice cannot be received a second time",
+      "posted": "posted",
+      "notPosted": "not posted",
+      "debtTo": "{supplier}: debt",
+      "debtText": "For the goods that came, with VAT",
+      "debtBilled": "Tied to the bill in Finance, not written twice",
+      "debtLess": "{sum} ₼ for what did not come is not in the debt",
+      "remembered": "Remembered: {supplier} writes it so",
+      "change": "Change",
+      "notGoodsMark": "not goods",
+      "alreadyThere": "This invoice is in the warehouse already",
+      "alreadyDraft": "There is a draft by this invoice",
+      "alreadyText": "{day}, {person}, document {number}",
+      "similarTitle": "A receipt with this number is already there",
+      "similarText": "{number}, {day}: the invoice number {serial} was typed by hand. A second receipt is not needed, tie this one to the invoice.",
+      "tie": "Tie to the invoice",
+      "onlyLook": "You can only look",
+      "onlyLookText": "A storekeeper or an accountant receives goods.",
+      "noGoods": "This invoice has no goods for the warehouse",
+      "noGoodsText": "All its lines are services or were said not to be goods.",
+      "changeAnswers": "Change the answer",
+      "paper": {
+        "title": "E-qaimə {serial}",
+        "notOnShelf": "not put on a shelf",
+        "net": "Without VAT",
+        "vat": "VAT",
+        "total": "Total",
+        "extra": {
+          "excise": "Excise",
+          "roadTax": "Road tax",
+          "rest": "Rounding"
+        }
+      },
+      "glance": {
+        "title": "E-qaimə {serial}",
+        "text": "Received by the invoice of {day}",
+        "open": "Open the invoice",
+        "matches": "Everything in the invoice came",
+        "short": "{item}: {expected} in the invoice, {came} {unit} came",
+        "less": "{sum} ₼ less came than the invoice says. The debt is for what came.",
+        "more": "{sum} ₼ more came than the invoice says.",
+        "ask": "Ask the supplier for a corrected invoice.",
+        "outside": "Lines not put on a shelf",
+        "cancelled": "The supplier cancelled this invoice. The document has not changed: ask the supplier for a new one.",
+        "billed": "The bill in Finance is by the same invoice: the debt is one.",
+        "cancelledMark": "cancelled",
+        "differs": "differs",
+        "matchesMark": "matches"
+      },
+      "typeLess": "Is the invoice loaded?",
+      "typeLessText": "{count, plural, one {# invoice waits for its goods} other {# invoices wait for their goods}}. Choose it: we fill in the number, the goods and the prices.",
+      "fromEqaime": "Choose the invoice",
+      "cancelledTitle": "{count, plural, one {# invoice was} other {# invoices were}} cancelled while the goods are in the warehouse",
+      "cancelledText": "Ask the suppliers for new ones: VAT cannot be offset by these.",
+      "financeReceive": "Receive",
+      "financeReceived": "In the warehouse: {number}",
+      "refusedTitle": "This invoice cannot be received",
+      "toList": "Choose another invoice"
     }
   },
   "erpSettings": {
@@ -47962,7 +48165,14 @@
       "INVALID_VOEN": "VÖEN is ten digits.",
       "CONTRACT_NOT_FOUND": "This contract was not found. Refresh the page.",
       "CONTRACT_STALE": "Somebody else changed the contract while you were writing. Open it again.",
-      "CONTRACT_FIELD": "Check the marked fields."
+      "CONTRACT_FIELD": "Check the marked fields.",
+      "EQAIME_NOT_FOUND": "This invoice was not found. Refresh the page.",
+      "EQAIME_LINE_UNKNOWN": "The invoice has no such line. Refresh the page.",
+      "EQAIME_LINES": "The invoice has goods you have not named yet. Say what they are first.",
+      "EQAIME_REFUSED": "Goods are not received by this invoice.",
+      "EQAIME_TAKEN": "This invoice is in the warehouse already. Refresh the page to see its document.",
+      "EQAIME_SIMILAR": "A receipt with this number is already there. A second one is not written.",
+      "EQAIME_FACTOR": "Write in figures how many pieces one unit holds."
     }
   },
   "erpReports": {

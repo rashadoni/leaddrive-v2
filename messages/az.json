@@ -550,7 +550,8 @@
     "accountingAccess": "Anbarda və mühasibatda kimin hansı hüququ var",
     "accountingAccountRules": "Mal, borc və pul hansı uçot hesabına yazılır",
     "accountingContracts": "Kimə, hansı müqavilə ilə nə qədər borcumuz var",
-    "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb"
+    "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb",
+    "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1175,7 +1176,8 @@
     "accountingAccess": "Kim nə edir",
     "accountingAccountRules": "Nə hansı hesaba düşür",
     "accountingContracts": "Müqavilələr və borclar",
-    "accountingNotReflected": "Uçot üçün nə çatmır"
+    "accountingNotReflected": "Uçot üçün nə çatmır",
+    "warehouseEqaime": "Qaimə ilə mal qəbulu"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -42880,6 +42882,21 @@
           "text": "Hesab qoyulan kimi köhnə sənədlər də uçota düşür. Heç nəyi yenidən keçirmək lazım deyil."
         },
         "trouble": "Hansı hesabı qoymağı bilmirsiniz? Mühasibinizdən soruşun: tələsmək lazım deyil, anbar işləyir."
+      },
+      "incoming": {
+        "one": {
+          "name": "Qaimə artıq buradadır",
+          "text": "Təchizatçının e-qaiməsi maliyyə bölməsində yüklənib. Nömrəni, malları və qiymətləri yazmağa ehtiyac yoxdur."
+        },
+        "two": {
+          "name": "Maşındakını sayın",
+          "text": "Say qaimədən gəlir. Az və ya çox gəlibsə, düzəldin: anbara gələn qədər yazılacaq."
+        },
+        "three": {
+          "name": "Malı bir dəfə tanıdın",
+          "text": "Təchizatçı malı öz sözü ilə yazır. Bir dəfə deyirsiniz ki, bu hansı maldır, sonra proqram özü tanıyır."
+        },
+        "trouble": "Səhv qəbul etdiniz? Sənədi açın, düzəldin və yenidən «Keçir» basın. Sənədi silinmə üçün işarələsəniz, qaimə yenə gözləyənlərə qayıdır."
       }
     },
     "start": {
@@ -43281,7 +43298,8 @@
         "warehouseFileLoad": "Siyahını Excel-dən yükləmək",
         "warehouseOtherIncomeExpenses": "Satışdan kənar gəlir və xərc",
         "warehouseCostItems": "Xərc nəyə gedib: ofis, təmir",
-        "warehousePosting": "Mənfi qalığa icazə və başqa qaydalar"
+        "warehousePosting": "Mənfi qalığa icazə və başqa qaydalar",
+        "warehouseCounterparties": "Kimdən alırıq, kimə satırıq"
       },
       "title": "Anbar",
       "hint": "Bu gün anbarda nə edək?",
@@ -43317,7 +43335,10 @@
         "eqaimeFine": "Bütün sənədlərin e-qaimə nömrəsi var",
         "negativeFine": "Mənfi qalıq yoxdur",
         "draftsFine": "Yarımçıq sənəd yoxdur",
-        "allDrafts": "Bütün qaralamalar · {count}"
+        "allDrafts": "Bütün qaralamalar · {count}",
+        "incoming": "{count} qaimə malını gözləyir",
+        "incomingText": "Qaimə yüklənib: yazmayın, malı tutuşdurun",
+        "receive": "Qəbul et"
       },
       "week": {
         "title": "Həftənin hərəkəti",
@@ -43370,10 +43391,6 @@
           "name": "Malı sil",
           "text": "Xarab olub, itib"
         },
-        "party": {
-          "name": "Kontragentlər",
-          "text": "Kimdən alırıq, kimə satırıq"
-        },
         "surplus": {
           "name": "Artığı yaz",
           "text": "Sayımda artıq çıxan mal"
@@ -43389,6 +43406,10 @@
         "negative": {
           "name": "Mənfi qalıqlar",
           "text": "Harada mal sıfırdan aşağıdır"
+        },
+        "eqaime": {
+          "name": "Qaimə ilə qəbul et",
+          "text": "Yüklənmiş e-qaimədən"
         }
       }
     },
@@ -44036,6 +44057,188 @@
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "Bütün sənədlər: {account}"
+    },
+    "incoming": {
+      "title": "Qaimə ilə mal qəbulu",
+      "text": "Qaimə «Maliyyə»yə yüklənib. Yazmağa ehtiyac yoxdur: malı tutuşdurun, qəbul edin.",
+      "back": "Anbar",
+      "list": "Qaimələr",
+      "views": {
+        "waiting": "Gözləyir",
+        "accepted": "Qəbul edilib",
+        "outside": "Anbara aid deyil"
+      },
+      "heads": {
+        "waiting": "Mal gəlib? Qaiməsini tapın",
+        "accepted": "Anbara qəbul edilənlər",
+        "outside": "Malsız qaimələr"
+      },
+      "empty": {
+        "waiting": "Mal gözləyən qaimə yoxdur.",
+        "accepted": "Qaimə ilə hələ mal qəbul edilməyib.",
+        "outside": "Belə qaimə yoxdur."
+      },
+      "count": "{count} qaimə",
+      "showAll": "Daha {count} qaiməni göstər",
+      "older": "Köhnə qaimələri də göstər",
+      "goodsMore": "{goods} və daha {count} mal",
+      "asks": "{count} malı tanıtmaq lazımdır",
+      "known": "mallar tanışdır",
+      "received": "{number} ilə qəbul edilib",
+      "draft": "{number} hələ keçirilməyib",
+      "cancelledAfter": "Təchizatçı qaiməni ləğv edib",
+      "openDocument": "Sənədi aç",
+      "receive": "Anbara qəbul et",
+      "look": "Bax",
+      "notLoaded": "Hələ heç bir qaimə yüklənməyib",
+      "notLoadedText": "E-qaimələri «Maliyyə» bölməsində yükləyirlər. Yüklənən kimi burada görünəcək. Malı indi əl ilə də yazmaq olar.",
+      "byHand": "Əl ilə yaz",
+      "refused": "Bunları qəbul etmək olmaz",
+      "reasons": {
+        "cancelled": "Təchizatçı qaiməni ləğv edib. Mal gəlibsə, yeni qaimə istəyin.",
+        "advance": "Bu, avans qaiməsidir: pul üçündür, mal üçün ayrıca qaimə gələcək.",
+        "return": "Bu, qaytarma qaiməsidir. Onunla anbara mal qəbul edilmir.",
+        "commission": "Mal komissiyaya verilib. Onu bu yolla qəbul etmək olmur.",
+        "outgoing": "Bu, sizin öz qaimənizdir: mal sizdən gedib.",
+        "other": "Bu qaimə mal alışı deyil.",
+        "cancelledAfter": "Mal anbardadır, amma qaimə artıq etibarsızdır. Təchizatçıdan yeni qaimə istəyin."
+      },
+      "marks": {
+        "cancelled": "ləğv edilib",
+        "advance": "avans",
+        "return": "qaytarma",
+        "commission": "komissiya",
+        "outgoing": "sizin qaimə",
+        "other": "alış deyil"
+      },
+      "steps": {
+        "what": "Hansı maldır?",
+        "came": "Nə gəldi?",
+        "done": "Hazırdır"
+      },
+      "receiving": "{supplier}: mal qəbul edirik",
+      "once": "Bir dəfə deyin, növbəti qaimədə özümüz tanıyacağıq",
+      "question": "Sual {at} / {count}",
+      "knownOne": "{item}: tanışdır",
+      "knownMany": "{count} mal tanışdır",
+      "supplierWrote": "Təchizatçı belə yazıb",
+      "bringsFor": "{quantity} {unit}, {price} ₼ bir vahid",
+      "which": "Bu, sizdə hansı maldır?",
+      "there": "anbarda {amount} {unit}",
+      "nothingLikely": "Oxşar mal tapmadıq. Özünüz tapın və ya yeni mal kimi əlavə edin.",
+      "findOther": "Başqa malı tap",
+      "addNew": "Yeni mal kimi əlavə et",
+      "notGoods": "Bu, mal deyil",
+      "chooseItem": "Malı seçin",
+      "howMany": "1 {from} neçə {to} edir?",
+      "oneUnit": "vahid",
+      "typeHowMany": "Rəqəmi yazın",
+      "factorNeeded": "Sıfırdan böyük rəqəm yazın",
+      "sameUnit": "Ölçü eynidir: {unit}.",
+      "unitDiffers": "Fərqlidir",
+      "laterText": "Bu cavab növbəti qaimələr üçündür. Qəbul edilmiş sənəd dəyişmir.",
+      "saveNext": "Yadda saxla, davam et",
+      "saveOnly": "Yadda saxla",
+      "backStep": "Geri",
+      "findPlaceholder": "Malın adı",
+      "findNothing": "Belə mal tapılmadı.",
+      "newName": "Malın adı",
+      "newUnit": "Ölçü vahidi",
+      "make": "Əlavə et",
+      "nameNeeded": "Malın adını yazın",
+      "nameTooLong": "Ad çox uzundur: 100 işarəyə qədər yazın",
+      "unitNeeded": "Ölçü vahidini seçin",
+      "newText": "Adı özünüzə rahat yazın: təchizatçının sözünü də yadda saxlayacağıq.",
+      "countTitle": "Maşında nə var? Sayın",
+      "countText": "Rəqəmlər qaimədəndir. Az və ya çox gəlibsə, düzəldin",
+      "noSupplier": "{supplier} sizin siyahıda yoxdur",
+      "noSupplierText": "Kartını adı və VÖEN ilə biz yaradaq.",
+      "noSupplierAsk": "Kartını administrator yaradır. Ona deyin.",
+      "makeSupplier": "Kartını yarat",
+      "whichWarehouse": "Hansı anbara qoyuruq?",
+      "whichOrganization": "Hansı təşkilat üçün?",
+      "howMuch": "Nə qədər gəldi?",
+      "inInvoice": "qaimədə {amount} {unit}",
+      "inInvoiceBy": "qaimədə {theirs} {theirUnit} = {amount} {unit}",
+      "matches": "düz gəlir",
+      "missing": "{amount} {unit} çatmır",
+      "over": "{amount} {unit} artıqdır",
+      "nothingCame": "Heç nə gəlməyibsə, qəbul etməyə ehtiyac yoxdur",
+      "outsideText": "Mal deyil, rəfə qoyulmur",
+      "differenceTitle": "Fərqi mühasib də görəcək",
+      "differenceText": "Anbara və borca gələn qədər yazılacaq. Təchizatçıdan düzəliş qaiməsi istəmək olar.",
+      "acceptCame": "Gələn qədər qəbul et",
+      "acceptAll": "Hamısı düzdür, qəbul et",
+      "keepDraft": "Qaralama saxla",
+      "doneTitle": "Mal anbardadır",
+      "doneText": "{supplier}: {count} mal qəbul edildi, sənəd {number}",
+      "next": "Növbəti qaimə",
+      "shelf": "Rəfə qoyun",
+      "wasIs": "{was} idi, {now} oldu",
+      "seeDocument": "Sənədə bax",
+      "sendOn": "Başqa anbara göndər",
+      "oneDebt": "Bir qaimə, bir borc",
+      "numberInDocument": "Nömrə və tarix sənəddədir",
+      "tied": "bağlıdır",
+      "receiptNumber": "Daxil olma {number}",
+      "notTwice": "Bu qaiməni ikinci dəfə qəbul etmək olmayacaq",
+      "posted": "keçirilib",
+      "notPosted": "keçirilməyib",
+      "debtTo": "{supplier}: borc",
+      "debtText": "Anbara gələn mal üçün, ƏDV ilə",
+      "debtBilled": "«Maliyyə»dəki hesabla bağlıdır, iki dəfə yazılmır",
+      "debtLess": "Gəlməyən mal üçün {sum} ₼ borca yazılmayıb",
+      "remembered": "Yadda saxladıq: {supplier} belə yazır",
+      "change": "Dəyiş",
+      "notGoodsMark": "mal deyil",
+      "alreadyThere": "Bu qaimə artıq anbardadır",
+      "alreadyDraft": "Bu qaimə ilə qaralama var",
+      "alreadyText": "{day}, {person}, sənəd {number}",
+      "similarTitle": "Bu nömrə ilə mal qəbulu artıq var",
+      "similarText": "{number}, {day}: qaimənin nömrəsi {serial} əl ilə yazılıb. İkincisini yazmayın, onu bu qaiməyə bağlayın.",
+      "tie": "Bu qaiməyə bağla",
+      "onlyLook": "Siz yalnız baxa bilərsiniz",
+      "onlyLookText": "Malı anbardar və ya mühasib qəbul edir.",
+      "noGoods": "Bu qaimədə anbar üçün mal yoxdur",
+      "noGoodsText": "Bütün sətirlər xidmətdir və ya mal olmadığı deyilib.",
+      "changeAnswers": "Cavabı dəyiş",
+      "paper": {
+        "title": "E-qaimə {serial}",
+        "notOnShelf": "anbara qoyulmur",
+        "net": "ƏDV-siz",
+        "vat": "ƏDV",
+        "total": "Cəmi",
+        "extra": {
+          "excise": "Aksiz",
+          "roadTax": "Yol vergisi",
+          "rest": "Yuvarlaqlaşdırma"
+        }
+      },
+      "glance": {
+        "title": "E-qaimə {serial}",
+        "text": "{day} tarixli qaimə ilə qəbul edilib",
+        "open": "Qaiməyə bax",
+        "matches": "Qaimədə nə varsa, hamısı gəlib",
+        "short": "{item}: qaimədə {expected}, gəldi {came} {unit}",
+        "less": "Qaimədən {sum} ₼ az gəlib. Borc gələn mal üçündür.",
+        "more": "Qaimədən {sum} ₼ çox gəlib.",
+        "ask": "Təchizatçıdan düzəliş qaiməsi istəyin.",
+        "outside": "Rəfə qoyulmayan sətirlər",
+        "cancelled": "Təchizatçı bu qaiməni ləğv edib. Sənəd dəyişməyib: təchizatçıdan yeni qaimə istəyin.",
+        "billed": "«Maliyyə»dəki hesab da bu qaimədəndir: borc birdir.",
+        "cancelledMark": "ləğv edilib",
+        "differs": "fərq var",
+        "matchesMark": "düz gəlir"
+      },
+      "typeLess": "Qaimə yüklənib?",
+      "typeLessText": "{count} qaimə malını gözləyir. Seçin: nömrəni, malları və qiymətləri biz yazaq.",
+      "fromEqaime": "Qaiməni seç",
+      "cancelledTitle": "{count} qaimə ləğv edilib, malı isə anbardadır",
+      "cancelledText": "Təchizatçılardan yeni qaimə istəyin: bu qaimələrlə ƏDV əvəzləşdirmək olmaz.",
+      "financeReceive": "Anbara qəbul et",
+      "financeReceived": "Anbarda: {number}",
+      "refusedTitle": "Bu qaiməni qəbul etmək olmaz",
+      "toList": "Başqa qaiməni seç"
     }
   },
   "erpSettings": {
@@ -47958,7 +48161,14 @@
       "INVALID_VOEN": "VÖEN on rəqəmdir.",
       "CONTRACT_NOT_FOUND": "Bu müqavilə tapılmadı. Səhifəni yeniləyin.",
       "CONTRACT_STALE": "Siz yazarkən müqaviləni başqası dəyişib. Yenidən açın.",
-      "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın."
+      "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın.",
+      "EQAIME_NOT_FOUND": "Bu qaimə tapılmadı. Səhifəni yeniləyin.",
+      "EQAIME_LINE_UNKNOWN": "Qaimədə belə sətir yoxdur. Səhifəni yeniləyin.",
+      "EQAIME_LINES": "Qaimədə hələ tanıtmadığınız mal var. Əvvəlcə onun hansı mal olduğunu deyin.",
+      "EQAIME_REFUSED": "Bu qaimə ilə mal qəbul etmək olmaz.",
+      "EQAIME_TAKEN": "Bu qaimə artıq anbardadır. Səhifəni yeniləyin: sənədi görəcəksiniz.",
+      "EQAIME_SIMILAR": "Bu nömrə ilə mal qəbulu artıq var. İkincisini yazmayın.",
+      "EQAIME_FACTOR": "Bir vahiddə neçə ədəd olduğunu rəqəmlə yazın."
     }
   },
   "erpReports": {

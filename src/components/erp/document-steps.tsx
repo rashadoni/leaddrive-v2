@@ -44,8 +44,8 @@ type ReasonKind = "requisition" | "writeoff" | "surplus"
 const asksReason = (kind: DocumentKind): kind is ReasonKind => kind === "requisition" || kind === "writeoff" || kind === "surplus"
 const REASON_FIELD: Record<ReasonKind, "comment" | "basis"> = { requisition: "comment", writeoff: "basis", surplus: "basis" }
 
-const CHOICE = "flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border-2 border-transparent bg-muted/60 p-2.5 text-left transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-const chosen = (on: boolean) => cn(CHOICE, on && "border-primary bg-primary/8 hover:border-primary")
+export const CHOICE = "flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border-2 border-transparent bg-muted/60 p-2.5 text-left transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+export const chosen = (on: boolean) => cn(CHOICE, on && "border-primary bg-primary/8 hover:border-primary")
 const MAIN = "min-h-12 px-7 text-base font-semibold max-sm:grow max-sm:px-4"
 const SIDE = "min-h-12 px-5 text-base max-sm:px-3"
 
@@ -53,7 +53,7 @@ const SIDE = "min-h-12 px-5 text-base max-sm:px-3"
 const stepOf = (problem: { field: string; line: number }): Step => (problem.line > 0 ? "goods" : problem.field === "incomingNumber" ? "check" : "who")
 
 /** The stock of the document's warehouse, with what this posted document itself has already moved put back. */
-function useStepItems(work: DocumentWork, search: string, all: boolean, first: string) {
+export function useStepItems(work: DocumentWork, search: string, all: boolean, first: string) {
   const { base, kind, card, form, posted } = work
   const [data, setData] = useState<StepItems | null>(null)
   const [failed, setFailed] = useState(false)
@@ -236,6 +236,7 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
           <Button asChild variant="outline"><Link href="/accounting/settings/organizations">{t("writeOrganization")}</Link></Button>
         </div>
       )}
+      {kind === "receipt" && !work.card && <LoadedInvoices />}
       {has("counterparty") && <Party work={work} asked={asked} />}
       {has("contract") && <ContractQuestion work={work} asked={asked} />}
       <Question second={has("counterparty")}>{kindWords("where")}</Question>
@@ -256,6 +257,25 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
         </>
       )}
     </>
+  )
+}
+
+/** The supplier's e-qaimə is loaded already: the goods are received by it, nothing is typed (card 024a). */
+function LoadedInvoices() {
+  const t = useTranslations("erpWork.incoming")
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    let live = true
+    warehouseRequest<{ counts?: { waiting: number } }>("/eqaime").then((answer) => { if (live) setCount(answer?.counts?.waiting ?? 0) }).catch(() => {})
+    return () => { live = false }
+  }, [])
+  if (!count) return null
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-3.5 rounded-2xl bg-primary/8 p-3.5" data-testid="loaded-invoices">
+      <Picture name="eqaime" size="sm" />
+      <div className="min-w-0 flex-1 basis-56"><p className="font-bold leading-snug">{t("typeLess")}</p><p className="text-sm text-muted-foreground">{t("typeLessText", { count })}</p></div>
+      <Button asChild variant="outline" className="min-h-11"><Link href="/warehouse/eqaime">{t("fromEqaime")}</Link></Button>
+    </div>
   )
 }
 

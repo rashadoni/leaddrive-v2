@@ -69,6 +69,8 @@ export interface WarehouseSummary {
   eqaime: { missing: number; late: number; lateNames: string[]; withNumber: number }
   /** null — something has moved here already. */
   start: WarehouseStart | null
+  /** Incoming e-qaimə of the last month whose goods are not received (card 024a). */
+  incoming: number
   drafts: { count: number; first: DocumentGlance[] }
   recent: DocumentGlance[]
   mayWrite: boolean

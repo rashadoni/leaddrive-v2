@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
+import { goodsLines, linesOfInvoice } from "@/lib/erp/eqaime-receipt"
 import { E_QAIME_DIRECTIONS, eQaimeRow, eQaimeWhere, type EQaimeDirection } from "@/lib/finance/e-qaime"
 
 const PAGE_SIZE = 50
@@ -48,6 +49,12 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
     ? await prisma.user.findFirst({ where: { id: lastSync.importedByUserId, organizationId: orgId }, select: { name: true } })
     : null
 
+  // The warehouse receipt of an invoice (ERP card 024a): one invoice, one receipt that is not marked for deletion.
+  const receipts = (rows.length ? await prisma.erpDocument.findMany({
+    where: { organizationId: orgId, eqaimeId: { in: rows.map((row: { id: string }) => row.id) }, state: { not: "marked" } }, select: { id: true, number: true, eqaimeId: true },
+  }) : []) as { id: string; number: string; eqaimeId: string }[]
+  const receiptOf = new Map(receipts.map((one) => [one.eqaimeId, { id: one.id, number: one.number }]))
+
   type DirectionSum = { direction: string; _count: { _all: number }; _sum: { totalAmount: Prisma.Decimal | null; vatAmount: Prisma.Decimal | null } }
   type DirectionCount = { direction: string; _count: { _all: number } }
   type OwnCompany = { ownVoen: string; ownName: string; _count: { _all: number } }
@@ -63,7 +70,7 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
   }))
 
   return NextResponse.json({
-    data: rows.map(eQaimeRow),
+    data: rows.map((row: Parameters<typeof eQaimeRow>[0] & { items: unknown }) => ({ ...eQaimeRow(row), receipt: receiptOf.get(row.id) ?? null, goods: goodsLines(linesOfInvoice(row.items)).length > 0 })),
     page,
     pageSize: PAGE_SIZE,
     total,

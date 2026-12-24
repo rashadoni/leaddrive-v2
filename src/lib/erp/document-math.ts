@@ -99,11 +99,20 @@ export function formatFigure(decimal: string, scale: number): string {
   return `${negative ? "-" : ""}${grouped}${fraction ? `,${fraction}` : ""}`
 }
 
-export interface LineInput { quantity: string | number; price: string | number; vatRate: VatRate }
+export interface LineInput {
+  quantity: string | number; price: string | number; vatRate: VatRate
+  /**
+   * «Сумма» as the supplier's e-qaimə has it (rule E-12b): it stands to the kopeck and the price follows from it — the
+   * portal writes 1000 pieces at 0,222711876 for 222,71, which no price of two places gives.
+   */
+  amount?: string | number
+}
 export interface LineFigures {
   quantity: string
   /** As entered and shown: two places (rule A-70). */
   price: string
+  /** The price as it is kept, with six places: only of a line whose sum came first. */
+  priceKept?: string
   amount: string
   vatRate: VatRate
   /** Four places, as the line shows it. */
@@ -124,11 +133,15 @@ const rateOf = (rate: VatRate): bigint => (rate === "18" ? 18n : 0n)
 export function lineFigures(input: LineInput, mode: PriceMode): LineFigures | { problem: LineProblem } {
   const quantityText = readNumber(input.quantity)
   if (quantityText === null || quantityText.startsWith("-")) return { problem: "quantity" }
-  const priceText = readNumber(input.price)
-  if (priceText === null || priceText.startsWith("-")) return { problem: "price" }
   const quantity = toUnits(quantityText, SCALE.quantity)
+  const sum = input.amount === undefined || String(input.amount).trim() === "" ? undefined : readNumber(input.amount)
+  if (sum === null || sum?.startsWith("-")) return { problem: "price" }
+  const given = sum !== undefined && quantity > 0n ? toUnits(sum, SCALE.money) : null
+  const kept = given === null ? null : divide(given * 10n ** BigInt(SCALE.quantity + SCALE.priceKept - SCALE.money), quantity)
+  const priceText = kept === null ? readNumber(input.price) : fromUnits(kept, SCALE.priceKept)
+  if (priceText === null || priceText.startsWith("-")) return { problem: "price" }
   const price = toUnits(priceText, SCALE.price)
-  const amount = rescale(quantity * price, SCALE.quantity + SCALE.price, SCALE.money)
+  const amount = given ?? rescale(quantity * price, SCALE.quantity + SCALE.price, SCALE.money)
   if (amount > toUnits(MAX_AMOUNT, SCALE.money)) return { problem: "tooBig" }
   const rate = rateOf(input.vatRate)
   // amount has two places; amount × rate / 100 has four exactly.
@@ -137,6 +150,7 @@ export function lineFigures(input: LineInput, mode: PriceMode): LineFigures | { 
   return {
     quantity: fromUnits(quantity, SCALE.quantity),
     price: fromUnits(price, SCALE.price),
+    ...(kept === null ? {} : { priceKept: fromUnits(kept, SCALE.priceKept) }),
     amount: fromUnits(amount, SCALE.money),
     vatRate: input.vatRate,
     vat: fromUnits(vat, SCALE.lineVat),
@@ -144,6 +158,17 @@ export function lineFigures(input: LineInput, mode: PriceMode): LineFigures | { 
     total: fromUnits(total, SCALE.money),
   }
 }
+
+/** The sum of a part of what a sum stands for: 46 of 48 pieces for 696,00 — 667,00; to the kopeck. */
+export function partOf(amount: string, of: string, quantity: string): string {
+  const whole = toUnits(of, SCALE.quantity)
+  if (whole <= 0n) return fromUnits(0n, SCALE.money)
+  return fromUnits(divide(toUnits(amount, SCALE.money) * toUnits(quantity, SCALE.quantity), whole), SCALE.money)
+}
+
+/** Whether a kept line's sum is not simply its quantity by its price of two places: then the sum came first. */
+export const sumCameFirst = (line: { quantity: string; price: string; amount: string }): boolean =>
+  rescale(toUnits(line.quantity, SCALE.quantity) * toUnits(line.price, SCALE.price), SCALE.quantity + SCALE.price, SCALE.money) !== toUnits(line.amount, SCALE.money)
 
 export interface DocumentTotals { amount: string; vat: string; total: string }
 

@@ -1,0 +1,121 @@
+{
+ "key": "024a",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/024a-receipt-from-eqaime",
+  "taken_at": "2026-12-24",
+  "history": [
+   {
+    "date": "2026-12-24",
+    "what": "take",
+    "branch": "erp/024a-receipt-from-eqaime"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u3-E-12"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u3-E-12a"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u3-E-12b"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u3-E-12v"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u3-E-12g"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-24",
+    "what": "note"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-24",
+   "branch": "erp/024a-receipt-from-eqaime",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": 9,
+   "rules_done": [
+    "u3-E-12",
+    "u3-E-12a",
+    "u3-E-12b",
+    "u3-E-12v",
+    "u3-E-12g"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  }
+ }
+}

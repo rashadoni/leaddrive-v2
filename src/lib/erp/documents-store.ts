@@ -18,8 +18,10 @@ import { linePrices } from "@/lib/erp/nomenclature-store"
 import { readWarehouses, responsibleOnDay } from "@/lib/erp/warehouses-store"
 import { bringBookTo, stockOn, type StockLine } from "@/lib/erp/posting-store"
 import { fillFromInvoice, readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
+import type { EqaimeGlance, ExpectedLine } from "@/lib/erp/eqaime-receipt"
+import { answersFor, fillFromEqaime, holdInvoice, readEqaimeGlance } from "@/lib/erp/eqaime-receipt-store"
 import {
-  documentTotals, fromUnits, SCALE, toUnits,
+  documentTotals, fromUnits, partOf, readNumber, SCALE, sumCameFirst, toUnits,
   type DocumentTotals, type LineFigures, type PriceMode,
 } from "@/lib/erp/document-math"
 import {
@@ -114,6 +116,8 @@ export interface DocumentCard extends DocumentHead {
   /** «Банковский счет» of the organization, from its card; "" — it has none and the field is not shown (rule B-412). */
   bankAccount: string
   eqaimeEntry: EqaimeEntry | null
+  /** The incoming e-qaimə this «Поступление» was made from, and what of it did not come (card 024a). */
+  eqaime: EqaimeGlance | null
   updatedAt: string
   /** false — the person's profile shows no sums and the answer has none (lib/erp/hidden-sums.ts). */
   sums?: boolean
@@ -256,7 +260,7 @@ async function warehouseNames(orgId: string, warehouseIds: readonly string[]): P
 
 const lineData = (orgId: string, documentId: string, lines: readonly CountedLine[], costs: readonly CostPlace[]) => lines.map((line, index) => ({
   organizationId: orgId, documentId, lineNo: index + 1, itemId: line.itemId,
-  quantity: line.quantity, price: line.price, amount: line.amount, vatRate: line.vatRate, vat: line.vat, total: line.total,
+  quantity: line.quantity, price: line.priceKept ?? line.price, amount: line.amount, vatRate: line.vatRate, vat: line.vat, total: line.total,
   warehouseId: line.warehouseId, accountedQuantity: line.accounted, stockAccount: line.account, ...(costs[index] ?? {}),
 }))
 
@@ -288,7 +292,7 @@ interface HeadRow {
   comment: string; authorId: string; updatedAt: Date; operation: string | null; counterpartyId: string | null; contractId: string | null
   warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
   invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean; costAccount: string | null; costItemId: string | null
-  toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean
+  toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean; eqaimeId: string | null; eqaimeLines: unknown
 }
 interface LineRow {
   documentId: string; lineNo: number; itemId: string; warehouseId: string | null
@@ -388,13 +392,14 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
   ])
   const costNames = new Map(costItems.map((one) => [one.id, one.name]))
   const lines = linesOf(lineRows, items, warehouses, costNames)
+  const eqaime = row.eqaimeId ? await readEqaimeGlance(orgId, row.eqaimeId, row.eqaimeLines, lines) : null
   return {
     ...headOf(row, lines, names),
     lines: lines.map(({ vatEntry: _entry, ...line }) => line),
     commands: commandsOf(row.state as DocumentState, kind),
     basedOn: [...BASED_ON[kind]],
     costItemName: row.costItemId ? costNames.get(row.costItemId) ?? "" : "",
-    invoice, contract: contracts[0] ? glanceOf(contracts[0]) : null, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry,
+    invoice, contract: contracts[0] ? glanceOf(contracts[0]) : null, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry, eqaime: eqaime?.glance ?? null,
     updatedAt: row.updatedAt.toISOString(),
   }
 }
@@ -426,7 +431,9 @@ async function readStocktaking(orgId: string, id: string): Promise<StocktakingGl
 export interface NewDocument {
   legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId: string | null; operation: Operation | null; commands: DocumentCommand[]
   counterpartyId: string | null; counterpartyName: string
-  invoice: InvoiceGlance | null; lines: FilledLine[]; left: LeftLine[]
+  invoice: InvoiceGlance | null; lines: (FilledLine & { amount?: string })[]; left: LeftLine[]
+  /** The e-qaimə a receipt is made from: its number and day (card 024a). */
+  incomingNumber: string; incomingDate: string | null
   /** «Məsul şəxs» of a stocktaking: who is in charge of the warehouse on this day. */
   responsible: string
 }
@@ -435,21 +442,24 @@ export interface NewDocument {
  * What «Создать» opens: the only organization, the clock now, the general setting of the price mode (rule N-09a),
  * the person's main warehouse, «Товары (накладная)».
  */
-export async function newDocument(orgId: string, userId: string, kind: DocumentKind, invoiceId?: string): Promise<NewDocument> {
-  const [entities, date, priceMode, warehouses, filled] = await Promise.all([
+export async function newDocument(orgId: string, userId: string, kind: DocumentKind, invoiceId?: string, eqaimeId?: string): Promise<NewDocument> {
+  const [entities, date, priceMode, warehouses, filled, received] = await Promise.all([
     prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true }, take: 2 }) as Promise<{ id: string }[]>,
     organizationNow(orgId),
     readVatCalculation(orgId),
     readWarehouses(orgId, userId),
     kind === "sale" && invoiceId ? fillFromInvoice(orgId, invoiceId) : null,
+    kind === "receipt" && eqaimeId ? fillFromEqaime(orgId, eqaimeId) : null,
   ])
   const warehouseId = warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
   return {
-    legalEntityId: entities.length === 1 ? entities[0].id : null, date, priceMode: filled?.priceMode ?? priceMode,
+    legalEntityId: received?.legalEntityId ?? (entities.length === 1 ? entities[0].id : null), date, priceMode: received?.priceMode ?? filled?.priceMode ?? priceMode,
     warehouseId, responsible: kind === "stocktaking" && warehouseId ? (await responsibleOnDay(orgId, warehouseId, date.slice(0, 10))) ?? "" : "",
     operation: OPERATION_KINDS.includes(kind) ? "goods" : null, commands: commandsOf(null, kind),
-    counterpartyId: filled?.invoice.counterpartyId ?? null, counterpartyName: filled?.invoice.counterpartyId ? filled.invoice.counterpartyName : "",
-    invoice: filled?.invoice ?? null, lines: filled?.lines ?? [], left: filled?.left ?? [],
+    counterpartyId: received?.counterpartyId ?? filled?.invoice.counterpartyId ?? null,
+    counterpartyName: received?.counterpartyName ?? (filled?.invoice.counterpartyId ? filled.invoice.counterpartyName : ""),
+    invoice: filled?.invoice ?? null, lines: received?.lines ?? filled?.lines ?? [], left: filled?.left ?? [],
+    incomingNumber: received?.incomingNumber ?? "", incomingDate: received?.incomingDate ?? null,
   }
 }
 
@@ -549,18 +559,24 @@ async function inTransaction<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
  * What someone who sees no sums wrote, with the sums the document has: a line keeps its item's price as it stood, a new
  * line takes the card's, and one without either waits for the accountant at zero.
  */
-async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKind, input: T, id?: string): Promise<T> {
+async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKind, input: T, id?: string, invoiced: readonly ExpectedLine[] = []): Promise<T> {
   const form = LINE_FORM[kind]
   if (!hasSums(kind)) return input
-  const from: { lines: readonly { itemId: string; price: string; amount: string; vatRate?: VatRate }[]; priceMode?: PriceMode } =
-    id ? await readDocument(orgId, kind, id) : { lines: [] }
+  // A new receipt of an e-qaimə has the invoice's own sums: who sees none does not lose them (card 024a).
+  const from: { lines: readonly { itemId: string; quantity: string; price: string; amount: string; vatRate?: VatRate }[]; priceMode?: PriceMode } =
+    id ? await readDocument(orgId, kind, id) : { lines: invoiced.map((line) => ({ ...line, price: "0" })) }
   const card = await linePrices(orgId, kind, [...new Set(input.lines.map((line) => line.itemId))], true)
   const taken = new Set<number>()
-  const lines = input.lines.map(({ price: _price, cost: _cost, vatRate: _rate, ...line }) => {
+  const lines = input.lines.map(({ price: _price, amount: _amount, cost: _cost, vatRate: _rate, ...line }) => {
     const at = from.lines.findIndex((one, index) => one.itemId === line.itemId && !taken.has(index))
     if (at >= 0) taken.add(at)
     const stood = at >= 0 ? from.lines[at] : null
     if (form === "cost") return stood && /[1-9]/.test(stood.amount) ? { ...line, cost: stood.amount } : line
+    // A sum that came before its price (an e-qaimə's) goes with the quantity: 46 of 48 pieces cost 46 of its 48 parts.
+    const typed = readNumber(line.quantity)
+    if (form === "vat" && stood && typed && (!id || sumCameFirst(stood))) {
+      return { ...line, price: stood.price, amount: partOf(stood.amount, stood.quantity, typed), ...(stood.vatRate ? { vatRate: stood.vatRate } : {}) }
+    }
     const price = stood?.price ?? card.get(line.itemId)
     return { ...line, ...(form === "vat" ? { price: price ?? "0", ...(stood?.vatRate ? { vatRate: stood.vatRate } : {}) } : price && /[1-9]/.test(price) ? { price } : {}) }
   })
@@ -575,7 +591,8 @@ async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKi
 export async function writeDocument(orgId: string, userId: string, kind: DocumentKind, asked: DocumentInput & { updatedAt?: string }, id?: string, basedOnId?: string, seesSums = true): Promise<DocumentCard> {
   const before = await pressedBefore(orgId, asked.key)
   if (before) return readDocument(orgId, kind, before.documentId)
-  const input = seesSums ? asked : await keepSums(orgId, kind, asked, id)
+  const received = kind === "receipt" && !id && asked.eqaimeId ? { id: asked.eqaimeId, ...(await answersFor(orgId, asked.eqaimeId)) } : null
+  const input = seesSums ? asked : await keepSums(orgId, kind, asked, id, received?.expected)
   const entity = await prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: input.legalEntityId }, select: { id: true } })
   if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404, { field: "legalEntityId" })
   if (input.warehouseId && !(await prisma.erpWarehouse.findFirst({ where: { organizationId: orgId, id: input.warehouseId }, select: { id: true } }))) {
@@ -618,9 +635,10 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
       let state = "draft"
       let given: Pick<Locked, "incomingNumber" | "incomingDate"> = { incomingNumber: "", incomingDate: null }
       if (!id) {
+        if (received) await holdInvoice(tx, orgId, received.id)
         const number = await nextNumber(tx, orgId, input.legalEntityId, kind, year)
         const row: { id: string } = await tx.erpDocument.create({
-          data: { organizationId: orgId, kind, legalEntityId: input.legalEntityId, number, numberYear: year, authorId: userId, basedOnId: basedOnId ?? stocktakingId ?? null, ...fields },
+          data: { organizationId: orgId, kind, legalEntityId: input.legalEntityId, number, numberYear: year, authorId: userId, basedOnId: basedOnId ?? stocktakingId ?? null, ...fields, ...(received ? { eqaimeId: received.id, eqaimeLines: received.answers } : {}) },
           select: { id: true },
         })
         documentId = row.id
@@ -715,7 +733,13 @@ export async function markDocument(orgId: string, userId: string, kind: Document
 /** Back to not posted. */
 export async function unmarkDocument(orgId: string, userId: string, kind: DocumentKind, id: string): Promise<DocumentCard> {
   return press(orgId, userId, kind, id, undefined, "mark", async (tx, locked) => {
-    if (locked.state === "marked") await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "draft", updatedAt: new Date() } })
+    if (locked.state === "marked") {
+      // The invoice was free while this receipt was marked: another one may have taken it since (rule E-12v).
+      const { eqaimeId } = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { eqaimeId: true } })) as { eqaimeId: string | null }
+      const other = eqaimeId ? ((await tx.erpDocument.findFirst({ where: { organizationId: orgId, eqaimeId, state: { not: "marked" }, id: { not: id } }, select: { id: true } })) as { id: string } | null) : null
+      if (other) throw new ErpRefusal("EQAIME_TAKEN", 409, { documentId: other.id })
+      await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "draft", updatedAt: new Date() } })
+    }
     return locked.postingNo
   })
 }

@@ -208,6 +208,7 @@ BEGIN
     'erp_posting_settings',
     'erp_postings',
     'erp_settlements',
+    'erp_supplier_items',
     'erp_tax_settings',
     'erp_units',
     'erp_vat_events',

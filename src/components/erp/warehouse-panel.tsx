@@ -24,8 +24,8 @@ import { cn } from "@/lib/utils"
 
 /** The jobs of every day. A tile opens the job itself for who may do it, and its list for who only reads. */
 export const WAREHOUSE_WALL = [
-  ["receive", "/warehouse/receipts"], ["sale", "/warehouse/sales"], ["transfer", "/warehouse/transfers"], ["count", "/warehouse/stocktakings"],
-  ["stock", "/warehouse/reports/stock"], ["own", "/warehouse/requisitions"], ["writeoff", "/warehouse/write-offs"], ["party", "/warehouse/counterparties"],
+  ["receive", "/warehouse/receipts"], ["eqaime", "/warehouse/eqaime"], ["sale", "/warehouse/sales"], ["transfer", "/warehouse/transfers"],
+  ["count", "/warehouse/stocktakings"], ["stock", "/warehouse/reports/stock"], ["own", "/warehouse/requisitions"], ["writeoff", "/warehouse/write-offs"],
 ] as const
 const OPENS_NEW: Partial<Record<string, DocumentKind>> = { receive: "receipt", sale: "sale", transfer: "transfer", count: "stocktaking", own: "requisition", writeoff: "writeoff" }
 /** Rarer jobs, with their drawings. */
@@ -34,7 +34,7 @@ export const WAREHOUSE_MORE = [
 ] as const
 /** The directories and the settings, by the name the menu gives them. */
 export const WAREHOUSE_DIRECTORIES = [
-  ["warehouseNomenclature", "/warehouse/nomenclature"], ["warehouseWarehouses", "/warehouse/warehouses"],
+  ["warehouseCounterparties", "/warehouse/counterparties"], ["warehouseNomenclature", "/warehouse/nomenclature"], ["warehouseWarehouses", "/warehouse/warehouses"],
   ["warehouseUnits", "/warehouse/units"], ["warehouseNomenclatureGroups", "/warehouse/nomenclature-groups"], ["warehouseFileLoad", "/warehouse/file-load"],
   ["warehouseOtherIncomeExpenses", "/warehouse/other-income-expenses"], ["warehouseCostItems", "/warehouse/cost-items"], ["warehousePosting", "/warehouse/posting"],
 ] as const
@@ -155,11 +155,14 @@ function Waiting({ data }: { data: WarehouseSummary }) {
       <span className="grid size-8 place-items-center rounded-full bg-emerald-600/12 text-emerald-700 dark:text-emerald-300"><Check className="size-4.5" aria-label={t("fine")} /></span>
     </li>
   )
-  const count = (missing ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0)
+  const mayReceive = useMayWriteKind()("receipt")
+  const incoming = mayReceive ? data.incoming ?? 0 : 0
+  const count = (missing ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0) + (incoming ? 1 : 0)
   const draftName = (one: DocumentGlance) => (one.kind === "stocktaking" ? t("count", { place: one.warehouseName }) : t("draft", { said: say(one) }))
   return (
     <Block title={t("title")} side={count > 0 ? <Tag tone="hot">{t("jobs", { count })}</Tag> : <Tag tone="good" testId="waiting-none">{t("nothing")}</Tag>} testId="panel-waiting">
       <ul className="grid gap-2">
+        {incoming > 0 && row("incoming", "receive", t("incoming", { count: incoming }), t("incomingText"), "/warehouse/eqaime", t("receive"), true)}
         {late > 0 && row("eqaime", "eqaime", t("eqaime", { count: late }), lateNames.join(", "), "/warehouse/documents?shelf=eqaime", t("writeNumber"), true)}
         {late === 0 && missing > 0 && row("eqaime", "eqaime", t("eqaimeToday", { count: missing }), t("eqaimeTodayText"), "/warehouse/documents?shelf=eqaime", t("writeNumber"))}
         {data.negative > 0 && row("negative", "negative", t("negative", { count: data.negative }), t("negativeText"), "/warehouse/reports/negative", t("look"))}
@@ -289,7 +292,7 @@ function Rest() {
           {WAREHOUSE_MORE.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={href} testId={`panel-${tile}`} stacked />)}
         </div>
         {/* The names are the program's; what each is for is said in plain words beside it. */}
-        <div className="grid gap-2 sm:grid-cols-2 @[56rem]:grid-cols-4" data-testid="warehouse-directories">
+        <div className="grid gap-2 @[34rem]:grid-cols-3" data-testid="warehouse-directories">
           {WAREHOUSE_DIRECTORIES.map(([key, href]) => <Link key={href} href={href} className="rounded-2xl border p-3 transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><b className="block leading-snug">{menu(key)}</b><span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t(`directories.${key}`)}</span></Link>)}
         </div>
       </div>
