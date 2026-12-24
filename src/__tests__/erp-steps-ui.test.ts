@@ -702,7 +702,7 @@ describe("the companies as cards", () => {
     nav.query = "counterparty=hotel&warehouse=shop"
     respond = (call) => (call.url === `${API}/counterparties/hotel` ? ok({ counterparty: { id: "hotel", name: "Dəniz Otel MMC" } }) : around("sale")(call))
     await show(page("new", "sale"))
-    expect(at("step-who").textContent).toContain("Dəniz Otel MMC")
+    expect(at("usual-parties").textContent).toContain("Dəniz Otel MMC")
     await press("step-next")
     const goods = new URL(`http://x${calls.filter((one) => one.url.includes("/goods?")).at(-1)!.url}`).searchParams
     expect([goods.get("counterparty"), goods.get("warehouse")]).toEqual(["hotel", "shop"])

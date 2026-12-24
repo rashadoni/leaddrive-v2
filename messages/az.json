@@ -43215,7 +43215,7 @@
       }
     },
     "accounting": {
-      "title": "Mühasibat",
+      "title": "Mühasibat uçotu",
       "hint": "Bu gün nəyə baxaq?",
       "settings": "Bütün parametrlər",
       "eqaime": {
@@ -43293,7 +43293,7 @@
       }
     },
     "eqaime": {
-      "panel": "Mühasibat",
+      "panel": "Mühasibat uçotu",
       "title": "E-qaimə nömrələri",
       "print": "Çap və Excel",
       "sides": {
