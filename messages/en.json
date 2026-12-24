@@ -42530,26 +42530,269 @@
       "TOO_MANY": "Wait a minute and try again"
     }
   },
-  "erpSections": {
-    "warehouse": {
-      "title": "Warehouse",
-      "hint": "What are we doing in the warehouse today? Pick a tile: each tile is one job.",
-      "directories": "Directories and settings",
-      "blocks": {"in": "Goods in", "out": "Goods out", "here": "What is in stock", "control": "Reports and control"},
-      "tiles": {
-        "receive": {"name": "Receive goods", "text": "What a supplier has brought: «Receipts»"},
-        "surplus": {"name": "Extra goods", "text": "Put what was found over the books into stock: «Goods surplus»"},
-        "opening": {"name": "First balances", "text": "What was in stock when the books began: «Opening stock»"},
-        "sale": {"name": "Sale", "text": "Goods handed to a customer: «Sales»"},
-        "own": {"name": "For our own needs", "text": "Goods given to the company itself: «Requisition notes»"},
-        "writeoff": {"name": "Write-off", "text": "Damaged, lost or expired goods: «Goods write-off»"},
-        "stock": {"name": "Stock on hand", "text": "How much of each item every warehouse has"},
-        "transfer": {"name": "Transfer", "text": "From a warehouse to the shop, from one warehouse to another"},
-        "count": {"name": "Stocktaking", "text": "Compare the count with the books: «Stocktakings»"},
-        "turnover": {"name": "Stock movement", "text": "What came in, what left and what remains"},
-        "negative": {"name": "Negative stock", "text": "Where an item has gone below zero"}
+  "erpWork": {
+    "today": "Today",
+    "todayInside": "today",
+    "looks": {
+      "title": "View",
+      "simple": "Simple",
+      "simpleHint": "Fill in by steps, read as text",
+      "sheet": "Sheet",
+      "sheetHint": "For the accountant: every field and column at once"
+    },
+    "say": {
+      "receipt": "{party}: {count, plural, one {# item} other {# items}} received",
+      "receiptNobody": "{count, plural, one {# item} other {# items}} received",
+      "sale": "{party}: {count, plural, one {# item} other {# items}} sold",
+      "saleNobody": "{count, plural, one {# item} other {# items}} sold",
+      "transfer": "{to}: {count, plural, one {# item} other {# items}} sent",
+      "transferNowhere": "{count, plural, one {# item} other {# items}} sent",
+      "requisition": "For our own use: {count, plural, one {# item} other {# items}}",
+      "writeoff": "Written off: {count, plural, one {# item} other {# items}}",
+      "surplus": "Surplus entered: {count, plural, one {# item} other {# items}}",
+      "opening": "Opening stock: {count, plural, one {# item} other {# items}}",
+      "stocktaking": "{place}: {count, plural, one {# item} other {# items}} counted"
+    },
+    "kinds": {
+      "receipt": {
+        "title": "Receiving goods",
+        "edit": "Correcting the receipt",
+        "step": {
+          "who": "From whom",
+          "goods": "What came"
+        },
+        "who": "Who brought the goods?",
+        "where": "Which warehouse do they go to?",
+        "what": "What came? Press an item",
+        "last": "Last time: {day}, {count, plural, one {# item} other {# items}}",
+        "done": "The goods are in stock",
+        "another": "Another receipt"
+      },
+      "sale": {
+        "title": "Selling goods",
+        "edit": "Correcting the sale",
+        "step": {
+          "who": "To whom",
+          "goods": "What is sold"
+        },
+        "who": "Who are we selling to?",
+        "where": "Which warehouse do they leave?",
+        "what": "What is sold? Press an item",
+        "last": "Last time: {day}, {total} ₼",
+        "done": "Sold, the goods have left the warehouse",
+        "another": "Another sale"
       }
     },
+    "steps": {
+      "check": "Check",
+      "next": "Continue",
+      "toCheck": "Check it",
+      "back": "Back",
+      "post": "Post · {total} ₼",
+      "draft": "Save as a draft",
+      "noGoods": "Press at least one item",
+      "noOrganization": "First write your organization: the document is issued by it.",
+      "writeOrganization": "Write the organization",
+      "otherParty": "Somebody else: name or tax ID",
+      "findParty": "Find by name or tax ID",
+      "newParty": "Add a company",
+      "inCharge": "In charge: {name}",
+      "organization": "On behalf of which organization?",
+      "refillByInvoice": "Replace with the invoice's lines",
+      "fillByInvoice": "Take the goods from the invoice",
+      "findGoods": "Find an item by name or article",
+      "goodsFailed": "The goods did not open. Reload the page.",
+      "noneThere": "not in stock",
+      "there": "{amount} {unit} in stock",
+      "nothingFound": "“{search}” was not found.",
+      "noNomenclature": "There are no goods yet.",
+      "newGoods": "Add an item",
+      "otherGoods": "Other goods · {count}",
+      "typeMore": "There are {count} more: type a name.",
+      "inDocument": "In the document · {count}",
+      "less": "Less",
+      "more": "More",
+      "short": "There are {there} {unit} in stock, {missing} are missing.",
+      "takeThere": "Set {there}",
+      "right": "Is everything right?",
+      "change": "Change",
+      "notWritten": "not given",
+      "goods": "Goods",
+      "andMore": "and {count} more",
+      "eqaime": "E-qaimə number",
+      "later": "later",
+      "vat": {
+        "on_top": "On top of the price",
+        "in_sum": "Inside the price"
+      },
+      "forAccountant": "For the accountant: number, date, accounts",
+      "inSheet": "The VAT rate and the accounts of each line are in the “Sheet” view."
+    },
+    "paper": {
+      "buyer": "Buyer:",
+      "supplier": "Supplier:",
+      "warehouse": "Warehouse:",
+      "empty": "Choose goods: the lines will appear here.",
+      "moreLines": "and {count} more lines",
+      "net": "Without VAT",
+      "vat": "VAT",
+      "vatInside": "Including VAT",
+      "total": "Total",
+      "change": "What changes in stock"
+    },
+    "text": {
+      "doneText": "Document {number} is posted",
+      "toPanel": "Back to the warehouse",
+      "noNumber": "The e-qaimə number is not given",
+      "noNumberText": "The number does not change the stock",
+      "writeNumber": "Write the number",
+      "saveNumber": "Save",
+      "edit": "Change",
+      "more": "More",
+      "unpostText": "If you cancel it, the stock returns to what it was and the document stays as a draft.",
+      "basedOn": "On the basis of this document",
+      "linesGo": "The lines are carried over",
+      "make": {
+        "transfer": "Send to another warehouse",
+        "sale": "Sell these goods",
+        "requisition": "Take for our own use",
+        "surplus": "Enter the surplus",
+        "writeoff": "Write off the shortage"
+      }
+    },
+    "feed": {
+      "title": "Documents",
+      "panel": "Warehouse",
+      "receive": "Receive goods",
+      "sell": "Sell",
+      "andMore": "and {count} more",
+      "noEqaime": "no e-qaimə",
+      "more": "Show more",
+      "shelves": {
+        "all": "All",
+        "in": "Came",
+        "out": "Left",
+        "eqaime": "Waiting for e-qaimə",
+        "draft": "Drafts"
+      },
+      "empty": {
+        "all": "There are no documents yet.",
+        "in": "Nothing has come yet.",
+        "out": "Nothing has left yet.",
+        "eqaime": "Every number is given.",
+        "draft": "There are no drafts."
+      }
+    },
+    "panel": {
+      "title": "Warehouse",
+      "hint": "What shall we do in the warehouse today?",
+      "place": "Warehouse",
+      "everywhere": "All",
+      "jobs": "Jobs",
+      "loading": "Loading",
+      "rest": "More",
+      "restText": "Reports, directories and settings",
+      "figures": {
+        "items": "{count, plural, one {item in stock} other {items in stock}}",
+        "in": "receipts in 7 days",
+        "out": "outgoing in 7 days",
+        "eqaime": "sales with e-qaimə in 30 days",
+        "noSales": "no sales in 30 days"
+      },
+      "waiting": {
+        "title": "Waiting for you",
+        "jobs": "{count, plural, one {# job} other {# jobs}}",
+        "eqaime": "{count, plural, one {# document is} other {# documents are}} late with the e-qaimə number",
+        "writeNumber": "Write the number",
+        "negative": "Stock is below zero in {count, plural, one {# place} other {# places}}",
+        "negativeText": "The goods left without a document",
+        "look": "Look",
+        "count": "{place}: the count is not finished",
+        "draft": "Draft. {said}",
+        "draftText": "{day}, not posted yet",
+        "continue": "Continue",
+        "nothing": "Everything is in order",
+        "fine": "In order",
+        "eqaimeFine": "The e-qaimə numbers are written on time",
+        "negativeFine": "Nothing is below zero",
+        "draftsFine": "There are no unfinished documents",
+        "allDrafts": "All drafts · {count}"
+      },
+      "week": {
+        "title": "The week's movement",
+        "in": "came",
+        "out": "left",
+        "today": "Today",
+        "day": "{day}: {came} came, {went} left",
+        "hint": "Press a day: its documents stay below."
+      },
+      "latest": {
+        "title": "Latest documents",
+        "ofDay": "Documents: {day}",
+        "all": "All documents",
+        "none": "There are no documents yet. Start with “Receive goods”.",
+        "noneOfDay": "There were no documents on this day."
+      },
+      "search": {
+        "placeholder": "Find an item: name or article",
+        "nowhere": "not in any warehouse",
+        "sell": "Sell",
+        "receive": "Receive",
+        "nothing": "“{query}” was not found"
+      },
+      "tiles": {
+        "receive": {
+          "name": "Receive goods",
+          "text": "A supplier brought them"
+        },
+        "sale": {
+          "name": "Sell goods",
+          "text": "Hand them to a customer"
+        },
+        "transfer": {
+          "name": "Move",
+          "text": "From a warehouse to a shop"
+        },
+        "count": {
+          "name": "Count a shelf",
+          "text": "Does it match the program"
+        },
+        "stock": {
+          "name": "See the stock",
+          "text": "How much is where"
+        },
+        "own": {
+          "name": "Take for ourselves",
+          "text": "The office, the shop window"
+        },
+        "writeoff": {
+          "name": "Write off",
+          "text": "Spoiled or lost"
+        },
+        "party": {
+          "name": "Counterparties",
+          "text": "Whom we buy from and sell to"
+        },
+        "surplus": {
+          "name": "Enter a surplus",
+          "text": "Found over in a count"
+        },
+        "opening": {
+          "name": "Opening stock",
+          "text": "What was there at the start"
+        },
+        "turnover": {
+          "name": "Turnover",
+          "text": "What came, left and remains"
+        },
+        "negative": {
+          "name": "Below zero",
+          "text": "Where stock is negative"
+        }
+      }
+    }
+  },
+  "erpSections": {
     "accounting": {
       "openEqaime": "Missing e-qaimə",
       "title": "Accounting",
