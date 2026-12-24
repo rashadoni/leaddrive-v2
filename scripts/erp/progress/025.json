@@ -1,0 +1,15 @@
+{
+ "key": "025",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/025-cost-of-goods",
+  "taken_at": "2026-12-24",
+  "history": [
+   {
+    "date": "2026-12-24",
+    "what": "take",
+    "branch": "erp/025-cost-of-goods"
+   }
+  ]
+ }
+}
