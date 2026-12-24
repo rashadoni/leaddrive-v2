@@ -12,7 +12,7 @@ import { hasModule, moduleRecordFromOrgFields, type ModuleId, MODULE_REGISTRY } 
 import { customerPhonePrivacyEnabled } from "./customer-phone-privacy"
 import { effectiveHiddenChannels, effectiveHiddenModules, hideableIdForGateModule } from "./user-module-access"
 import { effectiveSettingsSections, settingsGrantAllows } from "./settings-sections"
-import { effectiveProfile, profileAnswer } from "./erp/access"
+import { profileAnswer, sessionProfile } from "./erp/access"
 import { getMobileAuth, resolveMobileAuth } from "./mobile-auth"
 import crypto from "crypto"
 import { recordReviewerRead } from "./audit/reviewer-read-log"
@@ -238,7 +238,7 @@ function sessionSettingsSections(role: Role, stored: unknown): { settingsSection
 }
 
 function sessionErpProfile(role: Role, stored: unknown): { erpProfile?: string } {
-  const erpProfile = effectiveProfile(role, stored)
+  const erpProfile = sessionProfile(role, stored)
   return erpProfile ? { erpProfile } : {}
 }
 

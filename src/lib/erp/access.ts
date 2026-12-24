@@ -45,6 +45,9 @@ export function effectiveProfile(role: string | null | undefined, stored: unknow
   return role === "reviewer" ? null : profileOf(stored)
 }
 
+/** What the session carries: the profile that was given. An administrator's follows from the role and is not carried. */
+export const sessionProfile = (role: string | null | undefined, stored: unknown): ErpProfile | undefined => (isAdmin(role) ? undefined : effectiveProfile(role, stored) ?? undefined)
+
 export function rightsOfProfile(profile: ErpProfile): ErpRights {
   const { reads, may } = PROFILE[profile]
   return {
