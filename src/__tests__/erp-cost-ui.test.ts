@@ -113,7 +113,7 @@ const line = (lineNo: number, itemId: string, itemName: string, unit: string, qu
 const part = (documentId: string, kind: string, date: string, counterpartyName: string, quantity: string, amount: string) => ({ documentId, kind, number: "NT00-000001", date, counterpartyName, quantity, amount })
 const COFFEE = { itemId: "coffee", itemName: "Qəhvə dənəli 1 kq", unit: "ədəd", quantity: "100.000", amount: "1240.00", unknown: "0.000", parts: [part("r1", "receipt", "2026-01-05T10:00:00", "Kofe İdxal MMC", "80.000", "960.00"), part("r2", "receipt", "2026-02-10T10:00:00", "Kofe İdxal MMC", "20.000", "280.00")] }
 const SUGAR = { itemId: "sugar", itemName: "Şəkər tozu", unit: "kq", quantity: "90.000", amount: "108.00", unknown: "0.000", parts: [part("o1", "opening", "2025-12-31T23:59:59", "", "90.000", "108.00")] }
-const document = (kind: "sale" | "writeoff" | "surplus" | "opening", more: object = {}) => ({
+const docOf = (kind: "sale" | "writeoff" | "surplus" | "opening", more: object = {}) => ({
   id: "d", kind, legalEntityId: "nt", legalEntityName: FIRM.name, number: "NT00-000014", date: "2026-12-24T11:08:00", state: "posted", priceMode: "on_top", comment: "", authorName: "Aysel",
   totals: { amount: "2100.00", vat: "378.00", total: "2478.00" }, operation: "goods", counterpartyId: "c", counterpartyName: kind === "sale" ? "Mağaza Şərq MMC" : "", contractId: null, contract: null,
   warehouseId: "m", warehouseName: "Əsas anbar", toWarehouseId: null, toWarehouseName: "", incomingNumber: "", incomingDate: null, invoiceId: null, basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", costItemName: "",
@@ -121,7 +121,7 @@ const document = (kind: "sale" | "writeoff" | "surplus" | "opening", more: objec
   commands: commandsOf("posted", kind), basedOn: [], invoice: null, stocktaking: null, bankAccount: "", eqaimeEntry: null, eqaime: null, cost: { total: "1348.00", goods: [COFFEE, SUGAR] } as object | null, costFrom: "2026-01-01" as string | null,
   updatedAt: "2026-12-24T07:08:00.000Z", accountsOpen: false, sums: true, ...more,
 })
-const paper = (one: ReturnType<typeof document>, goods: object = {}) => (call: Call) => {
+const paper = (one: ReturnType<typeof docOf>, goods: object = {}) => (call: Call) => {
   if (call.url === `${STOCK}/documents/${one.kind}/d` && call.method === "GET") return ok({ document: one, legalEntities: [FIRM], mayWrite: true })
   if (call.url.startsWith(`${STOCK}/documents/${one.kind}/d`)) return ok({ document: { ...one, ...(call.body?.post ? { state: "posted" } : {}) } })
   if (call.url.includes("/goods")) return ok({ items: [], total: 0, held: {}, lastPrices: {}, guarded: false, ...goods })
@@ -198,7 +198,7 @@ describe("the month the cost is kept from", () => {
 
 describe("what a document's goods cost", () => {
   it("u2-B-508: a sale says what it was sold for, what the goods cost and what was earned, and which purchase each came from", async () => {
-    respond = paper(document("sale"))
+    respond = paper(docOf("sale"))
     await open("sale", "ru")
     expect(["cost-sold", "cost-cost", "cost-earned"].map(text)).toEqual(["Продали (без НДС)2 100,00 ₼", "Себестоимость1 348,00 ₼", "Заработали752,00 ₼"])
     const parts = [...container.querySelectorAll('[data-testid="cost-part"]')]
@@ -210,10 +210,10 @@ describe("what a document's goods cost", () => {
   })
 
   it("a sale below its cost says «İtirdik», and one whose goods have no known cost does not promise a profit", async () => {
-    respond = paper(document("sale", { cost: { total: "2300.00", goods: [{ ...COFFEE, amount: "2300.00" }] } }))
+    respond = paper(docOf("sale", { cost: { total: "2300.00", goods: [{ ...COFFEE, amount: "2300.00" }] } }))
     await open("sale")
     expect(text("cost-earned")).toBe("İtirdik200,00 ₼")
-    respond = paper(document("sale", { cost: { total: "960.00", goods: [{ ...COFFEE, amount: "960.00", unknown: "20.000", parts: [COFFEE.parts[0]] }, SUGAR] } }))
+    respond = paper(docOf("sale", { cost: { total: "960.00", goods: [{ ...COFFEE, amount: "960.00", unknown: "20.000", parts: [COFFEE.parts[0]] }, SUGAR] } }))
     await act(async () => root.render(null))
     await open("sale")
     expect(text("cost-earned")).toBe("Qazandıqhələ bilinmir")
@@ -221,10 +221,10 @@ describe("what a document's goods cost", () => {
   })
 
   it("a write-off says what the goods cost; who sees no sums sees none of it", async () => {
-    respond = paper(document("writeoff"))
+    respond = paper(docOf("writeoff"))
     await open("writeoff")
     expect([text("cost-total"), find("cost-figures"), find("cost-best")]).toEqual(["1 348,00 ₼", null, null])
-    respond = paper(document("sale", { sums: false, cost: null }))
+    respond = paper(docOf("sale", { sums: false, cost: null }))
     await act(async () => root.render(null))
     await open("sale")
     expect([find("document-cost"), find("cost-who")]).toEqual([null, null])
@@ -233,7 +233,7 @@ describe("what a document's goods cost", () => {
 
 describe("the prices the cost needs", () => {
   const FOUND = [line(1, "ground", "Qəhvə üyüdülmüş", "ədəd", "6.000", "4.20", "25.20", "0.0000", "25.20"), line(2, "honey", "Bal", "kq", "2.000", "0.00", "0.00", "0.0000", "0.00")]
-  const draft = (more: object = {}) => document("surplus", { state: "draft", commands: commandsOf("draft", "surplus"), lines: FOUND, totals: { amount: "25.20", vat: "0.00", total: "25.20" }, cost: null, ...more })
+  const draft = (more: object = {}) => docOf("surplus", { state: "draft", commands: commandsOf("draft", "surplus"), lines: FOUND, totals: { amount: "25.20", vat: "0.00", total: "25.20" }, cost: null, ...more })
 
   it("u2-B-112: what was found is asked for its price before it is posted; the last purchase is one press away", async () => {
     respond = paper(draft(), { lastPrices: { ground: "4.20", honey: "11.50" }, held: { ground: "160.000", honey: "38.000" } })
@@ -261,7 +261,7 @@ describe("the prices the cost needs", () => {
 
   it("u1-A-81#025: the opening stock says how many goods have no sum and marks them", async () => {
     const own = { warehouseId: "m", warehouseName: "Əsas anbar", vatRate: "none" }
-    respond = paper(document("opening", { warehouseId: null, warehouseName: "", cost: null, totals: { amount: "960.00", vat: "0.00", total: "960.00" }, lines: [line(1, "coffee", COFFEE.itemName, "ədəd", "80.000", "0.00", "960.00", "0.0000", "960.00", own), line(2, "honey", "Bal", "kq", "38.000", "0.00", "0.00", "0.0000", "0.00", own)] }))
+    respond = paper(docOf("opening", { warehouseId: null, warehouseName: "", cost: null, totals: { amount: "960.00", vat: "0.00", total: "960.00" }, lines: [line(1, "coffee", COFFEE.itemName, "ədəd", "80.000", "0.00", "960.00", "0.0000", "960.00", own), line(2, "honey", "Bal", "kq", "38.000", "0.00", "0.00", "0.0000", "0.00", own)] }))
     await open("opening")
     expect(["opening-goods", "opening-sum", "opening-without"].map(text)).toEqual(["Mal2", "Ümumi məbləğ960,00 ₼", "Məbləği yoxdur1"])
     expect(text("document-lines")).toContain("1 ədəd: 12,00 ₼")

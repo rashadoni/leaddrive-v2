@@ -73,6 +73,7 @@ const THIS_CARD = "20270325090000_erp_cost_of_goods"
 const BEFORE_THE_CARD = `BEGIN; SET LOCAL app.org_id = '${OLD}';
 INSERT INTO organizations (id, name, slug, modules, "updatedAt") VALUES ('${OLD}', 'old', '${OLD}', '{"crm":true,"accounting":true,"warehouse":true}', now());
 INSERT INTO erp_legal_entities ("organizationId", id, "shortName", name, prefix, "updatedAt") VALUES ('${OLD}', 'old-firm', 'old', 'KÖHNƏ MMC', 'KO', now());
+INSERT INTO erp_accounts ("organizationId", id, code, name, kind, supplied) VALUES ('${OLD}', '721', '721', 'İnzibati xərclər', 'A', true);
 INSERT INTO erp_accounting_policies ("organizationId", id, "legalEntityId", "validFrom", "stockValuation", "costAccount", "updatedAt") VALUES ('${OLD}', 'old-policy', 'old-firm', '2025-01-01', 'average', '721', now());
 COMMIT;`
 
