@@ -43626,7 +43626,7 @@
         "oweText": "{sum}, {count, plural, one {# invoice} other {# invoices}}",
         "oweNone": "no debt",
         "missing": "What the books are missing",
-        "missingText": "{count, plural, one {# invoice waits for an account} other {# invoices wait for an account}}",
+        "missingText": "{count, plural, one {# document waits for an account} other {# documents wait for an account}}",
         "missingNone": "everything is in the books"
       }
     },
@@ -44092,48 +44092,66 @@
       "none": "no account",
       "since": "from {day}",
       "sinceToday": "from today",
-      "count": "{count, plural, one {# invoice will change} other {# invoices will change}}",
-      "days": "Receipts from {from} to {to}.",
+      "count": "{count, plural, one {# document will change} other {# documents will change}}",
+      "days": "Documents from {from} to {to}.",
       "oneDay": "Day of the receipt: {day}.",
       "stays": "They get the new account in the books. Amounts, stock and debts stay as they are.",
       "per": {
-        "day": "invoices a day",
-        "month": "invoices a month"
+        "day": "documents a day",
+        "month": "documents a month"
       },
       "yes": "Yes, change the account",
       "no": "Do not change",
-      "which": "Which invoices these are",
+      "which": "Which documents these are",
       "receipts": "{count, plural, one {# receipt} other {# receipts}}",
       "more": "Show {count} more",
       "rest": "and {count} more",
-      "will": "The account changes for {count, plural, one {# invoice} other {# invoices}}: we show which ones before the change.",
+      "will": "The account changes for {count, plural, one {# document} other {# documents}}: we show which ones before the change.",
       "nothing": "No document gets another account."
     },
     "missing": {
       "back": "Accounting",
       "title": "What the books are missing",
-      "text": "The goods are counted right on the warehouse. But the program does not know which account to put them on.",
+      "text": "The goods are counted right on the warehouse. But the program does not know which account to put these documents on.",
       "fine": "Everything is in the books",
       "fineText": "Every document has its accounts. If one is missing, it shows up here.",
       "look": "Look at the accounts",
       "set": "Set {count, plural, one {# account} other {# accounts}}",
-      "wait": "{count, plural, one {# invoice waits} other {# invoices wait}}",
-      "documents": "{count, plural, one {# invoice} other {# invoices}}",
+      "wait": "{count, plural, one {# document waits} other {# documents wait}}",
+      "documents": "{count, plural, one {# document} other {# documents}}",
       "put": "Set the account",
       "itself": "Set the account, and the documents enter the books by themselves. There is no need to open them again.",
       "onlyChief": "Accounts are set by the chief accountant or an administrator. Then the documents enter the books by themselves.",
       "which": "Which documents wait",
-      "receiptOf": "receipt · {day}",
+      "receiptOf": "{kind} · {day}",
       "rest": "and {count} more",
       "roles": {
         "stock": "account of the goods",
         "inputVat": "VAT account",
         "supplier": "account of the debt to the supplier",
         "other": "account",
-        "expense": "cost of sales account"
+        "expense": "cost of sales account",
+        "income": "income account",
+        "customer": "account of the customer's debt",
+        "ownIncome": "income account in the document itself",
+        "ownCost": "expense account in the document itself",
+        "splitVat": "account of the VAT on sales in the accounting policy"
       },
       "ofKind": "{kind}: {account}",
-      "ofAll": "All documents: {account}"
+      "ofAll": "All documents: {account}",
+      "kinds": {
+        "receipt": "receipt",
+        "sale": "sale",
+        "transfer": "transfer",
+        "surplus": "goods found",
+        "writeoff": "write-off",
+        "requisition": "own use",
+        "opening": "opening stock",
+        "stocktaking": "count"
+      },
+      "toDocument": "Open the document",
+      "toPolicy": "Open the policy",
+      "inDocument": "Choose the account in the document itself and save it: it enters the books at once."
     },
     "incoming": {
       "title": "Receive goods by invoice",
