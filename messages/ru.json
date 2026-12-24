@@ -44241,7 +44241,9 @@
       "cancelledTitle": "{count, plural, one {# накладная отменена} few {# накладные отменены} many {# накладных отменены} other {# накладной отменены}}, а товар на складе",
       "cancelledText": "Попросите у поставщиков новые: по этим накладным НДС к зачёту не принять.",
       "financeReceive": "Принять на склад",
-      "financeReceived": "На складе: {number}"
+      "financeReceived": "На складе: {number}",
+      "refusedTitle": "Эту накладную принять нельзя",
+      "toList": "Выбрать другую накладную"
     }
   },
   "erpSettings": {

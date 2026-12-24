@@ -44237,7 +44237,9 @@
       "cancelledTitle": "{count} qaimə ləğv edilib, malı isə anbardadır",
       "cancelledText": "Təchizatçılardan yeni qaimə istəyin: bu qaimələrlə ƏDV əvəzləşdirmək olmaz.",
       "financeReceive": "Anbara qəbul et",
-      "financeReceived": "Anbarda: {number}"
+      "financeReceived": "Anbarda: {number}",
+      "refusedTitle": "Bu qaiməni qəbul etmək olmaz",
+      "toList": "Başqa qaiməni seç"
     }
   },
   "erpSettings": {

@@ -44241,7 +44241,9 @@
       "cancelledTitle": "{count, plural, one {# invoice was} other {# invoices were}} cancelled while the goods are in the warehouse",
       "cancelledText": "Ask the suppliers for new ones: VAT cannot be offset by these.",
       "financeReceive": "Receive",
-      "financeReceived": "In the warehouse: {number}"
+      "financeReceived": "In the warehouse: {number}",
+      "refusedTitle": "This invoice cannot be received",
+      "toList": "Choose another invoice"
     }
   },
   "erpSettings": {

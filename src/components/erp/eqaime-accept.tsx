@@ -76,15 +76,17 @@ export function EqaimeAcceptPage({ id }: { id: string }) {
   const body = () => {
     if (!data || !invoice) return null
     if (invoice.receipt) return <Received invoice={invoice} sums={data.sums} />
-    if (invoice.refusal) return <Notice picture="negative" title={t(`marks.${invoice.refusal}`)} text={t(`reasons.${invoice.refusal}`)} testId="eqaime-refusal" />
-    if (invoice.similar) return <Similar invoice={invoice} mayWrite={data.mayWrite} onTied={() => void load()} />
-    if (!data.mayWrite) return <Notice picture="eqaime" title={t("onlyLook")} text={t("onlyLookText")} testId="eqaime-only-look" />
+    if (invoice.refusal) return <Beside invoice={invoice} sums={data.sums}><Notice picture="negative" title={t("refusedTitle")} text={t(`reasons.${invoice.refusal}`)} testId="eqaime-refusal"><ToList /></Notice></Beside>
+    if (invoice.similar) return <Beside invoice={invoice} sums={data.sums}><Similar invoice={invoice} mayWrite={data.mayWrite} onTied={() => void load()} /></Beside>
+    if (!data.mayWrite) return <Beside invoice={invoice} sums={data.sums}><Notice picture="eqaime" title={t("onlyLook")} text={t("onlyLookText")} testId="eqaime-only-look"><ToList /></Notice></Beside>
     const goods = goodsLines(invoice.lines)
     if (step === "came" && !goods.some((line) => (line as IncomingLine).answer?.itemId)) {
       return (
-        <Notice picture="own" title={t("noGoods")} text={t("noGoodsText")} testId="eqaime-no-goods">
-          {goods.length > 0 && <Button variant="outline" className="min-h-11" onClick={() => { setAt(goods[0].line); setStep("what") }}>{t("changeAnswers")}</Button>}
-        </Notice>
+        <Beside invoice={invoice} sums={data.sums}>
+          <Notice picture="own" title={t("noGoods")} text={t("noGoodsText")} testId="eqaime-no-goods">
+            {goods.length > 0 && <Button variant="outline" className="min-h-11" onClick={() => { setAt(goods[0].line); setStep("what") }}>{t("changeAnswers")}</Button>}
+          </Notice>
+        </Beside>
       )
     }
     if (step === "came") {
@@ -133,6 +135,18 @@ function Frame({ children, aside }: { children: React.ReactNode; aside: React.Re
       </div>
     </div>
   )
+}
+/** What is said of an invoice, with the invoice itself beside: the person sees which one it is. */
+function Beside({ children, invoice, sums }: { children: React.ReactNode; invoice: IncomingCard; sums: boolean }) {
+  return (
+    <div className="@container">
+      <div className="grid items-start gap-4 @[60rem]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">{children}<Paper invoice={invoice} sums={sums} /></div>
+    </div>
+  )
+}
+function ToList() {
+  const t = useTranslations("erpWork.incoming")
+  return <Button asChild variant="outline" className="min-h-11"><Link href={EQAIME_PAGE} data-testid="to-list">{t("toList")}</Link></Button>
 }
 function Head({ picture, title, text }: { picture: string; title: string; text: string }) {
   return (
