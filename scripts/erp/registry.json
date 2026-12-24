@@ -4925,7 +4925,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "fb1950cc7d873f5489c61b8413d29bf802b3b0bad91e2d0a96f97b1de7f6aed7",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "fb1950cc7d873f5489c61b8413d29bf802b3b0bad91e2d0a96f97b1de7f6aed7",
+    "date": "2026-12-24",
+    "card": "024a",
+    "branch": "erp/024a-receipt-from-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the receipt of an incoming e-qaimə on a real Postgres u3-E-12: an e-qaimə that lies in «Финансы» opens a filled «Поступление»; it is written unposted, corrected by what came and posted by the storekee",
+     "one incoming e-qaimə received u3-E-12: known, the invoice opens at the count; what came is corrected and accepted in one press, for the invoice's own sums",
+     "one incoming e-qaimə received u3-E-12: a supplier the CRM does not know is added by one press, and without it nothing is accepted",
+     "the loaded invoices u3-E-12: those that wait for their goods open to be received; those that cannot be received say why; the others are one press away",
+     "the loaded invoices u3-E-12: in «Maliyyə» an incoming invoice with goods is received by one press, and a received one opens its document"
+    ],
+    "run_id": "51612831783",
+    "sha": "f562f7fecf3abedc19eb2e480d138b4689d6839f"
+   }
   },
   {
    "id": "Э-12а",
@@ -4936,7 +4952,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5df8c53d8011bfee5a6597df0c2a38d1535eecdd7fd49fd25eda10cfe53ae24b",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "5df8c53d8011bfee5a6597df0c2a38d1535eecdd7fd49fd25eda10cfe53ae24b",
+    "date": "2026-12-24",
+    "card": "024a",
+    "branch": "erp/024a-receipt-from-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the receipt of an incoming e-qaimə on a real Postgres u3-E-12a: what a supplier's line is and how many units are in one of theirs is said once and kept for that supplier; a likely name is only offered",
+     "one incoming e-qaimə received u3-E-12a: what a line is is asked one at a time; a likely item is offered and not chosen; how many of ours are in one of theirs is said once",
+     "one incoming e-qaimə received u3-E-12a: an item we do not have is added without leaving the invoice, with the supplier's words and unit"
+    ],
+    "run_id": "51612831783",
+    "sha": "f562f7fecf3abedc19eb2e480d138b4689d6839f"
+   }
   },
   {
    "id": "Э-12б",
@@ -4947,7 +4977,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "550ed351d4bddbd7b746cf4abcbb17da5587343ce2791124c08cd3210527ba24",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "550ed351d4bddbd7b746cf4abcbb17da5587343ce2791124c08cd3210527ba24",
+    "date": "2026-12-24",
+    "card": "024a",
+    "branch": "erp/024a-receipt-from-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the receipt of an incoming e-qaimə on a real Postgres u3-E-12b: services and the lines that are not goods stay out of the receipt and are named with their sums; together they are the invoice to the ko",
+     "one incoming e-qaimə received u3-E-12b: a service is not asked about, «not goods» is one press, and both are named beside the goods with their sums",
+     "the lines of an invoice as the books take them u3-E-12b: goods and what is named beside them are the invoice's total to the kopeck, whatever the portal's places are"
+    ],
+    "run_id": "51612831783",
+    "sha": "f562f7fecf3abedc19eb2e480d138b4689d6839f"
+   }
   },
   {
    "id": "Э-12в",
@@ -4958,7 +5002,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "90a4314709fbfc0b48c11a96be2dd2fe28cc4a3550c6e74decc0873693d0a7e0",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "90a4314709fbfc0b48c11a96be2dd2fe28cc4a3550c6e74decc0873693d0a7e0",
+    "date": "2026-12-24",
+    "card": "024a",
+    "branch": "erp/024a-receipt-from-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the receipt of an incoming e-qaimə on a real Postgres u3-E-12v: one e-qaimə is one receipt however often it is pressed; what is not a purchase of goods is refused with its reason; marked for deletion,",
+     "one incoming e-qaimə received u3-E-12v: received already, the document is opened instead of a second one; what is not received says why",
+     "the loaded invoices u3-E-12v: taken back by the supplier after the goods came, the invoice is a warning at the document and at the accountant",
+     "the lines of an invoice as the books take them u3-E-12v: which invoices are received at all"
+    ],
+    "run_id": "51612831783",
+    "sha": "f562f7fecf3abedc19eb2e480d138b4689d6839f"
+   }
   },
   {
    "id": "Э-12г",
@@ -4969,7 +5028,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4d13f77d7ad60e1fb9e85a9dc02d3c8cb8f9085279540ff20dea1b84951c0df4",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "4d13f77d7ad60e1fb9e85a9dc02d3c8cb8f9085279540ff20dea1b84951c0df4",
+    "date": "2026-12-24",
+    "card": "024a",
+    "branch": "erp/024a-receipt-from-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the receipt of an incoming e-qaimə on a real Postgres u3-E-12g: one invoice is one debt — its bill in «Финансы» and its receipt name each other, and a receipt typed by hand is tied, not written twice",
+     "one incoming e-qaimə received u3-E-12g: a receipt typed by hand with this number is tied to the invoice; no second one is offered"
+    ],
+    "run_id": "51612831783",
+    "sha": "f562f7fecf3abedc19eb2e480d138b4689d6839f"
+   }
   },
   {
    "id": "Ч-01",
