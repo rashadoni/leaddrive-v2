@@ -456,6 +456,27 @@ const reading = (over: Record<string, unknown> = {}) => ({
     expect((await send(phone, "paused", reading())).body.code).toBe("CLOSED")
     expect((await act(id, "finish")).status).toBe(200)
     expect((await act(id, "resume")).body.code).toBe("WRONG_STATE")
+    // It says the day it was finished and by whom, not the planned last day, and gives no QR to print; the page's link stays for the winner.
+    const over = await stateOf(id)
+    expect(over).toMatchObject({ phase: "over", ended: { on: today, early: true, by: "rauf" }, qr: null })
+    expect(over.url).toContain("/k/win/")
+    expect(over.stores.length).toBeGreaterThan(0)
+    expect(over.stores.every((store: { url: string | null }) => store.url === null)).toBe(true)
+    as("rauf")
+    expect((await (await load.qr()).GET(staff(`/${id}/qr`), ctx({ id }))).status).toBe(404)
+    expect((await (await load.qr()).GET(staff(`/${id}/qr?store=${over.stores[0].id}`), ctx({ id }))).status).toBe(404)
+    const listed = (await read(await (await load.list()).GET(staff(""), undefined as never))).body.data.campaigns as Array<{ id: string; phase: string; ended: unknown }>
+    expect(listed.find((row) => row.id === id)?.ended).toMatchObject({ on: today, early: true })
+    expect(listed.filter((row) => row.phase === "open").every((row) => row.ended === null)).toBe(true)
+    // One that simply ran out of days ended on its own last day, by nobody.
+    const other = await campaign()
+    expect(await stateOf(other.id)).toMatchObject({ phase: "open", ended: null })
+    const admin = await import("@/lib/loyalty/campaign/admin")
+    const { rules: planned } = await stateOf(other.id)
+    const dayAfter = new Date(Date.parse(`${planned.endsOn}T12:00:00Z`) + 86_400_000)
+    const ranOut = await rls.runWithTenant(ORG, () => admin.campaignState(ORG, other.id, { userId: `rauf-${ORG}`, mayManage: true, mayHand: true }, dayAfter))
+    expect(ranOut).toMatchObject({ status: "active", phase: "over", ended: { on: planned.endsOn, early: false, by: null }, qr: null })
+    expect(await rls.runWithTenant(ORG, () => admin.campaignQrPng(ORG, other.id, null, dayAfter))).toBeNull()
     // The winner still sees the code after the end.
     expect((await phone.view()).body.data).toMatchObject({ phase: "over", me: { entries: [{ state: "won" }] } })
   })

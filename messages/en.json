@@ -28283,6 +28283,16 @@
       }
     },
     "loyaltyCampaigns": {
+      "ended": {
+        "title": "The campaign ended on {day}",
+        "titleNoDay": "The campaign has ended",
+        "row": "Ended on {day}",
+        "early": "It was finished early: its planned last day was {day}.",
+        "earlyBy": "{name} finished it early: its planned last day was {day}.",
+        "qr": "The QR code no longer takes receipts. If it still hangs in the stores, take it down.",
+        "prizes": "{count, plural, one {{count} prize has not been handed over yet} other {{count} prizes have not been handed over yet}}. A winner sees the code on the shopper page with their number. Last day to collect a prize: {day}.",
+        "open": "Open the shopper page"
+      },
       "prices": {
         "product": "Your product",
         "legend": "Colours",
@@ -28384,7 +28394,7 @@
       "export": "Download Excel",
       "sure": {
         "start": "Once started, the QR works and the rules can be changed only with a second colleague's approval.",
-        "finish": "The campaign will end for good. New receipts will not be taken; prizes already won can still be handed over.",
+        "finish": "The campaign will end for good: the QR code will take no more receipts; prizes already won can still be handed over. For a break, “Pause” is enough: the campaign can go on later.",
         "delete": "The draft will be deleted. This cannot be undone."
       },
       "yes": {

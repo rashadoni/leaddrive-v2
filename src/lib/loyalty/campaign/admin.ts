@@ -67,6 +67,39 @@ async function wonByPrize(db: Tx | typeof prisma, orgId: string, campaignId: str
 
 /* ---------- the list, and one campaign ---------- */
 
+/**
+ * The day a campaign that is over stopped taking receipts: the day a person
+ * finished it, else its own last day. The planned dates stay in the rules, and
+ * a campaign finished yesterday must not look as if it ran until them.
+ */
+export interface CampaignEnd {
+  /** Null — finished by a person, and the journal no longer keeps the day. */
+  on: string | null
+  /** Finished before its last day, and by whom. */
+  early: boolean
+  by: string | null
+}
+
+type Finish = { at: Date; userId: string | null }
+
+async function finishesOf(orgId: string, campaigns: CampaignRow[]): Promise<Map<string, Finish>> {
+  const ids = campaigns.filter((row) => row.status === "finished").map((row) => row.id)
+  if (ids.length === 0) return new Map()
+  const rows: Array<{ entityId: string; createdAt: Date; userId: string | null }> = await prisma.auditLog.findMany({
+    where: { organizationId: orgId, entityType: CAMPAIGN_ENTITY, action: "finish", entityId: { in: ids } },
+    select: { entityId: true, createdAt: true, userId: true },
+  })
+  return new Map(rows.map((row) => [row.entityId, { at: row.createdAt, userId: row.userId }]))
+}
+
+function endOf(campaign: CampaignRow, phase: CampaignPhase | null, finish: Finish | undefined, timeZone: string, nameOf: (id: string) => string | null = () => null): CampaignEnd | null {
+  if (phase !== "over") return null
+  if (campaign.status !== "finished") return { on: campaign.endsOn, early: false, by: null }
+  if (!finish) return { on: null, early: false, by: null }
+  const day = dayInZone(finish.at, timeZone)
+  return day < campaign.endsOn ? { on: day, early: true, by: finish.userId ? nameOf(finish.userId) : null } : { on: campaign.endsOn, early: false, by: null }
+}
+
 export interface CampaignListRow {
   id: string
   name: string
@@ -74,6 +107,7 @@ export interface CampaignListRow {
   phase: CampaignPhase | null
   startsOn: string
   endsOn: string
+  ended: CampaignEnd | null
   receipts: number
   review: number
   won: number
@@ -86,6 +120,7 @@ export async function listCampaigns(orgId: string, now: Date = new Date()): Prom
     organizationFacts(orgId),
   ])
   const today = dayInZone(now, organization.timeZone)
+  const finishes = await finishesOf(orgId, rows)
   return rows.map((row) => {
     const own = counts.filter((count) => count.campaignId === row.id)
     const sum = (test: (count: (typeof own)[number]) => boolean) => own.filter(test).reduce((total, count) => total + count._count._all, 0)
@@ -96,6 +131,7 @@ export async function listCampaigns(orgId: string, now: Date = new Date()): Prom
       phase: phaseOf(row, today),
       startsOn: row.startsOn,
       endsOn: row.endsOn,
+      ended: endOf(row, phaseOf(row, today), finishes.get(row.id), organization.timeZone),
       receipts: sum(() => true),
       review: sum((count) => count.status === "review"),
       won: sum((count) => count.result === "won"),
@@ -122,8 +158,10 @@ export interface CampaignState {
   name: string
   status: CampaignRow["status"]
   phase: CampaignPhase | null
+  ended: CampaignEnd | null
   today: string
   rules: CampaignRules
+  /** `url` and `qr` are for printing: a campaign that is over has none, only the page a winner returns to. */
   stores: Array<CampaignStore & { url: string | null }>
   url: string | null
   qr: string | null
@@ -179,28 +217,32 @@ async function campaignFigures(orgId: string, campaign: CampaignRow, today: stri
 export async function campaignState(orgId: string, id: string, actor: StaffActor, now: Date = new Date()): Promise<CampaignState | null> {
   const campaign = await readCampaign(orgId, id)
   if (!campaign) return null
-  const today = dayInZone(now, (await organizationFacts(orgId)).timeZone)
+  const { timeZone } = await organizationFacts(orgId)
+  const today = dayInZone(now, timeZone)
+  const phase = phaseOf(campaign, today)
   const pending = pendingOf(campaign)
-  const [figures, log] = await Promise.all([
+  const [figures, finishes, log] = await Promise.all([
     campaignFigures(orgId, campaign, today),
+    finishesOf(orgId, [campaign]),
     prisma.auditLog.findMany({ where: { organizationId: orgId, entityType: CAMPAIGN_ENTITY, entityId: id }, orderBy: { createdAt: "desc" }, take: 60, select: { createdAt: true, action: true, userId: true, newValue: true } }) as Promise<Array<{ createdAt: Date; action: string; userId: string | null; newValue: unknown }>>,
   ])
-  const names = await peopleNames(orgId, [pending?.by, ...log.map((row) => row.userId)])
+  const names = await peopleNames(orgId, [pending?.by, finishes.get(id)?.userId, ...log.map((row) => row.userId)])
   const token = campaignToken(orgId, id, null)
   const url = token ? campaignUrl(token) : null
   return {
     id,
     name: campaign.name,
     status: campaign.status,
-    phase: phaseOf(campaign, today),
+    phase,
+    ended: endOf(campaign, phase, finishes.get(id), timeZone, (userId) => names.get(userId) ?? null),
     today,
     rules: rulesOf(campaign),
     stores: campaign.stores.map((store) => {
-      const own = campaignToken(orgId, id, store.id)
+      const own = phase === "over" ? null : campaignToken(orgId, id, store.id)
       return { ...store, url: own ? campaignUrl(own) : null }
     }),
     url,
-    qr: url ? await QRCode.toDataURL(url, { margin: 2, width: 480 }).catch(() => null) : null,
+    qr: url && phase !== "over" ? await QRCode.toDataURL(url, { margin: 2, width: 480 }).catch(() => null) : null,
     collectNote: campaign.collectNote ?? "",
     pending: pending ? { byName: names.get(pending.by) ?? "—", mine: pending.by === actor.userId, at: pending.at, changes: rulesChanges(rulesOf(campaign), pending.rules), rules: pending.rules } : null,
     figures,
@@ -210,11 +252,12 @@ export async function campaignState(orgId: string, id: string, actor: StaffActor
   }
 }
 
-/** The printed QR of a store, or the campaign's common one. */
-export async function campaignQrPng(orgId: string, id: string, storeId: string | null): Promise<{ name: string; bytes: Buffer } | null> {
+/** The printed QR of a store, or the campaign's common one; none once the campaign is over — it would only be hung to refuse people. */
+export async function campaignQrPng(orgId: string, id: string, storeId: string | null, now: Date = new Date()): Promise<{ name: string; bytes: Buffer } | null> {
   const campaign = await readCampaign(orgId, id)
   const store = storeId ? campaign?.stores.find((row) => row.id === storeId) : null
   if (!campaign || (storeId && !store)) return null
+  if (phaseOf(campaign, dayInZone(now, (await organizationFacts(orgId)).timeZone)) === "over") return null
   const token = campaignToken(orgId, id, storeId)
   return token ? { name: store?.name ?? campaign.name, bytes: await QRCode.toBuffer(campaignUrl(token), { margin: 2, width: 1024, type: "png" }) } : null
 }
