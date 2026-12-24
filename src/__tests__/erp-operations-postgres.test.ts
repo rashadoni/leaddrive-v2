@@ -284,7 +284,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(good<{ choices: { text: string }[] }>(await call(abouts.GET(req(`${OPERATIONS}/about?kind=bankAccounts`)))).choices).toContainEqual({ text: "Kapital Bank" })
 
     // An off-balance account stands alone or with another of its kind.
-    expect(brief(await moves((await byHand("2026-02-10", [{ debit: "007", credit: null, amount: "40" }])).id))).toEqual([["manual", "007", null, "40.00"]])
+    expect(brief(await moves((await byHand("2026-02-10", [{ debit: "007", credit: null, amount: "40" }])).id))).toEqual([["manual", "007", "", "40.00"]])
     const wrong = async (one: Line) => { const answer = await send({ lines: [{ debit: "731.10", credit: "223.01", amount: "1" }, one] }); return [answer.status, answer.body.code, answer.body.line, answer.body.field, answer.body.problem] }
     expect(await wrong({ debit: "731.10", credit: null, amount: "1" })).toEqual([400, "LINE_PROBLEM", 2, "credit", "required"])
     expect(await wrong({ debit: "205", credit: "223.01", amount: "1" })).toEqual([400, "LINE_PROBLEM", 2, "debit", "group"])
@@ -402,9 +402,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // A receipt of an earlier day is posted late: the sale is counted again with it, and the storno after the sale.
     await bought(goods, "10", "4", "2026-01-06")
     for (let after: object | null = null, asked = 0; asked === 0 || after; asked += 1) {
-      const { failed, next } = good<{ failed: object[]; next: object | null }>(await call(start.POST(req(`${ACCOUNTING}/cost`, "POST", { after }))))
-      expect(failed).toEqual([])
-      after = next
+      const counted: { failed: object[]; next: object | null } = good(await call(start.POST(req(`${ACCOUNTING}/cost`, "POST", { after }))))
+      expect(counted.failed).toEqual([])
+      after = counted.next
     }
     expect(brief(await moves(sold.id))[0]).toEqual(["sale.cost", "701.01", "205.01", "8.00"])
     expect(brief(await moves(back.id))[0]).toEqual(["sale.cost", "701.01", "205.01", "-8.00"])

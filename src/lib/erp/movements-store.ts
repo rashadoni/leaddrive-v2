@@ -22,7 +22,7 @@ export interface DocumentGlance { id: string; kind: BookKind; number: string; da
 /** One line of analytics under an account: a name, or the document it is about. `kind` — a key of `erpChart.subkonto`. */
 export interface Analytic { kind: string; text: string; document?: DocumentGlance }
 export interface EntrySide {
-  /** null — no account was found: there is no entry until it is set, and `role` says which one is missing (rule D-1.9). */
+  /** null — no account was found: there is no entry until it is set, and `role` says which one is missing (rule D-1.9). "" — a side left empty by hand, beside an off-balance account. */
   code: string | null
   name: string
   role: EntryRole | "manual"

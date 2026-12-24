@@ -257,6 +257,13 @@ const ownOf = (locked: Map<string, Locked>, id: string): Locked => {
   return own
 }
 
+/** «Сторнируемый документ»: posted, of the same organization, of a kind that writes to the books. */
+function toReverse(reversed: Locked | undefined, legalEntityId: string): Locked {
+  if (!reversed || !REVERSIBLE.includes(reversed.kind)) throw new ErpRefusal("REVERSED_NOT_FOUND", 404, { field: "reversedId" })
+  if (reversed.state !== "posted") throw new ErpRefusal("REVERSED_NOT_POSTED", 409, { field: "reversedId" })
+  if (reversed.legalEntityId !== legalEntityId) throw new ErpRefusal("REVERSED_OTHER_ORGANIZATION", 409, { field: "reversedId" })
+  return reversed
+}
 /** What the written document says to the books: the entries of its lines, or the other document's lines with a minus. */
 async function saidBy(tx: Tx, orgId: string, own: { id: string; legalEntityId: string; date: string; reversedId: string | null }, reversed: Locked | undefined): Promise<{ stock: StockLine[]; money: MoneyLines }> {
   if (!own.reversedId) {
@@ -267,11 +274,9 @@ async function saidBy(tx: Tx, orgId: string, own: { id: string; legalEntityId: s
     }))
     return { stock: [], money: { ...NO_MONEY, entries } }
   }
-  if (!reversed || !REVERSIBLE.includes(reversed.kind)) throw new ErpRefusal("REVERSED_NOT_FOUND", 404, { field: "reversedId" })
-  if (reversed.state !== "posted") throw new ErpRefusal("REVERSED_NOT_POSTED", 409, { field: "reversedId" })
-  if (reversed.legalEntityId !== own.legalEntityId) throw new ErpRefusal("REVERSED_OTHER_ORGANIZATION", 409, { field: "reversedId" })
-  const stock = await linesInForce(tx, orgId, reversed.id)
-  const money = await moneyInForce(tx, orgId, reversed.id)
+  const { id } = toReverse(reversed, own.legalEntityId)
+  const stock = await linesInForce(tx, orgId, id)
+  const money = await moneyInForce(tx, orgId, id)
   if (!stock.length && !hasMoney(money)) throw new ErpRefusal("NOTHING_TO_REVERSE", 409, { field: "reversedId" })
   return { stock: reversedStock(stock, own.date), money: reversedMoney(money, own.date) }
 }
@@ -315,6 +320,7 @@ export async function writeOperation(orgId: string, userId: string, input: Opera
   try {
     written = await inTransaction(async (tx: Tx) => {
       const locked = await lockDocuments(tx, orgId, [...(id ? [id] : []), ...(reversedId ? [reversedId] : [])])
+      if (reversedId) toReverse(locked.get(reversedId), input.legalEntityId)
       let documentId: string
       let postingNo = 0
       if (!id) {

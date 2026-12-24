@@ -46,11 +46,9 @@ export function usePlainAccount() {
 
 /** «Topdan satış» off: the VAT of a sale stands on 521.02 the same day, and the revenue stands with it (rule C-01a). */
 const inBudget = (entries: readonly MovementEntry[]) => entries.some((one) => one.kind === "sale.vat" && one.credit.code === "521.02")
-/** The account was not found; a side left empty by hand, beside an off-balance account, waits for nothing (rule D-4.2). */
-const isMissing = (side: EntrySide) => side.code === null && side.role !== "manual"
 const groupsOf = (entries: readonly MovementEntry[]) => TOLD.flatMap((kind) => {
   const rows = entries.filter((one) => one.kind === kind)
-  return rows.length ? [{ kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), waits: rows.some((one) => isMissing(one.debit) || isMissing(one.credit)) }] : []
+  return rows.length ? [{ kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), waits: rows.some((one) => one.debit.code === null || one.credit.code === null) }] : []
 })
 
 export interface RowSide { code: string | null; name: string; lines: readonly string[] }
@@ -105,7 +103,7 @@ function useSideWords(document: Movements["document"] | null) {
       }
     })
     if (amount && (batch || side.role === "stock")) lines.push(!batch || own ? amount : parts(batch.kind === "opening" ? "partOpening" : batch.kind === "surplus" ? "partSurplus" : "part", { amount, day: dayOf(batch) }))
-    return { code: side.code, name: side.code !== null ? side.name : isMissing(side) ? t(`roles.${side.role}` as never) : t("emptySide"), lines }
+    return { code: side.code, name: side.code === null ? t(`roles.${side.role}` as never) : side.code ? side.name : t("emptySide"), lines }
   }
 }
 
@@ -160,7 +158,7 @@ function SheetEntries({ data }: { data: Movements }) {
   const rate = (value: string) => words(`rates.${value}` as never)
   const side = (one: EntrySide) => (
     <>
-      <b className="block whitespace-nowrap tabular-nums" title={one.name || undefined}>{one.code ?? (isMissing(one) ? t("noAccount") : "—")}</b>
+      <b className="block whitespace-nowrap tabular-nums" title={one.name || undefined}>{one.code === null ? t("noAccount") : one.code || "—"}</b>
       {one.about.map((each, index) => <span key={index} className="block text-muted-foreground">{each.document ? paper(each.document) : each.kind === "vatRates" ? rate(each.text) : each.kind === "contracts" ? contractOf(each.text) : each.text}</span>)}
     </>
   )
@@ -251,7 +249,7 @@ export function DocumentEntriesPage() {
   const { data, failed } = useMovements(id)
   const document = data?.document
   const sheet = look === "sheet"
-  const missing = (data?.entries ?? []).flatMap((one) => [one.debit, one.credit]).filter(isMissing)
+  const missing = (data?.entries ?? []).flatMap((one) => [one.debit, one.credit]).filter((one) => one.code === null)
   /** The account is chosen in the document itself: that is where the button leads (rules B-444a, B-454). */
   const inItself = missing.every((one) => one.role === "ownIncome" || one.role === "ownCost")
   const back = document && (document.kind === OPERATION_KIND || modules.has("warehouse")) ? { href: `${BOOK_PAGES[document.kind]}/${document.id}`, label: `${t(`papers.${document.kind}`)} ${document.number}` } : { href: "/accounting", label: t("back") }
