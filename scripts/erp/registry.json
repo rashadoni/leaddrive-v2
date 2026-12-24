@@ -392,7 +392,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "010": {
      "hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
@@ -406,7 +406,29 @@
      ],
      "run_id": "50849790907",
      "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+    },
+    "026": {
+     "hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u1-A-16#026: the policy changed for a month with documents — a sale keeps its entries until «Провести», and then has them by the new re"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
     }
+   },
+   "done": {
+    "hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "026"
+    ]
    }
   },
   {
@@ -594,6 +616,18 @@
      ],
      "run_id": "50849790907",
      "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+    },
+    "026": {
+     "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u1-A-22#026: the two ticks of the policy send the VAT of a sale to the account named there, or to the budget; ticked without an account",
+      "what a document wrote, as a person reads it u1-A-22#026: not split off, the page says the VAT went to the budget at once and the revenue stands with it"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
     }
    }
   },
@@ -644,6 +678,17 @@
      ],
      "run_id": "50849790907",
      "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+    },
+    "026": {
+     "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u1-A-22b#026: «Topdan satış» alone splits the VAT off, «Pərakəndə satış» alone changes nothing"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
     }
    }
   },
@@ -1935,7 +1980,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "026": {
+     "hash": "c91dbe3a43eda7cdb51de1e6e1322ac217e5378d55bda8d7e485ceca13c226e3",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u1-A-86#026: «Ввод остатков» of goods stands against 000"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    }
+   }
   },
   {
    "id": "А-87",
@@ -2937,7 +2995,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c774f5f1592eaf31a98d01aa304c228d9b43492608e8fd6b3e9ae39a1612d30c",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "c774f5f1592eaf31a98d01aa304c228d9b43492608e8fd6b3e9ae39a1612d30c",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "tests",
+    "tests": [
+     "what a posted document writes to the accounts on a real Postgres u2-B-443: «Оприходование» — the goods to the account of the line, «Сумма» against the income account of the document; the batch is the "
+    ],
+    "run_id": "51663548774",
+    "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+   }
   },
   {
    "id": "B-444",
@@ -2948,7 +3018,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "017": {
      "hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
@@ -2961,7 +3031,32 @@
      ],
      "run_id": "51297549528",
      "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+    },
+    "026": {
+     "hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u2-B-444#026: the income account is a field of «Оприходование»: empty in a new one, chosen by a person, changed there and taken by the ",
+      "the account a document names itself u2-B-444#026: «Оприходование» has no income account until a person chooses it, and may be posted without",
+      "the account a document names itself u2-B-444#026: on the sheet the account is a tab beside «Товары»; the goods written on the other tab stay",
+      "what the books still wait for u2-B-444#026: an account missing in a document leads to the document, one missing in the policy — to the policy"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
     }
+   },
+   "done": {
+    "hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "parts",
+    "parts": [
+     "017",
+     "026"
+    ]
    }
   },
   {
@@ -3031,7 +3126,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "198849961127f95635743216e818b02a91996c1a4c2689a4f2172b3b91daffed",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "198849961127f95635743216e818b02a91996c1a4c2689a4f2172b3b91daffed",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "tests",
+    "tests": [
+     "what a posted document writes to the accounts on a real Postgres u2-B-453: «Списание» — the cost by batches to the expense account of the document, off the account of the line"
+    ],
+    "run_id": "51663548774",
+    "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+   }
   },
   {
    "id": "B-453а",
@@ -3053,7 +3160,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "017": {
      "hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
@@ -3066,7 +3173,32 @@
      ],
      "run_id": "51297549528",
      "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+    },
+    "026": {
+     "hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u2-B-454#026: the expense account is a field of «Списание», 731.09 in a new one; changed there it goes to the entry, and there is no VA",
+      "the account a document names itself u2-B-454#026: «Списание» stands on 731.09 by itself, shows the entry it will make and takes another account, in az",
+      "the account a document names itself u2-B-454#026: «Списание» stands on 731.09 by itself, shows the entry it will make and takes another account, in ru",
+      "the account a document names itself u2-B-454#026: «Списание» stands on 731.09 by itself, shows the entry it will make and takes another account, in en"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
     }
+   },
+   "done": {
+    "hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "parts",
+    "parts": [
+     "017",
+     "026"
+    ]
    }
   },
   {
@@ -3102,7 +3234,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f4799e3013e8d2f9965bba8ce01f0e4b1bdf64eb8123185fcbc667362c0a45c5",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f4799e3013e8d2f9965bba8ce01f0e4b1bdf64eb8123185fcbc667362c0a45c5",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "tests",
+    "tests": [
+     "what a posted document writes to the accounts on a real Postgres u2-B-463: «Требование-накладная» — the cost to the account of the document with its article, or line by line with the tick",
+     "the account a document names itself u2-B-463: «Требование-накладная» shows its cost item under 721.05; with the accounts line by line the question is not asked"
+    ],
+    "run_id": "51663548774",
+    "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+   }
   },
   {
    "id": "B-473",
@@ -4522,7 +4667,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "026": {
+     "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u3-S-01#026: with the VAT split off a sale gives the revenue without VAT by its lines and the VAT to 217.АВ; 521.02 is not touched"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    }
+   }
   },
   {
    "id": "С-01а",
@@ -4533,7 +4691,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "026": {
+     "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u3-S-01a#026: not split off, the revenue stands with VAT and the VAT goes to 521.02 the same day; the debt and «НДС Продажи» say the in"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    }
+   }
   },
   {
    "id": "С-01б",
@@ -4555,7 +4726,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6b75627ca250460694f254fa25596f5b19b42bd8811b956b73b5f60d4cbc8a57",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "6b75627ca250460694f254fa25596f5b19b42bd8811b956b73b5f60d4cbc8a57",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "tests",
+    "tests": [
+     "what a posted document writes to the accounts on a real Postgres u3-S-02: «НДС Продажи» of a sale — the customer, the kind of the goods, the rate, the day, the sum and the VAT"
+    ],
+    "run_id": "51663548774",
+    "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+   }
   },
   {
    "id": "С-02а",
@@ -4566,7 +4749,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9cdd3f7282f9a20cf9819198ef6534239e50ac7e41138dd0a50226c36e19b4d2",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9cdd3f7282f9a20cf9819198ef6534239e50ac7e41138dd0a50226c36e19b4d2",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "tests",
+    "tests": [
+     "what a posted document writes to the accounts on a real Postgres u3-S-02a: split off, «НДС Продажи» writes the revenue less the VAT, while the debt of the same invoice stands without that"
+    ],
+    "run_id": "51663548774",
+    "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+   }
   },
   {
    "id": "С-03",
@@ -4577,7 +4772,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "026": {
+     "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u3-S-03#026: the sum without VAT and the VAT of a sale are kept by settlement document — while nothing is paid, by the invoice itself"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    }
+   }
   },
   {
    "id": "С-04",
@@ -5533,6 +5741,18 @@
      ],
      "run_id": "51276665655",
      "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    },
+    "026": {
+     "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "the way to it from the document u4-D-1.1#026: «ДтКт» stands on a posted document and in the list, for whoever reads the books",
+      "the way to it from the document u4-D-1.1#026: the document written as text says what it wrote in a few sums; a storekeeper is not shown it"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
     }
    }
   },
@@ -5739,7 +5959,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b0fad774c70bb9594d26b7a52d1f9dd9a694ef3ed536c9aca165e9dcb2b6e151",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b0fad774c70bb9594d26b7a52d1f9dd9a694ef3ed536c9aca165e9dcb2b6e151",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "tests",
+    "tests": [
+     "what a posted document writes to the accounts on a real Postgres u4-D-2.1: «Движения документа» of a posted document — its kind, number and day; only read, by whoever reads the books",
+     "what a document wrote, as a person reads it u4-D-2.1: «Движения документа» names the document with its number and its day, is only read, and leads back"
+    ],
+    "run_id": "51663548774",
+    "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+   }
   },
   {
    "id": "D-2.2",
@@ -5750,7 +5983,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "508d224f3cad8d06209f828d775d3a9d57cf62c3a862d2d19b1c3cc6ff22caa9",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "508d224f3cad8d06209f828d775d3a9d57cf62c3a862d2d19b1c3cc6ff22caa9",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "tests",
+    "tests": [
+     "what a posted document writes to the accounts on a real Postgres u4-D-2.2: an entry has its day, both accounts, the sum and the analytics each account keeps; an account of goods has the quantity"
+    ],
+    "run_id": "51663548774",
+    "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+   }
   },
   {
    "id": "D-2.3",
@@ -5761,7 +6006,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "026": {
+     "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
+     "date": "2026-12-24",
+     "card": "026",
+     "branch": "erp/026-dtkt-window-and-sale-postings",
+     "tests": [
+      "what a posted document writes to the accounts on a real Postgres u4-D-2.3#026: the debt and the VAT of a document stand beside its entries — ours of a receipt, the customer's of a sale, none of a writ"
+     ],
+     "run_id": "51663548774",
+     "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    }
+   }
   },
   {
    "id": "D-2.4",
@@ -5772,7 +6030,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6b82420ba743b25954d941ed041af4a07d5504c5886df31ab12f71b67d61f742",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "6b82420ba743b25954d941ed041af4a07d5504c5886df31ab12f71b67d61f742",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "tests",
+    "tests": [
+     "what a document wrote, as a person reads it u4-D-2.4: a tab has the program's name and the number of its lines, and its columns stand in the program's order"
+    ],
+    "run_id": "51663548774",
+    "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+   }
   },
   {
    "id": "D-3.3",
