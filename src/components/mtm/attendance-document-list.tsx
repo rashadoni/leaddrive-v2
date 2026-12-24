@@ -25,9 +25,9 @@ const SHELF_WORDS: Record<DocumentShelf, string> = { waiting: "text-orange-700 d
 const LINES_SHOWN = 15
 const DAY = 86_400_000
 
-const pictureOf = (row: EmployeeDocumentRow): DocumentPicture => row.source === "leave_order" ? "leave" : row.source === "change" || row.source === "instruction" ? row.source : row.templateKey ?? "template"
+const pictureOf = (row: EmployeeDocumentRow): DocumentPicture => row.source === "leave_order" ? "leave" : row.source === "change" || row.source === "instruction" || row.source === "exit" ? row.source : row.templateKey ?? "template"
 /** Papers that are sent again from where they are written: a change from the person's «Maaş və keçirilmə», a job description from «Vəzifələr». */
-const homeOf = (row: EmployeeDocumentRow) => row.source === "change" ? `/mtm/attendance/people/${encodeURIComponent(row.employee.id)}?tab=pay` : row.source === "instruction" ? "/mtm/attendance/positions" : null
+const homeOf = (row: EmployeeDocumentRow) => row.source === "change" ? `/mtm/attendance/people/${encodeURIComponent(row.employee.id)}?tab=pay` : row.source === "exit" ? `/mtm/attendance/people/${encodeURIComponent(row.employee.id)}?tab=exit` : row.source === "instruction" ? "/mtm/attendance/positions" : null
 
 export function documentLines(documents: readonly EmployeeDocumentRow[], batches: readonly EmployeeDocumentBatch[], now: Date): Line[] {
   return [

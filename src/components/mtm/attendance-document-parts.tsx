@@ -74,7 +74,7 @@ export function FilePick({ accept, file, disabled, testId, inputRef, onPick }: {
   </span>
 }
 
-export type DocumentPicture = "leave" | "hire" | "trip" | "acquaintance" | "pdf" | "template" | "add" | "waiting" | "help" | "signed" | "archive" | "whatsapp" | "change" | "salary" | "acting" | "instruction"
+export type DocumentPicture = "leave" | "hire" | "trip" | "acquaintance" | "pdf" | "template" | "add" | "waiting" | "help" | "signed" | "archive" | "whatsapp" | "change" | "salary" | "acting" | "instruction" | "exit" | "settlement" | "handover"
 export function Picture({ name, className }: { name: DocumentPicture; className?: string }) {
   return <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white shadow-sm ring-1 ring-black/5", className)} aria-hidden="true">
     {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -16,6 +16,7 @@ import { runRequestReminders } from "@/lib/requests/reminders"
 import { runPendingOutcomes } from "@/lib/requests/outcome"
 import { runTrialUpkeep } from "@/lib/trial/owner-trials"
 import { runEmploymentChanges } from "@/lib/mtm/employment-changes-store"
+import { runEmploymentExits } from "@/lib/mtm/employment-exits-store"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summary-tick"
 import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
@@ -108,6 +109,13 @@ export async function POST(req: NextRequest) {
                 return null
               })
             : null
+          // And whose last working day is over leaves: the card and the sign-in close (lib/mtm/employment-exits-store).
+          const employmentExits = now.getUTCMinutes() % 10 === 9
+            ? await runEmploymentExits(now).catch((error) => {
+                console.error("[commitment-escalation] employment exits failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
           // Trials companies registered for themselves (lib/trial): once an hour, the nudges to whoever
           // sells and the mark for deletion thirty days after a trial's end.
           const trials = now.getUTCMinutes() === 17
@@ -122,6 +130,7 @@ export async function POST(req: NextRequest) {
             ...(unanswered && unanswered.organizations > 0 ? { unanswered } : {}),
             ...(trials ? { trials } : {}),
             ...(employmentChanges && employmentChanges.organizations > 0 ? { employmentChanges } : {}),
+            ...(employmentExits && employmentExits.organizations > 0 ? { employmentExits } : {}),
           }
         },
       )

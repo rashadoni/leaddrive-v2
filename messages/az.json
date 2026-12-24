@@ -39286,23 +39286,16 @@
     "timeUnitCount": "{total}-dən {signed}",
     "timeUnitMissing": "{count} daxil olmayıb",
     "removeTitle": "Əməkdaşı sil",
-    "removeHint": "Əməkdaş səhvən əlavə edilibsə və hələ qeydi yoxdursa, onu tamamilə silmək olar. Əks halda işdən azad edilir: qeydlər tabeldə qalır.",
+    "removeHint": "Əməkdaş səhvən əlavə edilibsə və hələ qeydi yoxdursa, onu tamamilə silmək olar. İşdən çıxırsa, silməyin: «İşdən çıxma»da əmr yazın.",
     "removeButton": "Əməkdaşı sil",
+    "removeHasHistory": "{name} artıq qeydlərə və tarixçəyə malikdir, onu silmək olmaz: qeydlər tabel üçün lazımdır. İşdən çıxırsa, əmr yazın, girişi özü bağlanacaq.",
+    "removeToExit": "İşdən çıxmanı rəsmiləşdir",
     "removeConfirm": "{name} həmişəlik silinsin? Tətbiqə giriş bağlanacaq.",
     "removeConfirmButton": "Həmişəlik sil",
     "removeBusy": "Gözləyin…",
     "removeCrmUser": "Bu CRM istifadəçisidir, «Kadr uçotu»ndan silinmir. Qeyd etməməsi üçün «Daha çox» → «Qeyd və tətbiq» bölməsində «İş gününü uçota al» söndürün; hesab Parametrlər → İstifadəçilər bölməsində dəyişdirilir.",
     "removeDismissedAlready": "Əməkdaş işdən azad edilib: tətbiqə giriş bağlıdır, qeydlər tabeldə saxlanılır.",
-    "removeHireRequired": "Əvvəlcə əmək tarixçəsində işə qəbul tarixini, sonra işdən azadı qeyd edin.",
-    "removeDateInvalid": "Son iş günü — bu gün və ya daha əvvəl. Gələcək azadı əmək tarixçəsində qeyd edin.",
     "removeFailed": "Alınmadı. Səhifəni yeniləyin və yenidən cəhd edin.",
-    "removeReasonShort": "Səbəbi göstərin (ən azı 3 simvol).",
-    "removeDismissed": "Əməkdaş işdən azad edildi",
-    "dismissTitle": "Əməkdaşı işdən azad et",
-    "dismissHint": "{name} artıq qeydlərə və tarixçəyə malikdir — silmək olmaz, onlar tabel üçün lazımdır. İşdən azad etmək olar: tətbiqə giriş bağlanacaq, əməkdaş siyahıdan çıxacaq, tarixçə qalacaq.",
-    "dismissLastDay": "Son iş günü",
-    "dismissReason": "Səbəb",
-    "dismissButton": "İşdən azad et",
     "employeesFilterDismissed": "İşdən azad edilənlər",
     "employeesSearchPlaceholder": "Ad, vəzifə, şöbə və ya telefon",
     "employeesSearchLabel": "Əməkdaşı tap",
@@ -45796,6 +45789,7 @@
       "documents": "Sənədlər",
       "setup": "Qeyd və tətbiq",
       "history": "Əmək tarixçəsi",
+      "exit": "İşdən çıxma",
       "remove": "Əməkdaşı sil"
     },
     "complete": "Şəxsi iş tam doludur",
@@ -45987,8 +45981,9 @@
     "writeLeave": "Məzuniyyət yaz",
     "rare": {
       "setup": "İş gününün uçota alınması, tətbiqə giriş, qrafik",
-      "history": "İşə qəbul, işdən azad, bərpa",
-      "remove": "Səhvən əlavə edilibsə və ya işdən çıxıbsa"
+      "history": "İşə qəbul və bərpa",
+      "exit": "Əmr, son haqq-hesab, təhvil siyahısı",
+      "remove": "Səhvən əlavə edilibsə"
     },
     "showNumbers": "Nömrələri göstər",
     "hideNumbers": "Nömrələri gizlət",
@@ -48266,6 +48261,203 @@
       "MTM_ATTENDANCE_PAY_OWN": "Öz maaşınızı siz yox, administrator dəyişir.",
       "MTM_ATTENDANCE_DOCUMENT_ALREADY_SENT": "Sənəd artıq imzadadır.",
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "Vəzifə təlimatının faylını açmaq alınmadı."
+    }
+  },
+  "personnelExit": {
+    "loading": "Yüklənir…",
+    "loadFailed": "İşdən çıxma bölməsini açmaq alınmadı.",
+    "retry": "Yenidən cəhd et",
+    "back": "Geri",
+    "own": "Öz işdən çıxmanızı siz yox, administrator yazır.",
+    "hireMissing": "İşə qəbul tarixi yazılmayıb. Əmr və hesablama ondan başlayır.",
+    "writeHire": "Tarixi yaz",
+    "leftByHand": "{date} tarixində işdən çıxıb. Əmr CRM-də yazılmayıb.",
+    "leftUnknown": "Əməkdaşın girişi bağlıdır.",
+    "why": "Niyə çıxır?",
+    "reasons": {
+      "own": {
+        "name": "Özü istəyir",
+        "hint": "Yazılı ərizəsini saxlayın. Adətən ərizə bir ay əvvəl verilir, daha tez çıxmaq üçün razılaşın."
+      },
+      "agreed": {
+        "name": "Razılaşdıq",
+        "hint": "Hər iki tərəf razıdır, son günü birlikdə seçirsiniz."
+      },
+      "term": {
+        "name": "Müqavilənin vaxtı bitir",
+        "hint": "Son günü əmək müqaviləsi ilə tutuşdurun."
+      },
+      "probation": {
+        "name": "Sınaqdan keçmədi",
+        "hint": "Sınaq müddəti müqavilədə yazılmalı və hələ bitməməlidir."
+      },
+      "cut": {
+        "name": "İxtisar",
+        "hint": "Əməkdaşa əvvəlcədən yazılı xəbərdarlıq edilir. Müddəti və müavinəti mühasib və ya hüquqşünas deyir."
+      },
+      "breach": {
+        "name": "Kobud pozuntu",
+        "hint": "Əvvəlcə yazılı izahat alın və sübutları saxlayın."
+      },
+      "other": {
+        "name": "Başqa səbəb",
+        "hint": "Əsası öz sözlərinizlə yazın, o, əmrə düşəcək."
+      }
+    },
+    "openExplanations": "İzahatlara bax",
+    "lastDay": "Son iş günü",
+    "lastDayHint": "Bu gün hələ işləyir. Səhəri gün girişi özü bağlanır.",
+    "contractEnds": "Müqavilə {date} tarixində bitir.",
+    "requestDay": "Ərizənin tarixi",
+    "warningDay": "Nə vaxt xəbərdarlıq edilib",
+    "ground": "Əsas",
+    "groundOptional": "Əsas (istəyə görə)",
+    "groundExample": "Məsələn, 22.12.2026 tarixli izahat vərəqi",
+    "article": "Qanunun maddəsi (istəyə görə)",
+    "articleHint": "Hüquqşünasınız deyirsə, yazın. CRM maddəni özü seçmir.",
+    "list": "Nəyi təhvil verir?",
+    "listHint": "Hər sətirdə bir şey. Siyahı növbəti dəfə üçün yadda qalacaq.",
+    "orderNumber": "Əmrin nömrəsi",
+    "orderDate": "Əmrin tarixi",
+    "companySigner": "Şirkət adından kim imzalayır",
+    "choose": "Seçin",
+    "warnings": {
+      "ill": "Əməkdaş xəstəlik vərəqindədir. Şirkət onu bu günlərdə özü işdən çıxara bilmir: hüquqşünasla danışın.",
+      "away": "Əməkdaş məzuniyyətdədir. Şirkət onu bu günlərdə özü işdən çıxara bilmir: hüquqşünasla danışın.",
+      "leaveAfter": "Son iş günündən sonraya təsdiqlənmiş məzuniyyəti var. Onu «Məzuniyyətlər»də geri çağırın."
+    },
+    "contractMissing": "Şəxsi işdə müqavilənin nömrəsi yoxdur, əmrdə boş xətt qalacaq.",
+    "openContract": "Müqaviləni yaz",
+    "unreachable": "Kartda nə mobil nömrə, nə e-poçt var: keçidi göndərmək olmur. Əmri kağızda imzalada bilərsiniz.",
+    "crmBefore": "Bu şəxs CRM-ə də daxil olur. Həmin girişi administrator «Parametrlər → İstifadəçilər»də bağlayır.",
+    "paperCaption": "Əmr belə görünəcək",
+    "preview": "Əmrə PDF kimi bax",
+    "sample": "Mətn nümunədir: hüquqşünasınız oxusun.",
+    "papersTitle": "Əmrlə birlikdə hazır olacaq",
+    "papersList": {
+      "order": "İşdən azad etmə əmri",
+      "settlement": "Mühasib üçün son haqq-hesab vərəqi",
+      "handover": "Təhvil siyahısı"
+    },
+    "submit": "Əmri imzaya göndər",
+    "sending": "Göndərilir…",
+    "submitPaper": "Kağızda imzalanacaq",
+    "emas": "Müqavilənin ləğvini ƏMAS-da da qeyd edin: CRM ora heç nə yazmır.",
+    "sent": "Əmr yazıldı, imza üçün keçidi ilk {name} aldı.",
+    "sentNoDelivery": "Əmr yazıldı, amma keçid {name} adlı şəxsə çatmadı. «Sənədlər»də «Xatırlat» basın.",
+    "written": "Əmr yazıldı. Çap edin, imzalananda «Kağızda imzalanıb» basın.",
+    "headAhead": "İşdən çıxır: {date}",
+    "headLeft": "İşdən çıxıb: {date}",
+    "worked": "Şirkətdə işləyib",
+    "years": "{count, plural, one {# il} other {# il}}",
+    "months": "{count, plural, one {# ay} other {# ay}}",
+    "days": "{count, plural, one {# gün} other {# gün}}",
+    "reason": "Səbəb",
+    "leaveLeft": "Məzuniyyət qalığı",
+    "leaveUnknown": "yazılmayıb",
+    "closesOn": "{date} tarixində əməkdaş siyahıdan çıxacaq və tətbiqə girişi özü bağlanacaq.",
+    "closed": "Əməkdaş siyahıdan çıxarılıb, tətbiqə girişi bağlıdır. Qeydləri tabeldə qalır.",
+    "crmAfter": "CRM-ə girişi hələ açıqdır: administrator onu «Parametrlər → İstifadəçilər»də bağlasın.",
+    "closeNow": "Girişi indi bağla",
+    "closeNowAsk": "{name} bu gün işini bitirib? Girişi dərhal bağlanacaq.",
+    "closeNowDone": "Giriş bağlandı.",
+    "stays": "Çıxmır, əmri ləğv et",
+    "whyCancel": "Niyə ləğv edilir",
+    "cancelOrder": "Əmri ləğv et",
+    "cancelled": "Əmr ləğv edildi, əməkdaş işləməyə davam edir.",
+    "order": {
+      "title": "İşdən azad etmə əmri",
+      "number": "Əmr № {number}, {date}",
+      "signedCode": "Hər iki tərəf imzalayıb, {date}",
+      "signedPaper": "Kağızda imzalanıb, {date}",
+      "unsigned": "İmzalanmayıb",
+      "waitingFor": "İmza gözləyir: {name}",
+      "declined": "İmzadan imtina edilib",
+      "recalled": "İmzadan geri götürülüb",
+      "expired": "Keçidin müddəti bitib",
+      "draft": "Göndərilməyib"
+    },
+    "settlement": {
+      "title": "Son haqq-hesab",
+      "detail": "Mühasib üçün bir vərəq: işlədiyi günlər, son bir ilin maaşı, məzuniyyət qalığı. Məbləğləri mühasib yazır."
+    },
+    "handover": {
+      "title": "Təhvil siyahısı",
+      "count": "{done} / {total} təhvil alınıb",
+      "empty": "Siyahı boşdur.",
+      "doneBy": "{name}, {date}",
+      "add": "Əlavə et",
+      "addPlaceholder": "Daha nə təhvil verilir?",
+      "remove": "«{item}» sətrini sil"
+    },
+    "open": "Bax",
+    "print": "Bax və çap et",
+    "send": "İmzaya göndər",
+    "signedOnPaper": "Kağızda imzalanıb",
+    "whenSigned": "Nə vaxt imzalanıb",
+    "signedDone": "İmza qeyd olundu.",
+    "sentAgain": "Əmr imzaya göndərildi.",
+    "earlier": "Ləğv edilmiş əmrlər",
+    "earlierLine": "Əmr № {number}, son gün {date}: {reason}",
+    "bandAhead": "Son iş günü: {date}",
+    "bandLeft": "İşdən çıxıb: {date}",
+    "bandUnsigned": "əmr imzalanmayıb",
+    "bandHandover": "təhvil {done} / {total}",
+    "bandOpen": "Aç",
+    "problems": {
+      "any": {
+        "required": "Bunu doldurun.",
+        "date": "Tarixi düz yazın.",
+        "range": "Bu gün həddən kənardır.",
+        "long": "Çox uzundur, qısaldın.",
+        "order": "Tarixlərin ardıcıllığı düz deyil."
+      },
+      "reason": {
+        "required": "Səbəbi seçin."
+      },
+      "lastDay": {
+        "required": "Son iş gününü seçin.",
+        "order": "Bu gün işə qəbul tarixindən əvvəldir.",
+        "range": "Gün bu gündən ən çox bir il aralı ola bilər."
+      },
+      "noticeOn": {
+        "required": "Bu tarixi yazın.",
+        "order": "Bu tarix bu gündən və son iş günündən sonra ola bilməz.",
+        "range": "Bu tarix işə qəbuldan əvvəldir."
+      },
+      "ground": {
+        "required": "Əsası yazın, o, əmrə düşür."
+      },
+      "items": {
+        "many": "Siyahıda 30 sətirdən çox ola bilməz.",
+        "long": "Bir sətir 120 işarədən uzun ola bilməz.",
+        "required": "Bu artıq siyahıdadır."
+      },
+      "number": {
+        "required": "Əmrin nömrəsini yazın.",
+        "taken": "Bu nömrə bu il artıq verilib."
+      },
+      "issuedOn": {
+        "range": "Bu gündən sonrakı tarix olmaz."
+      },
+      "companySignerId": {
+        "required": "Kimin imzalayacağını seçin."
+      }
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "MTM_ATTENDANCE_EXIT_OWN": "Öz işdən çıxmanızı administrator yazır.",
+      "MTM_ATTENDANCE_EXIT_OPEN": "Bu əməkdaş üçün əmr artıq var. Bölməni yenidən açın.",
+      "MTM_ATTENDANCE_EXIT_LEFT": "Əməkdaş artıq işdən çıxıb. Qayıdırsa, «Əmək tarixçəsi»ndə bərpa edin.",
+      "MTM_ATTENDANCE_EXIT_STALE": "Kart bu vaxt dəyişib. Əmrə yenidən baxın və göndərin.",
+      "MTM_ATTENDANCE_EXIT_SIGNED": "Əmr artıq imzalanıb.",
+      "MTM_ATTENDANCE_EXIT_CANCELLED": "Bu əmr ləğv edilib.",
+      "MTM_ATTENDANCE_EXIT_ADMIN_ONLY": "İmzalanmış əmri yalnız administrator ləğv edir.",
+      "MTM_ATTENDANCE_EXIT_TOO_EARLY": "Son iş günü hələ gəlməyib.",
+      "MTM_ATTENDANCE_EXIT_NOT_FOUND": "Əmr tapılmadı.",
+      "MTM_ATTENDANCE_EXIT_ITEM_GONE": "Bu sətir artıq yoxdur.",
+      "MTM_ATTENDANCE_EXIT_ITEM_DONE": "Təhvil alınmış sətri silmək olmur.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Əvvəlcə işə qəbul tarixini yazın."
     }
   },
   "personnelPositions": {
