@@ -132,8 +132,8 @@ export default {
       {
         route: "/accounting/settings/organizations/new", ready: "#erp-org-shortName",
         voice: v("Qısa adı yazın, qalan adlar özü dolacaq. VÖEN və prefiks əlavə edirik: prefiks sənəd nömrələrinin əvvəlində duran iki hərfdir. «Yadda saxla».",
-          "Введите краткое название, остальные заполнятся сами. Добавляем ВОЕН и префикс: это две буквы в начале номера каждого документа. «Сохранить».",
-          "Type the short name, and the other names fill in by themselves. Add the tax number and the prefix: two letters at the start of every document number. Save."),
+          "Введите краткое название, остальные заполнятся сами. Добавляем ВОЕН и префикс: это две буквы в начале номера каждого документа. Банк и адрес можно вписать позже, сейчас достаточно этого. «Сохранить».",
+          "Type the short name, and the other names fill in by themselves. Add the tax number and the prefix: two letters at the start of every document number. The bank and the address can wait; this is enough for now. Save."),
         do: async (p, l, h) => { await type(p, h, "#erp-org-shortName", "Nümunə Ticarət MMC", 0.2); await p.keyboard.press("Tab"); await h.holdUntil(0.3); await type(p, h, "#erp-org-voen", "1700123451", 0.5); await type(p, h, "#erp-org-prefix", "NT", 0.68); await h.holdUntil(0.88); await press(p, h, BUTTON(l, SAVE)); },
       },
       {
