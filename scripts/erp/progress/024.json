@@ -1,0 +1,15 @@
+{
+ "key": "024",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/024-contracts-debt-purchase-postings",
+  "taken_at": "2026-12-24",
+  "history": [
+   {
+    "date": "2026-12-24",
+    "what": "take",
+    "branch": "erp/024-contracts-debt-purchase-postings"
+   }
+  ]
+ }
+}
