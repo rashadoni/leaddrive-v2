@@ -35,6 +35,7 @@ const TABLES: readonly { table: RuleTable; picture: string; from: PictureFolder 
 const KIND_PICTURES: Partial<Record<RuleKind, readonly [string, PictureFolder]>> = {
   goods: ["receive", "warehouse"], materials: ["own", "warehouse"], services: ["clock", "kabinet"], product: ["manufacturing", "modules"], inventory: ["documents", "warehouse"],
 }
+const PLAIN: readonly [string, PictureFolder] = ["documents", "warehouse"]
 /** The kinds one meets every day; the rest of the program's stand behind a press. */
 const FIRST_KINDS: readonly RuleKind[] = ["goods", "materials", "services", "product", "inventory"]
 const ROLE_PICTURES: Record<RuleRole, readonly [string, PictureFolder]> = {
@@ -113,7 +114,7 @@ function Kinds({ kind, onChoose }: { kind: RuleKind; onChoose: (kind: RuleKind) 
       <div className="flex flex-wrap gap-2 @[34rem]:hidden">{shown.map((one) => <Pill key={one} on={kind === one} onPress={() => onChoose(one)} testId={`pill-${one}`}>{t(`kinds.${one}.name`)}</Pill>)}</div>
       <div className="grid gap-2.5 @max-[34rem]:hidden @max-[56rem]:grid-cols-2" data-testid="rule-kinds">
         {shown.map((one) => {
-          const [picture, from] = KIND_PICTURES[one] ?? ["documents", "warehouse"]
+          const [picture, from] = KIND_PICTURES[one] ?? PLAIN
           return <Tile key={one} picture={picture} from={from} name={t(`kinds.${one}.name`)} text={t(`kinds.${one}.text`)} on={kind === one} onPress={() => onChoose(one)} testId={`kind-${one}`} small />
         })}
       </div>
