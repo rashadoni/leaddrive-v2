@@ -9,14 +9,12 @@ type TokenPrice = { input: number; output: number }
 export const MODEL_PRICING: Record<string, TokenPrice & { long?: TokenPrice & { overPromptTokens: number } }> = {
   // Anthropic price list, read 2026-12-13.
   "claude-haiku-5-5": { input: 0.1, output: 0.5, long: { overPromptTokens: 100_000, input: 0.5, output: 2.5 } },
-  "claude-haiku-4-5-20251001": { input: 1.0, output: 5.0 },
   "claude-sonnet-4-5-20250929": { input: 3.0, output: 15.0 },
   "claude-sonnet-4-20250514": { input: 3.0, output: 15.0 },
   // Opus 4.6 and 4.8 cost $5 / $25 (Anthropic price list, checked 2026-11-09);
   // $15 / $75 was Opus 4 / 4.1.
   "claude-opus-4-6": { input: 5.0, output: 25.0 },
-  // Current Anthropic aliases (sonnet/opus aliases carry no date suffix).
-  "claude-haiku-4-5": { input: 1.0, output: 5.0 },
+  // Current Anthropic IDs carry no date suffix.
   "claude-sonnet-4-6": { input: 3.0, output: 15.0 },
   "claude-opus-4-8": { input: 5.0, output: 25.0 },
   // Other providers, list prices as published by third-party price trackers
@@ -26,6 +24,8 @@ export const MODEL_PRICING: Record<string, TokenPrice & { long?: TokenPrice & { 
   "gemini-3.8-flash": { input: 0.75, output: 3.75 },
   // GPT-5.6 Luna after the 2026-07-30 price cut.
   "gpt-5.6-luna": { input: 0.2, output: 1.2 },
+  // OpenAI's own model page, read 2026-12-24: photos of documents (src/lib/ai/photo-read.ts).
+  "gpt-6.2-sol": { input: 2, output: 10 },
   // Voyage voyage-3-lite: input only.
   "voyage-3-lite": { input: 0.02, output: 0 },
 }
@@ -223,8 +223,8 @@ export function perMinuteCostUsd(pricePerMinute: number, seconds: number): numbe
   return Math.max(0, seconds) / 60 * pricePerMinute
 }
 
-/** A model nobody priced is counted at the Haiku price, as it always was. */
-const UNPRICED = MODEL_PRICING["claude-haiku-4-5-20251001"]
+/** A model nobody priced: $1 / $5 per million tokens, as it always was. */
+const UNPRICED: TokenPrice & { long?: TokenPrice & { overPromptTokens: number } } = { input: 1, output: 5 }
 
 /**
  * The price of a model id as the provider answers it: exact, or the longest

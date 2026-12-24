@@ -43,6 +43,20 @@ const nextConfig: NextConfig = {
   // with this flag therefore runs scripts/ci/patch-next-build-worker-trace.mjs
   // first, which stops the worker from sending those trace events back.
   experimental: {
+    // `next dev` saves its compile cache to .next after two idle seconds. In Next 16.2 that save and a
+    // request take the same two locks in opposite order and can wait for each other for ever: the server
+    // stays up and never answers again (read from the thread stacks of a reproduced hang, 2026-12-22). The
+    // attendance check stood like that for over an hour on 2026-12-13 and 2026-12-22, both times as its first
+    // page began to ask for data. A CI runner starts from an empty checkout and throws .next away, so the
+    // cache is worth nothing there. Fixed in Next 16.3.0 (vercel/next.js#91790, turbo-tasks/src/state.rs).
+    turbopackFileSystemCacheForDev: process.env.CI !== "true",
+    // Source maps for a developer's debugger, and none on a CI runner: the browser checks keep every page they
+    // open in the dev server's memory, and there are pages enough now to fill the runner's 16 GB. The
+    // attendance check took 12 GB of it (1.4 of them JavaScript, the rest Turbopack) and the machine died
+    // under it twice on 2026-12-23, saying only "The hosted runner lost communication with the server".
+    // Without the maps the same pages take 9 GB. The production build is webpack and does not read these two.
+    turbopackSourceMaps: process.env.CI !== "true",
+    turbopackInputSourceMaps: process.env.CI !== "true",
     // Next.js 16 by default loads every route's module in the background the
     // moment the server starts (`unstable_preloadEntries`): here 1 765 of them,
     // 175 MB of code, on the one thread that also answers requests. After the
@@ -167,6 +181,9 @@ const nextConfig: NextConfig = {
       // Phone orders are a SaaS module for any tenant, not a pharmacy page (owner, 2026-11-27):
       // the screen lives at /orders; links and bookmarks to the old address still land there.
       { source: "/pharmacy-orders", destination: "/orders", permanent: true },
+      // The presentation of the AI call center lives on the site (leaddrive-site, public/callcenterai): one copy,
+      // the same address here (owner, 2026-12-22).
+      { source: "/callcenterai", destination: "https://leaddrivecrm.org/callcenterai/", permanent: false },
       { source: "/pharmacy-orders/:path*", destination: "/orders/:path*", permanent: true },
     ]
   },

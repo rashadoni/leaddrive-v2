@@ -173,13 +173,12 @@ Comments:\n${commentsText || "No comments yet"}`)
 
         const t0 = Date.now()
         const msg = await client.messages.create({
-          model: "claude-haiku-4-5-20251001",
-          max_tokens: 600,
+          ...smallTask(600),
           system: systemPrompt,
           messages: [{ role: "user", content: context }],
         })
-        const text = piiMasker.unmask(msg.content[0].type === "text" ? msg.content[0].text : "")
-        await logAiInteraction(orgId, `[ticket-reply] ${ticket.subject}`, text, Date.now() - t0, "claude-haiku-4-5-20251001", msg.usage)
+        const text = piiMasker.unmask(answerText(msg.content))
+        await logAiInteraction(orgId, `[ticket-reply] ${ticket.subject}`, text, Date.now() - t0, SMALL_TASK_MODEL, msg.usage)
         return NextResponse.json({
           success: true,
           data: { text, kbUsed: kbContext.length > 0, similarUsed: similarContext.length > 0 },
@@ -213,13 +212,12 @@ Comments:\n${commentsText || "No comments yet"}`)
       if (client) {
         const t0 = Date.now()
         const msg = await client.messages.create({
-          model: "claude-haiku-4-5-20251001",
-          max_tokens: 400,
+          ...smallTask(400),
           system: `Based on this support ticket, suggest 3-5 concrete next steps the support agent should take to resolve it. Write numbered steps. ALWAYS write in ${langName} language regardless of the ticket language.`,
           messages: [{ role: "user", content: context }],
         })
-        const text = piiMasker.unmask(msg.content[0].type === "text" ? msg.content[0].text : "")
-        await logAiInteraction(orgId, `[ticket-steps] ${ticket.subject}`, text, Date.now() - t0, "claude-haiku-4-5-20251001", msg.usage)
+        const text = piiMasker.unmask(answerText(msg.content))
+        await logAiInteraction(orgId, `[ticket-steps] ${ticket.subject}`, text, Date.now() - t0, SMALL_TASK_MODEL, msg.usage)
         return NextResponse.json({ success: true, data: { text } })
       }
       return NextResponse.json({

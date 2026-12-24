@@ -1443,6 +1443,10 @@ model Lead {
   pipelineId             String?
   pipeline               Pipeline?        @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
   convertedAt            DateTime?
+  /// The contact this lead became or was found to be (src/lib/person-card/feed.ts): the contact's card shows the
+  /// calls, messages and tasks written while the person was a lead. Set by the conversion and by a lead made from
+  /// a conversation whose person already has a card. The foreign key is in the migration, without a relation here.
+  contactId              String?
   /// Where the person came from when the lead was captured: ad click ids
   /// (fbclid/fbc, fbp, gclid), GA client id, UTM tags, landing page and the
   /// browser's user agent. Read by src/lib/ad-conversions/*; copied to the
@@ -1455,9 +1459,11 @@ model Lead {
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
   formSubmissions        FormSubmission[]
+  eventParticipants      EventParticipant[]
 
   @@index([organizationId])
   @@index([organizationId, status])
+  @@index([organizationId, contactId])
   @@index([organizationId, phone])
   @@index([organizationId, phoneWhatsApp])
   @@index([organizationId, customerStage])
@@ -2954,6 +2960,7 @@ model ChatbotRule {
   responseText   String // the auto-reply body; {{contact.name}} / {{contact.first_name}} / {{contact.email}} are filled when it is sent
   priority       Int      @default(0) // higher = evaluated first; ties broken by createdAt asc
   handoffUserIds String[] @default([]) // after the reply: hand the conversation to one of these people (fewest open conversations)
+  materialIds    String[] @default([]) // files that go with the reply (InboxMaterial ids, three at most)
   matchCount     Int      @default(0)
   createdBy      String?
   createdAt      DateTime @default(now())
@@ -2961,6 +2968,31 @@ model ChatbotRule {
 
   @@index([organizationId])
   @@map("chatbot_rules")
+}
+
+/// «Materiallar» — a file or a link the company sends to customers (src/lib/inbox/materials).
+/// No relation to Organization on purpose (scripts/ci/organization-foreign-keys.sql).
+model InboxMaterial {
+  id             String   @id @default(cuid())
+  organizationId String
+  kind           String // image | video | document | link
+  name           String
+  whenToSend     String // «when they ask about a three-room flat»: how it is found and chosen
+  language       String   @default("any") // any | az | ru | en
+  fileUrl        String? // /uploads/inbox/<org>/<hex>.<ext>, sealed; never overwritten — sent messages point at it
+  thumbUrl       String?
+  originalName   String?
+  mimeType       String?
+  sizeBytes      Int?
+  videoCodec     String? // h264 | other
+  linkUrl        String?
+  providerRefs   Json     @default("{}") // what a channel calls the file once uploaded: {"wa:<number id>": {id, at}}
+  createdBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, createdAt])
+  @@map("inbox_materials")
 }
 
 model TicketComment {
@@ -3382,7 +3414,7 @@ model AiAgentConfig {
   id                       String   @id @default(cuid())
   organizationId           String
   configName               String
-  model                    String   @default("claude-haiku-4-5-20251001")
+  model                    String   @default("claude-haiku-5-5")
   maxTokens                Int      @default(1024)
   temperature              Float    @default(0.7) // matches the engine fallback + persona editor default; a direct API create without temperature no longer gets the hotter 1.0
   systemPrompt             String?
@@ -4653,14 +4685,19 @@ model EventParticipant {
   event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   contactId    String?
   companyId    String?
+  /// The lead a registration made when nobody in the contacts had this e-mail (lib/events/registrant.ts).
+  leadId       String?
+  lead         Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
   name         String
   email        String?
   phone        String?
   role         String    @default("attendee") // attendee, speaker, sponsor, organizer, vip
-  status       String    @default("registered") // registered, confirmed, attended, cancelled, no_show
+  /// invited (on the guest list, has not answered — takes no seat), registered, confirmed, attended, cancelled, no_show
+  status       String    @default("registered")
   source       String    @default("invited") // invited, self_registered, imported
   invitedAt    DateTime?
-  inviteStatus String    @default("not_sent") // not_sent, sent, opened, declined
+  /// not_sent, sending, sent, failed, refused (the address unsubscribed) — lib/events/invitations.ts
+  inviteStatus String    @default("not_sent")
   registeredAt DateTime  @default(now())
   notes        String?
 
@@ -4670,6 +4707,7 @@ model EventParticipant {
   // email-less invited/imported participants per event.
   @@unique([eventId, email])
   @@index([eventId])
+  @@index([leadId])
   @@map("event_participants")
 }
 
@@ -5321,6 +5359,13 @@ model SocialConversation {
   unansweredAlertMessageId   String?
   unansweredAlertLevel       Int?
   unansweredAlertAt          DateTime?
+  /// What the inbox AI keeps of the part of this conversation older than the messages it reads
+  /// (lib/inbox/ai-memory-summary): the summary «что было раньше», through which message it goes,
+  /// when «Yaddaşı sil» was pressed, and the attempts of the task that writes it.
+  aiMemory                   Json?
+  /// The conversation's lastMessageAt as the memory task last saw it: a conversation it has already
+  /// looked at as it stands now is not read again.
+  aiMemoryCheckedAt          DateTime?
   /// Which advertisement brought this conversation — Meta's `referral` on the
   /// first Click-to-WhatsApp message, kept first-touch so a later tap cannot
   /// rewrite last month's report. The rest of the payload (body, creative,
@@ -5350,6 +5395,39 @@ model SocialConversation {
   @@index([organizationId, customerStage])
   @@index([organizationId, adReferralAt])
   @@map("social_conversations")
+}
+
+/// «Susan müştərilər» (src/lib/inbox/follow-ups): one reminder of one silence — the conversation, OUR
+/// ANSWER the silence began with and the step. Written BEFORE anything is sent and unique, so two passes
+/// at once give the customer one message; what did not go stays with its reason and is not tried again.
+/// No relation to Organization or to the conversation in the schema: both keys (ON DELETE CASCADE) are in
+/// the migration.
+model InboxFollowUpRun {
+  id              String    @id @default(cuid())
+  organizationId  String
+  conversationId  String
+  /// The answer of ours after which the customer went silent (a channel_messages id).
+  anchorMessageId String
+  step            Int
+  /// text | template | task
+  kind            String
+  /// claimed | sent | failed | unknown | skipped
+  status          String
+  /// Why it is not with the customer (lib/inbox/follow-ups RUN_REASONS); null while claimed or sent.
+  reason          String?
+  channel         String
+  language        String?
+  /// The reminder's own row in the thread.
+  messageId       String?
+  /// The task given to the employee who holds the conversation, instead of a message.
+  taskId          String?
+  dueAt           DateTime
+  createdAt       DateTime  @default(now())
+  settledAt       DateTime?
+
+  @@unique([conversationId, anchorMessageId, step], map: "inbox_follow_up_runs_silence_step_key")
+  @@index([organizationId, createdAt])
+  @@map("inbox_follow_up_runs")
 }
 
 model InboxCustomerStageEvent {
@@ -5657,6 +5735,7 @@ model Bill {
 
   payments BillPayment[]
   files    BillFile[]
+  eQaime   EQaimeInvoice?
 
   /// One number a supplier a year — kept by src/lib/finance/bill-store.ts under the organization's row lock.
   @@index([organizationId])
@@ -5761,6 +5840,10 @@ model EQaimeInvoice {
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
   vatPayments           VatPayment[]
+  /// The supplier's bill made from this incoming invoice, or tied to it by a person (src/lib/finance/e-qaime-bill.ts).
+  /// One invoice is one bill; deleting the bill frees the invoice.
+  billId                String?      @unique
+  bill                  Bill?        @relation(fields: [billId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, ownVoen, direction, portalId, priorSystem])
   @@index([organizationId, direction, issuedAt])
@@ -6832,6 +6915,7 @@ model MtmTeam {
   updatedAt      DateTime     @updatedAt
 
   agents           MtmAgent[]
+  positions        MtmPosition[]
   visitPolicies    MtmVisitPolicy[]
   workCalendarDays MtmWorkCalendarDay[]
   workforcePolicies WorkforcePolicy[]
@@ -6864,6 +6948,7 @@ model MtmDepartment {
   teams  MtmTeam[]
   agents MtmAgent[]
   announcements MtmAnnouncement[]
+  positions MtmPosition[]
 
   @@unique([organizationId, id])
   @@index([organizationId])
@@ -6884,6 +6969,8 @@ model MtmAgent {
   employeeDossier MtmEmployeeDossier?
   employeeFiles MtmEmployeeFile[]
   employeeSignDocuments MtmEmployeeSignDocument[]
+  employmentChanges MtmEmploymentChange[]
+  employmentExits MtmEmploymentExit[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -14910,6 +14997,9 @@ model LoyaltyCampaign {
   prizes         Json      @default("[]")
   /// [{ id, name }] — each store has its own QR.
   stores         Json      @default("[]")
+  /// [{ id, name, printed: string[], against: product id }] — competitors' products on the same receipts.
+  /// Not a rule: it decides nothing about a receipt or a prize and may change at any moment.
+  rivals         Json      @default("[]")
   collectNote    String?
   /// A change of the rules of a started campaign, waiting for a second person.
   pending        Json?
@@ -21004,10 +21094,36 @@ model Survey {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  responses SurveyResponse[]
+  responses   SurveyResponse[]
+  invitations SurveyInvitation[]
 
   @@index([organizationId, status])
   @@map("surveys")
+}
+
+// Who was asked, when and by which event (src/lib/surveys/invitations.ts). Its signed id is the link.
+model SurveyInvitation {
+  id             String    @id @default(cuid())
+  organizationId String
+  surveyId       String
+  survey         Survey    @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  contactId      String?
+  ticketId       String?
+  email          String?
+  phone          String?
+  reason         String // manual | ticket | deal | lead | invoice
+  batchId        String? // one press of «send»: its parts never write to the same person twice
+  channel        String // email | sms | whatsapp | web_chat
+  status         String    @default("sending") // sending | sent | failed
+  createdAt      DateTime  @default(now())
+  sentAt         DateTime?
+  remindedAt     DateTime? // written to once more, by a press; never twice
+
+  @@index([surveyId, createdAt], map: "survey_invitations_recent_idx")
+  @@index([organizationId, createdAt], map: "survey_invitations_org_idx")
+  @@index([contactId], map: "survey_invitations_contact_idx")
+  @@index([ticketId], map: "survey_invitations_ticket_idx")
+  @@map("survey_invitations")
 }
 
 model SurveyResponse {
@@ -21028,6 +21144,8 @@ model SurveyResponse {
   channel          String? // email | sms | link | portal
   completedAt      DateTime     @default(now())
   ipAddress        String?
+  // The invitation this answer came by; one invitation — one answer.
+  invitationId     String?      @unique
 
   @@index([organizationId, surveyId])
   @@index([organizationId, completedAt])
@@ -24853,12 +24971,150 @@ model MtmEmployeeSignDocument {
   orderNumber String?
   /** What was filled in, frozen as sent. */
   fields Json?
+  /** A change of position or pay this paper is of (src/lib/mtm/employment-changes.ts). */
+  changeId String?
+  change MtmEmploymentChange? @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  /** The version of a job description this paper carries: who signed the paper read that version. */
+  instructionId String?
+  instruction MtmPositionInstruction? @relation(fields: [instructionId], references: [id], onDelete: SetNull)
+  /** The order of leaving this paper is (src/lib/mtm/employment-exits.ts). */
+  exitId String?
+  exit MtmEmploymentExit? @relation(fields: [exitId], references: [id], onDelete: Cascade)
   createdBy String?
   createdAt DateTime @default(now())
   @@index([organizationId, agentId, createdAt])
   @@index([organizationId, createdAt])
   @@index([leaveOrderId])
+  @@index([changeId])
+  @@index([instructionId])
+  @@index([exitId])
   @@map("mtm_employee_sign_documents")
+}
+
+/**
+ * Personnel → «Vəzifələr»: the company's positions (owner 2026-12-23, step 1 of docs/module-plans/hr-pay-and-orders.md;
+ * rules — src/lib/mtm/positions.ts). A card keeps its position as a word (`MtmAgent.position`); who holds a position is
+ * read by that word and the unit, so every path that writes a card stays as it was. `pay` is sealed.
+ */
+model MtmPosition {
+  id String @id @default(cuid())
+  organizationId String
+  name String
+  departmentId String?
+  department MtmDepartment? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  teamId String?
+  team MtmTeam? @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  headcount Int @default(1)
+  /// `{"cents":140000,"currency":"AZN"}` sealed with the organization's key; null — not named.
+  pay String?
+  archivedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  instructions MtmPositionInstruction[]
+  @@index([organizationId, archivedAt])
+  @@index([departmentId])
+  @@index([teamId])
+  @@map("mtm_positions")
+}
+
+/** A job description («vəzifə təlimatı»), one row per version, never rewritten: people signed the words that are in it. */
+model MtmPositionInstruction {
+  id String @id @default(cuid())
+  organizationId String
+  positionId String
+  position MtmPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  version Int
+  /** text | file */
+  kind String
+  /** The sections of a text (src/lib/mtm/positions.ts); null for a file. */
+  body Json?
+  /** `position-instructions/<orgId>/<hex>.pdf`, sealed; null for a text. */
+  fileKey String?
+  fileName String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  signDocuments MtmEmployeeSignDocument[]
+  @@unique([positionId, version])
+  @@index([organizationId])
+  @@map("mtm_position_instructions")
+}
+
+/**
+ * Personnel → an employee's «İşdən çıxma»: why a person leaves, the last day, the order and what is handed over (owner
+ * 2026-12-24, step 2 of docs/module-plans/hr-pay-and-orders.md; rules — src/lib/mtm/employment-exits.ts). Not rewritten.
+ */
+model MtmEmploymentExit {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** own | agreed | term | probation | cut | breach | other */
+  reason String
+  lastDay DateTime @db.Date
+  /** The person's request, or the company's warning. */
+  noticeOn DateTime? @db.Date
+  issuedOn DateTime @db.Date
+  orderYear Int
+  orderNumber String
+  details String
+  /** What is handed over: [{ id, text, doneOn, doneBy }] — the only part that changes. */
+  handover Json @default("[]")
+  paperSignedOn DateTime? @db.Date
+  signedAt DateTime?
+  /** When the card and the sign-in were closed. */
+  appliedAt DateTime?
+  cancelledAt DateTime?
+  cancelledBy String?
+  cancelReason String?
+  createdBy String
+  createdAt DateTime @default(now())
+  signDocuments MtmEmployeeSignDocument[]
+  @@unique([organizationId, orderYear, orderNumber], map: "mtm_employment_exits_order_number_key")
+  @@index([organizationId, agentId, createdAt])
+  @@index([organizationId, appliedAt, lastDay])
+  @@map("mtm_employment_exits")
+}
+
+/**
+ * What changed in a person's work and from which day: the first salary written down, a transfer to another position, a
+ * new salary, standing in for somebody (src/lib/mtm/employment-changes.ts). Rows are not rewritten (a trigger): a change is
+ * signed, comes into force on its day, or is cancelled. Sums and words are sealed in `details`.
+ */
+model MtmEmploymentChange {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** start | transfer | salary | acting */
+  kind String
+  effectiveFrom DateTime @db.Date
+  /** The last day of standing in for somebody; null for the others. */
+  effectiveTo DateTime? @db.Date
+  /** agreed | company; null for `start`. */
+  initiative String?
+  issuedOn DateTime? @db.Date
+  orderYear Int?
+  orderNumber String?
+  /** The job description the paper carries; no key, because a row here is never updated by one. */
+  instructionId String?
+  details String
+  /** Signed on paper on this day. */
+  paperSignedOn DateTime? @db.Date
+  /** When both sides had signed, by the code or on paper. */
+  signedAt DateTime?
+  /** When it was written to the card. */
+  appliedAt DateTime?
+  cancelledAt DateTime?
+  cancelledBy String?
+  cancelReason String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  signDocuments MtmEmployeeSignDocument[]
+  @@index([organizationId, agentId, effectiveFrom])
+  @@index([organizationId, appliedAt, effectiveFrom])
+  @@map("mtm_employment_changes")
 }
 
 /** A PDF of the company's own kept to send to employees again — «Sizin şablonlar» (src/lib/mtm/employee-documents-store.ts). */
@@ -26747,4 +27003,230 @@ model ErpPostingSettings {
   updatedAt          DateTime @default(now()) @updatedAt
 
   @@map("erp_posting_settings")
+}
+
+/// «Параметры учёта» that are one for the whole tenant (ERP card 014): «Способ расчёта НДС».
+model ErpAccountingParameters {
+  organizationId String   @id
+  /// "on_top" — «НДС сверху» («Əlavə ƏDV»), "in_sum" — «НДС в сумме» («ƏDV cəmi»).
+  vatCalculation String   @default("on_top")
+  updatedById    String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@map("erp_accounting_parameters")
+}
+
+/// The counter of document numbers: one a year for each organization and kind (ERP card 014).
+model ErpDocumentCounter {
+  organizationId String
+  legalEntityId  String
+  kind           String
+  year           Int
+  last           Int    @default(0)
+
+  @@id([organizationId, legalEntityId, kind, year])
+  @@map("erp_document_counters")
+}
+
+/// The head every document of the books shares (ERP card 014).
+model ErpDocument {
+  organizationId String
+  id             String   @default(cuid())
+  legalEntityId  String
+  kind           String
+  /// LD00-000001: the organization's prefix, «00-», six digits.
+  number         String
+  numberYear     Int
+  /// The organization's wall clock, to the second.
+  date           DateTime @db.Timestamp(0)
+  /// "draft" — not posted, "posted", "marked" — marked for deletion.
+  state          String   @default("draft")
+  priceMode      String
+  comment        String   @default("")
+  authorId       String   @default("")
+  /// «Поступление» (card 015): "goods" — «Товары (накладная)».
+  operation      String?
+  counterpartyId String?
+  warehouseId    String?
+  /// «Накладная №» and «от» of the e-qaimə — the supplier's on a receipt, ours on a sale: «MT» and twelve digits.
+  incomingNumber String   @default("")
+  incomingDate   DateTime? @db.Date
+  /// «Счет на оплату» of a «Реализация» (card 016): the CRM invoice it ships.
+  invoiceId      String?
+  /// The document this one was made from («Создать на основании»).
+  basedOnId      String?
+  /// «Основание» of «Оприходование» and «Списание» (card 017).
+  basis          String   @default("")
+  /// «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
+  costAccountsInLines Boolean @default(false)
+  /// «Получатель» of «Перемещение» (card 018): the warehouse the goods go to; `warehouseId` is the one they leave.
+  toWarehouseId  String?
+  /// «Məsul şəxs» of «Инвентаризация» (card 018).
+  responsible    String   @default("")
+  /// «Подписан» of «Реализация» and «Оригинал получен» of «Поступление» (card 019).
+  signed         Boolean  @default(false)
+  originalReceived Boolean @default(false)
+  /// The number of the document's last posting; 0 — never posted.
+  postingNo      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, legalEntityId, kind, numberYear, number], map: "erp_documents_number_key")
+  @@index([organizationId, kind, date(sort: Desc)], map: "erp_documents_list_idx")
+  @@index([invoiceId], map: "erp_documents_invoice_idx")
+  @@index([organizationId, basedOnId], map: "erp_documents_based_on_idx")
+  @@map("erp_documents")
+}
+
+/// A line of a document: item, quantity, price, «% НДС», «НДС», «Всего» (ERP card 014).
+model ErpDocumentLine {
+  organizationId String
+  documentId     String
+  lineNo         Int
+  itemId         String
+  quantity       Decimal @db.Decimal(15, 3)
+  price          Decimal @db.Decimal(18, 6)
+  amount         Decimal @db.Decimal(15, 2)
+  vatRate        String
+  vat            Decimal @db.Decimal(17, 4)
+  total          Decimal @db.Decimal(15, 2)
+  /// The warehouse of a line of «Ввод остатков» (card 017); the other documents name one in the head.
+  warehouseId    String?
+  /// «Кол-во учет» of a line of «Инвентаризация» (card 018); `quantity` is «Кол-во факт».
+  accountedQuantity Decimal? @db.Decimal(15, 3)
+
+  @@id([organizationId, documentId, lineNo])
+  @@map("erp_document_lines")
+}
+
+/// «MCP Connect» (src/lib/mcp): one person's CRM connected to their own Claude or ChatGPT. Reads only, as that
+/// person. No secret is stored: the code and the tokens are signatures over this row's id, and the row is asked on
+/// every request, so ending it here ends the access at once.
+model McpConnection {
+  id                 String    @id @default(cuid())
+  organizationId     String
+  userId             String
+  /// Which assistant, told by where its sign-in returns to: `claude`, `chatgpt` or `local`.
+  app                String
+  clientRef          String
+  redirectUri        String
+  codeChallenge      String
+  codeExpiresAt      DateTime
+  codeUsedAt         DateTime?
+  /// The credential state the person approved with: a new password or «log out everywhere» ends the connection.
+  sessionFingerprint String
+  identityClaims     Json?
+  refreshGeneration  Int       @default(0)
+  refreshedAt        DateTime?
+  lastUsedAt         DateTime?
+  callCount          Int       @default(0)
+  /// The person ticked «may create tasks, notes and leads» when they allowed it.
+  canWrite           Boolean   @default(false)
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  revokedById        String?
+  createdAt          DateTime  @default(now())
+
+  @@index([organizationId, userId], map: "mcp_connections_person_idx")
+  @@map("mcp_connections")
+}
+
+/// What a connected assistant created, one row per confirmed preview (src/lib/mcp/write-tools.ts): the id is the
+/// preview's own number, so the same confirmation never creates twice.
+model McpWrite {
+  organizationId String
+  id             String
+  connectionId   String
+  userId         String
+  tool           String
+  entityType     String?
+  entityId       String?
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, userId, createdAt], map: "mcp_writes_person_idx")
+  @@map("mcp_writes")
+}
+
+/// The head of a posting (ERP card 015): only ever added to.
+model ErpPosting {
+  organizationId String
+  id             String                 @default(cuid())
+  documentId     String
+  postingNo      Int
+  /// regular | storno | opening | cost_adjustment | vat_offset | manual | document_storno | return
+  kind           String
+  /// «учётное» (true) or «техническое» — the pair of a correction (false).
+  accounting     Boolean
+  date           DateTime               @db.Timestamp(0)
+  authorId       String                 @default("")
+  txid           Unsupported("xid8")    @default(dbgenerated("pg_current_xact_id()"))
+  createdAt      DateTime               @default(now())
+
+  @@id([organizationId, id])
+  @@unique([organizationId, documentId, postingNo], map: "erp_postings_document_no_key")
+  @@map("erp_postings")
+}
+
+/// The book of quantities (ERP card 015): what came to a warehouse and what left it; only ever added to.
+model WhStockMove {
+  organizationId String
+  postingId      String
+  lineNo         Int
+  documentId     String
+  legalEntityId  String
+  itemId         String
+  warehouseId    String
+  date           DateTime               @db.Timestamp(0)
+  quantity       Decimal                @db.Decimal(15, 3)
+  /// "in" — «Приход», "out" — «Расход» (card 016); the quantity is above zero, below it only in a storno.
+  direction      String                 @default("in")
+  txid           Unsupported("xid8")    @default(dbgenerated("pg_current_xact_id()"))
+
+  @@id([organizationId, postingId, lineNo])
+  @@index([organizationId, documentId], map: "wh_stock_moves_document_idx")
+  @@index([organizationId, legalEntityId, warehouseId, itemId, date], map: "wh_stock_moves_stock_idx")
+  @@map("wh_stock_moves")
+}
+
+/// The total of the book of quantities by organization, item and warehouse; written by the book's trigger only.
+model WhBalance {
+  organizationId String
+  legalEntityId  String
+  itemId         String
+  warehouseId    String
+  quantity       Decimal @default(0) @db.Decimal(15, 3)
+
+  @@id([organizationId, legalEntityId, itemId, warehouseId])
+  @@map("wh_balances")
+}
+
+/// The answer to a pressed «Провести» / «Отменить проведение» (ERP card 015): the same key, the same answer.
+model ErpPostingReceipt {
+  organizationId String
+  key            String
+  documentId     String
+  /// post | unpost | mark
+  action         String
+  postingNo      Int
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, key])
+  @@map("erp_posting_receipts")
+}
+
+/// Each change of «Накладная №» and «от» of a document (ERP card 019): what they became, by whom, when. Append-only.
+model ErpEqaimeEntry {
+  organizationId String
+  id             String    @default(cuid())
+  documentId     String
+  number         String    @default("")
+  date           DateTime? @db.Date
+  authorId       String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, documentId, createdAt(sort: Desc)], map: "erp_eqaime_entries_document_idx")
+  @@map("erp_eqaime_entries")
 }

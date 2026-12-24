@@ -14,11 +14,15 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { seedLanguage, shownTier } from "@/lib/loyalty/seed-texts"
-import { Sparkles, Trophy, Zap, Ticket, LayoutDashboard, ArrowRight, Loader2, AlertCircle, CheckCircle2, Circle, PlayCircle } from "lucide-react"
-import { MotionPage, MotionCard } from "@/components/ui/motion"
+import { AlertCircle, ArrowRight, Check, Coins, Crown, Gift, LayoutDashboard, Loader2, Settings2, ShoppingCart, Smartphone, Sparkles, TicketPercent, UserPlus, Users, Zap, type LucideIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { IconTile, type Tint } from "@/components/loyalty/guided/guided"
+import { SettingCard } from "@/components/loyalty/guided/setting-card"
+import { MotionPage } from "@/components/ui/motion"
 import { HelpButton } from "@/components/help/help-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 import { LoyaltyPreviewPanel } from "@/components/loyalty/loyalty-preview-panel"
 import { QuickStartWizard } from "@/components/loyalty/quick-start-wizard"
 import { LoyaltyWhatsAppCard } from "@/components/loyalty/loyalty-whatsapp-card"
@@ -41,15 +45,27 @@ interface LoadState {
   overview: LoyaltyOverviewLike | null
 }
 
-const MANAGE_LINKS = [
-  { href: "/loyalty/tiers", icon: Trophy, key: "manageTiers" },
-  { href: "/loyalty/earn-rules", icon: Zap, key: "manageEarning" },
-  { href: "/loyalty/promo-codes", icon: Ticket, key: "managePromos" },
-  { href: "/loyalty/dashboard", icon: LayoutDashboard, key: "manageDashboard" },
-] as const
-
 const TABS = ["overview", "tiers", "earning", "promos", "rewards", "members"] as const
 type BuilderTab = (typeof TABS)[number]
+
+/** Every part of the program under one picture and one colour, here as on its own page. */
+const TAB_LOOK: Record<BuilderTab, { icon: LucideIcon; tint: Tint; label: string }> = {
+  overview: { icon: LayoutDashboard, tint: "stone", label: "tabOverview" },
+  tiers: { icon: Crown, tint: "orange", label: "manageTiers" },
+  earning: { icon: Coins, tint: "amber", label: "manageEarning" },
+  promos: { icon: TicketPercent, tint: "rose", label: "managePromos" },
+  rewards: { icon: Gift, tint: "orange", label: "tabRewards" },
+  members: { icon: Users, tint: "teal", label: "tabMembers" },
+}
+const STEP_LOOK: Record<LaunchStepKey, { icon: LucideIcon; tint: Tint }> = {
+  tiers: { icon: Crown, tint: "orange" },
+  earning: { icon: Coins, tint: "amber" },
+  rewards: { icon: Gift, tint: "orange" },
+  portal: { icon: Smartphone, tint: "teal" },
+  autoEarn: { icon: Zap, tint: "amber" },
+  pos: { icon: ShoppingCart, tint: "green" },
+  members: { icon: UserPlus, tint: "teal" },
+}
 
 export default function LoyaltyBuilderPage() {
   const t = useTranslations("slice2.loyaltyBuilder")
@@ -198,50 +214,34 @@ export default function LoyaltyBuilderPage() {
     if (step === "autoEarn") document.querySelector('[data-tour-id="lb-auto-earn-toggle"]')?.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
+  const counts: Partial<Record<BuilderTab, number>> = state ? { tiers: state.tiers.length, earning: state.rules.length, promos: state.promos.length, rewards: state.rewards.length, members: state.overview?.totalAccounts } : {}
+
   return (
     <MotionPage>
       <div className="mx-auto max-w-7xl">
-        <div className="mb-1 flex items-center gap-2">
-          <Sparkles className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">{t("title")}</h1>
-          <HelpButton slug="loyalty-builder" />
-          <TourReplayButton tourId="loyaltyBuilder" />
-        </div>
-        <p className="mb-6 text-sm text-muted-foreground">{t("subtitle")}</p>
-        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-100">
-          <div className="flex items-start gap-2">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+        <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-4">
+            <IconTile icon={Sparkles} tint="orange" size="lg" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold">{t("liveSafetyTitle")}</p>
-              <p className="mt-0.5 text-xs leading-5 text-amber-900/80 dark:text-amber-100/80">{t("liveSafetyBody")}</p>
+              <h1 className="text-3xl font-bold leading-tight tracking-tight">{t("title")}</h1>
+              <p className="mt-1 max-w-prose text-[15px] leading-6 text-muted-foreground">{t("subtitle")}</p>
             </div>
           </div>
-        </div>
+          <div className="flex flex-wrap items-center gap-2"><TourReplayButton tourId="loyaltyBuilder" /><HelpButton slug="loyalty-builder" variant="label" /></div>
+        </header>
 
-        {/* Section tabs — Overview (preview + quick-start) or one of the CRUD
-            sections (the same components the standalone pages render). */}
-        <div data-crm-tabs="" className="mb-5 inline-flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5" data-tour-id="lb-tabs">
-          {TABS.map((x) => (
-            <button data-crm-tab="" data-state={tab === x ? "active" : "inactive"}
-              key={x}
-              onClick={() => setTab(x)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                tab === x ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {x === "overview"
-                ? t("tabOverview")
-                : x === "tiers"
-                  ? t("manageTiers")
-                  : x === "earning"
-                    ? t("manageEarning")
-                    : x === "promos"
-                      ? t("managePromos")
-                      : x === "rewards"
-                        ? t("tabRewards")
-                        : t("tabMembers")}
-            </button>
-          ))}
+        {/* The parts of the program, each with what it holds now. */}
+        <div role="tablist" aria-label={t("title")} className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" data-tour-id="lb-tabs">
+          {TABS.map((x) => {
+            const look = TAB_LOOK[x]
+            return (
+              <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)} data-testid={`builder-tab-${x}`}
+                className={`flex min-w-0 items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${tab === x ? "border-primary bg-orange-50 dark:bg-orange-950/30" : "border-border bg-card hover:border-primary/50"}`}>
+                <IconTile icon={look.icon} tint={look.tint} className="max-sm:h-9 max-sm:w-9" />
+                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-snug">{t(look.label)}</span>{counts[x] !== undefined && <span className="block text-sm tabular-nums text-muted-foreground">{loyaltyNumber(counts[x]!, locale)}</span>}</span>
+              </button>
+            )
+          })}
         </div>
 
         {tab === "tiers" ? (
@@ -259,245 +259,84 @@ export default function LoyaltyBuilderPage() {
             <Loader2 className="h-5 w-5 animate-spin" /> {tc("loading")}
           </div>
         ) : error ? (
-          <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
             <AlertCircle className="h-4 w-4" /> {error}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_minmax(360px,420px)]">
-            {/* ── left: manage + first-run ────────────────── */}
-            <div className="space-y-4">
-              {isEmpty && (
-                <MotionCard className="rounded-xl border border-primary/30 bg-primary/5 p-5">
-                  <h2 className="mb-1 text-base font-semibold">{t("emptyTitle")}</h2>
-                  <p className="text-sm text-muted-foreground">{t("emptyHint")}</p>
-                  <button
-                    type="button"
-                    onClick={() => setTab("tiers")}
-                    className="mt-4 inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90" data-crm-button="default"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    {t("emptyCta")}
-                  </button>
-                </MotionCard>
-              )}
-              <MotionCard className="rounded-xl border bg-card p-4" data-tour-id="lb-launch-checklist">
-                <div className="mb-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-semibold">{t("launchChecklistTitle")}</h2>
-                      <p className="text-xs text-muted-foreground">{t("launchChecklistHint")}</p>
-                    </div>
-                    {readiness && (
-                      <span className="rounded-full border bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
-                        {t(`launchStatus.${readiness.status}`)}
-                      </span>
-                    )}
-                  </div>
-                  {readiness && (
-                    <div className="mt-3">
-                      <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-                        <span>{t("launchProgress")}</span>
-                        <span>{readiness.score}%</span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${readiness.score}%` }} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  {(readiness?.steps ?? []).map((step) => {
-                    const Icon = step.complete ? CheckCircle2 : Circle
-                    const isLink = step.key === "pos"
-                    const content = (
-                      <>
-                        <span className="flex min-w-0 items-center gap-2">
-                          <Icon className={`h-4 w-4 shrink-0 ${step.complete ? "text-emerald-600" : "text-muted-foreground"}`} />
-                          <span className="truncate text-sm font-medium">{t(`launchStep_${step.key}`)}</span>
-                        </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {step.skipped ? t("launchSkipped") : step.complete ? t("launchDone") : t("launchTodo")}
-                        </span>
-                      </>
-                    )
-                    return isLink ? (
-                      <Link
-                        key={step.key}
-                        href="/loyalty/pos"
-                        className="flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 transition hover:bg-muted"
-                      >
-                        {content}
-                      </Link>
-                    ) : (
-                      <button
-                        key={step.key}
-                        type="button"
-                        onClick={() => goToStep(step.key)}
-                        className="flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition hover:bg-muted"
-                      >
-                        {content}
-                      </button>
-                    )
-                  })}
-                </div>
+          <>
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+              <div className="min-w-0 space-y-5">
                 {readiness && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {readiness.nextStep === "pos" ? (
-                      <Link
-                        href="/loyalty/pos"
-                        className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90" data-crm-button="default"
-                      >
-                        <ArrowRight className="h-4 w-4" />
-                        {t("continueSetup")}
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => goToStep(readiness.nextStep)}
-                        disabled={!readiness.nextStep}
-                        className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" data-crm-button="default"
-                      >
-                        <ArrowRight className="h-4 w-4" />
-                        {t("continueSetup")}
-                      </button>
-                    )}
-                    {readiness.canRunPosTest && (
-                      <Link
-                        href="/loyalty/pos"
-                        className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
-                      >
-                        <PlayCircle className="h-4 w-4" />
-                        {t("runPosTest")}
-                      </Link>
-                    )}
-                  </div>
-                )}
-              </MotionCard>
-              <div data-tour-id="lb-quickstart">
-                <QuickStartWizard tiersCount={state!.tiers.length} onApplied={load} />
-              </div>
-              <MotionCard className="rounded-xl border bg-card p-4">
-                <h2 className="mb-1 text-sm font-semibold">{t("manageTitle")}</h2>
-                <p className="mb-3 text-xs text-muted-foreground">{t("manageHint")}</p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {MANAGE_LINKS.map(({ href, icon: Icon, key }) => (
-                    <Link
-                      key={href}
-                      href={href}
-                      className="group flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm transition hover:border-primary/40 hover:bg-muted"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Icon className="h-4 w-4 text-primary" />
-                        {t(key)}
-                      </span>
-                      <ArrowRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground" />
-                    </Link>
-                  ))}
-                </div>
-              </MotionCard>
-              {/* member-portal toggle (Slice 3 step 3) — flips loyalty_portal so
-                  the loyalty tab + page appear in the customer portal. */}
-              <MotionCard className="rounded-xl border bg-card p-4" data-tour-id="lb-portal-toggle">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="text-sm font-semibold">{t("memberPortalTitle")}</h2>
-                    <p className="text-xs text-muted-foreground">{t("memberPortalHint")}</p>
-                  </div>
-                  <button data-crm-color-role="toggle"
-                    type="button"
-                    role="switch"
-                    aria-checked={!!memberPortal}
-                    aria-label={t("memberPortalTitle")}
-                    onClick={() => toggleMemberPortal(!memberPortal)}
-                    disabled={memberPortal === null}
-                    className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${
-                      memberPortal ? "bg-primary" : "bg-muted-foreground/30"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                        memberPortal ? "left-[22px]" : "left-0.5"
-                      }`}
-                    />
-                  </button>
-                </div>
-              </MotionCard>
-              {/* auto-earn master switch — settings.loyaltyAutoEarn. When on, a
-                  full invoice payment auto-awards points via the purchase rule.
-                  Needs an active "purchase" earning rule to actually award. */}
-              <MotionCard className="rounded-xl border bg-card p-4" data-tour-id="lb-auto-earn-toggle">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-sm font-semibold">{t("autoEarnTitle")}</h2>
-                      {autoEarnSkipped && !autoEarn && (
-                        <span className="rounded-full border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                          {t("autoEarnSkippedBadge")}
-                        </span>
-                      )}
+                  <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" data-tour-id="lb-launch-checklist" data-testid="builder-launch">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0"><h2 className="text-xl font-bold tracking-tight">{isEmpty ? t("emptyTitle") : t("launchChecklistTitle")}</h2><p className="mt-1 max-w-prose text-sm leading-6 text-muted-foreground">{isEmpty ? t("emptyHint") : t("launchChecklistHint")}</p></div>
+                      <span className="rounded-full border border-border bg-muted px-3 py-1 text-sm font-medium">{t(`launchStatus.${readiness.status}`)}</span>
                     </div>
-                    <p className="text-xs text-muted-foreground">{t("autoEarnHint")}</p>
-                    {autoEarnSkipped && !autoEarn && (
-                      <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{t("autoEarnSkippedHint")}</p>
-                    )}
-                  </div>
-                  <button data-crm-color-role="toggle"
-                    type="button"
-                    role="switch"
-                    aria-checked={!!autoEarn}
-                    aria-label={t("autoEarnTitle")}
-                    onClick={() => toggleAutoEarn(!autoEarn)}
-                    disabled={autoEarn === null}
-                    className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${
-                      autoEarn ? "bg-primary" : "bg-muted-foreground/30"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                        autoEarn ? "left-[22px]" : "left-0.5"
-                      }`}
-                    />
-                  </button>
-                </div>
-                {!autoEarn && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAutoEarnSkip(!autoEarnSkipped)}
-                      disabled={autoEarn === null}
-                      className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
-                    >
-                      {autoEarnSkipped ? t("autoEarnClearSkip") : t("autoEarnSkipAction")}
-                    </button>
-                  </div>
+                    <div className="mt-4 flex items-center gap-3">
+                      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${t("launchProgress")}: ${readiness.score}%`}><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${readiness.score}%` }} /></div>
+                      <b className="text-sm font-semibold tabular-nums">{readiness.score}%</b>
+                    </div>
+                    <ol className="mt-4 divide-y divide-border">
+                      {readiness.steps.map((step) => {
+                        const look = STEP_LOOK[step.key]
+                        const next = readiness.nextStep === step.key
+                        const go = next ? <>{t("continueSetup")} <ArrowRight /></> : t("launchOpen")
+                        return (
+                          <li key={step.key} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3" data-testid={`launch-${step.key}`}>
+                            <span className="flex min-w-52 flex-1 items-center gap-3.5">
+                              <span className="relative"><IconTile icon={look.icon} tint={step.complete || next ? look.tint : "stone"} />{step.complete && <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-emerald-600 text-white ring-2 ring-card"><Check className="h-3 w-3" strokeWidth={3.5} aria-hidden /></span>}</span>
+                              <span className="min-w-0"><span className={`block leading-snug ${next ? "font-semibold" : "font-medium"}`}>{t(`launchStep_${step.key}`)}</span><span className="block text-sm text-muted-foreground">{step.skipped ? t("launchSkipped") : step.complete ? t("launchDone") : t("launchTodo")}</span></span>
+                            </span>
+                            {step.key === "pos"
+                              ? <Button asChild variant={next ? "default" : "outline"} size={next ? "default" : "sm"}><Link href="/loyalty/pos">{go}</Link></Button>
+                              : <Button type="button" variant={next ? "default" : "outline"} size={next ? "default" : "sm"} onClick={() => goToStep(step.key)}>{go}</Button>}
+                          </li>
+                        )
+                      })}
+                    </ol>
+                  </section>
                 )}
-              </MotionCard>
-              {/* the member's messages about points in WhatsApp (2026-12-04) —
-                  settings.loyaltyWhatsApp, src/lib/loyalty/whatsapp-notices.ts */}
-              <LoyaltyWhatsAppCard />
-              {/* what keeps a card from being abused (2026-12-06) — settings.loyaltyGuard,
-                  src/lib/loyalty/till-guard.ts */}
-              <LoyaltyGuardCard />
-              {/* «1 балл = 0,01 ₼» — paying part of a purchase with points at the till (2026-12-07) —
-                  settings.loyaltyTill, src/lib/loyalty/till-purchase.ts */}
-              <TillRateCard />
-              {/* the customer makes their own card at the company's join link (2026-12-06) —
-                  settings.loyaltyJoin, src/lib/loyalty/self-join.ts */}
-              <LoyaltyJoinCard />
+                <div data-tour-id="lb-quickstart">
+                  <QuickStartWizard tiersCount={state!.tiers.length} onApplied={load} />
+                </div>
+              </div>
+              <div className="min-w-0" data-tour-id="lb-preview">
+                <LoyaltyPreviewPanel
+                  rules={state!.rules}
+                  tiers={state!.tiers.map((tier) => ({ ...tier, ...shownTier({ ...tier, name: tier.name ?? tier.code }, seedLanguage(locale)) }))}
+                  promos={state!.promos}
+                />
+              </div>
             </div>
 
-            {/* ── right: live preview (sticky on lg) ──────── */}
-            <div className="lg:sticky lg:top-4 lg:self-start" data-tour-id="lb-preview">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-                {t("livePreviewTitle")}
-              </h2>
-              <LoyaltyPreviewPanel
-                rules={state!.rules}
-                tiers={state!.tiers.map((tier) => ({ ...tier, ...shownTier({ ...tier, name: tier.name ?? tier.code }, seedLanguage(locale)) }))}
-                promos={state!.promos}
-              />
-            </div>
-          </div>
+            <section className="mt-9" data-testid="builder-settings">
+              <div className="mb-4 flex items-start gap-3.5"><IconTile icon={Settings2} tint="stone" /><div className="min-w-0"><h2 className="text-xl font-bold tracking-tight">{t("settingsTitle")}</h2><p className="mt-0.5 max-w-prose text-sm leading-6 text-muted-foreground">{t("liveSafetyTitle")}.</p></div></div>
+              {/* Two columns that each keep their own order: a card that grows does not push its neighbour. */}
+              <div className="grid items-start gap-5 lg:grid-cols-2">
+                <div className="grid min-w-0 gap-5">
+                  {/* the customer makes their own card at the company's join link (2026-12-06) — settings.loyaltyJoin */}
+                  <LoyaltyJoinCard />
+                  {/* the member's messages about points in WhatsApp (2026-12-04) — settings.loyaltyWhatsApp */}
+                  <LoyaltyWhatsAppCard />
+                </div>
+                <div className="grid min-w-0 gap-5">
+                  {/* «1 балл = 0,01 ₼» — paying part of a purchase with points at the till (2026-12-07) — settings.loyaltyTill */}
+                  <TillRateCard />
+                  {/* what keeps a card from being abused (2026-12-06) — settings.loyaltyGuard */}
+                  <LoyaltyGuardCard />
+                  {/* flips loyalty_portal so the loyalty tab and page appear in the customer portal */}
+                  <SettingCard icon={Smartphone} tint="teal" title={t("memberPortalTitle")} text={t("memberPortalHint")} tourId="lb-portal-toggle" testId="builder-portal" toggle={{ on: Boolean(memberPortal), label: t("memberPortalTitle"), locked: memberPortal === null, onToggle: () => void toggleMemberPortal(!memberPortal) }} />
+                  {/* settings.loyaltyAutoEarn: a fully paid invoice gives points by the active purchase rule */}
+                  <SettingCard icon={Zap} tint="amber" title={t("autoEarnTitle")} text={t("autoEarnHint")} tourId="lb-auto-earn-toggle" testId="builder-auto-earn"
+                    badge={autoEarnSkipped && !autoEarn ? <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">{t("autoEarnSkippedBadge")}</span> : undefined}
+                    toggle={{ on: Boolean(autoEarn), label: t("autoEarnTitle"), locked: autoEarn === null, onToggle: () => void toggleAutoEarn(!autoEarn) }}>
+                    {autoEarnSkipped && !autoEarn && <p className="mt-2 text-sm leading-6 text-amber-800 dark:text-amber-200">{t("autoEarnSkippedHint")}</p>}
+                    {!autoEarn && <Button type="button" size="sm" variant="outline" className="mt-3" aria-disabled={autoEarn === null} onClick={() => { if (autoEarn !== null) void setAutoEarnSkip(!autoEarnSkipped) }}>{autoEarnSkipped ? t("autoEarnClearSkip") : t("autoEarnSkipAction")}</Button>}
+                  </SettingCard>
+                </div>
+              </div>
+            </section>
+          </>
         )}
       </div>
     </MotionPage>

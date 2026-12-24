@@ -46,6 +46,9 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-08-30T08:00:00.000Z"))
   vi.mocked(resolveMobileAuth).mockResolvedValue(mobileAuth() as never)
   vi.mocked(prisma.mtmSetting.findMany).mockResolvedValue([])
+  // The organizations of the workplaces that are in the agent's own scope —
+  // those, and only those, carry an id the card opens.
+  vi.mocked(prisma.mtmCustomer.findMany).mockResolvedValue([{ id: "customer-1" }] as never)
   vi.mocked(prisma.mtmContactChangeRequest.findFirst).mockResolvedValue(null)
   vi.mocked(prisma.mtmAgent.findFirst).mockResolvedValue({
     id: AGENT,
@@ -117,8 +120,13 @@ describe("GET /api/v2/mtm/mobile/route-field/contacts/:id", () => {
       where: { deletedAt: null, endedOn: null, customer: { deletedAt: null } },
       take: 20,
     })
-    const workplaceSelect = args.select.workplaces as { where: { customer: { AND?: unknown } } }
-    expect(workplaceSelect.where.customer.AND).toEqual(expect.any(Array))
+    // A clinic of his scope, or any workplace of a doctor he has himself
+    // (Zeytun 2026-12-24: the doctors were given to agents, the clinics were not).
+    const workplaceSelect = args.select.workplaces as { where: { OR: unknown[] } }
+    expect(workplaceSelect.where.OR).toEqual([
+      { customer: expect.any(Object) },
+      { contact: { agentAssignments: { some: expect.objectContaining({ agentId: AGENT }) } } },
+    ])
 
     const payload = await response.json()
     expect(payload).toMatchObject({

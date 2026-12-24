@@ -13,6 +13,7 @@ import { PageDescription } from "@/components/page-description"
 import { HelpButton } from "@/components/help/help-button"
 import { DidYouKnow } from "@/components/did-you-know"
 import { InvoicesAnalytics } from "@/components/invoices/invoices-analytics"
+import { ShipmentBadge, useShippedInvoices } from "@/components/invoices/invoice-shipment"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
@@ -126,6 +127,8 @@ export default function InvoicesPage() {
     partiallyPaidCount: 0, cancelledCount: 0, thisMonthCount: 0, thisYearCount: 0,
     money: NO_MONEY, currency: defaultCurrencyCode(),
   })
+  // «Отгрузка» — only where the organization has «Склад» (ERP card 016).
+  const shipped = useShippedInvoices()
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
   const [editInvoice, setEditInvoice] = useState<Invoice | null>(null)
@@ -198,7 +201,10 @@ export default function InvoicesPage() {
       method: "DELETE",
       headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
     })
-    if (!res.ok) throw new Error(tc("errorDeleteFailed"))
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      throw new Error(body.code === "INVOICE_IN_POSTED_SALE" ? t("shipment.keptBySale") : tc("errorDeleteFailed"))
+    }
     fetchInvoices()
     fetchStats()
   }
@@ -281,6 +287,13 @@ export default function InvoicesPage() {
       sortable: true,
       render: (item: any) => statusBadge(item.status, statusLabel(item.status)),
     },
+    ...(shipped ? [{
+      key: "shipment",
+      label: t("shipment.title"),
+      hint: t("shipment.hint"),
+      sortable: false,
+      render: (item: any) => <ShipmentBadge shipped={shipped.has(item.id)} />,
+    }] : []),
     {
       key: "dueDate",
       label: t("colDueDate"),

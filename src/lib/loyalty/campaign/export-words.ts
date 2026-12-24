@@ -12,6 +12,7 @@ const REASONS: Record<string, [string, string, string]> = {
   no_day: ["Tarix oxunmur", "Дата не читается", "Date unreadable"],
   no_number: ["Qəbz nömrəsi oxunmur", "Номер чека не читается", "Receipt number unreadable"],
   product_unsure: ["Məhsulun adı dəqiq deyil", "Название товара не распознано", "Product name uncertain"],
+  lines_slipped: ["Say və qiymətlər sürüşüb", "Количество и цены съехали", "Quantities and prices slipped"],
   many_numbers: ["Bir telefondan bir neçə nömrə", "Несколько номеров с одного телефона", "Several numbers from one phone"],
 }
 
@@ -23,6 +24,7 @@ export function exportWords(locale: string): ExportWords {
     receipts: w("Qəbzlər", "Чеки", "Receipts"),
     winners: w("Qaliblər", "Победители", "Winners"),
     participants: w("İştirakçılar", "Участники", "Participants"),
+    lines: w("Qəbzin sətirləri", "Строки чеков", "Receipt lines"),
     columns: {
       at: w("Göndərilib", "Отправлен", "Sent"),
       phone: w("Nömrə", "Номер", "Number"),
@@ -42,9 +44,15 @@ export function exportWords(locale: string): ExportWords {
       sent: w("Göndərdiyi qəbz", "Отправил чеков", "Receipts sent"),
       accepted: w("Təsdiqlənib", "Принято", "Accepted"),
       won: w("Qazandığı hədiyyə", "Выиграл призов", "Prizes won"),
+      address: w("Ünvan", "Адрес", "Address"),
+      line: w("Qəbzdəki yazı", "Строка чека", "Printed line"),
+      quantity: w("Say", "Количество", "Quantity"),
+      price: w("Bir ədədin qiyməti, ₼", "Цена за штуку, ₼", "Price of one, ₼"),
+      whose: w("Kimin məhsulu", "Чей товар", "Whose product"),
     },
     status: { review: w("Yoxlanılır", "На проверке", "In review"), approved: w("Təsdiqlənib", "Принят", "Accepted"), rejected: w("Rədd edilib", "Отклонён", "Rejected") },
     result: { won: w("Hədiyyə qazanıb", "Выиграл приз", "Won"), lost: w("Hədiyyə çıxmayıb", "Без приза", "No prize") },
+    whose: { own: w("Bizim", "Наш", "Ours"), rival: w("Rəqib", "Конкурент", "Competitor"), other: w("Başqa", "Другое", "Other") },
     reason: (code) => (REASONS[code] ? pick(locale, REASONS[code]) : code),
   }
 }

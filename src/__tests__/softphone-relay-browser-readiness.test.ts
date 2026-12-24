@@ -117,33 +117,52 @@ beforeEach(async () => {
       server.close((error) => error ? reject(error) : resolve(port))
     })
   })
-  relayPort = await reserve()
-  pbxPort = await reserve()
+  const start = async (): Promise<string | null> => {
+    relayPort = await reserve()
+    pbxPort = await reserve()
+    let errors = ""
+    const child = spawn(process.execPath, [RELAY], {
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        CRM_ORIGIN: `http://127.0.0.1:${crmPort}`,
+        SOFTPHONE_RELAY_BIND: "127.0.0.1",
+        SOFTPHONE_PBX_BIND: "127.0.0.1",
+        SOFTPHONE_RELAY_PORT: String(relayPort),
+        SOFTPHONE_PBX_PORT: String(pbxPort),
+        SOFTPHONE_RELAY_SECRET: RELAY_SECRET,
+        SOFTPHONE_PBX_SECRET: PBX_SECRET,
+        SOFTPHONE_PAIR_TIMEOUT_MS: "5000",
+      },
+      stdio: ["ignore", "ignore", "pipe"],
+    })
+    child.stderr?.on("data", (chunk) => { errors += String(chunk) })
+    const closed = new Promise<void>((resolve) => child.once("close", () => resolve()))
+    relay = child
 
-  relay = spawn(process.execPath, [RELAY], {
-    env: {
-      ...process.env,
-      NODE_ENV: "production",
-      CRM_ORIGIN: `http://127.0.0.1:${crmPort}`,
-      SOFTPHONE_RELAY_BIND: "127.0.0.1",
-      SOFTPHONE_PBX_BIND: "127.0.0.1",
-      SOFTPHONE_RELAY_PORT: String(relayPort),
-      SOFTPHONE_PBX_PORT: String(pbxPort),
-      SOFTPHONE_RELAY_SECRET: RELAY_SECRET,
-      SOFTPHONE_PBX_SECRET: PBX_SECRET,
-      SOFTPHONE_PAIR_TIMEOUT_MS: "5000",
-    },
-    stdio: ["ignore", "ignore", "pipe"],
-  })
-
-  const health = async () => {
-    try {
-      return (await fetch(`http://127.0.0.1:${relayPort}/healthz`)).ok
-    } catch {
-      return false
+    const health = async (): Promise<"up" | "gone" | "waiting"> => {
+      if (child.exitCode !== null) return "gone"
+      try {
+        // Bounded: whoever took the port may accept the connection and never answer it.
+        const answer = await fetch(`http://127.0.0.1:${relayPort}/healthz`, { signal: AbortSignal.timeout(1_000) })
+        return answer.ok && child.exitCode === null ? "up" : "waiting"
+      } catch {
+        return "waiting"
+      }
     }
+    const state = await waitFor(health, (value) => value !== "waiting", 10_000)
+    if (state === "up") return null
+    // The process is gone before its last words are read: "close" is when both are over.
+    if (state === "gone") await closed
+    return `${state}: ${errors.slice(-600)}`
   }
-  expect(await waitFor(health, Boolean, 10_000)).toBe(true)
+
+  // A reserved port is free again until the relay binds it, and the suites running beside this one open sockets
+  // all the time: whoever takes it first leaves the relay with EADDRINUSE. That says nothing about the relay, so
+  // it starts again on two other ports; anything else it dies of is this test's failure, in the relay's words.
+  let refusal = await start()
+  for (let again = 0; refusal?.includes("EADDRINUSE") && again < 5; again += 1) refusal = await start()
+  expect(refusal).toBeNull()
 })
 
 afterEach(async () => {

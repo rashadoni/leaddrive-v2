@@ -56,9 +56,11 @@ import {
 } from "lucide-react"
 import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { defaultCurrencyCode } from "@/lib/currency"
+import { invoiceWord } from "@/lib/invoices/default-title"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-button"
+import { InvoiceShipment } from "@/components/invoices/invoice-shipment"
 
 // ---------- Types ----------
 
@@ -435,7 +437,7 @@ export default function InvoiceDetailPage() {
       setSendForm((prev) => ({
         ...prev,
         email: data.recipientEmail || data.contact?.email || "",
-        subject: `Invoice ${data.invoiceNumber}`,
+        subject: `${invoiceWord(data.documentLanguage)} ${data.invoiceNumber}`,
       }))
       // Pre-fill payment amount
       setPaymentForm((prev) => ({
@@ -720,7 +722,7 @@ export default function InvoiceDetailPage() {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
-      throw new Error(body.error || tc("errorDeleteFailed"))
+      throw new Error(body.code === "INVOICE_IN_POSTED_SALE" ? t("shipment.keptBySale") : body.error || tc("errorDeleteFailed"))
     }
     router.push("/invoices")
   }
@@ -970,6 +972,8 @@ export default function InvoiceDetailPage() {
 
       {/* KPI Cards */}
       <KpiCards invoice={invoice} t={t} />
+
+      <InvoiceShipment invoiceId={invoice.id} />
 
       <AdvisorRecordWidget entityType="invoice" entityId={invoice.id} orgId={orgId} title="Advisor risk" />
 

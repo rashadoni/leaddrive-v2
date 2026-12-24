@@ -61,6 +61,8 @@ export const REENCRYPTABLE_COLUMNS: Readonly<Record<string, readonly string[]>> 
   contact_identity_documents: ["document"],
   // An employee's personal file in Personnel (src/lib/mtm/employee-dossier-store.ts).
   mtm_employee_dossiers: ["dossier"],
+  // A position's salary (src/lib/mtm/positions-store.ts).
+  mtm_positions: ["pay"],
   // «Müzakirə»: what colleagues say to each other in a record's card (src/lib/discussions/store.ts).
   team_messages: ["body"],
   // What a person asked Da Vinci and what it answered (src/lib/ai/conversations.ts).
@@ -79,6 +81,10 @@ export const REENCRYPTABLE_COLUMNS: Readonly<Record<string, readonly string[]>> 
 export const APPEND_ONLY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   health_medical_records: ["clinicianNotes"],
   workforce_attendance_evidence: ["rawEnvelopeCiphertext"],
+  // Changes of position and pay are not rewritten (src/lib/mtm/employment-changes-store.ts).
+  mtm_employment_changes: ["details"],
+  // An order of leaving is not rewritten (src/lib/mtm/employment-exits-store.ts).
+  mtm_employment_exits: ["details"],
 }
 
 const V1_SHAPE = (column: string) =>

@@ -10,7 +10,9 @@ import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { LEADDRIVE_AGENT_PROFILE as P, LEADDRIVE_AGENT_PROMPT_WITH_STYLE } from "@/lib/demo-center/journey/leaddrive-agent-profile"
 import { LEADDRIVE_AGENT_SOURCES } from "@/lib/demo-center/leaddrive-agent-sources"
+import { demoAgentSystemPrompt } from "@/lib/demo-center/demo-whatsapp-agent"
 import { guardOmnichannelCommitments } from "@/lib/inbox/omnichannel-commitment-rules"
+import { TRIAL_DAYS, TRIAL_KEPT_DAYS, TRIAL_MAX_CONTACTS, TRIAL_MAX_USERS } from "@/lib/trial/trial"
 
 // The e-sign provider module is asked what DocuSign does today; it reaches for
 // the database client at import, and nothing here needs a database.
@@ -51,23 +53,58 @@ describe("LeadDrive's own agent profile", () => {
 
   it("lets every line the agent says to a prospect through the product's commitment guard unchanged", () => {
     for (const line of [P.greeting, ...P.sampleReplies.map((reply) => reply.agent)]) {
-      expect(guardOmnichannelCommitments(line, { locale: "az", facts: "" }).violations, line).toEqual([])
+      // The free trial is an offer: the guard lets it through on the agent's own facts, as a live reply has them.
+      const facts = /pulsuz/i.test(line) ? demoAgentSystemPrompt("") : ""
+      expect(guardOmnichannelCommitments(line, { locale: "az", facts }).violations, line).toEqual([])
     }
   })
 
-  it("names no price anywhere, and the lines a prospect hears name no trial and no «ready in a day»", () => {
+  it("names no price anywhere, and the lines a prospect hears name nothing free but the trial, and no «ready in a day»", () => {
     // The prompt and the knowledge base may say «AZN» — invoices are issued in
     // it, and the rules forbid quoting an amount in it — but never an amount.
     for (const text of everything) {
       expect(text, text.slice(0, 80)).not.toMatch(/\d[\d\s.,]*\s*(₼|AZN|manat)|(₼|AZN)\s*\d/i)
     }
-    // A prospect may hear that there is no trial — never that there is one.
     for (const line of [P.greeting, ...P.sampleReplies.map((reply) => reply.agent)]) {
-      for (const clause of line.split(/[.!?,;:]\s*/)) {
-        if (!/₼|\bAZN\b|\bmanat\b|pulsuz|sınaq|gündə hazır/i.test(clause)) continue
-        expect(clause).toMatch(/(yoxdur|olunmur|edilmir|deyil)$/)
+      expect(line).not.toMatch(/₼|\bmanat\b|gündə hazır/i)
+      for (const sentence of line.split(/(?<=[.!?])\s+/)) {
+        if (/pulsuz/i.test(sentence)) expect(sentence).toMatch(new RegExp(`${TRIAL_DAYS} gün pulsuz sına`))
       }
     }
+  })
+
+  it("names the free trial as it is — and no other: its days, no card, its limits and where a company registers itself", () => {
+    // Until 2026-12-22 the agent told prospects there was no free trial, while /start had just opened one
+    // (owner: «Заменить»). The numbers are the trial's own, so changing it there turns this red.
+    const start = "https://app.leaddrivecrm.org/start"
+    const article = P.articles.find((entry) => entry.title === "İşə başlama, məlumatların köçürülməsi və şərtlər")!.body
+    const price = P.sampleReplies.find((reply) => /qiyməti nə qədərdir/.test(reply.customer))!.agent
+    for (const text of [P.systemPrompt, P.knowledgeBase, article, price]) {
+      expect(text, text.slice(0, 80)).toContain(start)
+      expect(text, text.slice(0, 80)).toContain(`${TRIAL_DAYS} gün`)
+      expect(text, text.slice(0, 80)).toContain("kart tələb olunmur")
+    }
+    for (const text of [P.knowledgeBase, article]) expect(text).toContain(`${TRIAL_MAX_USERS} istifadəçiyə və ${TRIAL_MAX_CONTACTS} kontakta qədər`)
+    expect(article).toContain(`${TRIAL_DAYS} gündən sonra CRM bağlanır, məlumatlar isə silinmir və daha ${TRIAL_KEPT_DAYS} gün saxlanılır`)
+    // Each language gets the page in its own language.
+    for (const lang of ["ru", "en"]) expect(P.systemPrompt).toContain(`${start}?lang=${lang}`)
+    // Nobody is told any more that there is no trial; that there is no free plan is still true.
+    for (const text of everything) expect(text, text.slice(0, 80)).not.toMatch(/sınaq dövrü|pulsuz sına\S* (yoxdur|təklif olunmur)/i)
+    expect(P.systemPrompt).toContain("pulsuz plan vəd etməyin")
+    for (const text of [P.knowledgeBase, article]) expect(text).toMatch(/pulsuz plan yoxdur/i)
+  })
+
+  it("lets the trial through the guard in the three languages, and stops an offer the agent was never told", () => {
+    const facts = demoAgentSystemPrompt("")
+    for (const [locale, line] of [
+      ["az", "LeadDrive-ı 14 gün pulsuz sınamaq olar, kart tələb olunmur: https://app.leaddrivecrm.org/start."],
+      ["ru", "LeadDrive можно попробовать 14 дней бесплатно, карта не нужна: https://app.leaddrivecrm.org/start?lang=ru."],
+      ["en", "LeadDrive has a 14-day free trial, no card needed: https://app.leaddrivecrm.org/start?lang=en."],
+    ] as const) {
+      const passed = guardOmnichannelCommitments(line, { locale, facts })
+      expect([passed.text, passed.violations]).toEqual([line, []])
+    }
+    expect(guardOmnichannelCommitments("Первый месяц со скидкой 45%.", { locale: "ru", facts }).violations).toEqual(["ungrounded_offer"])
   })
 
   it("does not claim what does not work today: Instagram Direct waits for Meta, the field app is not in Google Play", () => {

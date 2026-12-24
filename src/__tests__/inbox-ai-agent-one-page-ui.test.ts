@@ -50,6 +50,10 @@ const common = { systemPrompt: "Qısa və mehriban yaz.", knowledgeBase: "Bakıd
 type Sent = { method: string; url: string; body: Record<string, unknown> | null }
 let sent: Sent[]
 let pageAgent: typeof common | null
+/** The channel as this test needs it: Instagram in training, or a WhatsApp number that is also in the phone's app. */
+let channelNow: Record<string, unknown>
+let besideApp: boolean | null
+let refuse: boolean
 let container: HTMLDivElement
 let root: Root
 
@@ -57,18 +61,24 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   sent = []
   pageAgent = null
+  channelNow = channel
+  besideApp = null
+  refuse = false
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? "GET"
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : null
     if (method !== "GET") sent.push({ method, url, body })
     if (method === "PUT" && url.endsWith("/inbox-page-agents/c1") && body && "agent" in body) pageAgent = body.agent
+    if (method === "PUT" && refuse) return new Response("{}", { status: 500 })
+    if (method === "PUT" && body && "besideApp" in body) besideApp = body.besideApp
+    const shown = { ...channelNow, replyHeld: besideApp === false }
     let data: unknown = {}
-    if (url.endsWith("/inbox-learning")) data = { channels: [channel] }
-    else if (url.includes("/inbox-learning/c1") && method === "GET") data = detail
+    if (url.endsWith("/inbox-learning")) data = { channels: [shown] }
+    else if (url.includes("/inbox-learning/c1") && method === "GET") data = { ...detail, channel: shown }
     else if (url.endsWith("/inbox-page-agents")) {
       data = {
-        pages: [{ channelConfigId: "c1", aiSchedule: "always", replyHeld: false, agent: pageAgent, hours: null }],
+        pages: [{ channelConfigId: "c1", aiSchedule: "always", replyHeld: besideApp === false, besideApp, agent: pageAgent, hours: null }],
         commonAgent: common, defaultTimezone: "Asia/Baku",
       }
     } else if (url.endsWith("/channel-reply") && method === "GET") {
@@ -185,5 +195,59 @@ describe("«AI agent» on one page", () => {
     expect(limits.textContent).toContain("30%")
     await click(button(limits, "Hamısına cavab versin"))
     expect(sent.at(-1)).toEqual({ method: "PATCH", url: "/api/v1/settings/channel-reply", body: { configId: "c1", aiRolloutPercent: null, aiThreshold: null } })
+  })
+
+  describe("a WhatsApp number that is also open in the app on somebody's phone", () => {
+    const box = () => container.querySelector<HTMLElement>('[data-testid="app-number-switch"]')
+    const now = () => container.querySelector('[data-testid="mode-now"]')?.textContent
+    const tile = () => container.querySelector('button[aria-pressed="true"]')?.textContent
+
+    beforeEach(() => {
+      channelNow = { ...channel, channelType: "whatsapp", name: "Lead Drive", mode: "ai" }
+      besideApp = false
+    })
+
+    it("says that the AI does not write yet, and one switch lets it", async () => {
+      await render()
+      expect(now()).toBe("İndi: AI seçilib, amma bu nömrədə hələ yazmır. Müştərilərə əməkdaşlar cavab verir.")
+      expect(tile()).toContain("AI gözləyir")
+      expect(tile()).not.toContain("AI cavab verir")
+      expect(box()?.textContent).toContain("Söndürülüb")
+      expect(box()?.textContent).toContain("AI həmin söhbətdə 24 saat susur")
+      expect(sent).toEqual([])
+
+      await click(box()!.querySelector<HTMLElement>('[role="switch"]')!)
+
+      expect(sent).toEqual([{ method: "PUT", url: "/api/v1/settings/inbox-page-agents/c1", body: { besideApp: true } }])
+      expect(box()?.textContent).toContain("Yandırılıb")
+      expect(box()?.textContent).toContain("AI müştəriyə dərhal cavab verir.")
+      expect(now()).toBe("İndi: AI müştərilərə özü cavab verir.")
+      expect(tile()).toContain("AI cavab verir")
+    })
+
+    it("stays off when the server refuses", async () => {
+      refuse = true
+      await render()
+      await click(box()!.querySelector<HTMLElement>('[role="switch"]')!)
+      expect(box()?.textContent).toContain("Söndürülüb")
+      expect(now()).toContain("hələ yazmır")
+    })
+
+    it("is drawn where people answer only while it is on, so that it can still be turned off", async () => {
+      channelNow = { ...channelNow, mode: "human" }
+      besideApp = true
+      await render()
+      expect(box()?.textContent).toContain("Müştərilərə AI yazmır")
+      await click(box()!.querySelector<HTMLElement>('[role="switch"]')!)
+      expect(sent.at(-1)?.body).toEqual({ besideApp: false })
+      expect(box()).toBeNull()
+    })
+  })
+
+  it("draws no such switch on a channel that is not in the app", async () => {
+    channelNow = { ...channel, mode: "ai" }
+    await render()
+    expect(container.querySelector('[data-testid="app-number-switch"]')).toBeNull()
+    expect(container.querySelector('[data-testid="mode-now"]')?.textContent).toBe("İndi: AI müştərilərə özü cavab verir.")
   })
 })

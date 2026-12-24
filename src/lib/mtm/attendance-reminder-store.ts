@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { ATTENDANCE_TRACKED_CARD_WHERE } from "@/lib/mtm/attendance-tracking"
+import { isPersonnelDemoCode } from "@/lib/mtm/personnel-demo-plan"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { createNotification } from "@/lib/notifications"
@@ -64,8 +65,10 @@ export async function createAttendanceRemindersInTransaction(tx: Prisma.Transact
   await tx.$queryRaw`SELECT id FROM organizations WHERE id=${organizationId} FOR SHARE`
   const policy = await readAttendanceReminderPolicy(tx, organizationId)
   if (!policy.enabled || (!policy.employee && !policy.manager) || !await attendanceReminderTenantEnabled(tx, organizationId)) return 0
-  const agent = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, status: "ACTIVE", attendanceExcluded: false, ...ATTENDANCE_TRACKED_CARD_WHERE }, select: { id: true, userId: true, appLanguage: true, user: { select: { isActive: true, anonymizedAt: true, preferredLanguage: true } } } })
+  const agent = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, status: "ACTIVE", attendanceExcluded: false, ...ATTENDANCE_TRACKED_CARD_WHERE }, select: { id: true, userId: true, externalCode: true, appLanguage: true, user: { select: { isActive: true, anonymizedAt: true, preferredLanguage: true } } } })
   if (!agent || (agent.userId && (!agent.user?.isActive || agent.user.anonymizedAt))) return 0
+  // The invented staff of the demonstration company: nobody's phone rings because one of them is late.
+  if (isPersonnelDemoCode(agent.externalCode)) return 0
   // Today can be yesterday in UTC-negative zones; an overnight source date
   // can therefore be UTC minus two days. The classifier allows only local
   // today or a real overnight shift ending today, never stale ordinary days.

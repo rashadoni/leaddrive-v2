@@ -16,7 +16,7 @@
  */
 import { nativeTikTokReplyTarget } from "@/lib/tiktok-messaging/identity"
 import { Fragment, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type ReactNode } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { formatDate } from "@/lib/format-date"
@@ -30,6 +30,11 @@ import { readJsonSafely } from "@/lib/http/read-json-safely"
 import { applySnippetVariables, type MessageSnippetLike } from "@/lib/inbox/snippet-vars"
 import { QUOTE_CHANNELS, quotePreview, storedCorrection, storedEdit, storedQuote, storedQuotedExternalId } from "@/lib/inbox/message-quote"
 import { WhatsAppTemplateDialog } from "@/components/inbox/whatsapp-template-dialog"
+import { MaterialPickDialog } from "@/components/inbox/materials/material-picker"
+import { useMaterialWords } from "@/components/inbox/materials/material-words"
+import { lightPicture } from "@/lib/client/material-file"
+import { sendInParts } from "@/lib/client/send-in-parts"
+import { materialTypeOf } from "@/lib/inbox/materials/limits"
 import { whatsappCallAuditLines } from "@/lib/whatsapp-call-audit"
 import { channelAccountLine, channelAccountShortLabel, sameChannelAddress } from "@/lib/inbox/conversation-channel"
 import { callStatusWord, callSummaryLine } from "@/lib/inbox/call-summary"
@@ -96,6 +101,7 @@ import { QuickActions } from "@/components/inbox/customer-panel/quick-actions"
 import { JourneyCard } from "@/components/inbox/customer-panel/journey-card"
 import { DealCard } from "@/components/inbox/customer-panel/deal-card"
 import { ReminderCard } from "@/components/inbox/customer-panel/reminder-card"
+import { AiMemoryCard } from "@/components/inbox/customer-panel/ai-memory-card"
 import { MeetingDialog } from "@/components/inbox/customer-panel/meeting-dialog"
 import { useConversationPanel } from "@/components/inbox/customer-panel/use-conversation-panel"
 import { ConversationLearningBanner, LearningAnswerMark, useConversationLearning } from "@/components/inbox-learning/conversation-learning"
@@ -462,10 +468,13 @@ function formatCustomerStage(stage: string | null | undefined, locale: string): 
 
 /** Channels whose customers can be sent a file from the composer. */
 const ATTACH_CHANNELS = new Set(["whatsapp", "telegram", "instagram", "facebook"])
+/** Where «Materiallar» are offered: the channels that take a file, and those a link still reaches as words. */
+const MATERIAL_REPLY_CHANNELS = new Set([...ATTACH_CHANNELS, "vkontakte", "sms", "email"])
 /** At most this many files wait in the composer; each leaves as a message of its own. */
 const MAX_ATTACHMENTS = 10
 /** A file uploaded for the next reply; `preview` is the browser's own copy of a picture, for its thumbnail. */
-type ComposerAttachment = { url: string; name: string; type: string; preview: string | null }
+/** `materialId` — taken from «Materiallar»: the server reads the file by the id, `url` is only its key here. */
+type ComposerAttachment = { url: string; name: string; type: string; preview: string | null; materialId?: string }
 /**
  * The message a bubble answers, drawn over it — the same thing WhatsApp and Instagram show their
  * own users. `label` names «düzəliş» when the reply corrects one of ours (lib/inbox/message-quote).
@@ -497,7 +506,7 @@ function previewOf(file: File): string | null {
   try { return URL.createObjectURL(file) } catch { return null }
 }
 function releasePreview(file: ComposerAttachment) {
-  if (file.preview && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(file.preview)
+  if (file.preview?.startsWith("blob:") && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(file.preview)
 }
 
 export default function InboxV2Page() {
@@ -513,6 +522,8 @@ export default function InboxV2Page() {
   const [aiDebug, setAiDebug] = useState<{ logId: string; quality?: Record<string, unknown> | null; draftReason?: string | null } | null>(null)
   const locale = useLocale()
   const t = useTranslations("inboxV2")
+  const materialWords = useMaterialWords()
+  const tm = materialWords.t
   // The linked-lead card borrows «assignee»/«unassigned» from the shared
   // namespace, and its two buttons navigate to the lead. Both were used below
   // without ever being declared here, which threw ReferenceError while
@@ -604,23 +615,32 @@ export default function InboxV2Page() {
   // A channel chip over the thread: only that channel's messages (null — every channel, notes and calls).
   const [threadChannelFilter, setThreadChannelFilter] = useState<string | null>(null)
 
-  // Slice 4 — analytics drill-down deep-link: /inbox?conversation=<socialConversationId> selects
-  // that thread once after the first data load. One-shot (ref) so it never overrides a later manual
-  // selection; key derived with the same precedence as convoKey below. window.location (not
-  // useSearchParams) keeps this page free of a Suspense-boundary requirement.
-  const deepLinkDone = useRef(false)
+  // /inbox?conversation=<socialConversationId> opens that thread: a drill-down from analytics, and every
+  // notification about a customer. The address may change while the page stays — a notification pressed in the
+  // inbox itself (2026-12-23: the address changed and nothing opened) — so each address is answered once, on the
+  // list as it stands or, for a conversation newer than it, on the next one; a later choice in the list is never
+  // overridden. `address` only says that it changed; what it says is read from window.location.
+  const address = useSearchParams()?.toString() ?? ""
+  const deepLink = useRef({ id: "", tries: 0 })
+  const openFromAddress = useRef<(c: InboxConversation) => void>(() => {})
+  const showWholeList = useRef<() => void>(() => {})
   useEffect(() => {
-    if (deepLinkDone.current || loading || conversations.length === 0) return
-    deepLinkDone.current = true
-    const id = new URLSearchParams(window.location.search).get("conversation")
-    if (!id) return
+    if (loading || conversations.length === 0) return
+    const params = new URLSearchParams(window.location.search)
+    const id = params.get("conversation") ?? ""
+    if (id !== deepLink.current.id) deepLink.current = { id, tries: 2 }
+    if (!id || deepLink.current.tries === 0) return
+    deepLink.current.tries -= 1
     const c = conversations.find((x) => x.socialConversationId === id || x.threadConversations?.some((tc) => tc.id === id))
-    if (c) {
-      setSelected(c.webChatSessionId || c.threadKey || c.socialConversationId || c.contactId || c.messages[0]?.id || "")
-      setReplyChannel(c.lastChannel || "email")
-      if (new URLSearchParams(window.location.search).get("tab") === "calls") setThreadTab("calls")
+    if (!c) {
+      // Not in this list: it may be another channel's, or newer than the list — the whole list is asked once.
+      if (deepLink.current.tries > 0) showWholeList.current()
+      return
     }
-  }, [loading, conversations])
+    deepLink.current.tries = 0
+    openFromAddress.current(c)
+    if (params.get("tab") === "calls") setThreadTab("calls")
+  }, [loading, conversations, address])
 
   const [replyText, setReplyText] = useState("")
   /**
@@ -631,6 +651,7 @@ export default function InboxV2Page() {
   const [quoting, setQuoting] = useState<{ id: string; preview: string; correction: boolean } | null>(null)
   /** The «Şablon» dialog: the only way to answer once Meta's 24 hours are over. */
   const [templateDialog, setTemplateDialog] = useState(false)
+  const [materialDialog, setMaterialDialog] = useState(false)
   /** The last send was refused because that window is closed — the error offers the template. */
   const [sendWindowRefused, setSendWindowRefused] = useState(false)
   const [mentionQuery, setMentionQuery] = useState<string | null>(null) // @-mention autocomplete query (internal/team tab); null = closed
@@ -1753,6 +1774,13 @@ export default function InboxV2Page() {
     const deepLinkedCallsTab = !!deepLinked && params.get("tab") === "calls"
       && (deepLinked === scid || customerThreadIdsRef.current.includes(deepLinked))
     setThreadTab(deepLinkedCallsTab ? "calls" : "chats")
+    // The address names a thread that is no longer open: it goes, so that the same notification opens it again.
+    const answered = !!deepLinked && deepLink.current.id === deepLinked && deepLink.current.tries === 0
+    if (answered && deepLinked !== scid && !customerThreadIdsRef.current.includes(deepLinked)) {
+      params.delete("conversation")
+      params.delete("tab")
+      window.history.replaceState(null, "", `${window.location.pathname}${params.size > 0 ? `?${params}` : ""}`)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected])
   useEffect(() => {
@@ -2155,6 +2183,48 @@ export default function InboxV2Page() {
     }).then(() => { try { window.dispatchEvent(new Event("inbox-notifs-read")) } catch {} }).catch(() => {})
   }
 
+  /** One way in, from the list and from the address: what was being written to the previous customer stays with him. */
+  const openThread = (c: InboxConversation) => {
+    setImportChannelId(null)
+    setSelected(convoKey(c))
+    setReplyChannel(c.lastChannel || "email")
+    setSendError(null)
+    setSendDeliveryUnknown(false)
+    clearAttachments()
+    setPhotoRefused(false)
+    setReplyText("")
+    setQuoting(null)
+    setMentionedUserIds([])
+    setMentionQuery(null)
+    setShowAddConvLabel(false)
+    setShowAddContactTag(false)
+    markConversationRead(c)
+  }
+  // A thread the list does not show stays closed: a search, a folder or «Bağlı» must not swallow a notification.
+  const clearListFilters = () => {
+    setSearch("")
+    setChannelFilter("all")
+    setAccountFilter(null)
+    setAssigneeChoice(null)
+    setView("all")
+    setFolderFilter(null)
+    setLifecycleFilter("all")
+    setCustomerStageFilter("all")
+    setConversationTagFilter("all")
+    setUnrepliedOnly(false)
+  }
+  showWholeList.current = () => {
+    clearListFilters()
+    void fetchInbox()
+  }
+  openFromAddress.current = (c) => {
+    if (!filtered.some((row) => convoKey(row) === convoKey(c))) {
+      clearListFilters()
+      setStatusTab(convStatusTab(c, Date.now()))
+    }
+    openThread(c)
+  }
+
   const handleAttach = async (files: File[]) => {
     if (files.length === 0) return
     setSendError(null)
@@ -2163,16 +2233,22 @@ export default function InboxV2Page() {
     if (room <= 0) { setSendError(t("attachLimit", { max: MAX_ATTACHMENTS })); return }
     setUploadingCount((n) => n + 1)
     try {
-      for (const file of files.slice(0, room)) {
-        const fd = new FormData()
-        fd.append("file", file)
-        const res = await fetch("/api/v1/inbox/upload", { method: "POST", headers, body: fd })
-        const json = await res.json().catch(() => ({} as { error?: string; data?: { url: string; name: string; type: string } }))
-        if (!res.ok || !json?.data?.url) {
-          setSendError(json?.error || t("uploadFailed"))
+      for (const chosen of files.slice(0, room)) {
+        const file = await lightPicture(chosen)
+        // What the channel would refuse after the send is said before the upload.
+        const kind = materialTypeOf(file.name)
+        const said = kind && ATTACH_CHANNELS.has(replyChannel) ? materialWords.verdict({ kind: kind.kind, mimeType: kind.mime, sizeBytes: file.size }, replyChannel) : null
+        if (said && !said.goes) {
+          setSendError(`${file.name} — ${said.text}`)
           return
         }
-        const added: ComposerAttachment = { url: json.data.url, name: json.data.name, type: json.data.type, preview: previewOf(file) }
+        // In parts of 8 MB: whole, a file over ten never reached the route (lib/upload-parts).
+        const sent = await sendInParts<{ url: string; name: string; type: string }>("/api/v1/inbox/upload/parts", file, file.name)
+        if (!sent.ok || !sent.data?.url) {
+          setSendError((!sent.ok && sent.message) || t("uploadFailed"))
+          return
+        }
+        const added: ComposerAttachment = { url: sent.data.url, name: sent.data.name, type: sent.data.type, preview: previewOf(file) }
         setAttachments((prev) => {
           if (prev.length < MAX_ATTACHMENTS) return [...prev, added]
           releasePreview(added)
@@ -2250,6 +2326,7 @@ export default function InboxV2Page() {
         to,
         body,
         attachmentUrl: file?.url ?? null,
+        materialId: file?.materialId ?? null,
         replyToMessageId: quoting?.id ?? null,
       })
       const deliveryIdempotencyKey = sendOperationRef.current?.payload === deliveryPayload
@@ -2265,7 +2342,7 @@ export default function InboxV2Page() {
           contactId: convo.contactId,
           conversationId: replyConversationId,
           channel: replyChannel,
-          attachmentUrl: file?.url,
+          ...(file?.materialId ? { materialId: file.materialId } : { attachmentUrl: file?.url }),
           deliveryIdempotencyKey,
           ...(replyComment && commentSendMode ? { commentReply: { messageId: replyComment.messageId, mode: commentSendMode } } : {}),
           ...(quoting ? { replyToMessageId: quoting.id, ...(quoting.correction ? { correction: true } : {}) } : {}),
@@ -3000,7 +3077,7 @@ export default function InboxV2Page() {
               const responder = conversationResponder(c, agents)
               const key = convoKey(c)
               const isChecked = bulkSelected.has(key)
-              const openConversation = () => { setImportChannelId(null); setSelected(key); setReplyChannel(c.lastChannel || "email"); setSendError(null); setSendDeliveryUnknown(false); clearAttachments(); setPhotoRefused(false); setReplyText(""); setQuoting(null); setMentionedUserIds([]); setMentionQuery(null); setShowAddConvLabel(false); setShowAddContactTag(false); markConversationRead(c) }
+              const openConversation = () => openThread(c)
               return (
               <div
                 key={key}
@@ -4077,6 +4154,7 @@ export default function InboxV2Page() {
                               sentOnBehalfOfCompany?: boolean
                               source?: string
                               sentFromBusinessApp?: boolean
+                              followUp?: boolean
                             }
                           }).metadata
                           if (!out) return null
@@ -4085,16 +4163,20 @@ export default function InboxV2Page() {
                           const who = messageAuthor(meta, m.channelType)
                           const isAi = who.kind === "ai"
                           const fromApp = who.kind === "app"
-                          const author = who.kind === "ai"
+                          // A reminder to a silent customer (lib/inbox/follow-ups): nobody typed it, and it is not the AI's.
+                          const reminder = meta?.followUp === true && !isAi
+                          const author = reminder
+                            ? t("messageAuthorReminder")
+                            : who.kind === "ai"
                             ? t("messageAuthorAi")
                             : who.kind === "app"
                               ? t("messageAuthorApp", { app: who.app })
                               : who.kind === "person"
                                 ? who.name
-                                : who.kind === "operator" ? t("messageAuthorOperator") : t("messageAuthorUnknown")
+                                : who.kind === "operator" ? t("messageAuthorOperator") : who.kind === "rule" ? t("messageAuthorRule") : t("messageAuthorUnknown")
                           const badge = (
                             <>
-                              {isAi ? <Sparkles className="h-2.5 w-2.5" /> : fromApp ? <Smartphone className="h-2.5 w-2.5" /> : <User className="h-2.5 w-2.5" />}
+                              {isAi ? <Sparkles className="h-2.5 w-2.5" /> : reminder ? <Clock className="h-2.5 w-2.5" /> : who.kind === "rule" ? <Zap className="h-2.5 w-2.5" /> : fromApp ? <Smartphone className="h-2.5 w-2.5" /> : <User className="h-2.5 w-2.5" />}
                               {author}
                             </>
                           )
@@ -4102,7 +4184,7 @@ export default function InboxV2Page() {
                             "inline-flex items-center gap-0.5 rounded-full px-1.5 py-px font-medium",
                             isAi
                               ? "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300"
-                              : fromApp
+                              : fromApp || reminder || who.kind === "rule"
                                 ? "bg-muted text-muted-foreground"
                                 : "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300",
                           )
@@ -4116,7 +4198,7 @@ export default function InboxV2Page() {
                               {badge}
                             </button>
                           ) : (
-                            <span title={isAi ? t("aiGeneratedHint") : who.kind === "app" ? t("messageAuthorAppHint", { app: who.app }) : author} className={cls} data-testid="inbox-message-author">{badge}</span>
+                            <span title={isAi ? t("aiGeneratedHint") : reminder ? t("messageAuthorReminderHint") : who.kind === "rule" ? t("messageAuthorRuleHint") : who.kind === "app" ? t("messageAuthorAppHint", { app: who.app }) : author} className={cls} data-testid="inbox-message-author" data-reminder={reminder ? "true" : undefined}>{badge}</span>
                           )
                           const route = meta?.sentVia === "leaddrive_inbox"
                             ? t("messageSentViaInbox", { channel: channelLabel(m.channelType || "email") })
@@ -4211,6 +4293,18 @@ export default function InboxV2Page() {
                 onSent={() => { void fetchInbox() }}
               />
             )}
+
+            {/* A file or a link of «Materiallar» joins the reply like an attached one. */}
+            <MaterialPickDialog
+              open={materialDialog}
+              onOpenChange={setMaterialDialog}
+              channel={replyChannel}
+              taken={attachments.flatMap((a) => a.materialId ?? [])}
+              onPick={(material) => setAttachments((prev) => prev.length >= MAX_ATTACHMENTS ? prev : [...prev, {
+                url: `material:${material.id}`, name: material.name, type: material.mimeType ?? "text/uri-list", materialId: material.id,
+                preview: material.kind === "image" ? material.thumbUrl : null,
+              }])}
+            />
 
             {/* Composer */}
             <div ref={composerBoxRef} data-testid="inbox-composer" className="border-t border-border/60 shrink-0">
@@ -4546,10 +4640,10 @@ export default function InboxV2Page() {
                       </div>
                     )
                   })()}
-                  <div className="mt-2 flex items-center gap-1">
+                  {/* On a phone the row takes a second line: with the buttons said in words there is no width at
+                      which the channel, the buttons and «send» all fit in one. */}
+                  <div className="mt-2 flex flex-wrap items-center gap-1">
                     {composerTab !== "note" && (
-                      // The channel gives way before the send button does: on a 360 px
-                      // phone the row is 28 px short, and the button went past the edge.
                       // Only this customer's own channels; a reply goes through that channel's conversation.
                       <select
                         data-testid="inbox-reply-target"
@@ -4560,7 +4654,7 @@ export default function InboxV2Page() {
                           customerThread.setReplyTargetKey(target.key)
                           setReplyChannel(target.channel)
                         }}
-                        className="h-9 min-w-0 rounded-md border bg-background px-2 text-xs"
+                        className="h-9 min-w-0 max-w-full rounded-md border bg-background px-2 text-xs"
                       >
                         {customerThread.replyTargets.map((target) => {
                           // Two accounts of one platform (two Instagram pages): say which one.
@@ -4632,6 +4726,18 @@ export default function InboxV2Page() {
                         {t("templateButton")}
                       </button>
                     )}
+                    {/* With words, not an icon: the company's ready files are what an operator looks for by name. */}
+                    {composerTab !== "note" && MATERIAL_REPLY_CHANNELS.has(replyChannel) && !filesBarred && (
+                      <button
+                        type="button"
+                        data-testid="inbox-materials-open"
+                        title={tm("pickTitle")}
+                        onClick={() => { setShowEmoji(false); setShowQuickReplies(false); setMaterialDialog(true) }}
+                        className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        {tm("pickButton")}
+                      </button>
+                    )}
                     {/* E3.2 — AI Assist (reply tab only): rewrite/shorten/polite/translate/suggest. */}
                     {composerTab !== "note" && (
                       <div className="relative">
@@ -4677,7 +4783,7 @@ export default function InboxV2Page() {
                     <div className="flex-1" />
                     <Button
                       size="icon"
-                      className="h-9 w-9 shrink-0"
+                      className="ml-auto h-9 w-9 shrink-0"
                       data-testid="inbox-send"
                       onClick={() => (composerTab === "note" ? addNote(replyText) : handleSend())}
                       disabled={composerTab === "note" ? (noteSaving || !replyText.trim()) : (sending || sendDeliveryUnknown || (replyChannel === "whatsapp" && selectedConvo.whatsappReplyBlocked) || (!replyText.trim() && attachments.length === 0))}
@@ -4978,6 +5084,15 @@ export default function InboxV2Page() {
                   {panelClient && canWriteTasks ? (
                     <ReminderCard related={panelClient} headers={headers} userId={myUserId} refreshKey={panelRefresh} />
                   ) : null}
+
+                  {/* «AI nəyi xatırlayır» — what the AI reads when it answers this customer, and «Yaddaşı sil».
+                      Draws itself only where the company's AI remembers its customers. */}
+                  <AiMemoryCard
+                    conversationId={selectedConvo.socialConversationId}
+                    threadConversationIds={customerThread.conversationIds}
+                    headers={headers}
+                    refreshKey={panelRefresh}
+                  />
 
                 </>
               )

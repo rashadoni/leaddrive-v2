@@ -379,7 +379,7 @@ jobs:
         run: npm ci
 
       - name: Support UX read-only readiness diagnostic tests
-        run: node --test .github/scripts/test-inspect-support-ux-readiness.mjs .github/scripts/test-inspect-backup-run-failure.mjs
+        run: node --test .github/scripts/test-inspect-support-ux-readiness.mjs .github/scripts/test-inspect-backup-run-failure.mjs .github/scripts/test-inspect-signing-templates.mjs
 
       - name: Cache generated Prisma client
         # ~4 min saved per run with an unchanged schema. Saved here from main,
@@ -513,7 +513,7 @@ jobs:
           MTM_WORKDAY_RETURN_DB_GATE: required
 
       - name: MTM attendance database gate
-        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts src/__tests__/mtm-positions-postgres.test.ts src/__tests__/mtm-exits-postgres.test.ts src/__tests__/personnel-demo-postgres.test.ts
         env:
           MTM_ATTENDANCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_ATTENDANCE_DB_GATE: required
@@ -559,6 +559,24 @@ jobs:
         env:
           CAMPAIGN_SEND_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CAMPAIGN_SEND_DB_GATE: required
+
+      - name: Marketing events and surveys database gate
+        # Same gate as in pr-checks: who gets an event's letter, who takes a
+        # seat, whom a survey asks and whose the answer is (see the tests' headers).
+        run: npx vitest run src/__tests__/marketing-events-postgres.test.ts src/__tests__/marketing-surveys-postgres.test.ts
+        env:
+          MARKETING_EVENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MARKETING_EVENTS_DB_GATE: required
+
+      - name: Person card database gate
+        # The contact's card on a real Postgres under the tenant policy: what it
+        # asks for first and when it stops, every block with its own section's
+        # rights, one history paged without a skipped row, and the lead's time
+        # in it — for leads converted before the migration too.
+        run: npx vitest run src/__tests__/person-card-postgres.test.ts
+        env:
+          PERSON_CARD_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PERSON_CARD_DB_GATE: required
 
       - name: Campaign attribution database gate
         # Same gate as in pr-checks: attribution counts itself — the default
@@ -616,6 +634,14 @@ jobs:
         env:
           TRIAL_SIGNUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           TRIAL_SIGNUP_DB_GATE: required
+
+      - name: MCP Connect database gate
+        # Same gate as in pr-checks: a person's own Claude or ChatGPT reading the CRM
+        # as that person and no further (see the test's header).
+        run: npx vitest run src/__tests__/mcp-connect-postgres.test.ts
+        env:
+          MCP_CONNECT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MCP_CONNECT_DB_GATE: required
 
       - name: Cash desk database gate
         # Same gate as in pr-checks: the cash desk — shifts, receipts, returns and
@@ -1288,6 +1314,43 @@ jobs:
           USER_HANDOVER_INBOX_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           USER_HANDOVER_INBOX_DB_GATE: required
 
+      - name: Inbox follow-ups database gate
+        # Same gate as in pr-checks: «Susan müştərilər» reminds a customer who went silent
+        # after our answer — after its hours, once however many passes run, never past a
+        # stop (the customer's reply, «AI rejimi», «not interested», STOP, a closed deal,
+        # Meta's 24 hours), with a task to the employee who holds the conversation instead
+        # of a message. Real setting route, pass and reply sender; FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-follow-ups-postgres.test.ts
+        env:
+          INBOX_FOLLOW_UPS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_FOLLOW_UPS_DB_GATE: required
+
+      - name: Inbox materials database gate
+        # «Materiallar» (src/lib/inbox/materials): the files and links a company sends to customers.
+        # A file over the 10 MB the Next proxy lets through arrives whole, in parts, and lies sealed;
+        # what it is comes from its bytes. Only an administrator changes the library; another
+        # organization's material is not seen, sent or put into a rule. A rule's files go after its
+        # words, each its own message; one the channel does not carry is not tried, one it refuses is
+        # red in the thread and the team is told; the second customer costs no second upload. A
+        # deleted one leaves every rule, its file leaves the disk unless a message shows it. Real
+        # routes, auto-reply and sender; FORCE RLS, no BYPASSRLS, the CHECKs of the migration; only
+        # Meta and Telegram are stood in.
+        run: npx vitest run src/__tests__/inbox-materials-postgres.test.ts
+        env:
+          INBOX_MATERIALS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_MATERIALS_DB_GATE: required
+
+      - name: Inbox AI memory database gate
+        # Same gate as in pr-checks: with «AI müştərini xatırlayır» on, the inbox AI reads
+        # the conversation itself (an employee's answer marked as a person's), may repeat
+        # a price an employee wrote and no other from memory, is not shown an old attack,
+        # and never reads another organization's thread; off, it answers as before. Real
+        # setting route and reply engine; FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-ai-memory-postgres.test.ts
+        env:
+          INBOX_AI_MEMORY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_AI_MEMORY_DB_GATE: required
+
       - name: Inbox unread badge database gate
         # Same gate as in pr-checks: the menu's inbox number counts unread conversations
         # that are this person's, they take part in, or nobody's — within the list's
@@ -1361,7 +1424,7 @@ jobs:
         # a microphone over real routes, real CRM commands and a real Postgres
         # (see the test's header — the 2026-11-05 failures were in the sequence
         # of requests, which a mocked Prisma cannot show).
-        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts
+        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts src/__tests__/voice-write-rls-postgres.test.ts
         env:
           AI_VOICE_ASSISTANT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           AI_VOICE_ASSISTANT_DB_GATE: required

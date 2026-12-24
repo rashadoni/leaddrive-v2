@@ -3,11 +3,11 @@
  * a short summary for the employee, what a conversation teaches the inbox AI.
  *
  * Owner, 2026-12-13 («Да, переводи»), after a comparison on 55 invented Azerbaijani examples run
- * twice through these very prompts: Claude Haiku 5.5 got 106 of 110 wholly right, Haiku 4.5 got 94,
- * and a call costs four to six times less. What is written to a customer and the Da Vinci chat were
- * not part of that decision and keep their models.
+ * twice through these very prompts: Claude Haiku 5.5 got 106 of 110 wholly right, the model before it 94,
+ * and a call costs four to six times less. The Da Vinci chat
+ * followed on 2026-12-15, the inbox agents that answer customers on 2026-12-23. The booking agent has not.
  *
- * Haiku 5.5 is not called the way 4.5 was, and the differences are silent or fatal:
+ * Haiku 5.5 is not called the way older models were, and the differences are silent or fatal:
  *  - it thinks before it answers, and the thinking is paid from `max_tokens`: a limit measured for
  *    the answer alone («100 tokens for a small JSON») is used up before the first word. Say how long
  *    the ANSWER may be, `smallTask(answerTokens)` adds the room to think;

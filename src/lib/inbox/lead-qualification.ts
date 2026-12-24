@@ -17,10 +17,11 @@ import { extractCustomerPhoneNumber } from "@/lib/inbox/company-phone-policy"
 import { featureFlagsToArray } from "@/lib/modules"
 import { scoreLeadNow } from "@/lib/ai/lead-scoring"
 import { salesBoardId } from "@/lib/tasks/sales-board"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
+import { answerText } from "@/lib/ai/small-task"
 
 export { extractPhoneNumber } from "@/lib/inbox/customer-phone"
 
-const MODEL = "claude-haiku-4-5-20251001"
 const MIN_CONFIDENCE = 0.72
 
 export const QUALIFICATION_CHECKLIST = [
@@ -206,16 +207,14 @@ async function classifyCommercialMessage(
   orgId: string,
   agentId: string | null,
   text: string,
-  model = MODEL,
+  model: string,
 ): Promise<QualificationDecision | null> {
   const masked = new PiiMasker().mask(text)
   try {
     // No key or no budget for this organization throws here: no decision.
     const client = await anthropicFor(orgId, "inbox-lead-qualification", { agentId })
     const response = await client.messages.create({
-      model,
-      max_tokens: 320,
-      temperature: 0,
+      ...modelRequest(model, 320, 0),
       system: `Classify an inbound CRM message. Determine whether this is a real potential customer with commercial intent.
 Allowed categories: price, size, difference, credit, characteristics, special_question.
 Reject greetings, spam, support complaints, job requests, jokes, and messages without a genuine product/service question.
@@ -224,8 +223,7 @@ Return JSON only:
 {"realCustomer":boolean,"commercialIntent":boolean,"category":"one allowed category","confidence":0.0,"summary":"one short Azerbaijani sentence","suggestedPitch":"one actionable Azerbaijani recommendation for the seller"}`,
       messages: [{ role: "user", content: masked.slice(0, 4000) }],
     })
-    const content = response.content[0]
-    return content?.type === "text" ? parseDecision(content.text) : null
+    return parseDecision(answerText(response.content))
   } catch {
     return null
   }
@@ -417,7 +415,7 @@ export async function maybeCreateQualifiedLeadTask(opts: {
   )
   const phoneVerified = verifiedPhones.has(phone)
 
-  const classified = await classifyCommercialMessage(opts.orgId, agent.id ?? null, qualificationText, agent.model || MODEL)
+  const classified = await classifyCommercialMessage(opts.orgId, agent.id ?? null, qualificationText, agentModel(agent.model))
   const decision: QualificationDecision = classified
     && classified.realCustomer
     && classified.commercialIntent

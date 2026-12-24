@@ -15,7 +15,12 @@ import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
 import { runRequestReminders } from "@/lib/requests/reminders"
 import { runPendingOutcomes } from "@/lib/requests/outcome"
 import { runTrialUpkeep } from "@/lib/trial/owner-trials"
+import { runEmploymentChanges } from "@/lib/mtm/employment-changes-store"
+import { runEmploymentExits } from "@/lib/mtm/employment-exits-store"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
+import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summary-tick"
+import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
+import { isWeeklyReportMinute, weeklyReportTick } from "@/lib/call-quality/weekly-report-run"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 import { isWhatsAppUpkeepMinute, whatsAppUpkeepTick } from "@/lib/whatsapp-upkeep-tick"
 
@@ -96,6 +101,21 @@ export async function POST(req: NextRequest) {
               console.error("[commitment-escalation] request outcomes failed", error instanceof Error ? error.name : typeof error)
             })
           }
+          // Personnel: a transfer or a new salary both have signed is written to the card on its day
+          // (lib/mtm/employment-changes-store).
+          const employmentChanges = now.getUTCMinutes() % 10 === 9
+            ? await runEmploymentChanges(now).catch((error) => {
+                console.error("[commitment-escalation] employment changes failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
+          // And whose last working day is over leaves: the card and the sign-in close (lib/mtm/employment-exits-store).
+          const employmentExits = now.getUTCMinutes() % 10 === 9
+            ? await runEmploymentExits(now).catch((error) => {
+                console.error("[commitment-escalation] employment exits failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
           // Trials companies registered for themselves (lib/trial): once an hour, the nudges to whoever
           // sells and the mark for deletion thirty days after a trial's end.
           const trials = now.getUTCMinutes() === 17
@@ -109,6 +129,8 @@ export async function POST(req: NextRequest) {
             ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}),
             ...(unanswered && unanswered.organizations > 0 ? { unanswered } : {}),
             ...(trials ? { trials } : {}),
+            ...(employmentChanges && employmentChanges.organizations > 0 ? { employmentChanges } : {}),
+            ...(employmentExits && employmentExits.organizations > 0 ? { employmentExits } : {}),
           }
         },
       )
@@ -134,7 +156,12 @@ function analyseCallsAfterTheAnswer(now: Date) {
   // Once an hour, on a minute of its own: does Meta still accept every WhatsApp number's key, and does the
   // number LeadDrive writes from hold its signing templates (lib/whatsapp-upkeep-tick).
   const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick
-    : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : null
+    // Monday morning: the weekly report on calls to the people who lead (lib/call-quality/weekly-report-run).
+    : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : isWeeklyReportMinute(now) ? weeklyReportTick
+    // The inbox AI's memory of quiet conversations (lib/inbox/ai-memory-summary-run); minute 43 is the upkeep's.
+    : isInboxMemoryMinute(now) ? inboxMemoryTick
+    // «Susan müştərilər»: reminders to customers who went silent after our answer (lib/inbox/follow-ups-run).
+    : isFollowUpsMinute(now) ? followUpsTick : null
   if (!tick) return
   try {
     after(() => runWithRlsBypass(() => tick(now)))

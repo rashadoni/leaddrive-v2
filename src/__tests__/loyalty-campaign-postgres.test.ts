@@ -17,6 +17,8 @@
  *     more than the day allows, and a code hands its prize over once;
  *   - the rules of a started campaign change only through a second person —
  *     also for whoever writes to the table directly;
+ *   - the prices of the receipts say who sells at what price, each receipt once,
+ *     and a competitor is marked by those who run the campaign, also while it runs;
  *   - another company, a company without the module and a role without the right
  *     get nothing.
  *
@@ -43,7 +45,7 @@ const scratch = vi.hoisted(() => {
   process.env.NEXTAUTH_SECRET = "loyalty-campaign-test-secret-0123456789" // gitleaks:allow — synthetic test key
   process.env.NEXT_PUBLIC_APP_URL = "https://app.test"
   process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
-  process.env.ANTHROPIC_API_KEY = "test-anthropic-key" // gitleaks:allow — synthetic test key
+  process.env.OPENAI_API_KEY = "test-openai-key" // gitleaks:allow — synthetic test key
   process.env.MTM_LOGIN_CODE_SENDER_ORGANIZATION_ID = "org-leaddrive"
   process.env.MTM_LOGIN_CODE_SENDER_PHONE_NUMBER_ID = "pn-leaddrive"
   const name = `loyalty_campaign_${process.pid}_${Date.now()}`
@@ -63,6 +65,7 @@ vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).m
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270309090000_loyalty_receipt_campaigns"
+const RIVALS_MIGRATION = "20270316100000_loyalty_campaign_rivals"
 const RLS_TABLES = ["users", "channel_configs", "audit_logs", "ai_usage", "tenant_data_keys"]
 const ORG = "org-market"
 const OTHER = "org-other"
@@ -89,10 +92,13 @@ function migrationRules(): string {
   const text = readFileSync(path.join(ROOT, "prisma/migrations", MIGRATION, "migration.sql"), "utf8")
   const rules = text.slice(text.indexOf("-- What the rows may say, whoever writes them"))
   if ((rules.match(/CREATE POLICY tenant_isolation/g) ?? []).length !== 3 || (rules.match(/CREATE TRIGGER/g) ?? []).length !== 2) throw new Error("the migration's rules have changed shape")
-  return rules
+  // The column is in the schema; its rule is only in the migration.
+  const rivals = readFileSync(path.join(ROOT, "prisma/migrations", RIVALS_MIGRATION, "migration.sql"), "utf8").split("\n").filter((line) => line.includes("ADD CONSTRAINT"))
+  if (rivals.length !== 1) throw new Error("the rivals migration has changed shape")
+  return `${rules}\n${rivals[0]}`
 }
 
-/* ---------- the outside: Meta and Claude ---------- */
+/* ---------- the outside: Meta and the photo reader ---------- */
 
 const outside = { codes: new Map<string, string>(), reads: 0, readings: new Map<string, Record<string, unknown> | "down">() }
 const photo = (label: string) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`photo:${label}`)])
@@ -105,13 +111,13 @@ async function fakeOutside(input: string | URL | Request, init?: RequestInit): P
     outside.codes.set(body.to.replace(/\D/g, ""), body.template.components.find((component) => component.type === "body")!.parameters[0].text)
     return json(200, { messages: [{ id: `wamid.${outside.codes.size}` }] })
   }
-  if (url.host === "api.anthropic.com") {
+  if (url.host === "api.openai.com") {
     outside.reads += 1
-    const body = JSON.parse(String(init?.body)) as { model: string; messages: Array<{ content: Array<{ type: string; source?: { data: string } }> }> }
-    const label = Buffer.from(body.messages[0].content.find((block) => block.type === "image")!.source!.data, "base64").subarray(4).toString().replace("photo:", "")
+    const body = JSON.parse(String(init?.body)) as { model: string; input: Array<{ content: Array<{ type: string; image_url?: string }> }> }
+    const label = Buffer.from(body.input[0].content.find((block) => block.type === "input_image")!.image_url!.split(",")[1], "base64").subarray(4).toString().replace("photo:", "")
     const reading = outside.readings.get(label)
-    if (!reading || reading === "down") return json(400, { type: "error", error: { type: "invalid_request_error", message: "no reading" } })
-    return json(200, { id: "msg", type: "message", role: "assistant", model: body.model, stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 900, output_tokens: 120 }, content: [{ type: "tool_use", id: "tool", name: "receipt", input: reading }] })
+    if (!reading || reading === "down") return json(400, { error: { message: "no reading" } })
+    return json(200, { status: "completed", model: body.model, usage: { input_tokens: 900, output_tokens: 120 }, output: [{ type: "function_call", name: "receipt", arguments: JSON.stringify(reading) }] })
   }
   return json(404, {})
 }
@@ -120,7 +126,7 @@ const today = dayInZone(new Date(), "Asia/Baku")
 const plusDays = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 const YESTERDAY = plusDays(-1)
 let fiscal = 0
-/** A receipt Claude reads: three campaign products bought yesterday, its own fiscal number. */
+/** A receipt as the reader answers it: three campaign products bought yesterday, its own fiscal number. */
 const reading = (over: Record<string, unknown> = {}) => ({
   readable: true, handwritten: false, store: "Nur market", date: YESTERDAY, time: "12:30", number: String(100 + ++fiscal), fiscalId: `FiscalNr${String(fiscal).padStart(4, "0")}w`, total: "12.40",
   items: [{ text: "CAY BREND 100Q", quantity: 3, product: 1 }], ...over,
@@ -143,6 +149,7 @@ const reading = (over: Record<string, unknown> = {}) => ({
     prize: () => import("@/app/api/v1/loyalty-campaigns/[id]/prize/route"),
     qr: () => import("@/app/api/v1/loyalty-campaigns/[id]/qr/route"),
     export: () => import("@/app/api/v1/loyalty-campaigns/[id]/export/route"),
+    prices: () => import("@/app/api/v1/loyalty-campaigns/[id]/prices/route"),
     view: () => import("@/app/api/v1/public/loyalty-win/[token]/route"),
     code: () => import("@/app/api/v1/public/loyalty-win/[token]/code/route"),
     confirm: () => import("@/app/api/v1/public/loyalty-win/[token]/confirm/route"),
@@ -420,6 +427,17 @@ const reading = (over: Record<string, unknown> = {}) => ({
     const waiting = await stateOf(id, "admin")
     expect(waiting.rules.prizes[0].total).toBe(100)
     expect(waiting.pending).toMatchObject({ byName: "rauf", mine: false, changes: [{ what: "prize_total", from: 100, to: 200 }] })
+    expect(waiting.pending.rules.prizes[0].total).toBe(200)
+    // The form goes on from the waiting change. A new name sent with it does not make it the renamer's own: she may
+    // still approve it, and he may not.
+    expect((await save(id, more, "admin")).body.code).toBe("NOTHING_CHANGED")
+    expect((await save(id, { ...more, name: "Başqa ad" }, "admin")).body.data).toMatchObject({ proposed: false })
+    expect(await stateOf(id, "admin")).toMatchObject({ name: "Başqa ad", pending: { byName: "rauf", mine: false }, rules: { prizes: [{ total: 100 }] } })
+    // The old rules put back by hand take the change away.
+    const before = { ...more, name: "Başqa ad", prizes: [{ id: bag, name: "Çanta", total: 100, chance: 10_000, daily: 100 }] }
+    expect((await save(id, before)).body.data).toMatchObject({ proposed: false })
+    expect((await stateOf(id)).pending).toBeNull()
+    expect((await save(id, { ...more, name: "Başqa ad" })).body.data).toMatchObject({ proposed: true })
     expect((await act(id, "approve_change", "rauf")).body.code).toBe("OWN_CHANGE")
     expect((await act(id, "approve_change", "admin")).status).toBe(200)
     expect(await stateOf(id)).toMatchObject({ pending: null, rules: { prizes: [{ id: bag, total: 200 }] } })
@@ -438,8 +456,90 @@ const reading = (over: Record<string, unknown> = {}) => ({
     expect((await send(phone, "paused", reading())).body.code).toBe("CLOSED")
     expect((await act(id, "finish")).status).toBe(200)
     expect((await act(id, "resume")).body.code).toBe("WRONG_STATE")
+    // It says the day it was finished and by whom, not the planned last day, and gives no QR to print; the page's link stays for the winner.
+    const over = await stateOf(id)
+    expect(over).toMatchObject({ phase: "over", ended: { on: today, early: true, by: "rauf" }, qr: null })
+    expect(over.url).toContain("/k/win/")
+    expect(over.stores.length).toBeGreaterThan(0)
+    expect(over.stores.every((store: { url: string | null }) => store.url === null)).toBe(true)
+    as("rauf")
+    expect((await (await load.qr()).GET(staff(`/${id}/qr`), ctx({ id }))).status).toBe(404)
+    expect((await (await load.qr()).GET(staff(`/${id}/qr?store=${over.stores[0].id}`), ctx({ id }))).status).toBe(404)
+    const listed = (await read(await (await load.list()).GET(staff(""), undefined as never))).body.data.campaigns as Array<{ id: string; phase: string; ended: unknown }>
+    expect(listed.find((row) => row.id === id)?.ended).toMatchObject({ on: today, early: true })
+    expect(listed.filter((row) => row.phase === "open").every((row) => row.ended === null)).toBe(true)
+    // One that simply ran out of days ended on its own last day, by nobody.
+    const other = await campaign()
+    expect(await stateOf(other.id)).toMatchObject({ phase: "open", ended: null })
+    const admin = await import("@/lib/loyalty/campaign/admin")
+    const { rules: planned } = await stateOf(other.id)
+    const dayAfter = new Date(Date.parse(`${planned.endsOn}T12:00:00Z`) + 86_400_000)
+    const ranOut = await rls.runWithTenant(ORG, () => admin.campaignState(ORG, other.id, { userId: `rauf-${ORG}`, mayManage: true, mayHand: true }, dayAfter))
+    expect(ranOut).toMatchObject({ status: "active", phase: "over", ended: { on: planned.endsOn, early: false, by: null }, qr: null })
+    expect(await rls.runWithTenant(ORG, () => admin.campaignQrPng(ORG, other.id, null, dayAfter))).toBeNull()
     // The winner still sees the code after the end.
     expect((await phone.view()).body.data).toMatchObject({ phase: "over", me: { entries: [{ state: "won" }] } })
+  })
+
+  it("the receipts say who sells at what price, and a competitor is marked while the campaign runs", async () => {
+    const { id, token } = await campaign({ minItems: 1 })
+    const prices = async (person = "rauf", body?: Record<string, unknown>, orgId = ORG) => {
+      as(person, orgId)
+      const route = await load.prices()
+      return read(await (body ? route.POST : route.GET)(staff(`/${id}/prices`, body), ctx({ id })))
+    }
+    const basket = (store: string, own: string, rival: string, over: Record<string, unknown> = {}) => reading({
+      store, address: "Bakı ş., Nizami küç. 12",
+      items: [{ text: "CAY BREND 100Q", quantity: 2, price: own, sum: String(Number(own) * 2), product: 1 }, { text: "ROYAL CAY 100Q", quantity: 1, sum: rival }, { text: "PENDIR", quantity: 1, weighed: true, price: "14.00", sum: "5.20" }], ...over,
+    })
+    expect((await prices()).body.data).toMatchObject({ receipts: 0, priced: 0 })
+
+    const nur = basket("Nur market", "5.60", "4.40")
+    const phone = await shopper(token)
+    expect((await send(phone, "price-1", nur)).body.entry.state).toBe("box")
+    // Another photo of the same receipt is no second price; a receipt without our product still says what a shelf asks.
+    expect((await send(phone, "price-1-again", nur)).body.entry.reason).toBe("duplicate")
+    const other = await shopper(token)
+    expect((await send(other, "price-2", basket("Günay market", "4.90", "5.10"))).body.entry.state).toBe("box")
+    expect((await send(other, "price-3", reading({ store: "Günay market", address: "Bakı ş., Nizami küç. 12", items: [{ text: "ROYAL CAY 100Q", quantity: 1, price: "5.10" }] }))).body.entry.reason).toBe("too_few")
+    // What waits for a person is not a price yet.
+    expect((await send(other, "price-4", basket("Nur market", "9.99", "0.10", { handwritten: true }))).body.entry.state).toBe("review")
+
+    const before = (await prices("nigar")).body.data
+    expect(before).toMatchObject({ receipts: 3, priced: 3, cut: false, mayManage: false })
+    expect(before.products[0]).toMatchObject({ low: 4.9, high: 5.6, compared: 0, rivals: [] })
+    expect(before.others).toEqual([
+      { key: "royal cay 100 q", text: "ROYAL CAY 100Q", receipts: 3, share: 100, low: 4.4, high: 5.1 },
+      { key: "pendir", text: "PENDIR", receipts: 2, share: 67, low: null, high: null },
+    ])
+
+    const [{ id: product }] = before.products
+    expect((await prices("leyla", { text: "ROYAL CAY 100Q", against: product })).status).toBe(403)
+    expect((await prices("admin", { text: "ROYAL CAY 100Q", against: product }, OTHER)).status).toBe(404)
+    expect((await prices("admin", undefined, OTHER)).status).toBe(404)
+    expect((await prices("rauf", { text: "CAY BREND 100Q", against: product })).body).toMatchObject({ code: "RIVAL", problem: "ours" })
+    // Two people mark at one moment: neither mark is lost.
+    const both = await Promise.all([prices("rauf", { text: "ROYAL CAY 100Q", against: product }), prices("rauf", { text: "PENDIR", against: product })])
+    expect(both.map((said) => said.status)).toEqual([200, 200])
+    const marked = (await prices()).body.data.products[0]
+    expect(marked.rivals.map((rival: { name: string }) => rival.name).sort()).toEqual(["PENDIR", "ROYAL CAY 100Q"])
+    expect(marked.stores.map((store: { name: string; gap: number }) => [store.name, store.gap])).toEqual([["Nur market", 1.2], ["Günay market", -0.2]])
+    expect(marked).toMatchObject({ compared: 2, cheaper: 1 })
+
+    // The Excel lines are the lines the tab is made of.
+    as("rauf")
+    const book = new ExcelJS.Workbook()
+    await book.xlsx.load(await (await (await load.export()).GET(staff(`/${id}/export`), ctx({ id }))).arrayBuffer())
+    const rows = (book.getWorksheet("Qəbzin sətirləri")!.getSheetValues() as unknown[][]).filter(Boolean).slice(1).map((row) => row.slice(1))
+    expect(rows).toHaveLength(7)
+    expect(rows).toContainEqual([YESTERDAY, "Nur market", "Bakı ş., Nizami küç. 12", "ROYAL CAY 100Q", 1, 4.4, "Rəqib"])
+    expect(rows).toContainEqual([YESTERDAY, "Nur market", "Bakı ş., Nizami küç. 12", "CAY BREND 100Q", 2, 5.6, "Bizim"])
+
+    const cheese = marked.rivals.find((rival: { name: string }) => rival.name === "PENDIR").id
+    expect((await prices("rauf", { remove: cheese })).body.data.products[0].rivals).toHaveLength(1)
+    expect((await prices("rauf", { remove: cheese })).status).toBe(404)
+    expect((await stateOf(id)).log.filter((row: { action: string }) => /rival/.test(row.action)).map((row: { action: string; detail: { rival: string } }) => [row.action, row.detail.rival])).toContainEqual(["unmark_rival", "PENDIR"])
+    await expect(bypass(() => prisma.$executeRawUnsafe(`UPDATE "loyalty_campaigns" SET "rivals" = '{}' WHERE "id" = '${id}'`))).rejects.toThrow(/rivals_check/)
   })
 
   it("another company sees nothing, and the file holds whole numbers only for those who run the campaign", async () => {
@@ -459,7 +559,7 @@ const reading = (over: Record<string, unknown> = {}) => ({
     const file = await (await load.export()).GET(staff(`/${id}/export`), ctx({ id }))
     const book = new ExcelJS.Workbook()
     await book.xlsx.load(await file.arrayBuffer())
-    expect(book.worksheets.map((sheet) => sheet.name)).toEqual(["Qəbzlər", "Qaliblər", "İştirakçılar"])
+    expect(book.worksheets.map((sheet) => sheet.name)).toEqual(["Qəbzlər", "Qaliblər", "Qəbzin sətirləri", "İştirakçılar"])
     const winner = book.getWorksheet("Qaliblər")!.getRow(2).values as unknown[]
     expect(winner).toContain(code)
     expect(winner.map(String).some((value) => value.replace(/\D/g, "").endsWith(phone.number.slice(1)))).toBe(true)

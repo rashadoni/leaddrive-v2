@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карточки контакта и лида</title>
+<meta name="claude:search" content="Clickable mock-up of a CRM contact card, lead card and survey answers screen in one look. The top says the one thing to do now and why, live widgets answer a chat, tick a task, book a time or move a deal in place, hints explain every figure, and converting a lead carries its history to the contact. A third screen shows survey answers with a score chart and a list of unhappy customers to call. Warm grey ground, white blocks, orange accent, Azerbaijani and Russian. All data is invented.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f1,#161412);--card:light-dark(#fff,#211e1b);--row:light-dark(#f6f5f3,#2b2723);--ink:light-dark(#1d1a17,#f5f2ee);--mut:light-dark(#645d56,#b8afa6);--line:light-dark(#e2ddd7,#3d3832);--edge:light-dark(#c9c1b8,#5a534b);--act:light-dark(#ba4508,#d9560f);--acth:light-dark(#9a3806,#ee6a20);--acct:light-dark(#a83e06,#ff9b63);--soft:light-dark(#fff0e6,#3a2415);--softl:light-dark(#f6d3bb,#6b4024);--ok:light-dark(#0f6b41,#6fd39f);--okb:light-dark(#e4f5eb,#17322a);--bad:light-dark(#b3261e,#ff938b);--badb:light-dark(#fdebe9,#43201d);--sand:light-dark(#f3ead9,#38301f);--sandt:light-dark(#6b5120,#e6c98d);--sh:0 1px 2px rgb(40 25 10/.06),0 14px 30px -24px rgb(40 25 10/.4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;word-spacing:.08em;overflow-x:clip}
+h1,h2,h3,p,dl,dd,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+button,input,textarea{font:inherit;color:inherit;word-spacing:inherit}button{cursor:pointer;text-align:inherit}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}::selection{background:var(--softl)}
+svg.l{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg.m{width:44px;height:44px;flex:none}
+/* полоса макета */
+.tip{background:var(--sand);color:var(--sandt);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px 20px;font-size:14px}
+.tip>span{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.tip p{flex:1 1 220px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:light-dark(#fff8,#0003);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;border-radius:9px;padding:5px 12px;min-height:36px;font-weight:600;font-size:14px}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* рамка CRM */
+.app{display:grid;grid-template-columns:84px minmax(0,1fr)}
+.rail{background:#211812;color:#cdbfb5;padding:10px 6px;display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;text-align:center}
+.rail span{display:grid;justify-items:center;gap:3px;padding:8px 2px;border-radius:12px}.rail .on{background:#4a2a17;color:#fff;box-shadow:inset 0 0 0 1px #8a4b25}.rail .on svg{color:#ff9b63}
+.bar{display:flex;align-items:center;gap:14px;background:var(--card);border-bottom:1px solid var(--line);padding:9px 28px;font-weight:600;font-size:14px}
+.bar .f{display:flex;align-items:center;gap:8px;background:var(--row);border-radius:99px;padding:7px 16px;color:var(--mut);font-weight:500}.bar .f svg{width:16px;height:16px}
+.bar i{flex:1}.bar .me{display:flex;align-items:center;gap:9px}.dot{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--act);color:#fff;font-size:13px;font-weight:700;flex:none}
+main{max-width:1240px;margin:0 auto;padding:12px 28px 80px;display:grid;gap:14px}
+.card{background:var(--card);border-radius:20px;box-shadow:var(--sh)}
+h2{font-size:18px;line-height:1.3;font-weight:800;letter-spacing:-.01em}
+.mut{color:var(--mut)}.sm{font-size:14px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--edge);background:var(--card);font-weight:700;font-size:15px;text-align:center}
+.b:hover{background:var(--row);border-color:var(--ink)}.b.pri{background:var(--act);border-color:var(--act);color:#fff}.b.pri:hover{background:var(--acth);border-color:var(--acth)}
+.b svg{width:18px;height:18px}.b.s{min-height:38px;padding:5px 13px;font-size:14px;border-radius:10px}
+.lnk{border:0;background:none;padding:8px 0;min-height:40px;font-weight:700;color:var(--acct);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--softl)}.lnk:hover{text-decoration-color:currentColor}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;background:var(--row);color:var(--mut);white-space:nowrap}
+.pill svg{width:14px;height:14px}.pill.r{background:var(--badb);color:var(--bad)}.pill.g{background:var(--okb);color:var(--ok)}.pill.o{background:var(--soft);color:var(--acct)}
+/* шапка записи */
+.who{padding:18px 22px;display:grid;gap:16px}
+.who .t{display:flex;flex-wrap:wrap;gap:14px 16px;align-items:center}
+.ava{width:64px;height:64px;border-radius:20px;background:var(--soft);color:var(--acct);display:grid;place-items:center;font-size:22px;font-weight:800;flex:none}
+.who .n{flex:1 1 300px;display:grid;gap:5px}h1{font-size:clamp(23px,2.6vw,30px);line-height:1.12;font-weight:800;letter-spacing:-.02em}
+.who .n p{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;color:var(--mut)}.who .n p span{display:inline-flex;gap:6px;align-items:center}.who .n p svg{width:16px;height:16px}
+.who a{color:var(--acct);font-weight:700;text-underline-offset:3px}
+/* путь */
+.way{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:relative}
+.way li{position:relative;padding:20px 10px 0 0;font-size:14px;line-height:1.35}
+.way li::before{content:"";position:absolute;top:6px;left:0;right:0;height:3px;background:var(--ok)}
+.way li::after{content:"";position:absolute;top:0;left:0;width:15px;height:15px;border-radius:50%;background:var(--ok);border:3px solid var(--card);box-shadow:0 0 0 2px var(--ok)}
+.way li:last-child::before{right:auto;width:15px}.way b{display:block;font-weight:700}.way small{font-size:13px;color:var(--mut)}
+.way .now::after{background:var(--act);box-shadow:0 0 0 2px var(--act)}.way .now::before{background:var(--line)}
+.way .bad::after{background:var(--bad);box-shadow:0 0 0 2px var(--bad)}.way .bad b{color:var(--bad)}
+.way .todo::after{background:var(--card);box-shadow:0 0 0 2px var(--edge)}.way .todo::before{background:var(--line)}.way .todo b{color:var(--mut);font-weight:600}
+/* главное сейчас */
+.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.step{background:var(--soft);border-radius:20px;padding:20px 22px;display:grid;gap:12px;align-content:start}
+.step.solo{align-content:center}.step.done{background:var(--okb)}.step.call{background:#211812;color:#fff}.step.call .mut{color:#d8cbc1}
+.step .k{font-weight:700;color:var(--acct);font-size:14px}.step.done .k{color:var(--ok)}.step.call .k{color:#ffb185}
+.step h2{font-size:clamp(20px,2.2vw,25px);line-height:1.2}
+.q{position:relative;background:var(--card);border-radius:16px 16px 16px 4px;padding:11px 15px;font-size:16px;width:fit-content;max-width:100%}
+.big{min-height:54px;font-size:17px;padding:10px 24px;border-radius:14px;width:fit-content}.big svg{width:21px;height:21px}
+.then{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--softl);padding-top:13px}.then .chip{min-height:40px;font-size:14px;padding:4px 14px}.yay{width:64px;height:64px;border-radius:20px;background:var(--card);color:var(--ok);display:grid;place-items:center}.yay svg{width:32px;height:32px}.sure{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--okb);border-radius:14px;padding:9px 12px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chip{border:1.5px solid var(--edge);background:var(--card);border-radius:99px;min-height:42px;padding:6px 15px;font-weight:600;font-size:15px;display:inline-flex;gap:7px;align-items:center}.chip:hover{border-color:var(--act)}.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chip svg{width:16px;height:16px}
+input,textarea{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:13px;min-height:46px;padding:10px 14px;font-size:16px}textarea{min-height:76px;resize:vertical;display:block}::placeholder{color:var(--mut);opacity:1}
+input:focus,textarea:focus{border-color:var(--act);outline:3px solid var(--softl);outline-offset:0}
+.side{display:grid;gap:10px;align-content:start;grid-template-rows:auto 1fr}.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;position:relative}
+.a{display:flex;gap:12px;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:9px 13px;min-height:64px;box-shadow:var(--sh);transition:.16s}
+.a:hover{border-color:var(--act);transform:translateY(-2px)}.a>i{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none}
+.a b{display:block;font-size:16px;line-height:1.25}.a small{display:block;font-size:13px;line-height:1.35;color:var(--mut);margin-top:2px}
+.a .g{background:var(--okb);color:var(--ok)}.a .o{background:var(--soft);color:var(--acct)}.a .s{background:var(--sand);color:var(--sandt)}.a .n{background:var(--row);color:var(--ink)}
+.a.more{grid-column:1/-1;min-height:48px;justify-content:center;padding:6px 14px;font-weight:700;box-shadow:none}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:min(330px,100%);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;box-shadow:0 24px 44px -18px rgb(40 25 10/.5)}
+.menu button{display:flex;gap:12px;width:100%;border:0;background:none;border-radius:12px;padding:9px 12px;align-items:center}.menu button:hover{background:var(--row)}.menu b{display:block;font-size:15px}.menu small{color:var(--mut);font-size:13px}.menu svg{color:var(--mut)}
+/* виджеты */
+.sec{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between;margin:6px 2px -4px}
+.ws{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch}
+.w{flex:1 1 290px;background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px;transition:box-shadow .2s}
+.w:hover{box-shadow:0 1px 2px rgb(40 25 10/.06),0 22px 38px -24px rgb(40 25 10/.55)}.w.wide{flex:1.7 1 430px}
+.wh{display:flex;gap:10px;align-items:center;min-height:36px}.wh svg.m{width:34px;height:34px}.wh h3{font-size:16px;font-weight:700;flex:0 1 auto}.wh .pill{margin-left:auto}
+.ask{border:0;background:none;padding:4px;margin:-4px;color:var(--mut);border-radius:50%;display:grid;place-items:center}.ask:hover{color:var(--acct)}.ask svg{width:18px;height:18px}
+.ft{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px}
+.r{color:var(--bad)!important}.g{color:var(--ok)}.o{color:var(--acct)!important}
+.ring{--p:0;width:112px;height:112px;border-radius:50%;flex:none;display:grid;place-items:center;text-align:center;background:radial-gradient(closest-side,var(--card) 76%,transparent 78%),conic-gradient(var(--c) calc(var(--p)*1%),var(--row2) 0);--row2:light-dark(#ece7e1,#3a342e)}
+.ring b{display:block;font-size:27px;line-height:1;font-weight:800}.ring small{font-size:13px;color:var(--mut)}.ring.pay b{font-size:20px}
+.mood{display:flex;gap:18px;align-items:center;padding:13px 18px;border:0;width:100%}.mood h3{font-size:18px;font-weight:800;margin-bottom:5px}.mood li{display:flex;gap:7px;align-items:center;font-size:14px;line-height:1.5}.mood li svg{width:16px;height:16px}.mood .ok{color:var(--ok);text-decoration:line-through;text-decoration-thickness:1px}.mood .no svg{color:var(--bad)}
+.talk{display:grid;gap:8px;flex:1;align-content:end}.msg{max-width:min(460px,88%);width:fit-content;padding:9px 14px;border-radius:16px 16px 16px 4px;background:var(--row)}.msg.we{margin-left:auto;border-radius:16px 16px 4px 16px;background:var(--okb)}.msg small{display:block;font-size:13px;color:var(--mut)}
+.ans{display:flex;gap:8px}.ans input{flex:1}.fast{display:flex;flex-wrap:wrap;gap:7px}.fast .chip{min-height:38px;font-size:14px;padding:4px 13px;background:var(--soft);border-color:var(--softl);color:var(--acct)}.fast .chip:hover{border-color:var(--act)}
+.pay2{display:flex;gap:16px;align-items:center}.pay2 p{line-height:1.4}.inv{display:grid;gap:0}.inv li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.rate{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center;text-align:center}.rate small{font-size:13px;color:var(--mut)}.score.s{width:56px;height:56px;border-radius:17px;font-size:23px}.ci{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--soft);color:var(--acct)}.want{flex:1;align-content:center}.want div{display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:11px 0}.want div+div{border-top:1px solid var(--line)}.want dt{color:var(--mut)}.want dd{font-weight:800;font-size:17px}.score{display:grid;place-items:center;gap:1px;width:78px;height:78px;border-radius:22px;font-size:32px;line-height:1;font-weight:800;background:var(--badb);color:var(--bad)}.score.g{background:var(--okb);color:var(--ok)}.score.m{background:var(--sand);color:var(--sandt)}
+.line{width:100%;height:78px;display:block;overflow:visible}.line text{font:700 13px "Plus Jakarta Sans",sans-serif;fill:var(--mut)}
+.todo{display:grid;gap:4px}.todo li{display:flex;gap:11px;align-items:flex-start;padding:5px 0}.todo small{display:block;color:var(--mut);font-size:13px}
+.box{width:28px;height:28px;border-radius:9px;border:2px solid var(--edge);background:none;display:grid;place-items:center;padding:0;color:transparent;flex:none}.box:hover{border-color:var(--ok);color:var(--ok)}.box.on{background:var(--ok);border-color:var(--ok);color:var(--card)}.box svg{width:17px;height:17px;stroke-width:3}.cut{text-decoration:line-through;color:var(--mut)}
+.next{display:flex;gap:14px;align-items:center}.leaf{width:62px;border-radius:15px;overflow:hidden;text-align:center;background:var(--row);flex:none;font-weight:800;font-size:24px;line-height:1.35}.leaf i{display:block;background:var(--act);color:#fff;font-size:13px;font-style:normal;font-weight:700;line-height:1.7}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.wk button{border:1.5px solid transparent;background:var(--row);border-radius:12px;padding:5px 0;text-align:center;font-weight:700;line-height:1.3;min-height:50px}.wk small{display:block;font-weight:500;font-size:13px;color:var(--mut)}.wk button:hover:not(:disabled){border-color:var(--act)}.wk [aria-pressed=true]{background:var(--ink);color:var(--bg)}.wk [aria-pressed=true] small{color:inherit}.wk :disabled{opacity:.45;cursor:default}.wk .has::after{content:"";display:block;width:6px;height:6px;border-radius:50%;background:var(--act);margin:0 auto}
+.deal{display:grid;gap:7px;padding:2px 0 6px}.deal>div:first-child{display:flex;justify-content:space-between;gap:10px;font-weight:700}.deal span{white-space:nowrap}
+.stg{display:flex;gap:4px}.stg button{flex:1;height:26px;border:0;background:none;padding:8px 0;margin:-4px 0}.stg button::before{content:"";display:block;height:10px;border-radius:6px;background:light-dark(#e6e0d9,#3d3731);transition:.15s}.stg .on::before{background:var(--ok)}.stg button:hover::before{background:var(--act)}
+.gift{position:relative;height:14px;border-radius:14px;background:light-dark(#ece7e1,#3a342e);margin:10px 0 4px}.gift i{display:block;height:100%;border-radius:14px;background:var(--c,#f0a21c);width:var(--w)}.gift svg{position:absolute;right:-4px;top:-10px;width:34px;height:34px;padding:7px;border-radius:50%;background:var(--ink);color:var(--bg)}
+.big2{font-size:22px;font-weight:800;line-height:1.2}
+.none{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mut)}.none .chip{border-style:dashed;color:var(--ink)}
+/* опрос */
+.bars{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:6px;align-items:end;height:172px}
+.bars button{border:0;background:none;padding:0;display:grid;align-content:end;gap:4px;height:100%;text-align:center;font-weight:700;font-size:14px}.bars i{display:block;border-radius:9px 9px 4px 4px;background:var(--c);height:var(--v);min-height:5px;transition:.15s}.bars small{font-size:14px;color:var(--mut);font-weight:600}.bars button:hover i{filter:brightness(1.08);transform:scaleY(1.04);transform-origin:bottom}.bars .off i{opacity:.28}.bars [aria-pressed=true] small{background:var(--ink);color:var(--bg);border-radius:8px}
+.fun{display:grid;gap:9px}.fun li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}.fun i{grid-column:1/-1;height:16px;border-radius:7px;background:var(--c);width:var(--w)}.fun b{font-size:15px}
+.top{display:grid;gap:6px}.top button{display:grid;grid-template-columns:minmax(84px,1fr) minmax(0,1.6fr) 26px;gap:10px;align-items:center;border:1.5px solid transparent;background:none;border-radius:11px;padding:5px 8px;margin:0 -8px;font-weight:600;min-height:38px}.top button:hover{background:var(--row)}.top [aria-pressed=true]{border-color:var(--act);background:var(--row)}.top i{display:flex;height:13px;border-radius:7px;overflow:hidden;gap:2px}.top u{background:var(--ok);flex:var(--a)}.top s{background:light-dark(#d8463b,#ff7a70);flex:var(--b)}.top b{text-align:right}
+.av{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.an{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:16px 18px;display:flex;flex-direction:column;gap:11px;transition:.16s}.an:hover{transform:translateY(-2px)}.an .p{display:flex;gap:13px;align-items:center}.an .score{width:54px;height:54px;border-radius:17px;font-size:24px}.an .p small{display:block;color:var(--mut);font-size:14px}.an .pill{margin-left:auto}.an p{font-size:16px}.an .ft{padding-top:2px}
+.half{width:100%;max-width:250px;display:block;margin:0 auto}
+/* подсказка и показ */
+#hint{position:fixed;z-index:20;max-width:290px;background:#211812;color:#fff;border-radius:12px;padding:9px 13px;font-size:14px;line-height:1.4;pointer-events:none;opacity:0;transition:opacity .12s;box-shadow:0 14px 30px -12px rgb(0 0 0/.6)}#hint.on{opacity:1}
+.spot{position:absolute;z-index:30;border-radius:24px;box-shadow:0 0 0 9999px rgb(20 12 6/.62);pointer-events:none;transition:.3s cubic-bezier(.22,1,.36,1)}
+.guide{position:absolute;z-index:31;width:min(360px,calc(100vw - 32px));background:var(--card);border-radius:18px;padding:16px 18px;display:grid;gap:10px;box-shadow:0 24px 50px -16px rgb(0 0 0/.6)}.guide h3{font-size:18px;font-weight:800}
+/* низ */
+.low{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.feed,.info{padding:18px 20px 20px}
+.add{display:flex;gap:10px;margin:12px 0}.add input{flex:1}
+.flt{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:6px}.flt .chip{min-height:36px;padding:3px 13px;font-size:14px}.flt small{opacity:.75;font-size:13px}
+.day{font-weight:700;font-size:14px;color:var(--mut);padding:16px 0 2px}
+.fi{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:2px 13px;width:100%;border:0;background:none;padding:10px 8px;border-radius:14px;align-items:start}.fi:hover{background:var(--row)}
+.fi>i{grid-row:span 3;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--row);color:var(--mut)}.fi:hover>i{background:var(--card)}.fi>i.bad{background:var(--badb);color:var(--bad)}.fi>i.ok{background:var(--okb);color:var(--ok)}.fi>i.or{background:var(--soft);color:var(--acct)}
+.fi b{font-size:15px;line-height:1.35}.fi time{font-size:13px;color:var(--mut);white-space:nowrap;padding-top:2px}.fi span{grid-column:2/-1;color:var(--mut);font-size:14px}.fi .mo{color:var(--ink);background:var(--row);border-radius:12px;padding:10px 13px;margin-top:6px;display:grid;gap:4px}.fi:hover .mo{background:var(--card)}
+.led{display:flex;gap:12px;align-items:center;background:var(--sand);color:var(--sandt);border-radius:14px;padding:10px 14px;margin:14px 0 4px;font-weight:600;font-size:14px}
+.info dl{display:grid;gap:13px;margin-top:14px}.info dt{font-size:14px;color:var(--mut)}.info dd{font-weight:600;overflow-wrap:anywhere}.info dd small{display:block;font-weight:500;color:var(--mut);font-size:14px}
+.info .chip{border-style:dashed;min-height:38px;font-size:14px;margin-top:3px}
+.cv{display:grid;gap:10px}.cv li{display:flex;gap:13px;align-items:center;background:var(--card);border-radius:15px;padding:10px 14px}.cv svg.m{width:36px;height:36px}.cv b{display:block}.cv small{color:var(--mut);font-size:14px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 20px;font-weight:600;z-index:9;max-width:calc(100vw - 32px);box-shadow:0 20px 40px -14px rgb(0 0 0/.5)}
+.pulse{width:12px;height:12px;border-radius:50%;background:#53d28c;display:inline-block;animation:pu 1.2s infinite alternate}@keyframes pu{to{opacity:.3}}
+@media(max-width:1120px){.low{grid-template-columns:minmax(0,1fr) 290px}}
+@media(max-width:940px){.app{grid-template-columns:minmax(0,1fr)}.rail{display:none}.hero,.low{grid-template-columns:minmax(0,1fr)}main,.bar{padding-inline:20px}}
+@media(max-width:560px){main{padding:12px 14px 80px;gap:12px}.bar{padding-inline:14px}.bar .f,.bar .me span:last-child{display:none}.who,.step,.feed,.info{padding:16px}.big{width:100%}.way{grid-auto-flow:row}.way li{padding:0 0 12px 28px}.way li::before{left:6px;top:4px;bottom:-4px;right:auto;width:3px;height:auto}.way li:last-child::before{display:none}.way li::after{top:3px}.who .b{width:100%}.fi{grid-template-columns:36px minmax(0,1fr)}.fi time{grid-column:2}.fi>i{width:36px;height:36px}
+.w,.w.wide{flex-basis:100%;padding:15px}.mood{gap:14px}.ring{width:96px;height:96px}.bars{gap:4px}.bars button{font-size:13px}.an{padding:15px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="tip" id="tip"></div>
+<div class="app"><nav class="rail" id="rail" aria-label="CRM"></nav><div><header class="bar" id="bar"></header><main id="app"></main></div></div>
+<div id="say" aria-live="polite"></div><div id="hint" role="tooltip"></div><div id="tour"></div>
+<script>
+{
+const L={"home":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","sale":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/><path d=\"m21 3 1 11h-2\"/><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/><path d=\"M3 4h8\"/>","cal":"<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"m9 16 2 2 4-4\"/>","help":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m4.93 4.93 4.24 4.24\"/><path d=\"m14.83 9.17 4.24-4.24\"/><path d=\"m14.83 14.83 4.24 4.24\"/><path d=\"m9.17 14.83-4.24 4.24\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/>","ads":"<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\"/><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\"/><path d=\"M8 6v8\"/>","board":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M8 7v7\"/><path d=\"M12 7v4\"/><path d=\"M16 7v9\"/>","gear":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","menu":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"m14 9 3 3-3 3\"/>","find":"<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>","grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>","bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","phone":"<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/>","msg":"<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>","mail":"<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","down":"<path d=\"m6 9 6 6 6-6\"/>","back":"<path d=\"m12 19-7-7 7-7\"/><path d=\"M19 12H5\"/>","pen":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","note":"<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>","file":"<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","coin":"<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M6 12h.01M18 12h.01\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","user":"<circle cx=\"12\" cy=\"8\" r=\"5\"/><path d=\"M20 21a8 8 0 0 0-16 0\"/>","firm":"<path d=\"M10 12h4\"/><path d=\"M10 8h4\"/><path d=\"M14 21v-3a2 2 0 0 0-4 0v3\"/><path d=\"M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2\"/><path d=\"M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/><path d=\"m21.854 2.147-10.94 10.939\"/>","cake":"<path d=\"M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8\"/><path d=\"M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1\"/><path d=\"M2 21h20\"/><path d=\"M7 8v3\"/><path d=\"M12 8v3\"/><path d=\"M17 8v3\"/><path d=\"M7 4h.01\"/><path d=\"M12 4h.01\"/><path d=\"M17 4h.01\"/>","swap":"<path d=\"m16 3 4 4-4 4\"/><path d=\"M20 7H4\"/><path d=\"m8 21-4-4 4-4\"/><path d=\"M4 17h16\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","end":"<path d=\"M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272\"/><path d=\"M22 2 2 22\"/><path d=\"M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473\"/>","list":"<path d=\"M13 5h8\"/><path d=\"M13 12h8\"/><path d=\"M13 19h8\"/><path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/>","party":"<path d=\"M5.8 11.3 2 22l10.7-3.79\"/><path d=\"M4 3h.01\"/><path d=\"M22 8h.01\"/><path d=\"M15 2h.01\"/><path d=\"M22 20h.01\"/><path d=\"m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10\"/><path d=\"m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17\"/><path d=\"m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7\"/><path d=\"M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z\"/>","ticket":"<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>","gauge":"<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>","right":"<path d=\"m9 18 6-6-6-6\"/>","undo":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>","sad":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M16 16s-1.5-2-4-2-4 2-4 2\"/><line x1=\"9\" x2=\"9.01\" y1=\"9\" y2=\"9\"/><line x1=\"15\" x2=\"15.01\" y1=\"9\" y2=\"9\"/>","meh":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"8\" x2=\"16\" y1=\"15\" y2=\"15\"/><line x1=\"9\" x2=\"9.01\" y1=\"9\" y2=\"9\"/><line x1=\"15\" x2=\"15.01\" y1=\"9\" y2=\"9\"/>","glad":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M8 14s1.5 2 4 2 4-2 4-2\"/><line x1=\"9\" x2=\"9.01\" y1=\"9\" y2=\"9\"/><line x1=\"15\" x2=\"15.01\" y1=\"9\" y2=\"9\"/>","gift":"<path d=\"M12 7v14\"/><path d=\"M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\"/><path d=\"M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5\"/><rect x=\"3\" y=\"7\" width=\"18\" height=\"4\" rx=\"1\"/>","q":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>","bulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>"};
+const M={"sales":"<path d=\"M5 7h38l-7 11H12z\" fill=\"#FFB020\"/><path d=\"M13.5 20.5h21l-5.2 9H18.7z\" fill=\"#F26B1D\"/><path d=\"M19.8 32h8.4v6.5l-8.4 4z\" fill=\"#E5484D\"/>","finance":"<rect x=\"7\" y=\"4\" width=\"26\" height=\"36\" rx=\"5\" fill=\"#2E9E5B\"/><rect x=\"12.5\" y=\"11\" width=\"15\" height=\"3\" rx=\"1.5\" fill=\"#fff\" opacity=\".95\"/><rect x=\"12.5\" y=\"17.5\" width=\"10\" height=\"3\" rx=\"1.5\" fill=\"#fff\" opacity=\".7\"/><circle cx=\"33\" cy=\"33\" r=\"11\" fill=\"#FFB020\"/><circle cx=\"33\" cy=\"33\" r=\"6\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\" opacity=\".9\"/>","omni":"<path d=\"M12 5h17a8 8 0 0 1 8 8v8a8 8 0 0 1-8 8H17l-8 6 1.5-7A8 8 0 0 1 4 21v-8a8 8 0 0 1 8-8z\" fill=\"#7D55C7\"/><path d=\"M24 20h13a7 7 0 0 1 7 7v6a7 7 0 0 1-5 6.7L40 45l-7-5h-9a7 7 0 0 1-7-7v-6a7 7 0 0 1 7-7z\" fill=\"#56B4F5\" opacity=\".93\"/><circle cx=\"25\" cy=\"30\" r=\"2\" fill=\"#fff\"/><circle cx=\"31\" cy=\"30\" r=\"2\" fill=\"#fff\"/><circle cx=\"37\" cy=\"30\" r=\"2\" fill=\"#fff\"/>","meetings":"<rect x=\"5\" y=\"8\" width=\"32\" height=\"32\" rx=\"7\" fill=\"#6FD6C4\"/><path d=\"M5 15a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v3H5z\" fill=\"#12A594\"/><rect x=\"12.5\" y=\"4\" width=\"3.6\" height=\"9\" rx=\"1.8\" fill=\"#12355B\"/><rect x=\"26\" y=\"4\" width=\"3.6\" height=\"9\" rx=\"1.8\" fill=\"#12355B\"/><circle cx=\"34\" cy=\"33\" r=\"10\" fill=\"#FFB020\"/><path d=\"M34 27.5V33l3.8 2.4\" fill=\"none\" stroke=\"#12355B\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>","marketing":"<path d=\"M15 29l4 12h6.5L22 29z\" fill=\"#12355B\"/><path d=\"M11 18L33 7v32L11 28z\" fill=\"#E84C8B\"/><rect x=\"5\" y=\"17\" width=\"10\" height=\"12\" rx=\"3\" fill=\"#12355B\"/><path d=\"M38 16a9.5 9.5 0 0 1 0 14\" fill=\"none\" stroke=\"#FFB020\" stroke-width=\"3.6\" stroke-linecap=\"round\"/>","boards":"<rect x=\"5\" y=\"6\" width=\"11\" height=\"10\" rx=\"3\" fill=\"#2F6FED\"/><rect x=\"5\" y=\"19\" width=\"11\" height=\"10\" rx=\"3\" fill=\"#2F6FED\" opacity=\".55\"/><rect x=\"5\" y=\"32\" width=\"11\" height=\"10\" rx=\"3\" fill=\"#2F6FED\" opacity=\".28\"/><rect x=\"18.5\" y=\"6\" width=\"11\" height=\"10\" rx=\"3\" fill=\"#12A594\"/><rect x=\"18.5\" y=\"19\" width=\"11\" height=\"10\" rx=\"3\" fill=\"#12A594\" opacity=\".5\"/><rect x=\"32\" y=\"6\" width=\"11\" height=\"10\" rx=\"3\" fill=\"#FFB020\"/>","contracts":"<rect x=\"9\" y=\"4\" width=\"26\" height=\"36\" rx=\"5\" fill=\"#2F6FED\"/><rect x=\"14.5\" y=\"11\" width=\"15\" height=\"3\" rx=\"1.5\" fill=\"#fff\" opacity=\".95\"/><rect x=\"14.5\" y=\"17.5\" width=\"11\" height=\"3\" rx=\"1.5\" fill=\"#fff\" opacity=\".7\"/><rect x=\"14.5\" y=\"24\" width=\"7\" height=\"3\" rx=\"1.5\" fill=\"#fff\" opacity=\".7\"/><circle cx=\"34\" cy=\"34\" r=\"10\" fill=\"#FFB020\"/><path d=\"M29.5 34.3l3.2 3.2 5.8-6.6\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>","loyalty":"<path d=\"M15 27L9.5 44l8-4 4.5 6 4-15z\" fill=\"#7D55C7\"/><path d=\"M33 27l5.5 17-8-4-4.5 6-4-15z\" fill=\"#B79CF0\"/><circle cx=\"24\" cy=\"19\" r=\"15\" fill=\"#FFB020\"/><path d=\"M24 10.5l2.5 5.5 6 .7-4.5 4 1.3 5.9-5.3-3.1-5.3 3.1 1.3-5.9-4.5-4 6-.7z\" fill=\"#fff\"/>","support":"<circle cx=\"24\" cy=\"24\" r=\"19\" fill=\"#E5484D\"/><g transform=\"rotate(45 24 24)\" fill=\"#FFE1DC\"><rect x=\"19.5\" y=\"5\" width=\"9\" height=\"12\"/><rect x=\"19.5\" y=\"31\" width=\"9\" height=\"12\"/><rect x=\"5\" y=\"19.5\" width=\"12\" height=\"9\"/><rect x=\"31\" y=\"19.5\" width=\"12\" height=\"9\"/></g><circle cx=\"24\" cy=\"24\" r=\"8\" fill=\"#fff\"/>","davinci":"<path d=\"M21 8c1.8 10 7.2 15.2 17 17-9.8 1.8-15.2 7-17 17-1.8-10-7.2-15.2-17-17 9.8-1.8 15.2-7 17-17z\" fill=\"#7D55C7\"/><path d=\"M37 3c.9 4.6 3.4 7.1 8 8-4.600.9-7.1 3.4-8 8-.9-4.6-3.4-7.1-8-8 4.6-.9 7.1-3.4 8-8z\" fill=\"#FFB020\"/>","calls":"<path transform=\"translate(1 9) scale(1.55)\" d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z\" fill=\"#1BA8C7\"/><path d=\"M28 5a15 15 0 0 1 15 15\" fill=\"none\" stroke=\"#12355B\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><path d=\"M28 13a7 7 0 0 1 7 7\" fill=\"none\" stroke=\"#FFB020\" stroke-width=\"3.6\" stroke-linecap=\"round\"/>","kpi":"<rect x=\"17\" y=\"15\" width=\"14\" height=\"28\" rx=\"3.5\" fill=\"#FFB020\"/><rect x=\"4\" y=\"25\" width=\"14\" height=\"18\" rx=\"3.5\" fill=\"#56B4F5\"/><rect x=\"30\" y=\"30\" width=\"14\" height=\"13\" rx=\"3.5\" fill=\"#E84C8B\"/><path d=\"M24 2l1.9 3.9 4.3.6-3.1 3 .7 4.3L24 11.8l-3.8 2 .7-4.3-3.1-3 4.3-.6z\" fill=\"#F26B1D\"/>"};/* Сегодня в макете — четверг, 24 декабря 2026. Пара ["az","ru"] — текст на двух языках. */
+const ME = "Aynur Həsənova"
+const seed = {
+  sebnem: () => ({
+    kind: "contact", name: "Şəbnəm Allahverdiyeva", ini: "ŞA",
+    role: ["Tələbənin anası", "Мама ученика"], firm: null,
+    phone: "+994 50 222 17 32", mail: "sebnem@poct.example",
+    last: ["Son əlaqə: bu gün 08:51, sorğuya cavab verib", "Последний контакт: сегодня 08:51, ответила на опрос"],
+    way: [
+      { t: ["Instagram-dan yazdı", "Написала в Instagram"], d: ["3 sentyabr", "3 сентября"] },
+      { t: ["Sınaq dərsi", "Пробный урок"], d: ["8 sentyabr", "8 сентября"] },
+      { t: ["Kursa yazıldı", "Записалась на курс"], d: ["10 sentyabr · 1 240 ₼", "10 сентября · 1 240 ₼"] },
+      { t: ["9 bal verdi", "Поставила 9"], d: ["28 oktyabr", "28 октября"] },
+      { t: ["3 bal verdi", "Поставила 3"], d: ["bu gün", "сегодня"], c: "bad" }],
+    steps: [
+      { k: "call", h: ["Bu gün 10-dan 3 bal verib", "Сегодня поставила 3 из 10"], q: ["Müəllim iki dərsə gəlmədi, zəng edən də olmadı.", "Учитель не пришёл на два урока, и никто не позвонил."], w: ["Əvvəlki balı 9 idi. Hələ heç kim zəng etməyib.", "В прошлый раз было 9. Ей ещё никто не позвонил."], b: ["Zəng et və səbəbini öyrən", "Позвонить и узнать причину"], i: "phone", s: ["Narazılığına görə zəng et", "Позвонить из-за жалобы"] },
+      { k: "chat", h: ["Sualına 2 saatdır cavab yoxdur", "На её вопрос нет ответа уже 2 часа"], q: ["Buraxılan dərslər nə vaxt əvəz olunacaq?", "Когда отработают пропущенные уроки?"], w: ["WhatsApp-da yazıb, 08:55.", "Написала в WhatsApp, 08:55."], b: ["WhatsApp-da cavab yaz", "Ответить в WhatsApp"], i: "msg", s: ["WhatsApp-dakı sualına cavab yaz", "Ответить на вопрос в WhatsApp"] },
+      { k: "pay", h: ["180 ₼ borcu var, 4 gün gecikib", "Долг 180 ₼, просрочен на 4 дня"], w: ["Dekabr ayının ödənişi. Əvvəlki üç ay vaxtında ödənilib.", "Оплата за декабрь. Три прошлых месяца оплачены вовремя."], b: ["Ödənişi xatırlat", "Напомнить об оплате"], i: "coin", s: ["180 ₼ borcu xatırlat", "Напомнить о долге 180 ₼"] }],
+    outs: [["Üzr istədik", "Извинились"], ["Dərslər əvəz olunacaq", "Уроки отработаем"], ["Müəllimi dəyişmək istəyir", "Хочет другого учителя"], ["Pulu geri istəyir", "Просит вернуть деньги"]],
+    deals: [{ t: ["Riyaziyyat kursu, 9-cu sinif", "Курс математики, 9 класс"], s: ["Qazanılıb, 10 sentyabr", "Выиграна, 10 сентября"], a: "1 240 ₼", at: 5 }, { t: ["Yay məktəbi 2027", "Летняя школа 2027"], s: ["Təklif mərhələsi, 9 gündür", "Этап «Предложение», 9 дней"], a: "960 ₼", at: 3 }],
+    money: { debt: 180, all: "1 240 ₼", paid: "1 060 ₼", pct: 85, rows: [{ t: "INV-2026-0418", s: ["Dekabr. Son gün 20 dekabr idi", "Декабрь. Срок был 20 декабря"], a: "180 ₼", bad: 1 }, { t: "INV-2026-0377", s: ["Noyabr. Ödənilib", "Ноябрь. Оплачен"], a: "180 ₼" }, { t: "INV-2026-0291", s: ["Oktyabr. Ödənilib", "Октябрь. Оплачен"], a: "180 ₼" }] },
+    chat: { ch: "WhatsApp", wait: ["2 saat cavabsız", "2 часа без ответа"], m: [{ we: 1, t: ["Salam, Şəbnəm xanım! Dekabr hesabını göndərdik.", "Здравствуйте, Шабнам! Отправили счёт за декабрь."], d: ["18 dekabr", "18 декабря"] }, { t: ["Buraxılan dərslər nə vaxt əvəz olunacaq?", "Когда отработают пропущенные уроки?"], d: ["bu gün 08:55", "сегодня 08:55"] }] },
+    meet: [{ t: ["Valideyn görüşü", "Родительская встреча"], s: ["Kamran müəllim, 2-ci otaq", "Учитель Камран, комната 2"], d: ["28 dekabr, 11:00", "28 декабря, 11:00"], n: 28, h: "11:00" }],
+    rev: [{ n: 3, t: ["Müəllim iki dərsə gəlmədi, zəng edən də olmadı.", "Учитель не пришёл на два урока, и никто не позвонил."], d: ["bu gün 08:51", "сегодня 08:51"] }, { n: 9, t: ["Müəllim çox səbirlidir.", "Учитель очень терпеливый."], d: ["28 oktyabr", "28 октября"] }],
+    tasks: [{ t: ["Dərsləri kim əvəz edəcək? Kamran müəllimdən soruş", "Кто отработает уроки? Спросить Камрана"], d: ["bu gün", "сегодня"] }, { t: ["Yay məktəbinin proqramını göndər", "Отправить программу летней школы"], d: ["22 dekabr", "22 декабря"], late: 1 }],
+    docs: [{ t: ["Müqavilə 2026-114", "Договор 2026-114"], s: ["31 may 2027-yə qədər", "до 31 мая 2027"], a: "1 240 ₼" }],
+    pts: 420, fast: [["Bu gün zəng edib vaxtı deyəcəyik", "Сегодня позвоним и скажем время"], ["Şənbə günü əvəz olunacaq", "Отработаем в субботу"]],
+    base: 46, why: [["call", 24, ["Balı 9-dan 3-ə düşüb", "Оценка упала с 9 до 3"]], ["chat", 12, ["Sualı cavabsızdır", "Вопрос без ответа"]], ["pay", 10, ["Ödənişi gecikir", "Просрочена оплата"]]],
+    bday: [["2 yanvar", "2 января"], 9],
+    feed: [
+      { g: "rev", i: "star", c: "bad", day: 0, h: "08:51", t: ["Sorğuda 3 bal verdi", "Поставила 3 в опросе"], s: ["Dekabr sorğusu, e-poçtla", "Декабрьский опрос, по почте"], m: ["«Müəllim iki dərsə gəlmədi, zəng edən də olmadı.»", "«Учитель не пришёл на два урока, и никто не позвонил.»"] },
+      { g: "talk", i: "msg", day: 0, h: "08:55", t: ["WhatsApp-da sual verdi", "Задала вопрос в WhatsApp"], s: ["Cavab gözləyir", "Ждёт ответа"], m: ["«Buraxılan dərslər nə vaxt əvəz olunacaq?»", "«Когда отработают пропущенные уроки?»"] },
+      { g: "money", i: "coin", c: "or", day: 1, h: "20 dek", t: ["Dekabr ödənişinin vaxtı keçdi", "Просрочена оплата за декабрь"], s: ["INV-2026-0418, 180 ₼", "INV-2026-0418, 180 ₼"] },
+      { g: "sale", i: "sale", day: 1, h: "15 dek", t: ["«Yay məktəbi 2027» sövdələşməsi yaradıldı", "Создана сделка «Летняя школа 2027»"], s: [ME + ", 960 ₼", ME + ", 960 ₼"] },
+      { g: "meet", i: "ticket", c: "ok", day: 1, h: "5 dek", t: ["Açıq qapı günündə iştirak etdi", "Пришла на день открытых дверей"], s: ["Tədbirə özü yazılmışdı", "Записалась на мероприятие сама"] },
+      { g: "money", i: "coin", c: "ok", day: 2, h: "12 noy", t: ["180 ₼ ödədi", "Оплатила 180 ₼"], s: ["Kartla, INV-2026-0377", "Картой, INV-2026-0377"] },
+      { g: "rev", i: "star", c: "ok", day: 2, h: "28 okt", t: ["Sorğuda 9 bal verdi", "Поставила 9 в опросе"], s: ["Oktyabr sorğusu", "Октябрьский опрос"], m: ["«Müəllim çox səbirlidir.»", "«Учитель очень терпеливый.»"] },
+      { g: "talk", i: "phone", lead: 1, h: "9 sen", t: ["Zəng, 6 dəqiqə", "Звонок, 6 минут"], s: [ME, ME], m: ["Qiyməti və cədvəli soruşdu, qərarı axşam yoldaşı ilə verəcək.", "Спросила цену и расписание, решит вечером с мужем."] },
+      { g: "meet", i: "cal", c: "ok", lead: 1, h: "8 sen", t: ["Sınaq dərsinə gəldi", "Пришла на пробный урок"], s: ["Kamran müəllim", "Учитель Камран"] },
+      { g: "talk", i: "msg", lead: 1, h: "3 sen", t: ["Instagram-dan yazdı", "Написала в Instagram"], s: ["Reklam: «Payız qəbulu»", "Реклама «Осенний набор»"] }],
+    leadDays: ["3–10 sentyabr", "3–10 сентября"],
+    info: [[["Məsul", "Ответственный"], ME], [["Dil", "Язык"], ["Azərbaycan dili", "Азербайджанский"]], [["Doğum günü", "День рождения"], ["2 yanvar", "2 января"], ["9 gün qalıb", "через 9 дней"]], [["Mənbə", "Источник"], ["Instagram reklamı", "Реклама в Instagram"]], [["Övladı", "Ребёнок"], ["Murad, 9-cu sinif", "Мурад, 9 класс"], ["şirkətin öz sahəsi", "своё поле компании"]], [["Şəxsiyyət sənədi", "Документ"], null, null, ["Sənəd əlavə et", "Добавить документ"]]],
+  }),
+  rufet: () => ({
+    kind: "contact", name: "Rüfət Zeynalov", ini: "RZ",
+    role: ["Satınalma üzrə rəhbər", "Руководитель закупок"], firm: "«Nümunə Tikinti» MMC",
+    phone: "+994 50 221 38 13", mail: "rufet@numune.example",
+    last: ["Son əlaqə: 21 dekabr, zəng, " + ME, "Последний контакт: 21 декабря, звонок, " + ME],
+    way: [
+      { t: ["Tədbirdə tanış olduq", "Познакомились на мероприятии"], d: ["2 dekabr", "2 декабря"] },
+      { t: ["Görüş oldu", "Встретились"], d: ["9 dekabr", "9 декабря"] },
+      { t: ["Təklif göndərildi", "Отправили КП"], d: ["18 dekabr · 7 200 ₼", "18 декабря · 7 200 ₼"] },
+      { t: ["Cavab gözləyirik", "Ждём ответа"], d: ["6 gündür", "6 дней"], c: "now" }],
+    steps: [{ k: "call", h: ["Təklifi 3 dəfə açıb, cavab verməyib", "Открывал предложение 3 раза, но молчит"], w: ["KP-2026-031, 7 200 ₼. Son dəfə dünən 17:20-də baxıb, müddəti 31 dekabrda bitir.", "KP-2026-031, 7 200 ₼. Последний раз смотрел вчера в 17:20, срок до 31 декабря."], b: ["Zəng et, qərarını soruş", "Позвонить и спросить решение"], i: "phone", s: ["Qərarını soruş", "Спросить решение"] }],
+    outs: [["Razıdır", "Согласен"], ["Endirim istəyir", "Просит скидку"], ["Rəhbəri təsdiqləməlidir", "Должен одобрить директор"], ["Yanvara keçirir", "Переносит на январь"]],
+    deals: [{ t: ["İngilis dili, 15 əməkdaş", "Английский, 15 сотрудников"], s: ["Təklif mərhələsi, 6 gündür", "Этап «Предложение», 6 дней"], a: "7 200 ₼", at: 3 }],
+    money: null,
+    quote: { t: "KP-2026-031", s: ["3 dəfə açılıb, son dəfə dünən", "Открыто 3 раза, последний раз вчера"], a: "7 200 ₼" },
+    chat: { ch: "E-poçt", wait: null, m: [{ we: 1, t: ["Rüfət bəy, təklifimizi göndəririk. Suallarınız olsa, yazın.", "Руфат, отправляем наше предложение. Будут вопросы — пишите."], d: ["18 dekabr", "18 декабря"] }] },
+    meet: [], rev: [], docs: [], pts: 0, fast: [["Təklifimizə baxa bildiniz?", "Удалось посмотреть наше предложение?"], ["Zəng üçün vaxtınız var?", "Есть минута на звонок?"]],
+    base: 68, why: [["call", 18, ["Təklifə 6 gündür cavab yoxdur", "6 дней нет ответа на КП"]]],
+    tasks: [{ t: ["Endirim üçün direktorla razılaş", "Согласовать скидку с директором"], d: ["25 dekabr", "25 декабря"] }],
+    feed: [
+      { g: "sale", i: "file", c: "or", day: 1, h: "dünən", hr: "вчера", t: ["Təklifi 3-cü dəfə açdı", "Открыл предложение в 3-й раз"], s: ["KP-2026-031", "KP-2026-031"] },
+      { g: "talk", i: "phone", day: 1, h: "21 dek", t: ["Zəng, 2 dəqiqə", "Звонок, 2 минуты"], s: [ME, ME], m: ["Hələ baxır, həftənin sonuna cavab verəcək.", "Ещё смотрит, ответит к концу недели."] },
+      { g: "sale", i: "file", day: 1, h: "18 dek", t: ["Təklif göndərildi", "Отправлено предложение"], s: ["KP-2026-031, 7 200 ₼, e-poçtla", "KP-2026-031, 7 200 ₼, по почте"] },
+      { g: "meet", i: "cal", c: "ok", day: 1, h: "9 dek", t: ["Ofisdə görüş", "Встреча в офисе"], s: ["40 dəqiqə", "40 минут"] },
+      { g: "meet", i: "ticket", c: "ok", day: 1, h: "2 dek", t: ["«HR Forum» tədbirinə gəldi", "Пришёл на «HR Forum»"], s: ["Vizitini oradan yazmışıq", "Визитку записали там"] }],
+    info: [[["Məsul", "Ответственный"], ME], [["Dil", "Язык"], ["Azərbaycan dili", "Азербайджанский"]], [["Mənbə", "Источник"], ["Tədbir: HR Forum", "Мероприятие: HR Forum"]], [["Doğum günü", "День рождения"], null, null, ["Doğum gününü yaz", "Указать день рождения"]]],
+  }),
+  nurane: () => ({
+    kind: "contact", name: "Nuranə Talıbova", ini: "NT", role: ["Yeni kontakt", "Новый контакт"], firm: null,
+    phone: "+994 50 220 58 94", mail: "",
+    last: ["Hələ əlaqə olmayıb", "Контакта ещё не было"],
+    way: [{ t: ["Kontakt yaradıldı", "Контакт создан"], d: ["bu gün 09:40", "сегодня 09:40"], c: "now" }, { t: ["İlk əlaqə", "Первый контакт"], d: ["", ""], c: "todo" }, { t: ["Sövdələşmə", "Сделка"], d: ["", ""], c: "todo" }],
+    steps: [{ k: "call", h: ["Tanış olun: hələ heç kim zəng etməyib", "Познакомьтесь: ей ещё никто не звонил"], w: ["Nömrəsi var. Danışığın nəticəsi özü tarixçəyə düşəcək.", "Номер есть. Итог разговора сам попадёт в историю."], b: ["İlk zəngi et", "Сделать первый звонок"], i: "phone", s: ["İlk zəngi et", "Сделать первый звонок"] }],
+    outs: [["Maraqlanır", "Интересно"], ["Sonra zəng et", "Перезвонить позже"], ["Maraqlı deyil", "Не интересно"]],
+    deals: [], money: null, chat: null, meet: [], rev: [], tasks: [], docs: [], pts: 0, fast: [["Salam! Sizə necə kömək edə bilərik?", "Здравствуйте! Чем можем помочь?"]],
+    base: null, why: [],
+    feed: [{ g: "note", i: "user", day: 0, h: "09:40", t: ["Kontakt yaradıldı", "Контакт создан"], s: [ME, ME] }],
+    info: [[["Məsul", "Ответственный"], ME], [["E-poçt", "Почта"], null, null, ["E-poçt yaz", "Указать почту"]], [["Mənbə", "Источник"], null, null, ["Haradan gəldiyini yaz", "Указать, откуда пришла"]]],
+  }),
+  orxan: () => ({
+    kind: "lead", name: "Orxan Məmmədli", ini: "OM", stage: 0, score: 58, fast: [["Zəng üçün sizə nə vaxt rahatdır?", "Когда вам удобно поговорить?"], ["Proqramı göndərim?", "Прислать программу?"]],
+    want: [[["Nə", "Что"], ["Excel kursu", "Курс Excel"]], [["Neçə nəfər", "Человек"], "12"], [["Nə vaxt", "Когда"], ["yanvarda", "в январе"]], [["Məbləğ", "Сумма"], "4 800 ₼"]],
+    role: ["HR meneceri", "HR-менеджер"], firm: "«Səma Logistika» MMC",
+    phone: "+994 50 555 01 42", mail: "orxan@sema.example",
+    last: ["Hələ əlaqə olmayıb. Müraciət: bu gün 10:12, sayt", "Контакта ещё не было. Заявка: сегодня 10:12, сайт"],
+    steps: [{ k: "call", h: ["40 dəqiqədir zəng gözləyir", "Ждёт звонка уже 40 минут"], q: ["12 nəfərlik komandamız üçün Excel kursu lazımdır, yanvarda başlamaq istəyirik.", "Нужен курс Excel для команды из 12 человек, хотим начать в январе."], w: ["Bunu saytdakı formada yazıb. Hələ heç kim zəng etməyib.", "Так он написал в форме на сайте. Ему ещё никто не звонил."], b: ["Zəng et", "Позвонить"], i: "phone", s: ["Zəng et", "Позвонить"] }],
+    outs: [["Büdcəsi var", "Бюджет есть"], ["Qərarı özü verir", "Решает сам"], ["Yanvarda başlamaq istəyir", "Хочет начать в январе"], ["Rəqibə də baxır", "Смотрит и конкурентов"]],
+    deals: [], money: null, meet: [], rev: [], docs: [], pts: 0,
+    chat: { ch: "WhatsApp", wait: null, m: [{ we: 1, auto: 1, t: ["Salam! Müraciətinizi aldıq, tezliklə zəng edəcəyik.", "Здравствуйте! Заявку получили, скоро позвоним."], d: ["bu gün 10:12, avtomatik", "сегодня 10:12, автоответ"] }] },
+    tasks: [{ t: ["Korporativ qiymətləri hazırla", "Подготовить корпоративные цены"], d: ["bu gün", "сегодня"] }],
+    feed: [
+      { g: "talk", i: "msg", day: 0, h: "10:12", t: ["Avtomatik cavab getdi", "Ушёл автоответ"], s: ["WhatsApp", "WhatsApp"] },
+      { g: "note", i: "file", c: "or", day: 0, h: "10:12", t: ["Saytdakı formanı doldurdu", "Заполнил форму на сайте"], s: ["Səhifə: «Korporativ kurslar»", "Страница «Корпоративные курсы»"], m: ["«12 nəfərlik komandamız üçün Excel kursu lazımdır, yanvarda başlamaq istəyirik.»", "«Нужен курс Excel для команды из 12 человек, хотим начать в январе.»"] }],
+    leadDays: ["24 dekabr", "24 декабря"],
+    info: [[["Məsul", "Ответственный"], ME], [["Gözlənilən məbləğ", "Ожидаемая сумма"], "4 800 ₼"], [["Mənbə", "Источник"], ["Sayt, «Korporativ kurslar»", "Сайт, «Корпоративные курсы»"]], [["Prioritet", "Приоритет"], ["Yüksək", "Высокий"]], [["Dil", "Язык"], ["Azərbaycan dili", "Азербайджанский"]]],
+  }),
+}
+const MEET_STEP = { k: "meet", h: ["Maraqlanır. Görüş təyin edin", "Ему интересно. Назначьте встречу"], w: ["Proqramı və qiyməti göstərmək üçün ən yaxın boş vaxtlar aşağıdadır.", "Ближайшее свободное время, чтобы показать программу и цену."], b: ["Görüş təyin et", "Назначить встречу"], i: "cal", s: ["Görüş təyin et", "Назначить встречу"] }
+const CONV_STEP = { k: "convert", h: ["Hazırdır: büdcəsi var, qərarı özü verir", "Готов: бюджет есть, решает сам"], w: ["Kontakt, şirkət və sövdələşmə bir dəfəyə yaranacaq. Tarixçə itməyəcək.", "Контакт, компания и сделка создадутся сразу. История не потеряется."], b: ["Sövdələşməyə çevir", "Превратить в сделку"], i: "swap", s: ["Sövdələşməyə çevir", "Превратить в сделку"] }
+const CASES = [["sebnem", ["Narazı müştəri", "Недовольный клиент"]], ["rufet", ["Təklifə baxır", "Думает над КП"]], ["nurane", ["Yeni, boş", "Новый, пустой"]]]
+const LEADS = [["lead0", ["Zəng edilməyib", "Ещё не звонили"]], ["lead1", ["Danışılıb", "Поговорили"]], ["lead2", ["Hazırdır", "Готов к сделке"]]]
+const FILTERS = [["all", ["Hamısı", "Всё"]], ["talk", ["Söhbət və zəng", "Переписка и звонки"]], ["sale", ["Satış", "Продажа"]], ["money", ["Pul", "Деньги"]], ["meet", ["Görüş və tədbir", "Встречи и мероприятия"]], ["rev", ["Rəylər", "Отзывы"]], ["note", ["Qeydlər", "Заметки"]]]
+const DAYS = [["Bu gün", "Сегодня"], ["Dekabr", "Декабрь"], ["Oktyabr – noyabr", "Октябрь – ноябрь"]]
+const WEEK = [[24, ["C.a.", "Чт"]], [25, ["Cümə", "Пт"]], [26, ["Şən.", "Сб"]], [27, ["Bazar", "Вс"]], [28, ["B.e.", "Пн"]], [29, ["Ç.a.", "Вт"]], [30, ["Çər.", "Ср"]]]
+const FREE = { 24: ["17:00"], 25: ["11:00", "15:30"], 26: ["10:00"], 28: ["10:00", "14:00"], 29: ["12:00", "16:30"], 30: ["11:00", "13:00", "17:00"] }
+const STAGES = [["Yeni", "Новая"], ["Görüş", "Встреча"], ["Təklif", "Предложение"], ["Razılaşma", "Согласование"], ["Qazanıldı", "Выиграна"]]
+
+let lang = "az", cs = "sebnem", P, open = [], flt = "all", more = null, menu = false, call = null, conv = false, picked = [], day = 28, tick
+let bar = null, topic = null, ring = null
+const SV = [
+  { n: 0, w: "Elçin Quliyev", q: ["Bir aydır pulumu qaytarmırsınız.", "Месяц не возвращаете деньги."], g: "price", h: ["2 saat əvvəl", "2 часа назад"], wait: 1 },
+  { n: 3, w: "Şəbnəm Allahverdiyeva", id: "sebnem", q: ["Müəllim iki dərsə gəlmədi, zəng edən də olmadı.", "Учитель не пришёл на два урока, и никто не позвонил."], g: "teacher", h: ["4 saat əvvəl", "4 часа назад"], wait: 1 },
+  { n: 2, w: "Günel Abbasova", q: ["Cədvəl hər həftə dəyişir, uşaq çaşır.", "Расписание меняется каждую неделю, ребёнок путается."], g: "time", h: ["dünən", "вчера"], wait: 1 },
+  { n: 5, w: "Toğrul Novruzov", q: ["Dərs yaxşıdır, amma saat 20:00 gecdir.", "Урок хороший, но 20:00 — поздно."], g: "time", h: ["22 dekabr", "22 декабря"], wait: 1 },
+  { n: 6, w: "Kənan İsmayılov", q: ["Qiymət bir az bahadır.", "Цена немного высокая."], g: "price", h: ["22 dekabr", "22 декабря"] },
+  { n: 4, w: "Lalə Hüseynli", q: ["Otaq soyuq idi.", "В классе было холодно."], g: "time", h: ["21 dekabr", "21 декабря"] },
+  { n: 7, w: "Səbinə Rzayeva", q: ["Normaldır, daha çox praktika istərdim.", "Нормально, хотелось бы больше практики."], g: "result", h: ["21 dekabr", "21 декабря"] },
+  { n: 8, w: "Murad Əliyev", q: ["Müəllim səbirlidir.", "Учитель терпеливый."], g: "teacher", h: ["20 dekabr", "20 декабря"] },
+  { n: 9, w: "Rüfət Zeynalov", id: "rufet", q: ["Praktika çoxdur, dərslər maraqlı keçir.", "Много практики, уроки интересные."], g: "result", h: ["dünən", "вчера"] },
+  { n: 10, w: "Nuranə Talıbova", id: "nurane", q: ["Müəllim çox aydın izah edir, bir ayda nəticə gördüm.", "Учитель очень понятно объясняет, за месяц увидела результат."], g: "teacher", h: ["dünən", "вчера"] }]
+const COUNT = [1, 0, 1, 2, 1, 2, 3, 4, 5, 10, 12]
+const TOPICS = [["teacher", ["Müəllim", "Учитель"], 11, 3], ["result", ["Nəticə", "Результат"], 12, 1], ["time", ["Cədvəl", "Расписание"], 3, 6], ["price", ["Qiymət", "Цена"], 2, 4]]
+const $ = (i) => document.getElementById(i)
+const x = (p) => Array.isArray(p) ? p[lang === "az" ? 0 : 1] : p
+const e = (s) => String(x(s) ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])
+const t = (az, ru) => lang === "az" ? az : ru
+const l = (n) => `<svg class="l" viewBox="0 0 24 24" aria-hidden="true">${L[n]}</svg>`
+const m = (n) => `<svg class="m" viewBox="0 0 48 48" aria-hidden="true">${M[n]}</svg>`
+const isLead = () => P.kind === "lead"
+const tint = (n) => n < 7 ? "" : n < 9 ? "m" : "g"
+
+function start(c) {
+  cs = c; open = []; day = 28; flt = "all"; more = null; menu = false; call = null; conv = false; picked = []; clearInterval(tick)
+  if (c === "survey") { P = null; return }
+  if (c.startsWith("lead")) {
+    P = seed.orxan(); P.steps.push(structuredClone(MEET_STEP), structuredClone(CONV_STEP))
+    if (c !== "lead0") spoke([0, 1, 2], "")
+    if (c === "lead2") booked(25, "11:00")
+  } else P = seed[c]()
+}
+const has = (k) => P.steps.some((s) => s.k === k)
+const mood = () => isLead() ? P.score : P.base == null ? null : P.base + P.why.reduce((a, [k, v]) => a + (has(k) ? 0 : v), 0)
+const now = () => ["indi", "сейчас"]
+const log = (f) => P.feed.unshift({ day: 0, h: "indi", hr: "сейчас", ...f })
+const touched = (az, ru) => { P.last = [`Son əlaqə: indi, ${az}, ${ME}`, `Последний контакт: сейчас, ${ru}, ${ME}`] }
+
+function spoke(ids, note) {
+  const said = ids.map((i) => P.outs[i])
+  const line = said.length ? [said.map((p) => p[0]).join(" · "), said.map((p) => p[1]).join(" · ")] : null
+  log({ g: "talk", i: "phone", c: "ok", t: ["Zəng, danışdıq", "Звонок, поговорили"], s: line ?? [ME, ME], m: note ? [note, note] : null })
+  touched("zəng", "звонок")
+  if (isLead()) {
+    P.stage = 1; P.score = 58 + ids.filter((i) => i < 3).length * 6
+    P.steps = P.steps.filter((s) => s.k !== "call")
+  } else {
+    P.steps = P.steps.filter((s) => s.k !== "call")
+    const sv = SV.find((r) => r.id === cs); if (sv) sv.wait = 0
+    if (P.way.at(-1).c === "bad") P.way.push({ t: ["Danışdıq", "Поговорили"], d: now(), c: "" })
+    if (cs === "nurane") { P.way = [{ t: ["Kontakt yaradıldı", "Контакт создан"], d: ["bu gün 09:40", "сегодня 09:40"] }, { t: ["İlk əlaqə", "Первый контакт"], d: now(), c: "now" }, { t: ["Sövdələşmə", "Сделка"], d: ["", ""], c: "todo" }]; P.steps = [{ k: "deal", h: ["Maraqlanır. Sövdələşmə açın", "Ей интересно. Заведите сделку"], w: ["Müştəri və telefon kontaktdan götürüləcək.", "Клиент и телефон возьмутся из контакта."], b: ["Sövdələşmə yarat", "Создать сделку"], i: "sale", s: ["Sövdələşmə yarat", "Создать сделку"] }] }
+  }
+}
+function booked(d, h) {
+  const at = [`${d} dekabr, ${h}`, `${d} декабря, ${h}`]
+  P.meet.push({ t: isLead() ? ["Proqramın təqdimatı", "Показ программы"] : ["Görüş", "Встреча"], s: ["Ofisdə, " + ME, "В офисе, " + ME], d: at, n: d, h })
+  P.meet.sort((p, q) => p.n - q.n)
+  log({ g: "meet", i: "cal", c: "ok", t: ["Görüş təyin edildi", "Назначена встреча"], s: at })
+  P.steps = P.steps.filter((s) => s.k !== "meet")
+  if (isLead()) { P.stage = 2; P.score = Math.min(P.score + 8, 92) }
+}
+function converted() {
+  const lead = P
+  const c = { ...lead, kind: "contact", steps: [{ k: "quote", h: ["İndi kommersiya təklifi lazımdır", "Теперь нужно коммерческое предложение"], w: ["Müştəri, kurs və məbləğ sövdələşmədən götürüləcək.", "Клиент, курс и сумма возьмутся из сделки."], b: ["Təklif yarat", "Создать предложение"], i: "file", s: ["Təklif yarat", "Создать предложение"] }],
+    outs: seed.rufet().outs, leadDays: lead.leadDays, base: 74, why: [["quote", 12, ["Təklif hələ yoxdur", "Ещё нет предложения"]]],
+    deals: [{ t: ["Excel kursu, 12 nəfər", "Курс Excel, 12 человек"], s: ["Görüş mərhələsi, indi yaradılıb", "Этап «Встреча», создана сейчас"], a: "4 800 ₼", at: 2 }],
+    way: [{ t: ["Saytdan yazdı", "Написал на сайте"], d: ["bu gün 10:12", "сегодня 10:12"] }, { t: ["Danışdıq", "Поговорили"], d: ["bu gün", "сегодня"] }, { t: ["Sövdələşmə", "Сделка"], d: ["indi · 4 800 ₼", "сейчас · 4 800 ₼"], c: "now" }],
+    feed: lead.feed.map((f) => ({ ...f, lead: 1 })), info: lead.info.filter((r) => r[0][0] !== "Prioritet" && r[0][0] !== "Gözlənilən məbləğ") }
+  cs = "orxan"; P = c; conv = false; open = []; flt = "all"
+  log({ g: "sale", i: "swap", c: "ok", t: ["Lid sövdələşməyə çevrildi", "Лид стал сделкой"], s: ["Excel kursu, 12 nəfər, 4 800 ₼", "Курс Excel, 12 человек, 4 800 ₼"] })
+}
+
+/* ───── экран ───── */
+const H = (az, r) => `data-h="${e([az, r])}"`
+const ask = (az, r) => `<button class="ask" aria-label="${t("Bu nədir?", "Что это?")}" ${H(az, r)}>${l("q")}</button>`
+const wh = (icon, name, hint, pill = "") => `<div class="wh">${icon ? m(icon) : `<i class="ci">${l("cake")}</i>`}<h3>${e(name)}</h3>${ask(...hint)}${pill}</div>`
+const w = (id, body, wide = "") => `<article class="w ${wide}" id="w-${id}">${body}</article>`
+const nb = "\u00a0"
+
+function head() {
+  const path = isLead()
+    ? [["Yeni", "Новый"], ["Əlaqə quruldu", "Связались"], ["Uyğundur", "Подходит"], ["Sövdələşmə", "Сделка"]].map((s, i) => ({ t: s, d: i < P.stage ? ["keçilib", "пройдено"] : i === P.stage ? ["indi buradadır", "сейчас здесь"] : ["", ""], c: i < P.stage ? "" : i === P.stage ? "now" : "todo" }))
+    : P.way
+  return `<section class="card who"><div class="t"><div class="ava" aria-hidden="true">${P.ini}</div><div class="n"><h1>${e(P.name)}</h1>
+    <p><span>${e(P.role)}</span>${P.firm ? `<span>${l("firm")}<a href="#firm" data-do="noop">${e(P.firm)}</a></span>` : ""}${isLead() ? `<span class="pill o">${t("Lid", "Лид")}</span>` : ""}</p>
+    <p><span>${l("phone")}${P.phone}</span>${P.mail ? `<span>${l("mail")}${P.mail}</span>` : ""}<span tabindex="0" ${H("Zəng, mesaj, görüş və sorğu cavabı: hansı sonuncudursa, o yazılır", "Звонок, сообщение, встреча или ответ на опрос — что было последним")}>${l("clock")}${e(P.last)}</span></p></div>
+    <div class="row"><button class="b" data-do="tour" data-k="tour">${l("bulb")}${t("Necə işləyir?", "Как это работает?")}</button><button class="b" data-do="noop" data-k="edit">${l("pen")}${t("Redaktə et", "Редактировать")}</button></div></div>
+    <ol class="way" aria-label="${isLead() ? t("Lidin mərhələsi", "Этап лида") : t("Müştərinin yolu", "Путь клиента")}">${path.map((q) => `<li class="${q.c || ""}"><b>${e(q.t)}</b><small>${e(q.d)}</small></li>`).join("")}</ol></section>`
+}
+function moodBox() {
+  const v = mood(), lead = isLead()
+  if (v == null) return `<div class="card mood" id="mood"><div class="ring" style="--p:0;--c:var(--ok)"><b>—</b></div><div><h3>${t("Hələ tanış deyilik", "Пока не знакомы")}</h3><p class="mut sm">${t("İlk söhbətdən sonra münasibət burada görünəcək.", "После первого разговора здесь появится отношение клиента.")}</p></div></div>`
+  const c = v < 55 ? "light-dark(#d8463b,#ff7a70)" : v < 76 ? "#f0a21c" : "light-dark(#1f9d63,#4cc98a)"
+  const word = lead ? (v < 70 ? ["Maraqlı lid", "Интересный лид"] : ["Güclü lid", "Сильный лид"]) : v < 55 ? ["Gedə bilər", "Может уйти"] : v < 76 ? ["Diqqət istəyir", "Нужно внимание"] : ["Razıdır", "Доволен(а)"]
+  const why = lead ? [["x", 1, ["Nə istədiyini yazıb", "Написал, что нужно"]], ["x", 1, ["Şirkəti var, 12 nəfər", "Компания, 12 человек"]], ["call", P.stage > 0, P.stage > 0 ? ["Danışmısınız", "Вы поговорили"] : ["Hələ danışılmayıb", "Ещё не говорили"]]] : P.why.map(([k, , n]) => [k, !has(k), n])
+  return `<div class="card mood" id="mood"><div class="ring" style="--p:${v};--c:${c}" tabindex="0" ${lead ? H("Lidin balı: nə qədər yüksəkdirsə, almağa o qədər yaxındır. Hər addımdan sonra özü yenilənir", "Балл лида: чем выше, тем ближе покупка. Обновляется сам после каждого шага") : H("0 – münasibət pisdir, 100 – əladır. Rəy, cavabsız suallar və ödənişlərdən yığılır", "0 — отношение плохое, 100 — отличное. Считается по отзывам, вопросам без ответа и оплатам")}><span><b>${v}</b><small>/ 100</small></span></div><div><h3>${e(word)}</h3><ul>${why.map(([, ok, n]) => `<li class="${ok ? (lead ? "" : "ok") : "no"}">${l(ok ? "check" : "x")}<span>${e(n)}</span></li>`).join("")}</ul></div></div>`
+}
+function hero() {
+  const s = P.steps[0]
+  let box
+  if (call === "ring") box = `<div class="step call"><span class="k">${t("Zəng gedir", "Идёт звонок")}</span><h2 class="row"><i class="pulse"></i>${e(P.name)} · <span id="sec">00:01</span></h2><p class="mut">${t("Söhbət yazılır və bitəndə özü tarixçəyə düşür.", "Разговор записывается и сам попадёт в историю.")}</p><div class="row"><button class="b pri big" data-do="talked" data-k="talked">${l("check")}${t("Danışdıq", "Поговорили")}</button><button class="b big" style="color:var(--ink)" data-do="missed" data-k="missed">${l("end")}${t("Götürmədi", "Не взяли трубку")}</button></div></div>`
+  else if (call === "out") box = `<div class="step"><span class="k">${t("Zəng bitdi", "Звонок окончен")}</span><h2>${t("Nə danışdınız?", "О чём договорились?")}</h2><div class="row">${P.outs.map((o, i) => `<button class="chip" aria-pressed="${picked.includes(i)}" data-do="pick:${i}" data-k="p${i}">${picked.includes(i) ? l("check") : ""}${e(o)}</button>`).join("")}</div><textarea id="callnote" aria-label="${t("Qeyd", "Заметка")}" placeholder="${t("Qeyd, istəsəniz", "Заметка, если нужно")}"></textarea><button class="b pri big" data-do="saved" data-k="saved">${t("Yadda saxla", "Сохранить")}</button></div>`
+  else if (conv) box = `<div class="step"><span class="k">${t("Sövdələşməyə çevir", "Превратить в сделку")}</span><h2>${t("Bunlar yaranacaq", "Что появится")}</h2><ul class="cv"><li>${m("sales")}<div><b>${t("Sövdələşmə: Excel kursu, 12 nəfər", "Сделка: курс Excel, 12 человек")}</b><small>4 800 ₼</small></div></li><li>${m("kpi")}<div><b>${t("Kontakt: Orxan Məmmədli", "Контакт: Orxan Məmmədli")}</b><small>${P.phone}</small></div></li><li>${m("contracts")}<div><b>${t("Şirkət:", "Компания:")} ${e(P.firm)}</b><small>${t("bazada yoxdur, yeni yaranacaq", "в базе нет, создастся новая")}</small></div></li></ul><p>${t(`Tarixçə də kontakta keçir: ${P.feed.length} hadisə, ${P.tasks.length} tapşırıq.`, `История тоже переходит к контакту: событий ${P.feed.length}, задач ${P.tasks.length}.`)}</p><div class="row"><button class="b pri big" data-do="convert" data-k="convert">${t("Yarat", "Создать")}</button><button class="b" data-do="unconv" data-k="unconv">${t("Ləğv et", "Отмена")}</button></div></div>`
+  else if (!s) box = `<div class="step done solo"><span class="yay">${l("party")}</span><span class="k">${t("Əsas addım", "Главное сейчас")}</span><h2>${t("Hər şey edilib", "Всё сделано")}</h2><p>${P.meet[0] ? `${t("Növbəti görüş:", "Следующая встреча:")} ${e(P.meet[0].d)}` : t("Yeni iş çıxanda burada görünəcək.", "Новое дело появится здесь.")}</p><button class="lnk" style="justify-self:start" data-do="reset" data-k="reset">${t("Nümunəni əvvələ qaytar", "Вернуть пример к началу")}</button></div>`
+  else box = `<div class="step ${P.steps.length > 1 ? "" : "solo"}"><span class="k">${t("Əsas addım", "Главное сейчас")}</span><h2>${e(s.h)}</h2>${s.q ? `<p class="q">«${e(s.q)}»</p>` : ""}<p>${e(s.w)}</p><button class="b pri big" data-do="step:0" data-k="go">${l(s.i)}${e(s.b)}</button>${P.steps.length > 1 ? `<div class="then"><span class="mut sm">${t("Sonra:", "Потом:")}</span>${P.steps.slice(1).map((n, i) => `<button class="chip" data-do="step:${i + 1}" data-k="n${i}" ${H("Növbəni gözləmədən indi də edə bilərsiniz", "Можно сделать сразу, не дожидаясь очереди")}>${l(n.i)}${e(n.s)}</button>`).join("")}</div>` : ""}</div>`
+  const A = [["call", "phone", "g", ["Zəng et", "Позвонить"], ["Brauzerdən zəng. Yazılır və özü tarixçəyə düşür", "Звонок из браузера. Записывается и сам попадает в историю"]], ["chat", "msg", "o", ["Mesaj yaz", "Написать"], ["WhatsApp, Instagram və ya e-poçt. CRM-dən getdiyi üçün tarixçədə qalır", "WhatsApp, Instagram или почта. Уходит из CRM, поэтому остаётся в истории"]], ["meet", "cal", "s", ["Görüş", "Встреча"], ["Boş vaxtı aşağıdakı təqvimdən seçin", "Выберите свободное время в календаре ниже"]], isLead() ? ["task", "list", "n", ["Tapşırıq", "Задача"], ["Özünüzə və ya həmkara tapşırıq verin", "Задача себе или коллеге"]] : ["deal", "sale", "n", ["Sövdələşmə", "Сделка"], ["Yeni sövdələşmə: müştəri özü yazılacaq", "Новая сделка: клиент подставится сам"]]]
+  const R = (isLead() ? [["swap", ["Sövdələşməyə çevir", "Превратить в сделку"], ["Kontakt və şirkət də yaranır", "Создаст контакт и компанию"], "openconv"]] : [["file", ["Təklif yarat", "Создать КП"], ["Qiymətlər və göndərmə", "Цены и отправка"], "quote"], ["file", ["Müqavilə hazırla", "Подготовить договор"], ["Tərəflər özü yazılacaq", "Стороны подставятся сами"], "noop"], ["list", ["Tapşırıq ver", "Дать задачу"], ["Özünə və ya həmkara", "Себе или коллеге"], "do:task"]]).concat([["send", ["Ssenariyə əlavə et", "Добавить в сценарий"], ["Zəng və mesajlar günlərə bölünür", "Звонки и письма по дням"], "noop"], ["x", ["Sil", "Удалить"], ["Əvvəlcə soruşacaq", "Сначала спросит"], "noop"]])
+  return `<section class="hero" id="hero">${box}<div class="side">${moodBox()}<div class="acts">${A.map(([d, i, c, a, b]) => `<button class="a" data-do="do:${d}" data-k="a-${d}" data-h="${e(b)}"><i class="${c}">${l(i)}</i><b>${e(a)}</b></button>`).join("")}<button class="a more" aria-expanded="${menu}" data-do="menu" data-k="menu">${t("Daha çox", "Ещё")}${l("down")}</button>${menu ? `<div class="menu">${R.map(([i, a, b, d], n) => `<button data-do="${d}" data-k="r${n}">${l(i)}<span><b>${e(a)}</b><small>${e(b)}</small></span></button>`).join("")}</div>` : ""}</div></div></section>`
+}
+
+const W = {
+  want: () => isLead() && w("want", wh("davinci", ["Nə istəyir", "Что ему нужно"], ["Formadakı yazıdan yığılıb. Səhvdirsə, «Redaktə et»lə düzəldin", "Собрано из текста заявки. Если неверно, поправьте через «Редактировать»"]) + `<dl class="want">${P.want.map(([n, v]) => `<div><dt>${e(n)}</dt><dd>${e(v)}</dd></div>`).join("")}</dl>`),
+  chat: () => (P.chat || open.includes("chat")) && w("chat", wh("omni", ["Yazışma", "Переписка"], ["Bütün kanallardakı mesajları bir yerdədir. Buradan yazılan cavab həmin kanala gedir", "Сообщения из всех каналов вместе. Ответ отсюда уйдёт в тот же канал"], `<span class="pill ${P.chat?.wait ? "r" : ""}">${P.chat?.wait ? e(P.chat.wait) : e([P.chat?.ch ?? "WhatsApp", (P.chat?.ch === "E-poçt" ? "Почта" : P.chat?.ch) ?? "WhatsApp"])}</span>`) + (P.chat ? `<div class="talk">${P.chat.m.slice(-3).map((q) => `<div class="msg ${q.we ? "we" : ""}">${e(q.t)}<small>${e(q.d)}</small></div>`).join("")}</div>` : "") + `<div class="ft" style="flex-direction:column;align-items:stretch"><div class="fast">${P.fast.map((f, i) => `<button class="chip" data-do="fast:${i}" data-k="fa${i}" ${H("Mətn aşağıdakı xanaya düşəcək, göndərməzdən əvvəl dəyişə bilərsiniz", "Текст встанет в поле ниже, перед отправкой его можно поправить")}>${e(f)}</button>`).join("")}</div><form class="ans" data-form="chat"><input id="answer" aria-label="${t("Cavab", "Ответ")}" placeholder="${t("Cavabınızı yazın", "Напишите ответ")}" autocomplete="off"><button class="b pri" aria-label="${t("Göndər", "Отправить")}">${l("send")}<span>${t("Göndər", "Отправить")}</span></button></form></div>`, "wide"),
+  money: () => P.money && w("money", wh("finance", ["Pul", "Деньги"], ["Hesablar və ödənişlər «Maliyyə»dən gəlir. Dairənin yaşıl hissəsi ödənilib", "Счета и оплаты приходят из «Финансов». Зелёная часть круга — оплачено"], P.money.debt ? `<span class="pill r">${t("4 gün gecikib", "просрочен 4 дня")}</span>` : `<span class="pill g">${t("borc yoxdur", "долга нет")}</span>`) + `<div class="pay2"><div class="ring pay" style="--p:${P.money.debt ? P.money.pct : 100};--c:light-dark(#1f9d63,#4cc98a);--row2:light-dark(#e88a82,#7a3a34)"><span><b class="${P.money.debt ? "r" : "g"}">${P.money.debt || 0} ₼</b><small>${t("borc", "долг")}</small></span></div><p>${t("Cəmi", "Всего")} <b>${P.money.all}</b><br>${t("Ödənilib", "Оплачено")} <b class="g">${P.money.debt ? P.money.paid : P.money.all}</b></p></div>${open.includes("money") ? `<ul class="inv">${P.money.rows.map((r) => `<li><span>${r.t}<br><span class="mut">${e(r.s)}</span></span><b class="${r.bad ? "r" : ""}">${r.a}</b></li>`).join("")}</ul>` : ""}<div class="ft">${P.money.debt ? `<button class="b s" data-do="paid" data-k="paid">${t("Ödəniş yaz", "Записать оплату")}</button>${has("pay") ? `<button class="b s" data-do="remind" data-k="remind">${t("Xatırlat", "Напомнить")}</button>` : ""}` : ""}<button class="lnk" data-do="open:money" data-k="om">${open.includes("money") ? t("Yığ", "Свернуть") : t("Hesablar: 3", "Счета: 3")}</button></div>`),
+  rev: () => P.rev.length && w("rev", wh("marketing", ["Rəyi", "Отзывы"], ["Sorğulara verdiyi ballar. 0–6 narazı, 7–8 neytral, 9–10 razı", "Оценки в опросах. 0–6 недоволен, 7–8 нейтрально, 9–10 доволен"], `<span class="pill r">${t("6 bal düşüb", "упала на 6")}</span>`) + `<div class="rate"><div class="score s g">${P.rev[1].n}</div><svg class="line" viewBox="0 0 200 78" preserveAspectRatio="none" role="img" aria-label="${P.rev[1].n} → ${P.rev[0].n}"><path d="M4 14 C80 14 110 58 196 62" fill="none" stroke="light-dark(#d8463b,#ff7a70)" stroke-width="3.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><div class="score">${P.rev[0].n}</div><small>${e([P.rev[1].d[0].replace("yabr", ""), P.rev[1].d[1].replace("ября", "")])}</small><i></i><small>${t("bu gün", "сегодня")}</small></div><p>«${e(P.rev[0].t)}»</p><div class="ft"><button class="b s" data-do="case:survey">${t("Bütün cavablar", "Все ответы")}</button></div>`),
+  deals: () => P.deals.length && w("deals", wh("sales", ["Sövdələşmələr", "Сделки"], ["Mərhələni dəyişmək üçün zolağa basın", "Нажмите на полоску, чтобы сменить этап"]) + P.deals.map((d, i) => `<div class="deal"><div><b>${e(d.t)}</b><span>${d.a}</span></div><div class="stg">${STAGES.map((s, n) => `<button class="${n < d.at ? "on" : ""}" aria-label="${e(s)}" data-h="${e(s)}" data-do="stage:${i}:${n + 1}" data-k="s${i}${n}"></button>`).join("")}</div><small class="${d.at === 5 ? "g" : "mut"}">${e(STAGES[d.at - 1])}${d.at < 5 && d.s ? " · " + e(d.s).split(", ").at(-1) : ""}</small>${d.sure ? `<div class="sure"><span>${t("Müştəri razılaşdı?", "Клиент согласился?")}</span><button class="b s" data-do="won:${i}" data-k="won">${t("Bəli, qazanıldı", "Да, выиграна")}</button><button class="lnk" data-do="notwon:${i}">${t("Xeyr", "Нет")}</button></div>` : ""}</div>`).join("") + `<div class="ft"><button class="b s" data-do="do:deal">${l("plus")}${t("Yeni sövdələşmə", "Новая сделка")}</button></div>`),
+  quote: () => P.quote && w("quote", wh("contracts", ["Kommersiya təklifi", "Предложение"], ["Müştəri linki açanda burada görünür: neçə dəfə və nə vaxt", "Видно, сколько раз и когда клиент открыл ссылку"], `<span class="pill o">${P.quote.draft ? t("qaralama", "черновик") : t("cavab yoxdur", "нет ответа")}</span>`) + `<p class="big2">${P.quote.a}</p><p>${P.quote.t}<br><span class="mut">${e(P.quote.s)}</span></p><div class="ft"><button class="b s" data-do="noop">${P.quote.draft ? t("Müştəriyə göndər", "Отправить клиенту") : t("Yenidən göndər", "Отправить ещё раз")}</button></div>`),
+  task: () => (P.tasks.length || open.includes("task")) && w("task", wh("boards", ["Tapşırıqlar", "Задачи"], ["Bu müştəri üzrə işlər. Kvadrata basın, edilmiş sayılacaq", "Дела по этому клиенту. Нажмите на квадрат, и дело закрыто"], `<span class="pill">${P.tasks.filter((k) => k.done).length} / ${P.tasks.length}</span>`) + `<ul class="todo">${P.tasks.map((k, i) => `<li><button class="box ${k.done ? "on" : ""}" aria-label="${t("Edildi", "Сделано")}: ${e(k.t)}" aria-pressed="${!!k.done}" data-do="tick:${i}" data-k="t${i}">${l("check")}</button><span><span class="${k.done ? "cut" : ""}">${e(k.t)}</span><small class="${k.late && !k.done ? "r" : ""}">${e(k.d)}${k.late && !k.done ? t(", vaxtı keçib", ", просрочена") : ""}</small></span></li>`).join("")}</ul><form class="ans ft" data-form="task"><input id="newtask" aria-label="${t("Yeni tapşırıq", "Новая задача")}" placeholder="${t("Yeni tapşırıq", "Новая задача")}" autocomplete="off"><button class="b" aria-label="${t("Əlavə et", "Добавить")}">${l("plus")}</button></form>`),
+  meet: () => (P.meet.length || open.includes("meet")) && w("meet", wh("meetings", ["Görüş", "Встреча"], ["Günü seçin, boş vaxtlar aşağıda çıxacaq. Müştəriyə xatırlatma özü gedəcək", "Выберите день, ниже появится свободное время. Напоминание клиенту уйдёт само"]) + (P.meet[0] ? `<div class="next"><div class="leaf"><i>${t("dek", "дек")}</i>${P.meet[0].n}</div><div><b class="big2">${P.meet[0].h}</b><br>${e(P.meet[0].t)}<br><span class="mut sm">${e(P.meet[0].s)}</span></div></div>` : "") + `<div class="wk">${WEEK.map(([n, d]) => `<button aria-pressed="${day === n}" ${FREE[n] ? "" : "disabled"} class="${P.meet.some((q) => q.n === n) ? "has" : ""}" data-do="day:${n}" data-k="d${n}"><small>${e(d)}</small>${n}</button>`).join("")}</div><div class="ft">${((f) => f.length ? `<span class="mut sm" style="align-self:center">${t("Boşdur:", "Свободно:")}</span>${f.map((h) => `<button class="chip" data-do="slot:${h}">${h}</button>`).join("")}` : `<span class="mut sm">${t("Bu gün boş vaxt qalmayıb, başqa günü seçin", "В этот день свободного времени нет, выберите другой")}</span>`)((FREE[day] || []).filter((h) => !P.meet.some((q) => q.n === day && q.h === h)))}</div>`),
+  docs: () => P.docs.length && w("docs", wh("contracts", ["Müqavilə", "Договор"], ["Zolaq müqavilə müddətinin nə qədər keçdiyini göstərir", "Полоска показывает, сколько срока договора прошло"], `<span class="pill g">${t("qüvvədədir", "действует")}</span>`) + `<p class="big2">2026-114</p><div class="gift" style="--w:40%;--c:var(--ok)"><i></i></div><p class="mut sm">${t("31 may 2027-yə qədər, 158 gün qalıb", "до 31 мая 2027, осталось 158 дней")}</p><div class="ft"><button class="b s" data-do="noop">${t("Aç", "Открыть")}</button></div>`),
+  pts: () => P.pts && w("pts", wh("loyalty", ["Loyallıq", "Лояльность"], ["Hədiyyəyə nə qədər qaldığını göstərir", "Показывает, сколько осталось до подарка"], `<span class="pill">${t("Gümüş", "Серебро")}</span>`) + `<p class="big2">${P.pts} ${t("bal", "баллов")}</p><div class="gift" style="--w:84%"><i></i>${l("gift")}</div><p class="mut sm">${t("Pulsuz fərdi dərsə 80 bal qalıb", "До бесплатного личного урока 80 баллов")}</p><div class="ft"><button class="b s" data-do="gift" data-k="gift">${t("80 bal hədiyyə et", "Подарить 80 баллов")}</button></div>`),
+  bday: () => P.bday && w("bday", wh(null, ["Doğum günü", "День рождения"], ["Bir gün əvvəl sizə xatırladacağıq", "Напомним вам за день"], `<span class="pill o">${t("9 gün qalıb", "через 9 дней")}</span>`) + `<div class="next"><div class="leaf"><i>${t("yan", "янв")}</i>2</div><p>${t("Təbrik mətni hazırdır, göndərməzdən əvvəl oxuyun.", "Текст поздравления готов, прочтите перед отправкой.")}</p></div><div class="ft"><button class="b s" data-do="noop">${l("cake")}${t("Təbrikə bax", "Посмотреть поздравление")}</button></div>`),
+}
+function widgets() {
+  const order = isLead() ? ["chat", "want", "task", "meet"] : ["chat", "rev", "money", "quote", "deals", "task", "meet", "docs", "pts", "bday"]
+  const none = [["chat", ["Mesaj", "Сообщение"], !P.chat], ["deal", ["Sövdələşmə", "Сделка"], !isLead() && !P.deals.length], ["meet", ["Görüş", "Встреча"], !P.meet.length], ["task", ["Tapşırıq", "Задача"], !P.tasks.length]].filter(([d, , q]) => q && !open.includes(d))
+  const out = order.map((k) => W[k]()).filter(Boolean)
+  return `<div class="sec" id="has"><h2>${isLead() ? t("Bu lid üzrə", "По этому лиду") : t("Bu müştəri üzrə", "По этому клиенту")}</h2>${out.length ? `<span class="mut sm">${t("Hər şeyi elə burada edə bilərsiniz", "Всё можно сделать прямо здесь")}</span>` : ""}</div>${out.length ? `<div class="ws">${out.join("")}</div>` : ""}${none.length ? `<div class="none"><span>${t("Hələ yoxdur, əlavə edin:", "Пока нет, можно добавить:")}</span>${none.map(([d, n]) => `<button class="chip" data-do="do:${d}">${l("plus")}${e(n)}</button>`).join("")}</div>` : ""}`
+}
+function feed() {
+  const cnt = (g) => P.feed.filter((f) => g === "all" || f.g === g).length
+  const list = P.feed.map((f, n) => ({ ...f, n })).filter((f) => flt === "all" || f.g === flt)
+  let d = -1, led = false, h = ""
+  for (const f of list) {
+    if (f.lead && !led) { led = true; h += `<div class="led">${l("undo")}<span>${t("Buradan aşağı lid olduğu vaxtdır:", "Ниже — время, когда был лидом:")} ${e(P.leadDays)}</span></div>` }
+    else if (!f.lead && f.day !== d) { d = f.day; h += `<p class="day">${e(DAYS[d])}</p>` }
+    h += `<button class="fi" aria-expanded="${more === f.n}" data-do="more:${f.n}" data-k="f${f.n}"><i class="${f.c || ""}">${l(f.i)}</i><b>${e(f.t)}</b><time>${e(f.hr ? [f.h, f.hr] : ru(f.h))}</time><span>${e(f.s)}</span>${more === f.n ? `<span class="mo">${f.m ? `<span>${e(f.m)}</span>` : ""}<b class="o">${t("Tam aç", "Открыть полностью")}</b></span>` : ""}</button>`
+  }
+  return `<section class="card feed" id="feed"><div class="wh"><h2>${t("Tarixçə", "История")}</h2>${ask("Zəng, mesaj, sövdələşmə, ödəniş, görüş və rəylər bir siyahıda. Sətrə basın, təfərrüatı açılacaq", "Звонки, сообщения, сделки, оплаты, встречи и отзывы одним списком. Нажмите на строку, чтобы раскрыть")}</div><form class="add" data-form="note"><input id="note" aria-label="${t("Qeyd", "Заметка")}" placeholder="${t("Qeyd yazın: nə baş verdi, nə razılaşdınız", "Запишите: что было, о чём договорились")}" autocomplete="off"><button class="b">${t("Yaz", "Записать")}</button></form><div class="flt">${FILTERS.filter(([g]) => cnt(g)).map(([g, n]) => `<button class="chip" aria-pressed="${flt === g}" data-do="flt:${g}" data-k="fl-${g}">${e(n)} <small>${cnt(g)}</small></button>`).join("")}</div>${h}</section>`
+}
+const ru = (h) => [h, h.replace("dek", "дек").replace("noy", "ноя").replace("okt", "окт").replace("sen", "сен")]
+function info() {
+  return `<section class="card info" id="info"><h2>${t("Məlumatlar", "Данные")}</h2><dl>${P.info.map(([n, v, s, a]) => `<div><dt>${e(n)}</dt><dd>${v ? e(v) + (s ? `<small>${e(s)}</small>` : "") : `<button class="chip" data-do="noop">${l("plus")}${e(a)}</button>`}</dd></div>`).join("")}</dl></section>`
+}
+
+/* ───── ответы на опрос ───── */
+const col = (n) => n < 7 ? "light-dark(#e0584d,#ff7a70)" : n < 9 ? "#f0a21c" : "light-dark(#1f9d63,#4cc98a)"
+function survey() {
+  const wait = SV.filter((r) => r.wait), total = 41, nps = 29, max = Math.max(...COUNT)
+  const list = SV.filter((r) => (bar == null || r.n === bar) && (!topic || r.g === topic)).sort((a, b) => (b.wait || 0) - (a.wait || 0) || a.n - b.n)
+  const f = wait[0], ang = Math.PI * (1 - (nps + 100) / 200), nx = 100 + 74 * Math.cos(ang), ny = 100 - 74 * Math.sin(ang)
+  const face = (n) => l(n < 7 ? "sad" : n < 9 ? "meh" : "glad")
+  return `<section class="card who" style="gap:0"><div class="t"><div class="n"><h1>${t("Dekabr sorğusu", "Декабрьский опрос")}</h1><p>${t("«Bizi dostlarınıza tövsiyə edərsiniz?» 0-dan 10-a qədər", "«Порекомендуете нас друзьям?» от 0 до 10")}</p></div><button class="b" data-do="tour" data-k="tour">${l("bulb")}${t("Necə işləyir?", "Как это работает?")}</button></div></section>
+  <section class="hero" id="hero">${f ? `<div class="step"><span class="k">${t("Əsas addım", "Главное сейчас")}</span><h2>${t(`${wait.length} narazı müştəriyə hələ zəng edilməyib`, `Недовольных, кому ещё не позвонили: ${wait.length}`)}</h2><p class="q">${f.w}: «${e(f.q)}»</p><p>${t("Tez zəng edəndə narazı müştərini saxlamaq asandır.", "Чем быстрее звонок, тем легче удержать недовольного клиента.")}</p><button class="b pri big" data-do="svcall:${SV.indexOf(f)}" data-k="go">${l("phone")}${t("Birincidən başla", "Начать с первого")}</button></div>` : `<div class="step done solo"><span class="yay">${l("party")}</span><span class="k">${t("Əsas addım", "Главное сейчас")}</span><h2>${t("Bütün narazılarla danışılıb", "Со всеми недовольными поговорили")}</h2><p>${t("Yeni narazı cavab gələn kimi burada çıxacaq.", "Новый недовольный ответ сразу появится здесь.")}</p></div>`}
+    <article class="w" id="nps"><div class="wh"><h3>${t("Müştərilərin əhvalı", "Настроение клиентов")}</h3>${ask("Razıların faizindən narazıların faizi çıxılır (NPS). 0-dan yuxarı yaxşı, 50-dən yuxarı əladır", "Доля довольных минус доля недовольных (NPS). Выше 0 хорошо, выше 50 отлично")}<span class="pill g">${t("noyabrdan +6", "+6 к ноябрю")}</span></div><svg class="half" viewBox="0 0 200 118" role="img" aria-label="NPS ${nps}">${[[180, 92, "light-dark(#e0584d,#ff7a70)"], [88, 47, "#f0a21c"], [43, 0, "light-dark(#1f9d63,#4cc98a)"]].map(([a, b, c]) => { const p = (g) => `${100 + 84 * Math.cos(g * Math.PI / 180)} ${100 - 84 * Math.sin(g * Math.PI / 180)}`; return `<path d="M${p(a)} A84 84 0 0 1 ${p(b)}" fill="none" stroke="${c}" stroke-width="17"/>` }).join("")}<circle cx="${nx}" cy="${ny}" r="0"/><path d="M100 100 L${100 + 62 * Math.cos(ang)} ${100 - 62 * Math.sin(ang)}" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="100" cy="100" r="8" fill="var(--ink)"/></svg><p style="text-align:center"><b class="big2">+${nps}</b><br><span class="mut">${t("22 razı, 9 neytral, 10 narazı", "22 довольны, 9 нейтральны, 10 недовольны")}</span></p></article></section>
+  <div class="ws" id="has"><article class="w wide"><div class="wh"><h3>${t("Kim neçə bal verib", "Кто сколько поставил")}</h3>${ask("Sütuna basın: aşağıda yalnız o bala verilən cavablar qalacaq", "Нажмите на столбик: ниже останутся только ответы с этой оценкой")}</div><div class="bars">${COUNT.map((c, n) => `<button aria-pressed="${bar === n}" class="${bar != null && bar !== n ? "off" : ""}" data-do="bar:${n}" data-k="b${n}" aria-label="${n}: ${c}" data-h="${e([`${n} bal: ${c} cavab`, `Оценка ${n}: ответов ${c}`])}">${c || ""}<i style="--v:${c / max * 112}px;--c:${col(n)}"></i><small>${n}</small></button>`).join("")}</div></article>
+  <article class="w"><div class="wh"><h3>${t("Nədən danışırlar", "О чём говорят")}</h3>${ask("Yaşıl – razılar, qırmızı – narazılar. Mövzuya basın, cavabları qalacaq", "Зелёное — довольны, красное — недовольны. Нажмите на тему, останутся её ответы")}</div><div class="top">${TOPICS.map(([k, n, a, b]) => `<button aria-pressed="${topic === k}" data-do="topic:${k}" data-k="tp-${k}"><span>${e(n)}</span><i><u style="--a:${a}"></u><s style="--b:${b}"></s></i><b>${a + b}</b></button>`).join("")}</div></article>
+  <article class="w"><div class="wh"><h3>${t("Neçəsi cavab verib", "Сколько ответили")}</h3>${ask("Sorğu 120 nəfərə gedib. Cavab verməyənlərə bir dəfə xatırlatmaq olar", "Опрос ушёл 120 людям. Тем, кто не ответил, можно напомнить один раз")}</div><ul class="fun">${[[["Göndərildi", "Отправлено"], 120, 100, "light-dark(#d9d0c6,#5a5149)"], [["Açdı", "Открыли"], 78, 65, "light-dark(#f2b98f,#a45a2a)"], [["Cavab verdi", "Ответили"], 41, 34, "var(--act)"]].map(([n, v, p, c]) => `<li><span>${e(n)}</span><b>${v}</b><i style="--w:${p}%;--c:${c}"></i></li>`).join("")}</ul><div class="ft"><button class="b s" data-do="nudge" data-k="nudge">${t("79 nəfərə xatırlat", "Напомнить 79 людям")}</button></div></article></div>
+  <div class="sec" id="feed"><h2>${bar != null || topic ? t("Seçilmiş cavablar", "Выбранные ответы") : t("Cavablar, narazılar əvvəldə", "Ответы, недовольные сверху")}</h2>${bar != null || topic ? `<button class="b s" data-do="all" data-k="all">${l("x")}${t("Hamısını göstər", "Показать все")}</button>` : `<span class="mut sm">${t(`${total} cavabdan ${SV.length}-u göstərilir`, `Показано ${SV.length} из ${total}`)}</span>`}</div>
+  <div class="av">${list.map((r) => { const i = SV.indexOf(r); return `<article class="an"><div class="p"><div class="score ${tint(r.n)}">${r.n}</div><div><b>${r.w}</b><small>${e(r.h)} · ${e(TOPICS.find((q) => q[0] === r.g)[1])}</small></div>${r.n < 7 ? `<span class="pill ${r.wait ? "r" : "g"}">${r.wait ? t("zəng gözləyir", "ждёт звонка") : l("check") + t("danışılıb", "поговорили")}</span>` : ""}</div><p>«${e(r.q)}»</p>${ring === i ? `<div class="step call" style="padding:12px 14px;border-radius:14px"><span class="row"><i class="pulse"></i>${t("Zəng gedir", "Идёт звонок")}</span><div class="row"><button class="b s pri" data-do="svdone:${i}">${t("Danışdıq", "Поговорили")}</button><button class="b s" style="color:var(--ink)" data-do="svmiss">${t("Götürmədi", "Не взяли трубку")}</button></div></div>` : `<div class="ft">${r.wait ? `<button class="b s" data-do="svcall:${i}">${l("phone")}${t("Zəng et", "Позвонить")}</button>` : r.n > 8 ? `<button class="b s" data-do="thanks">${l("glad")}${t("Təşəkkür et", "Поблагодарить")}</button>` : ""}<button class="b s" data-do="card:${i}">${t("Kartını aç", "Открыть карточку")}</button></div>`}</article>` }).join("") || `<p class="mut">${t("Bu balla cavab göstərilmir.", "С такой оценкой ответов в примере нет.")}</p>`}</div>`
+}
+
+/* ───── рамка, подсказка, показ ───── */
+function frame() {
+  document.documentElement.lang = lang
+  const kind = cs === "survey" ? 0 : cs.startsWith("lead") ? 2 : 1, seg = (a, on) => `<span class="seg">${a.map(([k, n]) => `<button aria-pressed="${on(k)}" data-do="${k}">${e(n)}</button>`).join("")}</span>`
+  const tabs = [["case:sebnem", "Контакт"], ["case:lead0", "Лид"], ["case:survey", "Ответы на опрос"]]
+  $("tip").innerHTML = `<p>Макет: всё нажимается, люди и суммы выдуманы</p><span>${seg(tabs, (k) => k === ["case:survey", "case:sebnem", "case:lead0"][kind])}</span>${kind ? `<span>${seg((kind === 2 ? LEADS : CASES).map(([k, n]) => ["case:" + k, n[1]]).concat(cs === "orxan" ? [["case:orxan", "Был лидом"]] : []), (k) => k === "case:" + cs)}</span>` : ""}<span>${seg([["lang:az", "Azərbaycanca"], ["lang:ru", "По-русски"]], (k) => k === "lang:" + lang)}</span>`
+  $("rail").innerHTML = [["menu", ["Menyu", "Меню"]], ["home", ["Əsas", "Главная"]], ["sale", ["Satış", "Продажи"], kind > 0], ["cal", ["Görüşlər", "Встречи"]], ["help", ["Dəstək", "Помощь"]], ["ads", ["Marketinq", "Маркетинг"], !kind], ["board", ["Lövhələr", "Доски"]], ["gear", ["Parametrlər", "Настройки"]]].map(([i, n, on]) => `<span class="${on ? "on" : ""}">${l(i)}${e(n)}</span>`).join("")
+  $("bar").innerHTML = `<span>Nümunə Akademiya</span><span class="f">${l("find")}${t("Axtar", "Поиск")}</span><i></i>${l("bell")}<span class="me"><span class="dot">A</span><span>${ME}</span></span>`
+}
+function draw() {
+  hideHint()
+  const a = document.activeElement?.dataset?.k, keep = {}
+  for (const f of document.querySelectorAll("#app input,#app textarea")) if (f.value) keep[f.id] = f.value
+  frame()
+  const back = (n) => `<div style="margin-bottom:-8px"><button class="lnk row" style="gap:6px;color:var(--mut);text-decoration:none" data-do="noop">${l("back")}${n}</button></div>`
+  $("app").innerHTML = P ? back(isLead() ? t("Lidlər", "Лиды") : t("Kontaktlar", "Контакты")) + head() + hero() + widgets() + `<div class="low">${feed()}${info()}</div>` : back(t("Sorğular", "Опросы")) + survey()
+  for (const i in keep) if ($(i)) $(i).value = keep[i]
+  if (a) document.querySelector(`[data-k="${a}"]`)?.focus({ preventScroll: true })
+}
+let hush, wait
+function say(az, r) { $("say").innerHTML = `<div class="toast">${e([az, r])}</div>`; clearTimeout(hush); hush = setTimeout(() => { $("say").innerHTML = "" }, 3200) }
+const hideHint = () => { clearTimeout(wait); $("hint").className = "" }
+function showHint(b) {
+  const h = $("hint"); h.textContent = b.dataset.h; const r = b.getBoundingClientRect(), z = h.getBoundingClientRect()
+  h.style.left = Math.max(8, Math.min(innerWidth - z.width - 8, r.left + r.width / 2 - z.width / 2)) + "px"
+  h.style.top = (r.top - z.height - 9 > 6 ? r.top - z.height - 9 : r.bottom + 9) + "px"; h.className = "on"
+}
+document.addEventListener("pointerover", (ev) => { const b = ev.target.closest?.("[data-h]"); hideHint(); if (b) wait = setTimeout(() => showHint(b), 180) })
+document.addEventListener("focusin", (ev) => { if (ev.target.dataset?.h && ev.target.matches(":focus-visible")) showHint(ev.target) })
+addEventListener("scroll", hideHint, { passive: true })
+let at = -1
+const TOUR = () => P ? [["hero", ["Əvvəlcə bura baxın", "Сначала смотрите сюда"], ["Sistem ən vacib işi özü seçir və səbəbini yazır. Edəndən sonra yerinə növbəti iş gəlir.", "Система сама выбирает самое важное и пишет почему. Сделали — на его место встаёт следующее."]], ["mood", isLead() ? ["Lid nə qədər güclüdür", "Насколько силён лид"] : ["Müştəri razıdırmı", "Доволен ли клиент"], ["Rəqəm hər addımınızdan sonra dəyişir. Altında səbəbləri yazılıb.", "Цифра меняется после каждого вашего шага. Рядом написаны причины."]], ["has", ["Hər şeyi burada edin", "Всё делается здесь"], ["Cavab yazın, tapşırığı bağlayın, görüş vaxtı seçin. Başqa bölməyə keçmək lazım deyil.", "Ответьте, закройте задачу, выберите время встречи. В другой раздел идти не нужно."]], ["feed", ["Bütün tarixçə bir yerdə", "Вся история в одном месте"], ["Lid olduğu vaxtdan bu günə qədər. Yuxarıdakı düymələrlə süzün.", "С того времени, когда был лидом, и до сегодня. Кнопками сверху можно отобрать."]]]
+  : [["hero", ["Kimə zəng etməli", "Кому позвонить"], ["Narazı müştərilər növbə ilə çıxır, ən pis bal birincidir.", "Недовольные идут по очереди, самая низкая оценка первая."]], ["has", ["Qrafiklər süzgəcdir", "Графики работают как фильтр"], ["Sütuna və ya mövzuya basın: aşağıda yalnız onun cavabları qalacaq.", "Нажмите на столбик или тему: ниже останутся только её ответы."]], ["feed", ["Cavabdan karta", "Из ответа в карточку"], ["Buradan zəng edin və ya müştərinin kartını açın.", "Отсюда можно позвонить или открыть карточку клиента."]]]
+function tour(n) {
+  at = n; const T = TOUR()
+  if (n < 0 || n >= T.length) { at = -1; $("tour").innerHTML = ""; return }
+  const el = $(T[n][0]), box = T[n][0] === "has" && P ? el.nextElementSibling : el
+  const r0 = box.getBoundingClientRect(); scrollTo({ top: Math.max(0, r0.top + scrollY - 210), behavior: "instant" })
+  const r = box.getBoundingClientRect(), y = scrollY, tall = Math.min(T[n][0] === "has" ? box.firstElementChild.getBoundingClientRect().height : r.height, innerHeight * .62)
+  const low = r.top > 200
+  $("tour").innerHTML = `<div class="spot" style="left:${r.left - 6}px;top:${r.top + y - 6}px;width:${r.width + 12}px;height:${tall + 12}px"></div><div class="guide" role="dialog" aria-label="${e(T[n][1])}" style="left:${Math.max(16, Math.min(r.left + 8, innerWidth - 376))}px;${low ? `top:${r.top + y - 16}px;transform:translateY(-100%)` : `top:${r.top + y + tall + 18}px`}"><h3>${e(T[n][1])}</h3><p>${e(T[n][2])}</p><div class="row"><button class="b pri s" data-do="next" id="tnext">${n + 1 < T.length ? t("Növbəti", "Дальше") : t("Aydındır", "Понятно")}</button><button class="lnk" data-do="stop">${t("Bağla", "Закрыть")}</button><span class="mut sm" style="margin-left:auto">${n + 1} / ${T.length}</span></div></div>`
+  $("tnext").focus({ preventScroll: true })
+}
+
+/* ───── действия ───── */
+const smooth = () => matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"
+const show = (id) => { if (!open.includes(id)) open.push(id); draw(); $("w-" + id)?.scrollIntoView({ block: "center", behavior: smooth() }) }
+function dial() { call = "ring"; picked = []; let n = 1; clearInterval(tick); tick = setInterval(() => { n++; const s = $("sec"); if (s) s.textContent = `00:${String(n % 60).padStart(2, "0")}` }, 1000); draw(); $("hero").scrollIntoView({ block: "nearest", behavior: smooth() }) }
+const drop = (k) => { P.steps = P.steps.filter((s) => s.k !== k) }
+function remind() { drop("pay"); log({ g: "money", i: "send", t: ["Ödəniş xatırlatması göndərildi", "Отправлено напоминание об оплате"], s: ["WhatsApp, 180 ₼", "WhatsApp, 180 ₼"] }); say("Xatırlatma WhatsApp ilə getdi", "Напоминание ушло в WhatsApp") }
+function newDeal() { drop("deal"); P.deals.unshift({ t: ["Yeni sövdələşmə", "Новая сделка"], s: ["indi yaradılıb", "создана сейчас"], a: "0 ₼", at: 1 }); log({ g: "sale", i: "sale", c: "ok", t: ["Sövdələşmə yaradıldı", "Создана сделка"], s: [ME, ME] }); if (cs === "nurane") { P.way[1].c = ""; P.way[2] = { t: ["Sövdələşmə", "Сделка"], d: now(), c: "now" } } show("deals") }
+function newQuote() { drop("quote"); P.quote = { t: "KP-2026-034", draft: 1, s: ["Hələ göndərilməyib", "Ещё не отправлено"], a: P.deals[0]?.a || "0 ₼" }; log({ g: "sale", i: "file", t: ["Təklif yaradıldı", "Создано предложение"], s: ["KP-2026-034", "KP-2026-034"] }); show("quote") }
+
+const DO = {
+  case: (c) => { if (c !== "orxan") start(c); bar = topic = ring = null; draw(); scrollTo({ top: 0 }) },
+  lang: (v) => { lang = v; draw() },
+  tour: () => tour(0), next: () => tour(at + 1), stop: () => tour(-1),
+  menu: () => { menu = !menu; draw() },
+  open: (id) => { open = open.includes(id) ? open.filter((v) => v !== id) : [...open, id]; draw() },
+  flt: (g) => { flt = g; more = null; draw() },
+  more: (n) => { more = more === +n ? null : +n; draw() },
+  pick: (n) => { picked = picked.includes(+n) ? picked.filter((v) => v !== +n) : [...picked, +n]; draw() },
+  tick: (n) => { const k = P.tasks[+n]; k.done = !k.done; if (k.done) log({ g: "note", i: "check", c: "ok", t: ["Tapşırıq edildi", "Задача сделана"], s: k.t }); draw() },
+  day: (n) => { day = +n; draw() },
+  slot: (h) => { booked(day, h); say("Görüş yazıldı, müştəriyə xəbər gedəcək", "Встреча записана, клиент получит сообщение"); draw() },
+  stage: (v) => { const [i, n] = v.split(":").map(Number); const d = P.deals[i]; if (d.at === n) return; if (n === 5 && !d.sure) { d.sure = 1; draw(); return } d.sure = 0; d.at = n; d.s = ["", ""]; log({ g: "sale", i: "sale", c: n === 5 ? "ok" : "", t: [`Mərhələ: ${STAGES[n - 1][0]}`, `Этап: ${STAGES[n - 1][1]}`], s: d.t }); draw() },
+  won: (i) => DO.stage(`${i}:5`),
+  notwon: (i) => { P.deals[+i].sure = 0; draw() },
+  fast: (n) => { $("answer").value = x(P.fast[+n]); $("answer").focus({ preventScroll: true }) },
+  gift: () => { P.pts += 80; log({ g: "note", i: "gift", c: "ok", t: ["80 bal hədiyyə edildi", "Подарили 80 баллов"], s: [ME, ME] }); say("80 bal əlavə olundu", "Начислено 80 баллов"); draw() },
+  do: (k) => { menu = false; if (k === "call") dial(); else if (k === "deal") newDeal(); else { show(k); if (k === "chat") $("answer")?.focus({ preventScroll: true }); if (k === "task") $("newtask")?.focus({ preventScroll: true }) } },
+  step: (n) => { const s = P.steps[+n]; if (s.k === "call") dial(); else if (s.k === "chat") DO.do("chat"); else if (s.k === "meet") show("meet"); else if (s.k === "pay") { remind(); draw() } else if (s.k === "convert") { conv = true; draw() } else if (s.k === "deal") newDeal(); else if (s.k === "quote") newQuote() },
+  talked: () => { clearInterval(tick); call = "out"; draw() },
+  missed: () => { clearInterval(tick); call = null; P.tasks.unshift({ t: ["Yenidən zəng et", "Перезвонить"], d: ["bu gün 15:00", "сегодня 15:00"] }); log({ g: "talk", i: "end", c: "or", t: ["Zəng, götürmədi", "Звонок без ответа"], s: ["15:00-a yeni zəng tapşırığı yazıldı", "Поставлена задача перезвонить в 15:00"] }); say("15:00-da yenidən zəng etməyi xatırladacağıq", "Напомним перезвонить в 15:00"); draw() },
+  saved: () => { const note = $("callnote")?.value.trim() || ""; $("callnote").value = ""; call = null; spoke(picked, note); say("Yazıldı, son əlaqə yeniləndi", "Записано, последний контакт обновлён"); draw() },
+  openconv: () => { menu = false; conv = true; draw() },
+  unconv: () => { conv = false; draw() },
+  convert: () => { converted(); draw(); scrollTo({ top: 0 }); say("Hazırdır: tarixçə kontaktda qaldı", "Готово: история осталась у контакта") },
+  quote: () => { menu = false; newQuote() },
+  paid: () => { P.money.debt = 0; P.money.rows[0] = { ...P.money.rows[0], bad: 0, s: ["Dekabr. Ödənilib, indi", "Декабрь. Оплачен сейчас"] }; drop("pay"); log({ g: "money", i: "coin", c: "ok", t: ["180 ₼ ödədi", "Оплатила 180 ₼"], s: ["INV-2026-0418", "INV-2026-0418"] }); say("Ödəniş yazıldı", "Оплата записана"); draw() },
+  remind: () => { remind(); draw() },
+  reset: () => { start(cs === "orxan" ? "lead0" : cs); draw() },
+  bar: (n) => { bar = bar === +n ? null : +n; topic = null; draw() },
+  topic: (k) => { topic = topic === k ? null : k; bar = null; draw() },
+  all: () => { bar = topic = null; draw() },
+  svcall: (i) => { const r = SV[+i]; if (r.id) { start(r.id); scrollTo({ top: 0 }); dial(); return } ring = +i; draw(); document.querySelector(".an .call")?.scrollIntoView({ block: "center", behavior: smooth() }) },
+  svdone: (i) => { SV[+i].wait = 0; ring = null; say("Yazıldı: danışılıb", "Записано: поговорили"); draw() },
+  svmiss: () => { ring = null; say("15:00-da yenidən zəng etməyi xatırladacağıq", "Напомним перезвонить в 15:00"); draw() },
+  card: (i) => { const r = SV[+i]; if (r.id) DO.case(r.id); else say("Nümunədə Şəbnəm, Rüfət və Nuranənin kartı açılır", "В примере открываются карточки Şəbnəm, Rüfət и Nuranə") },
+  thanks: () => say("Təşəkkür mətni hazırlandı", "Текст благодарности готов"),
+  nudge: () => say("79 nəfərə bir dəfə xatırlatma gedəcək", "79 людям уйдёт одно напоминание"),
+  noop: () => { menu = false; draw(); say("Maketdə bu açılmır", "В макете это не открывается") },
+}
+document.addEventListener("click", (ev) => {
+  const q = ev.target.closest(".ask"); if (q) { showHint(q); return }
+  const b = ev.target.closest("[data-do]")
+  if (!b) { if (menu) { menu = false; draw() } return }
+  if (b.tagName === "A") ev.preventDefault()
+  const [k, ...v] = b.dataset.do.split(":")
+  DO[k]?.(v.join(":"))
+})
+document.addEventListener("keydown", (ev) => { if (ev.key !== "Escape") return; hideHint(); if (at >= 0) tour(-1); else if (menu) { menu = false; draw() } })
+addEventListener("resize", () => { if (at >= 0) tour(at) })
+document.addEventListener("submit", (ev) => {
+  ev.preventDefault()
+  const f = ev.target.dataset.form, i = ev.target.querySelector("input"), v = i.value.trim()
+  if (!v) { i.focus(); return }
+  i.value = ""
+  if (f === "note") { log({ g: "note", i: "note", t: [v, v], s: [ME, ME] }); say("Qeyd tarixçədədir", "Заметка в истории") }
+  if (f === "task") { P.tasks.unshift({ t: [v, v], d: ["bu gün", "сегодня"] }); say("Tapşırıq yazıldı", "Задача добавлена") }
+  if (f === "chat") { P.chat ??= { ch: "WhatsApp", m: [] }; P.chat.m.push({ we: 1, t: [v, v], d: now() }); P.chat.wait = null; drop("chat"); touched("mesaj", "сообщение"); log({ g: "talk", i: "send", c: "ok", t: ["Cavab yazdıq", "Мы ответили"], s: [v, v] }); say("Göndərildi", "Отправлено") }
+  draw()
+  $(i.id)?.focus({ preventScroll: true })
+})
+start({ "#lead": "lead0", "#survey": "survey" }[location.hash] || "sebnem")
+draw()
+}
+</script>
+</body>
+</html>

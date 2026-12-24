@@ -60,6 +60,54 @@ describe("HR reports on the report engine", () => {
     expect(nigar.expected).not.toBe("—")
   })
 
+  // Owner, 2026-12-23 («Да, считать»): a trip read as eight hours not worked.
+  it("counts a business trip day as worked by the schedule, and shows those hours beside the difference", () => {
+    const trip = (agentId: string, startDate: string, endDate: string, details: Partial<AttendanceApprovedPeriod["details"]> = {}): AttendanceApprovedPeriod => ({ ...leave, id: `trip-${agentId}-${startDate}`, agentId, startDate, endDate,
+      details: { ...leave.details, kind: "BUSINESS_TRIP", dayKind: kinds.find(kind => kind.key === "BUSINESS_TRIP")!, ...details } })
+    const build = (approvedRequests: AttendanceApprovedPeriod[], workdays: ReturnType<typeof day>[], to = "2026-10-07") => buildMtmAttendanceReport({ from: "2026-10-05", to, now: "2026-10-12T08:00:00Z", rules: [], calendar: [], dayKinds: kinds,
+      approvedRequests, employees: [{ id: "a", name: "Айсель", teamId: null, teamName: null }, { id: "b", name: "Бахар", teamId: null, teamName: null }], workdays })
+    const read = (built: ReturnType<typeof build>, to = "2026-10-07") => buildAttendanceTable(built, config("BALANCE", [...ATTENDANCE_REPORTS.balance.columns], { to }), "ru", t)
+    const full = ["2026-10-05", "2026-10-06", "2026-10-07"].map(date => day("b", date, "09:00", "18:00"))
+    // Away on Tuesday and Wednesday, at work on Monday: nothing is owed; the timesheet still says eight hours.
+    const away = read(build([trip("a", "2026-10-06", "2026-10-07")], [day("a", "2026-10-05", "09:00", "18:00"), ...full]))
+    expect(away.columns.map(column => column.key)).toEqual(["employee", "team", "expected", "worked", "trips", "balance"])
+    expect(rowOf(away, "Айсель")).toMatchObject({ expected: "24:00", worked: "8:00", trips: "16:00", balance: "0:00" })
+    expect(rowOf(away, "Бахар")).toMatchObject({ worked: "24:00", trips: "—", balance: "0:00" })
+    // HR wrote the trip in; hours marked on it are not counted twice, and hours over the norm stay over it.
+    const record = { kind: "HR_RECORD" } as const
+    expect(rowOf(read(build([trip("a", "2026-10-05", "2026-10-07", record)], [day("a", "2026-10-05", "09:00", "12:00"), day("a", "2026-10-06", "09:00", "20:00"), ...full])), "Айсель")).toMatchObject({ balance: "+2:00" })
+    // A weekend inside the trip owes nothing and gives nothing; a day missed outside it is still short.
+    const weekend = read(build([trip("a", "2026-10-09", "2026-10-11")], [...["2026-10-05", "2026-10-06", "2026-10-07"].map(date => day("a", date, "09:00", "18:00")), ...full], "2026-10-11"), "2026-10-11")
+    expect(rowOf(weekend, "Айсель")).toMatchObject({ trips: "8:00", balance: "−8:00" })
+    // No trip in the period: the report looks as it always did.
+    expect(read(build([], full)).columns.map(column => column.key)).toEqual(["employee", "team", "expected", "worked", "balance"])
+  })
+
+  // Owner, 2026-12-23 («Засчитывать удалёнку»): a remote day nobody marked read as eight hours not worked.
+  it("counts a remote day without marks as worked by the schedule, and a marked one by its marks", () => {
+    const away = (kind: "REMOTE_WORK" | "BUSINESS_TRIP", startDate: string, endDate: string, details: Partial<AttendanceApprovedPeriod["details"]> = {}): AttendanceApprovedPeriod => ({ ...leave, id: `${kind}-${startDate}`, agentId: "a", startDate, endDate,
+      details: { ...leave.details, kind, dayKind: kinds.find(item => item.key === kind)!, ...details } })
+    const read = (approvedRequests: AttendanceApprovedPeriod[], workdays: ReturnType<typeof day>[]) => buildAttendanceTable(buildMtmAttendanceReport({ from: "2026-10-05", to: "2026-10-07", now: "2026-10-12T08:00:00Z", rules: [], calendar: [], dayKinds: kinds,
+      approvedRequests, employees: [{ id: "a", name: "Айсель", teamId: null, teamName: null }], workdays }), config("BALANCE", [...ATTENDANCE_REPORTS.balance.columns], { to: "2026-10-07" }), "ru", t)
+    const monday = day("a", "2026-10-05", "09:00", "18:00")
+    // Remote on Tuesday and Wednesday, nothing marked: nothing is owed, and the hours worked stay Monday's.
+    const unmarked = read([away("REMOTE_WORK", "2026-10-06", "2026-10-07")], [monday])
+    expect(unmarked.columns.map(column => column.key)).toEqual(["employee", "team", "expected", "worked", "remote", "balance"])
+    expect(unmarked.columns.find(column => column.key === "remote")!.label).toBe(ru.mtmAttendance.reportRemoteHours)
+    expect(rowOf(unmarked, "Айсель")).toMatchObject({ expected: "24:00", worked: "8:00", remote: "16:00", balance: "0:00" })
+    // HR wrote it in; Tuesday was marked in Time for three hours — that day is what was marked, like a day in the office.
+    const marked = read([away("REMOTE_WORK", "2026-10-06", "2026-10-07", { kind: "HR_RECORD" })], [monday, day("a", "2026-10-06", "09:00", "12:00")])
+    expect(rowOf(marked, "Айсель")).toMatchObject({ worked: "11:00", remote: "8:00", balance: "−5:00" })
+    // A trip and a remote day in one period stand in two columns; two approvals of one day credit it once.
+    const both = read([away("BUSINESS_TRIP", "2026-10-06", "2026-10-06"), away("REMOTE_WORK", "2026-10-06", "2026-10-07")], [monday])
+    expect(both.columns.map(column => column.key)).toEqual(["employee", "team", "expected", "worked", "trips", "remote", "balance"])
+    expect(rowOf(both, "Айсель")).toMatchObject({ trips: "8:00", remote: "8:00", balance: "0:00" })
+    // Remote for part of a day is not a remote day: it is still counted by its marks.
+    const hours = read([away("REMOTE_WORK", "2026-10-06", "2026-10-06", { unit: "HOURS", startTime: "09:00", endTime: "12:00" })], [monday, day("a", "2026-10-07", "09:00", "18:00")])
+    expect(rowOf(hours, "Айсель")).toMatchObject({ balance: "−8:00" })
+    expect(hours.columns.some(column => column.key === "remote")).toBe(false)
+  })
+
   it("puts one column per absence kind found in the period", () => {
     const table = buildAttendanceTable(report, config("ABSENCE_KINDS", [...ATTENDANCE_REPORTS.absenceKinds.columns]), "ru", t)
     const leaveColumn = table.columns.find(column => column.key === "kind:ANNUAL_LEAVE")!

@@ -12,19 +12,19 @@ export default function LoyaltyCampaignsHelpAz() {
 
       <HelpSection title="Kampaniya qurmaq">
         <HelpStep n={1}>
-          <strong>Yeni kampaniya.</strong> <HelpKey>Yeni kampaniya</HelpKey> düyməsini basın, adı, tarixləri və bir qəbzdə neçə məhsul lazım olduğunu yazın.
+          <strong>Ad və tarix.</strong> <HelpKey>Yeni kampaniya</HelpKey> düyməsini basın. Beş addım var və yanda nəticə görünür: burada alıcının telefonu. Adı yazın, müddəti seçin.
         </HelpStep>
         <HelpStep n={2}>
-          <strong>Məhsullar.</strong> Məhsulun adını və qəbzdə necə çap olunduğunu yazın. Sistem məhsulu bu yazıya görə tanıyır.
+          <strong>Məhsullar.</strong> Bir qəbzdə neçə məhsul lazım olduğunu və hansı məhsulların sayıldığını yazın. Qəbzdəki yazını da əlavə edin; yandakı qəbzdə sistemin sətri tanıyıb-tanımadığını sınayın.
         </HelpStep>
         <HelpStep n={3}>
-          <strong>Hədiyyələr.</strong> Say, şans və gündəlik limit. Bitən və ya günün limiti dolan hədiyyə çıxmır.
+          <strong>Hədiyyələr.</strong> Hər hədiyyənin sayı, şansı və gündəlik limiti. Yandakı yüz qutu neçəsinin hədiyyəli çıxacağını göstərir. Bitən və ya günün limiti dolan hədiyyə çıxmır.
         </HelpStep>
         <HelpStep n={4}>
-          <strong>Mağazalar.</strong> Vacib deyil. Hər mağaza öz QR kodunu alır.
+          <strong>Mağazalar.</strong> Hamıya bir QR kod və ya hər mağazaya öz kodu. Qalibin hədiyyəni haradan alacağını da burada yazın.
         </HelpStep>
         <HelpStep n={5}>
-          <strong>Başlatmaq.</strong> <HelpKey>Kampaniyanı başlat</HelpKey> düyməsindən sonra QR kod işləyir. Onu <HelpKey>İcmal</HelpKey> vərəqindən yükləyib çap edin.
+          <strong>Yoxla və başlat.</strong> Hamısına baxın və <HelpKey>Kampaniyanı başlat</HelpKey> basın. Hazır deyilsə, <HelpKey>Qaralama kimi saxla</HelpKey>. Sonra QR kodu <HelpKey>İcmal</HelpKey> vərəqindən yükləyib çap edin.
         </HelpStep>
       </HelpSection>
 
@@ -36,7 +36,13 @@ export default function LoyaltyCampaignsHelpAz() {
           <strong>Hədiyyənin verilməsi.</strong> <HelpKey>Hədiyyələr</HelpKey> vərəqində alıcının kodunu yazın və <HelpKey>Hədiyyəni verdim</HelpKey> basın. Kod bir dəfə işləyir. Bunu kassa əməkdaşı da edə bilər.
         </HelpStep>
         <HelpStep n={3}>
-          <strong>Qaydaların dəyişməsi.</strong> Başlamış kampaniyada tarix, məhsul və hədiyyə dəyişikliyini ikinci əməkdaş <HelpKey>İcmal</HelpKey> vərəqində təsdiqləyir. Ad və mağazalar dərhal dəyişir.
+          <strong>Qaydaların dəyişməsi.</strong> Kampaniyanın adının yanında <HelpKey>Redaktə et</HelpKey> basın. Başlamış kampaniyada tarix, məhsul və hədiyyə dəyişikliyini başqa menecer və ya administrator kampaniya səhifəsinin yuxarısında təsdiqləyir; o vaxta qədər köhnə qaydalar işləyir. Ad və mağazalar dərhal dəyişir.
+        </HelpStep>
+        <HelpStep n={4}>
+          <strong>Qiymətlər.</strong> <HelpKey>Qiymətlər</HelpKey> vərəqi qəbzlərə əsasən məhsulunuzun hansı satış yerində neçəyə satıldığını göstərir. Aşağıdakı siyahıda rəqibin məhsulunu tapıb <HelpKey>Rəqibdir</HelpKey> basın: qiyməti sizinki ilə yanaşı düşəcək. Yalnız bu kampaniyaya göndərilən qəbzlər sayılır, bütün bazar yox.
+        </HelpStep>
+        <HelpStep n={5}>
+          <strong>Fasilə və son.</strong> <HelpKey>Dayandır</HelpKey> müvəqqətidir: kampaniya sonra həmin QR kodla davam edir. <HelpKey>Bitir</HelpKey> isə həmişəlikdir: səhifədə bitmə tarixi yazılır, QR kod qəbz qəbul etmir və çap üçün verilmir. Qazanılmış hədiyyələri təhvil vermək olur.
         </HelpStep>
       </HelpSection>
 

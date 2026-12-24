@@ -3,7 +3,6 @@
     "src/__tests__/api-social-brand-protection.test.ts",
     "src/__tests__/api-social-convert-to-lead.test.ts",
     "src/__tests__/api-social-legal-reports.test.ts",
-    "src/__tests__/lead-ai-call-action-ui.test.ts",
     "src/__tests__/lib-ai-advisor-query.test.ts",
     "src/__tests__/lib-mtm-coverage-snapshot.test.ts",
     "src/__tests__/lib-mtm-location-history.test.ts",

@@ -32,6 +32,12 @@ describe("who wrote an outbound message", () => {
     expect(messageAuthor({ aiGenerated: true }, "web-chat")).toEqual({ kind: "ai" })
   })
 
+  it("a rule of «Автоответы» is named for its words and for its files — the AI and a person come first", () => {
+    expect(messageAuthor({ autoReply: true, chatbotRuleId: "r1" }, "whatsapp")).toEqual({ kind: "rule" })
+    expect(messageAuthor({ sentVia: "leaddrive_inbox", chatbotRuleId: "r1", material: { id: "m", by: "rule" } }, "whatsapp")).toEqual({ kind: "rule" })
+    expect(messageAuthor({ chatbotRuleId: "r1", aiAutoReply: true }, "whatsapp")).toEqual({ kind: "ai" })
+  })
+
   it("an operator row without a stored name, and a row with nothing, keep their old labels", () => {
     expect(messageAuthor({ authorType: "operator", authorName: "  " }, "telegram")).toEqual({ kind: "operator" })
     expect(messageAuthor({ sentVia: "leaddrive_inbox" }, "instagram")).toEqual({ kind: "unknown" })

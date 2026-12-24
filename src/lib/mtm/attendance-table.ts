@@ -5,6 +5,7 @@ import { filterMtmAttendanceRows, summarizeMtmAttendanceRows, type MtmAttendance
 import { attendanceStatusText, attendanceMonthCellGroup, attendanceCatalogueLegend, attendanceCorrectionLines, attendanceApprovedLines, attendanceLunchLines, attendanceJournalEntries, formatAttendanceDuration } from "@/lib/mtm/attendance-presentation"
 import { AttendanceViewConfigSchema, type AttendanceViewConfig, type AttendanceViewColumn } from "@/lib/mtm/attendance-view-contract"
 import { attendanceDayKindLabel, type AttendanceDayKind } from "@/lib/mtm/attendance-day-kinds"
+import { attendanceNormCredit, type AttendanceNormCreditKind } from "@/lib/mtm/attendance-request-projection"
 import { formatDate, formatDateTime, formatTime } from "@/lib/format-date"
 import { attendanceBreakKindName, attendanceBreakOverLimit } from "@/lib/mtm/attendance-break-kinds-names"
 
@@ -41,6 +42,8 @@ const COLUMN: Record<AttendanceViewColumn, string> = { employee: "reportEmployee
 const SICK_KINDS = new Set(["SICK_LEAVE", "UNPAID_SICK"])
 /** Day kinds that are an absence from work: leave of either kind and violations. */
 const isAbsenceKind = (kind: AttendanceDayKind | undefined): kind is AttendanceDayKind => !!kind && ["PAID_LEAVE", "UNPAID_LEAVE", "VIOLATION"].includes(kind.group)
+/** The hours a day away is credited with stand beside the difference, one column per kind found in the period. */
+const NORM_CREDITS: readonly { kind: AttendanceNormCreditKind; key: string; label: string }[] = [{ kind: "BUSINESS_TRIP", key: "trips", label: "reportTripHours" }, { kind: "REMOTE_WORK", key: "remote", label: "reportRemoteHours" }]
 const TITLES = { SUMMARY: "reportSummaryTitle", BALANCE: "reportBalanceTitle", ABSENCE_KINDS: "reportAbsenceKindsTitle", TEAM: "reportTeamTitle" } as const
 
 /** One person's (or one team's) period in the figures HR reads. */
@@ -52,6 +55,7 @@ function periodFigures(rows: readonly MtmAttendanceReportRow[], overtime: Readon
     expectedSeconds: rows.reduce((total, row) => total + (row.factsState === "INVALID" ? 0 : row.expectedWorkSeconds), 0),
     leaveDays: rows.filter(row => isAbsenceKind(row.dayKind) && row.dayKind.group !== "VIOLATION" && !SICK_KINDS.has(row.dayKind.key)).length,
     sickDays: rows.filter(row => row.dayKind && SICK_KINDS.has(row.dayKind.key)).length,
+    credits: NORM_CREDITS.map(({ kind, key }) => ({ key, seconds: rows.reduce((total, row) => { const credit = attendanceNormCredit(row); return total + (credit?.kind === kind ? credit.seconds : 0) }, 0) })),
     overtimeSeconds: rows.reduce((total, row) => total + (overtime.get(row) ?? 0), 0),
     rate: plannedDays ? `${Math.round(Math.min(workedDays, plannedDays) / plannedDays * 100)}%` : "—" }
 }
@@ -89,6 +93,8 @@ export function buildAttendanceTable(report: MtmAttendanceReport, value: Attenda
     : column === "kinds" ? absenceKinds.map(kind => ({ key: `kind:${kind.key}`, label: `${kind.code} · ${attendanceDayKindLabel(kind, locale)}` }))
     // A company that does not label breaks never sees an empty «by kind» column.
     : column === "breaks" && !rows.some(row => row.breakKinds?.length) ? []
+    // The difference must add up on the page: the credited hours stand beside it, only when there were any.
+    : column === "balance" ? [...NORM_CREDITS.filter(({ kind }) => rows.some(row => attendanceNormCredit(row)?.kind === kind)).map(({ key, label }) => ({ key, label: t(label) })), { key: column, label: t(COLUMN[column]) }]
     : [{ key: column, label: t(config.mode === "MONTH" && column === "late" ? "reportLateCount" : COLUMN[column]) }])
   if (config.mode === "SUMMARY" || config.mode === "BALANCE" || config.mode === "ABSENCE_KINDS" || config.mode === "TEAM") {
     const overtime = new Map(attendanceOvertimeRows(rows).map(item => [item.row, attendanceCountedOvertimeSeconds(item)] as const).filter(([, seconds]) => seconds > 0))
@@ -105,7 +111,8 @@ export function buildAttendanceTable(report: MtmAttendanceReport, value: Attenda
         worked: `${formatAttendanceDuration(figures.summary.workedSeconds)}${!figures.summary.isComplete ? ` · ${t("reportPartial")}` : ""}`,
         lateCount: figures.summary.lateCount, earlyCount: figures.summary.earlyLeaveCount, absent: figures.summary.absentCount,
         leaveDays: figures.leaveDays, sickDays: figures.sickDays, overtimeHours: formatAttendanceDuration(figures.overtimeSeconds), attendanceRate: figures.rate,
-        balance: signedDuration(figures.summary.workedSeconds - figures.expectedSeconds),
+        balance: signedDuration(figures.summary.workedSeconds + figures.credits.reduce((total, credit) => total + credit.seconds, 0) - figures.expectedSeconds),
+        ...Object.fromEntries(figures.credits.map(credit => [credit.key, credit.seconds ? formatAttendanceDuration(credit.seconds) : "—"])),
         absenceTotal: days.filter(row => isAbsenceKind(row.dayKind)).length,
         ...Object.fromEntries(absenceKinds.map(kind => [`kind:${kind.key}`, days.filter(row => row.dayKind?.key === kind.key).length || "—"])),
       }

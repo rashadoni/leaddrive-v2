@@ -82,6 +82,9 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case "sign_document":  return `/signatures/${entityId}`
     case "approval_request": return `/requests/${entityId}`
     // A disagreement with an answer of the quality checklist: the call's card, where it is decided.
+    // The weekly report on calls: the tab that shows that very letter.
+    case "call_quality_report": return `/voip/insights?view=report`
+    case "call_quality_complaint":
     case "call_quality_dispute": return `/voip/insights/${encodeURIComponent(entityId)}`
     // Procurement — the order or request card itself.
     case "phone_order":      return `/orders/${entityId}`
@@ -106,7 +109,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // A change to a doctor: decided on the doctor's card; a new place: in «Routes → Approvals».
     case MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY: return contactChangeRequestNotificationUrl(entityId)
     case MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY: return MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL
-    case "survey":  return `/surveys`
+    case "survey":  return `/surveys/${entityId}`
     case "loyalty": return `/loyalty/dashboard`
     default:        return "/notifications"
   }

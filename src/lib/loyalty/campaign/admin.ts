@@ -14,6 +14,8 @@ import { isSmsConfigured, sendSms } from "@/lib/sms"
 import type { JoinLocale } from "@/lib/loyalty/self-join"
 import { receiptFingerprint, type RejectReason } from "./check"
 import { readPrizeCode } from "./draw"
+import { whoseLine } from "./prices"
+import { receiptLines } from "./prices-store"
 import {
   belowWon,
   dayInZone,
@@ -65,6 +67,39 @@ async function wonByPrize(db: Tx | typeof prisma, orgId: string, campaignId: str
 
 /* ---------- the list, and one campaign ---------- */
 
+/**
+ * The day a campaign that is over stopped taking receipts: the day a person
+ * finished it, else its own last day. The planned dates stay in the rules, and
+ * a campaign finished yesterday must not look as if it ran until them.
+ */
+export interface CampaignEnd {
+  /** Null — finished by a person, and the journal no longer keeps the day. */
+  on: string | null
+  /** Finished before its last day, and by whom. */
+  early: boolean
+  by: string | null
+}
+
+type Finish = { at: Date; userId: string | null }
+
+async function finishesOf(orgId: string, campaigns: CampaignRow[]): Promise<Map<string, Finish>> {
+  const ids = campaigns.filter((row) => row.status === "finished").map((row) => row.id)
+  if (ids.length === 0) return new Map()
+  const rows: Array<{ entityId: string; createdAt: Date; userId: string | null }> = await prisma.auditLog.findMany({
+    where: { organizationId: orgId, entityType: CAMPAIGN_ENTITY, action: "finish", entityId: { in: ids } },
+    select: { entityId: true, createdAt: true, userId: true },
+  })
+  return new Map(rows.map((row) => [row.entityId, { at: row.createdAt, userId: row.userId }]))
+}
+
+function endOf(campaign: CampaignRow, phase: CampaignPhase | null, finish: Finish | undefined, timeZone: string, nameOf: (id: string) => string | null = () => null): CampaignEnd | null {
+  if (phase !== "over") return null
+  if (campaign.status !== "finished") return { on: campaign.endsOn, early: false, by: null }
+  if (!finish) return { on: null, early: false, by: null }
+  const day = dayInZone(finish.at, timeZone)
+  return day < campaign.endsOn ? { on: day, early: true, by: finish.userId ? nameOf(finish.userId) : null } : { on: campaign.endsOn, early: false, by: null }
+}
+
 export interface CampaignListRow {
   id: string
   name: string
@@ -72,6 +107,7 @@ export interface CampaignListRow {
   phase: CampaignPhase | null
   startsOn: string
   endsOn: string
+  ended: CampaignEnd | null
   receipts: number
   review: number
   won: number
@@ -84,6 +120,7 @@ export async function listCampaigns(orgId: string, now: Date = new Date()): Prom
     organizationFacts(orgId),
   ])
   const today = dayInZone(now, organization.timeZone)
+  const finishes = await finishesOf(orgId, rows)
   return rows.map((row) => {
     const own = counts.filter((count) => count.campaignId === row.id)
     const sum = (test: (count: (typeof own)[number]) => boolean) => own.filter(test).reduce((total, count) => total + count._count._all, 0)
@@ -94,6 +131,7 @@ export async function listCampaigns(orgId: string, now: Date = new Date()): Prom
       phase: phaseOf(row, today),
       startsOn: row.startsOn,
       endsOn: row.endsOn,
+      ended: endOf(row, phaseOf(row, today), finishes.get(row.id), organization.timeZone),
       receipts: sum(() => true),
       review: sum((count) => count.status === "review"),
       won: sum((count) => count.result === "won"),
@@ -120,13 +158,16 @@ export interface CampaignState {
   name: string
   status: CampaignRow["status"]
   phase: CampaignPhase | null
+  ended: CampaignEnd | null
   today: string
   rules: CampaignRules
+  /** `url` and `qr` are for printing: a campaign that is over has none, only the page a winner returns to. */
   stores: Array<CampaignStore & { url: string | null }>
   url: string | null
   qr: string | null
   collectNote: string
-  pending: { byName: string; mine: boolean; at: string; changes: RulesChange[] } | null
+  /** A change of the rules not in effect yet: what it alters, and the rules as they would stand. */
+  pending: { byName: string; mine: boolean; at: string; changes: RulesChange[]; rules: CampaignRules } | null
   figures: CampaignFigures
   log: Array<{ at: string; action: string; who: string | null; detail: Record<string, unknown> | null }>
   mayManage: boolean
@@ -176,30 +217,34 @@ async function campaignFigures(orgId: string, campaign: CampaignRow, today: stri
 export async function campaignState(orgId: string, id: string, actor: StaffActor, now: Date = new Date()): Promise<CampaignState | null> {
   const campaign = await readCampaign(orgId, id)
   if (!campaign) return null
-  const today = dayInZone(now, (await organizationFacts(orgId)).timeZone)
+  const { timeZone } = await organizationFacts(orgId)
+  const today = dayInZone(now, timeZone)
+  const phase = phaseOf(campaign, today)
   const pending = pendingOf(campaign)
-  const [figures, log] = await Promise.all([
+  const [figures, finishes, log] = await Promise.all([
     campaignFigures(orgId, campaign, today),
+    finishesOf(orgId, [campaign]),
     prisma.auditLog.findMany({ where: { organizationId: orgId, entityType: CAMPAIGN_ENTITY, entityId: id }, orderBy: { createdAt: "desc" }, take: 60, select: { createdAt: true, action: true, userId: true, newValue: true } }) as Promise<Array<{ createdAt: Date; action: string; userId: string | null; newValue: unknown }>>,
   ])
-  const names = await peopleNames(orgId, [pending?.by, ...log.map((row) => row.userId)])
+  const names = await peopleNames(orgId, [pending?.by, finishes.get(id)?.userId, ...log.map((row) => row.userId)])
   const token = campaignToken(orgId, id, null)
   const url = token ? campaignUrl(token) : null
   return {
     id,
     name: campaign.name,
     status: campaign.status,
-    phase: phaseOf(campaign, today),
+    phase,
+    ended: endOf(campaign, phase, finishes.get(id), timeZone, (userId) => names.get(userId) ?? null),
     today,
     rules: rulesOf(campaign),
     stores: campaign.stores.map((store) => {
-      const own = campaignToken(orgId, id, store.id)
+      const own = phase === "over" ? null : campaignToken(orgId, id, store.id)
       return { ...store, url: own ? campaignUrl(own) : null }
     }),
     url,
-    qr: url ? await QRCode.toDataURL(url, { margin: 2, width: 480 }).catch(() => null) : null,
+    qr: url && phase !== "over" ? await QRCode.toDataURL(url, { margin: 2, width: 480 }).catch(() => null) : null,
     collectNote: campaign.collectNote ?? "",
-    pending: pending ? { byName: names.get(pending.by) ?? "—", mine: pending.by === actor.userId, at: pending.at, changes: rulesChanges(rulesOf(campaign), pending.rules) } : null,
+    pending: pending ? { byName: names.get(pending.by) ?? "—", mine: pending.by === actor.userId, at: pending.at, changes: rulesChanges(rulesOf(campaign), pending.rules), rules: pending.rules } : null,
     figures,
     log: log.map((row) => ({ at: row.createdAt.toISOString(), action: row.action, who: row.userId ? (names.get(row.userId) ?? null) : null, detail: row.newValue && typeof row.newValue === "object" ? (row.newValue as Record<string, unknown>) : null })),
     mayManage: actor.mayManage,
@@ -207,11 +252,12 @@ export async function campaignState(orgId: string, id: string, actor: StaffActor
   }
 }
 
-/** The printed QR of a store, or the campaign's common one. */
-export async function campaignQrPng(orgId: string, id: string, storeId: string | null): Promise<{ name: string; bytes: Buffer } | null> {
+/** The printed QR of a store, or the campaign's common one; none once the campaign is over — it would only be hung to refuse people. */
+export async function campaignQrPng(orgId: string, id: string, storeId: string | null, now: Date = new Date()): Promise<{ name: string; bytes: Buffer } | null> {
   const campaign = await readCampaign(orgId, id)
   const store = storeId ? campaign?.stores.find((row) => row.id === storeId) : null
   if (!campaign || (storeId && !store)) return null
+  if (phaseOf(campaign, dayInZone(now, (await organizationFacts(orgId)).timeZone)) === "over") return null
   const token = campaignToken(orgId, id, storeId)
   return token ? { name: store?.name ?? campaign.name, bytes: await QRCode.toBuffer(campaignUrl(token), { margin: 2, width: 1024, type: "png" }) } : null
 }
@@ -256,16 +302,22 @@ export async function saveCampaign(orgId: string, id: string, actor: StaffActor,
     if (campaign.status === "finished") return { kind: "finished" }
     const changes = rulesChanges(rulesOf(campaign), read.rules)
     const own = campaign.name !== name || (campaign.collectNote ?? null) !== collectNote || JSON.stringify(campaign.stores) !== JSON.stringify(stores)
-    if (changes.length === 0 && !own) return { kind: "nothing" }
+    const waiting = pendingOf(campaign)
+    // The form goes on from the change that waits. Sent back as it is, with a new name, it stays its author's: whoever
+    // renames the campaign must still be able to approve it. The old rules put back by hand withdraw it.
+    const same = waiting !== null && rulesChanges(waiting.rules, read.rules).length === 0
+    const undone = waiting !== null && changes.length === 0
+    if (!own && !undone && (changes.length === 0 || same)) return { kind: "nothing" }
     const low = belowWon(read.rules.prizes, await wonByPrize(tx, orgId, id))
     if (low) return { kind: "below_won", prize: campaign.prizes.find((prize) => prize.id === low)?.name ?? "" }
     const started = campaign.startedAt !== null
-    const proposal: PendingChange | null = started && changes.length > 0 ? { by: actor.userId, at: now.toISOString(), rules: read.rules } : null
+    const proposal: PendingChange | null = started && changes.length > 0 && !same ? { by: actor.userId, at: now.toISOString(), rules: read.rules } : null
     await tx.loyaltyCampaign.updateMany({
       where: { id, organizationId: orgId },
-      data: { name, collectNote, stores: asJson(stores), ...(started ? {} : rulesData(read.rules)), ...(proposal ? { pending: asJson(proposal) } : {}) },
+      data: { name, collectNote, stores: asJson(stores), ...(started ? {} : rulesData(read.rules)), ...(proposal ? { pending: asJson(proposal) } : undone ? { pending: Prisma.DbNull } : {}) },
     })
     if (own || !started) await logAudit(orgId, "update", CAMPAIGN_ENTITY, id, name, { userId: actor.userId }, tx)
+    if (undone) await logAudit(orgId, "withdraw_change", CAMPAIGN_ENTITY, id, name, { userId: actor.userId }, tx)
     if (proposal) await logAudit(orgId, "propose", CAMPAIGN_ENTITY, id, name, { userId: actor.userId, newValue: { changes } }, tx)
     return { kind: proposal ? "proposed" : "saved", id }
   })
@@ -333,7 +385,7 @@ export interface StaffEntry {
   status: EntryRow["status"]
   reason: string | null
   hasPhoto: boolean
-  read: { day: string | null; time: string | null; number: string | null; fiscalId: string | null; total: string | null; store: string | null; items: Array<{ text: string; quantity: number; product: string | null; doubtful: boolean }> } | null
+  read: { day: string | null; time: string | null; number: string | null; fiscalId: string | null; total: string | null; store: string | null; address: string | null; items: Array<{ text: string; quantity: number; price: string | null; product: string | null; doubtful: boolean }> } | null
   checks: EntryRow["checks"]
   reviewedBy: string | null
   reviewedAt: string | null
@@ -368,9 +420,10 @@ async function staffEntries(orgId: string, campaign: CampaignRow, rows: EntryRow
             fiscalId: row.read.fiscalId,
             total: row.read.total,
             store: row.read.store,
+            address: row.read.address ?? null,
             items: row.read.items.slice(0, 60).map((item) => {
               const id = productOfLine(item.text, campaign.products)
-              return { text: item.text, quantity: item.quantity, product: campaign.products.find((product) => product.id === id)?.name ?? null, doubtful: !id && item.guess > 0 && item.guess <= campaign.products.length }
+              return { text: item.text, quantity: item.quantity, price: item.price ?? null, product: campaign.products.find((product) => product.id === id)?.name ?? null, doubtful: !id && item.guess > 0 && item.guess <= campaign.products.length }
             }),
           }
         : null,
@@ -493,9 +546,11 @@ export interface ExportWords {
   receipts: string
   winners: string
   participants: string
-  columns: { at: string; phone: string; store: string; status: string; reason: string; day: string; total: string; fiscalId: string; found: string; result: string; prize: string; code: string; handedAt: string; handedBy: string; reviewedBy: string; sent: string; accepted: string; won: string }
+  lines: string
+  columns: { at: string; phone: string; store: string; status: string; reason: string; day: string; total: string; fiscalId: string; found: string; result: string; prize: string; code: string; handedAt: string; handedBy: string; reviewedBy: string; sent: string; accepted: string; won: string; address: string; line: string; quantity: string; price: string; whose: string }
   status: Record<EntryRow["status"], string>
   result: Record<"won" | "lost", string>
+  whose: Record<"own" | "rival" | "other", string>
   reason: (code: string) => string
 }
 
@@ -509,6 +564,7 @@ export async function campaignSheets(orgId: string, id: string, words: ExportWor
   const entries = await staffEntries(orgId, campaign, rows, true)
   const at = (iso: string | null) => (iso ? new Intl.DateTimeFormat("ru-RU", { timeZone, dateStyle: "short", timeStyle: "short" }).format(new Date(iso)) : "")
   const c = words.columns
+  const { lines } = await receiptLines(orgId, id)
   const people = new Map<string, { sent: number; accepted: number; won: number }>()
   for (const entry of entries) {
     const person = people.get(entry.phone) ?? { sent: 0, accepted: 0, won: 0 }
@@ -529,6 +585,12 @@ export async function campaignSheets(orgId: string, id: string, words: ExportWor
         name: words.winners,
         headers: [c.at, c.phone, c.store, c.prize, c.code, c.handedAt, c.handedBy],
         rows: entries.filter((entry) => entry.result === "won").map((entry) => [at(entry.at), entry.phone, entry.store ?? "", entry.prize ?? "", entry.code ?? "", at(entry.handedAt), entry.handedBy ?? ""]),
+      },
+      {
+        // Every line of the receipts whose prices the «Qiymətlər» tab is made of, for whoever counts in Excel.
+        name: words.lines,
+        headers: [c.day, c.store, c.address, c.line, c.quantity, c.price, c.whose],
+        rows: lines.map((line) => [line.day ?? "", line.store ?? "", line.address ?? "", line.text, line.quantity, line.price ? Number(line.price) : "", words.whose[whoseLine(line.text, campaign.products, campaign.rivals)?.of ?? "other"]]),
       },
       { name: words.participants, headers: [c.phone, c.sent, c.accepted, c.won], rows: [...people].map(([phone, person]) => [phone, person.sent, person.accepted, person.won]) },
     ],

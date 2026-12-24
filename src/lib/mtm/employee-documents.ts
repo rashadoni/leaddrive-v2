@@ -62,7 +62,8 @@ export function employeeFileDownloadName(fileName: string, ext: string): string 
 }
 
 export const EMPLOYEE_DOCUMENT_SOURCES = ["leave_order", "file", "template"] as const
-export type EmployeeDocumentSource = (typeof EMPLOYEE_DOCUMENT_SOURCES)[number]
+/** What the send panel offers, and three papers sent from their own places: a change of position or pay, a job description, an order of leaving. */
+export type EmployeeDocumentSource = (typeof EMPLOYEE_DOCUMENT_SOURCES)[number] | "change" | "instruction" | "exit"
 
 const linkDays = z.number().int().refine((days) => (EMPLOYEE_DOCUMENT_LINK_DAYS as readonly number[]).includes(days))
 const id = z.string().min(1).max(191)
@@ -126,6 +127,8 @@ export interface EmployeeDocumentRow {
   /** The ready template it was made from, and an order's number. */
   templateKey: EmployeeTemplateKey | null
   orderNumber: string | null
+  /** The change of position or pay it is the paper of (employment-changes.ts): sent again from there. */
+  changeId?: string | null
   /** The sending «Hamıya göndər» this copy is one of. */
   batchId: string | null
   employee: { id: string; name: string }
@@ -151,15 +154,73 @@ export interface EmployeeDocumentBatch {
   ended: number
   /** Waits while anybody's link is open; signed when everybody signed; otherwise the first other end. */
   status: EmployeeDocumentStatus
+  /** Whose link reached neither WhatsApp nor e-mail. */
+  undelivered: number
+  /** When the last of them signed; null while somebody has not. */
+  signedAt: string | null
+  /** The people, those still to answer first — as many as the line shows. */
+  people: EmployeeDocumentFace[]
+  /** A job description is sent again from «Vəzifələr», which knows who has not read it. */
+  source?: EmployeeDocumentSource
 }
 
+/** One face in a document's chain: who, and where they stand. */
+export type EmployeeDocumentFaceState = "signed" | "waiting" | "later" | "problem" | "ended"
+export interface EmployeeDocumentFace { id: string; name: string; state: EmployeeDocumentFaceState }
+/** Faces a sending's line carries; the rest are «+N» there and all of them when it is opened. */
+export const EMPLOYEE_BATCH_FACES = 12
+
+type BatchCopy = Pick<EmployeeDocumentRow, "title" | "status" | "sentAt"> & Partial<Pick<EmployeeDocumentRow, "employee" | "signedAt" | "signers" | "source">>
+const notDelivered = (row: Partial<Pick<EmployeeDocumentRow, "signers">>) => (row.signers ?? []).some((signer) => signer.notDelivered)
+
 /** The sending's numbers, read from its copies. */
-export function employeeDocumentBatch(id: string, copies: readonly Pick<EmployeeDocumentRow, "title" | "status" | "sentAt">[]): EmployeeDocumentBatch {
+export function employeeDocumentBatch(id: string, copies: readonly BatchCopy[]): EmployeeDocumentBatch {
   const count = (status: EmployeeDocumentStatus) => copies.filter((copy) => copy.status === status).length
   const waiting = count("waiting"), signed = count("signed"), declined = count("declined")
   const status: EmployeeDocumentStatus = waiting ? "waiting" : signed === copies.length ? "signed" : declined ? "declined" : copies.find((copy) => copy.status !== "signed")?.status ?? "signed"
   const sentAt = copies.map((copy) => copy.sentAt).filter((at): at is string => Boolean(at)).sort()[0] ?? null
-  return { id, title: copies[0]?.title ?? "", sentAt, total: copies.length, signed, waiting, declined, ended: copies.length - waiting - signed - declined, status }
+  const state = (copy: BatchCopy): EmployeeDocumentFaceState => copy.status === "signed" ? "signed" : copy.status === "declined" || copy.status === "expired" || (copy.status === "waiting" && notDelivered(copy)) ? "problem" : copy.status === "waiting" ? "waiting" : "ended"
+  const order: EmployeeDocumentFaceState[] = ["problem", "waiting", "later", "ended", "signed"]
+  const people = copies.flatMap((copy) => copy.employee ? [{ id: copy.employee.id, name: copy.employee.name, state: state(copy) }] : []).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).slice(0, EMPLOYEE_BATCH_FACES)
+  return {
+    id, title: copies[0]?.title ?? "", sentAt, total: copies.length, signed, waiting, declined, ended: copies.length - waiting - signed - declined, status,
+    undelivered: copies.filter((copy) => copy.status === "waiting" && notDelivered(copy)).length,
+    signedAt: status === "signed" ? copies.map((copy) => copy.signedAt).filter((at): at is string => Boolean(at)).sort().at(-1) ?? null : null,
+    people,
+    ...(copies[0]?.source ? { source: copies[0].source } : {}),
+  }
+}
+
+/** The chain of one document: the company's person and the employee, in the order they sign. */
+export function documentFaces(row: Pick<EmployeeDocumentRow, "status" | "signers">): EmployeeDocumentFace[] {
+  return row.signers.map((signer) => ({
+    id: signer.id, name: signer.fullName,
+    state: signer.state === "signed" ? "signed" : signer.state === "declined" || signer.notDelivered || (row.status === "expired" && signer.state === "expired") ? "problem"
+      : signer.state === "turn" || signer.state === "opened" ? "waiting" : signer.state === "waiting" ? "later" : "ended",
+  }))
+}
+
+/**
+ * Where the page keeps a document (owner 2026-12-22, mock docs/mockups/personnel-documents — «Давай»):
+ *   waiting  — somebody still has to sign;
+ *   help     — it will not be signed by itself: declined, ran out, or the link reached nobody;
+ *   signed   — everybody signed;
+ *   archive  — taken back; and what needed help, once the same paper went to the same person again or a month passed.
+ */
+export const DOCUMENT_SHELVES = ["waiting", "help", "signed", "archive"] as const
+export type DocumentShelf = (typeof DOCUMENT_SHELVES)[number]
+export const DOCUMENT_HELP_DAYS = 30
+
+export function documentShelf(line: { status: EmployeeDocumentStatus; sentAt: string | null; undelivered: boolean; declined?: boolean; replaced?: boolean }, now: Date): DocumentShelf {
+  if (line.status === "signed") return "signed"
+  if (line.status === "waiting") return line.undelivered || line.declined ? "help" : "waiting"
+  if (line.status === "recalled" || line.status === "draft" || line.replaced) return "archive"
+  return line.sentAt && now.getTime() - new Date(line.sentAt).getTime() > DOCUMENT_HELP_DAYS * 86_400_000 ? "archive" : "help"
+}
+
+/** Whether the same paper went to the same person again after this one. */
+export function documentReplaced(row: Pick<EmployeeDocumentRow, "id" | "title" | "sentAt" | "employee">, rows: readonly Pick<EmployeeDocumentRow, "id" | "title" | "sentAt" | "employee">[]): boolean {
+  return rows.some((other) => other.id !== row.id && other.employee.id === row.employee.id && other.title === row.title && (other.sentAt ?? "") > (row.sentAt ?? ""))
 }
 
 export interface EmployeeDocumentCounts {

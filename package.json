@@ -96,6 +96,7 @@
     "pdf-lib": "^1.17.1",
     "pino": "^10.3.1",
     "playwright": "^1.58.2",
+    "polygon-clipping": "0.15.7",
     "pptxgenjs": "^4.0.1",
     "puppeteer-core": "^24.40.0",
     "qrcode": "^1.5.4",

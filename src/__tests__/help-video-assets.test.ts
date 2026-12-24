@@ -23,17 +23,17 @@ describe("help video availability", () => {
     expect(HELP_VIDEO_AVAILABILITY).toEqual(collectAvailability())
   })
 
-  it("opens the loyalty builder on how a customer gets the card, and keeps the builder's own film where that one is not recorded", () => {
+  it("opens the loyalty builder on how a customer gets the card, and every loyalty page on its own film", () => {
     const films = (path: string, locale: HelpVideoLocale) => {
       const screen = getHelpVideoForPath(path, locale)!
       return getHelpVideoPlaylist(screen, locale, screen).map((film) => film.slug)
     }
-    for (const locale of ["az", "ru"] as const) {
+    // Filmed anew in the three languages on 2026-12-23; tiers, rules and promo codes had no film before.
+    for (const locale of LOCALES) {
       expect(films("/loyalty/builder", locale)).toEqual(["loyalty-card", "loyalty-builder"])
       expect(films("/loyalty/pos", locale)).toEqual(["loyalty-pos", "loyalty-card"])
+      for (const page of ["dashboard", "tiers", "earn-rules", "promo-codes"]) expect(getHelpVideoForPath(`/loyalty/${page}`, locale)?.slug).toBe(`loyalty-${page}`)
     }
-    expect(films("/loyalty/builder", "en")).toEqual(["loyalty-builder"])
-    expect(films("/loyalty/pos", "en")).toEqual(["loyalty-pos"])
     expect(formatHelpVideoTitle("loyalty-card", "az")).toBe("Müştəri kartı necə alır")
   })
 
@@ -227,6 +227,76 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     }
   })
 
+  it("«Kampaniyalar»: six films of one screen, in the order of the work", () => {
+    // Filmed in az, last on 2026-12-23. The list, a campaign and its tabs share one address, so the other five have no route.
+    const slugs = ["loyalty-campaigns", "loyalty-campaigns-shopper", "loyalty-campaigns-receipts", "loyalty-campaigns-prizes", "loyalty-campaigns-prices", "loyalty-campaigns-rules"]
+    const entry = getHelpVideoForPath("/loyalty/campaigns", "az")!
+    expect(getHelpVideoPlaylist(entry, "az").map((film) => film.slug)).toEqual(slugs)
+    for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, "az")!, "az"), slug).toBeGreaterThan(30)
+    // Not recorded in ru and en yet: the screen stays silent there.
+    for (const locale of ["ru", "en"] as const) expect(getHelpVideoForPath("/loyalty/campaigns", locale)).toBeNull()
+    expect(formatHelpVideoTitle("loyalty-campaigns-prizes", "az")).toBe("Hədiyyəni təhvil vermək")
+  })
+
+  it("«Склад» and «Бухгалтерия»: the panel plays the whole path, every document and directory its own film", () => {
+    const films = (path: string, locale: HelpVideoLocale) => {
+      const screen = getHelpVideoForPath(path, locale)!
+      return getHelpVideoPlaylist(screen, locale, screen).map((film) => film.slug)
+    }
+    for (const locale of LOCALES) {
+      expect(films("/warehouse", locale)).toEqual([
+        "warehouse", "warehouse-start", "warehouse-receipts", "warehouse-sales", "invoice-shipment", "warehouse-transfers",
+        "warehouse-stocktaking", "warehouse-own-use", "warehouse-documents", "warehouse-reports", "warehouse-nomenclature", "warehouse-directories",
+      ])
+      expect(films("/accounting", locale)).toEqual(["accounting", "accounting-policy", "accounting-chart", "accounting-eqaime"])
+      for (const [path, slug] of [
+        ["/warehouse/opening-stock/new", "warehouse-start"],
+        ["/warehouse/receipts/cm1", "warehouse-receipts"],
+        ["/warehouse/sales/new", "warehouse-sales"],
+        ["/warehouse/transfers", "warehouse-transfers"],
+        ["/warehouse/surpluses/new", "warehouse-stocktaking"],
+        ["/warehouse/write-offs", "warehouse-own-use"],
+        ["/warehouse/documents", "warehouse-documents"],
+        ["/warehouse/reports/turnover", "warehouse-reports"],
+        ["/warehouse/nomenclature/cm1", "warehouse-nomenclature"],
+        ["/warehouse/counterparties", "warehouse-directories"],
+        ["/accounting/settings/taxes", "accounting-policy"],
+        ["/accounting/settings/chart", "accounting-chart"],
+        ["/accounting/eqaime", "accounting-eqaime"],
+        ["/invoices", "invoices"],
+      ]) expect(getHelpVideoForPath(path, locale)?.slug, path).toBe(slug)
+    }
+    expect(formatHelpVideoTitle("warehouse-stocktaking", "ru")).toBe("Инвентаризация: недостача и излишек")
+  })
+
+  it("«Tədbirlər» and «Sorğular»: three films each, in every language", () => {
+    // Filmed on 2026-12-24, the first films these screens have. A card starts with the film about itself.
+    const lists = {
+      "/events": ["events", "events-registration", "events-report"],
+      "/events/cmx7fnozm00fxkpeweuraqvia": ["events-registration", "events-report", "events"],
+      "/surveys": ["surveys", "surveys-send", "survey-answers"],
+      "/surveys/cmx7fnozm00fxkpeweuraqvia": ["survey-answers", "surveys", "surveys-send"],
+    }
+    for (const locale of ["az", "ru", "en"] as const) {
+      for (const [path, slugs] of Object.entries(lists)) {
+        expect(getHelpVideoPlaylist(getHelpVideoForPath(path, locale)!, locale).map((film) => film.slug), `${path} ${locale}`).toEqual(slugs)
+        for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, locale)!, locale), `${slug}.${locale}`).toBeGreaterThan(25)
+      }
+    }
+    expect(formatHelpVideoTitle("events-registration", "az")).toBe("Qonaq necə yazılır")
+    expect(formatHelpVideoTitle("surveys-send", "ru")).toBe("Отправить опрос клиентам")
+  })
+
+  it("«AI agent»: the page plays its own film in az, and nothing in a language it is not recorded in", () => {
+    // Filmed on 2026-12-22. /inbox/ai-training redirects to the page, so it needs no route of its own.
+    expect(getHelpVideoForPath("/inbox/ai-agent", "az")?.slug).toBe("inbox-ai-agent")
+    expect(getHelpVideoForPath("/inbox/ai-agent", "ru")).toBeNull()
+    expect(getHelpVideoForPath("/inbox/ai-agent", "en")).toBeNull()
+    expect(formatHelpVideoTitle("inbox-ai-agent", "az")).toBe("AI agent: qiymət sualları")
+    expect(formatHelpVideoTitle("inbox-ai-agent", "ru")).toBe("AI agent: вопросы о цене")
+    expect(getHelpVideoDurationSeconds(getHelpVideoForSlug("inbox-ai-agent", "az")!, "az")).toBeGreaterThan(60)
+  })
+
   it("a film of a list has no address of its own: the card's route plays the card's film", () => {
     for (const slug of ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "contract-new-person", "contract-from-word", "contract-template-word"]) {
       expect(getHelpVideoForSlug(slug, "az")?.routes).toEqual([])
@@ -290,10 +360,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261222-call-quality-ru-en",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261224-warehouse-accounting",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261222-call-quality-ru-en",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261224-warehouse-accounting",
     )
   })
 
@@ -358,6 +428,7 @@ describe("help video assets", () => {
       ["/loyalty/earn-rules", "loyalty-earn-rules"],
       ["/loyalty/promo-codes", "loyalty-promo-codes"],
       ["/loyalty/pos", "loyalty-pos"],
+      ["/loyalty/campaigns", "loyalty-campaigns"],
       ["/email-templates", "email-templates"],
       ["/email-log", "email-log"],
       ["/attribution/models", "attribution-models"],

@@ -163,21 +163,39 @@ been merged into `main`, do not deploy them as an incidental step.
 
 ## Help videos and voiceover
 
-- Hard rule: do not create, install, run, or use local TTS voiceover for help
-  videos. This includes `edge-tts`, Microsoft Edge neural voices, macOS `say`,
-  `pyttsx3`, `espeak`, `gTTS`, Coqui, or any other locally generated synthetic
-  narration.
-- If a tutorial video needs narration, use only user-provided recorded human
-  audio or an explicitly approved external studio/provider workflow. If no
-  approved audio source is available, stop and report voiceover as blocked
-  instead of generating a local TTS fallback.
-- Browser-guided video capture may still be generated as a silent or
-  externally-narrated draft, but only when the audio source complies with the
-  rule above.
-- Microsoft Azure Speech is an approved external provider only when the user
+Which voice narrates a help video is the owner's decision, one per language
+(2026-11-21: «для русского языка используй бесплатные озвучки», «также для
+английского»; 2026-12-07, when the free service was slow and a paid voice was
+offered instead: Russian and English stay free, Azerbaijani paid; 2026-12-22:
+this section rewritten at his word). Until 2026-12-22 it banned `edge-tts`
+outright, while the Russian and English films recorded since 2026-11-21 were
+voiced with it.
+
+- **Azerbaijani — the paid Gemini voice** (`gemini-3.8-flash-tts`, voice
+  Kore), which `scripts/produce-guides.mjs` uses by default. Do not move
+  Azerbaijani to a free voice unless the owner asks.
+- **Russian and English — the free Microsoft neural voices through
+  `edge-tts`** (`ru-RU-SvetlanaNeural`, `en-US-AvaNeural`). Do not offer a paid
+  voice for these two languages, even when the free service is slow: it often
+  refuses a new Russian phrase, so queue the phrases with retries and wait.
+  The recorder takes such narration as ready files
+  (`ENGINE_RU=prerecorded ENGINE_EN=prerecorded`).
+- **Still forbidden for every help video**: offline and robotic synthesizers —
+  macOS `say`, `pyttsx3`, `espeak`, `gTTS`, Coqui and the like.
+- **No silent substitution.** When a language's voice fails, wait or stop and
+  say so. Do not finish a film with another engine, and do not let a recorder
+  fall back to a different voice on its own.
+- **Check what the voice says, not what the script says**, before publishing:
+  transcribe the narration with speech recognition and compare. Russian «ИИ»
+  is spoken as the conjunction «и» (write «искусственный интеллект»), and an
+  Azerbaijani name can sound like another word in English.
+- Microsoft Azure Speech stays an approved provider only when the user
   explicitly requests it and credentials are supplied through environment
-  variables. Do not commit credentials and do not replace Azure failures with
-  local TTS.
+  variables. Do not commit credentials.
+- A film may still be captured silent, as a draft or a rehearsal
+  (`TTS_ENGINE=rehearsal`); a silent film is never published as a help video.
+- This section is about help videos. The demo guide's narration keeps its own
+  rule (`docs/DEMO_CENTER.md`, «Voice»).
 
 ## CI cost policy
 

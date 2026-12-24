@@ -71,7 +71,7 @@ describe("the loyalty builder, in Azerbaijani", () => {
 
   const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((done) => setTimeout(done, 0)) })
   const open = async (label: string) => {
-    const tab = [...container.querySelectorAll<HTMLButtonElement>("button[data-crm-tab]")].find((button) => button.textContent === label)
+    const tab = [...container.querySelectorAll<HTMLButtonElement>("button[role=tab]")].find((button) => button.textContent?.startsWith(label))
     expect(tab, label).toBeTruthy()
     await act(async () => tab!.click())
     await settle()
@@ -124,7 +124,7 @@ describe("the loyalty builder, in Azerbaijani", () => {
 
   it("saving a default tier without touching its words does not store this screen's language", async () => {
     await open(t.manageTiers)
-    await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="${az.slice2.common.edit}"]`)!.click())
+    await act(async () => container.querySelector<HTMLButtonElement>("[data-testid=row-edit]")!.click())
     const submit = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => /saxla/i.test(button.textContent ?? ""))
     await act(async () => submit!.click())
     await settle()

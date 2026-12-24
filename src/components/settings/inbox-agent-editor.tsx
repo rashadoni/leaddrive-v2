@@ -12,6 +12,8 @@ import {
   loadOrganizationFeatures,
   updateOrganizationFeature,
 } from "@/lib/client/organization-features"
+import { agentModel } from "@/lib/ai/agent-model"
+import { SMALL_TASK_MODEL } from "@/lib/ai/small-task"
 import { InboxAgentEditorView, type InboxAgent } from "@/components/settings/inbox-agent-editor-view"
 
 /**
@@ -25,13 +27,13 @@ import { InboxAgentEditorView, type InboxAgent } from "@/components/settings/inb
  * which the guided demo renders too.
  */
 
-const DEFAULTS: InboxAgent = {
+export const DEFAULTS: InboxAgent = {
   systemPrompt: "",
   knowledgeBase: "",
   // "" = follow the customer, which is what every agent did before this
   // setting existed.
   replyLanguage: "",
-  model: "claude-sonnet-4-6",
+  model: SMALL_TASK_MODEL,
   temperature: 0.7,
   escalationEnabled: true,
   greeting: "",
@@ -95,7 +97,7 @@ export function InboxAgentEditor({ rulesOnly = false }: {
             systemPrompt: inbox.systemPrompt ?? "",
             knowledgeBase: inbox.knowledgeBase ?? "",
             replyLanguage: inbox.replyLanguage ?? "",
-            model: inbox.model ?? DEFAULTS.model,
+            model: agentModel(inbox.model, DEFAULTS.model),
             temperature: typeof inbox.temperature === "number" ? inbox.temperature : DEFAULTS.temperature,
             escalationEnabled: inbox.escalationEnabled !== false,
             greeting: inbox.greeting ?? "",

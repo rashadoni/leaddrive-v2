@@ -28,6 +28,12 @@ const drawLeaveOrder = (paper: LeaveOrderPaper) => drawPersonnelPaper(leaveOrder
 export function drawPersonnelPaper(text: PersonnelPaperText): { bytes: Buffer; signLine: SignLine } {
   const doc = new jsPDF({ unit: "mm", format: "a4" })
   registerUnicodeFont(doc)
+  const signLine = paintPersonnelPaper(doc, text)
+  return { bytes: Buffer.from(doc.output("arraybuffer")), signLine }
+}
+
+/** The same on the page a document is at: a change's order is the first page of a longer paper (position-paper-pdf.ts). */
+export function paintPersonnelPaper(doc: jsPDF, text: PersonnelPaperText): SignLine {
   const left = 25, right = doc.internal.pageSize.getWidth() - 25, center = (left + right) / 2, width = right - left
   doc.setFontSize(12); doc.setFont(PDF_FONT, "normal")
   const company = doc.splitTextToSize(text.company, width) as string[]
@@ -56,5 +62,5 @@ export function drawPersonnelPaper(text: PersonnelPaperText): { bytes: Buffer; s
   if (text.director !== null) { doc.line(left, y, left + half, y); doc.text(doc.splitTextToSize(text.director, half) as string[], left, y + 5) }
   doc.line(right - half, y, right, y)
   doc.text(doc.splitTextToSize(text.acquainted, half) as string[], right - half, y + 5)
-  return { bytes: Buffer.from(doc.output("arraybuffer")), signLine: { y, left, right, half } }
+  return { y, left, right, half }
 }

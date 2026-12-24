@@ -1,0 +1,710 @@
+/**
+ * Documents of the books in the database: the number given in the transaction that first writes the document,
+ * «Записать», «Пометить на удаление» and «Снять пометку» (card 014); «Провести», «Провести и закрыть», «Отменить
+ * проведение», a posted document corrected in place and «Создать на основании» (card 015); «Реализация» — the goods
+ * leave the warehouse, the sale names its CRM invoice, «Связанные документы» (card 016); the documents without a
+ * counterparty and «Ввод остатков», whose lines name their own warehouses (017); «Перемещение» between two warehouses
+ * and «Инвентаризация», which only records the count (018). Each document adds its own fields to this frame.
+ */
+import { prisma, logAudit } from "@/lib/prisma"
+import { ErpRefusal } from "@/lib/erp/legal-entity-store"
+import { zoneDay } from "@/lib/sequence-touch-digest"
+import { organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
+import { linePrices } from "@/lib/erp/nomenclature-store"
+import { readWarehouses, responsibleOnDay } from "@/lib/erp/warehouses-store"
+import { bringBookTo, stockOn, stockOfWarehouse, type StockLine } from "@/lib/erp/posting-store"
+import { fillFromInvoice, readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
+import {
+  documentTotals, fromUnits, SCALE, toUnits,
+  type DocumentTotals, type LineFigures, type PriceMode,
+} from "@/lib/erp/document-math"
+import {
+  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, deviationOf, documentNumber, figuresOf, incomingNumberOf, LINE_FORM, linesLimit, OPERATION_KINDS,
+  POSTED_KINDS, STOCK_DIRECTION, WITH_COUNTERPARTY, WITHOUT_MOVES,
+  type DocumentCommand, type DocumentInput, type DocumentKind, type DocumentState, type Operation,
+} from "@/lib/erp/documents"
+import type { FilledLine, InvoiceGlance, LeftLine } from "@/lib/erp/sale-invoice"
+import { openingLines, type BadRow, type OpeningLine } from "@/lib/erp/opening-stock"
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
+type Tx = any
+
+export interface DocumentLine extends Omit<LineFigures, "vatEntry"> {
+  lineNo: number
+  itemId: string
+  itemName: string
+  unit: string
+  /** The line's own warehouse (rule A-81); null — the head names it. */
+  warehouseId: string | null
+  warehouseName: string
+  /** «Кол-во учет» of a stocktaking's line (rule B-432); null — the document has none. */
+  accounted: string | null
+}
+export interface DocumentHead {
+  id: string
+  kind: DocumentKind
+  legalEntityId: string
+  legalEntityName: string
+  number: string
+  /** «2024-09-20T12:00:00»: the organization's wall clock. */
+  date: string
+  state: DocumentState
+  priceMode: PriceMode
+  comment: string
+  authorName: string
+  totals: DocumentTotals
+  operation: Operation | null
+  counterpartyId: string | null
+  counterpartyName: string
+  warehouseId: string | null
+  warehouseName: string
+  /** «Накладная №» and «от» (rules E-01, B-412); "" and null — not given. */
+  incomingNumber: string
+  incomingDate: string | null
+  /** «Счет на оплату» of a sale: the CRM invoice. */
+  invoiceId: string | null
+  /** «Основание» (rules B-442, B-452). */
+  basis: string
+  /** «Счета затрат на закладке «Материалы»» (rule B-461). */
+  costAccountsInLines: boolean
+  /** «Получатель» (rule B-421). */
+  toWarehouseId: string | null
+  toWarehouseName: string
+  /** «Məsul şəxs» (rule B-431). */
+  responsible: string
+  /** «Подписан» of a sale, «Оригинал получен» of a receipt (rule E-08). */
+  signed: boolean
+  originalReceived: boolean
+}
+/** Who last changed «Накладная №» or «от», and when by the organization's clock (rule E-06). */
+export interface EqaimeEntry { authorName: string; at: string }
+/** The stocktaking an «Оприходование» or a «Списание» was made from (rules B-444, B-454). */
+export interface StocktakingGlance { id: string; number: string; date: string }
+export interface DocumentCard extends DocumentHead {
+  lines: DocumentLine[]
+  commands: DocumentCommand[]
+  /** «Создать на основании»: the kinds this document makes. */
+  basedOn: DocumentKind[]
+  /** The invoice of «Счет на оплату» as it is now; null — none. */
+  invoice: InvoiceGlance | null
+  stocktaking: StocktakingGlance | null
+  /** «Банковский счет» of the organization, from its card; "" — it has none and the field is not shown (rule B-412). */
+  bankAccount: string
+  eqaimeEntry: EqaimeEntry | null
+  updatedAt: string
+}
+
+const wallClock = (date: Date) => date.toISOString().slice(0, 19)
+const asWallClock = (text: string) => new Date(`${text}.000Z`)
+const dayOf = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null)
+
+// The general setting «Способ расчёта НДС» (rule N-09a)
+
+export async function readVatCalculation(orgId: string): Promise<PriceMode> {
+  const row = await prisma.erpAccountingParameters.findFirst({ where: { organizationId: orgId }, select: { vatCalculation: true } })
+  return row?.vatCalculation === "in_sum" ? "in_sum" : DEFAULT_PRICE_MODE
+}
+
+export async function writeVatCalculation(orgId: string, userId: string, mode: PriceMode): Promise<PriceMode> {
+  const before = await readVatCalculation(orgId)
+  await prisma.erpAccountingParameters.upsert({
+    where: { organizationId: orgId },
+    create: { organizationId: orgId, vatCalculation: mode, updatedById: userId },
+    update: { vatCalculation: mode, updatedById: userId },
+  })
+  if (before !== mode) await logAudit(orgId, "update", "erp_accounting_parameters", orgId, "vatCalculation", { oldValue: { vatCalculation: before }, newValue: { vatCalculation: mode }, userId })
+  return mode
+}
+
+/** The organization's clock now, to the second: the date a new document opens with. */
+export async function organizationNow(orgId: string, now = new Date()): Promise<string> {
+  const org = await prisma.organization.findFirst({ where: { id: orgId }, select: { settings: true } })
+  let zone = organizationTimezone(org?.settings) ?? "Asia/Baku"
+  let time: string
+  try {
+    time = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(now)
+  } catch {
+    // A zone the platform does not know: the day and the time both read in UTC, as zoneDay does.
+    zone = "UTC"
+    time = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(now)
+  }
+  return `${zoneDay(now, zone).day}T${time}`
+}
+
+// The lines
+
+async function itemsOf(orgId: string, ids: readonly string[]): Promise<Map<string, { name: string; unit: string; kind: string | null }>> {
+  const rows: { id: string; name: string; unit: string | null; erpKind: string | null }[] = ids.length
+    ? await prisma.product.findMany({ where: { organizationId: orgId, id: { in: [...new Set(ids)] } }, select: { id: true, name: true, unit: true, erpKind: true } })
+    : []
+  return new Map(rows.map((row) => [row.id, { name: row.name, unit: row.unit ?? "", kind: row.erpKind }]))
+}
+
+/** «% НДС» of each item on the document's day, from the item's history; an item without one has 18 %. */
+export async function ratesOn(orgId: string, ids: readonly string[], day: string): Promise<Map<string, VatRate>> {
+  const rows: { productId: string; validFrom: Date | null; rate: string }[] = ids.length
+    ? await prisma.erpItemVatRate.findMany({ where: { organizationId: orgId, productId: { in: [...new Set(ids)] } }, select: { productId: true, validFrom: true, rate: true } })
+    : []
+  const history = new Map<string, { validFrom: string | null; rate: VatRate }[]>()
+  for (const row of rows) {
+    const list = history.get(row.productId) ?? []
+    list.push({ validFrom: row.validFrom ? row.validFrom.toISOString().slice(0, 10) : null, rate: row.rate as VatRate })
+    history.set(row.productId, list)
+  }
+  return new Map(ids.map((id) => [id, rateOn(history.get(id) ?? [], day) ?? "18"]))
+}
+
+interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null; accounted: string | null }
+
+/** Every line counted, or the first line that cannot be: its place and what is wrong with it. */
+async function countLines(orgId: string, kind: DocumentKind, input: DocumentInput, date: string, mode: PriceMode): Promise<CountedLine[]> {
+  const day = date.slice(0, 10)
+  if (input.lines.length > linesLimit(kind)) throw new ErpRefusal("TOO_MANY_LINES", 400, { max: linesLimit(kind) })
+  const itemIds = input.lines.map((line) => line.itemId)
+  const ownWarehouse = LINE_FORM[kind] === "cost"
+  const counting = LINE_FORM[kind] === "count"
+  // A line of a stocktaking that came without «Кол-во учет» takes it from the books at the document's date (rule B-432).
+  const unknown = counting && input.warehouseId ? input.lines.filter((line) => line.accounted === undefined).map((line) => line.itemId) : []
+  const [items, rates, warehouses, stock] = await Promise.all([
+    itemsOf(orgId, itemIds), LINE_FORM[kind] === "vat" ? ratesOn(orgId, itemIds, day) : new Map<string, VatRate>(),
+    ownWarehouse ? warehouseNames(orgId, ids(input.lines.map((line) => line.warehouseId ?? null))) : new Map<string, string>(),
+    unknown.length ? stockOn(prisma, orgId, { legalEntityId: input.legalEntityId, warehouseId: input.warehouseId as string, at: date }, [...new Set(unknown)]) : new Map<string, string>(),
+  ])
+  return input.lines.map((line, index) => {
+    const item = items.get(line.itemId)
+    if (!item) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "itemId", problem: "unknown" })
+    // A service goes to the tab «Услуги» (a later card): the tab «Товары» of a stock document takes goods.
+    if (item.kind === "services") throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "itemId", problem: "service" })
+    // The stock is kept by warehouses: a line of the opening stock without one is refused (rule A-81).
+    if (ownWarehouse && !(line.warehouseId && warehouses.has(line.warehouseId))) {
+      throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "warehouseId", problem: line.warehouseId ? "unknown" : "required" })
+    }
+    const figures = figuresOf(kind, { ...line, vatRate: line.vatRate ?? rates.get(line.itemId) }, mode)
+    if ("problem" in figures) {
+      const field = figures.problem === "tooBig" ? (ownWarehouse ? "cost" : "price") : figures.problem
+      throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field, problem: figures.problem })
+    }
+    let accounted: string | null = null
+    if (counting) {
+      const counted = figuresOf(kind, { quantity: line.accounted ?? stock.get(line.itemId) ?? "0" }, mode)
+      if ("problem" in counted) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "accounted", problem: counted.problem })
+      accounted = counted.quantity
+    }
+    return { ...figures, itemId: line.itemId, warehouseId: ownWarehouse ? line.warehouseId ?? null : null, accounted }
+  })
+}
+
+async function warehouseNames(orgId: string, warehouseIds: readonly string[]): Promise<Map<string, string>> {
+  const rows: { id: string; name: string }[] = warehouseIds.length
+    ? await prisma.erpWarehouse.findMany({ where: { organizationId: orgId, id: { in: [...warehouseIds] } }, select: { id: true, name: true } })
+    : []
+  return new Map(rows.map((row) => [row.id, row.name]))
+}
+
+const lineData = (orgId: string, documentId: string, lines: readonly CountedLine[]) => lines.map((line, index) => ({
+  organizationId: orgId, documentId, lineNo: index + 1, itemId: line.itemId,
+  quantity: line.quantity, price: line.price, amount: line.amount, vatRate: line.vatRate, vat: line.vat, total: line.total,
+  warehouseId: line.warehouseId, accountedQuantity: line.accounted,
+}))
+
+// The number
+
+/**
+ * The next number of this organization's kind of document in this year, under a lock of the counter: two documents
+ * written at once get two numbers. The counter's row is made by the first document of the year, so a new year starts
+ * from 1 (rules A-66, A-68).
+ */
+async function nextNumber(tx: Tx, orgId: string, legalEntityId: string, kind: DocumentKind, year: number): Promise<string> {
+  const entity: { prefix: string } | null = await tx.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: legalEntityId }, select: { prefix: true } })
+  if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404)
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_document_number:${orgId}:${legalEntityId}:${kind}:${year}`}))`
+  const counter: { last: number } = await tx.erpDocumentCounter.upsert({
+    where: { organizationId_legalEntityId_kind_year: { organizationId: orgId, legalEntityId, kind, year } },
+    create: { organizationId: orgId, legalEntityId, kind, year, last: 1 },
+    update: { last: { increment: 1 } },
+    select: { last: true },
+  })
+  if (counter.last > 999999) throw new ErpRefusal("NUMBERS_RUN_OUT", 409)
+  return documentNumber(entity.prefix, counter.last)
+}
+
+// Reading
+
+interface HeadRow {
+  id: string; kind: string; legalEntityId: string; number: string; date: Date; state: string; priceMode: string
+  comment: string; authorId: string; updatedAt: Date; operation: string | null; counterpartyId: string | null
+  warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
+  invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean
+  toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean
+}
+interface LineRow {
+  documentId: string; lineNo: number; itemId: string; warehouseId: string | null
+  quantity: unknown; price: unknown; amount: unknown; vatRate: string; vat: unknown; total: unknown; accountedQuantity: unknown
+}
+const decimal = (value: unknown, scale: number) => fromUnits(toUnits(String(value), scale), scale)
+
+function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; unit: string }>, warehouses: Map<string, string> = new Map()): (DocumentLine & { vatEntry: string })[] {
+  return rows.map((row) => {
+    const vat = decimal(row.vat, SCALE.lineVat)
+    return {
+      lineNo: row.lineNo, itemId: row.itemId, itemName: items.get(row.itemId)?.name ?? "", unit: items.get(row.itemId)?.unit ?? "",
+      quantity: decimal(row.quantity, SCALE.quantity), price: decimal(row.price, SCALE.price), amount: decimal(row.amount, SCALE.money),
+      vatRate: row.vatRate as VatRate, vat, vatEntry: decimal(vat, SCALE.money), total: decimal(row.total, SCALE.money),
+      warehouseId: row.warehouseId, warehouseName: row.warehouseId ? warehouses.get(row.warehouseId) ?? "" : "",
+      accounted: row.accountedQuantity === null || row.accountedQuantity === undefined ? null : decimal(row.accountedQuantity, SCALE.quantity),
+    }
+  })
+}
+
+const ids = (values: (string | null)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))]
+
+async function namesOf(orgId: string, rows: readonly HeadRow[]) {
+  const [entities, users, parties, warehouses] = await Promise.all([
+    prisma.erpLegalEntity.findMany({ where: { organizationId: orgId, id: { in: ids(rows.map((row) => row.legalEntityId)) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
+    prisma.user.findMany({ where: { organizationId: orgId, id: { in: ids(rows.map((row) => row.authorId)) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string | null }[]>,
+    prisma.company.findMany({ where: { organizationId: orgId, id: { in: ids(rows.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
+    prisma.erpWarehouse.findMany({ where: { organizationId: orgId, id: { in: ids(rows.flatMap((row) => [row.warehouseId, row.toWarehouseId])) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
+  ])
+  return {
+    entity: new Map(entities.map((row) => [row.id, row.name])), user: new Map(users.map((row) => [row.id, row.name ?? ""])),
+    party: new Map(parties.map((row) => [row.id, row.name])), warehouse: new Map(warehouses.map((row) => [row.id, row.name])),
+  }
+}
+
+function headOf(row: HeadRow, lines: readonly { amount: string; vatEntry: string; total: string }[], names: Awaited<ReturnType<typeof namesOf>>): DocumentHead {
+  return {
+    id: row.id, kind: row.kind as DocumentKind, legalEntityId: row.legalEntityId, legalEntityName: names.entity.get(row.legalEntityId) ?? "",
+    number: row.number, date: wallClock(row.date), state: row.state as DocumentState, priceMode: row.priceMode as PriceMode,
+    comment: row.comment, authorName: names.user.get(row.authorId) ?? "", totals: documentTotals(lines),
+    operation: (row.operation as Operation | null) ?? null,
+    counterpartyId: row.counterpartyId, counterpartyName: row.counterpartyId ? names.party.get(row.counterpartyId) ?? "" : "",
+    warehouseId: row.warehouseId, warehouseName: row.warehouseId ? names.warehouse.get(row.warehouseId) ?? "" : "",
+    incomingNumber: row.incomingNumber, incomingDate: dayOf(row.incomingDate), invoiceId: row.invoiceId,
+    basis: row.basis, costAccountsInLines: row.costAccountsInLines,
+    toWarehouseId: row.toWarehouseId, toWarehouseName: row.toWarehouseId ? names.warehouse.get(row.toWarehouseId) ?? "" : "", responsible: row.responsible,
+    signed: row.signed, originalReceived: row.originalReceived,
+  }
+}
+
+/** «Банковский счет» of each organization, as its card holds it: the number and the bank. */
+export async function bankAccounts(orgId: string, legalEntityIds: readonly string[]): Promise<Map<string, string>> {
+  const rows: { id: string; bankName: string; bankAccount: string }[] = await prisma.erpLegalEntity.findMany({
+    where: { organizationId: orgId, id: { in: [...legalEntityIds] } }, select: { id: true, bankName: true, bankAccount: true },
+  })
+  return new Map(rows.map((row) => [row.id, row.bankAccount ? [row.bankAccount, row.bankName].filter(Boolean).join(", ") : ""]))
+}
+
+/** At most this many documents a list; the newest first. */
+export const DOCUMENT_LIST_LIMIT = 500
+
+export async function listDocuments(orgId: string, kind: DocumentKind, options: { legalEntityId?: string } = {}): Promise<{ documents: DocumentHead[]; more: boolean }> {
+  const rows: HeadRow[] = await prisma.erpDocument.findMany({
+    where: { organizationId: orgId, kind, ...(options.legalEntityId ? { legalEntityId: options.legalEntityId } : {}) },
+    orderBy: [{ date: "desc" }, { number: "desc" }],
+    take: DOCUMENT_LIST_LIMIT + 1,
+  })
+  const shown = rows.slice(0, DOCUMENT_LIST_LIMIT)
+  const lineRows: LineRow[] = shown.length
+    ? await prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: { in: shown.map((row) => row.id) } } })
+    : []
+  const byDocument = new Map<string, LineRow[]>()
+  for (const line of lineRows) byDocument.set(line.documentId, [...(byDocument.get(line.documentId) ?? []), line])
+  const names = await namesOf(orgId, shown)
+  return {
+    documents: shown.map((row) => headOf(row, linesOf(byDocument.get(row.id) ?? [], new Map()), names)),
+    more: rows.length > DOCUMENT_LIST_LIMIT,
+  }
+}
+
+export async function readDocument(orgId: string, kind: DocumentKind, id: string): Promise<DocumentCard> {
+  const row: HeadRow | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind, id } })
+  if (!row) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
+  const lineRows: LineRow[] = await prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" } })
+  const [items, names, invoice, banks, warehouses, stocktaking, eqaimeEntry] = await Promise.all([
+    itemsOf(orgId, lineRows.map((line) => line.itemId)), namesOf(orgId, [row]),
+    row.invoiceId ? readInvoiceGlance(orgId, row.invoiceId) : null, bankAccounts(orgId, [row.legalEntityId]),
+    warehouseNames(orgId, ids(lineRows.map((line) => line.warehouseId))),
+    MADE_FROM_STOCKTAKING.includes(kind) && row.basedOnId ? readStocktaking(orgId, row.basedOnId) : null,
+    readEqaimeEntry(orgId, id),
+  ])
+  const lines = linesOf(lineRows, items, warehouses)
+  return {
+    ...headOf(row, lines, names),
+    lines: lines.map(({ vatEntry: _entry, ...line }) => line),
+    commands: commandsOf(row.state as DocumentState, kind),
+    basedOn: [...BASED_ON[kind]],
+    invoice, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry,
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+async function readEqaimeEntry(orgId: string, documentId: string): Promise<EqaimeEntry | null> {
+  const entry: { authorId: string; createdAt: Date } | null = await prisma.erpEqaimeEntry.findFirst({
+    where: { organizationId: orgId, documentId }, orderBy: { createdAt: "desc" }, select: { authorId: true, createdAt: true },
+  })
+  if (!entry) return null
+  const [author, at] = await Promise.all([
+    prisma.user.findFirst({ where: { organizationId: orgId, id: entry.authorId }, select: { name: true } }) as Promise<{ name: string | null } | null>,
+    organizationNow(orgId, entry.createdAt),
+  ])
+  return { authorName: author?.name ?? "", at }
+}
+
+/** The kinds that a stocktaking makes, and that may name one (rule B-434). */
+const MADE_FROM_STOCKTAKING: readonly DocumentKind[] = BASED_ON.stocktaking
+async function readStocktaking(orgId: string, id: string): Promise<StocktakingGlance | null> {
+  const row: { id: string; number: string; date: Date } | null = await prisma.erpDocument.findFirst({
+    where: { organizationId: orgId, kind: "stocktaking", id }, select: { id: true, number: true, date: true },
+  })
+  return row && { id: row.id, number: row.number, date: wallClock(row.date) }
+}
+
+/** What «Создать» opens; a sale made from a CRM invoice comes with its counterparty and its lines (rule CH-01). */
+export interface NewDocument {
+  legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId: string | null; operation: Operation | null; commands: DocumentCommand[]
+  counterpartyId: string | null; counterpartyName: string
+  invoice: InvoiceGlance | null; lines: FilledLine[]; left: LeftLine[]
+  /** «Məsul şəxs» of a stocktaking: who is in charge of the warehouse on this day. */
+  responsible: string
+}
+
+/**
+ * What «Создать» opens: the only organization, the clock now, the general setting of the price mode (rule N-09a),
+ * the person's main warehouse, «Товары (накладная)».
+ */
+export async function newDocument(orgId: string, userId: string, kind: DocumentKind, invoiceId?: string): Promise<NewDocument> {
+  const [entities, date, priceMode, warehouses, filled] = await Promise.all([
+    prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true }, take: 2 }) as Promise<{ id: string }[]>,
+    organizationNow(orgId),
+    readVatCalculation(orgId),
+    readWarehouses(orgId, userId),
+    kind === "sale" && invoiceId ? fillFromInvoice(orgId, invoiceId) : null,
+  ])
+  const warehouseId = warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
+  return {
+    legalEntityId: entities.length === 1 ? entities[0].id : null, date, priceMode: filled?.priceMode ?? priceMode,
+    warehouseId, responsible: kind === "stocktaking" && warehouseId ? (await responsibleOnDay(orgId, warehouseId, date.slice(0, 10))) ?? "" : "",
+    operation: OPERATION_KINDS.includes(kind) ? "goods" : null, commands: commandsOf(null, kind),
+    counterpartyId: filled?.invoice.counterpartyId ?? null, counterpartyName: filled?.invoice.counterpartyId ? filled.invoice.counterpartyName : "",
+    invoice: filled?.invoice ?? null, lines: filled?.lines ?? [], left: filled?.left ?? [],
+  }
+}
+
+// «Записать», «Провести», «Отменить проведение»
+
+interface Locked { state: string; updatedAt: Date; legalEntityId: string; numberYear: number; number: string; postingNo: number; incomingNumber: string; incomingDate: Date | null }
+
+/** The document, locked for the rest of the transaction (step 1 of the order of posting). */
+async function lockDocument(tx: Tx, orgId: string, kind: DocumentKind, id: string): Promise<Locked> {
+  await tx.$executeRawUnsafe("SET LOCAL lock_timeout = '5s'")
+  const [locked] = (await tx.$queryRaw`
+    SELECT "state", "updatedAt", "legalEntityId", "numberYear", "number", "postingNo", "incomingNumber", "incomingDate" FROM "erp_documents"
+    WHERE "organizationId" = ${orgId} AND "kind" = ${kind} AND "id" = ${id} FOR UPDATE`) as Locked[]
+  if (!locked) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
+  return locked
+}
+
+/**
+ * Posts the locked document as it is written now: a receipt or an «Оприходование» brings its lines onto the warehouse of
+ * its head (rules B-404, B-442), a sale, a «Списание» or a «Требование-накладная» takes them off it (B-414, B-452,
+ * B-461), «Ввод остатков» puts each line on the line's own warehouse (A-81), «Перемещение» takes a line off one warehouse
+ * and puts it on the other in one posting (B-422), «Инвентаризация» moves nothing (B-433); a posted one is corrected by a
+ * technical pair (rule D-1.3). The warehouse must be named, and the counterparty where the kind has one.
+ */
+async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentKind, id: string, now: string): Promise<number> {
+  if (!POSTED_KINDS.includes(kind)) throw new ErpRefusal("DOCUMENT_KIND_NOT_POSTED", 409)
+  const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id } })) as HeadRow
+  if (head.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
+  const ownWarehouse = LINE_FORM[kind] === "cost"
+  if (WITH_COUNTERPARTY.includes(kind) && !head.counterpartyId) throw new ErpRefusal("REQUIRED", 400, { field: "counterpartyId" })
+  if (!ownWarehouse && !head.warehouseId) throw new ErpRefusal("REQUIRED", 400, { field: "warehouseId" })
+  if (kind === "transfer" && !head.toWarehouseId) throw new ErpRefusal("REQUIRED", 400, { field: "toWarehouseId" })
+  if (WITHOUT_MOVES.includes(kind)) {
+    await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", updatedAt: new Date() } })
+    return head.postingNo
+  }
+  const direction = STOCK_DIRECTION[kind]
+  if (!direction) throw new ErpRefusal("DOCUMENT_KIND_NOT_POSTED", 409)
+  // The invoice of a sale is held while the sale is posted: deleted at the same moment it would pass the check that keeps it.
+  if (head.invoiceId) await tx.$queryRaw`SELECT 1 AS "held" FROM "invoices" WHERE "organizationId" = ${orgId} AND "id" = ${head.invoiceId} FOR KEY SHARE`
+  const lines: { itemId: string; quantity: unknown; warehouseId: string | null }[] = await tx.erpDocumentLine.findMany({
+    where: { organizationId: orgId, documentId: id }, select: { itemId: true, quantity: true, warehouseId: true },
+  })
+  const date = wallClock(head.date)
+  const wanted: StockLine[] = lines.flatMap((line) => {
+    const move = {
+      legalEntityId: head.legalEntityId, itemId: line.itemId, warehouseId: (ownWarehouse ? line.warehouseId : head.warehouseId) as string,
+      date, direction, quantity: decimal(line.quantity, SCALE.quantity),
+    }
+    return kind === "transfer" ? [move, { ...move, warehouseId: head.toWarehouseId as string, direction: "in" as const }] : [move]
+  })
+  const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date, kind: kind === "opening" ? "opening" : "regular" }, wanted, now)
+  await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
+  return postingNo
+}
+
+/** The storno of what the locked document has in force; it is left not posted (rule D-1.4). */
+async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, locked: Locked, to: "draft" | "marked", now: string): Promise<number> {
+  const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { date: true } })) as { date: Date }
+  const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: locked.postingNo, date: wallClock(head.date) }, [], now)
+  await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: to, postingNo, updatedAt: new Date() } })
+  return postingNo
+}
+
+/** A press of the same key gets the same answer: the document as that press left it. */
+async function pressedBefore(orgId: string, key: string | undefined): Promise<{ documentId: string } | null> {
+  if (!key) return null
+  return prisma.erpPostingReceipt.findFirst({ where: { organizationId: orgId, key }, select: { documentId: true } })
+}
+async function keepReceipt(tx: Tx, orgId: string, key: string | undefined, documentId: string, action: "post" | "unpost" | "mark", postingNo: number) {
+  if (key) await tx.erpPostingReceipt.create({ data: { organizationId: orgId, key, documentId, action, postingNo } })
+}
+
+const isPrisma = (error: unknown, code: string) => typeof error === "object" && error !== null && (error as { code?: string }).code === code
+/** A deadlock is tried again; a key pressed twice at once gets the first press's answer. */
+async function inTransaction<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await prisma.$transaction(run, { timeout: 20_000 })
+    } catch (error) {
+      const text = String((error as { message?: string })?.message ?? "")
+      if (attempt < 3 && (isPrisma(error, "P2034") || text.includes("40P01") || text.includes("deadlock detected"))) continue
+      throw error
+    }
+  }
+}
+
+/**
+ * Writes a document — and posts it when asked («Провести», «Провести и закрыть») or when it is posted already: a
+ * posted document is corrected in the same document, its number and date stay (rule D-1.3). The first write gives it
+ * its number in the same transaction. Another organization gives the document a number of its own.
+ */
+export async function writeDocument(orgId: string, userId: string, kind: DocumentKind, input: DocumentInput & { updatedAt?: string }, id?: string, basedOnId?: string): Promise<DocumentCard> {
+  const before = await pressedBefore(orgId, input.key)
+  if (before) return readDocument(orgId, kind, before.documentId)
+  const entity = await prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: input.legalEntityId }, select: { id: true } })
+  if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404, { field: "legalEntityId" })
+  if (input.warehouseId && !(await prisma.erpWarehouse.findFirst({ where: { organizationId: orgId, id: input.warehouseId }, select: { id: true } }))) {
+    throw new ErpRefusal("WAREHOUSE_NOT_FOUND", 404, { field: "warehouseId" })
+  }
+  if (kind === "transfer" && input.toWarehouseId && !(await prisma.erpWarehouse.findFirst({ where: { organizationId: orgId, id: input.toWarehouseId }, select: { id: true } }))) {
+    throw new ErpRefusal("WAREHOUSE_NOT_FOUND", 404, { field: "toWarehouseId" })
+  }
+  const stocktakingId = MADE_FROM_STOCKTAKING.includes(kind) ? input.stocktakingId : undefined
+  if (stocktakingId && !(await readStocktaking(orgId, stocktakingId))) throw new ErpRefusal("STOCKTAKING_NOT_FOUND", 404, { field: "stocktakingId" })
+  if (input.counterpartyId && !(await prisma.company.findFirst({ where: { organizationId: orgId, id: input.counterpartyId }, select: { id: true } }))) {
+    throw new ErpRefusal("COUNTERPARTY_NOT_FOUND", 404, { field: "counterpartyId" })
+  }
+  const invoiceId = kind === "sale" ? input.invoiceId ?? null : null
+  if (invoiceId && !(await prisma.invoice.findFirst({ where: { organizationId: orgId, id: invoiceId }, select: { id: true } }))) {
+    throw new ErpRefusal("INVOICE_NOT_FOUND", 404, { field: "invoiceId" })
+  }
+  const incomingNumber = incomingNumberOf(input.incomingNumber ?? "")
+  if (incomingNumber === null) throw new ErpRefusal("INCOMING_NUMBER", 400, { field: "incomingNumber" })
+  const now = await organizationNow(orgId)
+  const date = input.date ?? now
+  const year = Number(date.slice(0, 4))
+  const mode = input.priceMode ?? (await readVatCalculation(orgId))
+  const lines = await countLines(orgId, kind, input, date, mode)
+  const fields = {
+    date: asWallClock(date), priceMode: mode, comment: input.comment,
+    operation: input.operation ?? (OPERATION_KINDS.includes(kind) ? "goods" : null),
+    counterpartyId: WITH_COUNTERPARTY.includes(kind) ? input.counterpartyId ?? null : null, warehouseId: LINE_FORM[kind] === "cost" ? null : input.warehouseId ?? null, invoiceId,
+    basis: input.basis ?? "", costAccountsInLines: kind === "requisition" && input.costAccountsInLines === true,
+    toWarehouseId: kind === "transfer" ? input.toWarehouseId ?? null : null, responsible: kind === "stocktaking" ? input.responsible ?? "" : "",
+    incomingNumber, incomingDate: input.incomingDate ? new Date(`${input.incomingDate}T00:00:00.000Z`) : null,
+    ...(kind === "sale" && input.signed !== undefined ? { signed: input.signed } : {}),
+    ...(kind === "receipt" && input.originalReceived !== undefined ? { originalReceived: input.originalReceived } : {}),
+  }
+
+  let written: string
+  try {
+    written = await inTransaction(async (tx: Tx) => {
+      let documentId: string
+      let state = "draft"
+      let given: Pick<Locked, "incomingNumber" | "incomingDate"> = { incomingNumber: "", incomingDate: null }
+      if (!id) {
+        const number = await nextNumber(tx, orgId, input.legalEntityId, kind, year)
+        const row: { id: string } = await tx.erpDocument.create({
+          data: { organizationId: orgId, kind, legalEntityId: input.legalEntityId, number, numberYear: year, authorId: userId, basedOnId: basedOnId ?? stocktakingId ?? null, ...fields },
+          select: { id: true },
+        })
+        documentId = row.id
+        if (lines.length) await tx.erpDocumentLine.createMany({ data: lineData(orgId, documentId, lines) })
+      } else {
+        const locked = await lockDocument(tx, orgId, kind, id)
+        if (input.updatedAt && locked.updatedAt.toISOString() !== input.updatedAt) throw new ErpRefusal("DOCUMENT_STALE", 409)
+        state = locked.state
+        given = locked
+        const renumber = locked.legalEntityId !== input.legalEntityId
+          ? { legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year }
+          : {}
+        await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, ...fields, ...(stocktakingId === undefined ? {} : { basedOnId: stocktakingId }), updatedAt: new Date() } })
+        await tx.erpDocumentLine.deleteMany({ where: { organizationId: orgId, documentId: id } })
+        if (lines.length) await tx.erpDocumentLine.createMany({ data: lineData(orgId, id, lines) })
+        documentId = id
+      }
+      // The number of the e-qaimə, its author and the time are kept by themselves: when nothing else changed, the books
+      // stay as they are — the lines in force are the same and no pair is written (rule E-06).
+      if (given.incomingNumber !== incomingNumber || dayOf(given.incomingDate) !== dayOf(fields.incomingDate)) {
+        await tx.erpEqaimeEntry.create({ data: { organizationId: orgId, documentId, number: incomingNumber, date: fields.incomingDate, authorId: userId } })
+      }
+      if (input.post || state === "posted") {
+        const postingNo = await postLocked(tx, orgId, userId, kind, documentId, now)
+        await keepReceipt(tx, orgId, input.key, documentId, "post", postingNo)
+      }
+      return documentId
+    })
+  } catch (error) {
+    if (isPrisma(error, "P2002") && input.key) {
+      const first = await pressedBefore(orgId, input.key)
+      if (first) return readDocument(orgId, kind, first.documentId)
+    }
+    throw error
+  }
+  const card = await readDocument(orgId, kind, written)
+  await logAudit(orgId, id ? "update" : "create", `erp_document_${kind}`, written, card.number, {
+    newValue: { legalEntityId: card.legalEntityId, date: card.date, priceMode: card.priceMode, state: card.state, lines: card.lines.length, total: card.totals.total },
+    userId,
+  })
+  return card
+}
+
+/** «Провести» from the list: the document as it is written. */
+export async function postDocument(orgId: string, userId: string, kind: DocumentKind, id: string, key?: string): Promise<DocumentCard> {
+  return press(orgId, userId, kind, id, key, "post", async (tx, locked, now) => {
+    if (locked.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
+    return postLocked(tx, orgId, userId, kind, id, now)
+  })
+}
+
+/** «Отменить проведение» (rule D-1.4): the lines go out of the books by a storno; the document stays, not posted. */
+export async function unpostDocument(orgId: string, userId: string, kind: DocumentKind, id: string, key?: string): Promise<DocumentCard> {
+  return press(orgId, userId, kind, id, key, "unpost", async (tx, locked, now) => {
+    if (locked.state !== "posted") return locked.postingNo
+    return unpostLocked(tx, orgId, userId, id, locked, "draft", now)
+  })
+}
+
+async function press(orgId: string, userId: string, kind: DocumentKind, id: string, key: string | undefined, action: "post" | "unpost" | "mark",
+  run: (tx: Tx, locked: Locked, now: string) => Promise<number>): Promise<DocumentCard> {
+  const before = await pressedBefore(orgId, key)
+  if (before) return readDocument(orgId, kind, before.documentId)
+  const now = await organizationNow(orgId)
+  let from = ""
+  try {
+    await inTransaction(async (tx: Tx) => {
+      const locked = await lockDocument(tx, orgId, kind, id)
+      from = locked.state
+      const postingNo = await run(tx, locked, now)
+      await keepReceipt(tx, orgId, key, id, action, postingNo)
+    })
+  } catch (error) {
+    if (!(isPrisma(error, "P2002") && key)) throw error
+  }
+  const card = await readDocument(orgId, kind, id)
+  if (from && from !== card.state) await logAudit(orgId, "update", `erp_document_${kind}`, id, card.number, { oldValue: { state: from }, newValue: { state: card.state }, userId })
+  return card
+}
+
+// «Пометить на удаление» and «Снять пометку» (rule D-1.5)
+
+/** The mark takes the posting off first: a posted document is unposted by a storno, then marked; nothing is deleted. */
+export async function markDocument(orgId: string, userId: string, kind: DocumentKind, id: string, key?: string): Promise<DocumentCard> {
+  return press(orgId, userId, kind, id, key, "mark", async (tx, locked, now) => {
+    if (locked.state === "posted") return unpostLocked(tx, orgId, userId, id, locked, "marked", now)
+    if (locked.state === "draft") await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "marked", updatedAt: new Date() } })
+    return locked.postingNo
+  })
+}
+
+/** Back to not posted. */
+export async function unmarkDocument(orgId: string, userId: string, kind: DocumentKind, id: string): Promise<DocumentCard> {
+  return press(orgId, userId, kind, id, undefined, "mark", async (tx, locked) => {
+    if (locked.state === "marked") await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "draft", updatedAt: new Date() } })
+    return locked.postingNo
+  })
+}
+
+// «Создать на основании» (rule B-405) and «Подбор» (rule B-306)
+
+/** The lines of a stocktaking that differ, as the document of one side takes them: «Оприходование» the surplus, «Списание» the shortage (rule B-434). */
+function deviations(lines: readonly DocumentLine[], target: DocumentKind): { itemId: string; quantity: string }[] {
+  return lines.flatMap((line) => {
+    const deviation = deviationOf(line.quantity, line.accounted ?? "0")
+    const short = deviation.startsWith("-")
+    if (!/[1-9]/.test(deviation) || short !== (target === "writeoff")) return []
+    return [{ itemId: line.itemId, quantity: short ? deviation.slice(1) : deviation }]
+  })
+}
+/** «İnventarizasiya üzrə doldurmaq» (rule B-444): the lines a stocktaking gives a document of this kind, with the names the screen shows. */
+export async function fillFromStocktaking(orgId: string, target: DocumentKind, id: string): Promise<{ itemId: string; itemName: string; unit: string; quantity: string }[]> {
+  if (!MADE_FROM_STOCKTAKING.includes(target)) throw new ErpRefusal("BASED_ON_UNKNOWN", 400)
+  const { lines } = await readDocument(orgId, "stocktaking", id)
+  const named = new Map(lines.map((line) => [line.itemId, line]))
+  return deviations(lines, target).map((line) => ({ ...line, itemName: named.get(line.itemId)?.itemName ?? "", unit: named.get(line.itemId)?.unit ?? "" }))
+}
+
+/** A new document of `target` made from this one: the organization, the warehouse, the price mode and the lines. */
+export async function createBasedOn(orgId: string, userId: string, kind: DocumentKind, id: string, target: DocumentKind): Promise<DocumentCard> {
+  if (!BASED_ON[kind].includes(target)) throw new ErpRefusal("BASED_ON_UNKNOWN", 400)
+  const source = await readDocument(orgId, kind, id)
+  if (kind === "stocktaking") {
+    const lines = deviations(source.lines, target)
+    if (!lines.length) throw new ErpRefusal(target === "surplus" ? "NO_SURPLUS" : "NO_SHORTAGE", 409)
+    return writeDocument(orgId, userId, target, { legalEntityId: source.legalEntityId, comment: "", warehouseId: source.warehouseId, lines }, undefined, source.id)
+  }
+  if (kind === "transfer") {
+    // The goods are where they were moved to: they are given out from there (rule B-425).
+    return writeDocument(orgId, userId, target, {
+      legalEntityId: source.legalEntityId, comment: "", warehouseId: source.toWarehouseId,
+      lines: source.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity })),
+    }, undefined, source.id)
+  }
+  // A sale takes the item's own price; a transfer the price the goods came at.
+  const prices = target === "sale"
+    ? new Map(((await prisma.product.findMany({ where: { organizationId: orgId, id: { in: source.lines.map((line) => line.itemId) } }, select: { id: true, price: true } })) as { id: string; price: number | null }[])
+      .map((row) => [row.id, decimal(row.price ?? 0, SCALE.price)]))
+    : new Map<string, string>()
+  return writeDocument(orgId, userId, target, {
+    legalEntityId: source.legalEntityId, priceMode: source.priceMode, comment: "", warehouseId: source.warehouseId,
+    lines: source.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, price: prices.get(line.itemId) ?? line.price, vatRate: line.vatRate })),
+  }, undefined, source.id)
+}
+
+/** «Подбор»: items found by name or article with what is on the warehouse at the document's date. */
+export async function pickItems(orgId: string, kind: DocumentKind, place: { legalEntityId: string; warehouseId: string; at: string }, search: string, seesCost: boolean): Promise<{ id: string; name: string; unit: string; vatRate: VatRate | null; stock: string; price: string }[]> {
+  const words = fold(search)
+  const rows: { id: string; name: string; sku: string | null; unit: string | null; erpKind: string | null }[] = await prisma.product.findMany({
+    where: { organizationId: orgId, isActive: true, OR: [{ erpKind: null }, { erpKind: { not: "services" } }] },
+    select: { id: true, name: true, sku: true, unit: true, erpKind: true },
+    orderBy: { name: "asc" },
+    take: 2000,
+  })
+  const found = rows.filter((row) => !words || fold(row.name).includes(words) || fold(row.sku ?? "").includes(words)).slice(0, 50)
+  const ids = found.map((row) => row.id)
+  const [stock, rates, prices] = await Promise.all([
+    stockOn(prisma, orgId, place, ids),
+    ratesOn(orgId, ids, place.at.slice(0, 10)),
+    linePrices(orgId, kind, ids, seesCost),
+  ])
+  return found.map((row) => ({ id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, stock: stock.get(row.id) ?? "0.000", price: prices.get(row.id) ?? "" }))
+}
+
+/** The rows of a table of the opening stock, found in «Номенклатура» and «Склады» (rule A-82): nothing is written. */
+export async function readOpeningRows(orgId: string, rows: readonly { row: number; values: Record<string, string> }[]): Promise<{ lines: OpeningLine[]; bad: BadRow[] }> {
+  const [items, warehouses] = await Promise.all([
+    prisma.product.findMany({ where: { organizationId: orgId, isActive: true }, select: { id: true, name: true, sku: true, unit: true, erpKind: true } }) as Promise<{ id: string; name: string; sku: string | null; unit: string | null; erpKind: string | null }[]>,
+    prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
+  ])
+  return openingLines(rows, items.map((item) => ({ id: item.id, name: item.name, sku: item.sku ?? "", unit: item.unit ?? "", service: item.erpKind === "services" })), warehouses)
+}
+
+/** «Anbarda qalıqlar üzrə doldurmaq» (rule B-435): every item the warehouse holds at the document's date, with how much. */
+export async function warehouseStock(orgId: string, place: { legalEntityId: string; warehouseId: string; at: string }): Promise<{ itemId: string; itemName: string; unit: string; quantity: string }[]> {
+  const stock = await stockOfWarehouse(prisma, orgId, place)
+  const items = await itemsOf(orgId, [...stock.keys()])
+  return [...stock].map(([itemId, quantity]) => ({ itemId, itemName: items.get(itemId)?.name ?? "", unit: items.get(itemId)?.unit ?? "", quantity }))
+    .sort((a, b) => a.itemName.localeCompare(b.itemName, "az"))
+}

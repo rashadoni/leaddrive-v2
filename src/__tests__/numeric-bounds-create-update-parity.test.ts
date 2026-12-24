@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { createEventSchema, updateEventSchema } from "@/lib/events/event-input"
 
 /**
  * Findings 15/16 have now reopened three times, always the same way: the bound
@@ -25,12 +26,7 @@ type Pair = { create: string; update: string; why: string }
 
 const PAIRS: Pair[] = [
   {
-    create: "src/app/api/v1/events/route.ts",
-    update: "src/app/api/v1/events/[id]/route.ts",
-    why: "budget/expectedRevenue/maxParticipants were bounded on POST only",
-  },
-  {
-    create: "src/app/api/v1/invoices/route.ts",
+    create: "src/lib/invoices/create-invoice.ts",
     update: "src/app/api/v1/invoices/[id]/route.ts",
     why: "discountValue/taxRate feed calculateInvoiceTotals",
   },
@@ -41,7 +37,7 @@ const PAIRS: Pair[] = [
   },
   {
     create: "src/app/api/v1/companies/route.ts",
-    update: "src/app/api/v1/companies/[id]/route.ts",
+    update: "src/lib/companies/update-company.ts",
     why: "creditLimit was bounded by finding 14; its neighbours were not",
   },
   {
@@ -142,12 +138,32 @@ describe("create and update schemas agree on numeric bounds", () => {
     ).toEqual([])
   })
 
+  // budget/expectedRevenue/maxParticipants of an event were once bounded on POST only. Since 2026-12-23 both
+  // routes take one module's schemas, so there is no pair of sources to compare: the values themselves are tried.
+  it("an event's money and seats are bounded on create and on update alike", () => {
+    expect(readFileSync("src/app/api/v1/events/route.ts", "utf8")).toMatch(/createEventSchema\.safeParse\(/)
+    expect(readFileSync("src/app/api/v1/events/[id]/route.ts", "utf8")).toMatch(/updateEventSchema\.safeParse\(/)
+    const event = { name: "Open day", startDate: "2027-01-01T15:00:00.000Z" }
+    const good = { budget: 1500, expectedRevenue: 0, maxParticipants: 50 }
+    expect(createEventSchema.safeParse({ ...event, ...good }).success).toBe(true)
+    expect(updateEventSchema.safeParse({ ...good, actualCost: 10, actualRevenue: 20 }).success).toBe(true)
+    for (const field of ["budget", "expectedRevenue", "maxParticipants"]) {
+      for (const bad of [-1, 1e308, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(createEventSchema.safeParse({ ...event, [field]: bad }).success, `create ${field}=${bad}`).toBe(false)
+        expect(updateEventSchema.safeParse({ [field]: bad }).success, `update ${field}=${bad}`).toBe(false)
+      }
+    }
+    for (const field of ["actualCost", "actualRevenue"]) {
+      for (const bad of [-1, 1e308]) expect(updateEventSchema.safeParse({ [field]: bad }).success, `update ${field}=${bad}`).toBe(false)
+    }
+  })
+
   // Parity is silent about a field neither side bounds, so the ones that move
   // money are pinned by name — on the HEADER schema, which is what the earlier
   // version of this test failed to do.
   it.each([
-    ["src/app/api/v1/invoices/route.ts", "discountValue"],
-    ["src/app/api/v1/invoices/route.ts", "taxRate"],
+    ["src/lib/invoices/create-invoice.ts", "discountValue"],
+    ["src/lib/invoices/create-invoice.ts", "taxRate"],
     ["src/app/api/v1/invoices/[id]/route.ts", "discountValue"],
     ["src/app/api/v1/invoices/[id]/route.ts", "taxRate"],
     ["src/app/api/v1/offers/route.ts", "discount"],

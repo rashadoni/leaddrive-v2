@@ -16,7 +16,8 @@ import { liveMapAgentMarker, liveMapMarkerGlides } from "@/lib/mtm/live-map-agen
 import { compassPoint, liveMtmMovement, readMtmMovement, type MtmLiveMovement, type MtmMovementMode } from "@/lib/mtm/movement-mode"
 import { modeRuns, type ModeRun } from "@/lib/mtm/history-replay"
 import { MovementArrows, movementLineStyle } from "./movement-arrows"
-import { liveMapZoneHex, liveMapZonesLargestFirst, zoneAreaSquareMeters, type LiveMapZone, type LiveMapZoneChange } from "@/lib/mtm/live-map-zones"
+import { liveMapZoneHex, liveMapZonesLargestFirst, zoneAreaSquareMeters, type LiveMapZone, type LiveMapZoneAction } from "@/lib/mtm/live-map-zones"
+import { LiveMapZoneDraftLayer, type LiveMapZoneDraft } from "./live-map-zone-draft"
 import { formatMtmArea } from "@/lib/mtm/visit-place-check"
 import { mtmSpeedKmh } from "@/lib/mtm/gps-speed"
 import { liveMapDuration } from "@/lib/mtm/live-map-state-since"
@@ -132,7 +133,13 @@ interface Props {
   /** The server said this viewer may change zones: the balloon offers to. */
   canEditZones?: boolean
   /** A button in a zone's balloon: the page opens the small form for it. */
-  onZoneAction?: (zoneId: string, action: LiveMapZoneChange["kind"]) => void
+  onZoneAction?: (zoneId: string, action: LiveMapZoneAction) => void
+  /**
+   * A shape being changed — a zone's, or a place found by name and not kept
+   * yet — with its handles (live-map-zone-draft.tsx). The zone itself is not
+   * drawn meanwhile: its draft stands where it was.
+   */
+  zoneDraft?: LiveMapZoneDraft | null
   /**
    * «На карте» on a zone's row in the page's list: bring that whole zone into
    * view. `turn` is the press — the same zone asked for again is another turn.
@@ -757,7 +764,7 @@ const ZoneShape = memo(function ZoneShape({
   canEdit: boolean
   /** A tool is waiting for a press: the press is the tool's, and no balloon opens. */
   onPress: ((latitude: number, longitude: number) => void) | null
-  onAction: ((zoneId: string, action: LiveMapZoneChange["kind"]) => void) | null
+  onAction: ((zoneId: string, action: LiveMapZoneAction) => void) | null
   /** The shape Leaflet drew for this zone, and null when it is taken off: ZoneStacking orders them. */
   onLayer: (zoneId: string, layer: L.Path | null) => void
 }) {
@@ -780,7 +787,7 @@ const ZoneShape = memo(function ZoneShape({
   )
   // The place that was pressed, not the zone's middle: the ruler measures from there.
   const handlers = useMemo(() => ({ click: (event: L.LeafletMouseEvent) => onPress?.(event.latlng.lat, event.latlng.lng) }), [onPress])
-  const act = (action: LiveMapZoneChange["kind"]) => {
+  const act = (action: LiveMapZoneAction) => {
     onAction?.(zone.id, action)
     map.closePopup()
   }
@@ -807,6 +814,9 @@ const ZoneShape = memo(function ZoneShape({
                 </Hint>
                 <Hint text={tMap("hint.areaRecolor")}>
                   <button type="button" onClick={() => act("color")} style={CLIENT_ACTION}>{tMap("areas.recolor")}</button>
+                </Hint>
+                <Hint text={tMap("hint.areaReshape")}>
+                  <button type="button" onClick={() => act("shape")} style={CLIENT_ACTION} data-testid={`live-map-zone-reshape-${zone.id}`}>{tMap("areas.reshape")}</button>
                 </Hint>
                 <Hint text={tMap("hint.areaRemove")}>
                   <button type="button" onClick={() => act("delete")} style={ZONE_REMOVE_ACTION}>{tMap("areas.remove")}</button>
@@ -915,6 +925,7 @@ export default function MtmLiveMap({
   canEditZones = false,
   onZoneAction,
   focusZone = null,
+  zoneDraft = null,
   dayStart = null,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -943,7 +954,8 @@ export default function MtmLiveMap({
   // While a tool waits for a press, a press on a zone is the tool's — as it is on a client.
   const zonePress = pressMode ? handleMapPress : null
   // The bigger zone under the smaller one (see ZoneStacking).
-  const stackedZones = useMemo(() => liveMapZonesLargestFirst(zones), [zones])
+  const draftZoneId = zoneDraft?.zoneId ?? null
+  const stackedZones = useMemo(() => liveMapZonesLargestFirst(draftZoneId ? zones.filter((zone) => zone.id !== draftZoneId) : zones), [zones, draftZoneId])
   const zoneOrder = useMemo(() => stackedZones.map((zone) => zone.id), [stackedZones])
   const keepZoneLayer = useCallback((zoneId: string, layer: L.Path | null) => {
     if (layer) zoneLayersRef.current.set(zoneId, layer)
@@ -1171,6 +1183,7 @@ export default function MtmLiveMap({
             ))}
             <ZoneStacking order={zoneOrder} layers={zoneLayersRef} />
           </Pane>
+          {zoneDraft ? <LiveMapZoneDraftLayer draft={zoneDraft} /> : null}
 
           {/* Visual density from actual current coordinates; never captures map input. */}
           {showHeatmap && heatPoints.map((point) => (

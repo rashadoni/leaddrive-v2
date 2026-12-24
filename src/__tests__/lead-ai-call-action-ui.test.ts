@@ -3,17 +3,15 @@ import { describe, expect, it } from "vitest"
 import { aiCallBlockerTranslationKey } from "@/components/leads/lead-ai-call-action"
 
 const component = readFileSync("src/components/leads/lead-ai-call-action.tsx", "utf8")
-const leadPage = readFileSync("src/app/(dashboard)/leads/[id]/page.tsx", "utf8")
+const leadCard = readFileSync("src/components/person-card/lead-card.tsx", "utf8")
 const businessHoursPage = readFileSync("src/app/(dashboard)/inbox/business-hours/page.tsx", "utf8")
 const businessHoursLib = readFileSync("src/lib/inbox/business-hours.ts", "utf8")
 const voipSettingsPage = readFileSync("src/app/(dashboard)/settings/voip/page.tsx", "utf8")
 
 describe("manual lead AI call UI contract", () => {
-  it("places a separate primary AI call action first in the responsive lead header", () => {
-    expect(leadPage).toContain('import { LeadAiCallAction }')
-    expect(leadPage).toContain("flex flex-col gap-4 lg:flex-row lg:items-start")
-    expect(leadPage).toContain("flex w-full flex-wrap items-center gap-2")
-    expect(leadPage.indexOf("<LeadAiCallAction")).toBeLessThan(leadPage.indexOf('lead.status !== "converted"'))
+  it("stands among the ways to call, where the card asks for the call", () => {
+    expect(leadCard).toContain('import { LeadAiCallAction }')
+    expect(leadCard).toMatch(/<CallPanel[\s\S]{0,600}ways=[\s\S]{0,400}<LeadAiCallAction leadId=\{lead\.id\}/)
     expect(component).not.toContain("ClickToCallButton")
   })
 

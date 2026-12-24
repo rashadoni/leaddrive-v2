@@ -56,7 +56,7 @@ export const GET = withRlsAuth("campaigns", "read", async (req, auth, { params }
   const promoters = responses.filter((r: R) => r.category === "promoter").length
   const passives = responses.filter((r: R) => r.category === "passive").length
   const detractors = responses.filter((r: R) => r.category === "detractor").length
-  const nps = total > 0 ? Math.round(((promoters - detractors) / total) * 100) : null
+  const nps = survey.type === "nps" && total > 0 ? Math.round(((promoters - detractors) / total) * 100) : null
 
   return NextResponse.json({
     success: true,

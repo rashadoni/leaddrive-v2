@@ -97,38 +97,6 @@ export interface PosSuggestion {
   }
 }
 
-export type EarnRuleWizardScenario = "purchase" | "signup" | "referral" | "birthday" | "review" | "survey" | "custom"
-export type EarnRuleWizardAwardType = "rate" | "flat"
-
-export interface EarnRuleWizardInput {
-  name: string
-  scenario: EarnRuleWizardScenario
-  awardType: EarnRuleWizardAwardType
-  pointsRate?: number | null
-  pointsFlat?: number | null
-  minOrderAmount?: number | null
-  productCategory?: string | null
-  priority?: number
-  applyTierMultiplier?: boolean
-  isActive?: boolean
-  validFrom?: string | null
-  validUntil?: string | null
-}
-
-export interface EarnRuleWizardPayload {
-  name: string
-  trigger: EarnRuleWizardScenario
-  pointsRate: number | null
-  pointsFlat: number | null
-  minOrderAmount: number | null
-  productCategory: string | null
-  priority: number
-  applyTierMultiplier: boolean
-  isActive: boolean
-  validFrom: string | null
-  validUntil: string | null
-}
-
 const STEP_ORDER: LaunchStepKey[] = ["tiers", "earning", "rewards", "portal", "autoEarn", "pos", "members"]
 
 export function inferPosTestCompleted(overview?: LoyaltyOverviewLike | null): boolean {
@@ -277,22 +245,5 @@ export function suggestPosAward(input: PosSuggestionInput): PosSuggestion {
     ruleName: row.ruleName,
     source: row.source,
     formula: { amount, base: row.base, multiplier: row.multiplier },
-  }
-}
-
-export function buildEarnRuleWizardPayload(input: EarnRuleWizardInput): EarnRuleWizardPayload {
-  const purchaseLike = input.scenario === "purchase"
-  return {
-    name: input.name.trim(),
-    trigger: input.scenario,
-    pointsRate: input.awardType === "rate" ? input.pointsRate ?? 1 : null,
-    pointsFlat: input.awardType === "flat" ? input.pointsFlat ?? 100 : null,
-    minOrderAmount: purchaseLike ? input.minOrderAmount ?? null : null,
-    productCategory: input.productCategory?.trim() || null,
-    priority: input.priority ?? 0,
-    applyTierMultiplier: input.applyTierMultiplier ?? purchaseLike,
-    isActive: input.isActive ?? true,
-    validFrom: input.validFrom ?? null,
-    validUntil: input.validUntil ?? null,
   }
 }

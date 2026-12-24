@@ -20,6 +20,7 @@ import {
   type TenantProviderInput,
 } from "@/lib/tenant-provisioning-v2"
 import { generateStrongTemporaryPassword } from "@/lib/password-policy"
+import { AI_MEMORY_FOR_NEW_ORGANIZATION, AI_MEMORY_SETTINGS_KEY } from "@/lib/inbox/ai-memory"
 
 const RESERVED_SLUGS = new Set([
   "app", "admin", "api", "www", "mail", "ftp", "static", "cdn", "assets",
@@ -325,7 +326,9 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
         // позади: голосовые отчёты брали «сегодня» с 4 утра. 2026-11-09 пояс
         // не был задан ни у одной организации; владелец: «Да, пояс Баку».
         // The zone is written last: whatever else a self-registered company's settings start with, it is Baku.
-        settings: { ...(self?.settings ?? {}), timezone: DEFAULT_ORGANIZATION_TIMEZONE },
+        // A new company's inbox AI remembers its customers from the first day (lib/inbox/ai-memory);
+        // companies that existed before 2026-12-22 keep it off until an administrator switches it on.
+        settings: { [AI_MEMORY_SETTINGS_KEY]: AI_MEMORY_FOR_NEW_ORGANIZATION, ...(self?.settings ?? {}), timezone: DEFAULT_ORGANIZATION_TIMEZONE },
       },
     })
 
@@ -777,7 +780,7 @@ export async function hardDeleteTenant(
  * books are kept for (scripts/erp/README.md). A demo reset must never erase them:
  * the change that creates such a table names it here, in the same pull request.
  */
-export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers", "erp_accounts", "erp_tax_settings", "erp_accounting_policies", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings"]
+export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers", "erp_accounts", "erp_tax_settings", "erp_accounting_policies", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters", "erp_document_counters", "erp_documents", "erp_document_lines", "erp_postings", "wh_stock_moves", "wh_balances", "erp_posting_receipts", "erp_eqaime_entries"]
 
 /**
  * Tables a content purge must SURVIVE. The `organizations` row itself is

@@ -18,7 +18,7 @@ import { settingsGrantOpensPage } from "@/lib/settings-sections"
 import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
 import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import {
-  Megaphone,
+  FolderOpen, Megaphone,
   CalendarCheck, Palmtree,
   LayoutDashboard, Building2, Users, Handshake, UserPlus, BookUser,
   CheckSquare, FileText, FileSpreadsheet, Receipt, Calculator, Brain,
@@ -36,7 +36,8 @@ import {
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
   MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
-  ScanBarcode, Gift,
+  ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
+  BriefcaseBusiness,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -362,6 +363,7 @@ export const navItems: NavItem[] = [
   { module: "omnichannel", href: "/settings/snippets", icon: Hash, tKey: "snippets", group: "Communication" },
   { module: "omnichannel", href: "/inbox/analytics", icon: BarChart3, tKey: "inboxAnalyticsNav", searchKeys: ["inboxAnalyticsNavFormer"], group: "Communication" },
   { module: "omnichannel", href: "/inbox/chatbot-rules", icon: Bot, tKey: "chatbotRulesNav", group: "Communication" },
+  { module: "omnichannel", href: "/inbox/materials", icon: FolderOpen, tKey: "inboxMaterialsNav", group: "Communication" },
   { module: "omnichannel", href: "/inbox/business-hours", icon: Clock, tKey: "businessHoursNav", group: "Communication" },
   { module: "omnichannel", href: "/inbox/voip", icon: Phone, tKey: "voipCalls", searchKeys: ["voipCallsFormer"], group: "Communication", addon: "voip" },
   // ── Social Monitoring («Sosial monitorinq») ────────────────────────────────
@@ -444,6 +446,21 @@ export const navItems: NavItem[] = [
   // the sections behind it come with the next cards. The forms of «Настройки» open from
   // its page (src/lib/erp/settings-menu.ts): out of the sidebar, in the search.
   { module: "warehouse", href: "/warehouse", icon: Warehouse, tKey: "warehousePanel", group: "Warehouse", permissionScope: "warehouse" },
+  // «Поступление (акты, накладные)» (ERP card 015): the first document of the books.
+  { module: "warehouse", href: "/warehouse/receipts", icon: PackagePlus, tKey: "warehouseReceipts", group: "Warehouse", permissionScope: "warehouse" },
+  // «Реализация (акты, накладные)» (ERP card 016): goods leaving for a customer, made from a CRM invoice or by itself.
+  { module: "warehouse", href: "/warehouse/sales", icon: PackageMinus, tKey: "warehouseSales", group: "Warehouse", permissionScope: "warehouse" },
+  // «Требование-накладная», the documents of «Инвентаризация», «Перемещение» and «Ввод остатков» of goods (ERP cards 017, 018).
+  { module: "warehouse", href: "/warehouse/requisitions", icon: ClipboardMinus, tKey: "warehouseRequisitions", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/transfers", icon: ArrowRightLeft, tKey: "warehouseTransfers", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/stocktakings", icon: ClipboardList, tKey: "warehouseStocktakings", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/surpluses", icon: PackageOpen, tKey: "warehouseSurpluses", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/write-offs", icon: PackageX, tKey: "warehouseWriteoffs", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/opening-stock", icon: ArchiveRestore, tKey: "warehouseOpeningStock", group: "Warehouse", permissionScope: "warehouse" },
+  // «Склад → Отчеты» (ERP card 019): what is there on a day, how it moved, what went below zero.
+  { module: "warehouse", href: "/warehouse/reports/stock", icon: PackageSearch, tKey: "warehouseStockReport", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/reports/turnover", icon: TableProperties, tKey: "warehouseTurnoverReport", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/reports/negative", icon: AlertTriangle, tKey: "warehouseNegativeReport", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/nomenclature", icon: Package, tKey: "warehouseNomenclature", group: "Warehouse", permissionScope: "warehouse" },
   // The directories of «Номенклатура» and the file loading open from its page.
   { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
@@ -462,6 +479,8 @@ export const navItems: NavItem[] = [
   { module: "pos", href: "/pos", icon: ScanBarcode, tKey: "posTill", group: "POS", permissionScope: "pos" },
   { module: "pos", href: "/pos/shift", icon: Receipt, tKey: "posShift", group: "POS", permissionScope: "pos" },
   { module: "accounting", href: "/accounting", icon: NotebookText, tKey: "accountingPanel", group: "Accounting", permissionScope: "accounting" },
+  // «Наличие e-qaimə» (ERP card 019): the accountant's list of documents without a number.
+  { module: "accounting", href: "/accounting/eqaime", icon: FileWarning, tKey: "accountingEqaime", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
@@ -470,6 +489,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/settings/taxes", icon: Percent, tKey: "accountingTaxes", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/chart", icon: ClipboardList, tKey: "accountingChart", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/parameters/chart", icon: SlidersHorizontal, tKey: "accountingChartSetup", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  // «Параметры учёта → НДС → Способ расчёта НДС» (ERP card 014).
+  { module: "accounting", href: "/accounting/settings/parameters/vat", icon: Percent, tKey: "accountingVatCalculation", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", group: "Analytics" },
   { module: "analytics", href: "/reports/builder", icon: FileSpreadsheet, tKey: "reportBuilder", group: "Analytics" },
   { module: "analytics", href: "/ai/actions", icon: Inbox, tKey: "aiActions", group: "Analytics", addon: "ai" },
@@ -524,6 +545,8 @@ export const navItems: NavItem[] = [
   // Leave: requests, the team's calendar, balances and orders (owner, 2026-12-13).
   { tenantCapability: "personnel", href: "/mtm/attendance/leave", icon: Palmtree, tKey: "personnelLeave", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/people", icon: Users, tKey: "personnelPeople", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // Positions, the staff list, salaries and job descriptions (owner, 2026-12-23, docs/module-plans/hr-pay-and-orders.md, step 1).
+  { tenantCapability: "personnel", href: "/mtm/attendance/positions", icon: BriefcaseBusiness, tKey: "personnelPositions", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Documents sent to employees for signature and the files HR keeps for them (owner, 2026-12-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/documents", icon: FileSignature, tKey: "personnelDocuments", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Announcements to employees and the coming birthdays (owner, 2026-12-21, step 6 of the kabinet mock).
@@ -652,6 +675,8 @@ export const navItems: NavItem[] = [
   { module: "settings", href: "/settings/voip", icon: Phone, tKey: "voip", group: "Settings", addon: "voip", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/marketplace", icon: Package, tKey: "marketplace", group: "Settings", permissionScope: "settings" },
   { module: "settings", href: "/settings/api-keys", icon: Key, tKey: "apiKeys", group: "Settings", allowedRoles: ADMIN_ROLES },
+  // The company's own Claude / ChatGPT reading the CRM (src/lib/mcp): opened per client in the tenant's card.
+  { module: "settings", feature: "mcp_connect", href: "/settings/mcp-connect", icon: Plug, tKey: "mcpConnect", group: "Settings", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/settings/field-permissions", icon: Shield, tKey: "fieldPermissions", group: "Settings", permissionScope: "settings" },
   { module: "settings", href: "/settings/leaderboard", icon: Gauge, tKey: "kpiArenaConfig", group: "Settings", permissionScope: "settings" },
   { module: "settings", href: "/settings/call-tasks", icon: ClipboardList, tKey: "callTaskSettings", group: "Settings", permissionScope: "settings" },

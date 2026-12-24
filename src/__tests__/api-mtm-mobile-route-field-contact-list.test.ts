@@ -114,8 +114,13 @@ describe("GET /api/v2/mtm/mobile/route-field/contacts", () => {
       where: { deletedAt: null, endedOn: null, customer: { deletedAt: null } },
       take: 1,
     })
-    const workplaceSelect = args.select.workplaces as { where: { customer: { AND?: unknown } } }
-    expect(workplaceSelect.where.customer.AND).toEqual(expect.any(Array))
+    // A clinic of his scope, or any workplace of a doctor he has himself
+    // (Zeytun 2026-12-24: the doctors were given to agents, the clinics were not).
+    const workplaceSelect = args.select.workplaces as { where: { OR: unknown[] } }
+    expect(workplaceSelect.where.OR).toEqual([
+      { customer: expect.any(Object) },
+      { contact: { agentAssignments: { some: expect.objectContaining({ agentId: AGENT }) } } },
+    ])
     expect(prisma.mtmContact.count).not.toHaveBeenCalled()
     expect(prisma.mtmAgent.findMany).not.toHaveBeenCalled()
 

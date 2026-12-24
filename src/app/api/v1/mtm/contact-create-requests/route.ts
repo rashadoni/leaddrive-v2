@@ -4,6 +4,7 @@ import { withRouteFieldRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { canManageFieldMasterData } from "@/lib/mtm/field-scope"
 import { haversineMeters } from "@/lib/mtm/photo-watermark/haversine"
+import { describeDoctorMatches, loadContactPool, rankContactDuplicates } from "@/lib/mtm/contact-create-request"
 
 export const GET = withRouteFieldRlsAuth("read", async (_req, auth) => {
   const actor = await resolveMtmRouteActor(prisma, {
@@ -56,5 +57,15 @@ export const GET = withRouteFieldRlsAuth("read", async (_req, auth) => {
       : null
     return { ...row, place, requesterToPlaceMeters }
   })
-  return NextResponse.json({ success: true, data: { requests: withPlace } })
+  // The doctors of the base each request may be about, as the base is now —
+  // not the snapshot taken when the agent sent it: the doctor may have been
+  // added since (another request approved, an import), and approval would then
+  // be refused without the card saying why.
+  const pool = withPlace.length ? await loadContactPool(prisma as never, auth.orgId) : []
+  const withMatches = await Promise.all(withPlace.map(async (row: { displayName: string; phone: string | null }) => ({
+    ...row,
+    // The matches help the manager decide; failing to read them never hides the queue.
+    matches: await describeDoctorMatches(prisma as never, auth.orgId, rankContactDuplicates(row, pool)).catch(() => []),
+  })))
+  return NextResponse.json({ success: true, data: { requests: withMatches } })
 })

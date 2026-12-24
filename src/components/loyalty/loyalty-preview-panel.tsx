@@ -15,7 +15,8 @@
  */
 import { useMemo, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { Calculator, Layers, TicketPercent } from "lucide-react"
+import { Calculator, TicketPercent } from "lucide-react"
+import { IconTile } from "@/components/loyalty/guided/guided"
 import { MotionCard } from "@/components/ui/motion"
 import {
   earnPreview,
@@ -27,6 +28,7 @@ import {
 import { EARN_RULE_TRIGGERS, type EarnRuleTrigger } from "@/lib/loyalty/limits"
 import { tierColor } from "@/lib/loyalty/tier-colors"
 import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
+import { defaultCurrencyCode, getCurrencySymbol } from "@/lib/currency"
 
 const AMOUNT_PRESETS = [10, 50, 250]
 
@@ -38,7 +40,7 @@ interface Props {
   currency?: string
 }
 
-export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: Props) {
+export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = defaultCurrencyCode() }: Props) {
   const t = useTranslations("slice2.loyaltyBuilder")
   const locale = useLocale()
   const tt = useTranslations("slice2.loyaltyEarnRules.triggers")
@@ -53,11 +55,6 @@ export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: 
     [rules, tiers, trigger, amount, currency],
   )
 
-  const sortedTiers = useMemo(
-    () => [...tiers].filter((x) => x.isActive !== false).sort((a, b) => a.minLifetimePoints - b.minLifetimePoints),
-    [tiers],
-  )
-
   const selectedPromo = promos.find((p) => p.id === promoId) ?? null
   const promoResult = useMemo(
     () =>
@@ -70,28 +67,27 @@ export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: 
   return (
     <div className="space-y-4">
       {/* ── Points calculator ───────────────────────────── */}
-      <MotionCard className="rounded-xl border bg-card p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <Calculator className="h-4 w-4 text-primary" />
-          <h3 className="text-sm font-semibold">{t("calcTitle")}</h3>
+      <MotionCard className="rounded-2xl border bg-card p-4 sm:p-5">
+        <div className="mb-4 flex items-start gap-3.5">
+          <IconTile icon={Calculator} tint="amber" />
+          <div className="min-w-0"><h3 className="text-base font-semibold leading-snug">{t("calcTitle")}</h3><p className="mt-0.5 text-sm leading-5 text-muted-foreground">{t("calcHint")}</p></div>
         </div>
-        <p className="mb-3 text-xs text-muted-foreground">{t("calcHint")}</p>
 
         <div className="mb-3 grid grid-cols-2 gap-2">
           <label className="block">
-            <span className="mb-1 block text-xs text-muted-foreground">{t("orderAmount")}</span>
+            <span className="mb-1 block text-sm font-medium">{t("orderAmount")}</span>
             <input
               type="number" min={0} value={amount}
               onChange={(e) => setAmount(Math.max(0, Number(e.target.value) || 0))}
-              className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
+              className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-muted-foreground">{t("event")}</span>
+            <span className="mb-1 block text-sm font-medium">{t("event")}</span>
             <select
               value={trigger}
               onChange={(e) => setTrigger(e.target.value as EarnRuleTrigger)}
-              className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
+              className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
             >
               {EARN_RULE_TRIGGERS.map((tr) => (
                 <option key={tr} value={tr}>{tt(tr)}</option>
@@ -109,13 +105,13 @@ export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: 
                 amount === p ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"
               }`}
             >
-              {currency} {p}
+              {p} {getCurrencySymbol(currency)}
             </button>
           ))}
         </div>
 
         <div className="overflow-hidden rounded-md border">
-          <div className="grid grid-cols-[1fr_auto_auto] gap-2 bg-muted/50 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+          <div className="grid grid-cols-[1fr_auto_auto] gap-2 bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground">
             <span>{t("colTier")}</span>
             <span className="text-right">{t("colMultiplier")}</span>
             <span className="text-right">{t("colPoints")}</span>
@@ -123,13 +119,13 @@ export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: 
           {earnRows.map((r) => (
             <div key={r.tierCode ?? "__base"} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-t px-3 py-1.5 text-sm">
               <span className="flex items-center gap-2">
-                <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${tierColor(r.tierCode)}`}>
+                <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${tierColor(r.tierCode)}`}>
                   {r.tierName || r.tierCode || t("noTierLabel")}
                 </span>
               </span>
-              <span className="text-right tabular-nums text-muted-foreground">×{r.multiplier}</span>
-              <span className="text-right font-mono font-semibold tabular-nums">
-                {r.award > 0 ? `+${r.award}` : "—"}
+              <span className="text-right tabular-nums text-muted-foreground">×{loyaltyNumber(r.multiplier, locale)}</span>
+              <span className="text-right font-semibold tabular-nums">
+                {r.award > 0 ? `+${loyaltyNumber(r.award, locale)}` : "—"}
               </span>
             </div>
           ))}
@@ -139,48 +135,20 @@ export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: 
         </div>
       </MotionCard>
 
-      {/* ── Tier ladder ─────────────────────────────────── */}
-      <MotionCard className="rounded-xl border bg-card p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <Layers className="h-4 w-4 text-primary" />
-          <h3 className="text-sm font-semibold">{t("tierLadderTitle")}</h3>
-        </div>
-        {sortedTiers.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t("noTiers")}</p>
-        ) : (
-          <div className="flex flex-wrap items-stretch gap-2">
-            {sortedTiers.map((tier) => (
-              <div key={tier.code} className="flex min-w-[88px] flex-1 flex-col gap-1 rounded-lg border p-2">
-                <span className={`self-start rounded px-1.5 py-0.5 text-[11px] font-medium ${tierColor(tier.code)}`}>
-                  {tier.name || tier.code}
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  {loyaltyNumber(tier.minLifetimePoints, locale)}+ {t("ptsShort")}
-                </span>
-                <span className="text-xs font-semibold tabular-nums">×{tier.multiplier}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </MotionCard>
-
       {/* ── Promo tester ────────────────────────────────── */}
-      <MotionCard className="rounded-xl border bg-card p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <TicketPercent className="h-4 w-4 text-primary" />
-          <h3 className="text-sm font-semibold">{t("promoTesterTitle")}</h3>
-        </div>
+      <MotionCard className="rounded-2xl border bg-card p-4 sm:p-5">
+        <div className="mb-4 flex items-center gap-3.5"><IconTile icon={TicketPercent} tint="rose" /><h3 className="text-base font-semibold leading-snug">{t("promoTesterTitle")}</h3></div>
         {promos.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("noPromos")}</p>
         ) : (
           <>
             <div className="mb-3 grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="mb-1 block text-xs text-muted-foreground">{t("promoCode")}</span>
+                <span className="mb-1 block text-sm font-medium">{t("promoCode")}</span>
                 <select
                   value={promoId}
                   onChange={(e) => setPromoId(e.target.value)}
-                  className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
+                  className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
                 >
                   {promos.map((p) => (
                     <option key={p.id} value={p.id}>{p.code}</option>
@@ -188,11 +156,11 @@ export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: 
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs text-muted-foreground">{t("subtotal")}</span>
+                <span className="mb-1 block text-sm font-medium">{t("subtotal")}</span>
                 <input
                   type="number" min={0} value={subtotal}
                   onChange={(e) => setSubtotal(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
+                  className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
                 />
               </label>
             </div>
@@ -200,7 +168,7 @@ export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: 
               promoResult.ok ? (
                 <div className="rounded-md border border-green-600/30 bg-green-600/10 px-3 py-2 text-sm">
                   <span className="font-semibold text-green-700 dark:text-green-400">
-                    −{selectedPromo?.currency ?? currency} {promoResult.amount}
+                    −{loyaltyNumber(promoResult.amount ?? 0, locale)} {getCurrencySymbol(selectedPromo?.currency ?? currency)}
                   </span>{" "}
                   <span className="text-muted-foreground">{t("applies")}</span>
                   {promoResult.capped && <span className="text-muted-foreground"> {t("cappedNote")}</span>}

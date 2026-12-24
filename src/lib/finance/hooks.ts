@@ -6,6 +6,8 @@ import { useSession } from "next-auth/react"
 import { checkPermission, type Role } from "@/lib/permissions"
 import type { AnswerInput } from "./vat/store"
 import type { VatView } from "./vat/types"
+import type { AnalysisPeriod, EQaimeAnalysis } from "./e-qaime-analysis"
+import type { EQaimeRisks } from "./e-qaime-risks"
 import type { FinancePanel } from "./panel-types"
 import { isOwnOrderToApprove } from "./payment-order-approval"
 import type {
@@ -74,7 +76,7 @@ export function useFinanceAccess(): {
 
 /** A refused request, with the server's code: the screen says it in the reader's language. */
 export class FinanceApiError extends Error {
-  constructor(message: string, readonly code?: string) {
+  constructor(message: string, readonly code?: string, readonly details?: Record<string, unknown>) {
     super(message)
   }
 }
@@ -670,6 +672,7 @@ export interface EQaimeRowView {
   totalAmount: string
   sourceSerials: string[]
   hasPdf: boolean
+  bill: { id: string; number: string; status: string } | null
   portalSyncedAt: string
 }
 
@@ -712,6 +715,51 @@ export function useEQaimeInvoices(filters: Record<string, string | number | unde
     },
     enabled: !!orgId,
     placeholderData: (previous) => previous,
+  })
+}
+
+async function eQaimeCall<T>(orgId: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api/finance/e-qaime/${path}`, {
+    headers: { "x-organization-id": orgId, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined, json.details)
+  return json.data as T
+}
+
+export function useEQaimeAnalysis(period: AnalysisPeriod, own: string) {
+  const orgId = useOrgId()
+  return useQuery({
+    queryKey: ["finance", "e-qaime", "analysis", period, own, orgId],
+    queryFn: () => eQaimeCall<EQaimeAnalysis & { capped: boolean }>(orgId, `analysis?${eQaimeQuery({ period, own })}`),
+    enabled: !!orgId,
+    placeholderData: (previous) => previous,
+  })
+}
+
+export function useEQaimeRisks(own: string) {
+  const orgId = useOrgId()
+  return useQuery({
+    queryKey: ["finance", "e-qaime", "risks", own, orgId],
+    queryFn: () => eQaimeCall<EQaimeRisks & { capped: boolean }>(orgId, `risks?${eQaimeQuery({ own })}`),
+    enabled: !!orgId,
+    placeholderData: (previous) => previous,
+  })
+}
+
+/** Asks the registry about one VÖEN; the list is read again by whoever pressed, once their asking is over. */
+export function useCheckEQaimeParty() {
+  const orgId = useOrgId()
+  return (voen: string) => eQaimeCall<{ asked: boolean }>(orgId, "risks/check", { voen })
+}
+
+export function useEQaimeBill() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; billId?: string; evenIfSimilar?: boolean }) => eQaimeCall<{ billId: string }>(orgId, `${id}/bill`, body),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["finance"] }),
   })
 }
 

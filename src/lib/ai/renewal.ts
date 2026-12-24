@@ -5,8 +5,9 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import { calculateAiCost } from "@/lib/ai/budget"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { endingSoonWhere } from "@/lib/contract-lifecycle/list-stats"
+import { SMALL_TASK_MODEL, smallTask } from "@/lib/ai/small-task"
 
-const RENEWAL_MODEL = "claude-haiku-4-5-20251001"
+const RENEWAL_MODEL = SMALL_TASK_MODEL
 const WINDOW_DAYS_START = 28
 const WINDOW_DAYS_END = 32
 
@@ -137,8 +138,7 @@ Output STRICT JSON only (no markdown, no code fences):
   let response: RenewalModelResponse
   try {
     response = await anthropic.messages.create({
-      model: RENEWAL_MODEL,
-      max_tokens: 700,
+      ...smallTask(700),
       messages: [{ role: "user", content: maskedPrompt }],
     }) as RenewalModelResponse
   } catch (e) {

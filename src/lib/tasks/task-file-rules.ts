@@ -5,6 +5,8 @@
  * No Node imports here: the card imports this module.
  */
 
+import { UPLOAD_PART_SIZE } from "@/lib/upload-part-size"
+
 /**
  * The most a task file may weigh. Owner, 2026-11-12: videos and design files
  * up to 100 MB («Да, разрешить») — Bordio's reels, brand books and CorelDraw
@@ -12,16 +14,8 @@
  */
 export const MAX_TASK_FILE_SIZE = 100 * 1024 * 1024
 
-/**
- * One request of a card upload carries at most this much. Its body crosses
- * Cloudflare (100 MB), nginx (20 MB) and the Next proxy (10 MB — beyond it the
- * route got a cut body, and Nazrin's promo video answered «server error»,
- * 2026-11-15), so a bigger file goes in parts of 8 MB.
- */
-export const TASK_FILE_PART_SIZE = 8 * 1024 * 1024
-
-/** How many parts the largest file takes. */
-export const MAX_TASK_FILE_PARTS = Math.ceil(MAX_TASK_FILE_SIZE / TASK_FILE_PART_SIZE)
+/** A bigger file goes in parts of 8 MB (src/lib/upload-part-size says why). */
+export const TASK_FILE_PART_SIZE = UPLOAD_PART_SIZE
 
 export const TASK_FILE_TYPES = [
   "application/pdf",

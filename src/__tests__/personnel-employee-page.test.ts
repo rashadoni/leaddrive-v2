@@ -144,7 +144,7 @@ describe("Personnel → employee page", () => {
     expect(JSON.parse(String(posts()[1][1]!.body))).toMatchObject({ agentId: "togrul", included: false, previousEventId: "pv1" })
   })
 
-  // Owner, 2026-10-16: «где удаление сотрудников» — his rule for agents: delete without history, dismiss with it.
+  // Owner, 2026-10-16: «где удаление сотрудников» — his rule for agents: only who has no history is deleted.
   it("deletes an employee without history and returns to the list", async () => {
     push.calls = []
     detail.employee = { ...detail.employee, crmRole: "viewer" }
@@ -158,21 +158,18 @@ describe("Personnel → employee page", () => {
     expect(push.calls).toEqual([BACK]); expect(block).toBeTruthy()
   })
 
-  it("offers dismissal when the server says the employee has history, and sends the last day and reason", async () => {
+  // Owner, 2026-12-24: who has worked leaves by an order, not by a line in this section.
+  it("leads to the order of leaving when the server says the employee has history", async () => {
     detail.employee = { ...detail.employee, crmRole: "viewer" }
-    fetchMock.mockImplementation(async (url, options) => options?.method === "POST"
-      ? String(url).endsWith("/remove") && String(options.body).includes("DELETE") ? json(null, 409, "MTM_ATTENDANCE_EMPLOYEE_HAS_HISTORY") : json({ eventId: "e", idempotent: false })
-      : json(detail))
+    // What the section of leaving itself shows is mtm-exits-ui.test.ts's.
+    fetchMock.mockImplementation(async (url, options) => options?.method === "POST" ? json(null, 409, "MTM_ATTENDANCE_EMPLOYEE_HAS_HISTORY") : String(url).endsWith("/exit") ? json(null, 500) : json(detail))
     await renderRare("remove")
     const button = (text: string) => [...container.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent === text)!
     await act(async () => button(p("removeButton")).click()); await act(async () => button(p("removeConfirmButton")).click())
-    const form = container.querySelector('[data-testid="attendance-employee-dismiss"]')!
-    expect(form.textContent).toContain(p("dismissHint", { name: "Togrul" }))
-    const [lastDay, reason] = [...form.querySelectorAll("input")]
-    expect(lastDay.value).toBe("2026-10-16")
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reason, "По собственному желанию"); reason.dispatchEvent(new Event("input", { bubbles: true })) })
-    await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })) })
-    expect(JSON.parse(String(posts().at(-1)![1]!.body))).toEqual({ mode: "DISMISS", lastDay: "2026-10-16", reason: "По собственному желанию" })
+    expect(container.querySelector('[data-testid="attendance-employee-has-history"]')!.textContent).toContain(p("removeHasHistory", { name: "Togrul" }))
+    await act(async () => button(p("removeToExit")).click())
+    expect(container.querySelector('[data-testid="employee-panel-exit"]')).not.toBeNull()
+    expect(posts()).toHaveLength(1)
   })
 
   it("does not offer removal of a CRM user, and says where that is done", async () => {

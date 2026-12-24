@@ -74,6 +74,8 @@ const notificationEntityUrls: Record<string, string> = {
   company: "/companies",
   ticket: "/tickets",
   campaign: "/campaigns",
+  // A new answer or a low score: the survey's own page, where the answer and the client's name stand.
+  survey: "/surveys",
   contract: "/contracts",
   complaint: "/complaints",
   invoice: "/invoices",
@@ -81,6 +83,8 @@ const notificationEntityUrls: Record<string, string> = {
   sign_document: "/signatures",
   approval_request: "/requests",
   call_quality_dispute: "/voip/insights",
+  call_quality_report: "/voip/insights",
+  call_quality_complaint: "/voip/insights",
   phone_order: "/orders",
   purchase_order: "/procurement/orders",
   purchase_request: "/procurement/requests",

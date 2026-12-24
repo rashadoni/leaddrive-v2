@@ -7,8 +7,8 @@ import {
   TENANT_RESPONDER_REPLY_PROMPT_VERSION,
 } from "@/lib/social/reply-brand-integrity"
 import crypto from "node:crypto"
+import { agentModel, modelRequest, modelTakesTemperature } from "@/lib/ai/agent-model"
 
-const REPLY_MODEL = "claude-haiku-4-5-20251001"
 const PII_PLACEHOLDER_RE = /\[(?:PERSON|COMPANY|EMAIL|PHONE|CARD|IBAN|IP|TAXID|SSN|PASSPORT|TOKEN|CRYPTO|URLCRED|DLIC)_\d+\]/g
 
 export interface SocialReplyDraft {
@@ -17,7 +17,8 @@ export interface SocialReplyDraft {
   reasoning: string
   snapshot: {
     model: string
-    temperature: number
+    /** null: the model takes none. */
+    temperature: number | null
     promptVersion: string
     maskedPromptSha256: string
     inputTokens: number
@@ -143,14 +144,12 @@ Output STRICT JSON (no markdown, no code fences):
   const maskedPrompt = piiMasker.mask(prompt)
 
   const start = Date.now()
-  const model = persona?.model?.trim() || REPLY_MODEL
+  const model = agentModel(persona?.model)
   const temperature = typeof persona?.temperature === "number" ? Math.max(0, Math.min(1, persona.temperature)) : 0.4
   let response: SocialReplyModelResponse
   try {
     response = await anthropic.messages.create({
-      model,
-      max_tokens: 500,
-      temperature,
+      ...modelRequest(model, 500, temperature),
       messages: [{ role: "user", content: maskedPrompt }],
     }) as SocialReplyModelResponse
   } catch (e) {
@@ -206,7 +205,7 @@ Output STRICT JSON (no markdown, no code fences):
     reasoning,
     snapshot: {
       model,
-      temperature,
+      temperature: modelTakesTemperature(model) ? temperature : null,
       promptVersion: TENANT_RESPONDER_REPLY_PROMPT_VERSION,
       maskedPromptSha256: crypto.createHash("sha256").update(maskedPrompt).digest("hex"),
       inputTokens,

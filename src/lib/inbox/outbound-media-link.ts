@@ -35,13 +35,14 @@ function publicBase(): string {
  * The public address of an uploaded inbox file (`/uploads/inbox/<org>/<name>`), or null when the
  * file is not this organisation's or the server has no secret to sign with.
  */
-export function createOutboundMediaLink(uploadUrl: string, organizationId: string, now = Date.now()): string | null {
+export function createOutboundMediaLink(uploadUrl: string, organizationId: string, now = Date.now(), showAs?: string | null): string | null {
   const key = secret()
   const match = UPLOAD_URL.exec(uploadUrl)
   if (!key || !match || match[1] !== organizationId || !STORED_NAME.test(match[2])) return null
-  const payload = Buffer.from(JSON.stringify({ o: organizationId, f: match[2], e: now + LINK_TTL_MS })).toString("base64url")
-  // The stored name ends the path so that whoever fetches it sees the file's extension.
-  return `${publicBase()}/api/v1/public/inbox-media/${payload}.${sign(payload, key)}/${match[2]}`
+  const name = showAs?.trim() || null
+  const payload = Buffer.from(JSON.stringify({ o: organizationId, f: match[2], e: now + LINK_TTL_MS, ...(name ? { n: name } : {}) })).toString("base64url")
+  // The name ends the path: whoever fetches it sees the file's extension, and Messenger shows it to the customer.
+  return `${publicBase()}/api/v1/public/inbox-media/${payload}.${sign(payload, key)}/${encodeURIComponent(name ?? match[2])}`
 }
 
 /** What a presented token grants — null for a forged, altered or expired one. */
@@ -49,6 +50,7 @@ export function readOutboundMediaToken(
   token: string,
   now = Date.now(),
 ): { organizationId: string; uploadUrl: string; fileName: string } | null {
+  // `fileName` is the one the link was made with: the stored name, or the one a customer is shown.
   const key = secret()
   const [payload, signature, ...rest] = token.split(".")
   if (!key || !payload || !signature || rest.length) return null
@@ -56,10 +58,10 @@ export function readOutboundMediaToken(
   const given = Buffer.from(signature)
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { o?: unknown; f?: unknown; e?: unknown }
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { o?: unknown; f?: unknown; e?: unknown; n?: unknown }
     if (typeof data.o !== "string" || typeof data.f !== "string" || typeof data.e !== "number") return null
     if (!data.o || !STORED_NAME.test(data.f) || data.e < now) return null
-    return { organizationId: data.o, uploadUrl: `/uploads/inbox/${data.o}/${data.f}`, fileName: data.f }
+    return { organizationId: data.o, uploadUrl: `/uploads/inbox/${data.o}/${data.f}`, fileName: typeof data.n === "string" && data.n ? data.n : data.f }
   } catch {
     return null
   }

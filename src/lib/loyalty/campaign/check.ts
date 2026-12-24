@@ -10,12 +10,16 @@ export interface ReceiptItem {
   quantity: number
   /** The campaign product the reader thinks the line is, 1-based; 0 — none. A hint, never proof. */
   guess: number
+  /** The price of one piece, «4.90». Missing on receipts read before 2026-12-23, null when the paper does not give it. */
+  price?: string | null
 }
 
 export interface ReceiptRead {
   readable: boolean
   handwritten: boolean
   store: string | null
+  /** Where the till stands: a chain prints one name in every branch. Missing on receipts read before 2026-12-23. */
+  address?: string | null
   /** YYYY-MM-DD */
   day: string | null
   time: string | null
@@ -23,6 +27,8 @@ export interface ReceiptRead {
   fiscalId: string | null
   total: string | null
   items: ReceiptItem[]
+  /** The figures slipped to a neighbouring product: how many of which were bought is not known. Only when so. */
+  slipped?: true
 }
 
 export type CheckValue = "ok" | "fail" | "unsure" | "skipped"
@@ -37,7 +43,7 @@ export interface ReceiptChecks {
   doubtful: number
 }
 
-export const REVIEW_REASONS = ["not_read", "unreadable", "handwritten", "no_day", "no_number", "product_unsure", "many_numbers"] as const
+export const REVIEW_REASONS = ["not_read", "unreadable", "handwritten", "no_day", "no_number", "product_unsure", "lines_slipped", "many_numbers"] as const
 export const REJECT_REASONS = ["duplicate", "day_out", "too_few", "unreadable", "fake"] as const
 export type ReviewReason = (typeof REVIEW_REASONS)[number]
 export type RejectReason = (typeof REJECT_REASONS)[number]
@@ -126,6 +132,8 @@ export function judgeReceipt(input: {
   // A handwritten receipt is a person's from the first line: nothing on it proves itself.
   if (read.handwritten) return { status: "review", reason: "handwritten", checks }
   if (checks.day === "fail") return { status: "rejected", reason: "day_out", checks }
+  // Whose the quantities are is not known: neither «too few» nor «enough» can be said.
+  if (read.slipped) return { status: "review", reason: "lines_slipped", checks: { ...checks, items: "unsure" } }
   if (checks.items === "fail") return { status: "rejected", reason: "too_few", checks }
   if (checks.day === "unsure") return { status: "review", reason: "no_day", checks }
   if (checks.items === "unsure") return { status: "review", reason: "product_unsure", checks }
@@ -139,30 +147,75 @@ const clean = (value: unknown, max: number): string | null => {
   return text && text.length <= max ? text : null
 }
 
+const money = (value: unknown): number | null => {
+  const text = clean(value, 20)?.replace(/[^\d.,]/g, "").replace(",", ".")
+  const sum = text && /^\d+(\.\d{1,2})?$/.test(text) ? Number(text) : 0
+  return sum > 0 && sum < 100_000 ? sum : null
+}
+
+/**
+ * What one piece costs in this store: the printed price, else the line's sum shared among the pieces. Goods sold by
+ * weight have none — a price of a kilo beside a price of a packet would say nothing.
+ */
+function piecePrice(item: Record<string, unknown>, quantity: number): string | null {
+  if (item.weighed === true) return null
+  const price = money(item.price)
+  const sum = money(item.sum)
+  // Several pieces and one figure for both: the receipt printed only the sum.
+  const one = price !== null && !(quantity > 1 && price === sum) ? price : sum !== null ? sum / quantity : price
+  return one === null ? null : one.toFixed(2)
+}
+
+/**
+ * On a tilted photo the reader sometimes gives a product the figures of its neighbour (both models tried did, 2026-12-24).
+ * How many of which were bought is then not known. It shows in one of four ways:
+ *  - figures left without a name;
+ *  - a name left without figures, while the other sums alone make the printed total;
+ *  - one line of figures told twice in a row, the sums over the total by exactly that line;
+ *  - a sum that is a whole number of prices, and another number than the pieces read.
+ * Sums that merely differ from the total prove nothing: a discount does that on an honest receipt.
+ */
+function figuresSlipped(rows: readonly Record<string, unknown>[], printedTotal: number | null): boolean {
+  const cents = (value: unknown) => Math.round((money(value) ?? 0) * 100)
+  const sums = rows.map((row) => cents(row.sum))
+  if (rows.some((row, index) => sums[index] > 0 && !/\p{L}{2}/u.test(clean(row.text, 200) ?? ""))) return true
+  const pieces = (row: Record<string, unknown>, index: number) => (cents(row.price) > 0 ? sums[index] / cents(row.price) : 1)
+  if (rows.some((row, index) => row.weighed !== true && pieces(row, index) >= 2 && Number.isInteger(pieces(row, index)) && pieces(row, index) !== Number(row.quantity))) return true
+  if (printedTotal === null) return false
+  const over = sums.reduce((all, sum) => all + sum, 0) - Math.round(printedTotal * 100)
+  if (over === 0) return rows.some((row, index) => sums[index] === 0 && money(row.price) === null && clean(row.price, 20) !== "0.00" && clean(row.sum, 20) !== "0.00")
+  return over > 0 && sums.some((sum, index) => index > 0 && sum === over && sums[index - 1] === over)
+}
+
 /** The reader's answer as a reading: anything of the wrong shape is «not on the receipt», never a guess. */
 export function normaliseRead(raw: Record<string, unknown>): ReceiptRead {
   const day = clean(raw.date, 10)
   const time = clean(raw.time, 8)?.match(/^([01]?\d|2[0-3]):([0-5]\d)/)
   const total = clean(raw.total, 20)?.replace(/[^\d.,]/g, "").replace(",", ".")
-  const items = (Array.isArray(raw.items) ? raw.items : [])
+  const rows = (Array.isArray(raw.items) ? raw.items : [])
     .slice(0, 200)
-    .flatMap((row): ReceiptItem[] => {
-      const item = row && typeof row === "object" ? (row as Record<string, unknown>) : {}
+    .map((row) => (row && typeof row === "object" ? (row as Record<string, unknown>) : {}))
+  const slipped = figuresSlipped(rows, money(raw.total))
+  const items = rows
+    .flatMap((item): ReceiptItem[] => {
       const text = clean(item.text, 200)
       if (!text) return []
       const quantity = Math.floor(Number(item.quantity))
       const guess = Number(item.product)
-      return [{ text, quantity: quantity >= 1 && quantity <= 999 ? quantity : 1, guess: Number.isInteger(guess) && guess > 0 ? guess : 0 }]
+      const pieces = quantity >= 1 && quantity <= 999 ? quantity : 1
+      return [{ text, quantity: pieces, guess: Number.isInteger(guess) && guess > 0 ? guess : 0, price: slipped ? null : piecePrice(item, pieces) }]
     })
   return {
     readable: raw.readable === true && items.length > 0,
     handwritten: raw.handwritten === true,
     store: clean(raw.store, 160),
+    address: clean(raw.address, 200),
     day: day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? day : null,
     time: time ? `${time[1].padStart(2, "0")}:${time[2]}` : null,
     number: clean(raw.number, 40),
     fiscalId: clean(raw.fiscalId, 40),
     total: total && /^\d+(\.\d{1,2})?$/.test(total) ? Number(total).toFixed(2) : null,
     items,
+    ...(slipped ? { slipped: true as const } : {}),
   }
 }

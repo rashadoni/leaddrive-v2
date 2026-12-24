@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { formatDate } from "@/lib/format-date"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +24,7 @@ interface Props {
 
 export function SurveyUnsubscribesPanel({ surveyId, orgId }: Props) {
   const t = useTranslations("surveys")
+  const locale = useLocale()
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
@@ -112,9 +114,9 @@ export function SurveyUnsubscribesPanel({ surveyId, orgId }: Props) {
                 <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{r.phone}</span>
               )}
               <span className="ml-auto text-muted-foreground tabular-nums">
-                {new Date(r.createdAt).toLocaleDateString()}
+                {formatDate(r.createdAt, locale)}
               </span>
-              <button onClick={() => remove(r.id)} className="text-muted-foreground hover:text-red-500" title="Remove">
+              <button onClick={() => remove(r.id)} className="text-muted-foreground hover:text-red-500" title={t("removeFromList")} aria-label={t("removeFromList")}>
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>

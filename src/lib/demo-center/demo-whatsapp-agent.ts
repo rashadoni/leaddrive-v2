@@ -7,6 +7,7 @@ import { sendWhatsAppText } from "@/lib/whatsapp"
 import { demoWhatsAppThreadEnds } from "./demo-whatsapp-welcome"
 import { LEADDRIVE_AGENT_PROFILE, LEADDRIVE_AGENT_PROMPT_WITH_STYLE } from "./journey/leaddrive-agent-profile"
 import { demoSalesOrganizationId } from "./sales-org"
+import { modelRequest } from "@/lib/ai/agent-model"
 
 /**
  * The demo's AI agent on the prospect's own WhatsApp (owner, 2026-10-18:
@@ -602,9 +603,7 @@ function demoServiceDeskFrame(ticketNumber: string): string {
 export function demoAgentGenerator(bounds?: { timeout: number; maxRetries: number }): DemoAgentGenerate {
   return async ({ system, history }) => {
     const response = await platformAnthropic("demo", bounds).messages.create({
-      model: DEMO_WHATSAPP_AGENT_MODEL,
-      max_tokens: MAX_TOKENS,
-      temperature: LEADDRIVE_AGENT_PROFILE.temperature,
+      ...modelRequest(DEMO_WHATSAPP_AGENT_MODEL, MAX_TOKENS, LEADDRIVE_AGENT_PROFILE.temperature),
       system,
       messages: history,
     })

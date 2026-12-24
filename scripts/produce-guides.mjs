@@ -60,6 +60,8 @@
  *              e.g. Asia/Baku + az-AZ so on-screen times read like a Baku user's
  *   GUIDE_TIGHT=1  cut the silent page-load gaps between scenes (every route
  *              change otherwise leaves 2–4 s of loading with no voice)
+ *   GUIDE_TIGHT_GRACE=1800  with GUIDE_TIGHT: a press that finishes up to this many ms after its voice stays in
+ *              the picture (a short pause) instead of being cut in the middle; default 0
  *   FORCE=1    re-record/overwrite existing valid videos (else resume = skip)
  *   CLEAN=1    delete the target {slug}.{lang}.VOICE.mp4/.poster.jpg first
  *              (implied by FORCE)
@@ -159,6 +161,7 @@ const videoSize = {
 const deviceScale = Number(process.env.GUIDE_DEVICE_SCALE || 1);
 const BURN_SUBS = envFlag("GUIDE_BURN_SUBS");
 const TIGHT = envFlag("GUIDE_TIGHT");
+const TIGHT_GRACE_MS = Math.max(0, Number(process.env.GUIDE_TIGHT_GRACE || 0) || 0);
 const viewport = { width: Math.round(videoSize.width / deviceScale), height: Math.round(videoSize.height / deviceScale) };
 
 // CSS injected at document-start on EVERY page (so it also covers the clean
@@ -358,20 +361,30 @@ async function produceLanguage(lang) {
     headless: true,
     // A machine whose Chromium is not the one this Playwright downloads (a cloud container) names its own.
     ...(process.env.GUIDE_CHROMIUM_PATH ? { executablePath: process.env.GUIDE_CHROMIUM_PATH } : {}),
-    args: deviceScale > 1
-      ? [`--force-device-scale-factor=${deviceScale}`, `--window-size=${viewport.width},${viewport.height}`, "--hide-scrollbars"]
-      : [],
+    // Without these two, headless glyph hinting packs letters together («ASANxidmət», «Təcilihalda»).
+    args: [
+      "--font-render-hinting=none", "--enable-font-subpixel-positioning",
+      ...(deviceScale > 1 ? [`--force-device-scale-factor=${deviceScale}`, `--window-size=${viewport.width},${viewport.height}`, "--hide-scrollbars"] : []),
+    ],
   });
   globalThis.__guideViewport = viewport; // scenarios read it: viewportSize() is null without emulation
   const context = await browser.newContext({
     storageState: await api.storageState(),
     ...(deviceScale > 1 ? { viewport: null } : { viewport, deviceScaleFactor: 1 }),
     recordVideo: { dir: tmpRoot, size: videoSize },
+    // The app's service worker fetches pages itself, past page.route(): a scenario's own page (a drawn telephone) got a 404.
+    serviceWorkers: "block",
     ...(process.env.GUIDE_TIMEZONE ? { timezoneId: process.env.GUIDE_TIMEZONE } : {}),
     ...(process.env.GUIDE_BROWSER_LOCALE ? { locale: process.env.GUIDE_BROWSER_LOCALE } : {}),
   });
   await context.addCookies([{ name: "NEXT_LOCALE", value: lang, url: baseUrl }]);
   await installInitScripts(context, lang, userId);
+  // A film taken anew already has its «first time in this section» window, and it would stand over the whole take:
+  // the section counts as offered to the person who films (their own preference, kept on the server).
+  if (!READONLY) {
+    const offered = await api.put("/api/v1/users/me/preferences", { data: { helpVideoSeen: sections.slice(0, 50) } }).catch(() => null);
+    if (!offered?.ok()) console.warn("  ⚠ the first-visit window could not be marked as shown");
+  }
 
   try {
     for (const slug of sections) {
@@ -414,17 +427,22 @@ async function recordSection(context, slug, lang, audio, out, poster) {
   const units = unitsOf(scenario);
   const isDo = Boolean(scenario.scenes);
   const page = await context.newPage();
+  // Hints «Necə işləyir?» the person of the film has already read (`read: ["panel"]`): they do not open themselves again.
+  if (scenario.read?.length) await page.addInitScript((ids) => { for (const id of ids) localStorage.setItem(`ld-erp-guide:${id}`, "read"); }, scenario.read);
   // recordVideo for this page starts ~now; anchor scene offsets to this instant.
   const t0 = Date.now();
   let posterSaved = false;
   const offsets = []; // video-ms at which each scene's voice should start
+  const finished = []; // …and at which its last press was done
 
   try {
     let currentRoute = null;
 
-    const gotoRoute = async (route) => {
+    // A page without an <h1> (the employee kabinet, the signing page) names what it waits for in the scene's
+    // `ready`; otherwise the take sat 20 s on a finished page before its voice began.
+    const gotoRoute = async (route, ready = []) => {
       await page.goto(`${baseUrl}${route}`, { waitUntil: "domcontentloaded", timeout: 60000 });
-      await page.locator("h1").first().waitFor({ state: "visible", timeout: 20000 })
+      await page.locator(["h1", ...ready].join(", ")).first().waitFor({ state: "visible", timeout: 20000 })
         .catch(() => page.locator("main, body").first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {}));
       await applyGuideStyles(page); // hide tour/widget + style cursor BEFORE the poster
       await page.waitForTimeout(PREROLL_SETTLE_MS);
@@ -451,15 +469,16 @@ async function recordSection(context, slug, lang, audio, out, poster) {
       const durMs = audio[i]?.durationMs ?? 6000;
 
       if (unit.route && unit.route !== currentRoute) {
-        await gotoRoute(unit.route);
+        await gotoRoute(unit.route, [unit.ready ?? []].flat().filter(Boolean));
         await injectCursor(page); // navigation blew away the overlay
       }
       // A scene may name the element its picture depends on (`ready`); the
       // voice waits for it, so a page that fetches after mount (analytics
       // KPIs) is not caught mid-spinner.
       if (unit.ready) {
-        const loc = await firstLocator(page, unit.ready);
-        await loc?.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+        // Waited for by its selector: an element that is not there yet has no locator to be found by firstLocator.
+        const anyOf = [].concat(unit.ready).map((sel) => page.locator(sel)).reduce((one, other) => one.or(other));
+        await anyOf.first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
       }
 
       offsets[i] = Date.now() - t0;           // when scene i's voice begins
@@ -474,10 +493,14 @@ async function recordSection(context, slug, lang, audio, out, poster) {
       // that screen, not by the one it starts on: its scenario names the scene the poster is taken after.
       if (scenario.posterAfterScene === i + 1) await cleanPoster(page, poster);
 
+      finished[i] = Date.now() - t0;
       // Hold the scene for exactly its narration length (+ tail).
       const targetEnd = offsets[i] + durMs + TAIL_MS;
       const remain = targetEnd - (Date.now() - t0);
       if (remain > 0) await sleep(remain);
+      // With GUIDE_TIGHT whatever a scene does after its voice is cut away: on a slowed-down computer the film
+      // talks about a press nobody sees (2026-12-23). The take says so — it is recorded again.
+      else if (TIGHT && remain < -400 - TIGHT_GRACE_MS) console.log(`    ! scene ${i + 1} ran over its voice by ${-remain} ms`);
     }
 
     await sleep(END_PAD_MS); // ensure the video always outlasts the last voice
@@ -493,7 +516,11 @@ async function recordSection(context, slug, lang, audio, out, poster) {
   await page.video().saveAs(webm);
   rmSync(recorded, { force: true });
   const cues = isDo ? buildCues(units, audio, offsets, lang) : [];
-  const ends = units.map((_, i) => (typeof offsets[i] === "number" ? offsets[i] + (audio[i]?.durationMs ?? 0) + TAIL_MS : undefined));
+  const ends = units.map((_, i) => {
+    if (typeof offsets[i] !== "number") return undefined;
+    const voiceEnd = offsets[i] + (audio[i]?.durationMs ?? 0) + TAIL_MS;
+    return Math.min(Math.max(voiceEnd, (finished[i] ?? 0) + 150), voiceEnd + TIGHT_GRACE_MS);
+  });
   muxSection(webm, audio, offsets, out, cues, ends);
   rmSync(webm, { force: true });
 
@@ -538,7 +565,7 @@ async function performAction(page, step) {
       const field = await firstLocator(page, step.fillTarget || step.target);
       if (field && step.value) {
         await field.click({ timeout: 6000 }).catch(() => {});
-        await field.selectText().catch(() => {});           // replace, don't append
+        await field.selectText({ timeout: 4000 }).catch(() => {});           // replace, don't append
         await field.pressSequentially(localized(step.value, step.__lang), { delay: 24, timeout: 20000 }).catch(() => {});
       }
       break;
@@ -611,7 +638,9 @@ function muxSection(webm, audio, offsetsMs, out, cues = [], endsMs = []) {
   // which used to truncate the final narration. Pad the video by cloning its
   // last frame past the last voice, then cut the output exactly at the voice end
   // (+ a short tail) — so every scene's narration plays fully, with no dead air.
-  const outSec = ((audioEndMs + 900) / 1000).toFixed(2);
+  // The last scene's press may finish after its voice (GUIDE_TIGHT_GRACE): the film ends with it, not in its middle.
+  const lastEnd = segments && TIGHT_GRACE_MS ? map(endsMs.findLast((end) => typeof end === "number") - 1) : 0;
+  const outSec = ((Math.max(audioEndMs, lastEnd) + 900) / 1000).toFixed(2);
   // Subtitles: cue times are video-ms; shift them by the same head trim as the
   // audio. The .srt always lands next to the mp4; burning is opt-in.
   let subsFilter = "";
@@ -936,7 +965,9 @@ async function collapseSidebar(page) {
   // and with the chevron alone every film was recorded with the menu open.
   await page.locator("[data-testid='sidebar-collapse'], button:has(svg.lucide-chevron-left)").first()
     .click({ timeout: 3000 }).catch(() => {});
-  await page.waitForTimeout(250);
+  // Longer than the menu's own closing plus the lead-in kept before a scene: with GUIDE_TIGHT the cut would
+  // otherwise land while the menu is still open, and it flashes in the frame on every change of screen.
+  await page.waitForTimeout(1000);
 }
 
 async function dismissTours(page) {
@@ -1042,8 +1073,25 @@ function makeHelpers(page, scene) {
     async fill(sel, text) {
       const { loc } = await point(sel);
       await loc?.click({ timeout: 6000 }).catch(() => {});
-      await loc?.selectText().catch(() => {});
+      await loc?.selectText({ timeout: 4000 }).catch(() => {});
       await loc?.pressSequentially(String(text), { delay: 26, timeout: 20000 }).catch(() => {});
+    },
+    // A longer text, replaced and typed so that it ends at `until` (0…1) of the scene's narration.
+    async typeIn(sel, text, until = 0.9) {
+      const { loc } = await point(sel);
+      await loc?.click({ timeout: 6000 }).catch(() => {});
+      await loc?.fill("").catch(() => {});
+      const left = scene?.durMs ? scene.startMs + until * scene.durMs - (Date.now() - scene.t0) : 4000;
+      const typed = Array.from(String(text));
+      const steps = Math.min(typed.length, Math.max(8, Math.round(Math.max(left, 800) / 60)));
+      const began = Date.now();
+      for (let i = 1, at = 0; i <= steps; i += 1) {
+        const to = Math.round((typed.length * i) / steps);
+        // Inserted, not filled: fill() selects the whole field first, and the frame flashes blue.
+        await page.keyboard.insertText(typed.slice(at, to).join("")).catch(() => {});
+        at = to;
+        await sleep(Math.max(0, began + (left * i) / steps - Date.now()));
+      }
     },
     // Full-screen card over the live page (hook / end frame). `dim` 0…1 is how
     // dark the page behind gets; `logo` shows /logo.svg; `chips` a row of tags.

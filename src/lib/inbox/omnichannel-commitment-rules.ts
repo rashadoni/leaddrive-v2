@@ -1,4 +1,5 @@
 import { isUngroundedOffer, offerFactsFrom, UNGROUNDED_OFFER_FALLBACK } from "@/lib/ai/offer-grounding"
+import { companyTermsFrom, isEmergencyDirective, withoutCompanyTerms, withoutReportedWords } from "@/lib/inbox/customer-safe-statements"
 
 /**
  * Non-negotiable customer-commitment rules for every omnichannel AI reply.
@@ -65,7 +66,7 @@ const SAFE_FALLBACKS: Record<
 }
 
 /** Fold Azerbaijani diacritics for stable matching while preserving Cyrillic. */
-function foldForMatch(value: string): string {
+export function foldForMatch(value: string): string {
   return value
     .toLocaleLowerCase()
     // NFKD represents Cyrillic й as и + combining breve. Preserve it while
@@ -116,10 +117,10 @@ export function detectOmnichannelReplyLocale(
 /** Sentence boundaries in the ORIGINAL text. clausesOf() folds case and
  * diacritics for matching, so its output cannot be shown to a customer; this
  * keeps the customer-facing wording intact while the folded clauses decide. */
-const SENTENCE_BOUNDARY_RE = /(?<=[.!?…])\s+|\n+/u
+export const SENTENCE_BOUNDARY_RE = /(?<=[.!?…])\s+|\n+/u
 
-function clausesOf(reply: string): string[] {
-  return foldForMatch(reply)
+function clausesOf(foldedReply: string): string[] {
+  return foldedReply
     // Contrast and sentence boundaries always start a new assertion. Plain
     // conjunctions/commas are handled conditionally below so a safe sentence
     // such as "cannot confirm whether X and whether Y" is not misclassified.
@@ -148,7 +149,7 @@ const TIME_CUE_RE = new RegExp(
     "(?:^|\\b)(?:скоро|в\\s+ближайшее\\s+время|немедленно|сразу|до\\s+конца\\s+(?:рабочего\\s+)?дня|не\\s+позднее)(?:\\b|$)",
     "(?:^|\\b)(?:через|в\\s+течение)\\s+(?:примерно\\s+|около\\s+)?\\d+\\s*(?:минут(?:у|ы)?|час(?:а|ов)?|дн(?:я|ей)|недел(?:ю|и|ь))(?:\\b|$)",
     "(?:^|\\b)(?:через|в\\s+течение)\\s+(?:примерно\\s+|около\\s+)?(?:час(?:а)?|полчаса|пары?\\s+часов|нескольких?\\s+часов|одн(?:у|ого|ой)\\s+(?:минуту|час|день|неделю))(?:\\b|$)",
-    "(?:^|\\b)(?:bugun|sabah|bu\\s+gun|bu\\s+gece|seher|gunorta|axsam|bazar\\s+ertesi|cersenbe\\s+axsami|cersenbe|cume\\s+axsami|cume|senbe|bazar)(?:\\b|$)",
+    "(?:^|\\b)(?:bugun|sabah|bu\\s+gun|bu\\s+gece|seher(?!\\s+yeme)|gunorta|axsam|bazar\\s+ertesi|cersenbe\\s+axsami|cersenbe|cume\\s+axsami|cume|senbe|bazar)(?:\\b|$)",
     "(?:^|\\b)(?:tezlikle|yaxin\\s+zamanda|derhal|indi|gunun\\s+sonuna\\s+qeder|is\\s+gunu\\s+erzinde)(?:\\b|$)",
     "(?:^|\\b)(?:texminen\\s+)?\\d+\\s*(?:deqiqe|saat|gun|hefte)\\s+(?:sonra|erzinde)(?:\\b|$)",
     "(?:^|\\b)(?:bir|yarim|bir\\s+nece)\\s+(?:deqiqe|saat|gun|hefte)\\s+(?:sonra|erzinde)(?:\\b|$)",
@@ -442,10 +443,22 @@ export function guardOmnichannelCommitments(
      * Обязательно: пустая строка — «фактов нет», и любая цена уйдёт к человеку.
      */
     facts: string
+    /**
+     * The AI was shown what employees wrote in this conversation (lib/inbox/ai-memory `employeeWords`),
+     * so «Rauf sizə … yazmışdı» is a report of it. Without memory such a sentence is an invention.
+     */
+    remembersEmployee?: boolean
+    /**
+     * Where the company's own hours and terms are read («çatdırılma 3-5 iş günü»), when it is not
+     * `facts`: a company that forbade naming prices hands no price facts, but its delivery term
+     * may still be named.
+     */
+    termFacts?: string
   },
 ): OmnichannelCommitmentGuardResult {
   const violations: OmnichannelCommitmentViolation[] = []
   const offerFacts = offerFactsFrom(opts.facts)
+  const companyTerms = companyTermsFrom(foldForMatch(opts.termFacts ?? opts.facts))
   // Sentence-level surgery, not amputation. This guard used to replace the
   // WHOLE reply with a one-line fallback as soon as any clause offended, so a
   // customer who asked for a price received "I cannot confirm that this action
@@ -463,11 +476,26 @@ export function guardOmnichannelCommitments(
     let offends = false
     // Цена и выгода — по предложению целиком: деление на части по запятой
     // разрезало бы «1,500 AZN».
-    if (isUngroundedOffer(sentence, offerFacts)) {
+    if (isUngroundedOffer(sentence, offerFacts, reply)) {
       offends = true
       if (!violations.includes("ungrounded_offer")) violations.push("ungrounded_offer")
     }
-    for (const clause of clausesOf(sentence)) {
+    const folded = foldForMatch(sentence)
+    // «Dərhal 103-ə zəng edin» stays whatever stands beside it: a customer who may be having a
+    // heart attack loses more from a missing number than from an over-promise.
+    if (!offends && isEmergencyDirective(folded)) {
+      kept.push(sentence.trim())
+      continue
+    }
+    // What an employee already wrote here is a report, not a promise; the rest of the sentence is judged as ever.
+    const said = opts.remembersEmployee ? withoutReportedWords(folded) : folded
+    // A sentence that promises a contact keeps its times, so the promise is still seen as timed.
+    const promises = clausesOf(said).some(
+      (clause) => PROMISED_ACTION_RE.test(clause)
+        || COMPANY_CONTACT_PROMISE_RE.test(clause)
+        || CONTACT_PROMISE_FAMILY_RE.test(clause),
+    )
+    for (const clause of clausesOf(promises ? said : withoutCompanyTerms(said, companyTerms))) {
       if (hasUnconfirmedTimePromise(clause)) {
         offends = true
         if (!violations.includes("unconfirmed_time")) violations.push("unconfirmed_time")
@@ -544,7 +572,7 @@ export function guardOmnichannelOffers(
   const flagged: string[] = []
   for (const sentence of reply.split(SENTENCE_BOUNDARY_RE)) {
     if (!sentence.trim()) continue
-    if (isUngroundedOffer(sentence, offerFacts)) flagged.push(sentence.trim())
+    if (isUngroundedOffer(sentence, offerFacts, reply)) flagged.push(sentence.trim())
     else kept.push(sentence.trim())
   }
   if (flagged.length === 0) return { text: reply, violations: [], forceHandoff: false }

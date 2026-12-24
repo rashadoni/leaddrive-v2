@@ -1,0 +1,450 @@
+"use client"
+
+/**
+ * What a document of the books knows and does, apart from how it is drawn: the form as it is typed, its figures, the
+ * first thing that keeps it from being written, «Записать», «Провести», «Отменить проведение», «Создать на основании»,
+ * the fillings (cards 014–019). Two looks stand on it: the accountant's sheet with every field and column
+ * (`document-frame.tsx`) and the three steps of who works with the goods (`document-steps.tsx`). A rule of a document
+ * is written here once, never in a look.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useTranslations } from "next-intl"
+import { toast } from "sonner"
+import { FieldProblem } from "@/components/contracts/field-problem"
+import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
+import type { Filling } from "@/components/erp/fill-menu"
+import { documentTotals, formatFigure, SCALE, type LineFigures, type PriceMode, type VatRate } from "@/lib/erp/document-math"
+import { DOCUMENT_PAGES, figuresOf, incomingNumberOf, LINE_FORM, type DocumentCommand, type DocumentKind, type Operation } from "@/lib/erp/documents"
+import type { DocumentCard } from "@/lib/erp/documents-store"
+import type { FilledLine, InvoiceGlance, LeftLine } from "@/lib/erp/sale-invoice"
+import type { OpeningLine } from "@/lib/erp/opening-stock"
+
+export interface Entity { id: string; name: string; bankAccount?: string }
+export interface FormLine {
+  key: string; itemId: string; itemName: string; unit: string; quantity: string; price: string; vatRate: VatRate
+  /** «Склад» and «Стоимость» of a line of the opening stock (rule A-81). */
+  warehouseId: string; warehouseName: string; cost: string
+  /** «Кол-во учет» of a stocktaking's line, as the books say it; "" — not read yet (rule B-432). */
+  accounted: string
+}
+export interface Form {
+  legalEntityId: string; date: string; priceMode: PriceMode; comment: string; lines: FormLine[]
+  operation: Operation | null; counterpartyId: string; counterpartyName: string; warehouseId: string
+  incomingNumber: string; incomingDate: string; invoiceId: string; basis: string; costAccountsInLines: boolean
+  toWarehouseId: string; responsible: string; stocktakingId: string; signed: boolean; originalReceived: boolean
+}
+/** The fields of a document's own head, in the order the program shows them. */
+export type HeadField = "operation" | "incoming" | "counterparty" | "contract" | "invoice" | "warehouse" | "bank" | "settlement"
+  | "inventory" | "priceKind" | "costAccounts" | "basis" | "toWarehouse" | "responsible" | "signed" | "original"
+/** The accounts of a line (rules B-403, B-413): columns that stay empty until the accounts come (cards 023–026). */
+export type AccountColumn = "account" | "vatAccount" | "incomeAccount" | "costAccount" | "senderAccount" | "recipientAccount"
+  // The value of a stocktaking's line comes with them (rules B-432, B-435).
+  | "countPrice" | "factAmount" | "accountedAmount"
+export const ACCOUNT_CELL: Record<AccountColumn, string> = {
+  account: "account", vatAccount: "vat-account", incomeAccount: "income-account", costAccount: "cost-account", senderAccount: "sender-account", recipientAccount: "recipient-account",
+  countPrice: "count-price", factAmount: "fact-amount", accountedAmount: "accounted-amount",
+}
+/** The fields a document must have to be posted: said at their place before anything is sent. */
+const POSTING_NEEDS: readonly { field: HeadField; id: "counterpartyId" | "warehouseId" | "toWarehouseId" }[] = [
+  { field: "counterparty", id: "counterpartyId" }, { field: "warehouse", id: "warehouseId" }, { field: "toWarehouse", id: "toWarehouseId" },
+]
+const pressKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `press-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+
+let keys = 0
+const nextKey = () => `line-${++keys}`
+/** «15.25» as the screen shows it: «15,25» (rule A-69). */
+export const shown = (decimal: string, scale: number) => formatFigure(decimal, scale)
+
+const toForm = (card: DocumentCard): Form => ({
+  legalEntityId: card.legalEntityId, date: card.date, priceMode: card.priceMode, comment: card.comment,
+  operation: card.operation ?? null, counterpartyId: card.counterpartyId ?? "", counterpartyName: card.counterpartyName ?? "",
+  warehouseId: card.warehouseId ?? "", incomingNumber: card.incomingNumber ?? "", incomingDate: card.incomingDate ?? "",
+  invoiceId: card.invoiceId ?? "", basis: card.basis ?? "", costAccountsInLines: card.costAccountsInLines === true,
+  toWarehouseId: card.toWarehouseId ?? "", responsible: card.responsible ?? "", stocktakingId: card.stocktaking?.id ?? "",
+  signed: card.signed === true, originalReceived: card.originalReceived === true,
+  lines: card.lines.map((line) => ({
+    key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
+    quantity: shown(line.quantity, SCALE.quantity), price: optionalFigure(card.kind, "price", line.price), vatRate: line.vatRate,
+    warehouseId: line.warehouseId ?? "", warehouseName: line.warehouseName ?? "", cost: optionalFigure(card.kind, "cost", line.amount),
+    accounted: line.accounted ?? "",
+  })),
+})
+/** A price or a cost that may be left empty is shown empty when it is nothing. */
+function optionalFigure(kind: DocumentKind, field: "price" | "cost", value: string): string {
+  if (field === "cost" && LINE_FORM[kind] !== "cost") return ""
+  const nothing = !/[1-9]/.test(value)
+  return nothing && LINE_FORM[kind] !== "vat" ? "" : shown(value, field === "price" ? SCALE.price : SCALE.money)
+}
+const NEW_LINE = { price: "", vatRate: "18" as VatRate, warehouseId: "", warehouseName: "", cost: "", accounted: "" }
+
+/** The lines an invoice gives, as the form holds them. */
+const filledLines = (lines: readonly FilledLine[]): FormLine[] => lines.map((line) => ({
+  ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
+  quantity: shown(line.quantity, SCALE.quantity), price: shown(line.price, SCALE.price), vatRate: line.vatRate,
+}))
+
+/** An item as a line takes it; `price` — the price of its card for this kind of document (rule B-205), empty where there is none. */
+export interface FoundItem { id: string; name: string; unit: string; vatRate: VatRate | null; price?: string }
+export const linePrice = (item: { price?: string }) => (item.price ? shown(item.price, SCALE.price) : "")
+
+/** What «Подбор» shows of an item: with what is on the document's warehouse. */
+export interface Pickable extends FoundItem { stock: string }
+
+export interface DocumentSource {
+  kind: DocumentKind
+  /** null — a new one: it gets its number when it is first written. */
+  id: string | null
+  back: { href: string; label: string }
+  /** The address of a written document, so the page moves to it. */
+  pathOf?: (id: string) => string
+  /** The fields of the document's own head (card 015 on). */
+  fields?: readonly HeadField[]
+  accounts?: readonly AccountColumn[]
+  /** Told before the page moves to the document's own address. */
+  onPosted?: (id: string) => void
+}
+
+export function useDocument({ kind, id, back, pathOf, fields = [], accounts = [], onPosted }: DocumentSource) {
+  const t = useTranslations("erpDocuments")
+  const problemText = useErpProblem()
+  const router = useRouter()
+  const [card, setCard] = useState<DocumentCard | null>(null)
+  const [entities, setEntities] = useState<Entity[]>([])
+  const [commands, setCommands] = useState<DocumentCommand[]>([])
+  const [form, setForm] = useState<Form | null>(null)
+  const [tried, setTried] = useState(false)
+  const [triedPosting, setTriedPosting] = useState(false)
+  const [failed, setFailed] = useState("")
+  const [lineProblem, setLineProblem] = useState<{ line: number; field: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [warehouses, setWarehouses] = useState<(Entity & { responsible?: string | null })[]>([])
+  const [invoice, setInvoice] = useState<InvoiceGlance | null>(null)
+  const [invoicesOpen, setInvoicesOpen] = useState(false)
+  /** The lines of the invoice this document does not take, said until the page is left. */
+  const [left, setLeft] = useState<LeftLine[]>([])
+  /** «Создать на основании» of a CRM invoice opens the new sale with it in the address. */
+  const params = useSearchParams()
+  const fromInvoice = params.get("invoice") ?? ""
+  /** A card of a warehouse or of a company opens the new document with itself in the address. */
+  const fromPlace = params.get("warehouse") ?? ""
+  const fromParty = params.get("counterparty") ?? ""
+  const base = `/documents/${kind}`
+  /** The version of the document as it was last written, and the quiet writing that is on its way (`keep`). */
+  const version = useRef<string | null>(null)
+  const keeping = useRef<Promise<boolean> | null>(null)
+  const has = (field: HeadField) => fields.includes(field)
+  const lineForm = LINE_FORM[kind]
+  /** The opening stock names a warehouse in each line, the program's column «Hesab» standing first (rule A-81). */
+  const byWarehouse = lineForm === "cost"
+  const counting = lineForm === "count"
+
+  const take = useCallback((next: DocumentCard) => {
+    version.current = next.updatedAt
+    setCard(next)
+    setCommands(next.commands)
+    setForm(toForm(next))
+    setInvoice(next.invoice ?? null)
+  }, [])
+  const load = useCallback(async () => {
+    try {
+      if (!id) {
+        const answer = await warehouseRequest<{ document: {
+          legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId?: string | null; operation?: Operation | null; commands: DocumentCommand[]
+          counterpartyId?: string | null; counterpartyName?: string; invoice?: InvoiceGlance | null; lines?: FilledLine[]; left?: LeftLine[]
+          responsible?: string
+        }; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/new${fromInvoice ? `?invoice=${encodeURIComponent(fromInvoice)}` : ""}`)
+        const party = fromParty && !answer.document.counterpartyId && fields.includes("counterparty")
+          ? await warehouseRequest<{ counterparty: { id: string; name: string } }>(`/counterparties/${encodeURIComponent(fromParty)}`).then(({ counterparty }) => counterparty).catch(() => null)
+          : null
+        setEntities(answer.legalEntities)
+        setCommands(answer.document.commands)
+        setForm({
+          legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
+          operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? party?.id ?? "", counterpartyName: answer.document.counterpartyName ?? party?.name ?? "",
+          warehouseId: fromPlace || (answer.document.warehouseId ?? ""), incomingNumber: "", incomingDate: "", invoiceId: answer.document.invoice?.id ?? "",
+          basis: "", costAccountsInLines: false, toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false,
+        })
+        setInvoice(answer.document.invoice ?? null)
+        setLeft(answer.document.left ?? [])
+        setInvoicesOpen(answer.invoicesOpen === true)
+      } else {
+        const answer = await warehouseRequest<{ document: DocumentCard; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/${id}`)
+        setEntities(answer.legalEntities)
+        setInvoicesOpen(answer.invoicesOpen === true)
+        take(answer.document)
+      }
+      setFailed("")
+    } catch (error) {
+      setFailed(problemText(error))
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the head's fields do not change on a page
+  }, [base, fromInvoice, fromParty, fromPlace, id, problemText, take])
+  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (!has("warehouse") && !byWarehouse) return
+    let live = true
+    warehouseRequest<{ warehouses: (Entity & { responsible: string | null })[] }>("/warehouses")
+      .then((answer) => { if (live) setWarehouses(answer.warehouses.map(({ id: one, name, responsible }) => ({ id: one, name, responsible }))) })
+      .catch(() => { if (live) setWarehouses([]) })
+    return () => { live = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the head's fields do not change on a page
+  }, [])
+
+  const figures = useMemo(() => (form ? form.lines.map((line) => figuresOf(kind, line, form.priceMode)) : []), [form, kind])
+  const totals = useMemo(() => documentTotals(figures.filter((one): one is LineFigures => !("problem" in one))), [figures])
+  const editable = commands.includes("write")
+  const marked = card?.state === "marked"
+  const posted = card?.state === "posted"
+
+  const change = (patch: Partial<Form>) => setForm((before) => (before ? { ...before, ...patch } : before))
+  /** «Məsul şəxs» goes with the warehouse while it is the warehouse's own; a name written by hand stays. */
+  const chooseWarehouse = (warehouseId: string) => setForm((before) => {
+    if (!before) return before
+    const inCharge = (one: string) => warehouses.find((warehouse) => warehouse.id === one)?.responsible ?? ""
+    const own = has("responsible") && (!before.responsible.trim() || before.responsible === inCharge(before.warehouseId))
+    return { ...before, warehouseId, ...(own ? { responsible: inCharge(warehouseId) } : {}) }
+  })
+  const changeLine = (key: string, patch: Partial<FormLine>) => setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.key === key ? { ...line, ...patch } : line)) }))
+  /** An item pressed on its card (the steps): a line with its price and one of it; the way in counts from there. */
+  const addItem = (item: FoundItem, quantity = "1") => setForm((before) => before && ({ ...before, lines: [...before.lines, {
+    ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: lineForm === "vat" ? linePrice(item) : "", vatRate: item.vatRate ?? "18",
+  }] }))
+  const addLine = () => setForm((before) => before && ({ ...before, lines: [...before.lines, { ...NEW_LINE, key: nextKey(), itemId: "", itemName: "", unit: "", quantity: "1", warehouseId: byWarehouse ? before.lines.at(-1)?.warehouseId || before.warehouseId : "" }] }))
+  /** What was counted of an item on the shelf (the simple look of a stocktaking): its line is made or changed; null — it waits to be counted. */
+  const countItems = (counted: readonly { id: string; name: string; unit: string; accounted: string; quantity: string | null }[]) => setForm((before) => {
+    if (!before) return before
+    const lines = [...before.lines]
+    for (const one of counted) {
+      const at = lines.findIndex((line) => line.itemId === one.id)
+      if (one.quantity === null) { if (at >= 0) lines.splice(at, 1) }
+      else if (at >= 0) lines[at] = { ...lines[at], quantity: one.quantity }
+      else lines.push({ ...NEW_LINE, key: nextKey(), itemId: one.id, itemName: one.name, unit: one.unit, quantity: one.quantity, accounted: one.accounted })
+    }
+    return { ...before, lines }
+  })
+  const removeLine = (key: string) => setForm((before) => before && ({ ...before, lines: before.lines.filter((line) => line.key !== key) }))
+
+  /** The first thing that keeps «Записать» — or «Провести» — from going: said at its own field. */
+  const problemFor = (posting: boolean) => {
+    if (!form) return null
+    if (!form.legalEntityId) return { field: "legalEntityId", line: 0 }
+    if (has("incoming") && incomingNumberOf(form.incomingNumber) === null) return { field: "incomingNumber", line: 0 }
+    if (posting) {
+      for (const { field, id: needed } of POSTING_NEEDS) if (has(field) && !form[needed]) return { field: needed, line: 0 }
+    }
+    for (const [index, line] of form.lines.entries()) {
+      if (!line.itemId) return { field: "itemId", line: index + 1 }
+      if (byWarehouse && !line.warehouseId) return { field: "warehouseId", line: index + 1 }
+      const one = figures[index]
+      if (one && "problem" in one) return { field: one.problem === "tooBig" ? (byWarehouse ? "cost" : "price") : one.problem, line: index + 1 }
+    }
+    return null
+  }
+  const problem = problemFor(triedPosting)
+  const shownProblem = tried ? (problem ?? lineProblem) : lineProblem
+  const isProblem = (field: string, line = 0) => shownProblem?.field === field && shownProblem.line === line
+
+  const bodyOf = (written: Form) => ({
+    legalEntityId: written.legalEntityId, date: written.date, priceMode: written.priceMode, comment: written.comment,
+    lines: written.lines.map((line) => ({
+      itemId: line.itemId, quantity: line.quantity,
+      ...(lineForm === "vat" ? { price: line.price, vatRate: line.vatRate } : {}),
+      ...(lineForm === "price" && line.price.trim() ? { price: line.price } : {}),
+      ...(byWarehouse ? { warehouseId: line.warehouseId, ...(line.cost.trim() ? { cost: line.cost } : {}) } : {}),
+      ...(counting && line.accounted ? { accounted: line.accounted } : {}),
+    })),
+    ...(has("operation") && written.operation ? { operation: written.operation } : {}),
+    ...(has("counterparty") ? { counterpartyId: written.counterpartyId || null } : {}),
+    ...(has("warehouse") ? { warehouseId: written.warehouseId || null } : {}),
+    ...(has("incoming") ? { incomingNumber: written.incomingNumber, incomingDate: written.incomingDate || null } : {}),
+    ...(has("invoice") ? { invoiceId: written.invoiceId || null } : {}),
+    ...(has("basis") ? { basis: written.basis } : {}),
+    ...(has("costAccounts") ? { costAccountsInLines: written.costAccountsInLines } : {}),
+    ...(has("toWarehouse") ? { toWarehouseId: written.toWarehouseId || null } : {}),
+    ...(has("responsible") ? { responsible: written.responsible } : {}),
+    ...(has("inventory") ? { stocktakingId: written.stocktakingId || null } : {}),
+    ...(has("signed") ? { signed: written.signed } : {}),
+    ...(has("original") ? { originalReceived: written.originalReceived } : {}),
+  })
+  /**
+   * A draft kept while the person goes on working (a long count): the server gets the form as it is, the form stays as
+   * it is being typed. A line that is not right yet waits for the next time. One writing at a time.
+   */
+  const keep = async (): Promise<boolean> => {
+    if (keeping.current) await keeping.current
+    if (!form || !card || card.state !== "draft" || problemFor(false)) return false
+    const run = async () => {
+      try {
+        const answer = await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}`, { method: "PATCH", body: { ...bodyOf(form), updatedAt: version.current ?? card.updatedAt } })
+        version.current = answer.document.updatedAt
+        setCard(answer.document)
+        setFailed("")
+        return true
+      } catch (error) {
+        setFailed(problemText(error))
+        return false
+      }
+    }
+    keeping.current = run()
+    const kept = await keeping.current
+    keeping.current = null
+    return kept
+  }
+
+  /** «Записать», «Провести», «Провести и закрыть»: the form as it is on the screen, posted when asked. */
+  const write = async (how: "write" | "post" | "postAndClose" = "write", then?: string, /** The next screen says it itself. */ quiet = false): Promise<DocumentCard | null> => {
+    if (!form) return null
+    const posting = how !== "write"
+    setTried(true)
+    setTriedPosting(posting)
+    if (problemFor(posting)) return null
+    setBusy(true)
+    setLineProblem(null)
+    try {
+      if (keeping.current) await keeping.current
+      const body = { ...bodyOf(form), ...(posting ? { post: true, key: pressKey() } : {}) }
+      const answer = card
+        ? await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}`, { method: "PATCH", body: { ...body, updatedAt: version.current ?? card.updatedAt } })
+        : await warehouseRequest<{ document: DocumentCard }>(base, { method: "POST", body })
+      take(answer.document)
+      setTried(false)
+      setTriedPosting(false)
+      setFailed("")
+      if (!quiet) toast.success(t(posting ? "posted" : "written", { number: answer.document.number }))
+      if (posting) onPosted?.(answer.document.id)
+      if (then) router.push(then)
+      else if (how === "postAndClose") router.push(back.href)
+      else if (!card && pathOf) router.replace(pathOf(answer.document.id))
+      return answer.document
+    } catch (error) {
+      if (error instanceof ErpError && error.code === "LINE_PROBLEM") {
+        setLineProblem({ line: Number(error.more.line) || 0, field: String(error.more.field ?? "") })
+      } else if (error instanceof ErpError && error.code === "REQUIRED" && typeof error.more.field === "string") {
+        setLineProblem({ line: 0, field: error.more.field })
+      }
+      setFailed(problemText(error))
+      return null
+    } finally {
+      setBusy(false)
+    }
+  }
+  /** «Отменить проведение», «Пометить на удаление», «Снять пометку»: a press on the document as it is written. */
+  const pressOn = async (action: "unpost" | "mark" | "unmark") => {
+    if (!card) return
+    setBusy(true)
+    try {
+      take((await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}/${action}`, { method: "POST", body: action === "unmark" ? {} : { key: pressKey() } })).document)
+      setFailed("")
+    } catch (error) {
+      setFailed(problemText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  /** «Создать на основании»: the new document opens, not posted. */
+  const basedOn = async (target: DocumentKind) => {
+    if (!card) return
+    setBusy(true)
+    try {
+      const made = (await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}/based-on`, { method: "POST", body: { kind: target } })).document
+      router.push(`${DOCUMENT_PAGES[target]}/${made.id}`)
+    } catch (error) {
+      setFailed(problemText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  /** «Заполнить по счёту покупателя» (rule B-316): the invoice's lines take the place of the document's; the invoice is not touched. */
+  const fillByInvoice = async () => {
+    if (!form?.invoiceId) return
+    setBusy(true)
+    try {
+      const { fill } = await warehouseRequest<{ fill: { invoice: InvoiceGlance; priceMode: PriceMode; lines: FilledLine[]; left: LeftLine[] } }>(`/invoices/${encodeURIComponent(form.invoiceId)}?fill=1`)
+      setInvoice(fill.invoice)
+      setLeft(fill.left)
+      change({
+        priceMode: fill.priceMode, lines: filledLines(fill.lines),
+        ...(form.counterpartyId || !fill.invoice.counterpartyId ? {} : { counterpartyId: fill.invoice.counterpartyId, counterpartyName: fill.invoice.counterpartyName }),
+      })
+      setFailed("")
+    } catch (error) {
+      setFailed(problemText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  /** What the warehouse of a stocktaking holds at its date (rule B-435). */
+  const readStock = () => {
+    const query = new URLSearchParams({ organization: form!.legalEntityId, warehouse: form!.warehouseId, at: form!.date })
+    return warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string }[] }>(`${base}/fill?${query.toString()}`)
+  }
+  const filling = async (run: () => Promise<void>) => {
+    setBusy(true)
+    try {
+      await run()
+      setFailed("")
+    } catch (error) {
+      setFailed(problemText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  /** «Anbarda qalıqlar üzrə doldurmaq»: a line for each item the warehouse holds; the count starts from what the books say. */
+  const fillByStock = () => filling(async () => {
+    const { lines } = await readStock()
+    change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity), accounted: line.quantity })) })
+  })
+  /** The second item of the menu: «Кол-во учет» of the lines read again; «Кол-во факт» stays as counted. */
+  const refillAccounted = () => filling(async () => {
+    const held = new Map((await readStock()).lines.map((line) => [line.itemId, line.quantity]))
+    setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.itemId ? { ...line, accounted: held.get(line.itemId) ?? "0.000" } : line)) }))
+  })
+  /** «İnventarizasiya üzrə doldurmaq» (rule B-444): what the chosen stocktaking found over. */
+  const fillByStocktaking = () => filling(async () => {
+    const { lines } = await warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string }[] }>(`${base}/fill?stocktaking=${encodeURIComponent(form!.stocktakingId)}`)
+    change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity) })) })
+  })
+  /** The price of a line whose item was just chosen: the card's; without one, another item's price does not stay. */
+  const priceAfter = (line: FormLine, item: FoundItem) => (lineForm !== "vat" ? line.price : linePrice(item) || (line.itemId ? "" : line.price))
+  /** «Подбор» hands its lines over: a line for each item taken, with the price of its card. */
+  const takePicked = (picked: { item: Pickable; quantity: string }[]) => {
+    setForm((before) => {
+      if (!before) return before
+      const lines = [...before.lines]
+      for (const { item, quantity } of picked) {
+        lines.push({ ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: linePrice(item), vatRate: item.vatRate ?? "18", accounted: counting ? item.stock : "" })
+      }
+      return { ...before, lines }
+    })
+  }
+  /** The rows of a table take the place of the lines (rule A-82). */
+  const takeOpening = (loaded: OpeningLine[]) => change({ lines: loaded.map((line) => ({
+    ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, warehouseId: line.warehouseId, warehouseName: line.warehouseName,
+    quantity: shown(line.quantity, SCALE.quantity), cost: line.cost ? shown(line.cost, SCALE.money) : "",
+  })) })
+
+  const problemLine = (field: string, line = 0) => (isProblem(field, line) ? <FieldProblem text={t(`problems.${field}` as never)} testId={`problem-${field}-${line}`} /> : null)
+  const canPick = editable && Boolean(form?.legalEntityId && form?.warehouseId)
+  const typed = Boolean(form?.lines.length)
+  const fillings: Filling[] = !form ? [] : [
+    ...(has("invoice") && invoicesOpen ? [{ key: "by-invoice", label: t("fill.byInvoice"), needs: form.invoiceId ? "" : t("fill.needsInvoice"), asks: typed ? t("fill.replaces") : "", onFill: () => void fillByInvoice() }] : []),
+    ...(counting ? [
+      { key: "by-stock", label: t("fill.byStock"), needs: canPick ? "" : t("pick.needsWarehouse"), asks: typed ? t("fill.replacesByStock") : "", onFill: () => void fillByStock() },
+      { key: "accounted", label: t("fill.accounted"), needs: canPick ? "" : t("pick.needsWarehouse"), asks: "", onFill: () => void refillAccounted() },
+    ] : []),
+    ...(kind === "surplus" ? [{ key: "by-stocktaking", label: t("fill.byStocktaking"), needs: form.stocktakingId ? "" : t("fill.needsStocktaking"), asks: typed ? t("fill.replacesByStocktaking") : "", onFill: () => void fillByStocktaking() }] : []),
+  ]
+  /** «Счета затрат на закладке «Материалы»»: the tick opens its column in the lines (rule B-461). */
+  const accountColumns = form?.costAccountsInLines ? [...accounts, "costAccount" as const] : accounts
+  const bankAccount = entities.find((one) => one.id === form?.legalEntityId)?.bankAccount ?? ""
+
+  return {
+    kind, id, back, base, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
+    card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
+    failed, busy, figures, totals, editable, marked, posted, canPick, fillings,
+    change, chooseWarehouse, changeLine, addLine, addItem, countItems, removeLine, priceAfter, takePicked, takeOpening,
+    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn,
+  }
+}
+export type DocumentWork = ReturnType<typeof useDocument>

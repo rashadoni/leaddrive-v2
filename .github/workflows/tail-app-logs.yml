@@ -7,6 +7,8 @@ name: Inspect production safely
 # without exposing organization features, settings, credentials or category names.
 # The Support readiness view exports only process/log metadata and aggregate
 # matching INFO evidence from a bounded sample; it never exports raw logs.
+# The signing-templates view says what Meta answered about the signing templates
+# (.github/scripts/inspect-signing-templates.mjs): names, languages, numeric codes.
 # Dispatch-only: editing this workflow must not create an implicit production
 # connection.
 
@@ -20,6 +22,7 @@ on:
         type: choice
         options:
           - logs
+          - signing-templates
           - backup-readiness
           - backup-compatibility
           - backup-run-failure
@@ -131,6 +134,9 @@ jobs:
       - name: Verify read-only backup compatibility diagnostic before production access
         if: ${{ inputs.view == 'backup-compatibility' }}
         run: node --test .github/scripts/test-inspect-backup-compatibility.mjs
+      - name: Verify signing template diagnostic before production access
+        if: ${{ inputs.view == 'signing-templates' }}
+        run: node --test .github/scripts/test-inspect-signing-templates.mjs
       - name: Setup pinned production SSH
         uses: ./.github/actions/setup-production-ssh
         with:
@@ -275,6 +281,26 @@ jobs:
           path: ${{ runner.temp }}/support-ux-observation-evidence/result.json
           if-no-files-found: error
           retention-days: 30
+      - name: Report what Meta answered about the signing templates
+        # This log is public. Only events rebuilt from checked fields leave the host, and they are checked again here.
+        if: ${{ inputs.view == 'signing-templates' }}
+        run: |
+          set -euo pipefail
+          set +e
+          DIAGNOSTIC_OUTPUT="$(
+            ssh -T -o ConnectTimeout=15 -o LogLevel=ERROR -i ~/.ssh/deploy_key \
+              ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
+              'NODE_NO_WARNINGS=1 node --input-type=module -' \
+              < .github/scripts/inspect-signing-templates.mjs 2>/dev/null
+          )"
+          DIAGNOSTIC_STATUS=$?
+          set -e
+          [ "$DIAGNOSTIC_STATUS" -eq 0 ] || {
+            echo "::error::Signing template inspection did not complete"
+            exit 1
+          }
+          printf '%s' "$DIAGNOSTIC_OUTPUT" \
+            | node .github/scripts/inspect-signing-templates.mjs --validate-output
       - name: Tail PM2 logs
         if: ${{ inputs.view == 'logs' }}
         env:

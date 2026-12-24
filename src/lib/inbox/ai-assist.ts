@@ -8,8 +8,9 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import { prisma } from "@/lib/prisma"
 import { checkAiBudget, calculateAiCost } from "@/lib/ai/budget"
 import { buildInboxKbContext } from "@/lib/inbox/kb-context"
+import { SMALL_TASK_MODEL, smallTask } from "@/lib/ai/small-task"
 
-const ASSIST_MODEL = "claude-haiku-4-5-20251001"
+const ASSIST_MODEL = SMALL_TASK_MODEL
 
 export type AiAssistAction = "rewrite" | "shorten" | "polite" | "translate" | "suggest"
 export const AI_ASSIST_ACTIONS: AiAssistAction[] = ["rewrite", "shorten", "polite", "translate", "suggest"]
@@ -107,8 +108,7 @@ export async function runAiAssist(input: AiAssistInput): Promise<AiAssistOutcome
   let response: AiAssistModelResponse
   try {
     response = await anthropic.messages.create({
-      model: ASSIST_MODEL,
-      max_tokens: 700,
+      ...smallTask(700),
       messages: [{ role: "user", content: maskedPrompt }],
     }) as AiAssistModelResponse
   } catch (e) {

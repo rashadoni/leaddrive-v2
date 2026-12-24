@@ -12,7 +12,7 @@ import {
   pageBusinessHoursKey,
 } from "@/lib/inbox/business-hours"
 import { aiReplyEnabled } from "@/lib/inbox/reply-mode"
-import { holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
+import { answersBesideApp, holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
 import {
   AI_SCHEDULES,
   INBOX_AGENT_TYPE,
@@ -44,9 +44,14 @@ export type PageAgentRow = {
   aiOn: boolean
   /**
    * A WhatsApp number the team also answers from the WhatsApp Business app: automatic replies are
-   * held there whatever the switch says (lib/inbox/whatsapp-reply-hold). Shown, not changed, here.
+   * held there whatever the switch says (lib/inbox/whatsapp-reply-hold).
    */
   replyHeld: boolean
+  /**
+   * That number's own switch: does the AI answer there itself, beside the people on the phone? Null —
+   * the number is not in the app, and there is nothing to switch.
+   */
+  besideApp: boolean | null
   aiSchedule: AiSchedule
   agent: PageAgentFields | null
   hours: PageHours | null
@@ -99,6 +104,7 @@ export async function listPageAgents(organizationId: string): Promise<{
       isActive: channel.isActive,
       aiOn: aiIsOn(channel.settings, channel.channelType),
       replyHeld: channel.channelType === "whatsapp" && holdsAutomaticReply(channel.settings),
+      besideApp: channel.channelType === "whatsapp" ? answersBesideApp(channel.settings) : null,
       aiSchedule: readAiSchedule(channel.settings),
       agent: own ? agentFields(own) : null,
       hours: ownHours
@@ -120,6 +126,8 @@ export type PageAgentUpdate = {
   aiSchedule?: AiSchedule
   /** The page's own hours; `null` removes them (the platform's hours apply again). */
   hours?: { timezone: string; schedule: unknown } | null
+  /** On a number that also lives in the WhatsApp Business app: the AI answers by itself, or waits for the people. */
+  besideApp?: boolean
 }
 
 export type PageAgentUpdateResult = { ok: true } | { ok: false; status: number; error: string }
@@ -142,6 +150,9 @@ export async function updatePageAgent(params: {
   }
   if (update.hours && !isValidTimeZone(update.hours.timezone)) {
     return { ok: false, status: 400, error: "Unknown time zone" }
+  }
+  if (update.besideApp !== undefined && (channel.channelType !== "whatsapp" || answersBesideApp(channel.settings) === null)) {
+    return { ok: false, status: 400, error: "This number is not in the WhatsApp Business app" }
   }
 
   if (update.agent !== undefined) {
@@ -208,6 +219,20 @@ export async function updatePageAgent(params: {
       where: { id: channel.id, organizationId },
       data: { settings: next as Prisma.InputJsonValue },
     })
+  }
+
+  if (update.besideApp !== undefined) {
+    // One key, written in the database: the same blob holds the number's tokens, and the hourly key
+    // check writes it too. «Off» is the number's own default — held while it is in the app.
+    if (update.besideApp) {
+      await prisma.$executeRaw`
+        UPDATE channel_configs SET settings = jsonb_set(settings, '{replyHold}', '"never"'::jsonb)
+        WHERE id = ${channel.id} AND "organizationId" = ${organizationId}`
+    } else {
+      await prisma.$executeRaw`
+        UPDATE channel_configs SET settings = settings - 'replyHold'
+        WHERE id = ${channel.id} AND "organizationId" = ${organizationId}`
+    }
   }
 
   if (update.hours !== undefined) {

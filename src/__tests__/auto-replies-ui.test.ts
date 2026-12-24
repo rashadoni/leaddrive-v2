@@ -9,10 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
  * with the former «Автоматизация». On real React in jsdom with only fetch, the session and the tour
  * stubbed: what a person reads, what each press sends, and that the old address leads here.
  */
-vi.mock("next-intl", () => ({
-  useLocale: () => "ru",
-  useTranslations: () => Object.assign((key: string) => key, { has: () => false }),
-}))
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const ru = (await import("../../messages/ru.json")).default
+  // The page carries its own words; only the files of «Материалы» are read here in the real texts.
+  const materials = actual.createTranslator({ locale: "ru", messages: ru as never, namespace: "inboxMaterials" as never })
+  const plain = Object.assign((key: string) => key, { has: () => false })
+  return { useLocale: () => "ru", useTranslations: (namespace?: string) => (namespace === "inboxMaterials" ? materials : plain) }
+})
 const session = { data: { user: { organizationId: "org-1", name: "Лейла" } }, status: "authenticated" }
 vi.mock("next-auth/react", () => ({ useSession: () => session }))
 vi.mock("@/components/tour/tour-provider", () => ({ useAutoTour: () => undefined }))
@@ -24,7 +28,7 @@ vi.mock("next/navigation", () => ({ redirect: (to: string) => redirect(to) }))
 import AutoRepliesPage from "@/app/(dashboard)/inbox/chatbot-rules/page"
 import InboxAutomationMovedPage from "@/app/(dashboard)/inbox/automation/page"
 
-interface Row { id: string; name: string; status: string; channelTypes: string[]; triggerType: string; triggerValue: string | null; responseText: string; priority: number; matchCount: number; createdAt: string; handoffUserIds: string[] }
+interface Row { id: string; name: string; status: string; channelTypes: string[]; triggerType: string; triggerValue: string | null; responseText: string; priority: number; matchCount: number; createdAt?: string; handoffUserIds: string[]; materialIds?: string[] }
 
 let container: HTMLDivElement
 let root: Root
@@ -33,6 +37,13 @@ let features: string[]
 let calls: Array<{ method: string; url: string; body: unknown }>
 
 const PEOPLE = [{ id: "u-leyla", name: "Лейла Гасанова" }, { id: "u-rustam", name: "Рустам Алиев" }]
+const file = (id: string, over: Record<string, unknown>) => ({ id, language: "any", whenToSend: "", thumbUrl: null, videoCodec: null, linkUrl: null, originalName: null, rules: [], ...over })
+const MATERIALS = [
+  file("m-plan", { kind: "image", name: "План квартиры", fileUrl: "/uploads/inbox/o/a.jpg", mimeType: "image/jpeg", sizeBytes: 90_000 }),
+  file("m-catalogue", { kind: "document", name: "Каталог", fileUrl: "/uploads/inbox/o/b.pdf", mimeType: "application/pdf", sizeBytes: 38 * 1024 * 1024 }),
+  file("m-tour", { kind: "link", name: "3D-тур", fileUrl: null, mimeType: null, sizeBytes: null, linkUrl: "https://example.com/tour" }),
+  file("m-video", { kind: "video", name: "Двор", fileUrl: "/uploads/inbox/o/c.mp4", mimeType: "video/mp4", sizeBytes: 90_000, videoCodec: "h264" }),
+]
 const SAVED = [
   { id: "s1", shortcut: "privet", title: "Приветствие", body: "Здравствуйте, {{contact.first_name}}! Меня зовут {{agent.name}}.", isActive: true },
   { id: "s2", shortcut: "cena", title: "Цена", body: "{{contact.first_name}}, какой товар вас интересует?", isActive: true },
@@ -67,6 +78,7 @@ beforeEach(() => {
       }
       return json(200, { success: true, data: [...rules].sort((a, b) => b.priority - a.priority) })
     }
+    if (url === "/api/v1/inbox/materials") return json(200, { data: { materials: MATERIALS, mayEdit: true } })
     const id = url.split("/").pop()!
     if (method === "PATCH") { rules = rules.map((r) => (r.id === id ? { ...r, ...body } : r)); return json(200, { success: true }) }
     if (method === "DELETE") { rules = rules.filter((r) => r.id !== id); return json(200, { success: true }) }
@@ -239,8 +251,35 @@ describe("the window of a rule", () => {
     await click(byTest("ar-save"))
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       name: "Цена", triggerType: "contains", triggerValue: "цена, qiymət", responseText: "Здравствуйте, {{contact.first_name}}",
-      channelTypes: [], handoffUserIds: ["u-rustam"], status: "active", priority: 0,
+      channelTypes: [], handoffUserIds: ["u-rustam"], materialIds: [], status: "active", priority: 0,
     })
+  })
+
+  it("sends files of «Материалы» with the reply: three at most, each saying where it will not go", async () => {
+    rules = [{ id: "r1", name: "План", status: "active", triggerType: "contains", triggerValue: "план", responseText: "Отправляю план", channelTypes: [], handoffUserIds: [], materialIds: ["m-plan", "m-gone"], priority: 1, matchCount: 3 }]
+    await render()
+    expect(byTest("ar-rule-0").textContent).toContain("+ 2 файла")
+    await click(buttonNamed("Изменить", byTest("ar-rule-0")))
+    // «m-gone» was deleted from the library by somebody else: it is neither shown nor sent back.
+    expect(Array.from(document.querySelectorAll('[data-testid="material-chosen"]')).map((el) => el.textContent)).toEqual(["План квартирыКартинка"])
+    await click(byTest("ar-add-file"))
+    const pick = (id: string) => byTest("material-picker").querySelector<HTMLButtonElement>(`[data-material="${id}"]`)!
+    await click(pick("m-catalogue"))
+    expect(byTest("ar-files").textContent).toContain("Instagram, Messenger: не уйдёт, только текст")
+    await click(pick("m-tour"))
+    expect(pick("m-video").disabled).toBe(true)
+    expect(byTest("ar-preview").textContent).toContain("https://example.com/tour")
+    await click(document.querySelector('[aria-label="Убрать: План квартиры"]')!)
+    await click(byTest("ar-save"))
+    expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ materialIds: ["m-catalogue", "m-tour"] })
+  })
+
+  it("a file only WhatsApp takes needs no warning in a rule that answers only there", async () => {
+    rules = [{ id: "r1", name: "Каталог", status: "active", triggerType: "contains", triggerValue: "каталог", responseText: "Вот каталог", channelTypes: ["whatsapp"], handoffUserIds: [], materialIds: ["m-catalogue"], priority: 1, matchCount: 0 }]
+    await render()
+    await click(buttonNamed("Изменить", byTest("ar-rule-0")))
+    expect(byTest("ar-files").textContent).toContain("КаталогPDF")
+    expect(byTest("ar-files").textContent).not.toContain("не уйдёт")
   })
 
   it("takes a saved reply, but not one that says «My name» — the bot has none", async () => {

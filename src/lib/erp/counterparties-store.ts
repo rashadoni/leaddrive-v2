@@ -68,7 +68,8 @@ async function lockedFields(orgId: string, role: string, fromRegister: boolean):
 }
 
 /** The fields this role may not even see: the card leaves them empty and locked. */
-async function hiddenFields(orgId: string, role: string): Promise<Set<CounterpartyField>> {
+/** The company's fields this role does not see. */
+export async function hiddenFields(orgId: string, role: string): Promise<Set<CounterpartyField>> {
   const perms = await getFieldPermissions(orgId, role, "company")
   if (isAdmin(role)) return new Set()
   return new Set(FIELDS.filter((field) => perms[COUNTERPARTY_COLUMNS[field]] === "hidden"))

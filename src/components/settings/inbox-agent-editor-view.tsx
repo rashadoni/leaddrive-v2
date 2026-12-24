@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Bot, Loader2, Check, History, UserRoundCheck, Workflow, Download, Upload } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { modelTakesTemperature } from "@/lib/ai/agent-model"
+import { SMALL_TASK_MODEL } from "@/lib/ai/small-task"
 
 /**
  * The Inbox AI agent card as it looks: props in, callbacks out, no session and
@@ -19,7 +21,7 @@ import { cn } from "@/lib/utils"
  */
 
 export const INBOX_AGENT_MODELS = [
-  { value: "claude-haiku-4-5-20251001", labelKey: "modelHaiku" },
+  { value: SMALL_TASK_MODEL, labelKey: "modelHaiku" },
   { value: "claude-sonnet-4-6", labelKey: "modelSonnet" },
   { value: "claude-opus-4-8", labelKey: "modelOpus" },
 ]
@@ -203,7 +205,7 @@ export function InboxAgentEditorView({
               </Select>
               <p className="mt-1 text-xs text-muted-foreground">{t("fieldReplyLanguageHelp")}</p>
             </div>
-            <div>
+            {modelTakesTemperature(agent.model) && <div>
               <Label>{t("fieldTemperature")} — {agent.temperature.toFixed(1)}</Label>
               <input
                 type="range"
@@ -214,7 +216,7 @@ export function InboxAgentEditorView({
                 onChange={(e) => onAgentChange({ temperature: parseFloat(e.target.value) })}
                 className="mt-3 w-full accent-violet-500"
               />
-            </div>
+            </div>}
           </div>,
         )}
 

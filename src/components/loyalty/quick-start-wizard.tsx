@@ -13,8 +13,9 @@
  */
 import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
-import { Coins, Gift, Cake, Users, Sparkles, Rocket, Check, Loader2, type LucideIcon } from "lucide-react"
-import { MotionCard } from "@/components/ui/motion"
+import { Coins, Gift, Cake, Users, Sparkles, Check, Loader2, type LucideIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { IconTile } from "@/components/loyalty/guided/guided"
 
 // icon-map (closes step-2 tail #1) — template.icon string → lucide component.
 const ICON_MAP: Record<string, LucideIcon> = { Coins, Gift, Cake, Users }
@@ -92,56 +93,27 @@ export function QuickStartWizard({ tiersCount, onApplied }: Props) {
   if (!templates || templates.length === 0) return null
 
   return (
-    <MotionCard className="rounded-xl border bg-card p-4">
-      <div className="mb-1 flex items-center gap-2">
-        <Rocket className="h-4 w-4 text-primary" />
-        <h2 className="text-sm font-semibold">{t("title")}</h2>
-      </div>
-      <p className="mb-3 text-xs text-muted-foreground">{t("subtitle")}</p>
-
-      {error && <p className="mb-2 text-xs text-destructive">{error}</p>}
-
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" data-testid="quick-start">
+      <h2 className="text-xl font-bold tracking-tight">{t("title")}</h2>
+      <p className="mt-1 max-w-prose text-sm leading-6 text-muted-foreground">{t("subtitle")}</p>
+      {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {templates.map((tpl) => {
-          const Icon = iconFor(tpl.icon)
           const busy = applying === tpl.id
           return (
-            <div key={tpl.id} className="flex flex-col gap-2 rounded-lg border p-3">
-              <div className="flex items-start gap-2">
-                <span className="rounded-md bg-primary/10 p-1.5 text-primary">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{ti(tpl.nameKey)}</p>
-                  <p className="text-xs text-muted-foreground">{ti(tpl.descriptionKey)}</p>
-                </div>
+            <li key={tpl.id} className="flex flex-col items-start gap-3 rounded-xl bg-muted/50 p-4">
+              <div className="flex items-start gap-3.5">
+                <IconTile icon={iconFor(tpl.icon)} tint={tpl.isApplied ? "green" : "orange"} />
+                <div className="min-w-0 self-center"><p className="font-semibold leading-snug">{ti(tpl.nameKey)}</p><p className="mt-0.5 text-sm leading-5 text-muted-foreground">{ti(tpl.descriptionKey)}</p></div>
               </div>
-              {tpl.seedTiers && tiersCount === 0 && (
-                <p className="text-[11px] text-muted-foreground">{t("seedTiersNote")}</p>
-              )}
-              {tpl.isApplied ? (
-                <span className="mt-auto inline-flex items-center gap-1 self-start rounded-md bg-green-600/10 px-2 py-1 text-xs font-medium text-green-700 dark:text-green-400">
-                  <Check className="h-3.5 w-3.5" /> {t("applied")}
-                </span>
-              ) : (
-                <button
-                  onClick={() => apply(tpl)}
-                  disabled={busy}
-                  className="mt-auto inline-flex items-center justify-center gap-1.5 self-start rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60" data-crm-button="default"
-                >
-                  {busy ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("applying")}
-                    </>
-                  ) : (
-                    t("apply")
-                  )}
-                </button>
-              )}
-            </div>
+              {tpl.seedTiers && tiersCount === 0 && <p className="text-sm leading-5 text-muted-foreground">{t("seedTiersNote")}</p>}
+              {tpl.isApplied
+                ? <span className="mt-auto inline-flex h-8 items-center gap-1.5 text-sm font-medium text-emerald-800 dark:text-emerald-300"><Check className="h-4 w-4" aria-hidden /> {t("applied")}</span>
+                : <Button type="button" size="sm" variant="outline" className="mt-auto" onClick={() => void apply(tpl)} aria-disabled={busy}>{busy && <Loader2 className="animate-spin" />}{busy ? t("applying") : t("apply")}</Button>}
+            </li>
           )
         })}
-      </div>
-    </MotionCard>
+      </ul>
+    </section>
   )
 }

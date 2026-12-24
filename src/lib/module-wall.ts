@@ -100,7 +100,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   omni: [
     { id: "chat", work: ["inbox", "inboxCommentsNav", "inboxAnalyticsNav"], setup: ["snippets", "webChatNav"] },
-    { id: "auto", work: ["aiAgentNav", "chatbotRulesNav", "businessHoursNav"] },
+    { id: "auto", work: ["aiAgentNav", "chatbotRulesNav", "inboxMaterialsNav", "businessHoursNav"] },
   ],
   support: [
     { id: "help", work: ["tickets", "agentDesktop", "complaints", "knowledgeBase"], setup: ["ticketCategoriesNav", "macros", "portalUsersNav"] },
@@ -128,11 +128,18 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   personnel: [
     { id: "day", work: ["personnelToday", "personnelTimesheet", "personnelLeave", "personnelExplanations"] },
-    { id: "people", work: ["personnelPeople", "personnelDocuments", "personnelAnnouncements", "personnelReports"], setup: ["personnelSettings"] },
+    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelDocuments", "personnelAnnouncements", "personnelReports"], setup: ["personnelSettings"] },
   ],
   hrm: [
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
     { id: "results", work: ["workforceTimesheet", "workforceReports", "workforceSiteTransitions", "workforceEvidence"] },
+  ],
+  // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
+  warehouse: [
+    { id: "documents", work: ["warehousePanel", "warehouseReceipts", "warehouseSales", "warehouseRequisitions", "warehouseTransfers"] },
+    { id: "stocktaking", work: ["warehouseStocktakings", "warehouseSurpluses", "warehouseWriteoffs", "warehouseOpeningStock"] },
+    { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseNegativeReport"] },
+    { id: "directories", work: ["warehouseNomenclature", "warehouseWarehouses", "warehouseCounterparties"] },
   ],
 }
 

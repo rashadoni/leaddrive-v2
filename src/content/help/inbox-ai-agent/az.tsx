@@ -15,7 +15,7 @@ export default function InboxaiagentHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Kim cavab verir">Kanalda bir seçim: «Əməkdaşlar», «AI öyrənir» və ya «AI cavab verir». Başqa açar yoxdur — burada nə seçilibsə, o işləyir.</HelpDef>
+          <HelpDef term="Kim cavab verir">Kanalda bir seçim: «Əməkdaşlar», «AI öyrənir» və ya «AI cavab verir». Burada nə seçilibsə, o işləyir. Bir istisna var — əməkdaşın telefonunda da açıq olan WhatsApp nömrəsi: onun haqqında aşağıdakı bölmədə.</HelpDef>
           <HelpDef term="Hazırlıq">AI öyrənərkən müştərilərin suallarına səssizcə cavab yazmağa çalışır və öz cavabını əməkdaşın cavabı ilə müqayisə edir. Dairə neçə sualda eyni cavab verəcəyini göstərir.</HelpDef>
           <HelpDef term="Xarakter">AI necə danışır. Birinci sətir — özünüzün yazdığınız «Sizin qaydalarınız»; aşağıda AI-ın əməkdaşların cavablarından öyrəndikləri: ton, müraciət, uzunluq, dil.</HelpDef>
           <HelpDef term="Biliklər">AI nə bilir. Birinci sətir — «Şirkət haqqında mətn»; aşağıda qiymətlər, xidmətlər, tez-tez verilən suallara cavablar, ünvanlar. Yazışmalardan gələn qiymətləri AI müştərilərə yalnız «Təsdiqlə»-dən sonra deyir.</HelpDef>
@@ -46,12 +46,36 @@ export default function InboxaiagentHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Telefonda da açıq olan WhatsApp nömrəsi">
+        <p>Nömrə WhatsApp Business tətbiqi ilə birlikdə qoşulubsa, kartında <HelpKey>AI gözləyir</HelpKey> yazılır: AI seçilib, amma müştəri eyni suala iki cavab almasın deyə yazmır. Belə nömrədə «Kim cavab verir» seçiminin altında <HelpKey>AI bu nömrədə özü cavab versin</HelpKey> açarı var. O, basılan kimi yadda saxlanır.</p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Söndürülüb">Müştərilərə əməkdaşlar cavab verir — telefondan və ya CRM-dən. Mesajlar həmişəki kimi «Gələnlər»ə düşür.</HelpDef>
+          <HelpDef term="Yandırılıb">AI müştəriyə dərhal cavab verir. Avtomatik cavablar və görüşə yazılış da dərhal işə düşür.</HelpDef>
+          <HelpDef term="Əməkdaş telefondan yazıb">Həmin söhbətdə AI əməkdaşın son mesajından sonra 24 saat susur, qalan müştərilərə cavab verir. AI bu söhbətə sonra da yazmasın deyə «Gələnlər»də onun «AI rejimi»ni söndürün.</HelpDef>
+        </dl>
+        <HelpCallout kind="warning"><p>Əməkdaş və AI eyni saniyədə yazsa, müştəri iki cavab ala bilər. Kimin birinci cavab verdiyini komanda ilə razılaşdırın.</p></HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="AI müştərini xatırlayır">
+        <p>Səhifənin aşağısında, «Bütün kanallar üçün qaydalar»-dan əvvəl bir açar var: <HelpKey>AI müştərini xatırlayır</HelpKey>. O, bütün kanallar üçün birdir və basılan kimi yadda saxlanır. Yanındakı kiçik nümunə açarın hər vəziyyətində AI-ın yazışmanın hansı mesajlarını gördüyünü göstərir.</p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Söndürülüb">AI yalnız son bir saatın söhbətini və yalnız öz cavablarını görür. Bir saat sükutdan sonra hər şeyi sıfırdan başlayır, əməkdaşın həmin yazışmada nə yazdığını isə heç vaxt bilmir.</HelpDef>
+          <HelpDef term="Yandırılıb">AI cavab yazanda bu müştəri ilə yazışmanın özünü oxuyur — son 30 mesajı, nə qədər əvvəl yazılsa da. Hər sətrin kimin yazdığını bilir: müştəri, özü, əməkdaş və ya avtomatik mesaj; aradan neçə gün keçdiyini də görür. Yazışma ilə birlikdə AI müştəri haqqında CRM-də olanı da alır: lidin statusu və məsul əməkdaş, açıq sövdələşmənin mərhələsi, göndərilmiş təklif, təyin olunmuş görüş və eyni müştərinin başqa kanalda yazdığı. Sövdələşmənin adı və məbləği, tapşırığın mətni AI-a verilmir.</HelpDef>
+          <HelpDef term="Əməkdaşın yazdığı qiymət">Əməkdaşın bu yazışmada müştəriyə yazdığı qiyməti AI təkrarlaya bilər — bu, şirkətin sözüdür. AI-ın yazdığı, əməkdaşın isə təsdiqləyib göndərdiyi qaralama da əməkdaşın sözü sayılır.</HelpDef>
+          <HelpDef term="Yaddaşdan gələn qiymət">AI-ın özünün əvvəl dediyi və ya müştərinin «mənə belə demişdilər» dediyi qiymət fakt deyil. Belə cümlə müştəriyə getmir: AI qiyməti menecerin təsdiqləməli olduğunu deyir və əməkdaş çağırılır — açar söndürüləndə olduğu kimi.</HelpDef>
+          <HelpDef term="Əvvəl nə olub">Yazışmada 30-dan çox mesaj varsa, daha əvvəlkiləri AI qısa xülasə kimi saxlayır: müştəri nə istəyirdi, nə barədə razılaşdılar, harada dayandılar. Xülasəni CRM özü yazır — yazışma yarım saat sakitləşəndə; qiymət və mövcudluq ora yazılmır. Eyni mətni əməkdaş «Gələnlər»də müştəri panelində, <HelpKey>AI nəyi xatırlayır</HelpKey> blokunda görür.</HelpDef>
+          <HelpDef term="Yaddaşı sil">Müştəri panelindəki eyni blokda düymə. Ondan sonra AI bu müştəri ilə həmin dəqiqəyədək yazılanların heç birini oxumur — nə mesajları, nə xülasəni. Yazışmanın özü və CRM-dəki müştəri kartı qalır; geri qaytarmaq olmur. «Gələnlər»də cavab yaza bilən əməkdaş basa bilər. Kontaktın silinməsi də yaddaşı eyni cür silir.</HelpDef>
+        </dl>
+        <HelpCallout kind="tip"><p>Açarı yandırmaq müştərilərə heç nə göndərmir və köhnə yazışmalara toxunmur: dəyişən yalnız AI-ın növbəti cavabdan əvvəl nə oxuduğudur. AI daha çox mətn oxuduğu üçün hər cavab bir qədər baha başa gəlir — xərc <HelpKey>Parametrlər › AI və xərclər</HelpKey>-də görünür.</p></HelpCallout>
+        <HelpCallout kind="warning"><p>Yaddaş yalnız AI-ın avtomatik cavablarına aiddir. «AI cavab təklifi» düyməsi və öyrənmədəki sınaq cavabları yazışmanı əvvəlki kimi oxuyur. Müştəridən gəlmiş və hücum kimi tanınmış köhnə mesaj AI-a göstərilmir.</p></HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Aşağıdakı bükülü bloklar">
         <dl className="rounded-md border p-3">
           <HelpDef term="Bu kanalın əlavə ayarları">AI nə vaxt cavab verir (həmişə, yalnız iş vaxtı və ya yalnız ondan kənar), kanalın iş saatları, cavab dili, salam və Telegram-da qaralamalar.</HelpDef>
           <HelpDef term="Bütün kanallar üçün qaydalar">Yazışmanın əməkdaşa ötürülməsi, yazışmadan lid və tapşırıqlar, cavabsız qalmış köhnə yazışmalar, 24 saat susqunluqdan sonra xatırlatma, AI-ın cavab vermədiyi sözlər və bilik bazası.</HelpDef>
         </dl>
-        <HelpCallout kind="warning"><p>Model, «temperatur», yazışma payı və «ehtiyatlılıq» artıq göstərilmir: onların əvvəlki dəyərləri işləməyə davam edir. Kanalda köhnə yazışma payı və ya ehtiyatlılıq qalıbsa, «Bu kanalın əlavə ayarları»-nda sarı sətir və «Hamısına cavab versin» düyməsi olacaq.</p></HelpCallout>
+        <HelpCallout kind="warning"><p>Model, «temperatur», yazışma payı və «ehtiyatlılıq» artıq göstərilmir: onların əvvəlki dəyərləri işləməyə davam edir (Haiku 5.5-də temperatur yoxdur, onun üçün bu rəqəm heç nəyi dəyişmir). Kanalda köhnə yazışma payı və ya ehtiyatlılıq qalıbsa, «Bu kanalın əlavə ayarları»-nda sarı sətir və «Hamısına cavab versin» düyməsi olacaq.</p></HelpCallout>
       </HelpSection>
     </div>
   )

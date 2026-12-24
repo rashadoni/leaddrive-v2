@@ -11,6 +11,7 @@ import { getDigestRecipients, markDigestSent } from "@/lib/digest/subscriptions"
 import { anthropicFor } from "@/lib/ai/gateway"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 
 const FEATURE_NAME = "ai_daily_briefing"
 
@@ -392,8 +393,7 @@ async function generateNarrative(orgId: string, data: BriefingData, lang: string
     }))
 
     const response = await anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 400,
+      ...smallTask(400),
       messages: [
         {
           role: "user",
@@ -403,13 +403,13 @@ async function generateNarrative(orgId: string, data: BriefingData, lang: string
     })
 
     const rawText =
-      response.content[0]?.type === "text" ? response.content[0].text : null
+      answerText(response.content) || null
     const text = rawText ? piiMasker.unmask(rawText) : null
 
     // Log the interaction
     const inputTokens = response.usage?.input_tokens || 0
     const outputTokens = response.usage?.output_tokens || 0
-    const cost = calculateAiCost("claude-haiku-4-5-20251001", inputTokens, outputTokens)
+    const cost = calculateAiCost(SMALL_TASK_MODEL, inputTokens, outputTokens)
 
     await prisma.aiInteractionLog.create({
       data: {
@@ -420,7 +420,7 @@ async function generateNarrative(orgId: string, data: BriefingData, lang: string
         promptTokens: inputTokens,
         completionTokens: outputTokens,
         costUsd: cost,
-        model: "claude-haiku-4-5-20251001",
+        model: SMALL_TASK_MODEL,
         agentType: "system_briefing",
         isCopilot: false,
       },

@@ -123,7 +123,7 @@ export function LeadCompanyLink({ leadId, orgId, companyName, company, editable,
             {company.name}
           </Link>
         ) : (
-          <span className="font-medium">{companyName || "---"}</span>
+          companyName ? <span className="font-medium">{companyName}</span> : null
         )}
         {editable && !company && (
           <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={begin} data-testid="lead-company-begin">

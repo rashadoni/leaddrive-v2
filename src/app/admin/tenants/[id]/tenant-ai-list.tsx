@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl"
 import type { TenantModuleSelection } from "@/lib/admin-sidebar-catalog"
-import { TENANT_AI_ASSISTANT, TENANT_AI_SCENARIOS, type TenantAiMode, type TenantAiState } from "@/lib/tenant-ai-access"
+import { TENANT_AI_ASSISTANT, TENANT_AI_CONNECT, TENANT_AI_SCENARIOS, type TenantAiMode, type TenantAiState } from "@/lib/tenant-ai-access"
 import { TenantSwitch } from "./tenant-switch"
 
 const CHOSEN: Record<TenantAiMode, string> = {
@@ -21,7 +21,7 @@ export function TenantAiList({ ai, selection, moduleName, words, onChange }: {
 }) {
   const t = useTranslations("admin.aiCard")
   const actions = TENANT_AI_SCENARIOS.filter((scenario) => scenario.suggest)
-  const reports = TENANT_AI_SCENARIOS.filter((scenario) => !scenario.suggest)
+  const reports = TENANT_AI_SCENARIOS.filter((scenario) => !scenario.suggest && scenario.id !== TENANT_AI_CONNECT)
 
   const switchRow = (id: string, on: boolean, missing?: string) => {
     const title = t(`items.${id}.name`)
@@ -40,7 +40,10 @@ export function TenantAiList({ ai, selection, moduleName, words, onChange }: {
 
   return (
     <div data-tenant-ai>
-      <div className="divide-y rounded-xl border">{switchRow(TENANT_AI_ASSISTANT, ai.assistant)}</div>
+      <div className="divide-y rounded-xl border">
+        {switchRow(TENANT_AI_ASSISTANT, ai.assistant)}
+        {switchRow(TENANT_AI_CONNECT, ai.modes[TENANT_AI_CONNECT] === "auto")}
+      </div>
 
       <h3 className="mb-2 mt-7 text-base font-semibold">{t("actionsTitle")}</h3>
       <dl className="grid gap-3 sm:grid-cols-3">

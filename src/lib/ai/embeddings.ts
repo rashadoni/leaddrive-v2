@@ -2,6 +2,7 @@ import { anthropicFor } from "./gateway"
 import { voyageEmbedding } from "./voyage-embedding"
 import { PiiMasker } from "./pii-masker"
 import { prisma } from "@/lib/prisma"
+import { answerText, smallTask } from "@/lib/ai/small-task"
 
 const EMBEDDING_DIMENSIONS = 512
 
@@ -29,15 +30,14 @@ async function generateEmbedding(orgId: string, text: string): Promise<number[]>
   // For production, give the organization Voyage (its own key or the platform's)
   const anthropic = await anthropicFor(orgId, "embeddings")
   const response = await anthropic.messages.create({
-    model: "claude-haiku-4-5-20251001",
-    max_tokens: 50,
+    ...smallTask(50),
     messages: [{
       role: "user",
       content: `Generate a comma-separated list of exactly 20 numbers between -1 and 1 that represent the semantic meaning of this text. Only output the numbers, nothing else.\n\nText: ${safeText.slice(0, 2000)}`,
     }],
   })
 
-  const numbersText = response.content[0]?.type === "text" ? response.content[0].text : ""
+  const numbersText = answerText(response.content)
   const numbers = numbersText.split(",").map(n => parseFloat(n.trim())).filter(n => !isNaN(n))
 
   // Pad/truncate to 1536 dimensions with deterministic hashing

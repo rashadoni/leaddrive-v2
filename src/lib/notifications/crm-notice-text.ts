@@ -336,6 +336,16 @@ export function botHandedOverNotice(input: { platform: string }): NoticeText {
   })
 }
 
+/** A file promised to a customer was refused by the channel (src/lib/inbox/materials/send). */
+export function materialNotDeliveredNotice(input: { material: string; channel: string }): NoticeText {
+  const channel = channelName(input.channel)
+  return say({
+    az: { title: "Fayl müştəriyə çatmadı", message: `«${input.material}» (${channel}) göndərilmədi — faylı əl ilə göndərin` },
+    ru: { title: "Файл не дошёл до клиента", message: `«${input.material}» (${channel}) не отправлен — отправьте файл вручную` },
+    en: { title: "A file did not reach the customer", message: `«${input.material}» (${channel}) was not sent — send the file by hand` },
+  })
+}
+
 export function escalationKeywordNotice(input: { contact: string; keyword: string; platform: string }): NoticeText {
   return say({
     az: { title: "Dialoqa operator lazımdır", message: `Müştəri ${input.contact} «${input.keyword}» açar sözünü yazdı (${input.platform}) — insanın cavabı lazımdır` },
@@ -378,6 +388,7 @@ export function deliveryBreakdownNotice(input: { platform: string; failures: num
 // «Клиент без ответа N минут»: the three notices live in a small file of their own, because the alert's settings
 // screen shows the very same words in its live example and must not ship this whole file to the browser.
 export { customerUnansweredNotice, customersUnansweredNotice, customersWroteOffHoursNotice } from "@/lib/inbox/unanswered-alert-words"
+export { silentCustomerTaskNotice } from "@/lib/inbox/follow-ups-words"
 
 // ── Monitoring ─────────────────────────────────────────────────────────────
 
@@ -712,6 +723,16 @@ export function surveyResponseNotice(survey: { name: string }): NoticeText {
   })
 }
 
+/** Somebody would not recommend the company (0–6 of 10). */
+export function surveyLowScoreNotice(answer: { name: string; score: number; client: string | null; comment: string | null }): NoticeText {
+  const tail = answer.comment ? `: ${answer.comment.slice(0, 300)}` : ""
+  return say({
+    az: { title: `Aşağı bal: 10-dan ${answer.score}`, message: `«${answer.name}» sorğusu. ${answer.client || "Adını yazmayan müştəri"}${tail}` },
+    ru: { title: `Низкая оценка: ${answer.score} из 10`, message: `Опрос «${answer.name}». ${answer.client || "Клиент не назвался"}${tail}` },
+    en: { title: `A low score: ${answer.score} of 10`, message: `Survey «${answer.name}». ${answer.client || "The client gave no name"}${tail}` },
+  })
+}
+
 // ── Loyalty ────────────────────────────────────────────────────────────────
 
 export function loyaltyTierNotice(input: { tier: string | null | undefined }): NoticeText {
@@ -968,6 +989,27 @@ export function checklistDisputeNotice(dispute: { operator: string | null }): No
     az: { title: "Əməkdaş cavabla razı deyil", message: `${who ?? "Əməkdaş"} zəngin keyfiyyət siyahısındakı cavabla razı deyil. Qərarınızı gözləyir.` },
     ru: { title: "Сотрудник не согласен с ответом", message: `${who ?? "Сотрудник"}: несогласие с ответом в чек-листе качества звонка. Ждёт вашего решения.` },
     en: { title: "An employee disagrees with an answer", message: `${who ?? "An employee"} disagrees with an answer in a call's quality checklist. It waits for your decision.` },
+  })
+}
+
+/** The customer said on a call that they will complain. When and with whom; their words stand in the call's card. */
+export function complaintOnCallNotice(call: { at: string; ai: boolean; operator: string | null }): NoticeText {
+  const { at, ai } = call
+  const who = call.operator?.trim() || null
+  return say({
+    az: { title: "Müştəri şikayət etmək istəyir", message: `Zəng ${at}${ai ? ", AI operatorla" : who ? `, əməkdaş: ${who}` : ""}. Müştərinin sözləri zəngin kartındadır.` },
+    ru: { title: "Клиент хочет пожаловаться", message: `Звонок ${at}${ai ? ", с ИИ-оператором" : who ? `, сотрудник: ${who}` : ""}. Слова клиента — в карточке звонка.` },
+    en: { title: "A customer wants to complain", message: `Call on ${at}${ai ? ", with the AI operator" : who ? `, employee: ${who}` : ""}. The customer's words are in the call's card.` },
+  })
+}
+
+/** Monday's report on calls. The letter with the numbers is in the mail; the notice opens it in the section. */
+export function callsWeeklyReportNotice(report: { period: string; analysed: number; attention: number }): NoticeText {
+  const { period, analysed, attention } = report
+  return say({
+    az: { title: "Zənglərin həftəlik hesabatı", message: `${period}. Təhlil edilib: ${analysed}. Baxılmalı zənglər: ${attention}.` },
+    ru: { title: "Недельный отчёт по звонкам", message: `${period}. Разобрано звонков: ${analysed}. Стоит посмотреть: ${attention}.` },
+    en: { title: "Weekly report on calls", message: `${period}. Calls analysed: ${analysed}. Worth a look: ${attention}.` },
   })
 }
 

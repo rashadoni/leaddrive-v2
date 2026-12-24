@@ -13,6 +13,7 @@ const leadPage = readFileSync(
   "src/app/(dashboard)/leads/[id]/page.tsx",
   "utf8",
 );
+const leadCard = readFileSync("src/components/person-card/lead-card.tsx", "utf8");
 const idempotencyMigration = readFileSync(
   "prisma/migrations/20260810124500_voice_permission_idempotency_audit/migration.sql",
   "utf8",
@@ -28,13 +29,10 @@ const messages = Object.fromEntries(
 );
 
 describe("lead voice permission UI contract", () => {
-  it("places the permission control in the lead overview without changing the call action", () => {
+  it("places the permission control among the lead's facts without changing the call action", () => {
     expect(leadPage).toContain("import { LeadVoicePermission }");
     expect(leadPage).toContain("<LeadVoicePermission");
-    expect(leadPage.indexOf("<LeadVoicePermission")).toBeLessThan(
-      leadPage.indexOf('t("salesCallTitle")'),
-    );
-    expect(leadPage).toContain("<LeadAiCallAction");
+    expect(leadCard).toContain("<LeadAiCallAction");
     expect(leadPage).toContain("key={`${lead.id}:${lead.updatedAt}`}");
   });
 

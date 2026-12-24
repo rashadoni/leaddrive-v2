@@ -1,0 +1,40 @@
+import { withRlsAuth } from "@/lib/with-rls"
+import { documentPatchSchema, isWarehouseKind } from "@/lib/erp/documents"
+import { bankAccounts, readDocument, writeDocument } from "@/lib/erp/documents-store"
+import { listLegalEntities } from "@/lib/erp/legal-entity-store"
+import { invoicesOpen, seenBy } from "@/lib/erp/sale-invoice-store"
+import { answer, ok, refuse } from "@/lib/erp/http"
+import { rights } from "@/lib/erp/warehouse-rights"
+
+type Ctx = { params: Promise<{ kind: string; id: string }> }
+
+/** A document with its lines and the commands its state offers (ERP card 014); a sale — with its CRM invoice (016). */
+export const GET = withRlsAuth<Ctx>("warehouse", "read", (_req, auth, { params }) => answer(async () => {
+  const { orgId, role } = auth
+  const { kind, id } = await params
+  if (!isWarehouseKind(kind)) return refuse("DOCUMENT_KIND_UNKNOWN", 404)
+  const [document, legalEntities, mayInvoices] = await Promise.all([readDocument(orgId, kind, id), listLegalEntities(orgId), kind === "sale" && invoicesOpen(auth)])
+  const banks = await bankAccounts(orgId, legalEntities.map((one) => one.id))
+  const mayWrite = rights(orgId, role).mayWrite
+  return ok({
+    document: { ...(await seenBy(auth, document)), commands: mayWrite ? document.commands : [] },
+    legalEntities: legalEntities.map(({ id: entityId, name }) => ({ id: entityId, name, bankAccount: banks.get(entityId) ?? "" })), mayWrite, invoicesOpen: mayInvoices,
+  })
+}))
+
+/** «Записать» again: if no one wrote it since it was opened. */
+export const PATCH = withRlsAuth<Ctx>("warehouse", "write", (req, auth, { params }) => answer(async () => {
+  const { orgId, userId } = auth
+  const { kind, id } = await params
+  if (!isWarehouseKind(kind)) return refuse("DOCUMENT_KIND_UNKNOWN", 404)
+  const parsed = documentPatchSchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) return refuse("INVALID", 400)
+  const mayInvoices = kind === "sale" && (await invoicesOpen(auth))
+  // Another invoice is named by someone who sees invoices; the one that stands stays with everyone's change.
+  if (kind === "sale" && !mayInvoices) {
+    const { invoiceId } = await readDocument(orgId, kind, id)
+    if (parsed.data.invoiceId && parsed.data.invoiceId !== invoiceId) return refuse("INVOICES_CLOSED", 403)
+    parsed.data.invoiceId = invoiceId
+  }
+  return ok({ document: await seenBy(auth, await writeDocument(orgId, userId, kind, parsed.data, id)) })
+}))

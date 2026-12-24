@@ -1,23 +1,29 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { formatDate } from "@/lib/format-date"
+import { awaitsInvitation, PARTICIPANT_ROLES, PARTICIPANT_STATUSES } from "@/lib/events/participants"
+import { checkPermission, type Role } from "@/lib/permissions"
+import { eventDay, eventMoment, eventMoney } from "@/components/events/event-format"
+import type { EventCard } from "@/components/events/event-types"
+import { InviteDialog, inviteGuests, useInviteRefusalText, useInviteResultText } from "@/components/events/invite-dialog"
+import { ContactPicker, type PickedContact } from "@/components/contacts/contact-picker"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import {
-  ArrowLeft, Pencil, Trash2, CalendarDays, MapPin, Globe, Users,
-  DollarSign, UserPlus, CheckCircle2, XCircle, Clock, TrendingUp,
-  Mail, Phone, Search, X, UserCheck, Send, MailCheck, MailX, Loader2, Link2, Check,
+  ArrowLeft, Pencil, Trash2, CalendarDays, CalendarPlus, MapPin, Globe, Users,
+  DollarSign, UserPlus, CheckCircle2, XCircle, TrendingUp,
+  Mail, Phone, X, Send, MailCheck, MailX, Loader2, Link2, Check,
 } from "lucide-react"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { EventForm } from "@/components/event-form"
-import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
+import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
 
 const STATUS_STYLES: Record<string, string> = {
@@ -31,6 +37,7 @@ const STATUS_STYLES: Record<string, string> = {
 const STATUS_PIPELINE = ["planned", "registration_open", "in_progress", "completed"]
 
 const PARTICIPANT_STATUS_STYLE: Record<string, string> = {
+  invited: "bg-amber-100 text-amber-800",
   registered: "bg-blue-100 text-blue-700",
   confirmed: "bg-green-100 text-green-700",
   attended: "bg-emerald-100 text-emerald-700",
@@ -54,7 +61,7 @@ export default function EventDetailPage() {
   const router = useRouter()
   const { data: session } = useSession()
   const orgId = session?.user?.organizationId
-  const [event, setEvent] = useState<any>(null)
+  const [event, setEvent] = useState<EventCard | null>(null)
   const [loading, setLoading] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -77,6 +84,7 @@ export default function EventDetailPage() {
   }
 
   const PARTICIPANT_STATUS_LABELS: Record<string, string> = {
+    invited: t("pStatusInvited"),
     registered: t("pStatusRegistered"),
     confirmed: t("pStatusConfirmed"),
     attended: t("pStatusAttended"),
@@ -95,15 +103,21 @@ export default function EventDetailPage() {
   // Registration link
   const [linkCopied, setLinkCopied] = useState(false)
 
-  // Invitation
-  const [sendingInvites, setSendingInvites] = useState(false)
-  const [inviteResult, setInviteResult] = useState<string | null>(null)
+  // Invitations and confirmations
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [confirmAllOpen, setConfirmAllOpen] = useState(false)
+  const [sendingTo, setSendingTo] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null)
+  const inviteResultText = useInviteResultText()
+  const inviteRefusalText = useInviteRefusalText()
+  const role = session?.user?.role as Role | undefined
+  // The page does not draw a button the server would refuse.
+  const canWrite = Boolean(role && checkPermission(role, "events", "write"))
+  const canDelete = Boolean(role && checkPermission(role, "events", "delete"))
 
   // Participant management
   const [showAddPanel, setShowAddPanel] = useState(false)
   const [addMode, setAddMode] = useState<"crm" | "manual">("crm")
-  const [contacts, setContacts] = useState<any[]>([])
-  const [contactSearch, setContactSearch] = useState("")
   const [pName, setPName] = useState("")
   const [pEmail, setPEmail] = useState("")
   const [pPhone, setPPhone] = useState("")
@@ -112,14 +126,14 @@ export default function EventDetailPage() {
   const [addError, setAddError] = useState<string | null>(null)
 
   const getH = () => {
-    const h: any = { "Content-Type": "application/json" }
+    const h: Record<string, string> = { "Content-Type": "application/json" }
     if (orgId) h["x-organization-id"] = String(orgId)
     return h
   }
 
   const fetchEvent = async () => {
     try {
-      const h: any = orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>
+      const h: Record<string, string> = orgId ? { "x-organization-id": String(orgId) } : {}
       const res = await fetch(`/api/v1/events/${params.id}?_t=${Date.now()}`, {
         headers: h,
         cache: "no-store",
@@ -131,165 +145,107 @@ export default function EventDetailPage() {
 
   useEffect(() => { if (params.id) fetchEvent() }, [params.id, session?.user?.id, session?.user?.organizationId])
 
-  // Fetch CRM contacts for picker
-  useEffect(() => {
-    if (!showAddPanel || addMode !== "crm") return
-    fetch(`/api/v1/contacts?limit=200`, { headers: getH() }).then(r => r.json()).then(json => {
-      setContacts(json.data?.contacts || json.data || [])
-    }).catch(() => {})
-  }, [showAddPanel, addMode])
-
   const updateStatus = async (status: string) => {
-    await fetch(`/api/v1/events/${params.id}`, {
+    const res = await fetch(`/api/v1/events/${params.id}`, {
       method: "PUT",
       headers: getH(),
       body: JSON.stringify({ status }),
-    })
+    }).catch(() => null)
+    if (!res?.ok) setNotice({ tone: "error", text: t("saveFailed") })
     await fetchEvent()
   }
 
   const handleDelete = async () => {
-    await fetch(`/api/v1/events/${params.id}`, { method: "DELETE", headers: getH() })
+    const res = await fetch(`/api/v1/events/${params.id}`, { method: "DELETE", headers: getH() })
+    if (!res.ok) throw new Error(t("saveFailed"))
     router.push("/events")
   }
 
-  const addParticipantFromContact = async (contact: any) => {
-    if (addingParticipant) return
+  const addGuest = async (guest: Record<string, string | undefined>): Promise<boolean> => {
+    if (addingParticipant) return false
     setAddingParticipant(true)
     setAddError(null)
     try {
-      const res = await fetch(`/api/v1/events/${params.id}/participants`, {
-        method: "POST",
-        headers: getH(),
-        body: JSON.stringify({
-          contactId: contact.id,
-          companyId: contact.companyId || undefined,
-          name: contact.fullName,
-          email: contact.email || "",
-          phone: contact.phone || "",
-          role: pRole,
-        }),
-      })
-      const json = await res.json()
-      console.log("[ADD_PARTICIPANT] CRM response:", res.status, json)
-      if (!res.ok || !json.success) {
-        setAddError(json.error || `Error ${res.status}`)
-        return
-      }
-      if (Array.isArray(json.data) && json.data.length === 0) {
-        setAddError(t("participantNotAdded"))
-        return
+      const res = await fetch(`/api/v1/events/${params.id}/participants`, { method: "POST", headers: getH(), body: JSON.stringify({ ...guest, role: pRole }) })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        setAddError(json?.code === "ALREADY_ON_LIST" ? t("addAlready") : json?.code === "EMAIL_INVALID" ? t("addEmailInvalid") : t("participantNotAdded"))
+        return false
       }
       await fetchEvent()
-    } catch (err: any) {
-      console.error("[ADD_PARTICIPANT] CRM error:", err)
-      setAddError(err.message || t("networkError"))
+      return true
+    } catch {
+      setAddError(t("networkError"))
+      return false
     } finally {
       setAddingParticipant(false)
     }
+  }
+
+  // The picker names the person; the card gives the address and the phone.
+  const addFromContact = async (picked: PickedContact | null) => {
+    if (!picked) return
+    const card = await fetch(`/api/v1/contacts/${encodeURIComponent(picked.id)}`, { headers: getH() }).then((res) => (res.ok ? res.json() : null)).catch(() => null)
+    await addGuest({ contactId: picked.id, name: card?.data?.fullName || picked.name, email: card?.data?.email || undefined, phone: card?.data?.phone || undefined })
   }
 
   const addManualParticipant = async () => {
-    if (!pName.trim() || addingParticipant) return
-    setAddingParticipant(true)
-    setAddError(null)
-    try {
-      const res = await fetch(`/api/v1/events/${params.id}/participants`, {
-        method: "POST",
-        headers: getH(),
-        body: JSON.stringify({ name: pName, email: pEmail, phone: pPhone, role: pRole }),
-      })
-      const json = await res.json()
-      console.log("[ADD_PARTICIPANT] Manual response:", res.status, json)
-      if (!res.ok || !json.success) {
-        setAddError(json.error || `Error ${res.status}`)
-        return
-      }
-      if (Array.isArray(json.data) && json.data.length === 0) {
-        setAddError(t("participantNotAdded"))
-        return
-      }
+    if (!pName.trim()) return
+    if (await addGuest({ name: pName, email: pEmail || undefined, phone: pPhone || undefined })) {
       setPName(""); setPEmail(""); setPPhone("")
-      await fetchEvent()
-    } catch (err: any) {
-      console.error("[ADD_PARTICIPANT] Manual error:", err)
-      setAddError(err.message || t("networkError"))
-    } finally {
-      setAddingParticipant(false)
     }
   }
 
-  const sendInvitesToAll = async () => {
-    const ids = (event.participants || []).filter((p: any) => p.email && p.inviteStatus !== "sent").map((p: any) => p.id)
-    if (ids.length === 0) { setInviteResult(t("allAlreadyInvited")); return }
-    setSendingInvites(true)
-    setInviteResult(null)
+  const sendInviteToOne = async (participantId: string) => {
+    setSendingTo(participantId)
+    setNotice(null)
     try {
-      const res = await fetch(`/api/v1/events/${params.id}/participants`, {
-        method: "PATCH",
-        headers: getH(),
-        body: JSON.stringify({ action: "send_invites", participantIds: ids }),
-      })
-      const json = await res.json()
-      if (json.success) {
-        const d = json.data
-        setInviteResult(d.smtpConfigured
-          ? t("invitesSentResult", { sent: d.sent, total: d.total })
-          : t("invitesMarkedResult", { total: d.total }))
-      }
-      await fetchEvent()
-    } catch { setInviteResult(t("inviteError")) }
-    finally { setSendingInvites(false) }
+      const totals = await inviteGuests(String(params.id), [participantId], {})
+      setNotice({ tone: totals.sent > 0 ? "ok" : "error", text: inviteResultText(totals) })
+    } catch (failure) {
+      setNotice({ tone: "error", text: inviteRefusalText(failure) })
+    } finally {
+      setSendingTo(null)
+    }
+    await fetchEvent()
   }
 
-  const sendInviteToOne = async (participantId: string) => {
-    try {
-      const res = await fetch(`/api/v1/events/${params.id}/participants`, {
-        method: "PATCH",
-        headers: getH(),
-        body: JSON.stringify({ action: "send_invites", participantIds: [participantId] }),
-      })
-      const json = await res.json()
-      if (json.success) {
-        setInviteResult(json.data?.smtpConfigured
-          ? t("inviteSentToOne")
-          : t("inviteMarkedNoSmtp"))
+  /** Confirms everybody waiting, part by part, and says how many letters left. */
+  const confirmAll = async () => {
+    let confirmed = 0
+    let emailed = 0
+    for (;;) {
+      const res = await fetch(`/api/v1/events/${params.id}/confirm-all`, { method: "POST", headers: getH() })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        if (confirmed === 0) throw new Error(json?.code === "EVENT_OVER" ? t("confirmAllOver") : t("saveFailed"))
+        break
       }
-    } catch (err) { console.error(err) }
+      confirmed += json.data.confirmed
+      emailed += json.data.emailed
+      if (json.data.remaining === 0 || json.data.confirmed === 0) break
+    }
+    setNotice({ tone: "ok", text: t("confirmAllResult", { confirmed, emailed }) })
     await fetchEvent()
   }
 
   const updateParticipantField = async (participantId: string, field: string, value: string) => {
-    await fetch(`/api/v1/events/${params.id}/participants`, {
+    const res = await fetch(`/api/v1/events/${params.id}/participants`, {
       method: "PATCH",
       headers: getH(),
       body: JSON.stringify({ participantId, [field]: value }),
-    })
+    }).catch(() => null)
+    if (!res?.ok) setNotice({ tone: "error", text: t("saveFailed") })
     await fetchEvent()
   }
 
   const removeParticipant = async (participantId: string) => {
-    try {
-      await fetch(`/api/v1/events/${params.id}/participants`, {
-        method: "DELETE",
-        headers: getH(),
-        body: JSON.stringify({ participantId }),
-      })
-    } catch (err) { console.error(err) }
-    await fetchEvent()
-  }
-
-  const updateParticipantStatus = async (participantId: string, status: string) => {
-    const participant = event.participants?.find((p: any) => p.id === participantId)
-    if (!participant) return
-    const attendedDelta = status === "attended" ? 1 : participant.status === "attended" ? -1 : 0
-    if (attendedDelta !== 0) {
-      await fetch(`/api/v1/events/${params.id}`, {
-        method: "PUT",
-        headers: getH(),
-        body: JSON.stringify({ attendedCount: Math.max(0, (event.attendedCount || 0) + attendedDelta) }),
-      })
-    }
+    const res = await fetch(`/api/v1/events/${params.id}/participants`, {
+      method: "DELETE",
+      headers: getH(),
+      body: JSON.stringify({ participantId }),
+    }).catch(() => null)
+    if (!res?.ok) setNotice({ tone: "error", text: t("saveFailed") })
     await fetchEvent()
   }
 
@@ -306,21 +262,18 @@ export default function EventDetailPage() {
 
   const roi = event.actualRevenue > 0 && event.actualCost > 0
     ? Math.round(((event.actualRevenue - event.actualCost) / event.actualCost) * 100) : null
-  const attendanceRate = event.registeredCount > 0
-    ? Math.round((event.attendedCount / event.registeredCount) * 100) : 0
-
-  // Filter contacts for picker (exclude already added)
-  const existingContactIds = new Set((event.participants || []).map((p: any) => p.contactId).filter(Boolean))
-  const filteredContacts = contacts.filter(c =>
-    !existingContactIds.has(c.id) &&
-    (c.fullName?.toLowerCase().includes(contactSearch.toLowerCase()) ||
-     c.email?.toLowerCase().includes(contactSearch.toLowerCase()))
-  )
+  const participants = event.participants
+  const attendanceMarked = participants.some((p) => p.status === "attended" || p.status === "no_show")
+  const attendanceRate = attendanceMarked && event.registeredCount > 0
+    ? Math.round((event.attendedCount / event.registeredCount) * 100) : null
+  const waiting: string[] = participants.filter((p) => awaitsInvitation(p)).map((p) => p.id)
+  const toConfirm = participants.filter((p) => p.status === "registered").length
+  const lettersSent = participants.filter((p) => ["sent", "opened", "declined"].includes(p.inviteStatus)).length
 
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => router.push("/events")}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
@@ -344,7 +297,7 @@ export default function EventDetailPage() {
             </div>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" size="sm" onClick={() => {
             const url = `${window.location.origin}/events/${event.id}/register`
             navigator.clipboard.writeText(url)
@@ -352,14 +305,21 @@ export default function EventDetailPage() {
             setTimeout(() => setLinkCopied(false), 2000)
           }}>
             {linkCopied ? <Check className="h-3.5 w-3.5 mr-1 text-green-500" /> : <Link2 className="h-3.5 w-3.5 mr-1" />}
-            {linkCopied ? tc("saved") : t("register")}
+            {linkCopied ? t("linkCopied") : t("copyLink")}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-            <Pencil className="h-3.5 w-3.5 mr-1" /> {tc("edit")}
+          <Button variant="outline" size="sm" asChild>
+            <a href={`/api/v1/events/${event.id}/calendar`} download="event.ics"><CalendarPlus className="h-3.5 w-3.5 mr-1" /> {t("calendarFile")}</a>
           </Button>
-          <Button variant="outline" size="sm" className="text-red-500" onClick={() => setDeleteOpen(true)}>
-            <Trash2 className="h-3.5 w-3.5 mr-1" /> {tc("delete")}
-          </Button>
+          {canWrite && (
+            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+              <Pencil className="h-3.5 w-3.5 mr-1" /> {tc("edit")}
+            </Button>
+          )}
+          {canDelete && (
+            <Button variant="outline" size="sm" className="text-red-500" onClick={() => setDeleteOpen(true)}>
+              <Trash2 className="h-3.5 w-3.5 mr-1" /> {tc("delete")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -370,7 +330,7 @@ export default function EventDetailPage() {
           const isActive = s === event.status
           const isPast = STATUS_PIPELINE.indexOf(s) < idx
           return (
-            <button data-crm-color-role="status" key={s} onClick={() => updateStatus(s)}
+            <button data-crm-color-role="status" key={s} onClick={() => updateStatus(s)} disabled={!canWrite}
               className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
                 isActive ? "bg-primary text-white shadow-md" :
                 isPast ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -383,26 +343,26 @@ export default function EventDetailPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <ColorStatCard
-          label={t("participants")}
-          value={event.maxParticipants > 0 ? `${event.registeredCount} / ${event.maxParticipants}` : event.registeredCount}
+          label={t("signedUpTile")}
+          value={event.maxParticipants ? `${event.registeredCount} / ${event.maxParticipants}` : event.registeredCount}
           icon={<Users className="h-4 w-4" />}
          
         />
         <ColorStatCard
           label={t("attended")}
-          value={`${event.attendedCount} (${attendanceRate}%)`}
+          value={attendanceRate === null ? "—" : `${event.attendedCount} (${attendanceRate}%)`}
           icon={<CheckCircle2 className="h-4 w-4" />}
          
         />
         <ColorStatCard
           label={t("budget")}
-          value={event.budget ? `${event.budget.toLocaleString()} ₼` : "—"}
+          value={event.budget ? eventMoney(event.budget, locale) : "—"}
           icon={<DollarSign className="h-4 w-4" />}
          
         />
         <ColorStatCard
           label={t("revenue")}
-          value={`${(event.actualRevenue || 0).toLocaleString()} ₼`}
+          value={event.actualRevenue ? eventMoney(event.actualRevenue, locale) : "—"}
           icon={<TrendingUp className="h-4 w-4" />}
          
         />
@@ -414,7 +374,7 @@ export default function EventDetailPage() {
           <TabsTrigger value="general" className="rounded-md text-sm">{tc("details")}</TabsTrigger>
           <TabsTrigger value="financial" className="rounded-md text-sm">{tc("budget")}</TabsTrigger>
           <TabsTrigger value="participants" className="rounded-md text-sm">
-            {t("participants")} ({event.participants?.length || 0})
+            {t("guests")} ({event.participants?.length || 0})
           </TabsTrigger>
         </TabsList>
 
@@ -427,13 +387,13 @@ export default function EventDetailPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {[
-                  { label: tc("type"), value: event.type },
-                  { label: tc("startDate"), value: new Date(event.startDate).toLocaleString(undefined) },
-                  { label: tc("endDate"), value: event.endDate ? new Date(event.endDate).toLocaleString(undefined) : "—" },
+                  { label: tc("type"), value: TYPE_LABELS[event.type] || event.type },
+                  { label: tc("startDate"), value: eventMoment(event.startDate, locale) },
+                  { label: tc("endDate"), value: event.endDate ? eventMoment(event.endDate, locale) : "—" },
                   { label: t("location"), value: event.location || "—" },
                   { label: t("online"), value: event.isOnline ? tc("yes") : tc("no") },
                   { label: t("meetingUrl"), value: event.meetingUrl || "—" },
-                  { label: tc("createdAt"), value: new Date(event.createdAt).toLocaleString(undefined) },
+                  { label: tc("createdAt"), value: eventMoment(event.createdAt, locale) },
                 ].map(d => (
                   <div key={d.label} className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{d.label}</span>
@@ -470,10 +430,10 @@ export default function EventDetailPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {[
-                  { key: "budget", label: tc("budget"), value: `${(event.budget || 0).toLocaleString()} ₼` },
-                  { key: "cost", label: tc("cost"), value: `${(event.actualCost || 0).toLocaleString()} ₼` },
-                  { key: "expectedRevenue", label: t("expectedRevenue"), value: `${(event.expectedRevenue || 0).toLocaleString()} ₼` },
-                  { key: "actualRevenue", label: t("actualRevenue"), value: `${(event.actualRevenue || 0).toLocaleString()} ₼` },
+                  { key: "budget", label: tc("budget"), value: event.budget ? eventMoney(event.budget, locale) : "—" },
+                  { key: "cost", label: tc("cost"), value: event.actualCost ? eventMoney(event.actualCost, locale) : "—" },
+                  { key: "expectedRevenue", label: t("expectedRevenue"), value: event.expectedRevenue ? eventMoney(event.expectedRevenue, locale) : "—" },
+                  { key: "actualRevenue", label: t("actualRevenue"), value: event.actualRevenue ? eventMoney(event.actualRevenue, locale) : "—" },
                 ].map(f => (
                   <div key={f.key} className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{f.label}</span>
@@ -489,10 +449,10 @@ export default function EventDetailPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {[
-                  { label: t("costPerAttendee"), value: event.attendedCount > 0 ? `${Math.round((event.actualCost || 0) / event.attendedCount)} ₼` : "—" },
-                  { label: t("revenuePerAttendee"), value: event.attendedCount > 0 ? `${Math.round((event.actualRevenue || 0) / event.attendedCount)} ₼` : "—" },
+                  { label: t("costPerAttendee"), value: event.attendedCount > 0 && event.actualCost > 0 ? eventMoney(Math.round(event.actualCost / event.attendedCount), locale) : "—" },
+                  { label: t("revenuePerAttendee"), value: event.attendedCount > 0 && event.actualRevenue > 0 ? eventMoney(Math.round(event.actualRevenue / event.attendedCount), locale) : "—" },
                   { label: "ROI", value: roi !== null ? `${roi}%` : "—" },
-                  { label: t("attendanceRate"), value: `${attendanceRate}%` },
+                  { label: t("attendanceRate"), value: attendanceRate === null ? "—" : `${attendanceRate}%` },
                   { label: t("budgetUtilization"), value: event.budget > 0 ? `${Math.round(((event.actualCost || 0) / event.budget) * 100)}%` : "—" },
                 ].map(k => (
                   <div key={k.label} className="flex justify-between text-sm">
@@ -503,6 +463,9 @@ export default function EventDetailPage() {
               </CardContent>
             </Card>
           </div>
+          {canWrite && !event.actualCost && !event.actualRevenue && (
+            <p className="text-sm text-muted-foreground">{t("moneyHint")}</p>
+          )}
         </TabsContent>
 
         {/* Participants tab */}
@@ -514,33 +477,41 @@ export default function EventDetailPage() {
                 <div className="flex items-center gap-2 text-xs">
                   <span className="flex items-center gap-1 text-green-600">
                     <MailCheck className="h-3 w-3" />
-                    {(event.participants || []).filter((p: any) => p.inviteStatus === "sent").length} {t("invited")}
+                    {t("lettersSent", { count: lettersSent })}
                   </span>
-                  <span className="flex items-center gap-1 text-muted-foreground">
-                    <MailX className="h-3 w-3" />
-                    {(event.participants || []).filter((p: any) => p.inviteStatus !== "sent").length} {t("notSent")}
-                  </span>
+                  {waiting.length > 0 && (
+                    <span className="flex items-center gap-1 text-muted-foreground">
+                      <MailX className="h-3 w-3" />
+                      {t("lettersWaiting", { count: waiting.length })}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
-            <div className="flex gap-2">
-              {event.participants?.length > 0 && (
-                <Button size="sm" variant="outline" className="gap-1 text-xs" onClick={sendInvitesToAll} disabled={sendingInvites}>
-                  {sendingInvites ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
-                  {t("sendAllInvitations")}
+            {canWrite && (
+              <div className="flex flex-wrap gap-2">
+                {toConfirm > 0 && (
+                  <Button size="sm" variant="outline" className="gap-1" onClick={() => setConfirmAllOpen(true)}>
+                    <CheckCircle2 className="h-3.5 w-3.5" /> {t("confirmAll", { count: toConfirm })}
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" className="gap-1" onClick={() => setShowAddPanel(!showAddPanel)}>
+                  <UserPlus className="h-3.5 w-3.5" /> {showAddPanel ? tc("close") : t("addGuest")}
                 </Button>
-              )}
-              <Button size="sm" className="gap-1" onClick={() => setShowAddPanel(!showAddPanel)}>
-                <UserPlus className="h-3.5 w-3.5" /> {showAddPanel ? tc("close") : tc("add")}
-              </Button>
-            </div>
+                {event.takesRegistrations && (
+                  <Button size="sm" className="gap-1" onClick={() => setInviteOpen(true)}>
+                    <Send className="h-3.5 w-3.5" /> {t("sendInvitations")}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
 
-          {inviteResult && (
-            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-primary/5 text-primary text-sm">
-              <MailCheck className="h-4 w-4" />
-              {inviteResult}
-              <button onClick={() => setInviteResult(null)} className="ml-auto"><X className="h-3.5 w-3.5" /></button>
+          {notice && (
+            <div role={notice.tone === "error" ? "alert" : "status"} className={`flex items-center gap-2 rounded-lg p-2.5 text-sm ${notice.tone === "error" ? "bg-red-50 text-red-800 dark:bg-red-950/30 dark:text-red-200" : "bg-primary/5 text-primary"}`}>
+              {notice.tone === "error" ? <XCircle className="h-4 w-4 shrink-0" /> : <MailCheck className="h-4 w-4 shrink-0" />}
+              {notice.text}
+              <button onClick={() => setNotice(null)} className="ml-auto" aria-label={tc("close")}><X className="h-3.5 w-3.5" /></button>
             </div>
           )}
 
@@ -554,7 +525,7 @@ export default function EventDetailPage() {
           )}
 
           {/* Add participant panel */}
-          {showAddPanel && (
+          {showAddPanel && canWrite && (
             <Card className="border-2 border-dashed border-primary/30 shadow-sm">
               <CardContent className="p-4 space-y-3">
                 {/* Mode toggle */}
@@ -571,50 +542,18 @@ export default function EventDetailPage() {
                 <div className="flex items-center gap-2">
                   <label className="text-xs text-muted-foreground">{tc("role")}:</label>
                   <select className="h-7 border border-input rounded-md px-2 text-xs" value={pRole} onChange={e => setPRole(e.target.value)}>
-                    {["attendee","speaker","sponsor","organizer","vip"].map(r => (
+                    {PARTICIPANT_ROLES.map(r => (
                       <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>
                     ))}
                   </select>
                 </div>
 
                 {addMode === "crm" ? (
-                  <>
-                    <div className="relative">
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                      <Input
-                        className="pl-8 h-8 text-sm"
-                        placeholder={t("searchContactsPlaceholder")}
-                        value={contactSearch}
-                        onChange={e => setContactSearch(e.target.value)}
-                      />
-                    </div>
-                    <div className="max-h-48 overflow-y-auto space-y-1">
-                      {filteredContacts.length === 0 ? (
-                        <p className="text-xs text-muted-foreground text-center py-4">{tc("noResults")}</p>
-                      ) : (
-                        filteredContacts.slice(0, 20).map(contact => (
-                          <div
-                            key={contact.id}
-                            className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
-                            onClick={() => addParticipantFromContact(contact)}
-                          >
-                            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
-                              {contact.fullName?.charAt(0) || "?"}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium truncate">{contact.fullName}</p>
-                              <p className="text-[10px] text-muted-foreground">{contact.email || contact.company?.name || "—"}</p>
-                            </div>
-                            <UserPlus className="h-4 w-4 text-muted-foreground" />
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </>
+                  <ContactPicker orgId={orgId} selected={null} onSelect={(contact) => void addFromContact(contact)} disabled={addingParticipant} autoFocus />
                 ) : (
                   <div className="flex gap-2 items-end flex-wrap">
                     <div>
-                      <label className="text-xs text-muted-foreground">{tc("name")} *</label>
+                      <label className="text-xs text-muted-foreground">{t("guestName")} *</label>
                       <Input className="h-8 w-44" value={pName} onChange={e => setPName(e.target.value)} />
                     </div>
                     <div>
@@ -642,17 +581,17 @@ export default function EventDetailPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-muted/40">
-                      <th className="text-left p-3 font-medium text-muted-foreground">{tc("name")}</th>
+                      <th className="text-left p-3 font-medium text-muted-foreground">{t("guestName")}</th>
                       <th className="text-left p-3 font-medium text-muted-foreground">{tc("contact")}</th>
-                      <th className="text-left p-3 font-medium text-muted-foreground">{tc("type")}</th>
+                      <th className="text-left p-3 font-medium text-muted-foreground">{tc("role")}</th>
                       <th className="text-left p-3 font-medium text-muted-foreground">{tc("status")}</th>
-                      <th className="text-left p-3 font-medium text-muted-foreground">{tc("send")}</th>
+                      <th className="text-left p-3 font-medium text-muted-foreground">{t("invitationColumn")}</th>
                       <th className="text-left p-3 font-medium text-muted-foreground">{t("date")}</th>
                       <th className="text-right p-3 font-medium text-muted-foreground">{tc("actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {event.participants.map((p: any) => (
+                    {participants.map((p) => (
                       <tr key={p.id} className="border-b last:border-0 hover:bg-muted/20">
                         <td className="p-3">
                           <div className="flex items-center gap-2">
@@ -660,7 +599,9 @@ export default function EventDetailPage() {
                               {p.name?.charAt(0) || "?"}
                             </div>
                             <span className="font-medium">{p.name}</span>
-                            {p.contactId && <Badge variant="outline" className="text-[9px]">CRM</Badge>}
+                            {p.contactId
+                              ? <Link href={`/contacts/${p.contactId}`} className="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground hover:underline">{t("inContacts")}</Link>
+                              : p.leadId && <Link href={`/leads/${p.leadId}`} className="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground hover:underline">{t("inLeads")}</Link>}
                           </div>
                         </td>
                         <td className="p-3 text-muted-foreground text-xs">
@@ -672,58 +613,59 @@ export default function EventDetailPage() {
                           <select
                             className={`text-xs font-medium border-0 rounded-full px-2 py-0.5 cursor-pointer ${ROLE_STYLE[p.role] || "bg-muted text-muted-foreground"}`}
                             value={p.role}
+                            disabled={!canWrite}
+                            aria-label={tc("role")}
                             onChange={e => updateParticipantField(p.id, "role", e.target.value)}
                           >
-                            {["attendee","speaker","sponsor","organizer","vip"].map(r => <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>)}
+                            {PARTICIPANT_ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>)}
                           </select>
                         </td>
                         <td className="p-3">
                           <select
                             className={`text-xs font-medium border-0 rounded-full px-2 py-0.5 cursor-pointer ${PARTICIPANT_STATUS_STYLE[p.status] || ""}`}
                             value={p.status}
+                            disabled={!canWrite}
+                            aria-label={tc("status")}
                             onChange={e => updateParticipantField(p.id, "status", e.target.value)}
                           >
-                            {["registered","confirmed","attended","cancelled","no_show"].map(s => <option key={s} value={s}>{PARTICIPANT_STATUS_LABELS[s] || s.replace(/_/g, " ")}</option>)}
+                            {PARTICIPANT_STATUSES.map(s => <option key={s} value={s}>{PARTICIPANT_STATUS_LABELS[s] || s.replace(/_/g, " ")}</option>)}
                           </select>
                         </td>
                         <td className="p-3">
-                          {p.inviteStatus === "sent" ? (
-                            <div className="flex items-center gap-1.5">
-                              <span className="flex items-center gap-1 text-xs text-green-600">
-                                <MailCheck className="h-3 w-3" />
-                                {p.invitedAt ? formatDate(p.invitedAt, locale) : t("inviteSent")}
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                            {["sent", "opened", "declined"].includes(p.inviteStatus) && (
+                              <span className="flex items-center gap-1 text-green-700 dark:text-green-400">
+                                <MailCheck className="h-3 w-3" />{p.invitedAt ? eventDay(p.invitedAt, locale) : t("inviteSent")}
                               </span>
-                              {p.email && (
-                                <button
-                                  onClick={() => sendInviteToOne(p.id)}
-                                  className="text-[10px] text-primary hover:text-primary/80 hover:underline"
-                                  title={t("resendInvitation")}
-                                >
-                                  {t("resend")}
-                                </button>
-                              )}
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => sendInviteToOne(p.id)}
-                              className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors font-medium"
-                              title={p.email ? t("sendInvitation") : t("noEmail")}
-                              disabled={!p.email}
-                            >
-                              <Send className="h-3 w-3" />
-                              {p.email ? t("sendInvite") : t("noEmail")}
-                            </button>
-                          )}
+                            )}
+                            {p.inviteStatus === "failed" && <span className="text-red-700 dark:text-red-300">{t("inviteFailed")}</span>}
+                            {p.inviteStatus === "refused" && <span className="text-muted-foreground">{t("inviteRefused")}</span>}
+                            {p.inviteStatus === "sending" && !awaitsInvitation(p) && <span className="text-muted-foreground">{t("inviteSending")}</span>}
+                            {!p.email && <span className="text-muted-foreground">{t("noEmail")}</span>}
+                            {canWrite && p.email && event.takesRegistrations && p.status === "invited" && p.inviteStatus !== "refused" && (p.inviteStatus !== "sending" || awaitsInvitation(p)) && (
+                              <button
+                                type="button"
+                                onClick={() => sendInviteToOne(p.id)}
+                                disabled={sendingTo !== null}
+                                className="flex items-center gap-1 font-medium text-primary hover:underline disabled:opacity-60"
+                              >
+                                {sendingTo === p.id && <Loader2 className="h-3 w-3 animate-spin" />}
+                                {p.inviteStatus === "not_sent" ? t("sendInvite") : t("resend")}
+                              </button>
+                            )}
+                          </div>
                         </td>
                         <td className="p-3 text-muted-foreground text-xs">
-                          {formatDate(p.registeredAt, locale)}
+                          {eventDay(p.registeredAt, locale)}
                         </td>
                         <td className="p-3 text-right">
                           <div className="flex items-center gap-1 justify-end">
-                            <Button variant="ghost" size="icon" className="h-7 w-7" title={tc("delete")}
-                              onClick={() => removeParticipant(p.id)}>
-                              <X className="h-3.5 w-3.5 text-red-400" />
-                            </Button>
+                            {canWrite && (
+                              <Button variant="ghost" size="icon" className="h-7 w-7" title={t("removeGuest")} aria-label={t("removeGuest")}
+                                onClick={() => removeParticipant(p.id)}>
+                                <X className="h-3.5 w-3.5 text-red-400" />
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -735,14 +677,34 @@ export default function EventDetailPage() {
           ) : (
             <div className="text-center py-12 text-muted-foreground">
               <Users className="h-10 w-10 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">{tc("noData")}</p>
+              <p className="text-sm">{t("noGuests")}</p>
             </div>
           )}
         </TabsContent>
       </Tabs>
 
       <EventForm open={editOpen} onOpenChange={setEditOpen} onSaved={fetchEvent} orgId={orgId} initialData={event} />
-      <DeleteConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={handleDelete} title={t("deleteEvent")} itemName={event.name} />
+      <ConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={handleDelete} title={t("deleteEvent")} itemName={event.name} />
+      <ConfirmDialog
+        open={confirmAllOpen}
+        onOpenChange={setConfirmAllOpen}
+        onConfirm={confirmAll}
+        title={t("confirmAllTitle")}
+        description={t("confirmAllText", { count: toConfirm })}
+        confirmLabel={t("confirmAll", { count: toConfirm })}
+        confirmVariant="default"
+      />
+      {inviteOpen && (
+        <InviteDialog
+          eventId={event.id}
+          open
+          onOpenChange={setInviteOpen}
+          waiting={waiting}
+          invitation={event.invitation}
+          canConnectMail={Boolean(role && checkPermission(role, "settings", "write"))}
+          onChanged={fetchEvent}
+        />
+      )}
     </div>
   )
 }

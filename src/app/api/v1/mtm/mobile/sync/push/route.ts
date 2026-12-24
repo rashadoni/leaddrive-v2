@@ -1003,9 +1003,9 @@ export const POST = withMobileRls(async (req, auth) => {
       : null
 
     // ── Process: entity write + idempotency pin in ONE transaction ───
-    // Everything inside the callback must go through `tx.*` — with the RLS
-    // context flagged inTx, a stray `prisma.*` call would run on a pool
-    // connection without app.org_id and fail closed.
+    // Everything inside the callback must go through `tx.*` — a stray
+    // `prisma.*` call runs on another pool connection: it neither sees nor
+    // rolls back with this transaction.
     try {
       const playIntegrityPreflight = workdayInput
         ? await preflightWorkforceAttendancePlayIntegrity(prisma, {

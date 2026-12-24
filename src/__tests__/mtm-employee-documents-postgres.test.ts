@@ -123,8 +123,8 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     const pushed = spawnSync(process.execPath, [cli, "db", "push", "--schema", schemaFile, "--skip-generate"], { env: { ...process.env, DATABASE_URL: scratch!.adminDb }, encoding: "utf8", timeout: 180_000, maxBuffer: 1024 * 1024 })
     if (pushed.status !== 0) throw new Error(`Documents fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
     // The two tables as their own migration makes them: the checks, the keys and the tenant policy.
-    sql(scratch!.adminDb, "DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates;")
-    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
+    sql(scratch!.adminDb, "DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions;")
+    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
     sql(scratch!.adminDb, readFileSync("scripts/rls/enable-batch-5.sql", "utf8"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";`)
     prisma = (await import("@/lib/prisma")).prisma
@@ -212,6 +212,10 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     const offered = await choices("docs-aynur")
     expect(offered, JSON.stringify(offered.body)).toMatchObject({ status: 200, body: { data: { documents: [], manageable: true, reachable: { phone: true, email: true },
       leaveOrders: [{ id: "docs-order", number: "47-M", from: "2027-01-11", to: "2027-01-24", days: 14, sent: false }] } } })
+    // The sheet on the screen says what the order's PDF says, and the page offers the order before anybody asks.
+    expect(offered.body.data.leaveOrders[0].paper).toMatchObject({ title: "ƏMR № 47-M", rows: expect.arrayContaining([["Başlayır – bitir", "11.01.2027 – 24.01.2027"]]) })
+    expect(offered.body.data.company).toMatchObject({ company: expect.any(String) })
+    expect((await page()).body.data.readyOrders).toEqual([{ id: "docs-order", number: "47-M", from: "2027-01-11", to: "2027-01-24", days: 14, employee: { id: "docs-aynur", name: "Aynur Məmmədova" } }])
     expect(offered.body.data.companySigners.map((one: { id: string }) => one.id)).toEqual(expect.arrayContaining(["docs-admin", "docs-hr"]))
     mail.sent = []
     const sent = await sendJson("docs-aynur", { source: "leave_order", leaveOrderId: "docs-order", companySignerId: "docs-admin", expiresInDays: 7 })
@@ -238,6 +242,7 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     // Out once: the same order is not sent again, and the panel says it went.
     expect(await sendJson("docs-aynur", { source: "leave_order", leaveOrderId: "docs-order" })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_DOCUMENT_ALREADY_SENT" } })
     expect((await choices("docs-aynur")).body.data.leaveOrders[0]).toMatchObject({ sent: true })
+    expect((await page()).body.data.readyOrders).toEqual([])
     expect(await journal("MTM_ATTENDANCE_DOCUMENT_SENT")).toHaveLength(1)
   })
 
@@ -257,6 +262,18 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     expect(await sendPdf("docs-silent", bytes, { source: "file" })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_DOCUMENT_NO_CONTACT" } })
     expect(await sendPdf("docs-hr-card", bytes, { source: "file" })).toMatchObject({ status: 403, body: { code: "MTM_ATTENDANCE_DOCUMENTS_OWN" } })
     expect(await bypass(() => prisma.mtmEmployeeSignDocument.count())).toBe(2)
+  })
+
+  it("a number corrected on the card is where «Xatırlat» sends the new link", async () => {
+    hr()
+    const contact = () => bypass(() => prisma.esignSigner.findFirstOrThrow({ where: { envelope: { signDocumentId: pdfDocument } }, select: { phone: true, email: true } }))
+    expect(await contact()).toEqual({ phone: "+994501234567", email: "aynur@example.test" })
+    await bypass(() => prisma.mtmAgent.update({ where: { id: "docs-aynur" }, data: { phone: "+994507654321", email: "aynur.new@example.test" } }))
+    mail.sent = []
+    expect(await json(await remind.POST(new NextRequest(`${BASE}/documents/${pdfDocument}/remind`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), doc(pdfDocument)))).toMatchObject({ status: 200 })
+    expect(await contact()).toEqual({ phone: "+994507654321", email: "aynur.new@example.test" })
+    expect(mail.sent.map(one => one.to)).toEqual(["aynur.new@example.test"])
+    await bypass(() => prisma.mtmAgent.update({ where: { id: "docs-aynur" }, data: { phone: "+994501234567", email: "aynur@example.test" } }))
   })
 
   it("counts on the page what it lists, takes a document back, and does not remind a document that stopped", async () => {
@@ -329,8 +346,11 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     expect((await choices("docs-aynur")).body.data.templates.hire.number).toBe("2-K")
     const count = await links()
     expect(await sendJson("docs-aynur", { source: "template", templateKey: "hire", fields })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_DOCUMENT_NUMBER_TAKEN", problem: "number:taken" } })
-    // A wrong field is named; an acquaintance sheet takes no company signer.
-    expect(await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: { ...offered.templates.trip, destination: "Gəncə", from: "2027-01-14", to: "2027-01-12", purpose: "Yoxlama" } }))
+    // A wrong field is named; an acquaintance sheet takes no company signer. The trip's days stand next to today:
+    // a day further than a year from now is refused before the order of the two is looked at (`from:range`), and
+    // with January 2027 written here this case would have gone red on 16 January 2028.
+    const fromToday = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+    expect(await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: { ...offered.templates.trip, destination: "Gəncə", from: fromToday(10), to: fromToday(8), purpose: "Yoxlama" } }))
       .toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DOCUMENT_INVALID", problem: "to:order" } })
     expect(await sendJson("docs-aynur", { source: "template", templateKey: "acquaintance", fields: { issuedOn: today, document: "Qaydalar" }, companySignerId: "docs-admin" })).toMatchObject({ status: 400 })
     expect(await links()).toBe(count)

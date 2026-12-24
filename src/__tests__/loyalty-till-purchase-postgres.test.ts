@@ -442,7 +442,9 @@ function migrationChecks(): string[] {
 
   it("a purchase is cancelled within 30 minutes by its cashier or an administrator — points back, promo back, row kept", async () => {
     as(ORG, SALES, "sales")
-    const purchase = (await operations()).body.operations.find((row: { contactId: string; kind: string }) => row.kind === "purchase" && row.contactId === A.contact)
+    // A week of the till, not «today»: the purchase was made by an earlier case, and with midnight in Baku between the
+    // two it was yesterday's — not in today's list, and nothing here is about the day.
+    const purchase = (await operations(7)).body.operations.find((row: { contactId: string; kind: string }) => row.kind === "purchase" && row.contactId === A.contact)
     expect(purchase).toMatchObject({ customer: `Üzv ${A.contact}`, cashier: "Aynur", cashierId: SALES, paidAmount: 41.65, pointsSpent: 200, pointsEarned: 41, cancelledAt: null })
 
     // Another cashier — not theirs; Support — not the till's staff; another company — not there.
@@ -469,7 +471,7 @@ function migrationChecks(): string[] {
     expect((await quote({ contactId: A.contact, amount: 20, promoCode: "KOFE10" })).body.promo).toMatchObject({ status: "ok" })
     expect(await purchaseRow(purchase.id)).toMatchObject({ cancelledBy: SALES, promoRedemptionId: null, pointsSpent: 200, pointsEarned: 41 })
     // The list says who cancelled it.
-    const listed = (await operations()).body.operations.find((row: { id: string }) => row.id === purchase.id)
+    const listed = (await operations(7)).body.operations.find((row: { id: string }) => row.id === purchase.id)
     expect(listed).toMatchObject({ cancelledBy: "Aynur", cancelledAt: expect.any(String) })
     // The panel says what these were — the till's payment with points and its cancellation, not points moved by hand
     // with the server's English reason in quotes (found filming the loyalty guides, 2026-12-07).
@@ -522,11 +524,16 @@ function migrationChecks(): string[] {
     as(ORG, SUPPORT, "support")
     const read = await operations(7)
     expect(read).toMatchObject({ status: 200, body: { me: SUPPORT, mayOperate: false, admin: false } })
-    const rows = read.body.operations as Array<{ kind: string; at: string; cancelledAt: string | null; customer: string }>
+    const rows = read.body.operations as Array<{ id: string; kind: string; at: string; cancelledAt: string | null; customer: string }>
     expect(rows.length).toBeGreaterThan(8)
     expect([...rows].sort((a, b) => b.at.localeCompare(a.at))).toEqual(rows)
     expect(rows.filter((row) => row.kind === "purchase" && row.cancelledAt)).toHaveLength(2)
     expect(rows.every((row) => row.customer.startsWith("Üzv"))).toBe(true)
+    // «Сегодня на кассе» is the same list from the start of the company's day — the start its own answer names, so
+    // this holds whichever side of midnight in Baku the purchases above were made on.
+    const today = await operations()
+    expect(today.body.days).toBe(1)
+    expect(today.body.operations.map((row: { id: string }) => row.id)).toEqual(rows.filter((row) => row.at >= today.body.since).map((row) => row.id))
     // Nothing of the other company.
     as(OTHER, OUTSIDER, "admin")
     expect((await operations(30)).body.operations).toEqual([])

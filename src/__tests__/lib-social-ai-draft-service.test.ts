@@ -6,7 +6,7 @@ const { draftSocialReply, withTenantFence } = vi.hoisted(() => ({
     tone: "grateful",
     reasoning: "Short positive reply.",
     snapshot: {
-      model: "claude-haiku-4-5-20251001",
+      model: "claude-haiku-5-5",
       temperature: 0.4,
       promptVersion: "social-reply-v4-tenant-responder",
       maskedPromptSha256: "abc123",

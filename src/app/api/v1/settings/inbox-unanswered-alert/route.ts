@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { userOpensModule } from "@/lib/user-module-access"
+import { inboxPeople } from "@/lib/inbox/inbox-people"
 import {
   mergeUnansweredAlertInput,
   readUnansweredAlertSettings,
@@ -21,25 +21,6 @@ import {
  * Under `settings` (read / write): it decides who is told about customers, not what a customer gets.
  * Stored with `jsonb_set` under UNANSWERED_SETTINGS_KEY, so a neighbour key saved at the same moment survives.
  */
-
-type Person = { id: string; name: string | null; role: string; hiddenModules: unknown }
-
-type InboxPerson = { id: string; name: string; role: string; telegram: boolean }
-
-async function inboxPeople(organizationId: string): Promise<InboxPerson[]> {
-  const [people, linked]: [Person[], Array<{ userId: string }>] = await Promise.all([
-    prisma.user.findMany({
-      where: { organizationId, isActive: true, role: { not: "reviewer" } },
-      select: { id: true, name: true, role: true, hiddenModules: true },
-      orderBy: [{ name: "asc" }, { id: "asc" }],
-    }),
-    prisma.telegramStaffLink.findMany({ where: { organizationId, bot: { isActive: true } }, select: { userId: true } }),
-  ])
-  const withTelegram = new Set(linked.map((link) => link.userId))
-  return people
-    .filter((person) => userOpensModule(person, "omnichannel"))
-    .map((person) => ({ id: person.id, name: (person.name ?? "").trim(), role: person.role, telegram: withTelegram.has(person.id) }))
-}
 
 /** Whether any hours are kept: with none, every hour is a business hour. */
 async function keepsHours(organizationId: string): Promise<boolean> {
