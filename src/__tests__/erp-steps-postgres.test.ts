@@ -378,6 +378,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     const month = (back: number) => day(back).slice(0, 7) === day(0).slice(0, 7)
     const sum = (...amounts: [number, number][]) => amounts.reduce((all, [back, amount]) => all + (month(back) ? amount : 0), 0).toFixed(2)
     expect(said.month).toEqual({ bought: sum([40, 1180], [3, 944]), sold: sum([1, 88.5], [0, 354]), vat: sum([1, 13.5], [0, 54]), documents: [40, 3, 1, 0].filter(month).length })
+    // The very first opening of the panel already counts the supplied chart.
+    expect(said.rules.accounts).toBeGreaterThan(200)
     // The organization of the test has no VÖEN: that rule is not said yet, and there is no opening stock.
     expect(said.rules).toMatchObject({ organization: { count: 1, name: "ld", ready: false }, valuation: "average", vatPayer: true, opening: false })
     expect(await booksOf("organization=ld")).toEqual(said)

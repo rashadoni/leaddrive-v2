@@ -160,7 +160,12 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     version.current = next.updatedAt
     setCard(next)
     setCommands(next.commands)
-    setForm(toForm(next))
+    setForm((before) => {
+      const read = toForm(next)
+      // A document written before contracts were asked comes back without one: the one that stood by itself stays.
+      const same = before?.legalEntityId === read.legalEntityId && before?.counterpartyId === read.counterpartyId
+      return before && same && !read.contractId ? { ...read, contractId: before.contractId } : read
+    })
     setInvoice(next.invoice ?? null)
     setSums(next.sums !== false)
     setAccountsOpen(next.accountsOpen !== false)
