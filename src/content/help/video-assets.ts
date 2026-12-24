@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261223-loyalty"
+const HELP_VIDEO_ASSET_VERSION = "20261224-inbox-materials"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -192,6 +192,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "inbox-ai-memory", routes: [] },
   { slug: "inbox-unanswered-alert", routes: ["/inbox/analytics/unanswered-alert"] },
   { slug: "inbox-silent-customers", routes: ["/inbox/chatbot-rules"], helpSlugs: ["chatbot-rules"] },
+  // «Materiallar» (filmed 2026-12-23, the same made-up developer): the library, a file in a reply and a file in a rule.
+  { slug: "inbox-materials", routes: ["/inbox/materials"], helpSlugs: ["inbox-materials"] },
   { slug: "escalation", routes: ["/settings/escalation"], helpSlugs: ["escalation"] },
   { slug: "complaints", routes: ["/complaints"] },
   { slug: "agent-desktop", routes: ["/support/agent-desktop"] },
@@ -393,6 +395,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   surveys: "Create a Survey",
   "surveys-send": "Send a Survey to Clients",
   "survey-answers": "Read the Answers",
+  "inbox-materials": "Materials",
   "inbox-automation": "Inbox Automation",
   "lead-rules": "Lead Rules",
   "loyalty-builder": "Loyalty Builder",
@@ -665,6 +668,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   surveys: { az: "Sorğu yaratmaq", ru: "Создать опрос" },
   "surveys-send": { az: "Sorğunu müştərilərə göndərmək", ru: "Отправить опрос клиентам" },
   "survey-answers": { az: "Cavabları oxumaq", ru: "Читать ответы" },
+  "inbox-materials": { az: "Materiallar", ru: "Материалы" },
   "voip-insights-call": { az: "Zəngin kartı", ru: "Карточка звонка" },
   "voip-insights-people": { az: "Operatorlar və keyfiyyət siyahısı", ru: "Операторы и чек-лист" },
   "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },

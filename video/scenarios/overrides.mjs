@@ -48,6 +48,7 @@ import personnelSections from "./personnel-sections.mjs";
 import loyaltyProgram from "./loyalty-program.mjs";
 import inboxSections from "./inbox-sections.mjs";
 import eventsSurveys from "./events-surveys.mjs";
+import inboxMaterials from "./inbox-materials.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1100,6 +1101,7 @@ export default {
   ...personnelSections,
   ...inboxSections,
   ...eventsSurveys,
+  ...inboxMaterials,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },

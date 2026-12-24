@@ -1,14 +1,15 @@
+"use client"
+
 /** The face of a material: its own small picture, or a drawing of what it is. */
+import { useEffect, useRef, useState } from "react"
 import { Play } from "lucide-react"
+import { takePictureTurn } from "@/lib/client/picture-turns"
 import { cn } from "@/lib/utils"
 
 export function MaterialPicture({ kind, src, label, className }: { kind: string; src: string | null; label?: string; className?: string }) {
   return (
     <span className={cn("relative block overflow-hidden bg-[#EFEBE5] dark:bg-neutral-800", className)}>
-      {src
-        // eslint-disable-next-line @next/next/no-img-element -- a private file behind the session, or the browser's own copy (blob:)
-        ? <img src={src} alt="" loading="lazy" className={cn("block h-full w-full object-cover", kind === "document" && "object-top")} />
-        : <Drawing kind={kind} />}
+      {src ? <Picture key={src} src={src} kind={kind} /> : <Drawing kind={kind} />}
       {kind === "video" && (
         <span aria-hidden="true" className="absolute inset-0 m-auto grid h-10 w-10 place-items-center rounded-full bg-neutral-900/80 text-white">
           <Play className="ml-0.5 h-4 w-4 fill-current" />
@@ -16,6 +17,45 @@ export function MaterialPicture({ kind, src, label, className }: { kind: string;
       )}
       {label && <span className="absolute bottom-2 left-2 rounded-md bg-neutral-900/85 px-2 py-0.5 text-[11px] font-semibold text-white">{label}</span>}
     </span>
+  )
+}
+
+/** How long to wait before asking again for a picture the server was too busy to give. */
+export const PICTURE_RETRY_MS = [1500, 5000]
+
+/** A private file behind the session comes in its turn and once near the screen; the browser's own copy (blob:) at once. */
+function Picture({ src, kind }: { src: string; kind: string }) {
+  const own = !src.startsWith("/")
+  const place = useRef<HTMLSpanElement | null>(null)
+  const over = useRef<() => void>(() => {})
+  const [near, setNear] = useState(own || typeof IntersectionObserver === "undefined")
+  const [attempt, setAttempt] = useState(0)
+  const [asked, setAsked] = useState<string | null>(own ? src : null)
+
+  useEffect(() => {
+    if (near || !place.current) return
+    const watch = new IntersectionObserver((seen) => { if (seen.some((one) => one.isIntersecting)) setNear(true) }, { rootMargin: "300px" })
+    watch.observe(place.current)
+    return () => watch.disconnect()
+  }, [near])
+
+  useEffect(() => {
+    if (own || !near || attempt > PICTURE_RETRY_MS.length) return
+    const ask = () => { over.current = takePictureTurn(() => setAsked(attempt === 0 ? src : `${src}?again=${attempt}`)) }
+    const timer = attempt === 0 ? null : setTimeout(ask, PICTURE_RETRY_MS[attempt - 1])
+    if (!timer) ask()
+    return () => { if (timer) clearTimeout(timer); over.current(); over.current = () => {} }
+  }, [own, near, attempt, src])
+
+  if (attempt > PICTURE_RETRY_MS.length) return <Drawing kind={kind} />
+  if (!asked) return <span ref={place} className="block h-full w-full" />
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- see above: not a public picture
+    <img
+      src={asked} alt="" className={cn("block h-full w-full object-cover", kind === "document" && "object-top")}
+      onLoad={() => over.current()}
+      onError={() => { over.current(); if (own) return; setAsked(null); setAttempt((n) => n + 1) }}
+    />
   )
 }
 

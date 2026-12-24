@@ -34265,6 +34265,8 @@
     "messageAuthorAi": "AI agent",
     "messageAuthorOperator": "Operator",
     "messageAuthorUnknown": "Müəllif qeydə alınmayıb",
+    "messageAuthorRule": "Avtomatik cavab",
+    "messageAuthorRuleHint": "«Avtomatik cavablar» bölməsindəki qayda göndərib",
     "messageAuthorReminder": "Xatırlatma",
     "messageAuthorReminderHint": "Susan müştəriyə avtomatik xatırlatma («Avtomatik cavablar → Susan müştərilər»)",
     "messageAuthorApp": "{app} tətbiqindən",
