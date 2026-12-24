@@ -484,13 +484,32 @@
    "steps": 8
   },
   {
+   "number": "024a",
+   "slice": 2,
+   "slug": "receipt-from-eqaime",
+   "title": "Приход на склад из входящей e-qaimə",
+   "kind": "work",
+   "after": [
+    "024"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u3-E-12",
+    "u3-E-12a",
+    "u3-E-12b",
+    "u3-E-12v",
+    "u3-E-12g"
+   ],
+   "steps": 9
+  },
+  {
    "number": "025",
    "slice": 2,
    "slug": "cost-of-goods",
    "title": "Стоимость товара: приход, расход при проведении, перемещение",
    "kind": "work",
    "after": [
-    "024"
+    "024a"
    ],
    "parallel_ok": false,
    "rules": [
