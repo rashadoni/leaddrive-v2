@@ -151,7 +151,7 @@ export function OwnAccount({ work }: { work: DocumentWork }) {
   const goods = new Map<string | null, string[]>()
   for (const line of form.lines) {
     if (!line.itemId) continue
-    const code = taken.rows(line.itemId)?.stock ?? null
+    const code = line.account || taken.rows(line.itemId)?.stock || null
     goods.set(code, [...(goods.get(code) ?? []), `${line.itemName}, ${readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} ${line.unit}`])
   }
   const named = { code: account, name: nameOf(account), lines: byItem && itemName ? [itemName] : [] }
