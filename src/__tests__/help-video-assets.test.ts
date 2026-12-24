@@ -287,6 +287,24 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("surveys-send", "ru")).toBe("Отправить опрос клиентам")
   })
 
+  it("clients and leads: a film for each list and one for each card, in every language", () => {
+    // Filmed on 2026-12-24, the day both cards were rebuilt. The card's film is offered next to the list's and back.
+    const lists = {
+      "/contacts": ["contacts", "contact-card"],
+      "/contacts/segments": ["contacts", "contact-card"],
+      "/contacts/cmx7fnozm00fxkpeweuraqvia": ["contact-card", "contacts"],
+      "/leads": ["leads", "lead-card"],
+      "/leads/cmx7fnozm00fxkpeweuraqvia": ["lead-card", "leads"],
+    }
+    for (const locale of ["az", "ru", "en"] as const) {
+      for (const [path, slugs] of Object.entries(lists)) {
+        expect(getHelpVideoPlaylist(getHelpVideoForPath(path, locale)!, locale).map((film) => film.slug), `${path} ${locale}`).toEqual(slugs)
+        for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, locale)!, locale), `${slug}.${locale}`).toBeGreaterThan(20)
+      }
+    }
+    expect(formatHelpVideoTitle("contact-card", "az")).toBe("Müştərinin kartı")
+  })
+
   it("«AI agent»: the page plays its own film in az, and nothing in a language it is not recorded in", () => {
     // Filmed on 2026-12-22. /inbox/ai-training redirects to the page, so it needs no route of its own.
     expect(getHelpVideoForPath("/inbox/ai-agent", "az")?.slug).toBe("inbox-ai-agent")

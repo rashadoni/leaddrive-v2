@@ -78,7 +78,7 @@ export default {
         voice: v(
           "«Yarat» basın. Müştəri siyahıya düşür. Adına basanda kartı açılır.",
           "Нажмите «Создать». Клиент появится в списке. Нажмите на имя, и откроется его карточка.",
-          "Press «Create», and the client joins the list. Press the name to open the card."),
+          "Press the «Create» button, and the new client joins the list. Find the person by name and press the name: the card opens."),
         do: async (p, l, h) => {
           await press(p, h, `[role='dialog'] button[type='submit']`);
           await p.locator("#fullName").waitFor({ state: "hidden", timeout: 9000 }).catch(() => {});
@@ -273,7 +273,7 @@ export default {
         voice: v(
           "«Yarat» basın: lid birinci sütuna düşür.",
           "Нажмите «Создать»: лид появится в первой колонке.",
-          "Press «Create», and the lead appears in the first column."),
+          "Press the «Create» button, and the lead appears in the first column."),
         do: async (p, l, h) => {
           await press(p, h, "form button[type='submit']");
           await waitFor(p, CARD(NEW_LEAD));
