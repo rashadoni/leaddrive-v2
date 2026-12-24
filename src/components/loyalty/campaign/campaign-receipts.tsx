@@ -14,7 +14,7 @@ const FILTERS: Array<{ key: EntryFilter; icon: LucideIcon }> = [{ key: "review",
 /** The picture of what is wrong with a receipt: the same in the list, in the question and on the button that refuses it. */
 const REASON_ICON: Record<string, LucideIcon> = {
   duplicate: Copy, day_out: CalendarX, too_few: PackageX, unreadable: EyeOff, fake: ShieldAlert,
-  not_read: ScanLine, handwritten: PenLine, no_day: CalendarX, no_number: ScanLine, product_unsure: CircleHelp, many_numbers: Smartphone,
+  not_read: ScanLine, handwritten: PenLine, no_day: CalendarX, no_number: ScanLine, product_unsure: CircleHelp, lines_slipped: ScanLine, many_numbers: Smartphone,
 }
 const ROW_TINT: Record<StaffEntry["status"], Tint> = { review: "amber", approved: "green", rejected: "rose" }
 const TONE: Record<StaffEntry["status"], Tone> = { review: "wait", approved: "good", rejected: "bad" }

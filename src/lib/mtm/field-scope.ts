@@ -248,3 +248,33 @@ export function contactDisplayName(input: {
 }): string {
   return input.displayName?.trim() || composePersonName(input)
 }
+
+/**
+ * Which workplaces of a doctor a field agent is shown: those at a clinic of his
+ * scope, and every workplace of a doctor he has himself.
+ *
+ * Zeytun, 2026-12-24: the doctors were given to the agents on 1 December, the
+ * clinics were not (Elnur Dostuyev — 207 doctors, 0 clinics). His own doctors
+ * stood in «Həkimlər» without a clinic and the clinic's name found nothing, so
+ * he asked for «Sevil Həmidova, 23 saylı poliklinika» as a new doctor — she was
+ * his, at that very clinic. The route planner already offers the clinics of his
+ * doctors (2026-11-13); the doctor list and card now say the same.
+ */
+export function agentVisibleWorkplaceWhere(
+  actor: MtmRouteActor,
+  date: Date,
+): Prisma.MtmContactWorkplaceWhereInput {
+  const customerScope = customerScopeForActor(actor, date)
+  const ownDoctor: Prisma.MtmContactWhereInput | null = actor.role === "AGENT" && actor.agentId
+    ? { agentAssignments: { some: { agentId: actor.agentId, ...activeFieldAssignmentWindow(date) } } }
+    : null
+  return {
+    deletedAt: null,
+    endedOn: null,
+    customer: { deletedAt: null },
+    OR: [
+      { customer: customerScope },
+      ...(ownDoctor ? [{ contact: ownDoctor }] : []),
+    ],
+  }
+}

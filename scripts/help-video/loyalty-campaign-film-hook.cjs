@@ -30,11 +30,11 @@ if (DIR && host) {
       if (parameters) fs.writeFileSync(path.join(DIR, "code"), parameters[0].text)
       return json({ messages: [{ id: `wamid.film.${Date.now()}` }] })
     }
-    if (url.startsWith("https://api.anthropic.com")) {
+    if (url.startsWith("https://api.openai.com")) {
       await new Promise((resolve) => setTimeout(resolve, 2500))
       return json({
-        id: "film", type: "message", role: "assistant", model: "film", stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 0, output_tokens: 0 },
-        content: [{ type: "tool_use", id: "film", name: "receipt", input: JSON.parse(read("reading.json") || '{"readable":false,"handwritten":false,"items":[]}') }],
+        status: "completed", model: "film", usage: { input_tokens: 0, output_tokens: 0 },
+        output: [{ type: "function_call", name: "receipt", arguments: read("reading.json") || '{"readable":false,"handwritten":false,"items":[]}' }],
       })
     }
     return real(input, init)

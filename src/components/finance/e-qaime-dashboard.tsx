@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { Check, Download, FileText, Puzzle, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -9,6 +10,9 @@ import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Hint } from "@/components/hint"
 import { formatDate, formatDateTime } from "@/lib/format-date"
+import { EQaimeAnalysisView } from "@/components/finance/e-qaime-analysis-view"
+import { EQaimeBillCell } from "@/components/finance/e-qaime-bill-cell"
+import { EQaimeRisksView } from "@/components/finance/e-qaime-risks-view"
 import { eQaimeQuery, useEQaimeInvoices, type EQaimeRowView, type EQaimeTile } from "@/lib/finance/hooks"
 
 /**
@@ -33,6 +37,8 @@ export const E_QAIME_STORE_URL: string | null = null
 const EXTENSION_MARK = "data-leaddrive-eqaime"
 
 type Period = "thisMonth" | "lastMonth" | "quarter" | "year" | "all"
+const VIEWS = ["invoices", "analysis", "risks"] as const
+type View = (typeof VIEWS)[number]
 const PERIODS: Period[] = ["thisMonth", "lastMonth", "quarter", "year", "all"]
 const PERIOD_LABEL: Record<Period, string> = {
   thisMonth: "periodThisMonth",
@@ -107,6 +113,11 @@ export function EQaimeDashboard() {
   const [own, setOwn] = useState("")
   const [page, setPage] = useState(1)
   const [installOpen, setInstallOpen] = useState(false)
+  // The view is in the address: the panel's «Tax risks» tile opens it, and «Back» returns.
+  const searchParams = useSearchParams()
+  const askedView = searchParams.get("view") as View | null
+  const view: View = askedView && VIEWS.includes(askedView) ? askedView : "invoices"
+  const openView = (next: View) => window.history.pushState(null, "", `/finance?tab=e-qaime${next === "invoices" ? "" : `&view=${next}`}`)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -138,11 +149,11 @@ export function EQaimeDashboard() {
   return (
     <div className="space-y-4">
       {/* Where the invoices come from */}
-      <div className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
         <div className={`shrink-0 rounded-xl p-2.5 ${data?.lastSync ? "bg-green-50 text-green-600 dark:bg-green-950/40" : "bg-muted text-muted-foreground"}`}>
           {data?.lastSync ? <Check className="h-4 w-4" /> : <Puzzle className="h-4 w-4" />}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <p className="text-sm font-semibold">
             {data?.lastSync ? t("syncedTitle", { when: when(data.lastSync.at) }) : t("neverTitle")}
           </p>
@@ -163,6 +174,25 @@ export function EQaimeDashboard() {
         )}
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex flex-wrap items-center gap-1" role="group" aria-label={t("tab")}>
+          {VIEWS.map((one) => (
+            <Button key={one} type="button" size="sm" aria-pressed={view === one} variant={view === one ? "selected" : "outline"} onClick={() => openView(one)} data-testid={`eqaime-view-${one}`}>
+              {t(`views.${one}`)}
+            </Button>
+          ))}
+        </div>
+        {(data?.companies.length ?? 0) > 1 && (
+          <select value={own} onChange={(e) => refilter(setOwn)(e.target.value)} className="h-9 rounded-md border border-input bg-card px-3 text-sm">
+            <option value="">{t("allCompanies")}</option>
+            {data!.companies.map((c) => <option key={c.voen} value={c.voen}>{c.name} · {c.voen}</option>)}
+          </select>
+        )}
+      </div>
+
+      {view === "analysis" && <EQaimeAnalysisView own={own} money={money} />}
+      {view === "risks" && <EQaimeRisksView own={own} money={money} />}
+      {view === "invoices" && <>
       {/* Tiles */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Tile label={t("tileInbox", { period: periodLabel })} tile={data?.tiles.inbox} money={money} />
@@ -193,12 +223,6 @@ export function EQaimeDashboard() {
           <option value="">{t("allStatuses")}</option>
           {STATUS_FILTERS.map((s) => <option key={s} value={s}>{t(`status.${s}`)}</option>)}
         </select>
-        {(data?.companies.length ?? 0) > 1 && (
-          <select value={own} onChange={(e) => refilter(setOwn)(e.target.value)} className="h-9 rounded-md border border-input bg-card px-3 text-sm">
-            <option value="">{t("allCompanies")}</option>
-            {data!.companies.map((c) => <option key={c.voen} value={c.voen}>{c.name} · {c.voen}</option>)}
-          </select>
-        )}
         <div className="flex-1" />
         <Hint text={t("excelHint")}>
           <Button variant="outline" asChild className="gap-2">
@@ -243,6 +267,8 @@ export function EQaimeDashboard() {
           </div>
         )}
       </div>
+
+      </>}
 
       <InstallDialog open={installOpen} onClose={() => setInstallOpen(false)} />
     </div>
@@ -304,6 +330,8 @@ function Row({ row, money }: { row: EQaimeRowView; money: (v: string | number) =
         )}
       </td>
       <td className="px-3 py-2 text-right">
+        <div className="flex items-center justify-end gap-1.5">
+        <EQaimeBillCell row={row} />
         {row.hasPdf ? (
           <Hint text={t("pdfHint")}>
             <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" asChild>
@@ -315,6 +343,7 @@ function Row({ row, money }: { row: EQaimeRowView; money: (v: string | number) =
             <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled><FileText className="h-3 w-3" />{t("pdf")}</Button>
           </Hint>
         )}
+        </div>
       </td>
     </tr>
   )

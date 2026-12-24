@@ -11453,6 +11453,10 @@
           "name": "Funds",
           "what": "Money set aside for taxes, salaries, reserve"
         },
+        "risks": {
+          "name": "Tax risks",
+          "what": "Whether counterparties are on the risky list or in tax debt"
+        },
         "eqaime": {
           "name": "E-invoices",
           "what": "Electronic invoices read from e-Taxes"
@@ -11950,6 +11954,95 @@
     },
     "eqaime": {
       "tab": "E-qaimə",
+      "views": {
+        "invoices": "Invoices",
+        "analysis": "Analysis",
+        "risks": "Tax risks"
+      },
+      "analysis": {
+        "compared": "{from} – {to}, compared with {from2} – {to2}",
+        "noBefore": "none in the period before",
+        "bought": "Purchases, excluding VAT",
+        "sold": "Sales, excluding VAT",
+        "sideNote": "Invoices: {count} · VAT {vat} · {before} in the period before",
+        "months": "Last 12 months",
+        "prices": "Goods whose price changed",
+        "pricesNote": "same supplier, same goods, excluding VAT",
+        "pricesNone": "No prices changed in this period.",
+        "paidMore": "{sum} more",
+        "paidLess": "{sum} less",
+        "suppliers": "Who you buy from",
+        "customers": "Who you sell to",
+        "ofAll": "{shown} of {all}",
+        "boughtProducts": "What you buy",
+        "soldProducts": "What you sell",
+        "invoicesShare": "invoices: {count} · {share}%",
+        "basis": "Worked out from the invoices read from e-Taxes. Cancelled and refused ones are left out, returns are subtracted.",
+        "leftOut": "Advance, commission and other invoices not in the sums: {count}.",
+        "capped": "There are many invoices: only the latest 10,000 are counted."
+      },
+      "risks": {
+        "badBought": "Bought from those that need attention",
+        "badBoughtNote": "companies: {count} · VAT {vat} · last 12 months",
+        "waiting": "Invoices waiting for your approval",
+        "waitingNote": "for {sum}, the oldest of {day}",
+        "waitingNone": "No such invoices",
+        "checked": "Checked",
+        "checkedNote": "counterparties of the last 12 months",
+        "running": "Asking the tax service: {done} of {all}",
+        "silent": "The tax registry is not answering. Try again a little later.",
+        "howItAsks": "One press checks up to 10 companies, one by one: first those not checked and with the biggest sums.",
+        "allChecked": "All were checked in the last 30 days.",
+        "checkNext": "Check the next {count}",
+        "own": "Your company",
+        "parties": "Counterparties",
+        "none": "No counterparties with a VÖEN in the last 12 months.",
+        "more": "Show {count} more",
+        "checkedOn": "checked {day}",
+        "old": "older than 30 days",
+        "boughtFor": "bought {sum}",
+        "soldFor": "sold {sum}",
+        "basis": "From the tax service’s open registry. A reason to look, not an accusation.",
+        "withoutVoen": "Counterparties without a VÖEN cannot be checked: {count}.",
+        "capped": "There are many invoices: only the latest 10,000 are counted.",
+        "state": {
+          "bad": "Needs attention",
+          "warn": "Something changed",
+          "unchecked": "Not checked",
+          "partly": "Incomplete answer",
+          "good": "Nothing to note"
+        },
+        "reason": {
+          "activity": "no longer active",
+          "risky": "on the risky list",
+          "debt": "overdue tax debt",
+          "changes": "changes in 12 months",
+          "representative": "director",
+          "vat": "VAT"
+        }
+      },
+      "bill": {
+        "make": "Make a bill",
+        "makeHint": "Makes the supplier’s bill from the invoice — a draft, in Payables.",
+        "open": "Bill",
+        "openDraft": "Bill · draft",
+        "openHint": "Supplier’s bill {number}",
+        "made": "The bill is made as a draft. Enter the due date and take it into work.",
+        "tied": "The invoice is tied to that bill",
+        "similarTitle": "Is this bill already entered?",
+        "similarText": "{supplier} already has a bill for the same sum. If it is the same purchase, tie the invoice to it so the debt is not written twice.",
+        "tie": "This is it",
+        "another": "Another purchase, make a new one",
+        "cancel": "Cancel",
+        "failed": "The bill could not be made",
+        "refused": {
+          "BILL_EXISTS": "This invoice already has a bill",
+          "BILL_TIED": "That bill is tied to another invoice",
+          "INVOICE_DEAD": "The invoice was cancelled or refused",
+          "NOT_A_PURCHASE": "No bill is made from this kind of invoice",
+          "NUMBER_TAKEN": "The supplier already has a bill with this number"
+        }
+      },
       "syncedTitle": "Loaded from e-Taxes {when}",
       "syncedSub": "Company in e-Taxes: “{name}”, VÖEN {voen}",
       "syncedBy": "loaded by {name}",
@@ -24756,7 +24849,7 @@
     "p5_l3": "Cloudflare, Inc. — global DNS, CDN, TLS proxy and mail routing: IP addresses, request metadata and routed email addresses. Cloudflare is not the CRM system of record; edge/security-log retention is controlled by the contracted Cloudflare plan and configuration",
     "p5_l4": "Meta Platforms, Inc. — Facebook, Instagram and WhatsApp APIs and delivery infrastructure: account identifiers, public profile data, phone numbers, message content, attachments and delivery metadata, processed under Meta's own terms",
     "p5_l5": "Anthropic, PBC — optional classification, drafting and auto-reply: message/comment text and limited conversation context. Processing may occur in the United States, Europe, Asia and Australia; storage is in the United States. Standard API inputs/outputs are deleted within 30 days, subject to legal and usage-policy exceptions",
-    "p5_l6": "OpenAI, L.L.C. — optional audio transcription. Processing may occur in the United States and other locations on OpenAI's current subprocessor list. The audio-transcription endpoint currently lists no application-state or abuse-log retention; legal and safety exceptions may apply",
+    "p5_l6": "OpenAI, L.L.C. — optional audio transcription and reading photos of receipts, bills and company details. Processing may occur in the United States and other locations on OpenAI's current subprocessor list. The audio-transcription endpoint currently lists no application-state or abuse-log retention; for photos response storage is switched off, and OpenAI may keep abuse logs for up to 30 days by default; legal and safety exceptions may apply",
     "p5_l7": "Google LLC / Google Cloud — online OCR and separately configured voice features. Cloud Vision online image operations are processed in memory and are not persisted to disk; request metadata may be logged temporarily. Gemini abuse-monitoring logs may be retained up to 55 days and processing may occur globally",
     "p5_l8": "Bright Data Ltd. — optional public Social Monitoring collection, not private Meta inbox messages. Processing is operated from Israel and through a global network; real-time result snapshots are retained 7 days and batch snapshots 16 days",
     "p5_l9": "Sentry, Inc. — optional application error diagnostics: request and device metadata, stack traces and error context, which can contain personal data despite masking controls. Sentry offers United States and Germany storage regions; the active project region and event retention are controlled by the contracted project configuration",
@@ -28408,6 +28501,7 @@
         "no_day": "Date unreadable",
         "no_number": "No receipt number",
         "product_unsure": "Product uncertain",
+        "lines_slipped": "Quantities and prices slipped",
         "many_numbers": "Several numbers, one phone"
       },
       "decided": {
@@ -28731,6 +28825,7 @@
         "no_day": "The date cannot be read. Find it on the photo: was it bought during the campaign?",
         "no_number": "The receipt number cannot be read, so the system cannot tell a repeat. Have you seen it before?",
         "product_unsure": "The store wrote the product’s name its own way. Look at the photo: is it your product?",
+        "lines_slipped": "The photo is tilted: the system read the quantities and prices against the wrong product. Look at the photo: how many of your product were bought?",
         "many_numbers": "Receipts came from one phone under several numbers. This may be abuse."
       },
       "now": {
