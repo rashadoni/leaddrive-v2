@@ -234,7 +234,7 @@ export default {
         voice: v("Təchizatçının e-qaimə nömrəsi əlinizdədirsə, elə burada yazın. Yoxdursa, sonra da yazmaq olar. «Keçir» basırıq.",
           "Если номер электронной накладной поставщика под рукой, впишите его прямо здесь. Нет — можно и потом. Нажимаем «Провести».",
           "If you have the supplier's e-invoice number at hand, write it right here. If not, you can do it later. Press Post."),
-        do: async (p, l, h) => { await h.holdUntil(0.06); await press(p, h, `${tid("fact-eqaime")} button`); await waitFor(p, tid("document-incoming-number")); await type(p, h, tid("document-incoming-number"), `MT${TODAY.slice(2).replaceAll("-", "")}000518`, 0.5); await h.holdUntil(0.84); await press(p, h, tid("step-post")); await said(p); },
+        do: async (p, l, h) => { await h.holdUntil(0.06); await press(p, h, `${tid("fact-eqaime")} button`); await waitFor(p, tid("document-incoming-number")); await type(p, h, tid("document-incoming-number"), `MT${TODAY.slice(2).replaceAll("-", "")}000518`, 0.46); await setDay(p, h, tid("document-incoming-date"), TODAY); await h.holdUntil(0.84); await press(p, h, tid("step-post")); await said(p); },
       },
       {
         ready: tid("document-done"),
