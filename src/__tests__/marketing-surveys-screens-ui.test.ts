@@ -12,9 +12,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const session = vi.hoisted(() => ({ role: "manager" }))
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u1", organizationId: "o1", role: session.role } }, status: "authenticated" }) }))
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
+// jsdom has no layout, so a chart draws nothing: the bars' own data stands in for it.
+vi.mock("recharts", async () => {
+  const react = await import("react")
+  const box = ({ children }: { children?: unknown }) => react.createElement("div", null, children as never)
+  const none = () => null
+  return {
+    ResponsiveContainer: box, LineChart: box, PieChart: box, Pie: none, Cell: none, Line: none, Bar: none, XAxis: none, YAxis: none, CartesianGrid: none, Tooltip: none, Legend: none,
+    BarChart: ({ data }: { data: Array<{ channel: string; count: number }> }) => react.createElement("ul", { "data-testid": "bars" }, data.map((row) => react.createElement("li", { key: row.channel }, `${row.channel}: ${row.count}`))),
+  }
+})
 
 import SurveysPage from "@/app/(dashboard)/surveys/page"
 import { SurveyForm } from "@/app/s/[slug]/survey-form"
+import { SurveyAnalyticsDashboard } from "@/components/surveys/analytics-dashboard"
 import { SurveySendDialog } from "@/components/surveys/send-dialog"
 import { defaultQuestions, scoreRange, shownQuestions, shownThanks, surveySms } from "@/lib/surveys/survey-texts"
 import { invitationToken, readInvitationToken, surveyLink } from "@/lib/surveys/invitations"
@@ -102,6 +113,15 @@ describe("the surveys' screens", () => {
       expect(text()).toContain("Bu sorğu bağlıdır.")
       expect(text()).not.toContain("not available")
     })
+  })
+
+  it("the answers' chart names the channels in the reader's words", async () => {
+    answer = () => ({ body: { success: true, data: {
+      range: { days: 30, since: "2026-11-24T00:00:00Z" }, summary: { totalSent: 9, totalResponses: 5, responseRate: 55.6, nps: 40, avgScore: 8.2, promoters: 3, passives: 1, detractors: 1 },
+      channels: [{ channel: "email", count: 4 }, { channel: "link", count: 1 }], trend: [], topWords: [],
+    } } })
+    await render(SurveyAnalyticsDashboard as never, { surveyId: "s1", orgId: "o1", surveyType: "nps" }, "az")
+    expect([...document.querySelectorAll("[data-testid='bars'] li")].map((row) => row.textContent)).toEqual(["E-poçt: 4", "Ümumi link: 1"])
   })
 
   describe("the send window", () => {
