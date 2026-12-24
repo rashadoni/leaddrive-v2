@@ -26882,7 +26882,7 @@ model ErpAccountingPolicy {
   /// The first day of the month it applies from.
   validFrom      DateTime @db.Date
   /// "average" | "fifo"
-  stockValuation String   @default("average")
+  stockValuation String   @default("fifo")
   /// Codes of the chart of accounts.
   costAccount    String
   vatWholesale   Boolean  @default(false)
@@ -27032,6 +27032,8 @@ model ErpCostItem {
 model ErpPostingSettings {
   organizationId     String   @id
   allowNegativeStock Boolean  @default(false)
+  /// «Учёт себестоимости товаров ведётся с» (card 025): the first day of a month; null — quantities only.
+  costFrom           DateTime? @db.Date
   updatedById        String   @default("")
   updatedAt          DateTime @default(now()) @updatedAt
 
@@ -27249,6 +27251,43 @@ model WhBalance {
   @@map("wh_balances")
 }
 
+/// The book of value (card 025): what came to a batch and what left it, only ever added to. A batch — `layerId` — is the
+/// document that brought the goods; "" — they left with none to take from. `costScopeId` is empty in the first version.
+model WhValueEntry {
+  organizationId String
+  postingId      String
+  lineNo         Int
+  documentId     String
+  legalEntityId  String
+  itemId         String
+  costScopeId    String              @default("")
+  layerId        String              @default("")
+  date           DateTime            @db.Timestamp(0)
+  direction      String
+  quantity       Decimal             @db.Decimal(15, 3)
+  amount         Decimal             @db.Decimal(18, 2)
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+
+  @@id([organizationId, postingId, lineNo])
+  @@index([organizationId, documentId], map: "wh_value_entries_document_idx")
+  @@index([organizationId, legalEntityId, itemId, date], map: "wh_value_entries_item_idx")
+  @@map("wh_value_entries")
+}
+
+/// What is left of each batch now; written by the book's trigger only.
+model WhValueBalance {
+  organizationId String
+  legalEntityId  String
+  itemId         String
+  costScopeId    String  @default("")
+  layerId        String  @default("")
+  quantity       Decimal @default(0) @db.Decimal(15, 3)
+  amount         Decimal @default(0) @db.Decimal(18, 2)
+
+  @@id([organizationId, legalEntityId, itemId, costScopeId, layerId])
+  @@map("wh_value_balances")
+}
+
 /// What a supplier calls an item of ours in the e-qaimə, and how many units of storage one of theirs holds (card 024a,
 /// rule E-12a). `itemId` null — the line is not put on a shelf. Partial unique index of the receipts — in the migration.
 model ErpSupplierItem {
@@ -27307,12 +27346,15 @@ model ErpFact {
   lineNo         Int
   documentId     String
   legalEntityId  String
-  /// purchase.goods | purchase.vat
+  /// purchase.goods | purchase.vat | sale.cost | transfer.goods
   kind           String
   date           DateTime            @db.Timestamp(0)
   amount         Decimal             @db.Decimal(18, 2)
   itemId         String?
   costItemId     String?
+  /// Of a cost: the batch it left, "" — none, and how much of it (card 025).
+  layerId        String              @default("")
+  quantity       Decimal?            @db.Decimal(15, 3)
   txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, postingId, lineNo])

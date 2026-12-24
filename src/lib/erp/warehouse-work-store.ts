@@ -2,6 +2,7 @@
  * What the panel of «Склад», the shelves of documents and the steps of a document read from the database (the owner's
  * mock-up docs/mockups/erp-ux). Nothing is written here: a document goes through `documents-store.ts`.
  */
+import { lastPrices } from "@/lib/erp/cost-store"
 import type { ErpRights } from "@/lib/erp/access"
 import { seesSums } from "@/lib/erp/warehouse-rights"
 import { Prisma } from "@prisma/client"
@@ -309,5 +310,6 @@ export async function stepItems(orgId: string, kind: DocumentKind, place: { lega
   const items: StepItem[] = shown.map((row) => ({
     id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, price: prices.get(row.id) ?? "", stock: stock.get(row.id) ?? "0.000", usual: times.has(row.id),
   }))
-  return { items, total: rows.length, held: Object.fromEntries((asked.own ?? []).map((id) => [id, stock.get(id) ?? "0.000"])), guarded: taking && settings?.allowed !== true }
+  const last = kind === "surplus" && seesCost ? await lastPrices(prisma, orgId, place.legalEntityId, [...new Set([...ids, ...(asked.own ?? [])])]) : new Map<string, string>()
+  return { items, total: rows.length, lastPrices: Object.fromEntries(last), held: Object.fromEntries((asked.own ?? []).map((id) => [id, stock.get(id) ?? "0.000"])), guarded: taking && settings?.allowed !== true }
 }

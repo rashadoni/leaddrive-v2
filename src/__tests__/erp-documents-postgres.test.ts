@@ -49,7 +49,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
+  "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings", "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
   "erp_posting_settings", "erp_cost_items", "erp_other_income_expenses", "erp_warehouse_responsibles", "erp_warehouses",
   "erp_counterparty_folders", "erp_item_vat_rates", "erp_units", "erp_nomenclature_groups", "erp_item_folders",
@@ -131,6 +131,7 @@ ${readFileSync("prisma/migrations/20270317090000_erp_eqaime_marks/migration.sql"
 ${readFileSync("prisma/migrations/20270321090000_erp_access_and_account_rules/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270323090000_erp_contracts_debt_facts/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270324090000_erp_receipt_from_eqaime/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270325090000_erp_cost_of_goods/migration.sql", "utf8")}
 ${CONTRACTS_STAND_BY_THEMSELVES}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 

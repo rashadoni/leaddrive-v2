@@ -674,6 +674,8 @@ BEGIN
     'webhooks',
     'wh_balances',
     'wh_stock_moves',
+    'wh_value_balances',
+    'wh_value_entries',
     'whatsapp_call_permissions',
     'whatsapp_history_chunks',
     'whatsapp_templates',

@@ -36,7 +36,7 @@ describe("the settings of the books with a history", () => {
     expect(change({ vatWholesale: true })).toBe(true)
     expect(change({ vatWholesale: true, vatRetail: true })).toBe(true)
     expect(change({ costAccount: "721.05" })).toBe(true)
-    expect(change({ stockValuation: "fifo" })).toBe(true)
+    expect(change({ stockValuation: "average" })).toBe(true)
     expect(change({})).toBe(false)
   })
 

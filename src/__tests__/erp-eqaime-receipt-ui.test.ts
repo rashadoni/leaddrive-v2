@@ -323,7 +323,7 @@ describe("the loaded invoices", () => {
     const summary = {
       today: "2026-12-24", eqaime: { missing: 0, late: 0, withNumber: 3 }, month: { bought: "0.00", sold: "0.00", vat: "0.00", documents: 0 }, debt: { total: "0.00", invoices: 0 }, waiting: 0,
       cancelled: { count: 1, first: [{ documentId: "d1", number: "NT00-000003", serial: "MT261200004518", supplier: "Kofe İdxal MMC" }] },
-      rules: { organization: { count: 1, name: "NT", ready: true }, valuation: "fifo", vatPayer: true, accounts: 5, opening: true },
+      rules: { organization: { count: 1, name: "NT", ready: true }, valuation: "fifo", vatPayer: true, accounts: 5, opening: true, costFrom: "2026-01-01" },
     }
     respond = (call) => (call.url.startsWith(`${BOOKS}/summary`) ? ok({ summary }) : null)
     await show(createElement(AccountingPanel, {}))

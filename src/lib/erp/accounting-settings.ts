@@ -10,8 +10,8 @@ export interface SettingsRecord { id: string; validFrom: Month }
 
 export type StockValuation = "average" | "fifo"
 export const STOCK_VALUATIONS: readonly StockValuation[] = ["average", "fifo"]
-/** The one the first version works with; the other is shown and cannot be chosen. */
-export const WORKING_VALUATION: StockValuation = "average"
+/** The one the first version works with (gate 021, 2026-12-24); the other is shown and cannot be chosen. */
+export const WORKING_VALUATION: StockValuation = "fifo"
 
 export interface PolicyFields {
   stockValuation: StockValuation
@@ -30,7 +30,7 @@ export interface TaxSystemRecord extends SettingsRecord { taxSystem: (typeof TAX
 export interface VatRecord extends SettingsRecord { vatExempt: boolean; advanceInvoices: "always" }
 
 /** What an organization starts with, before anybody opened the forms. */
-export const NEW_POLICY: PolicyFields = { stockValuation: "average", costAccount: "721", vatWholesale: false, vatRetail: false, vatAccount: "" }
+export const NEW_POLICY: PolicyFields = { stockValuation: "fifo", costAccount: "721", vatWholesale: false, vatRetail: false, vatAccount: "" }
 export const NEW_TAX_SYSTEM = { taxSystem: "general" } as const
 export const NEW_VAT = { vatExempt: false, advanceInvoices: "always" } as const
 /** Its first records apply from January of the year before the one it was entered in. */

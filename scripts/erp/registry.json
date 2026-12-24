@@ -477,7 +477,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "010": {
      "hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
@@ -490,7 +490,29 @@
      ],
      "run_id": "50849790907",
      "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+    },
+    "025": {
+     "hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
+     "date": "2026-12-24",
+     "card": "025",
+     "branch": "erp/025-cost-of-goods",
+     "tests": [
+      "what goods cost on a real Postgres u1-A-19#025: «По ФИФО» is the way that works; a record of the other way becomes it, and the other is still not taken"
+     ],
+     "run_id": "51634649426",
+     "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
     }
+   },
+   "done": {
+    "hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "025"
+    ]
    }
   },
   {
@@ -502,7 +524,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a472931d9bdce1a34e8dc12d5f6e90ddd477d98b746e384c84994b399f3ea779",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a472931d9bdce1a34e8dc12d5f6e90ddd477d98b746e384c84994b399f3ea779",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u1-A-19a: «Провести» gives the cost at once and for good; a correction and «Отменить проведение» take it back whole"
+    ],
+    "run_id": "51634649426",
+    "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+   }
   },
   {
    "id": "А-20",
@@ -668,7 +702,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a259bb3026524ab38176ef1fc0124ef4a6297ab2bb307a186fe4b3737292f806",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a259bb3026524ab38176ef1fc0124ef4a6297ab2bb307a186fe4b3737292f806",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u1-A-25: the cost is one for the organization — a sale from one warehouse takes the first purchase though it stands on another"
+    ],
+    "run_id": "51634649426",
+    "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+   }
   },
   {
    "id": "А-25а",
@@ -1808,6 +1854,18 @@
      ],
      "run_id": "51297549528",
      "sha": "4c6ed0a00c8dd713e3f5467023e3bebef47acece"
+    },
+    "025": {
+     "hash": "a4ed7e73cc19b180b40fe7f86463c10b0ae8425c60bdd3d353774529a25630c1",
+     "date": "2026-12-24",
+     "card": "025",
+     "branch": "erp/025-cost-of-goods",
+     "tests": [
+      "what goods cost on a real Postgres u1-A-81#025: the opening stock brings the quantity by warehouse and one sum without VAT, and the first sale takes it",
+      "the prices the cost needs u1-A-81#025: the opening stock says how many goods have no sum and marks them"
+     ],
+     "run_id": "51634649426",
+     "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
     }
    }
   },
@@ -1952,7 +2010,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "dd1aa29a4e5bc5d5bb947653d211bf6ab431c1a315ec62c99130a7f2a5e10587",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "dd1aa29a4e5bc5d5bb947653d211bf6ab431c1a315ec62c99130a7f2a5e10587",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u2-B-112: «Учёт себестоимости ведётся с» — before the month the documents carry quantities only; the month is changed and what stands is counted again",
+     "the month the cost is kept from u2-B-112: the month of the first documents is offered; what will be counted and what has no sum is said before a press, in az",
+     "the month the cost is kept from u2-B-112: the month of the first documents is offered; what will be counted and what has no sum is said before a press, in ru",
+     "the month the cost is kept from u2-B-112: the month of the first documents is offered; what will be counted and what has no sum is said before a press, in en",
+     "the prices the cost needs u2-B-112: what was found is asked for its price before it is posted; the last purchase is one press away"
+    ],
+    "run_id": "51634649426",
+    "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+   }
   },
   {
    "id": "B-205",
@@ -2355,7 +2429,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "015": {
      "hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
@@ -2367,7 +2441,29 @@
      ],
      "run_id": "51173408708",
      "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+    },
+    "025": {
+     "hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
+     "date": "2026-12-24",
+     "card": "025",
+     "branch": "erp/025-cost-of-goods",
+     "tests": [
+      "what goods cost on a real Postgres u2-B-404#025: a receipt brings its goods at «Сумма» without VAT, however the prices were typed"
+     ],
+     "run_id": "51634649426",
+     "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
     }
+   },
+   "done": {
+    "hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "parts",
+    "parts": [
+     "015",
+     "025"
+    ]
    }
   },
   {
@@ -2476,7 +2572,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "016": {
      "hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
@@ -2488,7 +2584,29 @@
      ],
      "run_id": "51276665655",
      "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    },
+    "025": {
+     "hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
+     "date": "2026-12-24",
+     "card": "025",
+     "branch": "erp/025-cost-of-goods",
+     "tests": [
+      "what goods cost on a real Postgres u2-B-414#025: the cost of a sale is written in its own posting and with its own date; goods with no batch leave by quantity"
+     ],
+     "run_id": "51634649426",
+     "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
     }
+   },
+   "done": {
+    "hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "parts",
+    "parts": [
+     "016",
+     "025"
+    ]
    }
   },
   {
@@ -2559,7 +2677,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "256f26b602e23dccd5373c32832be98c4bdbc769a80008d89ad0388a783cfd08",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "256f26b602e23dccd5373c32832be98c4bdbc769a80008d89ad0388a783cfd08",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u2-B-423: a transfer gives «Дт получателя Кт отправителя» at what the goods cost, and the batches stay what they were"
+    ],
+    "run_id": "51634649426",
+    "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+   }
   },
   {
    "id": "B-424",
@@ -3016,7 +3146,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "34945d4862ede1c2f10e7e92c440ebe2771fc7b3e4850b86733a8cc564a404b9",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "34945d4862ede1c2f10e7e92c440ebe2771fc7b3e4850b86733a8cc564a404b9",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u2-B-485: an opening stock without a sum stands at the price of the last purchase — while the organization is being set up, and not after"
+    ],
+    "run_id": "51634649426",
+    "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+   }
   },
   {
    "id": "B-501",
@@ -3038,7 +3180,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6a65d403e95f29d8481b9058b8fffb0f5bd009960af4e84425e86d136488eff3",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6a65d403e95f29d8481b9058b8fffb0f5bd009960af4e84425e86d136488eff3",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u2-B-501a: a sale of a hundred takes eighty of the first purchase and twenty of the next, each at its own price"
+    ],
+    "run_id": "51634649426",
+    "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+   }
   },
   {
    "id": "B-501б",
@@ -3104,7 +3258,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9930022b92b98749aa743cb6dc7c34f86db1841bd5a15861f04e3bfda4dc02ff",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9930022b92b98749aa743cb6dc7c34f86db1841bd5a15861f04e3bfda4dc02ff",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u2-B-508: one line of a sale is two entries of its cost — one a batch, with the quantity and the sum",
+     "what a document's goods cost u2-B-508: a sale says what it was sold for, what the goods cost and what was earned, and which purchase each came from"
+    ],
+    "run_id": "51634649426",
+    "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+   }
   },
   {
    "id": "B-704",
@@ -3115,7 +3282,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7ca8be3b0a109fd730937aab023db450824d07d6a10dc9cec8bf1099115a3637",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "7ca8be3b0a109fd730937aab023db450824d07d6a10dc9cec8bf1099115a3637",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u2-B-704: the batch of the goods' account is the document that brought them, whatever it was"
+    ],
+    "run_id": "51634649426",
+    "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
+   }
   },
   {
    "id": "B-801",

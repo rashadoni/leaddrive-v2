@@ -12,6 +12,8 @@ import type { DocumentKind } from "@/lib/erp/documents"
 
 export interface Entry {
   documentId: string; legalEntityId: string; date: string; kind: string; itemId: string | null; itemKind: string
+  /** «Партия» of a cost: the document that brought the goods (rule B-704); "" — a fact of a purchase, or no batch was left. */
+  layerId: string
   amount: string; quantity: string | null
   /** null — the program has no account for this side yet, and there is no entry. */
   debit: string | null; credit: string | null
@@ -24,10 +26,11 @@ const ALWAYS = { from: "0001-01-01", to: "9999-12-30" } as const
 export async function readReflection(orgId: string, asked: { from?: string; to?: string; documentId?: string } = {}): Promise<Entry[]> {
   await ensureAccountRules(orgId)
   const rows = (await prisma.$queryRaw`
-    SELECT "documentId", "legalEntityId", to_char("date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", "kind", "itemId", "itemKind", "amount"::text AS "amount", "quantity"::text AS "quantity",
-           "debitRole", "creditRole", "debit", "credit"
-      FROM acc_reflection(${orgId}, ${asked.from ?? ALWAYS.from}::date, ${asked.to ?? ALWAYS.to}::date, ${asked.documentId ?? null}::text)
-     ORDER BY "date", "documentId", "kind", "itemId"`) as Entry[]
+    SELECT r."documentId", r."legalEntityId", to_char(r."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", r."kind", r."itemId", r."itemKind", r."layerId", r."amount"::text AS "amount", r."quantity"::text AS "quantity",
+           r."debitRole", r."creditRole", r."debit", r."credit"
+      FROM acc_reflection(${orgId}, ${asked.from ?? ALWAYS.from}::date, ${asked.to ?? ALWAYS.to}::date, ${asked.documentId ?? null}::text) r
+      LEFT JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = r."layerId"
+     ORDER BY r."date", r."documentId", r."kind", r."itemId", d."date" NULLS LAST, d."number"`) as Entry[]
   return rows.map((row) => ({ ...row, amount: money(row.amount), quantity: row.quantity === null ? null : fromUnits(toUnits(row.quantity, SCALE.quantity), SCALE.quantity) }))
 }
 
@@ -93,7 +96,7 @@ export async function countNotReflected(orgId: string): Promise<number> {
 
 export interface Affected { count: number; from: string | null; to: string | null; days: { day: string; count: number }[]; documents: WaitingDocument[] }
 /** Which facts ask this role. */
-const FACTS_OF: Partial<Record<RuleRole, readonly string[]>> = { stock: ["purchase.goods"], inputVat: ["purchase.vat"], supplier: ["purchase.goods", "purchase.vat"] }
+const FACTS_OF: Partial<Record<RuleRole, readonly string[]>> = { stock: ["purchase.goods", "sale.cost", "transfer.goods"], expense: ["sale.cost"], inputVat: ["purchase.vat"], supplier: ["purchase.goods", "purchase.vat"] }
 
 export async function affectedByRule(orgId: string, input: AccountRuleInput): Promise<Affected> {
   const kinds = FACTS_OF[input.role]

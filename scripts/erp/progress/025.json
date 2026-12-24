@@ -1,0 +1,179 @@
+{
+ "key": "025",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/025-cost-of-goods",
+  "taken_at": "2026-12-24",
+  "history": [
+   {
+    "date": "2026-12-24",
+    "what": "take",
+    "branch": "erp/025-cost-of-goods"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u1-A-19a"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u1-A-25"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-112"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-485"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-501a"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-508"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-704"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-423"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u1-A-19"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "part",
+    "rule": "u1-A-81"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-404"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-414"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-24",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "close",
+    "branch": "erp/025-cost-of-goods"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-24",
+   "branch": "erp/025-cost-of-goods",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u1-A-19a",
+    "u1-A-25",
+    "u2-B-112",
+    "u2-B-485",
+    "u2-B-501a",
+    "u2-B-508",
+    "u2-B-704",
+    "u2-B-423",
+    "u1-A-19",
+    "u1-A-81",
+    "u2-B-404",
+    "u2-B-414"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-24",
+   "branch": "erp/025-cost-of-goods"
+  }
+ }
+}

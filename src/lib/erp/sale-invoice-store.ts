@@ -25,7 +25,8 @@ export async function invoicesOpen(auth: { orgId: string; role: string; hiddenMo
 /** A document as this person sees it: who does not see the CRM's invoices sees that a sale has one, not what it says. */
 export async function seenBy(auth: { orgId: string; role: string; hiddenModules?: string[]; erpProfile?: string }, document: DocumentCard): Promise<DocumentCard> {
   const may = rightsOf(auth)
-  const seen = accountsSeenBy(may.reads.accounting, document)
+  // What the goods cost is for whoever sees what they were bought for: a seller sees the sale and not its cost.
+  const seen = accountsSeenBy(may.reads.accounting, may.cost ? document : { ...document, cost: null })
   if (!seesSums(may, document.kind)) return cardWithoutSums(seen)
   return seen.invoice && !(await invoicesOpen(auth)) ? { ...seen, invoice: null } : seen
 }

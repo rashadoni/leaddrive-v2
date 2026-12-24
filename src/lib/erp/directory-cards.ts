@@ -41,6 +41,8 @@ export interface AccountingSummary {
   rules: {
     organization: { count: number; name: string; ready: boolean }
     valuation: StockValuation; vatPayer: boolean; accounts: number
+    /** «Учёт себестоимости товаров ведётся с» (rule B-112); null — the documents carry quantities only. */
+    costFrom: string | null
     /** «Ввод остатков» of goods is posted. */
     opening: boolean
   }

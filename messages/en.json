@@ -551,7 +551,8 @@
     "accountingAccountRules": "Which account takes goods, debts and money",
     "accountingContracts": "Whom we owe and by which contract",
     "accountingNotReflected": "Not in the books: no account is set",
-    "warehouseEqaime": "Take goods in by a loaded e-qaimə without typing"
+    "warehouseEqaime": "Take goods in by a loaded e-qaimə without typing",
+    "accountingCost": "From which month the cost of goods is counted"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1177,7 +1178,8 @@
     "accountingAccountRules": "What goes to which account",
     "accountingContracts": "Contracts and debts",
     "accountingNotReflected": "What the books are missing",
-    "warehouseEqaime": "Receive by invoice"
+    "warehouseEqaime": "Receive by invoice",
+    "accountingCost": "Cost of goods"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -42950,6 +42952,21 @@
           "text": "A supplier has its own words for goods. Say once which item of yours it is, and the program knows it from then on."
         },
         "trouble": "Received by mistake? Open the document, correct it and post it again. Mark it for deletion and the invoice goes back to those that wait."
+      },
+      "cost": {
+        "one": {
+          "name": "Sums of the opening stock",
+          "text": "Every item of the opening stock needs a quantity and a sum."
+        },
+        "two": {
+          "name": "Each receipt is remembered apart",
+          "text": "The program knows which goods were bought at which price."
+        },
+        "three": {
+          "name": "A sale shows what it earned",
+          "text": "Once a sale is posted, it says what the goods cost and what was earned."
+        },
+        "trouble": "Added a document with an earlier date? Press “Count again”: later sales will be corrected."
       }
     },
     "start": {
@@ -43280,7 +43297,10 @@
       },
       "forAccountant": "For the accountant: number, date, accounts",
       "inSheet": "The VAT rate and the accounts of each line are in the “Sheet” view.",
-      "lastNoSum": "Last time: {day}, {count, plural, one {# item} other {# items}}"
+      "lastNoSum": "Last time: {day}, {count, plural, one {# item} other {# items}}",
+      "lastPrice": "last purchase: {price} ₼",
+      "takeLast": "Take {price} ₼",
+      "whyPrice": "Found goods have no papers, so you name the price. Without one the program would show extra profit when they are sold."
     },
     "paper": {
       "buyer": "Buyer:",
@@ -43569,8 +43589,11 @@
           "averageText": "Each at one price: 14 manats.",
           "fifoText": "The one bought at 12 goes first, then 14, then 16.",
           "ours": "this is yours",
-          "later": "not working yet",
-          "form": "Open the accounting policy"
+          "later": "coming later",
+          "form": "Open the cost",
+          "from": "Counted from {month}",
+          "waits": "Not counted yet",
+          "begin": "From which month do we start?"
         },
         "vat": {
           "name": "VAT",
@@ -44106,7 +44129,8 @@
         "stock": "account of the goods",
         "inputVat": "VAT account",
         "supplier": "account of the debt to the supplier",
-        "other": "account"
+        "other": "account",
+        "expense": "cost of sales account"
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "All documents: {account}"
@@ -44292,6 +44316,89 @@
       "financeReceived": "In the warehouse: {number}",
       "refusedTitle": "This invoice cannot be received",
       "toList": "Choose another invoice"
+    },
+    "cost": {
+      "saleTitle": "What did we earn on this sale?",
+      "title": "What did these goods cost us?",
+      "how": "The program finds the purchase price itself: first in, first out.",
+      "sold": "Sold for (without VAT)",
+      "cost": "Cost",
+      "earned": "Earned",
+      "lost": "Lost",
+      "from": "From which purchase and at what price?",
+      "part": "{amount} from the purchase of {day}",
+      "partOpening": "{amount} from the opening stock, {day}",
+      "partSurplus": "{amount} found on {day}",
+      "each": "1 {unit}: {price} ₼",
+      "best": "Which goods earned more?",
+      "soldFor": "sold for {sold}, cost {cost}",
+      "unknown": "The cost is not known: {goods}",
+      "unknownText": "No such goods had come by this date. Check the date of the receipt and post this document again.",
+      "whoTitle": "Who sees this?",
+      "whoSale": "The purchase price and the profit are seen only by those allowed to see prices. The storekeeper does not see this block.",
+      "who": "The purchase price is seen only by those allowed to see prices. The storekeeper does not see this block.",
+      "notYet": "not known yet"
+    },
+    "costStart": {
+      "back": "Accounting",
+      "title": "From which month should we count what goods cost?",
+      "text": "Before this month documents hold quantities only, after it — quantities and money.",
+      "running": "The cost is counted from {month}",
+      "runningText": "Every sale shows what the goods cost and what was earned.",
+      "fromBeginning": "month of the first documents",
+      "thisMonth": "this month",
+      "nextMonth": "next month",
+      "other": "Choose another month",
+      "after": "What happens then",
+      "now": "How it is now",
+      "will": "The program will count {count, plural, one {# document} other {# documents}}",
+      "have": "{count, plural, one {# document} other {# documents}} counted",
+      "noDocuments": "Nothing to count yet",
+      "noDocumentsText": "New documents get their cost by themselves when they are posted.",
+      "unknown": "The cost of {count, plural, one {# item} other {# items}} will not be known",
+      "unknownText": "They were in the warehouse before this month. Choose {month} and everything is counted.",
+      "unpriced": "{count, plural, one {# item} other {# items}} in the opening stock have no sum",
+      "unpricedText": "Until it is written, the price of the last purchase is taken.",
+      "writeSums": "Write the sum",
+      "begin": "Count from {month}",
+      "later": "Later",
+      "cancel": "Cancel",
+      "changeMonth": "Change the month",
+      "recount": "Count again",
+      "recountText": "Press it if you added a document with an earlier date: the cost of later sales will be corrected.",
+      "counting": "Counting the documents",
+      "counted": "{done} of {all}",
+      "done": "Done: the cost is counted from {month}",
+      "toPanel": "Back to accounting",
+      "refused": "{count, plural, one {# document was} other {# documents were}} not counted",
+      "refusedText": "Open the document and post it again: it will say what is missing.",
+      "readOnly": "The chief accountant chooses the month.",
+      "howTitle": "How we count",
+      "howText": "The same coffee was bought three times. What came first is sold first.",
+      "first": "being sold now",
+      "second": "then this one",
+      "third": "the last",
+      "average": "Average price",
+      "averageLater": "coming later",
+      "averageText": "Shown, but cannot be chosen yet.",
+      "kinds": {
+        "receipt": "{count, plural, one {# receipt} other {# receipts}}",
+        "sale": "{count, plural, one {# sale} other {# sales}}",
+        "transfer": "{count, plural, one {# transfer} other {# transfers}}",
+        "surplus": "{count, plural, one {# found-goods document} other {# found-goods documents}}",
+        "writeoff": "{count, plural, one {# write-off} other {# write-offs}}",
+        "requisition": "{count, plural, one {# own-use issue} other {# own-use issues}}",
+        "opening": "{count, plural, one {# opening stock} other {# opening stocks}}",
+        "stocktaking": "{count, plural, one {# stocktaking} other {# stocktakings}}"
+      }
+    },
+    "openingSums": {
+      "goods": "Items",
+      "sum": "Total sum",
+      "without": "Without a sum",
+      "text": "Write the sum from the earlier program’s table, without VAT. Until then the price of the last purchase is taken.",
+      "each": "1 {unit}: {price} ₼",
+      "lastPrice": "no sum: for now the last purchase price"
     }
   },
   "erpSettings": {
@@ -44729,7 +44836,9 @@
       "RULE_TABLE_EMPTY": "The accounts of cash desks and banks come with money documents.",
       "CONTRACT_NOT_FOUND": "This contract was not found. Refresh the page.",
       "CONTRACT_STALE": "Somebody else changed the contract while you were writing. Open it again.",
-      "CONTRACT_FIELD": "Check the marked fields."
+      "CONTRACT_FIELD": "Check the marked fields.",
+      "PRICE_REQUIRED": "The price of the found goods is not known. Save a draft: the accountant will write the price.",
+      "COST_NOT_STARTED": "Choose a month first."
     }
   },
   "dealFiles": {
@@ -48512,7 +48621,8 @@
       "tooBig": "The amount is too large",
       "contractId": "Choose the contract: write its number or press “No contract”",
       "contractNumber": "Write the number of the contract",
-      "contractTo": "The last day cannot be before the date of the contract"
+      "contractTo": "The last day cannot be before the date of the contract",
+      "priceNeeded": "A price is needed"
     },
     "list": {
       "sender": "From",

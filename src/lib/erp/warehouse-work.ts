@@ -101,6 +101,8 @@ export interface StepItems {
   items: StepItem[]; total: number
   /** What the warehouse holds of the document's own goods. */
   held: Record<string, string>
+  /** «Оприходование»: the price of the last purchase, by item — of the document's own goods and of the ones shown. */
+  lastPrices: Record<string, string>
   /** Posting refuses to take more than there is («Проведение документов», rule B-312). */
   guarded: boolean
 }

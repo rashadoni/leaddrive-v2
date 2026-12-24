@@ -7,6 +7,7 @@
  * (`document-frame.tsx`) and the three steps of who works with the goods (`document-steps.tsx`). A rule of a document
  * is written here once, never in a look.
  */
+import { carriesCost } from "@/lib/erp/cost-layers"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -159,6 +160,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const [sums, setSums] = useState(true)
   /** Whether this person sees the accounts of the document (rule A-46). */
   const [accountsOpen, setAccountsOpen] = useState(true)
+  /** The day the cost is kept from (rule B-112). */
+  const [costFrom, setCostFrom] = useState<string | null>(null)
   /** «Договор»: those of this counterparty with this organization; null — not read yet, and the server chooses by itself. */
   const [contracts, setContracts] = useState<Contract[] | null>(null)
   const [newContract, setNewContract] = useState<NewContract | null>(null)
@@ -180,6 +183,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     setInvoice(next.invoice ?? null)
     setSums(next.sums !== false)
     setAccountsOpen(next.accountsOpen !== false)
+    setCostFrom(next.costFrom ?? null)
   }, [])
   const load = useCallback(async () => {
     try {
@@ -187,7 +191,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
         const answer = await warehouseRequest<{ document: {
           legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId?: string | null; operation?: Operation | null; commands: DocumentCommand[]
           counterpartyId?: string | null; counterpartyName?: string; invoice?: InvoiceGlance | null; lines?: (FilledLine & { amount?: string })[]; left?: LeftLine[]
-          responsible?: string; incomingNumber?: string; incomingDate?: string | null
+          responsible?: string; incomingNumber?: string; incomingDate?: string | null; costFrom?: string | null
         }; legalEntities: Entity[]; invoicesOpen?: boolean; sums?: boolean; accountsOpen?: boolean }>(`${base}/new${eqaimeId ? `?eqaime=${encodeURIComponent(eqaimeId)}` : fromInvoice ? `?invoice=${encodeURIComponent(fromInvoice)}` : ""}`)
         const party = fromParty && !answer.document.counterpartyId && fields.includes("counterparty")
           ? await warehouseRequest<{ counterparty: { id: string; name: string } }>(`/counterparties/${encodeURIComponent(fromParty)}`).then(({ counterparty }) => counterparty).catch(() => null)
@@ -204,6 +208,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
         setLeft(answer.document.left ?? [])
         setSums(answer.sums !== false)
         setAccountsOpen(answer.accountsOpen !== false)
+        setCostFrom(answer.document.costFrom ?? null)
         setInvoicesOpen(answer.invoicesOpen === true)
       } else {
         const answer = await warehouseRequest<{ document: DocumentCard; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/${id}`)
@@ -289,6 +294,10 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   })
   const removeLine = (key: string) => setForm((before) => before && ({ ...before, lines: before.lines.filter((line) => line.key !== key) }))
 
+  /** What was found has no paper: from the day the cost is kept its price is asked for (rule B-112). */
+  const needsPrice = kind === "surplus" && lineForm === "price" && Boolean(form && carriesCost(costFrom, kind, form.date))
+  const withoutPrice = (line: FormLine) => needsPrice && !/[1-9]/.test(readNumber(line.price) ?? "")
+
   /** The first thing that keeps «Записать» — or «Провести» — from going: said at its own field. */
   const problemFor = (posting: boolean) => {
     if (!form) return null
@@ -308,6 +317,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
       if (byWarehouse && !line.warehouseId) return { field: "warehouseId", line: index + 1 }
       const one = figures[index]
       if (one && "problem" in one) return { field: one.problem === "tooBig" ? (byWarehouse ? "cost" : "price") : one.problem, line: index + 1 }
+      if (posting && withoutPrice(line)) return { field: "priceNeeded", line: index + 1 }
     }
     return null
   }
@@ -550,7 +560,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     failed, busy, figures, totals, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
     contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
     change, chooseWarehouse, changeLine, addLine, addItem, countItems, removeLine, priceAfter, takePicked, takeOpening,
-    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn,
+    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice,
   }
 }
 export type DocumentWork = ReturnType<typeof useDocument>

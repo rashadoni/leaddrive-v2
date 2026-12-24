@@ -15,6 +15,15 @@ export function useMonthName(): (month: Month) => string {
   return (month) => capital(formatDate(`${month}-01T00:00:00Z`, locale, { month: "long", year: "numeric", timeZone: "UTC" }), locale)
 }
 
+/** The same month inside a sentence: «с января 2026», «yanvar 2026 ayından». The day's form is the one Russian needs there. */
+export function useMonthInside(): (month: Month) => string {
+  const locale = useLocale()
+  return (month) => {
+    const named = formatDate(`${month}-01T00:00:00Z`, locale, { month: "long", ...(locale === "ru" ? { day: "numeric" as const } : {}), timeZone: "UTC" }).replace(/\d+/g, "").trim()
+    return `${locale === "az" ? named.toLocaleLowerCase("az") : named} ${month.slice(0, 4)}`
+  }
+}
+
 /** A month and a year: the browser's own month field speaks its language and is missing in some browsers. */
 export function MonthField({ value, onChange, label, testId, disabled }: { value: Month; onChange: (month: Month) => void; label: string; testId: string; disabled?: boolean }) {
   const t = useTranslations("erpSettings")

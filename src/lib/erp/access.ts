@@ -71,7 +71,7 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/accounting\/(accounts|account-rules)(\/|$)/, "accounts"],
   [/^\/api\/v1\/accounting\/access(\/|$)/, "people"],
   [/^\/api\/v1\/accounting\/contracts(\/|$)/, "stock"],
-  [/^\/api\/v1\/accounting\/(legal-entities|parameters)(\/|$)/, "settings"],
+  [/^\/api\/v1\/accounting\/(legal-entities|parameters|cost)(\/|$)/, "settings"],
 ]
 export const switchOfPath = (pathname: string): ErpSwitch | null => NEEDS.find(([address]) => address.test(pathname))?.[1] ?? null
 
