@@ -176,7 +176,7 @@ export function ContactCreateRequestQueue({ openOnArrival = false }: { openOnArr
                               <div className="font-medium">{match.displayName}{match.specialtyName ? <span className="font-normal text-muted-foreground"> · {match.specialtyName}</span> : null}{match.phone ? <span className="font-normal text-muted-foreground"> · {match.phone}</span> : null}</div>
                               {match.clinics?.length ? <div className="text-muted-foreground">{copy.worksAt}: {match.clinics.join(", ")}</div> : null}
                               <div className="text-muted-foreground">{copy.hasAgents}: {match.agents?.length ? match.agents.join(", ") : copy.noAgent}</div>
-                              <Button type="button" size="sm" variant={match.exact ? "default" : "outline"} className="mt-2" data-testid="mtm-contact-request-link" onClick={() => void decide(row.id, "APPROVED", { existingContactId: match.id })} disabled={busy === row.id}><Check className="mr-1 h-4 w-4" />{copy.sameOne}</Button>
+                              <Button type="button" size="sm" variant="outline" className="mt-2" data-testid="mtm-contact-request-link" onClick={() => void decide(row.id, "APPROVED", { existingContactId: match.id })} disabled={busy === row.id}><Check className="mr-1 h-4 w-4" />{copy.sameOne}</Button>
                             </li>
                           ))}
                         </ul>

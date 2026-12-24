@@ -64,7 +64,8 @@ export const GET = withRouteFieldRlsAuth("read", async (_req, auth) => {
   const pool = withPlace.length ? await loadContactPool(prisma as never, auth.orgId) : []
   const withMatches = await Promise.all(withPlace.map(async (row: { displayName: string; phone: string | null }) => ({
     ...row,
-    matches: await describeDoctorMatches(prisma as never, auth.orgId, rankContactDuplicates(row, pool)),
+    // The matches help the manager decide; failing to read them never hides the queue.
+    matches: await describeDoctorMatches(prisma as never, auth.orgId, rankContactDuplicates(row, pool)).catch(() => []),
   })))
   return NextResponse.json({ success: true, data: { requests: withMatches } })
 })

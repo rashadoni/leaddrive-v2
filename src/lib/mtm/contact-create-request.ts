@@ -49,11 +49,13 @@ export function rankContactDuplicates(
   contacts: ContactDuplicateSource[],
 ) {
   // The order of the words aside: the same doctor is asked for as «Name Surname» and «Surname Name».
-  const name = personNameKey(input.displayName)
+  const name = personNameKey(input.displayName ?? "")
   const words = name.split(" ").filter(Boolean)
   const phone = normalizeContactPhone(input.phone)
-  return contacts.flatMap((contact) => {
-    const key = personNameKey(contact.displayName)
+  // A request without a name is the same person as no one.
+  if (!name) return []
+  return (contacts ?? []).flatMap((contact) => {
+    const key = personNameKey(contact.displayName ?? "")
     const sameName = key === name
     // One of the two carries a patronymic the other lacks («Ülviyyə Məmmədova»
     // and «Ülviyyə Məmmədova Əli qızı»): shown as a similar doctor, never the
