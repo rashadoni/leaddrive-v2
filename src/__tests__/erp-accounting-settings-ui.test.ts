@@ -604,6 +604,8 @@ describe("the «Organization» filter", () => {
       "accounting/settings/parameters": "one for the whole company",
       "accounting/settings/parameters/chart": "one for the whole company",
       "accounting/settings/parameters/vat": "one for the whole company",
+      "accounting/settings/access": "the people of the whole company",
+      "accounting/settings/accounts": "a rule is for all organizations or for one, chosen on the page itself",
       "accounting/settings/chart": "one chart for every organization",
       "accounting/settings/policy": "a form of one organization, chosen over it (OneLegalEntity)",
       "accounting/settings/taxes": "a form of one organization, chosen over it (OneLegalEntity)",

@@ -235,7 +235,7 @@ describe("the stock documents without a counterparty", () => {
     Object.defineProperty(input, "files", { value: [file], configurable: true })
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })) })
     await settle()
-    expect((calls.at(-1)?.body as FormData).get("file")).toBeInstanceOf(File)
+    expect((calls.find((one) => one.url.endsWith("/file"))?.body as FormData).get("file")).toBeInstanceOf(File)
     expect(text('[data-testid="opening-read"]')).toContain("Sənədə 130 sətir keçdi")
     expect([...container.querySelectorAll('[data-testid="opening-bad"] tr')].map((row) => row.textContent)).toEqual(["Sətir 7AnbarBoşdur", "Sətir 9NomenklaturaNomenklaturada belə mal yoxdur"])
     expect(container.querySelectorAll("tr[data-line]")).toHaveLength(100)

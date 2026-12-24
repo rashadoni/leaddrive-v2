@@ -223,7 +223,7 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
   const found = words ? fitting.filter((account) => foldWallText(account.code).startsWith(words) || foldWallText(account.name).includes(words)) : []
   const wrong = refused || (words && !found.length ? query.trim() : "")
   const offered = words && found.length ? found : all ? fitting : near
-  const choices = offered.slice(0, all || words ? 60 : NEAR)
+  const choices = offered.slice(0, words ? 60 : all ? undefined : NEAR)
 
   const send = async (body: { validFrom: string; accountCode: string | null }, done: string) => {
     setBusy(true)

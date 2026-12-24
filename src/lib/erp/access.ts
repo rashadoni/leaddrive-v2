@@ -8,9 +8,10 @@
  */
 import { checkPermission, type Action, type Role } from "@/lib/permissions"
 import type { RoleAccessMap } from "@/lib/role-access"
+import { effectiveProfile, isAdmin, type ErpProfile } from "@/lib/erp/profiles"
 
-export const ERP_PROFILES = ["storekeeper", "accountant", "chief", "sales", "viewer", "administrator"] as const
-export type ErpProfile = (typeof ERP_PROFILES)[number]
+export { effectiveProfile, ERP_PROFILES, profileOf, sessionProfile, type ErpProfile } from "@/lib/erp/profiles"
+
 export type ErpScope = "warehouse" | "accounting"
 
 /**
@@ -31,22 +32,6 @@ const PROFILE: Record<ErpProfile, { reads: readonly ErpScope[]; may: readonly Er
   chief: { reads: ["warehouse", "accounting"], may: ["stock", "sell", "directories", "salePrices", "cost", "money", "operations", "accounts", "settings"] },
   administrator: { reads: ["warehouse", "accounting"], may: ERP_SWITCHES },
 }
-
-export function profileOf(value: unknown): ErpProfile | null {
-  return typeof value === "string" && (ERP_PROFILES as readonly string[]).includes(value) ? (value as ErpProfile) : null
-}
-
-const isAdmin = (role: string | null | undefined) => role === "admin" || role === "superadmin"
-
-/** The profile a person works under: the stored one; an administrator's is always the administrator's; nobody's else — null. */
-export function effectiveProfile(role: string | null | undefined, stored: unknown): ErpProfile | null {
-  if (isAdmin(role)) return "administrator"
-  // An outside reviewer only reads, and only the sections named at their grant.
-  return role === "reviewer" ? null : profileOf(stored)
-}
-
-/** What the session carries: the profile that was given. An administrator's follows from the role and is not carried. */
-export const sessionProfile = (role: string | null | undefined, stored: unknown): ErpProfile | undefined => (isAdmin(role) ? undefined : effectiveProfile(role, stored) ?? undefined)
 
 export function rightsOfProfile(profile: ErpProfile): ErpRights {
   const { reads, may } = PROFILE[profile]

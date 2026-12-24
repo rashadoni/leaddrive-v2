@@ -153,11 +153,11 @@ describe("pr-checks static-checks is redundant on a main push", () => {
     // does not judge it: two pull requests that were each fine must not hold up
     // a release together (ci-measure-prisma-dmmf.test.ts holds both places).
     expect(uncovered).toEqual([
-      "Contract search database gate",
-      "PII column-wrap lint guard",
       "ERP rule tests",
       "ERP marks vs test report",
       "Upload ERP test report",
+      "Contract search database gate",
+      "PII column-wrap lint guard",
       "Prisma schema headroom (BLOCKING)",
     ])
     expect(deploy).toContain("npm run lint:pii-columns")
