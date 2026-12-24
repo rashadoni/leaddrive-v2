@@ -1,0 +1,222 @@
+<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sifariş qaydaları — макет</title><style>
+  :root { --block:#fff; --row:#f3f5f9; --ink:#1f2328; --text:#2a2f36; --muted:#5f6670; --faint:#7a818b; --line:#e2e4e8;
+          --accent:#ea580c; --soft:rgb(234 88 12 / .13); --page:#f4f3f1; --ok:#15803d; --okbg:#ecfdf3; --bad:#b42318; --badbg:#fef3f2;
+          --shadow:0 1px 2px rgb(20 20 20 / .06), 0 10px 24px -14px rgb(20 20 20 / .25); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  .note { max-width:1320px; margin:16px auto 0; padding:12px 18px; border-radius:14px; background:#2b2622; color:#f3ede6; font-size:13.5px; }
+  .note b { color:#ffb37a; }
+  .page { max-width:1320px; margin:0 auto; padding:18px 24px 80px; display:grid; gap:20px; }
+  h2 { margin:0 0 4px; font-size:19px; color:var(--ink); }
+  .sub { margin:0 0 14px; color:var(--muted); }
+  .block { background:var(--block); border-radius:20px; box-shadow:var(--shadow); padding:20px 22px; }
+  .two { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:20px; align-items:start; }
+  /* CRM panel */
+  .about { display:flex; gap:14px; align-items:center; padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--line); }
+  .ico { width:54px; height:54px; border-radius:15px; background:#fff7ed; display:grid; place-items:center; font-size:28px; box-shadow:0 1px 2px #0001; }
+  .about h3 { margin:0; font-size:20px; color:var(--ink); } .about p { margin:2px 0 0; color:var(--muted); }
+  .rule { display:flex; gap:14px; align-items:flex-start; padding:14px 16px; border-radius:16px; background:var(--row); margin-bottom:10px; border:1.5px solid transparent; }
+  .rule.on { background:#fff; border-color:var(--accent); box-shadow:0 0 0 4px var(--soft); }
+  .rule .ri { flex:none; width:42px; height:42px; border-radius:12px; background:#fff; display:grid; place-items:center; font-size:21px; box-shadow:0 1px 2px #0001; }
+  .rule .rt { flex:1; min-width:0; }
+  .rule b { display:block; font-size:15px; color:var(--ink); }
+  .rule small { display:block; color:var(--muted); font-size:13px; margin-top:2px; }
+  .rule .extra { margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+  .pill { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:3px 11px; font-size:12.5px; font-weight:700; color:var(--muted); }
+  .pill.on { border-color:var(--accent); background:var(--soft); color:#9a3412; }
+  .sw { position:relative; flex:none; width:46px; height:26px; border:0; border-radius:26px; background:#cfd3da; padding:0; margin-top:6px; }
+  .sw::before { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:.18s; box-shadow:0 1px 2px #0003; }
+  .sw[aria-checked="true"] { background:var(--accent); } .sw[aria-checked="true"]::before { transform:translateX(20px); }
+  .now { display:flex; gap:12px; padding:13px 15px; border-radius:14px; background:#fff7ed; border:1px solid #fed7aa; color:#7c2d12; margin-top:6px; }
+  .now.off { background:var(--row); border-color:var(--line); color:var(--muted); }
+  .now .big { flex:none; font-size:20px; }
+  .who { margin-top:14px; padding:12px 15px; border-radius:14px; background:var(--row); display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .who b { color:var(--ink); }
+  .save { margin-top:16px; display:flex; justify-content:flex-end; gap:10px; }
+  .btn { height:42px; padding:0 18px; border-radius:12px; border:1.5px solid var(--line); background:#fff; font-weight:700; }
+  .btn.main { background:var(--accent); border-color:var(--accent); color:#fff; }
+  /* phones */
+  .phones { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+  .phone { border-radius:34px; background:#1c1a18; padding:10px; box-shadow:var(--shadow); }
+  .screen { border-radius:26px; background:#f7f6f4; min-height:560px; overflow:hidden; display:flex; flex-direction:column; }
+  .bar { padding:14px 16px 10px; background:#fff; border-bottom:1px solid var(--line); }
+  .bar small { color:var(--faint); font-weight:600; } .bar b { display:block; font-size:16px; color:var(--ink); }
+  .body { padding:12px; display:grid; gap:10px; align-content:start; flex:1; }
+  .card { background:#fff; border-radius:14px; padding:12px 13px; box-shadow:0 1px 2px #0001; }
+  .card b { color:var(--ink); }
+  .line { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid #f0f0f0; font-size:13.5px; }
+  .line:last-child { border:0; }
+  .chip { display:inline-flex; gap:6px; align-items:center; font-size:12.5px; font-weight:700; padding:4px 9px; border-radius:999px; }
+  .chip.ok { background:var(--okbg); color:var(--ok); } .chip.bad { background:var(--badbg); color:var(--bad); } .chip.wait { background:#fff7ed; color:#9a3412; }
+  .pbtn { width:100%; height:46px; border:0; border-radius:13px; background:var(--accent); color:#fff; font-weight:800; font-size:15px; }
+  .pbtn.ghost { background:#fff; color:var(--ink); border:1.5px solid var(--line); }
+  .pbtn[disabled] { opacity:.45; }
+  .sheet { margin-top:auto; background:#fff; border-radius:22px 22px 0 0; padding:16px; box-shadow:0 -10px 30px -12px #0004; display:grid; gap:10px; }
+  .sheet .t { font-size:16px; font-weight:800; color:var(--ink); }
+  .sheet p { margin:0; color:var(--muted); font-size:13.5px; }
+  .thumbs { display:flex; gap:6px; } .thumb { width:58px; height:58px; border-radius:10px; background:linear-gradient(135deg,#d9cfc4,#b9ab9c); }
+  .cap { text-align:center; color:var(--muted); font-size:13px; margin-top:8px; }
+  .hidden { display:none !important; }
+  /* CRM order card */
+  .ocard { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; }
+  .proof { display:grid; gap:8px; }
+  .proof .p { display:flex; gap:10px; align-items:center; padding:10px 12px; border-radius:12px; background:var(--row); }
+  .proof .p .pi { font-size:18px; }
+  .map { height:150px; border-radius:14px; background:#e7eee6 repeating-linear-gradient(45deg,#e7eee6 0 14px,#dfe8dd 14px 28px); position:relative; }
+  .pin { position:absolute; width:16px; height:16px; border-radius:50%; border:3px solid #fff; box-shadow:0 1px 4px #0005; }
+  .ring { position:absolute; border-radius:50%; border:2px dashed #15803d; background:rgb(21 128 61 / .08); }
+  @media (max-width:1000px) { .two, .phones, .ocard { grid-template-columns:1fr; } }
+</style></head><body>
+<div class="note"><b>Макет — «Sifariş qaydaları».</b> Три правила для заказа агента, у каждой компании свои. По умолчанию выключены все три: у Зейтуна и остальных ничего не изменится, пока администратор их не включит. Справа — что увидит агент в Route Field. Переключатели нажимаются.</div>
+<div class="page">
+
+  <section class="two">
+    <div class="block">
+      <h2>CRM · Marşrut &amp; Sahə → Parametrlər → «Sifariş qaydaları»</h2>
+      <p class="sub">Новая плитка в блоке «Sifarişlər». Пишет только администратор.</p>
+      <div class="about"><div class="ico">🧾</div><div><h3>Sifariş qaydaları</h3><p>Agent sifarişi nə vaxt və harada yaza bilər</p></div></div>
+
+      <div class="rule" data-rule="visit">
+        <div class="ri">📍</div>
+        <div class="rt"><b>Sifariş yalnız müştərinin yanında</b>
+          <small>Agent sifarişi ancaq vizitdən yazır, vizit də müştərinin zonasında başlamalıdır. Sifarişdə agentin olduğu yer saxlanılır.</small>
+          <div class="extra">Zona — «Gəldim»in yoxladığı zonadır: müştərinin öz radiusu, yoxdursa şirkətin.</div>
+        </div>
+        <button class="sw" role="switch" aria-checked="false" aria-label="visit"></button>
+      </div>
+
+      <div class="rule" data-rule="route">
+        <div class="ri">🗓️</div>
+        <div class="rt"><b>Yalnız marşrut günündə</b>
+          <small>Müştəri agentin həmin günkü marşrutunda deyilsə, sifariş getmir. Marşrutdan kənar vizit əvvəlki kimi olur — qayda yalnız sifarişə aiddir.</small>
+        </div>
+        <button class="sw" role="switch" aria-checked="false" aria-label="route"></button>
+      </div>
+
+      <div class="rule" data-rule="photo">
+        <div class="ri">📷</div>
+        <div class="rt"><b>Rəf şəkli olmadan sifariş getmir</b>
+          <small>Göndərmədən əvvəl agent bu vizitdə rəfin ən azı bir şəklini çəkməlidir. Şəkillər sifarişə bağlanır, menecer onları sifarişin içində görür.</small>
+        </div>
+        <button class="sw" role="switch" aria-checked="false" aria-label="photo"></button>
+      </div>
+
+      <div class="now off" id="now"><span class="big">💡</span><span id="nowText">İndi: agent sifarişi istənilən vaxt və istənilən yerdən yaza bilər — vizitsiz də.</span></div>
+      <div class="who"><small style="color:var(--muted)">Qaydalar bütün agentlərə aiddir. Kim sifariş yaza bilər — əvvəlki kimi agentin kartında «Sifariş» ilə verilir.</small></div>
+      <div class="save"><button class="btn">Əvvəlki kimi qaytar</button><button class="btn main">Yadda saxla</button></div>
+    </div>
+
+    <div class="block">
+      <h2>Что изменится — словами</h2>
+      <ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:8px;color:var(--text)">
+        <li><b>Рядом с клиентом.</b> Заказ можно написать только из открытого визита. Визит должен быть начат внутри зоны клиента — той же, что проверяет «Я приехал». Заказ из вкладки «Sifarişlər» без визита не уйдёт. В заказе остаётся точка агента и расстояние до клиента.</li>
+        <li><b>День маршрута.</b> Клиент должен стоять в маршруте агента на этот день. Визит вне маршрута разрешён, как сейчас, а заказ из него — нет.</li>
+        <li><b>Фото полки.</b> При «Göndər» телефон проверяет, есть ли в этом визите фото. Нет — просит «Rəfin şəklini çək». Сервер не примет заказ без фото, даже со старого телефона.</li>
+        <li><b>Проверяет сервер, а не телефон.</b> Заказ, написанный без связи, проверяется, когда дошёл, по месту и времени, когда его написали. Если правило не выполнено, заказ остаётся в телефоне с причиной, ничего не теряется.</li>
+        <li><b>Менеджер видит доказательства</b> в карточке заказа в «Sifarişlər»: где был агент, в зоне ли, какой это день маршрута, фото полки.</li>
+        <li><b>Нужна новая версия Route Field</b> (3.15.2): кнопка заказа вне визита прячется, просьба сделать фото, причины словами. Старая версия тоже не обойдёт правила, только покажет общую ошибку.</li>
+      </ul>
+      <p class="sub" style="margin-top:14px">Не входит сюда (следующие шаги ТЗ): категории товаров агента, фото товара в каталоге, акции 10+1, лимит долга с согласованием, бронь остатка.</p>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Route Field — что видит агент</h2>
+    <p class="sub">Экраны меняются вместе с переключателями выше.</p>
+    <div class="phones">
+      <div>
+        <div class="phone"><div class="screen">
+          <div class="bar"><small>Sifarişlər</small><b>Mənim sifarişlərim</b></div>
+          <div class="body">
+            <div class="card"><b>#1042 · Aptek Nümunə 12</b><div style="color:var(--muted);font-size:13px">Bu gün 11:20 · 184.50 AZN</div></div>
+            <div class="card"><b>#1039 · Market Örnək</b><div style="color:var(--muted);font-size:13px">Dünən · 92.00 AZN</div></div>
+            <div id="freeOrder"><button class="pbtn">+ Yeni sifariş</button></div>
+            <div id="freeOrderOff" class="card hidden" style="background:#fff7ed;color:#7c2d12">📍 <b style="color:#7c2d12">Sifariş vizitdə yazılır.</b><br>Müştərinin yanına çatanda «Gəldim» basın, sifariş vizitin içindədir.</div>
+          </div>
+        </div></div>
+        <div class="cap">Вкладка «Sifarişlər»: заказ без визита</div>
+      </div>
+
+      <div>
+        <div class="phone"><div class="screen">
+          <div class="bar"><small>Vizit · 11:05-dən</small><b>Aptek Nümunə 12</b></div>
+          <div class="body">
+            <div class="card" style="display:grid;gap:6px">
+              <span class="chip ok">✓ Müştərinin zonasındasınız · 24 m</span>
+              <span class="chip ok" id="routeOk">✓ Bugünkü marşrutda</span>
+            </div>
+            <div class="card"><b>Rəf şəkilləri</b><div class="thumbs" style="margin-top:8px" id="thumbs"></div><div id="noPhoto" style="color:var(--muted);font-size:13px;margin-top:4px">Hələ şəkil yoxdur</div></div>
+            <button class="pbtn ghost">📷 Rəfin şəklini çək</button>
+            <button class="pbtn">🧾 Sifariş</button>
+          </div>
+        </div></div>
+        <div class="cap">Визит: заказ — отсюда</div>
+      </div>
+
+      <div>
+        <div class="phone"><div class="screen">
+          <div class="bar"><small>Yeni sifariş</small><b>Aptek Nümunə 12</b></div>
+          <div class="body">
+            <div class="card"><div class="line"><span>Nümunə məhlul 100 ml</span><b>6 qutu</b></div><div class="line"><span>Örnək həb №20</span><b>10 qutu</b></div><div class="line"><span>Cəmi</span><b>184.50 AZN</b></div></div>
+          </div>
+          <div class="sheet" id="photoSheet">
+            <div class="t">📷 Əvvəl rəfin şəklini çəkin</div>
+            <p>Bu şirkətdə sifariş rəf şəkli olmadan getmir. Şəkil vizitə və sifarişə bağlanacaq.</p>
+            <button class="pbtn">Şəkil çək</button>
+            <button class="pbtn ghost">Geri</button>
+          </div>
+          <div class="sheet hidden" id="sendOk"><button class="pbtn">Göndər</button></div>
+        </div></div>
+        <div class="cap">«Göndər» без фото полки</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>CRM · Sifarişlər → карточка заказа</h2>
+    <p class="sub">Новый блок «Harada yazılıb» над строками заказа.</p>
+    <div class="ocard">
+      <div class="proof">
+        <div class="p"><span class="pi">📍</span><span><b>Müştərinin zonasında</b> · agent 24 m məsafədə idi (zona 100 m)</span></div>
+        <div class="p"><span class="pi">🗓️</span><span><b>Marşrut günü</b> · 24.12, 4-cü nöqtə</span></div>
+        <div class="p"><span class="pi">🕑</span><span>Vizit 11:05 başladı · sifariş 11:20 yazıldı</span></div>
+        <div class="p"><span class="pi">📷</span><span><b>Rəf şəkilləri</b> · 2</span><span class="thumbs" style="margin-left:auto"><span class="thumb" style="width:42px;height:42px"></span><span class="thumb" style="width:42px;height:42px"></span></span></div>
+      </div>
+      <div class="map">
+        <div class="ring" style="left:calc(50% - 60px);top:calc(50% - 60px);width:120px;height:120px"></div>
+        <div class="pin" style="left:calc(50% - 8px);top:calc(50% - 8px);background:#15803d"></div>
+        <div class="pin" style="left:calc(50% + 10px);top:calc(50% - 22px);background:var(--accent)"></div>
+        <span style="position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--muted)">● yaşıl — müştəri, ● narıncı — agent</span>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  const state = { visit:false, route:false, photo:false }
+  const words = {
+    visit:"yalnız müştərinin yanında, vizitdən", route:"yalnız marşrut günündə", photo:"rəf şəkli ilə",
+  }
+  function draw() {
+    document.querySelectorAll(".rule").forEach((rule) => {
+      const on = state[rule.dataset.rule]
+      rule.classList.toggle("on", on)
+      rule.querySelector(".sw").setAttribute("aria-checked", String(on))
+    })
+    const on = Object.keys(state).filter((k) => state[k])
+    const now = document.getElementById("now")
+    now.classList.toggle("off", !on.length)
+    document.getElementById("nowText").textContent = on.length
+      ? "İndi: agent sifarişi " + on.map((k) => words[k]).join(", ") + " yaza bilər. Qayda pozulsa, sifariş telefonda səbəbi ilə qalır."
+      : "İndi: agent sifarişi istənilən vaxt və istənilən yerdən yaza bilər — vizitsiz də."
+    document.getElementById("freeOrder").classList.toggle("hidden", state.visit)
+    document.getElementById("freeOrderOff").classList.toggle("hidden", !state.visit)
+    document.getElementById("routeOk").classList.toggle("hidden", !state.route)
+    document.getElementById("photoSheet").classList.toggle("hidden", !state.photo)
+    document.getElementById("sendOk").classList.toggle("hidden", state.photo)
+  }
+  document.querySelectorAll(".rule").forEach((rule) => rule.querySelector(".sw").addEventListener("click", () => { state[rule.dataset.rule] = !state[rule.dataset.rule]; draw() }))
+  document.querySelectorAll(".rule .pill").forEach((pill) => pill.addEventListener("click", (e) => { e.stopPropagation(); pill.parentElement.querySelectorAll(".pill").forEach((p) => p.classList.toggle("on", p === pill)) }))
+  draw()
+</script>
+</body></html>

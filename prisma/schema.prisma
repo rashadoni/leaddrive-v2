@@ -25654,6 +25654,12 @@ model PharmacyPhoneOrder {
   visit                  MtmVisit?    @relation(fields: [visitId], references: [id], onDelete: SetNull)
   mtmCustomerId          String?
   mtmCustomer            MtmCustomer? @relation(fields: [mtmCustomerId], references: [id], onDelete: SetNull)
+  /// Where the agent's phone stood when he pressed «Göndər» (owner 2026-12-24, «Sifariş qaydaları»); null — the phone did not say.
+  agentLatitude          Float?
+  agentLongitude         Float?
+  agentAccuracyMeters    Float?
+  /// The company's order rules and what was found when the order arrived (src/lib/mtm/agent-order-rules.ts); null — an order of no agent, or before the rules.
+  fieldCheck             Json?
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 
