@@ -42581,9 +42581,196 @@
         "last": "Last time: {day}, {total} ₼",
         "done": "Sold, the goods have left the warehouse",
         "another": "Another sale"
+      },
+      "transfer": {
+        "title": "Moving goods",
+        "edit": "Correcting the transfer",
+        "step": {
+          "who": "From and to",
+          "goods": "What goes"
+        },
+        "where": "Where do we take it from?",
+        "whereTo": "Where does it go?",
+        "what": "What goes? Press the goods",
+        "done": "The goods are in their new place",
+        "another": "Another transfer"
+      },
+      "requisition": {
+        "title": "Taking for ourselves",
+        "edit": "Correcting what we took",
+        "step": {
+          "who": "From where",
+          "goods": "What we take"
+        },
+        "where": "Which warehouse do we take from?",
+        "why": "What for?",
+        "reasons": {
+          "one": "For the office",
+          "two": "For the display",
+          "three": "For tasting",
+          "four": "For repairs"
+        },
+        "what": "What do we take? Press the goods",
+        "done": "The goods are taken from the warehouse",
+        "another": "Take more"
+      },
+      "writeoff": {
+        "title": "Writing goods off",
+        "edit": "Correcting the write-off",
+        "step": {
+          "who": "From where",
+          "goods": "What we write off"
+        },
+        "where": "Which warehouse do we write off from?",
+        "why": "Why?",
+        "reasons": {
+          "one": "Spoiled",
+          "two": "Out of date",
+          "three": "Broken",
+          "four": "Lost"
+        },
+        "what": "What do we write off? Press the goods",
+        "done": "The goods are written off",
+        "another": "Another write-off"
+      },
+      "surplus": {
+        "title": "Writing the surplus in",
+        "edit": "Correcting the surplus",
+        "step": {
+          "who": "Where to",
+          "goods": "What is extra"
+        },
+        "where": "Which warehouse do we write it to?",
+        "why": "Where did it come from?",
+        "reasons": {
+          "one": "Found while counting",
+          "two": "Not written in time",
+          "three": "Came as a gift",
+          "four": "Brought back"
+        },
+        "what": "What is extra? Press the goods",
+        "done": "The surplus is in the warehouse",
+        "another": "Write in more"
+      },
+      "stocktaking": {
+        "done": "The count is finished",
+        "another": "A new count"
+      }
+    },
+    "count": {
+      "startTitle": "Counting the shelf",
+      "startText": "We compare what the program says with what is there",
+      "which": "Which warehouse do we count?",
+      "who": "Who counts?",
+      "whoHint": "First and last name",
+      "begin": "Start counting",
+      "title": "How many are on the shelf?",
+      "counts": "counted by {name}",
+      "hint": "If it matches, press once.",
+      "rest": "The rest matches",
+      "restSure": "{count, plural, one {# item not counted yet will be written} other {# items not counted yet will be written}} as the program has them.",
+      "restYes": "Yes, it matches",
+      "restNo": "No, I will count",
+      "views": {
+        "todo": "Not counted",
+        "different": "Different",
+        "all": "All"
+      },
+      "find": "Find an item",
+      "showMore": "Show {count} more",
+      "next": "Next items · {count}",
+      "notFound": "There is no such item.",
+      "emptyShelf": "The program says this warehouse is empty. Search for what is on the shelf.",
+      "noDifference": "No difference",
+      "allCounted": "Everything is counted.",
+      "others": "The program does not have these here. Press if they are on the shelf",
+      "left": "Left to count: {count}",
+      "complete": "Everything is counted: {same} match, {less} short, {more} over",
+      "keeps": "What you write is saved by itself",
+      "corrects": "You are correcting the count: it is written again when you finish",
+      "fixNumber": "Correct the number of «{name}»",
+      "finish": "Finish the count",
+      "finishPart": "Finish with what is counted",
+      "finishPartHint": "Not counted, so not in the document: {count}",
+      "later": "I will go on later",
+      "booked": "In the program: {amount} {unit}",
+      "onShelf": "On the shelf",
+      "sameIs": "Matches: {amount}",
+      "same": "matches",
+      "short": "{amount} {unit} short",
+      "over": "{amount} {unit} over",
+      "again": "Count again",
+      "close": "Let us close the difference",
+      "closeText": "The count itself does not change the stock",
+      "noDifferenceText": "The program and the shelf say the same.",
+      "missing": "Short",
+      "extra": "Over",
+      "andMore": "and {count} more",
+      "writeoffText": "A «Write-off» will be made",
+      "surplusText": "A «Surplus» will be made",
+      "writeoff": "Write the shortage off",
+      "surplus": "Write the surplus in",
+      "begun": "Document {number} is begun, not posted",
+      "closed": "Closed by document {number}",
+      "continue": "Continue",
+      "look": "Look"
+    },
+    "stock": {
+      "panel": "Warehouse",
+      "title": "Stock",
+      "print": "Print and Excel",
+      "find": "Name or article of an item",
+      "place": "Warehouse",
+      "kinds": "Which goods",
+      "everywhere": "All warehouses",
+      "all": "All",
+      "negative": "Below zero",
+      "gone": "Run out",
+      "below": "below zero",
+      "notFound": "There is no such item.",
+      "empty": "There are no goods in the warehouse yet.",
+      "emptyView": "There are no goods here.",
+      "receive": "Receive goods",
+      "more": "More goods",
+      "bought": "bought at {price}",
+      "sold": "sold at {price}",
+      "do": {
+        "receipt": "Receive",
+        "sale": "Sell",
+        "transfer": "Move"
+      },
+      "story": "Story of the item",
+      "noMoves": "This item has not moved yet.",
+      "older": "Earlier",
+      "onlyPlace": "Of «{place}» only",
+      "moves": {
+        "receipt": "Came: {party}",
+        "sale": "Sold: {party}",
+        "transfer": "Moved",
+        "requisition": "Taken for ourselves",
+        "writeoff": "Written off",
+        "surplus": "Found extra",
+        "opening": "Opening stock",
+        "stocktaking": "Counted"
+      },
+      "movesPlain": {
+        "receipt": "Came",
+        "sale": "Sold",
+        "transfer": "Moved",
+        "requisition": "Taken for ourselves",
+        "writeoff": "Written off",
+        "surplus": "Found extra",
+        "opening": "Opening stock",
+        "stocktaking": "Counted"
       }
     },
     "steps": {
+      "postPlain": "Post",
+      "oneWarehouse": "There is one warehouse so far: nowhere to move the goods.",
+      "newWarehouse": "Add a warehouse",
+      "ownReason": "In your own words, or leave it empty",
+      "reason": "Reason",
+      "inSheetAccounts": "The accounts of each line are in the «Table» view.",
       "check": "Check",
       "next": "Continue",
       "toCheck": "Check it",
@@ -42641,6 +42828,8 @@
       "change": "What changes in stock"
     },
     "text": {
+      "toCount": "Back to the count",
+      "byCount": "From count {number}",
       "doneText": "Document {number} is posted",
       "toPanel": "Back to the warehouse",
       "noNumber": "The e-qaimə number is not given",

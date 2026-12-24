@@ -7,7 +7,7 @@
  * (`document-frame.tsx`) and the three steps of who works with the goods (`document-steps.tsx`). A rule of a document
  * is written here once, never in a look.
  */
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
@@ -126,6 +126,9 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   /** «Создать на основании» of a CRM invoice opens the new sale with it in the address. */
   const fromInvoice = useSearchParams().get("invoice") ?? ""
   const base = `/documents/${kind}`
+  /** The version of the document as it was last written, and the quiet writing that is on its way (`keep`). */
+  const version = useRef<string | null>(null)
+  const keeping = useRef<Promise<boolean> | null>(null)
   const has = (field: HeadField) => fields.includes(field)
   const lineForm = LINE_FORM[kind]
   /** The opening stock names a warehouse in each line, the program's column «Hesab» standing first (rule A-81). */
@@ -133,6 +136,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const counting = lineForm === "count"
 
   const take = useCallback((next: DocumentCard) => {
+    version.current = next.updatedAt
     setCard(next)
     setCommands(next.commands)
     setForm(toForm(next))
@@ -199,6 +203,18 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: lineForm === "vat" ? linePrice(item) : "", vatRate: item.vatRate ?? "18",
   }] }))
   const addLine = () => setForm((before) => before && ({ ...before, lines: [...before.lines, { ...NEW_LINE, key: nextKey(), itemId: "", itemName: "", unit: "", quantity: "1", warehouseId: byWarehouse ? before.lines.at(-1)?.warehouseId || before.warehouseId : "" }] }))
+  /** What was counted of an item on the shelf (the simple look of a stocktaking): its line is made or changed; null — it waits to be counted. */
+  const countItems = (counted: readonly { id: string; name: string; unit: string; accounted: string; quantity: string | null }[]) => setForm((before) => {
+    if (!before) return before
+    const lines = [...before.lines]
+    for (const one of counted) {
+      const at = lines.findIndex((line) => line.itemId === one.id)
+      if (one.quantity === null) { if (at >= 0) lines.splice(at, 1) }
+      else if (at >= 0) lines[at] = { ...lines[at], quantity: one.quantity }
+      else lines.push({ ...NEW_LINE, key: nextKey(), itemId: one.id, itemName: one.name, unit: one.unit, quantity: one.quantity, accounted: one.accounted })
+    }
+    return { ...before, lines }
+  })
   const removeLine = (key: string) => setForm((before) => before && ({ ...before, lines: before.lines.filter((line) => line.key !== key) }))
 
   /** The first thing that keeps «Записать» — or «Провести» — from going: said at its own field. */
@@ -221,8 +237,55 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const shownProblem = tried ? (problem ?? lineProblem) : lineProblem
   const isProblem = (field: string, line = 0) => shownProblem?.field === field && shownProblem.line === line
 
+  const bodyOf = (written: Form) => ({
+    legalEntityId: written.legalEntityId, date: written.date, priceMode: written.priceMode, comment: written.comment,
+    lines: written.lines.map((line) => ({
+      itemId: line.itemId, quantity: line.quantity,
+      ...(lineForm === "vat" ? { price: line.price, vatRate: line.vatRate } : {}),
+      ...(lineForm === "price" && line.price.trim() ? { price: line.price } : {}),
+      ...(byWarehouse ? { warehouseId: line.warehouseId, ...(line.cost.trim() ? { cost: line.cost } : {}) } : {}),
+      ...(counting && line.accounted ? { accounted: line.accounted } : {}),
+    })),
+    ...(has("operation") && written.operation ? { operation: written.operation } : {}),
+    ...(has("counterparty") ? { counterpartyId: written.counterpartyId || null } : {}),
+    ...(has("warehouse") ? { warehouseId: written.warehouseId || null } : {}),
+    ...(has("incoming") ? { incomingNumber: written.incomingNumber, incomingDate: written.incomingDate || null } : {}),
+    ...(has("invoice") ? { invoiceId: written.invoiceId || null } : {}),
+    ...(has("basis") ? { basis: written.basis } : {}),
+    ...(has("costAccounts") ? { costAccountsInLines: written.costAccountsInLines } : {}),
+    ...(has("toWarehouse") ? { toWarehouseId: written.toWarehouseId || null } : {}),
+    ...(has("responsible") ? { responsible: written.responsible } : {}),
+    ...(has("inventory") ? { stocktakingId: written.stocktakingId || null } : {}),
+    ...(has("signed") ? { signed: written.signed } : {}),
+    ...(has("original") ? { originalReceived: written.originalReceived } : {}),
+  })
+  /**
+   * A draft kept while the person goes on working (a long count): the server gets the form as it is, the form stays as
+   * it is being typed. A line that is not right yet waits for the next time. One writing at a time.
+   */
+  const keep = async (): Promise<boolean> => {
+    if (keeping.current) await keeping.current
+    if (!form || !card || card.state !== "draft" || problemFor(false)) return false
+    const run = async () => {
+      try {
+        const answer = await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}`, { method: "PATCH", body: { ...bodyOf(form), updatedAt: version.current ?? card.updatedAt } })
+        version.current = answer.document.updatedAt
+        setCard(answer.document)
+        setFailed("")
+        return true
+      } catch (error) {
+        setFailed(problemText(error))
+        return false
+      }
+    }
+    keeping.current = run()
+    const kept = await keeping.current
+    keeping.current = null
+    return kept
+  }
+
   /** «Записать», «Провести», «Провести и закрыть»: the form as it is on the screen, posted when asked. */
-  const write = async (how: "write" | "post" | "postAndClose" = "write", then?: string): Promise<DocumentCard | null> => {
+  const write = async (how: "write" | "post" | "postAndClose" = "write", then?: string, /** The next screen says it itself. */ quiet = false): Promise<DocumentCard | null> => {
     if (!form) return null
     const posting = how !== "write"
     setTried(true)
@@ -231,37 +294,16 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     setBusy(true)
     setLineProblem(null)
     try {
-      const body = {
-        legalEntityId: form.legalEntityId, date: form.date, priceMode: form.priceMode, comment: form.comment,
-        lines: form.lines.map((line) => ({
-          itemId: line.itemId, quantity: line.quantity,
-          ...(lineForm === "vat" ? { price: line.price, vatRate: line.vatRate } : {}),
-          ...(lineForm === "price" && line.price.trim() ? { price: line.price } : {}),
-          ...(byWarehouse ? { warehouseId: line.warehouseId, ...(line.cost.trim() ? { cost: line.cost } : {}) } : {}),
-          ...(counting && line.accounted ? { accounted: line.accounted } : {}),
-        })),
-        ...(has("operation") && form.operation ? { operation: form.operation } : {}),
-        ...(has("counterparty") ? { counterpartyId: form.counterpartyId || null } : {}),
-        ...(has("warehouse") ? { warehouseId: form.warehouseId || null } : {}),
-        ...(has("incoming") ? { incomingNumber: form.incomingNumber, incomingDate: form.incomingDate || null } : {}),
-        ...(has("invoice") ? { invoiceId: form.invoiceId || null } : {}),
-        ...(has("basis") ? { basis: form.basis } : {}),
-        ...(has("costAccounts") ? { costAccountsInLines: form.costAccountsInLines } : {}),
-        ...(has("toWarehouse") ? { toWarehouseId: form.toWarehouseId || null } : {}),
-        ...(has("responsible") ? { responsible: form.responsible } : {}),
-        ...(has("inventory") ? { stocktakingId: form.stocktakingId || null } : {}),
-        ...(has("signed") ? { signed: form.signed } : {}),
-        ...(has("original") ? { originalReceived: form.originalReceived } : {}),
-        ...(posting ? { post: true, key: pressKey() } : {}),
-      }
+      if (keeping.current) await keeping.current
+      const body = { ...bodyOf(form), ...(posting ? { post: true, key: pressKey() } : {}) }
       const answer = card
-        ? await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}`, { method: "PATCH", body: { ...body, updatedAt: card.updatedAt } })
+        ? await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}`, { method: "PATCH", body: { ...body, updatedAt: version.current ?? card.updatedAt } })
         : await warehouseRequest<{ document: DocumentCard }>(base, { method: "POST", body })
       take(answer.document)
       setTried(false)
       setTriedPosting(false)
       setFailed("")
-      toast.success(t(posting ? "posted" : "written", { number: answer.document.number }))
+      if (!quiet) toast.success(t(posting ? "posted" : "written", { number: answer.document.number }))
       if (posting) onPosted?.(answer.document.id)
       if (then) router.push(then)
       else if (how === "postAndClose") router.push(back.href)
@@ -393,8 +435,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     kind, id, back, base, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
     failed, busy, figures, totals, editable, marked, posted, canPick, fillings,
-    change, chooseWarehouse, changeLine, addLine, addItem, removeLine, priceAfter, takePicked, takeOpening,
-    problemFor, shownProblem, isProblem, problemLine, write, pressOn, basedOn,
+    change, chooseWarehouse, changeLine, addLine, addItem, countItems, removeLine, priceAfter, takePicked, takeOpening,
+    problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn,
   }
 }
 export type DocumentWork = ReturnType<typeof useDocument>

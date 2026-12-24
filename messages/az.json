@@ -42577,9 +42577,196 @@
         "last": "Son dəfə: {day}, {total} ₼",
         "done": "Mal satıldı, anbardan çıxdı",
         "another": "Daha bir satış"
+      },
+      "transfer": {
+        "title": "Malın yerini dəyişirik",
+        "edit": "Yerdəyişməni düzəldirik",
+        "step": {
+          "who": "Haradan hara",
+          "goods": "Nə gedir"
+        },
+        "where": "Haradan götürürük?",
+        "whereTo": "Hara aparırıq?",
+        "what": "Nə gedir? Mala basın",
+        "done": "Mal yeni yerindədir",
+        "another": "Daha bir yerdəyişmə"
+      },
+      "requisition": {
+        "title": "Özümüzə götürürük",
+        "edit": "Götürdüyümüzü düzəldirik",
+        "step": {
+          "who": "Haradan",
+          "goods": "Nə götürürük"
+        },
+        "where": "Hansı anbardan götürürük?",
+        "why": "Nə üçün?",
+        "reasons": {
+          "one": "Ofis üçün",
+          "two": "Vitrin üçün",
+          "three": "Dequstasiya üçün",
+          "four": "Təmir üçün"
+        },
+        "what": "Nə götürürük? Mala basın",
+        "done": "Mal anbardan çıxdı",
+        "another": "Yenə götür"
+      },
+      "writeoff": {
+        "title": "Malı silirik",
+        "edit": "Silinməni düzəldirik",
+        "step": {
+          "who": "Haradan",
+          "goods": "Nə silinir"
+        },
+        "where": "Hansı anbardan silirik?",
+        "why": "Səbəb nədir?",
+        "reasons": {
+          "one": "Xarab olub",
+          "two": "Vaxtı keçib",
+          "three": "Sınıb",
+          "four": "İtib"
+        },
+        "what": "Nə silinir? Mala basın",
+        "done": "Mal silindi",
+        "another": "Daha bir silinmə"
+      },
+      "surplus": {
+        "title": "Artıq malı yazırıq",
+        "edit": "Artıq malı düzəldirik",
+        "step": {
+          "who": "Hara",
+          "goods": "Nə artıqdır"
+        },
+        "where": "Hansı anbara yazırıq?",
+        "why": "Haradan çıxıb?",
+        "reasons": {
+          "one": "Sayımda artıq çıxıb",
+          "two": "Vaxtında yazılmayıb",
+          "three": "Hədiyyə gəlib",
+          "four": "Geri qaytarılıb"
+        },
+        "what": "Nə artıqdır? Mala basın",
+        "done": "Artıq mal anbara yazıldı",
+        "another": "Yenə artıq mal yaz"
+      },
+      "stocktaking": {
+        "done": "Sayım bitdi",
+        "another": "Yeni sayım"
+      }
+    },
+    "count": {
+      "startTitle": "Rəfi sayırıq",
+      "startText": "Proqramdakı qalıqla rəfdəkini tutuşdururuq",
+      "which": "Hansı anbarı sayırıq?",
+      "who": "Kim sayır?",
+      "whoHint": "Ad və soyad",
+      "begin": "Saymağa başla",
+      "title": "Rəfdə nə qədər var?",
+      "counts": "sayır: {name}",
+      "hint": "Düz gəlirsə, bir dəfə basın.",
+      "rest": "Qalanı düz gəlir",
+      "restSure": "Sayılmamış {count} mal düz gəlir kimi yazılacaq.",
+      "restYes": "Bəli, düz gəlir",
+      "restNo": "Yox, sayacağam",
+      "views": {
+        "todo": "Sayılmayıb",
+        "different": "Fərqli",
+        "all": "Hamısı"
+      },
+      "find": "Malı tapın",
+      "showMore": "Daha {count} mal göstər",
+      "next": "Növbəti mallar · {count}",
+      "notFound": "Belə mal tapılmadı.",
+      "emptyShelf": "Proqrama görə bu anbar boşdur. Rəfdəki malı axtarışla tapın.",
+      "noDifference": "Fərq yoxdur",
+      "allCounted": "Hamısı sayılıb.",
+      "others": "Proqrama görə burada yoxdur. Rəfdə varsa, basın",
+      "left": "Sayılmamış {count} mal qalıb",
+      "complete": "Hamısı sayılıb: düz {same}, çatmır {less}, artıq {more}",
+      "keeps": "Yazdıqlarınız özü saxlanır",
+      "corrects": "Sayımı düzəldirsiniz: bitirəndə yenidən yazılacaq",
+      "fixNumber": "«{name}» üçün rəqəmi düzəldin",
+      "finish": "Sayımı bitir",
+      "finishPart": "Sayılanlarla bitir",
+      "finishPartHint": "Sayılmamış {count} mal sənədə düşməyəcək",
+      "later": "Sonra davam edərəm",
+      "booked": "Proqramda: {amount} {unit}",
+      "onShelf": "Rəfdə",
+      "sameIs": "Düz gəlir: {amount}",
+      "same": "düz gəlir",
+      "short": "{amount} {unit} çatmır",
+      "over": "{amount} {unit} artıq",
+      "again": "Yenidən say",
+      "close": "Fərqi bağlayaq",
+      "closeText": "Sayımın özü qalığı dəyişmir",
+      "noDifferenceText": "Proqramdakı qalıq rəfdəki ilə eynidir.",
+      "missing": "Çatmır",
+      "extra": "Artıqdır",
+      "andMore": "və daha {count}",
+      "writeoffText": "«Malların silinməsi» sənədi yaranacaq",
+      "surplusText": "«Malların mədaxilə yazılması» sənədi yaranacaq",
+      "writeoff": "Çatışmayanı sil",
+      "surplus": "Artığı anbara yaz",
+      "begun": "{number} nömrəli sənəd başlanıb, keçirilməyib",
+      "closed": "{number} nömrəli sənədlə bağlanıb",
+      "continue": "Davam et",
+      "look": "Bax"
+    },
+    "stock": {
+      "panel": "Anbar",
+      "title": "Qalıqlar",
+      "print": "Çap və Excel",
+      "find": "Malın adı və ya artikulu",
+      "place": "Anbar",
+      "kinds": "Malların növü",
+      "everywhere": "Bütün anbarlar",
+      "all": "Hamısı",
+      "negative": "Mənfi",
+      "gone": "Bitib",
+      "below": "mənfidir",
+      "notFound": "Belə mal tapılmadı.",
+      "empty": "Anbarda hələ mal yoxdur.",
+      "emptyView": "Burada mal yoxdur.",
+      "receive": "Malı qəbul et",
+      "more": "Daha çox mal",
+      "bought": "alış {price}",
+      "sold": "satış {price}",
+      "do": {
+        "receipt": "Qəbul et",
+        "sale": "Sat",
+        "transfer": "Yerini dəyiş"
+      },
+      "story": "Malın tarixçəsi",
+      "noMoves": "Bu mal hələ hərəkət etməyib.",
+      "older": "Əvvəlkilər",
+      "onlyPlace": "Yalnız «{place}» üzrə",
+      "moves": {
+        "receipt": "Gəldi: {party}",
+        "sale": "Satıldı: {party}",
+        "transfer": "Yeri dəyişdi",
+        "requisition": "Özümüzə götürüldü",
+        "writeoff": "Silindi",
+        "surplus": "Artıq çıxdı",
+        "opening": "İlk qalıq",
+        "stocktaking": "Sayıldı"
+      },
+      "movesPlain": {
+        "receipt": "Gəldi",
+        "sale": "Satıldı",
+        "transfer": "Yeri dəyişdi",
+        "requisition": "Özümüzə götürüldü",
+        "writeoff": "Silindi",
+        "surplus": "Artıq çıxdı",
+        "opening": "İlk qalıq",
+        "stocktaking": "Sayıldı"
       }
     },
     "steps": {
+      "postPlain": "Keçir",
+      "oneWarehouse": "Hələ bir anbar var: malı aparmağa yer yoxdur.",
+      "newWarehouse": "Yeni anbar əlavə et",
+      "ownReason": "Öz sözünüzlə yazın və ya boş qoyun",
+      "reason": "Səbəb",
+      "inSheetAccounts": "Sətirlərin hesabları «Cədvəl» görünüşündədir.",
       "check": "Yoxla",
       "next": "Davam et",
       "toCheck": "Yoxlamaya keç",
@@ -42637,6 +42824,8 @@
       "change": "Anbarda nə dəyişəcək"
     },
     "text": {
+      "toCount": "Sayıma qayıt",
+      "byCount": "{number} nömrəli sayım üzrə",
       "doneText": "{number} nömrəli sənəd keçirildi",
       "toPanel": "Anbara qayıt",
       "noNumber": "E-qaimə nömrəsi yazılmayıb",

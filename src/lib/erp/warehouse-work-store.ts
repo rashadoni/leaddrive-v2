@@ -13,7 +13,7 @@ import { stockOfWarehouse } from "@/lib/erp/posting-store"
 import { readWarehouses } from "@/lib/erp/warehouses-store"
 import { foldForSearch } from "@/lib/products/picker-groups"
 import {
-  kindsGoing, weekOf, type DayCount, type DocumentGlance, type Shelf, type StepItem, type StepItems, type StockGlance, type UsualParty, type WarehouseSummary,
+  kindsGoing, weekOf, type DayCount, type DocumentGlance, type ItemStory, type Shelf, type StepItem, type StepItems, type StockGlance, type StockShelf, type StockView, type UsualParty, type WarehouseSummary,
 } from "@/lib/erp/warehouse-work"
 
 const quantity = (value: unknown) => fromUnits(toUnits(String(value), SCALE.quantity), SCALE.quantity)
@@ -155,6 +155,86 @@ export async function searchStock(orgId: string, search: string): Promise<StockG
     id: row.id, name: row.name, unit: row.unit ?? "",
     places: rows.filter((one) => one.itemId === row.id).map((one) => ({ warehouseId: one.warehouseId, quantity: quantity(one.quantity) })),
   }))
+}
+
+/** So many goods «Qalıqlar» gives at a time, and documents of an item's story. */
+const STOCK_PAGE = 60
+const STORY_PAGE = 12
+interface PlaceFilter { warehouseId?: string | null; legalEntityId?: string }
+const placed = ({ warehouseId, legalEntityId }: PlaceFilter, table: string) => Prisma.sql`
+  ${warehouseId ? Prisma.sql`AND ${Prisma.raw(`${table}."warehouseId"`)} = ${warehouseId}` : Prisma.empty}
+  ${legalEntityId ? Prisma.sql`AND ${Prisma.raw(`${table}."legalEntityId"`)} = ${legalEntityId}` : Prisma.empty}`
+
+/** «Qalıqlar»: every item that was ever here as a card, by folder and view; the same sums as the report «Остатки товаров» on today. */
+export async function readStock(orgId: string, asked: PlaceFilter & { view: StockView; search?: string; folderId?: string | null; skip?: number }): Promise<Omit<StockShelf, "mayWrite">> {
+  const [rows, folders, warehouses] = await Promise.all([
+    prisma.$queryRaw`
+      SELECT b."itemId", b."warehouseId", SUM(b."quantity")::text AS "quantity", COALESCE(p."name", '') AS "name", COALESCE(p."sku", '') AS "sku", COALESCE(p."unit", '') AS "unit", p."folderId"
+        FROM "wh_balances" b LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = b."itemId"
+       WHERE b."organizationId" = ${orgId} ${placed(asked, "b")}
+       GROUP BY b."itemId", b."warehouseId", p."name", p."sku", p."unit", p."folderId"` as Promise<{ itemId: string; warehouseId: string; quantity: string; name: string; sku: string; unit: string; folderId: string | null }[]>,
+    prisma.erpItemFolder.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<{ id: string; name: string }[]>,
+    prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<{ id: string; name: string }[]>,
+  ])
+  const goodsOf = new Map<string, { id: string; name: string; sku: string; unit: string; folderId: string | null; total: bigint; places: { warehouseId: string; quantity: string }[] }>()
+  for (const row of rows) {
+    const one = goodsOf.get(row.itemId) ?? { id: row.itemId, name: row.name, sku: row.sku, unit: row.unit, folderId: row.folderId, total: 0n, places: [] }
+    const units = toUnits(row.quantity, SCALE.quantity)
+    one.total += units
+    if (units !== 0n) one.places.push({ warehouseId: row.warehouseId, quantity: fromUnits(units, SCALE.quantity) })
+    goodsOf.set(row.itemId, one)
+  }
+  const words = foldForSearch((asked.search ?? "").trim())
+  const all = [...goodsOf.values()].filter((one) => !words || foldForSearch(one.name).includes(words) || foldForSearch(one.sku).includes(words))
+  const of: Record<StockView, (one: (typeof all)[number]) => boolean> = {
+    there: (one) => one.places.length > 0, negative: (one) => one.places.some((place) => place.quantity.startsWith("-")), gone: (one) => one.places.length === 0,
+  }
+  const inView = all.filter(of[asked.view])
+  const shown = inView.filter((one) => !asked.folderId || one.folderId === asked.folderId).sort((a, b) => a.name.localeCompare(b.name, "az"))
+  const skip = asked.skip ?? 0
+  return {
+    items: shown.slice(skip, skip + STOCK_PAGE).map(({ id, name, unit, places, total }) => ({ id, name, unit, places, total: fromUnits(total, SCALE.quantity) })), more: shown.length > skip + STOCK_PAGE,
+    counts: { there: all.filter(of.there).length, negative: all.filter(of.negative).length, gone: all.filter(of.gone).length },
+    folders: folders.map((folder) => ({ ...folder, count: inView.filter((one) => one.folderId === folder.id).length })).filter((folder) => folder.count > 0),
+    warehouses,
+  }
+}
+
+/** The story of an item: where it lies, its prices, and the posted documents that moved it, the latest first. A document cancelled or posted again counts as it is in force. */
+export async function readItemStory(orgId: string, itemId: string, asked: PlaceFilter & { skip?: number }, seesCost: boolean): Promise<ItemStory | null> {
+  const item = (await prisma.product.findFirst({ where: { organizationId: orgId, id: itemId }, select: { id: true, name: true, unit: true, sku: true } })) as { id: string; name: string; unit: string | null; sku: string | null } | null
+  if (!item) return null
+  const skip = asked.skip ?? 0
+  const [places, moves, sale, purchase] = await Promise.all([
+    prisma.$queryRaw`
+      SELECT b."warehouseId", SUM(b."quantity")::text AS "quantity" FROM "wh_balances" b
+       WHERE b."organizationId" = ${orgId} AND b."itemId" = ${itemId} ${placed({ legalEntityId: asked.legalEntityId }, "b")}
+       GROUP BY b."warehouseId" HAVING SUM(b."quantity") <> 0` as Promise<{ warehouseId: string; quantity: string }[]>,
+    prisma.$queryRaw`
+      SELECT d."id" AS "documentId", d."kind", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", s."income"::text AS "income", s."expense"::text AS "expense",
+             COALESCE(c."name", '') AS "counterpartyName", COALESCE(w."name", '') AS "warehouseName", COALESCE(t."name", '') AS "toWarehouseName"
+        FROM (
+          SELECT m."documentId", COALESCE(SUM(m."quantity") FILTER (WHERE m."direction" = 'in'), 0) AS "income", COALESCE(SUM(m."quantity") FILTER (WHERE m."direction" = 'out'), 0) AS "expense"
+            FROM "wh_stock_moves" m WHERE m."organizationId" = ${orgId} AND m."itemId" = ${itemId} ${placed(asked, "m")}
+           GROUP BY m."documentId"
+        ) s
+        JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = s."documentId"
+        LEFT JOIN "companies" c ON c."organizationId" = ${orgId} AND c."id" = d."counterpartyId"
+        LEFT JOIN "erp_warehouses" w ON w."organizationId" = ${orgId} AND w."id" = d."warehouseId"
+        LEFT JOIN "erp_warehouses" t ON t."organizationId" = ${orgId} AND t."id" = d."toWarehouseId"
+       WHERE s."income" <> 0 OR s."expense" <> 0
+       ORDER BY d."date" DESC, d."number" DESC, d."id" LIMIT ${STORY_PAGE + 1} OFFSET ${skip}` as Promise<{ documentId: string; kind: DocumentKind; number: string; date: string; income: string; expense: string; counterpartyName: string; warehouseName: string; toWarehouseName: string }[]>,
+    linePrices(orgId, "sale", [itemId], seesCost), linePrices(orgId, "receipt", [itemId], seesCost),
+  ])
+  return {
+    id: item.id, name: item.name, unit: item.unit ?? "", article: item.sku ?? "", salePrice: sale.get(itemId) ?? "", purchasePrice: purchase.get(itemId) ?? "",
+    places: places.map((one) => ({ warehouseId: one.warehouseId, quantity: quantity(one.quantity) })),
+    moves: moves.slice(0, STORY_PAGE).map(({ income, expense, ...one }) => {
+      const [came, went] = [toUnits(income, SCALE.quantity), toUnits(expense, SCALE.quantity)]
+      return { ...one, change: fromUnits(came - went, SCALE.quantity), moved: fromUnits(came < went ? came : went, SCALE.quantity) }
+    }),
+    more: moves.length > STORY_PAGE,
+  }
 }
 
 /** Whom this kind of document was last made with, each once, the latest first. */

@@ -20,9 +20,10 @@ vi.mock("next/link", async () => {
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { DocumentsPage } from "@/components/erp/documents-feed"
+import { StockPage } from "@/components/erp/stock-cards"
 import { StockDocumentPage } from "@/components/erp/stock-documents"
 import { WarehousePanel } from "@/components/erp/warehouse-panel"
-import { commandsOf } from "@/lib/erp/documents"
+import { commandsOf, type DocumentKind } from "@/lib/erp/documents"
 import { afterLine, hueOf, initialsOf, movesByDay, plainQuantity, weekOf, type DayCount } from "@/lib/erp/warehouse-work"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -53,11 +54,11 @@ const card = (state: "draft" | "posted" | "marked", kind: "receipt" | "sale" = "
   toWarehouseId: null, toWarehouseName: "", incomingNumber: "", incomingDate: null, lines: [LINE], commands: commandsOf(state, kind), basedOn: kind === "receipt" ? ["transfer", "sale"] : [], updatedAt: "2026-12-23T07:08:00.000Z", ...more,
 })
 /** What every document asks beside itself. `guarded` — the books refuse to take more than there is. */
-const around = (kind: "receipt" | "sale") => (call: Call) => {
+const around = (kind: DocumentKind) => (call: Call) => {
   if (call.url === `${API}/warehouses`) return ok({ warehouses: WAREHOUSES, mainId: "main", mayWrite: true })
   if (call.url === `${API}/documents/${kind}/parties`) return ok({ parties: PARTIES })
   if (call.url === `${API}/documents/${kind}/new`) return ok({ document: FRESH, legalEntities: ENTITIES })
-  if (call.url.startsWith(`${API}/documents/${kind}/goods?`)) return ok({ items: GOODS, total: 9, held: { bean: "75.000" }, guarded: kind === "sale" })
+  if (call.url.startsWith(`${API}/documents/${kind}/goods?`)) return ok({ items: GOODS, total: 9, held: { bean: "75.000" }, guarded: kind !== "receipt" && kind !== "surplus" })
   return null
 }
 
@@ -103,7 +104,7 @@ async function type(id: string, value: string) {
   await act(async () => { el.dispatchEvent(new FocusEvent("focusout", { bubbles: true })) })
   await settle(5)
 }
-const page = (id: string, kind: "receipt" | "sale" = "receipt") => createElement(StockDocumentPage, { kind, id })
+const page = (id: string, kind: DocumentKind = "receipt") => createElement(StockDocumentPage, { kind, id })
 
 describe("a receipt in three steps", () => {
   it("from whom and where, the goods pressed, is it right — and what is sent is the document itself", async () => {
@@ -260,6 +261,226 @@ describe("a sale in three steps", () => {
     await press("step-post")
     expect(text("document-failed")).toContain("Qəhvə dənəli 1 kq")
     expect(text("fact-goods")).toContain("Qəhvə dənəli 1 kq, 1 ədəd")
+  })
+})
+
+/** A document of a kind without a counterparty, as the server answers it. */
+const own = (kind: DocumentKind, state: "draft" | "posted", more: Record<string, unknown> = {}) => ({ ...card(state), kind, operation: null, counterpartyId: null, counterpartyName: "", commands: commandsOf(state, kind), basedOn: [], basis: "", ...more })
+const sent = (method = "POST") => calls.filter((one) => one.method === method).at(-1)?.body
+
+describe("the documents of the company's own accord", () => {
+  it("a transfer asks from where and to where; with two warehouses the second is said at once; no prices anywhere", async () => {
+    respond = (call) => (call.method === "POST" ? ok({ document: own("transfer", "posted", { toWarehouseId: "shop", toWarehouseName: "Mağaza anbarı" }) }, 201) : around("transfer")(call))
+    await show(page("new", "transfer"))
+    expect(at("step-who").getAttribute("aria-current")).toBe("step")
+    expect(find("usual-parties")).toBeNull()
+    expect([...container.querySelectorAll('[data-testid^="to-warehouse-"][aria-pressed]')].map((one) => [one.getAttribute("data-testid"), one.getAttribute("aria-pressed")])).toEqual([["to-warehouse-shop", "true"]])
+    // The goods cannot go to the warehouse they leave.
+    await press("warehouse-shop")
+    expect(at("to-warehouse-main").getAttribute("aria-pressed")).toBe("true")
+    await press("warehouse-main")
+    await press("step-next")
+    expect(text("goods-bean")).toContain("anbarda 75 ədəd")
+    await press("goods-bean")
+    expect(find("line-price-1")).toBeNull()
+    expect(text("document-paper")).toContain("Əsas anbar → Mağaza anbarı")
+    expect(find("paper-totals")).toBeNull()
+    await press("step-next")
+    expect(text("fact-way")).toContain("Əsas anbar → Mağaza anbarı")
+    expect([find("fact-eqaime"), find("price-mode-on_top")]).toEqual([null, null])
+    expect(text("step-post").trim()).toBe("Keçir")
+    await press("step-post")
+    expect(sent()).toMatchObject({ warehouseId: "main", toWarehouseId: "shop", post: true, lines: [{ itemId: "bean", quantity: "1" }] })
+    expect(Object.keys((sent() as { lines: object[] }).lines[0])).toEqual(["itemId", "quantity"])
+  })
+
+  it("a write-off starts from where and why, though the warehouse is known; the word goes to «Əsas», and may stay empty", async () => {
+    respond = (call) => (call.method === "POST" ? ok({ document: own("writeoff", "posted", { basis: "Sınıb" }) }, 201) : around("writeoff")(call))
+    await show(page("new", "writeoff"))
+    expect(at("step-who").getAttribute("aria-current")).toBe("step")
+    await press("reason-one")
+    expect(at<HTMLInputElement>("own-reason").value).toBe("Xarab olub")
+    await press("reason-one")
+    expect(at<HTMLInputElement>("own-reason").value).toBe("")
+    await type("own-reason", "Sınıb")
+    expect(at("reason-three").getAttribute("aria-pressed")).toBe("true")
+    await press("step-next")
+    await press("goods-bean")
+    await type("line-quantity-1", "80")
+    expect(text("line-short-1")).toContain("5 çatmır")
+    await press("line-take-there-1")
+    await press("step-next")
+    expect(text("fact-reason")).toContain("Sınıb")
+    await press("step-post")
+    expect(sent()).toMatchObject({ basis: "Sınıb", comment: "", post: true })
+    expect(text("document-basis")).toContain("Sınıb")
+    expect(text("document-goods")).toContain("−20 ədəd")
+  })
+
+  it("«Özümüzə götür» has no «Əsas»: what the goods are for is its comment", async () => {
+    respond = (call) => (call.method === "POST" ? ok({ document: own("requisition", "posted", { comment: "Ofis üçün" }) }, 201) : around("requisition")(call))
+    await show(page("new", "requisition"))
+    await press("reason-one")
+    await press("step-next")
+    await press("goods-bean")
+    await press("step-next")
+    await press("for-accountant")
+    // Asked once: the comment does not stand a second time among the accountant's fields.
+    expect(find("document-comment")).toBeNull()
+    expect(find("document-cost-accounts")).toBeTruthy()
+    await press("step-post")
+    expect(sent()).toMatchObject({ comment: "Ofis üçün", post: true })
+    expect(sent()).not.toHaveProperty("basis")
+  })
+
+  it("a surplus may have a price and does without it", async () => {
+    respond = (call) => (call.method === "POST" ? ok({ document: own("surplus", "posted") }, 201) : around("surplus")(call))
+    await show(page("new", "surplus"))
+    await press("step-next")
+    await press("goods-tea")
+    expect(at<HTMLInputElement>("line-price-1").value).toBe("")
+    await press("step-next")
+    expect(at("step-check").getAttribute("aria-current")).toBe("step")
+    await press("step-post")
+    expect(sent()).toMatchObject({ post: true, lines: [{ itemId: "tea", quantity: "1" }] })
+  })
+})
+
+const SHELF = [["bean", "Qəhvə dənəli 1 kq", "ədəd", "6.000"], ["sugar", "Şəkər tozu", "kq", "45.500"], ["honey", "Bal", "kq", "3.000"]].map(([itemId, itemName, unit, quantity]) => ({ itemId, itemName, unit, quantity }))
+const counted = (itemId: string, quantity: string, accounted: string, itemName = SHELF.find((one) => one.itemId === itemId)?.itemName ?? itemId) => ({ ...LINE, itemId, itemName, unit: "ədəd", quantity, accounted, price: "0.00", amount: "0.00", vat: "0.0000", total: "0.00" })
+const count = (state: "draft" | "posted", more: Record<string, unknown> = {}) => own("stocktaking", state, { warehouseId: "shop", warehouseName: "Mağaza anbarı", responsible: "Nigar Səfərova", basedOn: ["surplus", "writeoff"], lines: [], ...more })
+const atShelf = (call: Call) => (call.url.startsWith(`${API}/documents/stocktaking/fill?`) ? ok({ lines: SHELF }) : null)
+
+describe("the shelf counted", () => {
+  it("the warehouse is chosen and the draft is written at once; the goods wait as cards", async () => {
+    respond = (call) => (call.method === "POST" ? ok({ document: count("draft") }, 201) : atShelf(call) ?? around("stocktaking")(call))
+    await show(page("new", "stocktaking"))
+    await press("warehouse-main")
+    expect(at<HTMLInputElement>("document-responsible").value).toBe("Nigar Səfərova")
+    await press("count-begin")
+    expect(sent()).toMatchObject({ warehouseId: "main", responsible: "Nigar Səfərova", lines: [] })
+    expect(sent()).not.toHaveProperty("post")
+    expect(at("count-ring").getAttribute("aria-label")).toBe("0 / 3")
+    expect(text("shelf-bean")).toContain("Proqramda: 6 ədəd")
+    // Nothing is counted yet: there is nothing to finish.
+    expect([find("count-finish"), find("count-finish-part"), find("count-rest")]).toEqual([null, null, null])
+  })
+
+  it("«Düz gəlir» in one press, a number otherwise; put off, it is kept with what is counted alone", async () => {
+    respond = (call) => (call.method === "PATCH" ? ok({ document: count("draft", { updatedAt: "2026-12-23T08:00:00.000Z" }) }) : call.url === `${API}/documents/stocktaking/d1` ? ok({ document: count("draft"), legalEntities: ENTITIES }) : atShelf(call) ?? around("stocktaking")(call))
+    await show(page("d1", "stocktaking"))
+    await press("shelf-same-bean")
+    await press("shelf-quantity-sugar-less")
+    expect(at<HTMLInputElement>("shelf-quantity-sugar").value).toBe("44,5")
+    expect(text("shelf-bean")).toContain("düz gəlir")
+    expect(text("shelf-sugar")).toContain("1 kq çatmır")
+    // The counted stay where they were: nothing moves under the finger.
+    expect([...at("count-cards").querySelectorAll("article")].map((one) => one.getAttribute("data-testid"))).toEqual(["shelf-bean", "shelf-sugar", "shelf-honey"])
+    expect([text("count-view-todo"), text("count-view-different"), text("count-view-all")]).toEqual(["Sayılmayıb · 1", "Fərqli · 1", "Hamısı · 3"])
+    await press("count-view-todo")
+    expect([...at("count-cards").querySelectorAll("article")].map((one) => one.getAttribute("data-testid"))).toEqual(["shelf-honey"])
+    await press("count-later")
+    expect(sent("PATCH")).toMatchObject({ updatedAt: "2026-12-23T07:08:00.000Z", lines: [{ itemId: "bean", quantity: "6", accounted: "6.000" }, { itemId: "sugar", quantity: "44,5", accounted: "45.500" }] })
+    expect(sent("PATCH")).not.toHaveProperty("post")
+    expect(nav.pushed).toEqual(["/warehouse"])
+  })
+
+  it("a count goes on from where it was put off; the rest is right in two presses, and the whole of it is posted", async () => {
+    respond = (call) => (call.method === "PATCH" ? ok({ document: count("posted", { lines: [counted("bean", "4.000", "6.000")] }) })
+      : call.url === `${API}/documents/stocktaking/d1` ? ok({ document: count("draft", { lines: [counted("bean", "4.000", "6.000")] }), legalEntities: ENTITIES })
+        : call.url === `${API}/documents/stocktaking/d1/linked` ? ok({ linked: [] }) : atShelf(call) ?? around("stocktaking")(call))
+    await show(page("d1", "stocktaking"))
+    expect(at("count-ring").getAttribute("aria-label")).toBe("1 / 3")
+    await press("count-rest")
+    expect(text("count-rest-sure")).toContain("Sayılmamış 2 mal")
+    await press("count-rest-yes")
+    expect(text("count-said")).toContain("Hamısı sayılıb: düz 2, çatmır 1, artıq 0")
+    await press("count-finish")
+    expect(sent("PATCH")).toMatchObject({ post: true, lines: [{ itemId: "bean", quantity: "4,000" }, { itemId: "sugar", quantity: "45,5" }, { itemId: "honey", quantity: "3" }] })
+    // Written, it is not kept once more by the page that is left.
+    expect(calls.filter((one) => one.method === "PATCH")).toHaveLength(1)
+    expect(text("document-done")).toContain("Sayım bitdi")
+  })
+
+  it("a number that cannot be read is said and nothing is sent; what the books do not have there is found by its name", async () => {
+    respond = (call) => (call.url === `${API}/documents/stocktaking/d1` && call.method === "GET" ? ok({ document: count("draft"), legalEntities: ENTITIES })
+      : atShelf(call) ?? (call.url.startsWith(`${API}/documents/stocktaking/goods?`) ? ok({ items: [{ ...GOODS[1] }, { ...GOODS[0] }], total: 2, held: {}, guarded: false }) : around("stocktaking")(call)))
+    await show(page("d1", "stocktaking"))
+    await type("shelf-quantity-bean", "altı")
+    await press("count-later")
+    expect(text("count-unread")).toContain("Qəhvə dənəli 1 kq")
+    expect([calls.filter((one) => one.method === "PATCH").length, nav.pushed]).toEqual([0, []])
+    await type("shelf-quantity-bean", "")
+    await type("count-search", "çay")
+    await settle(300)
+    await settle(5)
+    // «Qəhvə» of the answer is on the shelf already: only the tea is offered.
+    expect([...at("count-others").querySelectorAll("button")].map((one) => one.getAttribute("data-testid"))).toEqual(["count-other-tea"])
+    await press("count-other-tea")
+    expect(text("shelf-tea")).toContain("Proqramda: 0 ədəd")
+    expect(text("shelf-tea")).toContain("1 ədəd artıq")
+  })
+
+  it("the written count says the difference and closes each side once", async () => {
+    const lines = [counted("honey", "3.000", "3.000"), counted("bean", "4.000", "6.000"), counted("sugar", "46.000", "45.500")]
+    respond = (call) => (call.method === "POST" ? ok({ document: { ...own("writeoff", "draft"), id: "w1" } }, 201)
+      : call.url === `${API}/documents/stocktaking/d1` ? ok({ document: count("posted", { lines }), legalEntities: ENTITIES })
+        : call.url === `${API}/documents/stocktaking/d1/linked` ? ok({ linked: [{ kind: "surplus", id: "s1", number: "LD00-000002", date: "2026-12-23T12:00:00", state: "posted", total: "0.00", currency: "AZN", depth: 1, current: false }] }) : null)
+    await show(page("d1", "stocktaking"))
+    expect(text("close-writeoff")).toContain("Çatmır: Qəhvə dənəli 1 kq, 2 ədəd")
+    expect(text("close-surplus")).toContain("LD00-000002")
+    expect(find("make-surplus")).toBeNull()
+    // What differs stands first.
+    expect([...at("document-goods").querySelectorAll("li")].map((one) => /çatmır|artıq|düz gəlir/.exec(one.textContent ?? "")?.[0])).toEqual(["çatmır", "artıq", "düz gəlir"])
+    await press("make-writeoff")
+    expect([calls.at(-1)?.url, sent()]).toEqual([`${API}/documents/stocktaking/d1/based-on`, { kind: "writeoff" }])
+    expect(nav.pushed).toEqual(["/warehouse/write-offs/w1"])
+  })
+})
+
+describe("the stock as cards", () => {
+  const PLACES = [{ id: "main", name: "Əsas anbar" }, { id: "shop", name: "Mağaza anbarı" }]
+  const LIST = {
+    items: [{ id: "bean", name: "Qəhvə dənəli 1 kq", unit: "ədəd", total: "101.000", places: [{ warehouseId: "main", quantity: "95.000" }, { warehouseId: "shop", quantity: "6.000" }] }, { id: "sugar", name: "Şəkər tozu", unit: "kq", total: "-2.500", places: [{ warehouseId: "main", quantity: "-2.500" }] }],
+    more: false, counts: { there: 2, negative: 1, gone: 4 }, folders: [{ id: "f1", name: "Qəhvə", count: 1 }], warehouses: PLACES, mayWrite: true,
+  }
+  const move = (documentId: string, kind: DocumentKind, change: string, more: object = {}) => ({ documentId, kind, number: "LD00-000001", date: "2026-12-20T11:40:00", counterpartyName: "", warehouseName: "Əsas anbar", toWarehouseName: "", change, moved: "0.000", ...more })
+  const STORY = {
+    id: "bean", name: "Qəhvə dənəli 1 kq", unit: "ədəd", article: "QH-001", places: LIST.items[0].places, salePrice: "19.90", purchasePrice: "", more: false,
+    moves: [move("m1", "sale", "-8.000", { counterpartyName: "Dəniz Otel MMC" }), move("m2", "transfer", "0.000", { moved: "6.000", toWarehouseName: "Mağaza anbarı" }), move("m3", "receipt", "20.000", { counterpartyName: "Kofe İdxal MMC" })],
+  }
+  const answers = (call: Call) => (call.url.startsWith(`${API}/stock/list?`) ? ok(LIST) : call.url.startsWith(`${API}/stock/items/`) ? ok({ item: { ...STORY, id: call.url.split("/").at(-1)!.split("?")[0] } }) : null)
+
+  it("each item with what every warehouse holds; the first tells its story beside", async () => {
+    respond = answers
+    await show(createElement(StockPage, { filter: createElement("i", { "data-testid": "the-filter" }) }))
+    expect(find("the-filter")).toBeTruthy()
+    expect(text("stock-bean")).toContain("101")
+    expect(text("stock-bean")).toContain("Əsas anbar 95")
+    expect(text("stock-sugar")).toContain("mənfidir")
+    expect(["stock-all", "stock-folder-f1", "stock-negative", "stock-gone"].map(text)).toEqual(["Hamısı · 2", "Qəhvə · 1", "Mənfi · 1", "Bitib · 4"])
+    expect([...at("story-moves").querySelectorAll("li")].map((one) => one.lastElementChild?.textContent)).toEqual(["−8", "6", "+20"])
+    expect(text("story-moves")).toContain("Satıldı: Dəniz Otel MMC")
+    expect(text("story-moves")).toContain("Əsas anbar → Mağaza anbarı")
+    // A person who does not see purchase prices is not told that there is one.
+    expect(text("story-prices")).toBe("QH-001satış 19,90 ₼")
+    expect([...at("story-jobs").querySelectorAll("a")].map((one) => one.getAttribute("href"))).toEqual(["/warehouse/receipts/new?item=bean", "/warehouse/sales/new?item=bean", "/warehouse/transfers/new?item=bean"])
+  })
+
+  it("a folder, a warehouse and the organization narrow it; the program's report is the other look", async () => {
+    nav.query = "organization=ld"
+    respond = (call) => answers(call) ?? (call.url === `${API}/reports/stock` ? ok({ period: { from: null, to: "2026-12-23" } }) : call.url === `${API}/warehouses` ? ok({ warehouses: WAREHOUSES, mainId: "main", mayWrite: true }) : null)
+    await show(createElement(StockPage))
+    await press("stock-folder-f1")
+    await press("stock-place-shop")
+    const asked = (part: string) => new URL(`http://x${calls.filter((one) => one.url.includes(part)).at(-1)!.url}`).searchParams
+    expect(Object.fromEntries(asked("/stock/list?"))).toEqual({ view: "there", folder: "f1", warehouse: "shop", organization: "ld" })
+    expect(Object.fromEntries(asked("/stock/items/"))).toEqual({ warehouse: "shop", organization: "ld" })
+    await press("stock-gone")
+    expect(asked("/stock/list?").get("view")).toBe("gone")
+    await press("stock-print")
+    expect(find("report-form")).toBeTruthy()
+    expect(window.localStorage.getItem("ld-erp-look")).toBe("sheet")
   })
 })
 

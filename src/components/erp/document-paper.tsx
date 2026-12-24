@@ -17,17 +17,22 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
   const words = useTranslations("erpDocuments")
   const { kind, card, form, entities, warehouses, figures, totals, lineForm } = work
   if (!form) return null
-  const warehouse = warehouses.find((one) => one.id === form.warehouseId)?.name ?? card?.warehouseName ?? ""
+  const named = (id: string, written: string | undefined) => (id ? warehouses.find((one) => one.id === id)?.name ?? written ?? "" : "")
+  const warehouse = named(form.warehouseId, card?.warehouseName)
+  const toWarehouse = named(form.toWarehouseId, card?.toWarehouseName)
   const organization = entities.find((one) => one.id === form.legalEntityId)?.name ?? ""
   const lines = form.lines.filter((line) => line.itemId)
   const vat = lineForm === "vat"
+  /** A surplus is priced only when its price is written (rule B-442). */
+  const sums = vat || (lineForm === "price" && /[1-9]/.test(totals.total))
   const onTop = form.priceMode === "on_top"
   return (
     <div className="rounded-lg bg-white px-5 py-5 text-[0.82rem] leading-relaxed text-[#26221e] shadow-md ring-1 ring-black/5" data-testid="document-paper">
       <p className="text-[#7a726a]">{[organization, documentDateText(form.date).slice(0, 16)].filter(Boolean).join(" · ")}</p>
       <p className="mb-2 mt-1.5 text-[0.98rem] font-bold leading-snug">{words(`kinds.${kind}`)}{card ? ` ${card.number}` : ""}</p>
       {form.counterpartyName && <p>{t(kind === "sale" ? "buyer" : "supplier")} <Said>{form.counterpartyName}</Said></p>}
-      {warehouse && <p>{t("warehouse")} <Said>{warehouse}</Said></p>}
+      {warehouse && <p>{t("warehouse")} <Said>{warehouse}</Said>{toWarehouse && <> → <Said>{toWarehouse}</Said></>}</p>}
+      {form.basis.trim() && <p>{words("head.basis")}: <Said>{form.basis.trim()}</Said></p>}
       {form.incomingNumber && <p>{words("head.incomingNumber")} <Said>{form.incomingNumber}</Said></p>}
       {lines.length === 0 ? <p className="mt-3 border-t border-[#ece7e1] pt-3 text-[#7a726a]">{t("empty")}</p> : (
         <table className="mt-3 w-full border-collapse tabular-nums">
@@ -39,7 +44,7 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
                 <tr key={line.key} className="border-b border-[#ece7e1] align-top">
                   <td className="py-1.5 pr-2">{line.itemName}</td>
                   <td className="whitespace-nowrap py-1.5 text-right">{ok ? plainQuantity(ok.quantity) : line.quantity} {line.unit}</td>
-                  {vat && <td className="whitespace-nowrap py-1.5 pl-2 text-right">{ok ? shown(ok.amount, SCALE.money) : "—"}</td>}
+                  {sums && <td className="whitespace-nowrap py-1.5 pl-2 text-right">{ok ? shown(ok.amount, SCALE.money) : "—"}</td>}
                 </tr>
               )
             })}
@@ -47,10 +52,10 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
           </tbody>
         </table>
       )}
-      {vat && lines.length > 0 && (
+      {sums && lines.length > 0 && (
         <dl className="mt-2 grid grid-cols-[1fr_auto] gap-y-1 tabular-nums" data-testid="paper-totals">
-          {onTop && <><dt>{t("net")}</dt><dd className="text-right">{shown(totals.amount, SCALE.money)}</dd></>}
-          <dt>{t(onTop ? "vat" : "vatInside")}</dt><dd className="text-right">{shown(totals.vat, SCALE.money)}</dd>
+          {vat && onTop && <><dt>{t("net")}</dt><dd className="text-right">{shown(totals.amount, SCALE.money)}</dd></>}
+          {vat && <><dt>{t(onTop ? "vat" : "vatInside")}</dt><dd className="text-right">{shown(totals.vat, SCALE.money)}</dd></>}
           <dt className="pt-1 text-[0.95rem] font-bold">{t("total")}</dt><dd className="pt-1 text-right text-[0.95rem] font-bold">{shown(totals.total, SCALE.money)} ₼</dd>
         </dl>
       )}

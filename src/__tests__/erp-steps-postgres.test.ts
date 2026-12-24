@@ -77,6 +77,12 @@ describe.skipIf(!databaseUrl)("the panel and the steps on a real Postgres", () =
   let stock!: typeof import("@/app/api/v1/warehouse/stock/route")
   let parties!: typeof import("@/app/api/v1/warehouse/documents/[kind]/parties/route")
   let goods!: typeof import("@/app/api/v1/warehouse/documents/[kind]/goods/route")
+  let stockList!: typeof import("@/app/api/v1/warehouse/stock/list/route")
+  let stockItem!: typeof import("@/app/api/v1/warehouse/stock/items/[id]/route")
+  let one!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/route")
+  let based!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/based-on/route")
+  let linked!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/linked/route")
+  let unpost!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/unpost/route")
   let runtime = ""
   let logs = ""
   let schemaFolder = ""
@@ -136,6 +142,12 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     stock = await import("@/app/api/v1/warehouse/stock/route")
     parties = await import("@/app/api/v1/warehouse/documents/[kind]/parties/route")
     goods = await import("@/app/api/v1/warehouse/documents/[kind]/goods/route")
+    stockList = await import("@/app/api/v1/warehouse/stock/list/route")
+    stockItem = await import("@/app/api/v1/warehouse/stock/items/[id]/route")
+    one = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/route")
+    based = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/based-on/route")
+    linked = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/linked/route")
+    unpost = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/unpost/route")
     await rls.runWithRlsBypass(async () => {
       for (const id of [ORG, OTHER, MINUS]) {
         await prisma.organization.create({ data: { id, name: id, slug: id, plan: "enterprise", settings: { language: "az", timezone: "Asia/Baku" }, modules: { crm: true, accounting: true, warehouse: true } } })
@@ -151,6 +163,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
       for (const [id, name, erpKind] of [["bean", "Qəhvə dənəli 1 kq", "goods"], ["tea", "Qara çay 100 q", "goods"], ["sugar", "Şəkər tozu", "goods"], ["apple", "Alma şirəsi", "goods"], ["carry", "Çatdırılma", "services"]]) {
         await prisma.product.create({ data: { organizationId: ORG, id, name, unit: "ədəd", erpKind, price: 20, priceMode: "fixed", currency: "AZN", billingPeriod: "once" } })
       }
+      await prisma.erpItemFolder.create({ data: { organizationId: ORG, id: "coffee-folder", name: "Qəhvə" } })
+      await prisma.erpItemFolder.create({ data: { organizationId: ORG, id: "empty-folder", name: "Boş" } })
+      await prisma.product.update({ where: { id: "bean" }, data: { folderId: "coffee-folder", sku: "QH-001" } })
       await prisma.product.create({ data: { organizationId: OTHER, id: "other-item", name: "Qəhvə özgə", unit: "ədəd", erpKind: "goods", price: 1 } })
       await prisma.product.create({ data: { organizationId: MINUS, id: "minus-item", name: "Un", unit: "kq", erpKind: "goods", price: 1 } })
       await prisma.erpPostingSettings.create({ data: { organizationId: MINUS, allowNegativeStock: true } })
@@ -265,9 +280,77 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     expect(strange.items.map((one: { id: string }) => one.id)).toEqual(["other-item"])
   })
 
+  const cards = (query = "") => read(stockList.GET(req(`${WAREHOUSE}/stock/list${query ? `?${query}` : ""}`)))
+  const story = (id: string, query = "") => stockItem.GET(req(`${WAREHOUSE}/stock/items/${id}${query ? `?${query}` : ""}`), ctx({ id }))
+  const ids = (rows: { id: string }[]) => rows.map((row) => row.id)
+
+  it("the stock as cards: what there is by warehouse, what has run out, the folders that hold something", async () => {
+    as("admin")
+    const all = await cards()
+    expect(all.items.map((row: { id: string; total: string }) => [row.id, row.total])).toEqual([["bean", "45.000"], ["sugar", "97.500"]])
+    expect(all.items[0].places).toEqual(expect.arrayContaining([{ warehouseId: "main", quantity: "35.000" }, { warehouseId: "shop", quantity: "10.000" }]))
+    expect(all.counts).toEqual({ there: 2, negative: 0, gone: 1 })
+    expect(all.folders).toEqual([{ id: "coffee-folder", name: "Qəhvə", count: 1 }])
+    expect([all.warehouses.map((row: { name: string }) => row.name), all.more, all.mayWrite]).toEqual([["Əsas anbar", "Mağaza anbarı"], false, true])
+    // The tea has all been sold; it is found where what has run out stands.
+    expect(ids((await cards("view=gone")).items)).toEqual(["tea"])
+    expect(ids((await cards("folder=coffee-folder")).items)).toEqual(["bean"])
+    expect(ids((await cards("search=seker")).items)).toEqual(["sugar"])
+    expect(ids((await cards("search=qh-0")).items)).toEqual(["bean"])
+    expect((await cards("warehouse=shop")).items).toEqual([{ id: "bean", name: "Qəhvə dənəli 1 kq", unit: "ədəd", total: "10.000", places: [{ warehouseId: "shop", quantity: "10.000" }] }])
+    expect((await cards("organization=another")).items).toEqual([])
+    for (const query of ["view=nothing", "skip=-1", "skip=1.5"]) expect((await stockList.GET(req(`${WAREHOUSE}/stock/list?${query}`))).status, query).toBe(400)
+  })
+
+  it("the story of an item: each document that moved it, once and with its sign; a transfer changes the place alone", async () => {
+    as("admin")
+    const { item } = await read(story("bean"))
+    expect(item).toMatchObject({ name: "Qəhvə dənəli 1 kq", article: "QH-001", salePrice: "20.00", more: false })
+    expect(item.moves.map((move: { documentId: string; change: string; moved: string }) => [move.documentId, move.change, move.moved])).toEqual([[written.sold.id, "-5.000", "0.000"], [written.moved.id, "0.000", "10.000"], [written.came.id, "50.000", "0.000"]])
+    expect(item.moves[0]).toMatchObject({ kind: "sale", counterpartyName: "Dəniz Otel MMC", warehouseName: "Əsas anbar", date: `${day(1)}T10:00:00` })
+    expect(item.moves[1]).toMatchObject({ kind: "transfer", warehouseName: "Əsas anbar", toWarehouseName: "Mağaza anbarı" })
+    // In one warehouse the transfer is what it is there.
+    expect((await read(story("bean", "warehouse=shop"))).item.moves.map((move: { change: string }) => move.change)).toEqual(["10.000"])
+    expect((await read(story("bean", "warehouse=main"))).item.moves.map((move: { change: string }) => move.change)).toEqual(["-5.000", "-10.000", "50.000"])
+    expect((await story("nobody")).status).toBe(404)
+    as("admin", OTHER)
+    expect((await story("bean")).status).toBe(404)
+    expect((await cards()).items).toEqual([])
+  })
+
   it("who only reads gets the panel without the right to write", async () => {
     as("viewer")
+    expect((await cards()).mayWrite).toBe(false)
     expect((await read(summary.GET(req(`${WAREHOUSE}/summary`)))).mayWrite).toBe(false)
     expect((await shelf()).mayWrite).toBe(false)
+  })
+
+  // The last: they change what the others count.
+  it("a count begun with nothing in it is kept as it goes, posted it moves nothing, and its shortage is written off once", async () => {
+    as("admin")
+    const at = (id: string, method = "GET", body?: unknown) => one[method as "GET" | "PATCH"](req(`${WAREHOUSE}/documents/stocktaking/${id}`, method, body), ctx({ kind: "stocktaking", id }))
+    const head = { legalEntityId: "ld", warehouseId: "shop", date: `${day(0)}T11:30:00`, comment: "", responsible: "Nigar" }
+    const begun = (await read(documents.POST(req(`${WAREHOUSE}/documents/stocktaking`, "POST", { ...head, lines: [] }), ctx({ kind: "stocktaking" })), 201)).document
+    expect([begun.state, begun.lines]).toEqual(["draft", []])
+    const kept = (await read(at(begun.id, "PATCH", { ...head, lines: [{ itemId: "bean", quantity: "8", accounted: "10.000" }], updatedAt: begun.updatedAt }))).document
+    expect([kept.state, kept.lines[0].quantity, kept.lines[0].accounted]).toEqual(["draft", "8.000", "10.000"])
+    // Another tab that still holds the first version does not wipe what was counted since.
+    expect((await at(begun.id, "PATCH", { ...head, lines: [], updatedAt: begun.updatedAt })).status).toBe(409)
+    const posted = (await read(at(begun.id, "PATCH", { ...head, lines: [{ itemId: "bean", quantity: "8", accounted: "10.000" }], updatedAt: kept.updatedAt, post: true, key: "count-press-1" }))).document
+    expect(posted.state).toBe("posted")
+    expect((await cards("warehouse=shop")).items[0].total).toBe("10.000")
+    const off = (await read(based.POST(req(`${WAREHOUSE}/documents/stocktaking/${begun.id}/based-on`, "POST", { kind: "writeoff" }), ctx({ kind: "stocktaking", id: begun.id })), 201)).document
+    expect([off.kind, off.warehouseId, off.lines.map((row: { itemId: string; quantity: string }) => [row.itemId, row.quantity]), off.stocktaking.id]).toEqual(["writeoff", "shop", [["bean", "2.000"]], begun.id])
+    const tree = (await read(linked.GET(req(`${WAREHOUSE}/documents/stocktaking/${begun.id}/linked`), ctx({ kind: "stocktaking", id: begun.id })))).linked
+    expect(tree.map((row: { kind: string; state: string }) => `${row.kind}:${row.state}`)).toEqual(["stocktaking:posted", "writeoff:draft"])
+  })
+
+  it("a document whose posting was cancelled leaves the story", async () => {
+    as("admin")
+    const extra = await write("receipt", 0, [line("sugar", "4")], { counterpartyId: "grocer" })
+    const first = async () => (await read(story("sugar"))).item.moves.map((move: { documentId: string }) => move.documentId)
+    expect(await first()).toContain(extra.id)
+    await read(unpost.POST(req(`${WAREHOUSE}/documents/receipt/${extra.id}/unpost`, "POST", {}), ctx({ kind: "receipt", id: extra.id })))
+    expect(await first()).not.toContain(extra.id)
   })
 })

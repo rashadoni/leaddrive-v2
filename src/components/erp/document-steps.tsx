@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * A document of the warehouse in three steps (the owner's mock-up docs/mockups/erp-ux, «Давай»): with whom and where →
- * what → is it right. Goods are pressed, not typed; the sheet and the change of the stock stand beside. It is the same
+ * A document of the warehouse in three steps (the owner's mock-up docs/mockups/erp-ux, «Давай»): with whom, from where
+ * and what for → what → is it right. Goods are pressed, not typed; the sheet and the change of the stock stand beside. It is the same
  * document as the accountant's sheet: the same form, commands and refusals (`document-state.tsx`); what a step does not
  * ask stands in one line «Mühasib üçün».
  */
@@ -24,18 +24,28 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
-import { DOCUMENT_LIMITS, incomingNumberOf, STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
+import { DOCUMENT_LIMITS, documentDateText, incomingNumberOf, STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
 import { afterLine, plainQuantity, type StepItem, type StepItems, type UsualParty } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
 export type Step = "who" | "goods" | "check"
 const STEPS: readonly Step[] = ["who", "goods", "check"]
-/** The kinds the steps are drawn for so far. */
-export const STEP_KINDS: readonly DocumentKind[] = ["receipt", "sale"]
+/**
+ * The kinds of the simple look. «Ввод остатков» stays the accountant's sheet: it is loaded once, from a table.
+ * «Инвентаризация» is counted shelf by shelf, not asked in steps (`document-count.tsx`).
+ */
+export const STEP_KINDS: readonly DocumentKind[] = ["receipt", "sale", "transfer", "requisition", "writeoff", "surplus", "stocktaking"]
+/** The kinds of the three steps. */
+export type SteppedKind = Exclude<DocumentKind, "opening" | "stocktaking">
+/** What a document of the organization's own accord is made for: said in «Основание», and where there is none — in the comment. */
+const REASONS = ["one", "two", "three", "four"] as const
+type ReasonKind = "requisition" | "writeoff" | "surplus"
+const asksReason = (kind: DocumentKind): kind is ReasonKind => kind === "requisition" || kind === "writeoff" || kind === "surplus"
+const REASON_FIELD: Record<ReasonKind, "comment" | "basis"> = { requisition: "comment", writeoff: "basis", surplus: "basis" }
 
 const CHOICE = "flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border-2 border-transparent bg-muted/60 p-2.5 text-left transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const chosen = (on: boolean) => cn(CHOICE, on && "border-primary bg-primary/8 hover:border-primary")
-const MAIN = "min-h-12 px-7 text-base font-semibold max-sm:grow"
+const MAIN = "min-h-12 px-7 text-base font-semibold max-sm:grow max-sm:px-4"
 const SIDE = "min-h-12 px-5 text-base max-sm:px-3"
 
 /** Where the thing that keeps the document from going is asked. */
@@ -77,7 +87,7 @@ function useStepItems(work: DocumentWork, search: string, all: boolean, first: s
 
 export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork; /** The step left for the accountant's sheet: the way back leads to it. */ at?: Step | null; onStep: (step: Step) => void }) {
   const t = useTranslations("erpWork.steps")
-  const kindWords = useTranslations(`erpWork.kinds.${work.kind}`)
+  const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
   const words = useTranslations("erpDocuments")
   const { kind, card, form, busy, failed, posted, entities, invoice, left, totals, write, problemFor } = work
   const complete = (step: Step) => {
@@ -86,8 +96,8 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
     if (step === "goods") return form.lines.length > 0 && !(problem && stepOf(problem) === "goods")
     return !problem || stepOf(problem) !== step
   }
-  // A document that is already filled opens where something is missing, or on the last step.
-  const [first] = useState<Step>(() => (!complete("who") ? "who" : !complete("goods") ? "goods" : "check"))
+  // A new one starts from the first question; one that is already filled opens where something is missing, or on the last step.
+  const [first] = useState<Step>(() => ((!card && !form?.lines.length) || !complete("who") ? "who" : !complete("goods") ? "goods" : "check"))
   const step = at ?? first
   const [reached, setReached] = useState(() => Math.max(STEPS.indexOf(first), STEPS.indexOf(step)))
   /** The step whose questions were left unanswered: said at their places after the first press, not before. */
@@ -145,7 +155,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
           <div className="mb-4 flex flex-wrap items-center gap-3.5">
             <Picture name={KIND_PICTURE[kind]} />
             <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-extrabold leading-tight">{kindWords(card ? "edit" : "title")}</h1>
+              <h1 className="text-2xl font-extrabold leading-tight">{kindWords(posted ? "edit" : "title")}</h1>
               <p className="text-sm text-muted-foreground">{words(`kinds.${kind}`)}{card ? ` ${card.number}` : ""}</p>
             </div>
           </div>
@@ -172,7 +182,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
               {invoice && <div className="mt-4"><InvoiceDifference invoice={invoice} total={totals.total} left={left} /></div>}
               {buttons(
                 <Button className={MAIN} onClick={post} disabled={busy} data-testid="step-post">
-                  {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {t("post", { total: shown(totals.total, SCALE.money) })}
+                  {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {/[1-9]/.test(totals.total) ? t("post", { total: shown(totals.total, SCALE.money) }) : t("postPlain")}
                 </Button>,
                 // A posted document has no draft: its correction is posted (rule D-1.3).
                 !posted && <Button variant="outline" className={SIDE} onClick={() => void write("write", "/warehouse")} disabled={busy} data-testid="step-draft">{t("draft")}</Button>,
@@ -191,12 +201,66 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
 
 const Question = ({ children, second = false }: { children: React.ReactNode; second?: boolean }) => <h2 className={cn("mb-3 text-xl font-extrabold leading-snug", second && "mt-7")}>{children}</h2>
 
-/** With whom, where, and — where there are several — for which organization. */
+/** With whom, from where and to where, what for, and — where there are several — for which organization. */
 function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
   const t = useTranslations("erpWork.steps")
-  const kindWords = useTranslations(`erpWork.kinds.${work.kind}`)
+  const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
+  const { kind, form, entities, warehouses, has, change, chooseWarehouse } = work
+  const parting = has("toWarehouse")
+  // With two warehouses there is one place to go to.
+  const only = parting && form?.warehouseId && !form.toWarehouseId && warehouses.length === 2 ? warehouses.find((one) => one.id !== form.warehouseId)?.id : undefined
+  useEffect(() => {
+    if (only) change({ toWarehouseId: only })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `change` is made anew on every drawing
+  }, [only])
+  if (!form) return null
+  return (
+    <>
+      {!entities.length && (
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-primary/8 p-4" data-testid="no-organization">
+          <p className="min-w-0 flex-1 font-semibold">{t("noOrganization")}</p>
+          <Button asChild variant="outline"><Link href="/accounting/settings/organizations">{t("writeOrganization")}</Link></Button>
+        </div>
+      )}
+      {has("counterparty") && <Party work={work} asked={asked} />}
+      <Question second={has("counterparty")}>{kindWords("where")}</Question>
+      {/* The goods do not go to the warehouse they leave: chosen as the first, it stops being the second. */}
+      <WarehouseCards work={work} field="warehouseId" asked={asked} onChoose={(id) => { chooseWarehouse(id); if (parting && form.toWarehouseId === id) change({ toWarehouseId: "" }) }} />
+      {parting && (
+        <>
+          <Question second>{kindWords("whereTo")}</Question>
+          <WarehouseCards work={work} field="toWarehouseId" without={form.warehouseId} asked={asked} onChoose={(toWarehouseId) => change({ toWarehouseId })} />
+        </>
+      )}
+      {asksReason(kind) && <Reason work={work} kind={kind} />}
+
+      {entities.length > 1 && (
+        <>
+          <Question second>{t("organization")}</Question>
+          <Organizations work={work} asked={asked} />
+        </>
+      )}
+    </>
+  )
+}
+
+export function Organizations({ work, asked }: { work: DocumentWork; asked: boolean }) {
   const words = useTranslations("erpDocuments")
-  const { base, form, entities, warehouses, change, chooseWarehouse } = work
+  const { form, entities, change } = work
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">{entities.map((one) => <Pill key={one.id} on={form?.legalEntityId === one.id} onPress={() => change({ legalEntityId: one.id })} testId={`organization-${one.id}`}>{one.name}</Pill>)}</div>
+      {asked && !form?.legalEntityId && <FieldProblem text={words("problems.legalEntityId")} testId="problem-legalEntityId-0" />}
+    </>
+  )
+}
+
+/** Who brought it, who takes it: those of the last documents as cards, anyone else by name or VÖEN. */
+function Party({ work, asked }: { work: DocumentWork; asked: boolean }) {
+  const t = useTranslations("erpWork.steps")
+  const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
+  const words = useTranslations("erpDocuments")
+  const { base, form, change } = work
   const { day } = useDays(form?.date.slice(0, 10), true)
   const [parties, setParties] = useState<UsualParty[] | null>(null)
   useEffect(() => {
@@ -216,12 +280,6 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
   )
   return (
     <>
-      {!entities.length && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-primary/8 p-4" data-testid="no-organization">
-          <p className="min-w-0 flex-1 font-semibold">{t("noOrganization")}</p>
-          <Button asChild variant="outline"><Link href="/accounting/settings/organizations">{t("writeOrganization")}</Link></Button>
-        </div>
-      )}
       <Question>{kindWords("who")}</Question>
       {!parties ? <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={words("loading")} /> : (
         <div className="grid gap-2.5 @[34rem]:grid-cols-2" data-testid="usual-parties">
@@ -238,33 +296,62 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
         <Button asChild variant="outline" className="min-h-10"><Link href="/warehouse/counterparties/new" target="_blank">{t("newParty")}</Link></Button>
       </div>
       {asked && !form.counterpartyId && <FieldProblem text={words("problems.counterpartyId")} testId="problem-counterpartyId-0" />}
+    </>
+  )
+}
 
-      <Question second>{kindWords("where")}</Question>
-      {warehouses.length > 8 ? (
-        <select value={form.warehouseId} onChange={(event) => chooseWarehouse(event.target.value)} aria-label={words("head.warehouse")} className={cn("h-12 w-full rounded-xl border border-input bg-background px-3 text-base", asked && !form.warehouseId && PROBLEM_FIELD)} data-testid="document-warehouse">
+/** The warehouses to press; a company with many of them chooses from a list. */
+export function WarehouseCards({ work, field, without, asked, onChoose }: { work: DocumentWork; field: "warehouseId" | "toWarehouseId"; /** Not offered: the one the goods leave. */ without?: string; asked: boolean; onChoose: (id: string) => void }) {
+  const t = useTranslations("erpWork.steps")
+  const words = useTranslations("erpDocuments")
+  const { form, warehouses } = work
+  if (!form) return null
+  const at = form[field]
+  const offered = warehouses.filter((one) => one.id !== without)
+  const prefix = field === "warehouseId" ? "warehouse" : "to-warehouse"
+  return (
+    <>
+      {offered.length > 8 ? (
+        <select value={at} onChange={(event) => onChoose(event.target.value)} aria-label={words("head.warehouse")} className={cn("h-12 w-full rounded-xl border border-input bg-background px-3 text-base", asked && !at && PROBLEM_FIELD)} data-testid={`document-${prefix}`}>
           <option value="">{words("head.chooseWarehouse")}</option>
-          {warehouses.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
+          {offered.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
         </select>
-      ) : (
-        <div className="grid gap-2.5 @[34rem]:grid-cols-2" data-testid="warehouse-cards">
-          {warehouses.map((one) => (
-            <button key={one.id} type="button" className={chosen(form.warehouseId === one.id)} aria-pressed={form.warehouseId === one.id} onClick={() => chooseWarehouse(one.id)} data-testid={`warehouse-${one.id}`}>
+      ) : offered.length > 0 ? (
+        <div className="grid gap-2.5 @[34rem]:grid-cols-2" data-testid={`${prefix}-cards`}>
+          {offered.map((one) => (
+            <button key={one.id} type="button" className={chosen(at === one.id)} aria-pressed={at === one.id} onClick={() => onChoose(one.id)} data-testid={`${prefix}-${one.id}`}>
               <Picture name="stock" size="sm" />
               <span className="min-w-0"><span className="block break-words font-bold leading-snug">{one.name}</span>{one.responsible && <span className="block text-sm leading-snug text-muted-foreground">{t("inCharge", { name: one.responsible })}</span>}</span>
-              {form.warehouseId === one.id && <Check className="ml-auto size-5 shrink-0 text-primary" aria-hidden />}
+              {at === one.id && <Check className="ml-auto size-5 shrink-0 text-primary" aria-hidden />}
             </button>
           ))}
         </div>
+      ) : warehouses.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-primary/8 p-4" data-testid={`no-${prefix}`}>
+          <p className="min-w-0 flex-1 font-semibold">{t("oneWarehouse")}</p>
+          <Button asChild variant="outline"><Link href="/warehouse/warehouses/new" target="_blank">{t("newWarehouse")}</Link></Button>
+        </div>
       )}
-      {asked && !form.warehouseId && <FieldProblem text={words("problems.warehouseId")} testId="problem-warehouseId-0" />}
+      {asked && !at && <FieldProblem text={words(`problems.${field}`)} testId={`problem-${field}-0`} />}
+    </>
+  )
+}
 
-      {entities.length > 1 && (
-        <>
-          <Question second>{t("organization")}</Question>
-          <div className="flex flex-wrap gap-2">{entities.map((one) => <Pill key={one.id} on={form.legalEntityId === one.id} onPress={() => change({ legalEntityId: one.id })} testId={`organization-${one.id}`}>{one.name}</Pill>)}</div>
-          {asked && !form.legalEntityId && <FieldProblem text={words("problems.legalEntityId")} testId="problem-legalEntityId-0" />}
-        </>
-      )}
+/** «Niyə?»: a word to press or one's own; it may stay empty, as in the program. */
+function Reason({ work, kind }: { work: DocumentWork; kind: ReasonKind }) {
+  const t = useTranslations("erpWork.steps")
+  const kindWords = useTranslations(`erpWork.kinds.${kind}`)
+  const { form, change } = work
+  const field = REASON_FIELD[kind]
+  if (!form) return null
+  const say = (text: string) => change(field === "basis" ? { basis: text } : { comment: text })
+  return (
+    <>
+      <Question second>{kindWords("why")}</Question>
+      <div className="flex flex-wrap gap-2" data-testid="reasons">
+        {REASONS.map((one) => { const text = kindWords(`reasons.${one}`); const on = form[field].trim() === text; return <Pill key={one} on={on} onPress={() => say(on ? "" : text)} testId={`reason-${one}`}>{text}</Pill> })}
+      </div>
+      <Input value={form[field]} maxLength={field === "basis" ? DOCUMENT_LIMITS.basis : DOCUMENT_LIMITS.comment} onChange={(event) => say(event.target.value)} placeholder={t("ownReason")} aria-label={kindWords("why")} className="mt-2.5 h-11 rounded-xl text-base" data-testid="own-reason" autoComplete="off" />
     </>
   )
 }
@@ -274,7 +361,7 @@ function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf
   work: DocumentWork; goods: ReturnType<typeof useStepItems>; search: string; onSearch: (text: string) => void; all: boolean; onAll: () => void; asked: boolean; missingOf: (line: FormLine) => bigint
 }) {
   const t = useTranslations("erpWork.steps")
-  const kindWords = useTranslations(`erpWork.kinds.${work.kind}`)
+  const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
   const { kind, form, invoicesOpen, invoice, setInvoice, setLeft, change, addItem, fillings, busy } = work
   const list = useRef<HTMLDivElement>(null)
   if (!form) return null
@@ -339,23 +426,27 @@ function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf
 }
 
 /** A quantity with «−» and «+»; what is typed stays as typed until the field is left. */
-function Quantity({ value, label, invalid, onChange, testId }: { value: string; label: string; invalid: boolean; onChange: (value: string) => void; testId: string }) {
+export function Quantity({ value, label, invalid, onChange, testId, from = "0", onLeave, wide = false }: {
+  value: string; label: string; invalid: boolean; onChange: (value: string) => void; testId: string
+  /** What «−» and «+» count from while nothing is typed; the empty field shows «?». */
+  from?: string; onLeave?: () => void; wide?: boolean
+}) {
   const t = useTranslations("erpWork.steps")
   const [typing, setTyping] = useState(false)
   /** The press that brought the person here chooses the whole number: what is typed next takes its place. */
   const arriving = useRef(false)
   const number = readNumber(value)
   const step = (by: 1 | -1) => {
-    const next = toUnits(number ?? "0", SCALE.quantity) + BigInt(by) * 1000n
+    const next = toUnits(number ?? from, SCALE.quantity) + BigInt(by) * 1000n
     onChange(plainQuantity(fromUnits(next > 0n ? next : 0n, SCALE.quantity)))
   }
   const button = "grid size-11 shrink-0 place-items-center hover:bg-primary/10 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:hover:text-orange-300"
   return (
-    <span className={cn("inline-flex items-center overflow-hidden rounded-xl border bg-card", invalid && "border-destructive")}>
+    <span className={cn("items-center overflow-hidden rounded-xl border bg-card", wide ? "flex" : "inline-flex", invalid && "border-destructive")}>
       <button type="button" className={button} onClick={() => step(-1)} title={t("less")} aria-label={`${label}: ${t("less")}`} data-testid={`${testId}-less`}><Minus className="size-4" aria-hidden /></button>
-      <input value={typing || number === null ? value : plainQuantity(number)} inputMode="decimal" aria-label={label} onFocus={(event) => { setTyping(true); arriving.current = true; event.target.select() }} onBlur={() => { setTyping(false); arriving.current = false }}
+      <input value={typing || number === null ? value : plainQuantity(number)} inputMode="decimal" aria-label={label} onFocus={(event) => { setTyping(true); arriving.current = true; event.target.select() }} onBlur={() => { setTyping(false); arriving.current = false; onLeave?.() }}
         onMouseUp={(event) => { if (arriving.current) { event.preventDefault(); event.currentTarget.select() } arriving.current = false }}
-        onChange={(event) => onChange(event.target.value)} className="h-11 w-20 bg-transparent text-center text-lg font-bold tabular-nums focus:bg-primary/8 focus:outline-none" data-testid={testId} autoComplete="off" />
+        onChange={(event) => onChange(event.target.value)} placeholder={onLeave ? "?" : undefined} className={cn("h-11 bg-transparent text-center text-lg font-bold tabular-nums focus:bg-primary/8 focus:outline-none", wide ? "w-full min-w-0 flex-1" : "w-20")} data-testid={testId} autoComplete="off" />
       <button type="button" className={button} onClick={() => step(1)} title={t("more")} aria-label={`${label}: ${t("more")}`} data-testid={`${testId}-more`}><Plus className="size-4" aria-hidden /></button>
     </span>
   )
@@ -364,30 +455,36 @@ function Quantity({ value, label, invalid, onChange, testId }: { value: string; 
 function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWork; line: FormLine; no: number; asked: boolean; held: string | undefined; missing: bigint }) {
   const t = useTranslations("erpWork.steps")
   const words = useTranslations("erpDocuments")
-  const { figures, changeLine, removeLine, shownProblem } = work
+  const { lineForm, figures, changeLine, removeLine, shownProblem } = work
+  const vat = lineForm === "vat"
+  const priced = vat || lineForm === "price"
   const one = figures[no - 1]
   const ok = one && !("problem" in one) ? one : null
   const problem = one && "problem" in one ? one.problem : null
   const say = asked || shownProblem?.line === no
   return (
-    <div className={cn("grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2 border-t py-3 first-of-type:border-t-0 @[40rem]:grid-cols-[2.5rem_minmax(0,1fr)_auto_auto_7rem_2.5rem]", missing > 0n && "rounded-2xl border-t-0 bg-destructive/8 px-3")} data-item={line.itemId} data-line={no}>
+    <div className={cn("grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2 border-t py-3 first-of-type:border-t-0", priced ? "@[40rem]:grid-cols-[2.5rem_minmax(0,1fr)_auto_auto_7rem_2.5rem]" : "@[40rem]:grid-cols-[2.5rem_minmax(0,1fr)_auto_2.5rem]", missing > 0n && "rounded-2xl border-t-0 bg-destructive/8 px-3")} data-item={line.itemId} data-line={no}>
       <Badge name={line.itemName || "?"} size="sm" />
       <div className="min-w-0">
         <p className="break-words font-bold leading-snug">{line.itemName}</p>
-        <p className="text-sm leading-snug text-muted-foreground">{[line.unit, words(`rates.${line.vatRate}`) === words("rates.none") ? words("rates.none") : `${words("lines.vat")} ${words(`rates.${line.vatRate}`)}`].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm leading-snug text-muted-foreground">{[line.unit, !vat ? "" : line.vatRate === "none" ? words("rates.none") : `${words("lines.vat")} ${words(`rates.${line.vatRate}`)}`].filter(Boolean).join(" · ")}</p>
       </div>
       <div className="col-start-2 @[40rem]:col-start-3">
         <Quantity value={line.quantity} label={`${words("lines.quantity")}: ${line.itemName}`} invalid={say && problem === "quantity"} onChange={(quantity) => changeLine(line.key, { quantity })} testId={`line-quantity-${no}`} />
       </div>
-      <label className="col-start-2 flex items-center gap-2 text-sm text-muted-foreground @[40rem]:col-start-4">
-        <span className="@[40rem]:sr-only">{words("lines.price")}</span>
-        <span className="text-foreground/60 max-@[40rem]:hidden" aria-hidden>×</span>
-        <Input value={line.price} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })} onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
-          aria-label={`${words("lines.price")}: ${line.itemName}`} placeholder={words("lines.price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && problem === "price" && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
-        <span>₼</span>
-      </label>
-      <p className="col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right" data-testid={`line-total-${no}`}>{ok ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
-      <Button size="icon" variant="ghost" className="col-start-3 row-start-1 size-10 text-muted-foreground @[40rem]:col-start-6" onClick={() => removeLine(line.key)} title={words("lines.remove")} data-testid={`line-remove-${no}`}><X className="size-5" aria-hidden /><span className="sr-only">{words("lines.remove")}</span></Button>
+      {priced && (
+        <>
+          <label className="col-start-2 flex items-center gap-2 text-sm text-muted-foreground @[40rem]:col-start-4">
+            <span className="@[40rem]:sr-only">{words("lines.price")}</span>
+            <span className="text-foreground/60 max-@[40rem]:hidden" aria-hidden>×</span>
+            <Input value={line.price} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })} onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
+              aria-label={`${words("lines.price")}: ${line.itemName}`} placeholder={words("lines.price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && problem === "price" && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
+            <span>₼</span>
+          </label>
+          <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "max-@[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
+        </>
+      )}
+      <Button size="icon" variant="ghost" className={cn("col-start-3 row-start-1 size-10 text-muted-foreground", priced ? "@[40rem]:col-start-6" : "@[40rem]:col-start-4")} onClick={() => removeLine(line.key)} title={words("lines.remove")} data-testid={`line-remove-${no}`}><X className="size-5" aria-hidden /><span className="sr-only">{words("lines.remove")}</span></Button>
       {missing > 0n && held !== undefined && (
         <p className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm font-semibold text-red-700 dark:text-red-300" role="alert" data-testid={`line-short-${no}`}>
           {t("short", { there: plainQuantity(held.startsWith("-") ? "0" : held), missing: plainQuantity(fromUnits(missing, SCALE.quantity)), unit: line.unit })}
@@ -402,9 +499,9 @@ function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWor
 /** Everything said as text with «Dəyiş» beside it; what only the accountant needs stands in one line. */
 function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => void }) {
   const t = useTranslations("erpWork.steps")
-  const kindWords = useTranslations(`erpWork.kinds.${work.kind}`)
+  const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
   const words = useTranslations("erpDocuments")
-  const { card, form, entities, warehouses, change, has, isProblem } = work
+  const { kind, card, form, entities, warehouses, change, has, isProblem, lineForm } = work
   const [numberOpen, setNumberOpen] = useState(false)
   const [more, setMore] = useState(false)
   const problem = isProblem("incomingNumber")
@@ -417,22 +514,29 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
     </div>
   )
   const organization = entities.find((one) => one.id === form.legalEntityId)?.name ?? ""
+  const warehouse = warehouses.find((one) => one.id === form.warehouseId)?.name ?? card?.warehouseName ?? ""
+  const toWarehouse = warehouses.find((one) => one.id === form.toWarehouseId)?.name ?? card?.toWarehouseName ?? ""
+  const reason = asksReason(kind) ? form[REASON_FIELD[kind]].trim() : ""
   return (
     <>
       <Question>{t("right")}</Question>
       <dl className="divide-y" data-testid="document-facts">
-        {fact(kindWords("step.who"), form.counterpartyName || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-counterparty")}
-        {fact(words("head.warehouse"), warehouses.find((one) => one.id === form.warehouseId)?.name ?? card?.warehouseName ?? "", () => onGo("who"), "fact-warehouse")}
+        {has("counterparty") && fact(kindWords("step.who"), form.counterpartyName || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-counterparty")}
+        {has("toWarehouse") ? fact(kindWords("step.who"), `${warehouse} → ${toWarehouse}`, () => onGo("who"), "fact-way") : fact(words("head.warehouse"), warehouse, () => onGo("who"), "fact-warehouse")}
+        {asksReason(kind) && (reason || !card?.stocktaking) && fact(t("reason"), reason || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-reason")}
+        {has("inventory") && card?.stocktaking && fact(words("head.inventory"), words("numberOfDate", { number: card.stocktaking.number, date: documentDateText(card.stocktaking.date) }))}
         {entities.length > 1 && fact(words("head.organization"), organization, () => onGo("who"))}
         {fact(t("goods"), form.lines.slice(0, 5).map((line) => <span key={line.key} className="block">{line.itemName}, {readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} {line.unit}</span>)
           .concat(form.lines.length > 5 ? [<span key="more" className="block font-normal text-muted-foreground">{t("andMore", { count: form.lines.length - 5 })}</span>] : []), () => onGo("goods"), "fact-goods")}
-        {numberOpen || problem ? (
+        {has("incoming") && (numberOpen || problem ? (
           <div className="py-3" data-testid="fact-eqaime"><div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} /></div></div>
-        ) : fact(t("eqaime"), form.incomingNumber || <Missing text={t("later")} />, () => setNumberOpen(true), "fact-eqaime")}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-          <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{words("lines.vat")}</dt>
-          <dd className="m-0 flex flex-wrap gap-2">{PRICE_MODES.map((mode) => <Pill key={mode} on={form.priceMode === mode} onPress={() => change({ priceMode: mode })} testId={`price-mode-${mode}`}>{t(`vat.${mode}`)}</Pill>)}</dd>
-        </div>
+        ) : fact(t("eqaime"), form.incomingNumber || <Missing text={t("later")} />, () => setNumberOpen(true), "fact-eqaime"))}
+        {lineForm === "vat" && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{words("lines.vat")}</dt>
+            <dd className="m-0 flex flex-wrap gap-2">{PRICE_MODES.map((mode) => <Pill key={mode} on={form.priceMode === mode} onPress={() => change({ priceMode: mode })} testId={`price-mode-${mode}`}>{t(`vat.${mode}`)}</Pill>)}</dd>
+          </div>
+        )}
       </dl>
       <div className="mt-3 rounded-2xl border">
         <button type="button" aria-expanded={more} onClick={() => setMore((open) => !open)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="for-accountant">
@@ -440,7 +544,7 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
         </button>
         {more && (
           <div className="space-y-4 px-4 pb-4 pt-1" data-testid="accountant-fields">
-            <div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["number", "date", "organization", "contract", "bank", "settlement"]} /></div>
+            <div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["number", "date", "organization", "contract", "bank", "settlement", "inventory", "costAccounts"]} /></div>
             {(has("signed") || has("original")) && (
               <label className="flex w-fit items-center gap-2 text-sm">
                 <input type="checkbox" checked={has("signed") ? form.signed : form.originalReceived} className="size-4" data-testid={has("signed") ? "document-signed" : "document-original"}
@@ -448,11 +552,12 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
                 {words(has("signed") ? "head.signed" : "head.originalReceived")}
               </label>
             )}
-            <div>
+            {/* Where the comment is what the goods are taken for, it is asked in the first step. */}
+            {!(asksReason(kind) && REASON_FIELD[kind] === "comment") && <div>
               <Label htmlFor="document-comment">{words("head.comment")}</Label>
               <Textarea id="document-comment" value={form.comment} maxLength={DOCUMENT_LIMITS.comment} onChange={(event) => change({ comment: event.target.value })} className="mt-1.5" rows={2} data-testid="document-comment" />
-            </div>
-            <p className="text-sm text-muted-foreground">{t("inSheet")}</p>
+            </div>}
+            <p className="text-sm text-muted-foreground">{t(lineForm === "vat" ? "inSheet" : "inSheetAccounts")}</p>
           </div>
         )}
       </div>
