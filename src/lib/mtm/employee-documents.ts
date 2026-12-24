@@ -62,8 +62,8 @@ export function employeeFileDownloadName(fileName: string, ext: string): string 
 }
 
 export const EMPLOYEE_DOCUMENT_SOURCES = ["leave_order", "file", "template"] as const
-/** What the send panel offers, and two papers sent from their own places: a change of position or pay, a job description. */
-export type EmployeeDocumentSource = (typeof EMPLOYEE_DOCUMENT_SOURCES)[number] | "change" | "instruction"
+/** What the send panel offers, and three papers sent from their own places: a change of position or pay, a job description, an order of leaving. */
+export type EmployeeDocumentSource = (typeof EMPLOYEE_DOCUMENT_SOURCES)[number] | "change" | "instruction" | "exit"
 
 const linkDays = z.number().int().refine((days) => (EMPLOYEE_DOCUMENT_LINK_DAYS as readonly number[]).includes(days))
 const id = z.string().min(1).max(191)

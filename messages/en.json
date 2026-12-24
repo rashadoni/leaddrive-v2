@@ -39314,23 +39314,16 @@
     "timeUnitCount": "{signed} of {total}",
     "timeUnitMissing": "{count} not yet",
     "removeTitle": "Remove employee",
-    "removeHint": "If the employee was added by mistake and has no marks yet, they can be deleted completely. Otherwise they are dismissed: their marks stay in the timesheet.",
+    "removeHint": "If the employee was added by mistake and has no marks yet, they can be deleted completely. If they are leaving, do not delete them: write the order in “Leaving”.",
     "removeButton": "Remove employee",
+    "removeHasHistory": "{name} already has marks and history and can't be deleted: the timesheet needs them. If they are leaving, write the order and the sign-in closes by itself.",
+    "removeToExit": "Write the order of leaving",
     "removeConfirm": "Delete {name} for good? Their app sign-in will close.",
     "removeConfirmButton": "Delete for good",
     "removeBusy": "Please wait…",
     "removeCrmUser": "This is a CRM user and is not removed from Personnel. To stop their marks, turn off «Track working day» in “More” → “Check-in and the app”; the account is changed in Settings → Users.",
     "removeDismissedAlready": "The employee is dismissed: app sign-in is closed, marks are kept in the timesheet.",
-    "removeHireRequired": "First record the hire date in the employment history, then the dismissal.",
-    "removeDateInvalid": "The last working day is today or earlier. Record a future dismissal in the employment history.",
     "removeFailed": "Couldn't do it. Refresh the page and try again.",
-    "removeReasonShort": "Give a reason (at least 3 characters).",
-    "removeDismissed": "Employee dismissed",
-    "dismissTitle": "Dismiss employee",
-    "dismissHint": "{name} already has marks and history — they can't be deleted, the timesheet needs them. You can dismiss them: app sign-in closes, they leave the list, the history stays.",
-    "dismissLastDay": "Last working day",
-    "dismissReason": "Reason",
-    "dismissButton": "Dismiss",
     "employeesFilterDismissed": "Dismissed",
     "employeesSearchPlaceholder": "Name, position, department or phone",
     "employeesSearchLabel": "Find an employee",
@@ -45824,6 +45817,7 @@
       "documents": "Documents",
       "setup": "Check-in and the app",
       "history": "Employment history",
+      "exit": "Leaving",
       "remove": "Delete employee"
     },
     "complete": "The personal file is complete",
@@ -46015,8 +46009,9 @@
     "writeLeave": "Record leave",
     "rare": {
       "setup": "Workday tracking, sign-in to the app, schedule",
-      "history": "Hiring, dismissal, reinstatement",
-      "remove": "Added by mistake, or the person has left"
+      "history": "Hiring and reinstatement",
+      "exit": "Order, final settlement, handover list",
+      "remove": "Added by mistake"
     },
     "showNumbers": "Show the numbers",
     "hideNumbers": "Hide the numbers",
@@ -48294,6 +48289,203 @@
       "MTM_ATTENDANCE_PAY_OWN": "Your own salary is changed by an administrator, not by you.",
       "MTM_ATTENDANCE_DOCUMENT_ALREADY_SENT": "The document is already out to be signed.",
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "The job description’s file could not be opened."
+    }
+  },
+  "personnelExit": {
+    "loading": "Loading…",
+    "loadFailed": "Leaving could not be opened.",
+    "retry": "Try again",
+    "back": "Back",
+    "own": "Your own leaving is written by an administrator, not by you.",
+    "hireMissing": "The hire date is not written. The order and the settlement start from it.",
+    "writeHire": "Write the date",
+    "leftByHand": "The last working day was {date}. No order was written in the CRM.",
+    "leftUnknown": "The employee's sign-in is closed.",
+    "why": "Why do they leave?",
+    "reasons": {
+      "own": {
+        "name": "Their own wish",
+        "hint": "Keep the written request. It is usually given a month ahead; to leave sooner, agree on it."
+      },
+      "agreed": {
+        "name": "We agreed",
+        "hint": "Both sides agree and choose the last day together."
+      },
+      "term": {
+        "name": "Contract has ended",
+        "hint": "Check the last day against the labour contract."
+      },
+      "probation": {
+        "name": "Probation not passed",
+        "hint": "The probation has to be written in the contract and not be over yet."
+      },
+      "cut": {
+        "name": "Position cut",
+        "hint": "The employee is warned in writing beforehand. Your accountant or lawyer names the term and the payment."
+      },
+      "breach": {
+        "name": "Serious breach",
+        "hint": "First take a written explanation and keep the evidence."
+      },
+      "other": {
+        "name": "Another reason",
+        "hint": "Write the ground in your own words; it goes into the order."
+      }
+    },
+    "openExplanations": "Open explanations",
+    "lastDay": "Last working day",
+    "lastDayHint": "The person still works on this day. The sign-in closes by itself the day after.",
+    "contractEnds": "The contract ends on {date}.",
+    "requestDay": "Date of the request",
+    "warningDay": "When they were warned",
+    "ground": "Ground",
+    "groundOptional": "Ground (optional)",
+    "groundExample": "For example, the explanation of 22.12.2026",
+    "article": "Article of the law (optional)",
+    "articleHint": "Write it if your lawyer names one. The CRM does not choose an article.",
+    "list": "What do they hand over?",
+    "listHint": "One thing to a line. The list is kept for the next time.",
+    "orderNumber": "Order number",
+    "orderDate": "Order date",
+    "companySigner": "Who signs for the company",
+    "choose": "Choose",
+    "warnings": {
+      "ill": "The employee is on sick leave. The company cannot dismiss them on these days: talk to your lawyer.",
+      "away": "The employee is on leave. The company cannot dismiss them on these days: talk to your lawyer.",
+      "leaveAfter": "There is approved leave after the last working day. Withdraw it in “Leave”."
+    },
+    "contractMissing": "The personal file has no contract number, so the order will have an empty line.",
+    "openContract": "Write the contract",
+    "unreachable": "The card has neither a mobile number nor an e-mail, so there is nowhere to send the link. The order can be signed by hand.",
+    "crmBefore": "This person signs in to the CRM as well. An administrator closes that account in “Settings → Users”.",
+    "paperCaption": "This is how the order will look",
+    "preview": "See the order as a PDF",
+    "sample": "The text is a sample: have your lawyer read it.",
+    "papersTitle": "Ready together with the order",
+    "papersList": {
+      "order": "Order of dismissal",
+      "settlement": "Final settlement sheet for the accountant",
+      "handover": "Handover list"
+    },
+    "submit": "Send the order to sign",
+    "sending": "Sending…",
+    "submitPaper": "We will sign on paper",
+    "emas": "Record the end of the contract in ƏMAS as well: the CRM writes nothing there.",
+    "sent": "The order is written, and the link to sign went to {name} first.",
+    "sentNoDelivery": "The order is written, but the link did not reach {name}. Press “Remind” in “Documents”.",
+    "written": "The order is written. Print it, and once signed press “Signed on paper”.",
+    "headAhead": "Leaves on {date}",
+    "headLeft": "Left on {date}",
+    "worked": "Time in the company",
+    "years": "{count, plural, one {# year} other {# years}}",
+    "months": "{count, plural, one {# month} other {# months}}",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "reason": "Reason",
+    "leaveLeft": "Unused leave",
+    "leaveUnknown": "not written",
+    "closesOn": "On {date} the employee leaves the list and the app sign-in closes by itself.",
+    "closed": "The employee is off the list and the app sign-in is closed. Their marks stay in the timesheet.",
+    "crmAfter": "The CRM sign-in is still open: an administrator closes it in “Settings → Users”.",
+    "closeNow": "Close the sign-in now",
+    "closeNowAsk": "Has {name} finished work today? The sign-in closes at once.",
+    "closeNowDone": "The sign-in is closed.",
+    "stays": "They stay, cancel the order",
+    "whyCancel": "Why it is cancelled",
+    "cancelOrder": "Cancel the order",
+    "cancelled": "The order is cancelled, the employee goes on working.",
+    "order": {
+      "title": "Order of dismissal",
+      "number": "Order No. {number}, {date}",
+      "signedCode": "Both sides signed, {date}",
+      "signedPaper": "Signed on paper, {date}",
+      "unsigned": "Not signed",
+      "waitingFor": "Waits for {name} to sign",
+      "declined": "Signing was declined",
+      "recalled": "Taken back",
+      "expired": "The link has run out",
+      "draft": "Not sent"
+    },
+    "settlement": {
+      "title": "Final settlement",
+      "detail": "One sheet for the accountant: days worked, the salary of a year, unused leave. The accountant writes the sums."
+    },
+    "handover": {
+      "title": "Handover list",
+      "count": "{done} of {total} handed over",
+      "empty": "The list is empty.",
+      "doneBy": "{name}, {date}",
+      "add": "Add",
+      "addPlaceholder": "What else is handed over?",
+      "remove": "Remove the line “{item}”"
+    },
+    "open": "See",
+    "print": "See and print",
+    "send": "Send to sign",
+    "signedOnPaper": "Signed on paper",
+    "whenSigned": "When it was signed",
+    "signedDone": "The signature is recorded.",
+    "sentAgain": "The order was sent to sign.",
+    "earlier": "Cancelled orders",
+    "earlierLine": "Order No. {number}, last day {date}: {reason}",
+    "bandAhead": "Last working day: {date}",
+    "bandLeft": "Left on {date}",
+    "bandUnsigned": "order not signed",
+    "bandHandover": "{done} of {total} handed over",
+    "bandOpen": "Open",
+    "problems": {
+      "any": {
+        "required": "Fill this in.",
+        "date": "Write the date correctly.",
+        "range": "This day is too far.",
+        "long": "Too long, shorten it.",
+        "order": "The dates are not in order."
+      },
+      "reason": {
+        "required": "Choose the reason."
+      },
+      "lastDay": {
+        "required": "Choose the last working day.",
+        "order": "This day is before the hire date.",
+        "range": "The day can be at most a year from today."
+      },
+      "noticeOn": {
+        "required": "Write this date.",
+        "order": "This date cannot be later than today or the last working day.",
+        "range": "This date is before the hiring."
+      },
+      "ground": {
+        "required": "Write the ground; it goes into the order."
+      },
+      "items": {
+        "many": "The list cannot have more than 30 lines.",
+        "long": "A line cannot be longer than 120 characters.",
+        "required": "This is in the list already."
+      },
+      "number": {
+        "required": "Write the order number.",
+        "taken": "This number is already taken this year."
+      },
+      "issuedOn": {
+        "range": "The date cannot be later than today."
+      },
+      "companySignerId": {
+        "required": "Choose who signs."
+      }
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "MTM_ATTENDANCE_EXIT_OWN": "Your own leaving is written by an administrator.",
+      "MTM_ATTENDANCE_EXIT_OPEN": "There is an order for this employee already. Open the section again.",
+      "MTM_ATTENDANCE_EXIT_LEFT": "The employee has left already. If they come back, reinstate them in “Employment history”.",
+      "MTM_ATTENDANCE_EXIT_STALE": "The card changed meanwhile. Look at the order again and send it.",
+      "MTM_ATTENDANCE_EXIT_SIGNED": "The order is signed already.",
+      "MTM_ATTENDANCE_EXIT_CANCELLED": "This order is cancelled.",
+      "MTM_ATTENDANCE_EXIT_ADMIN_ONLY": "Only an administrator cancels a signed order.",
+      "MTM_ATTENDANCE_EXIT_TOO_EARLY": "The last working day has not come yet.",
+      "MTM_ATTENDANCE_EXIT_NOT_FOUND": "The order was not found.",
+      "MTM_ATTENDANCE_EXIT_ITEM_GONE": "This line is gone.",
+      "MTM_ATTENDANCE_EXIT_ITEM_DONE": "What is handed over cannot be removed.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Write the hire date first."
     }
   },
   "personnelPositions": {

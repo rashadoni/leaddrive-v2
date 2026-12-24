@@ -91,6 +91,36 @@ export async function readAttendanceHireDates(tx: Prisma.TransactionClient, orga
   for (const event of await history(tx, organizationId, agentIds)) if (event.kind !== "TERMINATION") dates.set(event.agentId, employmentDate(event, timezone))
   return dates
 }
+/** Whether a person works by the employment history, since which day and, when they left, till which (employment-exits-store.ts). */
+export async function readAttendanceEmploymentState(tx: Prisma.TransactionClient, organizationId: string, agentId: string, timezone: string): Promise<{ state: "NEVER" | "EMPLOYED" | "TERMINATED"; hiredOn: string | null; leftOn: string | null }> {
+  const events = await history(tx, organizationId, [agentId]), last = events.at(-1), hire = events.filter(event => event.kind !== "TERMINATION").at(-1)
+  if (!last) return { state: "NEVER", hiredOn: null, leftOn: null }
+  return { state: last.kind === "TERMINATION" ? "TERMINATED" : "EMPLOYED", hiredOn: hire ? employmentDate(hire, timezone) : null, leftOn: last.kind === "TERMINATION" ? employmentDate(last, timezone) : null }
+}
+/**
+ * The last working day is over: the end of the employment in the history, the card out of the lists, the office sign-in
+ * closed — what «dismiss» below does, for an order whose day has come. The caller holds the person's locks. The account of
+ * the CRM itself stays: it is closed in Settings → Users. Somebody dismissed by hand meanwhile gets no second event, and an
+ * order of an employment that has begun anew since closes nothing.
+ */
+export async function closeAttendanceEmployment(tx: Prisma.TransactionClient, actor: Pick<AttendanceReviewer, "organizationId" | "userId">, agentId: string, lastDay: string, timezone: string, reason: string): Promise<{ name: string; closedUserId: string | null }> {
+  const { organizationId } = actor
+  const card = await tx.mtmAgent.findFirstOrThrow({ where: { organizationId, id: agentId }, select: { name: true, status: true, userId: true } })
+  const employment = await readAttendanceEmploymentState(tx, organizationId, agentId, timezone)
+  if (employment.hiredOn && employment.hiredOn > lastDay) return { name: card.name, closedUserId: null }
+  if (employment.state === "EMPLOYED") {
+    const event = await appendEvent(tx, { ...actor, principalType: "session" }, agentId, "TERMINATION", lastDay, timezone)
+    await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: actor.userId, agentId, entity: "workforce_employment_event", entityId: event.id,
+      action: "MTM_ATTENDANCE_EMPLOYMENT_RECORDED", metadataKind: "mtm_attendance_employment", newData: { reason, date: lastDay, kind: "TERMINATION", eventId: event.id, timezone } } })
+  }
+  const login = card.userId ? await tx.user.findFirst({ where: { organizationId, id: card.userId, isActive: true }, select: { id: true, role: true, hiddenModules: true, mtmAttendanceAll: true, settingsSections: true } }) : null
+  const user = login && isOfficeLogin(login) ? login : null
+  if (user) await tx.user.update({ where: { id: user.id }, data: { isActive: false, passwordChangedAt: new Date() } })
+  if (card.status !== "INACTIVE") await tx.mtmAgent.update({ where: { organizationId, id: agentId }, data: { status: "INACTIVE" } })
+  await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: actor.userId, agentId, entity: "agent", entityId: agentId,
+    action: "MTM_ATTENDANCE_EMPLOYEE_DISMISSED", metadataKind: "mtm_attendance_employee_card", oldData: { status: card.status }, newData: { status: "INACTIVE", lastDay, reason } } })
+  return { name: card.name, closedUserId: user?.id ?? null }
+}
 /**
  * When each person first got into the phone app (owner, 2026-11-05: rolling Time
  * out to a thousand people, HR has to see who has not yet). Either signal is

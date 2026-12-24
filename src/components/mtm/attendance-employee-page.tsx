@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { CalendarPlus, ChevronLeft, History, Send, SlidersHorizontal, Trash2 } from "lucide-react"
+import { CalendarPlus, ChevronLeft, History, LogOut, Send, SlidersHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PhoneInput } from "@/components/ui/phone-input"
@@ -15,6 +15,7 @@ import { LeaveEmployeeSection } from "@/components/mtm/leave/leave-employee"
 import { MtmAttendanceEmployeePreparation } from "@/components/mtm/attendance-employee-preparation"
 import { DOSSIER_TABS, DossierGuide, DossierPanel, dossierTabOf, dossierTile, jumpToDossierField, useEmployeeDossier, type DossierTab } from "@/components/mtm/attendance-employee-dossier"
 import { EmployeeDocumentsPanel } from "@/components/mtm/attendance-employee-documents"
+import { EmployeeExitBand, EmployeeExitPanel } from "@/components/mtm/attendance-employee-exit"
 import { EmployeePayPanel } from "@/components/mtm/attendance-employee-pay"
 import { jumpToProblem } from "@/components/contracts/field-problem"
 import { leaveNumber } from "@/components/mtm/leave/leave-format"
@@ -32,7 +33,7 @@ const SAVE_ERRORS: Record<string, string> = {
   MTM_ATTENDANCE_EMPLOYEE_WORK_PHONE_INVALID: "employeeWorkPhoneInvalid",
 }
 /** The two blocks of tiles, and what «Daha çox» opens. */
-const PERSONAL = ["person", "address", "family", "education"] as const, WORK = ["main", "pay", "contract", "leave", "documents"] as const, RARE = ["setup", "history", "remove"] as const
+const PERSONAL = ["person", "address", "family", "education"] as const, WORK = ["main", "pay", "contract", "leave", "documents"] as const, RARE = ["exit", "setup", "history", "remove"] as const
 type TileTab = (typeof PERSONAL)[number] | (typeof WORK)[number]
 type CardTab = TileTab | (typeof RARE)[number]
 const CARD_TABS: readonly CardTab[] = [...PERSONAL, ...WORK, ...RARE]
@@ -96,7 +97,7 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
   const [sends, setSends] = useState(0)
   // Read again when leave or the documents were open: that is where the figures change.
   // A salary written or a change signed says so at once: its tile stands in sight above the open section.
-  const [payChanges, setPayChanges] = useState(0)
+  const [payChanges, setPayChanges] = useState(0), [exitChanges, setExitChanges] = useState(0)
   const counts = useCardCounts(agentId, `${tab === "leave" || tab === "documents" || tab === "pay"}:${payChanges}`)
   const dossier = useEmployeeDossier(agentId, detail?.today ?? new Date().toISOString().slice(0, 10))
   // The address names the tab, so a reload or a link opens the same one.
@@ -228,7 +229,8 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
     : tab === "documents" ? <EmployeeDocumentsPanel key={sends} agentId={agentId} name={employee.name} sendNow={sends > 0} />
     : tab === "pay" ? <EmployeePayPanel agentId={agentId} name={employee.name} onChanged={() => { setPayChanges(count => count + 1); void load() }} />
     : tab === "leave" ? <LeaveEmployeeSection agentId={agentId} revision={employee.history.length} />
-    : tab === "remove" ? <MtmAttendanceEmployeeRemove detail={detail} back={back} onDismissed={() => { void load(); setSaved("removeDismissed") }} />
+    : tab === "exit" ? <EmployeeExitPanel agentId={agentId} name={employee.name} onChanged={() => { setExitChanges(count => count + 1); void load() }} onHireDate={() => openMain("employee-hire-date")} />
+    : tab === "remove" ? <MtmAttendanceEmployeeRemove detail={detail} back={back} onExit={() => open("exit")} />
     : tab === "setup" ? <div className="space-y-5">
       <div id="employee-participation" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/50 px-4 py-3">
         <span className="min-w-0 flex-[1_1_16rem] text-sm"><span className="block font-semibold">{t("employeesParticipation")}</span><span className="text-muted-foreground">{p("employeeParticipationHint")}</span></span>
@@ -252,6 +254,7 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
             <Input id="employment-reason" maxLength={1000} className="min-h-11" value={change.reason} disabled={busy} onChange={event => setChange(current => ({ ...current, reason: event.target.value }))} /></div>
         </div>
         <Button type="submit" variant="outline" className="min-h-11 rounded-full" disabled={busy}>{t("employeesSaveChange")}</Button>
+        {change.kind === "TERMINATION" ? <Button type="button" variant="ghost" className="min-h-11 rounded-full" onClick={() => open("exit")}>{p("removeToExit")}</Button> : null}
       </form></div>
     : !editNow ? <><dl className="grid gap-x-7 gap-y-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="employee-view-main">{facts.map(([name, value, testId]) => <div key={name} className="min-w-0" data-testid={testId}><dt className="text-sm text-muted-foreground">{name}</dt>
         <dd className={text}>{value || <span className="font-normal text-muted-foreground">—</span>}</dd></div>)}</dl>
@@ -302,10 +305,12 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
           {/* The same form as «Tabel» and «Bu gün» open, with this person already chosen. */}
           <Button asChild variant="outline" className="min-h-16 rounded-xl px-5 text-[15px] font-semibold max-sm:min-h-14 max-sm:flex-[1_1_45%] max-sm:px-3"><Link href={`/mtm/attendance/recordings?employeeId=${encodeURIComponent(agentId)}`} prefetch={false} data-testid="employee-write-leave"><CalendarPlus className="mr-2 h-4 w-4 max-sm:hidden" aria-hidden="true" />{d("writeLeave")}</Link></Button>
           <MoreActions testId="employee-more" items={[
+            { id: "exit", label: d("tabs.exit"), sub: d("rare.exit"), icon: <LogOut />, onClick: () => open("exit"), testId: "employee-more-exit" },
             { id: "setup", label: d("tabs.setup"), sub: d("rare.setup"), icon: <SlidersHorizontal />, onClick: () => open("setup"), testId: "employee-more-setup" },
             { id: "history", label: d("tabs.history"), sub: d("rare.history"), icon: <History />, onClick: () => open("history"), testId: "employee-more-history" },
             { id: "remove", label: d("tabs.remove"), sub: d("rare.remove"), icon: <Trash2 />, onClick: () => open("remove"), testId: "employee-more-remove", danger: true },
           ]} /></div></div>
+      {tab === "exit" ? null : <EmployeeExitBand agentId={agentId} revision={exitChanges} onOpen={() => open("exit")} />}
       <DossierGuide state={dossier} onOpen={openField} />
     </section>
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 @[56rem]:grid-cols-[repeat(2,minmax(0,1fr))]">

@@ -211,6 +211,22 @@ function documentOf(row: ChangeRecord, now: Date): ChangeView["document"] {
   return { id: link.signDocumentId, status, waitingFor: status === "waiting" ? envelope?.signers.find((signer) => signer.status !== "signed")?.fullName ?? null : null }
 }
 
+/** The salaries that came into force one after another and the additions for standing in: what the accountant's sheet of a leaving reads. */
+export async function payHistoryOf(tx: Tx, organizationId: string, agentId: string): Promise<{ salaries: Array<{ from: string; pay: Pay }>; additions: Array<{ from: string; to: string; pay: Pay }> }> {
+  const rows = (await readChanges(tx, organizationId, agentId)).map((row) => termsRow(organizationId, row)).filter((row) => !row.cancelled && (row.kind === "start" || row.signed))
+    .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.createdAt.localeCompare(b.createdAt))
+  const salaries: Array<{ from: string; pay: Pay }> = [], additions: Array<{ from: string; to: string; pay: Pay }> = []
+  for (const { kind, effectiveFrom, effectiveTo, details } of rows) {
+    if (kind === "acting") { if (effectiveTo && details.allowance?.cents) additions.push({ from: effectiveFrom, to: effectiveTo, pay: details.allowance }) }
+    else if (details.after.pay) {
+      // Two on one day: the later written one is what is paid.
+      if (salaries.at(-1)?.from === effectiveFrom) salaries.pop()
+      if (salaries.at(-1)?.pay.cents !== details.after.pay.cents) salaries.push({ from: effectiveFrom, pay: details.after.pay })
+    }
+  }
+  return { salaries, additions }
+}
+
 export async function readEmploymentTerms(actor: AttendanceReviewer, agentId: string, now = new Date()): Promise<EmploymentTerms> {
   const organizationId = actor.organizationId, currency = await resolveOrgDefaultCurrency(organizationId)
   return prisma.$transaction(async (tx: Tx) => {

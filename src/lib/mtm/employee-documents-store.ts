@@ -386,7 +386,7 @@ export async function readSigningSide(actor: AttendanceReviewer, agentId: string
   return { card, signers, withCompany: signers.length > 1, organizationName: organization?.name ?? "", locale: organizationLocale(organization?.settings), timezone, company }
 }
 
-type LinkFields = Pick<Prisma.MtmEmployeeSignDocumentUncheckedCreateInput, "leaveOrderId" | "templateKey" | "orderYear" | "orderNumber" | "fields" | "changeId" | "instructionId">
+type LinkFields = Pick<Prisma.MtmEmployeeSignDocumentUncheckedCreateInput, "leaveOrderId" | "templateKey" | "orderYear" | "orderNumber" | "fields" | "changeId" | "instructionId" | "exitId">
 /** A paper ready to go: what it says, where it is signed, and what it belongs to. */
 export interface PreparedPaper {
   bytes: Buffer
