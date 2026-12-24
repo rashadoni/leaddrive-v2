@@ -9,7 +9,8 @@
  * place where it is afternoon; the others with Asia/Baku — «İş vaxtı» prints the zone.
  */
 const tid = (id) => `[data-testid='${id}']`;
-const waitFor = (p, selector, ms = 12000) => p.locator(selector).first().waitFor({ state: "visible", timeout: ms }).catch(() => {});
+// A row the page never shows costs the scene its whole wait, and the film runs past the voice: the log names it.
+const waitFor = (p, selector, ms = 12000) => p.locator(selector).first().waitFor({ state: "visible", timeout: ms }).catch(() => console.log(`    ! waited for in vain: ${selector}`));
 const visible = (p, selector) => p.locator(selector).first().isVisible().catch(() => false);
 const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center" }), null, { timeout: 4000 }).catch(() => {});
 const top = (p) => p.evaluate(() => { for (const el of [document.scrollingElement, document.querySelector("main")]) el?.scrollTo({ top: 0, behavior: "smooth" }); }).catch(() => {});
@@ -282,7 +283,7 @@ export default {
         "Kim gecikir? «Gecikmələr və tez gedişlər»i açırıq. Hər hal ayrıca sətirdədir: kim, hansı gün, saat neçədə gəlib və neçə dəqiqə gecikib.",
         "Кто опаздывает? Открываем «Опоздания и ранние уходы». Каждый случай — отдельной строкой: кто, в какой день, во сколько пришёл и на сколько минут опоздал.",
         "Who is late? We open «Late arrivals and early departures». Every case is a line of its own: who, on which day, when they came and by how many minutes they were late."),
-        do: async (p, l, h) => { await press(p, h, REPORT("late")); await waitFor(p, tid("attendance-report-viewer")); await waitFor(p, tid("attendance-custom-row"), 10000); await h.holdUntil(0.5); await h.hover([`${tid("attendance-report-viewer")} tbody tr >> nth=1`]); } },
+        do: async (p, l, h) => { await press(p, h, REPORT("late")); await waitFor(p, tid("attendance-report-viewer")); await waitFor(p, `${tid("attendance-report-viewer")} tbody tr >> nth=1`, 10000); await h.holdUntil(0.5); await h.hover([`${tid("attendance-report-viewer")} tbody tr >> nth=1`]); } },
       { voice: v(
         "Yuxarıda dövrü və şöbəni dəyişmək olar. Hesabat həmin anda yenidən sayılır, «Excel yüklə» və «PDF yüklə» isə məhz ekranda gördüyünüzü verir.",
         "Наверху можно поменять период и отдел. Отчёт пересчитывается сразу, а «Скачать Excel» и «Скачать PDF» отдают ровно то, что вы видите на экране.",
