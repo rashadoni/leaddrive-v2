@@ -4629,6 +4629,61 @@
    "status": "not_started"
   },
   {
+   "id": "Э-12",
+   "slug": "u3-E-12",
+   "title": "Приём накладной из e-qaimə на склад",
+   "mark": "addition",
+   "slice": 2,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "fb1950cc7d873f5489c61b8413d29bf802b3b0bad91e2d0a96f97b1de7f6aed7",
+   "status": "not_started"
+  },
+  {
+   "id": "Э-12а",
+   "slug": "u3-E-12a",
+   "title": "Товар поставщика и товар «Номенклатуры»: соответствие",
+   "mark": "addition",
+   "slice": 2,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "5df8c53d8011bfee5a6597df0c2a38d1535eecdd7fd49fd25eda10cfe53ae24b",
+   "status": "not_started"
+  },
+  {
+   "id": "Э-12б",
+   "slug": "u3-E-12b",
+   "title": "Строки накладной, которые не идут на склад",
+   "mark": "addition",
+   "slice": 2,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "550ed351d4bddbd7b746cf4abcbb17da5587343ce2791124c08cd3210527ba24",
+   "status": "not_started"
+  },
+  {
+   "id": "Э-12в",
+   "slug": "u3-E-12v",
+   "title": "Одна накладная — одно «Поступление»",
+   "mark": "addition",
+   "slice": 2,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "90a4314709fbfc0b48c11a96be2dd2fe28cc4a3550c6e74decc0873693d0a7e0",
+   "status": "not_started"
+  },
+  {
+   "id": "Э-12г",
+   "slug": "u3-E-12g",
+   "title": "Одна накладная — один долг поставщику",
+   "mark": "addition",
+   "slice": 2,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "4d13f77d7ad60e1fb9e85a9dc02d3c8cb8f9085279540ff20dea1b84951c0df4",
+   "status": "not_started"
+  },
+  {
    "id": "Ч-01",
    "slug": "u3-CH-01",
    "title": "Счёт CRM и «Создать на основании»",
