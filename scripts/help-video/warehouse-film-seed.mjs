@@ -138,7 +138,7 @@ async function month() {
   await sale("23T16:05:00", "Bağ Restoranı MMC", main, "MT261223000144", [["Un əla növ", 30]]);
 
   // The CRM's invoice the goods will leave for (the film about an invoice and «Realizasiya»).
-  await api("POST", "/api/v1/invoices", { title: "Dekabr sifarişi: qəhvə və çay", companyId: parties["Dəniz Otel MMC"], recipientName: "Dəniz Otel MMC", currency: "AZN", taxRate: 0.18, status: "sent", issueDate: "2026-12-22", dueDate: "2026-12-29",
+  await api("POST", "/api/v1/invoices", { title: "Dekabr sifarişi: qəhvə və çay", companyId: parties["Dəniz Otel MMC"], recipientName: "Dəniz Otel MMC", currency: "AZN", taxRate: 0.18, includeVat: true, status: "sent", issueDate: "2026-12-22", dueDate: "2026-12-29",
     items: [["Qəhvə dənəli 1 kq", 8], ["Qara çay 100 q", 25]].map(([name, quantity], at) => ({ productId: items[name], name, quantity, unitPrice: Number(sold[name]), sortOrder: at })) });
 }
 
