@@ -9591,6 +9591,7 @@
     "dealCategoryPipeline": "Категория сделки",
     "dealCategoryPipelineHelp": "Выберите направление сделки. Этапы и вероятность обновятся автоматически.",
     "defaultPipeline": "Категория по умолчанию",
+    "leadName": "Имя",
     "leadPipeline": "Категория лида / воронка продаж",
     "leadPipelineHelp": "По умолчанию — «{name}». Если нужно, выберите другую: {others}{more, plural, =0 {} other { и ещё #}}.",
     "leadPipelineOnly": "Лид попадёт в воронку «{name}».",

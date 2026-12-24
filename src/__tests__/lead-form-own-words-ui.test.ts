@@ -104,6 +104,12 @@ describe("the new-lead window speaks to the company that opens it", () => {
     expect(optionsOf("qualified").qualified).toBe(qualified)
   })
 
+  it.each([["az", "Ad *"], ["ru", "Имя *"], ["en", "Name *"]] as const)("asks a person's name in %s, and an empty choice ends in three dots", async (locale, name) => {
+    await open(locale)
+    expect(document.querySelector("label")?.textContent).toBe(name)
+    expect(document.body.textContent).not.toMatch(/\.{4,}/)
+  })
+
   it.each(["az", "ru"] as const)("leaves no English word on the %s window, new or being edited", async (locale) => {
     // The same in every language: names of services, and «Status» is an Azerbaijani word too.
     const names = /LinkedIn|TikTok|Facebook|Instagram|WhatsApp|Telegram|VKontakte|SMS|VIP|Email|Status|Kurslar|Rauf/g

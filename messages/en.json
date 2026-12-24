@@ -9591,6 +9591,7 @@
     "dealCategoryPipeline": "Deal category",
     "dealCategoryPipelineHelp": "Choose the deal area. Stages and probability will update automatically.",
     "defaultPipeline": "Default category",
+    "leadName": "Name",
     "leadPipeline": "Lead category / sales pipeline",
     "leadPipelineHelp": "Goes to “{name}” by default. Choose another if you need: {others}{more, plural, =0 {} other { and # more}}.",
     "leadPipelineOnly": "The lead goes to the “{name}” pipeline.",

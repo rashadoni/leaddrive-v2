@@ -25,7 +25,14 @@ interface DealPipeline {
   id: string
   name: string
   isDefault: boolean
+  /** The list carries switched-off ones too; the server takes only an active one. */
+  isActive?: boolean
   stages: PipelineStage[]
+}
+
+/** The company's «SMM» pipeline, if it keeps one: the server sends every channel lead there (convert-lead-to-deal.ts). */
+function smmPipelineOf(pipelines: DealPipeline[]): DealPipeline | undefined {
+  return pipelines.find((pipeline) => pipeline.name.trim().toLowerCase() === "smm")
 }
 
 const OMNICHANNEL_LEAD_SOURCES = new Set([
@@ -103,6 +110,9 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
   const [error, setError] = useState("")
 
   const isOmnichannelLead = isOmnichannelLeadSource(lead.source ?? undefined)
+  // Until 2026-12-24 a channel lead's choice was locked and «goes to SMM» was said to every company, also to those that
+  // have no such pipeline: there the server takes the pipeline chosen here.
+  const goesToSmm = isOmnichannelLead && smmPipelineOf(pipelines) !== undefined
 
   const selectPipeline = useCallback((nextPipelineId: string, availablePipelines: DealPipeline[]) => {
     const selected = availablePipelines.find((pipeline) => pipeline.id === nextPipelineId)
@@ -117,8 +127,8 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
     }
   }, [])
 
-  // Load every active pipeline. Omni-channel leads default to SMM and the API
-  // enforces the same rule; other leads keep the tenant's normal default.
+  // Load every active pipeline. A channel lead goes to SMM where the company has that pipeline (the
+  // API enforces the same); every other lead starts on its own pipeline, else on the company's default.
   // AbortController prevents stale-fetch overwrites on rapid open/close.
   useEffect(() => {
     if (!open || !orgId) return
@@ -128,13 +138,12 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
       signal: controller.signal,
     }).then(r => r.json()).then(j => {
       if (!j.success || !Array.isArray(j.data) || j.data.length === 0) return
-      const available = j.data as DealPipeline[]
+      const available = (j.data as DealPipeline[]).filter((pipeline) => pipeline.isActive !== false)
       setPipelines(available)
-      const preferred = (
-        isOmnichannelLead
-          ? available.find((pipeline) => pipeline.name.trim().toLowerCase() === "smm")
-          : available.find((pipeline) => pipeline.id === lead.pipelineId)
-      ) ?? available.find((pipeline) => pipeline.isDefault) ?? available[0]
+      const preferred = (isOmnichannelLead ? smmPipelineOf(available) : undefined)
+        ?? available.find((pipeline) => pipeline.id === lead.pipelineId)
+        ?? available.find((pipeline) => pipeline.isDefault)
+        ?? available[0]
       if (preferred) selectPipeline(preferred.id, available)
     }).catch(() => { /* keep fallback */ })
     return () => controller.abort()
@@ -230,7 +239,7 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
                 id="pipelineId"
                 value={pipelineId}
                 onChange={(event) => selectPipeline(event.target.value, pipelines)}
-                disabled={isOmnichannelLead}
+                disabled={goesToSmm}
                 required
               >
                 <option value="">{tc("select")}</option>
@@ -238,8 +247,8 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
                   <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>
                 ))}
               </Select>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {isOmnichannelLead
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="convert-pipeline-hint">
+                {goesToSmm
                   ? t("omnichannelDealPipelineHelp")
                   : t("dealCategoryPipelineHelp")}
               </p>

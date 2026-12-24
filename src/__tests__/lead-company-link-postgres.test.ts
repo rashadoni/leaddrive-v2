@@ -239,6 +239,40 @@ pgDescribe("a lead linked to a company card on a real Postgres", () => {
     expect(await row(created.body.data.id)).toMatchObject({ status: "new", companyId: null })
   })
 
+  it("a channel lead goes to «SMM» only where the company keeps that pipeline switched on (owner 2026-12-24)", async () => {
+    const pipelineOf = async (title: string) => (await dealOf(title)).deal.pipelineId
+    const fromInstagram = async (contactName: string) => {
+      const made = await create({ contactName, source: "instagram" })
+      expect(made.status, JSON.stringify(made.body)).toBe(201)
+      return made.body.data.id as string
+    }
+    const make = (name: string) => bypass(async () => {
+      const made = await prisma.pipeline.create({ data: { organizationId: ORG, name } })
+      for (const [sortOrder, stage] of ["LEAD", "QUALIFIED"].entries()) {
+        await prisma.pipelineStage.create({ data: { organizationId: ORG, pipelineId: made.id, name: stage, displayName: stage, sortOrder, probability: 10 + sortOrder * 15 } })
+      }
+      return made.id as string
+    })
+    const corporate = await make("Korporativ")
+
+    // No «SMM» in the company: the pipeline a person chose in the window is the deal's.
+    const chosen = await convertLead(await fromInstagram("Aytən"), { dealTitle: "Aytən deal", dealStage: "QUALIFIED", pipelineId: corporate })
+    expect(chosen.status, JSON.stringify(chosen.body)).toBe(201)
+    expect(await pipelineOf("Aytən deal")).toBe(corporate)
+
+    // It has one: the lead goes there, whatever was sent.
+    const smm = await make("SMM")
+    expect((await convertLead(await fromInstagram("Fidan"), { dealTitle: "Fidan deal", dealStage: "QUALIFIED", pipelineId: corporate })).status).toBe(201)
+    expect(await pipelineOf("Fidan deal")).toBe(smm)
+
+    // Switched off, it is no pipeline any more — and sending it, as the window did, is refused.
+    await bypass(() => prisma.pipeline.update({ where: { id: smm }, data: { isActive: false } }))
+    const id = await fromInstagram("Gülnar")
+    expect((await convertLead(id, { dealTitle: "Gülnar deal", dealStage: "QUALIFIED", pipelineId: smm })).status).toBe(400)
+    expect((await convertLead(id, { dealTitle: "Gülnar deal", dealStage: "QUALIFIED", pipelineId: corporate })).status).toBe(201)
+    expect(await pipelineOf("Gülnar deal")).toBe(corporate)
+  })
+
   it("a role that does not see the lead's company sees no link, cannot change it and cannot list by it", async () => {
     const created = await create({ contactName: "Hidden", companyId: nurId })
     signIn("manager")

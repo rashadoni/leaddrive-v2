@@ -299,7 +299,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
           </div>
           <div className="grid gap-4">
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>{tc("name")} *</Label><Input value={form.contactName} onChange={e => u("contactName", e.target.value)} autoComplete={NO_AUTOFILL} required /></div>
+              <div><Label>{t("leadName")} *</Label><Input value={form.contactName} onChange={e => u("contactName", e.target.value)} autoComplete={NO_AUTOFILL} required /></div>
               <div>
                 <Label htmlFor="lead-company">{tc("company")}</Label>
                 {onSubmit ? (
@@ -337,7 +337,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <div><Label>{tc("source")}</Label><Select value={form.source} onChange={e => u("source", e.target.value)}><option value="">{tc("select")}...</option><option value="website">{tc("website")}</option><option value="referral">{tc("referral")}</option><option value="cold_call">{tc("coldCall")}</option><option value="inbound_call">{t("sourceInboundCall")}</option><option value="linkedin">LinkedIn</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="vkontakte">VKontakte</option><option value="sms">SMS</option><option value="social">{tc("social")}</option><option value="email">{tc("email")}</option><option value="event">{t("sourceEvent")}</option><option value="other">{t("sourceOther")}</option></Select></div>
+              <div><Label>{tc("source")}</Label><Select value={form.source} onChange={e => u("source", e.target.value)}><option value="">{tc("select")}</option><option value="website">{tc("website")}</option><option value="referral">{tc("referral")}</option><option value="cold_call">{tc("coldCall")}</option><option value="inbound_call">{t("sourceInboundCall")}</option><option value="linkedin">LinkedIn</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="vkontakte">VKontakte</option><option value="sms">SMS</option><option value="social">{tc("social")}</option><option value="email">{tc("email")}</option><option value="event">{t("sourceEvent")}</option><option value="other">{t("sourceOther")}</option></Select></div>
               <div><Label>{tc("priority")}</Label><Select value={form.priority} onChange={e => u("priority", e.target.value)}><option value="low">{tl("priorityLow")}</option><option value="medium">{tl("priorityMedium")}</option><option value="high">{tl("priorityHigh")}</option></Select></div>
               <div><Label>{t("estValue")}</Label><Input type="number" value={form.estimatedValue} onChange={e => u("estimatedValue", e.target.value)} placeholder="0" /></div>
             </div>
@@ -401,7 +401,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
               <div>
                 <Label>{tc("category")}</Label>
                 <Select value={form.category} onChange={e => u("category", e.target.value)}>
-                  <option value="">{tc("select")}...</option>
+                  <option value="">{tc("select")}</option>
                   <option value="vip">{categoryLabel("vip")}</option>
                   <option value="regular">{categoryLabel("regular")}</option>
                   <option value="partner">{categoryLabel("partner")}</option>

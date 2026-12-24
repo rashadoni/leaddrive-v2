@@ -9587,6 +9587,7 @@
     "dealCategoryPipeline": "Sövdələşmənin kateqoriyası",
     "dealCategoryPipelineHelp": "Sövdələşmənin istiqamətini seçin. Mərhələlər və ehtimal avtomatik yenilənəcək.",
     "defaultPipeline": "Standart kateqoriya",
+    "leadName": "Ad",
     "leadPipeline": "Lid kateqoriyası / satış hunisi",
     "leadPipelineHelp": "Standart huni: «{name}». Lazım olsa, başqasını seçin: {others}{more, plural, =0 {} other { və daha #}}.",
     "leadPipelineOnly": "Lid «{name}» hunisinə düşəcək.",
