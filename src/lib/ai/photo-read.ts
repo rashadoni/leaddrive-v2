@@ -1,8 +1,10 @@
 /**
  * Photos of documents — a till receipt, a supplier's bill, requisites — are read by OpenAI (owner, 2026-12-24: «там, где
  * распознавание фото, давай будем использовать OpenAI»). Compared the same day on 21 invented photos through the CRM's
- * own requests: GPT-6.1 Terra read all 16 receipts without a mistake, the tilted ones too, where Sonnet and Haiku both
- * gave a product the figures of its neighbour; GPT-6 Luna took letters for digits. PDFs and texts stay with Claude.
+ * own requests. GPT-6.2 Sol (the owner's own suggestion) made no mistake in ten readings of the hardest of them. GPT-6.1
+ * Terra, half the price, read every receipt too but lost a digit of a long account number in small print; GPT-6 Luna
+ * took letters for digits; Sonnet and Haiku gave a product on a tilted receipt the figures of its neighbour. PDFs and
+ * texts stay with Claude.
  *
  * The caller's Claude tool is asked for as it is: one forced call, its input returned.
  */
@@ -10,7 +12,7 @@ import type Anthropic from "@anthropic-ai/sdk"
 import { aiKeyFor } from "@/lib/ai/gateway/access"
 import type { AiFeature } from "@/lib/ai/gateway/features"
 
-export const PHOTO_READ_MODEL = "gpt-6.1-terra"
+export const PHOTO_READ_MODEL = "gpt-6.2-sol"
 
 /** Room to reason, on top of the answer: reasoning is paid from `max_output_tokens`. */
 const REASONING_TOKENS = 3000

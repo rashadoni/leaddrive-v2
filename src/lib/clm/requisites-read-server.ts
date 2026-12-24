@@ -126,8 +126,8 @@ export async function readRequisites(
   let raw: Record<string, unknown>
   if (input.source === "image") {
     raw = await readPhoto({ orgId, feature: "contracts", photo: input, system, ask: ASK, tool: TOOL, answerTokens: 1024, timeoutMs: 60_000 })
-    // In small print the photo reader loses a digit of a long account (5 of 7 readings of one photo, 2026-12-24), and
-    // the check digits show it. Claude reads that photo again; its account is taken only when the digits agree.
+    // A digit of a long account lost in small print shows in the check digits (the cheaper GPT-6.1 Terra lost one in 5 of
+    // 7 readings of one photo, 2026-12-24; this model in none of 4). Claude reads that photo again; its account is taken only when the digits agree.
     const wrong = (["bankAccount", "bankCorrAccount"] as const).filter((field) => {
       const account = normaliseRead(field, raw[field])
       return account !== null && !ibanValid(account)

@@ -77,8 +77,8 @@ describe("a photo goes to OpenAI, on the organization's own door", () => {
     await expect(read()).rejects.toThrow("photo not read (OpenAI HTTP 400)")
   })
 
-  it("is priced as OpenAI prices it: a thousand receipts cost about four dollars", () => {
-    expect(1000 * aiCallCostUsd(PHOTO_READ_MODEL, 2000, 300)).toBeCloseTo(3.5)
+  it("is priced as OpenAI prices it: a thousand receipts cost about seven dollars", () => {
+    expect(1000 * aiCallCostUsd(PHOTO_READ_MODEL, 2000, 300)).toBeCloseTo(7)
   })
 })
 
