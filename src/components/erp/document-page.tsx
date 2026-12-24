@@ -2,13 +2,14 @@
 
 /**
  * A document of the warehouse on its page, in the look the person works in: «Sadə» — three steps while it is being
- * filled, text when it is written — or «Cədvəl», the accountant's sheet with every field and column. Both are one form:
+ * filled (a stocktaking — the shelf to count), text when it is written — or «Cədvəl», the accountant's sheet with every field and column. Both are one form:
  * what is typed in one is there in the other.
  */
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2 } from "lucide-react"
+import { DocumentCount } from "@/components/erp/document-count"
 import { DocumentSheet } from "@/components/erp/document-frame"
 import { useDocument, type DocumentSource } from "@/components/erp/document-state"
 import { DocumentSteps, type Step } from "@/components/erp/document-steps"
@@ -53,7 +54,7 @@ export function DocumentPage({ title, ...source }: DocumentSource & { title: Rea
         ? failed
           ? <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>
           : <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>
-        : steps ? <DocumentSteps work={stepped} at={step} onStep={setStep} /> : <DocumentText work={work} fresh={fresh && posted} onEdit={() => { setFresh(false); setStep(null); setEditing(true) }} />}
+        : steps ? (work.counting ? <DocumentCount work={stepped} /> : <DocumentSteps work={stepped} at={step} onStep={setStep} />) : <DocumentText work={work} fresh={fresh && posted} onEdit={() => { setFresh(false); setStep(null); setEditing(true) }} />}
     </div>
   )
 }

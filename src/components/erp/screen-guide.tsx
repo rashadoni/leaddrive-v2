@@ -1,0 +1,80 @@
+"use client"
+
+/**
+ * «Necə işləyir?» of a screen of the warehouse and the books (owner 2026-12-24: «там без подсказок трудно ориентироваться
+ * по модулю»): three things in the order of the work and what to do when something went wrong. It stands in the page, under the
+ * title, and covers nothing. The screens a person starts from open it by themselves the first time; «Aydındır» puts it away
+ * for good in this browser, the button under the title brings it back. A new screen gets its words here
+ * (`erpWork.guide.<id>`) and its drawings below; what is said must be what the program does.
+ */
+import { useCallback, useState, useSyncExternalStore } from "react"
+import { useTranslations } from "next-intl"
+import { CircleHelp } from "lucide-react"
+import { BLOCK, Picture } from "@/components/erp/work-parts"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+
+/** The drawings of the three things; the names are the files of public/icons/warehouse. */
+export const GUIDES = {
+  panel: ["receive", "stock", "sale"],
+  documents: ["documents", "draft", "receive"],
+  stock: ["stock", "turnover", "negative"],
+  count: ["count", "stock", "writeoff"],
+  places: ["stock", "party", "documents"],
+  partners: ["party", "receive", "sale"],
+  books: ["documents", "eqaime", "cost"],
+  eqaime: ["eqaime", "sale", "receive"],
+} as const
+export type GuideId = keyof typeof GUIDES
+/** Where a person starts from: these open by themselves the first time. */
+const OPENS_ITSELF: readonly GuideId[] = ["panel", "books", "count"]
+
+const KEY = (id: GuideId) => `ld-erp-guide:${id}`
+const never = () => () => {}
+const wasRead = (id: GuideId) => { try { return window.localStorage.getItem(KEY(id)) === "read" } catch { return true } }
+
+export function useScreenGuide(id: GuideId) {
+  /** null — nobody has pressed: the first visit decides. */
+  const [pressed, setPressed] = useState<boolean | null>(null)
+  const first = useSyncExternalStore(never, () => OPENS_ITSELF.includes(id) && !wasRead(id), () => false)
+  const open = pressed ?? first
+  const set = useCallback((next: boolean) => {
+    setPressed(next)
+    if (next) return
+    try { window.localStorage.setItem(KEY(id), "read") } catch { /* it will open itself again, nothing worse */ }
+  }, [id])
+  return { id, open, set }
+}
+type ScreenGuide = ReturnType<typeof useScreenGuide>
+
+/** Stands under the title of the screen. */
+export function GuideButton({ guide }: { guide: ScreenGuide }) {
+  const t = useTranslations("erpWork.guide")
+  return (
+    <button type="button" aria-expanded={guide.open} aria-controls={`guide-${guide.id}`} onClick={() => guide.set(!guide.open)} data-testid="guide-open"
+      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg text-sm font-semibold text-orange-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300">
+      <CircleHelp className="size-4.5" aria-hidden /> {t("button")}
+    </button>
+  )
+}
+
+export function GuidePanel({ guide }: { guide: ScreenGuide }) {
+  const t = useTranslations("erpWork.guide")
+  if (!guide.open) return null
+  return (
+    <section id={`guide-${guide.id}`} className={cn(BLOCK, "@container border-2 border-primary/30")} aria-label={t("button")} data-testid="guide">
+      <ol className="grid gap-x-8 gap-y-4 @[46rem]:grid-cols-3">
+        {(["one", "two", "three"] as const).map((step, index) => (
+          <li key={step} className="flex items-start gap-3.5">
+            <span className="relative"><Picture name={GUIDES[guide.id][index]} /><span className="absolute -left-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground" aria-hidden>{index + 1}</span></span>
+            <span className="min-w-0"><b className="block text-[1.05rem] leading-snug">{t(`${guide.id}.${step}.name`)}</b><span className="mt-0.5 block text-[0.95rem] leading-snug text-muted-foreground">{t(`${guide.id}.${step}.text`)}</span></span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t pt-3.5">
+        <p className="min-w-0 flex-1 basis-64 font-medium leading-snug">{t(`${guide.id}.trouble`)}</p>
+        <Button variant="outline" className="min-h-10 max-sm:w-full" onClick={() => guide.set(false)} data-testid="guide-close">{t("clear")}</Button>
+      </div>
+    </section>
+  )
+}

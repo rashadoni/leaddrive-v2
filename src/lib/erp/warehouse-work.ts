@@ -56,6 +56,8 @@ export function movesByDay(days: readonly string[], counts: readonly DayCount[],
   return days.map((day) => moves.get(day)!)
 }
 
+/** What a warehouse where nothing has moved yet already has. */
+export interface WarehouseStart { organization: boolean; goods: number; opening: boolean }
 export interface WarehouseSummary {
   /** The organization's day. */
   today: string
@@ -63,14 +65,32 @@ export interface WarehouseSummary {
   /** Items there are at all, and places below zero. */
   items: number; negative: number
   days: DayCount[]
-  /** Posted sales of the last thirty days, and how many of them have their e-qaimə; the late documents of any day. */
-  eqaime: { sales: number; withNumber: number; late: number; lateNames: string[] }
+  /** Posted receipts and sales without the number of the e-qaimə, the late of them, and those of the last thirty days that have it. */
+  eqaime: { missing: number; late: number; lateNames: string[]; withNumber: number }
+  /** null — something has moved here already. */
+  start: WarehouseStart | null
   drafts: { count: number; first: DocumentGlance[] }
   recent: DocumentGlance[]
   mayWrite: boolean
 }
 /** An item with what each warehouse holds of it. */
 export interface StockGlance { id: string; name: string; unit: string; places: { warehouseId: string; quantity: string }[] }
+/** Which goods «Qalıqlar» shows: what there is, what is below zero, what has run out. */
+export const STOCK_VIEWS = ["there", "negative", "gone"] as const
+export type StockView = (typeof STOCK_VIEWS)[number]
+export const isStockView = (text: string): text is StockView => (STOCK_VIEWS as readonly string[]).includes(text)
+export interface StockShelf {
+  items: (StockGlance & { total: string })[]; more: boolean
+  counts: Record<StockView, number>
+  /** The folders of «Номенклатура» that hold something of this view. */
+  folders: { id: string; name: string; count: number }[]
+  warehouses: { id: string; name: string }[]
+  mayWrite: boolean
+}
+/** A document that moved the item: `change` — with its sign; a transfer seen over all warehouses only changes the place. */
+export interface ItemMove { documentId: string; kind: DocumentKind; number: string; date: string; counterpartyName: string; warehouseName: string; toWarehouseName: string; change: string; moved: string }
+export interface ItemStory { id: string; name: string; unit: string; article: string; places: { warehouseId: string; quantity: string }[]; salePrice: string; purchasePrice: string; moves: ItemMove[]; more: boolean }
+
 /** A counterparty this kind of document was last made with. */
 export interface UsualParty { id: string; name: string; last: { date: string; count: number; total: string } }
 /** An item of the second step: its price for this document and what the document's warehouse holds. */

@@ -12,6 +12,7 @@ import { Check } from "lucide-react"
 import { hueOf, initialsOf } from "@/lib/erp/warehouse-work"
 import type { DocumentKind } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
+import { Hint } from "@/components/hint"
 
 /** The drawing of a document's kind: `public/icons/warehouse/<name>.svg`. */
 export const KIND_PICTURE: Record<DocumentKind, string> = {
@@ -78,7 +79,7 @@ export function Tile({ picture, name, text, href, onPress, on, testId, stacked =
 export function Pill({ on, onPress, children, testId }: { on: boolean; onPress: () => void; children: ReactNode; testId?: string }) {
   return (
     <button type="button" aria-pressed={on} onClick={onPress} data-testid={testId}
-      className={cn("min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-primary bg-primary/10 text-orange-800 dark:text-orange-300" : "bg-card text-muted-foreground hover:border-foreground/30")}>
+      className={cn("min-h-10 rounded-full border px-4 text-sm max-sm:px-3 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-primary bg-primary/10 text-orange-800 dark:text-orange-300" : "bg-card text-muted-foreground hover:border-foreground/30")}>
       {children}
     </button>
   )
@@ -187,10 +188,10 @@ export function LookSwitch({ look, onChange }: { look: Look; onChange: (look: Lo
   return (
     <span className="inline-flex gap-1 rounded-full border bg-card p-1" role="group" aria-label={t("title")} data-testid="document-looks">
       {(["simple", "sheet"] as const).map((one) => (
-        <button key={one} type="button" aria-pressed={look === one} onClick={() => onChange(one)} title={t(`${one}Hint`)} data-testid={`look-${one}`}
+        <Hint key={one} text={t(`${one}Hint`)}><button type="button" aria-pressed={look === one} onClick={() => onChange(one)} data-testid={`look-${one}`}
           className={cn("min-h-8 rounded-full px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", look === one ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")}>
           {t(one)}
-        </button>
+        </button></Hint>
       ))}
     </span>
   )

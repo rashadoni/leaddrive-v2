@@ -39,8 +39,8 @@ const missing = (orgId: string, filters: { legalEntityId?: string; from?: string
 const lateWhere = (orgId: string, filters: { legalEntityId?: string; from?: string; to?: string }, today: string) =>
   ({ AND: [missing(orgId, filters), { date: { lt: new Date(`${today}T00:00:00.000Z`) } }] })
 
-export async function countLateEqaime(orgId: string): Promise<number> {
-  return prisma.erpDocument.count({ where: lateWhere(orgId, {}, (await organizationNow(orgId)).slice(0, 10)) })
+export async function countLateEqaime(orgId: string, filters: { legalEntityId?: string } = {}): Promise<number> {
+  return prisma.erpDocument.count({ where: lateWhere(orgId, filters, (await organizationNow(orgId)).slice(0, 10)) })
 }
 
 export async function listMissingEqaime(orgId: string, filters: { legalEntityId?: string; from?: string; to?: string }): Promise<MissingEqaimeList> {

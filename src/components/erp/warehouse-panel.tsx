@@ -11,7 +11,9 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Search } from "lucide-react"
 import { DocumentRow } from "@/components/erp/documents-feed"
+import { FirstSteps } from "@/components/erp/first-steps"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
+import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { Badge, Block, BLOCK, Picture, Pill, PlacesBar, PlacesLegend, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -43,6 +45,7 @@ export function WarehousePanel() {
   const [failed, setFailed] = useState("")
   const [place, setPlace] = useState<string | null>(null)
   const [day, setDay] = useState<string | null>(null)
+  const guide = useScreenGuide("panel")
   useEffect(() => {
     let live = true
     warehouseRequest<WarehouseSummary>("/summary").then((answer) => { if (live) setData(answer) }).catch((error) => { if (live) setFailed(problemText(error)) })
@@ -50,6 +53,8 @@ export function WarehousePanel() {
   }, [problemText])
   const week = useMemo(() => (data ? movesByDay(weekOf(data.today), data.days, place) : []), [data, place])
   const several = (data?.warehouses.length ?? 0) > 1
+  /** The first day: nothing to count, nothing that waits — the figures would all be zeros. */
+  const empty = Boolean(data?.start && data.mayWrite && !data.items && !data.drafts.count)
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="warehouse-panel">
       <section className={cn(BLOCK, "grid items-start gap-x-6 gap-y-4 @[56rem]:grid-cols-2")}>
@@ -58,6 +63,7 @@ export function WarehousePanel() {
           <div className="min-w-0">
             <h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1>
             <p className="text-muted-foreground">{t("hint")}</p>
+            <GuideButton guide={guide} />
           </div>
         </div>
         <StockSearch warehouses={data?.warehouses ?? []} mayWrite={data?.mayWrite === true} />
@@ -68,21 +74,23 @@ export function WarehousePanel() {
           </div>
         )}
       </section>
+      <GuidePanel guide={guide} />
       {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="panel-failed">{failed}</p>}
-      {data && <Figures data={data} week={week} place={place} />}
+      {data?.start && data.mayWrite && <FirstSteps start={data.start} />}
+      {data && !empty && <Figures data={data} week={week} place={place} />}
       <section className={BLOCK} aria-label={t("jobs")}>
         <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-4" data-testid="warehouse-wall">
           {WAREHOUSE_WALL.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={data?.mayWrite && OPENS_NEW.includes(tile) ? `${href}/new` : href} testId={`panel-${tile}`} stacked />)}
         </div>
       </section>
       {!data && !failed && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>}
-      {data && (
+      {data && !empty && (
         <div className="grid gap-4 @[62rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <Waiting data={data} />
           <Week week={week} today={data.today} chosen={day} onChoose={setDay} />
         </div>
       )}
-      {data && <Latest data={data} place={place} day={day} />}
+      {data && !empty && <Latest data={data} place={place} day={day} />}
       <Rest />
     </div>
   )
@@ -101,20 +109,24 @@ function Figures({ data, week, place }: { data: WarehouseSummary; week: readonly
   const t = useTranslations("erpWork.panel.figures")
   const items = place ? data.warehouses.find((one) => one.id === place)?.items ?? 0 : data.items
   const sum = (way: "in" | "out") => week.reduce((all, one) => all + one[way], 0)
-  const { sales, withNumber } = data.eqaime
+  const { missing, late, withNumber } = data.eqaime
+  const numbered = Math.max(missing + withNumber, 1)
+  const shownPlaces = place ? data.warehouses.filter((one) => one.id === place) : data.warehouses
   const card = (key: string, picture: string, href: string, number: string, text: string, foot: React.ReactNode) => (
     <Link href={href} className={cn(BLOCK, "flex flex-col gap-3 border-2 border-transparent transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:p-3.5")} data-testid={`figure-${key}`}>
-      <span className="flex items-center gap-3"><Picture name={picture} size="sm" /><span className="min-w-0"><span className="block text-3xl font-extrabold leading-none tabular-nums">{number}</span><span className="mt-1 block text-sm leading-snug text-muted-foreground">{text}</span></span></span>
+      <span className="flex items-center gap-3"><Picture name={picture} size="sm" /><span className="min-w-0"><span className="block text-3xl font-extrabold leading-none tabular-nums">{number}</span><span className="mt-1 block text-balance text-sm leading-snug text-muted-foreground">{text}</span></span></span>
       <span className="mt-auto block">{foot}</span>
     </Link>
   )
   return (
     <div className="grid grid-cols-2 gap-3 @[56rem]:grid-cols-4" data-testid="panel-figures">
-      {card("items", "stock", "/warehouse/reports/stock", String(items), t("items", { count: items }), <PlacesBar places={(place ? data.warehouses.filter((one) => one.id === place) : data.warehouses).slice(0, 5).map((one) => ({ id: one.id, amount: one.items }))} />)}
-      {card("in", "receive", "/warehouse/documents?shelf=in", String(sum("in")), t("in"), <Spark values={week.map((one) => one.in)} />)}
-      {card("out", "sale", "/warehouse/documents?shelf=out", String(sum("out")), t("out"), <Spark values={week.map((one) => one.out)} />)}
-      {card("eqaime", "eqaime", "/warehouse/documents?shelf=eqaime", sales ? `${withNumber} / ${sales}` : "0", sales ? t("eqaime") : t("noSales"), (
-        <span className="flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden><span className="block h-full rounded-full bg-emerald-600" style={{ width: `${sales ? (withNumber / sales) * 100 : 0}%` }} /></span>
+      {card("items", "stock", "/warehouse/reports/stock", String(items), t("items", { count: items }), <><PlacesBar places={shownPlaces.slice(0, 5).map((one) => ({ id: one.id, amount: one.items }))} />{shownPlaces.length > 1 && shownPlaces.length < 4 && <span className="mt-1.5 block max-sm:hidden"><PlacesLegend places={shownPlaces.map((one) => ({ id: one.id, name: one.name, text: String(one.items) }))} /></span>}</>)}
+      {card("in", "receive", "/warehouse/documents?shelf=in", String(sum("in")), t("in", { count: sum("in") }), <Spark values={week.map((one) => one.in)} />)}
+      {card("out", "sale", "/warehouse/documents?shelf=out", String(sum("out")), t("out", { count: sum("out") }), <Spark values={week.map((one) => one.out)} />)}
+      {card("eqaime", "eqaime", "/warehouse/documents?shelf=eqaime", String(missing), t(missing ? "eqaime" : "eqaimeNone", { count: missing }), (
+        <span className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          {[["bg-emerald-600", withNumber], ["bg-foreground/25", missing - late], ["bg-primary", late]].map(([colour, amount]) => (amount ? <span key={colour} className={cn("block h-full", colour)} style={{ width: `${(Number(amount) / numbered) * 100}%` }} /> : null))}
+        </span>
       ))}
     </div>
   )
@@ -125,7 +137,7 @@ function Waiting({ data }: { data: WarehouseSummary }) {
   const t = useTranslations("erpWork.panel.waiting")
   const say = useDocumentSaying()
   const { day } = useDays(data.today)
-  const { late, lateNames } = data.eqaime
+  const { missing, late, lateNames } = data.eqaime
   const row = (key: string, picture: string, name: string, text: string, href: string, action: string, hot = false) => (
     <li key={key} className={cn("grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3.5 rounded-2xl p-3 max-sm:grid-cols-[2.75rem_minmax(0,1fr)]", hot ? "bg-primary/8" : "bg-muted/60")} data-testid={`waiting-${key}`}>
       <Picture name={picture} size="sm" />
@@ -139,15 +151,16 @@ function Waiting({ data }: { data: WarehouseSummary }) {
       <span className="grid size-8 place-items-center rounded-full bg-emerald-600/12 text-emerald-700 dark:text-emerald-300"><Check className="size-4.5" aria-label={t("fine")} /></span>
     </li>
   )
-  const count = (late ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0)
+  const count = (missing ? 1 : 0) + data.drafts.count + (data.negative ? 1 : 0)
   const draftName = (one: DocumentGlance) => (one.kind === "stocktaking" ? t("count", { place: one.warehouseName }) : t("draft", { said: say(one) }))
   return (
     <Block title={t("title")} side={count > 0 ? <Tag tone="hot">{t("jobs", { count })}</Tag> : <Tag tone="good" testId="waiting-none">{t("nothing")}</Tag>} testId="panel-waiting">
       <ul className="grid gap-2">
         {late > 0 && row("eqaime", "eqaime", t("eqaime", { count: late }), lateNames.join(", "), "/warehouse/documents?shelf=eqaime", t("writeNumber"), true)}
+        {late === 0 && missing > 0 && row("eqaime", "eqaime", t("eqaimeToday", { count: missing }), t("eqaimeTodayText"), "/warehouse/documents?shelf=eqaime", t("writeNumber"))}
         {data.negative > 0 && row("negative", "negative", t("negative", { count: data.negative }), t("negativeText"), "/warehouse/reports/negative", t("look"))}
         {data.drafts.first.map((one) => row(`draft-${one.id}`, one.kind === "stocktaking" ? "count" : "draft", draftName(one), t("draftText", { day: day(one.date) }), `${DOCUMENT_PAGES[one.kind]}/${one.id}`, t("continue")))}
-        {late === 0 && fine("eqaime", "eqaime", t("eqaimeFine"))}
+        {missing === 0 && fine("eqaime", "eqaime", t("eqaimeFine"))}
         {data.negative === 0 && fine("negative", "stock", t("negativeFine"))}
         {data.drafts.count === 0 && fine("drafts", "draft", t("draftsFine"))}
       </ul>
@@ -270,8 +283,9 @@ function Rest() {
         <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-4">
           {WAREHOUSE_MORE.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={href} testId={`panel-${tile}`} stacked />)}
         </div>
-        <div className="flex flex-wrap gap-2" data-testid="warehouse-directories">
-          {WAREHOUSE_DIRECTORIES.map(([key, href]) => <Button key={href} asChild variant="outline" className="min-h-10"><Link href={href}>{menu(key)}</Link></Button>)}
+        {/* The names are the program's; what each is for is said in plain words beside it. */}
+        <div className="grid gap-2 sm:grid-cols-2 @[56rem]:grid-cols-4" data-testid="warehouse-directories">
+          {WAREHOUSE_DIRECTORIES.map(([key, href]) => <Link key={href} href={href} className="rounded-2xl border p-3 transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><b className="block leading-snug">{menu(key)}</b><span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t(`directories.${key}`)}</span></Link>)}
         </div>
       </div>
     </section>

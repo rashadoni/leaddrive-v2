@@ -10,6 +10,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Network, Pencil, Trash2, Undo2 } from "lucide-react"
 import { DocumentPaper } from "@/components/erp/document-paper"
+import { CountDifference, CountedGoods } from "@/components/erp/document-count"
 import { EqaimeNumber } from "@/components/erp/document-steps"
 import type { DocumentWork } from "@/components/erp/document-state"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
@@ -25,7 +26,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const kindWords = useTranslations(`erpWork.kinds.${work.kind}`)
   const { moment } = useDays()
   const say = useDocumentSaying()
-  const { kind, card, commands, busy, failed, posted, marked, pressOn, basedOn } = work
+  const { kind, card, commands, busy, failed, posted, marked, counting, pressOn, basedOn } = work
   const [more, setMore] = useState(false)
   const [linked, setLinked] = useState(false)
   const [numbering, setNumbering] = useState(false)
@@ -33,7 +34,8 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const way = STOCK_DIRECTION[kind]
   const mayEdit = commands.includes("write")
   const needsNumber = posted && WITH_COUNTERPARTY.includes(kind) && !card.incomingNumber
-  const making = commands.includes("basedOn") ? card.basedOn : []
+  // What a count makes stands in «Fərqi bağlayaq», each with what it is for.
+  const making = commands.includes("basedOn") && !counting ? card.basedOn : []
   const quiet = commands.filter((one) => one === "unpost" || one === "mark" || one === "unmark")
   return (
     <div className="@container" data-testid="document-text">
@@ -44,11 +46,15 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               <span className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Check className="size-6" aria-hidden /></span>
               <div className="min-w-0 flex-1"><p className="text-xl font-extrabold leading-tight">{kindWords("done")}</p><p className="text-sm text-muted-foreground">{t("doneText", { number: card.number })}</p></div>
               <div className="flex flex-wrap gap-2 max-sm:w-full">
-                <Button asChild variant="outline" className="min-h-11 max-sm:flex-1"><Link href={`${DOCUMENT_PAGES[kind]}/new`} data-testid="done-another">{kindWords("another")}</Link></Button>
+                {/* Made from a count, it leads back there: the other side of the difference may still be open. */}
+                <Button asChild variant="outline" className="min-h-11 max-sm:flex-1">{card.stocktaking
+                  ? <Link href={`${DOCUMENT_PAGES.stocktaking}/${card.stocktaking.id}`} data-testid="done-to-count">{t("toCount")}</Link>
+                  : <Link href={`${DOCUMENT_PAGES[kind]}/new`} data-testid="done-another">{kindWords("another")}</Link>}</Button>
                 <Button asChild variant="ghost" className="min-h-11 max-sm:flex-1"><Link href="/warehouse">{t("toPanel")}</Link></Button>
               </div>
             </div>
           )}
+          {counting && posted && <CountDifference work={work} />}
           <section className={BLOCK}>
             <div className="mb-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
               <Picture name={KIND_PICTURE[kind]} />
@@ -71,7 +77,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
                 )}
               </div>
             )}
-            <ul className="divide-y" data-testid="document-goods">
+            {counting ? <CountedGoods work={work} /> : <ul className="divide-y" data-testid="document-goods">
               {card.lines.map((line) => (
                 <li key={line.lineNo} className="flex items-center gap-3 py-2.5">
                   <Badge name={line.itemName || "?"} size="sm" />
@@ -82,9 +88,11 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
                 </li>
               ))}
               {!card.lines.length && <li className="py-3 text-muted-foreground">{words("lines.empty")}</li>}
-            </ul>
-            {(card.comment || card.eqaimeEntry) && (
+            </ul>}
+            {(card.comment || card.basis || card.eqaimeEntry || card.stocktaking) && (
               <div className="mt-2 space-y-1 border-t pt-3 text-sm text-muted-foreground">
+                {card.stocktaking && <p className="text-base"><Link href={`${DOCUMENT_PAGES.stocktaking}/${card.stocktaking.id}`} className="font-semibold text-primary hover:underline" data-testid="document-of-count">{t("byCount", { number: card.stocktaking.number })}</Link></p>}
+                {card.basis && <p className="text-base text-foreground" data-testid="document-basis">{words("head.basis")}: {card.basis}</p>}
                 {card.comment && <p className="text-base text-foreground">{card.comment}</p>}
                 {card.eqaimeEntry && card.incomingNumber && <p data-testid="document-eqaime-entry">{words("head.eqaimeEntry", { name: card.eqaimeEntry.authorName, at: documentDateText(card.eqaimeEntry.at).slice(0, 16) })}</p>}
               </div>
@@ -93,6 +101,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               {mayEdit && !marked && <Button variant="outline" className="min-h-11 px-6 text-base" onClick={onEdit} disabled={busy} data-testid="document-edit"><Pencil className="size-4" aria-hidden /> {t("edit")}</Button>}
               <Button variant="ghost" className="min-h-11 px-5 text-base text-orange-800 dark:text-orange-300" aria-expanded={more} onClick={() => setMore((open) => !open)} data-testid="document-more">{t("more")} <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} aria-hidden /></Button>
               {busy && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={words("loading")} />}
+              {mayEdit && posted && <p className="min-w-0 basis-full text-sm text-muted-foreground" data-testid="edit-means">{t(counting ? "editCount" : "editMeans")}</p>}
             </div>
             {more && (
               <div className="mt-3 rounded-2xl bg-muted/60 p-3.5" data-testid="document-quiet">

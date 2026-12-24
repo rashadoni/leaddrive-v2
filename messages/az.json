@@ -42624,6 +42624,156 @@
     }
   },
   "erpWork": {
+    "guide": {
+      "button": "Necə işləyir?",
+      "clear": "Aydındır",
+      "panel": {
+        "one": {
+          "name": "Mal gəldi",
+          "text": "«Malı qəbul et» yazın: qalıq özü artır."
+        },
+        "two": {
+          "name": "Mal rəfdədir",
+          "text": "Harada nə qədər var, «Qalıqlara bax» göstərir. Rəflə tutuşdurmaq üçün «Rəfi say»."
+        },
+        "three": {
+          "name": "Mal getdi",
+          "text": "Satıldı, başqa anbara getdi, sındı, özümüzə götürüldü: hərəsinin öz düyməsi var."
+        },
+        "trouble": "Səhv yazmısınız? Sənədi açın, «Dəyiş» basın: qalıq özü düzələcək."
+      },
+      "documents": {
+        "one": {
+          "name": "Yazdığınız hər şey buradadır",
+          "text": "Yuxarıdakı bölmələr ayırır: nə gəldi, nə getdi, hansı nömrə gözləyir."
+        },
+        "two": {
+          "name": "Qaralama və keçirilmiş",
+          "text": "Qaralama hələ heç nəyi dəyişməyib. Keçirilmiş sənəd qalığı artıq dəyişib."
+        },
+        "three": {
+          "name": "Açın və baxın",
+          "text": "Sətrə basın: nə gəlib, nə gedib, sənədin özü yanındadır."
+        },
+        "trouble": "Səhv var? Sənədi açın, «Dəyiş» basın: qalıq özü düzələcək."
+      },
+      "stock": {
+        "one": {
+          "name": "Hər kart bir maldır",
+          "text": "Zolağın hər rəngi bir anbardır, adı altında yazılıb."
+        },
+        "two": {
+          "name": "Tarixçəsi yanındadır",
+          "text": "Mala basın: nə vaxt gəlib, kimə gedib, hamısı görünür."
+        },
+        "three": {
+          "name": "Mənfi qalıq",
+          "text": "Mal gedib, amma gəldiyi yazılmayıb. Buraxılmış qəbulu yazın."
+        },
+        "trouble": "Rəqəm rəflə düz gəlmir? Paneldə «Rəfi say» basın."
+      },
+      "count": {
+        "one": {
+          "name": "Rəflə tutuşdurun",
+          "text": "Hər malın kartında proqramdakı say yazılıb. Düz gəlirsə, bir dəfə basın, gəlmirsə, rəfdəkini yazın."
+        },
+        "two": {
+          "name": "Sayımı bitirin",
+          "text": "Qalıq hələ dəyişmir: proqram yalnız fərqi göstərir."
+        },
+        "three": {
+          "name": "Fərqi bağlayın",
+          "text": "Çatışmayanı silin, artığı yazın. Qalıq məhz onda rəfdəki kimi olur."
+        },
+        "trouble": "Vaxt çatmır? «Sonra davam edərəm» basın: saydıqlarınız qalır."
+      },
+      "places": {
+        "one": {
+          "name": "Anbar bir yerdir",
+          "text": "Mağaza, filial, anbar otağı: hərəsinin öz qalığı var."
+        },
+        "two": {
+          "name": "Cavabdeh adam",
+          "text": "Adı sənədlərdə görünür. Dəyişsəniz, köhnə sənədlər olduğu kimi qalır."
+        },
+        "three": {
+          "name": "Mənim anbarım",
+          "text": "Yeni sənəddə bu anbar özü seçilir. Yalnız sizdə, həmkarınızda öz anbarı."
+        },
+        "trouble": "Mal başqa yerə gedib? Anbarı dəyişməyin, «Yerini dəyiş» sənədi yazın."
+      },
+      "partners": {
+        "one": {
+          "name": "Şirkət bir dəfə yazılır",
+          "text": "CRM-in «Şirkətlər» bölməsindəki siyahı da budur."
+        },
+        "two": {
+          "name": "Bizə satır, bizdən alır",
+          "text": "Bu nişan ilk sənəddən sonra özü yazılır."
+        },
+        "three": {
+          "name": "Qəbul et və ya sat",
+          "text": "Yeni sənəd bu şirkətlə açılır, adını axtarmaq lazım olmur."
+        },
+        "trouble": "Şirkəti tapmırsınız? «Hamısı» basın və ya VÖEN ilə axtarın."
+      },
+      "books": {
+        "one": {
+          "name": "Rəqəmlər sənədlərdən gəlir",
+          "text": "Anbar sənədi keçirir, bura özü düşür. Əl ilə heç nə yazılmır."
+        },
+        "two": {
+          "name": "E-qaimə nömrəsi",
+          "text": "Malın getdiyi və ya gəldiyi gün yazılmalıdır. Ertəsi gün gecikmiş sayılır."
+        },
+        "three": {
+          "name": "Uçotun qaydaları",
+          "text": "Bir dəfə qurulur. Kartına basın: nə demək olduğunu izah edir."
+        },
+        "trouble": "Rəqəm yanlışdır? Səhvi sənədin özündə düzəldin, bura özü dəyişəcək."
+      },
+      "eqaime": {
+        "one": {
+          "name": "Nömrə portaldadır",
+          "text": "E-qaiməni vergi portalında yazırsınız, nömrəni o verir. Proqram özü göndərmir."
+        },
+        "two": {
+          "name": "Satışda sizin nömrəniz",
+          "text": "Portalda yazdığınız e-qaimənin 12 rəqəmini bura yazın."
+        },
+        "three": {
+          "name": "Alışda təchizatçının",
+          "text": "Nömrə onun sizə göndərdiyi e-qaimədədir."
+        },
+        "trouble": "Nömrə hələ yoxdur? «Hələ yoxdur» basın, sonra qayıdarsınız."
+      }
+    },
+    "start": {
+      "title": "Haradan başlayaq?",
+      "text": "Dörd addım. Birinci mal gələndə bu kart gedəcək.",
+      "done": "Hazırdır",
+      "organization": {
+        "name": "Təşkilatınızı yazın",
+        "text": "Ad və VÖEN: sənədləri o verir.",
+        "do": "Təşkilatı yaz"
+      },
+      "goods": {
+        "name": "Malları yazın",
+        "text": "Siyahını Excel-dən yükləyin və ya «Nomenklatura»da bir-bir əlavə edin.",
+        "there": "{count, plural, other {# mal var}}",
+        "do": "Excel-dən yüklə"
+      },
+      "opening": {
+        "name": "Rəfdəkini yazın",
+        "text": "Bu gün hansı anbarda nə qədər var. Rəflər boşdursa, bu addımı keçin.",
+        "do": "İlk qalıqları yaz"
+      },
+      "first": {
+        "name": "Birinci malı qəbul edin",
+        "text": "Buradan sonra qalığı proqram özü sayır.",
+        "do": "Malı qəbul et"
+      }
+    },
     "today": "Bu gün",
     "todayInside": "bu gün",
     "looks": {
@@ -42648,6 +42798,7 @@
     },
     "kinds": {
       "receipt": {
+        "means": "Təchizatçı mal gətirib: anbarda artacaq.",
         "title": "Mal qəbul edirik",
         "edit": "Qəbulu düzəldirik",
         "step": {
@@ -42662,6 +42813,7 @@
         "another": "Daha bir qəbul"
       },
       "sale": {
+        "means": "Mal müştəriyə gedir: anbarda azalacaq.",
         "title": "Mal satırıq",
         "edit": "Satışı düzəldirik",
         "step": {
@@ -42674,9 +42826,212 @@
         "last": "Son dəfə: {day}, {total} ₼",
         "done": "Mal satıldı, anbardan çıxdı",
         "another": "Daha bir satış"
+      },
+      "transfer": {
+        "means": "Mal sizin qalır, yalnız yeri dəyişir.",
+        "title": "Malın yerini dəyişirik",
+        "edit": "Yerdəyişməni düzəldirik",
+        "step": {
+          "who": "Haradan hara",
+          "goods": "Nə gedir"
+        },
+        "where": "Haradan götürürük?",
+        "whereTo": "Hara aparırıq?",
+        "what": "Nə gedir? Mala basın",
+        "done": "Mal yeni yerindədir",
+        "another": "Daha bir yerdəyişmə"
+      },
+      "requisition": {
+        "means": "Malı özünüz işlədirsiniz, satılmayacaq. Mağazaya aparırsınızsa, bu, «Yerini dəyiş»dir.",
+        "title": "Özümüzə götürürük",
+        "edit": "Götürdüyümüzü düzəldirik",
+        "step": {
+          "who": "Haradan",
+          "goods": "Nə götürürük"
+        },
+        "where": "Hansı anbardan götürürük?",
+        "why": "Nə üçün?",
+        "reasons": {
+          "one": "Ofis üçün",
+          "two": "Vitrin üçün nümunə",
+          "three": "Dequstasiya üçün",
+          "four": "Təmir üçün"
+        },
+        "what": "Nə götürürük? Mala basın",
+        "done": "Mal anbardan çıxdı",
+        "another": "Yenə götür"
+      },
+      "writeoff": {
+        "means": "Mal daha yoxdur: sınıb, xarab olub, itib.",
+        "title": "Malı silirik",
+        "edit": "Silinməni düzəldirik",
+        "step": {
+          "who": "Haradan",
+          "goods": "Nə silinir"
+        },
+        "where": "Hansı anbardan silirik?",
+        "why": "Səbəb nədir?",
+        "reasons": {
+          "one": "Xarab olub",
+          "two": "Vaxtı keçib",
+          "three": "Sınıb",
+          "four": "İtib"
+        },
+        "what": "Nə silinir? Mala basın",
+        "done": "Mal silindi",
+        "another": "Daha bir silinmə"
+      },
+      "surplus": {
+        "means": "Rəfdə proqramdakından çox çıxıb. Təchizatçı gətiribsə, bu, «Malı qəbul et»dir.",
+        "title": "Artıq malı yazırıq",
+        "edit": "Artıq malı düzəldirik",
+        "step": {
+          "who": "Hara",
+          "goods": "Nə artıqdır"
+        },
+        "where": "Hansı anbara yazırıq?",
+        "why": "Haradan çıxıb?",
+        "reasons": {
+          "one": "Sayımda artıq çıxıb",
+          "two": "Vaxtında yazılmayıb",
+          "three": "Hədiyyə gəlib",
+          "four": "Geri qaytarılıb"
+        },
+        "what": "Nə artıqdır? Mala basın",
+        "done": "Artıq mal anbara yazıldı",
+        "another": "Yenə artıq mal yaz"
+      },
+      "stocktaking": {
+        "done": "Sayım bitdi",
+        "another": "Yeni sayım"
+      }
+    },
+    "count": {
+      "notListed": "Rəfdə var, burada yoxdur? Adını axtarışa yazın və sayını qeyd edin.",
+      "partMeans": "«Sayılanlarla bitir» yalnız saydıqlarınızı yazır",
+      "closedTitle": "Fərq bağlanıb",
+      "closedText": "Proqramdakı qalıq indi rəfdəki kimidir.",
+      "startTitle": "Rəfi sayırıq",
+      "startText": "Proqramdakı qalıqla rəfdəkini tutuşdururuq",
+      "which": "Hansı anbarı sayırıq?",
+      "who": "Kim sayır?",
+      "whoHint": "Ad və soyad",
+      "begin": "Saymağa başla",
+      "title": "Rəfdə nə qədər var?",
+      "counts": "sayır: {name}",
+      "hint": "Düz gəlirsə, bir dəfə basın.",
+      "rest": "Qalanı düz gəlir",
+      "restSure": "Sayılmamış {count} mal düz gəlir kimi yazılacaq.",
+      "restYes": "Bəli, düz gəlir",
+      "restNo": "Yox, sayacağam",
+      "views": {
+        "todo": "Sayılmayıb",
+        "different": "Fərqli",
+        "all": "Hamısı"
+      },
+      "find": "Malı tapın",
+      "showMore": "Daha {count} mal göstər",
+      "next": "Növbəti mallar · {count}",
+      "notFound": "Belə mal tapılmadı.",
+      "emptyShelf": "Proqrama görə bu anbar boşdur. Rəfdəki malı axtarışla tapın.",
+      "noDifference": "Fərq yoxdur",
+      "allCounted": "Hamısı sayılıb.",
+      "others": "Proqrama görə burada yoxdur. Rəfdə varsa, basın",
+      "left": "Sayılmamış {count} mal qalıb",
+      "complete": "Hamısı sayılıb: düz {same}, çatmır {less}, artıq {more}",
+      "keeps": "Yazdıqlarınız özü saxlanır",
+      "corrects": "Sayımı düzəldirsiniz: bitirəndə yenidən yazılacaq",
+      "fixNumber": "«{name}» üçün rəqəmi düzəldin",
+      "finish": "Sayımı bitir",
+      "finishPart": "Sayılanlarla bitir",
+      "finishPartHint": "Sayılmamış {count} mal sənədə düşməyəcək",
+      "later": "Sonra davam edərəm",
+      "booked": "Proqramda: {amount} {unit}",
+      "onShelf": "Rəfdə",
+      "sameIs": "Hə, rəfdə {amount}",
+      "same": "düz gəlir",
+      "short": "{amount} {unit} çatmır",
+      "over": "{amount} {unit} artıq",
+      "again": "Yenidən say",
+      "close": "Fərqi bağlayaq",
+      "closeText": "Qalıq hələ əvvəlki kimidir. Düyməni basın, rəfdəki kimi olsun.",
+      "noDifferenceText": "Proqramdakı qalıq rəfdəki ilə eynidir.",
+      "missing": "Çatmır",
+      "extra": "Artıqdır",
+      "andMore": "və daha {count}",
+      "writeoffText": "«Malların silinməsi» sənədi yaranacaq",
+      "surplusText": "«Malların mədaxilə yazılması» sənədi yaranacaq",
+      "writeoff": "Çatışmayanı sil",
+      "surplus": "Artığı anbara yaz",
+      "begun": "{number} nömrəli sənəd başlanıb, keçirilməyib",
+      "closed": "{number} nömrəli sənədlə bağlanıb",
+      "continue": "Davam et",
+      "look": "Bax"
+    },
+    "stock": {
+      "panel": "Anbar",
+      "title": "Qalıqlar",
+      "print": "Çap və Excel",
+      "find": "Malın adı və ya artikulu",
+      "place": "Anbar",
+      "kinds": "Malların növü",
+      "everywhere": "Bütün anbarlar",
+      "all": "Hamısı",
+      "negative": "Mənfi",
+      "gone": "Bitib",
+      "below": "mənfidir",
+      "notFound": "Belə mal tapılmadı.",
+      "empty": "Anbarda hələ mal yoxdur.",
+      "emptyView": "Burada mal yoxdur.",
+      "receive": "Malı qəbul et",
+      "more": "Daha çox mal",
+      "bought": "alış {price}",
+      "sold": "satış {price}",
+      "do": {
+        "receipt": "Qəbul et",
+        "sale": "Sat",
+        "transfer": "Yerini dəyiş"
+      },
+      "story": "Malın tarixçəsi",
+      "noMoves": "Bu mal hələ hərəkət etməyib.",
+      "older": "Əvvəlkilər",
+      "onlyPlace": "Yalnız «{place}» üzrə",
+      "moves": {
+        "receipt": "Gəldi: {party}",
+        "sale": "Satıldı: {party}",
+        "transfer": "Yeri dəyişdi",
+        "requisition": "Özümüzə götürüldü",
+        "writeoff": "Silindi",
+        "surplus": "Artıq çıxdı",
+        "opening": "İlk qalıq",
+        "stocktaking": "Sayıldı"
+      },
+      "movesPlain": {
+        "receipt": "Gəldi",
+        "sale": "Satıldı",
+        "transfer": "Yeri dəyişdi",
+        "requisition": "Özümüzə götürüldü",
+        "writeoff": "Silindi",
+        "surplus": "Artıq çıxdı",
+        "opening": "İlk qalıq",
+        "stocktaking": "Sayıldı"
       }
     },
     "steps": {
+      "price": "Qiymət",
+      "eqaimeDate": "E-qaimənin tarixi",
+      "postMeans": "«Keçir» sənədi uçota yazır: qalıq dəyişir. Pul köçürülmür, səhvi sonra düzəltmək olar.",
+      "postAgainMeans": "Qalıq yeni rəqəmlərlə özü yenidən hesablanacaq.",
+      "vatOfReceipt": "Təchizatçının qaiməsinə baxın: qiymətdə ƏDV artıq varsa, «Qiymətin içində» seçin.",
+      "vatOfSale": "Müştəriyə dediyiniz qiymətdə ƏDV artıq varsa, «Qiymətin içində» seçin.",
+      "invoiceOptional": "Müştəriyə CRM-dən hesab yazmısınızsa, seçin. Yoxdursa, boş qoyun.",
+      "notInList": "Siyahıda yoxdur?",
+      "postPlain": "Keçir",
+      "oneWarehouse": "Hələ bir anbar var: malı aparmağa yer yoxdur.",
+      "newWarehouse": "Yeni anbar əlavə et",
+      "ownReason": "Öz sözünüzlə yazın və ya boş qoyun",
+      "reason": "Səbəb",
+      "inSheetAccounts": "Sətirlərin hesabları «Cədvəl» görünüşündədir.",
       "check": "Yoxla",
       "next": "Davam et",
       "toCheck": "Yoxlamaya keç",
@@ -42734,10 +43089,14 @@
       "change": "Anbarda nə dəyişəcək"
     },
     "text": {
+      "editMeans": "Səhv var? «Dəyiş» basın, düzəldin: qalıq özü yenidən hesablanacaq.",
+      "editCount": "Səhv saymısınız? «Dəyiş» basın və rəqəmi düzəldin.",
+      "toCount": "Sayıma qayıt",
+      "byCount": "{number} nömrəli sayım üzrə",
       "doneText": "{number} nömrəli sənəd keçirildi",
       "toPanel": "Anbara qayıt",
       "noNumber": "E-qaimə nömrəsi yazılmayıb",
-      "noNumberText": "Nömrə qalığı dəyişmir",
+      "noNumberText": "Sonra da yazmaq olar, qalığa təsir etmir",
       "writeNumber": "Nömrəni yaz",
       "saveNumber": "Yadda saxla",
       "edit": "Dəyiş",
@@ -42777,6 +43136,16 @@
       }
     },
     "panel": {
+      "directories": {
+        "warehouseNomenclature": "Malların siyahısı: ad, ölçü, ƏDV",
+        "warehouseWarehouses": "Malın saxlandığı yerlər",
+        "warehouseUnits": "Ədəd, kiloqram, qutu",
+        "warehouseNomenclatureGroups": "Hesabat üçün mal qrupları",
+        "warehouseFileLoad": "Siyahını Excel-dən yükləmək",
+        "warehouseOtherIncomeExpenses": "Satışdan kənar gəlir və xərc",
+        "warehouseCostItems": "Xərc nəyə gedib: ofis, təmir",
+        "warehousePosting": "Mənfi qalığa icazə və başqa qaydalar"
+      },
       "title": "Anbar",
       "hint": "Bu gün anbarda nə edək?",
       "place": "Anbar",
@@ -42786,13 +43155,15 @@
       "rest": "Daha çox",
       "restText": "Hesabatlar, kitabçalar və tənzimləmələr",
       "figures": {
-        "items": "mal anbardadır",
-        "in": "qəbul, son 7 gün",
-        "out": "çıxış, son 7 gün",
-        "eqaime": "satışın e-qaiməsi var, son 30 gün",
-        "noSales": "satış yoxdur, son 30 gün"
+        "eqaimeNone": "sənəd gözləyir: bütün e-qaimələr yazılıb",
+        "items": "növ mal anbardadır",
+        "in": "{count, plural, other {dəfə mal gəlib, 7 gündə}}",
+        "out": "{count, plural, other {dəfə mal gedib, 7 gündə}}",
+        "eqaime": "{count, plural, other {sənəd e-qaimə nömrəsi gözləyir}}"
       },
       "waiting": {
+        "eqaimeToday": "{count, plural, other {# sənəd e-qaimə nömrəsi gözləyir}}",
+        "eqaimeTodayText": "Nömrənin son günü bu gündür",
         "title": "Sizi gözləyir",
         "jobs": "{count} iş",
         "eqaime": "{count} sənədin e-qaimə nömrəsi gecikir",
@@ -42806,7 +43177,7 @@
         "continue": "Davam et",
         "nothing": "Hamısı yerindədir",
         "fine": "Qaydasındadır",
-        "eqaimeFine": "E-qaimə nömrələri vaxtında yazılıb",
+        "eqaimeFine": "Bütün sənədlərin e-qaimə nömrəsi var",
         "negativeFine": "Mənfi qalıq yoxdur",
         "draftsFine": "Yarımçıq sənəd yoxdur",
         "allDrafts": "Bütün qaralamalar · {count}"
@@ -42817,7 +43188,7 @@
         "out": "getdi",
         "today": "Bu gün",
         "day": "{day}: {came} gəldi, {went} getdi",
-        "hint": "Günə basın: aşağıda həmin günün sənədləri qalır."
+        "hint": "Neçə sənədlə mal gəlib və gedib. Günə basın: aşağıda onun sənədləri qalır."
       },
       "latest": {
         "title": "Son sənədlər",
@@ -42883,16 +43254,169 @@
           "text": "Harada mal sıfırdan aşağıdır"
         }
       }
-    }
-  },
-  "erpSections": {
+    },
+    "directories": {
+      "panel": "Anbar",
+      "which": "Anbarlar və ya şirkətlər",
+      "places": {
+        "title": "Anbarlar",
+        "new": "Yeni anbar",
+        "newText": "Mağaza, filial, ikinci anbar",
+        "mine": "mənim anbarım",
+        "since": "cavabdehdir, {day} tarixindən",
+        "inCharge": "bu anbara cavabdehdir",
+        "nobody": "Cavabdeh yoxdur",
+        "nobodyText": "Sənəddə imza yeri boş qalacaq",
+        "change": "Dəyiş",
+        "name": "Təyin et",
+        "person": "Ad və soyad",
+        "save": "Yadda saxla",
+        "cancel": "Ləğv et",
+        "items": "{count, plural, other {# mal}}",
+        "counting": "Sayım gedir",
+        "counted": "Sayılıb: {day}",
+        "neverCounted": "Hələ sayılmayıb",
+        "noFolder": "Qrupsuz",
+        "negative": "{count, plural, other {# mal mənfidədir}}",
+        "goOnCounting": "Sayıma davam et",
+        "count": "Say",
+        "goods": "Mallara bax",
+        "makeMine": "Mənim anbarım olsun",
+        "mineHint": "Yeni sənəddə bu anbar özü seçiləcək. Yalnız sizin üçün."
+      },
+      "partners": {
+        "title": "Şirkətlər",
+        "find": "Şirkətin adı və ya VÖEN",
+        "views": {
+          "dealt": "İşlədiklərimiz",
+          "suppliers": "Bizə satır",
+          "buyers": "Bizdən alır",
+          "all": "Hamısı"
+        },
+        "new": "Yeni şirkət",
+        "newText": "Ad və VÖEN kifayətdir",
+        "notFound": "Belə şirkət tapılmadı.",
+        "empty": "Burada hələ şirkət yoxdur.",
+        "more": "Daha çox şirkət",
+        "noVoen": "VÖEN yazılmayıb",
+        "sells": "bizə satır",
+        "buys": "bizdən alır",
+        "lastReceipt": "Son dəfə: {day}, {count, plural, other {# mal}}",
+        "lastSale": "Son dəfə: {day}, {total} ₼",
+        "andMore": "və daha {count}",
+        "nothingYet": "Hələ heç nə almamışıq və satmamışıq",
+        "receipt": "Qəbul et",
+        "sale": "Sat"
+      }
+    },
     "accounting": {
-      "openEqaime": "E-qaimələrin mövcudluğu",
       "title": "Mühasibat uçotu",
-      "subtitle": "Hesablar planı, sənədlər və hesabatlar",
-      "emptyTitle": "Sazlanmalar açıqdır",
-      "emptyText": "Əvvəlcə təşkilatınızı və imza edənləri yazın. Hesablar planı, vergilər və sənədlər hazır olduqca burada açılacaq.",
-      "openSettings": "Sazlanmaları aç"
+      "hint": "Bu gün nəyə baxaq?",
+      "settings": "Bütün parametrlər",
+      "eqaime": {
+        "lateCount": "Gecikmiş e-qaimə: {count}",
+        "waits": "Nömrə gözləyir: {count}",
+        "fine": "E-qaimələr qaydasındadır",
+        "lateText": "Mal gedib və ya gəlib, nömrə hələ yazılmayıb",
+        "waitsText": "Vaxtı bu gündür",
+        "fineText": "Bütün sənədlərin nömrəsi var",
+        "parts": {
+          "with": "nömrəsi var",
+          "today": "bu gün yazılmalıdır",
+          "late": "gecikib"
+        },
+        "write": "Nömrələri yaz",
+        "open": "Siyahıya bax"
+      },
+      "month": {
+        "vatText": "ödəniləcək məbləğ deyil",
+        "bought": "Alınıb, ƏDV ilə",
+        "sold": "Satılıb, ƏDV ilə",
+        "vat": "Satışın ƏDV-si",
+        "documents": "{count, plural, other {# sənəd}}"
+      },
+      "rules": {
+        "title": "Uçotun qaydaları",
+        "ready": "{all} qaydadan {count} hazırdır",
+        "isReady": "Hazırdır",
+        "notReady": "Hazır deyil",
+        "organization": {
+          "name": "Təşkilat",
+          "several": "{count, plural, other {# təşkilat}}",
+          "noVoen": "{name}: VÖEN yazılmayıb",
+          "none": "Hələ yazılmayıb",
+          "question": "Sənədləri kim verir?",
+          "text": "Hər sənəddə şirkətinizin adı, VÖEN-i, bank hesabı və imza edənlər dayanır. Bir neçə şirkətiniz varsa, hərəsinin öz uçotu olur.",
+          "form": "Təşkilatları aç"
+        },
+        "cost": {
+          "name": "Maya dəyəri",
+          "average": "Orta qiymətlə",
+          "fifo": "İlk gələn, ilk gedir (FİFO)",
+          "question": "Satılan mal bizə neçəyə başa gəlib?",
+          "text": "Eyni malı 12, 14 və 16 manata almısınız. Birini satanda proqram onun maya dəyərini belə hesablayır:",
+          "averageText": "Hamısı bir qiymətlə: 14 manat.",
+          "fifoText": "Əvvəl 12 manata alınan gedir, sonra 14, sonra 16.",
+          "ours": "sizdə belədir",
+          "later": "hələ işləmir",
+          "form": "Uçot siyasətini aç"
+        },
+        "vat": {
+          "name": "ƏDV",
+          "payer": "18%, ödəyicisiniz",
+          "exempt": "Ödəyici deyilsiniz",
+          "question": "Satışda ƏDV hesablanır?",
+          "text": "ƏDV ödəyicisi satdığı malın qiymətinə 18% əlavə edir və e-qaimə yazır. Aldığınız malın ƏDV-si ayrıca uçota düşür.",
+          "form": "Vergi parametrlərini aç"
+        },
+        "chart": {
+          "name": "Hesablar planı",
+          "accounts": "{count, plural, other {# hesab hazırdır}}",
+          "supplied": "Hazır gəlir",
+          "question": "Rəqəmlər hara yazılır?",
+          "text": "Hər sənəd öz hesablarına düşür: mal, alıcı, təchizatçı, ƏDV. Hesablar hazır gəlir, lazım olsa, özünüz əlavə edirsiniz.",
+          "form": "Hesablara bax"
+        },
+        "opening": {
+          "name": "İlk qalıqlar",
+          "done": "Yazılıb",
+          "waits": "Hələ yazılmayıb",
+          "question": "Uçota nə ilə başlayırsınız?",
+          "text": "Birinci gün rəflərdə olan mal: hansı anbarda, neçə ədəd və neçəyə. Onsuz ilk satışda qalıq mənfiyə düşər. Cədvəldən bir dəfə yüklənir.",
+          "form": "İlk qalıqları yaz"
+        }
+      }
+    },
+    "eqaime": {
+      "panel": "Mühasibat uçotu",
+      "title": "E-qaimə nömrələri",
+      "print": "Çap və Excel",
+      "sides": {
+        "all": "Hamısı",
+        "sale": "Satışlar",
+        "receipt": "Alışlar"
+      },
+      "allDone": "Hamısı yazılıb",
+      "allDoneText": "Nömrəsiz sənəd qalmayıb.",
+      "next": "Sonrakılar",
+      "andMore": "və daha {count}",
+      "written": "İndi yazdıqlarınız",
+      "kinds": {
+        "sale": "Satış",
+        "receipt": "Alış"
+      },
+      "late": "gecikib",
+      "question": "E-qaimənin nömrəsi neçədir?",
+      "left": "{count, plural, other {# sənəd qalıb}}",
+      "digits": "12 rəqəm yazın, «MT» artıq var",
+      "short": "{count, plural, other {Daha # rəqəm lazımdır}}",
+      "date": "E-qaimənin tarixi",
+      "stopped": "Sənəddə nəsə çatmır. Onu açıb tamamlayın.",
+      "reader": "Nömrəni anbarda yazmaq hüququ olan əməkdaş yaza bilər.",
+      "write": "Yaz, sonrakı",
+      "writeLast": "Yaz",
+      "later": "Hələ yoxdur",
+      "open": "Sənədi aç"
     }
   },
   "erpSettings": {
