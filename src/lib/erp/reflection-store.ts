@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma"
 import { accountFor, RULE_TABLES, rulesInForce, type AccountRule, type AccountRuleInput, type RuleRole } from "@/lib/erp/account-rules"
 import { ensureAccountRules, readRulesInForce } from "@/lib/erp/account-rules-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import type { DocumentKind } from "@/lib/erp/documents"
+import type { BookKind } from "@/lib/erp/documents"
 
 /**
  * Whose account a side takes: a role of the rules of accounts, or the one the document names — «Счёт расходов» and «Счёт
@@ -42,7 +42,7 @@ export async function readReflection(orgId: string, asked: { from?: string; to?:
   return rows.map((row) => ({ ...row, amount: money(row.amount), quantity: row.quantity === null ? null : fromUnits(toUnits(row.quantity, SCALE.quantity), SCALE.quantity) }))
 }
 
-export interface WaitingDocument { id: string; kind: DocumentKind; number: string; date: string; counterpartyName: string; amount: string }
+export interface WaitingDocument { id: string; kind: BookKind; number: string; date: string; counterpartyName: string; amount: string }
 export interface MissingAccount {
   role: EntryRole
   /** «Вид номенклатуры»; "" — the settlements. */
@@ -57,13 +57,15 @@ export interface NotReflected { missing: MissingAccount[]; documents: NotReflect
 const SHOWN = 30
 
 async function glances(orgId: string, amounts: ReadonlyMap<string, bigint>, ids: readonly string[]): Promise<WaitingDocument[]> {
-  const rows: { id: string; kind: string; number: string; date: Date; counterpartyId: string | null }[] = ids.length
-    ? await prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: [...ids] } }, select: { id: true, kind: true, number: true, date: true, counterpartyId: true }, orderBy: [{ date: "desc" }, { number: "desc" }] })
-    : []
+  // The storno of a document is with whom the document is.
+  const rows = ids.length ? ((await prisma.$queryRaw`
+    SELECT d."id", d."kind", d."number", d."date", COALESCE(d."counterpartyId", o."counterpartyId") AS "counterpartyId"
+      FROM "erp_documents" d LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
+     WHERE d."organizationId" = ${orgId} AND d."id" IN (${Prisma.join([...ids])}) ORDER BY d."date" DESC, d."number" DESC`) as { id: string; kind: BookKind; number: string; date: Date; counterpartyId: string | null }[]) : []
   const parties: { id: string; name: string }[] = rows.length ? await prisma.company.findMany({ where: { organizationId: orgId, id: { in: rows.flatMap((row) => row.counterpartyId ?? []) } }, select: { id: true, name: true } }) : []
   const name = new Map(parties.map((one) => [one.id, one.name]))
   return rows.map((row) => ({
-    id: row.id, kind: row.kind as DocumentKind, number: row.number, date: row.date.toISOString().slice(0, 19), counterpartyName: row.counterpartyId ? name.get(row.counterpartyId) ?? "" : "",
+    id: row.id, kind: row.kind, number: row.number, date: row.date.toISOString().slice(0, 19), counterpartyName: row.counterpartyId ? name.get(row.counterpartyId) ?? "" : "",
     amount: fromUnits(amounts.get(row.id) ?? 0n, SCALE.money),
   }))
 }
@@ -119,9 +121,9 @@ export async function affectedByRule(orgId: string, input: AccountRuleInput): Pr
   const same = (rule: AccountRule) => rule.role === input.role && rule.legalEntityId === input.legalEntityId && rule.groupKey === input.groupKey && rule.validFrom === input.validFrom
   const after = rulesInForce([...before.filter((rule) => !same(rule)), { ...input, revision: 1, supplied: false }])
   const rows = (await prisma.$queryRaw`
-    SELECT f."legalEntityId", COALESCE(p."erpKind", 'goods') AS "itemKind", to_char(f."date", 'YYYY-MM-DD') AS "day", f."documentId", SUM(f."amount")::text AS "amount"
+    SELECT f."legalEntityId", COALESCE(p."erpKind", 'goods') AS "itemKind", COALESCE(NULLIF(f."rulesDay", ''), to_char(f."date", 'YYYY-MM-DD')) AS "day", f."documentId", SUM(f."amount")::text AS "amount"
       FROM "erp_facts" f LEFT JOIN "products" p ON p."organizationId" = f."organizationId" AND p."id" = f."itemId"
-     WHERE f."organizationId" = ${orgId} AND f."kind" IN (${Prisma.join([...kinds])}) AND f."date" >= ${input.validFrom}::date
+     WHERE f."organizationId" = ${orgId} AND f."kind" IN (${Prisma.join([...kinds])}) AND COALESCE(NULLIF(f."rulesDay", ''), to_char(f."date", 'YYYY-MM-DD')) >= ${input.validFrom}
        AND (${input.legalEntityId} = '' OR f."legalEntityId" = ${input.legalEntityId})
        AND (${settlements || input.groupKey === ""} OR COALESCE(p."erpKind", 'goods') = ${input.groupKey})
      GROUP BY 1, 2, 3, 4 HAVING SUM(f."amount") <> 0`) as { legalEntityId: string; itemKind: string; day: string; documentId: string; amount: string }[]

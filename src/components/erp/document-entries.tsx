@@ -18,9 +18,8 @@ import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
 import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES, documentDateText } from "@/lib/erp/documents"
-import type { FactKind } from "@/lib/erp/money-books"
-import type { DocumentGlance, EntrySide, MovementEntry, Movements } from "@/lib/erp/movements-store"
+import { BOOK_PAGES, documentDateText, OPERATION_KIND } from "@/lib/erp/documents"
+import type { DocumentGlance, EntryKind, EntrySide, MovementEntry, Movements } from "@/lib/erp/movements-store"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
@@ -28,12 +27,12 @@ export const entriesAddress = (id: string) => `/accounting/entries?document=${en
 const units = (text: string) => toUnits(text, SCALE.money)
 const figure = (text: string) => formatFigure(text, SCALE.money)
 /** «sale.revenue» of the books is `sale_revenue` of the messages. */
-const word = <K extends FactKind>(kind: K) => kind.replace(".", "_") as K extends `${infer A}.${infer B}` ? `${A}_${B}` : never
+const word = <K extends EntryKind>(kind: K) => kind.replace(".", "_") as K extends `${infer A}.${infer B}` ? `${A}_${B}` : K
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
-const TOLD: readonly FactKind[] = ["sale.revenue", "sale.vat", "sale.cost", "purchase.goods", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost"]
-const PICTURES: Record<FactKind, string> = {
+const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "sale.cost", "purchase.goods", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "manual"]
+const PICTURES: Record<EntryKind, string> = {
   "sale.revenue": "sale", "sale.vat": "vat", "sale.cost": "cost", "purchase.goods": "receive", "purchase.vat": "vat", "transfer.goods": "transfer",
-  "surplus.goods": "surplus", "opening.goods": "opening", "writeoff.cost": "writeoff", "requisition.cost": "own",
+  "surplus.goods": "surplus", "opening.goods": "opening", "writeoff.cost": "writeoff", "requisition.cost": "own", manual: "manual",
 }
 /** The accounts a person meets every day have a name of plain words; the others — the one of the chart. */
 const PLAIN = {
@@ -47,9 +46,11 @@ export function usePlainAccount() {
 
 /** «Topdan satış» off: the VAT of a sale stands on 521.02 the same day, and the revenue stands with it (rule C-01a). */
 const inBudget = (entries: readonly MovementEntry[]) => entries.some((one) => one.kind === "sale.vat" && one.credit.code === "521.02")
+/** The account was not found; a side left empty by hand, beside an off-balance account, waits for nothing (rule D-4.2). */
+const isMissing = (side: EntrySide) => side.code === null && side.role !== "manual"
 const groupsOf = (entries: readonly MovementEntry[]) => TOLD.flatMap((kind) => {
   const rows = entries.filter((one) => one.kind === kind)
-  return rows.length ? [{ kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), waits: rows.some((one) => one.debit.code === null || one.credit.code === null) }] : []
+  return rows.length ? [{ kind, rows, sum: fromUnits(rows.reduce((sum, one) => sum + units(one.amount), 0n), SCALE.money), waits: rows.some((one) => isMissing(one.debit) || isMissing(one.credit)) }] : []
 })
 
 export interface RowSide { code: string | null; name: string; lines: readonly string[] }
@@ -104,17 +105,17 @@ function useSideWords(document: Movements["document"] | null) {
       }
     })
     if (amount && (batch || side.role === "stock")) lines.push(!batch || own ? amount : parts(batch.kind === "opening" ? "partOpening" : batch.kind === "surplus" ? "partSurplus" : "part", { amount, day: dayOf(batch) }))
-    return { code: side.code, name: side.code === null ? t(`roles.${side.role}` as never) : side.name, lines }
+    return { code: side.code, name: side.code !== null ? side.name : isMissing(side) ? t(`roles.${side.role}` as never) : t("emptySide"), lines }
   }
 }
 
 function SimpleEntries({ data }: { data: Movements }) {
   const t = useTranslations("erpWork.entries")
   const sideOf = useSideWords(data.document)
-  const [only, setOnly] = useState<FactKind | null>(null)
+  const [only, setOnly] = useState<EntryKind | null>(null)
   const groups = groupsOf(data.entries)
   const budget = inBudget(data.entries)
-  const means = (kind: FactKind) => t(budget && (kind === "sale.revenue" || kind === "sale.vat") ? `budget.${word(kind)}` as never : `groups.${word(kind)}.means`)
+  const means = (kind: EntryKind) => data.document.reversed ? t("takenBack") : t(budget && (kind === "sale.revenue" || kind === "sale.vat") ? `budget.${word(kind)}` as never : `groups.${word(kind)}.means`)
   return (
     <>
       <div className={cn("grid gap-2.5", groups.length > 1 && "@[34rem]:grid-cols-2", groups.length > 2 && "@[52rem]:grid-cols-3")} data-testid="entry-groups">
@@ -159,7 +160,7 @@ function SheetEntries({ data }: { data: Movements }) {
   const rate = (value: string) => words(`rates.${value}` as never)
   const side = (one: EntrySide) => (
     <>
-      <b className="block whitespace-nowrap tabular-nums" title={one.name || undefined}>{one.code ?? t("noAccount")}</b>
+      <b className="block whitespace-nowrap tabular-nums" title={one.name || undefined}>{one.code ?? (isMissing(one) ? t("noAccount") : "—")}</b>
       {one.about.map((each, index) => <span key={index} className="block text-muted-foreground">{each.document ? paper(each.document) : each.kind === "vatRates" ? rate(each.text) : each.kind === "contracts" ? contractOf(each.text) : each.text}</span>)}
     </>
   )
@@ -185,7 +186,7 @@ function SheetEntries({ data }: { data: Movements }) {
     tabOf("entries", data.entries, [
       { key: "date", value: (row) => documentDateText(row.date) }, { key: "debit", value: (row) => side(row.debit) }, { key: "credit", value: (row) => side(row.credit) },
       { key: "quantity", right: true, value: (row) => { const kept = row.credit.quantity ?? row.debit.quantity; return kept === null ? "" : formatFigure(kept, SCALE.quantity) } },
-      { key: "amount", right: true, value: (row) => <b>{figure(row.amount)}</b> }, { key: "content", value: (row) => t(`content.${word(row.kind)}`) },
+      { key: "amount", right: true, value: (row) => <b>{figure(row.amount)}</b> }, { key: "content", value: (row) => row.content ?? t(`content.${word(row.kind)}` as never) },
     ]),
     tabOf("owed", data.owed, [
       no, move, { key: "supplier", value: (row) => row.party }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") }, { key: "document", value: (row) => paper(row.document) },
@@ -203,7 +204,7 @@ function SheetEntries({ data }: { data: Movements }) {
       ...(["charged", "chargedVat", "paid", "paidVat"] as const).map((key) => ({ key, right: true as const, value: (row: Movements["vatOffsets"][number]) => figure(row[key]) })),
     ]),
     tabOf("saleVat", data.saleVat, [
-      no, { key: "buyer", value: (row) => row.party }, { key: "invoice", value: () => paper(data.document) }, { key: "valueKind", value: (row) => kinds(`${row.itemKind}.name`) }, { key: "rate", value: (row) => rate(row.rate) },
+      no, { key: "buyer", value: (row) => row.party }, { key: "invoice", value: () => paper(data.document.reversed ?? data.document) }, { key: "valueKind", value: (row) => kinds(`${row.itemKind}.name`) }, { key: "rate", value: (row) => rate(row.rate) },
       { key: "payDay", value: () => "" }, { key: "payDocument", value: () => "" }, { key: "event", value: () => t("sold") }, { key: "eventDay", value: (row) => documentDateText(row.date) },
       { key: "extraSheet", quiet: true, value: () => t("no") }, { key: "corrected", value: () => "" }, { key: "reversal", quiet: true, value: () => t("no") }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") },
       { key: "correctedInvoice", value: () => "" }, { key: "net", right: true, value: (row) => figure(row.net) }, { key: "vatOnly", right: true, value: (row) => figure(row.vat) },
@@ -250,10 +251,10 @@ export function DocumentEntriesPage() {
   const { data, failed } = useMovements(id)
   const document = data?.document
   const sheet = look === "sheet"
-  const missing = (data?.entries ?? []).flatMap((one) => [one.debit, one.credit]).filter((one) => one.code === null)
+  const missing = (data?.entries ?? []).flatMap((one) => [one.debit, one.credit]).filter(isMissing)
   /** The account is chosen in the document itself: that is where the button leads (rules B-444a, B-454). */
   const inItself = missing.every((one) => one.role === "ownIncome" || one.role === "ownCost")
-  const back = document && modules.has("warehouse") ? { href: `${DOCUMENT_PAGES[document.kind]}/${document.id}`, label: `${t(`papers.${document.kind}`)} ${document.number}` } : { href: "/accounting", label: t("back") }
+  const back = document && (document.kind === OPERATION_KIND || modules.has("warehouse")) ? { href: `${BOOK_PAGES[document.kind]}/${document.id}`, label: `${t(`papers.${document.kind}`)} ${document.number}` } : { href: "/accounting", label: t("back") }
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="document-entries-page">
       <Link href={back.href} className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid="entries-back"><ArrowLeft className="size-4 shrink-0" aria-hidden /> {back.label}</Link>
@@ -271,7 +272,7 @@ export function DocumentEntriesPage() {
             <div className="min-w-0 flex-1 basis-64">
               <h1 className={cn("break-words font-extrabold leading-tight max-sm:text-2xl", sheet ? "text-2xl" : "text-3xl")} data-testid="entries-title">{sheet
                 ? t("title", { document: `${words(`kinds.${document.kind}`)} ${words("numberOfDate", { number: document.number, date: documentDateText(document.date) })}` })
-                : t(`asks.${document.kind}`)}</h1>
+                : document.reversed ? t("asks.reversal") : t(`asks.${document.kind}`)}</h1>
               <p className="text-muted-foreground">{[document.counterpartyName || document.legalEntityName, documentDateText(document.date).slice(0, 10), t("readOnly")].join(" · ")}</p>
               <GuideButton guide={guide} />
             </div>

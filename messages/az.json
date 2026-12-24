@@ -43240,7 +43240,8 @@
         "writeoff": "Silindi",
         "surplus": "Artıq çıxdı",
         "opening": "İlk qalıq",
-        "stocktaking": "Sayıldı"
+        "stocktaking": "Sayıldı",
+        "operation": "Ləğv olundu: {party}"
       },
       "movesPlain": {
         "receipt": "Gəldi",
@@ -43250,7 +43251,8 @@
         "writeoff": "Silindi",
         "surplus": "Artıq çıxdı",
         "opening": "İlk qalıq",
-        "stocktaking": "Sayıldı"
+        "stocktaking": "Sayıldı",
+        "operation": "Ləğv olundu"
       }
     },
     "steps": {
@@ -44161,7 +44163,8 @@
         "writeoff": "silinmə",
         "requisition": "özümüz üçün",
         "opening": "ilkin qalıq",
-        "stocktaking": "sayım"
+        "stocktaking": "sayım",
+        "operation": "sənədin ləğvi"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -44462,7 +44465,9 @@
         "writeoff": "Bu silinmə uçotda nə yazdı?",
         "requisition": "Özümüz üçün götürülən mal uçotda nə yazdı?",
         "opening": "Başlanğıc qalıqlar uçotda nə yazdı?",
-        "stocktaking": "Bu sayım uçotda nə yazdı?"
+        "stocktaking": "Bu sayım uçotda nə yazdı?",
+        "operation": "Əl ilə nə yazılıb?",
+        "reversal": "Bu ləğv uçotdan nəyi çıxdı?"
       },
       "papers": {
         "sale": "Satış",
@@ -44472,7 +44477,8 @@
         "writeoff": "Silinmə",
         "requisition": "Özümüz üçün",
         "opening": "Başlanğıc qalıqlar",
-        "stocktaking": "Sayım"
+        "stocktaking": "Sayım",
+        "operation": "Əl ilə yazı"
       },
       "groups": {
         "sale_revenue": {
@@ -44524,6 +44530,11 @@
           "name": "Özümüz üçün götürdük",
           "short": "xərc",
           "means": "mal anbardan çıxdı, bu xərcdir"
+        },
+        "manual": {
+          "name": "Əl ilə yazılıb",
+          "short": "yazı",
+          "means": "yalnız hesablar dəyişib"
         }
       },
       "budget": {
@@ -44624,7 +44635,9 @@
         "operationCode": "Əməliyyat növünün kodu"
       },
       "contractOf": "Müqavilə {name}",
-      "withoutContract": "Müqaviləsiz"
+      "withoutContract": "Müqaviləsiz",
+      "takenBack": "uçotdan çıxılıb",
+      "emptySide": "ikinci hesab yoxdur"
     },
     "own": {
       "ask": {
@@ -44653,6 +44666,28 @@
       "incomeAccount": "Gəlirlər hesabı",
       "incomeItem": "Sair gəlir və xərclər",
       "expenseAccount": "Xərclər hesabı"
+    },
+    "operations": {
+      "note": {
+        "title": "Mühasibat arayışı № {number}, {date}",
+        "organization": "Təşkilat",
+        "phone": "tel. {phone}",
+        "bankAccount": "h/h {account}",
+        "content": "Əməliyyatın məzmunu",
+        "reversal": "Sənədin ləğvi: {document}",
+        "paper": "{name} {number}, {date}",
+        "debit": "Debet",
+        "credit": "Kredit",
+        "account": "Hesab",
+        "about": "Analitika",
+        "quantity": "Miqdar",
+        "amount": "Məbləğ",
+        "entryContent": "Yazılışın məzmunu",
+        "total": "Cəmi",
+        "performer": "İcraçı",
+        "signature": "imza",
+        "name": "ad, soyad"
+      }
     }
   },
   "erpSettings": {
@@ -48655,7 +48690,8 @@
       "writeoff": "Silinmə",
       "requisition": "Tələbnamə qaiməsi",
       "opening": "Qalıqların daxil edilməsi",
-      "stocktaking": "İnventarizasiya"
+      "stocktaking": "İnventarizasiya",
+      "operation": "Sənədin stornosu"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -48717,7 +48753,8 @@
       "no": "İmtina"
     },
     "linked": {
-      "named": "{kind} {number}, {date}"
+      "named": "{kind} {number}, {date}",
+      "reversal": "Sənədin stornosu"
     },
     "loading": "Yüklənir",
     "numberOfDate": "{number}, {date}",
@@ -48756,7 +48793,8 @@
       "invoice": "Alıcıya hesab",
       "receipt": "Daxil olma (aktlar, qaimələr)",
       "sale": "Realizasiya (akt, qaimə)",
-      "transfer": "Malların yerdəyişməsi"
+      "transfer": "Malların yerdəyişməsi",
+      "operation": "Əməliyyat"
     },
     "operations": {
       "goods": "Mallar (qaimə)"

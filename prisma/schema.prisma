@@ -27108,6 +27108,8 @@ model ErpDocument {
   originalReceived Boolean @default(false)
   /// «Договор» of «Поступление» and «Реализация» (card 024).
   contractId     String?
+  /// «Содержание» of «Операция» (card 027); its `operation` is "manual" — entered by hand — or "reversal" — the storno of `basedOnId`.
+  content        String   @default("")
   /// The incoming e-qaimə a «Поступление» was made from, and what each of its lines was said to be (card 024a).
   eqaimeId       String?
   eqaimeLines    Json?
@@ -27358,6 +27360,8 @@ model ErpFact {
   /// «Статья затрат» or «Прочие доходы» of that account.
   costItemId     String              @default("")
   vatRate        String              @default("")
+  /// Of the storno of a document: the day whose rules of accounts it goes by, "" — its own (card 027).
+  rulesDay       String              @default("")
   /// Of a cost: the batch it left, "" — none, and how much of it (card 025).
   layerId        String              @default("")
   quantity       Decimal?            @db.Decimal(15, 3)
@@ -27367,6 +27371,52 @@ model ErpFact {
   @@index([organizationId, documentId], map: "erp_facts_document_idx")
   @@index([organizationId, date], map: "erp_facts_date_idx")
   @@map("erp_facts")
+}
+
+/// A line of «Операция» (card 027): written in src/lib/erp/operations-store.ts.
+model ErpOperationLine {
+  organizationId String
+  documentId     String
+  lineNo         Int
+  /// Codes of the chart; one may be empty beside an off-balance account.
+  debit          String?
+  credit         String?
+  /// AboutValue[] of src/lib/erp/operations.ts
+  debitAbout     Json    @default("[]")
+  creditAbout    Json    @default("[]")
+  debitQuantity  Decimal @default(0) @db.Decimal(15, 3)
+  creditQuantity Decimal @default(0) @db.Decimal(15, 3)
+  amount         Decimal @db.Decimal(18, 2)
+  content        String  @default("")
+
+  @@id([organizationId, documentId, lineNo])
+  @@map("erp_operation_lines")
+}
+
+/// The entries that are kept (card 027), only ever added to: written and read in src/lib/erp/money-books.ts.
+model AccEntry {
+  organizationId String
+  postingId      String
+  lineNo         Int
+  documentId     String
+  legalEntityId  String
+  date           DateTime            @db.Timestamp(0)
+  manual         Boolean             @default(true)
+  rowNo          Int
+  debit          String?
+  credit         String?
+  debitAbout     Json                @default("[]")
+  creditAbout    Json                @default("[]")
+  debitQuantity  Decimal             @default(0) @db.Decimal(15, 3)
+  creditQuantity Decimal             @default(0) @db.Decimal(15, 3)
+  amount         Decimal             @db.Decimal(18, 2)
+  content        String              @default("")
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+
+  @@id([organizationId, postingId, lineNo])
+  @@index([organizationId, documentId], map: "acc_entries_document_idx")
+  @@index([organizationId, date], map: "acc_entries_date_idx")
+  @@map("acc_entries")
 }
 
 model ErpSettlement {

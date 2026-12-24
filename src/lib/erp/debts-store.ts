@@ -9,6 +9,7 @@ import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import type { DocumentKind } from "@/lib/erp/documents"
 import { postDocument } from "@/lib/erp/documents-store"
 import { vatOfInvoices, type InvoiceVat } from "@/lib/erp/money-books"
+import { repeatReversalsOf } from "@/lib/erp/operations-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 
 interface DebtRow { counterpartyId: string; contractId: string; documentId: string; amount: string }
@@ -127,6 +128,9 @@ const AT_ONCE = 100
 export async function recountOld(orgId: string, userId: string): Promise<{ done: number; left: number }> {
   const waiting = await uncountedOf(orgId)
   const now = waiting.slice(0, AT_ONCE)
-  for (const { id, kind } of now) await postDocument(orgId, userId, kind, id)
+  for (const { id, kind } of now) {
+    await postDocument(orgId, userId, kind, id)
+    await repeatReversalsOf(orgId, userId, id)
+  }
   return { done: now.length, left: waiting.length - now.length }
 }

@@ -43244,7 +43244,8 @@
         "writeoff": "Written off",
         "surplus": "Found extra",
         "opening": "Opening stock",
-        "stocktaking": "Counted"
+        "stocktaking": "Counted",
+        "operation": "Reversed: {party}"
       },
       "movesPlain": {
         "receipt": "Came",
@@ -43254,7 +43255,8 @@
         "writeoff": "Written off",
         "surplus": "Found extra",
         "opening": "Opening stock",
-        "stocktaking": "Counted"
+        "stocktaking": "Counted",
+        "operation": "Reversed"
       }
     },
     "steps": {
@@ -44165,7 +44167,8 @@
         "writeoff": "write-off",
         "requisition": "own use",
         "opening": "opening stock",
-        "stocktaking": "count"
+        "stocktaking": "count",
+        "operation": "reversal of a document"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -44466,7 +44469,9 @@
         "writeoff": "What did this write-off write into the books?",
         "requisition": "What did the goods for own use write into the books?",
         "opening": "What did the opening stock write into the books?",
-        "stocktaking": "What did this count write into the books?"
+        "stocktaking": "What did this count write into the books?",
+        "operation": "What was entered by hand?",
+        "reversal": "What did this reversal take out of the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -44476,7 +44481,8 @@
         "writeoff": "Write-off",
         "requisition": "Own use",
         "opening": "Opening stock",
-        "stocktaking": "Count"
+        "stocktaking": "Count",
+        "operation": "Manual entry"
       },
       "groups": {
         "sale_revenue": {
@@ -44528,6 +44534,11 @@
           "name": "Taken for ourselves",
           "short": "expense",
           "means": "the goods left the warehouse, this is an expense"
+        },
+        "manual": {
+          "name": "Entered by hand",
+          "short": "entry",
+          "means": "only the accounts changed"
         }
       },
       "budget": {
@@ -44628,7 +44639,9 @@
         "operationCode": "Code of the operation"
       },
       "contractOf": "Contract {name}",
-      "withoutContract": "No contract"
+      "withoutContract": "No contract",
+      "takenBack": "taken out of the books",
+      "emptySide": "no second account"
     },
     "own": {
       "ask": {
@@ -44657,6 +44670,28 @@
       "incomeAccount": "Income account",
       "incomeItem": "Other income and expenses",
       "expenseAccount": "Expense account"
+    },
+    "operations": {
+      "note": {
+        "title": "Accounting note No. {number} of {date}",
+        "organization": "Organization",
+        "phone": "tel. {phone}",
+        "bankAccount": "acc. {account}",
+        "content": "What the operation is",
+        "reversal": "Reversal of a document: {document}",
+        "paper": "{name} {number} of {date}",
+        "debit": "Debit",
+        "credit": "Credit",
+        "account": "Account",
+        "about": "Analytics",
+        "quantity": "Quantity",
+        "amount": "Amount",
+        "entryContent": "What the entry is",
+        "total": "Total",
+        "performer": "Made by",
+        "signature": "signature",
+        "name": "name"
+      }
     }
   },
   "erpSettings": {
@@ -48659,7 +48694,8 @@
       "writeoff": "Write-off",
       "requisition": "Requisition note",
       "opening": "Opening stock",
-      "stocktaking": "Stocktaking"
+      "stocktaking": "Stocktaking",
+      "operation": "Reversal of a document"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -48721,7 +48757,8 @@
       "no": "Cancel"
     },
     "linked": {
-      "named": "{kind} {number} of {date}"
+      "named": "{kind} {number} of {date}",
+      "reversal": "Reversal of a document"
     },
     "loading": "Loading",
     "numberOfDate": "{number} of {date}",
@@ -48760,7 +48797,8 @@
       "invoice": "Customer invoice",
       "receipt": "Receipt (acts, invoices)",
       "sale": "Sale (act, invoice)",
-      "transfer": "Goods transfer"
+      "transfer": "Goods transfer",
+      "operation": "Manual operation"
     },
     "operations": {
       "goods": "Goods (invoice)"

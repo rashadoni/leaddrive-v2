@@ -4,13 +4,13 @@
  */
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
-import type { DocumentKind } from "@/lib/erp/documents"
+import type { BookKind } from "@/lib/erp/documents"
 import type { MissingEqaimeList } from "@/lib/erp/eqaime-store"
 import type { NegativeRow, ReportPeriod, StockReport, Turnover, WarehouseRows } from "@/lib/erp/stock-reports"
 import { formatDate } from "@/lib/format-date"
 
 /** A text, a figure of a known scale, or a document that opens. */
-export type SheetCell = string | { figure: string; scale: number } | { document: { kind: DocumentKind; id: string }; text: string }
+export type SheetCell = string | { figure: string; scale: number } | { document: { kind: BookKind; id: string }; text: string }
 /** 0 — a group (a warehouse), 1 — its row (an item), 2 — a document of the row. */
 export interface SheetRow { key: string; level: 0 | 1 | 2; cells: SheetCell[]; late?: boolean }
 export interface Sheet { title: string; lines: string[]; columns: { key: string; label: string; right?: boolean }[]; rows: SheetRow[] }
@@ -75,7 +75,7 @@ export function stockSheet(data: StockReportData, t: Words, locale: string): She
         { key: `${warehouse.warehouseId}|${item.itemId}`, level: 1, cells: [named(item), ...turnoverCells(item)] },
         ...item.documents.map((one): SheetRow => ({
           key: `${warehouse.warehouseId}|${item.itemId}|${one.documentId}|${one.date}`, level: 2,
-          cells: [{ document: { kind: one.kind as DocumentKind, id: one.documentId }, text: documentText(one, t) }, ...turnoverCells(one)],
+          cells: [{ document: { kind: one.kind as BookKind, id: one.documentId }, text: documentText(one, t) }, ...turnoverCells(one)],
         })),
       ]),
     ]),

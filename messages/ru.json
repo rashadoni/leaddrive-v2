@@ -43244,7 +43244,8 @@
         "writeoff": "Списано",
         "surplus": "Нашли лишнее",
         "opening": "Начальный остаток",
-        "stocktaking": "Посчитано"
+        "stocktaking": "Посчитано",
+        "operation": "Отменено: {party}"
       },
       "movesPlain": {
         "receipt": "Пришло",
@@ -43254,7 +43255,8 @@
         "writeoff": "Списано",
         "surplus": "Нашли лишнее",
         "opening": "Начальный остаток",
-        "stocktaking": "Посчитано"
+        "stocktaking": "Посчитано",
+        "operation": "Отменено"
       }
     },
     "steps": {
@@ -44165,7 +44167,8 @@
         "writeoff": "списание",
         "requisition": "для себя",
         "opening": "начальный остаток",
-        "stocktaking": "пересчёт"
+        "stocktaking": "пересчёт",
+        "operation": "отмена документа"
       },
       "toDocument": "Открыть документ",
       "toPolicy": "Открыть политику",
@@ -44466,7 +44469,9 @@
         "writeoff": "Что это списание записало в учёт?",
         "requisition": "Что записала в учёт эта выдача?",
         "opening": "Что записали в учёт начальные остатки?",
-        "stocktaking": "Что записал в учёт этот пересчёт?"
+        "stocktaking": "Что записал в учёт этот пересчёт?",
+        "operation": "Что записано вручную?",
+        "reversal": "Что вычла из учёта эта отмена?"
       },
       "papers": {
         "sale": "Продажа",
@@ -44476,7 +44481,8 @@
         "writeoff": "Списание",
         "requisition": "Выдача для себя",
         "opening": "Начальные остатки",
-        "stocktaking": "Пересчёт"
+        "stocktaking": "Пересчёт",
+        "operation": "Ручная запись"
       },
       "groups": {
         "sale_revenue": {
@@ -44528,6 +44534,11 @@
           "name": "Взяли для себя",
           "short": "расход",
           "means": "товар ушёл со склада, это расход"
+        },
+        "manual": {
+          "name": "Записано вручную",
+          "short": "запись",
+          "means": "изменились только счета"
         }
       },
       "budget": {
@@ -44628,7 +44639,9 @@
         "operationCode": "Код вида операции"
       },
       "contractOf": "Договор {name}",
-      "withoutContract": "Без договора"
+      "withoutContract": "Без договора",
+      "takenBack": "вычтено из учёта",
+      "emptySide": "второго счёта нет"
     },
     "own": {
       "ask": {
@@ -44657,6 +44670,28 @@
       "incomeAccount": "Счёт доходов",
       "incomeItem": "Прочие доходы и расходы",
       "expenseAccount": "Счёт расходов"
+    },
+    "operations": {
+      "note": {
+        "title": "Бухгалтерская справка № {number} от {date}",
+        "organization": "Организация",
+        "phone": "тел. {phone}",
+        "bankAccount": "р/с {account}",
+        "content": "Содержание операции",
+        "reversal": "Отмена документа: {document}",
+        "paper": "{name} {number} от {date}",
+        "debit": "Дебет",
+        "credit": "Кредит",
+        "account": "Счёт",
+        "about": "Аналитика",
+        "quantity": "Количество",
+        "amount": "Сумма",
+        "entryContent": "Содержание проводки",
+        "total": "Итого",
+        "performer": "Исполнитель",
+        "signature": "подпись",
+        "name": "расшифровка подписи"
+      }
     }
   },
   "erpSettings": {
@@ -48659,7 +48694,8 @@
       "writeoff": "Списание",
       "requisition": "Требование-накладная",
       "opening": "Ввод остатков",
-      "stocktaking": "Инвентаризация"
+      "stocktaking": "Инвентаризация",
+      "operation": "Сторно документа"
     },
     "eqaime": {
       "counted": "Без номера накладной: {count}, просрочено: {late}",
@@ -48721,7 +48757,8 @@
       "no": "Отмена"
     },
     "linked": {
-      "named": "{kind} {number} от {date}"
+      "named": "{kind} {number} от {date}",
+      "reversal": "Сторно документа"
     },
     "loading": "Загрузка",
     "numberOfDate": "{number} от {date}",
@@ -48760,7 +48797,8 @@
       "invoice": "Счет покупателю",
       "receipt": "Поступление (акты, накладные)",
       "sale": "Реализация (акт, накладная)",
-      "transfer": "Перемещение товаров"
+      "transfer": "Перемещение товаров",
+      "operation": "Операция"
     },
     "operations": {
       "goods": "Товары (накладная)"

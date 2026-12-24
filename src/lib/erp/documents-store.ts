@@ -21,6 +21,7 @@ import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
 import { linePrices } from "@/lib/erp/nomenclature-store"
 import { readWarehouses, responsibleOnDay } from "@/lib/erp/warehouses-store"
 import { bringBookTo, stockOn, type StockLine } from "@/lib/erp/posting-store"
+import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { fillFromInvoice, readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
 import type { EqaimeGlance, ExpectedLine } from "@/lib/erp/eqaime-receipt"
 import { answersFor, fillFromEqaime, holdInvoice, readEqaimeGlance } from "@/lib/erp/eqaime-receipt-store"
@@ -29,7 +30,7 @@ import {
   type DocumentTotals, type LineFigures, type PriceMode,
 } from "@/lib/erp/document-math"
 import {
-  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, deviationOf, documentNumber, figuresOf, hasSums, incomingNumberOf, LINE_FORM, linesLimit, OPERATION_KINDS,
+  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, deviationOf, figuresOf, hasSums, incomingNumberOf, LINE_FORM, linesLimit, OPERATION_KINDS,
   POSTED_KINDS, STOCK_DIRECTION, WITH_COUNTERPARTY, WITHOUT_MOVES,
   type DocumentCommand, type DocumentInput, type DocumentKind, type DocumentState, type Operation,
 } from "@/lib/erp/documents"
@@ -131,8 +132,6 @@ export interface DocumentCard extends DocumentHead {
   sums?: boolean
 }
 
-const wallClock = (date: Date) => date.toISOString().slice(0, 19)
-const asWallClock = (text: string) => new Date(`${text}.000Z`)
 const dayOf = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null)
 
 // The general setting «Способ расчёта НДС» (rule N-09a)
@@ -272,27 +271,6 @@ const lineData = (orgId: string, documentId: string, lines: readonly CountedLine
   quantity: line.quantity, price: line.priceKept ?? line.price, amount: line.amount, vatRate: line.vatRate, vat: line.vat, total: line.total,
   warehouseId: line.warehouseId, accountedQuantity: line.accounted, stockAccount: line.account, ...(costs[index] ?? {}),
 }))
-
-// The number
-
-/**
- * The next number of this organization's kind of document in this year, under a lock of the counter: two documents
- * written at once get two numbers. The counter's row is made by the first document of the year, so a new year starts
- * from 1 (rules A-66, A-68).
- */
-async function nextNumber(tx: Tx, orgId: string, legalEntityId: string, kind: DocumentKind, year: number): Promise<string> {
-  const entity: { prefix: string } | null = await tx.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: legalEntityId }, select: { prefix: true } })
-  if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404)
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_document_number:${orgId}:${legalEntityId}:${kind}:${year}`}))`
-  const counter: { last: number } = await tx.erpDocumentCounter.upsert({
-    where: { organizationId_legalEntityId_kind_year: { organizationId: orgId, legalEntityId, kind, year } },
-    create: { organizationId: orgId, legalEntityId, kind, year, last: 1 },
-    update: { last: { increment: 1 } },
-    select: { last: true },
-  })
-  if (counter.last > 999999) throw new ErpRefusal("NUMBERS_RUN_OUT", 409)
-  return documentNumber(entity.prefix, counter.last)
-}
 
 // Reading
 
@@ -566,29 +544,6 @@ async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, l
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: locked.postingNo, date: wallClock(head.date) }, [], now)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: to, postingNo, updatedAt: new Date() } })
   return postingNo
-}
-
-/** A press of the same key gets the same answer: the document as that press left it. */
-async function pressedBefore(orgId: string, key: string | undefined): Promise<{ documentId: string } | null> {
-  if (!key) return null
-  return prisma.erpPostingReceipt.findFirst({ where: { organizationId: orgId, key }, select: { documentId: true } })
-}
-async function keepReceipt(tx: Tx, orgId: string, key: string | undefined, documentId: string, action: "post" | "unpost" | "mark", postingNo: number) {
-  if (key) await tx.erpPostingReceipt.create({ data: { organizationId: orgId, key, documentId, action, postingNo } })
-}
-
-const isPrisma = (error: unknown, code: string) => typeof error === "object" && error !== null && (error as { code?: string }).code === code
-/** A deadlock is tried again; a key pressed twice at once gets the first press's answer. */
-async function inTransaction<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await prisma.$transaction(run, { timeout: 20_000 })
-    } catch (error) {
-      const text = String((error as { message?: string })?.message ?? "")
-      if (attempt < 3 && (isPrisma(error, "P2034") || text.includes("40P01") || text.includes("deadlock detected"))) continue
-      throw error
-    }
-  }
 }
 
 /**

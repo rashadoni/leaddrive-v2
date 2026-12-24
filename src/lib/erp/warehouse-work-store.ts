@@ -8,7 +8,7 @@ import { seesSums } from "@/lib/erp/warehouse-rights"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
-import { hasSums, STOCK_DIRECTION, WITH_COUNTERPARTY, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
+import { hasSums, STOCK_DIRECTION, WAREHOUSE_DOCUMENT_KINDS, WITH_COUNTERPARTY, type BookKind, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
 import { ratesOn } from "@/lib/erp/documents-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
@@ -26,6 +26,8 @@ const money = (value: unknown) => fromUnits(toUnits(String(value ?? 0), SCALE.mo
 const startOf = (day: string) => new Date(`${day}T00:00:00.000Z`)
 const endOf = (day: string) => new Date(`${day}T23:59:59.000Z`)
 const daysBefore = (day: string, days: number) => new Date(startOf(day).getTime() - days * 86_400_000).toISOString().slice(0, 10)
+/** The documents of the warehouse: «Операция» of «Бухгалтерия» is not one of them, though the storno of a document moves its goods. */
+const OWN = { kind: { in: [...WAREHOUSE_DOCUMENT_KINDS] } }
 /** The kinds that hold an e-qaimə (rule E-03). */
 const WITH_EQAIME: DocumentKind[] = ["receipt", "sale"]
 /** Names of goods a line of a feed says; the rest is a number. */
@@ -79,7 +81,7 @@ function shelfWhere(orgId: string, shelf: Shelf, warehouseId: string | null, day
     eqaime: { AND: [here, { state: "posted", kind: { in: WITH_EQAIME }, incomingNumber: "" }] },
     draft: { AND: [here, { state: "draft" }] },
   }[shelf]
-  return { AND: [{ organizationId: orgId, ...(legalEntityId ? { legalEntityId } : {}) }, own, ...(day ? [{ state: "posted", date: { gte: startOf(day), lte: endOf(day) } }] : [])] }
+  return { AND: [{ organizationId: orgId, ...OWN, ...(legalEntityId ? { legalEntityId } : {}) }, own, ...(day ? [{ state: "posted", date: { gte: startOf(day), lte: endOf(day) } }] : [])] }
 }
 
 /** So many documents a shelf gives at a time. */
@@ -98,7 +100,7 @@ export async function readShelf(orgId: string, shelf: Shelf, { warehouseId = nul
 async function startOfWork(orgId: string, posted: readonly GlanceRow[]): Promise<WarehouseStart | null> {
   if (posted.some((one) => one.kind !== "opening")) return null
   const [moved, organizations, goodsCount] = await Promise.all([
-    prisma.erpDocument.count({ where: { organizationId: orgId, state: "posted", kind: { not: "opening" } } }) as Promise<number>,
+    prisma.erpDocument.count({ where: { organizationId: orgId, state: "posted", kind: { in: OWN.kind.in.filter((kind) => kind !== "opening") } } }) as Promise<number>,
     prisma.erpLegalEntity.count({ where: { organizationId: orgId } }) as Promise<number>,
     prisma.product.count({ where: { organizationId: orgId, isActive: true, OR: [{ erpKind: null }, { erpKind: { not: "services" } }] } }) as Promise<number>,
   ])
@@ -129,7 +131,7 @@ export async function readWarehouseSummary(orgId: string, userId: string, may: E
     }) as Promise<{ counterpartyId: string | null }[]>,
     prisma.erpDocument.count({ where: { organizationId: orgId, state: "draft" } }) as Promise<number>,
     prisma.erpDocument.findMany({ where: { organizationId: orgId, state: "draft" }, orderBy: { updatedAt: "desc" }, take: 3, select: GLANCE }) as Promise<GlanceRow[]>,
-    prisma.erpDocument.findMany({ where: { organizationId: orgId, state: "posted" }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 6, select: GLANCE }) as Promise<GlanceRow[]>,
+    prisma.erpDocument.findMany({ where: { organizationId: orgId, ...OWN, state: "posted" }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 6, select: GLANCE }) as Promise<GlanceRow[]>,
     countIncoming(orgId),
   ])
   const lateParties = [...new Set(lateRows.map((row) => row.counterpartyId).filter((id): id is string => Boolean(id)))]
@@ -238,11 +240,12 @@ export async function readItemStory(orgId: string, itemId: string, asked: PlaceF
            GROUP BY m."documentId"
         ) s
         JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = s."documentId"
-        LEFT JOIN "companies" c ON c."organizationId" = ${orgId} AND c."id" = d."counterpartyId"
+        LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = ${orgId} AND o."id" = d."basedOnId"
+        LEFT JOIN "companies" c ON c."organizationId" = ${orgId} AND c."id" = COALESCE(d."counterpartyId", o."counterpartyId")
         LEFT JOIN "erp_warehouses" w ON w."organizationId" = ${orgId} AND w."id" = d."warehouseId"
         LEFT JOIN "erp_warehouses" t ON t."organizationId" = ${orgId} AND t."id" = d."toWarehouseId"
        WHERE s."income" <> 0 OR s."expense" <> 0
-       ORDER BY d."date" DESC, d."number" DESC, d."id" LIMIT ${STORY_PAGE + 1} OFFSET ${skip}` as Promise<{ documentId: string; kind: DocumentKind; number: string; date: string; income: string; expense: string; counterpartyName: string; warehouseName: string; toWarehouseName: string }[]>,
+       ORDER BY d."date" DESC, d."number" DESC, d."id" LIMIT ${STORY_PAGE + 1} OFFSET ${skip}` as Promise<{ documentId: string; kind: BookKind; number: string; date: string; income: string; expense: string; counterpartyName: string; warehouseName: string; toWarehouseName: string }[]>,
     linePrices(orgId, "sale", [itemId], sees.sale), linePrices(orgId, "receipt", [itemId], sees.cost),
   ])
   return {
