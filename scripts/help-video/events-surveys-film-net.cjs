@@ -1,0 +1,36 @@
+/**
+ * The outside of the stand where the films of «Tədbirlər» and «Sorğular» are recorded: no letter leaves it.
+ * Loaded into the stand's own process and into the seed:
+ *
+ *   FILM_DIR=<folder> NODE_OPTIONS="--require ./scripts/help-video/events-surveys-film-net.cjs" node server.js
+ *
+ * A letter the application hands to Resend is «accepted» and kept in <FILM_DIR>/letters/<address>.html: the film
+ * opens the very letter a guest or a client would have read. Everything else outside answers 503.
+ *
+ * For a stand on this computer only: it refuses to load when the database is elsewhere.
+ */
+const fs = require("node:fs")
+const path = require("node:path")
+
+const DIR = process.env.FILM_DIR
+const LOCAL = ["localhost", "127.0.0.1", "::1", "[::1]"]
+if (DIR && process.env.DATABASE_URL) {
+  if (!LOCAL.includes(new URL(process.env.DATABASE_URL).hostname)) throw new Error("the film's stand-ins work only with a database on this computer")
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+  const real = globalThis.fetch
+  globalThis.fetch = async (input, init) => {
+    const url = String(typeof input === "string" ? input : input.url ?? input)
+    if (url === "https://api.resend.com/emails") {
+      const { to, html, subject } = JSON.parse(String(init.body))
+      const address = String(Array.isArray(to) ? to[0] : to).toLowerCase()
+      fs.mkdirSync(path.join(DIR, "letters"), { recursive: true })
+      fs.writeFileSync(path.join(DIR, "letters", `${address}.html`), html)
+      fs.writeFileSync(path.join(DIR, "letters", `${address}.subject`), subject)
+      return json({ id: `film-${Date.now()}` })
+    }
+    let host = ""
+    try { host = new URL(url).hostname } catch { /* a relative address stays inside */ }
+    if (host && !LOCAL.includes(host)) return json({ error: "the film's stand has no outside" }, 503)
+    return real(input, init)
+  }
+}

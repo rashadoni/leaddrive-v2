@@ -596,7 +596,6 @@ describe("the «Organization» filter", () => {
   it("u1-A-04: stands on every page of the books that is not one of the shared ones", () => {
     /** Pages without documents, balances or reports. A new list or report does not belong here: it shows the filter. */
     const SHARED: Record<string, string> = {
-      "accounting": "the way in, no data",
       "accounting/settings": "the menu of the settings",
       "accounting/settings/functionality": "one for the whole company",
       "accounting/settings/parameters": "one for the whole company",

@@ -6,6 +6,7 @@ import {
   isChatbotTriggerType, isChatbotStatus, isChatbotChannel, triggerNeedsValue,
 } from "@/lib/chatbot-engine"
 import { autoReplyTextProblem, readHandoffUserIds } from "@/lib/inbox/autoreply-rule-input"
+import { readRuleMaterialIds } from "@/lib/inbox/materials/store"
 
 /**
  * Phase 7 slice-1 — inbound auto-reply rule management (store + CRUD only; the
@@ -65,6 +66,9 @@ export const POST = withInboxSessionWrite(async (req, { orgId, userId }) => {
   const handoff = body.handoffUserIds === undefined ? { ids: [] as string[] } : await readHandoffUserIds(orgId, body.handoffUserIds)
   if ("error" in handoff) return NextResponse.json({ error: handoff.error }, { status: 400 })
 
+  const materials = body.materialIds === undefined ? { ids: [] as string[] } : await readRuleMaterialIds(orgId, body.materialIds)
+  if ("error" in materials) return NextResponse.json({ error: materials.error }, { status: 400 })
+
   const rule = await prisma.chatbotRule.create({
     data: {
       organizationId: orgId,
@@ -77,6 +81,7 @@ export const POST = withInboxSessionWrite(async (req, { orgId, userId }) => {
       responseText,
       priority,
       handoffUserIds: handoff.ids,
+      materialIds: materials.ids,
       createdBy: userId,
     },
   })

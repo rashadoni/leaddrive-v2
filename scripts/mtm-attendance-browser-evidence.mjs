@@ -46,7 +46,7 @@ const destinations = {
   review: ['review', ''], 'location-settings': ['settings?tab=location', 'settings'], recordings: ['recordings', null],
   'day-kinds': ['settings?tab=day-kinds', 'settings'], 'request-limits': ['settings?tab=requests', 'settings'], 'hr-access': ['settings?tab=access', 'settings'],
 }
-const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/documents', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/reports', '/mtm/attendance/settings']
+const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/positions', '/mtm/attendance/documents', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/reports', '/mtm/attendance/settings']
 const caseNames = ['fixture-rls', 'credentials-and-roles', 'hr-read-grant', 'mobile-workday', 'report-scope-exports', 'views-crud', 'deliveries-crud', 'rules-calendar', 'day-kinds-quotas', 'employee-participation', 'employment-history', 'branches-assignments', 'geo-policy-consent', 'requests-decisions', 'hr-recording-batch', 'installation-decisions', 'shift-day-night', 'leave-policy-profile', 'month-freeze', 'risk-dismissal', ...routes.map(route => `page:${route || 'report'}`), 'browser-report-tabs-filters-pagination', 'browser-views-save-rename-delete-cancel', 'browser-employee-search-switch-history', 'browser-branch-create-edit-archive-cancel', 'browser-request-approve-reject-revoke', 'browser-qr-branch-screen-pair-show-revoke', 'browser-locales-mobile-width', 'hr-revoke-fresh-session', 'final-privacy-invariants', 'browser-settings-hr-catalogue-quotas', 'browser-delivery-create-edit-cancel-delete', 'browser-batch-recording-and-decision-journal', 'browser-shift-publish-cancel-and-leave-profile', 'browser-geo-off-legal-block-and-branch-summary', 'browser-installation-approve-revoke-history', 'browser-month-frozen-download']
 caseNames.push('browser-rules-calendar-crud', 'browser-hr-grant-revoke', 'browser-kind-create-archive-restore', 'browser-employment-record', 'browser-primary-branch-assignment', 'browser-risk-dismissal', 'browser-leave-policy-publication', 'browser-month-preview-close-blockers', 'browser-sidebar-click-traversal', 'browser-branch-lost-acknowledgement-retry', 'browser-catalogue-competing-tabs', 'browser-private-document-download-and-permissions')
 caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire')
@@ -1135,6 +1135,26 @@ try {
     await clickResponse(page.locator('form').filter({ has: page.locator('#employee-position') }).getByRole('button', { name: pt('employeeSave'), exact: true }), `${apiRoot}/employees/${card.id}`)
     const saved = await rosterCard('Fixture roster 01')
     assert.equal(saved.role, 'EMPLOYEE'); assert.equal(saved.position, 'Fixture clerk')
+  })
+  // Positions and pay (2026-12-23): the cards' positions become the list, a salary is written once, then raised by an order.
+  await run('browser-position-and-raise', 'browser-action+database-backed-http', async () => {
+    const card = await rosterCard('Fixture roster 01'), terms = async () => (await api('admin', `/employees/${card.id}/changes`))
+    await page.goto('/mtm/attendance/positions'); await page.getByTestId('positions-page').waitFor()
+    await clickResponse(page.getByTestId('positions-gather'), `${apiRoot}/positions/from-cards`)
+    await page.locator('[data-testid="position-row"][data-position="Fixture clerk"]').waitFor()
+    await page.goto(`/mtm/attendance/people/${card.id}?tab=pay`)
+    await page.getByTestId('pay-first-open').click(); await page.locator('#pay-pay').fill('900')
+    await clickResponse(page.getByTestId('pay-first-save'), `${apiRoot}/positions/pay`, 'POST', 201)
+    await page.getByTestId('employee-tile-pay-missing').waitFor({ state: 'detached' })
+    await page.getByTestId('pay-start-salary').click(); await page.locator('#pay-pay').fill('950,50')
+    await clickResponse(page.getByTestId('pay-submit-paper'), `${apiRoot}/employees/${card.id}/changes`, 'POST', 201)
+    await page.getByTestId('pay-change').first().waitFor()
+    assert.equal((await terms()).current.pay.cents, 90000)
+    await page.getByTestId('change-paper').click()
+    const change = (await terms()).changes[0]
+    await clickResponse(page.getByTestId('change-ask-yes'), `${apiRoot}/employees/${card.id}/changes/${change.id}`)
+    await poll(async () => (await page.getByTestId('pay-now-salary').innerText()).includes('950.50'), 'The raise on the card')
+    const now = await terms(); assert.equal(now.current.pay.cents, 95050); assert.equal(now.changes[0].state, 'active')
   })
   await run('browser-primary-branch-assignment', 'browser-action+database-backed-http', async () => {
     assert.ok(state.branch)

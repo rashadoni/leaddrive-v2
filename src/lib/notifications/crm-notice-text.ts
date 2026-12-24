@@ -336,6 +336,16 @@ export function botHandedOverNotice(input: { platform: string }): NoticeText {
   })
 }
 
+/** A file promised to a customer was refused by the channel (src/lib/inbox/materials/send). */
+export function materialNotDeliveredNotice(input: { material: string; channel: string }): NoticeText {
+  const channel = channelName(input.channel)
+  return say({
+    az: { title: "Fayl müştəriyə çatmadı", message: `«${input.material}» (${channel}) göndərilmədi — faylı əl ilə göndərin` },
+    ru: { title: "Файл не дошёл до клиента", message: `«${input.material}» (${channel}) не отправлен — отправьте файл вручную` },
+    en: { title: "A file did not reach the customer", message: `«${input.material}» (${channel}) was not sent — send the file by hand` },
+  })
+}
+
 export function escalationKeywordNotice(input: { contact: string; keyword: string; platform: string }): NoticeText {
   return say({
     az: { title: "Dialoqa operator lazımdır", message: `Müştəri ${input.contact} «${input.keyword}» açar sözünü yazdı (${input.platform}) — insanın cavabı lazımdır` },
@@ -710,6 +720,16 @@ export function surveyResponseNotice(survey: { name: string }): NoticeText {
     az: { title: "Sorğuya yeni cavab", message: `«${survey.name}» sorğusuna yeni cavab gəldi` },
     ru: { title: "Новый ответ на опрос", message: `Пришёл ответ на опрос «${survey.name}»` },
     en: { title: "New survey response", message: `A new response was submitted to «${survey.name}»` },
+  })
+}
+
+/** Somebody would not recommend the company (0–6 of 10). */
+export function surveyLowScoreNotice(answer: { name: string; score: number; client: string | null; comment: string | null }): NoticeText {
+  const tail = answer.comment ? `: ${answer.comment.slice(0, 300)}` : ""
+  return say({
+    az: { title: `Aşağı bal: 10-dan ${answer.score}`, message: `«${answer.name}» sorğusu. ${answer.client || "Adını yazmayan müştəri"}${tail}` },
+    ru: { title: `Низкая оценка: ${answer.score} из 10`, message: `Опрос «${answer.name}». ${answer.client || "Клиент не назвался"}${tail}` },
+    en: { title: `A low score: ${answer.score} of 10`, message: `Survey «${answer.name}». ${answer.client || "The client gave no name"}${tail}` },
   })
 }
 

@@ -50,6 +50,13 @@ const nextConfig: NextConfig = {
     // page began to ask for data. A CI runner starts from an empty checkout and throws .next away, so the
     // cache is worth nothing there. Fixed in Next 16.3.0 (vercel/next.js#91790, turbo-tasks/src/state.rs).
     turbopackFileSystemCacheForDev: process.env.CI !== "true",
+    // Source maps for a developer's debugger, and none on a CI runner: the browser checks keep every page they
+    // open in the dev server's memory, and there are pages enough now to fill the runner's 16 GB. The
+    // attendance check took 12 GB of it (1.4 of them JavaScript, the rest Turbopack) and the machine died
+    // under it twice on 2026-12-23, saying only "The hosted runner lost communication with the server".
+    // Without the maps the same pages take 9 GB. The production build is webpack and does not read these two.
+    turbopackSourceMaps: process.env.CI !== "true",
+    turbopackInputSourceMaps: process.env.CI !== "true",
     // Next.js 16 by default loads every route's module in the background the
     // moment the server starts (`unstable_preloadEntries`): here 1 765 of them,
     // 175 MB of code, on the one thread that also answers requests. After the

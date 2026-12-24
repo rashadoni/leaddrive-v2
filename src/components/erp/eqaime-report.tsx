@@ -5,9 +5,7 @@
  * e-qaimə, with its term and the count of the late ones. It opens formed, for the whole time: it is what is left to do.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { ArrowRight, FileWarning } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { ReportDay, ReportFrame } from "@/components/erp/report-frame"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
@@ -76,22 +74,5 @@ export function EqaimeReportPage({ filter }: { filter?: ReactNode }) {
         </div>
       ) : undefined}
     />
-  )
-}
-
-/** The accountant's counter on the panel of «Бухгалтерия»: how many e-qaimə are late; none — nothing is said. */
-export function LateEqaime() {
-  const t = useTranslations("erpReports")
-  const [late, setLate] = useState(0)
-  useEffect(() => {
-    let live = true
-    erpRequest<{ late: number }>("/eqaime?count=1").then((answer) => { if (live) setLate(answer.late) }).catch(() => {})
-    return () => { live = false }
-  }, [])
-  if (!late) return null
-  return (
-    <Link href="/accounting/eqaime" className="flex items-center gap-3 rounded-xl border border-amber-600/30 bg-amber-600/5 px-4 py-3 text-sm font-medium hover:bg-amber-600/10" data-testid="panel-late-eqaime">
-      <FileWarning className="size-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden /> <span className="flex-1">{t("eqaime.lateCount", { count: late })}</span> <ArrowRight className="size-4" aria-hidden />
-    </Link>
   )
 }

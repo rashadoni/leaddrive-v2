@@ -43,6 +43,8 @@ const CARD = {
 const common = (call: Call) => (call.url === "/api/v1/warehouse/warehouses" ? ok({ warehouses: WAREHOUSES, mainId: "main", mayWrite: true }) : null)
 
 beforeEach(() => {
+  // The accountant's sheet: every field and column of the program at once. The steps are in erp-steps-ui.test.ts.
+  window.localStorage.setItem("ld-erp-look", "sheet")
   calls = []
   nav.replaced = []
   nav.pushed = []

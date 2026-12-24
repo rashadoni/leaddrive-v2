@@ -2,7 +2,8 @@ name: Record Personnel video lessons
 
 # The «Kadr uçotu» lessons (video/scenarios/personnel-sections.mjs) without the
 # filming box (2026-12-23: its sessions could not be reached and the owner asked
-# for one place). Two jobs, so that the voice key and the application never meet:
+# for one place). The paid Azerbaijani voice is spoken first, on the host that has
+# its key (narrate-help-videos.yml); this run takes that sound and needs no key:
 #   narrate — the voice of every scene, and what speech recognition hears in it;
 #   film    — the site exactly as deployed, on this runner, with the invented
 #             company of scripts/help-video/personnel-film-seed.mjs, seeded again
@@ -23,12 +24,10 @@ on:
         required: true
         default: az,ru,en
         type: string
-      az_model:
-        description: "Azerbaijani voice; the lite model has the same voice and its own daily limit"
-        required: true
-        default: gemini-3.8-flash-tts
-        type: choice
-        options: [gemini-3.8-flash-tts, gemini-3.8-flash-lite-tts]
+      az_run:
+        description: "Finished run of «Narrate help videos» with the Azerbaijani phrases of these lessons"
+        required: false
+        type: string
       rehearsal:
         description: "No voice: check the picture and the pacing only"
         required: true
@@ -53,7 +52,9 @@ jobs:
     if: ${{ !inputs.rehearsal }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    environment: production
+    env:
+      AZ_RUN: ${{ inputs.az_run }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -64,19 +65,22 @@ jobs:
           set -euo pipefail
           [[ "$LESSONS" =~ ^personnel-[a-z]+(\ personnel-[a-z]+)*$ ]] || { echo "::error::lessons must be personnel-… names"; exit 1; }
           [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
+          [[ "$LANGUAGES" != *az* || "$AZ_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
       - name: Tools
         run: |
           set -euo pipefail
           command -v ffmpeg >/dev/null || { sudo apt-get update -q; sudo apt-get install -yq ffmpeg; }
           python3 -m venv "$RUNNER_TEMP/voice"
-          "$RUNNER_TEMP/voice/bin/pip" install -q edge-tts faster-whisper
+          # PyAV 17 dropped an argument faster-whisper still passes: every sound failed to open (2026-12-23).
+          "$RUNNER_TEMP/voice/bin/pip" install -q edge-tts faster-whisper "av<17"
           echo "$RUNNER_TEMP/voice/bin" >> "$GITHUB_PATH"
       - name: Narrate
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_TTS_MODEL: ${{ inputs.az_model }}
         run: |
           read -ra lessons <<<"$LESSONS"
+          if [[ "$LANGUAGES" == *az* ]]; then
+            gh run download "$AZ_RUN" --name phrases-az --dir phrases-az
+            node scripts/help-video/narrate.mjs --take phrases-az az "${lessons[@]}"
+          fi
           node scripts/help-video/narrate.mjs "$LANGUAGES" "${lessons[@]}"
       - name: What the voice says
         run: |

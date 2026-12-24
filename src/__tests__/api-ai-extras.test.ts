@@ -18,6 +18,7 @@ vi.mock("@/lib/prisma", () => ({
     sharingRule: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
     deal: { findFirst: vi.fn() },
     contact: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    lead: { findFirst: vi.fn() },
     activity: { create: vi.fn() },
     event: { findFirst: vi.fn(), updateMany: vi.fn() },
     eventParticipant: {
@@ -693,11 +694,15 @@ describe("POST /api/v1/deals/[id]/add-to-pricing", () => {
    GET/POST /api/v1/events/[id]/participants
    ═══════════════════════════════════════════════════════════════════ */
 describe("GET /api/v1/events/[id]/participants", () => {
-  it("returns 401 when no orgId", async () => {
-    vi.mocked(getOrgId).mockResolvedValue(null as any)
-    vi.mocked(getSession).mockResolvedValue(null as any)
-    const res = await GET_PARTICIPANTS(makeReq("http://localhost:3000/api/v1/events/e1/participants"), makeParams("e1"))
+  it("asks for the right to read events, and refuses before anything is read", async () => {
+    vi.mocked(prisma.event.findFirst).mockClear()
+    vi.mocked(requireAuth).mockResolvedValue(NextResponse.json({ error: "Unauthorized" }, { status: 401 }) as any)
+    vi.mocked(isAuthError).mockReturnValue(true)
+    const req = makeReq("http://localhost:3000/api/v1/events/e1/participants")
+    const res = await GET_PARTICIPANTS(req, makeParams("e1"))
     expect(res.status).toBe(401)
+    expect(requireAuth).toHaveBeenLastCalledWith(req, "events", "read")
+    expect(prisma.event.findFirst).not.toHaveBeenCalled()
   })
 
   it("returns 404 when event not found", async () => {
@@ -739,20 +744,21 @@ describe("POST /api/v1/events/[id]/participants", () => {
    ═══════════════════════════════════════════════════════════════════ */
 describe("POST /api/v1/events/[id]/confirm-all", () => {
   it("returns 401 when no orgId", async () => {
-    // withRls resolves session.orgId before the getOrgId fallback, so both must be nulled.
-    vi.mocked(getSession).mockResolvedValue(null as any)
-    vi.mocked(getOrgId).mockResolvedValue(null as any)
-    const res = await POST_CONFIRM_ALL(
-      makeReq("http://localhost:3000/api/v1/events/e1/confirm-all", { method: "POST" }),
-      makeParams("e1"),
-    )
+    vi.mocked(prisma.eventParticipant.updateMany).mockClear()
+    vi.mocked(requireAuth).mockResolvedValue(NextResponse.json({ error: "Unauthorized" }, { status: 401 }) as any)
+    vi.mocked(isAuthError).mockReturnValue(true)
+    const req = makeReq("http://localhost:3000/api/v1/events/e1/confirm-all", { method: "POST" })
+    const res = await POST_CONFIRM_ALL(req, makeParams("e1"))
     expect(res.status).toBe(401)
+    expect(requireAuth).toHaveBeenLastCalledWith(req, "events", "write")
+    expect(prisma.eventParticipant.updateMany).not.toHaveBeenCalled()
   })
 
-  it("confirms all participants", async () => {
-    vi.mocked(prisma.event.findFirst).mockResolvedValue({ id: "e1", name: "Conf", startDate: new Date() } as any)
-    vi.mocked(prisma.eventParticipant.findMany).mockResolvedValue([])
-    vi.mocked(prisma.eventParticipant.updateMany).mockResolvedValue({ count: 3 } as any)
+  it("confirms those who signed up and are waiting", async () => {
+    vi.mocked(prisma.event.findFirst).mockResolvedValue({ id: "e1", name: "Conf", status: "planned", startDate: new Date(Date.now() + 86_400_000) } as any)
+    vi.mocked(prisma.eventParticipant.findMany).mockResolvedValue(["p1", "p2", "p3"].map((id) => ({ id, name: id, email: null })) as any)
+    vi.mocked(prisma.eventParticipant.updateMany).mockResolvedValue({ count: 1 } as any)
+    vi.mocked(prisma.eventParticipant.count).mockResolvedValue(0)
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {}, name: "Acme" } as any)
 
     const res = await POST_CONFIRM_ALL(
@@ -761,7 +767,7 @@ describe("POST /api/v1/events/[id]/confirm-all", () => {
     )
     expect(res.status).toBe(200)
     const json = await res.json()
-    expect(json.data.confirmed).toBe(3)
+    expect(json.data).toMatchObject({ confirmed: 3, remaining: 0 })
   })
 })
 
@@ -913,6 +919,7 @@ describe("GET /api/v1/public/events/[id]/register", () => {
       id: "e1",
       name: "Launch",
       status: "registration_open",
+      startDate: new Date(Date.now() + 86_400_000),
       maxParticipants: 100,
       registeredCount: 10,
     } as any)

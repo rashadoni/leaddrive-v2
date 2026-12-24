@@ -100,7 +100,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   omni: [
     { id: "chat", work: ["inbox", "inboxCommentsNav", "inboxAnalyticsNav"], setup: ["snippets", "webChatNav"] },
-    { id: "auto", work: ["aiAgentNav", "chatbotRulesNav", "businessHoursNav"] },
+    { id: "auto", work: ["aiAgentNav", "chatbotRulesNav", "inboxMaterialsNav", "businessHoursNav"] },
   ],
   support: [
     { id: "help", work: ["tickets", "agentDesktop", "complaints", "knowledgeBase"], setup: ["ticketCategoriesNav", "macros", "portalUsersNav"] },
@@ -128,7 +128,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   personnel: [
     { id: "day", work: ["personnelToday", "personnelTimesheet", "personnelLeave", "personnelExplanations"] },
-    { id: "people", work: ["personnelPeople", "personnelDocuments", "personnelAnnouncements", "personnelReports"], setup: ["personnelSettings"] },
+    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelDocuments", "personnelAnnouncements", "personnelReports"], setup: ["personnelSettings"] },
   ],
   hrm: [
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },

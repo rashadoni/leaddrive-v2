@@ -268,6 +268,24 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("warehouse-stocktaking", "ru")).toBe("Инвентаризация: недостача и излишек")
   })
 
+  it("«Tədbirlər» and «Sorğular»: three films each, in every language", () => {
+    // Filmed on 2026-12-24, the first films these screens have. A card starts with the film about itself.
+    const lists = {
+      "/events": ["events", "events-registration", "events-report"],
+      "/events/cmx7fnozm00fxkpeweuraqvia": ["events-registration", "events-report", "events"],
+      "/surveys": ["surveys", "surveys-send", "survey-answers"],
+      "/surveys/cmx7fnozm00fxkpeweuraqvia": ["survey-answers", "surveys", "surveys-send"],
+    }
+    for (const locale of ["az", "ru", "en"] as const) {
+      for (const [path, slugs] of Object.entries(lists)) {
+        expect(getHelpVideoPlaylist(getHelpVideoForPath(path, locale)!, locale).map((film) => film.slug), `${path} ${locale}`).toEqual(slugs)
+        for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, locale)!, locale), `${slug}.${locale}`).toBeGreaterThan(25)
+      }
+    }
+    expect(formatHelpVideoTitle("events-registration", "az")).toBe("Qonaq necə yazılır")
+    expect(formatHelpVideoTitle("surveys-send", "ru")).toBe("Отправить опрос клиентам")
+  })
+
   it("«AI agent»: the page plays its own film in az, and nothing in a language it is not recorded in", () => {
     // Filmed on 2026-12-22. /inbox/ai-training redirects to the page, so it needs no route of its own.
     expect(getHelpVideoForPath("/inbox/ai-agent", "az")?.slug).toBe("inbox-ai-agent")
@@ -341,10 +359,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261223-loyalty",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261224-events-surveys",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261223-loyalty",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261224-events-surveys",
     )
   })
 

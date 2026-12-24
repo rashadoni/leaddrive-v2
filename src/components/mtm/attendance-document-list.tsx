@@ -25,7 +25,9 @@ const SHELF_WORDS: Record<DocumentShelf, string> = { waiting: "text-orange-700 d
 const LINES_SHOWN = 15
 const DAY = 86_400_000
 
-const pictureOf = (row: EmployeeDocumentRow): DocumentPicture => row.source === "leave_order" ? "leave" : row.templateKey ?? "template"
+const pictureOf = (row: EmployeeDocumentRow): DocumentPicture => row.source === "leave_order" ? "leave" : row.source === "change" || row.source === "instruction" ? row.source : row.templateKey ?? "template"
+/** Papers that are sent again from where they are written: a change from the person's «Maaş və keçirilmə», a job description from «Vəzifələr». */
+const homeOf = (row: EmployeeDocumentRow) => row.source === "change" ? `/mtm/attendance/people/${encodeURIComponent(row.employee.id)}?tab=pay` : row.source === "instruction" ? "/mtm/attendance/positions" : null
 
 export function documentLines(documents: readonly EmployeeDocumentRow[], batches: readonly EmployeeDocumentBatch[], now: Date): Line[] {
   return [
@@ -106,7 +108,8 @@ function DocumentLine({ row, shelf, savedTemplates, onCard, inside = false, onCh
   const pdf = `${BASE}/documents/${encodeURIComponent(row.id)}/file`
   const remind = () => void act("remind", () => t("reminded"), { signerId: turn?.id })
   const recall = () => { if (window.confirm(t("recallConfirm", { title: row.title }))) void act("recall", () => t("recalled")) }
-  const resend = row.manageable && onResend && !inside ? () => onResend(again(row, savedTemplates, [row.employee.id])) : null
+  const home = row.manageable && !inside ? homeOf(row) : null
+  const resend = row.manageable && onResend && !inside && !home ? () => onResend(again(row, savedTemplates, [row.employee.id])) : null
   const wrongContact = shelf === "help" && turn?.notDelivered && turn.employee
   const items: MoreMenuItem[] = [
     { key: "pdf", label: t("preview"), icon: <FileText className="h-4 w-4" />, onSelect: () => { window.open(pdf, "_blank", "noopener") }, testId: "document-menu-pdf" },
@@ -121,7 +124,8 @@ function DocumentLine({ row, shelf, savedTemplates, onCard, inside = false, onCh
     <div className="flex flex-wrap items-center gap-2 @[56rem]:justify-end">
       {wrongContact ? <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href={`/mtm/attendance/people/${encodeURIComponent(row.employee.id)}?tab=main`} prefetch={false} data-testid="document-fix-contact">{t("fixNumber")}</Link></Button> : null}
       {row.manageable && turn ? <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={busy} data-testid="document-remind" onClick={remind}>{t(wrongContact ? "sendLinkAgain" : "remind")}</Button>
-        : shelf === "help" && resend ? <Button type="button" variant="outline" className="min-h-11 rounded-full" data-testid="document-resend" onClick={resend}>{t("sendAgain")}</Button> : look}
+        : shelf === "help" && resend ? <Button type="button" variant="outline" className="min-h-11 rounded-full" data-testid="document-resend" onClick={resend}>{t("sendAgain")}</Button>
+        : shelf === "help" && home ? <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href={home} prefetch={false} data-testid="document-home">{t("sendAgain")}</Link></Button> : look}
       {items.length > 1 || (row.manageable && turn) ? <MoreMenu items={items} testId="document-more" className="[&>button]:min-h-11 [&>button]:px-4 max-sm:[&>span]:left-0 max-sm:[&>span]:right-auto" /> : null}
     </div>
     {tell ? <div className="@[56rem]:col-span-3"><Notice tone={tell.tone} testId="document-tell">{tell.text}</Notice></div> : null}
@@ -147,11 +151,11 @@ function BatchLine({ batch, shelf, savedTemplates, onChanged, onResend, onNotice
   const recall = () => { if (window.confirm(t("batchRecallConfirm", { title: batch.title, count: batch.waiting }))) void act("recall", data => t("batchRecalled", { count: data.recalled ?? 0 })) }
   const items: MoreMenuItem[] = [
     { key: "people", label: t(open ? "hidePeople" : "showPeople"), icon: <Users className="h-4 w-4" />, onSelect: toggle, testId: "batch-open" },
-    ...(onResend ? [{ key: "again", label: t("sendAgain"), icon: <Send className="h-4 w-4" />, onSelect: () => onResend(again({ source: "file", templateKey: null, title: batch.title }, savedTemplates, batch.people.filter(one => one.state === "problem" || one.state === "ended").map(one => one.id))), testId: "batch-again" }] : []),
+    ...(onResend && batch.source !== "instruction" ? [{ key: "again", label: t("sendAgain"), icon: <Send className="h-4 w-4" />, onSelect: () => onResend(again({ source: "file", templateKey: null, title: batch.title }, savedTemplates, batch.people.filter(one => one.state === "problem" || one.state === "ended").map(one => one.id))), testId: "batch-again" }] : []),
     ...(batch.waiting ? [{ key: "recall", label: t("batchRecall"), icon: <Undo2 className="h-4 w-4" />, onSelect: recall, disabled: busy, danger: true, testId: "batch-recall" }] : []),
   ]
   return <li className={LINE} data-testid="batch-row" data-shelf={shelf}>
-    <div className="flex min-w-0 items-center gap-3.5"><Picture name="template" /><div className="min-w-0"><p className="break-words font-semibold leading-snug">{batch.title}</p><p className="text-sm text-muted-foreground">{t("people", { count: batch.total })}{batch.sentAt ? ` · ${when.day(batch.sentAt)}` : ""}</p></div></div>
+    <div className="flex min-w-0 items-center gap-3.5"><Picture name={batch.source === "instruction" ? "instruction" : "template"} /><div className="min-w-0"><p className="break-words font-semibold leading-snug">{batch.title}</p><p className="text-sm text-muted-foreground">{t("people", { count: batch.total })}{batch.sentAt ? ` · ${when.day(batch.sentAt)}` : ""}</p></div></div>
     <div className="min-w-0 space-y-2"><Chain faces={batch.people.slice(0, 7)} each more={batch.total - Math.min(7, batch.people.length)} /><p className={cn("break-words text-sm font-semibold leading-snug", SHELF_WORDS[shelf])} data-testid="document-say">{say}</p></div>
     <div className="flex flex-wrap items-center gap-2 @[56rem]:justify-end">
       {batch.waiting && shelf !== "help" ? <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={busy} data-testid="batch-remind" onClick={() => void act("remind", data => t("batchReminded", { count: data.reminded ?? 0 }))}>{t("remind")}</Button>

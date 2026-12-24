@@ -29,6 +29,7 @@ import { inTurns } from "@/lib/sign-docs/batch"
 import { createSignEnvelopeIn, deliverToSigner, recallSignDocument, SignDocumentConflict, type Actor, type InvitedNext, type ReadySigner } from "@/lib/sign-docs/envelope"
 import { readSignerContact, signerCountryCode } from "@/lib/esign/signer-contact"
 import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delivery"
+import type { SignPlace } from "@/lib/sign-docs/places"
 
 type Tx = Prisma.TransactionClient
 
@@ -65,7 +66,15 @@ export async function readBatchChoices(actor: AttendanceReviewer): Promise<{ peo
   })
 }
 
-export interface SendBatchDeps { baseUrl: string; actor: Actor; now?: Date }
+export interface SendBatchDeps {
+  baseUrl: string
+  actor: Actor
+  now?: Date
+  /** The file is a version of a job description (positions-store.ts): whoever signs it has read that version. */
+  instructionId?: string
+  /** Where the file is signed when it has a line of its own; without it a signature page is added after the file. */
+  places?: SignPlace[]
+}
 
 /** Send one PDF to each of these people, a copy of their own. */
 export async function sendEmployeeBatch(actor: AttendanceReviewer, raw: unknown, file: { bytes: Buffer; fileName: string } | null, deps: SendBatchDeps) {
@@ -98,11 +107,11 @@ export async function sendEmployeeBatch(actor: AttendanceReviewer, raw: unknown,
   const fileName = (own.fileName || "document.pdf").slice(0, 255)
   const ownTitle = (own as { title?: string }).title ?? ""
   const title = (input.title?.replace(/\s+/g, " ").trim() || ownTitle || fileName.replace(/\.pdf$/i, "").replace(/_+/g, " ").trim() || "PDF").slice(0, 200)
-  const page = buildSignaturePage({ title, company: organization?.name ?? "", locale, signers: [{ fullName: "", employee: true }] })
-  const bytes = await mergePdfs([own.bytes, page])
+  const bytes = deps.places ? own.bytes
+    : await mergePdfs([own.bytes, buildSignaturePage({ title, company: organization?.name ?? "", locale, signers: [{ fullName: "", employee: true }] })])
   const inspected = await inspectPdf(bytes)
   if (!inspected.ok) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_FILE", inspected.problem)
-  const places = signaturePagePlaces(1, read.pages.length)
+  const places = deps.places ?? signaturePagePlaces(1, read.pages.length)
 
   const sender = [...signers.values()].some((one) => one.phone) ? await signingSender().catch(() => null) : null
   const expiresInDays = input.expiresInDays ?? EMPLOYEE_DOCUMENT_DEFAULT_DAYS
@@ -129,12 +138,12 @@ export async function sendEmployeeBatch(actor: AttendanceReviewer, raw: unknown,
         // The sending is named by its first copy.
         const document: { id: string; updatedAt: Date } = batchId ? created : await tx.signDocument.update({ where: { id: created.id }, data: { batchId: created.id }, select: { id: true, updatedAt: true } })
         batchId ??= created.id
-        await tx.mtmEmployeeSignDocument.create({ data: { signDocumentId: document.id, organizationId, agentId: card.id, source: "file", createdBy: actor.userId } })
+        await tx.mtmEmployeeSignDocument.create({ data: { signDocumentId: document.id, organizationId, agentId: card.id, source: deps.instructionId ? "instruction" : "file", instructionId: deps.instructionId ?? null, createdBy: actor.userId } })
         const { invited } = await createSignEnvelopeIn(tx, {
           orgId: organizationId, documentId: document.id, updatedAt: document.updatedAt, signers: [signer], copies: [], codeAvailable: signingCodeAvailable(sender),
           message, expiresAt, secret: secret!, actor: deps.actor, now,
         })
-        await auditEmployeeDocument(tx, actor, card.id, "MTM_ATTENDANCE_DOCUMENT_SENT", "sign_document", document.id, { source: "file", batchId, people: locked.length, fileHash: stored.hash })
+        await auditEmployeeDocument(tx, actor, card.id, "MTM_ATTENDANCE_DOCUMENT_SENT", "sign_document", document.id, { source: deps.instructionId ? "instruction" : "file", batchId, people: locked.length, fileHash: stored.hash })
         copies.push({ documentId: document.id, invited })
       }
       return { batchId: batchId!, copies }

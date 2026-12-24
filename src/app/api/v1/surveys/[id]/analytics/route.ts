@@ -113,11 +113,11 @@ export const GET = withRlsAuth("campaigns", "read", async (req: NextRequest, aut
       passives: b.passives,
       detractors: b.detractors,
       avgScore: b.scoredCount > 0 ? Number((b.sumScore / b.scoredCount).toFixed(2)) : null,
-      nps: b.total > 0 ? Math.round(((b.promoters - b.detractors) / b.total) * 100) : null,
+      nps: survey.type === "nps" && b.total > 0 ? Math.round(((b.promoters - b.detractors) / b.total) * 100) : null,
     }))
 
   const totalResponses = responses.length
-  const nps = totalResponses > 0 ? Math.round(((promoters - detractors) / totalResponses) * 100) : null
+  const nps = survey.type === "nps" && totalResponses > 0 ? Math.round(((promoters - detractors) / totalResponses) * 100) : null
   const avgScore = scoredCount > 0 ? Number((totalScore / scoredCount).toFixed(2)) : null
   const responseRate = survey.totalSent > 0 ? Number(((totalResponses / survey.totalSent) * 100).toFixed(1)) : null
 

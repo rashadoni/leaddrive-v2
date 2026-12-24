@@ -62,6 +62,8 @@ const server = (kind: DocumentKind, written: object = {}) => (call: Call) => {
 const common = (call: Call) => (call.url === "/api/v1/warehouse/warehouses" ? ok({ warehouses: WAREHOUSES, mainId: "main", mayWrite: true }) : null)
 
 beforeEach(() => {
+  // The rules of the program are proved on the accountant's sheet; the simple look stands on the same form (erp-steps-ui).
+  window.localStorage.setItem("ld-erp-look", "sheet")
   calls = []
   nav.replaced = []
   nav.pushed = []

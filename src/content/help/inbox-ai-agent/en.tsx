@@ -15,7 +15,7 @@ export default function InboxaiagentHelpEn() {
 
       <HelpSection title="What is on the page">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Who answers">One choice per channel: «Your team», «AI learns» or «AI answers». There is no other switch — what is chosen here is what works.</HelpDef>
+          <HelpDef term="Who answers">One choice per channel: «Your team», «AI learns» or «AI answers». What is chosen here is what works. The one exception is a WhatsApp number that is also open on an employee’s phone: see its section below.</HelpDef>
           <HelpDef term="Readiness">While the AI learns, it quietly tries to answer customers’ questions and compares its reply with your colleague’s. The ring shows on how many questions it would have answered the same.</HelpDef>
           <HelpDef term="Character">How the AI talks. The first row is «Your rules», which you write yourself; below is what the AI learned from your team’s replies: tone, address, length, language.</HelpDef>
           <HelpDef term="Knowledge">What the AI knows. The first row is «About your company»; below are prices, services, answers to frequent questions, addresses. Prices from conversations reach customers only after «Confirm».</HelpDef>
@@ -44,6 +44,16 @@ export default function InboxaiagentHelpEn() {
           <p>When readiness is high, press <HelpKey>AI answers</HelpKey>.</p>
           <HelpCallout kind="see" label="What you will see">A window asks: a draft for a colleague first, or straight to customers. A draft is safer while readiness is below the target.</HelpCallout>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="A WhatsApp number that is also open on a phone">
+        <p>If the number was connected together with the WhatsApp Business app, its card says <HelpKey>AI is waiting</HelpKey>: the AI is chosen but does not write, so that customers do not get two answers to one question. Under «Who answers» such a number has a switch, <HelpKey>The AI answers on this number itself</HelpKey>. It saves at the press.</p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Off">Your people answer, from the phone or from the CRM. Messages reach the inbox as usual.</HelpDef>
+          <HelpDef term="On">The AI answers the customer at once. Automatic replies and booking also start working at once.</HelpDef>
+          <HelpDef term="An employee wrote from the phone">In that chat the AI stays silent for 24 hours after the employee’s last message; it answers everybody else. To keep it out of the chat for longer, turn off «AI mode» for that conversation in the inbox.</HelpDef>
+        </dl>
+        <HelpCallout kind="warning"><p>If an employee and the AI write in the very same second, the customer may get two answers. Agree with your team who answers first.</p></HelpCallout>
       </HelpSection>
 
       <HelpSection title="The AI remembers the customer">

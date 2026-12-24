@@ -122,6 +122,14 @@ async function todayMarks(tx: Prisma.TransactionClient, organizationId: string, 
     select: { agentId: true, status: true, startedAt: true, completedAt: true }, take: ATTENDANCE_DIRECTORY_MAX + 1 })
   return new Map(days.map(day => [day.agentId, { status: day.status, startedAt: day.startedAt?.toISOString() ?? null, completedAt: day.completedAt?.toISOString() ?? null }]))
 }
+/** The journal line that says HR added this card: a CRM login gets a technical card by itself, and that is not an enrollment. */
+export const hrAddedLogWhere = (organizationId: string) => ({ organizationId, metadataKind: "mtm_attendance_employment", OR: [
+  { action: { in: ["MTM_ATTENDANCE_EMPLOYEE_CREATED", "MTM_ATTENDANCE_EMPLOYEE_ENROLLED", "MTM_IDENTITY_TIME_ENROLLED"] } },
+  { action: "MTM_ATTENDANCE_EMPLOYMENT_RECORDED", newData: { path: ["kind"], equals: "HIRE" } },
+] }) satisfies Prisma.MtmAuditLogWhereInput
+/** The people «Əməkdaşlar» lists who still work — counted in the timesheet or not. */
+export const personnelStaffWhere = (organizationId: string) => ({ organizationId, status: "ACTIVE" as const, ...ATTENDANCE_TRACKED_CARD_WHERE,
+  OR: [{ attendanceIncludedFrom: null }, { auditLogs: { some: hrAddedLogWhere(organizationId) } }] }) satisfies Prisma.MtmAgentWhereInput
 export async function readAttendanceEmployees(actor: AttendanceReviewer): Promise<AttendanceEmployeeDirectory> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const timezone = await requireAttendanceEmployeeAdmin(tx, actor), organizationId = actor.organizationId
@@ -129,10 +137,7 @@ export async function readAttendanceEmployees(actor: AttendanceReviewer): Promis
     const cards = await tx.mtmAgent.findMany({ where: { organizationId }, select: { id: true, name: true, phone: true, position: true, personnelNumber: true, managerId: true, userId: true, role: true, status: true, attendanceParticipant: true, attendanceExcluded: true, attendanceIncludedFrom: true, teamId: true, team: { select: { name: true } }, departmentId: true, department: { select: { name: true } },
       user: { select: { identityAccount: { select: { cutoverAt: true, phoneClaim: { select: { normalizedPhone: true } } } } } },
       identityActorBinding: { select: { account: { select: { cutoverAt: true, phoneClaim: { select: { normalizedPhone: true } } } } } },
-      auditLogs: { where: { organizationId, metadataKind: "mtm_attendance_employment", OR: [
-        { action: { in: ["MTM_ATTENDANCE_EMPLOYEE_CREATED", "MTM_ATTENDANCE_EMPLOYEE_ENROLLED", "MTM_IDENTITY_TIME_ENROLLED"] } },
-        { action: "MTM_ATTENDANCE_EMPLOYMENT_RECORDED", newData: { path: ["kind"], equals: "HIRE" } },
-      ] }, select: { id: true }, take: 1 },
+      auditLogs: { where: hrAddedLogWhere(organizationId), select: { id: true }, take: 1 },
     }, orderBy: [{ name: "asc" }, { id: "asc" }], take: ATTENDANCE_DIRECTORY_MAX + 1 })
     const teams = await tx.mtmTeam.findMany({ where: { organizationId }, select: { id: true, name: true, departmentId: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: ATTENDANCE_DIRECTORY_MAX + 1 })
     const departments = await tx.mtmDepartment.findMany({ where: { organizationId }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: ATTENDANCE_DIRECTORY_MAX + 1 })

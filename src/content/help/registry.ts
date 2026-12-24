@@ -88,6 +88,7 @@ export type HelpSlug =
   | "voip-insights"
   | "inbox-legacy"
   | "chatbot-rules"
+  | "inbox-materials"
   | "inbox-analytics"
   | "inbox-ai-agent"
   | "inbox-ai-training"
@@ -694,6 +695,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./chatbot-rules/en")),
       ru: lazy(() => import("./chatbot-rules/ru")),
       az: lazy(() => import("./chatbot-rules/az")),
+    },
+  },
+  "inbox-materials": {
+    title: { en: "Materials", ru: "Материалы", az: "Materiallar" },
+    subtitle: {
+      en: "Plans, catalogues, pictures and videos that are sent to customers.",
+      ru: "Планы, каталоги, картинки и видео, которые уходят клиентам.",
+      az: "Müştərilərə göndərilən planlar, kataloqlar, şəkillər və videolar.",
+    },
+    content: {
+      en: lazy(() => import("./inbox-materials/en")),
+      ru: lazy(() => import("./inbox-materials/ru")),
+      az: lazy(() => import("./inbox-materials/az")),
     },
   },
   "inbox-analytics": {

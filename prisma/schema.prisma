@@ -1455,6 +1455,7 @@ model Lead {
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
   formSubmissions        FormSubmission[]
+  eventParticipants      EventParticipant[]
 
   @@index([organizationId])
   @@index([organizationId, status])
@@ -2954,6 +2955,7 @@ model ChatbotRule {
   responseText   String // the auto-reply body; {{contact.name}} / {{contact.first_name}} / {{contact.email}} are filled when it is sent
   priority       Int      @default(0) // higher = evaluated first; ties broken by createdAt asc
   handoffUserIds String[] @default([]) // after the reply: hand the conversation to one of these people (fewest open conversations)
+  materialIds    String[] @default([]) // files that go with the reply (InboxMaterial ids, three at most)
   matchCount     Int      @default(0)
   createdBy      String?
   createdAt      DateTime @default(now())
@@ -2961,6 +2963,31 @@ model ChatbotRule {
 
   @@index([organizationId])
   @@map("chatbot_rules")
+}
+
+/// «Materiallar» — a file or a link the company sends to customers (src/lib/inbox/materials).
+/// No relation to Organization on purpose (scripts/ci/organization-foreign-keys.sql).
+model InboxMaterial {
+  id             String   @id @default(cuid())
+  organizationId String
+  kind           String // image | video | document | link
+  name           String
+  whenToSend     String // «when they ask about a three-room flat»: how it is found and chosen
+  language       String   @default("any") // any | az | ru | en
+  fileUrl        String? // /uploads/inbox/<org>/<hex>.<ext>, sealed; never overwritten — sent messages point at it
+  thumbUrl       String?
+  originalName   String?
+  mimeType       String?
+  sizeBytes      Int?
+  videoCodec     String? // h264 | other
+  linkUrl        String?
+  providerRefs   Json     @default("{}") // what a channel calls the file once uploaded: {"wa:<number id>": {id, at}}
+  createdBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, createdAt])
+  @@map("inbox_materials")
 }
 
 model TicketComment {
@@ -4653,14 +4680,19 @@ model EventParticipant {
   event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   contactId    String?
   companyId    String?
+  /// The lead a registration made when nobody in the contacts had this e-mail (lib/events/registrant.ts).
+  leadId       String?
+  lead         Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
   name         String
   email        String?
   phone        String?
   role         String    @default("attendee") // attendee, speaker, sponsor, organizer, vip
-  status       String    @default("registered") // registered, confirmed, attended, cancelled, no_show
+  /// invited (on the guest list, has not answered — takes no seat), registered, confirmed, attended, cancelled, no_show
+  status       String    @default("registered")
   source       String    @default("invited") // invited, self_registered, imported
   invitedAt    DateTime?
-  inviteStatus String    @default("not_sent") // not_sent, sent, opened, declined
+  /// not_sent, sending, sent, failed, refused (the address unsubscribed) — lib/events/invitations.ts
+  inviteStatus String    @default("not_sent")
   registeredAt DateTime  @default(now())
   notes        String?
 
@@ -4670,6 +4702,7 @@ model EventParticipant {
   // email-less invited/imported participants per event.
   @@unique([eventId, email])
   @@index([eventId])
+  @@index([leadId])
   @@map("event_participants")
 }
 
@@ -6872,6 +6905,7 @@ model MtmTeam {
   updatedAt      DateTime     @updatedAt
 
   agents           MtmAgent[]
+  positions        MtmPosition[]
   visitPolicies    MtmVisitPolicy[]
   workCalendarDays MtmWorkCalendarDay[]
   workforcePolicies WorkforcePolicy[]
@@ -6904,6 +6938,7 @@ model MtmDepartment {
   teams  MtmTeam[]
   agents MtmAgent[]
   announcements MtmAnnouncement[]
+  positions MtmPosition[]
 
   @@unique([organizationId, id])
   @@index([organizationId])
@@ -6924,6 +6959,7 @@ model MtmAgent {
   employeeDossier MtmEmployeeDossier?
   employeeFiles MtmEmployeeFile[]
   employeeSignDocuments MtmEmployeeSignDocument[]
+  employmentChanges MtmEmploymentChange[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -21047,10 +21083,35 @@ model Survey {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  responses SurveyResponse[]
+  responses   SurveyResponse[]
+  invitations SurveyInvitation[]
 
   @@index([organizationId, status])
   @@map("surveys")
+}
+
+// Who was asked, when and by which event (src/lib/surveys/invitations.ts). Its signed id is the link.
+model SurveyInvitation {
+  id             String    @id @default(cuid())
+  organizationId String
+  surveyId       String
+  survey         Survey    @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  contactId      String?
+  ticketId       String?
+  email          String?
+  phone          String?
+  reason         String // manual | ticket | deal | lead | invoice
+  batchId        String? // one press of «send»: its parts never write to the same person twice
+  channel        String // email | sms | whatsapp | web_chat
+  status         String    @default("sending") // sending | sent | failed
+  createdAt      DateTime  @default(now())
+  sentAt         DateTime?
+
+  @@index([surveyId, createdAt], map: "survey_invitations_recent_idx")
+  @@index([organizationId, createdAt], map: "survey_invitations_org_idx")
+  @@index([contactId], map: "survey_invitations_contact_idx")
+  @@index([ticketId], map: "survey_invitations_ticket_idx")
+  @@map("survey_invitations")
 }
 
 model SurveyResponse {
@@ -21071,6 +21132,8 @@ model SurveyResponse {
   channel          String? // email | sms | link | portal
   completedAt      DateTime     @default(now())
   ipAddress        String?
+  // The invitation this answer came by; one invitation — one answer.
+  invitationId     String?      @unique
 
   @@index([organizationId, surveyId])
   @@index([organizationId, completedAt])
@@ -24896,12 +24959,110 @@ model MtmEmployeeSignDocument {
   orderNumber String?
   /** What was filled in, frozen as sent. */
   fields Json?
+  /** A change of position or pay this paper is of (src/lib/mtm/employment-changes.ts). */
+  changeId String?
+  change MtmEmploymentChange? @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  /** The version of a job description this paper carries: who signed the paper read that version. */
+  instructionId String?
+  instruction MtmPositionInstruction? @relation(fields: [instructionId], references: [id], onDelete: SetNull)
   createdBy String?
   createdAt DateTime @default(now())
   @@index([organizationId, agentId, createdAt])
   @@index([organizationId, createdAt])
   @@index([leaveOrderId])
+  @@index([changeId])
+  @@index([instructionId])
   @@map("mtm_employee_sign_documents")
+}
+
+/**
+ * Personnel → «Vəzifələr»: the company's positions (owner 2026-12-23, step 1 of docs/module-plans/hr-pay-and-orders.md;
+ * rules — src/lib/mtm/positions.ts). A card keeps its position as a word (`MtmAgent.position`); who holds a position is
+ * read by that word and the unit, so every path that writes a card stays as it was. `pay` is sealed.
+ */
+model MtmPosition {
+  id String @id @default(cuid())
+  organizationId String
+  name String
+  departmentId String?
+  department MtmDepartment? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  teamId String?
+  team MtmTeam? @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  headcount Int @default(1)
+  /// `{"cents":140000,"currency":"AZN"}` sealed with the organization's key; null — not named.
+  pay String?
+  archivedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  instructions MtmPositionInstruction[]
+  @@index([organizationId, archivedAt])
+  @@index([departmentId])
+  @@index([teamId])
+  @@map("mtm_positions")
+}
+
+/** A job description («vəzifə təlimatı»), one row per version, never rewritten: people signed the words that are in it. */
+model MtmPositionInstruction {
+  id String @id @default(cuid())
+  organizationId String
+  positionId String
+  position MtmPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  version Int
+  /** text | file */
+  kind String
+  /** The sections of a text (src/lib/mtm/positions.ts); null for a file. */
+  body Json?
+  /** `position-instructions/<orgId>/<hex>.pdf`, sealed; null for a text. */
+  fileKey String?
+  fileName String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  signDocuments MtmEmployeeSignDocument[]
+  @@unique([positionId, version])
+  @@index([organizationId])
+  @@map("mtm_position_instructions")
+}
+
+/**
+ * What changed in a person's work and from which day: the first salary written down, a transfer to another position, a
+ * new salary, standing in for somebody (src/lib/mtm/employment-changes.ts). Rows are not rewritten (a trigger): a change is
+ * signed, comes into force on its day, or is cancelled. Sums and words are sealed in `details`.
+ */
+model MtmEmploymentChange {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** start | transfer | salary | acting */
+  kind String
+  effectiveFrom DateTime @db.Date
+  /** The last day of standing in for somebody; null for the others. */
+  effectiveTo DateTime? @db.Date
+  /** agreed | company; null for `start`. */
+  initiative String?
+  issuedOn DateTime? @db.Date
+  orderYear Int?
+  orderNumber String?
+  /** The job description the paper carries; no key, because a row here is never updated by one. */
+  instructionId String?
+  details String
+  /** Signed on paper on this day. */
+  paperSignedOn DateTime? @db.Date
+  /** When both sides had signed, by the code or on paper. */
+  signedAt DateTime?
+  /** When it was written to the card. */
+  appliedAt DateTime?
+  cancelledAt DateTime?
+  cancelledBy String?
+  cancelReason String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  signDocuments MtmEmployeeSignDocument[]
+  @@index([organizationId, agentId, effectiveFrom])
+  @@index([organizationId, appliedAt, effectiveFrom])
+  @@map("mtm_employment_changes")
 }
 
 /** A PDF of the company's own kept to send to employees again — «Sizin şablonlar» (src/lib/mtm/employee-documents-store.ts). */

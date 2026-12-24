@@ -1,5 +1,6 @@
 /**
- * The company of the «Kadr uçotu» films (Bu gün, Tabel, Əməkdaşlar, İzahatlar, Hesabatlar, Parametrlər): thirteen
+ * The company of the «Kadr uçotu» films (Bu gün, Tabel, Əməkdaşlar, Vəzifələr, İzahatlar, Hesabatlar,
+ * Parametrlər): thirteen
  * invented people, a month of marks, leave, a business trip, requests and explanations. Everybody and every number
  * is made up (+44 7700 900xxx is Ofcom's range for films); nothing leaves this computer.
  *
@@ -72,7 +73,7 @@ const hr = async (path, options) => { const r = await call(`/api/v1/mtm/attendan
 await sql(`UPDATE organizations SET slug = 'old-' || id, "isActive" = false WHERE slug = $1`, SLUG)
 const hash = await bcrypt.hash(PASSWORD, 10)
 await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, settings, "maxUsers", "maxContacts", "updatedAt") VALUES ($1, 'LeadDrive Demo', $2, 'enterprise', '["crm","mtm"]', '{"crm":true,"mtm":true,"route-field":true}', $3::jsonb, 100, 1000, now())`, ORG, SLUG,
-  JSON.stringify({ language: "az", timezone: TZ, invoice: { companyName: "LeadDrive Demo", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
+  JSON.stringify({ language: "az", timezone: TZ, invoice: { companyName: "LeadDrive Demo", defaultCurrency: "AZN", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
 const admin = `film-u-${randomUUID().slice(0, 8)}`
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, 'az', true, now())`, admin, ORG, LOGIN, hash)
 // The HR specialist whom «Tabeli kim görür» opens the whole company's timesheet to: a CRM login, not a tracked employee.
@@ -184,6 +185,19 @@ for (const [i, name] of Object.keys(id).entries()) await sql(`UPDATE mtm_audit_l
 const branch = (name, address, latitude, longitude) => hr("/branches", { method: "POST", body: { requestId: randomUUID(), expectedRevisionId: null, branchId: null, name, address, latitude, longitude, radiusMeters: 150, active: true } }).then((r) => r.branch.id)
 const office = await branch("Baş ofis", "Bakı şəh., Nümunə küç. 12", 40.4093, 49.8671), store = await branch("Anbar", "Bakı şəh., Nümunə şossesi 5", 40.4401, 49.9312)
 for (const [name, , department] of PEOPLE) await hr("/branches/assignments", { method: "POST", body: { requestId: randomUUID(), expectedRevisionId: null, agentId: id[name], branchId: department === "Anbar" ? store : office } })
-await call("/api/v1/users/me/preferences", { method: "PUT", body: { helpVideoSeen: ["personnel-leave", "personnel-dossier", "personnel-kabinet", "personnel-documents", "personnel-announcements", "personnel-today", "personnel-timesheet", "personnel-people", "personnel-explanations", "personnel-reports", "personnel-settings"] } }).catch(() => {})
+await call("/api/v1/users/me/preferences", { method: "PUT", body: { helpVideoSeen: ["personnel-leave", "personnel-dossier", "personnel-kabinet", "personnel-documents", "personnel-announcements", "personnel-today", "personnel-timesheet", "personnel-people", "personnel-positions", "personnel-explanations", "personnel-reports", "personnel-settings"] } }).catch(() => {})
+// ── Positions and pay ────────────────────────────────────────────────────────────────────────────────────────────
+// The list from the cards, a second place for the head of sales, everybody's salary since last month, and two job
+// descriptions. Günel's contract has a number: her order is written in the film.
+step("branches")
+const PAY = { "Satış meneceri": 900, "Satış rəhbəri": 1400, "Anbardar": 650, "Anbar müdiri": 1100, "Baş mühasib": 1500, "Mühasib": 1000, "Dizayner": 950, "Marketinq rəhbəri": 1600, "Marketinq mütəxəssisi": 1000, "Kadrlar üzrə mütəxəssis": 1000 }
+await hr("/positions/from-cards", { method: "POST", body: {} })
+for (const row of (await hr("/positions")).positions) {
+  await hr(`/positions/${row.id}`, { method: "PATCH", body: { name: row.name, departmentId: row.departmentId, teamId: row.teamId, headcount: row.name === "Satış rəhbəri" ? 2 : row.headcount, pay: String(PAY[row.name]) } })
+  if (row.name.startsWith("Satış")) await hr(`/positions/${row.id}/instruction`, { method: "PUT", body: { duties: "Müştərilərlə danışıqlar aparır\nTəklif hazırlayır və göndərir\nSatış planını yerinə yetirir", rights: "5 %-ə qədər güzəşt etmək", responsibility: "Müştəri məlumatlarının məxfiliyinə görə", requirements: "Ali təhsil\nSatışda ən azı 1 il təcrübə" } })
+}
+await hr("/positions/pay", { method: "POST", body: { from, people: PEOPLE.map(([name, position]) => ({ agentId: id[name], pay: String(PAY[position]) })) } })
+const empty = { person: { legalName: null, birthDate: null, gender: null, citizenship: null, docKind: null, fin: null, docNumber: null, docIssuedOn: null, docIssuedBy: null, registeredAddress: null, livingAddress: null, emergencyName: null, emergencyRelation: null, emergencyPhone: null }, family: { maritalStatus: null, members: [] }, education: [], military: { status: null, ticketNumber: null, rank: null } }
+await hr(`/employees/${id["Günel Həsənova"]}/dossier`, { method: "PUT", body: { expectedVersion: 0, ...empty, person: { ...empty.person, legalName: "Həsənova Günel Elman qızı" }, contract: { number: "ƏM-2025/018", signedOn: "2025-08-18", term: null, endsOn: null, probationMonths: null, regime: null, workplace: null, ssn: null } } })
 console.log(JSON.stringify({ organization: ORG, slug: SLUG, login: LOGIN, tz: TZ, today: TODAY, clock: CLOCK, people: PEOPLE.length, workdays: workdays.length }))
 await db.$disconnect()

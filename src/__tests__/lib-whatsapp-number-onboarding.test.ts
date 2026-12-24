@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { decideNumberOnboarding, isCoexistenceChannel, COEXISTENCE_FINISH_EVENT } from "@/lib/whatsapp-number-onboarding"
-import { deferredReplyEnabled, holdsAutomaticReply, readReplyHoldSetting } from "@/lib/inbox/whatsapp-reply-hold"
+import { answersBesideApp, deferredReplyEnabled, holdsAutomaticReply, readReplyHoldSetting } from "@/lib/inbox/whatsapp-reply-hold"
 
 /**
  * Register this number, or leave it alone.
@@ -97,6 +97,16 @@ describe("holdsAutomaticReply", () => {
     expect(readReplyHoldSetting({ replyHold: "sometimes" })).toBe("auto")
     expect(readReplyHoldSetting({})).toBe("auto")
     expect(holdsAutomaticReply({ coexistence: true, replyHold: "sometimes" })).toBe(true)
+  })
+})
+
+describe("answersBesideApp — the switch of a number that is also in the phone's app", () => {
+  it("is off until the company turns it on, and has nothing to say about any other number", () => {
+    expect(answersBesideApp({ coexistence: true })).toBe(false)
+    expect(answersBesideApp({ coexistence: true, replyHold: "never" })).toBe(true)
+    expect(answersBesideApp({ coexistence: true, replyHold: "always" })).toBe(false)
+    expect(answersBesideApp({ replyHold: "never" })).toBeNull()
+    expect(answersBesideApp(null)).toBeNull()
   })
 })
 

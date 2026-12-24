@@ -44,6 +44,8 @@ export interface ChatbotRuleLike {
   createdAt: string | Date
   /** People the conversation is handed to after the reply (empty = nobody; see chatbot-autoreply). */
   handoffUserIds?: string[]
+  /** Files that go right after the reply (lib/inbox/materials), three at most. */
+  materialIds?: string[]
 }
 
 export interface InboundContext {

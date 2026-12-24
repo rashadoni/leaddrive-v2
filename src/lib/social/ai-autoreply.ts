@@ -17,6 +17,7 @@ import { buildInboxKbContextDetailed } from "@/lib/inbox/kb-context"
 import { scoreAiResponse, qualityMetadata, type AiQualityMetadata } from "@/lib/ai/response-scorer"
 import { readAiReplyPolicy, decideAiReplyAction, isInAiRollout } from "@/lib/inbox/ai-reply-gate"
 import { holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
+import { personAnswersFromPhone } from "@/lib/inbox/whatsapp-person-on-phone"
 import { saveConversationAiDraft } from "@/lib/inbox/ai-draft"
 import {
   isAfterSalesOrComplaintMessage,
@@ -1187,6 +1188,10 @@ export async function maybeAiAutoReply(opts: {
     }
     if (holdsAutomaticReply(cfg?.settings)) {
       return finishTerminal({ replied: false, escalated: false, skipped: "reply_held" })
+    }
+    // The number's AI was switched on, but this conversation a person is having from the app.
+    if (await personAnswersFromPhone({ organizationId: opts.orgId, conversationId: opts.conversationId, settings: cfg?.settings })) {
+      return finishTerminal({ replied: false, escalated: false, skipped: "person_on_phone" })
     }
     // The page's own switch for WHEN the AI answers, against the page's own working hours
     // (falling back to the platform's, then the organisation's). Outside its time the turn is a
