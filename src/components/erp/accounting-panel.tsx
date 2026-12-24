@@ -121,9 +121,10 @@ function Debts({ data, query }: { data: AccountingSummary; query: string }) {
   if (!data.debt) return null
   return (
     <Block title={t("title")} testId="panel-debts" className="@container">
-      <div className="grid gap-2.5 @[40rem]:grid-cols-2">
+      <div className="grid gap-2.5 @[56rem]:grid-cols-3">
         <Tile picture="contracts" from="modules" name={t("owe")} text={data.debt.invoices ? t("oweText", { sum: `${formatFigure(data.debt.total, SCALE.money)} ₼`, count: data.debt.invoices }) : t("oweNone")} href={`/accounting/contracts${query}`} testId="panel-owe" />
         <Tile picture={data.waiting ? "negative" : "chart"} name={t("missing")} text={data.waiting ? t("missingText", { count: data.waiting }) : t("missingNone")} href="/accounting/not-reflected" testId="panel-missing" />
+        <Tile picture="manual" name={t("byHand")} text={t("byHandText")} href={`/accounting/operations${query}`} testId="panel-by-hand" />
       </div>
     </Block>
   )

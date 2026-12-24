@@ -36,7 +36,7 @@ import {
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature, FileInput,
-  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
+  MessageSquareText, Warehouse, NotebookText, PenLine, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
   ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
   BriefcaseBusiness, Waypoints, UsersRound,
 } from "lucide-react"
@@ -491,6 +491,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/not-reflected", icon: AlertTriangle, tKey: "accountingNotReflected", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
   // ERP card 025: from which month the goods have a cost; opened from the panel's rule «Себестоимость».
   { module: "accounting", href: "/accounting/cost", icon: PieChart, tKey: "accountingCost", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
+  // ERP card 027: entries made by hand and documents taken back.
+  { module: "accounting", href: "/accounting/operations", icon: PenLine, tKey: "accountingOperations", group: "Accounting", permissionScope: "accounting" },
   // ERP card 026: what a posted document wrote to the accounts; opened from the document itself.
   { module: "accounting", href: "/accounting/entries", icon: NotebookText, tKey: "accountingEntries", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },

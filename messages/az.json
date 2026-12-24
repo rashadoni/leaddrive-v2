@@ -553,7 +553,8 @@
     "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb",
     "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et",
     "accountingCost": "Malın maya dəyəri hansı aydan hesablanır",
-    "accountingEntries": "Keçirilmiş sənədin yazılışları"
+    "accountingEntries": "Keçirilmiş sənədin yazılışları",
+    "accountingOperations": "Uçota əl ilə yazılar və sənədlərin ləğvi"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1181,7 +1182,8 @@
     "accountingNotReflected": "Uçot üçün nə çatmır",
     "warehouseEqaime": "Qaimə ilə mal qəbulu",
     "accountingCost": "Maya dəyəri",
-    "accountingEntries": "Sənəd uçotda nə yazıb"
+    "accountingEntries": "Sənəd uçotda nə yazıb",
+    "accountingOperations": "Əl ilə yazılanlar"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -42981,6 +42983,21 @@
           "text": "«Cədvəl» eyni yazılışları əlfəcinlərlə, debet və kreditlə göstərir."
         },
         "trouble": "Məbləğ səhvdir? Sənədin özünü düzəldin: uçotdakı yazılışlar onunla birlikdə dəyişəcək."
+      },
+      "operations": {
+        "one": {
+          "name": "Əl ilə yaz",
+          "text": "Proqramın özü bilmədiyi şeylər üçün: bank haqqı, maaş, faiz. Yalnız hesablar dəyişir."
+        },
+        "two": {
+          "name": "Sənədi ləğv et",
+          "text": "Ay artıq təhvil verilib, amma orada səhv var. Sənəd öz günündə qalır, başqa günlə çıxılır."
+        },
+        "three": {
+          "name": "Arayış",
+          "text": "Hər yazıya imza üçün yeri olan mühasibat arayışı çap olunur: qovluğa tikilir."
+        },
+        "trouble": "Səhv yazmısınız? Yazını açın, «Dəyiş» basın və düzəldin: uçotda yalnız yenisi qalacaq."
       }
     },
     "start": {
@@ -43643,7 +43660,9 @@
         "oweNone": "borc yoxdur",
         "missing": "Uçot üçün nə çatmır",
         "missingText": "{count} sənəd hesab gözləyir",
-        "missingNone": "hər şey uçota düşüb"
+        "missingNone": "hər şey uçota düşüb",
+        "byHand": "Əl ilə yazılanlar",
+        "byHandText": "maaş, bank, düzəlişlər"
       }
     },
     "eqaime": {
@@ -44554,7 +44573,17 @@
         "lost": "Əvəzsiz verilən və itən mallar",
         "otherIncome": "Digər gəlirlər",
         "ownNeeds": "Öz ehtiyaclarımıza xərc",
-        "opening": "Başlanğıc qalıqlar"
+        "opening": "Başlanğıc qalıqlar",
+        "cash": "Kassadakı pul",
+        "bank": "Bankdakı pul",
+        "accountable": "Təhtəlhesab verilən pul",
+        "wages": "Maaş borcu",
+        "wageTaxes": "Maaşdan ayırmalar",
+        "staff": "Maaş xərcləri",
+        "fines": "Cərimələr",
+        "otherExpense": "Digər xərclər",
+        "interest": "Bankın faiz gəliri",
+        "interestPaid": "Kredit faizləri"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -44668,26 +44697,257 @@
       "expenseAccount": "Xərclər hesabı"
     },
     "operations": {
-      "note": {
-        "title": "Mühasibat arayışı № {number}, {date}",
-        "organization": "Təşkilat",
-        "phone": "tel. {phone}",
-        "bankAccount": "h/h {account}",
-        "content": "Əməliyyatın məzmunu",
-        "reversal": "Sənədin ləğvi: {document}",
-        "paper": "{name} {number}, {date}",
+      "note": "Arayış",
+      "title": "Uçota əl ilə yazılanlar",
+      "text": "Satışı, gəlişi, silinməni proqram özü yazır. Buraya qalan hər şey: bank haqqı, maaş, faiz, səhvin düzəlişi.",
+      "jobs": {
+        "manual": "Əl ilə yaz",
+        "manualText": "Məbləği bir hesabdan başqasına keçirin. Yalnız uçot dəyişir: anbar və borclar yerində qalır.",
+        "reversal": "Sənədi ləğv et",
+        "reversalText": "Sənəd öz günündə qalır, yazdıqları isə başqa gün çıxılır: uçotdan, anbardan, borcdan."
+      },
+      "empty": "Hələ əl ilə heç nə yazılmayıb",
+      "emptyText": "Yazdıqlarınız və ləğv etdikləriniz burada aylar üzrə görünəcək.",
+      "inMonth": "{month}: {count} yazı",
+      "show": "Nəyi göstərək",
+      "all": "Hamısı",
+      "byHand": "Əl ilə",
+      "reversals": "Ləğvlər",
+      "documentOf": "{day} tarixli sənəd",
+      "marked": "Silinmə üçün işarələnib",
+      "whatWritten": "Nə yazılıb",
+      "showMore": "Daha {count} göstər",
+      "onlyNewest": "Son {count} yazı göstərilir, {day} tarixinədək. Daha köhnələrini görmək üçün təşkilat seçin.",
+      "change": "Dəyiş",
+      "whatManual": "Nəyi yazırıq?",
+      "whatReversal": "Hansı sənədi ləğv edirik?",
+      "stays": "Sənədin özü silinmir və dəyişmir",
+      "noContent": "İzahsız",
+      "organization": "Təşkilat",
+      "pickOrganization": "Təşkilatı seçin",
+      "day": "Gün",
+      "phrase": "Bir cümlə ilə, sonra özünüz də anlayasınız",
+      "phraseSample": "Məsələn: dekabr üçün bank haqqı",
+      "another": "Daha bir məbləğ",
+      "total": "Cəmi",
+      "print": "Arayışı çap et",
+      "write": "Uçota yaz",
+      "more": "Daha çox",
+      "comment": "Şərh",
+      "markedText": "Yazı silinmə üçün işarələnib: indi uçotda yoxdur. İşarəni götürün, geri qayıdacaq.",
+      "mark": "Silinmə üçün işarələ",
+      "unmark": "İşarəni götür",
+      "done": "Yazıldı, {number}",
+      "doneManual": "Hesablar artıq dəyişib. Arayışı indi də, sonra da çap etmək olar.",
+      "doneReversal": "Sənədin yazdığı hər şey çıxıldı. Özü isə öz günündə qaldı.",
+      "toList": "Siyahıya",
+      "changes": "Hesablar necə dəyişəcək",
+      "changesDone": "Hesablar necə dəyişib",
+      "changesNone": "Hesabları seçin: nə qədər idi və nə qədər olacaq, burada görünəcək.",
+      "becomes": "olacaq",
+      "keepsTitle": "Nə dəyişmir",
+      "keptTitle": "Nə dəyişməyib",
+      "keepsStock": "Anbardakı mal. Onu gəliş, satış və silinmə dəyişir.",
+      "keepsDebts": "Alıcıların və təchizatçıların borc siyahısı.",
+      "where": "Hara yazılır",
+      "from": "Haradan götürülür",
+      "pickAccount": "Hesabı seçin",
+      "findAccount": "Hesabın nömrəsi və ya adı",
+      "alone": "Bu hesaba ikincisi lazım deyil.",
+      "quantity": "Miqdar",
+      "pieces": "miqdar: {count}",
+      "amount": "Məbləğ, ₼",
+      "lineContent": "Bu nədir (vacib deyil)",
+      "remove": "Sil",
+      "notChosen": "seçilməyib",
+      "find": "Axtar",
+      "findOrType": "Axtarın və ya yazın",
+      "noAccount": "hesab yoxdur",
+      "choice": {
+        "clear": "Seçiləni sil",
+        "words": "«{text}» yaz",
+        "loading": "Axtarılır…",
+        "nothing": "Tapılmadı: {text}",
+        "typeIt": "Sözlə yazın",
+        "none": "Burada hələ boşdur",
+        "more": "Daha var. Dəqiq yazın"
+      },
+      "wrong": {
+        "debit": {
+          "required": "Hara yazılacağını seçin",
+          "unknown": "Belə hesab artıq yoxdur",
+          "group": "Bu, hesablar qrupudur. İçindəki hesabı seçin",
+          "offBalance": "Balansdankənar hesab adi hesabla birlikdə yazılmır"
+        },
+        "credit": {
+          "required": "Haradan götürüləcəyini seçin",
+          "unknown": "Belə hesab artıq yoxdur",
+          "group": "Bu, hesablar qrupudur. İçindəki hesabı seçin",
+          "offBalance": "Balansdankənar hesab adi hesabla birlikdə yazılmır"
+        },
+        "amount": {
+          "required": "Məbləği yazın",
+          "number": "Bu, məbləğ deyil. Nümunə: 1 200,50",
+          "tooBig": "Məbləğ həddən böyükdür"
+        },
+        "debitQuantity": {
+          "number": "Bu, miqdar deyil",
+          "tooBig": "Miqdar həddən böyükdür"
+        },
+        "creditQuantity": {
+          "number": "Bu, miqdar deyil",
+          "tooBig": "Miqdar həddən böyükdür"
+        },
+        "about": {
+          "unknown": "Siyahıdan seçin"
+        }
+      },
+      "kinds": {
+        "fixedAssets": "Əsas vəsait",
+        "counterparties": "Kontragent",
+        "assetKinds": "Aktivin və ya öhdəliyin növü",
+        "securities": "Qiymətli kağız",
+        "estimatedLiabilities": "Rezerv",
+        "profitUse": "Mənfəət nəyə gedir",
+        "contracts": "Müqavilə",
+        "itemGroups": "Mal qrupu",
+        "otherIncomeExpenses": "Gəlir və xərc maddəsi",
+        "costItems": "Xərc maddəsi",
+        "profitLoss": "Mənfəət və ya zərər",
+        "items": "Mal",
+        "batches": "Mal hansı sənəddəndir",
+        "strictForms": "Ciddi hesabat blankı",
+        "warehouses": "Anbar",
+        "intangibles": "Qeyri-maddi aktiv",
+        "research": "Tədqiqat və ya layihə",
+        "constructionObjects": "Tikinti obyekti",
+        "constructionMethods": "Tikinti üsulu",
+        "divisions": "Bölmə",
+        "employees": "İşçi",
+        "settlementDocuments": "Hansı sənəd üzrə",
+        "deferredExpenses": "Gələcək dövrün xərci",
+        "inUseBatches": "Material partiyası",
+        "issuedInvoices": "Verilmiş e-qaimə",
+        "cashFlowItems": "Pul hərəkətinin maddəsi",
+        "bankAccounts": "Bank hesabı",
+        "cashDocuments": "Pul sənədi",
+        "receivedInvoices": "Alınmış e-qaimə",
+        "salesDocuments": "Satış sənədi",
+        "founders": "Təsisçi",
+        "deferredIncome": "Gələcək dövrün gəliri",
+        "targetFunds": "Vəsaitin təyinatı",
+        "targetFundMoves": "Vəsaitin hərəkəti",
+        "budgetPaymentKinds": "Büdcəyə ödənişin növü",
+        "budgetLevels": "Büdcə səviyyəsi",
+        "vatRates": "ƏDV dərəcəsi",
+        "soldAssets": "Nə satılır",
+        "customsDeclarations": "Gömrük bəyannaməsi",
+        "countries": "Mənşə ölkəsi",
+        "depreciationDocuments": "Amortizasiya sənədi"
+      },
+      "taken": {
+        "receipt": "Mal qəbulu ləğv olunub",
+        "sale": "Satış ləğv olunub",
+        "transfer": "Yerdəyişmə ləğv olunub",
+        "surplus": "Tapılan mal ləğv olunub",
+        "writeoff": "Silinmə ləğv olunub",
+        "requisition": "Özümüz üçün verilən ləğv olunub",
+        "opening": "Başlanğıc qalıqlar ləğv olunub",
+        "operation": "Əl ilə yazı ləğv olunub"
+      },
+      "takenOf": {
+        "receipt": "{party}: mal qəbulu ləğv olunub",
+        "sale": "{party}: satış ləğv olunub",
+        "transfer": "Yerdəyişmə ləğv olunub",
+        "surplus": "Tapılan mal ləğv olunub",
+        "writeoff": "Silinmə ləğv olunub",
+        "requisition": "Özümüz üçün verilən ləğv olunub",
+        "opening": "Başlanğıc qalıqlar ləğv olunub",
+        "operation": "Əl ilə yazı ləğv olunub"
+      },
+      "pickAnother": "Başqasını seç",
+      "already": "Artıq ləğv olunub: {day}.",
+      "alreadyText": "İkinci ləğv eyni şeyi bir də çıxacaq.",
+      "openIt": "Həmin ləğvi aç",
+      "whichDay": "Hansı günlə çıxaq?",
+      "monthStays": "{month} olduğu kimi qalır",
+      "dayStays": "sənəd öz günündə qalır",
+      "otherDay": "Başqa gün",
+      "inCalendar": "təqvimdən seçin",
+      "early": "Bu gün sənədin özündən əvvəldir: sənəd {day} tarixlidir. Adətən həmin gün və ya sonra ləğv edirlər.",
+      "whatTake": "Nə dəyişəcək",
+      "whatTaken": "Nə dəyişib",
+      "onAccounts": "Hesablarda",
+      "allEntries": "Hamısını göstər: {count}",
+      "why": "Niyə ləğv edirik (vacib deyil)",
+      "whySample": "Məsələn: gəliş iki dəfə yazılıb",
+      "writeReversal": "Ləğvi uçota yaz",
+      "close": "Bağla",
+      "effect": {
+        "goodsOut": "Anbardan",
+        "goodsBack": "Anbara qayıdır",
+        "goodsCount": "{count} mal",
+        "moved": "Anbarlar",
+        "movedBack": "Geri",
+        "movedText": "mal getdiyi yerə qayıdır",
+        "debt": {
+          "supplier": "Təchizatçıya borcdan",
+          "customer": "Alıcının borcundan"
+        },
+        "vat": {
+          "purchase": "Təchizatçı ƏDV-sindən",
+          "sale": "Satış ƏDV-sindən"
+        },
+        "vatText": {
+          "purchase": "əvəzləşməyə getməyəcək",
+          "sale": "büdcəyə getməyəcək"
+        },
+        "none": "Yalnız hesablar dəyişir: bu sənəd anbara və borclara toxunmayıb."
+      },
+      "looks": {
+        "title": "Necə görünür",
+        "stands": "{when}: {paper} yerindədir",
+        "taken": "{when}: ləğv",
+        "together": "Birlikdə"
+      },
+      "easier": {
+        "title": "Ay hələ təhvil verilməyib?",
+        "text": "Onda daha sadə yol var: sənədin özündə «Keçirilməni ləğv et» basın, o günün yazısı uçotdan çıxır. Buradan ay artıq təhvil veriləndə ləğv edirlər.",
+        "manual": "Onda daha sadə yol var: yazının özünü açın və düzəldin. Buradan ay artıq təhvil veriləndə ləğv edirlər.",
+        "itself": "Sənədin özü",
+        "itselfText": "Öz günündə olduğu kimi qalıb.",
+        "open": "Sənədi aç"
+      },
+      "findDocument": "Sənədin nömrəsi və ya kontragent",
+      "foundNothing": "Tapılmadı: {search}",
+      "nothingPosted": "Hələ keçirilmiş sənəd yoxdur.",
+      "foundMore": "Son sənədlər göstərilir. Başqasını tapmaq üçün nömrəni və ya kontragenti yazın.",
+      "sheet": {
+        "journal": "Əl ilə daxil edilmiş əməliyyatlar",
+        "title": "Əməliyyat",
+        "creating": "Əməliyyat (yaradılması)",
+        "writeAndClose": "Yaz və bağla",
+        "note": "Mühasibat arayışı",
+        "content": "Məzmun",
+        "sum": "Əməliyyatın məbləği",
         "debit": "Debet",
         "credit": "Kredit",
-        "account": "Hesab",
-        "about": "Analitika",
-        "quantity": "Miqdar",
         "amount": "Məbləğ",
-        "entryContent": "Yazılışın məzmunu",
-        "total": "Cəmi",
-        "performer": "İcraçı",
-        "signature": "imza",
-        "name": "ad, soyad"
-      }
+        "lineContent": "Yazılışın məzmunu",
+        "reversed": "Storno olunan sənəd",
+        "pickDocument": "Sənədi seçin",
+        "already": "Bu sənəd artıq storno olunub: əməliyyat {number}, {date}.",
+        "noEntries": "Storno olunan sənədi seçin: yazılışları burada mənfi ilə görünəcək.",
+        "types": {
+          "manual": "Əməliyyat",
+          "reversal": "Sənədin stornosu"
+        },
+        "empty": "Hələ əməliyyat yoxdur.",
+        "showMore": "Daha çox göstər",
+        "reversalOf": "Sənədin stornosu: {document}"
+      },
+      "whatMinus": "Nə çıxılacaq",
+      "whatMinusDone": "Nə çıxılıb"
     }
   },
   "erpSettings": {
@@ -45127,7 +45387,12 @@
       "CONTRACT_STALE": "Siz yazarkən müqaviləni başqası dəyişib. Yenidən açın.",
       "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın.",
       "PRICE_REQUIRED": "Tapılan malın qiyməti bilinmir. Qaralama saxlayın: qiyməti mühasib yazacaq.",
-      "COST_NOT_STARTED": "Əvvəlcə ayı seçin."
+      "COST_NOT_STARTED": "Əvvəlcə ayı seçin.",
+      "REVERSED_NOT_FOUND": "Belə sənəd yoxdur və ya onu buradan ləğv etmək olmur.",
+      "REVERSED_NOT_POSTED": "Bu sənəd keçirilməyib: ləğv edəcək bir şey yoxdur.",
+      "REVERSED_OTHER_ORGANIZATION": "Bu sənəd başqa təşkilatındır.",
+      "NOTHING_TO_REVERSE": "Bu sənəd uçota heç nə yazmayıb: ləğv edəcək bir şey yoxdur.",
+      "DOCUMENT_NOT_POSTED": "Bu sənəd keçirilməyib və ya silinmə üçün işarələnib."
     }
   },
   "dealFiles": {

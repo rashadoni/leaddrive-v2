@@ -59,7 +59,7 @@ export async function readEffect(orgId: string, documentId: string): Promise<Eff
 // Reading
 
 /** The document a storno takes back, or one that may be: what it is, with whom and for how much. */
-export interface ReversedGlance { id: string; kind: BookKind; number: string; date: string; counterpartyName: string; /** What a person calls its sum: the debt it made, or its entries. */ sum: string; items: number }
+export interface ReversedGlance { id: string; legalEntityId: string; kind: BookKind; number: string; date: string; counterpartyName: string; /** What a person calls its sum: the debt it made, or its entries. */ sum: string; items: number }
 export interface OperationHead {
   id: string
   type: OperationType
@@ -97,9 +97,9 @@ async function sumsOf(orgId: string, ids: readonly string[]): Promise<Map<string
 const nothing = { entries: "0.00", debt: "0.00" }
 const worthOf = (sums: { entries: string; debt: string }) => (/[1-9]/.test(sums.debt) ? sums.debt : sums.entries)
 
-interface GlanceRow { id: string; kind: BookKind; number: string; date: string; counterpartyName: string; items: number }
+interface GlanceRow { id: string; legalEntityId: string; kind: BookKind; number: string; date: string; counterpartyName: string; items: number }
 const glanceColumns = Prisma.sql`
-  d."id", d."kind", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", COALESCE(c."name", '') AS "counterpartyName",
+  d."id", d."legalEntityId", d."kind", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", COALESCE(c."name", '') AS "counterpartyName",
   (SELECT COUNT(*)::int FROM "erp_document_lines" l WHERE l."organizationId" = d."organizationId" AND l."documentId" = d."id") AS "items"`
 async function glancesOf(orgId: string, rows: readonly GlanceRow[]): Promise<Map<string, ReversedGlance>> {
   const sums = await sumsOf(orgId, rows.map((row) => row.id))

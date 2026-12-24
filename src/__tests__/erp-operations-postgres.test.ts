@@ -422,8 +422,10 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await refused({ reversedId: counted.id })).toEqual([404, "REVERSED_NOT_FOUND"])
     expect(await refused({ reversedId: "nobody" })).toEqual([404, "REVERSED_NOT_FOUND"])
     expect(await refused({ reversedId: came.id, legalEntityId: "split" })).toEqual([409, "REVERSED_OTHER_ORGANIZATION"])
-    const { documents: found } = good<{ documents: { id: string }[] }>(await call(reversible.GET(req(`${OPERATIONS}/reversible?organization=ld&search=${encodeURIComponent(came.number)}`))))
-    expect(found.map((one) => one.id)).toEqual([came.id])
+    // Each kind has a row of numbers of its own: the receipt is found with the operations of its number.
+    const { documents: found } = good<{ documents: { id: string; kind: string; number: string }[] }>(await call(reversible.GET(req(`${OPERATIONS}/reversible?organization=ld&search=${encodeURIComponent(came.number)}`))))
+    expect(found.every((one) => one.number === came.number)).toBe(true)
+    expect(found.filter((one) => one.kind === "receipt").map((one) => one.id)).toEqual([came.id])
     const { documents: every } = good<{ documents: { id: string; kind: string }[] }>(await call(reversible.GET(req(`${OPERATIONS}/reversible`))))
     expect(every.some((one) => one.kind === "stocktaking" || one.id === draft.id)).toBe(false)
     as("admin", OTHER)
