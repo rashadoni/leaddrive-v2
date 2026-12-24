@@ -272,7 +272,16 @@ export function LeadScoreTool({ lead, onScored }: { lead: LeadForTools; onScored
   const [busy, setBusy] = useState(false)
   // Only Da Vinci's own estimate. The card used to show the score × 0.85 for every lead the model had not estimated.
   const chance = modelConversionProbability(lead.scoreDetails)
-  const again = async () => { setBusy(true); await post("/api/v1/lead-scoring", { leadId: lead.id, locale }); await onScored(); setBusy(false) }
+  // The rules answer when Da Vinci does not; until 2026-12-25 the button passed their score for his.
+  const [silent, setSilent] = useState(false)
+  const again = async () => {
+    setBusy(true)
+    setSilent(false)
+    const answer = await post<{ aiPowered?: boolean }>("/api/v1/lead-scoring", { leadId: lead.id, locale })
+    await onScored()
+    setSilent(!answer.ok || answer.data?.aiPowered !== true)
+    setBusy(false)
+  }
   return (
     <div className="flex flex-col gap-4">
       <dl className="flex flex-wrap gap-x-10 gap-y-4">
@@ -292,6 +301,7 @@ export function LeadScoreTool({ lead, onScored }: { lead: LeadForTools; onScored
           ))}
         </ul>
       )}
+      {silent && <p role="alert" className="max-w-[70ch] text-sm leading-relaxed text-red-700 dark:text-red-300">{t("modalRecalculateSilent")}</p>}
       <div><Button variant="outline" size="sm" disabled={busy} onClick={() => void again()} className="h-9 gap-1.5 px-3.5 text-sm">{busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <RefreshCw aria-hidden className="h-4 w-4" />}{busy ? t("modalRecalculating") : t("modalRecalculate")}</Button></div>
     </div>
   )

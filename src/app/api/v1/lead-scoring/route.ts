@@ -5,7 +5,8 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import type Anthropic from "@anthropic-ai/sdk"
 import { anthropicOrRefusal, isAiUnavailable } from "@/lib/ai/gateway"
 import { describeCompanyBusiness } from "@/lib/ai/company-business"
-import { leadFacts, leadScoringPrompt } from "@/lib/ai/lead-scoring-prompt"
+import { leadFacts, leadScoringPrompt, readLeadScore } from "@/lib/ai/lead-scoring-prompt"
+import { answerText } from "@/lib/ai/small-task"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { modelConversionProbability } from "@/lib/leads/conversion-probability"
 
@@ -132,17 +133,12 @@ async function scoreLeadWithAI(
       messages: [{ role: "user", content: leadScoringPrompt({ business: context.business, facts, today: new Date(), locale }) }],
     })
 
-    const rawText = response.content[0].type === "text" ? response.content[0].text : ""
-    const parsed = JSON.parse(piiMasker.unmask(rawText))
-    const probability = parsed.conversionProb
+    const answer = readLeadScore(answerText(response.content), (text) => piiMasker.unmask(text))
+    // Without the answer's words: they are about a person.
+    if (!answer) throw new Error(`no score in the answer (stop_reason ${response.stop_reason})`)
     return {
-      score: Math.min(100, Math.max(0, parsed.score || 0)),
-      factors: parsed.factors || {},
-      // A missing figure stays missing, not 0%.
-      conversionProb: typeof probability === "number" && Number.isFinite(probability)
-        ? Math.min(100, Math.max(0, probability))
-        : null,
-      reasoning: parsed.reasoning || (LANG_FALLBACKS[locale] || LANG_FALLBACKS.en).aiComplete,
+      ...answer,
+      reasoning: answer.reasoning || (LANG_FALLBACKS[locale] || LANG_FALLBACKS.en).aiComplete,
       aiPowered: true,
     }
   } catch (e) {
@@ -210,6 +206,7 @@ export const POST = withRls(async (req, { orgId }) => {
   const [business, currency] = useAI ? await Promise.all([describeCompanyBusiness(orgId), resolveOrgDefaultCurrency(orgId)]) : ["", ""]
 
   let scored = 0
+  let scoredByModel = 0
   const results: Array<{ id: string; name: string; score: number; grade: string }> = []
 
   for (const lead of leads) {
@@ -258,13 +255,15 @@ export const POST = withRls(async (req, { orgId }) => {
 
     results.push({ id: lead.id, name: lead.contactName, score: result.score, grade: getGrade(result.score) })
     scored++
+    if (result.aiPowered) scoredByModel++
   }
 
   return NextResponse.json({
     success: true,
     data: {
       scored,
-      aiPowered: useAI,
+      // Whether Da Vinci scored them, not whether there is a key: a screen says it when the rules did.
+      aiPowered: scoredByModel > 0,
       results,
     },
   })
