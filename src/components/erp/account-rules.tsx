@@ -47,6 +47,7 @@ const EXAMPLE: Partial<Record<RuleRole, string>> = { stock: "120", inputVat: "21
 /** So many accounts near the one that stands are offered before all of them. */
 const NEAR = 6
 const firstOfNextMonth = (today: string) => { const [year, month] = today.split("-").map(Number); return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01` }
+const RARE_KINDS = RULE_KINDS.filter((one) => !FIRST_KINDS.includes(one))
 const isItemKind = (kind: string): kind is ItemKind => (ITEM_KINDS as readonly string[]).includes(kind)
 
 export function AccountRules() {
@@ -60,6 +61,7 @@ export function AccountRules() {
   const [data, setData] = useState<Rules | null>(null)
   const [failed, setFailed] = useState("")
   const [kind, setKind] = useState<RuleKind>("goods")
+  const [allKinds, setAllKinds] = useState(false)
   const [entity, setEntity] = useState("")
   const [cell, setCell] = useState<Cell | null>(null)
   useEffect(() => {
@@ -98,34 +100,54 @@ export function AccountRules() {
           : cell ? <Change key={[cell.role, cell.groupKey, cell.legalEntityId].join("|")} data={data} cell={cell} onSaved={setData} onClose={() => setCell(null)} />
             : look === "sheet" ? <Sheet data={data} table={table} onOpen={open} />
               : table === "items" ? (
-                <div className="grid items-start gap-4 @[56rem]:grid-cols-[20rem_minmax(0,1fr)]"><Kinds kind={kind} onChoose={setKind} /><Roles data={data} table="items" groupKey={kind} entity={entity} onOpen={open} /></div>
+                <div className="grid items-start gap-4 @[56rem]:grid-cols-[20rem_minmax(0,1fr)]">
+                  <Kinds kind={kind} all={allKinds} onAll={() => setAllKinds(true)} onChoose={setKind} />
+                  <div className="grid gap-4">
+                    <Roles data={data} table="items" groupKey={kind} entity={entity} onOpen={open} />
+                    {/* Beside the tiles there is room for the rarely met kinds; a tile each would make that column three times as long. */}
+                    {allKinds && <Block title={t("moreKinds", { count: RARE_KINDS.length })} testId="rule-kinds-rare" className="@max-[56rem]:hidden"><RareKinds kind={kind} onChoose={setKind} testId="kind" /></Block>}
+                  </div>
+                </div>
               ) : <Roles data={data} table="settlements" groupKey="" entity={entity} onOpen={open} />}
     </div>
   )
 }
 
-function Kinds({ kind, onChoose }: { kind: RuleKind; onChoose: (kind: RuleKind) => void }) {
+function RareKinds({ kind, onChoose, testId }: { kind: RuleKind; onChoose: (kind: RuleKind) => void; testId: string }) {
   const t = useTranslations("erpWork.rules")
-  const [all, setAll] = useState(false)
-  const shown = all || !FIRST_KINDS.includes(kind) ? RULE_KINDS : FIRST_KINDS
+  return <div className="flex flex-wrap gap-2">{RARE_KINDS.map((one) => <Pill key={one} on={kind === one} onPress={() => onChoose(one)} testId={`${testId}-${one}`}>{t(`kinds.${one}.name`)}</Pill>)}</div>
+}
+
+function Kinds({ kind, all, onAll, onChoose }: { kind: RuleKind; all: boolean; onAll: () => void; onChoose: (kind: RuleKind) => void }) {
+  const t = useTranslations("erpWork.rules")
   return (
     <Block title={t("whatIsIt")}>
       {/* On a phone the kinds are words in a row: what they are kept on stands right under them. */}
-      <div className="flex flex-wrap gap-2 @[34rem]:hidden">{shown.map((one) => <Pill key={one} on={kind === one} onPress={() => onChoose(one)} testId={`pill-${one}`}>{t(`kinds.${one}.name`)}</Pill>)}</div>
+      <div className="flex flex-wrap gap-2 @[34rem]:hidden">{FIRST_KINDS.map((one) => <Pill key={one} on={kind === one} onPress={() => onChoose(one)} testId={`pill-${one}`}>{t(`kinds.${one}.name`)}</Pill>)}</div>
       <div className="grid gap-2.5 @max-[34rem]:hidden @max-[56rem]:grid-cols-2" data-testid="rule-kinds">
-        {shown.map((one) => {
+        {FIRST_KINDS.map((one) => {
           const [picture, from] = KIND_PICTURES[one] ?? PLAIN
           return <Tile key={one} picture={picture} from={from} name={t(`kinds.${one}.name`)} text={t(`kinds.${one}.text`)} on={kind === one} onPress={() => onChoose(one)} testId={`kind-${one}`} small />
         })}
       </div>
-      {shown.length < RULE_KINDS.length && <Button variant="ghost" className="mt-2 min-h-10 text-orange-800 dark:text-orange-300" onClick={() => setAll(true)} data-testid="kinds-all">{t("moreKinds", { count: RULE_KINDS.length - shown.length })}</Button>}
+      {all ? <div className="pt-2.5 @[56rem]:hidden"><RareKinds kind={kind} onChoose={onChoose} testId="pill" /></div>
+        : <Button variant="ghost" className="mt-2 min-h-10 text-orange-800 dark:text-orange-300" onClick={onAll} data-testid="kinds-all">{t("moreKinds", { count: RARE_KINDS.length })}</Button>}
     </Block>
   )
+}
+
+/** What a cell is for: a service is sold, it does not leave a warehouse. */
+function useRoleWords() {
+  const t = useTranslations("erpWork.rules")
+  return (role: RuleRole, groupKey: string) => (role === "expense" && groupKey === "services"
+    ? { name: t("roles.expense.service"), text: t("roles.expense.serviceText") }
+    : { name: t(`roles.${role}.name`), text: t(`roles.${role}.text`) })
 }
 
 /** What stands in each cell of one kind, in the words of what it is for. */
 function Roles({ data, table, groupKey, entity, onOpen }: { data: Rules; table: "items" | "settlements"; groupKey: string; entity: string; onOpen: (cell: Cell) => void }) {
   const t = useTranslations("erpWork.rules")
+  const words = useRoleWords()
   const { day } = useDays(data.today)
   const inForce = useMemo(() => rulesInForce(data.editions), [data.editions])
   const names = useMemo(() => new Map(data.accounts.map((account) => [account.code, account.name])), [data.accounts])
@@ -144,14 +166,14 @@ function Roles({ data, table, groupKey, entity, onOpen }: { data: Rules; table: 
   return (
     <Block title={t(table === "items" ? `kinds.${groupKey as RuleKind}.name` : "tables.settlements.name")} side={<Tag tone={own ? "hot" : "good"} testId="rules-whose">{t(own ? "changed" : "byProgram")}</Tag>} testId="rule-cells" className="@container">
       {example && <p className="mb-3.5 flex items-center gap-3.5 rounded-2xl bg-primary/8 p-3.5 font-semibold leading-snug" data-testid="rules-example"><Picture name="opening" size="sm" /><span>{t("example")}</span></p>}
-      {notInCard && <p className="mb-3.5 rounded-2xl bg-muted/60 p-3.5 text-sm leading-snug text-muted-foreground" data-testid="rules-ready">{t("kindReady")}</p>}
+      {notInCard && <p className="mb-3.5 rounded-2xl bg-muted/60 p-3.5 text-sm leading-snug text-muted-foreground" data-testid="rules-ready">{!FIRST_KINDS.includes(groupKey as RuleKind) && <b className="mr-1.5 text-foreground">{t(`kinds.${groupKey as RuleKind}.name`)} — {t(`kinds.${groupKey as RuleKind}.text`)}.</b>}{t("kindReady")}</p>}
       <ul className="grid gap-2.5">
         {shown.map(({ role, code, ahead }) => {
           const [picture, from] = ROLE_PICTURES[role]
           return (
             <li key={role} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl bg-muted/60 p-3.5" data-testid={`rule-${role}`}>
               <Picture name={picture} from={from} />
-              <div className="min-w-0 flex-1 basis-44"><b className="block leading-snug">{t(`roles.${role}.name`)}</b><span className="block text-sm leading-snug text-muted-foreground">{example ? t(`roles.${role}.example` as never, { sum: EXAMPLE[role] ?? "" }) : t(`roles.${role}.text`)}</span></div>
+              <div className="min-w-0 flex-1 basis-44"><b className="block leading-snug">{words(role, groupKey).name}</b><span className="block text-sm leading-snug text-muted-foreground">{example ? t(`roles.${role}.example` as never, { sum: EXAMPLE[role] ?? "" }) : words(role, groupKey).text}</span></div>
               <div className="flex min-w-0 items-center justify-end gap-3.5 max-sm:w-full">
                 <span className="min-w-0 text-right max-sm:flex-1 max-sm:text-left">
                   {code ? <><b className="inline-block rounded-xl border bg-card px-3 py-1 text-lg tabular-nums" data-testid={`code-${role}`}>{code}</b><span className="block max-w-[16rem] break-words text-sm leading-snug text-muted-foreground">{names.get(code)}</span></>
@@ -171,6 +193,7 @@ function Roles({ data, table, groupKey, entity, onOpen }: { data: Rules; table: 
 /** Another account in a cell: only the ones that suit it are offered, another is refused by its number (rule A-37). */
 function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onSaved: (data: Rules) => void; onClose: () => void }) {
   const t = useTranslations("erpWork.rules")
+  const roleWords = useRoleWords()
   const problemText = useErpProblem()
   const { day } = useDays(data.today)
   const { day: dayInside } = useDays(data.today, true)
@@ -235,7 +258,7 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
     <div className="grid items-start gap-4 @[56rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" data-testid="rule-change">
       <section className={BLOCK}>
         <div className="mb-4 flex items-center gap-3.5"><Picture name={picture} from={folder} />
-          <div className="min-w-0"><h2 className="text-xl font-bold leading-tight">{t(`roles.${role}.name`)}</h2><p className="text-muted-foreground">{[groupKey ? t(`kinds.${groupKey as RuleKind}.name`) : role in { stock: 1, inputVat: 1, income: 1, expense: 1, saleVat: 1 } ? t("everyKind") : "", organization ?? (data.legalEntities.length > 1 ? t("everyOrganization") : "")].filter(Boolean).join(" · ")}</p></div>
+          <div className="min-w-0"><h2 className="text-xl font-bold leading-tight">{roleWords(role, groupKey).name}</h2><p className="text-muted-foreground">{[groupKey ? t(`kinds.${groupKey as RuleKind}.name`) : role in { stock: 1, inputVat: 1, income: 1, expense: 1, saleVat: 1 } ? t("everyKind") : "", organization ?? (data.legalEntities.length > 1 ? t("everyOrganization") : "")].filter(Boolean).join(" · ")}</p></div>
         </div>
         {failed && <p className="mb-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="change-failed">{failed}</p>}
         {!data.mayWrite ? <p className="text-lg"><b className="tabular-nums">{now ?? t("noAccount")}</b> {now && names.get(now)}<span className="mt-2 block text-sm text-muted-foreground">{t("onlyChief")}</span></p> : (

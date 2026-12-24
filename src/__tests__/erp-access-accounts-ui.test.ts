@@ -197,8 +197,9 @@ describe("«Nə hansı hesaba düşür»", () => {
       expect(at(`kind-${kind}`).textContent!.length, kind).toBeGreaterThan(3)
     }
     await press("kind-services")
-    // A service lies in no warehouse.
+    // A service lies in no warehouse, and does not leave one.
     expect(find("rule-stock")).toBeNull()
+    expect(text("rule-expense")).toContain(words(locale).erpWork.rules.roles.expense.service)
     await press("kind-materials")
     expect([code("stock"), code("income")]).toEqual(["201.01", words(locale).erpWork.rules.noAccount])
   })

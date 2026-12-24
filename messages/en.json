@@ -43697,7 +43697,9 @@
         "expense": {
           "name": "What the sold goods cost us",
           "text": "when the goods leave the warehouse",
-          "example": "{sum} ₼"
+          "example": "{sum} ₼",
+          "service": "What the service cost us",
+          "serviceText": "when the service is sold"
         },
         "saleVat": {
           "name": "VAT on the sale",

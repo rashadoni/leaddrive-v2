@@ -43693,7 +43693,9 @@
         "expense": {
           "name": "Satılan malın maya dəyəri",
           "text": "mal anbardan çıxanda",
-          "example": "{sum} ₼"
+          "example": "{sum} ₼",
+          "service": "Göstərilən xidmətin maya dəyəri",
+          "serviceText": "xidmət satılanda"
         },
         "saleVat": {
           "name": "Satışdan ƏDV",
