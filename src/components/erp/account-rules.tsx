@@ -109,7 +109,9 @@ function Kinds({ kind, onChoose }: { kind: RuleKind; onChoose: (kind: RuleKind) 
   const shown = all || !FIRST_KINDS.includes(kind) ? RULE_KINDS : FIRST_KINDS
   return (
     <Block title={t("whatIsIt")}>
-      <div className="grid gap-2.5 max-@[56rem]:grid-cols-2" data-testid="rule-kinds">
+      {/* On a phone the kinds are words in a row: what they are kept on stands right under them. */}
+      <div className="flex flex-wrap gap-2 @[34rem]:hidden">{shown.map((one) => <Pill key={one} on={kind === one} onPress={() => onChoose(one)} testId={`pill-${one}`}>{t(`kinds.${one}.name`)}</Pill>)}</div>
+      <div className="grid gap-2.5 @max-[34rem]:hidden @max-[56rem]:grid-cols-2" data-testid="rule-kinds">
         {shown.map((one) => {
           const [picture, from] = KIND_PICTURES[one] ?? ["documents", "warehouse"]
           return <Tile key={one} picture={picture} from={from} name={t(`kinds.${one}.name`)} text={t(`kinds.${one}.text`)} on={kind === one} onPress={() => onChoose(one)} testId={`kind-${one}`} small />
@@ -133,6 +135,8 @@ function Roles({ data, table, groupKey, entity, onOpen }: { data: Rules; table: 
       .map((from) => ({ from, code: accountFor(inForce, { role, legalEntityId: entity, groupKey, day: from }).code })).find((one) => one.code !== answer.code)
     return { role, ...answer, ahead }
   })
+  // A service does not lie in a warehouse: it has no such account, and is not asked for one.
+  const shown = cells.filter((one) => !(one.role === "stock" && groupKey === "services" && !one.code && !one.ahead))
   const own = cells.some((one) => (one.rule && !one.rule.supplied) || one.ahead)
   const example = table === "items" && groupKey === "goods"
   const notInCard = table === "items" && !isItemKind(groupKey)
@@ -141,19 +145,19 @@ function Roles({ data, table, groupKey, entity, onOpen }: { data: Rules; table: 
       {example && <p className="mb-3.5 flex items-center gap-3.5 rounded-2xl bg-primary/8 p-3.5 font-semibold leading-snug" data-testid="rules-example"><Picture name="opening" size="sm" /><span>{t("example")}</span></p>}
       {notInCard && <p className="mb-3.5 rounded-2xl bg-muted/60 p-3.5 text-sm leading-snug text-muted-foreground" data-testid="rules-ready">{t("kindReady")}</p>}
       <ul className="grid gap-2.5">
-        {cells.map(({ role, code, ahead }) => {
+        {shown.map(({ role, code, ahead }) => {
           const [picture, from] = ROLE_PICTURES[role]
           return (
             <li key={role} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl bg-muted/60 p-3.5" data-testid={`rule-${role}`}>
               <Picture name={picture} from={from} />
               <div className="min-w-0 flex-1 basis-44"><b className="block leading-snug">{t(`roles.${role}.name`)}</b><span className="block text-sm leading-snug text-muted-foreground">{example ? t(`roles.${role}.example` as never, { sum: EXAMPLE[role] ?? "" }) : t(`roles.${role}.text`)}</span></div>
-              <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3.5 gap-y-2 max-sm:w-full max-sm:justify-between">
-                <span className="min-w-0 text-right max-sm:text-left">
+              <div className="flex min-w-0 items-center justify-end gap-3.5 max-sm:w-full">
+                <span className="min-w-0 text-right max-sm:flex-1 max-sm:text-left">
                   {code ? <><b className="inline-block rounded-xl border bg-card px-3 py-1 text-lg tabular-nums" data-testid={`code-${role}`}>{code}</b><span className="block max-w-[16rem] break-words text-sm leading-snug text-muted-foreground">{names.get(code)}</span></>
                     : <span className="font-semibold text-orange-800 dark:text-orange-300" data-testid={`code-${role}`}>{t("noAccount")}</span>}
                   {ahead && <span className="block text-sm font-semibold text-orange-800 dark:text-orange-300" data-testid={`ahead-${role}`}>{t("ahead", { day: day(ahead.from), code: ahead.code ?? "—" })}</span>}
                 </span>
-                <Button variant="outline" className="min-h-11 bg-card" onClick={() => onOpen({ role, groupKey, legalEntityId: entity })} data-testid={`change-${role}`}>{t(!data.mayWrite ? "look" : code ? "change" : "put")}</Button>
+                <Button variant="outline" className="min-h-11 shrink-0 bg-card" onClick={() => onOpen({ role, groupKey, legalEntityId: entity })} data-testid={`change-${role}`}>{t(!data.mayWrite ? "look" : code ? "change" : "put")}</Button>
               </div>
             </li>
           )
@@ -168,6 +172,7 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
   const t = useTranslations("erpWork.rules")
   const problemText = useErpProblem()
   const { day } = useDays(data.today)
+  const { day: dayInside } = useDays(data.today, true)
   const { role, groupKey, legalEntityId } = cell
   const inForce = useMemo(() => rulesInForce(data.editions), [data.editions])
   const names = useMemo(() => new Map(data.accounts.map((account) => [account.code, account.name])), [data.accounts])
@@ -204,14 +209,14 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
       toast.success(done)
       return true
     } catch (error) {
-      if (error instanceof ErpError && error.code === "ACCOUNT_NOT_IN_LIST") setRefused(String(error.more.code ?? body.accountCode ?? ""))
+      if (error instanceof ErpError && error.code === "ACCOUNT_NOT_IN_LIST") setRefused(String(error.more.account ?? body.accountCode ?? ""))
       else setFailed(problemText(error))
       return false
     } finally {
       setBusy(false)
     }
   }
-  const save = async () => { if (code && (await send({ validFrom: from, accountCode: code }, t("saved", { code, day: from === BEGINNING ? t("fromBeginningInside") : day(from) })))) setCode(null) }
+  const save = async () => { if (code && (await send({ validFrom: from, accountCode: code }, t("saved", { code, day: from === BEGINNING ? t("fromBeginningInside") : dayInside(from) })))) setCode(null) }
 
   // Who changed this cell and when: every edition of its rules, the newest first, with what stood before it (rule A-47).
   const history = useMemo(() => {
@@ -273,7 +278,7 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
               <span className={cn("absolute left-1 top-1.5 size-3 rounded-full", index === 0 ? "bg-primary" : "bg-muted-foreground/40")} aria-hidden />
               {(index < history.length - 1 || programs) && <span className="absolute bottom-0 left-[0.55rem] top-5 w-0.5 bg-border" aria-hidden />}
               <b className="block tabular-nums">{one.supplied || one.before === one.after ? one.after ?? "—" : `${one.before ?? "—"} → ${one.after ?? "—"}`}</b>
-              <span className="block text-sm leading-snug text-muted-foreground">{one.supplied ? t("putByProgram") : `${one.authorName || t("someone")}, ${day(one.createdAt)} · ${one.accountCode === null ? t("takenBack") : one.validFrom === BEGINNING ? t("fromBeginning") : t("since_", { day: day(one.validFrom) })}`}{one.reason && ` · ${one.reason}`}</span>
+              <span className="block text-sm leading-snug text-muted-foreground">{one.supplied ? t("putByProgram") : `${one.authorName || t("someone")}, ${dayInside(one.createdAt)} · ${one.accountCode === null ? t("takenBack") : one.validFrom === BEGINNING ? t("fromBeginningInside") : t("since_", { day: dayInside(one.validFrom) })}`}{one.reason && ` · ${one.reason}`}</span>
               {data.mayWrite && !one.supplied && standing.has(one.id) && <Button variant="ghost" size="sm" className="-ml-3 min-h-9 text-orange-800 dark:text-orange-300" disabled={busy} onClick={() => void send({ validFrom: one.validFrom, accountCode: null }, t("undone"))} data-testid={`undo-${index}`}>{t("undo")}</Button>}
             </li>
           ))}
@@ -284,10 +289,13 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
   )
 }
 
+/** The columns in the program's order (rules A-40, A-41). */
+const SHEET_COLUMNS: Record<"items" | "settlements", readonly RuleRole[]> = { items: ["stock", "income", "expense", "inputVat", "saleVat"], settlements: RULE_TABLES.settlements }
+
 /** The tables as the program shows them: a row is a condition, its columns are the accounts (rules A-39–A-42). */
 function Sheet({ data, table, onOpen }: { data: Rules; table: "items" | "settlements"; onOpen: (cell: Cell) => void }) {
   const t = useTranslations("erpWork.rules")
-  const roles = RULE_TABLES[table] as readonly RuleRole[]
+  const roles = SHEET_COLUMNS[table]
   const [adding, setAdding] = useState(false)
   const [condition, setCondition] = useState({ groupKey: table === "items" ? "goods" : "", legalEntityId: "" })
   const names = useMemo(() => new Map(data.accounts.map((account) => [account.code, account.name])), [data.accounts])

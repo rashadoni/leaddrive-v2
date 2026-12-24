@@ -72,8 +72,6 @@ export interface WarehouseSummary {
   drafts: { count: number; first: DocumentGlance[] }
   recent: DocumentGlance[]
   mayWrite: boolean
-  /** The kinds of documents this person writes (lib/erp/access.ts). */
-  writes: DocumentKind[]
 }
 /** An item with what each warehouse holds of it. */
 export interface StockGlance { id: string; name: string; unit: string; places: { warehouseId: string; quantity: string }[] }

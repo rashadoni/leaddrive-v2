@@ -77,7 +77,7 @@ export async function setAccount(orgId: string, userId: string, input: AccountRu
   if (input.accountCode !== null) {
     const accounts = await readChart(orgId)
     const account = accounts.find((one) => one.code === input.accountCode)
-    if (!account || !suits(input.role, account, groupCodes(accounts))) throw new ErpRefusal("ACCOUNT_NOT_IN_LIST", 400, { code: input.accountCode })
+    if (!account || !suits(input.role, account, groupCodes(accounts))) throw new ErpRefusal("ACCOUNT_NOT_IN_LIST", 400, { account: input.accountCode })
   }
   const { role, legalEntityId, groupKey, validFrom, accountCode } = input
   const key = { organizationId: orgId, role, legalEntityId, groupKey, validFrom: asDay(validFrom) }
@@ -146,7 +146,7 @@ export async function costPlaces(orgId: string, asked: readonly Partial<CostPlac
   return asked.map((one) => {
     const code = one.costAccount || choice.usual.account
     const account = choice.accounts.find((each) => each.code === code)
-    if (!account) throw new ErpRefusal("ACCOUNT_NOT_IN_LIST", 400, { code, field: "costAccount" })
+    if (!account) throw new ErpRefusal("ACCOUNT_NOT_IN_LIST", 400, { account: code, field: "costAccount" })
     if (!account.byItem) return { costAccount: code, costItemId: null }
     const costItemId = one.costItemId || (code === choice.usual.account ? choice.usual.itemId : null)
     if (costItemId && !choice.items.some((each) => each.id === costItemId)) throw new ErpRefusal("ITEM_NOT_FOUND", 404, { field: "costItemId" })

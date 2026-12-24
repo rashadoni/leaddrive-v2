@@ -3,11 +3,11 @@
  * mock-up docs/mockups/erp-ux). Nothing is written here: a document goes through `documents-store.ts`.
  */
 import type { ErpRights } from "@/lib/erp/access"
-import { mayWriteKind, seesSums } from "@/lib/erp/warehouse-rights"
+import { seesSums } from "@/lib/erp/warehouse-rights"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
-import { hasSums, STOCK_DIRECTION, WAREHOUSE_DOCUMENT_KINDS, WITH_COUNTERPARTY, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
+import { hasSums, STOCK_DIRECTION, WITH_COUNTERPARTY, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
 import { ratesOn } from "@/lib/erp/documents-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
@@ -143,7 +143,7 @@ export async function readWarehouseSummary(orgId: string, userId: string, may: E
     items: there?.items ?? 0, negative: stock.reduce((sum, one) => sum + one.negative, 0), days,
     eqaime: { missing, withNumber, late, lateNames: lateParties.map((id) => nameOf.get(id) ?? "").filter(Boolean) },
     start,
-    drafts: { count: draftCount, first }, recent, mayWrite: may.stock || may.sell, writes: WAREHOUSE_DOCUMENT_KINDS.filter((kind) => mayWriteKind(may, kind)),
+    drafts: { count: draftCount, first }, recent, mayWrite: may.stock || may.sell,
   }
 }
 

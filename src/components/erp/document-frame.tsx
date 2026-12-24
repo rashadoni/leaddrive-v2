@@ -73,7 +73,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
       </td>
     )
   }
-  const party = kind === "sale" ? (["customer", "advanceIn"] as const) : kind === "receipt" ? (["supplier", "advanceOut"] as const) : null
+  /** «Реализация» says them in its own line «Расчеты» (rule B-412). */
+  const party = kind === "receipt" ? (["supplier", "advanceOut"] as const) : null
 
   return (
     <SettingsPage title={<span className={cn(marked && "text-muted-foreground line-through")}>{title}{card && <> <span className="sm:whitespace-nowrap">{t("numberOfDate", { number: card.number, date: documentDateText(card.date) })}</span></>}</span>} back={back}
@@ -179,7 +180,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                 {accountsOpen && <button type="button" className="text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" aria-pressed={accountsShown} onClick={() => showAccounts(!accountsShown)} data-testid="accounts-toggle">{words(accountsShown ? "hide" : "show")}</button>}
               </div>
             )}
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full text-sm" data-testid="document-lines">
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">

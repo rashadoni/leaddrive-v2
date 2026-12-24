@@ -5,7 +5,7 @@
  * jobs, and at once what it lets them do, what stays closed and what they will see. The rights themselves are in
  * lib/erp/access.ts: this screen says what that file decides and nothing of its own.
  */
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Check, Loader2, Lock, Search } from "lucide-react"
@@ -57,6 +57,8 @@ export function AccessPeople() {
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState("")
   const [all, setAll] = useState(false)
+  /** On a phone the jobs stand under the list: a person pressed there brings them up. */
+  const jobs = useRef<HTMLElement>(null)
 
   const choose = useCallback((person: AccessPerson | undefined) => { setChosen(person?.id ?? ""); setJob(person?.profile ?? null); setFailed("") }, [])
   useEffect(() => {
@@ -125,7 +127,7 @@ export function AccessPeople() {
             <ul className="grid gap-1" data-testid="access-list">
               {found.map((one) => (
                 <li key={one.id}>
-                  <button type="button" aria-pressed={one.id === chosen} onClick={() => choose(one)} data-person={one.id}
+                  <button type="button" aria-pressed={one.id === chosen} onClick={() => { choose(one); if (window.innerWidth < 1024) requestAnimationFrame(() => jobs.current?.scrollIntoView?.({ block: "start", behavior: "smooth" })) }} data-person={one.id}
                     className={cn("flex w-full items-center gap-3 rounded-2xl border-2 border-transparent p-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", one.id === chosen && "border-primary bg-primary/8")}>
                     <Badge name={one.name} round />
                     <span className="min-w-0">
@@ -145,7 +147,7 @@ export function AccessPeople() {
           </section>
 
           {person && (
-            <section className={cn(BLOCK, "@container")} data-testid="access-person">
+            <section ref={jobs} className={cn(BLOCK, "@container scroll-mt-20")} data-testid="access-person">
               <div className="mb-4 flex items-center gap-3.5"><Badge name={person.name} round /><div className="min-w-0"><h2 className="break-words text-xl font-bold leading-tight">{t("what", { name: first })}</h2><p className="text-muted-foreground">{t(fixed ? `fixed.${fixed}` : "press")}</p></div></div>
               <div className="grid grid-cols-2 gap-2.5 @[46rem]:grid-cols-3" role="group" aria-label={t("what", { name: first })}>
                 {JOBS.map((one) => (
@@ -157,7 +159,7 @@ export function AccessPeople() {
                 <div className="mt-4 grid items-start gap-3.5 @[34rem]:grid-cols-2 @[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_15.5rem]">
                   <List title={t("can")} items={CAN.filter(([, holds]) => holds(may)).map(([id]) => t(`deeds.${id}`))} testId="access-can" />
                   {job !== "administrator" && <List closed title={t("cannot")} items={CANNOT.filter(([, holds]) => holds(may)).slice(0, 5).map(([id]) => t(`closed.${id}`))} testId="access-cannot" />}
-                  <div className="max-@[34rem]:hidden" aria-hidden>
+                  <div className="@max-[34rem]:hidden" aria-hidden>
                     <p className="mb-2 font-bold">{t("sees")}</p>
                     <div className="grid grid-cols-[3rem_minmax(0,1fr)] overflow-hidden rounded-2xl border bg-muted">
                       <div className="grid content-start gap-2 bg-[#17130f] px-1.5 py-3"><span className="h-6 rounded-lg bg-primary" />{may.reads.accounting && <span className="h-6 rounded-lg bg-white/10" />}</div>

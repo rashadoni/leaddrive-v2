@@ -103,9 +103,9 @@ describe("«Настройки» of the books", () => {
     await show(createElement(SettingsPage), locale)
     const w = words(locale).accountingSettings
     const names = (group: string) => [...at(`[data-testid="erp-settings-${group}"]`).querySelectorAll("li")].map((li) => li.getAttribute("data-testid")!.replace("erp-settings-item-", ""))
-    expect(names("settings").sort()).toEqual(["chart", "functionality", "organizations", "policy", "taxes"])
+    expect(names("settings").sort()).toEqual(["accountRules", "chart", "functionality", "organizations", "policy", "taxes"])
     expect(names("start")).toEqual(["opening"])
-    expect(names("administration")).toEqual(["parameters", "posting"])
+    expect(names("administration")).toEqual(["parameters", "posting", "access"])
     for (const id of [...names("settings"), ...names("start"), ...names("administration")]) {
       const item = at(`[data-testid="erp-settings-item-${id}"]`)
       expect(item.textContent).toContain(w.items[id].name)
@@ -175,6 +175,9 @@ describe("the chart of accounts", () => {
     button(create); button(print)
     const links = at('[data-testid="erp-chart-links"]')
     expect(links.querySelector('a[href="/accounting/settings/parameters/chart"]')).toBeTruthy()
+    // The tables of the rules of accounts open from here (rule A-39).
+    expect(links.querySelector('a[href="/accounting/settings/accounts"]')).toBeTruthy()
+    expect(links.querySelector('a[href="/accounting/settings/accounts?table=settlements"]')).toBeTruthy()
     const w = words(locale).erpChart.links
     for (const name of [w.setup, w.items, w.counterparties, `${w.inDocuments} ${w.show}`]) expect(links.textContent).toContain(name)
 
