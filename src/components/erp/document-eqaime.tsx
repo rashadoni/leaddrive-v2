@@ -24,7 +24,7 @@ export function EqaimeOfDocument({ card }: { card: DocumentCard }) {
   return (
     <Block title={t("title", { serial: one.serial })} side={one.cancelled ? <Tag tone="bad">{t("cancelledMark")}</Tag> : apart ? <Tag tone="hot">{t("differs")}</Tag> : <Tag tone="good">{t("matchesMark")}</Tag>} testId="document-eqaime">
       {one.cancelled && <div className="mb-3 flex flex-wrap items-center gap-3.5 rounded-2xl bg-destructive/8 p-3.5" role="alert" data-testid="eqaime-cancelled"><Picture name="negative" size="sm" /><p className="min-w-0 flex-1 basis-56 font-semibold leading-snug">{t("cancelled")}</p></div>}
-      <p className="text-muted-foreground">{t("text", { day: day(`${one.day}T00:00:00`) })}{!apart && ` ${t("matches")}.`}{one.billed && ` ${t("billed")}`}</p>
+      <p className="text-muted-foreground">{t("text", { day: day(`${one.day}T00:00:00`) })}.{!apart && ` ${t("matches")}.`}{one.billed && ` ${t("billed")}`}</p>
       {apart && (
         <div className="mt-3 rounded-2xl bg-primary/8 p-3.5" data-testid="eqaime-difference">
           <ul className="space-y-1">{one.short.map((line) => <li key={line.itemId} className="break-words">{t("short", { item: line.itemName, expected: plainQuantity(line.expected), came: plainQuantity(line.came), unit: line.unit })}</li>)}</ul>

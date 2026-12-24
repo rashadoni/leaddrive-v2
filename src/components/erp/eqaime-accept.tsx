@@ -427,7 +427,7 @@ function Came({ id, data, onBack, onSupplier, onRemembered }: {
           const came = cameOf(line), wanted = wantedOf(index), off = came === null ? 0n : came - wanted
           const source = expected[index]
           return (
-            <li key={line.key} className={cn("grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-1 py-3 @[36rem]:grid-cols-[2.75rem_minmax(0,1fr)_auto_7.5rem]", off !== 0n && "rounded-2xl bg-primary/8 px-3")} data-came={line.itemId}>
+            <li key={line.key} className={cn("grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-1 py-3 @[36rem]:grid-cols-[2.75rem_minmax(0,1fr)_auto_10rem]", off !== 0n && "rounded-2xl bg-primary/8 px-3")} data-came={line.itemId}>
               <Badge name={line.itemName} />
               <span className="min-w-0"><span className="block break-words font-bold leading-snug">{line.itemName}</span>
                 {source && <span className="block text-sm tabular-nums text-muted-foreground">{source.factor === "1" ? t("inInvoice", { amount: plainQuantity(source.quantity), unit: line.unit }) : t("inInvoiceBy", { theirs: plainQuantity(source.line.quantity), theirUnit: source.line.unit, amount: plainQuantity(source.quantity), unit: line.unit })}</span>}</span>

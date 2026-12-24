@@ -18,6 +18,7 @@ import type { AccountingSummary } from "@/lib/erp/directory-cards"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { useMonthName } from "@/components/erp/month-field"
+import { DOCUMENT_PAGES } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
 const RULES = ["organization", "cost", "vat", "chart", "opening"] as const
