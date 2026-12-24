@@ -724,7 +724,7 @@ describe("the accountant's panel", () => {
     expect(text("panel-eqaime")).toContain("Gecikmiş e-qaimə: 2")
     expect(text("panel-eqaime")).toContain("nömrəsi var 9bu gün yazılmalıdır 3gecikib 2")
     expect(at("panel-write-numbers").getAttribute("href")).toBe("/accounting/eqaime?organization=ld")
-    expect(["month-bought", "month-sold", "month-vat"].map(text)).toEqual(["Alınıb, ƏDV ilə3 482,60 ₼", "Satılıb, ƏDV ilə5 214,90 ₼", "Satışın ƏDV-si795,49 ₼"])
+    expect(["month-bought", "month-sold", "month-vat"].map(text)).toEqual(["Alınıb, ƏDV ilə3 482,60 ₼", "Satılıb, ƏDV ilə5 214,90 ₼", "Satışın ƏDV-siödəniləcək məbləğ deyil795,49 ₼"])
     expect(text("rules-ready")).toBe("5 qaydadan 4 hazırdır")
     expect(text("rule-opening")).toContain("Hələ yazılmayıb")
     await press("rule-cost")

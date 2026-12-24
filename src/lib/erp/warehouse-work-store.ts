@@ -13,7 +13,7 @@ import { stockOfWarehouse } from "@/lib/erp/posting-store"
 import { readWarehouses } from "@/lib/erp/warehouses-store"
 import { foldForSearch } from "@/lib/products/picker-groups"
 import {
-  kindsGoing, weekOf, type DayCount, type DocumentGlance, type ItemStory, type Shelf, type StepItem, type StepItems, type StockGlance, type StockShelf, type StockView, type UsualParty, type WarehouseSummary,
+  kindsGoing, weekOf, type DayCount, type DocumentGlance, type ItemStory, type Shelf, type StepItem, type StepItems, type StockGlance, type StockShelf, type StockView, type UsualParty, type WarehouseStart, type WarehouseSummary,
 } from "@/lib/erp/warehouse-work"
 
 const quantity = (value: unknown) => fromUnits(toUnits(String(value), SCALE.quantity), SCALE.quantity)
