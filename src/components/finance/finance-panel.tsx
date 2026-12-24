@@ -13,7 +13,7 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { useSession } from "next-auth/react"
 import {
-  ArrowDownToLine, ArrowUpFromLine, Banknote, BarChart3, Check, ClipboardCheck, FileSpreadsheet, Landmark, PiggyBank, Receipt, RefreshCw,
+  ArrowDownToLine, ArrowUpFromLine, Banknote, BarChart3, Check, ClipboardCheck, FileSpreadsheet, Landmark, PiggyBank, Receipt, RefreshCw, ShieldCheck,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -236,6 +236,7 @@ function Wall({ data, onOpen, sum, day }: { data: PanelData; onOpen: (section: s
     ]],
     ["tax", [
       { id: "e-qaime", icon: FileSpreadsheet, tone: "calm", figure: tiles.eqaime.count ? t("fig.eqaime", { count: tiles.eqaime.count }) : undefined, note: tiles.eqaime.readAt ? t("fig.eqaimeRead", { day: day(tiles.eqaime.readAt) }) : t("fig.eqaimeNone") },
+      { id: "risks", icon: ShieldCheck, tone: "sand", fresh: true, href: "/finance?tab=e-qaime&view=risks", note: "" },
       ...(vat ? [{ id: "vat", icon: Receipt, tone: "orange" as const, fresh: true, figure: vat.setUp && vat.month ? `${(vat.sum / 100).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0₼` : undefined, note: vatNote }] : []),
     ]],
     ["in", [

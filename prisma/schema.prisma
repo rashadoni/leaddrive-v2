@@ -5730,6 +5730,7 @@ model Bill {
 
   payments BillPayment[]
   files    BillFile[]
+  eQaime   EQaimeInvoice?
 
   /// One number a supplier a year — kept by src/lib/finance/bill-store.ts under the organization's row lock.
   @@index([organizationId])
@@ -5834,6 +5835,10 @@ model EQaimeInvoice {
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
   vatPayments           VatPayment[]
+  /// The supplier's bill made from this incoming invoice, or tied to it by a person (src/lib/finance/e-qaime-bill.ts).
+  /// One invoice is one bill; deleting the bill frees the invoice.
+  billId                String?      @unique
+  bill                  Bill?        @relation(fields: [billId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, ownVoen, direction, portalId, priorSystem])
   @@index([organizationId, direction, issuedAt])

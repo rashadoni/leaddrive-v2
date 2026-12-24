@@ -22,7 +22,7 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
   const [rows, total, sums, counts, lastSync, companies] = await Promise.all([
     prisma.eQaimeInvoice.findMany({
       where: { ...where, direction },
-      include: { counterpartyCompany: { select: { id: true, name: true } } },
+      include: { counterpartyCompany: { select: { id: true, name: true } }, bill: { select: { id: true, billNumber: true, status: true } } },
       orderBy: [{ issuedAt: "desc" }, { serialNumber: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,

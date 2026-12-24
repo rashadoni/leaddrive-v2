@@ -169,6 +169,7 @@ export function eQaimeRow(row: {
   sourceSerials: string[]
   pdfFile: string | null
   portalSyncedAt: Date
+  bill?: { id: string; billNumber: string; status: string } | null
 }) {
   return {
     id: row.id,
@@ -190,6 +191,8 @@ export function eQaimeRow(row: {
     totalAmount: row.totalAmount.toString(),
     sourceSerials: row.sourceSerials,
     hasPdf: Boolean(row.pdfFile),
+    /** The supplier's bill of this invoice, when there is one. */
+    bill: row.bill ? { id: row.bill.id, number: row.bill.billNumber, status: row.bill.status } : null,
     portalSyncedAt: row.portalSyncedAt.toISOString(),
   }
 }
