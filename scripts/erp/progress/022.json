@@ -1,0 +1,15 @@
+{
+ "key": "022",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/022-look-session-client-copy",
+  "taken_at": "2026-12-24",
+  "history": [
+   {
+    "date": "2026-12-24",
+    "what": "take",
+    "branch": "erp/022-look-session-client-copy"
+   }
+  ]
+ }
+}
