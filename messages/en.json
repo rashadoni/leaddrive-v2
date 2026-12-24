@@ -43618,6 +43618,12 @@
         "advanceOut": "Advance to the supplier",
         "customer": "Owed by the customer",
         "advanceIn": "Advance from the customer"
+      },
+      "short": {
+        "stock": "warehouse",
+        "income": "revenue",
+        "expense": "cost of goods",
+        "cost": "expense"
       }
     },
     "rules": {

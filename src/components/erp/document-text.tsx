@@ -129,8 +129,9 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               </div>
             </Block>
           )}
+          <DocumentAccountsBlock work={work} />
         </div>
-        <aside className="min-w-0"><DocumentPaper work={work} /><DocumentAccountsBlock work={work} /></aside>
+        <aside className="min-w-0"><DocumentPaper work={work} /></aside>
       </div>
     </div>
   )

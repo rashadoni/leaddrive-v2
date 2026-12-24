@@ -119,7 +119,9 @@ export function CostFields({ work, value, onChange, idPrefix, narrow = false }: 
   )
 }
 
-/** «Счета в документе»: for the accountant, beside the document written as text. */
+type Taken = readonly [code: string | null | undefined, what?: "stock" | "income" | "expense" | "cost"]
+
+/** «Счета в документе»: for the accountant, under the goods of the document written as text. */
 export function DocumentAccountsBlock({ work }: { work: DocumentWork }) {
   const t = useTranslations("erpWork.accounts")
   const { card, kind, taken, accountsOpen, sums } = work
@@ -128,27 +130,32 @@ export function DocumentAccountsBlock({ work }: { work: DocumentWork }) {
   const vat = card.lines.find((line) => line.vatRate === "18")
   const vatCode = vat && (kind === "sale" ? taken.rows(vat.itemId)?.saleVat : kind === "receipt" ? taken.rows(vat.itemId)?.inputVat : null)
   const money = (value: string) => (sums ? formatFigure(value, SCALE.money) : "")
-  const codes = (values: readonly (string | null | undefined)[]) => <span className="flex flex-wrap justify-end gap-1.5">{values.map((code, index) => <AccountCode key={index} code={code ?? ""} name={code ? taken.names[code] : undefined} />)}</span>
-  const row = (key: string, name: ReactNode, amount: string, accounts: readonly (string | null | undefined)[]) => (
-    <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5" data-testid={`accounts-of-${key}`}>
-      <span className="min-w-0 flex-1 basis-32"><b className="block break-words leading-snug">{name}</b>{amount && <span className="text-sm tabular-nums text-muted-foreground">{amount} ₼</span>}</span>{codes(accounts)}
+  // Three numbers in a row say nothing by themselves: each stands under what it is for.
+  const codes = (values: readonly Taken[]) => (
+    <span className="flex flex-wrap gap-x-5 gap-y-2 @[34rem]:justify-end">
+      {values.map(([code, what], index) => <span key={index}>{what && <span className="mb-0.5 block text-sm leading-tight text-muted-foreground">{t(`short.${what}`)}</span>}<AccountCode code={code ?? ""} name={code ? taken.names[code] : undefined} /></span>)}
+    </span>
+  )
+  const row = (key: string, name: ReactNode, amount: string, accounts: readonly Taken[]) => (
+    <li key={key} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-3" data-testid={`accounts-of-${key}`}>
+      <span className="min-w-0 flex-1 basis-40"><b className="block break-words leading-snug">{name}</b>{amount && <span className="text-sm tabular-nums text-muted-foreground">{amount} ₼</span>}</span>{codes(accounts)}
     </li>
   )
   const inLines = card.costAccountsInLines
   return (
-    <Block title={t("inDocument")} testId="document-accounts" className="mt-4" side={<Tag>{t("forBooks")}</Tag>}>
+    <Block title={t("inDocument")} testId="document-accounts" className="@container" side={<Tag>{t("forBooks")}</Tag>}>
       <ul className="-mt-2 divide-y">
         {card.lines.slice(0, 20).map((line) => {
           const accounts = taken.rows(line.itemId)
           return row(String(line.lineNo), line.itemName, kind === "receipt" || kind === "sale" || kind === "surplus" || kind === "opening" ? money(line.amount) : "", [
-            line.account || accounts?.stock, ...(kind === "sale" ? [accounts?.income, accounts?.expense] : []), ...(kind === "requisition" && inLines ? [line.costAccount || taken.costs?.usual.account] : []),
+            [line.account || accounts?.stock, "stock"], ...(kind === "sale" ? [[accounts?.income, "income"], [accounts?.expense, "expense"]] as const : []), ...(kind === "requisition" && inLines ? [[line.costAccount || taken.costs?.usual.account, "cost"]] as const : []),
           ])
         })}
         {card.lines.length > 20 && <li className="py-2.5 text-sm text-muted-foreground">{t("andMore", { count: card.lines.length - 20 })}</li>}
-        {party && row("settlement", t(`settlement.${party}`), money(card.totals.total), [taken.settlement?.[party]])}
-        {party && row("advance", t(`settlement.${party === "customer" ? "advanceIn" : "advanceOut"}`), "", [taken.settlement?.[party === "customer" ? "advanceIn" : "advanceOut"]])}
-        {vat && vatCode !== undefined && party && row("vat", t(kind === "sale" ? "saleVat" : "inputVat"), money(card.totals.vat), [vatCode])}
-        {kind === "requisition" && !inLines && row("cost", <>{t("costAccount")}{card.costItemName && <span className="block text-sm font-normal text-muted-foreground">{card.costItemName}</span>}</>, "", [card.costAccount || taken.costs?.usual.account])}
+        {party && row("settlement", t(`settlement.${party}`), money(card.totals.total), [[taken.settlement?.[party]]])}
+        {party && row("advance", t(`settlement.${party === "customer" ? "advanceIn" : "advanceOut"}`), "", [[taken.settlement?.[party === "customer" ? "advanceIn" : "advanceOut"]]])}
+        {vat && vatCode !== undefined && party && row("vat", t(kind === "sale" ? "saleVat" : "inputVat"), money(card.totals.vat), [[vatCode]])}
+        {kind === "requisition" && !inLines && row("cost", <>{t("costAccount")}{card.costItemName && <span className="block text-sm font-normal text-muted-foreground">{card.costItemName}</span>}</>, "", [[card.costAccount || taken.costs?.usual.account]])}
       </ul>
       <Link href="/accounting/settings/accounts" className="mt-2 inline-flex min-h-9 items-center font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid="accounts-from">{t("from")}</Link>
     </Block>

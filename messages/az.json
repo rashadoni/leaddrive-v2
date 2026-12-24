@@ -43614,6 +43614,12 @@
         "advanceOut": "Təchizatçıya avans",
         "customer": "Müştərinin borcu",
         "advanceIn": "Müştəridən avans"
+      },
+      "short": {
+        "stock": "anbar",
+        "income": "gəlir",
+        "expense": "maya dəyəri",
+        "cost": "xərc"
       }
     },
     "rules": {
