@@ -173,7 +173,7 @@ const viewport = { width: Math.round(videoSize.width / deviceScale), height: Mat
 // before the top-level run loop calls installInitScripts (avoids a TDZ error).
 const GUIDE_CSS = [
   "[data-help-video-widget],aside[class*='fixed'][class*='bottom-'],[class*='fixed'][class*='bottom-'][class*='right-']{display:none!important}",
-  '[class~="z-[10000]"],.z-\\[10000\\]{display:none!important}', // product-tour overlay (spotlight + card)
+  '[class~="z-[10000]"],.z-\\[10000\\],[style*="z-index: 10002"]{display:none!important}', // product-tour overlay (spotlight, and its card: tour-step.tsx)
   "nextjs-portal{display:none!important}", // a dev stand's «N Issues» badge
   "#ld-pilot-cursor{position:fixed;z-index:2147483647;width:28px;height:28px;left:0;top:0;pointer-events:none;transform:translate(-100px,-100px);transition:transform .12s linear;filter:drop-shadow(0 10px 14px rgba(15,23,42,.25));}",
   "#ld-pilot-cursor:before{content:'';position:absolute;left:7px;top:1px;width:0;height:0;border-right:18px solid transparent;border-bottom:25px solid #fff;transform:rotate(-24deg);}",

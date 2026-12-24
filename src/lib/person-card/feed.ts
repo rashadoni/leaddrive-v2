@@ -13,7 +13,10 @@ import { applyRecordFilter } from "@/lib/sharing-rules"
 import { mayHearStaffCall, STAFF_CALL_MARK } from "@/lib/calls/access"
 import { hiddenChannelIdsFor, visibleChannelWhere } from "@/lib/inbox/channel-access"
 import { bookingAccessOf, bookingScope } from "@/lib/booking/access"
+import { dealChange } from "@/lib/deals/deal-change"
+import { shownStage } from "@/lib/ai/stage-labels"
 import { scoreRange } from "@/lib/surveys/survey-texts"
+import type { Locale } from "@/i18n/routing"
 import { linkedLeadIds, visibleTasks } from "./read"
 import type { CardViewer } from "./viewer"
 
@@ -67,7 +70,7 @@ function source<T>(rows: readonly T[], item: (row: T) => Omit<FeedItem, "group">
   return { items, full: rows.length >= TAKE, users }
 }
 
-export interface FeedOptions { group?: FeedGroup | null; before?: Date | null; /** The organisation's day a moment falls on. */ day: (iso: string) => string }
+export interface FeedOptions { group?: FeedGroup | null; before?: Date | null; locale: Locale; /** The organisation's day a moment falls on. */ day: (iso: string) => string }
 export interface FeedPage { items: FeedItem[]; next: string | null; groups: FeedGroup[] }
 
 /**
@@ -123,6 +126,16 @@ export function foldTalks(items: readonly FeedItem[]): FeedItem[] {
     const note = taken.get(item.id)
     return note ? { ...item, title: note.title, text: note.text ?? item.text, tone: "good", meta: { ...item.meta, answered: true } } : item
   })
+}
+
+/** The deals the changes were made to, as this person may see them: the name, and a stage said as the board says it. */
+async function changedDeals(viewer: CardViewer, ids: string[], locale: Locale): Promise<Map<string, { name: string; currency: string | null; stage: (name: string) => string }>> {
+  if (ids.length === 0 || !viewer.can("deals")) return new Map()
+  const { orgId } = viewer
+  const where = await applyRecordFilter(orgId, viewer.userId, viewer.role, "deal", { organizationId: orgId, id: { in: [...new Set(ids)] } })
+  const deals = (await prisma.deal.findMany({ where, select: { id: true, name: true, currency: true, pipelineId: true } })) as Array<{ id: string; name: string; currency: string | null; pipelineId: string | null }>
+  const stages = (await prisma.pipelineStage.findMany({ where: { organizationId: orgId, pipelineId: { in: deals.flatMap((deal) => deal.pipelineId ?? []) } }, select: { name: true, displayName: true, pipelineId: true } })) as Array<{ name: string; displayName: string | null; pipelineId: string | null }>
+  return new Map(deals.map((deal) => [deal.id, { name: deal.name, currency: deal.currency, stage: (name: string) => shownStage(name, stages.find((one) => one.name === name && one.pipelineId === deal.pipelineId)?.displayName, locale) }]))
 }
 
 export async function readContactFeed(viewer: CardViewer, contactId: string, options: FeedOptions): Promise<FeedPage | null> {
@@ -187,7 +200,7 @@ export async function readFeed(viewer: CardViewer, person: { contactId: string |
       meta: { direction: row.direction, campaign: row.campaignId !== null, opened: row.openedAt !== null, failed: ["failed", "bounced"].includes(row.status) },
     }))) : EMPTY,
     // Hand-written records. A call or a letter the system logged itself is shown by its own row above, not twice.
-    want("note") || want("call") ? prisma.activity.findMany({
+    want("note") || want("call") || want("deal") ? prisma.activity.findMany({
       where: {
         organizationId: orgId, ...(older ? { createdAt: older } : {}),
         AND: [
@@ -195,13 +208,24 @@ export async function readFeed(viewer: CardViewer, person: { contactId: string |
           { OR: [{ type: { notIn: ["call", "email"] } }, { type: { in: ["call", "email"] }, createdBy: { not: null } }] },
         ],
       }, orderBy: newest, take: TAKE,
-      select: { id: true, contactId: true, type: true, subject: true, description: true, createdAt: true, createdBy: true, scheduledAt: true },
+      select: { id: true, contactId: true, type: true, subject: true, description: true, createdAt: true, createdBy: true, scheduledAt: true, relatedType: true, relatedId: true },
     }).then(async (rows: any[]) => {
+      const changes = new Map(rows.flatMap((row) => { const change = row.relatedId ? dealChange(row) : null; return change ? [[row.id, change] as const] : [] }))
+      const deals = await changedDeals(viewer, rows.filter((row) => changes.has(row.id)).map((row) => row.relatedId), options.locale)
       const calls = rows.filter((row) => row.type === "call").map((row) => row.id)
       const mirrored = new Set(calls.length ? ((await prisma.callLog.findMany({ where: { organizationId: orgId, activityId: { in: calls } }, select: { activityId: true } })) as Array<{ activityId: string }>).map((row) => row.activityId) : [])
-      const made = source(rows.filter((row) => !mirrored.has(row.id)), (row: any) => ({
-        id: `activity:${row.id}`, kind: "note", at: row.createdAt.toISOString(), lead: isLead(row), tone: "plain", title: line(row.subject, 200), text: line(row.description, 600), href: null, by: null, user: row.createdBy, meta: { type: row.type, scheduledAt: row.scheduledAt ? row.scheduledAt.toISOString() : null },
-      }))
+      // A change of a deal this person may not open is not told either.
+      const made = source(rows.filter((row) => !mirrored.has(row.id) && (!changes.has(row.id) || deals.has(row.relatedId))), (row: any): Omit<FeedItem, "group"> & { user?: string | null } => {
+        const change = changes.get(row.id)
+        const deal = change && deals.get(row.relatedId)
+        if (change && deal) return {
+          id: `activity:${row.id}`, kind: "deal", at: row.createdAt.toISOString(), lead: isLead(row), tone: "plain", title: deal.name, text: null, href: `/deals/${row.relatedId}`, by: null, user: row.createdBy,
+          meta: { change: change.change, to: change.change === "stage" && change.to ? deal.stage(change.to) : change.to, currency: deal.currency },
+        }
+        return {
+          id: `activity:${row.id}`, kind: "note", at: row.createdAt.toISOString(), lead: isLead(row), tone: "plain", title: line(row.subject, 200), text: line(row.description, 600), href: null, by: null, user: row.createdBy, meta: { type: row.type, scheduledAt: row.scheduledAt ? row.scheduledAt.toISOString() : null },
+        }
+      })
       // A talk written down by hand is a talk: it stands with the calls when they are asked for.
       for (const item of made.items) if (["call", "email"].includes(String(item.meta.type))) item.group = "talk"; else if (item.meta.type === "meeting") item.group = "meet"
       return { ...made, full: rows.length >= TAKE }

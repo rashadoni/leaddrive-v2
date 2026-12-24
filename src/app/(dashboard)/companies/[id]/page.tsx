@@ -73,7 +73,7 @@ interface CompanyDetail {
   createdAt: string
   contacts: Array<{ id: string; fullName: string; position: string | null; email: string | null; phone: string | null }>
   deals: Array<{ id: string; name: string; stage: string; valueAmount: number | string; currency: string; createdAt: string }>
-  activities: Array<{ id: string; type: string; subject: string | null; createdAt: string }>
+  activities: Array<{ id: string; type: string; subject: string | null; relatedType?: string | null; createdAt: string }>
 }
 
 interface TimelineEntry {
@@ -112,6 +112,7 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { canonicalDealStage } from "@/lib/deal-stage-normalization"
+import { useDealChangeWords } from "@/components/deals/deal-change-words"
 
 /** The tabs a link may open by name («?tab=contacts»); «contracts» also needs the module. */
 const LINKABLE_TABS = ["contacts", "deals", "leads", "timeline"]
@@ -128,6 +129,7 @@ export default function CompanyDetailPage() {
   const { data: session } = useSession()
   const t = useTranslations("companies")
   const tc = useTranslations("common")
+  const dealChangeWords = useDealChangeWords()
   const tv = useTranslations("companyVoen")
   const tb = useTranslations("companyBank")
   const tp = useTranslations("pharmacyPhoneOrders")
@@ -435,7 +437,7 @@ export default function CompanyDetailPage() {
                   <div key={activity.id} className="flex items-center gap-2.5">
                     <span className="text-base">{ACTIVITY_ICONS[activity.type] || "📌"}</span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{activity.subject || activity.type}</p>
+                      <p className="text-sm font-medium truncate">{dealChangeWords(activity) ?? (activity.subject || activity.type)}</p>
                       <p className="text-xs text-muted-foreground">{formatDate(activity.createdAt, locale)}</p>
                     </div>
                   </div>

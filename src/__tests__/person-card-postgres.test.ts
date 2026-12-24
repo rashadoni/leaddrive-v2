@@ -408,4 +408,26 @@ CREATE POLICY tenant_isolation ON "${table}"
     await score("l-alone")
     expect(claude.prompts.at(-1)).toContain("Deals of this customer (0):")
   })
+
+  it("says a deal's change in the reader's words, and only to whom the deal is open", async () => {
+    await bypass(async () => {
+      await prisma.activity.createMany({ data: [
+        { organizationId: ORG, type: "note", subject: "Stage: PROPOSAL → NEGOTIATION", description: "Deal \"Yay məktəbi\" moved to NEGOTIATION", relatedType: "deal", relatedId: "d-open", contactId: "c-sebnem", createdBy: `admin-${ORG}` },
+        { organizationId: ORG, type: "note", subject: "Value: 960 → 1,200", relatedType: "deal", relatedId: "d-open", contactId: "c-sebnem", createdBy: `admin-${ORG}` },
+        { organizationId: ORG, type: "note", subject: "Stage: hazırlıq → özüm yazdım", relatedType: "contact", relatedId: "c-sebnem", contactId: "c-sebnem", createdBy: `admin-${ORG}` },
+      ] })
+    })
+    const rows = async (query: string, language: string) => (await (await feedRoute(new NextRequest(`http://localhost:3000/api/v1/contacts/c-sebnem/timeline${query}`, { headers: { cookie: `NEXT_LOCALE=${language}` } }), params("c-sebnem"))).json()).data.items as Json[]
+    as("admin")
+    const sale = await rows("?group=sale", "az")
+    expect(sale.find((item) => item.meta.change === "stage")).toMatchObject({ kind: "deal", title: "Yay məktəbi", text: null, href: "/deals/d-open", by: "Aynur", meta: { to: "Danışıqlar" } })
+    expect((await rows("?group=sale", "ru")).find((item) => item.meta.change === "stage")!.meta.to).toBe("Переговоры")
+    expect(sale.find((item) => item.meta.change === "value")!.meta).toMatchObject({ to: "1200", currency: "AZN" })
+    // Notes are what people wrote, the one that only looks like the system's included.
+    const notes = (await rows("?group=note", "az")).filter((item) => item.kind === "note").map((item) => item.title)
+    expect(notes).toContain("Stage: hazırlıq → özüm yazdım")
+    expect(notes.join()).not.toContain("NEGOTIATION")
+    as("sales", ORG, { hiddenModules: ["sales"] })
+    expect(JSON.stringify(await rows("", "az"))).not.toMatch(/NEGOTIATION|Yay məktəbi/)
+  })
 })

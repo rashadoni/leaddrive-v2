@@ -40,7 +40,13 @@ function useRowWords() {
       case "note": return { title: title || k("note"), sub: typeof meta.scheduledAt === "string" ? t("feed.planned", { when: moment(meta.scheduledAt) }) : null }
       case "task": return { title: k("task", { title }), sub: null }
       case "ticket": return { title: k("ticket", { number: String(meta.number ?? "") }), sub: item.title }
-      case "deal": return { title: k("deal", { title }), sub: money }
+      case "deal": {
+        const to = String(meta.to ?? "")
+        if (meta.change === "stage") return { title: k("dealStage", { stage: to }), sub: title }
+        if (meta.change === "value") return { title: k("dealValue", { value: typeof meta.currency === "string" ? amount(Number(to), meta.currency) : to }), sub: title }
+        if (meta.change === "owner") return { title: k("dealOwner"), sub: title }
+        return { title: k("deal", { title }), sub: money }
+      }
       case "quote": return { title: k(`quote_${meta.step}`, { number: title }), sub: money }
       case "contract": return { title: k("contract", { number: String(meta.number ?? "") }), sub: item.title }
       case "invoice": return { title: k("invoice", { number: title }), sub: money }
