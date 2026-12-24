@@ -1,0 +1,297 @@
+/**
+ * The contact's card on a real Postgres, under the tenant policy (owner 2026-12-24, mock-up «Карточки контакта и лида» —
+ * «Давай, строй»): what it says to do first, how things stand with the customer, whose rights every block is read with,
+ * and one history that goes back to the time he was a lead.
+ *
+ * Everything on our side is real: the two routes, the lead's conversion, and the migration run by a role the policy binds.
+ *
+ *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55711:5432 postgres:16
+ *   PERSON_CARD_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55711/postgres
+ * CI: «Person card database gate» in `static-checks` and in the deploy.
+ */
+import { spawnSync } from "node:child_process"
+import { createRequire } from "node:module"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { NextRequest } from "next/server"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+
+const adminUrl = process.env.PERSON_CARD_TEST_DATABASE_URL
+if (!adminUrl && process.env.PERSON_CARD_DB_GATE === "required") throw new Error("PERSON_CARD_TEST_DATABASE_URL is required by the person card database gate")
+
+const scratch = vi.hoisted(() => {
+  process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || "person-card-test-secret"
+  process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
+  const admin = process.env.PERSON_CARD_TEST_DATABASE_URL
+  if (!admin) return null
+  const name = `person_card_${process.pid}_${Date.now()}`
+  const role = `${name}_app`
+  const db = new URL(admin)
+  db.pathname = `/${name}`
+  const app = new URL(db)
+  app.username = role
+  app.password = "card-fixture-only"
+  process.env.DATABASE_URL = app.toString()
+  return { name, role, adminDb: db.toString(), appDb: app.toString() }
+})
+
+const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
+vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
+vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({ ...(await importOriginal<object>()), checkRateLimit: () => true }))
+
+const ROOT = process.cwd()
+const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
+const ORG = "org-card"
+const OTHER = "org-card-other"
+/** No Finance, no marketing, no meetings: what is not there must not be asked about. */
+const PLAIN = "org-card-plain"
+const MIGRATION = "prisma/migrations/20270321090000_lead_contact_link/migration.sql"
+const TENANT_TABLES = ["contacts", "leads", "audit_logs", "deals", "quotes", "invoices", "tasks", "tickets", "call_logs", "channel_messages", "social_conversations", "survey_responses", "bookings", "contracts", "loyalty_accounts", "activities", "email_logs"]
+
+function cli(args: string[], env: NodeJS.ProcessEnv, input?: string): string {
+  const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
+  if (result.status !== 0) throw new Error(`prisma ${args[0]} failed: ${String(result.stderr || result.stdout || result.error).replace(/postgres(?:ql)?:\/\/[^\s]+/g, "[test database]")}`)
+  return result.stdout
+}
+const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
+function schemaWithoutEmbeddings(): string {
+  const schema = readFileSync(path.join(ROOT, "prisma/schema.prisma"), "utf8")
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "person-card-schema-")), "schema.prisma")
+  writeFileSync(file, schema.split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
+  return file
+}
+const tenantPolicy = (table: string) => `ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "${table}"
+  USING ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on')
+  WITH CHECK ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on');`
+
+;(scratch ? describe : describe.skip)("the contact's card on a real Postgres", () => {
+  type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  let prisma!: typeof import("@/lib/prisma").prisma
+  let rls!: typeof import("@/lib/rls-context")
+  let cardRoute!: typeof import("@/app/api/v1/contacts/[id]/card/route").GET
+  let feedRoute!: typeof import("@/app/api/v1/contacts/[id]/timeline/route").GET
+  let convert!: typeof import("@/app/api/v1/leads/[id]/convert/route").POST
+  let created = false
+
+  const DAY = 86_400_000
+  const ago = (days: number, minutes = 0) => new Date(Date.now() - days * DAY - minutes * 60_000)
+  const bypass = <T,>(fn: () => Promise<T>) => rls.runWithRlsBypass(fn) as Promise<T>
+  const as = (role: string, organizationId = ORG, extra: Json = {}) => { session.current = { user: { id: `${role}-${organizationId}`, organizationId, role, email: `${role}@example.com`, name: role, ...extra } } }
+  const params = (id: string) => ({ params: Promise.resolve({ id }) })
+  const card = async (id: string, language = "az"): Promise<{ status: number; data: Json }> => {
+    const response = await cardRoute(new NextRequest(`http://localhost:3000/api/v1/contacts/${id}/card`, { headers: { cookie: `NEXT_LOCALE=${language}` } }), params(id))
+    return { status: response.status, data: (await response.json()).data }
+  }
+  const feed = async (id: string, query = ""): Promise<{ status: number; data: Json }> => {
+    const response = await feedRoute(new NextRequest(`http://localhost:3000/api/v1/contacts/${id}/timeline${query}`), params(id))
+    return { status: response.status, data: (await response.json()).data }
+  }
+  const codes = (data: Json): string[] => data.steps.map((step: Json) => step.code)
+
+  beforeAll(async () => {
+    sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'card-fixture-only' NOSUPERUSER NOBYPASSRLS`)
+    sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
+    created = true
+    cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
+    // As production stands before the migration: no link, two leads converted earlier — one contact is another organisation's.
+    sql(scratch!.adminDb, `DROP INDEX IF EXISTS "leads_organizationId_contactId_idx"; ALTER TABLE "leads" DROP COLUMN "contactId";
+      INSERT INTO "organizations" ("id","name","slug","updatedAt") VALUES ('${ORG}','Akademiya','${ORG}',now()), ('${OTHER}','Other','${OTHER}',now()), ('${PLAIN}','Plain','${PLAIN}',now());
+      INSERT INTO "contacts" ("id","organizationId","fullName","phone","createdAt","updatedAt") VALUES ('c-old','${ORG}','Köhnə müştəri','+994501000001',now() - interval '20 days',now()), ('c-foreign','${OTHER}','Foreign',NULL,now(),now());
+      INSERT INTO "leads" ("id","organizationId","contactName","status","convertedAt","createdAt","updatedAt") VALUES
+        ('l-old','${ORG}','Köhnə müştəri','converted',now() - interval '20 days',now() - interval '40 days','2026-01-01'),
+        ('l-crossed','${ORG}','Crossed','converted',now(),now(),now()), ('l-open','${ORG}','Open','new',NULL,now(),now());
+      INSERT INTO "audit_logs" ("id","organizationId","action","entityType","entityId","newValue") VALUES
+        ('a-1','${ORG}','convert','lead','l-old','{"status":"converted","contactId":"c-old"}'), ('a-2','${ORG}','convert','lead','l-crossed','{"contactId":"c-foreign"}'), ('a-3','${ORG}','update','lead','l-open','{"contactId":"c-old"}');`)
+    sql(scratch!.adminDb, TENANT_TABLES.map(tenantPolicy).join("\n"))
+    sql(scratch!.adminDb, `GRANT USAGE, CREATE ON SCHEMA public TO "${scratch!.role}";
+      GRANT SELECT, INSERT, UPDATE, DELETE, REFERENCES ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
+      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "${scratch!.role}";
+      ALTER TABLE "leads" OWNER TO "${scratch!.role}"; ALTER TABLE "contacts" OWNER TO "${scratch!.role}"; ALTER TABLE "audit_logs" OWNER TO "${scratch!.role}";`)
+    sql(scratch!.appDb, readFileSync(path.join(ROOT, MIGRATION), "utf8"))
+
+    prisma = (await import("@/lib/prisma")).prisma
+    rls = await import("@/lib/rls-context")
+    cardRoute = (await import("@/app/api/v1/contacts/[id]/card/route")).GET
+    feedRoute = (await import("@/app/api/v1/contacts/[id]/timeline/route")).GET
+    convert = (await import("@/app/api/v1/leads/[id]/convert/route")).POST
+    await bypass(async () => {
+      await prisma.organization.update({ where: { id: ORG }, data: { modules: { crm: true, sales: true, marketing: true, finance: true, support: true, omnichannel: true, booking: true, contracts: true, loyalty: true, boards: true }, settings: { language: "az", timezone: "Asia/Baku" } } })
+      await prisma.organization.update({ where: { id: PLAIN }, data: { modules: { crm: true, sales: true, finance: false, marketing: false, omnichannel: false, booking: false, contracts: false, loyalty: false, support: false }, settings: { language: "az" } } })
+      await prisma.organization.update({ where: { id: OTHER }, data: { modules: { crm: true, sales: true } } })
+      for (const org of [ORG, PLAIN, OTHER]) await prisma.user.createMany({ data: ["admin", "manager", "sales"].map((role) => ({ id: `${role}-${org}`, organizationId: org, email: `${role}@${org}.test`, name: role === "admin" ? "Aynur" : role, passwordHash: "-", role })) })
+      const pipeline = await prisma.pipeline.create({ data: { organizationId: ORG, name: "Satış", isDefault: true } })
+      await prisma.pipelineStage.createMany({ data: [["LEAD", "Lead", 1], ["PROPOSAL", "Proposal", 2], ["WON", "Won", 3], ["LOST", "Lost", 4]].map(([name, displayName, sortOrder]) => ({ organizationId: ORG, pipelineId: pipeline.id, name: String(name), displayName: String(displayName), sortOrder: Number(sortOrder), isWon: name === "WON", isLost: name === "LOST" })) })
+
+      // Şəbnəm: unhappy today, waits for an answer, owes money; everything else is there too.
+      await prisma.contact.create({ data: { id: "c-sebnem", organizationId: ORG, fullName: "Şəbnəm", phone: "+994502221732", email: "sebnem@x.test", source: "instagram", createdAt: ago(100) } })
+      const channel = await prisma.channelConfig.create({ data: { organizationId: ORG, channelType: "whatsapp", configName: "Nömrə" } })
+      await prisma.socialConversation.create({ data: { id: "t-sebnem", organizationId: ORG, platform: "whatsapp", externalId: "994502221732", contactId: "c-sebnem", channelConfigId: channel.id, lastMessageAt: ago(0, 120) } })
+      const talk = (id: string, direction: string, body: string, createdAt: Date, metadata: Json = {}) => ({ id, organizationId: ORG, conversationId: "t-sebnem", contactId: "c-sebnem", channelConfigId: channel.id, channelType: "whatsapp", direction, from: "-", to: "-", body, createdAt, metadata })
+      await prisma.channelMessage.createMany({ data: [
+        talk("m1", "inbound", "Salam", ago(6, 20)),
+        talk("m2", "outbound", "Dekabr hesabını göndərdik.", ago(6), { authorType: "operator", authorUserId: `admin-${ORG}`, authorName: "Aynur" }),
+        talk("m3", "inbound", "Buraxılan dərslər nə vaxt əvəz olunacaq?", ago(0, 130)),
+        talk("m4", "inbound", "Cavab gözləyirəm", ago(0, 120)),
+      ] })
+      const survey = await prisma.survey.create({ data: { organizationId: ORG, name: "Dekabr sorğusu", type: "nps", publicSlug: "dekabr-card" } })
+      await prisma.surveyResponse.createMany({ data: [
+        { organizationId: ORG, surveyId: survey.id, contactId: "c-sebnem", score: 9, completedAt: ago(57) },
+        { organizationId: ORG, surveyId: survey.id, contactId: "c-sebnem", score: 3, comment: "Müəllim iki dərsə gəlmədi.", completedAt: ago(0, 200) },
+      ] })
+      const invoice = (id: string, data: Json) => prisma.invoice.create({ data: { id, organizationId: ORG, invoiceNumber: id, title: id, contactId: "c-sebnem", currency: "AZN", createdAt: ago(5), ...data } })
+      await invoice("INV-1", { status: "sent", totalAmount: 180, balanceDue: 180, dueDate: ago(4) })
+      await invoice("INV-2", { status: "paid", totalAmount: 1060, paidAmount: 1060, balanceDue: 0, dueDate: ago(40), createdAt: ago(45) })
+      await invoice("INV-DRAFT", { status: "draft", totalAmount: 999, balanceDue: 999, dueDate: ago(90) })
+      await prisma.invoicePayment.create({ data: { organizationId: ORG, invoiceId: "INV-2", amount: 1060, paymentDate: ago(42) } })
+      await prisma.deal.create({ data: { id: "d-won", organizationId: ORG, name: "Riyaziyyat kursu", contactId: "c-sebnem", pipelineId: pipeline.id, stage: "WON", valueAmount: 1240, currency: "AZN", createdAt: ago(95), stageChangedAt: ago(90) } })
+      await prisma.deal.create({ data: { id: "d-open", organizationId: ORG, name: "Yay məktəbi", contactId: "c-sebnem", pipelineId: pipeline.id, stage: "PROPOSAL", valueAmount: 960, currency: "AZN", createdAt: ago(9), assignedTo: `sales-${ORG}` } })
+      await prisma.quote.create({ data: { id: "q-1", organizationId: ORG, quoteNumber: "KP-1", dealId: "d-open", status: "viewed", totalAmount: 960, currency: "AZN", sentAt: ago(5), lastViewedAt: ago(1), viewCount: 3, events: { create: { organizationId: ORG, kind: "sent", createdAt: ago(5) } } } })
+      await prisma.task.createMany({ data: [
+        { id: "k-late", organizationId: ORG, title: "Proqramı göndər", relatedType: "contact", relatedId: "c-sebnem", dueDate: ago(2), assignedTo: `admin-${ORG}` },
+        { id: "k-next", organizationId: ORG, title: "Müəllimdən soruş", relatedType: "contact", relatedId: "c-sebnem", dueDate: new Date(Date.now() + 5 * DAY), assignedTo: `admin-${ORG}` },
+      ] })
+      const page = await prisma.bookingPage.create({ data: { organizationId: ORG, slug: "valideyn-card", title: "Valideyn görüşü", weekly: {}, hostIds: [`admin-${ORG}`] } })
+      await prisma.booking.create({ data: { organizationId: ORG, bookingPageId: page.id, hostUserId: `admin-${ORG}`, startsAt: new Date(Date.now() + 4 * DAY), endsAt: new Date(Date.now() + 4 * DAY + 3_600_000), name: "Şəbnəm", phone: "+994502221732", contactId: "c-sebnem", cancelTokenHash: "h1" } })
+      await prisma.contract.create({ data: { id: "k-1", organizationId: ORG, contractNumber: "2026-114", title: "Təhsil xidməti", status: "active", contactId: "c-sebnem", startDate: ago(100), endDate: new Date(Date.now() + 100 * DAY) } })
+      await prisma.loyaltyReward.create({ data: { organizationId: ORG, name: "Pulsuz dərs", pointsCost: 500 } })
+      await prisma.loyaltyAccount.create({ data: { organizationId: ORG, contactId: "c-sebnem", points: 420, lifetimePoints: 420 } })
+
+      // The old customer: what was written while he was a lead.
+      await prisma.callLog.create({ data: { organizationId: ORG, leadId: "l-old", direction: "outbound", fromNumber: "1", toNumber: "2", status: "completed", duration: 360, wasAnswered: true, notes: "Qiyməti soruşdu", userId: `admin-${ORG}`, createdAt: ago(35) } })
+      await prisma.task.create({ data: { organizationId: ORG, title: "Sınaq dərsinə çağır", relatedType: "lead", relatedId: "l-old", status: "completed", createdAt: ago(34) } })
+      await prisma.activity.create({ data: { organizationId: ORG, type: "call", subject: "Özüm yazdım", relatedType: "lead", relatedId: "l-old", createdBy: `admin-${ORG}`, createdAt: ago(33) } })
+      await prisma.contact.create({ data: { id: "c-new", organizationId: ORG, fullName: "Yeni", phone: "+994501000009" } })
+      await prisma.contact.create({ data: { id: "c-plain", organizationId: PLAIN, fullName: "Plain", phone: "+994501000008" } })
+    })
+  }, 300_000)
+
+  afterAll(async () => {
+    await prisma?.$disconnect()
+    if (created) sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
+    if (scratch) sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch.role}"`)
+  }, 60_000)
+
+  it("asks for the unhappy customer first, then her question, the debt, the quote and the late task", async () => {
+    as("admin")
+    const { status, data } = await card("c-sebnem")
+    expect(status).toBe(200)
+    expect(codes(data)).toEqual(["review_call", "reply", "pay", "quote_ask", "task"])
+    expect(data.steps[0]).toMatchObject({ previous: 9, review: { score: 3, comment: "Müəllim iki dərsə gəlmədi." } })
+    expect(data.steps[1]).toMatchObject({ conversationId: "t-sebnem", channel: "whatsapp", text: "Buraxılan dərslər nə vaxt əvəz olunacaq?" })
+    expect(data.steps[2].invoice).toMatchObject({ number: "INV-1", due: 180, overdueDays: 4 })
+    // The draft is no claim on the customer.
+    expect(data.money).toMatchObject({ currency: "AZN", total: 1240, paid: 1060, due: 180 })
+    expect(data.mood.level).toBe("bad")
+    expect(data.mood.reasons.map((reason: Json) => reason.code)).toEqual(expect.arrayContaining(["review_low", "waiting", "overdue"]))
+    // The last thing between them is her own message two hours ago, not the answer to the survey before it.
+    expect(data.lastTouch).toMatchObject({ kind: "message", inbound: true })
+    expect(data.deals.map((deal: Json) => [deal.id, deal.state, deal.stageLabel])).toEqual([["d-open", "open", "Təklif"], ["d-won", "won", expect.any(String)]])
+    expect(data.deals[0].stages.map((stage: Json) => stage.name)).toEqual(["LEAD", "PROPOSAL", "WON"])
+    expect(data.quote).toMatchObject({ number: "KP-1", state: "waiting", viewCount: 3 })
+    expect(data.meetings).toHaveLength(1)
+    expect(data.contracts[0]).toMatchObject({ number: "2026-114", passed: 50 })
+    expect(data.loyalty).toMatchObject({ points: 420, next: { name: "Pulsuz dərs", missing: 80 } })
+    expect(data.path.at(-1)).toMatchObject({ code: "review", score: 3, tone: "bad" })
+  })
+
+  it("moves on when somebody has spoken to her, and the number rises", async () => {
+    as("admin")
+    const before = (await card("c-sebnem")).data.mood.score
+    await bypass(() => prisma.activity.create({ data: { id: "a-talk", organizationId: ORG, type: "call", subject: "Üzr istədik", contactId: "c-sebnem", createdBy: `admin-${ORG}` } }))
+    const { data } = await card("c-sebnem")
+    expect(codes(data)).not.toContain("review_call")
+    expect(data.lastTouch).toMatchObject({ kind: "call", by: "Aynur" })
+    expect(data.mood.score).toBeGreaterThan(before)
+    // A call nobody picked up is a note, not a talk.
+    await bypass(async () => { await prisma.activity.delete({ where: { id: "a-talk" } }); await prisma.activity.create({ data: { id: "a-miss", organizationId: ORG, type: "note", subject: "Götürmədi", contactId: "c-sebnem", createdBy: `admin-${ORG}` } }) })
+    expect(codes((await card("c-sebnem")).data)[0]).toBe("review_call")
+  })
+
+  it("shows each block with its own section's rights", async () => {
+    as("sales", ORG, { hiddenModules: ["marketing", "omnichannel"] })
+    const { data } = await card("c-sebnem")
+    expect(data.reviews).toBeNull()
+    expect(data.conversation).toBeNull()
+    expect(codes(data)).not.toContain("review_call")
+    expect(codes(data)).not.toContain("reply")
+    // Sales reads invoices and does not write them: the debt is seen, the button to record a payment is not offered.
+    expect(data.money).toMatchObject({ due: 180 })
+    expect(data.can.pay).toBe(false)
+    expect(codes(data)).not.toContain("pay")
+    const kinds = (await feed("c-sebnem")).data.items.map((item: Json) => item.kind)
+    expect(kinds).not.toContain("message")
+    expect(kinds).not.toContain("review")
+
+    as("admin", PLAIN)
+    const plain = (await card("c-plain")).data
+    expect([plain.money, plain.reviews, plain.conversation, plain.meetings, plain.contracts, plain.loyalty, plain.tickets]).toEqual([null, null, null, null, null, null, null])
+    expect(codes(plain)).toEqual(["first_call"])
+    expect(plain.mood).toBeNull()
+
+    as("admin", OTHER)
+    expect((await card("c-sebnem")).status).toBe(404)
+    expect((await feed("c-sebnem")).status).toBe(404)
+  })
+
+  it("keeps one history: every kind in it, a chat of a day as one line, a page at a time", async () => {
+    as("admin")
+    const { data } = await feed("c-sebnem")
+    const kinds = new Set(data.items.map((item: Json) => item.kind))
+    for (const kind of ["message", "review", "invoice", "payment", "deal", "quote", "contract", "task", "note"]) expect(kinds, kind).toContain(kind)
+    const today = data.items.filter((item: Json) => item.kind === "message")
+    expect(today).toHaveLength(2)
+    expect(today[0]).toMatchObject({ text: "Cavab gözləyirəm", href: "/inbox?conversation=t-sebnem", meta: { count: 2 } })
+    expect(data.items.some((item: Json) => item.title === "INV-DRAFT")).toBe(false)
+    expect(data.items.map((item: Json) => item.at)).toEqual(data.items.map((item: Json) => item.at).sort().reverse())
+    expect(data.next).toBeNull()
+
+    const money = (await feed("c-sebnem", "?group=money")).data.items
+    expect(money.map((item: Json) => item.kind).sort()).toEqual(["invoice", "invoice", "payment"])
+    expect((await feed("c-sebnem", "?group=nothing")).status).toBe(400)
+
+    await bypass(() => prisma.activity.createMany({ data: Array.from({ length: 75 }, (_, i) => ({ id: `n-${String(i).padStart(2, "0")}`, organizationId: ORG, type: "note", subject: `Qeyd ${i}`, contactId: "c-new", createdBy: `admin-${ORG}`, createdAt: ago(1 + i / 10) })) }))
+    const seen: string[] = []
+    let query = "?group=note"
+    for (let page = 0; page < 6; page += 1) {
+      const answer = (await feed("c-new", query)).data
+      seen.push(...answer.items.map((item: Json) => item.id))
+      if (!answer.next) break
+      query = `?group=note&before=${encodeURIComponent(answer.next)}`
+    }
+    expect(new Set(seen).size).toBe(75)
+    expect(seen).toHaveLength(75)
+  })
+
+  it("brings the lead's history to the contact — converted before the migration and after it", async () => {
+    const links = await bypass(() => prisma.lead.findMany({ where: { organizationId: ORG }, select: { id: true, contactId: true, updatedAt: true } })) as Json[]
+    const link = (id: string) => links.find((row) => row.id === id)
+    expect(link("l-old")).toMatchObject({ contactId: "c-old" })
+    expect(link("l-old")!.updatedAt.getUTCFullYear()).toBe(2026)
+    // Never across organisations, and only the conversion's own journal row names a contact.
+    expect(link("l-crossed")).toMatchObject({ contactId: null })
+    expect(link("l-open")).toMatchObject({ contactId: null })
+    const forced = await bypass(() => prisma.$queryRawUnsafe(`SELECT relname, relrowsecurity AND relforcerowsecurity AS held FROM pg_class WHERE relname IN ('leads','contacts','audit_logs') AND relkind = 'r'`)) as Json[]
+    expect(forced.every((row) => row.held)).toBe(true)
+
+    as("admin")
+    const old = (await feed("c-old")).data.items
+    expect(old.map((item: Json) => [item.kind, item.lead])).toEqual([["converted", false], ["note", true], ["task", true], ["call", true]])
+    expect(old.at(-1)).toMatchObject({ text: "Qiyməti soruşdu", by: "Aynur", meta: { minutes: 6, answered: true } })
+    // A talk written down by hand is among the calls when they are asked for.
+    expect((await feed("c-old", "?group=talk")).data.items.map((item: Json) => item.title ?? item.kind)).toEqual(["Özüm yazdım", "call"])
+    const oldCard = (await card("c-old")).data
+    expect(oldCard.lastTouch).toMatchObject({ kind: "call" })
+    expect(oldCard.path[0]).toMatchObject({ code: "lead" })
+
+    await bypass(() => prisma.lead.create({ data: { id: "l-now", organizationId: ORG, contactName: "Orxan", phone: "+994505550142", source: "website" } }))
+    const response = await convert(new NextRequest("http://localhost:3000/api/v1/leads/l-now/convert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dealTitle: "Excel kursu", dealValue: 4800 }) }), params("l-now"))
+    expect(response.status).toBeLessThan(300)
+    const converted = await bypass(() => prisma.lead.findFirst({ where: { id: "l-now" }, select: { contactId: true } })) as Json
+    expect(converted.contactId).toBeTruthy()
+    expect((await feed(converted.contactId)).data.items.map((item: Json) => item.kind)).toEqual(expect.arrayContaining(["converted", "deal"]))
+  })
+})
