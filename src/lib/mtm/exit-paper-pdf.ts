@@ -1,6 +1,7 @@
 /**
  * The papers of leaving (src/lib/mtm/employment-exits.ts): the order, signed on its own lines; «Son haqq-hesab» — the
- * facts the accountant counts from, with empty lines for the sums —; and the handover list, to be signed by hand.
+ * facts the accountant counts from, with empty lines for the sums —; and the handover list, to be signed by hand. And
+ * «Təhvil-təslim aktı» (src/lib/mtm/employee-property.ts): the same kind of table, signed by the link.
  *
  * A table's row is never cut by the edge of a page, and the lines to sign never stand on a page alone.
  */
@@ -10,6 +11,7 @@ import { drawPersonnelPaper } from "@/lib/mtm/leave-order-pdf"
 import type { PaperSignLine } from "@/lib/mtm/position-paper-pdf"
 import type { PersonnelPaperText } from "@/lib/mtm/employee-templates"
 import type { HandoverText, SettlementText } from "@/lib/mtm/employment-exits"
+import type { PropertyActText } from "@/lib/mtm/employee-property"
 
 const LEFT = 22, RIGHT = 188, WIDTH = RIGHT - LEFT, TOP = 24, BOTTOM = 278, CENTER = (LEFT + RIGHT) / 2
 
@@ -65,12 +67,13 @@ function pairs(page: Page, rows: ReadonlyArray<[string, string]>) {
     page.down(height); page.line(222)
   }
 }
-function signs(page: Page, [left, right]: [string, string], extra = 0) {
+function signs(page: Page, [left, right]: [string, string], extra = 0): PaperSignLine {
   page.room(30 + extra); page.down(20 + extra)
   const half = (WIDTH - 14) / 2
   page.font(9.5); page.doc.setDrawColor(40)
   page.doc.line(LEFT, page.y, LEFT + half, page.y); page.doc.text(page.wrap(left, half).slice(0, 2), LEFT, page.y + 4.6)
   page.doc.line(RIGHT - half, page.y, RIGHT, page.y); page.doc.text(page.wrap(right, half).slice(0, 2), RIGHT - half, page.y + 4.6)
+  return { y: page.y, left: LEFT, right: RIGHT, half, page: page.doc.getNumberOfPages() - 1 }
 }
 
 export function drawSettlement(text: SettlementText): Buffer {
@@ -94,19 +97,35 @@ export function drawSettlement(text: SettlementText): Buffer {
   return bytesOf(page)
 }
 
+/** A numbered table whose head is repeated on every page it goes on to. */
+function table(page: Page, columns: ReadonlyArray<{ name: string; w: number }>, rows: ReadonlyArray<readonly string[]>, least: number) {
+  const at = columns.map((_, index) => LEFT + columns.slice(0, index).reduce((sum, one) => sum + one.w, 0))
+  const head = () => { page.font(9.5, true); columns.forEach((one, index) => page.doc.text(one.name, at[index] + 1, page.y + 4)); page.down(6); page.line(60) }
+  head()
+  rows.forEach((row) => {
+    page.font(10)
+    const cells = row.map((value, index) => page.wrap(value, columns[index].w - 2)), height = Math.max(least, Math.max(...cells.map((lines) => lines.length)) * 4.6 + 4)
+    if (page.y + height > BOTTOM) { page.room(height); head(); page.font(10) }
+    cells.forEach((lines, index) => page.doc.text(lines, at[index] + 1, page.y + 5))
+    page.down(height); page.line(200)
+  })
+}
+
 export function drawHandover(text: HandoverText): Buffer {
   const page = sheet(text.company, text.title, "")
   facts(page, text.rows); page.down(8)
-  const columns = [{ name: "№", x: LEFT, w: 9 }, { name: "Nə təhvil verilir", x: LEFT + 9, w: 70 }, { name: "Kim qəbul etdi", x: LEFT + 79, w: 38 }, { name: "Tarix", x: LEFT + 117, w: 25 }, { name: "İmza", x: LEFT + 142, w: 24 }]
-  const head = () => { page.font(9.5, true); columns.forEach((one) => page.doc.text(one.name, one.x + 1, page.y + 4)); page.down(6); page.line(60) }
-  head()
-  text.items.forEach((item, index) => {
-    page.font(10)
-    const cells = [String(index + 1), item.text, item.doneBy, item.doneOn, ""].map((value, at) => page.wrap(value, columns[at].w - 2)), height = Math.max(11, Math.max(...cells.map((lines) => lines.length)) * 4.6 + 4)
-    if (page.y + height > BOTTOM) { page.room(height); head(); page.font(10) }
-    cells.forEach((lines, at) => page.doc.text(lines, columns[at].x + 1, page.y + 5))
-    page.down(height); page.line(200)
-  })
+  table(page, [{ name: "№", w: 9 }, { name: "Nə təhvil verilir", w: 70 }, { name: "Kim qəbul etdi", w: 38 }, { name: "Tarix", w: 25 }, { name: "İmza", w: 24 }], text.items.map((item, index) => [String(index + 1), item.text, item.doneBy, item.doneOn, ""]), 11)
   signs(page, text.signs, 4)
   return bytesOf(page)
+}
+
+/** The act of issued things, and where both sign it. */
+export function drawPropertyAct(text: PropertyActText): { bytes: Buffer; signLine: PaperSignLine } {
+  const page = sheet(text.company, text.title, text.subject)
+  facts(page, text.rows); page.down(8)
+  table(page, [{ name: "№", w: 9 }, { name: "Nə verilib", w: 87 }, { name: "İnventar nömrəsi", w: 44 }, { name: "Verilib", w: 26 }], text.items.map((item, index) => [String(index + 1), item.name, item.number, item.issuedOn]), 9)
+  page.font(10.5); const closing = page.wrap(text.closing, WIDTH); page.room(closing.length * 5 + 40)
+  page.doc.text(closing, LEFT, page.y + 8); page.down(closing.length * 5 + 6)
+  const signLine = signs(page, text.signs, 4)
+  return { bytes: bytesOf(page), signLine }
 }

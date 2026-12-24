@@ -7,6 +7,7 @@
  * or a small badge on a face, never a pale fill.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
+import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { Check, Clock3, Paperclip, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -15,7 +16,8 @@ import { canvasDensity, openPdf, openPdfBytes, type PdfDocument } from "@/lib/cl
 import { createDateFormatter } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
 import { EMPLOYEE_DOCUMENT_LINK_DAYS, EMPLOYEE_DOCUMENT_MESSAGE_MAX, type EmployeeDocumentFace } from "@/lib/mtm/employee-documents"
-import type { PersonnelPaperText } from "@/lib/mtm/employee-templates"
+import type { ContractFields, PersonnelPaperText } from "@/lib/mtm/employee-templates"
+import { contractGaps, labourContractText, type ContractCompany, type ContractPerson } from "@/lib/mtm/labour-contract"
 
 export const DOCUMENTS_API = "/api/v1/mtm/attendance"
 export const FIELD = "min-h-12 w-full rounded-xl border border-input bg-background px-3.5 text-base"
@@ -41,7 +43,8 @@ export function documentProblemKey(code: unknown, problem?: unknown): string {
     case "MTM_ATTENDANCE_TEMPLATE_INVALID": return ({ TOO_MANY: "errors.templatesTooMany", TOO_LARGE: "errors.pdfTooLarge" } as Record<string, string>)[p] ?? "errors.fileMissing"
     case "MTM_ATTENDANCE_BATCH_NOT_FOUND": return "errors.batchMissing"
     case "MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND": return "errors.personMissing"
-    case "MTM_ATTENDANCE_DOCUMENT_INVALID": return p === "PEOPLE" ? "errors.pickPeople" : p === "NO_FILE" ? "errors.fileMissing" : "errors.invalid"
+    case "MTM_ATTENDANCE_PAY_FORBIDDEN": return "errors.payHidden"
+    case "MTM_ATTENDANCE_DOCUMENT_INVALID": return p === "PEOPLE" ? "errors.pickPeople" : p === "NO_FILE" ? "errors.fileMissing" : p === "SIGNER" ? "errors.signerRequired" : "errors.invalid"
     default: return "errors.failed"
   }
 }
@@ -54,8 +57,9 @@ export function useDay() {
     // A day without a clock (a leave, an order's date) is the same day everywhere.
     const plain = createDateFormatter(locale, { timeZone: "UTC", day: "numeric", month: "long" })
     const full = createDateFormatter(locale, { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })
+    const month = createDateFormatter(locale, { timeZone: "UTC", month: "long", year: "numeric" })
     const at = (value: string) => new Date(`${value}T00:00:00Z`)
-    return { day: (iso: string) => day.format(new Date(iso)), time: (iso: string) => time.format(new Date(iso)), plain: (value: string) => plain.format(at(value)), full: (value: string) => full.format(at(value)) }
+    return { day: (iso: string) => day.format(new Date(iso)), time: (iso: string) => time.format(new Date(iso)), plain: (value: string) => plain.format(at(value)), full: (value: string) => full.format(at(value)), month: (value: string) => month.format(at(`${value}-01`)) }
   }, [locale])
 }
 
@@ -74,7 +78,7 @@ export function FilePick({ accept, file, disabled, testId, inputRef, onPick }: {
   </span>
 }
 
-export type DocumentPicture = "leave" | "hire" | "trip" | "acquaintance" | "pdf" | "template" | "add" | "waiting" | "help" | "signed" | "archive" | "whatsapp" | "change" | "salary" | "acting" | "instruction" | "exit" | "settlement" | "handover"
+export type DocumentPicture = "leave" | "hire" | "trip" | "acquaintance" | "pdf" | "template" | "add" | "waiting" | "help" | "signed" | "archive" | "whatsapp" | "change" | "salary" | "acting" | "instruction" | "exit" | "settlement" | "handover" | "contract" | "bonus" | "thanks" | "reprimand" | "property" | "certificate" | "deadline"
 export function Picture({ name, className }: { name: DocumentPicture; className?: string }) {
   return <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white shadow-sm ring-1 ring-black/5", className)} aria-hidden="true">
     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -121,6 +125,25 @@ export function PaperSheet({ text, signers, caption }: { text: PersonnelPaperTex
       <div className="mt-auto grid grid-cols-2 gap-6 pt-14 text-xs">
         {text.director !== null ? <span className="relative border-t border-zinc-700 pt-1.5">{place(signers.company)}{text.director}</span> : <span />}
         <span className="relative border-t border-zinc-700 pt-1.5">{place(signers.employee)}{text.acquainted}</span></div>
+    </div>
+    <figcaption className="mt-3 text-center text-sm text-muted-foreground">{caption}</figcaption>
+  </figure>
+}
+
+const GAP_HOME = { voen: "company", companyAddress: "company", director: "company", fin: "person", docNumber: "person", address: "person" } as const
+/** The labour contract as it will be signed, whole: scrolled inside its own frame. What it would leave blank is named, with where it is written. */
+export function ContractSheet({ fields, parties, currency, name, agentId, caption }: { fields: ContractFields; parties: { company: ContractCompany; person: ContractPerson }; currency: string; name: string; agentId: string | null; caption: string }) {
+  const t = useTranslations("personnelDocuments"), person = parties.person.name ? parties.person : { ...parties.person, name }
+  const text = labourContractText(fields, parties.company, person, currency), gaps = contractGaps(parties.company, person)
+  const words = (value: string) => value.split(BLANK).flatMap((part, index) => index ? [<mark key={index} className="rounded px-1 font-semibold text-orange-700 outline-dashed outline-[1.5px] outline-orange-600" style={{ background: "#fff4ec" }}>…</mark>, part] : [part])
+  const homes = [["company", "/contracts/requisites"], ["person", agentId ? `/mtm/attendance/people/${encodeURIComponent(agentId)}?tab=person` : null]] as const
+  return <figure className="m-0" data-testid="document-contract">
+    {gaps.length ? <div className="mb-4 space-y-1.5 rounded-2xl border border-l-4 border-l-amber-500 px-4 py-3 text-sm" data-testid="contract-gaps"><p className="font-semibold">{t("contractGaps")}</p>
+      {homes.map(([home, href]) => { const missing = gaps.filter(gap => GAP_HOME[gap] === home); return missing.length ? <p key={home}>{missing.map(gap => t(`gaps.${gap}`)).join(", ")}{href && home === "person" ? <> · <Link href={href} prefetch={false} className="font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-300">{t("gapsPerson")}</Link></> : home === "company" ? <span className="text-muted-foreground"> · {t("gapsCompany")}</span> : null}</p> : null })}</div> : null}
+    <div tabIndex={0} role="region" aria-label={text.title} className="max-h-[34rem] overflow-y-auto rounded-md bg-white p-6 text-[12.5px] leading-relaxed text-zinc-800 shadow-md ring-1 ring-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-7" lang="az">
+      <p className="text-center text-[15px] font-bold">{words(text.title)}</p><p className="mb-3 text-center">{words(text.subject)}</p><p className="mb-3">{words(text.intro)}</p>
+      {text.sections.map((section, at) => <div key={section.heading} className="mb-3"><p className="font-bold">{at + 1}. {section.heading}</p><ol className="m-0 list-none space-y-1 p-0">{section.points.map((point, index) => <li key={index}><span className="text-zinc-500">{at + 1}.{index + 1}.</span> {words(point)}</li>)}</ol></div>)}
+      <div className="grid grid-cols-2 gap-6 pt-12 text-xs"><span className="border-t border-zinc-700 pt-1.5">{words(text.approved)}</span><span className="border-t border-zinc-700 pt-1.5">{words(text.acquainted)}</span></div>
     </div>
     <figcaption className="mt-3 text-center text-sm text-muted-foreground">{caption}</figcaption>
   </figure>

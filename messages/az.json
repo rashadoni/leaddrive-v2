@@ -553,6 +553,7 @@
     "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb",
     "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et",
     "accountingCost": "Malın maya dəyəri hansı aydan hesablanır",
+    "personnelProperty": "Noutbuk, telefon və açarlar: kimdə nə var",
     "accountingEntries": "Keçirilmiş sənədin yazılışları"
   },
   "skillRouting": {
@@ -1181,6 +1182,7 @@
     "accountingNotReflected": "Uçot üçün nə çatmır",
     "warehouseEqaime": "Qaimə ilə mal qəbulu",
     "accountingCost": "Maya dəyəri",
+    "personnelProperty": "Əmlak",
     "accountingEntries": "Sənəd uçotda nə yazıb"
   },
   "auth": {
@@ -34680,7 +34682,9 @@
       "signature_undelivered": "İmza kodu çatmadı",
       "contract_approval_overdue": "Müqavilənin razılaşdırılması çox gecikir",
       "contract_milestone_reminder": "Müqavilə üzrə müddət xatırlatması",
-      "contract_monthly_invoice": "Müqavilə üzrə aylıq hesab-faktura yaradıldı"
+      "contract_monthly_invoice": "Müqavilə üzrə aylıq hesab-faktura yaradıldı",
+      "mtm_attendanceCertificate_asked": "Kadr uçotu: əməkdaş arayış istəyir",
+      "mtm_attendanceDeadline_near": "Kadr uçotu: müddət yaxınlaşır"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -38975,7 +38979,8 @@
       "personnelAnnouncements": "Elanlar: əməkdaşlara yazılan elanlar, sabitlənənlər və yaxın ad günləri.",
       "personnelExplanations": "Ayın bütün izahatları: istənilən və əməkdaşın özü yazdığı, qərarla birlikdə.",
       "personnelReports": "Bütün hesabatlar: gecikmələr, gəlməyənlər, mühasibatlıq üçün tabel və başqaları.",
-      "personnelSettings": "İş saatları, bayramlar, gün növləri, müraciətlər və yoxlamalar."
+      "personnelSettings": "İş saatları, bayramlar, gün növləri, müraciətlər və yoxlamalar.",
+      "personnelProperty": "Əmlak: şirkət kimə nə verib və nə qaytarılıb."
     },
     "settingsTabs": "Parametr bölmələri",
     "tabs": {
@@ -39674,7 +39679,8 @@
     "employeeCardWorkPhone": "İş telefonu",
     "employeeCardWorkPhoneHint": "İş yoldaşları «Kabinetim»də görür. Daxil olmaq üçün olan nömrə göstərilmir.",
     "employeeCardWorkPhonePlaceholder": "+994 12 555 12 34, daxili 105",
-    "employeeWorkPhoneInvalid": "İş telefonunu yoxlayın: rəqəmlər olmalıdır, 40 simvoldan çox olmamalıdır."
+    "employeeWorkPhoneInvalid": "İş telefonunu yoxlayın: rəqəmlər olmalıdır, 40 simvoldan çox olmamalıdır.",
+    "explanationsOrder": "Töhmət əmri yaz"
   },
   "fieldAppDownload": {
     "pageTitle": "LeadDrive Route Field — Android üçün",
@@ -46825,7 +46831,9 @@
       "personMissing": "Əməkdaş tapılmadı — bəlkə artıq uçotda deyil.",
       "pickPeople": "Ən azı bir əməkdaş seçin.",
       "tooManyPeople": "Bir dəfəyə {max} nəfərdən çox seçmək olmur.",
-      "someUnreachable": "Seçilənlərdən bəzilərinin nə nömrəsi, nə e-poçtu var — onlar siyahıda qeyd olunub. Onları çıxarın və yenidən göndərin."
+      "someUnreachable": "Seçilənlərdən bəzilərinin nə nömrəsi, nə e-poçtu var — onlar siyahıda qeyd olunub. Onları çıxarın və yenidən göndərin.",
+      "signerRequired": "Müqaviləni şirkətdən kim imzalayır? Seçin.",
+      "payHidden": "Bu sənəddə maaş yazılır, siz isə maaşları görmürsünüz. Onu administrator göndərir."
     },
     "allTeams": "Bütün komandalar",
     "ownCardShort": "öz kartınız",
@@ -46850,6 +46858,22 @@
       "acquaintance": {
         "name": "Tanışlıq vərəqi",
         "detail": "«Oxudum, tanış oldum»"
+      },
+      "contract": {
+        "name": "Əmək müqaviləsi",
+        "detail": "Mətn kartdan yığılır, Word lazım deyil"
+      },
+      "bonus": {
+        "name": "Mükafat əmri",
+        "detail": "Məbləğ, nəyə görə, hansı ayda"
+      },
+      "thanks": {
+        "name": "Təşəkkür əmri",
+        "detail": "Nəyə görə təşəkkür edirik"
+      },
+      "reprimand": {
+        "name": "Töhmət əmri",
+        "detail": "Nə baş verib, izahat var, ya yox"
       }
     },
     "templateFields": {
@@ -46865,7 +46889,21 @@
       "from": "Başlayır",
       "to": "Bitir",
       "purpose": "Məqsəd",
-      "document": "Hansı sənədlə tanış olur"
+      "document": "Hansı sənədlə tanış olur",
+      "pay": "Aylıq maaş",
+      "term": "Müqavilənin müddəti",
+      "endsOn": "Son günü",
+      "weeklyHours": "Həftəlik iş vaxtı",
+      "leaveDays": "İllik məzuniyyət",
+      "workplace": "İş yeri",
+      "extra": "Əlavə şərtlər",
+      "amount": "Mükafatın məbləği",
+      "month": "Hansı ayın maaşı ilə",
+      "bonusReason": "Nəyə görə",
+      "thanksReason": "Nəyə görə",
+      "reprimandReason": "Nə baş verib",
+      "happenedOn": "Nə vaxt baş verib",
+      "explainedOn": "Yazılı izahatın tarixi"
     },
     "optional": "istəyə görə",
     "noProbation": "Sınaq müddəti yoxdur",
@@ -46873,10 +46911,11 @@
     "fieldProblem": {
       "required": "Doldurun.",
       "date": "Tarix düz deyil.",
-      "order": "Bitmə tarixi başlanğıcdan əvvəl ola bilməz.",
+      "order": "Tarixlərin ardıcıllığını yoxlayın.",
       "range": "Bu dəyər çox uzaqdır — yoxlayın.",
       "long": "Çox uzundur.",
-      "taken": "Bu nömrə bu il artıq verilib — başqasını yazın."
+      "taken": "Bu nömrə bu il artıq verilib — başqasını yazın.",
+      "number": "Məbləği rəqəmlə yazın: 1 200 və ya 1 200,50."
     },
     "preview": "PDF-ə bax",
     "templateSample": "Mətn nümunədir: hüquqşünas və mühasib onu oxumayıb.",
@@ -46899,7 +46938,11 @@
       "pdfOne": "İstənilən PDF, imza səhifəsi ilə",
       "pdfMany": "Bir nəfərə və ya hamıya",
       "add": "Tez-tez göndərdiyiniz PDF",
-      "allTemplates": "Bütün şablonlar ({count})"
+      "allTemplates": "Bütün şablonlar ({count})",
+      "certificateWork": "İş yerindən arayış",
+      "certificateWorkFor": "Harada, kim və nə vaxtdan işləyir",
+      "certificatePay": "Maaş barədə arayış",
+      "certificatePayFor": "Bank üçün: aylıq maaşla"
     },
     "less": "Yığ",
     "steps": {
@@ -46930,7 +46973,11 @@
     "placeholders": {
       "destination": "Məsələn, Gəncə",
       "purpose": "Məsələn, müştəri ilə görüş",
-      "document": "Məsələn, Yanğın təhlükəsizliyi qaydaları"
+      "document": "Məsələn, Yanğın təhlükəsizliyi qaydaları",
+      "extra": "Məsələn, Həftədə bir gün evdən işləyir",
+      "bonusReason": "Məsələn, illik satış planını artıqlaması ilə yerinə yetirib",
+      "thanksReason": "Məsələn, yeni əməkdaşları vicdanla öyrədib",
+      "reprimandReason": "Məsələn, xəbərdarlıq etmədən işə 3 saat gecikib"
     },
     "notWritten": "yazılmayıb",
     "change": "Dəyiş",
@@ -46993,7 +47040,39 @@
     "sendAgain": "Yenidən göndər",
     "look": "Bax",
     "showPeople": "Kimlər",
-    "hidePeople": "Yığ"
+    "hidePeople": "Yığ",
+    "occasions": {
+      "hiring": "İşə qəbul",
+      "work": "İş zamanı",
+      "certificates": "Arayış",
+      "own": "Sizin fayllar"
+    },
+    "terms": {
+      "indefinite": "Müddətsiz",
+      "fixed": "Müddətli"
+    },
+    "hoursCount": "{count} saat",
+    "daysCount": "{count} təqvim günü",
+    "extraHint": "Hər sətir müqavilənin ayrıca bəndi olacaq.",
+    "askBonus": "Nə qədər, nəyə görə və hansı ayın maaşı ilə?",
+    "askThanks": "Nəyə görə təşəkkür edirik?",
+    "askReprimand": "Nə baş verib?",
+    "contractCaption": "Belə görünəcək. Hamısını oxumaq üçün aşağı çəkin.",
+    "contractEmas": "Müqaviləni ƏMAS-da şirkət özü qeyd edir: CRM bunu etmir.",
+    "contractGaps": "Müqavilədə bunlar boş qalacaq:",
+    "gapsPerson": "Kartda yazın",
+    "gapsCompany": "«Bizim rekvizitlər»də yazılır",
+    "gaps": {
+      "voen": "şirkətin VÖEN-i",
+      "companyAddress": "şirkətin ünvanı",
+      "director": "direktorun adı",
+      "fin": "FİN",
+      "docNumber": "vəsiqənin nömrəsi",
+      "address": "əməkdaşın ünvanı"
+    },
+    "payHidden": "Maaş göstərilir — yalnız administrator açır",
+    "certificatesAsked": "Arayış istəyirlər",
+    "certificatesTitle": "Arayışlar"
   },
   "personnelDossier": {
     "tabs": {
@@ -47009,7 +47088,8 @@
       "setup": "Qeyd və tətbiq",
       "history": "Əmək tarixçəsi",
       "exit": "İşdən çıxma",
-      "remove": "Əməkdaşı sil"
+      "remove": "Əməkdaşı sil",
+      "property": "Əmlak"
     },
     "complete": "Şəxsi iş tam doludur",
     "gap": {
@@ -47186,7 +47266,8 @@
       "pay": "Artım, başqa vəzifə, əvəzetmə, tarixçə",
       "contract": "Nömrə, tarix, müddət",
       "leave": "Qalıq, tarixçə, əmrlər",
-      "documents": "İmzaya göndər, faylları saxla"
+      "documents": "İmzaya göndər, faylları saxla",
+      "property": "Noutbuk, telefon, açarlar"
     },
     "tileLeave": "{days} gün qalıb",
     "tileWaiting": "{count} sənəd imza gözləyir",
@@ -47206,7 +47287,10 @@
     },
     "showNumbers": "Nömrələri göstər",
     "hideNumbers": "Nömrələri gizlət",
-    "revealShort": "Kim baxdığı jurnala yazılır."
+    "revealShort": "Kim baxdığı jurnala yazılır.",
+    "docExpiresOn": "Etibarlıdır",
+    "docExpiresHint": "Bitməsinə bir ay qalmış xatırladacağıq.",
+    "tileThings": "{count} əşya onda"
   },
   "personnelLeave": {
     "title": "Məzuniyyətlər",
@@ -47961,7 +48045,11 @@
       "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "Öz müraciətiniz barədə qərar verə bilməzsiniz.",
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "Müraciət tapılmadı — geri götürülmüş ola bilər.",
       "MTM_ATTENDANCE_SCOPE_DENIED": "Bu əməkdaş sizin komandanızda deyil.",
-      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "Ad gününüz kadrlar şöbəsində hələ yazılmayıb."
+      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "Ad gününüz kadrlar şöbəsində hələ yazılmayıb.",
+      "MTM_ATTENDANCE_CERTIFICATE_ASKED": "Bu arayışı artıq istəmisiniz — hazırlanır.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "Kadrlar artıq cavab verib. Səhifəni yeniləyin.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "Arayış tapılmadı.",
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Xanaları yoxlayın."
     },
     "bar": {
       "signOut": "Çıxış"
@@ -48013,7 +48101,7 @@
       "sign": "İmzalanacaq sənədlər",
       "signDesc": "Sizdən imza gözləyənlər",
       "docs": "Sənədlərim",
-      "docsDesc": "Əmrlər, müqavilə, arayışlar",
+      "docsDesc": "Əmrlər və müqavilələr",
       "me": "Mənim məlumatlarım",
       "meDesc": "Şəxsi, ailə, təhsil",
       "waiting": "gözləyir",
@@ -48033,7 +48121,10 @@
       "tabelDays": "{count, plural, one {# gün} other {# gün}}",
       "people": "{count, plural, one {# nəfər} other {# nəfər}}",
       "requests": "müraciət",
-      "noRequests": "boşdur"
+      "noRequests": "boşdur",
+      "certificates": "Arayışlar",
+      "certificatesDesc": "İş yerindən, maaş barədə",
+      "certificatesReady": "{count} hazırdır"
     },
     "account": {
       "title": "Hesabım",
@@ -48258,6 +48349,34 @@
       "ownHidden": "Sizin ad gününüz həmkarlardan gizlədilib.",
       "hideMine": "Gizlət",
       "showMine": "Göstər"
+    },
+    "certificates": {
+      "about": "İş yerindən və ya maaşınız barədə arayış istəyin. Hazır olanda Time-a bildiriş gələcək.",
+      "mine": "Arayışlarım",
+      "none": "Hələ arayış istəməmisiniz.",
+      "new": "Arayış istə",
+      "which": "Hansı arayış",
+      "kinds": {
+        "work": "İş yerindən arayış",
+        "pay": "Maaş barədə arayış"
+      },
+      "where": "Hara təqdim edəcəksiniz (istəyə görə)",
+      "whereExample": "Məsələn, bank, səfirlik, bağça",
+      "note": "Kadrlara qeyd (istəyə görə)",
+      "ask": "İstə",
+      "sent": "Müraciət kadrlar şöbəsinə getdi.",
+      "withdrawn": "Müraciət geri götürüldü.",
+      "askedOn": "{date} istəmisiniz",
+      "readyOn": "№ {number}, {date}",
+      "readyPaper": "№ {number}, {date}. Kağızda hazırdır, kadrlar şöbəsindən götürün",
+      "declinedWhy": "Verilməyib: {reason}",
+      "download": "Yüklə",
+      "state": {
+        "asked": "hazırlanır",
+        "ready": "hazırdır",
+        "declined": "verilməyib",
+        "withdrawn": "geri götürülüb"
+      }
     }
   },
   "firstLook": {
@@ -49692,8 +49811,12 @@
       "MTM_ATTENDANCE_EXIT_NOT_FOUND": "Əmr tapılmadı.",
       "MTM_ATTENDANCE_EXIT_ITEM_GONE": "Bu sətir artıq yoxdur.",
       "MTM_ATTENDANCE_EXIT_ITEM_DONE": "Təhvil alınmış sətri silmək olmur.",
-      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Əvvəlcə işə qəbul tarixini yazın."
-    }
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Əvvəlcə işə qəbul tarixini yazın.",
+      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "Bu, verilmiş əşyadır: «Əmlak» bölməsində qaytarın və ya silin.",
+      "MTM_ATTENDANCE_EXIT_ITEM_TAKEN": "Bu nömrəli əşya artıq başqa əməkdaşdadır. «Əmlak» bölməsinə baxın."
+    },
+    "property": "Əməkdaşda olan əmlak siyahıya özü düşür:",
+    "propertyHint": "Siyahıda qeyd edəndə «Əmlak»da da qaytarılmış olacaq."
   },
   "personnelPositions": {
     "pageTitle": "Vəzifələr",
@@ -50551,5 +50674,185 @@
       "refused": "İmtina edənlər"
     },
     "questionsSaved": "Suallar yadda saxlanıldı"
+  },
+  "personnelCertificates": {
+    "kinds": {
+      "work": "İş yerindən arayış",
+      "pay": "Əmək haqqı barədə arayış"
+    },
+    "forWhom": "Kimə arayış veririk?",
+    "search": "Adını yazın",
+    "nobody": "Belə əməkdaş tapılmadı.",
+    "loading": "Yüklənir…",
+    "cancel": "Ləğv et",
+    "openCard": "Kartı aç",
+    "optional": "istəyə görə",
+    "own": "Öz arayışınızı administrator verir",
+    "payHidden": "Maaşı administrator görür",
+    "addressee": "Hara təqdim olunur",
+    "addresseeExample": "Məsələn, bank və ya səfirlik",
+    "how": "Necə veririk?",
+    "file": "Fayl kimi",
+    "fileHint": "İmza və möhürlə. {name} kabinetindən özü yükləyir",
+    "fileShut": "Şirkətin imza şəkli əlavə olunmayıb",
+    "paper": "Kağızda",
+    "paperHint": "Çap edib əllə imzalayırsınız",
+    "marksWhere": "İmza və möhürü administrator «Parametrlər → Hesablar»da əlavə edir.",
+    "number": "Nömrə",
+    "date": "Tarix",
+    "numberLine": "№ {number}, {date}",
+    "change": "Dəyiş",
+    "issue": "Arayışı hazırla",
+    "issueFile": "Hazırla və göndər",
+    "issuePaper": "Hazırla və çap et",
+    "making": "Hazırlanır…",
+    "withoutPay": "Maaşsız arayış ver",
+    "sheetCaption": "Belə görünəcək. Hamısı kartdan götürülüb.",
+    "sheetSignature": "imza",
+    "sheetStamp": "möhür",
+    "sheetByHand": "imza əllə",
+    "done": "{name} üçün arayış hazırdır, № {number}. Onu kabinetindən də yükləyə bilər.",
+    "doneSent": "{name} arayışını aldı, № {number}: Time-a bildiriş getdi.",
+    "donePaper": "Arayış hazırdır, № {number}. Çap edib imzalayın.",
+    "open": "Aç",
+    "print": "Çap et",
+    "make": "Hazırla",
+    "decline": "İmtina et",
+    "declineWhy": "Niyə vermirik? Əməkdaş bunu oxuyacaq",
+    "declineSend": "İmtina et",
+    "before": "Verilənlər",
+    "numbered": "№ {number}, {date}",
+    "declined": "Verilməyib: {reason}",
+    "withdrawn": "Əməkdaş geri götürüb",
+    "showAll": "Hamısı ({count})",
+    "problems": {
+      "any": {
+        "required": "Doldurun.",
+        "long": "Çox uzundur.",
+        "date": "Tarix düz deyil.",
+        "range": "Arayış ən çoxu bir ay əvvəlin tarixi ilə verilir.",
+        "taken": "Bu nömrə bu il artıq verilib."
+      },
+      "delivery": {
+        "marks": "Fayl üçün şirkətin imza şəkli lazımdır. Kağızda verin."
+      }
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "MTM_ATTENDANCE_CERTIFICATE_NO_POSITION": "Əməkdaşın vəzifəsi yazılmayıb.",
+      "MTM_ATTENDANCE_CERTIFICATE_NO_PAY": "Əməkdaşın maaşı yazılmayıb.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Əməkdaşın işə qəbul tarixi yazılmayıb.",
+      "MTM_ATTENDANCE_CERTIFICATE_LEFT": "Əməkdaş artıq işləmir.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "Bu müraciətə artıq cavab verilib. Səhifəni yeniləyin.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "Arayış tapılmadı.",
+      "MTM_ATTENDANCE_DOCUMENTS_OWN": "Öz arayışınızı administrator verir.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşı yalnız administrator görür.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "Arayışın tarixində əməkdaş hələ işə başlamayıb."
+    }
+  },
+  "personnelProperty": {
+    "pageTitle": "Əmlak",
+    "managersOnly": "Əmlakı kadrlar şöbəsi və administrator aparır.",
+    "loading": "Yüklənir…",
+    "loadFailed": "Açılmadı.",
+    "retry": "Yenidən yoxla",
+    "own": "Bu sizin kartınızdır: əmlakı burada administrator yazır.",
+    "none": "{name} şirkətdən hələ heç nə götürməyib.",
+    "since": "{date} tarixindən",
+    "span": "{from} – {to}",
+    "returned": "Qaytardı",
+    "mistake": "Səhvən yazılıb, sil",
+    "removeAsk": "«{thing}» silinsin? Bu, yalnız səhvən yazılıbsa lazımdır.",
+    "undo": "Hələ ondadır",
+    "add": "Əşya ver",
+    "whatGiven": "Nə veririk?",
+    "name": "Adı",
+    "nameExample": "Məsələn, Dell Latitude noutbuk",
+    "number": "Nömrəsi",
+    "numberExample": "Seriya və ya inventar nömrəsi",
+    "day": "Verildiyi gün",
+    "note": "Qeyd",
+    "noteExample": "Məsələn, çanta və adapterlə",
+    "optional": "istəyə görə",
+    "give": "Ver",
+    "saving": "Yazılır…",
+    "done": "Hazırdır",
+    "usual": {
+      "laptop": "Noutbuk",
+      "phone": "Telefon",
+      "sim": "SIM kart",
+      "monitor": "Monitor",
+      "keys": "Açarlar",
+      "badge": "Giriş kartı",
+      "car": "Avtomobil",
+      "uniform": "Xüsusi geyim"
+    },
+    "given": "Yazıldı: {thing}. Daha bir şey verə bilərsiniz.",
+    "cameBack": "Qaytarıldı: {thing}.",
+    "kept": "{thing} yenə əməkdaşdadır.",
+    "removed": "Silindi: {thing}.",
+    "actOpen": "Aktı imzaya göndər",
+    "actLook": "Akta bax",
+    "actTitle": "Təhvil-təslim aktı",
+    "actHow": "Aktda {name} üzərində olan {count} əşya olacaq. İmza keçidi WhatsApp-a gedir.",
+    "actSigner": "Şirkət adından kim imzalayır",
+    "actAlone": "Yalnız əməkdaş imzalayır",
+    "actSend": "Göndər",
+    "cancel": "Ləğv et",
+    "pastShow": "Qaytarılanlar ({count})",
+    "pastHide": "Qaytarılanları gizlət",
+    "toWhom": "Kimə veririk?",
+    "searchPerson": "Adını yazın",
+    "search": "Əşya, nömrə və ya əməkdaş",
+    "count": "{things} əşya, {people} əməkdaşda",
+    "leftKept": "{count} əşya işdən çıxmış əməkdaşlarda qalıb.",
+    "left": "işdən çıxıb",
+    "notFound": "Heç nə tapılmadı.",
+    "morePeople": "Daha {count} nəfər var — axtarışa yazın.",
+    "emptyTitle": "Kimdə nə olduğu burada görünəcək",
+    "emptyHow": "Əməkdaşa noutbuk, telefon və ya açar verəndə yazın. İşdən çıxanda qaytarmalı olduqları təhvil siyahısına özü düşəcək.",
+    "problems": {
+      "any": {
+        "required": "Doldurun.",
+        "long": "Çox uzundur.",
+        "date": "Tarix düz deyil.",
+        "range": "Gələcək tarix olmaz.",
+        "many": "Bir əməkdaşa 60 əşyadan çox yazmaq olmur."
+      },
+      "numberTaken": "Bu nömrəli əşya artıq başqasındadır.",
+      "numberTakenBy": "Bu nömrəli əşya artıq {name} üzərindədir."
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "MTM_ATTENDANCE_PROPERTY_NOT_FOUND": "Bu əşya artıq siyahıda yoxdur. Səhifəni yeniləyin.",
+      "MTM_ATTENDANCE_PROPERTY_RETURNED": "Əşya artıq qaytarılıb.",
+      "MTM_ATTENDANCE_PROPERTY_EMPTY": "Əməkdaşda heç nə yoxdur, akta yazmağa bir şey qalmayıb."
+    }
+  },
+  "personnelDeadlines": {
+    "title": "Yaxınlaşan müddətlər",
+    "kinds": {
+      "probation": "Sınaq müddəti bitir",
+      "contract": "Əmək müqaviləsi bitir",
+      "document": "Vəsiqənin vaxtı bitir"
+    },
+    "left": "{count} gün qalıb",
+    "today": "bu gün",
+    "passed": "{count} gün keçib",
+    "act": {
+      "probation": "İşdən çıxma",
+      "contract": "Müqaviləyə bax",
+      "document": "Yeni vəsiqəni yaz"
+    },
+    "openCard": "Kartı aç",
+    "close": {
+      "probation": "Sınaqdan keçdi",
+      "contract": "Baxıldı",
+      "document": "Baxıldı"
+    },
+    "closed": "{name}: baxıldı, daha xatırlatmırıq.",
+    "undo": "Geri qaytar",
+    "showAll": "Hamısı ({count})",
+    "failed": "Alınmadı. Səhifəni yeniləyin."
   }
 }

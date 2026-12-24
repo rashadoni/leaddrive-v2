@@ -14,14 +14,15 @@ import { formatDate, formatTime } from "@/lib/format-date"
 import { foldText, hoursText, initials, kabinetCall, readStored, RECENT_KEY, store, type KabinetPanel } from "@/components/kabinet/kabinet-api"
 import { AskSection, ClockSection, DocsSection, LeaveSection, MeSection, SignSection } from "@/components/kabinet/kabinet-sections"
 import { ApprovalsSection, ColleaguesSection, TabelSection, TeamLeaveCalendar, TeamTodaySection } from "@/components/kabinet/kabinet-team-sections"
+import { CertificatesSection } from "@/components/kabinet/kabinet-certificates"
 import { KabinetCodeFlow } from "@/components/kabinet/kabinet-code-flow"
 import { KabinetNewsBlock, NewsSection } from "@/components/kabinet/kabinet-news"
 
-export type SectionId = "clock" | "tabel" | "leave" | "ask" | "sign" | "docs" | "me" | "colleagues" | "approvals" | "team" | "news" | "password"
+export type SectionId = "clock" | "tabel" | "leave" | "ask" | "sign" | "docs" | "certificates" | "me" | "colleagues" | "approvals" | "team" | "news" | "password"
 type Block = { id: "work" | "papers" | "lead"; sections: SectionId[] }
 const BASE_BLOCKS: Block[] = [
   { id: "work", sections: ["clock", "tabel", "leave", "ask"] },
-  { id: "papers", sections: ["sign", "docs", "me", "colleagues"] },
+  { id: "papers", sections: ["sign", "docs", "certificates", "me", "colleagues"] },
 ]
 /** «Rəhbərlər üçün»: only what the CRM lets this manager do — the server leaves a half out when it would refuse it. */
 function blocksOf(panel: KabinetPanel): Block[] {
@@ -30,7 +31,7 @@ function blocksOf(panel: KabinetPanel): Block[] {
   if (panel.lead?.expected !== null && panel.lead?.expected !== undefined) lead.push("team")
   return lead.length ? [...BASE_BLOCKS, { id: "lead", sections: lead }] : BASE_BLOCKS
 }
-const ICON: Record<SectionId, string> = { clock: "clock", tabel: "tabel", leave: "leave", ask: "ask", sign: "sign", docs: "docs", me: "me", colleagues: "colleagues",
+const ICON: Record<SectionId, string> = { clock: "clock", tabel: "tabel", leave: "leave", ask: "ask", sign: "sign", docs: "docs", certificates: "certificates", me: "me", colleagues: "colleagues",
   approvals: "approvals", team: "team", news: "news", password: "account" }
 const LANGUAGES = ["az", "ru", "en"] as const
 
@@ -89,6 +90,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "ask") return panel.requests.pending ? { text: t("tiles.pending", { count: panel.requests.pending }), tone: "amber" } : null
     if (id === "sign") return panel.documents.turn ? { text: t("tiles.waiting"), count: panel.documents.turn } : null
     if (id === "docs") return panel.documents.signed ? { text: t("tiles.documents", { count: panel.documents.signed }) } : null
+    if (id === "certificates") return panel.certificates?.waiting ? { text: t("tiles.pending", { count: panel.certificates.waiting }), tone: "amber" } : panel.certificates?.ready ? { text: t("tiles.certificatesReady", { count: panel.certificates.ready }) } : null
     if (id === "me") return panel.file ? panel.file.missing ? { text: t("tiles.fileMissing", { count: panel.file.missing }), tone: "amber" } : { text: t("tiles.fileFull") } : null
     if (id === "tabel") return panel.month ? { text: t("tiles.tabelDays", { count: panel.month.workedDays }) } : null
     if (id === "colleagues") return panel.colleagues ? { text: t("tiles.people", { count: panel.colleagues }) } : null
@@ -127,6 +129,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "ask") return <AskSection key={hint?.kind ?? "ask"} panel={panel} onChanged={reload} startKind={hint?.kind ?? null} />
     if (id === "sign") return <SignSection onChanged={reload} />
     if (id === "docs") return <DocsSection />
+    if (id === "certificates") return <CertificatesSection onChanged={reload} />
     if (id === "me") return <MeSection panel={panel} />
     return panel.person.phone
       ? passwordChanged
@@ -143,6 +146,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "ask") return t("ask.about")
     if (id === "sign") return t("sign.about")
     if (id === "docs") return t("docs.about")
+    if (id === "certificates") return t("certificates.about")
     if (id === "me") return t("me.about")
     if (id === "tabel") return t("tabel.about")
     if (id === "colleagues") return t("colleagues.about")

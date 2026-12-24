@@ -37,6 +37,8 @@ const V2_MTM_MOBILE_EXACT_PATHS = new Set([
   // «Elanlar və ad günləri» (step 6): the announcements and hiding one's own birthday.
   "/api/v2/mtm/mobile/route-field/attendance/announcements",
   "/api/v2/mtm/mobile/route-field/attendance/birthday",
+  // «Arayışlar» (2026-12-24): the person asks HR for a certificate and takes the ready one.
+  "/api/v2/mtm/mobile/route-field/attendance/certificates",
   "/api/v2/mtm/mobile/route-field/contact-create-requests",
   "/api/v2/mtm/mobile/route-field/contacts",
   "/api/v2/mtm/mobile/route-field/device-tokens",
@@ -54,6 +56,7 @@ const V2_MTM_MOBILE_EXACT_PATHS = new Set([
 const V2_MTM_MOBILE_DETAIL_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/(?:contacts|organizations)\/[^/%]+$/
 const V2_MTM_MOBILE_ATTENDANCE_DETAIL_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/(?:requests|attachments|team-approvals)\/[^/%]+$/
 const V2_MTM_MOBILE_ATTENDANCE_DESK_REVOKE_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/desks\/[^/%]+\/revoke$/
+const V2_MTM_MOBILE_ATTENDANCE_CERTIFICATE_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/certificates\/[^/%]+(?:\/file)?$/
 // «İmzala» and «my signed copy» of one of the person's own documents, from the Time app.
 const V2_MTM_MOBILE_ATTENDANCE_DOCUMENT_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/documents\/[^/%]+\/(?:sign|copy)$/
 // An agent's change request on one client. Without this line the proxy sends
@@ -80,6 +83,7 @@ function isApprovedV2MtmMobilePath(pathname: string): boolean {
     || V2_MTM_MOBILE_ATTENDANCE_DETAIL_PATH.test(normalized)
     || V2_MTM_MOBILE_ATTENDANCE_DESK_REVOKE_PATH.test(normalized)
     || V2_MTM_MOBILE_ATTENDANCE_DOCUMENT_PATH.test(normalized)
+    || V2_MTM_MOBILE_ATTENDANCE_CERTIFICATE_PATH.test(normalized)
     || V2_MTM_MOBILE_CONTACT_CHANGE_REQUEST_PATH.test(normalized)
     || V2_MTM_MOBILE_ORGANIZATION_LOCATION_REQUEST_PATH.test(normalized)
     || V2_MTM_MOBILE_ORGANIZATION_HOURS_REQUEST_PATH.test(normalized)

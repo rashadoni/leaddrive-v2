@@ -31,6 +31,7 @@ import type { KabinetApproval, KabinetTeamToday } from "@/lib/mtm/kabinet/lead"
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const az = JSON.parse(readFileSync("messages/az.json", "utf8"))
 const API = "/api/v1/public/kabinet"
+let certificates: Array<Record<string, unknown>> = []
 const answer = (data: unknown, status = 200, extra: Record<string, unknown> = {}) => new Response(JSON.stringify({ success: status < 400, data, ...extra }), { status })
 
 const panel: KabinetPanel = {
@@ -46,6 +47,7 @@ const panel: KabinetPanel = {
   colleagues: 34,
   lead: null,
   news: null,
+  certificates: { waiting: 0, ready: 1 },
   requestKinds: [
     { key: "ANNUAL_LEAVE", unit: "DAYS", names: { az: "İllik məzuniyyət", ru: "Ежегодный отпуск", en: "Annual leave" } },
     { key: "SICK_LEAVE", unit: "DAYS", names: { az: "Xəstəlik", ru: "Больничный", en: "Sick leave" } },
@@ -137,6 +139,9 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
     return answer({ status: body?.decision, passedToHr: false })
   }
   if (url === `${API}/announcements`) return answer(newsAll)
+  if (url === `${API}/certificates` && method === "GET") return answer({ certificates })
+  if (url === `${API}/certificates` && method === "POST") { certificates = [{ id: "c-new", state: "asked", number: null, issuedOn: null, delivery: null, declineReason: null, askedAt: "2026-12-22T08:00:00Z", ...body }, ...certificates]; return answer(certificates[0], 201) }
+  if (url === `${API}/certificates/c-new` && method === "DELETE") { certificates = certificates.map((one) => (one.id === "c-new" ? { ...one, state: "withdrawn" } : one)); return answer({ id: "c-new" }) }
   if (url === `${API}/birthday` && method === "POST") {
     newsAll = { ...newsAll, myBirthday: { known: true, hidden: Boolean(body?.hidden) } }
     return answer({ hidden: Boolean(body?.hidden) })
@@ -374,6 +379,22 @@ describe("«Kabinetim» step 3b", () => {
 describe("«Kabinetim» step 6 — «Elanlar və ad günləri»", () => {
   beforeEach(() => { signedIn = true; panel.lead = null; panel.news = { announcements: [holiday], total: 2, birthdaysShown: true, birthdays } })
   afterEach(() => { panel.news = null })
+
+  it("«Arayışlar»: asks for one, takes the ready one, and says where a paper one waits", async () => {
+    certificates = [{ id: "c-file", kind: "work", state: "ready", addressee: "Səfirlik", note: null, askedAt: "2026-12-10T08:00:00Z", number: "3-A", issuedOn: "2026-12-11", delivery: "file", declineReason: null },
+      { id: "c-paper", kind: "work", state: "ready", addressee: null, note: null, askedAt: "2026-11-10T08:00:00Z", number: "1-A", issuedOn: "2026-11-11", delivery: "paper", declineReason: null }]
+    await render("numune")
+    await click(byTest("kabinet-tile-certificates"))
+    const section = byTest("kabinet-certificates")!
+    expect([...section.querySelectorAll('[data-testid="kabinet-certificate-file"]')].map((one) => one.getAttribute("href"))).toEqual([`${API}/certificates/c-file/file`])
+    expect(section.textContent).toContain("kadrlar şöbəsindən götürün")
+    await type(byTest<HTMLInputElement>("kabinet-certificate-where"), "Bank"); await submit(byTest<HTMLFormElement>("kabinet-certificate-form"))
+    expect(calls.find((call) => call.method === "POST" && call.url === `${API}/certificates`)?.body).toEqual({ kind: "work", addressee: "Bank", note: "" })
+    expect(byTest("kabinet-certificate-form")!.textContent).toContain(az.kabinet.certificates.sent)
+    await click([...byTest("kabinet-certificates")!.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent === "Geri götür") ?? null)
+    expect(calls.some((call) => call.method === "DELETE" && call.url === `${API}/certificates/c-new`)).toBe(true)
+    expect(container.textContent).not.toMatch(/kabinet\.[a-z]+\.[a-z]/)
+  })
 
   it("draws the announcements and today's birthday on the panel, and opens every announcement with its text", async () => {
     await render("numune")
