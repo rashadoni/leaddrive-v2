@@ -115,11 +115,16 @@ export function LeadCard({ lead, orgId, userId, mayReport, currency, head, facts
   const report = async ({ talked, outcomes, words }: { talked: boolean; outcomes: readonly OutcomeCode[]; words: string }) => {
     if (!can?.edit) return
     const stages = [talked ? "sales_contacted" : "unable_to_contact", ...outcomes.map((code) => REPORTED[code]).filter((code): code is string => Boolean(code))]
-    const forward = talked && lead.status === "new" ? { status: "contacted" } : {}
+    const forward = talked && lead.status === "new" ? { status: "contacted" } : null
+    const save = (body: object) => sendJson(`/api/v1/leads/${lead.id}`, "PATCH", body)
     try {
-      if (mayReport) await sendJson(`/api/v1/leads/${lead.id}`, "PATCH", { ...forward, salesCallOutcomes: stages, customerStageReason: words.slice(0, 2000) })
-      else if (talked && lead.status === "new") await sendJson(`/api/v1/leads/${lead.id}`, "PATCH", forward)
-    } catch { toast.error(t("lead.outcomeKept")) }
+      if (mayReport) await save({ ...forward, salesCallOutcomes: stages, customerStageReason: words.slice(0, 2000) })
+      else if (forward) await save(forward)
+    } catch {
+      // The report was refused (the lead has another seller by now): that he was talked to is still true.
+      if (mayReport && forward) await save(forward).catch(() => {})
+      toast.error(t("lead.outcomeKept"))
+    }
   }
 
   const view = (step: LeadStep): StepView => {

@@ -168,6 +168,12 @@ describe("the lead's card", () => {
     expect(sent[0].url).toBe("/api/v1/activities")
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Zəng yazıldı"))
     expect(el("card-call")).toBeNull()
+    // Refused as a report, the talk still moves the lead on.
+    sent = []; as("admin")
+    await act(async () => { root!.unmount() }); document.body.innerHTML = ""
+    await open()
+    await press("card-act-call"); await press("card-talked"); await press("card-out-interested"); await press("card-talk-save")
+    expect(sent.map((one) => one.body.salesCallOutcomes ?? one.body.status ?? one.body.type)).toEqual(["call", ["sales_contacted", "interested"], "contacted"])
   })
 
   it("moves the stage by a press on it; the last one opens the conversion, and the deal it made is opened", async () => {
