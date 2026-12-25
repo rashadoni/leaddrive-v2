@@ -29,7 +29,103 @@
     "date": "2026-12-26",
     "what": "done",
     "rule": "u3-D-37g"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-26",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "close",
+    "branch": "erp/034a-bank-statement-file"
    }
-  ]
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-26",
+   "branch": "erp/034a-bank-statement-file",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u3-D-37a",
+    "u3-D-37b",
+    "u3-D-37v",
+    "u3-D-37g"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-26",
+   "branch": "erp/034a-bank-statement-file"
+  }
  }
 }
