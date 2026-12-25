@@ -287,13 +287,16 @@ function urlBoundaryClauses(
   field: "url" | "canonicalUrl",
   roots: string[],
 ): Array<Record<string, unknown>> {
-  return roots.flatMap(root => [
+  const met = roots.flatMap(root => [
     { [field]: { equals: root, mode: "insensitive" as const } },
     { [field]: { equals: `${root}/`, mode: "insensitive" as const } },
     { [field]: { startsWith: `${root}/`, mode: "insensitive" as const } },
     { [field]: { startsWith: `${root}?`, mode: "insensitive" as const } },
     { [field]: { startsWith: `${root}#`, mode: "insensitive" as const } },
   ])
+  // The condition is also used negated. An address that is not stored makes every comparison NULL, and NOT NULL is NULL:
+  // without this guard such a post was in neither feed, the brand's own or the others'.
+  return [{ AND: [{ [field]: { not: null } }, { OR: met }] }]
 }
 
 function ownedUrlRoots(identity: MonitoringAuthorIdentity): string[] {
@@ -340,7 +343,7 @@ function officialEnvelopePublicationWhere(
 ): Prisma.IngestEnvelopeWhereInput | null {
   const provenance: Prisma.IngestEnvelopeWhereInput[] = []
   if (identity.sourceIds.length > 0) {
-    provenance.push({ sourceId: { in: identity.sourceIds } })
+    provenance.push({ AND: [{ sourceId: { not: null } }, { sourceId: { in: identity.sourceIds } }] })
   }
   const roots = ownedUrlRoots(identity)
   if (roots.length > 0) {

@@ -15,14 +15,14 @@ import { cn } from "@/lib/utils"
 import { BrandLogo } from "./brands-board"
 import { PlaceSign, usePlaceName } from "./place"
 
-type Draft = { name: string; words: string[]; not: string[]; pages: string[]; places: string[]; comments: boolean; newsLink: string }
+type Draft = { name: string; words: string[]; not: string[]; pages: string[]; places: string[]; comments: boolean; newsWatch: boolean; newsLink: string }
 type Field = "name" | "words" | "not" | "pages" | "places" | "news" | "all"
 type Pending = { words: string; not: string; pages: string }
 
 const NOTHING: Pending = { words: "", not: "", pages: "" }
 const draftOf = (brand: BrandView | null, proposed: string): Draft => brand
-  ? { name: brand.name, words: brand.words, not: brand.not, pages: brand.pages.map((page) => page.url), places: brand.places.filter((place) => place.on).map((place) => place.place), comments: brand.comments, newsLink: "" }
-  : { name: proposed, words: [], not: [], pages: [], places: ["instagram", "facebook", "tiktok", "youtube"], comments: false, newsLink: "" }
+  ? { name: brand.name, words: brand.words, not: brand.not, pages: brand.pages.map((page) => page.url), places: brand.places.filter((place) => place.on).map((place) => place.place), comments: brand.comments, newsWatch: brand.newsWatch, newsLink: "" }
+  : { name: proposed, words: [], not: [], pages: [], places: ["instagram", "facebook", "tiktok", "youtube"], comments: false, newsWatch: false, newsLink: "" }
 
 const CARD = "flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4 sm:p-5"
 const WARN = "rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[15px] leading-relaxed text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100"
@@ -105,7 +105,7 @@ export function BrandEditor({ brand, proposed = "", write = true, onSaved, onSta
     if (!next.places.length) { fail("places", t("wrong.places")); return }
     setBusy("save"); setProblem(null); setDone(false)
     const link = next.newsLink.trim()
-    const body = { name: next.name.trim(), words: next.words, not: next.not, pages: next.pages, places: next.places, comments: next.comments, ...(link && next.places.includes("web") ? { newsLink: link } : {}) }
+    const body = { name: next.name.trim(), words: next.words, not: next.not, pages: next.pages, places: next.places, comments: next.comments, newsWatch: next.newsWatch && next.places.includes("web"), ...(link && next.places.includes("web") ? { newsLink: link } : {}) }
     const saved = await (brand ? send(`/api/v1/social/brands/${encodeURIComponent(brand.id)}`, "PUT", { ...body, version: brand.version }) : send("/api/v1/social/brands", "POST", body))
     if (saved) { setDraft(draftOf(saved, "")); setPending(NOTHING); setDone(true); onSaved(saved) }
     setBusy(null)
@@ -184,11 +184,12 @@ export function BrandEditor({ brand, proposed = "", write = true, onSaved, onSta
             <h2 className="text-lg font-bold">{t("where")}</h2>
             <ul className="flex flex-col divide-y">{places.map((place) => {
               const on = draft.places.includes(place), was = known.get(place), name = placeName(place)
-              const noLink = place === "web" && on && !brand?.newsLink
+              const noLink = place === "web" && on && !brand?.newsLink && !draft.newsWatch
               const said = !on ? t("placeOff") : noLink ? t("needsLink") : !was?.on ? t(brand ? "afterSave" : "afterCreate") : brand && !brand.active ? t("whileStopped") : `${panel(`state.${was.state}`)}${was.at ? ` ${panel("last", { when: moment(was.at) })}` : ""}`
               return (
                 <li key={place} data-testid={`place-${place}`} className="flex flex-col gap-3 py-3">
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3"><PlaceSign place={place} className={cn(!on && "opacity-50 grayscale")} /><span className="min-w-0 flex-1"><b className="block text-[15px] font-semibold">{name}</b><span className="block text-sm text-muted-foreground">{said}</span></span><Switch aria-label={name} disabled={!write} checked={on} onCheckedChange={(next) => change({ places: next ? [...draft.places, place] : without(draft.places, place) })} className="h-6 w-11 [&>span]:h-5 [&>span]:w-5 [&>span]:data-[state=checked]:translate-x-5" /></label>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3"><PlaceSign place={place} className={cn(!on && "opacity-50 grayscale")} /><span className="min-w-0 flex-1"><b className="block text-[15px] font-semibold">{name}</b><span className="block text-sm text-muted-foreground">{said}</span></span><Switch aria-label={name} disabled={!write} checked={on} onCheckedChange={(next) => change({ places: next ? [...draft.places, place] : without(draft.places, place), ...(place === "web" ? { newsWatch: next } : {}) })} className="h-6 w-11 [&>span]:h-5 [&>span]:w-5 [&>span]:data-[state=checked]:translate-x-5" /></label>
+                  {place === "web" && on && <label className="flex min-h-11 cursor-pointer items-center gap-3 pl-4"><span className="min-w-0 flex-1"><b className="block text-[15px] font-semibold">{t("newsWatch")}</b><span className="block text-sm text-muted-foreground">{t("newsWatchAbout")}</span></span><Switch aria-label={t("newsWatch")} data-testid="news-watch" disabled={!write} checked={draft.newsWatch} onCheckedChange={(newsWatch) => change({ newsWatch })} className="h-6 w-11 [&>span]:h-5 [&>span]:w-5 [&>span]:data-[state=checked]:translate-x-5" /></label>}
                   {place === "web" && on && write && <div id="brand-news" className="flex flex-col gap-1.5"><label htmlFor={newsId} className="text-[15px] font-semibold">{t(brand?.newsLink ? "newsLinkNew" : "newsLink")}</label><Input id={newsId} data-testid="news-link" autoComplete="off" maxLength={1000} value={draft.newsLink} placeholder="https://www.google.com/alerts/feeds/…" onChange={(event) => change({ newsLink: event.target.value })} className="h-11 text-base" /><p className="text-sm text-muted-foreground">{t(brand?.newsLink ? "newsConnected" : "newsAbout")}</p>{wrong("news")}</div>}
                   {place === "web" && !on && brand?.newsLink && <p className={WARN}>{t("newsLost")}</p>}
                 </li>

@@ -1,7 +1,7 @@
 "use client"
 
 /** A report built by pressing: the section, what is counted and by whom, the days and conditions. Its result stands beside. */
-import { useState, type ReactNode } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -21,8 +21,6 @@ type Cell = string | number | null
 interface Answer { columns: Array<{ key: string; type: string }>; rows: Array<Record<string, Cell>>; total: number; truncated: boolean }
 const CARD = "rounded-xl border border-border bg-card p-5"
 const CALLED = ["assignedTo", "company.name", "createdBy"]
-/** Keeps a comma beside the word before it. */
-const COMMA = "\u2060, "
 const FREQUENCIES = ["daily", "weekly", "monthly"] as const
 
 class ReportRefused extends Error { constructor(readonly code: string, readonly field?: string) { super(code) } }
@@ -89,7 +87,7 @@ export function BuilderSteps({ sections, initial, view: firstView, step: firstSt
   const { money, number } = useHomeWords(currency)
   const rows = (data?.rows ?? []).filter((row) => currencies.length < 2 || row.currency === currency)
   const amount = (row: Record<string, Cell>) => Number(row[measureKey] ?? 0)
-  const said_ = (value: number) => (reportField(choice.entity, measureKey)?.money ? money(value) : number(value))
+  const spoken = (value: number) => (reportField(choice.entity, measureKey)?.money ? money(value) : number(value))
   const groupName = (value: Cell) => (value === null || value === "" ? words("notSet") : /^\d{4}-\d{2}$/.test(String(value)) ? `${String(value).slice(5)}.${String(value).slice(2, 4)}` : String(value))
   const highest = Math.max(...rows.map(amount), 0)
   const total = measureKey === COUNT_COLUMN ? data?.total ?? 0 : data?.truncated || !countedOnce(choice, section) ? null : rows.reduce((sum, row) => sum + amount(row), 0)
@@ -125,8 +123,17 @@ export function BuilderSteps({ sections, initial, view: firstView, step: firstSt
     URL.revokeObjectURL(url)
   }
 
-  const word = (to: number, text: string, key?: string) => (
-    <button key={key} type="button" onClick={() => setStep(to)} className="border-b-2 border-primary text-left font-bold hover:bg-primary/10">{text}</button>
+  const limits = [
+    ...(fields.days.length > 0 ? [t(`period.${choice.period || "all"}`)] : []),
+    ...Object.entries(choice.conditions).flatMap(([key, value]) => {
+      const condition = fields.conditions.find((row) => row.name === key)
+      const option = condition?.options.find((row) => row.value === value)
+      return condition && option ? [`${label(condition)}: ${optionLabel(option)}`] : []
+    }),
+  ]
+  // The sign after the word is a part of the button: left outside, it would start the next line.
+  const word = (to: number, text: string, sign = "") => (
+    <button type="button" onClick={() => setStep(to)} className="text-left font-bold hover:bg-primary/10"><span className="border-b-2 border-primary">{text}</span>{sign && <span className="font-semibold">{sign}</span>}</button>
   )
   const own = (field: StepField) => (field.label ? <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">{t("own")}</span> : null)
 
@@ -184,13 +191,8 @@ export function BuilderSteps({ sections, initial, view: firstView, step: firstSt
 
         <section className={cn(CARD, "min-w-0 space-y-4 @[880px]:sticky @[880px]:top-4")} data-testid="report-result" aria-busy={isFetching}>
           <p className="text-pretty text-xl font-semibold leading-relaxed" data-testid="report-sentence">
-            {word(0, entityLabel(choice.entity))}{"\u2060: "}{word(1, named(fields.measures, choice.measure))}{COMMA}{t("divided")}: {word(1, named(fields.by, choice.by))}
-            {fields.days.length > 0 && <>{COMMA}{word(2, t(`period.${choice.period || "all"}`))}</>}
-            {Object.entries(choice.conditions).map(([key, value]) => {
-              const condition = fields.conditions.find((row) => row.name === key)
-              const option = condition?.options.find((row) => row.value === value)
-              return condition && option ? <span key={key}>{COMMA}{word(2, `${label(condition)}: ${optionLabel(option)}`)}</span> : null
-            })}
+            {word(0, entityLabel(choice.entity), ":")} {word(1, named(fields.measures, choice.measure), ",")} {t("divided")}: {word(1, named(fields.by, choice.by), limits.length > 0 ? "," : "")}
+            {limits.map((text, index) => <Fragment key={text}> {word(2, text, index < limits.length - 1 ? "," : "")}</Fragment>)}
           </p>
 
           {error ? <div role="alert" className="space-y-3 py-4"><p>{refusal}</p><Button variant="outline" size="sm" onClick={() => void refetch()}>{t("retry")}</Button></div>
@@ -198,7 +200,7 @@ export function BuilderSteps({ sections, initial, view: firstView, step: firstSt
             : (
               <div className={cn("space-y-4 transition-opacity", behind && "opacity-50")}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  {total !== null ? <p data-testid="report-total"><b className="block text-2xl tabular-nums">{said_(total)}</b><span className="text-sm text-muted-foreground">{t("total")}</span></p> : <span />}
+                  {total !== null ? <p data-testid="report-total"><b className="block text-2xl tabular-nums">{spoken(total)}</b><span className="text-sm text-muted-foreground">{t("total")}</span></p> : <span />}
                   <div className="flex flex-wrap gap-2">
                     {currencies.length > 1 && <Toggle options={currencies.map((code) => ({ value: code, label: code }))} value={currency} onPick={setPicked} />}
                     <Toggle options={(["bars", "columns", "table"] as const).map((value) => ({ value, label: t(value) }))} value={view} onPick={(value) => setView(value as StepView)} />
@@ -210,19 +212,19 @@ export function BuilderSteps({ sections, initial, view: firstView, step: firstSt
                       <li key={index} className="grid grid-cols-[minmax(80px,30%)_minmax(0,1fr)_auto] items-center gap-3 text-sm">
                         <span className="break-words">{groupName(row[groupKey])}</span>
                         <span className="block h-4 rounded bg-primary" style={{ width: `${highest > 0 ? Math.max(1, (amount(row) / highest) * 100) : 0}%` }} />
-                        <b className="whitespace-nowrap tabular-nums">{said_(amount(row))}</b>
+                        <b className="whitespace-nowrap tabular-nums">{spoken(amount(row))}</b>
                       </li>
                     ))}</ul>
                   ) : view === "columns" ? (
                     <div className="overflow-x-auto"><div className="flex h-56 min-w-fit items-end gap-1.5">{rows.map((row, index) => (
-                      <div key={index} title={`${groupName(row[groupKey])}: ${said_(amount(row))}`} className="flex h-full min-w-9 flex-1 flex-col justify-end text-center text-xs text-muted-foreground">
+                      <div key={index} title={`${groupName(row[groupKey])}: ${spoken(amount(row))}`} className="flex h-full min-w-9 flex-1 flex-col justify-end text-center text-xs text-muted-foreground">
                         <span className="mb-1.5 block rounded-t bg-primary" style={{ height: `${highest > 0 ? Math.max(1, (amount(row) / highest) * 85) : 0}%` }} /><span className="truncate">{groupName(row[groupKey])}</span>
                       </div>
                     ))}</div></div>
                   ) : (
                     <table className="w-full text-left text-sm">
                       <thead><tr className="text-xs text-muted-foreground"><th scope="col" className="py-2 font-medium">{named(fields.by, choice.by)}</th><th scope="col" className="py-2 text-right font-medium">{named(fields.measures, choice.measure)}</th></tr></thead>
-                      <tbody>{rows.map((row, index) => <tr key={index} className="border-t border-border/60"><td className="break-words py-2 pr-4">{groupName(row[groupKey])}</td><td className="whitespace-nowrap py-2 text-right font-medium tabular-nums">{said_(amount(row))}</td></tr>)}</tbody>
+                      <tbody>{rows.map((row, index) => <tr key={index} className="border-t border-border/60"><td className="break-words py-2 pr-4">{groupName(row[groupKey])}</td><td className="whitespace-nowrap py-2 text-right font-medium tabular-nums">{spoken(amount(row))}</td></tr>)}</tbody>
                     </table>
                   )}
                 {data.truncated && <p className="text-xs text-muted-foreground">{t("firstRows", { count: data.rows.length })}</p>}

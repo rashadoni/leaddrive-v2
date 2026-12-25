@@ -40,7 +40,7 @@ const saved = (over = {}) => ({
 })
 
 let root: Root, host: HTMLElement, calls: Array<{ url: string; method: string; body: Record<string, unknown> | null }>, reports: unknown[], refusal: string | null
-const clean = (text: string | null | undefined) => (text ?? "").replace(/\u2060/g, "").replace(/\u00a0/g, " ")
+const clean = (text: string | null | undefined) => (text ?? "").replace(/\u00a0/g, " ")
 const button = (label: string) => [...document.querySelectorAll("button")].find((node) => clean(node.textContent).trim() === label)!
 const sentence = () => clean(document.querySelector('[data-testid="report-sentence"]')?.textContent)
 const asked = () => calls.filter((call) => call.url.includes("/preview")).at(-1)!.body!
@@ -110,9 +110,11 @@ describe("the builder by steps", () => {
     expect(asked()).toMatchObject({ entity: "deals", columns: ["valueAmount"], groupBy: "assignedTo", sortBy: "valueAmount", filters: [{ field: "stageChangedAt", op: "date_range", value: "this_month" }, { field: "stage", op: "in", value: "WON, CLOSED_WON" }] })
     expect(sentence()).toBe("Sövdələşmələr: Məbləğ, bölgü: Məsul şəxs, bu ay, Mərhələ: Qazanılıb")
     expect(clean(document.querySelector('[data-testid="report-total"]')!.textContent)).toBe("25 000 ₼cəmi")
+    // The comma is held by its word: outside the button it could begin a line.
+    expect([...document.querySelectorAll('[data-testid="report-sentence"] button')].map((node) => node.textContent)).toEqual(["Sövdələşmələr:", "Məbləğ,", "Məsul şəxs,", "bu ay,", "Mərhələ: Qazanılıb"])
     await press(button("USD"))
     expect(clean(document.querySelector('[data-testid="report-total"]')!.textContent)).toBe("90 $cəmi")
-    await press(button("Məbləğ"))
+    await press(button("Məbləğ,"))
     expect(document.querySelector('[aria-current="step"]')!.textContent).toContain("Nəyi sayaq")
   })
 
