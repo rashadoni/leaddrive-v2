@@ -246,7 +246,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await crmBasis(id)).toMatchObject({ invoice: { id, total: "200.00", counterpartyId: buyer }, paid: "0.00", left: "200.00", line: { amount: "200.00", vatRate: "18", vatAmount: "30.50" }, takes: null })
     const money = await paid("bank_in", id, buyer, "80", { contractId: deal })
     expect([money.invoice?.id, money.counterpartyId, money.amount]).toEqual([id, buyer, "80.00"])
-    expect(await entries(money.id)).toEqual(expect.arrayContaining([["223.01", "543.01", "80.00"], [expect.stringMatching(/^2(11|45)/), "521.02", "12.20"]]))
+    expect(await entries(money.id)).toEqual(expect.arrayContaining([["223.01", "543.01", "80.00"], ["217.АВ", "521.02", "12.20"]]))
     expect(await left(money.id)).toEqual({ advance: "80.00" })
     // The invoice of another buyer, of another currency, or of a person who is not a company is not paid by a document of the books.
     const other = await party()
