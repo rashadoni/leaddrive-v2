@@ -92,7 +92,18 @@ CREATE POLICY tenant_isolation ON "${table}"
   const DAY = 86_400_000
   const ago = (days: number, minutes = 0) => new Date(Date.now() - days * DAY - minutes * 60_000)
   /** A due date as a form keeps it: that day of the company's calendar (Baku), midnight UTC. `ago(4)` is five days late there from 20:00 to 24:00 UTC. */
-  const dueDaysAgo = (days: number) => new Date(Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baku" }).format(new Date())) - days * DAY)
+  const bakuDay = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baku" }).format(at)
+  const dueDaysAgo = (days: number) => new Date(Date.parse(bakuDay(new Date())) - days * DAY)
+  /**
+   * The last word of a short chat. The history folds a chat by the company's day, so its messages must share one: when the
+   * half hour before that word crosses Baku's midnight (20:00 UTC), the whole chat was half an hour earlier — before it.
+   */
+  const chatEnded = (days: number, minutes = 0) => {
+    const end = ago(days, minutes)
+    const earlier = new Date(end.getTime() - 30 * 60_000)
+    return bakuDay(earlier) === bakuDay(end) ? end : earlier
+  }
+  const before = (at: Date, minutes: number) => new Date(at.getTime() - minutes * 60_000)
   const bypass = <T,>(fn: () => Promise<T>) => rls.runWithRlsBypass(fn) as Promise<T>
   const as = (role: string, organizationId = ORG, extra: Json = {}) => { session.current = { user: { id: `${role}-${organizationId}`, organizationId, role, email: `${role}@example.com`, name: role, ...extra } } }
   const params = (id: string) => ({ params: Promise.resolve({ id }) })
@@ -153,18 +164,20 @@ CREATE POLICY tenant_isolation ON "${table}"
       // Şəbnəm: unhappy today, waits for an answer, owes money; everything else is there too.
       await prisma.contact.create({ data: { id: "c-sebnem", organizationId: ORG, fullName: "Şəbnəm", phone: "+994502221732", email: "sebnem@x.test", source: "instagram", createdAt: ago(100) } })
       const channel = await prisma.channelConfig.create({ data: { organizationId: ORG, channelType: "whatsapp", configName: "Nömrə" } })
-      await prisma.socialConversation.create({ data: { id: "t-sebnem", organizationId: ORG, platform: "whatsapp", externalId: "994502221732", contactId: "c-sebnem", channelConfigId: channel.id, lastMessageAt: ago(0, 120) } })
+      const answered = chatEnded(6)
+      const asked = chatEnded(0, 120)
+      await prisma.socialConversation.create({ data: { id: "t-sebnem", organizationId: ORG, platform: "whatsapp", externalId: "994502221732", contactId: "c-sebnem", channelConfigId: channel.id, lastMessageAt: asked } })
       const talk = (id: string, direction: string, body: string, createdAt: Date, metadata: Json = {}) => ({ id, organizationId: ORG, conversationId: "t-sebnem", contactId: "c-sebnem", channelConfigId: channel.id, channelType: "whatsapp", direction, from: "-", to: "-", body, createdAt, metadata })
       await prisma.channelMessage.createMany({ data: [
-        talk("m1", "inbound", "Salam", ago(6, 20)),
-        talk("m2", "outbound", "Dekabr hesabını göndərdik.", ago(6), { authorType: "operator", authorUserId: `admin-${ORG}`, authorName: "Aynur" }),
-        talk("m3", "inbound", "Buraxılan dərslər nə vaxt əvəz olunacaq?", ago(0, 130)),
-        talk("m4", "inbound", "Cavab gözləyirəm", ago(0, 120)),
+        talk("m1", "inbound", "Salam", before(answered, 20)),
+        talk("m2", "outbound", "Dekabr hesabını göndərdik.", answered, { authorType: "operator", authorUserId: `admin-${ORG}`, authorName: "Aynur" }),
+        talk("m3", "inbound", "Buraxılan dərslər nə vaxt əvəz olunacaq?", before(asked, 10)),
+        talk("m4", "inbound", "Cavab gözləyirəm", asked),
       ] })
       const survey = await prisma.survey.create({ data: { organizationId: ORG, name: "Dekabr sorğusu", type: "nps", publicSlug: "dekabr-card" } })
       await prisma.surveyResponse.createMany({ data: [
         { organizationId: ORG, surveyId: survey.id, contactId: "c-sebnem", score: 9, completedAt: ago(57) },
-        { organizationId: ORG, surveyId: survey.id, contactId: "c-sebnem", score: 3, comment: "Müəllim iki dərsə gəlmədi.", completedAt: ago(0, 200) },
+        { organizationId: ORG, surveyId: survey.id, contactId: "c-sebnem", score: 3, comment: "Müəllim iki dərsə gəlmədi.", completedAt: before(asked, 80) },
       ] })
       const invoice = (id: string, data: Json) => prisma.invoice.create({ data: { id, organizationId: ORG, invoiceNumber: id, title: id, contactId: "c-sebnem", currency: "AZN", createdAt: ago(5), ...data } })
       await invoice("INV-1", { status: "sent", totalAmount: 180, balanceDue: 180, dueDate: dueDaysAgo(4) })
