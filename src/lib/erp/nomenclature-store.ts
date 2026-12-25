@@ -17,6 +17,7 @@ import {
 import type { FileCatalog } from "@/lib/erp/nomenclature-file"
 import { createWarehousesIn, ensureWarehouse } from "@/lib/erp/warehouses-store"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
+import { lastPrices } from "@/lib/erp/cost-store"
 import type { DocumentKind } from "@/lib/erp/documents"
 import type { WarehouseKind } from "@/lib/erp/warehouses"
 
@@ -477,11 +478,13 @@ const DOCUMENT_MONEY = "AZN"
 /** Which of the two prices the lines of a kind of document take: «Поступление» — the purchase, «Реализация» — the sale. */
 export const LINE_PRICE: Partial<Record<DocumentKind, "purchase" | "sale">> = { receipt: "purchase", sale: "sale" }
 /**
- * The price a line takes when its item is chosen, by item (rule B-205). An item is left out — and the person writes the
+ * The price a line takes when its item is chosen, by item (rule B-205); of what was found — the last purchase of the
+ * organization, without VAT (rule B-444a). An item is left out — and the person writes the
  * price — when its card keeps none, keeps it in another money, works it out by quantity or on request, or when it is a
  * purchase price this person does not see.
  */
-export async function linePrices(orgId: string, kind: DocumentKind, productIds: string[], sees: boolean): Promise<Map<string, string>> {
+export async function linePrices(orgId: string, kind: DocumentKind, productIds: string[], sees: boolean, legalEntityId = ""): Promise<Map<string, string>> {
+  if (kind === "surplus") return sees ? lastPrices(prisma, orgId, legalEntityId, productIds) : new Map()
   const which = LINE_PRICE[kind]
   if (!which || !productIds.length || !sees) return new Map()
   const [products, costs] = await readPrices(orgId, productIds)

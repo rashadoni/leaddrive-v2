@@ -126,8 +126,6 @@ export function CostFields({ work, value, onChange, idPrefix, narrow = false }: 
   )
 }
 
-/** What the goods found are usually written to: offered first, never put by the program (rule B-444a). */
-const OFFERED_INCOME = "611.10"
 const PREVIEWED = 3
 
 /**
@@ -141,7 +139,8 @@ export function OwnAccount({ work }: { work: DocumentWork }) {
   const { costs } = taken
   if (!namesAccount(kind) || !accountsOpen || !form || !costs || form.costAccountsInLines) return null
   const income = kind === "surplus"
-  const usual = income ? OFFERED_INCOME : costs.usual.account
+  // Put by the program (rules B-444a, B-453a); a chart without it leaves the choice to a person.
+  const usual = costs.usual.account
   const nameOf = (code: string) => costs.accounts.find((one) => one.code === code)?.name ?? taken.names[code] ?? ""
   const account = form.costAccount || costs.usual.account
   const other = choosing || (account !== "" && account !== usual)
@@ -159,9 +158,9 @@ export function OwnAccount({ work }: { work: DocumentWork }) {
   return (
     <section className="mt-5 border-t pt-5" data-testid="own-account">
       <h2 className="text-xl font-extrabold leading-tight">{t(`ask.${kind}`)}</h2>
-      <p className="mb-3 text-sm text-muted-foreground">{t(income ? "person" : "itself")}</p>
+      <p className="mb-3 text-sm text-muted-foreground">{t(usual ? "itself" : "person")}</p>
       <div className="grid gap-2.5 @[34rem]:grid-cols-2">
-        <Choice on={!other && account === usual} name={t(income ? "offered" : "usual")} text={t("account", { code: usual, name: nameOf(usual) })} onPress={() => { setChoosing(false); change({ costAccount: usual, costItemId: "" }) }} testId="own-usual" />
+        {usual && <Choice on={!other && account === usual} name={t(income ? "offered" : "usual")} text={t("account", { code: usual, name: nameOf(usual) })} onPress={() => { setChoosing(false); change({ costAccount: usual, costItemId: "" }) }} testId="own-usual" />}
         <Choice on={other} name={t("other")} text={other && account && account !== usual ? t("account", { code: account, name: nameOf(account) }) : t("otherText")} onPress={() => setChoosing(true)} testId="own-other" />
       </div>
       {(other || (income && byItem && costs.items.length > 0)) && <div className="mt-3.5"><CostFields work={work} value={form} idPrefix="document-cost" onChange={(next) => change(next)} /></div>}

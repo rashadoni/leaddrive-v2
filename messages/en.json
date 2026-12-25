@@ -44132,7 +44132,7 @@
       "lastNoSum": "Last time: {day}, {count, plural, one {# item} other {# items}}",
       "lastPrice": "last purchase: {price} ₼",
       "takeLast": "Take {price} ₼",
-      "whyPrice": "Found goods have no papers, so you name the price. Without one the program would show extra profit when they are sold."
+      "whyPrice": "Found goods have no papers: the program puts the price of the last purchase, and you can change it. Without a price it would show extra profit when they are sold."
     },
     "paper": {
       "buyer": "Buyer:",
@@ -50040,6 +50040,7 @@
       "NO_SHORTAGE": "This stocktaking has no shortage.",
       "STOCKTAKING_NOT_FOUND": "This stocktaking is gone.",
       "TOO_MANY_LINES": "One document does not hold that many lines: split it into several.",
+      "NEGATIVE_STOCK_LINE": "Line {line}: “{item}” on the warehouse “{warehouse}” has {stock} left at {at}, {missing} is missing. The document is not posted.",
       "NEGATIVE_STOCK_OF": "“{item}” runs short on the warehouse “{warehouse}”: {missing} is missing at {at}. The document is not posted.",
       "INVOICE_NOT_FOUND": "This invoice is no longer there.",
       "INVOICE_CURRENCY": "The invoice is not in manats: its lines cannot be taken into the document. Type the lines by hand.",

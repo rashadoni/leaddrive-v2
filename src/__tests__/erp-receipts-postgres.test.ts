@@ -165,6 +165,7 @@ ${readFileSync("prisma/migrations/20270324090000_erp_receipt_from_eqaime/migrati
 ${readFileSync("prisma/migrations/20270325090000_erp_cost_of_goods/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270326090000_erp_document_entries/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270327090000_erp_manual_operations/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270330090000_erp_stock_at_own_moment/migration.sql", "utf8")}
 ${CONTRACTS_STAND_BY_THEMSELVES}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migration takes from the application role in production, where it is not the owner.

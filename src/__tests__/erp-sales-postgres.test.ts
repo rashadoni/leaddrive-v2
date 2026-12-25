@@ -66,6 +66,7 @@ const MIGRATIONS = [
   "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules", "20270323090000_erp_contracts_debt_facts",
   "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods", "20270326090000_erp_document_entries",
   "20270327090000_erp_manual_operations",
+  "20270330090000_erp_stock_at_own_moment",
 ]
 
 interface Line { lineNo: number; itemId: string; quantity: string; price: string; amount: string; vatRate: string; vat: string; total: string }
@@ -270,7 +271,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const before = (await list("sale")).body.data.documents.length
     const refused = await sale("2026-05-11", [line(item, "3"), line(item, "2.5")])
     expect(refused.status).toBe(409)
-    expect(refused.body).toMatchObject({ code: "NEGATIVE_STOCK", itemId: item, warehouse: "Əsas anbar", at: "2026-05-11T10:00:00", missing: "0.500" })
+    expect(refused.body).toMatchObject({ code: "NEGATIVE_STOCK", itemId: item, warehouse: "Əsas anbar", at: "2026-05-11T10:00:00", line: 2, stock: "5.000", missing: "0.500" })
     expect(refused.body.item).toContain("Çimərlik çətiri")
     expect((await list("sale")).body.data.documents.length).toBe(before)
     expect(await stock(item)).toBe("5.000")
@@ -287,17 +288,37 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await posting("sale", draft.id)).body.code).toBe("NEGATIVE_STOCK")
   })
 
-  it("u2-B-313#pre: a backdated sale and a cancelled receipt are asked at the end of every later month and today", async () => {
+  it("u2-B-313: a sale is asked about its own moment alone — with an earlier day it passes, whatever the later days come to; the refusal names the line, what there is and what is missing", async () => {
+    as("admin")
+    const [item, other] = [await newItem(), await newItem()]
+    await receipt("2026-05-01", [line(item, "10"), line(other, "10")])
+    const july = card(await sale("2026-07-10", [line(item, "8")]))
+    // On the 10th of June there are ten: five of them go, and July runs short by three. Nothing is said of it.
+    expect((await sale("2026-06-10", [line(item, "5")])).status).toBe(201)
+    expect(await stock(item)).toBe("-3.000")
+    // More than there was on the day is refused, and nothing is written.
+    const before = (await list("sale")).body.data.documents.length
+    expect((await sale("2026-06-11", [line(other, "1"), line(item, "2"), line(item, "4")])).body).toMatchObject({ code: "NEGATIVE_STOCK", itemId: item, at: "2026-06-11T10:00:00", line: 3, stock: "5.000", missing: "1.000" })
+    expect((await sale("2026-07-11", [line(item, "1")])).body).toMatchObject({ code: "NEGATIVE_STOCK", line: 1, stock: "-3.000", missing: "4.000" })
+    expect((await list("sale")).body.data.documents.length).toBe(before)
+    // The sale of July stays as it is while its quantity stands; a new quantity is asked about its own moment again.
+    expect((await posting("sale", july.id)).status).toBe(200)
+    expect((await rewrite("sale", july.id, { ...again(card(await open("sale", july.id))), lines: [line(item, "7")] })).body).toMatchObject({ code: "NEGATIVE_STOCK", at: "2026-07-10T10:00:00", line: 1, stock: "5.000", missing: "2.000" })
+    expect((await rewrite("sale", july.id, { ...again(card(await open("sale", july.id))), lines: [line(item, "5")] })).status).toBe(200)
+    expect(await stock(item)).toBe("0.000")
+  })
+
+  it("u2-B-313: a cancelled or marked receipt is asked at the end of every later month and today", async () => {
     as("admin")
     const item = await newItem()
     const came = card(await receipt("2026-05-01", [line(item, "10")]))
     await sale("2026-07-10", [line(item, "8")])
-    // On the 10th of June there are ten; by the end of July three would be missing.
-    expect((await sale("2026-06-10", [line(item, "5")])).body).toMatchObject({ code: "NEGATIVE_STOCK", at: "2026-07-31T23:59:59", missing: "3.000" })
     expect((await sale("2026-06-10", [line(item, "2")])).status).toBe(201)
     expect(await stock(item)).toBe("0.000")
-    // The receipt whose goods are sold is not cancelled, and not corrected below what is sold.
-    expect((await unposting("receipt", came.id)).body).toMatchObject({ code: "NEGATIVE_STOCK", missing: "2.000" })
+    // The receipt whose goods are sold is not cancelled, and not corrected below what is sold; no line of it is to blame.
+    const cancelled = (await unposting("receipt", came.id)).body
+    expect(cancelled).toMatchObject({ code: "NEGATIVE_STOCK", at: "2026-06-30T23:59:59", missing: "2.000" })
+    expect([cancelled.line, cancelled.stock]).toEqual([undefined, undefined])
     expect((await rewrite("receipt", came.id, { ...again(came), lines: [line(item, "9")] })).body).toMatchObject({ code: "NEGATIVE_STOCK", at: "2026-07-31T23:59:59", missing: "1.000" })
     // Moved past the end of the month of the first sale it would leave that month short.
     expect((await rewrite("receipt", came.id, { ...again(came), date: at("2026-07-05") })).body).toMatchObject({ code: "NEGATIVE_STOCK", at: "2026-06-30T23:59:59", missing: "2.000" })
@@ -322,15 +343,18 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await stock(one)).toBe("0.000")
   })
 
-  it("the database holds the total by itself: whatever writes the book, it does not end below zero", async () => {
+  it("the database asks by itself: whatever writes the book, it does not take more than there was at its moment, nor take back what is gone", async () => {
     as("admin")
     const item = await newItem()
     const made = card(await receipt("2026-05-01", [line(item, "1")]))
-    const head = (id: string, no: number) => `INSERT INTO erp_postings ("organizationId", id, "documentId", "postingNo", kind, accounting, date) VALUES ('${ORG}', '${id}', '${made.id}', ${no}, 'regular', true, '2026-05-10 10:00:00');`
-    const move = (id: string, no: number, direction: string, quantity: number) => `INSERT INTO wh_stock_moves ("organizationId", "postingId", "lineNo", "documentId", "legalEntityId", "itemId", "warehouseId", date, direction, quantity) VALUES ('${ORG}', '${id}', ${no}, '${made.id}', 'ld', '${item}', 'main', '2026-05-10 10:00:00', '${direction}', ${quantity});`
+    const head = (id: string, no: number, kind = "regular") => `INSERT INTO erp_postings ("organizationId", id, "documentId", "postingNo", kind, accounting, date) VALUES ('${ORG}', '${id}', '${made.id}', ${no}, '${kind}', true, '2026-05-10 10:00:00');`
+    const move = (id: string, no: number, direction: string, quantity: number, on = "2026-05-10") => `INSERT INTO wh_stock_moves ("organizationId", "postingId", "lineNo", "documentId", "legalEntityId", "itemId", "warehouseId", date, direction, quantity) VALUES ('${ORG}', '${id}', ${no}, '${made.id}', 'ld', '${item}', 'main', '${on} 10:00:00', '${direction}', ${quantity});`
     const run = (statements: string) => sql(scratch!.appDb, `BEGIN; SET LOCAL app.org_id = '${ORG}'; ${statements} COMMIT;`)
     expect(() => run(head("own-1", 90) + move("own-1", 1, "out", 2))).toThrow(/ERP_NEGATIVE_STOCK/)
     expect(() => run(head("own-2", 91) + move("own-2", 1, "sideways", 1))).toThrow(/direction/)
+    // One is there on the 10th of May, and none the day before it came.
+    expect(() => run(head("own-4", 93) + move("own-4", 1, "out", 1, "2026-04-30"))).toThrow(/ERP_NEGATIVE_STOCK/)
+    expect(() => run(head("own-5", 94, "storno") + move("own-5", 1, "in", -2))).toThrow(/ERP_NEGATIVE_STOCK/)
     // Within one transaction the order of the halves does not matter.
     expect(() => run(head("own-3", 92) + move("own-3", 1, "out", 2) + move("own-3", 2, "in", 2))).not.toThrow()
     expect(await stock(item)).toBe("1.000")

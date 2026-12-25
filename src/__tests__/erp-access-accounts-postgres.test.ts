@@ -67,6 +67,7 @@ const MIGRATIONS = [
   "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules", "20270323090000_erp_contracts_debt_facts",
   "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods", "20270326090000_erp_document_entries",
   "20270327090000_erp_manual_operations",
+  "20270330090000_erp_stock_at_own_moment",
 ]
 
 interface Line { itemId: string; quantity: string; price: string; accounted: string | null; account: string; costAccount: string; costItemId: string; costItemName: string }

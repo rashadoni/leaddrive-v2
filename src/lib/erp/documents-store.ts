@@ -13,7 +13,7 @@ import { organizationNow } from "@/lib/erp/organization-clock"
 import { contractKindOf, type Contract } from "@/lib/erp/contracts"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
 import { carriesCost } from "@/lib/erp/cost-layers"
-import { lastPrices, readCostFrom, readDocumentCost, type DocumentCost } from "@/lib/erp/cost-store"
+import { lastPrices, readCostFrom, readDocumentCost, unitCosts, type DocumentCost } from "@/lib/erp/cost-store"
 import { NO_MONEY, OPENING_ACCOUNT, purchaseMoney, saleMoney } from "@/lib/erp/money-books"
 import { namesAccount } from "@/lib/erp/account-rules"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
@@ -177,6 +177,7 @@ export async function ratesOn(orgId: string, ids: readonly string[], day: string
 
 interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null; accounted: string | null; account: string | null }
 
+const priced = (price: string | number | undefined) => price !== undefined && String(price).trim() !== ""
 /** Every line counted, or the first line that cannot be: its place and what is wrong with it. */
 async function countLines(orgId: string, kind: DocumentKind, input: DocumentInput, date: string, mode: PriceMode): Promise<CountedLine[]> {
   const day = date.slice(0, 10)
@@ -196,6 +197,8 @@ async function countLines(orgId: string, kind: DocumentKind, input: DocumentInpu
   const stock = new Map(held.map((one) => [`${one.itemId}|${one.account}`, one.quantity]))
   const accountOf = new Map(held.map((one) => [one.itemId, one.account]))
   const usual = counting ? await stockAccounts(orgId, input.legalEntityId, day, [...new Set(itemIds)]) : new Map<string, string>()
+  // «Цена» of a stocktaking that came without one is what a unit costs at its date (rule B-435a).
+  const costs = counting ? await unitCosts(prisma, orgId, { legalEntityId: input.legalEntityId, date }, [...new Set(input.lines.filter((line) => !priced(line.price)).map((line) => line.itemId))]) : new Map<string, string>()
   const known = counting ? await accountNames(orgId, [...new Set(input.lines.flatMap((line) => line.account ?? []))]) : {}
   return input.lines.map((line, index) => {
     const item = items.get(line.itemId)
@@ -206,7 +209,8 @@ async function countLines(orgId: string, kind: DocumentKind, input: DocumentInpu
     if (ownWarehouse && !(line.warehouseId && warehouses.has(line.warehouseId))) {
       throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "warehouseId", problem: line.warehouseId ? "unknown" : "required" })
     }
-    const figures = figuresOf(kind, { ...line, vatRate: line.vatRate ?? rates.get(line.itemId) }, mode)
+    const price = counting && !priced(line.price) ? costs.get(line.itemId) : line.price
+    const figures = figuresOf(kind, { ...line, price, vatRate: line.vatRate ?? rates.get(line.itemId) }, mode)
     if ("problem" in figures) {
       const field = figures.problem === "tooBig" ? (ownWarehouse ? "cost" : "price") : figures.problem
       throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field, problem: figures.problem })
@@ -216,9 +220,10 @@ async function countLines(orgId: string, kind: DocumentKind, input: DocumentInpu
     if (counting) {
       if (line.account && !(line.account in known)) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "account", problem: "unknown" })
       account = line.account || accountOf.get(line.itemId) || usual.get(line.itemId) || null
-      const counted = figuresOf(kind, { quantity: line.accounted ?? stock.get(`${line.itemId}|${account}`) ?? "0" }, mode)
-      if ("problem" in counted) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "accounted", problem: counted.problem })
-      accounted = counted.quantity
+      // Below zero too: goods sold with an earlier day than they came (rule B-313).
+      const held = readNumber(line.accounted ?? stock.get(`${line.itemId}|${account}`) ?? "0")
+      if (held === null) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "accounted", problem: "quantity" })
+      accounted = fromUnits(toUnits(held, SCALE.quantity), SCALE.quantity)
     }
     return { ...figures, itemId: line.itemId, warehouseId: ownWarehouse ? line.warehouseId ?? null : null, accounted, account }
   })
@@ -507,10 +512,10 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
     const free = lines.filter((line) => toUnits(String(line.total), SCALE.money) <= 0n).map((line) => line.itemId)
     if (free.length) throw new ErpRefusal("PRICE_REQUIRED", 409, { items: free.slice(0, 20) })
   }
-  const wanted: StockLine[] = lines.flatMap((line) => {
+  const wanted: StockLine[] = lines.flatMap((line, index) => {
     const move = {
       legalEntityId: head.legalEntityId, itemId: line.itemId, warehouseId: (ownWarehouse ? line.warehouseId : head.warehouseId) as string,
-      date, direction, quantity: decimal(line.quantity, SCALE.quantity),
+      date, direction, quantity: decimal(line.quantity, SCALE.quantity), lineNo: index + 1,
     }
     return kind === "transfer" ? [move, { ...move, warehouseId: head.toWarehouseId as string, direction: "in" as const }] : [move]
   })
@@ -552,7 +557,7 @@ async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, l
  */
 async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKind, input: T, id?: string, invoiced: readonly ExpectedLine[] = []): Promise<T> {
   const form = LINE_FORM[kind]
-  if (!hasSums(kind)) return input
+  if (!hasSums(kind) && form !== "count") return input
   // A new receipt of an e-qaimə has the invoice's own sums: who sees none does not lose them (card 024a).
   const from: { lines: readonly { itemId: string; quantity: string; price: string; amount: string; vatRate?: VatRate }[]; priceMode?: PriceMode } =
     id ? await readDocument(orgId, kind, id) : { lines: invoiced.map((line) => ({ ...line, price: "0" })) }
@@ -564,6 +569,8 @@ async function keepSums<T extends DocumentInput>(orgId: string, kind: DocumentKi
     const at = from.lines.findIndex((one, index) => one.itemId === line.itemId && !taken.has(index))
     if (at >= 0) taken.add(at)
     const stood = at >= 0 ? from.lines[at] : null
+    // A stocktaking keeps the price it has; a new line takes it from the books (countLines).
+    if (form === "count") return stood && /[1-9]/.test(stood.price) ? { ...line, price: stood.price } : line
     if (form === "cost") return stood && /[1-9]/.test(stood.amount) ? { ...line, cost: stood.amount } : line
     // A sum that came before its price (an e-qaimə's) goes with the quantity: 46 of 48 pieces cost 46 of its 48 parts.
     const typed = readNumber(line.quantity)
@@ -740,21 +747,24 @@ export async function unmarkDocument(orgId: string, userId: string, kind: Docume
 
 // «Создать на основании» (rule B-405) and «Подбор» (rule B-306)
 
-/** The lines of a stocktaking that differ, as the document of one side takes them: «Оприходование» the surplus, «Списание» the shortage (rule B-434). */
-function deviations(lines: readonly DocumentLine[], target: DocumentKind): { itemId: string; quantity: string }[] {
+/**
+ * The lines of a stocktaking that differ, as the document of one side takes them: «Оприходование» the surplus at the
+ * price of the line (rule B-435a), «Списание» the shortage (rule B-434).
+ */
+function deviations(lines: readonly DocumentLine[], target: DocumentKind): { itemId: string; quantity: string; price?: string }[] {
   return lines.flatMap((line) => {
     const deviation = deviationOf(line.quantity, line.accounted ?? "0")
     const short = deviation.startsWith("-")
     if (!/[1-9]/.test(deviation) || short !== (target === "writeoff")) return []
-    return [{ itemId: line.itemId, quantity: short ? deviation.slice(1) : deviation }]
+    return [{ itemId: line.itemId, quantity: short ? deviation.slice(1) : deviation, ...(!short && /[1-9]/.test(line.price) ? { price: line.price } : {}) }]
   })
 }
 /** «İnventarizasiya üzrə doldurmaq» (rule B-444): the lines a stocktaking gives a document of this kind, with the names the screen shows. */
-export async function fillFromStocktaking(orgId: string, target: DocumentKind, id: string): Promise<{ itemId: string; itemName: string; unit: string; quantity: string }[]> {
+export async function fillFromStocktaking(orgId: string, target: DocumentKind, id: string, seesCost: boolean): Promise<{ itemId: string; itemName: string; unit: string; quantity: string; price: string }[]> {
   if (!MADE_FROM_STOCKTAKING.includes(target)) throw new ErpRefusal("BASED_ON_UNKNOWN", 400)
   const { lines } = await readDocument(orgId, "stocktaking", id)
   const named = new Map(lines.map((line) => [line.itemId, line]))
-  return deviations(lines, target).map((line) => ({ ...line, itemName: named.get(line.itemId)?.itemName ?? "", unit: named.get(line.itemId)?.unit ?? "" }))
+  return deviations(lines, target).map((line) => ({ ...line, price: seesCost ? line.price ?? "" : "", itemName: named.get(line.itemId)?.itemName ?? "", unit: named.get(line.itemId)?.unit ?? "" }))
 }
 
 /** A new document of `target` made from this one: the organization, the warehouse, the price mode and the lines. */
@@ -798,7 +808,7 @@ export async function pickItems(orgId: string, kind: DocumentKind, place: { lega
   const [stock, rates, prices] = await Promise.all([
     stockOn(prisma, orgId, place, ids),
     ratesOn(orgId, ids, place.at.slice(0, 10)),
-    linePrices(orgId, kind, ids, seesCost),
+    linePrices(orgId, kind, ids, seesCost, place.legalEntityId),
   ])
   return found.map((row) => ({ id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, stock: stock.get(row.id) ?? "0.000", price: prices.get(row.id) ?? "" }))
 }
@@ -812,10 +822,11 @@ export async function readOpeningRows(orgId: string, rows: readonly { row: numbe
   return openingLines(rows, items.map((item) => ({ id: item.id, name: item.name, sku: item.sku ?? "", unit: item.unit ?? "", service: item.erpKind === "services" })), warehouses)
 }
 
-/** «Anbarda qalıqlar üzrə doldurmaq» (rule B-435): every item the warehouse holds at the document's date, with how much — a line for each of its accounts. */
-export async function warehouseStock(orgId: string, place: { legalEntityId: string; warehouseId: string; at: string }): Promise<{ itemId: string; itemName: string; unit: string; quantity: string; account: string }[]> {
+/** «Anbarda qalıqlar üzrə doldurmaq» (rule B-435): every item the warehouse holds at the document's date, with how much and what a unit costs (rule B-435a) — a line for each of its accounts. */
+export async function warehouseStock(orgId: string, place: { legalEntityId: string; warehouseId: string; at: string }, seesCost: boolean): Promise<{ itemId: string; itemName: string; unit: string; quantity: string; account: string; price: string }[]> {
   const stock = await stockByAccount(orgId, place)
-  const items = await itemsOf(orgId, stock.map((one) => one.itemId))
-  return stock.map(({ itemId, quantity, account }) => ({ itemId, itemName: items.get(itemId)?.name ?? "", unit: items.get(itemId)?.unit ?? "", quantity, account }))
+  const held = [...new Set(stock.map((one) => one.itemId))]
+  const [items, costs] = await Promise.all([itemsOf(orgId, held), seesCost ? unitCosts(prisma, orgId, { legalEntityId: place.legalEntityId, date: place.at }, held) : new Map<string, string>()])
+  return stock.map(({ itemId, quantity, account }) => ({ itemId, price: costs.get(itemId) ?? "", itemName: items.get(itemId)?.name ?? "", unit: items.get(itemId)?.unit ?? "", quantity, account }))
     .sort((a, b) => a.itemName.localeCompare(b.itemName, "az") || (a.account < b.account ? -1 : a.account > b.account ? 1 : 0))
 }
