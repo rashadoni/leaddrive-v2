@@ -48,6 +48,11 @@ export const GUIDES = {
   payment: ["receive", "accounting/term", "draft"],
   statement: ["accounting/bank", "accounting/in", "accounting/other"],
   advanceInvoices: ["accounting/in", "vat", "documents"],
+  // Card 036: debts that close one another, the act of both sides, the package for the portal, a supplier's service.
+  adjustments: ["accounting/swap", "accounting/refund", "accounting/term"],
+  reconciliations: ["party", "documents", "count"],
+  package: ["sale", "draft", "eqaime"],
+  service: ["party", "accounting/fee", "accounting/term"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */

@@ -44590,7 +44590,9 @@
       "takeLast": "Take {price} ₼",
       "whyPrice": "Found goods have no papers: the program puts the price of the last purchase, and you can change it. Without a price it would show extra profit when they are sold.",
       "services": "Service",
-      "vatOfService": "Check the supplier’s bill: if VAT is already in the amount, choose “Inside the price”."
+      "vatOfService": "Check the supplier’s bill: if VAT is already in the amount, choose “Inside the price”.",
+      "isService": "Is it a service, not goods?",
+      "toService": "Record a service"
     },
     "paper": {
       "buyer": "Buyer:",
@@ -44790,9 +44792,7 @@
           "name": "Do the warehouse and the books agree",
           "text": "Whether the pieces are the same"
         }
-      },
-      "service": "We received a service",
-      "serviceText": "Rent, internet, repairs"
+      }
     },
     "directories": {
       "panel": "Warehouse",
@@ -44937,7 +44937,13 @@
         "missingText": "{count, plural, one {# document waits for an account} other {# documents wait for an account}}",
         "missingNone": "everything is in the books",
         "byHand": "Entered by hand",
-        "byHandText": "wages, bank, corrections"
+        "byHandText": "wages, bank, corrections",
+        "service": "We received a service",
+        "serviceText": "Rent, internet, repairs",
+        "adjust": "Adjust a debt",
+        "adjustText": "Offset an advance or a mutual debt",
+        "act": "Reconciliation act",
+        "actText": "Who owes whom and how much"
       },
       "reports": {
         "balance": "Money, goods and debts as of today",

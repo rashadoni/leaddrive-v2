@@ -44586,7 +44586,9 @@
       "takeLast": "{price} ₼ götür",
       "whyPrice": "Tapılan malın sənədi yoxdur: son alış qiymətini proqram özü yazır, siz dəyişə bilərsiniz. Qiymətsiz satılsa, proqram artıq qazanc göstərər.",
       "services": "Xidmət",
-      "vatOfService": "Təchizatçının hesabına baxın: ƏDV məbləğin içindədirsə, «Qiymətin içində» seçin."
+      "vatOfService": "Təchizatçının hesabına baxın: ƏDV məbləğin içindədirsə, «Qiymətin içində» seçin.",
+      "isService": "Mal deyil, xidmətdir?",
+      "toService": "Xidməti yaz"
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -44786,9 +44788,7 @@
           "name": "Anbar və uçot uyğundurmu",
           "text": "Say hər iki yerdə eynidirmi"
         }
-      },
-      "service": "Xidmət aldıq",
-      "serviceText": "İcarə, internet, təmir"
+      }
     },
     "directories": {
       "panel": "Anbar",
@@ -44933,7 +44933,13 @@
         "missingText": "{count} sənəd hesab gözləyir",
         "missingNone": "hər şey uçota düşüb",
         "byHand": "Əl ilə yazılanlar",
-        "byHandText": "maaş, bank, düzəlişlər"
+        "byHandText": "maaş, bank, düzəlişlər",
+        "service": "Xidmət aldıq",
+        "serviceText": "İcarə, internet, təmir",
+        "adjust": "Borcu düzəlt",
+        "adjustText": "Avansı borca say, qarşılıqlı borcu bağla",
+        "act": "Üzləşmə aktı",
+        "actText": "Kim kimə nə qədər borcludur"
       },
       "reports": {
         "balance": "Bu günə pul, mal və borclar",

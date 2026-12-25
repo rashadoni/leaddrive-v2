@@ -28,7 +28,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
-import { DOCUMENT_LIMITS, documentDateText, incomingNumberOf, STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
+import { DOCUMENT_LIMITS, DOCUMENT_PAGES, documentDateText, incomingNumberOf, STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
 import { afterLine, plainQuantity, type StepItem, type StepItems, type UsualParty } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
@@ -240,6 +240,8 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
         </div>
       )}
       {kind === "receipt" && !work.card && <LoadedInvoices />}
+      {/* Rent and the internet come to no warehouse: they have steps of their own (card 036). */}
+      {kind === "receipt" && !work.card && <p className="mb-5 text-muted-foreground">{t("isService")} <Link href={`${DOCUMENT_PAGES.receipt}/new?operation=services`} className="font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid="to-service">{t("toService")}</Link></p>}
       {has("counterparty") && <Party work={work} asked={asked} />}
       {has("contract") && <ContractQuestion work={work} asked={asked} />}
       <Question second={has("counterparty")}>{kindWords("where")}</Question>
