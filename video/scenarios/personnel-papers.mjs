@@ -29,6 +29,11 @@ const day = async (p, h, selector, ahead) => {
   const value = await p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); while (n && [0, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); }, ahead);
   await show(p, h, selector); await p.locator(selector).first().fill(value).catch(() => console.log(`    ! no day written: ${selector}`));
 };
+/** A day of the next week, 0 — its Monday: a trip the voice calls three days long is three days long whenever it is filmed. */
+const nextWeek = async (p, h, selector, weekday) => {
+  const value = await p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7) + n); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); }, weekday);
+  await show(p, h, selector); await p.locator(selector).first().fill(value).catch(() => console.log(`    ! no day written: ${selector}`));
+};
 const v = (az, ru, en) => ({ az, ru, en });
 
 const BASE = "/mtm/attendance";
@@ -96,9 +101,22 @@ export default {
           await waitFor(p, "#template-amount"); await type(p, h, "#template-amount", "150"); await h.holdUntil(0.62);
           await type(p, h, "#template-reason", "yeni kampaniyanı vaxtında hazırlayıb"); await h.holdUntil(0.82); await show(p, h, tid("document-paper")); } },
       { voice: v(
-        "Təşəkkür, töhmət və ezamiyyət əmrləri də eyni qaydada yazılır. Tez-tez göndərdiyiniz PDF faylını isə şablon edin: o, ayrıca plitə olur və bir dəfəyə hamıya gedir, hər kəs öz nüsxəsini imzalayır.",
-        "Так же пишутся приказы о благодарности, выговоре и командировке. А PDF, который отправляете часто, сделайте шаблоном: он станет отдельной плиткой и уйдёт сразу всем, каждый подпишет свою копию.",
-        "Orders of thanks, a reprimand or a business trip are written the same way. And a PDF you send often can be a template: it becomes a tile of its own and goes to everyone at once, each person signing their own copy."),
+        "Orxan üç günlük Gəncəyə gedir. Yeri və günləri yazırıq, ezamiyyə normasını CRM özü tapır: mehmanxana və gündəlik xərclər birlikdə iki yüz səksən beş manat. Məbləğ dərhal əmrin mətninə yazılır.",
+        "Орхан едет в Гянджу на три дня. Пишем место и дни, а норму командировочных CRM находит сама: гостиница и суточные вместе — двести восемьдесят пять манатов. Сумма сразу встаёт в текст приказа.",
+        "Orkhan goes to Ganja for three days. We write the place and the days, and the CRM finds the travel norm by itself: the hotel and daily costs together are two hundred and eighty-five manats. The sum goes into the text of the order at once."),
+        do: async (p, l, h) => {
+          await press(p, h, tid("send-cancel")); await waitFor(p, WALL); await press(p, h, DOC_TILE("template-trip")); await waitFor(p, tid("send-search")); await type(p, h, tid("send-search"), "Orxan"); await press(p, h, PERSON("send-person", "Orxan"));
+          await waitFor(p, "#template-destination"); await type(p, h, "#template-destination", "Gəncə"); await nextWeek(p, h, "#template-from", 0); await nextWeek(p, h, "#template-to", 2); await type(p, h, "#template-purpose", "müştəri ilə görüş");
+          await h.holdUntil(0.6); await show(p, h, tid("trip-allowance-sum")); await h.holdUntil(0.84); await show(p, h, tid("document-paper")); } },
+      { voice: v(
+        "Mehmanxananı şirkət ödəyirsə və ya gündə başqa məbləğ verilirsə, «Dəyiş» basıb seçirsiniz. Normadan artıq veriləndə CRM bunu deyir. Tanımadığı yeri isə özü təxmin etmir, soruşur.",
+        "Если за гостиницу платит компания или за день дают другую сумму, нажмите «Изменить» и выберите. Когда даёте больше нормы, CRM об этом скажет. А незнакомое место она не угадывает, а спрашивает.",
+        "If the company pays for the hotel, or gives another sum a day, press «Change» and choose. When you give more than the norm, the CRM says so. And a place it does not know it does not guess: it asks."),
+        do: async (p, l, h) => { await press(p, h, tid("trip-allowance-change")); await waitFor(p, tid("trip-hotel-company")); await show(p, h, tid("trip-hotel-company")); await h.holdUntil(0.4); await type(p, h, "#template-allowanceRate", "120"); await h.holdUntil(0.62); await show(p, h, tid("trip-allowance-over")); await h.holdUntil(0.82); await show(p, h, tid("trip-place-list")); } },
+      { voice: v(
+        "Təşəkkür və töhmət əmrləri də eyni qaydada yazılır. Tez-tez göndərdiyiniz PDF faylını isə şablon edin: o, ayrıca plitə olur və bir dəfəyə hamıya gedir, hər kəs öz nüsxəsini imzalayır.",
+        "Так же пишутся приказы о благодарности и выговоре. А PDF, который отправляете часто, сделайте шаблоном: он станет отдельной плиткой и уйдёт сразу всем, каждый подпишет свою копию.",
+        "Orders of thanks and a reprimand are written the same way. And a PDF you send often can be a template: it becomes a tile of its own and goes to everyone at once, each person signing their own copy."),
         do: async (p, l, h) => { await press(p, h, tid("send-cancel")); await waitFor(p, WALL); await show(p, h, DOC_TILE("template-thanks")); await h.holdUntil(0.3); await show(p, h, DOC_TILE("add")); await h.holdUntil(0.6); await show(p, h, `${WALL} button:has-text('Yanğın')`); } },
       { voice: v(
         "Göndərilənlərdə hər sənədin halı görünür. Yanğın qaydaları altı nəfərə gedib, dördü imzalayıb. «Daha çox» altında «Kimlər» hər kəsi ayrıca göstərir, «Xatırlat» isə yalnız imzalamayanlara gedir.",
@@ -232,10 +250,22 @@ export default {
         "You print the order and sign it, then press «Signed on paper» and give the date. Record the end of the contract in the state system as well: the CRM sends nothing there."),
         do: async (p, l, h) => { await show(p, h, tid("exit-file-order")); await h.holdUntil(0.25); await press(p, h, tid("exit-paper")); await waitFor(p, tid("exit-ask-yes")); await h.holdUntil(0.55); await press(p, h, tid("exit-ask-yes")); await p.waitForTimeout(900); await show(p, h, tid("exit-order-state")); } },
       { voice: v(
-        "«Son haqq-hesab» mühasibə lazım olan faktlardır: işlədiyi günlər, son bir ilin maaşı, məzuniyyət qalığı, şirkətdə nə qədər işlədiyi. Məbləğləri CRM hesablamır, onları mühasib yazır.",
-        "«Последний расчёт» — это факты, нужные бухгалтеру: отработанные дни, оклад за последний год, остаток отпуска, стаж в компании. Суммы CRM не считает, их пишет бухгалтер.",
-        "«Final settlement» is the facts the accountant needs: the days worked, the salary of the last year, the leave that is left, the time in the company. The CRM does not calculate the sums; the accountant writes them."),
-        do: async (p, l, h) => { await show(p, h, tid("exit-file-settlement")); await h.holdUntil(0.55); await show(p, h, tid("exit-head")); } },
+        "İndi «Son haqq-hesab». «Hesabla» basırıq: solda CRM-in nə götürdüyü sözlə yazılıb. Son ayda neçə gün işləyib, neçə gün məzuniyyəti qalıb. Sağda isə çek: hər sətrin yanında necə çıxdığı da var.",
+        "Теперь «Последний расчёт». Нажимаем «Рассчитать»: слева словами написано, что взяла CRM. Сколько дней отработано в последнем месяце, сколько отпуска осталось. А справа чек: у каждой строки видно, как она получилась.",
+        "Now the final settlement. We press «Calculate»: on the left it says in words what the CRM took. How many days were worked in the last month, how much leave is left. On the right is the receipt, and every line shows how it came out."),
+        do: async (p, l, h) => { await press(p, h, tid("exit-count")); await waitFor(p, tid("settlement-receipt")); await h.holdUntil(0.3); await show(p, h, tid("settlement-month")); await h.holdUntil(0.58); await show(p, h, tid("settlement-leave")); await h.holdUntil(0.76); await show(p, h, tid("settlement-line-salary")); } },
+      { voice: v(
+        "CRM bilmədiyini təxmin etmir, soruşur. Bir neçə ayın maaşı kartda yoxdur: onları bir düymə ilə doldururuq. Elçinə iki yüz manat avans verilib, onu da əlavə edirik. Məbləğ dərhal yenidən hesablanır.",
+        "Чего CRM не знает, она не угадывает, а спрашивает. За несколько месяцев оклада в карточке нет: заполняем их одной кнопкой. Эльчину выдали аванс двести манатов, добавляем и его. Сумма сразу пересчитывается.",
+        "What the CRM does not know it does not guess: it asks. The salary of a few months is not on the card, and one button fills them in. Elchin was given an advance of two hundred manats, so we add that too. The sum is counted again at once."),
+        do: async (p, l, h) => {
+          await press(p, h, tid("settlement-average-change")); await waitFor(p, tid("settlement-average-month")); await h.holdUntil(0.36); await press(p, h, tid("settlement-fill")); await h.holdUntil(0.52); await press(p, h, tid("settlement-average-change"));
+          await press(p, h, tid("settlement-other-change")); await press(p, h, tid("settlement-add-advance")); await type(p, h, "#settle-held-0-cents", "200"); await h.holdUntil(0.86); await show(p, h, tid("settlement-net")); } },
+      { voice: v(
+        "Vergi və sığorta artıq çıxılıb, aşağıda ödəniləcək məbləğdir. Yadda saxlayırıq, və vərəq məbləğlərlə çap olunur. Ödənişdən əvvəl onu mühasib yoxlasın: vergini və ya sığortanı əl ilə düzəltmək olar.",
+        "Налог и взносы уже вычтены, внизу сумма к выплате. Сохраняем, и лист печатается уже с суммами. Перед выплатой пусть его проверит бухгалтер: налог или взнос можно исправить вручную.",
+        "Tax and contributions are already taken off, and below is the sum to be paid. We save it, and the sheet is printed with the sums. Let the accountant check it before paying: a tax or a contribution can be corrected by hand."),
+        do: async (p, l, h) => { await show(p, h, tid("settlement-line-incomeTax")); await h.holdUntil(0.25); await show(p, h, tid("settlement-net")); await h.holdUntil(0.42); await press(p, h, tid("settlement-save")); await waitFor(p, tid("settlement-kept"), 15000); await h.holdUntil(0.6); await show(p, h, tid("settlement-print")); await h.holdUntil(0.82); await show(p, h, tid("settlement-write-incomeTax")); } },
       { voice: v(
         "Əşyaları təhvil aldıqca siyahıda işarə qoyun. Noutbuku işarələyirik, və o, «Əmlak»da da dərhal qaytarılmış sayılır. Kim və nə vaxt qəbul edib, yanında yazılır.",
         "По мере того как вещи сдают, ставьте отметки в списке. Отмечаем ноутбук — и в «Имуществе» он сразу считается возвращённым. Кто и когда принял, написано рядом.",

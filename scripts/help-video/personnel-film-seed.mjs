@@ -224,8 +224,8 @@ await file("Fərid Abbasov", { legalName: "Abbasov Fərid Nizami oğlu", birthDa
 await file("Tural İsmayılov", { legalName: "İsmayılov Tural Rəşad oğlu" }, { number: "ƏM-2026/002", signedOn: "2026-01-12", term: "fixed", endsOn: add(TODAY, 18) })
 await file("Zaur Nəbiyev", { legalName: "Nəbiyev Zaur Akif oğlu", docKind: "id_card", docExpiresOn: add(TODAY, 25) }, {})
 await file("Elçin Babayev", { legalName: "Babayev Elçin Sabir oğlu" }, { number: "ƏM-2023/041", signedOn: "2023-11-20", term: "indefinite" })
-// Elçin leaves in a film: what is left of his leave is one of the facts for the accountant.
-await hr("/leave/entitlements", { method: "POST", body: { requestId: randomUUID(), agentId: id["Elçin Babayev"], expectedVersion: 0, baseDays: null, extraDays: 0, opening: { usedDays: 7, carryDays: 3 }, reason: "Kağız jurnaldan köçürülüb" } })
+// Elçin leaves in a film and is paid for the leave he has not used: some days have to be left on his last day.
+await hr("/leave/entitlements", { method: "POST", body: { requestId: randomUUID(), agentId: id["Elçin Babayev"], expectedVersion: 0, baseDays: null, extraDays: 0, opening: { usedDays: 0, carryDays: 9 }, reason: "Kağız jurnaldan köçürülüb" } })
 
 step("files")
 // ── The company's own requisites, signature and stamp ─────────────────────────────────────────────────────────
