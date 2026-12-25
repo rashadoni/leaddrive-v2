@@ -191,6 +191,7 @@ describe.skipIf(!databaseUrl)("what a posted document writes to the accounts on 
 DROP INDEX "products_organizationId_id_key";
 DROP INDEX "companies_organizationId_id_key";
 DROP INDEX "e_qaime_invoices_organizationId_id_key";
+DROP INDEX "bank_statement_lines_org_id_account_key";
 ALTER TABLE "products" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "vatCode", DROP COLUMN "nomenclatureGroupId", DROP COLUMN "comment";
 ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "bank_accounts" DROP COLUMN "legalEntityId", DROP COLUMN "accountKind", DROP COLUMN "openedOn", DROP COLUMN "closedOn";
@@ -203,7 +204,8 @@ ${readFileSync("prisma/migrations/20270330090000_erp_stock_at_own_moment/migrati
 BEGIN; ${readFileSync("prisma/migrations/20270331090000_erp_money_directories/migration.sql", "utf8")} COMMIT;
 BEGIN; ${readFileSync("prisma/migrations/20270401090000_erp_payments/migration.sql", "utf8")} COMMIT;
 BEGIN; ${readFileSync("prisma/migrations/20270402090000_erp_payment_entries/migration.sql", "utf8")} COMMIT;
-BEGIN; ${readFileSync("prisma/migrations/20270403090000_erp_payment_vat/migration.sql", "utf8")} COMMIT;
+BEGIN; ${readFileSync("prisma/migrations/20270403090000_erp_payment_vat/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270403150000_erp_statement_lines/migration.sql", "utf8")} COMMIT;
 BEGIN; ${readFileSync("prisma/migrations/20270404090000_erp_advance_offset/migration.sql", "utf8")} COMMIT;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.

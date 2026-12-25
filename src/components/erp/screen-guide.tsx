@@ -46,6 +46,7 @@ export const GUIDES = {
   bank: ["accounting/bank", "accounting/in", "draft"],
   cash: ["accounting/cash", "accounting/pay", "accounting/in"],
   payment: ["receive", "accounting/term", "draft"],
+  statement: ["accounting/bank", "accounting/in", "accounting/other"],
   advanceInvoices: ["accounting/in", "vat", "documents"],
 } as const
 export type GuideId = keyof typeof GUIDES

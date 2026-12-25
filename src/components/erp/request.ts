@@ -31,6 +31,8 @@ async function call<T>(url: string, init?: { method?: string; body?: unknown; fo
 
 /** A request to the books' API of «Бухгалтерия». */
 export const erpRequest = <T>(path: string, init?: { method?: string; body?: unknown }) => call<T>(`/api/v1/accounting${path}`, init)
+/** A file for «Бухгалтерия» (the bank's statement). */
+export const accountingUpload = <T>(path: string, form: FormData) => call<T>(`/api/v1/accounting${path}`, { form })
 /** A request to the API of «Склад»; a form goes as it is (a file). */
 export const warehouseRequest = <T>(path: string, init?: { method?: string; body?: unknown; form?: FormData }) => call<T>(`/api/v1/warehouse${path}`, init)
 

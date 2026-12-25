@@ -145,6 +145,9 @@ export async function importStatement(orgId: string, userId: string | null, inpu
   }
 }
 
+const linesOf = async (tx: Prisma.TransactionClient, orgId: string, statementId: string): Promise<string[]> =>
+  (await tx.bankStatementLine.findMany({ where: { statementId, organizationId: orgId }, select: { id: true } })).map((one: { id: string }) => one.id)
+
 /** A statement uploaded by mistake: gone with its lines, while none of them is decided. */
 export async function deleteStatement(orgId: string, userId: string | null, statementId: string) {
   const fileKey = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -152,7 +155,10 @@ export async function deleteStatement(orgId: string, userId: string | null, stat
     if (!statement) throw new BankError("STATEMENT_NOT_FOUND")
     await tx.$executeRaw`SELECT 1 FROM "bank_accounts" WHERE "id" = ${statement.bankAccountId} AND "organizationId" = ${orgId} FOR NO KEY UPDATE`
     const decided = await tx.bankStatementLine.count({ where: { statementId, organizationId: orgId, status: { not: "new" } } })
-    if (decided > 0) throw new BankError("STATEMENT_DECIDED", { decided })
+    // A payment of «Accounting» made from a line holds it (ERP card 034a); one marked for deletion lets it go.
+    const held = await tx.erpDocument.count({ where: { organizationId: orgId, state: { not: "marked" }, statementLineId: { in: await linesOf(tx, orgId, statementId) } } })
+    if (decided + held > 0) throw new BankError("STATEMENT_DECIDED", { decided: decided + held })
+    await tx.erpDocument.updateMany({ where: { organizationId: orgId, state: "marked", statementLineId: { in: await linesOf(tx, orgId, statementId) } }, data: { statementLineId: null } })
     await tx.bankStatement.delete({ where: { id: statementId } })
     await logAudit(orgId, "delete", "bank_statement", statementId, statement.fileName, { userId: userId ?? undefined }, tx)
     return statement.fileKey

@@ -65,7 +65,7 @@ const MIGRATIONS = [
   "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules", "20270323090000_erp_contracts_debt_facts",
   "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods", "20270326090000_erp_document_entries",
   "20270327090000_erp_manual_operations",
-  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries", "20270403090000_erp_payment_vat", "20270404090000_erp_advance_offset",
+  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries", "20270403090000_erp_payment_vat", "20270403150000_erp_statement_lines", "20270404090000_erp_advance_offset",
 ]
 
 /** The clock of the test stands at noon in Baku: the day of the panel and the days of the documents are one. */
@@ -137,6 +137,7 @@ describe.skipIf(!databaseUrl)("the panel and the steps on a real Postgres", () =
 DROP INDEX "products_organizationId_id_key";
 DROP INDEX "companies_organizationId_id_key";
 DROP INDEX "e_qaime_invoices_organizationId_id_key";
+DROP INDEX "bank_statement_lines_org_id_account_key";
 ALTER TABLE "products" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "vatCode", DROP COLUMN "nomenclatureGroupId", DROP COLUMN "comment";
 ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "bank_accounts" DROP COLUMN "legalEntityId", DROP COLUMN "accountKind", DROP COLUMN "openedOn", DROP COLUMN "closedOn";
