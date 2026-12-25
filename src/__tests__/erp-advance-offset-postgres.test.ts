@@ -248,6 +248,11 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(sorted(await entries(receipt.id))).toEqual(["205.01 531.01 1000.00", "241.03 531.01 180.00", "531.01 243.01 1180.00"])
     // Closed by the advance as it is posted, it opens no debt at all.
     expect([await left(receipt.id), await left(out.id)]).toEqual([{}, { advance: "0.00" }])
+    // A report by the documents of settlement names the invoice on one side and the payment on the other.
+    const { readSums } = await import("@/lib/erp/entries-store")
+    const sums = await rls.runWithTenant(ORG, () => readSums(ORG, { legalEntityId: "ld", start: "2026-02-01", to: "2026-02-28" }))
+    const offset = sums.find((sum) => sum.debit.code === "531.01" && sum.credit.code === "243.01" && under(sum.credit).settlementDocuments === out.id)
+    expect([offset?.amount, offset && under(offset.debit).settlementDocuments]).toEqual(["1180.00", receipt.id])
   })
 
   it("u3-R-03a: an invoice of an earlier day takes an advance a later one has taken; the VAT of the advance goes whole even where it is more than the invoice has", async () => {
