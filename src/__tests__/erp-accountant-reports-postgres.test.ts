@@ -119,9 +119,11 @@ describe.skipIf(!databaseUrl)("the reports of the accountant on a real Postgres"
   }), ctx({ kind })))).document
   const byHand = async (day: string, lines: object[], more: object = {}) => good<{ operation: { id: string; number: string } }>(await call(operations.POST(req(OPERATIONS, "POST", { legalEntityId: "ld", date: at(day), lines, ...more })))).operation
   const newItem = (id: string, name: string, organizationId = ORG) => rls.runWithRlsBypass(() => prisma.product.create({ data: { organizationId, id, name, unit: "ədəd", erpKind: "goods", price: 10 } }))
+  const agreed = async (id: string, kind: "supplier" | "customer", legalEntityId = "ld") =>
+    good<{ contract: { id: string } }>(await call(contracts.POST(req(`${WAREHOUSE}/contracts`, "POST", { kind, legalEntityId, counterpartyId: id, number: "1", date: "2026-01-01" })))).contract.id
   const party = async (id: string, name: string, kind: "supplier" | "customer") => {
     await rls.runWithRlsBypass(() => prisma.company.create({ data: { organizationId: ORG, id, name } }))
-    return good<{ contract: { id: string } }>(await call(contracts.POST(req(`${WAREHOUSE}/contracts`, "POST", { kind, legalEntityId: "ld", counterpartyId: id, number: "1", date: "2026-01-01" })))).contract.id
+    return agreed(id, kind)
   }
 
   // Reports
@@ -227,6 +229,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     }), ctx({ kind: "receipt", id: first.id })))).document
     made.lost = await posted("writeoff", "2026-02-20", [of("tea", "1")])
     // Another organization of the company, and a day after the period.
+    await agreed("supplier", "supplier", "ld2")
     await posted("receipt", "2026-02-07", [of("sugar", "1", "10")], { counterpartyId: "supplier", legalEntityId: "ld2" })
     await byHand("2026-03-02", [{ debit: "731.10", credit: "223.01", amount: "20" }])
   }, 300_000)
