@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261225-lead-card"
+const HELP_VIDEO_ASSET_VERSION = "20261225-analytics"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -318,8 +318,11 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "manufacturing-specs", routes: ["/manufacturing/specs"] },
   { slug: "manufacturing-my-work", routes: ["/manufacturing/my-work"] },
   { slug: "manufacturing-reports", routes: ["/manufacturing/reports"] },
+  // «Analytics» (filmed 2026-12-26 on a stand with a made-up furniture workshop): the module's first screen plays the whole path.
+  { slug: "analytics", routes: ["/reports"], helpSlugs: ["analytics-home"], tour: true, more: ["reports", "report-builder", "report-builder-table"] },
   { slug: "reports", routes: ["/reports/sales"] },
-  { slug: "report-builder", routes: ["/reports/builder"] },
+  { slug: "report-builder", routes: ["/reports/builder"], more: ["report-builder-table"] },
+  { slug: "report-builder-table", routes: [] },
   { slug: "ai-command-center", routes: ["/ai-command-center"] },
   { slug: "mtm-overview", routes: ["/mtm"], helpSlugs: ["mtm-overview"] },
   { slug: "mtm-map", routes: ["/mtm/map"], helpSlugs: ["mtm-map"] },
@@ -460,6 +463,10 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "events-registration": "How a Guest Signs Up",
   "events-report": "Who Came and What It Brought",
   contacts: "The List of Your Contacts",
+  analytics: "The Company's Figures",
+  reports: "The Sales Report",
+  "report-builder": "Build a Report Step by Step",
+  "report-builder-table": "Save a Report and Build a Table",
   "contact-card": "The Client's Card",
   leads: "The Leads Board",
   "lead-card": "The Lead's Card: from a Call to a Deal",
@@ -743,6 +750,10 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "events-registration": { az: "Qonaq necə yazılır", ru: "Как записывается гость" },
   "events-report": { az: "Kim gəldi və nə qazandıq", ru: "Кто пришёл и что это принесло" },
   contacts: { az: "Müştərilərin siyahısı", ru: "Список клиентов" },
+  analytics: { az: "Şirkətin göstəriciləri", ru: "Показатели компании" },
+  reports: { az: "Satış hesabatı", ru: "Отчёт по продажам" },
+  "report-builder": { az: "Hesabatı addımlarla qurmaq", ru: "Собрать отчёт по шагам" },
+  "report-builder-table": { az: "Hesabatı saxlamaq və cədvəl qurmaq", ru: "Сохранить отчёт и собрать таблицу" },
   "contact-card": { az: "Müştərinin kartı", ru: "Карточка клиента" },
   leads: { az: "Lidlər lövhəsi", ru: "Доска лидов" },
   "lead-card": { az: "Lidin kartı: zəngdən sövdələşməyə", ru: "Карточка лида: от звонка до сделки" },

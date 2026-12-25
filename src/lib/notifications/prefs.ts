@@ -118,6 +118,8 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   "call_quality.dispute",
   // The weekly report a manager switched on for these very people (src/lib/call-quality/weekly-report-run.ts).
   "call_quality.weekly_report",
+  // The same of social monitoring (src/lib/social/report/mail.ts).
+  "social.weekly_report",
   // A customer said they will complain (owner 2026-12-23): the people who lead must hear of it, and the VoIP section is
   // off by default (src/lib/call-quality/complaint-notice.ts).
   "call_quality.complaint",
