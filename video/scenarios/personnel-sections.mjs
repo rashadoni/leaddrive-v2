@@ -136,6 +136,11 @@ export default {
         "«Employees» is the list of people whose working time is tracked. Every row has the personnel number, the position, the hire date, when the person came today and whether they have signed in to the Time app."),
         ready: [tid("employee-row")], do: async (p, l, h) => { await kabinetAddress(p); await waitFor(p, tid("employee-row")); await show(p, h, `${tid("employee-row")}:has-text('Aynur Məmmədova')`); } },
       { voice: v(
+        "«Yaxınlaşan müddətlər» unutmağa qoymur: Turalın müqaviləsi, Zaurun isə vəsiqəsi bu ay bitir. CRM bir ay və bir həftə əvvəl bildiriş göndərir. Həll olunubsa, «Baxıldı» basın və sətir gedir.",
+        "«Подходят сроки» не дают забыть: в этом месяце кончается договор Турала и удостоверение Заура. CRM присылает уведомление за месяц и за неделю. Разобрались — нажмите «Разобрались», и строка уйдёт.",
+        "«Deadlines ahead» does not let you forget: this month Tural's contract and Zaur's identity card run out. The CRM sends a notification a month and a week ahead. Once that is done, press «Dealt with», and the line goes away."),
+        do: async (p, l, h) => { const DAY = (kind) => `${tid("deadline-row")}[data-kind="${kind}"]`; await waitFor(p, tid("personnel-deadlines")); await show(p, h, DAY("contract")); await h.holdUntil(0.35); await show(p, h, DAY("document")); await h.holdUntil(0.75); await show(p, h, `${DAY("document")} ${tid("deadline-close")}`); await press(p, h, `${DAY("document")} ${tid("deadline-close")}`); } },
+      { voice: v(
         "Yeni əməkdaş gəlib. «Əməkdaş əlavə et» — ad, WhatsApp nömrəsi, vəzifə və işə qəbul tarixi kifayətdir. Parol yazmaq lazım deyil: əməkdaş onu telefonuna gələn kodla özü qoyur.",
         "Пришёл новый сотрудник. «Добавить сотрудника» — хватает имени, номера WhatsApp, должности и даты приёма. Пароль писать не нужно: сотрудник поставит его сам по коду, который придёт ему в телефон.",
         "A new employee has come. «Add employee» — the name, the WhatsApp number, the position and the hire date are enough. No need to type a password: the employee sets their own with a code that comes to their phone."),

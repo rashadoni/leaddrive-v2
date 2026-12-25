@@ -28,6 +28,12 @@ on:
         description: "Finished run of «Narrate help videos» with the Azerbaijani phrases of these lessons"
         required: false
         type: string
+      clock:
+        description: "Whose clock the company lives by: the films need 09:10–24:00 there"
+        required: true
+        default: Asia/Baku
+        type: choice
+        options: [Asia/Baku, America/New_York, Asia/Tokyo]
       rehearsal:
         description: "No voice: check the picture and the pacing only"
         required: true
@@ -182,11 +188,18 @@ jobs:
             echo "HELP_VIDEO_PASSWORD=$password"
             echo "LEADDRIVE_RUNTIME_DIR=$RUNNER_TEMP/runtime"
             echo "LEADDRIVE_LOG_DIR=$RUNNER_TEMP/logs"
+            # Links to sign and their codes: the stand keeps them in FILM_DIR instead of sending (events-surveys-film-net.cjs).
+            echo "FILM_DIR=$RUNNER_TEMP/net"
+            echo "ESIGN_SECRET=$(openssl rand -hex 32)"
+            echo "MTM_LOGIN_CODE_SENDER_ORGANIZATION_ID=org-film-whatsapp"
+            echo "MTM_LOGIN_CODE_SENDER_PHONE_NUMBER_ID=100000000000001"
+            echo "RESEND_API_KEY=film"
+            echo "EMAIL_FROM_ADDRESS=imza@numune.example"
           } > "$RUNNER_TEMP/stand.env"
           cat "$RUNNER_TEMP/stand.env" >> "$GITHUB_ENV"
           set -a; source "$RUNNER_TEMP/stand.env"; set +a
           cd "$SITE_DIR"
-          NODE_ENV=production PORT=4551 HOSTNAME=127.0.0.1 nohup node server.js > "$RUNNER_TEMP/site.log" 2>&1 &
+          NODE_OPTIONS="--require $GITHUB_WORKSPACE/scripts/help-video/events-surveys-film-net.cjs" NODE_ENV=production PORT=4551 HOSTNAME=127.0.0.1 nohup node server.js > "$RUNNER_TEMP/site.log" 2>&1 &
           for _ in $(seq 60); do curl -fsS --max-time 5 "$SITE/api/v1/ping" >/dev/null 2>&1 && exit 0; sleep 2; done
           tail -40 "$RUNNER_TEMP/site.log"; echo "::error::the site did not start"; exit 1
       - uses: actions/download-artifact@v7
@@ -198,8 +211,8 @@ jobs:
         env:
           HELP_VIDEO_EMAIL: nergiz@numune.example
           HELP_VIDEO_ORG_SLUG: demo
-          FILM_TZ: Asia/Baku
-          GUIDE_TIMEZONE: Asia/Baku
+          FILM_TZ: ${{ inputs.clock }}
+          GUIDE_TIMEZONE: ${{ inputs.clock }}
           GUIDE_TIGHT: '1'
           FORCE: '1'
         run: |
