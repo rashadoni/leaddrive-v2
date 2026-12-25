@@ -766,6 +766,7 @@
     "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb",
     "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et",
     "accountingCost": "Malın maya dəyəri hansı aydan hesablanır",
+    "personnelCompany": "Əmrlərdə və müqavilələrdə yazılan ad, VÖEN, direktor, imza və möhür",
     "personnelProperty": "Noutbuk, telefon və açarlar: kimdə nə var",
     "accountingEntries": "Keçirilmiş sənədin yazılışları",
     "accountingOperations": "Uçota əl ilə yazılar və sənədlərin ləğvi",
@@ -1410,6 +1411,7 @@
     "accountingNotReflected": "Uçot üçün nə çatmır",
     "warehouseEqaime": "Qaimə ilə mal qəbulu",
     "accountingCost": "Maya dəyəri",
+    "personnelCompany": "Şirkət məlumatları",
     "personnelProperty": "Əmlak",
     "accountingEntries": "Sənəd uçotda nə yazıb",
     "accountingOperations": "Əl ilə yazılanlar",
@@ -1424,6 +1426,7 @@
     "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi"
   },
   "auth": {
+    "resetNoSeat": "Proqrama giriş üçün boş yer yoxdur. Şirkətinizin administratoruna müraciət edin.",
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
     "crossTenantBody": "Bu tab {host} ünvanında açıqdır, brauzer isə {session} təşkilatına daxil olub. Bir brauzer eyni vaxtda bir təşkilatla işləyir, ona görə bu səhifədə heç nə yüklənməyəcək.",
     "crossTenantBodyUnknown": "Bu tab brauzerin daxil olduğundan başqa təşkilatda açıqdır. Bir brauzer eyni vaxtda bir təşkilatla işləyir, ona görə bu səhifədə heç nə yüklənməyəcək.",
@@ -32435,6 +32438,7 @@
     "noServiceCalls": "Xidmət müraciəti tapılmadı"
   },
   "settingsUsers": {
+    "error_USER_LIMIT": "Tarif üzrə istifadəçi yerləri dolub. Bu əməkdaşa CRM parolu versəniz, o, bir yer tutacaq: yer boşaldın və ya tarifi genişləndirin. Time tətbiqinə girişi parolsuz da işləyir.",
     "error_MANAGER_INVALID": "Rəhbər kimi işləyən başqa əməkdaşı seçin",
     "managerHint": "Bu əməkdaşın sorğularına ilk o baxır. Boşdursa — administrator.",
     "managerGone": "Artıq işləmir — başqasını seçin",
@@ -39849,6 +39853,10 @@
     }
   },
   "personnel": {
+    "seatEmployees": "əməkdaş",
+    "seatEmployeesHint": "Telefonda qeyd edir, öz səhifəsini görür. İstifadəçi yeri tutmur.",
+    "seatUsers": "proqram istifadəçisi",
+    "seatUsersHint": "Proqramı açan şəxslər: rəhbər, kadrlar və digərləri. Tarif yalnız onları sayır.",
     "explainAsk": "İzahat istə ({count})",
     "noGrantTitle": "Kadr uçotu sizə hələ açılmayıb",
     "noGrantBody": "HR girişi və ya rəhbər kartı lazımdır. Administrator «Parametrlər → İstifadəçilər» bölməsində kartınızda «HR girişi» seçimini aktiv edir.",
@@ -39897,6 +39905,7 @@
       "personnelExplanations": "Ayın bütün izahatları: istənilən və əməkdaşın özü yazdığı, qərarla birlikdə.",
       "personnelReports": "Bütün hesabatlar: gecikmələr, gəlməyənlər, mühasibatlıq üçün tabel və başqaları.",
       "personnelSettings": "İş saatları, bayramlar, gün növləri, müraciətlər və yoxlamalar.",
+      "personnelCompany": "Şirkət məlumatları: sənədlərdə yazılan ad, VÖEN, direktor, imza və möhür.",
       "personnelProperty": "Əmlak: şirkət kimə nə verib və nə qaytarılıb."
     },
     "settingsTabs": "Parametr bölmələri",
@@ -49028,7 +49037,7 @@
     "contractEmas": "Müqaviləni ƏMAS-da şirkət özü qeyd edir: CRM bunu etmir.",
     "contractGaps": "Müqavilədə bunlar boş qalacaq:",
     "gapsPerson": "Kartda yazın",
-    "gapsCompany": "«Bizim rekvizitlər»də yazılır",
+    "gapsCompany": "«Şirkət məlumatları»nda yazılır",
     "gaps": {
       "voen": "şirkətin VÖEN-i",
       "companyAddress": "şirkətin ünvanı",
@@ -53687,6 +53696,31 @@
       "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşı yalnız administrator görür.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "Arayışın tarixində əməkdaş hələ işə başlamayıb."
     }
+  },
+  "personnelCompany": {
+    "pageTitle": "Şirkət məlumatları",
+    "managersOnly": "Şirkət məlumatlarını kadr işini aparan şəxs və administrator görür.",
+    "intro": "Əmrlərdə, arayışlarda və əmək müqavilələrində bu məlumatlar yazılır.",
+    "loading": "Yüklənir…",
+    "missing": "Hələ yazılmayıb: {fields}. Sənədlərdə bu yerlər boş qalacaq.",
+    "fields": {
+      "companyVoen": "VÖEN",
+      "companyName": "Şirkətin adı",
+      "companyAddress": "Hüquqi ünvan",
+      "signerName": "Direktor (sənədləri imzalayan)",
+      "signerTitle": "Vəzifəsi"
+    },
+    "find": "Vergidən doldur",
+    "finding": "Axtarılır…",
+    "found": "Vergi orqanından götürüldü. Yoxlayın və «Yadda saxla» basın.",
+    "marks": "İmza və möhür",
+    "marksHint": "Fayl kimi verilən arayışlara qoyulur. Şəkli ağ kağızda çəkin.",
+    "save": "Yadda saxla",
+    "saving": "Saxlanılır…",
+    "saved": "Yadda saxlanıldı.",
+    "unsaved": "Dəyişikliklər hələ saxlanmayıb.",
+    "saveFailed": "Yadda saxlamaq alınmadı. Yenə cəhd edin.",
+    "sameEverywhere": "Bu, şirkətin yeganə məlumatlarıdır: hesab-fakturalar və müqavilələr də buradan götürür. Göndərilmiş sənədlər dəyişmir."
   },
   "personnelProperty": {
     "pageTitle": "Əmlak",

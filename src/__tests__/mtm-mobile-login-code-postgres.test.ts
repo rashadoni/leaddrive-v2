@@ -490,6 +490,50 @@ pgDescribe("MTM sign-in by a WhatsApp code on a real Postgres", () => {
     expect(sent).toHaveLength(0)
   })
 
+  // Owner, 2026-12-25: «сотрудники не занимают места». The seat comes with the first CRM password, by either door.
+  it("takes no seat for an employee of Personnel until they are given a CRM password", async () => {
+    const company = "personnel-seatless", link = "fictional-first-password-link", password = "Fictional-First-Pass-2026!"
+    const { NO_CRM_PASSWORD } = await import("@/lib/identity/no-crm-password")
+    const { checkUserLimit } = await import("@/lib/plan-limits")
+    const { runWithTenant } = await import("@/lib/rls-context")
+    const { POST: resetByAdmin } = await import("@/app/api/v1/users/[id]/reset-password/route")
+    const { POST: resetByLink } = await import("@/app/api/v1/auth/reset-password/route")
+    const people = await bypass(async () => {
+      await prisma.organization.create({ data: { id: company, name: "Fictional workshop", slug: company, maxUsers: 1 } })
+      const admin = await prisma.user.create({ data: { organizationId: company, name: "Fictional head", email: "head@example.invalid", passwordHash: "!unused", role: "admin" } })
+      const add = (n: number) => prisma.user.create({ data: { organizationId: company, name: `Fictional joiner ${n}`, email: `joiner-${n}@example.invalid`, passwordHash: NO_CRM_PASSWORD, role: "viewer" } })
+      return { admin: admin.id, first: (await add(1)).id, second: (await add(2)).id }
+    })
+    const allowed = async () => (await runWithTenant(company, () => checkUserLimit(company))).allowed
+    const seats = (maxUsers: number) => bypass(() => prisma.organization.update({ where: { id: company }, data: { maxUsers } }))
+    const hashOf = (id: string) => bypass(async () => (await prisma.user.findUniqueOrThrow({ where: { id } })).passwordHash)
+    const byAdmin = (id: string) => resetByAdmin(new NextRequest(`http://localhost/api/v1/users/${id}/reset-password`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password, confirmPassword: password }) }), { params: Promise.resolve({ id }) })
+    const byLink = () => resetByLink(new NextRequest("http://localhost/api/v1/auth/reset-password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: link, password }) }))
+    webSession.current = { orgId: company, userId: people.admin, role: "admin", email: "head@example.invalid", name: "Fictional head", principalType: "session" }
+
+    // One seat, the head's: two employees beside them take nothing.
+    expect(await allowed()).toBe(false)
+    await seats(2); expect(await allowed()).toBe(true)
+    await seats(1)
+    const refused = await byAdmin(people.first)
+    expect(refused.status).toBe(403); expect(await refused.json()).toMatchObject({ code: "USER_LIMIT" })
+    expect(await hashOf(people.first)).toBe(NO_CRM_PASSWORD)
+    // With a free seat the password is written, and the seat is taken.
+    await seats(2)
+    expect((await byAdmin(people.first)).status).toBe(200)
+    expect(await bcrypt.compare(password, await hashOf(people.first))).toBe(true)
+    expect(await allowed()).toBe(false)
+    // Whoever holds a seat changes their password whatever the plan says now.
+    await seats(1); expect((await byAdmin(people.first)).status).toBe(200)
+    // «Forgot password» is the other door to a first password.
+    await bypass(() => prisma.user.update({ where: { id: people.second }, data: { resetToken: hashOneTimeToken(link), resetTokenExp: new Date(Date.now() + 600_000) } }))
+    const byMail = await byLink()
+    expect(byMail.status).toBe(403); expect(await byMail.json()).toMatchObject({ code: "USER_LIMIT" })
+    expect(await hashOf(people.second)).toBe(NO_CRM_PASSWORD)
+    await seats(3); expect((await byLink()).status).toBe(200)
+    expect(await allowed()).toBe(false)
+  })
+
   it("keeps legacy card reset and relink atomic and refuses canonical current or new owners", async () => {
     const company = "identity-card-maintenance", oldPassword = "Fictional-Card-Old-Pass-2026!", newPassword = "Fictional-Card-New-Pass-2026!"
     const fixture = await bypass(async () => {
