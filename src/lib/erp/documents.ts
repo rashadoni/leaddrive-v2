@@ -4,6 +4,7 @@
  * server alike; each document (card 015 on) adds its own fields to this frame.
  */
 import { z } from "zod"
+import { ADVANCE_MODES } from "@/lib/erp/advance-offset"
 import { fromUnits, lineFigures, PRICE_MODES, SCALE, toUnits, VAT_RATES, type LineFigures, type LineProblem, type PriceMode, type VatRate } from "@/lib/erp/document-math"
 import { isMoneyKind, type MoneyKind } from "@/lib/erp/money-documents"
 
@@ -193,6 +194,9 @@ export const documentSchema = z.object({
   incomingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   /** «Срок оплаты» a person chose (card 031, rule A-28); null — the program's own again; left out — as it stands. */
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  /** «Расчёты» of a receipt and a sale (card 035, rule R-02): how the advance is taken, and — «По документу» — which ones; left out — as it stands. */
+  advanceMode: z.enum(ADVANCE_MODES).optional(),
+  advances: z.array(z.object({ documentId: id, amount: z.string().regex(/^(?!0+(\.0+)?$)\d{1,15}(\.\d{1,2})?$/) }).strict()).max(100).optional(),
   // «Счет на оплату» of a «Реализация» (card 016): the CRM invoice.
   invoiceId: id.nullable().optional(),
   /** The incoming e-qaimə a new «Поступление» is made from (card 024a); a written document keeps its own. */
