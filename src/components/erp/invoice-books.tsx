@@ -43,11 +43,14 @@ export function useInvoiceWork(invoiceId: string) {
   const has = useOrgModules().has("accounting")
   const [data, setData] = useState<{ work: InvoiceWork; mayPay: boolean; maySell: boolean } | null>(null)
   const [closed, setClosed] = useState(false)
-  const read = useCallback(async () => {
+  const [again, setAgain] = useState(0)
+  const read = useCallback(() => setAgain((before) => before + 1), [])
+  useEffect(() => {
     if (!has || !invoiceId) return
-    try { setData(await erpRequest<{ work: InvoiceWork; mayPay: boolean; maySell: boolean }>(`/crm-invoices/${encodeURIComponent(invoiceId)}`)); setClosed(false) } catch { setClosed(true) }
-  }, [has, invoiceId])
-  useEffect(() => { void read() }, [read])
+    let live = true
+    erpRequest<{ work: InvoiceWork; mayPay: boolean; maySell: boolean }>(`/crm-invoices/${encodeURIComponent(invoiceId)}`).then((next) => { if (live) { setData(next); setClosed(false) } }).catch(() => { if (live) setClosed(true) })
+    return () => { live = false }
+  }, [again, has, invoiceId])
   return { data: has ? data : null, /** Nothing of the books is drawn: the page looks as it did. */ without: !has || closed, read }
 }
 

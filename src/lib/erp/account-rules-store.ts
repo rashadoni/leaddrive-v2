@@ -169,16 +169,19 @@ async function serviceCostItem(orgId: string): Promise<string> {
   return SERVICE_COST_ITEM.id
 }
 /**
- * «Счёт затрат» of a service (rule A-46b): a new line takes «Основной счёт учёта затрат» of the organization's policy on the day of the
- * document — a group too, when the policy names one, as the program does —, and «Digər xərclər» beside it.
+ * «Счёт затрат» of a service and of a requisition (rule A-46b): a new one takes «Основной счёт учёта затрат» of the organization's policy on
+ * the day of the document — a group too, when the policy names one, as the program does. Beside it stand «Digər xərclər» of a service and
+ * «Materialların silinməsi» of a requisition. Without a policy a requisition keeps the program's own account, and a service waits for a person.
  */
-export async function readServiceChoice(orgId: string, legalEntityId: string, day: string): Promise<CostChoice> {
-  const [choice, itemId, policy, accounts] = await Promise.all([readCostChoice(orgId, "writeoff"), serviceCostItem(orgId), policyOnDay(orgId, legalEntityId, day), readChart(orgId)])
+export async function readPolicyChoice(orgId: string, kind: "requisition" | "services", legalEntityId: string, day: string): Promise<CostChoice> {
+  const services = kind === "services"
+  const [choice, article, policy, accounts] = await Promise.all([readCostChoice(orgId, services ? "writeoff" : "requisition"), services ? serviceCostItem(orgId) : null, policyOnDay(orgId, legalEntityId, day), readChart(orgId)])
+  const itemId = article ?? choice.usual.itemId
   const own = accounts.find((account) => account.code === policy)
   const shown = !own || choice.accounts.some((account) => account.code === own.code) ? choice.accounts
     : [...choice.accounts, { code: own.code, name: own.name, byItem: own.subkonto.some((one) => one.kind === "costItems") }].sort((a, b) => (a.code < b.code ? -1 : 1))
   const items = choice.items.some((one) => one.id === itemId) ? choice.items : [...choice.items, { id: itemId, name: SERVICE_COST_ITEM.name }]
-  return { accounts: shown, items, usual: { account: own?.code ?? "", itemId } }
+  return { accounts: shown, items, usual: { account: own?.code ?? (services ? "" : choice.usual.account), itemId } }
 }
 /** «Основной счёт учёта затрат» of the organization's policy on a day; "" — it has no policy yet. */
 export async function policyOnDay(orgId: string, legalEntityId: string, day: string): Promise<string> {

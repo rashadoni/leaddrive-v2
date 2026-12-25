@@ -8,7 +8,7 @@
  */
 import { prisma, logAudit } from "@/lib/prisma"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
-import { accountNames, costPlaces, documentAccounts, kindsOfItems, placesOf, readServiceChoice, stockByAccount, type CostPlace } from "@/lib/erp/account-rules-store"
+import { accountNames, costPlaces, documentAccounts, kindsOfItems, placesOf, readPolicyChoice, stockByAccount, type CostPlace } from "@/lib/erp/account-rules-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { contractKindOf, type Contract } from "@/lib/erp/contracts"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
@@ -268,15 +268,17 @@ async function costsOf(orgId: string, kind: DocumentKind, input: DocumentInput, 
   const before = id ? await readDocument(orgId, kind, id) : null
   const said = (one: { costAccount?: string | null; costItemId?: string | null }, stood?: { costAccount: string; costItemId: string }): Partial<CostPlace> =>
     (one.costAccount === undefined && stood?.costAccount ? { costAccount: stood.costAccount, costItemId: stood.costItemId || null } : { costAccount: one.costAccount ?? null, costItemId: one.costItemId ?? null })
-  if (namesAccount(kind) && (kind !== "requisition" || input.costAccountsInLines !== true)) return { head: (await costPlaces(orgId, kind, [said(input, before ?? undefined)]))[0], lines: [] }
+  const placed = async (asked: Partial<CostPlace>[]) => (services || kind === "requisition"
+    ? placesOf(orgId, await readPolicyChoice(orgId, services ? "services" : "requisition", input.legalEntityId, date.slice(0, 10)), asked)
+    : namesAccount(kind) ? costPlaces(orgId, kind, asked) : [])
+  if (!services && (kind !== "requisition" || input.costAccountsInLines !== true)) return { head: (await placed([said(input, before ?? undefined)]))[0], lines: [] }
   const taken = new Set<number>()
   const lines = input.lines.map((line) => {
     const at = (before?.lines ?? []).findIndex((one, index) => one.itemId === line.itemId && !taken.has(index))
     if (at >= 0) taken.add(at)
     return said(line, at >= 0 ? before!.lines[at] : undefined)
   })
-  if (namesAccount(kind)) return { head: none, lines: await costPlaces(orgId, kind, lines) }
-  return { head: none, lines: await placesOf(orgId, await readServiceChoice(orgId, input.legalEntityId, date.slice(0, 10)), lines) }
+  return { head: none, lines: await placed(lines) }
 }
 
 /** «Договор» of the document (rule A-59): the one named, the one it has while its organization and counterparty stay, or the only open one. */
