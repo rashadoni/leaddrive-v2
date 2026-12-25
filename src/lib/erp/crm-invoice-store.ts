@@ -45,8 +45,13 @@ export async function invoiceInBooks(orgId: string, invoiceId: string, db: Tx = 
   return sale && (await organizationHasModule(orgId, "accounting")) ? { saleId: sale.id } : null
 }
 
-/** The document of the books a payment of the CRM stands behind. */
-export const paymentDocument = (orgId: string, id: string): Promise<{ id: string; kind: string; number: string } | null> => prisma.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { id: true, kind: true, number: true } })
+/** Why the CRM does not take a payment off by itself: a document of the books stands behind it, or a sale names its invoice; null — it does. */
+export async function heldByBooks(orgId: string, invoiceId: string, paymentId: string): Promise<{ code: "PAYMENT_IN_BOOKS"; document: { id: string; kind: string; number: string } | null } | { code: "INVOICE_IN_BOOKS"; saleId: string } | null> {
+  const payment: { erpDocumentId: string | null } | null = await prisma.invoicePayment.findFirst({ where: { organizationId: orgId, id: paymentId, invoiceId }, select: { erpDocumentId: true } })
+  if (payment?.erpDocumentId) return { code: "PAYMENT_IN_BOOKS", document: await prisma.erpDocument.findFirst({ where: { organizationId: orgId, id: payment.erpDocumentId }, select: { id: true, kind: true, number: true } }) }
+  const books = await invoiceInBooks(orgId, invoiceId)
+  return books && { code: "INVOICE_IN_BOOKS", saleId: books.saleId }
+}
 
 export interface CrmPayment { id: string; amount: string; date: string; method: string; /** The document of the books behind it; null — it waits to be taken into them. */ document: { id: string; kind: MoneyKind; number: string; date: string; state: DocumentState } | null }
 interface PaymentRow { id: string; amount: unknown; paymentDate: Date; paymentMethod: string; erpDocumentId: string | null }

@@ -25,6 +25,8 @@ vi.mock("@/lib/prisma", () => ({
   },
 }))
 
+// The books of «Бухгалтерия» name none of these invoices: what they change is proved on a real base in erp-crm-invoices-postgres.
+vi.mock("@/lib/invoices/books-link", () => ({ invoiceInBooks: async () => null, heldByBooks: async () => null }))
 vi.mock("@/lib/api-auth", () => ({
   getOrgId: vi.fn(),
   getSession: vi.fn(),
