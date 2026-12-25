@@ -1,0 +1,15 @@
+{
+ "key": "034a",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/034a-bank-statement-file",
+  "taken_at": "2026-12-26",
+  "history": [
+   {
+    "date": "2026-12-26",
+    "what": "take",
+    "branch": "erp/034a-bank-statement-file"
+   }
+  ]
+ }
+}
