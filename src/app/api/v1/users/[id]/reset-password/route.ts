@@ -5,6 +5,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { withLegacyCredentialMaintenance } from "@/lib/identity/legacy-credential-write"
 import { passwordPolicyError } from "@/lib/password-policy"
+import { firstCrmPasswordRefusal } from "@/lib/plan-limits"
 import { withRlsSessionAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { moduleDisabledResponse, orgHasModule } from "@/lib/api-auth"
@@ -55,6 +56,7 @@ export const POST = withRlsSessionAuth(
           role: true,
           isActive: true,
           platformSupport: true,
+          passwordHash: true,
           passwordChangedAt: true,
         },
       })
@@ -64,6 +66,9 @@ export const POST = withRlsSessionAuth(
       if (!mayManageAccount(auth.role, target.role, target)) {
         return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
       }
+      // An employee of Personnel gets into the CRM with this password: from here on they take a seat.
+      const refusal = await firstCrmPasswordRefusal(auth.orgId, target.passwordHash)
+      if (refusal) return NextResponse.json(refusal, { status: 403 })
 
       const passwordHash = await bcrypt.hash(parsed.data.password, 12)
       const result = await runWithTenant(auth.orgId, () => withLegacyCredentialMaintenance(prisma, auth.orgId,

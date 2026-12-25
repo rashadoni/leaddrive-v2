@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import {
-  accessibleNavItems, navItemMatchesSearch, navItems, matchNavItem, activeNavBase, groupLauncherStyle, GROUP_LAUNCHER_STYLE, NAV_GROUP_ORDER,
+  accessibleNavItems, navItemMatchesSearch, navItems, matchNavItem, activeNavBase, groupLauncherStyle, GROUP_LAUNCHER_STYLE, NAV_GROUP_ORDER, isMenuEntry,
 } from "@/lib/nav-items"
 import { SIDEBAR_SECTIONS, TOGGLEABLE_MODULES, countEnabledModules, enableAllModules, clearAllModules } from "@/lib/admin-sidebar-catalog"
 import { MODULE_REGISTRY, type ModuleId } from "@/lib/modules"
@@ -235,7 +235,7 @@ describe("accessibleNavItems", () => {
 describe("Personnel sidebar", () => {
   // «İzahatlar» became the sixth on 2026-11-20 (owner: «нет отдельного блока izahatlar»), «Məzuniyyətlər» the seventh on 2026-12-13,
   // «Sənədlər» the eighth on 2026-12-20 (mock «Панель, карточка сотрудника, SİMA»), «Vəzifələr» the tenth on 2026-12-23, «Əmək haqqı» on 2026-12-25.
-  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/leave", "/mtm/attendance/people", "/mtm/attendance/positions", "/mtm/attendance/payroll", "/mtm/attendance/documents", "/mtm/attendance/property", "/mtm/attendance/announcements", "/mtm/attendance/explanations", "/mtm/attendance/reports", "/mtm/attendance/settings"]
+  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/leave", "/mtm/attendance/people", "/mtm/attendance/positions", "/mtm/attendance/payroll", "/mtm/attendance/documents", "/mtm/attendance/property", "/mtm/attendance/announcements", "/mtm/attendance/explanations", "/mtm/attendance/reports", "/mtm/attendance/company", "/mtm/attendance/settings"]
   const context = (role: string, attendanceEnabled?: boolean) => ({
     plan: "enterprise", role, modules: { "route-field": true, personnel: true },
     orgSettings: attendanceEnabled === undefined ? {} : { attendanceEnabled },
@@ -243,7 +243,7 @@ describe("Personnel sidebar", () => {
   const personnelItems = (org: Parameters<typeof accessibleNavItems>[0]) =>
     accessibleNavItems(org).filter(item => item.href === "/mtm/attendance" || item.href.startsWith("/mtm/attendance/"))
 
-  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly twelve destinations in its own section for %s", role => {
+  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly thirteen destinations in its own section for %s", role => {
     const items = personnelItems(context(role, true))
     expect(items.map(item => item.href)).toEqual(personnelHrefs)
     expect(items.every(item => item.group === "Personnel" && item.module === undefined
@@ -315,22 +315,25 @@ describe("nav grouping", () => {
 
   it("gives Social Monitoring its own sidebar group with query-view hrefs", () => {
     const smItems = navItems.filter((i) => i.group === "Social Monitoring")
-    // 11 видов одного роута /social-monitoring, гейт — СВОЙ модуль `social`
+    // 12 видов одного роута /social-monitoring, гейт — СВОЙ модуль `social`
     // (2026-08-01): пока группа висела на omnichannel, админка рисовала обеим
     // группам один тумблер и Communication/соцмониторинг гасились вместе.
     expect(smItems.map((i) => i.href)).toEqual([
       "/social-monitoring?scope=all&view=overview",
-      "/social-monitoring?view=monitors",
       "/social-monitoring?scope=all&view=mentions",
-      "/social-monitoring?scope=all&view=sources",
+      "/social-monitoring?view=monitors",
+      "/social-monitoring?scope=all&view=reports",
+      "/social-monitoring?scope=all&view=settings",
       "/social-monitoring?scope=all&view=scenarios",
       "/social-monitoring?scope=all&view=subjects",
-      "/social-monitoring?scope=all&view=media",
-      "/social-monitoring?scope=all&view=reports",
-      "/social-monitoring?scope=all&view=agent",
       "/social-monitoring?scope=all&view=legal",
-      "/social-monitoring?scope=all&view=settings",
+      "/social-monitoring?scope=all&view=sources",
+      "/social-monitoring?scope=all&view=media",
+      "/social-monitoring?scope=all&view=agent",
+      "/social-monitoring?scope=all&view=advanced",
     ])
+    // The menu holds five (owner 2026-12-25); the rest are opened from inside them, by the search and by address.
+    expect(smItems.filter(isMenuEntry).map((i) => i.tKey)).toEqual(["socialMonitoringOverview", "socialMonitoringFindings", "socialMonitoringClients", "socialMonitoringReports", "socialMonitoringSettings"])
     expect(smItems.every((i) => i.module === "social")).toBe(true)
     // Ни один пункт Communication не должен гейтиться на social и наоборот —
     // иначе тумблеры в админке снова слипнутся.

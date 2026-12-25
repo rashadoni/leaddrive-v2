@@ -13,7 +13,6 @@ import {
   HelpStep,
   HelpCallout,
   HelpKey,
-  HelpDef,
 } from "@/components/help/help-content"
 
 export default function SocialMonitoringHelpAz() {
@@ -61,34 +60,11 @@ export default function SocialMonitoringHelpAz() {
         <p><HelpKey>Hər bazar ertəsi e-poçtla göndər</HelpKey> yandırılanda seçdiyiniz şəxslər bitən həftənin hesabatını alır. Yazı tapılmayan həftədə məktub getmir. Məktubun necə göründüyünə baxmaq üçün <HelpKey>Keçən həftəni mənə göndər</HelpKey> basın.</p>
       </HelpSection>
 
-      <HelpSection title="Səhifədə nə var">
-        <p>
-          Başlıqda narıncı radio ikonası ilə <HelpKey>Sosial Monitorinq</HelpKey> adı və altında
-          «Sosial şəbəkələrdə brend qeydlərini izləyin» izahı var. Sağ yuxarıda bir neçə düymə durur:{" "}
-          <HelpKey>AI</HelpKey> (AI avtomatlaşdırma tənzimləmələrinə keçid), <HelpKey>Hamısını yenilə</HelpKey>{" "}
-          (bütün hesabları bir dəfəyə sorğu edir), <HelpKey>Twitter-i qoş</HelpKey> və{" "}
-          <HelpKey>Hesab əlavə et</HelpKey>. Bağlı Facebook/Instagram hesabı varsa, əlavə olaraq{" "}
-          <HelpKey>Inbox-a əlavə et</HelpKey> və <HelpKey>Söhbətləri idxal et</HelpKey> düymələri də görünür.
-        </p>
-        <p>
-          Aşağıda sırayla: (lazım olduqda) Facebook/Instagram birbaşa mesaj problemini bildirən sarı{" "}
-          <strong>yenidən qoş</strong> banneri, onboarding addımları siyahısı, «Bilirsinizmi?» ipucu kartı,
-          AI avtomatlaşdırmaya keçid kartı, beş statistika kartı, analitika paneli,{" "}
-          və <strong>İzlənən hesablar</strong> bloku gəlir.
-        </p>
-        <dl className="rounded-md border p-3">
-          <HelpDef term="Hesab (handle)">İzlədiyiniz platforma profili və ya səhifə — platforma nişanı, adı və açar sözləri ilə.</HelpDef>
-          <HelpDef term="Qeyd (mention)">Brendinizin və ya açar sözünüzün keçdiyi post/şərh — müəllif, mətn, ton, əhatə və cəlb göstəriciləri ilə lentdə bir kart kimi görünür.</HelpDef>
-          <HelpDef term="Ton (sentiment)">Qeydin müsbət, neytral və ya mənfi qiymətləndirilməsi — baş barmaq yuxarı/aşağı və ya tire ikonası ilə göstərilir.</HelpDef>
-          <HelpDef term="Status">Qeydin emal vəziyyəti: Yeni, Baxıldı, Cavab verildi, Nəzərə alınmadı və ya çevrilmiş (Bilet/Lid/Tapşırıq).</HelpDef>
-          <HelpDef term="Açar sözlər (keywords)">Hesaba bağlı vergüllə ayrılmış sözlər; şərh və ya tag olunmuş post bunlardan birini ehtiva edirsə, qeyd onlarla işarələnir.</HelpDef>
-          <HelpDef term="Sorğu (poll)">Platformadan yeni şərh və qeydləri çəkib lentə yükləyən əməliyyat.</HelpDef>
-          <HelpDef term="Əhatə / Cəlb">Qeydin neçə nəfərə çatdığı (əhatə) və neçə reaksiya/şərh aldığı (cəlb) göstəriciləri.</HelpDef>
-        </dl>
-        <p>
-          Beş statistika kartı bunlardır: <strong>Ümumi qeydlər</strong>, <strong>Yeni</strong>,{" "}
-          <strong>Müsbət</strong>, <strong>Mənfi</strong> və <strong>Yaradılan biletlər</strong>.
-        </p>
+      <HelpSection title="Parametrlər: kimə xəbər getsin, cavab necə səslənsin">
+        <p><HelpKey>Parametrlər</HelpKey> bölməsində hər plitə indi necə qurulduğunu yazır, basanda ayarı açılır. Hər seçim dərhal yadda saxlanılır.</p>
+        <p><HelpKey>Narazı yazı çıxanda kimə deyək</HelpKey>: adamları seçin, xəbərin 10 dəqiqə ərzində, yoxsa hər səhər getməsini müəyyən edin. Yandırılmayana qədər xəbər getmir.</p>
+        <p><HelpKey>Cavabların tonu</HelpKey> AI-ın hazırladığı yeni qaralamalara aiddir. Cavab öz-özünə göndərilmir.</p>
+        <p><HelpKey>Mütəxəssis üçün</HelpKey> hissəsində axtarış mənbələri, şəkil və videolar, AI agentin göstərişləri və hesabların qoşulması durur. Aşağıdakı addımlar <HelpKey>Axtarış mənbələri</HelpKey> səhifəsinə aiddir.</p>
       </HelpSection>
 
       <HelpSection title="Addım-addım: izləmək üçün hesab əlavə et">
@@ -204,15 +180,6 @@ export default function SocialMonitoringHelpAz() {
           </HelpCallout>
         </HelpStep>
       </HelpSection>
-
-      <HelpCallout kind="tip">
-        <p>
-          Açar sözlər ən faydalı süzgəcdir: hesaba məhsul adlarını və kampaniya heşteqlərini əlavə edin —
-          bu sözlərdən biri keçən qeydlər işarələnir və analitikada «Top açar sözlər»də görünür. AI ilə
-          cavab layihələrini və viral xatırlatmaları avtomatlaşdırmaq üçün yuxarıdakı <HelpKey>AI</HelpKey>{" "}
-          düyməsi və ya AI avtomatlaşdırma kartı ilə tənzimləmələrə keçin.
-        </p>
-      </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
