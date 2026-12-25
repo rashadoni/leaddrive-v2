@@ -308,9 +308,11 @@ export function rowWay(journal: "bank" | "cash", row: { kind: MoneyKind; operati
 
 /**
  * «Сумма НДС» of a line between what the line pays (rules D-26, D-28a, D-29): each part by its own sum and the rate of the line,
- * to the kopeck, and the last one takes what is left — an advance stands last. The parts always make the whole.
+ * to the kopeck, and the last one takes what is left — an advance stands last. The parts always make the whole. A sum «Без НДС»
+ * is charged 18 % on top of each part, as the program does it, though its form shows 0,00 (rule D-26v).
  */
 export function vatOfParts(vatAmount: string, rate: VatRate, parts: readonly string[]): string[] {
+  if (rate === "none") return parts.map((part) => fromUnits((units(part) * 18n * 2n + 100n) / 200n, SCALE.money))
   let left = units(vatAmount)
   return parts.map((part, index) => {
     const own = units(vatInside(part, rate))
