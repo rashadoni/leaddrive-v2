@@ -20,7 +20,7 @@ import { OPERATION_FORMS, VAT_KINDS } from "@/lib/erp/payments"
 import type { OwedParty } from "@/lib/erp/payments-store"
 import { cn } from "@/lib/utils"
 
-const kindOf = (line: Pick<WorkLine, "direction">) => (line.direction === "in" ? "bank_in" : "bank_out") as const
+const kindOf = (line: Pick<WorkLine, "direction">): "bank_in" | "bank_out" => (line.direction === "in" ? "bank_in" : "bank_out")
 const dated = (day: string) => documentDateText(`${day}T00:00:00`).slice(0, 10)
 const ROW = "flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-2xl border-2 p-3"
 
