@@ -6,7 +6,8 @@
  * the sheet for the accountant and the handover list. The day after the last one the sign-in closes by itself.
  *
  * The order is on the screen while the form is being filled in: the same words the PDF will have
- * (src/lib/mtm/employment-exits.ts). A refusal is said at its field. No sum is shown here: the accountant writes them.
+ * (src/lib/mtm/employment-exits.ts). A refusal is said at its field. What the person is paid is counted under «Son
+ * haqq-hesab» of a written order (attendance-employee-settlement.tsx).
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
@@ -16,7 +17,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { FIELD, Notice, PaperSheet, Picture, documentProblemKey, useDay, type DocumentPicture } from "@/components/mtm/attendance-document-parts"
-import { askJson } from "@/components/mtm/attendance-employee-pay"
+import { askJson, usePayText } from "@/components/mtm/attendance-employee-pay"
+import { EmployeeSettlement } from "@/components/mtm/attendance-employee-settlement"
 import { FieldProblem, PROBLEM_FIELD, jumpToProblem } from "@/components/contracts/field-problem"
 import { cn } from "@/lib/utils"
 import { addDateKeyDays } from "@/lib/mtm/mobile-week"
@@ -143,7 +145,7 @@ export function EmployeeExitPanel({ agentId, name, onChanged, onHireDate }: { ag
     <ul className="m-0 mt-1 list-none space-y-0.5 p-0">{page.cancelled.map((one) => <li key={one.id}>{t("earlierLine", { number: one.number, date: when.full(one.lastDay), reason: one.cancelReason ?? "" })}</li>)}</ul></div> : null
   const told = tell ? <Notice tone={tell.tone} testId="exit-tell">{tell.text}</Notice> : null
   if (exit) return <div className="@container space-y-6" data-testid="employee-exit" data-state={exit.state}>
-    {told}<Written page={page} exit={exit} name={name} busy={busy} ask={ask} setAsk={setAsk} added={added} setAdded={setAdded} act={act} fileOf={(what) => `${base}/${encodeURIComponent(exit.id)}/file?what=${what}`} service={service} />{cancelled}</div>
+    {told}<Written page={page} exit={exit} name={name} busy={busy} ask={ask} setAsk={setAsk} added={added} setAdded={setAdded} act={act} fileOf={(what) => `${base}/${encodeURIComponent(exit.id)}/file?what=${what}`} settlementUrl={`${base}/${encodeURIComponent(exit.id)}/settlement`} onSettled={() => void load()} service={service} />{cancelled}</div>
   if (page.dismissed) return <div className="space-y-4" data-testid="employee-exit" data-state="by-hand"><p className="text-base">{page.leftOn ? t("leftByHand", { date: when.full(page.leftOn) }) : t("leftUnknown")}</p>{cancelled}</div>
   if (!page.editable) return <p className="text-sm text-muted-foreground" data-testid="exit-own">{t("own")}</p>
   if (!page.hiredOn) return <div className="flex flex-wrap items-center gap-3" data-testid="exit-no-hire"><p className="min-w-0 flex-[1_1_16rem]">{t("hireMissing")}</p>{onHireDate ? <Button type="button" className="min-h-11 rounded-full px-5" onClick={onHireDate}>{t("writeHire")}</Button> : null}</div>
@@ -190,10 +192,11 @@ export function EmployeeExitPanel({ agentId, name, onChanged, onHireDate }: { ag
 }
 
 /** The order is written: the person's last days, the three papers and what is still to be done with each. */
-function Written({ page, exit, name, busy, ask, setAsk, added, setAdded, act, fileOf, service }: {
+function Written({ page, exit, name, busy, ask, setAsk, added, setAdded, act, fileOf, settlementUrl, onSettled, service }: {
   page: ExitPage; exit: ExitView; name: string; busy: boolean; ask: Ask; setAsk: (ask: Ask) => void; added: string; setAdded: (value: string) => void
-  act: (exit: ExitView, sent: Record<string, unknown>, said: string | null) => Promise<boolean>; fileOf: (what: string) => string; service: (hiredOn: string, lastDay: string) => string
+  act: (exit: ExitView, sent: Record<string, unknown>, said: string | null) => Promise<boolean>; fileOf: (what: string) => string; settlementUrl: string; onSettled: () => void; service: (hiredOn: string, lastDay: string) => string
 }) {
+  const [counting, setCounting] = useState(false), pay = usePayText()
   const t = useTranslations("personnelExit"), when = useDay(), left = exit.state === "left", done = exit.items.filter((one) => one.doneOn).length, out = exit.document?.status === "waiting", mayAct = page.editable
   const facts: Array<[string, ReactNode]> = [[t("lastDay"), when.full(exit.lastDay)], [t("reason"), t(`reasons.${exit.reason}.name`)], [t("worked"), page.hiredOn ? service(page.hiredOn, exit.lastDay) : "—"],
     [t("leaveLeft"), page.leaveLeft === null ? <span className="font-normal text-muted-foreground">{t("leaveUnknown")}</span> : t("days", { count: page.leaveLeft })]]
@@ -223,7 +226,10 @@ function Written({ page, exit, name, busy, ask, setAsk, added, setAdded, act, fi
         {file("order", t("open"))}
         {mayAct && !exit.signed && !out ? <Button type="button" className="min-h-11 rounded-full" disabled={busy || !page.reachable} data-testid="exit-send" onClick={() => setAsk({ what: "send", value: usualSigner(page) })}>{t("send")}</Button> : null}
         {mayAct && !exit.signed ? <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={busy} data-testid="exit-paper" onClick={() => setAsk({ what: "paper", value: page.today })}>{t("signedOnPaper")}</Button> : null}</>, ask?.what === "paper" || ask?.what === "send" ? asking : null, "exit-order")}
-      {row("settlement", t("settlement.title"), <p className="text-sm text-muted-foreground">{t("settlement.detail")}</p>, file("settlement", t("print")), null, "exit-settlement")}
+      {row("settlement", t("settlement.title"), <><p className="text-sm text-muted-foreground">{t(page.seesPay ? "settlement.detail" : "settlement.detailHidden")}</p>
+        {exit.settled ? <p className="mt-0.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400" data-testid="exit-settled">{exit.settled.net ? t("settlement.counted", { sum: pay(exit.settled.net), date: when.plain(exit.settled.on) }) : t("settlement.countedHidden", { date: when.plain(exit.settled.on) })}</p> : null}</>, <>
+        {page.seesPay && mayAct ? <Button type="button" variant={counting || exit.settled ? "outline" : "default"} className="min-h-11 rounded-full" aria-expanded={counting} data-testid="exit-count" onClick={() => setCounting(!counting)}>{t(counting ? "settlement.close" : exit.settled ? "settlement.view" : "settlement.count")}</Button> : null}
+        {file("settlement", t("print"))}</>, counting ? <EmployeeSettlement url={settlementUrl} printUrl={fileOf("settlement")} onSaved={onSettled} /> : null, "exit-settlement")}
       {row("handover", t("handover.title"), <p className="text-sm text-muted-foreground" data-testid="exit-handover-count">{exit.items.length ? t("handover.count", { done, total: exit.items.length }) : t("handover.empty")}</p>, file("handover", t("print")), <div className="space-y-1 @[44rem]:pl-[3.875rem]">
         {exit.items.map((item) => <div key={item.id} className="flex min-h-12 items-center gap-3" data-testid="exit-item">
           <button type="button" role="checkbox" aria-checked={Boolean(item.doneOn)} aria-label={item.text} disabled={busy || !mayAct} onClick={() => void line({ itemId: item.id, done: !item.doneOn })} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

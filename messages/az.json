@@ -51068,6 +51068,173 @@
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "Vəzifə təlimatının faylını açmaq alınmadı."
     }
   },
+  "personnelSettlement": {
+    "loading": "Yüklənir…",
+    "loadFailed": "Hesablama açılmadı.",
+    "retry": "Yenidən cəhd edin",
+    "change": "Dəyiş",
+    "done": "Hazır",
+    "days": "{count, plural, other {{text} gün}}",
+    "month": {
+      "title": "Son ay: {month}",
+      "says": "{of} iş günündən {worked} gün işləyib, aylıq maaşı {salary}.",
+      "unknown": "Maaşı və işlədiyi günləri yazın.",
+      "missed": "Sayılmayan günlər: {list}.",
+      "leave": "{count, plural, other {məzuniyyət #}}",
+      "sick": "{count, plural, other {xəstəlik #}}",
+      "absent": "{count, plural, other {işə çıxmayıb #}}",
+      "ahead": "{count, plural, other {Son günə qədər qalan # iş günü işlənmiş sayılıb.}}",
+      "salary": "Aylıq maaş",
+      "worked": "İşlədiyi gün",
+      "of": "Ayın iş günləri",
+      "hint": "Məzuniyyət və xəstəlik ayrıca ödənilir. Hələ ödənilməyibsə, «Başqa ödəniş və tutulma»da əlavə edin."
+    },
+    "leave": {
+      "title": "İstifadə olunmamış məzuniyyət",
+      "says": "{days} qalıb, pulla ödənilir.",
+      "none": "Qalan gün yoxdur.",
+      "unknown": "Qalan günləri yazın: LeadDrive-dan əvvəl nə qədər istifadə etdiyi məlum deyil.",
+      "year": "{from} – {to}",
+      "left": "Qalan günlər",
+      "spare": "{count, plural, other {Son iş ilində tam ay olmayan # gün sayılmayıb.}}",
+      "months": "{count, plural, other {Bu iş ilində # tam ay işləyib: {days} gün düşür.}}",
+      "hint": "Hər iş ili ayrıca sətirdir: vergi hər il üçün ayrıca tutulur.",
+      "overused": "{days} qabaqcadan istifadə edib. Pulu tutulsun?",
+      "hold": "Tutulsun",
+      "forgive": "Tutulmasın"
+    },
+    "average": {
+      "title": "Məzuniyyət üçün orta maaş",
+      "says": "{count, plural, other {Son # tam ay: ayda {monthly}, gündə {daily}.}}",
+      "missing": "{count, plural, other {# ayın maaşı yazılmayıb.}}",
+      "none": "Tam işlənmiş ay yoxdur: orta günlük maaşı özünüz yazın.",
+      "daily": "Orta günlük maaş",
+      "skip": "Sayma",
+      "count": "Say",
+      "skipped": "Sayılmır",
+      "sick": "{count, plural, other {Xəstəlik # gün: faktiki ödənişi yazın.}}",
+      "unpaid": "{count, plural, other {Ödənişsiz # gün: ayı yoxlayın.}}",
+      "bonus": "Mükafat {sum}, əmr № {number}: maaş sisteminə aiddirsə, üstünə gəlin.",
+      "fill": "Boş aylara {salary} yaz",
+      "hint": "Aylar kartdakı maaşdan götürülüb. Faktiki ödənilən başqadırsa, düzəldin. Bayram, ad günü mükafatı və maddi yardım sayılmır."
+    },
+    "cut": {
+      "title": "İxtisar müavinəti",
+      "says": "{years, plural, =0 {Bir ildən az işləyib} other {# tam il işləyib}}: müavinət {times} orta aylıq maaşdır ({average}).",
+      "short": "{given, plural, other {Xəbərdarlıq {due} gün olmalıdır, # gün verilib.}}",
+      "enough": "{due, plural, other {Xəbərdarlıq vaxtında edilib: ən azı # gün.}}",
+      "average": "Müavinət üçün orta aylıq maaş",
+      "averageHint": "CRM son iki tam ayın ortasını götürüb. Qanunda bu hesab dəqiq yazılmayıb, mühasib təsdiqləsin.",
+      "ask": "{count, plural, other {Xəbərdarlığın qalan # günü pulla ödənilir? İşçinin razılığı lazımdır.}}",
+      "paid": "Bəli, razıdır",
+      "notPaid": "Xeyr"
+    },
+    "other": {
+      "title": "Başqa ödəniş və tutulma",
+      "none": "Avans verilibsə və ya başqa ödəniş varsa, əlavə edin.",
+      "name": "Adı",
+      "sum": "Məbləğ",
+      "advance": "Avans",
+      "addAdvance": "Avans",
+      "addHeld": "Tutulma",
+      "addExtra": "Ödəniş",
+      "taxed": "Vergi və sığorta tutulur",
+      "heldExample": "Məsələn, zərərin əvəzi",
+      "extraExample": "Məsələn, artıq iş vaxtı",
+      "remove": "«{name}» sətrini sil",
+      "hint": "Artıq verilmiş pul (avans) ödəniləcək məbləğdən çıxılır."
+    },
+    "tax": {
+      "title": "Vergi və sığorta",
+      "says": "{year}-cı ilin dərəcələri, özəl qeyri-neft-qaz sektoru, {job}.",
+      "main": "əsas iş yeri",
+      "second": "əlavə iş yeri",
+      "yearUnknown": "{year}-cı ilin dərəcələri CRM-də yoxdur: tutulmaları mühasib yazır.",
+      "currency": "Maaş manatla deyil: tutulmaları mühasib yazır.",
+      "byHand": "Tutulmaları mühasib yazır.",
+      "private": "Özəl, qeyri-neft-qaz: CRM hesablayır",
+      "hand": "Başqa sektor: mühasib yazır",
+      "paidOn": "Ödəniş günü",
+      "paidOnHint": "Dərəcələr ödəniş ilinə görə götürülür.",
+      "mainJob": "Bura əsas iş yeridir: 2 500 AZN-dək gəlirdən 200 AZN güzəşt"
+    },
+    "how": {
+      "salary": "{salary} ÷ {of} × {worked} gün",
+      "leave": "{days} × {daily}",
+      "severance": "{times} × {average}",
+      "notice": "{times} × {average} × {left} ÷ {due} gün"
+    },
+    "lines": {
+      "salary": "Son ayın maaşı",
+      "leave": "Məzuniyyət",
+      "severance": "İxtisar müavinəti",
+      "notice": "Xəbərdarlığın əvəzi",
+      "overused": "Qabaqcadan götürülmüş məzuniyyət",
+      "incomeTax": "Gəlir vergisi",
+      "social": "Sosial sığorta (DSMF)",
+      "unemployment": "İşsizlikdən sığorta",
+      "medical": "Tibbi sığorta"
+    },
+    "receipt": "Hesablama",
+    "gross": "Cəmi hesablanıb",
+    "withheld": "Cəmi tutulub",
+    "net": "Ödəniləcək",
+    "byHand": "əl ilə yazılıb",
+    "write": "{name}: məbləği özüm yazım",
+    "byItself": "{name}: CRM hesablasın",
+    "notes": {
+      "medicalTogether": "Cəmi 2 500 AZN-dən çoxdur. Tibbi sığortanın həddi bütün məbləğə bir dəfə tətbiq edilib, mühasib yoxlasın.",
+      "severanceAverage": "Müavinət üçün orta aylıq maaşı mühasib təsdiqləsin.",
+      "belowZero": "Tutulan məbləğ ödəniləcəkdən çoxdur.",
+      "overLimit": "Tutulan məzuniyyət pulu maaşın 20%-indən çoxdur. Qanun, adətən, bundan artığına icazə vermir."
+    },
+    "check": "Ödənişdən əvvəl mühasib yoxlasın: CRM qaydaları ümumi hal üçün hesablayır.",
+    "keptBy": "Yadda saxlayıb: {name}, {date}",
+    "print": "Vərəqi aç",
+    "save": "Yadda saxla",
+    "saving": "Saxlanılır…",
+    "undo": "Əvvəlki kimi",
+    "clear": "Hesablamanı sil",
+    "saved": "Yadda saxlanıldı. Məbləğlər mühasibin vərəqində çap olunur.",
+    "clearedDone": "Hesablama silindi. Vərəqdə məbləğləri mühasib yazır.",
+    "stale": "Saxlanılandan sonra maaş, tabel və ya məzuniyyət dəyişib. Məbləğlər köhnə rəqəmlərlədir.",
+    "refresh": "Yeni rəqəmləri götür",
+    "left": "{count, plural, other {# yer qalıb, birincisinə keç}}",
+    "problems": {
+      "any": {
+        "required": "Bunu doldurun.",
+        "number": "Rəqəmlə yazın, məsələn 1 250,50.",
+        "range": "Bu rəqəm həddən kənardır.",
+        "date": "Tarixi düz yazın.",
+        "long": "Çox uzundur, qısaldın.",
+        "order": "Rəqəmlər bir-birinə uyğun deyil.",
+        "many": "Sətirlər çoxdur."
+      },
+      "workedDays": {
+        "order": "Ayın iş günlərindən çox ola bilməz."
+      },
+      "months": {
+        "required": "Bu ayın maaşını yazın və ya «Sayma» basın."
+      },
+      "overusedHeld": {
+        "required": "Birini seçin."
+      },
+      "noticePaid": {
+        "required": "Birini seçin."
+      },
+      "paidOn": {
+        "range": "Son iş günündən bir ildən çox uzaqdır."
+      }
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "MTM_ATTENDANCE_SETTLEMENT_STALE": "Hesablamanı bu vaxt başqası dəyişib. Bölməni yenidən açın.",
+      "MTM_ATTENDANCE_SETTLEMENT_INVALID": "Bir yer düz deyil. Rəqəmlərə yenidən baxın.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşları yalnız administrator görür.",
+      "MTM_ATTENDANCE_EXIT_CANCELLED": "Bu əmr ləğv edilib.",
+      "MTM_ATTENDANCE_EXIT_OWN": "Öz haqq-hesabınızı başqası hesablayır."
+    }
+  },
   "personnelExit": {
     "loading": "Yüklənir…",
     "loadFailed": "İşdən çıxma bölməsini açmaq alınmadı.",
@@ -51098,7 +51265,7 @@
       },
       "cut": {
         "name": "İxtisar",
-        "hint": "Əməkdaşa əvvəlcədən yazılı xəbərdarlıq edilir. Müddəti və müavinəti mühasib və ya hüquqşünas deyir."
+        "hint": "Əməkdaşa əvvəlcədən yazılı xəbərdarlıq edilir. Müavinəti CRM işlədiyi illərə görə hesablayır, mühasib yoxlayır."
       },
       "breach": {
         "name": "Kobud pozuntu",
@@ -51184,7 +51351,13 @@
     },
     "settlement": {
       "title": "Son haqq-hesab",
-      "detail": "Mühasib üçün bir vərəq: işlədiyi günlər, son bir ilin maaşı, məzuniyyət qalığı. Məbləğləri mühasib yazır."
+      "detail": "CRM son ayın maaşını, qalan məzuniyyəti və tutulmaları hesablayır. Mühasib yoxlayır.",
+      "detailHidden": "Mühasib üçün bir vərəq: işlədiyi günlər və məzuniyyət qalığı. Məbləğləri mühasib yazır.",
+      "count": "Hesabla",
+      "view": "Hesablamaya bax",
+      "close": "Bağla",
+      "counted": "Ödəniləcək: {sum}, {date}",
+      "countedHidden": "Hesablanıb: {date}"
     },
     "handover": {
       "title": "Təhvil siyahısı",

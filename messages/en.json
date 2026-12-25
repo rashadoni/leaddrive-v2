@@ -51072,6 +51072,173 @@
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "The job description’s file could not be opened."
     }
   },
+  "personnelSettlement": {
+    "loading": "Loading…",
+    "loadFailed": "The calculation did not open.",
+    "retry": "Try again",
+    "change": "Change",
+    "done": "Done",
+    "days": "{count, plural, one {{text} day} other {{text} days}}",
+    "month": {
+      "title": "The last month: {month}",
+      "says": "{worked} of {of} working days worked, the monthly salary is {salary}.",
+      "unknown": "Write the salary and the days worked.",
+      "missed": "Days not counted: {list}.",
+      "leave": "{count, plural, other {leave #}}",
+      "sick": "{count, plural, other {illness #}}",
+      "absent": "{count, plural, other {absent #}}",
+      "ahead": "{count, plural, one {The # working day still ahead is taken as worked.} other {The # working days still ahead are taken as worked.}}",
+      "salary": "Monthly salary",
+      "worked": "Days worked",
+      "of": "Working days of the month",
+      "hint": "Leave and illness are paid apart. If they are not paid yet, add them in “Other payments and deductions”."
+    },
+    "leave": {
+      "title": "Unused leave",
+      "says": "{days} left, paid in money.",
+      "none": "No unused days.",
+      "unknown": "Write the days left: what was used before LeadDrive is not known.",
+      "year": "{from} – {to}",
+      "left": "Days left",
+      "spare": "{count, plural, one {# day of the last work year does not make a whole month and is not counted.} other {# days of the last work year do not make a whole month and are not counted.}}",
+      "months": "{count, plural, one {# whole month in this work year: {days} days are due.} other {# whole months in this work year: {days} days are due.}}",
+      "hint": "Every work year is a line of its own: tax is taken from each year apart.",
+      "overused": "Taken ahead: {days}. Hold that money back?",
+      "hold": "Hold it back",
+      "forgive": "Do not"
+    },
+    "average": {
+      "title": "Average pay for the leave",
+      "says": "{count, plural, one {The last full month: {monthly} a month, {daily} a day.} other {The last # full months: {monthly} a month, {daily} a day.}}",
+      "missing": "{count, plural, one {The salary of # month is not written.} other {The salary of # months is not written.}}",
+      "none": "There is no full month: write the average day's pay yourself.",
+      "daily": "Average day's pay",
+      "skip": "Leave out",
+      "count": "Count",
+      "skipped": "Not counted",
+      "sick": "{count, plural, one {# day of illness: write what was really paid.} other {# days of illness: write what was really paid.}}",
+      "unpaid": "{count, plural, one {# unpaid day: check the month.} other {# unpaid days: check the month.}}",
+      "bonus": "Bonus {sum}, order No. {number}: add it if it belongs to the pay system.",
+      "fill": "Write {salary} in the empty months",
+      "hint": "The months come from the salary on the card. If something else was paid, correct it. Holiday bonuses and material aid do not count."
+    },
+    "cut": {
+      "title": "Severance for a position cut",
+      "says": "{years, plural, =0 {Less than a year of service} one {# whole year of service} other {# whole years of service}}: severance is {times} of an average month ({average}).",
+      "short": "{given, plural, one {Notice has to be {due} days, # day was given.} other {Notice has to be {due} days, # days were given.}}",
+      "enough": "{due, plural, other {Notice was given in time: at least # days.}}",
+      "average": "Average month for the severance",
+      "averageHint": "The CRM took the average of the last two full months. The law does not describe this exactly: let the accountant confirm it.",
+      "ask": "{count, plural, one {Is the remaining # day of notice paid in money? The employee has to agree.} other {Are the remaining # days of notice paid in money? The employee has to agree.}}",
+      "paid": "Yes, they agree",
+      "notPaid": "No"
+    },
+    "other": {
+      "title": "Other payments and deductions",
+      "none": "If an advance was paid or there is another payment, add it.",
+      "name": "Name",
+      "sum": "Sum",
+      "advance": "Avans",
+      "addAdvance": "Advance",
+      "addHeld": "Deduction",
+      "addExtra": "Payment",
+      "taxed": "Tax and contributions are taken",
+      "heldExample": "For example, zərərin əvəzi",
+      "extraExample": "For example, artıq iş vaxtı",
+      "remove": "Remove the line “{name}”",
+      "hint": "Money already paid (an advance) is taken off what is to be paid. The names are printed on the accountant's sheet, so write them in Azerbaijani."
+    },
+    "tax": {
+      "title": "Tax and contributions",
+      "says": "Rates of {year}, private sector outside oil and gas, {job}.",
+      "main": "the main job",
+      "second": "not the main job",
+      "yearUnknown": "The CRM has no rates for {year}: the accountant writes what is withheld.",
+      "currency": "The salary is not in manats: the accountant writes what is withheld.",
+      "byHand": "The accountant writes what is withheld.",
+      "private": "Private, outside oil and gas: the CRM counts",
+      "hand": "Another sector: the accountant writes",
+      "paidOn": "Day of payment",
+      "paidOnHint": "The rates are of the year of payment.",
+      "mainJob": "This is the main job: 200 AZN are free of tax while the income is up to 2,500 AZN"
+    },
+    "how": {
+      "salary": "{salary} ÷ {of} × {worked} days",
+      "leave": "{days} × {daily}",
+      "severance": "{times} × {average}",
+      "notice": "{times} × {average} × {left} ÷ {due} days"
+    },
+    "lines": {
+      "salary": "Salary of the last month",
+      "leave": "Leave",
+      "severance": "Severance",
+      "notice": "In place of notice",
+      "overused": "Leave taken ahead",
+      "incomeTax": "Income tax",
+      "social": "Social insurance (DSMF)",
+      "unemployment": "Unemployment insurance",
+      "medical": "Medical insurance"
+    },
+    "receipt": "Calculation",
+    "gross": "Total due",
+    "withheld": "Total withheld",
+    "net": "To be paid",
+    "byHand": "written by hand",
+    "write": "{name}: write the sum myself",
+    "byItself": "{name}: let the CRM count",
+    "notes": {
+      "medicalTogether": "Together it is over 2,500 AZN. The limit of the medical insurance is applied once to the whole sum: let the accountant check.",
+      "severanceAverage": "Let the accountant confirm the average month for the severance.",
+      "belowZero": "More is taken off than is to be paid.",
+      "overLimit": "The leave held back is more than 20% of the pay. The law usually allows no more."
+    },
+    "check": "Let the accountant check it before paying: the CRM counts by the rules of an ordinary case.",
+    "keptBy": "Saved by {name}, {date}",
+    "print": "Open the sheet",
+    "save": "Save",
+    "saving": "Saving…",
+    "undo": "As it was",
+    "clear": "Delete the calculation",
+    "saved": "Saved. The sums are printed on the accountant's sheet.",
+    "clearedDone": "The calculation is deleted. The accountant writes the sums on the sheet.",
+    "stale": "The salary, the timesheet or the leave changed after this was saved. The sums are of the old figures.",
+    "refresh": "Take the new figures",
+    "left": "{count, plural, one {# place left, go to it} other {# places left, go to the first}}",
+    "problems": {
+      "any": {
+        "required": "Fill this in.",
+        "number": "Write a number, for example 1250.50.",
+        "range": "This number is out of range.",
+        "date": "Write the date correctly.",
+        "long": "Too long, shorten it.",
+        "order": "The numbers do not agree.",
+        "many": "Too many lines."
+      },
+      "workedDays": {
+        "order": "It cannot be more than the working days of the month."
+      },
+      "months": {
+        "required": "Write the salary of this month or press “Leave out”."
+      },
+      "overusedHeld": {
+        "required": "Choose one."
+      },
+      "noticePaid": {
+        "required": "Choose one."
+      },
+      "paidOn": {
+        "range": "More than a year from the last working day."
+      }
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "MTM_ATTENDANCE_SETTLEMENT_STALE": "Somebody else changed the calculation meanwhile. Open the section again.",
+      "MTM_ATTENDANCE_SETTLEMENT_INVALID": "One place is not right. Look at the figures again.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Only an administrator sees salaries.",
+      "MTM_ATTENDANCE_EXIT_CANCELLED": "This order is cancelled.",
+      "MTM_ATTENDANCE_EXIT_OWN": "Somebody else counts your own settlement."
+    }
+  },
   "personnelExit": {
     "loading": "Loading…",
     "loadFailed": "Leaving could not be opened.",
@@ -51102,7 +51269,7 @@
       },
       "cut": {
         "name": "Position cut",
-        "hint": "The employee is warned in writing beforehand. Your accountant or lawyer names the term and the payment."
+        "hint": "The employee is warned in writing beforehand. The CRM counts the severance by the years of service, the accountant checks."
       },
       "breach": {
         "name": "Serious breach",
@@ -51188,7 +51355,13 @@
     },
     "settlement": {
       "title": "Final settlement",
-      "detail": "One sheet for the accountant: days worked, the salary of a year, unused leave. The accountant writes the sums."
+      "detail": "The CRM counts the last month's salary, the unused leave and what is withheld. The accountant checks.",
+      "detailHidden": "One sheet for the accountant: days worked and unused leave. The accountant writes the sums.",
+      "count": "Calculate",
+      "view": "See the calculation",
+      "close": "Close",
+      "counted": "To be paid: {sum}, {date}",
+      "countedHidden": "Counted: {date}"
     },
     "handover": {
       "title": "Handover list",

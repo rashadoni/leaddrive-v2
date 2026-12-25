@@ -7,9 +7,9 @@
  * When the last day is over, the CRM closes the card and the sign-in by itself — signed or not: a person who left does not
  * keep an entrance because a signature is missing.
  *
- * **No sum is counted here and no term of notice is named.** How the compensation for unused leave, the last salary and a
- * severance are counted is the accountant's word, not yet given (docs/module-plans/hr-pay-and-orders.md); the sheet gives
- * the days, the salary and the length of service they count from, and leaves the lines for the sums empty.
+ * **No sum is counted here.** The sheet gives the days, the salary and the length of service; the sums are counted by
+ * final-settlement.ts, looked at by a person and saved, and until then the sheet leaves their lines empty for the
+ * accountant to write.
  *
  * The papers are in Azerbaijani like the module's other orders. The words are a sample and name no article of a law: HR
  * write it themselves when their lawyer gives it.
@@ -19,6 +19,7 @@
 import { payText, type Pay } from "@/lib/mtm/positions"
 import { leaveAnniversary, addLeaveMonths, type LeaveBalance } from "@/lib/mtm/leave-year"
 import type { PersonnelPaperText } from "@/lib/mtm/employee-templates"
+import type { SettlementPaperLine } from "@/lib/mtm/final-settlement"
 
 export const EXIT_REASONS = ["own", "agreed", "term", "probation", "cut", "breach", "other"] as const
 export type ExitReason = (typeof EXIT_REASONS)[number]
@@ -214,7 +215,7 @@ const number = (value: number) => String(Math.round(value * 100) / 100).replace(
 const lengthText = ({ years, months, days }: ReturnType<typeof serviceLength>) => [years ? `${years} il` : null, months ? `${months} ay` : null, days || (!years && !months) ? `${days} gün` : null].filter(Boolean).join(" ")
 const AZ_MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"]
 
-export interface SettlementText { company: string; title: string; subject: string; sections: Array<{ heading: string; rows: Array<[string, string]>; /** The labels are long: one fact to a line. */ wide?: boolean; note?: string }>; sums: Array<[string, string]>; signs: [string, string] }
+export interface SettlementText { company: string; title: string; subject: string; sections: Array<{ heading: string; rows: Array<[string, string]>; /** The labels are long: one fact to a line. */ wide?: boolean; note?: string }>; sums: Array<[string, string]>; signs: [string, string]; /** The saved calculation, in place of the empty lines. */ counted?: { lines: SettlementPaperLine[]; note: string } | null }
 /** «Son haqq-hesab»: the facts in words, and the lines the accountant writes the sums on. */
 export function settlementText(facts: SettlementFacts): SettlementText {
   const { exit, month, leave } = facts, d = exit.details, service = serviceLength(d.hiredOn, exit.lastDay)
