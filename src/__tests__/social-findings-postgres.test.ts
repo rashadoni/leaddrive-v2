@@ -16,6 +16,8 @@
  *    kept for searches by hand stays so, paid comments begin only when asked for, a stale tab writes nothing;
  *  - «Hesabat»: its figures are those of the findings it opens, on the screen, in the files and in the letter; Monday's
  *    letter goes once to each person chosen, holds the week that ended and nothing of the legal desk;
+ *  - «Parametrlər»: those chosen hear of a new complaint once and only of one that waits in «Tapıntılar»; the chosen tone
+ *    reaches the prompt of a draft; the legal list is switched by whoever the desk is open to;
  *  - news sites and open channels are read only for the brand that chose them, each piece is one finding, and the brand's
  *    own channel is not somebody else's voice;
  *  - whoever may only read decides nothing; the legal shelf is for those the legal desk is open to.
@@ -61,7 +63,7 @@ vi.mock("@/lib/push-send", async (importOriginal) => ({ ...(await importOriginal
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(path.join(ROOT, "package.json")).resolve("prisma/build/index.js")
-const TABLES = ["users", "notifications", "tasks", "audit_logs", "social_mentions", "social_mention_subject_matches", "monitoring_subjects", "monitoring_subject_aliases", "social_legal_cases", "social_relevance_feedback", "monitoring_sources", "monitoring_subject_sources", "source_route_plans", "collector_runs", "channel_configs"]
+const TABLES = ["users", "notifications", "tasks", "audit_logs", "social_mentions", "social_mention_subject_matches", "monitoring_subjects", "monitoring_subject_aliases", "social_legal_cases", "social_relevance_feedback", "monitoring_sources", "monitoring_subject_sources", "source_route_plans", "collector_runs", "channel_configs", "social_legal_policies"]
 const ORG = "org-find"
 const OTHER = "org-find-other"
 const [ADMIN, MANAGER, VIEWER, THEIRS] = ["user-find-admin", "user-find-manager", "user-find-viewer", "user-find-theirs"]
@@ -640,6 +642,102 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       expect((await set({ enabled: true })).status).toBe(403)
       signIn(THEIRS, "admin", OTHER)
       expect((await read("days=30")).report.brands).toEqual(["Başqa"])
+    })
+  })
+  describe("«Parametrlər»", () => {
+    let route!: typeof import("@/app/api/v1/social/settings/route")
+    let legal!: typeof import("@/app/api/v1/social/legal-policy/route")
+    let bell!: typeof import("@/app/api/v1/notifications/route")
+    let run!: typeof import("@/lib/social/complaints").runComplaintNotices
+    const read = async () => { const { status, body } = await answer(await route.GET(request("/x"), undefined as never)); expect(status, JSON.stringify(body)).toBe(200); return body.data }
+    const set = async (body: unknown) => answer(await route.PUT(request("/x", body), undefined as never))
+    const pass = (now = new Date()) => bypass(() => run(now))
+    const told = (): Promise<Array<{ userId: string; title: string; message: string }>> => bypass(() => prisma.notification.findMany({ where: { entityType: "social_finding" }, orderBy: { userId: "asc" }, select: { userId: true, title: true, message: true } }))
+    const switchedOn = (over: Record<string, unknown> = {}) => bypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { language: "az", kept: "as it was", socialComplaintNotice: { enabled: true, since: new Date(Date.now() - 3_600_000).toISOString(), people: [], mail: false, when: "now", ...over } } } }))
+
+    beforeAll(async () => {
+      route = await import("@/app/api/v1/social/settings/route"); legal = await import("@/app/api/v1/social/legal-policy/route")
+      bell = await import("@/app/api/v1/notifications/route"); run = (await import("@/lib/social/complaints")).runComplaintNotices
+    })
+    beforeEach(async () => { outbox.letters = []; outbox.refuse = false; await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { language: "az", kept: "as it was" } } })) })
+
+    it("tells of a complaint once, and of nothing «Tapıntılar» does not show as one", async () => {
+      expect(await pass()).toEqual({ told: 0, failed: 0 })
+      expect((await set({ notice: { enabled: true } })).body.data.notice).toMatchObject({ enabled: true, when: "now", mail: false, gets: [ADMIN, MANAGER] })
+      // «angry» was found before the switch: it is not news.
+      expect((await pass()).told).toBe(0)
+      await bypass(async () => {
+        await mention("new-bad", { sentiment: "negative", platform: "tiktok", url: "https://www.tiktok.com/@kenar/video/1", authorName: "Aytən", authorHandle: null })
+        await mention("new-seen", { sentiment: "negative", status: "reviewed" })
+        await mention("new-own", { sentiment: "negative", authorName: "Nümunə Çay", authorHandle: "numune.cay" })
+        await mention("new-noise", { sentiment: "negative", sourceMetadata: { socialTriage: { hiddenNoise: true } } })
+        await mention("new-calm")
+      })
+      const runs = await Promise.all([pass(), pass()])
+      expect(runs.reduce((sum, one) => sum + one.told, 0)).toBe(1)
+      expect(await told()).toEqual([ADMIN, MANAGER].map((userId) => ({ userId, title: "Yeni narazı yazı", message: "Nümunə Çay · TikTok · Aytən" })))
+      expect(outbox.letters).toHaveLength(0)
+      // Judged unhappy after it was found, and one more: together they are one notice.
+      await bypass(async () => { await prisma.socialMention.update({ where: { id: "new-calm" }, data: { sentiment: "negative" } }); await mention("new-other", { sentiment: "negative" }, "brand-b") })
+      expect((await pass()).told).toBe(2)
+      expect((await told()).filter((one) => one.userId === MANAGER).map((one) => one.title)).toContain("Yeni narazı yazılar: 2")
+      expect((await pass()).told).toBe(0)
+      signIn(MANAGER, "manager")
+      const rung = JSON.stringify(await (await bell.GET(new NextRequest("http://localhost:3000/api/v1/notifications"), undefined as never)).json())
+      expect(rung).toContain("social_finding")
+      expect((await page("tone=bad")).rows.map((row) => row.id).sort()).toEqual(["angry", "new-bad", "new-calm", "new-other"])
+    })
+
+    it("waits for the morning when asked, writes to those named, and is silent without the module", async () => {
+      await switchedOn({ people: [VIEWER], mail: true, when: "morning", since: new Date(Date.now() - 3 * DAY).toISOString() })
+      // «angry» of every fixture is the other one: both are after the switch here.
+      await bypass(() => mention("night", { sentiment: "negative" }))
+      const baku = new Date(Date.now() + 4 * 3_600_000)
+      const at = (hour: number) => new Date(Date.UTC(baku.getUTCFullYear(), baku.getUTCMonth(), baku.getUTCDate(), hour - 4))
+      for (const hour of [3, 8, 13, 22]) expect((await pass(at(hour))).told, String(hour)).toBe(0)
+      const modules = { social: true, boards: true, crm: true, sales: true, support: true, settings: true }
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules: { ...modules, social: false } } }))
+      expect((await pass(at(9))).told).toBe(0)
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules } }))
+      expect((await pass(at(9))).told).toBe(2)
+      expect((await told()).map((one) => one.userId)).toEqual([VIEWER])
+      // The mail goes on its own after the bell.
+      await vi.waitFor(() => expect(outbox.letters.map((letter) => letter.to)).toEqual([`${VIEWER}@example.test`]))
+      expect((await pass(at(10))).told).toBe(0)
+    })
+
+    it("is changed by whoever runs the section, one thing at a time; another organization's stands", async () => {
+      expect((await set({ tone: "formal" })).body.data).toMatchObject({ tone: "formal", notice: { enabled: false } })
+      expect((await set({ notice: { people: [MANAGER], when: "morning" } })).body.data).toMatchObject({ tone: "formal", notice: { gets: [MANAGER], when: "morning" } })
+      expect((await set({ tone: null })).body.data.tone).toBeNull()
+      expect(await bypass(() => prisma.organization.findUnique({ where: { id: ORG }, select: { settings: true } }))).toMatchObject({ settings: { kept: "as it was", language: "az", socialComplaintNotice: { people: [MANAGER] } } })
+      for (const bad of [{}, { tone: "loud" }, { notice: { enabled: "yes" } }, { notice: { since: "2020-01-01" } }, { other: 1 }, null]) expect((await set(bad)).status, JSON.stringify(bad)).toBe(400)
+      for (const id of [THEIRS, "nobody"]) expect((await set({ notice: { people: [id] } })).body.code).toBe("PERSON_UNKNOWN")
+      signIn(VIEWER, "viewer")
+      expect(await read()).toMatchObject({ write: false })
+      expect((await set({ tone: "warm" })).status).toBe(403)
+      signIn(THEIRS, "admin", OTHER)
+      expect(await read()).toMatchObject({ tone: null, notice: { people: [{ id: THEIRS }], enabled: false } })
+    })
+
+    it("the legal list is seen and switched only where the desk is open; the places are those of «Panel»", async () => {
+      expect((await read()).legal).toBe(true)
+      expect((await answer(await legal.PATCH(request("/x", { enabled: false }), undefined as never))).status).toBe(200)
+      expect((await read()).legal).toBe(false)
+      const { places } = (await answer(await panel.GET(request("/x"), undefined as never))).body.data as { places: Array<{ place: string; state: string }> }
+      const mine = (await read()).places as Array<{ place: string; state: string }>
+      expect(mine.map((one) => [one.place, one.state])).toEqual(places.filter((one) => mine.some((other) => other.place === one.place)).map((one) => [one.place, one.state]))
+      signIn(MANAGER, "manager")
+      expect(await read()).toMatchObject({ write: true, legal: null })
+      expect((await answer(await legal.PATCH(request("/x", { enabled: true }), undefined as never))).status).toBe(403)
+    })
+
+    it("the chosen tone is what the drafts are asked for; none chosen — as before", async () => {
+      const { companyReplyVoice } = await import("@/lib/social/settings/voice")
+      const voice = () => rls.runWithTenant(ORG, () => companyReplyVoice(ORG)) as Promise<string | null>
+      expect(await voice()).toBeNull()
+      await set({ tone: "short" })
+      expect(await voice()).toContain("120 characters")
     })
   })
 })

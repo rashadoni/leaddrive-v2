@@ -8,15 +8,13 @@
  */
 import type { Locale } from "@/i18n/routing"
 import { mergeWeeklyReportInput, nextReportDay, readWeeklyReportSettings, reportIsDue, reportWeek, type WeeklyReportSettings } from "@/lib/call-quality/weekly-report"
-import { isManagerOrAbove } from "@/lib/constants"
 import { sendEmail } from "@/lib/email"
 import { createNotification, deliverNotificationPush } from "@/lib/notifications"
 import { socialWeeklyReportNotice } from "@/lib/notifications/crm-notice-text"
 import { orgFieldsHaveModule } from "@/lib/org-module-check"
-import { checkPermission, type Role } from "@/lib/permissions"
 import { logAudit, prisma } from "@/lib/prisma"
 import { loadOrganizationLocale, organizationTimezone } from "@/lib/ticketing/customer-locale"
-import { userOpensModule } from "@/lib/user-module-access"
+import { recipients, socialReaders as readers } from "@/lib/social/people"
 import { reportLetter } from "./letter"
 import { POSTS_ON_SCREEN, periodText } from "./model"
 import { loadReport } from "./store"
@@ -28,24 +26,6 @@ export const SOCIAL_REPORT_KIND = "social.weekly_report"
 const zoneOf = (settings: unknown) => organizationTimezone(settings) ?? "Asia/Baku"
 /** `Organization.settings.socialWeeklyReport`, read by the rules of the report on calls. */
 const settingsOf = (settings: unknown): WeeklyReportSettings => readWeeklyReportSettings({ callQuality: { weeklyReport: (settings as Record<string, unknown> | null)?.socialWeeklyReport } })
-
-interface Person { id: string; name: string | null; email: string; role: string; preferredLanguage: string | null }
-
-/** Whoever can open the section; a reviewer from outside gets no letters. */
-async function readers(organizationId: string): Promise<Person[]> {
-  const people: Array<Omit<Person, "email"> & { email: string | null; hiddenModules: string[] }> = await prisma.user.findMany({
-    where: { organizationId, isActive: true, platformSupport: false, role: { not: "reviewer" } },
-    select: { id: true, name: true, email: true, role: true, hiddenModules: true, preferredLanguage: true },
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-  })
-  return people.filter((person): person is typeof person & { email: string } => Boolean(person.email) && checkPermission(person.role as Role, "social", "read") && userOpensModule(person, "social"))
-}
-
-/** Those chosen; nobody chosen, or none of them left — the managers and administrators. */
-function recipients(settings: WeeklyReportSettings, people: readonly Person[]): Person[] {
-  const chosen = people.filter((person) => settings.people.includes(person.id))
-  return chosen.length ? chosen : people.filter((person) => isManagerOrAbove(person.role))
-}
 
 const stored = async (organizationId: string): Promise<unknown> => ((await prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } })) as { settings: unknown } | null)?.settings ?? {}
 
@@ -66,7 +46,7 @@ export async function readReportMail(organizationId: string, now = new Date()): 
     enabled: settings.enabled,
     chosen: settings.people.filter((id) => people.some((person) => person.id === id)),
     people: people.map((person) => ({ id: person.id, name: person.name?.trim() || person.email })),
-    gets: recipients(settings, people).map((person) => person.id),
+    gets: recipients(settings.people, people).map((person) => person.id),
     nextDay: nextReportDay(now, zoneOf(organization)),
   }
 }
@@ -119,7 +99,7 @@ export async function runSocialReports(now: Date): Promise<SocialReportRun> {
 }
 
 async function send(organizationId: string, settings: WeeklyReportSettings, last: string, now: Date, run: SocialReportRun): Promise<void> {
-  const people = recipients(settings, await readers(organizationId))
+  const people = recipients(settings.people, await readers(organizationId))
   // The pass comes every ten minutes and a week is several reads: first, who is still to be told.
   const told: Array<{ userId: string }> = await prisma.notification.findMany({ where: { organizationId, entityType: SOCIAL_REPORT_ENTITY, entityId: last, userId: { in: people.map((person) => person.id) } }, select: { userId: true } })
   const waiting = people.filter((person) => !told.some((row) => row.userId === person.id))
