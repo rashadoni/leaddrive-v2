@@ -387,7 +387,7 @@ export default {
       {
         voice: v(
           "Yanındakı blok balın səbəblərini göstərir. Müraciəti Da Vinci oxusun istəyirsinizsə, «Da Vinci ilə yenidən hesabla» düyməsi buradadır.",
-          "Рядом видно, из чего сложился балл. Если хотите, чтобы заявку прочитал Da Vinci, кнопка «Пересчитать с Da Vinci» стоит здесь же.",
+          "Рядом видно, из чего сложился балл. Если хотите, чтобы заявку прочитал Да Винчи, кнопка пересчёта стоит здесь же.",
           "The next block shows what the score is made of. If you want Da Vinci to read the request, the «Recalculate with Da Vinci» button is right here."),
         do: async (p, l, h) => {
           await h.moveTo([T("card-score")]);
