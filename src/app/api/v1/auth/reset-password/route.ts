@@ -4,6 +4,7 @@ import { withLegacyCredentialMaintenance } from "@/lib/identity/legacy-credentia
 import bcrypt from "bcryptjs"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { passwordPolicyError } from "@/lib/password-policy"
+import { firstCrmPasswordRefusal } from "@/lib/plan-limits"
 import { hashOneTimeToken } from "@/lib/one-time-token"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 import { z } from "zod"
@@ -44,12 +45,16 @@ export async function POST(req: NextRequest) {
         resetTokenExp: { gt: new Date() },
         isActive: true,
       },
-      select: { id: true, organizationId: true, passwordChangedAt: true },
+      select: { id: true, organizationId: true, passwordChangedAt: true, passwordHash: true },
     })
 
     if (!user) {
       return NextResponse.json({ error: "Invalid or expired reset link" }, { status: 400 })
     }
+
+    // An employee of Personnel who never had a CRM password: the first one takes a seat of the plan.
+    const refusal = await runWithTenant(user.organizationId, () => firstCrmPasswordRefusal(user.organizationId, user.passwordHash))
+    if (refusal) return NextResponse.json(refusal, { status: 403 })
 
     const passwordHash = await bcrypt.hash(password, 12)
     const consumed = await runWithTenant(user.organizationId, () => withLegacyCredentialMaintenance(prisma, user.organizationId,

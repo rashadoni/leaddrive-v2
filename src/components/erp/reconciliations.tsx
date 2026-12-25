@@ -18,6 +18,7 @@ import { PartyPick } from "@/components/erp/party-pick"
 import { figure, GO, manat } from "@/components/erp/payment-parts"
 import { isSum, readSum } from "@/components/erp/payment-state"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
+import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { Badge, Block, BLOCK, LookSwitch, Picture, Pill, Tag, useDays, useLook } from "@/components/erp/work-parts"
@@ -30,6 +31,7 @@ import { documentDateText } from "@/lib/erp/documents"
 import { sheetNumber } from "@/lib/erp/operations"
 import { actDay, actTotals, inColumns, mirrored, sumWithout, type ActLine, type ActSheet, type ActSide } from "@/lib/erp/reconciliation"
 import type { ReconciliationCard, ReconciliationHead } from "@/lib/erp/reconciliation-store"
+import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { cn } from "@/lib/utils"
 
 export const RECONCILIATIONS_PAGE = "/accounting/reconciliations"
@@ -41,7 +43,8 @@ const Failed = ({ text }: { text: string }) => (text ? <p className="rounded-xl 
 /** «Bizə borcu», «Bizim borcumuz», «Borc yoxdur». */
 const owes = (closing: string) => (!isSum(closing) ? "none" : closing.startsWith("-") ? "we" : "they")
 
-export function ReconciliationsPage() {
+export function ReconciliationsPage({ filter }: { /** «Организация:» (rule A-04). */ filter?: ReactNode }) {
+  const [organization] = useLegalEntityFilter()
   const t = useTranslations("erpWork.act")
   const words = useTranslations("erpDocuments")
   const problemText = useErpProblem()
@@ -51,14 +54,15 @@ export function ReconciliationsPage() {
   const [shown, setShown] = useState(20)
   useEffect(() => {
     let live = true
-    erpRequest<{ documents: ReconciliationHead[]; mayWrite: boolean }>("/reconciliations").then((next) => { if (live) setData(next) }).catch((error) => { if (live) setFailed(problemText(error)) })
+    erpRequest<{ documents: ReconciliationHead[]; mayWrite: boolean }>(`/reconciliations${organization ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(organization)}` : ""}`).then((next) => { if (live) setData(next) }).catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
-  }, [problemText])
+  }, [organization, problemText])
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="acts-page">
       <Back href="/accounting/contracts">{t("backToDebts")}</Back>
       <section className={cn(BLOCK, "flex flex-wrap items-center gap-4")}>
         <Picture name="documents/signed" size="lg" /><div className="min-w-0 flex-1 basis-60"><h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">{t("title")}</h1><p className="max-w-3xl text-muted-foreground">{t("text")}</p><GuideButton guide={guide} /></div>
+        {filter}
         {data?.mayWrite && <Button asChild className="min-h-11 px-6 max-sm:w-full"><Link href={`${RECONCILIATIONS_PAGE}/new`} data-testid="act-new">{t("new")}</Link></Button>}
       </section>
       <GuidePanel guide={guide} />

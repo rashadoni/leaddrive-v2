@@ -234,7 +234,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     /** Goods, counterparties, warehouses and the chart of accounts are one for the company; so are the organizations themselves. */
     const SHARED = new Set(["erp_legal_entities", "erp_cash_flow_items", "erp_supplier_items", "erp_accounts", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters", "erp_report_settings"])
     // A line of a document, a posting and the answer to a press belong to their document, which names the organization.
-    const PART_OF: Record<string, string> = { erp_document_lines: "erp_documents", erp_payment_lines: "erp_documents", erp_document_advances: "erp_documents", erp_operation_lines: "erp_documents", erp_postings: "erp_documents", erp_posting_receipts: "erp_documents", erp_eqaime_entries: "erp_documents" }
+    const PART_OF: Record<string, string> = { erp_document_lines: "erp_documents", erp_payment_lines: "erp_documents", erp_document_advances: "erp_documents", erp_adjustment_lines: "erp_documents", erp_reconciliations: "erp_documents", erp_operation_lines: "erp_documents", erp_postings: "erp_documents", erp_posting_receipts: "erp_documents", erp_eqaime_entries: "erp_documents" }
     const rows = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(
       `SELECT table_name::text, array_agg(column_name::text) AS columns FROM information_schema.columns WHERE table_schema = 'public' AND table_name::text = ANY($1::text[]) GROUP BY table_name`, [...ERP_LEDGER_TABLES],
     )) as { table_name: string; columns: string[] }[]

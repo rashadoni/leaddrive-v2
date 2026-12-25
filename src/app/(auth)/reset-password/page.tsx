@@ -79,7 +79,7 @@ function ResetPasswordForm() {
         body: JSON.stringify({ token, password }),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "Failed to reset password")
+      if (!res.ok) throw new Error(json.code === "USER_LIMIT" ? t("resetNoSeat") : json.error || "Failed to reset password")
       setDone(true)
     } catch (err: any) {
       setError(err.message)

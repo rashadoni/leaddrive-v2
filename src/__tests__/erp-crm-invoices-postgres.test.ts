@@ -123,7 +123,7 @@ describe.skipIf(!databaseUrl)("a CRM invoice in the books on a real Postgres", (
     const id = `invoice-${++count}`, subtotal = more.subtotal ?? lines.reduce((sum, one) => sum + one.quantity * one.unitPrice, 0), tax = more.tax ?? Math.round(subtotal * 18) / 100, total = Math.round((subtotal + tax) * 100) / 100
     await rls.runWithRlsBypass(() => prisma.invoice.create({ data: {
       id, organizationId: ORG, invoiceNumber: `INV-${count}`, title: "Hesab", status: "sent", currency: more.currency ?? "AZN", companyId, includeVat: true, taxRate: 0.18, subtotal, taxAmount: tax, totalAmount: total, balanceDue: total, issueDate: new Date("2026-02-01T00:00:00Z"),
-      items: { create: lines.map((one, index) => ({ organizationId: ORG, productId: one.productId, name: one.productId, quantity: one.quantity, unitPrice: one.unitPrice, total: one.quantity * one.unitPrice, sortOrder: index })) },
+      items: { create: lines.map((one, index) => ({ productId: one.productId, name: one.productId, quantity: one.quantity, unitPrice: one.unitPrice, total: one.quantity * one.unitPrice, sortOrder: index })) },
     } }))
     return id
   }
@@ -410,10 +410,10 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([(await usual("1", "ld", "2026-02-15")).usual.account, (await usual("1", "bare", "2026-02-15")).usual.account]).toEqual(["721.01", "721.05"])
     const spent = good<{ document: DocumentCard }>(await call(documents.POST(req(`${WAREHOUSE}/documents/requisition`, "POST", { comment: "", legalEntityId: "ld", warehouseId: "main", date: "2026-02-15T12:00:00", post: true, lines: [{ itemId: "cup", quantity: "1" }] }), ctx({ kind: "requisition" })))).document
     expect(spent.costAccount).toBe("721.01")
-    // Without a policy a service waits for its account: it is not posted by a guess.
+    // Without a policy no account is guessed: the debt is there, and the cost waits for a person on «Чего не хватает для учёта».
     const supplier = await party(), deal = await contract("supplier", supplier, "bare")
-    const refused = await served(supplier, deal, "2026-02-15T12:00:00", { legalEntityId: "bare" })
-    expect([refused.status >= 400, JSON.stringify(refused.body)]).toEqual([true, expect.stringMatching(/costAccount|ACCOUNT/)])
-    expect((await good<{ document: DocumentCard }>(await served(supplier, deal, "2026-02-15T12:00:00", { legalEntityId: "bare" }, { costAccount: "731.09" })).document).lines[0].costAccount).toBe("731.09")
+    const waits = good<{ document: DocumentCard }>(await served(supplier, deal, "2026-02-15T12:00:00", { legalEntityId: "bare" })).document
+    expect([waits.lines[0].costAccount, await left(waits.id), (await entries(waits.id)).filter(([, , sum]) => sum === "2000.00").map(([debit]) => debit)]).toEqual(["", { debt: "2360.00" }, expect.not.arrayContaining(["721.05", "721.01"])])
+    expect(good<{ document: DocumentCard }>(await served(supplier, deal, "2026-02-15T12:00:00", { legalEntityId: "bare" }, { costAccount: "731.09" })).document.lines[0].costAccount).toBe("731.09")
   })
 })

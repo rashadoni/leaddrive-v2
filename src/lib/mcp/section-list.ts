@@ -122,7 +122,7 @@ export const MODULE_SECTIONS: Record<SectionModule, readonly Entry[]> = {
   ],
   social: [
     ["social/mentions", "Mentions of the company", () => import("@/app/api/v1/social/mentions/route"), { filters: "sourceType contentKind sourceProvider stream aiStatus queue whatsappStatus phoneLead triage q subjectId authorScope showNoise limit page dateRange sort" }],
-    ["social/analytics", "Figures on the mentions", () => import("@/app/api/v1/social/analytics/route"), { filters: "days" }],
+    ["social/panel", "Figures on what is written about the brands", () => import("@/app/api/v1/social/panel/route"), { filters: "days brand" }],
     ["social/findings", "Findings to look at; shelf is new by default", () => import("@/app/api/v1/social/findings/route"), { filters: "shelf take" }],
     ["social/monitoring-profiles", "What is watched", () => import("@/app/api/v1/social/monitoring-profiles/route"), { filters: "name companyId" }],
     ["social/monitoring-subjects", "Brands and topics watched", () => import("@/app/api/v1/social/monitoring-subjects/route")],

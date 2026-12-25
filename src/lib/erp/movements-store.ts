@@ -77,7 +77,7 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   }
   // «ДтКт» is a command of a posted document; one that moves nothing — a count — has no entries at all (rule B-433).
   if (head.state !== "posted") throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
-  if (head.kind !== OPERATION_KIND && head.kind !== ADVANCE_INVOICE_KIND && head.kind !== ADJUSTMENT_KIND && !isMoneyKind(head.kind) && !STOCK_DIRECTION[head.kind]) return empty
+  if (isWarehouseKind(head.kind) ? !STOCK_DIRECTION[head.kind] : head.kind === RECONCILIATION_KIND) return empty
   // The twin of a transfer moves no money: the other document of the two wrote it (rules D-21–D-23a).
   if (isMoneyKind(head.kind) && !OPERATION_FORMS[head.operation as MoneyOperation].moves) return { ...empty, twin: true }
   const asked = { from: head.date.slice(0, 10), to: head.date.slice(0, 10), documentId }

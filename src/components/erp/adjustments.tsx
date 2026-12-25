@@ -19,6 +19,7 @@ import { ChartChoice, figure, GO, manat, useGlance } from "@/components/erp/paym
 import { PartyPick } from "@/components/erp/party-pick"
 import { isSum } from "@/components/erp/payment-state"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
+import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { Badge, Block, BLOCK, LookSwitch, Picture, Pill, Tag, Tile, useDays, useLook } from "@/components/erp/work-parts"
@@ -30,6 +31,7 @@ import type { AdjustmentCard, AdjustmentHead } from "@/lib/erp/adjustments-store
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
 import type { OpenRow } from "@/lib/erp/payments-store"
+import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { cn } from "@/lib/utils"
 
 const minus = (a: string, b: string) => fromUnits(toUnits(a, SCALE.money) - toUnits(b, SCALE.money), SCALE.money)
@@ -41,7 +43,8 @@ const Back = ({ href, children }: { href: string; children: ReactNode }) => <Lin
 const Wait = () => <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden /></div>
 const Failed = ({ text }: { text: string }) => (text ? <p className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="adjustment-failed">{text}</p> : null)
 
-export function AdjustmentsPage() {
+export function AdjustmentsPage({ filter }: { /** «Организация:» (rule A-04). */ filter?: ReactNode }) {
+  const [organization] = useLegalEntityFilter()
   const t = useTranslations("erpWork.adjustment")
   const words = useTranslations("erpDocuments")
   const problemText = useErpProblem()
@@ -52,14 +55,15 @@ export function AdjustmentsPage() {
   const [shown, setShown] = useState(20)
   useEffect(() => {
     let live = true
-    erpRequest<{ documents: AdjustmentHead[]; more: boolean; mayWrite: boolean }>("/adjustments").then((next) => { if (live) setData(next) }).catch((error) => { if (live) setFailed(problemText(error)) })
+    erpRequest<{ documents: AdjustmentHead[]; more: boolean; mayWrite: boolean }>(`/adjustments${organization ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(organization)}` : ""}`).then((next) => { if (live) setData(next) }).catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
-  }, [problemText])
+  }, [organization, problemText])
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="adjustments-page">
       <Back href="/accounting/contracts">{t("backToDebts")}</Back>
       <section className={cn(BLOCK, "flex flex-wrap items-center gap-4")}>
         <Picture name="swap" from="accounting" size="lg" /><div className="min-w-0 flex-1 basis-60"><h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">{t("title")}</h1><p className="max-w-3xl text-muted-foreground">{t("text")}</p><GuideButton guide={guide} /></div>
+        {filter}
       </section>
       <GuidePanel guide={guide} />
       <Failed text={failed} />
@@ -145,7 +149,7 @@ function Column({ work, part }: { work: AdjustmentWork; part: AdjustmentPart }) 
         return (
           <li key={row.documentId + row.contractId}><button type="button" aria-pressed={on} onClick={() => work.press(part, row)} data-testid={`${part}-${row.documentId}`} className={cn(CARD, on ? "border-primary bg-primary/8" : "border-transparent bg-muted/60 hover:border-border")}>
             <span className={cn("grid size-6 shrink-0 place-items-center rounded-md border-2", on ? "border-primary bg-primary text-white" : "border-muted-foreground/40 bg-card")} aria-hidden>{on && <Check className="size-4" />}</span>
-            <span className="min-w-0 flex-1 basis-40"><b className="block break-words leading-snug">{glance(row.document)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[row.contractName, line && line.amount !== row.left ? t("ofLeft", { sum: figure(row.left) }) : ""].filter(Boolean).join(" · ")}</span></span>
+            <span className="min-w-0 flex-1 basis-40"><b className="block break-words leading-snug">{glance(row.document)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[row.contractName, line && line.amount !== row.left ? t("ofLeft", { sum: figure(row.left).replace(/ /g, "\u00a0") }) : ""].filter(Boolean).join(" · ")}</span></span>
             {due && due < today && <Tag tone="hot">{t("late", { day: day(due) })}</Tag>}
             <b className="ml-auto whitespace-nowrap text-lg font-extrabold tabular-nums">{figure(line?.amount ?? row.left)}</b>
           </button></li>

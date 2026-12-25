@@ -5,6 +5,7 @@
  * to whom and for what → is it right. The unpaid invoices are pressed, not typed; the paper and what changes stand beside.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Pencil, Search, Trash2, Undo2 } from "lucide-react"

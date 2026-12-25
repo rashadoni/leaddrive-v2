@@ -42,6 +42,7 @@ import { SocialOutboundQueueCard } from "@/components/social/social-outbound-que
 import { BrandsBoard } from "@/components/social/findings/brands-board"
 import { FindingsBoard } from "@/components/social/findings/findings-board"
 import { ReportBoard } from "@/components/social/findings/report-board"
+import { SettingsBoard } from "@/components/social/findings/settings-board"
 import { SocialPanel } from "@/components/social/findings/social-panel"
 import { GoogleAlertsNewsSettingsCard } from "@/components/social/google-alerts-news-settings-card"
 import { LegalCasePanel } from "@/components/social/legal-case-panel"
@@ -113,7 +114,7 @@ interface SocialAiReplySettings {
   features?: { live: boolean; shadow: boolean }
 }
 
-type SocialMonitoringView = "monitors" | "scenarios" | "subjects" | "overview" | "sources" | "media" | "mentions" | "reports" | "agent" | "legal" | "settings"
+type SocialMonitoringView = "monitors" | "scenarios" | "subjects" | "overview" | "sources" | "media" | "mentions" | "reports" | "agent" | "legal" | "advanced"
 
 const PLATFORMS: Array<{ value: Account["platform"]; label: string }> = [
   { value: "twitter", label: "X" },
@@ -374,6 +375,7 @@ export default function SocialMonitoringPage() {
   }, [bare])
   if (bare || view === "overview") return <SocialPanel search={search} />
   if (view === "reports") return <ReportBoard search={search} />
+  if (view === "settings") return <SettingsBoard search={search} />
   // A brand named by `monitoringId` is still the workspace where a search is started by hand.
   if (view === "monitors" && !asked.has("monitoringId")) return <BrandsBoard search={search} />
   // «Cavablar» was the same records once more, those with a draft of a reply.
@@ -467,7 +469,7 @@ function SocialMonitoringScreens() {
       filtersHydratedRef.current = false
       const params = new URLSearchParams(window.location.search)
       const rawView = params.get("view")
-      const nextView = rawView && ["monitors", "mentions", "reports", "media", "sources", "scenarios", "overview", "subjects", "legal", "settings", "agent"].includes(rawView)
+      const nextView = rawView && ["monitors", "mentions", "reports", "media", "sources", "scenarios", "overview", "subjects", "legal", "advanced", "agent"].includes(rawView)
         ? rawView as SocialMonitoringView
         : "monitors"
       const nextWorkspace = parseMonitoringWorkspaceRoute(params)
@@ -842,7 +844,7 @@ function SocialMonitoringScreens() {
     ...(canAccessLegal
       ? [{ value: "legal" as const, label: t("views.legal"), icon: Scale, group: "tools" as const }]
       : []),
-    { value: "settings", label: t("views.settings"), icon: Settings2, group: "tools" },
+    { value: "advanced", label: t("views.settings"), icon: Settings2, group: "tools" },
   ]
   const workspaceNavigationItems = workspace.kind === "brand"
     ? [
@@ -990,7 +992,7 @@ function SocialMonitoringScreens() {
               <button
                 type="button"
                 disabled={monitoringRunActive}
-                onClick={() => openAllBrandsView("settings")}
+                onClick={() => openAllBrandsView("advanced")}
                 className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-700 transition-colors hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:border-amber-700"
               >
                 <ShieldCheck className="h-3 w-3" />
@@ -1163,11 +1165,11 @@ function SocialMonitoringScreens() {
         />
       )}
 
-      {activeView === "settings" && (
+      {activeView === "advanced" && (
         <GoogleAlertsNewsSettingsCard />
       )}
 
-      {activeView === "settings" && (
+      {activeView === "advanced" && (
       <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
@@ -1208,7 +1210,7 @@ function SocialMonitoringScreens() {
       </div>
       )}
 
-      {activeView === "settings" && (
+      {activeView === "advanced" && (
       <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -1231,7 +1233,7 @@ function SocialMonitoringScreens() {
       </div>
       )}
 
-      {activeView === "settings" && (
+      {activeView === "advanced" && (
       <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="uppercase text-[10px]">TikTok</Badge>
@@ -1266,7 +1268,7 @@ function SocialMonitoringScreens() {
       </div>
       )}
 
-      {activeView === "settings" && (
+      {activeView === "advanced" && (
       <>
       <Link
         data-tour-id="social-ai"
@@ -1356,7 +1358,7 @@ function SocialMonitoringScreens() {
         </div>
       )}
 
-      {activeView === "settings" && (
+      {activeView === "advanced" && (
       <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
@@ -1715,7 +1717,7 @@ function SocialMonitoringScreens() {
       </>
       )}
 
-      {activeView === "settings" && (
+      {activeView === "advanced" && (
       <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold flex items-center gap-2">
@@ -1760,7 +1762,7 @@ function SocialMonitoringScreens() {
       </div>
       )}
 
-      {activeView === "settings" && <DidYouKnow page="social-monitoring" />}
+      {activeView === "advanced" && <DidYouKnow page="social-monitoring" />}
 
       
 

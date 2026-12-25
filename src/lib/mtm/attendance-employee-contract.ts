@@ -95,6 +95,8 @@ export type AttendanceEmployeeDirectory = {
   timezone: string
   /** The company's code: the employees' «Kabinetim» link is `/kabinet/<code>` (src/lib/mtm/kabinet). */
   companySlug?: string | null
+  /** People who open the program on a computer and take the plan's seats; employees do not. */
+  programUsers?: number
 }
 /** Own attendance — day marks, requests, their documents, explanations — is
  * HR's, for the employees HR keeps. A field agent is outside it altogether

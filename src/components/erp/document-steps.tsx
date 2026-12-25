@@ -20,6 +20,7 @@ import { asksContract, ContractQuestion, useDocumentContract, WhyContract } from
 import { DocumentPaper, StockChange } from "@/components/erp/document-paper"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { shown, type DocumentWork, type FormLine } from "@/components/erp/document-state"
+import { DocumentRefusal } from "@/components/erp/document-refusal"
 import { warehouseRequest } from "@/components/erp/request"
 import { InvoiceDifference, InvoiceField } from "@/components/erp/sale-invoice-field"
 import { Badge, BLOCK, KIND_PICTURE, Picture, Pill, StepsBar, useDays } from "@/components/erp/work-parts"
@@ -175,7 +176,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
             </div>
           </div>
           <StepsBar steps={STEPS.map((key) => ({ key, name: key === "check" ? t("check") : kindWords(`step.${key}`) }))} at={step} reached={reached} onGo={go} />
-          {failed && <p className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>}
+          <DocumentRefusal text={failed} invoiceId={form.invoiceId} />
 
           {step === "who" && (
             <>
