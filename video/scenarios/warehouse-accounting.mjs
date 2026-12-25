@@ -469,7 +469,7 @@ export default {
       {
         voice: v("Mağazanı sayırıq. Kartını seçirik, kimin saydığı özü yazılır: Nigar xanım bu anbara cavabdehdir. «Saymağa başla».",
           "Считаем магазин. Выбираем его карточку, и кто считает, пишется само: за этот склад отвечает Нигяр. «Начать подсчёт».",
-          "We are counting the shop. We choose its card, and who counts fills in by itself: Nigar is in charge of this warehouse. Start counting."),
+          "We are counting the shop. We choose its card, and who counts fills in by itself: the person in charge of this warehouse. Start counting."),
         do: async (p, l, h) => { await h.holdUntil(0.16); await press(p, h, PLACE("Mağaza")); await h.holdUntil(0.48); await show(p, h, tid("document-responsible")); await h.holdUntil(0.84); await press(p, h, tid("count-begin")); },
       },
       {

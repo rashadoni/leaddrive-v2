@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Finished run of «Record Personnel video lessons»"
+        description: "Finished run of «Record Personnel video lessons», or several separated by spaces: one set of all their films"
         required: true
         type: string
       version:
@@ -55,15 +55,22 @@ jobs:
         run: |
           set -euo pipefail
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::films are published from main only"; exit 1; }
-          [[ "$RUN_ID" =~ ^[0-9]{6,20}$ ]] || { echo "::error::run_id must be a number"; exit 1; }
+          [[ "$RUN_ID" =~ ^[0-9]{6,20}(\ [0-9]{6,20}){0,4}$ ]] || { echo "::error::run_id must be a number, or up to five of them"; exit 1; }
           [[ "$VERSION" =~ ^20[0-9]{6}-[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::version must look like 20261223-name"; exit 1; }
           ! grep -qF "\"$VERSION\"" src/content/help/video-assets.ts || { echo "::error::the site already uses this version"; exit 1; }
-          said="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '[.path, .head_branch, .conclusion] | join(" ")')"
-          [ "$said" = ".github/workflows/record-personnel-lessons.yml main success" ] || { echo "::error::not a finished recording from main: $said"; exit 1; }
+          for run in $RUN_ID; do
+            said="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.path, .head_branch, .conclusion] | join(" ")')"
+            [ "$said" = ".github/workflows/record-personnel-lessons.yml main success" ] || { echo "::error::$run is not a finished recording from main: $said"; exit 1; }
+          done
       - name: The films and the set they make
         run: |
           set -euo pipefail
-          gh run download "$RUN_ID" --name films --dir films
+          mkdir films
+          for run in $RUN_ID; do
+            gh run download "$run" --name films --dir "films-$run"
+            # The same film in two runs is a question for a person, not for this script.
+            for film in "films-$run"/*; do [ ! -e "films/${film##*/}" ] || { echo "::error::${film##*/} is in two of the runs"; exit 1; }; mv -- "$film" films/; done
+          done
           ls -l films
           node scripts/help-videos/next-manifest.mjs films > masters.sha256
           diff video/player/masters.sha256 masters.sha256 || true

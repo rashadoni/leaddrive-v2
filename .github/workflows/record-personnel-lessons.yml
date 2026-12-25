@@ -8,6 +8,10 @@ name: Record Personnel video lessons
 #   film    — the site exactly as deployed, on this runner, with the invented
 #             company of scripts/help-video/personnel-film-seed.mjs, seeded again
 #             before every language. No secret and no client data in it.
+# The lessons of the warehouse go the same way (2026-12-26) with their own company
+# and their own books: scripts/help-video/warehouse-film-{db,seed}.mjs. One run
+# films one section; «warehouse-start» needs the first day of a company and is not
+# filmed here.
 # Nothing is published here: read the log, look at the frames, then start
 # publish-help-videos.yml with this run's id.
 
@@ -15,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       lessons:
-        description: "Lessons, separated by spaces: personnel-…"
+        description: "Lessons of one section, separated by spaces: personnel-… or warehouse-…"
         required: true
         default: personnel-reports
         type: string
@@ -51,6 +55,7 @@ concurrency:
 env:
   LESSONS: ${{ inputs.lessons }}
   LANGUAGES: ${{ inputs.languages }}
+  SECTION: ${{ startsWith(inputs.lessons, 'warehouse-') && 'warehouse' || 'personnel' }}
 
 jobs:
   narrate:
@@ -69,7 +74,7 @@ jobs:
       - name: Check the request
         run: |
           set -euo pipefail
-          [[ "$LESSONS" =~ ^personnel-[a-z]+(\ personnel-[a-z]+)*$ ]] || { echo "::error::lessons must be personnel-… names"; exit 1; }
+          [[ "$LESSONS" =~ ^(personnel-[a-z]+(\ personnel-[a-z]+)*|warehouse-[a-z-]+(\ warehouse-[a-z-]+)*)$ && " $LESSONS " != *" warehouse-start "* ]] || { echo "::error::lessons must be personnel-… names, or warehouse-… names without warehouse-start"; exit 1; }
           [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
           [[ "$LANGUAGES" != *az* || "$AZ_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
       - name: Tools
@@ -133,7 +138,7 @@ jobs:
       - name: Check the request
         run: |
           set -euo pipefail
-          [[ "$LESSONS" =~ ^personnel-[a-z]+(\ personnel-[a-z]+)*$ ]] || { echo "::error::lessons must be personnel-… names"; exit 1; }
+          [[ "$LESSONS" =~ ^(personnel-[a-z]+(\ personnel-[a-z]+)*|warehouse-[a-z-]+(\ warehouse-[a-z-]+)*)$ && " $LESSONS " != *" warehouse-start "* ]] || { echo "::error::lessons must be personnel-… names, or warehouse-… names without warehouse-start"; exit 1; }
           [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
       - run: npm ci
         env:
@@ -173,6 +178,7 @@ jobs:
           db=postgresql://postgres:postgres@127.0.0.1:5432/film
           psql "$db" -X -v ON_ERROR_STOP=1 -qc 'CREATE EXTENSION IF NOT EXISTS vector'
           DATABASE_URL="$db" npx prisma db push --skip-generate --schema "$SITE_DIR/prisma/schema.prisma"
+          [ "$SECTION" != warehouse ] || DATABASE_URL="$db" node scripts/help-video/warehouse-film-db.mjs "$SITE_DIR"
           secret="$(openssl rand -hex 32)"; password="$(openssl rand -hex 16)"
           echo "::add-mask::$secret"; echo "::add-mask::$password"
           mkdir -p "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/logs"
@@ -209,8 +215,8 @@ jobs:
           path: video/.tmp-guides/audio
       - name: Film
         env:
-          HELP_VIDEO_EMAIL: nergiz@numune.example
-          HELP_VIDEO_ORG_SLUG: demo
+          HELP_VIDEO_EMAIL: ${{ env.SECTION == 'warehouse' && 'anbar@numune.example' || 'nergiz@numune.example' }}
+          HELP_VIDEO_ORG_SLUG: ${{ env.SECTION == 'warehouse' && 'numune-ticaret' || 'demo' }}
           FILM_TZ: ${{ inputs.clock }}
           GUIDE_TIMEZONE: ${{ inputs.clock }}
           GUIDE_TIGHT: '1'
@@ -221,6 +227,24 @@ jobs:
           if [ -n "$REHEARSAL" ]; then export TTS_ENGINE=rehearsal; else export TTS_ENGINE=prerecorded; fi
           declare -A locale=([az]=az-AZ [ru]=ru-RU [en]=en-US)
           read -ra lessons <<<"$LESSONS"
+          if [ "$SECTION" = warehouse ]; then
+            # The size and the dates («23/12/2026») of the section's other films. Its films press real buttons, so the
+            # books go back to what the example made before every one of them.
+            export GUIDE_VIDEO_W=1920 GUIDE_VIDEO_H=1080 GUIDE_DEVICE_SCALE=1.3333333 GUIDE_TIGHT_GRACE=1800 GUIDE_BROWSER_LOCALE=en-GB
+            node scripts/help-video/warehouse-film-seed.mjs "$SITE" month
+            server="${DATABASE_URL%/*}/postgres"
+            copy() { psql "$server" -X -q -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('film', 'film_ready') AND pid <> pg_backend_pid()" -c "DROP DATABASE IF EXISTS $2 WITH (FORCE)" -c "CREATE DATABASE $2 TEMPLATE $1" > /dev/null; }
+            copy film film_ready
+            for lang in ${LANGUAGES//,/ }; do
+              for lesson in "${lessons[@]}"; do
+                copy film_ready film
+                # The site opens its connections again on the first questions.
+                for _ in 1 2 3 4 5 6; do curl -s -o /dev/null --max-time 10 "$SITE/api/v1/public/field-app/latest" || true; curl -s -o /dev/null --max-time 10 "$SITE/api/auth/session" || true; done
+                node scripts/produce-guides.mjs "$SITE" "$lang" "$lesson"
+              done
+            done
+            exit 0
+          fi
           for lang in ${LANGUAGES//,/ }; do
             node scripts/help-video/personnel-film-seed.mjs
             GUIDE_BROWSER_LOCALE="${locale[$lang]}" node scripts/produce-guides.mjs "$SITE" "$lang" "${lessons[@]}"
