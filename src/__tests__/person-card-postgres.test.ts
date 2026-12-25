@@ -92,6 +92,8 @@ CREATE POLICY tenant_isolation ON "${table}"
   const DAY = 86_400_000
   const ago = (days: number, minutes = 0) => new Date(Date.now() - days * DAY - minutes * 60_000)
   /** A due date as a form keeps it: that day of the company's calendar (Baku), midnight UTC. `ago(4)` is five days late there from 20:00 to 24:00 UTC. */
+  // Two messages of one day: minutes apart, midnight in Baku fell between them and stopped two releases (2026-12-25).
+  const justBefore = (moment: Date) => new Date(moment.getTime() - 5)
   const dueDaysAgo = (days: number) => new Date(Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baku" }).format(new Date())) - days * DAY)
   const bypass = <T,>(fn: () => Promise<T>) => rls.runWithRlsBypass(fn) as Promise<T>
   const as = (role: string, organizationId = ORG, extra: Json = {}) => { session.current = { user: { id: `${role}-${organizationId}`, organizationId, role, email: `${role}@example.com`, name: role, ...extra } } }
@@ -156,9 +158,9 @@ CREATE POLICY tenant_isolation ON "${table}"
       await prisma.socialConversation.create({ data: { id: "t-sebnem", organizationId: ORG, platform: "whatsapp", externalId: "994502221732", contactId: "c-sebnem", channelConfigId: channel.id, lastMessageAt: ago(0, 120) } })
       const talk = (id: string, direction: string, body: string, createdAt: Date, metadata: Json = {}) => ({ id, organizationId: ORG, conversationId: "t-sebnem", contactId: "c-sebnem", channelConfigId: channel.id, channelType: "whatsapp", direction, from: "-", to: "-", body, createdAt, metadata })
       await prisma.channelMessage.createMany({ data: [
-        talk("m1", "inbound", "Salam", ago(6, 20)),
+        talk("m1", "inbound", "Salam", justBefore(ago(6))),
         talk("m2", "outbound", "Dekabr hesabını göndərdik.", ago(6), { authorType: "operator", authorUserId: `admin-${ORG}`, authorName: "Aynur" }),
-        talk("m3", "inbound", "Buraxılan dərslər nə vaxt əvəz olunacaq?", ago(0, 130)),
+        talk("m3", "inbound", "Buraxılan dərslər nə vaxt əvəz olunacaq?", justBefore(ago(0, 120))),
         talk("m4", "inbound", "Cavab gözləyirəm", ago(0, 120)),
       ] })
       const survey = await prisma.survey.create({ data: { organizationId: ORG, name: "Dekabr sorğusu", type: "nps", publicSlug: "dekabr-card" } })
