@@ -315,13 +315,13 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     await of("surplus", "2026-05-02", enough, "4")
     await of("writeoff", "2026-05-06", enough, "4")
     const may = await report("negative", "from=2026-05-01&to=2026-05-31")
-    expect(may.items).toEqual([{ itemId: short, itemName: expect.stringMatching(/^Qənd/), unit: "ədəd", opening: "2.000", expense: "8.000", closing: "-5.000" }])
+    expect(may.items).toEqual([{ itemId: short, itemName: expect.stringMatching(/^Qənd/), unit: "ədəd", account: "205.01", opening: "2.000", expense: "8.000", closing: "-5.000" }])
     expect((await report("negative", "from=2026-04-01&to=2026-04-30")).items).toEqual([])
     expect((await report("negative", "from=2026-05-01&to=2026-05-31&warehouse=minus-second")).items).toEqual([])
     expect((await report("negative", `from=2026-05-01&to=2026-05-31&item=${enough}`)).items).toEqual([])
     const rows = await sheetOf(reportFile.GET(req(`${WAREHOUSE}/reports/negative/export?from=2026-05-01&to=2026-05-31`), ctx({ report: "negative" })))
-    expect(rows[0]).toEqual(["Nomenklatura", "Başlanğıc qalıq", "Məxaric", "Son qalıq"])
-    expect(rows[1].slice(1)).toEqual([2, 8, -5])
+    expect(rows[0]).toEqual(["Nomenklatura", "Hesab", "Başlanğıc qalıq", "Məxaric", "Son qalıq"])
+    expect(rows[1].slice(1)).toEqual(["205.01", 2, 8, -5])
   })
 
   it("u3-E-06: the number of the e-qaimə is given to a posted document in the document itself: its author and time are kept, the books get no new row", async () => {

@@ -214,14 +214,14 @@ describe("«Anbar → Hesabatlar»", () => {
   })
 
   it("u2-B-806#019: «Mənfi qalıqların nəzarəti» — the item, the opening stock, what left, the closing stock; no column of a warehouse or a date; the sheet is titled as the program titles it", async () => {
-    respond = reporting("negative", { items: [{ ...UN, opening: "2.000", expense: "8.000", closing: "-5.000" }] })
+    respond = reporting("negative", { items: [{ ...UN, account: "205.01", opening: "2.000", expense: "8.000", closing: "-5.000" }] })
     await show(page("negative"))
     expect(text("h1")).toBe("Mənfi qalıqların nəzarəti")
     await form()
     expect([asked("negative").get("from"), asked("negative").get("to")]).toEqual(["2026-12-01", "2026-12-31"])
     expect(text('[data-testid="report-title"]')).toBe("Контроль отрицательных остатков dekabr 2026")
-    expect(columns()).toEqual(["Nomenklatura", "Başlanğıc qalıq", "Məxaric", "Son qalıq"])
-    expect(rows()).toEqual([["Un, kq", "2,000", "8,000", "-5,000"]])
+    expect(columns()).toEqual(["Nomenklatura", "Hesab", "Başlanğıc qalıq", "Məxaric", "Son qalıq"])
+    expect(rows()).toEqual([["Un, kq", "205.01", "2,000", "8,000", "-5,000"]])
     await press(at('[data-testid="report-settings-open"]'))
     expect([maybe('[data-testid="report-warehouse"]'), maybe('[data-testid="report-item"]')].every(Boolean)).toBe(true)
     expect(maybe('[data-testid="report-detail"]')).toBeNull()

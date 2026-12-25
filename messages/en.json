@@ -49055,18 +49055,36 @@
       "stock": "Stock on hand",
       "turnover": "Stock movement by warehouse",
       "negative": "Negative stock control",
-      "eqaime": "Missing e-qaimə"
+      "eqaime": "Missing e-qaimə",
+      "balance": "Trial balance",
+      "account": "Trial balance by account",
+      "card": "Account card",
+      "analysis": "Account analysis",
+      "subkonto": "Analytics analysis",
+      "journal": "Journal of entries",
+      "movement": "Movement of goods",
+      "check": "Stock against cost check"
     },
     "titles": {
       "stock": "Stock on hand as of {period}",
       "turnover": "Stock movement by warehouse, {period}",
       "negative": "Контроль отрицательных остатков {period}",
-      "eqaime": "Missing e-qaimə, {period}"
+      "eqaime": "Missing e-qaimə, {period}",
+      "balance": "Trial balance, {period}",
+      "account": "Trial balance by account {account}, {period}",
+      "card": "Card of account {account}, {period}",
+      "analysis": "Analysis of account {account}, {period}",
+      "subkonto": "Analytics analysis: {about}, {period}",
+      "journal": "Journal of entries",
+      "movement": "Movement of goods, {period}",
+      "check": "Stock against cost check as of {period}"
     },
     "chosen": {
       "organization": "Organization: {name}",
       "warehouse": "Warehouse: {name}",
-      "item": "Item: {name}"
+      "item": "Item: {name}",
+      "account": "Account: {name}",
+      "filter": "Filter: {field} {op} {value}"
     },
     "settings": {
       "warehouse": "Warehouse",
@@ -49091,7 +49109,33 @@
       "counterparty": "Counterparty",
       "organization": "Organization",
       "total": "Amount",
-      "due": "Due"
+      "due": "Due",
+      "account": "Account",
+      "accountAbout": "Account / Analytics",
+      "corr": "Offsetting account",
+      "measures": "Figures",
+      "debit": "Debit",
+      "credit": "Credit",
+      "openingOver": "Opening balance",
+      "turnoverOver": "Turnover of the period",
+      "closingOver": "Closing balance",
+      "sum": "Total",
+      "openingBalance": "Opening balance",
+      "turnover": "Turnover",
+      "closingBalance": "Closing balance",
+      "date": "Period",
+      "debitAbout": "Analytics Dr",
+      "creditAbout": "Analytics Cr",
+      "currentBalance": "Running balance",
+      "openingCard": "Opening balance",
+      "closingCard": "Turnover and closing balance",
+      "n": "No.",
+      "content": "Content",
+      "itemUnit": "Item, unit",
+      "allWarehouses": "All warehouses",
+      "organizationItem": "Organization / Item",
+      "stock": "Balance (warehouse)",
+      "cost": "Balance (cost records)"
     },
     "kinds": {
       "receipt": "Receipt",
@@ -49102,14 +49146,64 @@
       "requisition": "Requisition note",
       "opening": "Opening stock",
       "stocktaking": "Stocktaking",
-      "operation": "Reversal of a document"
+      "operation": "Reversal of a document",
+      "manual": "Manual entry"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
       "late": "{date}, late",
       "lateCount": "Late e-qaimə: {count}",
       "more": "The list holds the first {shown} documents of {all}. Narrow the period."
-    }
+    },
+    "ops": {
+      "equal": "equals",
+      "notEqual": "does not equal",
+      "inList": "is in the list",
+      "notInList": "is not in the list",
+      "filled": "is filled in",
+      "empty": "is empty"
+    },
+    "measures": {
+      "amount": "Amount",
+      "quantity": "Qty"
+    },
+    "sides": {
+      "debit": "Dr",
+      "credit": "Cr"
+    },
+    "rates": {
+      "18": "18%",
+      "0": "0%",
+      "none": "No VAT"
+    },
+    "contents": {
+      "purchase_goods": "Goods received",
+      "purchase_vat": "Supplier VAT",
+      "sale_cost": "Cost of goods",
+      "sale_revenue": "Goods sold",
+      "sale_vat": "VAT on the sale",
+      "transfer_goods": "Goods moved",
+      "surplus_goods": "Goods found",
+      "opening_goods": "Opening stock",
+      "writeoff_cost": "Goods written off",
+      "requisition_cost": "Goods used"
+    },
+    "shown": {
+      "sums": "Shown: amounts"
+    },
+    "check": {
+      "compared": "Items compared: {count}, different: {differ}",
+      "quantityHolds": "Quantity totals agree with the movements",
+      "quantityBroken": "Quantity totals that do not agree with the movements: {count}",
+      "valueHolds": "Cost totals agree with the movements",
+      "valueBroken": "Cost totals that do not agree with the movements: {count}",
+      "accountsHold": "The cost of goods equals the balance of the goods accounts: {book}",
+      "accountsDiffer": "Cost of goods {book}, balance of the goods accounts {accounts}"
+    },
+    "noValue": "not given",
+    "noAccount": "no account",
+    "noWarehouse": "No warehouse",
+    "pieces": "{quantity} {unit}"
   },
   "erpDocuments": {
     "tabs": {

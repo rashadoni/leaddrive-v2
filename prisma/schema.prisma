@@ -27467,6 +27467,24 @@ model ErpOperationLine {
   @@map("erp_operation_lines")
 }
 
+/// «Сохранить настройки…» of the accountant's reports (card 028): src/lib/erp/report-settings-store.ts.
+model ErpReportSettings {
+  organizationId String
+  id             String   @default(cuid())
+  /// A key of ACCOUNT_REPORTS of src/lib/erp/ledger-reports.ts
+  report         String
+  name           String
+  authorId       String
+  /// ReportSettings of src/lib/erp/ledger-reports.ts
+  settings       Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, report, authorId, name])
+  @@map("erp_report_settings")
+}
+
 /// The entries that are kept (card 027), only ever added to: written and read in src/lib/erp/money-books.ts.
 model AccEntry {
   organizationId String

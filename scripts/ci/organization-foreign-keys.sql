@@ -209,6 +209,7 @@ BEGIN
     'erp_posting_receipts',
     'erp_posting_settings',
     'erp_postings',
+    'erp_report_settings',
     'erp_settlements',
     'erp_supplier_items',
     'erp_tax_settings',

@@ -49051,18 +49051,36 @@
       "stock": "Malların qalıqları",
       "turnover": "Anbarlarda mallar üzrə cədvəl",
       "negative": "Mənfi qalıqların nəzarəti",
-      "eqaime": "E-qaimələrin mövcudluğu"
+      "eqaime": "E-qaimələrin mövcudluğu",
+      "balance": "Dövriyyə-saldo cədvəli",
+      "account": "Hesab üzrə dövriyyə-saldo cədvəli",
+      "card": "Hesab kartı",
+      "analysis": "Hesabın analizi",
+      "subkonto": "Subkontonun analizi",
+      "journal": "Müxabirləşmələr jurnalı",
+      "movement": "Malların hərəkəti",
+      "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi"
     },
     "titles": {
       "stock": "Malların qalıqları, {period} tarixinə",
       "turnover": "Anbarlarda mallar üzrə cədvəl, {period}",
       "negative": "Контроль отрицательных остатков {period}",
-      "eqaime": "E-qaimələrin mövcudluğu, {period}"
+      "eqaime": "E-qaimələrin mövcudluğu, {period}",
+      "balance": "Dövriyyə-saldo cədvəli, {period}",
+      "account": "{account} hesabı üzrə dövriyyə-saldo cədvəli, {period}",
+      "card": "{account} hesabının kartı, {period}",
+      "analysis": "{account} hesabının analizi, {period}",
+      "subkonto": "Subkontonun analizi: {about}, {period}",
+      "journal": "Müxabirləşmələr jurnalı",
+      "movement": "Malların hərəkəti, {period}",
+      "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi, {period} tarixinə"
     },
     "chosen": {
       "organization": "Təşkilat: {name}",
       "warehouse": "Anbar: {name}",
-      "item": "Nomenklatura: {name}"
+      "item": "Nomenklatura: {name}",
+      "account": "Hesab: {name}",
+      "filter": "Seçim: {field} {op} {value}"
     },
     "settings": {
       "warehouse": "Anbar",
@@ -49087,7 +49105,33 @@
       "counterparty": "Kontragent",
       "organization": "Təşkilat",
       "total": "Məbləğ",
-      "due": "Müddət"
+      "due": "Müddət",
+      "account": "Hesab",
+      "accountAbout": "Hesab / Analitika",
+      "corr": "Müxabir hesab",
+      "measures": "Göstəricilər",
+      "debit": "Debet",
+      "credit": "Kredit",
+      "openingOver": "Dövrün əvvəlinə saldo",
+      "turnoverOver": "Dövr üzrə dövriyyələr",
+      "closingOver": "Dövrün sonuna saldo",
+      "sum": "Cəmi",
+      "openingBalance": "İlkin saldo",
+      "turnover": "Dövriyyə",
+      "closingBalance": "Son saldo",
+      "date": "Dövr",
+      "debitAbout": "Analitika Dt",
+      "creditAbout": "Analitika Kt",
+      "currentBalance": "Cari saldo",
+      "openingCard": "Əvvələ saldo",
+      "closingCard": "Dövriyyələr və sona saldo",
+      "n": "N",
+      "content": "Məzmun",
+      "itemUnit": "Nomenklatura, Vahid",
+      "allWarehouses": "Bütün anbarlar üzrə",
+      "organizationItem": "Təşkilat / Nomenklatura",
+      "stock": "Qalıq (operativ uçot)",
+      "cost": "Qalıq (maya dəyəri uçotu)"
     },
     "kinds": {
       "receipt": "Daxil olma",
@@ -49098,14 +49142,64 @@
       "requisition": "Tələbnamə qaiməsi",
       "opening": "Qalıqların daxil edilməsi",
       "stocktaking": "İnventarizasiya",
-      "operation": "Sənədin stornosu"
+      "operation": "Sənədin stornosu",
+      "manual": "Əməliyyat"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
       "late": "{date}, gecikib",
       "lateCount": "Gecikmiş e-qaimə: {count}",
       "more": "Siyahıda ilk {shown} sənəd var, cəmi {all}. Dövrü daraldın."
-    }
+    },
+    "ops": {
+      "equal": "bərabərdir",
+      "notEqual": "bərabər deyil",
+      "inList": "siyahıdadır",
+      "notInList": "siyahıda deyil",
+      "filled": "doldurulub",
+      "empty": "doldurulmayıb"
+    },
+    "measures": {
+      "amount": "Məbləğ",
+      "quantity": "Miqdar"
+    },
+    "sides": {
+      "debit": "D",
+      "credit": "K"
+    },
+    "rates": {
+      "18": "18 %",
+      "0": "0 %",
+      "none": "ƏDV-siz"
+    },
+    "contents": {
+      "purchase_goods": "Malların daxil olması",
+      "purchase_vat": "Tədarükçünün ƏDV-si",
+      "sale_cost": "Malların maya dəyəri",
+      "sale_revenue": "Malların satışı",
+      "sale_vat": "Satışdan ƏDV",
+      "transfer_goods": "Malların yerdəyişməsi",
+      "surplus_goods": "Malların mədaxili",
+      "opening_goods": "Qalıqların daxil edilməsi",
+      "writeoff_cost": "Malların silinməsi",
+      "requisition_cost": "Xərclərə silinmə"
+    },
+    "shown": {
+      "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
+    },
+    "check": {
+      "compared": "Üzləşdirilən mallar: {count}, fərqlənən: {differ}",
+      "quantityHolds": "Miqdar yekunları hərəkətlərlə uyğundur",
+      "quantityBroken": "Miqdar yekunları hərəkətlərlə uyğun deyil: {count}",
+      "valueHolds": "Maya dəyəri yekunları hərəkətlərlə uyğundur",
+      "valueBroken": "Maya dəyəri yekunları hərəkətlərlə uyğun deyil: {count}",
+      "accountsHold": "Malların maya dəyəri mal hesablarının saldosuna bərabərdir: {book}",
+      "accountsDiffer": "Malların maya dəyəri {book}, mal hesablarının saldosu {accounts}"
+    },
+    "noValue": "göstərilməyib",
+    "noAccount": "hesabsız",
+    "noWarehouse": "Anbarsız",
+    "pieces": "{quantity} {unit}"
   },
   "erpDocuments": {
     "tabs": {

@@ -49055,18 +49055,36 @@
       "stock": "Остатки товаров",
       "turnover": "Ведомость по товарам на складах",
       "negative": "Контроль отрицательных остатков",
-      "eqaime": "Наличие e-qaimə"
+      "eqaime": "Наличие e-qaimə",
+      "balance": "Оборотно-сальдовая ведомость",
+      "account": "Оборотно-сальдовая ведомость по счету",
+      "card": "Карточка счета",
+      "analysis": "Анализ счета",
+      "subkonto": "Анализ субконто",
+      "journal": "Журнал проводок",
+      "movement": "Движение товаров",
+      "check": "Сверка остатков оперативного учета и себестоимости"
     },
     "titles": {
       "stock": "Остатки товаров на {period}",
       "turnover": "Ведомость по товарам на складах, {period}",
       "negative": "Контроль отрицательных остатков {period}",
-      "eqaime": "Наличие e-qaimə, {period}"
+      "eqaime": "Наличие e-qaimə, {period}",
+      "balance": "Оборотно-сальдовая ведомость за {period}",
+      "account": "Оборотно-сальдовая ведомость по счету {account} за {period}",
+      "card": "Карточка счета {account} за {period}",
+      "analysis": "Анализ счета {account} за {period}",
+      "subkonto": "Анализ субконто {about} за {period}",
+      "journal": "Журнал проводок",
+      "movement": "Движение товаров за {period}",
+      "check": "Сверка остатков оперативного учета и себестоимости на {period}"
     },
     "chosen": {
       "organization": "Организация: {name}",
       "warehouse": "Склад: {name}",
-      "item": "Номенклатура: {name}"
+      "item": "Номенклатура: {name}",
+      "account": "Счет: {name}",
+      "filter": "Отбор: {field} {op} {value}"
     },
     "settings": {
       "warehouse": "Склад",
@@ -49091,7 +49109,33 @@
       "counterparty": "Контрагент",
       "organization": "Организация",
       "total": "Сумма",
-      "due": "Срок"
+      "due": "Срок",
+      "account": "Счет",
+      "accountAbout": "Счет / Аналитика",
+      "corr": "Кор. Счет",
+      "measures": "Показатели",
+      "debit": "Дебет",
+      "credit": "Кредит",
+      "openingOver": "Сальдо на начало периода",
+      "turnoverOver": "Обороты за период",
+      "closingOver": "Сальдо на конец периода",
+      "sum": "Итого",
+      "openingBalance": "Начальное сальдо",
+      "turnover": "Оборот",
+      "closingBalance": "Конечное сальдо",
+      "date": "Период",
+      "debitAbout": "Аналитика Дт",
+      "creditAbout": "Аналитика Кт",
+      "currentBalance": "Текущее сальдо",
+      "openingCard": "Сальдо на начало",
+      "closingCard": "Обороты и сальдо на конец",
+      "n": "N",
+      "content": "Содержание",
+      "itemUnit": "Номенклатура, Единица",
+      "allWarehouses": "По всем складам",
+      "organizationItem": "Организация / Номенклатура",
+      "stock": "Остаток (оперативный учет)",
+      "cost": "Остаток (учет себестоимости)"
     },
     "kinds": {
       "receipt": "Поступление",
@@ -49102,14 +49146,64 @@
       "requisition": "Требование-накладная",
       "opening": "Ввод остатков",
       "stocktaking": "Инвентаризация",
-      "operation": "Сторно документа"
+      "operation": "Сторно документа",
+      "manual": "Операция"
     },
     "eqaime": {
       "counted": "Без номера накладной: {count}, просрочено: {late}",
       "late": "{date}, просрочено",
       "lateCount": "Просрочено e-qaimə: {count}",
       "more": "В списке первые {shown} документов из {all}. Сузьте период."
-    }
+    },
+    "ops": {
+      "equal": "равно",
+      "notEqual": "не равно",
+      "inList": "в списке",
+      "notInList": "не в списке",
+      "filled": "заполнено",
+      "empty": "не заполнено"
+    },
+    "measures": {
+      "amount": "Сумма",
+      "quantity": "Кол."
+    },
+    "sides": {
+      "debit": "Д",
+      "credit": "К"
+    },
+    "rates": {
+      "18": "18 %",
+      "0": "0 %",
+      "none": "Без НДС"
+    },
+    "contents": {
+      "purchase_goods": "Поступление товаров",
+      "purchase_vat": "НДС поставщика",
+      "sale_cost": "Себестоимость товаров",
+      "sale_revenue": "Реализация товаров",
+      "sale_vat": "НДС с продажи",
+      "transfer_goods": "Перемещение товаров",
+      "surplus_goods": "Оприходование товаров",
+      "opening_goods": "Ввод остатков",
+      "writeoff_cost": "Списание товаров",
+      "requisition_cost": "Списание на расходы"
+    },
+    "shown": {
+      "sums": "Выводимые данные: показатель сумма"
+    },
+    "check": {
+      "compared": "Сверено товаров: {count}, различаются: {differ}",
+      "quantityHolds": "Итоги количества сходятся с движениями",
+      "quantityBroken": "Итоги количества не сходятся с движениями: {count}",
+      "valueHolds": "Итоги себестоимости сходятся с движениями",
+      "valueBroken": "Итоги себестоимости не сходятся с движениями: {count}",
+      "accountsHold": "Себестоимость товаров равна сальдо счетов товаров: {book}",
+      "accountsDiffer": "Себестоимость товаров {book}, сальдо счетов товаров {accounts}"
+    },
+    "noValue": "не указано",
+    "noAccount": "без счета",
+    "noWarehouse": "Без склада",
+    "pieces": "{quantity} {unit}"
   },
   "erpDocuments": {
     "tabs": {
