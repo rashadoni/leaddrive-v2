@@ -63,15 +63,17 @@ export const BOOK_PAGES: Record<BookKind, string> = {
 export const ofAccounting = (kind: BookKind): kind is typeof OPERATION_KIND | MoneyKind => kind === OPERATION_KIND || isMoneyKind(kind)
 /**
  * «Создать на основании»: what a document makes, in the program's order (rules B-405, B-425, B-434). The return to the
- * supplier — 040. The payment is not in the list: it is opened to be looked at, not written at once (`paymentOf`).
+ * supplier — 040. The payment is not in the list: it is opened to be looked at, not written at once (`paymentsOf`).
  */
 export const BASED_ON: Record<DocumentKind, readonly DocumentKind[]> = {
   receipt: ["transfer", "sale"], sale: [], transfer: ["requisition"], surplus: [], writeoff: [], requisition: [], opening: [],
   stocktaking: ["surplus", "writeoff"],
 }
-/** «Создать на основании» → the payment of an invoice (rules B-405, D-28b): the address where it opens. */
-export const paymentOf = (kind: DocumentKind, id: string): string | null =>
-  kind === "receipt" ? `${BOOK_PAGES.bank_out}/new?operation=supplier_payment&invoice=${encodeURIComponent(id)}` : kind === "sale" ? `${BOOK_PAGES.bank_in}/new?operation=customer_payment&invoice=${encodeURIComponent(id)}` : null
+/** «Создать на основании» → the payments of an invoice (rules B-405, B-415, D-28b): by the bank, and money for a sale by the cash desk too. */
+export const paymentsOf = (kind: DocumentKind, id: string): { kind: MoneyKind; href: string }[] => {
+  const open = (money: MoneyKind, operation: string) => ({ kind: money, href: `${BOOK_PAGES[money]}/new?operation=${operation}&invoice=${encodeURIComponent(id)}` })
+  return kind === "receipt" ? [open("bank_out", "supplier_payment")] : kind === "sale" ? [open("bank_in", "customer_payment"), open("cash_in", "customer_payment")] : []
+}
 /** «Вид операции», chosen when the document is made (rules B-401, B-411): «Товары (накладная)». */
 export const OPERATIONS = ["goods"] as const
 export type Operation = (typeof OPERATIONS)[number]

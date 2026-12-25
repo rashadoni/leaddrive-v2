@@ -22,7 +22,7 @@ import { LinkedDocuments } from "@/components/erp/linked-documents"
 import { useMayPay } from "@/components/erp/use-may-write"
 import { Badge, Block, BLOCK, KIND_PICTURE, Picture, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
-import { DOCUMENT_PAGES, documentDateText, paymentOf, STOCK_DIRECTION, WITH_COUNTERPARTY } from "@/lib/erp/documents"
+import { DOCUMENT_PAGES, documentDateText, paymentsOf, STOCK_DIRECTION, WITH_COUNTERPARTY } from "@/lib/erp/documents"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
@@ -47,7 +47,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const needsNumber = posted && WITH_COUNTERPARTY.includes(kind) && !card.incomingNumber
   // What a count makes stands in «Fərqi bağlayaq», each with what it is for.
   const making = commands.includes("basedOn") && !counting ? card.basedOn : []
-  const payment = mayPay ? paymentOf(kind, card.id) : null
+  const payments = mayPay ? paymentsOf(kind, card.id) : []
   const quiet = commands.filter((one) => one === "unpost" || one === "mark" || one === "unmark")
   return (
     <div ref={page} className="@container scroll-mt-20" data-testid="document-text">
@@ -134,10 +134,10 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
           {wrote && <EntriesOfDocument id={card.id} version={card.updatedAt} />}
           <CostOfDocument card={card} />
           {linked && <LinkedDocuments kind={kind} id={card.id} version={card.updatedAt} onClose={() => setLinked(false)} />}
-          {(making.length > 0 || payment) && posted && (
+          {(making.length > 0 || payments.length > 0) && posted && (
             <Block title={t("basedOn")} testId="based-on" className="@container">
               <div className="grid gap-2.5 @[34rem]:grid-cols-2">
-                {payment && <Tile picture={kind === "sale" ? "in" : "pay"} from="accounting" name={t(kind === "sale" ? "make.paid" : "make.pay")} text={t("wholeInvoice")} href={payment} testId="based-on-payment" />}
+                {payments.map((one) => <Tile key={one.kind} picture={KIND_PICTURE[one.kind]} name={t(one.kind === "cash_in" ? "make.paidCash" : one.kind === "bank_in" ? "make.paid" : "make.pay")} text={t("wholeInvoice")} href={one.href} testId={`based-on-${one.kind}`} />)}
                 {making.map((target) => <Tile key={target} picture={KIND_PICTURE[target]} name={t(`make.${target}`)} text={t("linesGo")} onPress={() => void basedOn(target)} testId={`based-on-${target}`} />)}
               </div>
             </Block>

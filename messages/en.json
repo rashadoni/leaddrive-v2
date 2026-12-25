@@ -44492,7 +44492,8 @@
         "surplus": "Enter the surplus",
         "writeoff": "Write off the shortage",
         "pay": "Pay the supplier",
-        "paid": "The customer paid"
+        "paid": "The customer paid",
+        "paidCash": "The customer paid in cash"
       },
       "wholeInvoice": "A payment for the whole invoice opens, the sum can be changed"
     },

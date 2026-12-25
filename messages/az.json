@@ -44488,7 +44488,8 @@
         "surplus": "Artığı anbara yaz",
         "writeoff": "Çatışmayanı sil",
         "pay": "Təchizatçıya ödə",
-        "paid": "Alıcı ödədi"
+        "paid": "Alıcı ödədi",
+        "paidCash": "Alıcı nağd ödədi"
       },
       "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar"
     },
