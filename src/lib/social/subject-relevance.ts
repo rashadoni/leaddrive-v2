@@ -75,6 +75,9 @@ function termMatches(corpus: string, rawTerm: string, kind?: string, endings = f
   return new RegExp(`(^|[^\\p{L}\\p{N}_])${prefix}${body}(?=$|[^\\p{L}\\p{N}_])`, "iu").test(corpus)
 }
 
+/** Whether a text carries the phrase as Azerbaijani writes it: declined, in capitals, on a Latin keyboard. */
+export const mentionsPhrase = (text: string, phrase: string): boolean => termMatches(normalizeSubjectTerm(text), phrase, undefined, true)
+
 function isCommentLike(input: IngestInput): boolean {
   return ["COMMENT", "REPLY"].includes(String(input.contentKind).toUpperCase())
     || ["comment", "reply"].includes(String(input.sourceType).toLowerCase())

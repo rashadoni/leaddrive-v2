@@ -25704,6 +25704,8 @@
     "afterCreate": "Axtarılacaq.",
     "whileStopped": "Brend izlənəndə burada axtarılacaq.",
     "needsLink": "Axtarış üçün link lazımdır.",
+    "newsWatch": "Xəbər saytları və açıq Telegram kanalları",
+    "newsWatchAbout": "Azərbaycanın 12 saytı və 8 kanalı, təxminən 15 dəqiqədən bir. Pulsuzdur.",
     "newsLink": "Google Alerts linki (RSS)",
     "newsLinkNew": "Yeni Google Alerts linki",
     "newsConnected": "Link qoşulub. Dəyişmək istəmirsinizsə, boş buraxın.",

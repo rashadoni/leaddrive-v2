@@ -31,7 +31,7 @@ import { BrandsBoard } from "@/components/social/findings/brands-board"
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const place = (name: string, on = true, state = "ok") => ({ place: name, on, state, at: null })
-const BRAND = { id: "b1", name: "Nümunə Çay", logoUrl: null, active: true, words: ["Nümunə Çay", "Numune Cay"], not: ["çay dəsgahı"], pages: [{ url: "https://instagram.com/numune", place: "instagram" }], places: [place("instagram"), place("facebook", true, "paused"), place("tiktok", false), place("youtube"), place("web", false, "none")], comments: false, newsLink: false, version: "v1", write: true }
+const BRAND = { id: "b1", name: "Nümunə Çay", logoUrl: null, active: true, words: ["Nümunə Çay", "Numune Cay"], not: ["çay dəsgahı"], pages: [{ url: "https://instagram.com/numune", place: "instagram" }], places: [place("instagram"), place("facebook", true, "paused"), place("tiktok", false), place("youtube"), place("web", false, "none")], comments: false, newsWatch: false, newsLink: false, version: "v1", write: true }
 
 describe("«Brendlər»", () => {
   let root: Root | null = null
@@ -81,11 +81,22 @@ describe("«Brendlər»", () => {
     expect(find("brand-save")).toBeNull()
     await type("type-words", "Нумуне Чай")
     await press(el("brand-save"))
-    expect(sent).toEqual([{ address: "/api/v1/social/brands/b1", method: "PUT", body: { name: "Nümunə Çay", words: ["Nümunə Çay", "Numune Cay", "Нумуне Чай"], not: ["çay dəsgahı"], pages: ["https://instagram.com/numune"], places: ["instagram", "facebook", "youtube"], comments: false, version: "v1" } }])
+    expect(sent).toEqual([{ address: "/api/v1/social/brands/b1", method: "PUT", body: { name: "Nümunə Çay", words: ["Nümunə Çay", "Numune Cay", "Нумуне Чай"], not: ["çay dəsgahı"], pages: ["https://instagram.com/numune"], places: ["instagram", "facebook", "youtube"], comments: false, newsWatch: false, version: "v1" } }])
     expect(el("brand-save-bar").textContent).toContain("Yadda saxlanıldı.")
     await type("type-words", "Beşinci")
     await press(el("add-words")); await press(el("brand-save"))
     expect(sent[1].body.version).toBe("v2")
+  })
+
+  it("news sites switched on bring the free watch with them, and it can be left without the place", async () => {
+    await open("view=monitors&brand=b1")
+    expect(find("news-watch")).toBeNull()
+    await press(el("place-web").querySelector("button")!)
+    expect([el("news-watch").getAttribute("aria-checked"), el("place-web").textContent!.includes("Pulsuzdur")]).toEqual(["true", true])
+    await press(el("brand-save"))
+    expect([sent[0].body.newsWatch, sent[0].body.places.includes("web")]).toEqual([true, true])
+    await press(el("news-watch")); await press(el("brand-save"))
+    expect(sent[1].body.newsWatch).toBe(false)
   })
 
   it("keeps the name among the words, removes the others by a press", async () => {
