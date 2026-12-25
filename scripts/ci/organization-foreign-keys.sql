@@ -208,6 +208,7 @@ BEGIN
     'erp_legal_entities',
     'erp_nomenclature_groups',
     'erp_operation_lines',
+    'erp_payment_lines',
     'erp_other_income_expenses',
     'erp_posting_receipts',
     'erp_posting_settings',

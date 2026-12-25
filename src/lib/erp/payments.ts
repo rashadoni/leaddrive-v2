@@ -1,0 +1,230 @@
+/**
+ * The four documents of money as they are written (ERP card 032; rules D-04–D-08, D-10–D-12, D-25, D-27, D-28, D-34a, D-35): which
+ * fields each kind of operation has, what keeps a payment from being posted, and what its money pays off. Read by the
+ * screen and the server alike, so what the screen shows is what the books will say. The entries of a payment are card 033's.
+ */
+import { z } from "zod"
+import { MAX_AMOUNT, SCALE, VAT_RATES, fromUnits, readNumber, toUnits, type VatRate } from "@/lib/erp/document-math"
+import { DOCUMENT_DATE, type DocumentState } from "@/lib/erp/documents"
+import type { ContractKind } from "@/lib/erp/contracts"
+import { MONEY_OPERATIONS, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
+
+/** «Вид оплаты» («Ödəniş növü», rule D-27): there is no 20 % here, and nobody fills it in but a person. */
+export const VAT_KINDS = ["vat18", "vat0", "exempt"] as const
+export type VatKind = (typeof VAT_KINDS)[number]
+/** The rate that goes with it in the simple look; the accountant's sheet keeps the two apart, as the program does. */
+export const RATE_OF_KIND: Record<VatKind, VatRate> = { vat18: "18", vat0: "0", exempt: "none" }
+
+/** «Погашение задолженности» (rule D-28): «Автоматически», «По документу», «Не погашать». */
+export const REPAY_WAYS = ["auto", "document", "none"] as const
+export type RepayWay = (typeof REPAY_WAYS)[number]
+
+/**
+ * What an operation is about. `settles` — whose debt it touches; `back` — the money of an earlier payment comes back;
+ * `other` — the second place of our own money; `moves: false` — the twin of a document that has already moved the money (rules
+ * D-21–D-23a): it is posted and writes nothing; `counter` — «Счёт дебета» or «Счёт кредита» is the accountant's.
+ */
+export interface OperationForm { settles: ContractKind | null; back?: true; other?: "bank" | "ourBank"; moves: boolean; counter: boolean; /** «Alan» is asked though there is no debt. */ party?: true }
+const settling = (settles: ContractKind, back?: true): OperationForm => ({ settles, moves: true, counter: false, ...(back ? { back } : {}) })
+export const OPERATION_FORMS: Record<MoneyOperation, OperationForm> = {
+  supplier_payment: settling("supplier"), supplier_refund: settling("supplier", true),
+  customer_payment: settling("customer"), customer_refund: settling("customer", true),
+  other_settlement: settling("other"),
+  own_transfer: { settles: null, other: "ourBank", moves: true, counter: false },
+  from_own_account: { settles: null, other: "ourBank", moves: false, counter: false },
+  to_bank: { settles: null, other: "bank", moves: true, counter: false },
+  from_bank: { settles: null, other: "bank", moves: true, counter: false },
+  cash_deposit: { settles: null, moves: false, counter: false },
+  cash_withdrawal: { settles: null, moves: false, counter: false },
+  tax: { settles: null, moves: true, counter: true },
+  bank_fee: { settles: null, moves: true, counter: true, party: true },
+  other_in: { settles: null, moves: true, counter: true },
+  other_out: { settles: null, moves: true, counter: true },
+}
+export const operationsOf = (kind: MoneyKind): readonly MoneyOperation[] => MONEY_OPERATIONS[kind]
+export const hasOperation = (kind: MoneyKind, operation: string): operation is MoneyOperation => (operationsOf(kind) as readonly string[]).includes(operation)
+/** «Перевод на другой счет организации» is there when there is another account to move to (rule D-10). */
+export const offeredOperations = (kind: MoneyKind, ourAccounts: number): MoneyOperation[] => operationsOf(kind).filter((one) => OPERATION_FORMS[one].other !== "ourBank" || ourAccounts > 1)
+export const isBank = (kind: MoneyKind): boolean => kind === "bank_in" || kind === "bank_out"
+/** The side of the books «Прочие расчеты» stand on: 531.01 by themselves, whichever way the money goes (rule D-25). */
+export const settlementSide = (settles: ContractKind): "supplier" | "customer" => (settles === "customer" ? "customer" : "supplier")
+
+// «Сумма НДС»
+
+/** The VAT that is inside a sum of this rate, to the kopeck; without VAT — nothing. */
+export function vatInside(amount: string, rate: VatRate): string {
+  const percent = rate === "none" ? 0n : BigInt(rate)
+  const units = toUnits(amount, SCALE.money)
+  if (percent === 0n || units <= 0n) return "0.00"
+  const whole = 100n + percent
+  return fromUnits((units * percent * 2n + whole) / (whole * 2n), SCALE.money)
+}
+
+// What a person writes
+
+const id = z.string().trim().min(1).max(64)
+const code = z.string().trim().min(1).max(40)
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((text) => { const at = new Date(`${text}T00:00:00Z`); return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === text })
+const sum = z.string().max(40).transform((text, ctx) => {
+  const read = text.trim() ? readNumber(text) : "0"
+  if (read === null || read.startsWith("-") || toUnits(read, SCALE.money) > toUnits(MAX_AMOUNT, SCALE.money)) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: "sum" }); return z.NEVER }
+  return fromUnits(toUnits(read, SCALE.money), SCALE.money)
+})
+export const PURPOSE_MAX = 500
+export const paymentLineSchema = z.object({
+  contractId: id.nullable().default(null), amount: sum, vatRate: z.enum(VAT_RATES).default("none"), vatKind: z.enum(VAT_KINDS).nullable().default(null),
+  /** Left out, the program counts it from the sum and the rate. */
+  vatAmount: sum.optional(),
+  repay: z.enum(REPAY_WAYS).default("auto"), settlementDocumentId: id.nullable().default(null),
+  debtAccount: code.nullable().default(null), advanceAccount: code.nullable().default(null), cashFlowItemId: id.nullable().optional(),
+}).strict()
+export type PaymentLineInput = z.input<typeof paymentLineSchema>
+const words = z.string().trim().max(200).default("")
+export const paymentSchema = z.object({
+  legalEntityId: id, date: z.string().regex(DOCUMENT_DATE).optional(), operation: z.string().max(40),
+  bankAccountId: id.nullable().default(null), otherBankAccountId: id.nullable().default(null), counterpartyId: id.nullable().default(null),
+  /** Of an operation without a debt; of the others — the sum of the lines. */
+  amount: sum.optional(),
+  /** «По документу №», «от»: the bank's own paper. */
+  paperNumber: z.string().trim().max(40).default(""), paperDate: day.nullable().default(null),
+  purpose: z.string().trim().max(PURPOSE_MAX).default(""), comment: z.string().trim().max(1000).default(""),
+  /** Left out — the program puts the article of the operation; null — a person emptied it (rule A-62a). */
+  cashFlowItemId: id.nullable().optional(),
+  moneyAccount: code.nullable().default(null), costAccount: code.nullable().default(null), costItemId: id.nullable().default(null),
+  vatDue: z.boolean().default(false), vatPayment: z.boolean().default(false), vatFromDeposit: z.boolean().default(false), bankConfirmed: z.boolean().default(false),
+  /** «Реквизиты печатной формы» of a cash order: from whom or to whom, on what ground, what is attached. */
+  orderWords: z.object({ person: words, basis: words, attached: words }).strict().default({ person: "", basis: "", attached: "" }),
+  lines: z.array(paymentLineSchema).max(100).default([]),
+  post: z.boolean().optional(), key: z.string().trim().min(8).max(80).optional(),
+}).strict()
+export type PaymentInput = z.output<typeof paymentSchema>
+export type PaymentDraft = z.input<typeof paymentSchema>
+export const paymentPatchSchema = paymentSchema.extend({ updatedAt: z.string().datetime().optional() }).strict()
+
+/** What a payment is worth: its lines, or the one sum of an operation without a debt. */
+export function paymentTotal(operation: MoneyOperation, input: { amount?: string | null; lines: readonly { amount: string }[] }): string {
+  if (!OPERATION_FORMS[operation].settles) return input.amount || "0.00"
+  return fromUnits(input.lines.reduce((all, line) => all + toUnits(line.amount, SCALE.money), 0n), SCALE.money)
+}
+
+export type PaymentField = "counterpartyId" | "amount" | "contractId" | "vatKind" | "settlementDocumentId" | "bankAccountId" | "otherBankAccountId" | "costAccount"
+export interface PaymentProblem { field: PaymentField; problem: "required" | "same"; line?: number }
+/**
+ * What the program does not post a payment without, the first one in the order of the form (rules D-25, D-27): a draft may be
+ * kept with any of them. What is left on the account is not asked about at all (rule D-35), nor an empty article (A-62a).
+ */
+export function paymentProblems(kind: MoneyKind, operation: MoneyOperation, input: {
+  bankAccountId?: string | null; otherBankAccountId?: string | null; counterpartyId?: string | null; amount?: string | null; costAccount?: string | null
+  lines: readonly { contractId?: string | null; amount: string; vatKind?: VatKind | null; repay?: RepayWay; settlementDocumentId?: string | null }[]
+}): PaymentProblem[] {
+  const form = OPERATION_FORMS[operation]
+  const found: PaymentProblem[] = []
+  const need = (field: PaymentField, value: unknown, line?: number) => { if (!value) found.push({ field, problem: "required", ...(line ? { line } : {}) }) }
+  if (isBank(kind)) need("bankAccountId", input.bankAccountId)
+  if (form.settles || form.party) need("counterpartyId", input.counterpartyId)
+  const positive = (text: string | null | undefined) => Boolean(text) && toUnits(text as string, SCALE.money) > 0n
+  if (form.settles) {
+    if (!input.lines.length) need("amount", null, 1)
+    input.lines.forEach((line, index) => {
+      need("amount", positive(line.amount), index + 1)
+      need("contractId", line.contractId, index + 1)
+      need("vatKind", line.vatKind, index + 1)
+      if (line.repay === "document") need("settlementDocumentId", line.settlementDocumentId, index + 1)
+    })
+  } else {
+    need("amount", positive(input.amount))
+  }
+  if (form.other && operation !== "from_own_account") {
+    need("otherBankAccountId", input.otherBankAccountId)
+    if (input.otherBankAccountId && input.otherBankAccountId === input.bankAccountId) found.push({ field: "otherBankAccountId", problem: "same" })
+  }
+  if (form.counter) need("costAccount", input.costAccount)
+  return found
+}
+
+// «Погашение»: what the money pays off
+
+/** An invoice that is not paid in full, or an advance that is not used up: what stands on it now. */
+export interface OpenSum { documentId: string; contractId: string; /** With the time: of two on one day the earlier is the first. */ date: string; left: string }
+/** An invoice of this contract that something was paid for: money that comes back opens its debt again. */
+export interface PaidSum { documentId: string; contractId: string; date: string; paid: string }
+export interface Standing { debts: readonly OpenSum[]; advances: readonly OpenSum[]; paid: readonly PaidSum[] }
+/** A movement of the book of debts: above zero — the debt or the advance grows. `documentId: null` — the payment itself. */
+export interface Repaid { contractId: string; documentId: string | null; debtKind: "debt" | "advance"; amount: string }
+
+interface Purse { debts: { of: OpenSum; left: bigint }[]; advances: { of: OpenSum; left: bigint }[]; paid: { of: PaidSum; left: bigint }[] }
+const earliest = <T extends { of: { date: string; documentId: string } }>(rows: T[]): T[] => rows.sort((a, b) => (a.of.date < b.of.date ? -1 : a.of.date > b.of.date ? 1 : a.of.documentId < b.of.documentId ? -1 : 1))
+const units = (text: string) => toUnits(text, SCALE.money)
+
+/**
+ * What the lines of a payment do to the debts, one after another (rules D-28, D-34a). «Автоматически» takes the oldest invoice of the
+ * contract first; what no invoice takes is an advance, and its document is the payment. «По документу» pays the named
+ * invoice, «Не погашать» none. Money that comes back takes from the advances first, and then opens the debt of the invoice
+ * that was paid last. «Прочие расчеты» have no invoices: the sum stands on the payment.
+ */
+export function repay(operation: MoneyOperation, into: boolean, lines: readonly { contractId: string; amount: string; repay: RepayWay; settlementDocumentId?: string | null }[], standing: Standing): Repaid[] {
+  const form = OPERATION_FORMS[operation]
+  if (!form.settles) return []
+  const purse: Purse = {
+    debts: earliest(standing.debts.map((of) => ({ of, left: units(of.left) }))), advances: earliest(standing.advances.map((of) => ({ of, left: units(of.left) }))),
+    paid: earliest(standing.paid.map((of) => ({ of, left: units(of.paid) }))).reverse(),
+  }
+  const made: Repaid[] = []
+  const put = (contractId: string, documentId: string | null, debtKind: Repaid["debtKind"], sum: bigint) => {
+    if (sum === 0n) return
+    const same = made.find((one) => one.contractId === contractId && one.documentId === documentId && one.debtKind === debtKind)
+    if (same) same.amount = fromUnits(units(same.amount) + sum, SCALE.money)
+    else made.push({ contractId, documentId, debtKind, amount: fromUnits(sum, SCALE.money) })
+  }
+  for (const line of lines) {
+    let left = units(line.amount)
+    if (left <= 0n) continue
+    if (form.settles === "other") {
+      put(line.contractId, null, "debt", into ? left : -left)
+      continue
+    }
+    /** Takes from the sums in their order; what is taken from each goes to `each`. */
+    const take = <T extends { of: { documentId: string; contractId: string }; left: bigint }>(rows: readonly T[], each: (row: T, sum: bigint) => void, only?: string | null) => {
+      for (const row of rows) {
+        if (left === 0n) break
+        if (row.left <= 0n || row.of.contractId !== line.contractId || (only && row.of.documentId !== only)) continue
+        const sum = row.left < left ? row.left : left
+        row.left -= sum
+        left -= sum
+        each(row, sum)
+      }
+    }
+    const named = line.repay === "document" ? line.settlementDocumentId ?? null : null
+    if (!form.back) {
+      if (line.repay !== "none") take(purse.debts, (row, sum) => put(line.contractId, row.of.documentId, "debt", -sum), named)
+      put(line.contractId, null, "advance", left)
+      continue
+    }
+    if (line.repay === "none") { put(line.contractId, null, "advance", -left); continue }
+    take(purse.advances, (row, sum) => put(line.contractId, row.of.documentId, "advance", -sum), named)
+    take(purse.paid, (row, sum) => put(line.contractId, row.of.documentId, "debt", sum), named)
+    // More than was ever paid here: the debt is open, and there is no invoice to stand on.
+    put(line.contractId, null, "debt", left)
+  }
+  return made
+}
+
+// What the money does
+
+export interface CashMove { /** "" — the cash desk. */ bankAccountId: string; direction: "in" | "out"; amount: string }
+/** Where the money of a payment came to and left from: both places of our own when it only changed them. */
+export function cashMoves(kind: MoneyKind, operation: MoneyOperation, input: { bankAccountId: string | null; otherBankAccountId: string | null }, amount: string): CashMove[] {
+  const form = OPERATION_FORMS[operation]
+  if (!form.moves || units(amount) <= 0n) return []
+  const into = kind.endsWith("_in")
+  const own: CashMove = { bankAccountId: input.bankAccountId ?? "", direction: into ? "in" : "out", amount }
+  return form.other && input.otherBankAccountId ? [own, { bankAccountId: input.otherBankAccountId, direction: into ? "out" : "in", amount }] : [own]
+}
+
+/** What a payment may be told: as every document, without «Создать на основании» until there is something to make. */
+export type PaymentCommand = "write" | "post" | "unpost" | "mark" | "unmark"
+export function paymentCommands(state: DocumentState | null): PaymentCommand[] {
+  if (state === null) return ["write", "post"]
+  if (state === "marked") return ["unmark"]
+  return state === "posted" ? ["write", "post", "unpost", "mark"] : ["write", "post", "mark"]
+}
