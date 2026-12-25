@@ -74,7 +74,7 @@ const MIGRATIONS = [
 
 
 interface Doc { id: string; number: string; date: string; updatedAt: string; contractId: string }
-interface Line { contractId?: string | null; amount: string; vatRate?: string; vatKind?: string | null; vatAmount?: string; repay?: string; settlementDocumentId?: string | null }
+interface Line { contractId?: string | null; amount: string; vatRate?: string; vatKind?: string | null; vatAmount?: string; repay?: string; settlementDocumentId?: string | null; debtAccount?: string }
 
 describe.skipIf(!databaseUrl)("the entries of the documents of money on a real Postgres", () => {
   type Prisma = typeof import("@/lib/prisma").prisma
