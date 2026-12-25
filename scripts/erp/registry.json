@@ -5121,7 +5121,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c04567fafedf8fe0d7e1441d4ac99d5f367b483a3a6bfeab3d4a6521c901c311",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "c04567fafedf8fe0d7e1441d4ac99d5f367b483a3a6bfeab3d4a6521c901c311",
+    "date": "2026-12-26",
+    "card": "034a",
+    "branch": "erp/034a-bank-statement-file",
+    "kind": "tests",
+    "tests": [
+     "the statement of the bank on a real Postgres u3-D-37a: the bank's file is loaded, its account is known by the number in it; somebody else's account and a PDF are not taken",
+     "«Bank çıxarışı» u3-D-37a: the page says where to take the file and which days the bank has told about, in az",
+     "«Bank çıxarışı» u3-D-37a: the page says where to take the file and which days the bank has told about, in ru",
+     "«Bank çıxarışı» u3-D-37a: the page says where to take the file and which days the bank has told about, in en",
+     "«Bank çıxarışı» u3-D-37a: a dropped file is loaded; whose it is and which column is the sum are asked once, about the same file"
+    ],
+    "run_id": "51863613622",
+    "sha": "031d19d99891da5aab14cb4c0c970707d5c6d0a1"
+   }
   },
   {
    "id": "Д-37б",
@@ -5132,7 +5148,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7253628f02249ecca11a560a96b9fb66126fd88353fddbb5e3d062662ff058b3",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "7253628f02249ecca11a560a96b9fb66126fd88353fddbb5e3d062662ff058b3",
+    "date": "2026-12-26",
+    "card": "034a",
+    "branch": "erp/034a-bank-statement-file",
+    "kind": "tests",
+    "tests": [
+     "the statement of the bank on a real Postgres u3-D-37b: a line is one payment — the same file, days that meet, two presses at once and a payment typed by hand make no second one",
+     "the statement of the bank on a real Postgres u3-D-37b: a payment made from a line keeps it while it is the same movement; the form opens with what the bank wrote",
+     "«Bank çıxarışı» u3-D-37b: a payment typed by hand is offered to be tied, and «Нет, другой» makes the line a payment of its own",
+     "a line of the bank's statement u3-D-37b: a payment typed by hand is the line of its account, side and sum not further than three days, and only of one line"
+    ],
+    "run_id": "51863613622",
+    "sha": "031d19d99891da5aab14cb4c0c970707d5c6d0a1"
+   }
   },
   {
    "id": "Д-37в",
@@ -5143,7 +5174,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "47c08c4e33100a1c1c04ab22c5d7ce5866373278cb0ea9a55306583b65f95fc2",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "47c08c4e33100a1c1c04ab22c5d7ce5866373278cb0ea9a55306583b65f95fc2",
+    "date": "2026-12-26",
+    "card": "034a",
+    "branch": "erp/034a-bank-statement-file",
+    "kind": "tests",
+    "tests": [
+     "the statement of the bank on a real Postgres u3-D-37v: a line is offered as what it is — by the VÖEN, the account, the name; the invoice the bank names, the only one of the sum, or a question",
+     "«Bank çıxarışı» u3-D-37v: each line may have its own VAT and another invoice; what is over the invoice is an advance",
+     "«Bank çıxarışı» u3-D-37v: a line the program does not know asks one question, and answered it is ready",
+     "a line of the bank's statement u3-D-37v: the payer is known by the VÖEN, the account, the way he was written before, the whole of his name — and by nothing when two fit",
+     "a line of the bank's statement u3-D-37v: money to our own account is a transfer, to the bank itself — its fee; the rest is a buyer or a supplier"
+    ],
+    "run_id": "51863613622",
+    "sha": "031d19d99891da5aab14cb4c0c970707d5c6d0a1"
+   }
   },
   {
    "id": "Д-37г",
@@ -5154,7 +5201,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2cc8087e74bc4340b595142ca640685d51ee5d708600d51e9621b82bcbee4dae",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "2cc8087e74bc4340b595142ca640685d51ee5d708600d51e9621b82bcbee4dae",
+    "date": "2026-12-26",
+    "card": "034a",
+    "branch": "erp/034a-bank-statement-file",
+    "kind": "tests",
+    "tests": [
+     "the statement of the bank on a real Postgres u3-D-37g: nothing is in the books until it is confirmed; confirmed, it is the payment a person would have typed, and the end of the day is held against the",
+     "«Bank çıxarışı» u3-D-37g: the ready payments are written by one button, after a person has said the VAT; a refusal stands at its line",
+     "«Bank çıxarışı» u3-D-37g: the end of the day is held against the bank's: it will meet, or the difference is named and holds nothing",
+     "a line of the bank's statement u3-D-37g: a payment stands at the end of the bank's day, today — at this moment"
+    ],
+    "run_id": "51863613622",
+    "sha": "031d19d99891da5aab14cb4c0c970707d5c6d0a1"
+   }
   },
   {
    "id": "Д-39",
