@@ -119,7 +119,7 @@ export function MtmAttendanceCompanyPage({ canEdit }: { canEdit: boolean }) {
         <div className="mt-1.5 flex flex-wrap gap-2">
           <Input id="company-companyVoen" inputMode="numeric" autoComplete={NO_AUTOFILL} maxLength={14} value={values.companyVoen} disabled={!canEdit || busy !== null} className={`min-h-11 w-full sm:w-56 ${voenProblem ? PROBLEM_FIELD : ""}`}
             onChange={event => { set({ companyVoen: event.target.value }); setVoenProblem(null); setFound(null) }} onKeyDown={event => { if (event.key === "Enter") void find() }} />
-          {canEdit && <Button variant={missing.length ? "default" : "outline"} className="min-h-11" disabled={busy !== null} onClick={() => void find()} data-testid="company-find"><Search className="mr-2 h-4 w-4" aria-hidden="true" />{busy === "find" ? t("finding") : t("find")}</Button>}
+          {canEdit && <Button variant="outline" className="min-h-11" disabled={busy !== null} onClick={() => void find()} data-testid="company-find"><Search className="mr-2 h-4 w-4" aria-hidden="true" />{busy === "find" ? t("finding") : t("find")}</Button>}
         </div>
         {voenProblem && <FieldProblem text={voenProblem} testId="company-voen-problem" />}
         {found && <p role="status" className="mt-2 text-sm text-emerald-700 dark:text-emerald-300" data-testid="company-found">{t("found")}</p>}
