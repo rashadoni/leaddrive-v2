@@ -51724,7 +51724,17 @@
         "dealPotential": "Pul və ehtiyac",
         "sourceQuality": "Haradan gəlib",
         "engagementLevel": "Danışıq olub?",
-        "contactCompleteness": "Telefon və e-poçt"
+        "contactCompleteness": "Telefon və e-poçt",
+        "start": "Hər lidə verilir",
+        "person": "Vəzifə və şirkət"
+      },
+      "reason": {
+        "empty": "yazılmayıb",
+        "notYet": "hələ yox",
+        "sourceNew": "hələ bilinmir",
+        "sourceNoDeals": "hələ sövdələşmə olmayıb",
+        "over": "Cəmi 100-dən çox çıxır, amma ən yüksək bal 100-dür.",
+        "under": "Cəmi 0-dan az çıxır, amma bal 0-dan aşağı düşmür."
       },
       "wantEmpty": "Nə lazım olduğu hələ yazılmayıb. Zəngdən sonra aşağıya qeyd yazın.",
       "valueAsk": "Hələ yazılmayıb",

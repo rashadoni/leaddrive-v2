@@ -51728,7 +51728,17 @@
         "dealPotential": "Money and interest",
         "sourceQuality": "Where it came from",
         "engagementLevel": "Any contact yet?",
-        "contactCompleteness": "Phone and email"
+        "contactCompleteness": "Phone and email",
+        "start": "Given to every lead",
+        "person": "Position and company"
+      },
+      "reason": {
+        "empty": "not filled in",
+        "notYet": "not yet",
+        "sourceNew": "not known yet",
+        "sourceNoDeals": "no deals yet",
+        "over": "The sum is above 100, but a score never goes higher.",
+        "under": "The sum is below 0, but a score never goes lower."
       },
       "wantEmpty": "What is needed is not written down yet. Add a note below after the call.",
       "valueAsk": "Not set yet",
