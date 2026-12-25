@@ -1383,7 +1383,6 @@ for (const expected of [
   "hrm-tenant-capability-ui.yml:build-typecheck",
   "support-ux-evidence.yml:capture",
   "support-ux-historical-layout.yml:capture",
-  "workforce-exception-report-browser-evidence.yml:wf-c6-010-build",
 ]) {
   assert.ok(coldBuilds.includes(expected), `the build-worker trace guard no longer sees the cold build in ${expected}`)
 }

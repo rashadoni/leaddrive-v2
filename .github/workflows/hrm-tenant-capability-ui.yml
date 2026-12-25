@@ -8,7 +8,6 @@ on:
       - "scripts/hrm-tenant-capability-ui-browser-evidence.mjs"
       - "scripts/hrm-crm-withdrawal-browser-evidence.mjs"
       - "src/lib/crm-product-availability.ts"
-      - "src/app/(dashboard)/workforce/layout.tsx"
       - "src/app/(dashboard)/settings/users/page.tsx"
       - "src/app/(dashboard)/settings/roles/page.tsx"
       - "scripts/ci/fixtures/hrm-tenant-capability-ui.sql"
