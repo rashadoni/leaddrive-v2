@@ -7,9 +7,9 @@
  * When the last day is over, the CRM closes the card and the sign-in by itself — signed or not: a person who left does not
  * keep an entrance because a signature is missing.
  *
- * **No sum is counted here and no term of notice is named.** How the compensation for unused leave, the last salary and a
- * severance are counted is the accountant's word, not yet given (docs/module-plans/hr-pay-and-orders.md); the sheet gives
- * the days, the salary and the length of service they count from, and leaves the lines for the sums empty.
+ * **No sum is counted here.** The sheet gives the days, the salary and the length of service; the sums are counted by
+ * final-settlement.ts, looked at by a person and saved, and until then the sheet leaves their lines empty for the
+ * accountant to write.
  *
  * The papers are in Azerbaijani like the module's other orders. The words are a sample and name no article of a law: HR
  * write it themselves when their lawyer gives it.
@@ -19,6 +19,7 @@
 import { payText, type Pay } from "@/lib/mtm/positions"
 import { leaveAnniversary, addLeaveMonths, type LeaveBalance } from "@/lib/mtm/leave-year"
 import type { PersonnelPaperText } from "@/lib/mtm/employee-templates"
+import type { SettlementPaperLine } from "@/lib/mtm/final-settlement"
 
 export const EXIT_REASONS = ["own", "agreed", "term", "probation", "cut", "breach", "other"] as const
 export type ExitReason = (typeof EXIT_REASONS)[number]
@@ -160,7 +161,7 @@ export function readExitItems(value: unknown): ExitItem[] {
 
 // ── The papers ───────────────────────────────────────────────────────────────────────────────────────────────
 
-const BLANK = "______"
+export const BLANK = "______"
 export const exitDate = (value: string | null | undefined) => (value ? `${value.slice(8)}.${value.slice(5, 7)}.${value.slice(0, 4)}` : BLANK)
 const or = (value: string | null | undefined) => value?.trim() || BLANK
 const directorOf = (company: ExitDetails["company"]) => [company.directorTitle || "Direktor", company.director].filter(Boolean).join(" ")
@@ -208,13 +209,15 @@ export interface SettlementFacts {
   /** Oldest first: the salaries of the twelve months before the last day. Null — the reader may not see salaries. */
   pay: Array<{ from: string; to: string; pay: Pay }> | null
   additions: Array<{ from: string; to: string; pay: Pay }>
-  leave: Pick<LeaveBalance, "state" | "workYear" | "baseDays" | "extraDays" | "carryDays" | "usedDays" | "remainingDays">
+  leave: Pick<LeaveBalance, "state" | "workYear" | "baseDays" | "extraDays" | "carryDays" | "usedDays">
+  /** Due on the last day: a twelfth of the norm for every whole month of the last work year; below zero — taken ahead. */
+  leaveDue: number | null
 }
 const number = (value: number) => String(Math.round(value * 100) / 100).replace(".", ",")
 const lengthText = ({ years, months, days }: ReturnType<typeof serviceLength>) => [years ? `${years} il` : null, months ? `${months} ay` : null, days || (!years && !months) ? `${days} gün` : null].filter(Boolean).join(" ")
 const AZ_MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"]
 
-export interface SettlementText { company: string; title: string; subject: string; sections: Array<{ heading: string; rows: Array<[string, string]>; /** The labels are long: one fact to a line. */ wide?: boolean; note?: string }>; sums: Array<[string, string]>; signs: [string, string] }
+export interface SettlementText { company: string; title: string; subject: string; sections: Array<{ heading: string; rows: Array<[string, string]>; /** The labels are long: one fact to a line. */ wide?: boolean; note?: string }>; sums: Array<[string, string]>; signs: [string, string]; /** The saved calculation, in place of the empty lines. */ counted?: { lines: SettlementPaperLine[]; note: string } | null }
 /** «Son haqq-hesab»: the facts in words, and the lines the accountant writes the sums on. */
 export function settlementText(facts: SettlementFacts): SettlementText {
   const { exit, month, leave } = facts, d = exit.details, service = serviceLength(d.hiredOn, exit.lastDay)
@@ -235,7 +238,7 @@ export function settlementText(facts: SettlementFacts): SettlementText {
   const year = leave.workYear, ready = leave.state === "READY" && year
   sections.push({
     heading: "Məzuniyyət", rows: ready ? [["İş ili", `${exitDate(year.from)} – ${exitDate(year.to)}`], ["Bu il işləyib", lengthText(serviceLength(year.from, exit.lastDay))], ["Əsas + əlavə gün", `${number(leave.baseDays ?? 0)} + ${number(leave.extraDays ?? 0)}`],
-      ["Əvvəlki illərdən", number(leave.carryDays ?? 0)], ["Bu il istifadə edib", number(leave.usedDays ?? 0)], ["Qalıq (bütöv il)", `${number(leave.remainingDays ?? 0)} gün`]] : [["Qalıq", BLANK]],
+      ["Əvvəlki illərdən", number(leave.carryDays ?? 0)], ["Bu il istifadə edib", number(leave.usedDays ?? 0)], ["Son iş gününə qalıq", facts.leaveDue === null ? BLANK : facts.leaveDue < 0 ? `${number(-facts.leaveDue)} gün qabaqcadan istifadə edib` : `${number(facts.leaveDue)} gün`]] : [["Qalıq", BLANK]],
     ...(ready ? {} : { note: "LeadDrive-dan əvvəl istifadə etdiyi günlər yazılmayıb: «Məzuniyyətlər → Qalıqlar»." }),
   })
   return {

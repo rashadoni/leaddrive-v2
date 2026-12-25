@@ -182,6 +182,25 @@ describe("«Nə göndərək?» on the page", () => {
     expect(posted(`${CARD}/documents`)).toMatchObject({ source: "template", templateKey: "trip", companySignerId: "u-director", fields: { number: "10-E", destination: "Gəncə" } })
   })
 
+  it("a trip order counts what the trip is paid, asks for a place it does not know, and prints the sum as it is chosen", async () => {
+    await openPage(); await click(byTest("document-tile-template-trip")); await type(byTest<HTMLInputElement>("send-search"), "AYN"); await click(person("aynur"))
+    const block = () => byTest("trip-allowance")!.textContent!.replace(/\s/g, " "), sheet = () => byTest("document-paper")!.textContent!.replace(/\s/g, " "), words = (key: string) => az.personnelTripAllowance[key]
+    expect(block()).toContain(words("waits")); expect(byTest("trip-place-baku"), "nothing to choose before there is a place").toBeNull()
+    for (const [field, value] of [["destination", "Gəncə"], ["from", "2027-01-12"], ["to", "2027-01-14"], ["purpose", "Yoxlama"]]) await type(byTest<HTMLInputElement>(`template-${field}`), value)
+    expect(block()).toContain("285,00 ₼"); expect(block()).toContain("Gəncə, Sumqayıt: mehmanxana 3 gün × 66,50 ₼, gündəlik xərclər 3 gün × 28,50 ₼"); expect(sheet()).toContain("Cəmi 285,00 AZN")
+    // Two nights only, and then the company's own hotel.
+    await click(byTest("trip-allowance-change")); await type(byTest<HTMLInputElement>("template-allowanceHotelDays"), "2"); expect(block()).toContain("218,50 ₼")
+    await type(byTest<HTMLInputElement>("template-allowanceHotelDays"), "5"); expect(block()).toContain(az.personnelTripAllowance.problems.allowanceHotelDays.range); await click(byTest("trip-hotel-company")); expect(block()).toContain("85,50 ₼")
+    // More than the norm is allowed and named, on the screen and in the order.
+    await click(byTest("trip-hotel-employee")); await type(byTest<HTMLInputElement>("template-allowanceRate"), "150"); expect(byTest("trip-allowance-over")!.textContent!.replace(/\s/g, " ")).toContain("165,00 ₼"); expect(sheet()).toContain("Normadan artıq 165,00 AZN")
+    // A place the CRM does not know is asked, not taken for a town of the country.
+    await click(byTest("trip-place-ganja")); await type(byTest<HTMLInputElement>("template-destination"), "Tiflis"); expect(block(), "Gəncə's norm does not go with Tiflis").toContain(words("placeUnknown"))
+    await click(byTest("trip-place-list")); await click(byTest("trip-place-abroad")); expect(block()).toContain(words("dayMissing")); await click(byTest("send-next"))
+    expect(block()).toContain(az.personnelTripAllowance.problems.allowanceRate.required); await type(byTest<HTMLInputElement>("template-allowanceRate"), "120"); expect(byTest("trip-allowance-unknown")).not.toBeNull()
+    await click(byTest("send-next")); await click(byTest("send-submit"))
+    expect(posted(`${CARD}/documents`)).toMatchObject({ templateKey: "trip", fields: { destination: "Tiflis", allowance: { place: "abroad", rate: "120", currency: "USD" } } }); expect(container.textContent).not.toMatch(/personnelTripAllowance\./)
+  })
+
   it("a kept template goes to everybody ticked — nobody without a number, not HR's own card — and marks whom the server could not reach", async () => {
     await openPage()
     await click(byTest("document-tile-saved-tpl-rules"))

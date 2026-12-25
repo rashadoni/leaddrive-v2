@@ -124,7 +124,7 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     if (pushed.status !== 0) throw new Error(`Documents fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
     // The two tables as their own migration makes them: the checks, the keys and the tenant policy.
     sql(scratch!.adminDb, "DROP TABLE mtm_certificates; DROP TABLE mtm_employee_property; DROP TABLE mtm_personnel_deadlines; DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions;")
-    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
+    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines", "20270330090000_mtm_exit_settlement"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
     sql(scratch!.adminDb, readFileSync("scripts/rls/enable-batch-5.sql", "utf8"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";`)
     prisma = (await import("@/lib/prisma")).prisma
@@ -353,7 +353,14 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     expect(await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: { ...offered.templates.trip, destination: "Gəncə", from: fromToday(10), to: fromToday(8), purpose: "Yoxlama" } }))
       .toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DOCUMENT_INVALID", problem: "to:order" } })
     expect(await sendJson("docs-aynur", { source: "template", templateKey: "acquaintance", fields: { issuedOn: today, document: "Qaydalar" }, companySignerId: "docs-admin" })).toMatchObject({ status: 400 })
+    // A place the CRM has no norm for is asked, never taken for a town of the country.
+    const trip = { ...offered.templates.trip, destination: "Tiflis", from: fromToday(8), to: fromToday(10), purpose: "Yoxlama" }
+    expect(await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: trip })).toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DOCUMENT_INVALID", problem: "allowance:required" } })
     expect(await links()).toBe(count)
+    // What the trip is paid by the day is kept with the order as it was chosen.
+    const allowance = { ...trip.allowance, hotelDays: 2 }, paid = await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: { ...trip, destination: "Gəncə", allowance } })
+    expect(paid.status, JSON.stringify(paid.body)).toBe(201)
+    expect(await bypass(() => prisma.mtmEmployeeSignDocument.findUniqueOrThrow({ where: { signDocumentId: paid.body.data.documentId } }))).toMatchObject({ templateKey: "trip", orderNumber: "1-E", fields: { destination: "Gəncə", allowance } })
     // An acquaintance sheet: the employee alone, no number.
     const sheet = await sendJson("docs-aynur", { source: "template", templateKey: "acquaintance", fields: { issuedOn: today, document: "Daxili intizam qaydaları" } })
     expect(sheet, JSON.stringify(sheet.body)).toMatchObject({ status: 201, body: { data: { firstSigner: "Aynur Məmmədova" } } })
