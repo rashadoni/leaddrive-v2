@@ -102,6 +102,7 @@ export async function readPartnerCards(orgId: string, role: string, asked: { vie
   }
 }
 
+const moneyOf = (places: readonly { amount: unknown }[]) => fromUnits(places.reduce((sum, one) => sum + toUnits(String(one.amount), SCALE.money), 0n), SCALE.money)
 /** The accountant's panel: the e-qaimə, the month, and whether the rules of the books are said. */
 export async function readAccountingSummary(orgId: string, { legalEntityId }: { /** «Организация:» over the panel (rule A-04). */ legalEntityId?: string } = {}): Promise<AccountingSummary> {
   const today = (await organizationNow(orgId)).slice(0, 10)
@@ -111,7 +112,7 @@ export async function readAccountingSummary(orgId: string, { legalEntityId }: { 
   const withEqaime = { organizationId: orgId, ...ofOne, kind: { in: ["receipt", "sale"] }, state: "posted" }
   // First and alone: the first reading puts the supplied chart and rules in, and the chart is counted below.
   const waiting = await countNotReflected(orgId)
-  const [missing, late, withNumber, sums, entities, policies, taxes, accounts, opening, debt, cancelled, costFrom] = await Promise.all([
+  const [missing, late, withNumber, sums, entities, policies, taxes, accounts, opening, debt, cancelled, costFrom, places] = await Promise.all([
     prisma.erpDocument.count({ where: { ...withEqaime, incomingNumber: "" } }) as Promise<number>,
     countLateEqaime(orgId, ofOne),
     prisma.erpDocument.count({ where: { ...withEqaime, incomingNumber: { not: "" }, date: { gte: monthAgo } } }) as Promise<number>,
@@ -126,10 +127,12 @@ export async function readAccountingSummary(orgId: string, { legalEntityId }: { 
     prisma.erpAccount.count({ where: { organizationId: orgId } }) as Promise<number>,
     prisma.erpDocument.count({ where: { organizationId: orgId, ...ofOne, kind: "opening", state: "posted" } }) as Promise<number>,
     owedToSuppliers(orgId, legalEntityId), cancelledAfter(orgId, legalEntityId), readCostFrom(prisma, orgId),
+    prisma.erpCashBalance.findMany({ where: { organizationId: orgId, ...ofOne }, select: { bankAccountId: true, amount: true } }) as Promise<{ bankAccountId: string; amount: unknown }[]>,
   ])
   const of = (kind: string) => sums.find((one) => one.kind === kind)
   return {
     today, eqaime: { missing, late, withNumber }, debt, waiting, cancelled,
+    money: { bank: moneyOf(places.filter((one) => one.bankAccountId)), cash: moneyOf(places.filter((one) => !one.bankAccountId)) },
     month: { bought: money(of("receipt")?.total), sold: money(of("sale")?.total), vat: money(of("sale")?.vat), documents: sums.reduce((sum, one) => sum + one.documents, 0) },
     rules: {
       organization: { count: entities.length, name: entities[0]?.shortName || entities[0]?.name || "", ready: entities.length > 0 && entities.every((one) => Boolean(one.voen)) },

@@ -13,7 +13,7 @@ import { useTranslations } from "next-intl"
 import { ArrowLeft, ArrowRight, Loader2, MoveLeft } from "lucide-react"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
-import { BLOCK, LookSwitch, Picture, Pill, useDays, useLook } from "@/components/erp/work-parts"
+import { BLOCK, KIND_PICTURE, LookSwitch, Picture, Pill, useDays, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
@@ -278,7 +278,7 @@ export function DocumentEntriesPage() {
       ) : !data || !document || !look ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={words("loading")} /></div> : (
         <section className={BLOCK}>
           <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
-            <Picture name="documents" size="lg" />
+            <Picture name={ofAccounting(document.kind) && document.kind !== "operation" ? KIND_PICTURE[document.kind] : "documents"} size="lg" />
             <div className="min-w-0 flex-1 basis-64">
               <h1 className={cn("break-words font-extrabold leading-tight max-sm:text-2xl", sheet ? "text-2xl" : "text-3xl")} data-testid="entries-title">{sheet
                 ? t("title", { document: `${words(`kinds.${document.kind}`)} ${words("numberOfDate", { number: document.number, date: documentDateText(document.date) })}` })

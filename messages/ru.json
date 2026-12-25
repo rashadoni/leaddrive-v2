@@ -776,7 +776,9 @@
     "accountingSubkonto": "Всё про одного контрагента, договор или товар",
     "accountingJournal": "Записи всех документов одним списком",
     "warehouseMovementReport": "На какую сумму товар пришёл и ушёл",
-    "warehouseCheckReport": "Сходятся ли штуки на складе и в учёте"
+    "warehouseCheckReport": "Сходятся ли штуки на складе и в учёте",
+    "accountingBank": "Сколько денег на наших счетах, что пришло и что ушло",
+    "accountingCash": "Сколько наличных в кассе, что пришло и что ушло"
   },
   "skillRouting": {
     "title": "Кто берёт какое обращение",
@@ -1418,7 +1420,9 @@
     "accountingSubkonto": "Анализ субконто",
     "accountingJournal": "Журнал проводок",
     "warehouseMovementReport": "Движение товаров",
-    "warehouseCheckReport": "Сверка склада и учёта"
+    "warehouseCheckReport": "Сверка склада и учёта",
+    "accountingBank": "Банк",
+    "accountingCash": "Касса"
   },
   "auth": {
     "crossTenantTitle": "Вход сделан в другую организацию",
@@ -44720,6 +44724,15 @@
         "subkonto": "Поставщик, покупатель, договор или товар",
         "all": "Все отчёты",
         "allText": "И те, что вы сохранили"
+      },
+      "money": {
+        "title": "Наши деньги",
+        "bank": "В банке",
+        "cash": "В кассе",
+        "came": "Деньги пришли",
+        "cameText": "Покупатель заплатил или другое поступление",
+        "paid": "Мы заплатили",
+        "paidText": "Поставщику, налог, на свой счёт"
       }
     },
     "eqaime": {

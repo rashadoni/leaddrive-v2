@@ -36,6 +36,8 @@ export interface AccountingSummary {
   /** What we owe our suppliers, and how many documents wait for an account (card 024). */
   debt: { total: string; invoices: number }
   waiting: number
+  /** What our money makes by the books: in the bank, and in the cash desk (card 033). */
+  money: { bank: string; cash: string }
   /** Receipts whose e-qaimə the supplier took back after the goods had come (card 024a). */
   cancelled: { count: number; first: { documentId: string; number: string; serial: string; supplier: string }[] }
   rules: {

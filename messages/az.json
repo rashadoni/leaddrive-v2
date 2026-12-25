@@ -776,7 +776,9 @@
     "accountingSubkonto": "Bir tərəfdaş, müqavilə və ya mal haqqında hər şey",
     "accountingJournal": "Bütün sənədlərin yazılışları bir siyahıda",
     "warehouseMovementReport": "Mal hansı məbləğdə gəlib və gedib",
-    "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu"
+    "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu",
+    "accountingBank": "Bank hesablarımızda nə qədər pul var, nə gəlib, nə gedib",
+    "accountingCash": "Kassada nə qədər nağd pul var, nə gəlib, nə gedib"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1418,7 +1420,9 @@
     "accountingSubkonto": "Subkontonun analizi",
     "accountingJournal": "Müxabirləşmələr jurnalı",
     "warehouseMovementReport": "Malların hərəkəti",
-    "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi"
+    "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi",
+    "accountingBank": "Bank",
+    "accountingCash": "Kassa"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -44716,6 +44720,15 @@
         "subkonto": "Təchizatçı, alıcı, müqavilə və ya mal",
         "all": "Bütün hesabatlar",
         "allText": "Saxladıqlarınız da burada"
+      },
+      "money": {
+        "title": "Pulumuz",
+        "bank": "Bankda",
+        "cash": "Kassada",
+        "came": "Pul gəldi",
+        "cameText": "Alıcı ödədi və ya başqa mədaxil",
+        "paid": "Pul göndərdik",
+        "paidText": "Təchizatçıya, vergiyə, öz hesabımıza"
       }
     },
     "eqaime": {

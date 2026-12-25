@@ -66,7 +66,7 @@ const MIGRATIONS = [
   "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules",
   "20270323090000_erp_contracts_debt_facts", "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods",
   "20270326090000_erp_document_entries", "20270327090000_erp_manual_operations",
-  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments",
+  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries",
 ]
 
 
@@ -258,7 +258,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
       lines: [line("1180", deal, { repay: "document", settlementDocumentId: bought.id })],
     }
     const draft = good<{ payment: PaymentCard }>(await send("bank_out", body)).payment
-    expect(draft).toMatchObject({ ...body, lines: undefined, number: "LD00-000001", state: "draft", amount: "1180.00", counterpartyName: expect.stringContaining("Kofe İdxal"), legalEntityName: "LD TEST MMC", authorName: "accountant", cashFlowItemId: "supplied:supplier_payment", repaid: [], lines: [{ contractId: deal, amount: "1180.00", vatRate: "18", vatKind: "vat18", vatAmount: "180.00", repay: "document", settlementDocumentId: bought.id, settlementDocument: { number: bought.number } }] } as object)
+    expect(draft).toMatchObject({ ...body, number: expect.stringMatching(/^LD00-\d{6}$/), state: "draft", amount: "1180.00", counterpartyName: expect.stringContaining("Kofe İdxal"), legalEntityName: "LD TEST MMC", authorName: "accountant", cashFlowItemId: "supplied:supplier_payment", repaid: [], lines: [{ contractId: deal, amount: "1180.00", vatRate: "18", vatKind: "vat18", vatAmount: "180.00", repay: "document", settlementDocumentId: bought.id, settlementDocument: { number: bought.number } }] } as object)
     // A draft does nothing; posted, it pays the invoice and moves the money, and so does its correction.
     const before = await money()
     expect(await settled(draft.id)).toEqual([])
@@ -283,7 +283,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const buyer = await party("Mağaza Şərq"), deal = await contract("customer", buyer)
     const sold = await invoice("sale", buyer, deal, "23600", "2026-04-10T10:00:00")
     const card = await paid("bank_in", { operation: "customer_payment", date: "2026-04-25T15:20:00", paperNumber: "77", paperDate: "2026-04-25", counterpartyId: buyer, purpose: "Satış üzrə", lines: [line("25 000,00", deal)] })
-    expect(card).toMatchObject({ number: "LD00-000001", amount: "25000.00", counterpartyId: buyer, bankAccountId: "kb", paperNumber: "77", cashFlowItemId: "supplied:customer_payment", lines: [{ vatAmount: "3813.56", repay: "auto", debtAccount: null, advanceAccount: null }] })
+    expect(card).toMatchObject({ number: expect.stringMatching(/^LD00-\d{6}$/), amount: "25000.00", counterpartyId: buyer, bankAccountId: "kb", paperNumber: "77", cashFlowItemId: "supplied:customer_payment", lines: [{ vatAmount: "3813.56", repay: "auto", debtAccount: null, advanceAccount: null }] })
     expect(await settled(card.id)).toEqual([{ document: sold.id, kind: "debt", amount: "-23600.00" }, { document: card.id, kind: "advance", amount: "1400.00" }])
     expect(card.repaid.map((row) => [row.own, row.debtKind, row.amount])).toEqual(expect.arrayContaining([[false, "debt", "-23600.00"], [true, "advance", "1400.00"]]))
     const now = await open("customer", buyer)

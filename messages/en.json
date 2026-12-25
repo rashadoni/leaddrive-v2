@@ -776,7 +776,9 @@
     "accountingSubkonto": "Everything about one counterparty, contract or item",
     "accountingJournal": "Entries of all documents in one list",
     "warehouseMovementReport": "How much came in and went out, in money",
-    "warehouseCheckReport": "Whether the pieces in stock match the books"
+    "warehouseCheckReport": "Whether the pieces in stock match the books",
+    "accountingBank": "How much is on our accounts, what came and what went",
+    "accountingCash": "How much cash is in the desk, what came and what went"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1418,7 +1420,9 @@
     "accountingSubkonto": "Analytics analysis",
     "accountingJournal": "Journal of entries",
     "warehouseMovementReport": "Movement of goods",
-    "warehouseCheckReport": "Warehouse against books"
+    "warehouseCheckReport": "Warehouse against books",
+    "accountingBank": "Bank",
+    "accountingCash": "Cash desk"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -44720,6 +44724,15 @@
         "subkonto": "A supplier, a customer, a contract or an item",
         "all": "All reports",
         "allText": "And the ones you saved"
+      },
+      "money": {
+        "title": "Our money",
+        "bank": "In the bank",
+        "cash": "In the cash desk",
+        "came": "Money came in",
+        "cameText": "A customer paid, or another receipt",
+        "paid": "We paid",
+        "paidText": "To a supplier, a tax, our own account"
       }
     },
     "eqaime": {
