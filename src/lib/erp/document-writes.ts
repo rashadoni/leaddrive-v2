@@ -5,6 +5,7 @@
 import { prisma } from "@/lib/prisma"
 import { documentNumber, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
+import type { MoneyKind } from "@/lib/erp/money-documents"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -20,7 +21,7 @@ export const asWallClock = (text: string) => new Date(`${text}.000Z`)
  * written at once get two numbers. The counter's row is made by the first document of the year, so a new year starts
  * from 1 (rules A-66, A-68).
  */
-export async function nextNumber(tx: Tx, orgId: string, legalEntityId: string, kind: BookKind, year: number): Promise<string> {
+export async function nextNumber(tx: Tx, orgId: string, legalEntityId: string, kind: BookKind | MoneyKind, year: number): Promise<string> {
   const entity: { prefix: string } | null = await tx.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: legalEntityId }, select: { prefix: true } })
   if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404)
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_document_number:${orgId}:${legalEntityId}:${kind}:${year}`}))`

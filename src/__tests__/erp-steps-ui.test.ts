@@ -905,7 +905,7 @@ describe("the hints of a person who is here for the first time", () => {
     expect(unknown).toEqual([])
     for (const [id, pictures] of Object.entries(GUIDES)) {
       expect(Object.keys(all.erpWork.guide[id])).toEqual(["one", "two", "three", "trouble"])
-      for (const picture of pictures) expect(readFileSync(`public/icons/warehouse/${picture}.svg`, "utf8")).toContain("<svg")
+      for (const picture of pictures) expect(readFileSync(`public/icons/${picture.includes("/") ? picture : `warehouse/${picture}`}.svg`, "utf8")).toContain("<svg")
     }
   })
 })

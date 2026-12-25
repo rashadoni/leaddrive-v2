@@ -47,7 +47,7 @@ const CARD = {
   id: "s1", kind: "sale", legalEntityId: "ld", legalEntityName: "LD TEST MMC", number: "LD00-000001", date: "2026-05-10T10:00:00",
   state: "draft", priceMode: "on_top", comment: "", authorName: "admin", totals: { amount: "200.00", vat: "36.00", total: "236.00" },
   operation: "goods", counterpartyId: "buyer", counterpartyName: "Alıcı MMC", warehouseId: "main", warehouseName: "Əsas anbar", incomingNumber: "", incomingDate: null,
-  invoiceId: "inv1", invoice: INVOICE, bankAccount: "AZ00TEST, Test Bank ASC", lines: [LINE], commands: commandsOf("draft", "sale"), basedOn: [], updatedAt: "2026-12-22T10:00:00.000Z",
+  invoiceId: "inv1", invoice: INVOICE, bankAccount: "AZ00TEST, Test Bank ASC", dueDate: "2026-05-10", dueByHand: false, dueDays: 0, lines: [LINE], commands: commandsOf("draft", "sale"), basedOn: [], updatedAt: "2026-12-22T10:00:00.000Z",
 }
 const opened = (document: object = {}) => ok({ document: { ...CARD, ...document }, legalEntities: ENTITIES, mayWrite: true, invoicesOpen: true })
 /** «Без договора» stands by itself in every document: the question of contracts has its own tests (erp-contracts-debt-ui.test.ts). */

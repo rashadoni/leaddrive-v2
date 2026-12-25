@@ -47,17 +47,9 @@ export function MoneySettings() {
   const [items, setItems] = useState<Items | null>(null)
   const [terms, setTerms] = useState<Terms | null>(null)
   const [failed, setFailed] = useState("")
-  const load = useCallback(async () => {
-    try {
-      const [first, second, third] = await Promise.all([erpRequest<Accounts>("/bank-accounts"), erpRequest<Items>("/cash-flow-items"), erpRequest<Terms>("/payment-terms")])
-      setAccounts(first)
-      setItems(second)
-      setTerms(third)
-      setFailed("")
-    } catch (error) {
-      setFailed(problemText(error))
-    }
-  }, [problemText])
+  const load = useCallback(() => Promise.all([erpRequest<Accounts>("/bank-accounts"), erpRequest<Items>("/cash-flow-items"), erpRequest<Terms>("/payment-terms")])
+    .then(([first, second, third]) => { setAccounts(first); setItems(second); setTerms(third); setFailed("") })
+    .catch((error) => setFailed(problemText(error))), [problemText])
   useEffect(() => { void load() }, [load])
   const ready = accounts && items && terms && look
   return (
@@ -73,7 +65,7 @@ export function MoneySettings() {
       {!ready ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("settings.title")} /></div> : (
         <>
           <OurAccounts data={accounts} table={look === "sheet"} onChanged={load} />
-          <div className="grid items-start gap-4 @[60rem]:grid-cols-2">
+          <div className="grid gap-4 @[60rem]:grid-cols-2">
             <PaymentTermsBlock data={terms} table={look === "sheet"} onSaved={(next) => setTerms((before) => before && ({ ...before, terms: next }))} />
             <Articles data={items} table={look === "sheet"} onChanged={load} />
           </div>
@@ -115,7 +107,7 @@ function OurAccounts({ data, table, onChanged }: { data: Accounts; table: boolea
       {data.mayWrite && data.onCards.map((one) => (
         <div key={`${one.legalEntityId}|${one.accountNumber}`} className="mb-3 flex flex-wrap items-center gap-4 rounded-2xl bg-primary/8 p-3.5" data-testid="account-on-card">
           <Picture name="bank" from="accounting" />
-          <div className="min-w-0 flex-1 basis-60"><b className="block break-words leading-snug">{[one.bankName, one.accountNumber].filter(Boolean).join(", ")}</b><span className="block text-sm leading-snug text-muted-foreground">{t("onCard", { name: one.legalEntityName })}</span></div>
+          <div className="min-w-0 flex-1 basis-40"><b className="block break-words leading-snug">{[one.bankName, one.accountNumber].filter(Boolean).join(", ")}</b><span className="block text-sm leading-snug text-muted-foreground">{t("onCard", { name: one.legalEntityName })}</span></div>
           <Button className="min-h-11 max-sm:w-full" onClick={() => setOpened(blank(one))} data-testid="account-take">{t("take")}</Button>
         </div>
       ))}
@@ -137,16 +129,16 @@ function OurAccounts({ data, table, onChanged }: { data: Accounts; table: boolea
           </table>
         </div>
       ) : (
-        <ul className="grid gap-3 @[38rem]:grid-cols-2 @[64rem]:grid-cols-3" data-testid="account-cards">
+        <ul className="grid grid-cols-1 gap-3 @[38rem]:grid-cols-2 @[64rem]:grid-cols-3" data-testid="account-cards">
           {data.accounts.map((one) => (
-            <li key={one.id} className={cn("flex flex-col gap-3 rounded-2xl bg-muted/60 p-3.5", one.closedOn && "opacity-70")} data-testid={`account-${one.id}`}>
+            <li key={one.id} className={cn("flex min-w-0 flex-col gap-3 rounded-2xl bg-muted/60 p-3.5", one.closedOn && "opacity-70")} data-testid={`account-${one.id}`}>
               <div className="flex items-start gap-3.5">
                 <Picture name={bankPicture(one.kind)} from="accounting" />
                 <div className="min-w-0 flex-1"><b className="block break-words text-[1.05rem] leading-snug">{one.kind === "vat_deposit" ? t("vatDeposit") : one.bankName}</b><span className="block break-all text-sm tabular-nums text-muted-foreground" title={one.accountNumber}>{shortAccount(one.accountNumber)} · {one.currency}</span></div>
               </div>
               <div className="mt-auto flex min-h-10 flex-wrap items-center justify-between gap-2">
                 <span className="text-sm text-muted-foreground">{t(`kinds.${one.kind}`)}{several && one.legalEntityName ? ` · ${one.legalEntityName}` : ""}</span>
-                <span className="flex items-center gap-2">{said(one)}{data.mayWrite && <Button variant="outline" size="sm" className="min-h-10 bg-card" onClick={() => setOpened({ account: one })} data-testid={`account-edit-${one.id}`}><Pencil className="size-3.5" aria-hidden /> {t("edit")}</Button>}</span>
+                <span className="flex flex-wrap items-center gap-2">{said(one)}{data.mayWrite && <Button variant="outline" size="sm" className="min-h-10 bg-card" onClick={() => setOpened({ account: one })} data-testid={`account-edit-${one.id}`}><Pencil className="size-3.5" aria-hidden /> {t("edit")}</Button>}</span>
               </div>
             </li>
           ))}
@@ -261,7 +253,7 @@ function PaymentTermsBlock({ data, table, onSaved }: { data: Terms; table: boole
   }
   const example = "2026-12-20"
   return (
-    <form className={BLOCK} onSubmit={(event) => void save(event)} data-testid="payment-terms">
+    <form className={cn(BLOCK, "flex flex-col")} onSubmit={(event) => void save(event)} data-testid="payment-terms">
       <div className="mb-3 flex items-start gap-3.5"><Picture name="term" from="accounting" /><div className="min-w-0"><h2 className="text-lg font-bold leading-tight">{t("title")}</h2><p className="text-sm leading-snug text-muted-foreground">{t("text")}</p></div></div>
       {failed && <p className="mb-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert">{failed}</p>}
       <ul className="grid gap-2">
@@ -275,12 +267,22 @@ function PaymentTermsBlock({ data, table, onSaved }: { data: Terms; table: boole
           </li>
         ))}
       </ul>
-      <p className="mt-3 rounded-2xl bg-primary/8 p-3.5 text-sm leading-snug" data-testid="terms-example">
-        {t("example", { sold: day(example), days: next.customerDays ?? 0, until: day(addDays(example, next.customerDays ?? 0)) })} <span className="text-muted-foreground">{t("exampleContract")}</span>
-      </p>
+      {/* The same thing drawn: the day of a sale, the days between, the day the money is waited for. */}
+      <div className="mt-3 flex flex-1 flex-col justify-center gap-3.5 rounded-2xl bg-primary/8 p-4" data-testid="terms-example">
+        <div className="flex items-center gap-2.5" aria-hidden>
+          <ExampleDay title={t("soldOn")} day={day(example)} />
+          <span className="flex min-w-10 flex-1 flex-col items-center gap-1"><b className="whitespace-nowrap text-sm tabular-nums text-orange-800 dark:text-orange-300">{t("count", { count: next.customerDays ?? 0 })}</b><span className="h-1 w-full rounded-full bg-primary/50" /></span>
+          <ExampleDay title={t("paidBy")} day={day(addDays(example, next.customerDays ?? 0))} strong />
+        </div>
+        <p className="text-sm leading-snug">{t("example", { sold: day(example), days: next.customerDays ?? 0, until: day(addDays(example, next.customerDays ?? 0)) })} <span className="text-muted-foreground">{t("exampleContract")}</span></p>
+      </div>
       {data.mayWrite && (changed || bad) && <Button type="submit" className="mt-3.5 min-h-11 px-6 max-sm:w-full" disabled={busy || bad} data-testid="terms-save">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />}{t("save")}</Button>}
     </form>
   )
+}
+
+function ExampleDay({ title, day, strong = false }: { title: string; day: string; strong?: boolean }) {
+  return <span className={cn("grid min-w-0 gap-0.5 rounded-xl border bg-card px-2.5 py-2.5 text-center sm:px-3.5", strong && "border-primary")}><span className="text-xs leading-tight text-muted-foreground">{title}</span><b className="whitespace-nowrap leading-tight">{day}</b></span>
 }
 
 /** The articles one meets every day stand first; the rest behind a press. */

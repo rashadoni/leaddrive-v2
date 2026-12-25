@@ -103,6 +103,7 @@ ALTER TABLE "erp_documents" ADD CONSTRAINT "erp_documents_operation_check"
   CHECK (CASE WHEN "kind" IN ('bank_in', 'bank_out', 'cash_in', 'cash_out') THEN COALESCE("operation" ~ '^[a-z_]{1,40}$', false)
               WHEN "kind" = 'operation' THEN "operation" IS NULL OR "operation" IN ('manual', 'reversal')
               ELSE "operation" IS NULL OR "operation" = 'goods' END);
+-- An account a document stands on is not taken out of the list, by any of the modules that keep it.
 ALTER TABLE "erp_documents" ADD CONSTRAINT "erp_documents_bank_account_fkey"
   FOREIGN KEY ("bankAccountId") REFERENCES "bank_accounts"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
 ALTER TABLE "erp_documents" ADD CONSTRAINT "erp_documents_cash_flow_item_fkey"
@@ -192,19 +193,6 @@ CREATE TRIGGER erp_cash_entries_balances AFTER INSERT ON "erp_cash_entries"
   REFERENCING NEW TABLE AS moved FOR EACH STATEMENT EXECUTE FUNCTION erp_cash_balances_follow();
 CREATE TRIGGER erp_cash_balances_delete_guard BEFORE DELETE ON "erp_cash_balances" FOR EACH ROW EXECUTE FUNCTION erp_goes_with_tenant();
 CREATE TRIGGER erp_cash_balances_no_truncate BEFORE TRUNCATE ON "erp_cash_balances" FOR EACH STATEMENT EXECUTE FUNCTION erp_book_reject_truncate();
--- An account the book stands on is not taken out of the list, by any of the modules that keep it.
-CREATE FUNCTION erp_bank_account_stays() RETURNS TRIGGER
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM public."organizations" WHERE "id" = OLD."organizationId")
-     AND EXISTS (SELECT 1 FROM public."erp_cash_entries" WHERE "organizationId" = OLD."organizationId" AND "bankAccountId" = OLD."id") THEN
-    RAISE EXCEPTION 'ERP_BANK_ACCOUNT_IN_BOOKS' USING ERRCODE = 'check_violation';
-  END IF;
-  RETURN OLD;
-END;
-$$;
-CREATE TRIGGER bank_accounts_stay_in_books BEFORE DELETE ON "bank_accounts" FOR EACH ROW EXECUTE FUNCTION erp_bank_account_stays();
-
 DO $$
 DECLARE
   app_owner text;

@@ -65,6 +65,8 @@ export interface MoneyJournal {
   today: string
   /** The days the rows stand on, each with its figures, and the chosen one. */
   days: DayFigures[]
+  /** Everyone the journal's documents are with: «Получатель / Плательщик» is chosen from them (rule D-03). */
+  parties: { id: string; name: string }[]
   /** What is on every account together, or in the cash desk, now. */
   total: string
   mayWrite: boolean

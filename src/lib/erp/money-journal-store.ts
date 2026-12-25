@@ -49,7 +49,7 @@ const nameOf = async (rows: Promise<{ id: string; name: string }[]>) => new Map(
 
 export async function readMoneyJournal(orgId: string, journal: MoneyJournalName, filter: JournalFilter = {}): Promise<Omit<MoneyJournal, "mayWrite">> {
   const kinds: readonly MoneyKind[] = MONEY_JOURNALS[journal]
-  const [found, book, now]: [HeadRow[], BookDay[], string] = await Promise.all([
+  const [found, book, now, met]: [HeadRow[], BookDay[], string, { counterpartyId: string | null }[]] = await Promise.all([
     prisma.erpDocument.findMany({
       where: {
         organizationId: orgId, kind: { in: [...kinds] }, ...(filter.legalEntityId ? { legalEntityId: filter.legalEntityId } : {}), ...(filter.bankAccountId ? { bankAccountId: filter.bankAccountId } : {}),
@@ -61,11 +61,12 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
     }),
     bookDays(orgId, journal, filter),
     organizationNow(orgId),
+    prisma.erpDocument.findMany({ where: { organizationId: orgId, kind: { in: [...kinds] }, counterpartyId: { not: null } }, distinct: ["counterpartyId"], select: { counterpartyId: true } }),
   ])
   const shown = found.slice(0, MONEY_LIST_LIMIT)
   const ids = (values: (string | null)[]) => [...new Set(values.filter((one): one is string => Boolean(one)))]
   const [parties, entities] = await Promise.all([
-    nameOf(prisma.company.findMany({ where: { organizationId: orgId, id: { in: ids(shown.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } })),
+    nameOf(prisma.company.findMany({ where: { organizationId: orgId, id: { in: ids(met.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } })),
     nameOf(prisma.erpLegalEntity.findMany({ where: { organizationId: orgId, id: { in: ids(shown.map((row) => row.legalEntityId)) } }, select: { id: true, name: true } })),
   ])
   const rows: MoneyRow[] = shown.map((row) => ({
@@ -75,7 +76,7 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
   }))
   const today = now.slice(0, 10)
   return {
-    journal, rows, more: found.length > MONEY_LIST_LIMIT, today,
+    journal, rows, parties: [...parties].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "az")), more: found.length > MONEY_LIST_LIMIT, today,
     days: figuresOn(book, [filter.day ?? today, ...rows.map((row) => row.date.slice(0, 10))]),
     total: money(book.reduce((sum, one) => sum + units(one.came) - units(one.went), 0n)),
   }

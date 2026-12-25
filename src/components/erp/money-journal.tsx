@@ -11,7 +11,7 @@ import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { bankPicture } from "@/components/erp/money-settings"
-import { useMonthInside } from "@/components/erp/month-field"
+import { useMonthName } from "@/components/erp/month-field"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { Block, BLOCK, LookSwitch, Picture, Pill, Tag, useDays, useLook } from "@/components/erp/work-parts"
@@ -110,7 +110,7 @@ function AccountCards({ accounts, chosen, onChoose }: { accounts: readonly Money
     )
   }
   return (
-    <ul className="grid gap-3 @[38rem]:grid-cols-2 @[64rem]:grid-cols-3" data-testid="money-accounts">
+    <ul className="grid grid-cols-1 gap-3 @[38rem]:grid-cols-2 @[64rem]:grid-cols-3" data-testid="money-accounts">
       {shown.map((one) => (
         <li key={one.id}>
           <button type="button" aria-pressed={chosen === one.id} onClick={() => onChoose(chosen === one.id ? "" : one.id)} data-testid={`money-account-${one.id}`}
@@ -204,10 +204,10 @@ function Feed({ data, journal }: { data: Data; journal: MoneyJournalName }) {
 /** What the money of this month went to, by articles. */
 function Spent({ data }: { data: Data }) {
   const t = useTranslations("erpWork.money.journal")
-  const month = useMonthInside()
+  const month = useMonthName()
   const most = Math.max(...data.spent.map((one) => Number(one.amount)), 1)
   return (
-    <Block title={t("spent", { month: month(data.today.slice(0, 7)) })} testId="money-spent">
+    <Block title={t("spent")} side={<Tag>{month(data.today.slice(0, 7))}</Tag>} testId="money-spent">
       <ul className="grid gap-3">
         {data.spent.slice(0, 8).map((one) => (
           <li key={one.id || "none"}><span className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="min-w-0 break-words font-semibold leading-snug">{one.name || t("noArticle")}</span><b className="whitespace-nowrap tabular-nums">{manat(one.amount)}</b></span><span className="mt-1.5 block h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(1.5, (Number(one.amount) / most) * 100)}%` }} /></span></li>
@@ -230,9 +230,6 @@ function JournalTable({ data, journal, account, onAccount, party, onParty, day, 
   const t = useTranslations("erpWork.money.journal")
   const operations = useTranslations("erpWork.money.operations")
   const [shown, setShown] = useState(100)
-  /** Everyone met in the journal so far: a choice does not shorten its own list. */
-  const [parties, setParties] = useState<ReadonlyMap<string, string>>(new Map())
-  useEffect(() => { setParties((before) => new Map([...before, ...data.rows.flatMap((row) => (row.counterpartyId ? [[row.counterpartyId, row.counterpartyName] as const] : []))])) }, [data.rows])
   const figures = data.days.find((one) => one.day === (day || data.today))
   const accountName = useCallback((id: string | null) => { const one = data.accounts.find((row) => row.id === id); return one ? bankAccountLabel(one) : "" }, [data.accounts])
   const cell = (row: MoneyRow, column: Column) => {
@@ -262,7 +259,7 @@ function JournalTable({ data, journal, account, onAccount, party, onParty, day, 
             <label className="inline-flex items-center gap-2">{t("filters.account")}<select value={account} onChange={(event) => onAccount(event.target.value)} className={SELECT} data-testid="filter-account"><option value="">{t("filters.any")}</option>{data.accounts.map((one) => <option key={one.id} value={one.id}>{bankAccountLabel(one)}</option>)}</select></label>
           </>
         ) : (
-          <label className="inline-flex items-center gap-2">{t("filters.party")}<select value={party} onChange={(event) => onParty(event.target.value)} className={SELECT} data-testid="filter-party"><option value="">{t("filters.any")}</option>{[...parties].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <label className="inline-flex items-center gap-2">{t("filters.party")}<select value={party} onChange={(event) => onParty(event.target.value)} className={SELECT} data-testid="filter-party"><option value="">{t("filters.any")}</option>{data.parties.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}</select></label>
         )}
         {filter}
       </div>
