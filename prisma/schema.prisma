@@ -27554,6 +27554,14 @@ model ErpFact {
   /// Of a cost: the batch it left, "" — none, and how much of it (card 025).
   layerId        String              @default("")
   quantity       Decimal?            @db.Decimal(15, 3)
+  /// Of money: our place it left or came to ("cash" or a bank account) and the account named for it; of a transfer — the other place (card 033).
+  placeId        String              @default("")
+  placeAccount   String              @default("")
+  otherPlaceId   String              @default("")
+  /// What the money was paid under and for, and its article of the cash flow.
+  contractId           String        @default("")
+  settlementDocumentId String        @default("")
+  cashFlowItemId       String        @default("")
   txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, postingId, lineNo])

@@ -6,10 +6,12 @@
  * of the first version in its list.
  */
 import { useState, type ReactNode } from "react"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Check, Loader2, Plus, Save, Split, Trash2, Undo2, X } from "lucide-react"
+import { Check, Loader2, NotebookText, Plus, Save, Split, Trash2, Undo2, X } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { useContractText } from "@/components/erp/document-contract"
+import { entriesAddress } from "@/components/erp/document-entries"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { ChartChoice, figure, useGlance, useOperationName, usePlaceName } from "@/components/erp/payment-parts"
 import type { DraftLine, FormField, PaymentWork } from "@/components/erp/payment-state"
@@ -60,6 +62,7 @@ export function PaymentSheet({ work, looks, back, onWrite, onPress }: {
         {can("unpost") && <Button variant="outline" disabled={busy} onClick={() => onPress("unpost")} data-testid="command-unpost"><Undo2 className="size-4" aria-hidden /> {words("commands.unpost")}</Button>}
         {can("mark") && <Button variant="outline" disabled={busy} onClick={() => onPress("mark")} data-testid="command-mark"><Trash2 className="size-4" aria-hidden /> {words("commands.mark")}</Button>}
         {can("unmark") && <Button variant="outline" disabled={busy} onClick={() => onPress("unmark")} data-testid="command-unmark"><Undo2 className="size-4" aria-hidden /> {words("commands.unmark")}</Button>}
+        {saved && posted && <Button asChild variant="outline" data-testid="command-entries"><Link href={entriesAddress(saved.id)}><NotebookText className="size-4" aria-hidden /> {words("commands.entries")}</Link></Button>}
       </div>
     )}>
       <div className="flex flex-wrap items-center justify-between gap-3">{saved ? <span className={cn("rounded-full px-2.5 py-0.5 text-sm font-semibold", posted ? "bg-emerald-600/12 text-emerald-800 dark:text-emerald-300" : "bg-muted text-muted-foreground")} data-testid="payment-state">{words(`states.${saved.state}`)}</span> : <span />}{looks}</div>

@@ -12,6 +12,7 @@ import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { OPERATION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
+import { MONEY_KINDS } from "@/lib/erp/money-documents"
 import { hasMoney, moneyInForce, NO_MONEY, reversedMoney, type MoneyLines } from "@/lib/erp/money-books"
 import { readMovements, type Movements } from "@/lib/erp/movements-store"
 import { checkAbouts, nameAbouts, type AboutChoice } from "@/lib/erp/operation-about-store"
@@ -34,9 +35,11 @@ export interface Effect {
   debts: { side: "supplier" | "customer"; party: string; amount: string }[]
   /** «НДС поставщиков» and «НДС с продаж» of the invoices. */
   vat: { side: "purchase" | "sale"; amount: string }[]
+  /** Our own places: `account` — the bank account's name, "" — the cash desk. */
+  money: { account: string; amount: string }[]
 }
 export async function readEffect(orgId: string, documentId: string): Promise<Effect> {
-  const [goods, debts, vat] = await Promise.all([
+  const [goods, debts, vat, money] = await Promise.all([
     prisma.$queryRaw`
       SELECT p."name", COALESCE(p."unit", '') AS "unit", SUM(CASE m."direction" WHEN 'in' THEN m."quantity" ELSE -m."quantity" END)::text AS "quantity"
         FROM "wh_stock_moves" m JOIN "products" p ON p."organizationId" = m."organizationId" AND p."id" = m."itemId"
@@ -50,9 +53,15 @@ export async function readEffect(orgId: string, documentId: string): Promise<Eff
     prisma.$queryRaw`
       SELECT "side", SUM("vat")::text AS "amount" FROM "erp_vat_events"
        WHERE "organizationId" = ${orgId} AND "documentId" = ${documentId} AND "event" = 'charged' GROUP BY "side" HAVING SUM("vat") <> 0` as Promise<Effect["vat"]>,
+    prisma.$queryRaw`
+      SELECT COALESCE(b."bankName", '') AS "account", SUM(CASE m."direction" WHEN 'in' THEN m."amount" ELSE -m."amount" END)::text AS "amount"
+        FROM "erp_cash_entries" m LEFT JOIN "bank_accounts" b ON b."organizationId" = m."organizationId" AND b."id" = m."bankAccountId"
+       WHERE m."organizationId" = ${orgId} AND m."documentId" = ${documentId}
+       GROUP BY m."bankAccountId", b."bankName" HAVING SUM(CASE m."direction" WHEN 'in' THEN m."amount" ELSE -m."amount" END) <> 0 ORDER BY 1` as Promise<Effect["money"]>,
   ])
   return {
     goods: goods.map((one) => ({ ...one, quantity: quantityOf(one.quantity) })), debts: debts.map((one) => ({ ...one, amount: moneyOf(one.amount) })), vat: vat.map((one) => ({ ...one, amount: moneyOf(one.amount) })),
+    money: money.map((one) => ({ ...one, amount: moneyOf(one.amount) })),
   }
 }
 
@@ -82,20 +91,20 @@ interface HeadRow {
   amount: string; reversedId: string | null; updatedAt: Date; postingNo: number; authorId: string
 }
 
-/** The sums of documents: by their entries — the facts and what was written by hand —, and the debt each made. */
-async function sumsOf(orgId: string, ids: readonly string[]): Promise<Map<string, { entries: string; debt: string }>> {
+/** The sums of documents: by their entries — the facts and what was written by hand —, the debt each made, and the money a payment moved. */
+async function sumsOf(orgId: string, ids: readonly string[]): Promise<Map<string, { entries: string; debt: string; money: string }>> {
   if (!ids.length) return new Map()
   const some = Prisma.join([...ids])
   const rows = (await prisma.$queryRaw`
-    SELECT s."id", SUM(s."entries")::text AS "entries", SUM(s."debt")::text AS "debt" FROM (
-      SELECT "documentId" AS "id", "amount" AS "entries", 0 AS "debt" FROM "erp_facts" WHERE "organizationId" = ${orgId} AND "documentId" IN (${some})
-      UNION ALL SELECT "documentId", "amount", 0 FROM "acc_entries" WHERE "organizationId" = ${orgId} AND "documentId" IN (${some})
-      UNION ALL SELECT "documentId", 0, "amount" FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "documentId" IN (${some}) AND "debtKind" = 'debt'
-    ) s GROUP BY s."id"`) as { id: string; entries: string; debt: string }[]
-  return new Map(rows.map((row) => [row.id, { entries: moneyOf(row.entries), debt: moneyOf(row.debt) }]))
+    SELECT s."id", SUM(s."entries")::text AS "entries", SUM(s."debt")::text AS "debt", SUM(s."money")::text AS "money" FROM (
+      SELECT "documentId" AS "id", "amount" AS "entries", 0 AS "debt", CASE WHEN "placeId" <> '' THEN "amount" ELSE 0 END AS "money" FROM "erp_facts" WHERE "organizationId" = ${orgId} AND "documentId" IN (${some})
+      UNION ALL SELECT "documentId", "amount", 0, 0 FROM "acc_entries" WHERE "organizationId" = ${orgId} AND "documentId" IN (${some})
+      UNION ALL SELECT "documentId", 0, "amount", 0 FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "documentId" IN (${some}) AND "debtKind" = 'debt'
+    ) s GROUP BY s."id"`) as { id: string; entries: string; debt: string; money: string }[]
+  return new Map(rows.map((row) => [row.id, { entries: moneyOf(row.entries), debt: moneyOf(row.debt), money: moneyOf(row.money) }]))
 }
-const nothing = { entries: "0.00", debt: "0.00" }
-const worthOf = (sums: { entries: string; debt: string }) => (/[1-9]/.test(sums.debt) ? sums.debt : sums.entries)
+const nothing = { entries: "0.00", debt: "0.00", money: "0.00" }
+const worthOf = (sums: typeof nothing) => [sums.money, sums.debt].find((one) => /[1-9]/.test(one)) ?? sums.entries
 
 interface GlanceRow { id: string; legalEntityId: string; kind: BookKind; number: string; date: string; counterpartyName: string; items: number }
 const glanceColumns = Prisma.sql`
@@ -203,7 +212,7 @@ export async function readBalances(orgId: string, asked: { legalEntityId: string
 // «Сторнируемый документ» (rules D-4.4, D-4.5)
 
 /** The kinds a storno takes back: everything that writes to the books. */
-const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), OPERATION_KIND]
+const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), ...MONEY_KINDS, OPERATION_KIND]
 const FOUND = 20
 /** The posted documents to choose from, the newest first; by the number, the counterparty or «Содержание». */
 export async function findReversible(orgId: string, asked: { legalEntityId?: string; search?: string; id?: string }): Promise<{ documents: (ReversedGlance & { content: string; reversals: { id: string; number: string; date: string }[] })[]; more: boolean }> {

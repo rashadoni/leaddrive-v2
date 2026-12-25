@@ -732,7 +732,7 @@ describe("the companies as cards", () => {
 
 describe("the accountant's panel", () => {
   const SAID = {
-    today: "2026-12-23", eqaime: { missing: 5, late: 2, withNumber: 9 }, month: { bought: "3482.60", sold: "5214.90", vat: "795.49", documents: 17 },
+    today: "2026-12-23", eqaime: { missing: 5, late: 2, withNumber: 9 }, money: { bank: "0.00", cash: "0.00" }, month: { bought: "3482.60", sold: "5214.90", vat: "795.49", documents: 17 },
     rules: { organization: { count: 1, name: "LD TEST MMC", ready: true }, valuation: "fifo", vatPayer: true, accounts: 0, opening: false, costFrom: null },
   }
 

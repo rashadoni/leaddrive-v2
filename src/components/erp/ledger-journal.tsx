@@ -125,7 +125,7 @@ function JournalDocument({ entries, organization }: { entries: readonly BookEntr
           <li key={one.n} className="grid items-center gap-x-4 gap-y-1.5 rounded-2xl bg-muted/60 p-3 @[44rem]:grid-cols-[1.5rem_minmax(0,1fr)_1.5rem_minmax(0,1fr)_minmax(0,11rem)_7.5rem]">
             <span className="font-bold text-muted-foreground @max-[44rem]:hidden">{one.n}</span>
             {side("dt", one.debit)}<ArrowLeft className="size-5 text-orange-600 @max-[44rem]:rotate-90" aria-label={t("arrow")} />{side("ct", one.credit)}
-            <span className="break-words text-sm text-muted-foreground">{contentText(one.kind, one.content, words)}</span>
+            <span className="break-words text-sm text-muted-foreground">{contentText(one.kind, one.content, document.kind, words)}</span>
             <b className="text-right text-lg font-extrabold @max-[44rem]:text-left"><Sum amount={one.amount} /></b>
           </li>
         ))}

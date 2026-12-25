@@ -776,7 +776,9 @@
     "accountingSubkonto": "Everything about one counterparty, contract or item",
     "accountingJournal": "Entries of all documents in one list",
     "warehouseMovementReport": "How much came in and went out, in money",
-    "warehouseCheckReport": "Whether the pieces in stock match the books"
+    "warehouseCheckReport": "Whether the pieces in stock match the books",
+    "accountingBank": "How much is on our accounts, what came and what went",
+    "accountingCash": "How much cash is in the desk, what came and what went"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1418,7 +1420,9 @@
     "accountingSubkonto": "Analytics analysis",
     "accountingJournal": "Journal of entries",
     "warehouseMovementReport": "Movement of goods",
-    "warehouseCheckReport": "Warehouse against books"
+    "warehouseCheckReport": "Warehouse against books",
+    "accountingBank": "Bank",
+    "accountingCash": "Cash desk"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -44720,6 +44724,15 @@
         "subkonto": "A supplier, a customer, a contract or an item",
         "all": "All reports",
         "allText": "And the ones you saved"
+      },
+      "money": {
+        "title": "Our money",
+        "bank": "In the bank",
+        "cash": "In the cash desk",
+        "came": "Money came in",
+        "cameText": "A customer paid, or another receipt",
+        "paid": "We paid",
+        "paidText": "To a supplier, a tax, our own account"
       }
     },
     "eqaime": {
@@ -45244,7 +45257,12 @@
         "customer": "account of the customer's debt",
         "ownIncome": "income account in the document itself",
         "ownCost": "expense account in the document itself",
-        "splitVat": "account of the VAT on sales in the accounting policy"
+        "splitVat": "account of the VAT on sales in the accounting policy",
+        "money": "the account of money",
+        "advanceOut": "the account of advances to suppliers",
+        "advanceIn": "the account of customer advances",
+        "budgetVat": "the account of VAT to the budget",
+        "counter": "the account of the expense or income in the document itself"
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "All documents: {account}",
@@ -45257,7 +45275,11 @@
         "requisition": "own use",
         "opening": "opening stock",
         "stocktaking": "count",
-        "operation": "reversal of a document"
+        "operation": "reversal of a document",
+        "bank_in": "bank receipt",
+        "bank_out": "bank payment",
+        "cash_in": "cash receipt",
+        "cash_out": "cash payment"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -45560,7 +45582,11 @@
         "opening": "What did the opening stock write into the books?",
         "stocktaking": "What did this count write into the books?",
         "operation": "What was entered by hand?",
-        "reversal": "What did this reversal take out of the books?"
+        "reversal": "What did this reversal take out of the books?",
+        "bank_in": "What did this bank receipt write to the books?",
+        "bank_out": "What did this payment write to the books?",
+        "cash_in": "What did this cash receipt write to the books?",
+        "cash_out": "What did this cash payment write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -45571,7 +45597,11 @@
         "requisition": "Own use",
         "opening": "Opening stock",
         "stocktaking": "Count",
-        "operation": "Manual entry"
+        "operation": "Manual entry",
+        "bank_in": "Bank receipt",
+        "bank_out": "Bank payment",
+        "cash_in": "Cash receipt",
+        "cash_out": "Cash payment"
       },
       "groups": {
         "sale_revenue": {
@@ -45628,6 +45658,66 @@
           "name": "Entered by hand",
           "short": "entry",
           "means": "only the accounts changed"
+        },
+        "receipt_customer": {
+          "name": "Customer payment",
+          "short": "payment",
+          "means": "the customer owes less"
+        },
+        "receipt_customerAdvance": {
+          "name": "Customer advance",
+          "short": "advance",
+          "means": "paid ahead, nothing is sold yet"
+        },
+        "receipt_supplier": {
+          "name": "Money from the supplier",
+          "short": "returned",
+          "means": "the money came back to us"
+        },
+        "receipt_supplierAdvance": {
+          "name": "Returned advance",
+          "short": "advance",
+          "means": "the supplier returned what we paid ahead"
+        },
+        "receipt_income": {
+          "name": "Other receipt",
+          "short": "receipt",
+          "means": "money came in, no debt changed"
+        },
+        "payment_supplier": {
+          "name": "Payment to the supplier",
+          "short": "payment",
+          "means": "we owe the supplier less"
+        },
+        "payment_supplierAdvance": {
+          "name": "Advance to the supplier",
+          "short": "advance",
+          "means": "paid ahead, the goods have not come yet"
+        },
+        "payment_customer": {
+          "name": "Refund to the customer",
+          "short": "refund",
+          "means": "the money is returned, the invoice is unpaid again"
+        },
+        "payment_customerAdvance": {
+          "name": "Advance returned to the customer",
+          "short": "advance",
+          "means": "returned what was paid ahead"
+        },
+        "payment_expense": {
+          "name": "Money spent",
+          "short": "expense",
+          "means": "the money went to an expense or a tax"
+        },
+        "transfer_money": {
+          "name": "Money changed its place",
+          "short": "transfer",
+          "means": "the money is the same, only its place changed"
+        },
+        "vat_due": {
+          "name": "VAT to the budget",
+          "short": "VAT",
+          "means": "the customer paid, now this VAT is owed to the budget"
         }
       },
       "budget": {
@@ -45657,7 +45747,11 @@
         "fines": "Fines",
         "otherExpense": "Other expenses",
         "interest": "Interest from the bank",
-        "interestPaid": "Interest on loans"
+        "interestPaid": "Interest on loans",
+        "paidAhead": "Advances to suppliers",
+        "gotAhead": "Customer advances",
+        "taxes": "Taxes",
+        "vatDeposit": "VAT deposit account"
       },
       "roles": {
         "stock": "account of the goods",
@@ -45669,7 +45763,12 @@
         "ownIncome": "income account: choose it in the document",
         "ownCost": "expense account: choose it in the document",
         "splitVat": "VAT account: set it in the accounting policy",
-        "opening": "account of the opening balances"
+        "opening": "account of the opening balances",
+        "money": "the account of money",
+        "advanceOut": "the account of advances to suppliers",
+        "advanceIn": "the account of customer advances",
+        "budgetVat": "the account of VAT to the budget",
+        "counter": "the account of the expense or income: choose it in the document"
       },
       "content": {
         "sale_revenue": "Sale of goods",
@@ -45681,7 +45780,23 @@
         "surplus_goods": "Surplus materials taken in",
         "opening_goods": "Balances of the section: Goods",
         "writeoff_cost": "Materials written off",
-        "requisition_cost": "Materials written off to production"
+        "requisition_cost": "Materials written off to production",
+        "receipt_customer": "Payment from the customer",
+        "receipt_customerAdvance": "Advance from the customer",
+        "receipt_supplier": "Refund from the supplier",
+        "receipt_supplierAdvance": "Advance returned by the supplier",
+        "receipt_income": "Other receipt",
+        "payment_supplier": "Payment to the supplier",
+        "payment_supplierAdvance": "Advance to the supplier",
+        "payment_customer": "Refund to the customer",
+        "payment_customerAdvance": "Advance returned to the customer",
+        "payment_expense": "Money written off",
+        "transfer_money": "Transfer to another account",
+        "transfer_money_cash_in": "Cash taken from the bank",
+        "transfer_money_cash_out": "Cash brought to the bank",
+        "vat_due": "VAT charged when the money came",
+        "vat_due_cash_in": "VAT offset",
+        "vat_due_cash_out": "VAT offset"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -45740,7 +45855,8 @@
       "contractOf": "Contract {name}",
       "withoutContract": "No contract",
       "takenBack": "taken out of the books",
-      "emptySide": "no second account"
+      "emptySide": "no second account",
+      "emptyTwin": "This document writes nothing to the books: its pair has already moved the money."
     },
     "own": {
       "ask": {
@@ -45947,7 +46063,11 @@
         "writeoff": "Write-off reversed",
         "requisition": "Own use reversed",
         "opening": "Opening stock reversed",
-        "operation": "Manual entry reversed"
+        "operation": "Manual entry reversed",
+        "bank_in": "Bank receipt reversed",
+        "bank_out": "Bank payment reversed",
+        "cash_in": "Cash receipt reversed",
+        "cash_out": "Cash payment reversed"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -45957,7 +46077,11 @@
         "writeoff": "Write-off reversed",
         "requisition": "Own use reversed",
         "opening": "Opening stock reversed",
-        "operation": "Manual entry reversed"
+        "operation": "Manual entry reversed",
+        "bank_in": "Bank receipt reversed: {party}",
+        "bank_out": "Bank payment reversed: {party}",
+        "cash_in": "Cash receipt reversed: {party}",
+        "cash_out": "Cash payment reversed: {party}"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -46000,7 +46124,15 @@
           "purchase": "will not be offset",
           "sale": "will not go to the budget"
         },
-        "none": "Only the accounts change: this document touched neither the stock nor the debts."
+        "none": "Only the accounts change: this document touched neither the stock nor the debts.",
+        "moneyOut": "From our money",
+        "moneyBack": "The money will come back to us",
+        "moneyBackDone": "The money came back to us",
+        "cashDesk": "Cash desk",
+        "debtBack": {
+          "supplier": "The debt to the supplier comes back",
+          "customer": "The customer debt comes back"
+        }
       },
       "looks": {
         "title": "How it looks",
@@ -46043,6 +46175,12 @@
         "empty": "There are no operations yet.",
         "showMore": "Show more",
         "reversalOf": "Reversal of the document \"{document}\""
+      },
+      "paid": {
+        "bank_in": "{party}: money came to the bank",
+        "bank_out": "{party}: bank payment",
+        "cash_in": "{party}: money came to the cash desk",
+        "cash_out": "{party}: cash payment"
       }
     },
     "ledger": {
@@ -46233,7 +46371,11 @@
         "writeoff": "goods written off",
         "requisition": "goods taken for own use",
         "opening": "opening stock entered",
-        "reversal": "document reversed"
+        "reversal": "document reversed",
+        "bank_in": "money came to the bank",
+        "bank_out": "paid from the bank",
+        "cash_in": "money came to the cash desk",
+        "cash_out": "paid from the cash desk"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -51158,7 +51300,11 @@
       "opening": "Opening stock",
       "stocktaking": "Stocktaking",
       "operation": "Reversal of a document",
-      "manual": "Manual entry"
+      "manual": "Manual entry",
+      "bank_in": "Receipt to the settlement account",
+      "bank_out": "Payment from the settlement account",
+      "cash_in": "Cash receipt",
+      "cash_out": "Cash payment"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -51197,7 +51343,23 @@
       "surplus_goods": "Goods found",
       "opening_goods": "Opening stock",
       "writeoff_cost": "Goods written off",
-      "requisition_cost": "Goods used"
+      "requisition_cost": "Goods used",
+      "receipt_customer": "Payment from the customer",
+      "receipt_customerAdvance": "Advance from the customer",
+      "receipt_supplier": "Refund from the supplier",
+      "receipt_supplierAdvance": "Advance returned by the supplier",
+      "receipt_income": "Other receipt",
+      "payment_supplier": "Payment to the supplier",
+      "payment_supplierAdvance": "Advance to the supplier",
+      "payment_customer": "Refund to the customer",
+      "payment_customerAdvance": "Advance returned to the customer",
+      "payment_expense": "Money written off",
+      "transfer_money": "Transfer to another account",
+      "transfer_money_cash_in": "Cash taken from the bank",
+      "transfer_money_cash_out": "Cash brought to the bank",
+      "vat_due": "VAT charged when the money came",
+      "vat_due_cash_in": "VAT offset",
+      "vat_due_cash_out": "VAT offset"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -51373,7 +51535,11 @@
       "receipt": "Receipt (acts, invoices)",
       "sale": "Sale (act, invoice)",
       "transfer": "Goods transfer",
-      "operation": "Manual operation"
+      "operation": "Manual operation",
+      "bank_in": "Receipt to the settlement account",
+      "bank_out": "Payment from the settlement account",
+      "cash_in": "Cash receipt",
+      "cash_out": "Cash payment"
     },
     "operations": {
       "goods": "Goods (invoice)"

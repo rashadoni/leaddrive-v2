@@ -55,6 +55,7 @@ export function AccountingPanel({ filter }: { /** «Организация:» (r
         <>
           <div className="grid gap-4 @[56rem]:grid-cols-2"><Eqaime data={data} href={`/accounting/eqaime${query}`} /><Month data={data} /></div>
           <Cancelled data={data} />
+          <Money data={data} query={query} />
           <Debts data={data} query={query} />
           <Reports query={query} />
           <Rules data={data} />
@@ -127,6 +128,22 @@ function Reports({ query }: { query: string }) {
       <div className="grid gap-2.5 @[34rem]:grid-cols-2 @[70rem]:grid-cols-4">
         {REPORTS.map(([one, picture]) => <Tile key={one} picture={picture} name={t(`asks.${one}.name`)} text={panel(one)} href={`/accounting/reports/${one}${query}`} testId={`panel-report-${one}`} />)}
         <Tile picture="turnover" name={panel("all")} text={panel("allText")} href="/accounting/reports" testId="panel-report-all" />
+      </div>
+    </Block>
+  )
+}
+
+/** «Pulumuz»: how much there is, and the two things one does with it every day. */
+function Money({ data, query }: { data: AccountingSummary; query: string }) {
+  const t = useTranslations("erpWork.accounting.money")
+  const sum = (amount: string) => `${formatFigure(amount, SCALE.money)} ₼`
+  return (
+    <Block title={t("title")} testId="panel-money" className="@container">
+      <div className="grid gap-2.5 @[36rem]:grid-cols-2 @[64rem]:grid-cols-4">
+        <Tile picture="bank" from="accounting" name={sum(data.money.bank)} text={t("bank")} href={`/accounting/bank${query}`} testId="panel-bank" />
+        <Tile picture="cash" from="accounting" name={sum(data.money.cash)} text={t("cash")} href={`/accounting/cash${query}`} testId="panel-cash" />
+        <Tile picture="in" from="accounting" name={t("came")} text={t("cameText")} href="/accounting/bank/in/new" testId="panel-came" />
+        <Tile picture="pay" from="accounting" name={t("paid")} text={t("paidText")} href="/accounting/bank/out/new" testId="panel-paid" />
       </div>
     </Block>
   )

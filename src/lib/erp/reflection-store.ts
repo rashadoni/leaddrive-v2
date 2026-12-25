@@ -12,9 +12,10 @@ import type { BookKind } from "@/lib/erp/documents"
 
 /**
  * Whose account a side takes: a role of the rules of accounts, or the one the document names — «Счёт расходов» and «Счёт
- * затрат», «Счёт доходов», «Счёт НДС для раздельного расчёта» of the policy, 000 of an opening stock.
+ * затрат», «Счёт доходов», «Счёт НДС для раздельного расчёта» of the policy, 000 of an opening stock,
+ * «Счёт дебета» of a payment without a debt, 521.02 of the VAT that is due.
  */
-export type EntryRole = RuleRole | "ownCost" | "ownIncome" | "splitVat" | "opening"
+export type EntryRole = RuleRole | "ownCost" | "ownIncome" | "splitVat" | "opening" | "counter" | "budgetVat"
 const OF_GOODS: readonly string[] = RULE_TABLES.items
 export interface Entry {
   documentId: string; legalEntityId: string; date: string; kind: string; itemId: string | null; itemKind: string
@@ -106,32 +107,38 @@ export async function countNotReflected(orgId: string): Promise<number> {
 // Before an account is changed: which posted documents get other entries (rule D-3.4)
 
 export interface Affected { count: number; from: string | null; to: string | null; days: { day: string; count: number }[]; documents: WaitingDocument[] }
-/** Which facts ask this role. */
+/** Which facts ask this role; one whose document names the account itself asks nothing. */
 const FACTS_OF: Partial<Record<RuleRole, readonly string[]>> = {
   stock: ["purchase.goods", "sale.cost", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost"], expense: ["sale.cost"], income: ["sale.revenue"],
-  inputVat: ["purchase.vat"], supplier: ["purchase.goods", "purchase.vat"], customer: ["sale.revenue", "sale.vat"],
+  inputVat: ["purchase.vat"], supplier: ["purchase.goods", "purchase.vat", "payment.supplier", "receipt.supplier"], customer: ["sale.revenue", "sale.vat", "receipt.customer", "payment.customer"],
+  advanceOut: ["payment.supplierAdvance", "receipt.supplierAdvance"], advanceIn: ["receipt.customerAdvance", "payment.customerAdvance"],
+  money: ["payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "transfer.money"],
 }
 
 export async function affectedByRule(orgId: string, input: AccountRuleInput): Promise<Affected> {
   const kinds = FACTS_OF[input.role]
   const none: Affected = { count: 0, from: null, to: null, days: [], documents: [] }
   if (!kinds) return none
-  const settlements = !OF_GOODS.includes(input.role)
+  const money = input.role === "money"
+  const settlements = !money && !OF_GOODS.includes(input.role)
   const before = await readRulesInForce(orgId)
   const same = (rule: AccountRule) => rule.role === input.role && rule.legalEntityId === input.legalEntityId && rule.groupKey === input.groupKey && rule.validFrom === input.validFrom
   const after = rulesInForce([...before.filter((rule) => !same(rule)), { ...input, revision: 1, supplied: false }])
   const rows = (await prisma.$queryRaw`
-    SELECT f."legalEntityId", COALESCE(p."erpKind", 'goods') AS "itemKind", COALESCE(NULLIF(f."rulesDay", ''), to_char(f."date", 'YYYY-MM-DD')) AS "day", f."documentId", SUM(f."amount")::text AS "amount"
+    SELECT f."legalEntityId", g."key" AS "group", COALESCE(NULLIF(f."rulesDay", ''), to_char(f."date", 'YYYY-MM-DD')) AS "day", f."documentId", SUM(f."amount")::text AS "amount"
       FROM "erp_facts" f LEFT JOIN "products" p ON p."organizationId" = f."organizationId" AND p."id" = f."itemId"
-     WHERE f."organizationId" = ${orgId} AND f."kind" IN (${Prisma.join([...kinds])}) AND COALESCE(NULLIF(f."rulesDay", ''), to_char(f."date", 'YYYY-MM-DD')) >= ${input.validFrom}
+     CROSS JOIN LATERAL (VALUES
+       (CASE WHEN NOT ${money}::boolean THEN COALESCE(p."erpKind", 'goods') WHEN f."placeAccount" = '' THEN f."placeId" END),
+       (CASE WHEN ${money}::boolean AND f."kind" = 'transfer.money' AND f."account" = '' THEN f."otherPlaceId" END)) g("key")
+     WHERE f."organizationId" = ${orgId} AND g."key" IS NOT NULL AND (${money}::boolean OR f."account" = '' OR f."placeId" = '') AND f."kind" IN (${Prisma.join([...kinds])}) AND COALESCE(NULLIF(f."rulesDay", ''), to_char(f."date", 'YYYY-MM-DD')) >= ${input.validFrom}
        AND (${input.legalEntityId} = '' OR f."legalEntityId" = ${input.legalEntityId})
-       AND (${settlements || input.groupKey === ""} OR COALESCE(p."erpKind", 'goods') = ${input.groupKey})
-     GROUP BY 1, 2, 3, 4 HAVING SUM(f."amount") <> 0`) as { legalEntityId: string; itemKind: string; day: string; documentId: string; amount: string }[]
+       AND (${settlements || input.groupKey === ""} OR g."key" = ${input.groupKey})
+     GROUP BY 1, 2, 3, 4 HAVING SUM(f."amount") <> 0`) as { legalEntityId: string; group: string; day: string; documentId: string; amount: string }[]
   // The same place and day asks once, whatever number of documents it has.
   const changes = new Map<string, boolean>()
   const documents = new Map<string, { day: string; units: bigint }>()
   for (const row of rows) {
-    const groupKey = settlements ? "" : row.itemKind
+    const groupKey = settlements ? "" : row.group
     const key = `${row.legalEntityId}|${groupKey}|${row.day}`
     if (!changes.has(key)) {
       const question = { role: input.role, legalEntityId: row.legalEntityId, groupKey, day: row.day }
@@ -139,7 +146,8 @@ export async function affectedByRule(orgId: string, input: AccountRuleInput): Pr
     }
     if (!changes.get(key)) continue
     const one = documents.get(row.documentId)
-    documents.set(row.documentId, { day: row.day, units: (one?.units ?? 0n) + toUnits(row.amount, SCALE.money) })
+    // Money between two places of ours is one sum, whichever of the two takes another account.
+    documents.set(row.documentId, { day: row.day, units: (money ? 0n : one?.units ?? 0n) + toUnits(row.amount, SCALE.money) })
   }
   if (!documents.size) return none
   const perDay = new Map<string, number>()
