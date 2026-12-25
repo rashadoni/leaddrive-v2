@@ -7,6 +7,7 @@
  */
 import { useState, type ChangeEvent } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, Download, FileUp, Loader2 } from "lucide-react"
 import { SettingsPage } from "@/components/erp/settings-page"
@@ -15,7 +16,11 @@ import { Button } from "@/components/ui/button"
 import { BLANKS, LOADABLE, LOADABLE_NOW, type Loadable, type ReadRow } from "@/lib/erp/nomenclature"
 import { cn } from "@/lib/utils"
 
-type Catalog = "nomenclature" | "nomenclatureGroups" | "units"
+type Catalog = Loadable
+/** Where the loaded directory is looked at. */
+const LIST_OF: Record<Catalog, string> = {
+  nomenclature: "/warehouse/nomenclature", nomenclatureGroups: "/warehouse/nomenclature-groups", units: "/warehouse/units", warehouses: "/warehouse/warehouses", bankAccounts: "/accounting/settings/money",
+}
 interface Plan { rows: ReadRow[]; good: number; newFolders: string[]; newGroups: string[]; created: number | null; ignored: string[] }
 
 export function FileLoad() {
@@ -23,7 +28,9 @@ export function FileLoad() {
   const words = useTranslations("erpNomenclature")
   const problemText = useErpProblem()
   const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [catalog, setCatalog] = useState<Catalog>("nomenclature")
+  /** «Fayldan yüklə» of a directory opens this page with itself in the address. */
+  const asked = useSearchParams().get("catalog")
+  const [catalog, setCatalog] = useState<Catalog>(LOADABLE_NOW.find((one) => one === asked) ?? "nomenclature")
   const [file, setFile] = useState<File | null>(null)
   const [plan, setPlan] = useState<Plan | null>(null)
   const [busy, setBusy] = useState(false)
@@ -159,7 +166,7 @@ export function FileLoad() {
             <div className="rounded-xl border border-emerald-600/30 bg-emerald-600/5 p-4" role="status" data-testid="load-done">
               <p className="font-semibold">{t("done", { count: plan.created })}</p>
               {bad.length > 0 && <p className="mt-1 text-sm">{t("doneLeft", { count: bad.length })}</p>}
-              <Button className="mt-3" asChild><Link href={catalog === "nomenclature" ? "/warehouse/nomenclature" : catalog === "units" ? "/warehouse/units" : "/warehouse/nomenclature-groups"}>{t("openList")}</Link></Button>
+              <Button className="mt-3" asChild><Link href={LIST_OF[catalog]}>{t("openList")}</Link></Button>
             </div>
           ) : (
             <div className="rounded-xl border bg-card p-4" data-testid="load-plan">

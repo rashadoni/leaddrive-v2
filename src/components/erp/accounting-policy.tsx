@@ -204,6 +204,14 @@ function PolicyForm({ idPrefix, value, accounts, disabled, onChange, retailAlone
           <SearchableSelect id={`${idPrefix}-vat`} value={value.vatAccount} options={options} placeholder={t("policy.empty")} disabled={disabled || !value.vatWholesale} onValueChange={(vatAccount) => set({ vatAccount })} {...choice} />
         </div>
       </div>
+      {/* «Переводы в пути» (rule N-10): the first version moves money between our own accounts straight. */}
+      <div className={ROW}>
+        <span className="text-sm font-medium">{t("policy.transit")}</span>
+        <label className="flex items-start gap-2.5 text-sm">
+          <input id={`${idPrefix}-transit`} type="checkbox" checked={false} disabled readOnly className="mt-0.5 size-4 shrink-0" data-testid="policy-transit" />
+          <span>{t("policy.transitText")} <span className="text-muted-foreground">— {t("notYet")}</span></span>
+        </label>
+      </div>
     </div>
   )
 }

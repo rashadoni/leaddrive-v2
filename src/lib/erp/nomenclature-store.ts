@@ -15,6 +15,8 @@ import {
   type ItemFields, type ItemKind, type ReadRow, type VatRate,
 } from "@/lib/erp/nomenclature"
 import type { FileCatalog } from "@/lib/erp/nomenclature-file"
+import { createBankAccountsIn } from "@/lib/erp/bank-accounts-store"
+import type { BankAccountKind } from "@/lib/erp/bank-accounts"
 import { createWarehousesIn, ensureWarehouse } from "@/lib/erp/warehouses-store"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { lastPrices } from "@/lib/erp/cost-store"
@@ -387,6 +389,26 @@ export async function planLoad(orgId: string, catalog: FileCatalog, raw: { row: 
       const group = row.values.group
       if (group && !groups.some((one) => fold(one.name) === fold(group)) && row.problems.length === 0) newGroups.add(group)
     }
+  } else if (catalog === "bankAccounts") {
+    const [kept, entities]: [{ accountNumber: string | null }[], { id: string; name: string; shortName: string; voen: string }[]] = await Promise.all([
+      prisma.bankAccount.findMany({ where: { organizationId: orgId, isActive: true }, select: { accountNumber: true } }),
+      prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true, name: true, shortName: true, voen: true } }),
+    ])
+    const plain = (number: string | null) => (number ?? "").replace(/\s+/g, "").toUpperCase()
+    const taken = new Set(kept.map((one) => plain(one.accountNumber)))
+    const seen = new Set<string>()
+    for (const row of rows) {
+      // Whose account it is: named in the table, or the only organization there is.
+      const word = fold(row.values.organization ?? "")
+      const found = word ? entities.filter((one) => [one.name, one.shortName, one.voen].some((name) => name && fold(name) === word)) : entities
+      if (found.length === 1) row.values.legalEntityId = found[0].id
+      else row.problems.push({ column: "Təşkilat", problem: word || !entities.length ? "unknownOrganization" : "whichOrganization" })
+      const number = plain(row.values.accountNumber ?? "")
+      if (!number) continue
+      if (taken.has(number)) row.problems.push({ column: "Hesabın nömrəsi", problem: "exists" })
+      else if (seen.has(number)) row.problems.push({ column: "Hesabın nömrəsi", problem: "duplicate" })
+      seen.add(number)
+    }
   } else {
     const kept = catalog === "units" ? units.map((unit) => ({ name: unit.name, code: unit.code }))
       : catalog === "warehouses" ? (await prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { name: true } }) as { name: string }[]).map((row) => ({ name: row.name, code: "" }))
@@ -419,6 +441,12 @@ export async function applyLoad(orgId: string, userId: string, catalog: FileCata
     }
     if (catalog === "warehouses") {
       await createWarehousesIn(tx, orgId, userId, good.map((row) => ({ name: row.values.name, comment: row.values.comment ?? "", kind: row.values.kind as WarehouseKind })))
+      return
+    }
+    if (catalog === "bankAccounts") {
+      await createBankAccountsIn(tx, orgId, good.map(({ values }) => ({
+        bankName: values.bankName, bankCode: values.bankCode, swiftCode: values.swiftCode, accountNumber: values.accountNumber, kind: values.kind as BankAccountKind, openedOn: values.openedOn || null, legalEntityId: values.legalEntityId,
+      })))
       return
     }
     if (catalog === "nomenclatureGroups") {

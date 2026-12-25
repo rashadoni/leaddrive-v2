@@ -111,6 +111,8 @@ describe.skipIf(!databaseUrl)("the organizations of the books on a real Postgres
 ${readFileSync("prisma/migrations/20270302090000_erp_legal_entities/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270303090000_erp_accounts/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270304090000_erp_accounting_settings/migration.sql", "utf8")}
+-- The flag of card 031 (rule N-10), as its migration adds it.
+ALTER TABLE "erp_accounting_policies" ADD COLUMN "moneyInTransit" BOOLEAN NOT NULL DEFAULT false;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -230,7 +232,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
   it("u1-A-04: every table of the books belongs to one organization or is named as shared by all", async () => {
     const { ERP_LEDGER_TABLES } = await import("@/lib/tenant-provisioning")
     /** Goods, counterparties, warehouses and the chart of accounts are one for the company; so are the organizations themselves. */
-    const SHARED = new Set(["erp_legal_entities", "erp_supplier_items", "erp_accounts", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters", "erp_report_settings"])
+    const SHARED = new Set(["erp_legal_entities", "erp_cash_flow_items", "erp_supplier_items", "erp_accounts", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters", "erp_report_settings"])
     // A line of a document, a posting and the answer to a press belong to their document, which names the organization.
     const PART_OF: Record<string, string> = { erp_document_lines: "erp_documents", erp_operation_lines: "erp_documents", erp_postings: "erp_documents", erp_posting_receipts: "erp_documents", erp_eqaime_entries: "erp_documents" }
     const rows = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(

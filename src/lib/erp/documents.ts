@@ -183,6 +183,8 @@ export const documentSchema = z.object({
   warehouseId: id.nullable().optional(),
   incomingNumber: z.string().max(40).optional(),
   incomingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  /** «Срок оплаты» a person chose (card 031, rule A-28); null — the program's own again; left out — as it stands. */
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   // «Счет на оплату» of a «Реализация» (card 016): the CRM invoice.
   invoiceId: id.nullable().optional(),
   /** The incoming e-qaimə a new «Поступление» is made from (card 024a); a written document keeps its own. */

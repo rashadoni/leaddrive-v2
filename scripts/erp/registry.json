@@ -850,7 +850,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "43b5ed12f3887cb84bca02db690e099b47192b01ce4bebaeb5e3f1efa4f3b012",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "43b5ed12f3887cb84bca02db690e099b47192b01ce4bebaeb5e3f1efa4f3b012",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u1-A-27: how many days a debt may wait is set once for buyers and once for suppliers; with nothing set a debt is late the day after its doc",
+     "«Pulun ayarları» u1-A-27: the two terms, with an example that counts itself; the button stands only when something changed"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "А-28",
@@ -861,7 +874,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "88cda04a2681ec370098dcbdd21cada8ec9f0918f6c125ac9f2f64e62462991f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "88cda04a2681ec370098dcbdd21cada8ec9f0918f6c125ac9f2f64e62462991f",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u1-A-28: the day goes with the date of the document until a person names their own; taken back, it goes with the date again",
+     "where the money stands and when a debt is to be paid u1-A-28: the accountant's sheet — «Hesablaşmalar» opens a window with the day and the accounts; the day goes with the date until it is named"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "А-28а",
@@ -872,7 +898,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c0e59911c2aef9e965cb7f33cd4e61c16a08cf9e39a301e7711ae873f102fb90",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "c0e59911c2aef9e965cb7f33cd4e61c16a08cf9e39a301e7711ae873f102fb90",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u1-A-28a: a contract with «Ödəniş müddəti təyin edilib» gives its own days, without the tick the general ones; none is a term as well",
+     "where the money stands and when a debt is to be paid u1-A-28a: «Ödəniş müddəti təyin edilib» of a contract opens its days",
+     "where the money stands and when a debt is to be paid u1-A-28a: the days of the contract stand over the general ones, and the sheet says them"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "А-29",
@@ -1575,7 +1615,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9b63922e17f56cb18ab6c3756f95b58a47ce538ac5cf8d82eedc3e44da1ffc53",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9b63922e17f56cb18ab6c3756f95b58a47ce538ac5cf8d82eedc3e44da1ffc53",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u1-A-60: «Банковские счета» — one list with the contracts and the finance; a kind of each, one number is one account",
+     "«Pulun ayarları» u1-A-60: our bank accounts as cards, in az",
+     "«Pulun ayarları» u1-A-60: our bank accounts as cards, in ru",
+     "«Pulun ayarları» u1-A-60: our bank accounts as cards, in en",
+     "«Pulun ayarları» u1-A-60: «Cədvəl» shows the program's columns"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "А-60а",
@@ -1586,7 +1642,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b967c81966cd1f9625cae91dad19ff70ae22feec4ee96c664eb424e3774d69ed",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b967c81966cd1f9625cae91dad19ff70ae22feec4ee96c664eb424e3774d69ed",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u1-A-60a: the kind names no account — the deposit account of VAT stands on 223.01 like the others, the cash desk on 221.01, until a rule sa",
+     "where the money stands and when a debt is to be paid u1-A-60a: the third table of the rules — each bank account and the cash desk with its account; another is chosen as in the other tables"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "А-61",
@@ -1597,7 +1666,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "be40cef5b472efcb07ad3d4df33ec12933c54a80e5884f305812f7e7a0ad2892",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "be40cef5b472efcb07ad3d4df33ec12933c54a80e5884f305812f7e7a0ad2892",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u1-A-61: the card of an account — the number is checked, the days it was opened and closed, whose it is",
+     "«Pulun ayarları» u1-A-61: what is wrong stands at its field; whose the account is is asked only of a company with several organizations"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "А-62",
@@ -1608,7 +1690,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "98aa33ead4055f373e0bd3ec806a61eca737030c20d99901e6e0ab3502349dc3",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "98aa33ead4055f373e0bd3ec806a61eca737030c20d99901e6e0ab3502349dc3",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u1-A-62: the article stands in a payment by its kind of operation"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "А-62а",
@@ -1619,7 +1713,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a468f2e8a4fcfff173070ff9307494d4d2cce2bb4ad863b7d40788576eed151f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a468f2e8a4fcfff173070ff9307494d4d2cce2bb4ad863b7d40788576eed151f",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u1-A-62a: a payment without an article is posted like any other; the month says where its money went without one"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "А-63",
@@ -1630,7 +1736,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a91d2f26c39066b1de7b18d329b7c546b3a9f204e47b398829e3fad11fbf5325",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a91d2f26c39066b1de7b18d329b7c546b3a9f204e47b398829e3fad11fbf5325",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u1-A-63: the 22 articles come with the program, each with its «Вид движения», two without one; laid once, and none of them is deleted",
+     "«Pulun ayarları» u1-A-63: the articles — the everyday ones first, all 22 with a press; the supplied ones have no «Sil»"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "А-64",
@@ -1641,7 +1760,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "012": {
      "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
@@ -1664,7 +1783,31 @@
      ],
      "run_id": "51091838372",
      "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+    },
+    "031": {
+     "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
+     "date": "2026-12-25",
+     "card": "031",
+     "branch": "erp/031-money-directories-and-journals",
+     "tests": [
+      "the directories of money and its journals on a real Postgres u1-A-64#031: «Банковские счета» are loaded from a file — the good rows become accounts, a bad one is named with what is wrong with it",
+      "u1-A-64#031: «Bank hesabları» opens in the load with its blank, and leads to the list"
+     ],
+     "run_id": "51831002433",
+     "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
     }
+   },
+   "done": {
+    "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "parts",
+    "parts": [
+     "012",
+     "013",
+     "031"
+    ]
    }
   },
   {
@@ -3849,7 +3992,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0a3660f82bf7c4241052a25451d674dc010eee28402525991abd3c5596563e6c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0a3660f82bf7c4241052a25451d674dc010eee28402525991abd3c5596563e6c",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u3-N-10: «Переводы в пути» is off and stays off in the first version"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "Д-01",
@@ -3860,7 +4015,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6f368db753f36409d0e8d33788ea09ed06a76375af8fb2adf60685078fd2748c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6f368db753f36409d0e8d33788ea09ed06a76375af8fb2adf60685078fd2748c",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u3-D-01: two journals of two documents each — «Банковские выписки» and «Кассовые документы»; the book holds what each brought and took",
+     "the two journals u3-D-01: an empty journal says what will stand in it, in az",
+     "the two journals u3-D-01: an empty journal says what will stand in it, in ru",
+     "the two journals u3-D-01: an empty journal says what will stand in it, in en"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "Д-02",
@@ -3871,7 +4041,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "86dc2c1b07362314766ba8cb7f0b537072be604b97b242fc635f18d219106059",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "86dc2c1b07362314766ba8cb7f0b537072be604b97b242fc635f18d219106059",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u3-D-02: the journal of the bank — by the day, the account and the organization; «Начало дня», «Поступило», «Списано», «Конец дня» of a day",
+     "the two journals u3-D-02: the bank — what is on the accounts, the day in four figures, the payments under it",
+     "the two journals u3-D-02: «Cədvəl» of the bank — the program's columns, its filters and the totals of the day"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "Д-03",
@@ -3882,7 +4066,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6ea04d04cd480d94cf593ac8b268d8d37044d5cce59a74c87159e01eb5297db6",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6ea04d04cd480d94cf593ac8b268d8d37044d5cce59a74c87159e01eb5297db6",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "tests",
+    "tests": [
+     "the directories of money and its journals on a real Postgres u3-D-03: the journal of the cash desk — by the payee or payer and the organization; receipts and payments are numbered apart",
+     "the two journals u3-D-03: the cash desk — receipts and payments with their own numbers, chosen by who took or gave"
+    ],
+    "run_id": "51831002433",
+    "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
+   }
   },
   {
    "id": "Д-04",
