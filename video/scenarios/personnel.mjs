@@ -48,11 +48,16 @@ const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.
 // change is a scene with a route. A route that depends on the take (the kabinet's language, the signing link
 // the kabinet handed out) is a getter: the recorder reads `unit.route` when it reaches the scene, after the
 // earlier scenes' `do` have run and set these.
+// On the invented company of personnel-film-seed.mjs nobody's number is real and nothing is blurred: Aynur and Kamran sign in
+// with its fictional numbers and the seed's password unless the take names others.
+const REAL_NUMBERS = Boolean(env("GUIDE_KABINET_PHONE"));
+const EMPLOYEE_IN = [env("GUIDE_KABINET_PHONE", "+447700900201"), env("GUIDE_KABINET_PASSWORD", env("HELP_VIDEO_PASSWORD"))];
+const LEAD_IN = [env("GUIDE_LEAD_PHONE", "+447700900200"), env("GUIDE_LEAD_PASSWORD", env("HELP_VIDEO_PASSWORD"))];
 // The case's sign-in numbers and e-mails are real ones the owner controls (the takes send real WhatsApp messages
 // on prod, docs/help-video-scripts/personnel-kadr-ucotu.md): they must never be readable in a film. The card's
 // «Vəzifə və əlaqə» section shows the sign-in phone and e-mail, the kabinet's sign-in form the typed phone. A style tag lives
 // until the page reloads, so it is added again after every page load a scene makes.
-const hidePrivate = (p) => p.addStyleTag({ content:
+const hidePrivate = async (p) => REAL_NUMBERS && p.addStyleTag({ content:
   "#employee-phone, #employee-email, [data-testid='employee-view-main'] dd, [data-testid='kabinet-phone'], [data-testid='kabinet-password'] { filter: blur(7px) !important; }" }).catch(() => {});
 let takeLang = "az";
 let signPath = null;
@@ -136,6 +141,7 @@ const signIn = async (p, h, phone, password) => {
 const openTile = async (p, h, id) => {
   await centre(p, TILE(id)); await h.click([TILE(id)]); await waitFor(p, SECTION(id));
   await p.locator(`${SECTION(id)} p.kb-empty[role=status]`).first().waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+  await p.locator(SECTION(id)).first().evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top - 90, behavior: "smooth" }), null, { timeout: 4000 }).catch(() => {}); // what opened, under the page's own bar
 };
 // Leave dates per language: a take sends a real application, and a second one over the same days is refused.
 const LEAVE_DAYS = env("GUIDE_LEAVE_DAYS") // «2027-04-05,2027-04-09» — a rehearsal's own days, so the takes keep theirs
@@ -316,7 +322,7 @@ export default {
           en: "«My kabinet» is the employee's own page: work time, leave, documents and details in one place, from a computer. HR takes its link from the «Who is in Time already» block above the employee list and sends it to employees.",
         },
         ready: [tid("attendance-kabinet-link")],
-        do: async (p, l, h) => { remember(l); await centre(p, tid("attendance-kabinet-link")); await h.hover([tid("attendance-kabinet-link")]); },
+        do: async (p, l, h) => { remember(l); await centre(p, tid("attendance-kabinet-link")); await h.holdUntil(0.15); await centre(p, tid("attendance-kabinet-link")); await h.hover([tid("attendance-kabinet-link")]); },
       },
       {
         voice: {
@@ -329,7 +335,7 @@ export default {
         do: async (p, l, h) => {
           await h.hover([tid("kabinet-forgot")]);
           await h.holdUntil(0.5);
-          await signIn(p, h, env("GUIDE_KABINET_PHONE"), env("GUIDE_KABINET_PASSWORD"));
+          await signIn(p, h, ...EMPLOYEE_IN);
         },
       },
       {
@@ -435,7 +441,7 @@ export default {
           en: "Now the manager, Kamran Hüseynov, signs in to his kabinet. He has a third block: «For managers». «Waiting for you» holds Aynur's application: the days and the balance. «Approve» — and Aynur gets a notification. It is the same queue as in the CRM and in Time: decided in one place, decided everywhere.",
         },
         do: async (p, l, h) => {
-          await signIn(p, h, env("GUIDE_LEAD_PHONE"), env("GUIDE_LEAD_PASSWORD"));
+          await signIn(p, h, ...LEAD_IN);
           await centre(p, tid("kabinet-block-lead"));
           await h.holdUntil(0.3);
           await openTile(p, h, "approvals");
@@ -534,7 +540,7 @@ export default {
         get route() { return KABINET(takeLang); },
         ready: [SIGN_IN, PANEL],
         do: async (p, l, h) => {
-          await signIn(p, h, env("GUIDE_KABINET_PHONE"), env("GUIDE_KABINET_PASSWORD"));
+          await signIn(p, h, ...EMPLOYEE_IN);
           await centre(p, tid("kabinet-news"));
           await h.hover([tid("kabinet-announcements")]);
           await h.holdUntil(0.7);
