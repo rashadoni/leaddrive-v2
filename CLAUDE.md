@@ -3680,6 +3680,9 @@ has expired», и об этом не сказал никто: нашли слу�
 - **Бренд правит один экран — «Brendlər»** (`src/lib/social/brands`): слова, площадки и комментарии уходят вместе, и сохранение не
   включает остановленный бренд. Комментарии платные: «не выбрано» — выключено. **Источник «только вручную» остаётся таким после
   любого сохранения** (`manualOnlyMark` в `monitoring-scenarios.ts`): новый код, который пересобирает `settings` источника, её переносит.
+- **Новостные сайты и открытые Telegram-каналы читаются бесплатно, раз в ~15 минут** (`src/lib/social/news-watch`, 2026-12-25): RSS и `t.me/s`,
+  только у бренда, где это включили; остальные web-источники закрыты, как раньше (только Google Alerts). Своих сборщиков для
+  Instagram, Facebook и TikTok не писать: риск для нашего приложения Meta.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
   `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
   `social-brands-ui.test.ts`.
