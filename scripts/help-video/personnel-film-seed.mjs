@@ -114,6 +114,12 @@ for (const [boss, team] of [["Kamran Hüseynov", ["Aynur Məmmədova", "Nigar S�
   await sql(`UPDATE mtm_agents SET role = 'MANAGER' WHERE id = $1`, id[boss])
   for (const name of team) await sql(`UPDATE mtm_agents SET "managerId" = $2 WHERE id = $1`, id[name], id[boss])
 }
+// Kamran decides his people's requests in «Kabinetim» too: as much as his own sign-in may in the CRM.
+const lead = `film-u-${randomUUID().slice(0, 8)}`
+await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Kamran Hüseynov', 'kamran@numune.example', 'manager', $3, 'az', true, now())`, lead, ORG, hash)
+await sql(`UPDATE mtm_agents SET "userId" = $2 WHERE id = $1`, id["Kamran Hüseynov"], lead)
+// What colleagues see of each other: a desk number, never the one people sign in with.
+for (const [i, [name]] of PEOPLE.entries()) if (i % 4 !== 3) await sql(`UPDATE mtm_agents SET "workPhone" = $2 WHERE id = $1`, id[name], `012 000 02 ${10 + i}`)
 
 await call("/api/v1/mtm/attendance/calendar/official", { method: "POST", body: { year: Number(TODAY.slice(0, 4)) } }).catch((e) => console.error("holidays:", e.message))
 step("people")
@@ -229,6 +235,8 @@ await file("Zaur Nəbiyev", { legalName: "Nəbiyev Zaur Akif oğlu", docKind: "i
 await file("Elçin Babayev", { legalName: "Babayev Elçin Sabir oğlu" }, { number: "ƏM-2023/041", signedOn: "2023-11-20", term: "indefinite" })
 // Elçin leaves in a film and is paid for the leave he has not used: some days have to be left on his last day.
 await hr("/leave/entitlements", { method: "POST", body: { requestId: randomUUID(), agentId: id["Elçin Babayev"], expectedVersion: 0, baseDays: null, extraDays: 0, opening: { usedDays: 0, carryDays: 9 }, reason: "Kağız jurnaldan köçürülüb" } })
+// Aynur's balance is known: her own page counts what a new application would leave her.
+await hr("/leave/entitlements", { method: "POST", body: { requestId: randomUUID(), agentId: id["Aynur Məmmədova"], expectedVersion: 0, baseDays: null, extraDays: 0, opening: { usedDays: 0, carryDays: 4 }, reason: "Kağız jurnaldan köçürülüb" } })
 
 step("files")
 // ── The company's own requisites, signature and stamp ─────────────────────────────────────────────────────────
@@ -262,16 +270,22 @@ async function sign(name) {
 }
 const send = (name, body) => hr(`/employees/${id[name]}/documents`, { method: "POST", body: { companySignerId: null, ...body } })
 // The rules every employee has read: a template of the company, six copies, four signed.
-const RULES = "Yanğın təhlükəsizliyi qaydaları", browser = await chromium.launch({ executablePath: process.env.GUIDE_CHROMIUM_PATH || undefined }), paper = await browser.newPage()
-await paper.setContent(`<body style="font:15px/1.6 Georgia,serif;margin:60px"><h1 style="font-size:24px">${RULES}</h1>${["Çıxış yollarını və yanğınsöndürənlərin qarşısını boş saxlayın.", "İşdən çıxanda elektrik cihazlarını söndürün.", "Yanğın olanda 101-ə zəng edin və binanı pilləkənlə tərk edin.", "Təhlükəni görən dərhal rəhbərinə xəbər verir."].map((line, i) => `<p>${i + 1}. ${line}</p>`).join("")}</body>`)
-const rules = new Blob([await paper.pdf({ format: "A4" })], { type: "application/pdf" }); await browser.close()
-const form = new FormData(); form.set("file", rules, "yangin-tehlukesizliyi.pdf"); form.set("title", RULES)
-const kept = await fetch(`${BASE}/api/v1/mtm/attendance/document-templates`, { method: "POST", headers: { origin: BASE, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") }, body: form })
-if (!kept.ok) throw new Error(`template: ${kept.status} ${(await kept.text()).slice(0, 300)}`)
-const [saved] = (await hr("/document-templates")).templates
+const browser = await chromium.launch({ executablePath: process.env.GUIDE_CHROMIUM_PATH || undefined }), paper = await browser.newPage()
+async function template(title, file, lines) {
+  await paper.setContent(`<body style="font:15px/1.6 Georgia,serif;margin:60px"><h1 style="font-size:24px">${title}</h1>${lines.map((line, i) => `<p>${i + 1}. ${line}</p>`).join("")}</body>`)
+  const form = new FormData(); form.set("file", new Blob([await paper.pdf({ format: "A4" })], { type: "application/pdf" }), file); form.set("title", title)
+  const kept = await fetch(`${BASE}/api/v1/mtm/attendance/document-templates`, { method: "POST", headers: { origin: BASE, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") }, body: form })
+  if (!kept.ok) throw new Error(`template: ${kept.status} ${(await kept.text()).slice(0, 300)}`)
+  return (await hr("/document-templates")).templates.find((one) => one.title === title).id
+}
+const fire = await template("Yanğın təhlükəsizliyi qaydaları", "yangin-tehlukesizliyi.pdf", ["Çıxış yollarını və yanğınsöndürənlərin qarşısını boş saxlayın.", "İşdən çıxanda elektrik cihazlarını söndürün.", "Yanğın olanda 101-ə zəng edin və binanı pilləkənlə tərk edin.", "Təhlükəni görən dərhal rəhbərinə xəbər verir."])
+const house = await template("Daxili intizam qaydaları", "daxili-qaydalar.pdf", ["İş günü saat 09:00-da başlayır, 18:00-da bitir, nahar fasiləsi bir saatdır.", "Gecikən və ya gələ bilməyən əməkdaş rəhbərinə əvvəlcədən xəbər verir.", "Məzuniyyət ərizəsi ən azı iki həftə əvvəl göndərilir.", "Verilən avadanlıq qorunur və işdən çıxanda qaytarılır."])
+await browser.close()
 const READ = ["Aynur Məmmədova", "Orxan Quliyev", "Sevda Cəfərova", "Vüsal Kərimov", "Zaur Nəbiyev", "Rauf Əliyev"]
-await hr("/documents/batch", { method: "POST", body: { savedTemplateId: saved.id, agentIds: READ.map((name) => id[name]) } })
+await hr("/documents/batch", { method: "POST", body: { savedTemplateId: fire, agentIds: READ.map((name) => id[name]) } })
 for (const name of READ.slice(0, 4)) await sign(name)
+// The house rules wait for Aynur: she signs them from her own page in the «Kabinetim» lesson.
+await hr("/documents/batch", { method: "POST", body: { savedTemplateId: house, agentIds: [id["Aynur Məmmədova"]] } })
 const order = { issuedOn: back(1) }
 await send("Lalə Rzayeva", { source: "template", templateKey: "trip", fields: { ...order, number: "7-E", destination: "Gəncə", from: back(2), to: back(1), purpose: "Gəncə filialında kadr sənədlərinin yoxlanması" } }); await sign("Lalə Rzayeva")
 await send("Vüsal Kərimov", { source: "template", templateKey: "thanks", fields: { ...order, number: "3-Ş", reason: "anbarda illik sayımı vaxtından əvvəl bitirib" } }); await sign("Vüsal Kərimov")

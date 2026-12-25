@@ -58,6 +58,14 @@ describe("the narration", () => {
     expect(() => sceneTexts({ scenes: [{ voice: { az: "Salam" } }] }, "x", "ru")).toThrow("x.ru: scene 1 has no text")
   })
 
+  // The English voice says this Azerbaijani name as a slur (heard on 2026-12-26 in the pay lesson): «the next colleague», «the person in charge».
+  it("leaves out of every English text the name its voice turns into an insult", async () => {
+    const scenarios = (await import("../../video/scenarios/overrides.mjs")).default as Record<string, { scenes?: { voice?: { en?: string } }[] }>
+    const said = Object.entries(scenarios).flatMap(([slug, one]) => (one.scenes ?? []).map((scene, i) => [`${slug} scene ${i + 1}`, String(scene.voice?.en ?? "")]))
+    expect(said.length).toBeGreaterThan(500)
+    expect(said.filter(([, text]) => /\bnigar/i.test(text)).map(([where]) => where)).toEqual([])
+  })
+
   it("hands the Azerbaijani phrases to the host by scene and takes its key from nowhere else", () => {
     const scenario = { scenes: [{ voice: { az: "Salam" } }, { voice: { az: "Sağ olun" } }] }
     expect(phrasesOf({ "personnel-x": scenario }, "az", ["personnel-x"])).toEqual({ "personnel-x.az.scene-01": "Salam", "personnel-x.az.scene-02": "Sağ olun" })

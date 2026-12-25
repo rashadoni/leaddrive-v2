@@ -380,10 +380,16 @@ async function produceLanguage(lang) {
   await context.addCookies([{ name: "NEXT_LOCALE", value: lang, url: baseUrl }]);
   await installInitScripts(context, lang, userId);
   // A film taken anew already has its «first time in this section» window, and it would stand over the whole take:
-  // the section counts as offered to the person who films (their own preference, kept on the server).
+  // the section counts as offered to the person who films (their own preference, kept on the server). On a stand of our
+  // own every section does: a film walks into its neighbours too, and theirs stood over «Goods write-off» (2026-12-26).
   if (!READONLY) {
-    const offered = await api.put("/api/v1/users/me/preferences", { data: { helpVideoSeen: sections.slice(0, 50) } }).catch(() => null);
-    if (!offered?.ok()) console.warn("  ⚠ the first-visit window could not be marked as shown");
+    const own = /^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(`${baseUrl}/`);
+    const every = own ? [...readFileSync(resolve(repoRoot, "src/content/help/video-assets.ts"), "utf8").matchAll(/slug:\s*"([a-z0-9-]+)",\s*routes:\s*\[\s*"/g)].map(([, slug]) => slug) : [];
+    const seen = [...new Set([...sections, ...every])];
+    for (let at = 0; at < seen.length; at += 50) {
+      const offered = await api.put("/api/v1/users/me/preferences", { data: { helpVideoSeen: seen.slice(at, at + 50) } }).catch(() => null);
+      if (!offered?.ok()) console.warn("  ⚠ the first-visit window could not be marked as shown");
+    }
   }
 
   try {
