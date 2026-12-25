@@ -27447,6 +27447,8 @@ model ErpReconciliation {
   documentId     String
   dateFrom       DateTime @db.Date
   dateTo         DateTime @db.Date
+  /// Of whose settlements it is: "customer", "supplier"; empty — of both.
+  side           String?
   /// «Сверка согласована».
   agreed         Boolean  @default(false)
   opening        Decimal  @default(0) @db.Decimal(18, 2)

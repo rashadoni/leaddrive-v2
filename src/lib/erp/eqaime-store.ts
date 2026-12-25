@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma"
 import { documentTotals, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import type { DocumentKind } from "@/lib/erp/documents"
-import { eqaimeDue, isEqaimeLate } from "@/lib/erp/eqaime"
+import { EQAIME_DAYS, eqaimeDue, isEqaimeLate } from "@/lib/erp/eqaime"
 import { legalEntityFilter } from "@/lib/erp/legal-entity"
 import { isDay } from "@/lib/erp/stock-reports"
 
@@ -32,12 +32,13 @@ const missing = (orgId: string, filters: { legalEntityId?: string; from?: string
   } } : {}),
 })
 
-/**
- * How many are late. Every document so far is «Товары (накладная)», whose e-qaimə is due the day the goods leave: late is
- * each one of a day before today. The documents of services come with their own card and their own five days.
- */
-const lateWhere = (orgId: string, filters: { legalEntityId?: string; from?: string; to?: string }, today: string) =>
-  ({ AND: [missing(orgId, filters), { date: { lt: new Date(`${today}T00:00:00.000Z`) } }] })
+/** How many are late: the e-qaimə of goods is due the day they leave, of a service — five days after its act (card 036). */
+const lateWhere = (orgId: string, filters: { legalEntityId?: string; from?: string; to?: string }, today: string) => {
+  const before = (days: number) => ({ lt: new Date(Date.parse(`${today}T00:00:00.000Z`) - days * 86_400_000) })
+  return { AND: [missing(orgId, filters), { OR: [
+    { OR: [{ operation: null }, { operation: { not: "services" } }], date: before(EQAIME_DAYS.goods) }, { operation: "services", date: before(EQAIME_DAYS.services) },
+  ] }] }
+}
 
 export async function countLateEqaime(orgId: string, filters: { legalEntityId?: string } = {}): Promise<number> {
   return prisma.erpDocument.count({ where: lateWhere(orgId, filters, (await organizationNow(orgId)).slice(0, 10)) })
@@ -49,8 +50,8 @@ export async function listMissingEqaime(orgId: string, filters: { legalEntityId?
   const [rows, count, late] = await Promise.all([
     prisma.erpDocument.findMany({
       where, orderBy: [{ date: "asc" }, { number: "asc" }], take: MISSING_EQAIME_LIMIT,
-      select: { id: true, kind: true, number: true, date: true, legalEntityId: true, counterpartyId: true },
-    }) as Promise<{ id: string; kind: DocumentKind; number: string; date: Date; legalEntityId: string; counterpartyId: string | null }[]>,
+      select: { id: true, kind: true, operation: true, number: true, date: true, legalEntityId: true, counterpartyId: true },
+    }) as Promise<{ id: string; kind: DocumentKind; operation: string | null; number: string; date: Date; legalEntityId: string; counterpartyId: string | null }[]>,
     prisma.erpDocument.count({ where }) as Promise<number>,
     prisma.erpDocument.count({ where: lateWhere(orgId, filters, today) }) as Promise<number>,
   ])
@@ -70,7 +71,7 @@ export async function listMissingEqaime(orgId: string, filters: { legalEntityId?
   return {
     documents: rows.map((row) => {
       const date = row.date.toISOString().slice(0, 19)
-      const due = eqaimeDue("goods", date)
+      const due = eqaimeDue(row.operation === "services" ? "services" : "goods", date)
       return {
         id: row.id, kind: row.kind, number: row.number, date, legalEntityName: entity.get(row.legalEntityId) ?? "",
         counterpartyName: row.counterpartyId ? party.get(row.counterpartyId) ?? "" : "", total: documentTotals(sums.get(row.id) ?? []).total,

@@ -67,12 +67,14 @@ CREATE TABLE "erp_reconciliations" (
     "documentId" TEXT NOT NULL,
     "dateFrom" DATE NOT NULL,
     "dateTo" DATE NOT NULL,
+    "side" TEXT,
     "agreed" BOOLEAN NOT NULL DEFAULT false,
     "opening" DECIMAL(18,2) NOT NULL DEFAULT 0,
     "theirs" DECIMAL(18,2),
     "lines" JSONB NOT NULL DEFAULT '[]',
 
     CONSTRAINT "erp_reconciliations_pkey" PRIMARY KEY ("organizationId", "documentId"),
+    CONSTRAINT "erp_reconciliations_side_check" CHECK ("side" IS NULL OR "side" IN ('customer', 'supplier')),
     CONSTRAINT "erp_reconciliations_period_check" CHECK ("dateFrom" <= "dateTo"),
     CONSTRAINT "erp_reconciliations_lines_check" CHECK (jsonb_typeof("lines") = 'array')
 );
