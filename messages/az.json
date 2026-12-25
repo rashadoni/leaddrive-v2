@@ -778,7 +778,8 @@
     "warehouseMovementReport": "Mal hansı məbləğdə gəlib və gedib",
     "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu",
     "accountingBank": "Bank hesablarımızda nə qədər pul var, nə gəlib, nə gedib",
-    "accountingCash": "Kassada nə qədər nağd pul var, nə gəlib, nə gedib"
+    "accountingCash": "Kassada nə qədər nağd pul var, nə gəlib, nə gedib",
+    "accountingStatement": "Bankın faylını yüklə, ödənişlər özü hazırlansın"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1423,7 +1424,8 @@
     "warehouseMovementReport": "Malların hərəkəti",
     "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi",
     "accountingBank": "Bank",
-    "accountingCash": "Kassa"
+    "accountingCash": "Kassa",
+    "accountingStatement": "Bank çıxarışı"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -44114,6 +44116,21 @@
           "text": "Bankda ödənişi özünüz edirsiniz. Burada onu uçota yazırsınız."
         },
         "trouble": "Səhv yazdınız? Ödənişi açın, «Dəyiş» basın və düzəldin: borc və pul özü yenidən hesablanacaq."
+      },
+      "statement": {
+        "one": {
+          "name": "Bankdan faylı endirin",
+          "text": "Gündə bir dəfə, dünənki gün üçün. Bura atın, hesabı proqram özü tanıyır."
+        },
+        "two": {
+          "name": "Hazır ödənişlərə baxın",
+          "text": "Kim, nə qədər və hansı qaimə üçün: hamısı yazılıb. ƏDV-ni siz seçirsiniz."
+        },
+        "three": {
+          "name": "Suallara cavab verin",
+          "text": "Proqramın tanımadığı ödənişlər ayrıca durur, hər birində bir sual."
+        },
+        "trouble": "Səhv ödəniş yazılıb? Onu açın və «Silinmə üçün işarələ» basın: bankın sətri yenidən gözləyəcək."
       }
     },
     "start": {
@@ -46787,7 +46804,11 @@
         "debtLate": "{days, plural, one {# gün gecikir} other {# gün gecikir}}",
         "recordOnly": "pulu kassa sənədi hərəkət etdirir",
         "ofOther": "pulu göndərən hesabın sənədi hərəkət etdirir",
-        "open": "Sənədi aç"
+        "open": "Sənədi aç",
+        "statement": {
+          "name": "Çıxarışı yüklə",
+          "text": "Bankın faylı ödənişləri özü hazırlayır"
+        }
       },
       "operationsOfCash": {
         "customer_refund": "Alıcıya qaytarılma",
@@ -47171,6 +47192,156 @@
       "vatNotSent": "Bu ödəniş büdcəyə ƏDV hesablamayıb",
       "vatLeft": "Bu qaimələrdən hələ {sum} ƏDV ödəniş gözləyir",
       "vatNoneLeft": "Bu qaimələrdə gözləyən ƏDV qalmayıb"
+    },
+    "statement": {
+      "back": "Bank",
+      "title": "Bank çıxarışı",
+      "text": "Faylı internet-bankdan endirib bura atın, ödənişləri proqram özü hazırlayacaq",
+      "another": "Daha bir fayl",
+      "toLines": "Ödənişlərə qayıt",
+      "loaded": "Fayl oxundu: {lines} əməliyyat, onlardan yenisi {added}",
+      "loadedBefore": "Bu fayl artıq yüklənib: yeni əməliyyat yoxdur, heç nə təkrarlanmadı",
+      "noAccounts": "Bank hesabı hələ yazılmayıb",
+      "noAccountsText": "Əvvəlcə şirkətin hesabını yazın: çıxarış onun nömrəsinə görə tanınır.",
+      "addAccount": "Hesab əlavə et",
+      "whichAccount": "Bu çıxarış hansı hesabındır?",
+      "whichAccountText": "«{file}» faylında hesab nömrəsi yazılmayıb.",
+      "whichColumns": "Sütunlarda nə yazılıb?",
+      "whichColumnsText": "Bir dəfə göstərin, növbəti belə faylı proqram özü oxuyacaq.",
+      "columnsNeed": "Tarix və məbləğ lazımdır: ya «Mədaxil» və «Məxaric», ya da bir «Məbləğ (+/−)».",
+      "readFile": "Faylı oxu",
+      "dropHere": "Faylı bura atın",
+      "reading": "Fayl oxunur…",
+      "formats": "Excel, CSV, MT940 və ya mühasibat üçün fayl",
+      "choose": "Fayl seç",
+      "knowsAccount": "Hesabı proqram faylın içindəki nömrədən tanıyır. Eyni faylı ikinci dəfə yükləmək olar: ödənişlər təkrarlanmır.",
+      "otherFile": "Başqa fayl seç",
+      "otherAccount": "Bu fayl başqa hesabındır: {account}. Belə hesab siyahıda yoxdur.",
+      "whereFile": "Faylı haradan götürmək olar?",
+      "where": {
+        "one": "Şirkətinizin internet-bankını açın",
+        "two": "Hesabı və dünənki günü seçin",
+        "three": "Çıxarışı Excel ilə endirin"
+      },
+      "alreadyLoaded": "Hansı günlər yüklənib",
+      "days": {
+        "loaded": "yüklənib",
+        "waits": "fayl gözləyir",
+        "rest": "istirahət günü"
+      },
+      "daysMean": "Yaşıl: yüklənib. Çərçivədə: fayl gözləyir. Boz: istirahət günü.",
+      "columns": {
+        "none": "— lazım deyil —",
+        "date": "Tarix",
+        "credit": "Mədaxil",
+        "debit": "Məxaric",
+        "amount": "Məbləğ (+/−)",
+        "counterparty": "Kontragent",
+        "taxId": "VÖEN",
+        "account": "Kontragentin hesabı",
+        "purpose": "Təyinat",
+        "reference": "Sənədin nömrəsi"
+      },
+      "problems": {
+        "FILE_TYPE": "Bu fayl çıxarış deyil. Excel, CSV və ya MT940 seçin.",
+        "FILE_PDF": "PDF oxunmur. Bankdan həmin çıxarışı Excel ilə endirin.",
+        "FILE_XLS": "Bu köhnə Excel faylıdır. Onu .xlsx kimi saxlayıb yenidən yükləyin.",
+        "FILE_EMPTY": "Fayl boşdur.",
+        "FILE_TOO_BIG": "Fayl 8 MB-dan böyükdür. Daha qısa dövr üçün endirin.",
+        "UNREADABLE": "Faylı oxumaq olmadı. Excel ilə endirib yenidən yükləyin.",
+        "COLUMNS_UNKNOWN": "Sütunlar tanınmadı.",
+        "NO_LINES": "Bu faylda heç bir əməliyyat yoxdur.",
+        "TOO_MANY_LINES": "Faylda 5000-dən çox əməliyyat var. Daha qısa dövr üçün endirin."
+      },
+      "shelves": {
+        "ready": {
+          "name": "Yazmağa hazırdır",
+          "text": "proqram hər şeyi başa düşüb"
+        },
+        "questions": {
+          "name": "Cavabınız lazımdır",
+          "text": "hər birində bir sual"
+        },
+        "done": {
+          "name": "Artıq yazılıb",
+          "text": "ikinci dəfə yazılmayacaq"
+        }
+      },
+      "written": "{count, plural, other {# ödəniş uçota yazıldı}}",
+      "vatOfAll": "Bu ödənişlərdə ƏDV",
+      "vatAll": {
+        "vat18": "Hamısında 18 %",
+        "vat0": "Hamısında 0 %",
+        "exempt": "ƏDV-siz",
+        "each": "Hər birində öz"
+      },
+      "vatMissing": "Seçin, bu ödənişlərdə ƏDV varmı: onsuz ödəniş yazılmır",
+      "vatMissingEach": "Seçilmiş hər ödənişdə ƏDV-ni göstərin",
+      "vatDue": "Alıcıların ƏDV-sini büdcəyə hesabla",
+      "what": {
+        "fromOwn": "Öz hesabımızdan köçürmə: {place}",
+        "toOwn": "Öz hesabımıza köçürmə: {place}",
+        "whole": "{document}: borc tam bağlanır",
+        "part": "{document}: {left} qalır",
+        "several": "{count} qaimənin ödənişi",
+        "rest": "Qalanı avans: {sum}",
+        "oldest": "Ən köhnə borcdan başlayaraq",
+        "advance": "Ödənilməmiş qaimə yoxdur: avans olacaq"
+      },
+      "findParty": "Ad və ya VÖEN",
+      "nobody": "Belə kontragent tapılmadı",
+      "fromOldest": "Ən köhnə borcdan",
+      "bankSays": "Bank yazır: {text}",
+      "later": "Kənara qoyulub",
+      "answerNow": "Cavab ver",
+      "allDone": "Hamısı yazılıb",
+      "allDoneText": "Növbəti çıxarışı sabah yükləyin.",
+      "moreLines": "{count, plural, other {Daha # əməliyyat gözləyir: bunları yazandan sonra görünəcək}}",
+      "noVat": "ƏDV yoxdur",
+      "close": "Bağla",
+      "change": "Dəyiş",
+      "which": "Hansı qaimə üçün?",
+      "whoPaid": "Kim ödəyib?",
+      "whomPaid": "Kimə ödəmisiniz?",
+      "contract": "Hansı müqavilə üzrə?",
+      "openWhole": "Ödənişi tam aç",
+      "readOnly": "Siz ancaq baxa bilərsiniz: ödənişləri mühasib yazır.",
+      "write": "{count, plural, =0 {Ödəniş seçin} other {# ödənişi yaz}}",
+      "nothingYet": "Düyməni basmayınca uçota heç nə yazılmır",
+      "questions": "{count, plural, other {# suala cavab verin}}",
+      "notPayment": "Bu ödəniş deyil",
+      "putAside": "Sonraya saxla",
+      "sameTitle": "{count, plural, other {# əməliyyat əl ilə artıq yazılıb}}",
+      "sameAs": "Ödəniş {number}, {day}",
+      "tie": "Bəli, budur",
+      "notSame": "Yox, başqasıdır",
+      "meets": "Bankla düz gəlir?",
+      "figures": {
+        "opening": "Əvvəldə var idi",
+        "came": "Gəldi",
+        "went": "Getdi",
+        "closing": "Bankda qalıb"
+      },
+      "noFigures": "Bu faylda bankdakı qalıq yazılmayıb, müqayisə etmək mümkün deyil.",
+      "willAgree": "Hamısını yazanda proqramda da bu qədər olacaq",
+      "agrees": "Proqramda da bu qədərdir",
+      "differs": "Proqramda {books} olacaq, fərq {sum}. Yəqin ki, əvvəlki qalıq və ya köhnə ödənişlər yazılmayıb. Yazmağa mane olmur.",
+      "done": "Artıq yazılıb",
+      "payment": "Ödəniş {number}",
+      "showAll": "Hamısını göstər: {count}",
+      "sheet": {
+        "take": "Seç",
+        "date": "Tarix",
+        "operation": "Əməliyyatın növü",
+        "party": "Kontragent",
+        "amount": "Məbləğ",
+        "pays": "Borcun ödənilməsi",
+        "vat": "Ödəniş növü",
+        "purpose": "Bankın mətni",
+        "document": "Sənəd",
+        "asks": "sual var",
+        "waits": "gözləyir"
+      }
     }
   },
   "erpSettings": {
@@ -47635,7 +47806,13 @@
       "PAYMENT_FIELD": "İşarələnmiş xanaları yoxlayın.",
       "SETTLEMENT_DOCUMENT_NOT_FOUND": "Bu qaimə tapılmadı. Səhifəni yeniləyin.",
       "BANK_ACCOUNT_CURRENCY": "Uçot manatladır: bu hesab başqa valyutadadır.",
-      "COST_ITEM_NOT_FOUND": "Bu xərc maddəsi tapılmadı. Səhifəni yeniləyin."
+      "COST_ITEM_NOT_FOUND": "Bu xərc maddəsi tapılmadı. Səhifəni yeniləyin.",
+      "STATEMENT_LINE_NOT_FOUND": "Bu sətir tapılmadı. Səhifəni yeniləyin.",
+      "STATEMENT_LINE_TAKEN": "Bu əməliyyat üçün ödəniş artıq yazılıb.",
+      "STATEMENT_LINE_DIFFERS": "Ödəniş bankın sətrindən fərqlənir: hesab, istiqamət və məbləğ eyni olmalıdır.",
+      "STATEMENT_NOT_FOUND": "Bu çıxarış tapılmadı.",
+      "STATEMENT_CURRENCY": "Fayl başqa valyutadadır.",
+      "STATEMENT_OTHER_ACCOUNT": "Bu fayl başqa hesabındır."
     }
   },
   "dealFiles": {

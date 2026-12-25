@@ -17,28 +17,29 @@ import {
   asksParty, cashMoves, COUNTER_ACCOUNT, isBank, linesFor, OPERATION_FORMS, offeredOperations, payForOf, paymentCommands, paymentProblems, paymentTotal, RATE_OF_KIND, VAT_KINDS, repay, settlementChange, settlementSide, vatInside,
   type PayFor, type PaymentField, type RepayWay, type VatKind,
 } from "@/lib/erp/payments"
+import type { StatementStart } from "@/lib/erp/statement-store"
 import type { OpenRow, OpenSums, PaymentAction, PaymentCard, PaymentPlace } from "@/lib/erp/payments-store"
 
-export interface PaymentStart extends PaymentPlace { /** What is on each of our places, the cash desk under "". */ places: Record<string, string>; mayWrite: boolean }
+export interface PaymentStart extends PaymentPlace { /** What is on each of our places, the cash desk under "". */ places: Record<string, string>; mayWrite: boolean; /** The line of the bank's statement it is made from (card 034a). */ line?: StatementStart | null }
 export const paymentPage = (kind: MoneyKind, id = "new") => `/accounting/${isBank(kind) ? "bank" : "cash"}/${comesIn(kind) ? "in" : "out"}/${id}`
 export const kindOfPage = (journal: MoneyJournalName, way: string | undefined): MoneyKind | null => (way === "in" || way === "out" ? MONEY_JOURNALS[journal].find((one) => one.endsWith(`_${way}`)) ?? null : null)
 
 /** What a form opens with; `saved` — the written one. */
-export function usePaymentStart(kind: MoneyKind, id: string | null, organization: string, invoice = "") {
+export function usePaymentStart(kind: MoneyKind, id: string | null, organization: string, invoice = "", line = "") {
   const problemText = useErpProblem()
   const [data, setData] = useState<{ of: string; start: PaymentStart; saved: PaymentCard | null } | null>(null)
   const [failed, setFailed] = useState("")
-  const of = `${kind}|${id ?? ""}|${organization}|${invoice}`
+  const of = `${kind}|${id ?? ""}|${organization}|${invoice}|${line}`
   useEffect(() => {
     let live = true
     const read = async () => {
       const saved = id ? (await erpRequest<{ payment: PaymentCard }>(`/payments/${kind}/${encodeURIComponent(id)}`)).payment : null
-      const query = new URLSearchParams({ ...(saved ? { organization: saved.legalEntityId, day: saved.date.slice(0, 10) } : { ...(organization ? { organization } : {}), ...(invoice ? { invoice } : {}) }) })
+      const query = new URLSearchParams({ ...(saved ? { organization: saved.legalEntityId, day: saved.date.slice(0, 10) } : { ...(organization ? { organization } : {}), ...(invoice ? { invoice } : {}), ...(line ? { line } : {}) }) })
       return { start: await erpRequest<PaymentStart>(`/payments/new${query.size ? `?${query}` : ""}`), saved }
     }
     read().then((next) => { if (live) { setData({ of, ...next }); setFailed("") } }).catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
-  }, [id, invoice, kind, of, organization, problemText])
+  }, [id, invoice, kind, line, of, organization, problemText])
   const take = useCallback(async (saved: PaymentCard) => {
     // Posted or taken back, the money of our places is another: the form is shown what stands now.
     const start = await erpRequest<PaymentStart>(`/payments/new?${new URLSearchParams({ organization: saved.legalEntityId, day: saved.date.slice(0, 10) })}`).catch(() => null)
@@ -82,13 +83,13 @@ function formOf(kind: MoneyKind, start: PaymentStart, saved: PaymentCard | null,
       lines: saved.lines.length ? saved.lines.map((line) => ({ ...line, key: pressKey(), amount: typed(line.amount), vatAmount: line.vatAmount === vatInside(line.amount, line.vatRate) ? null : typed(line.vatAmount) || "0" })) : [freshLine()],
     }
   }
-  const { based } = start
-  const legalEntityId = based ? based.legalEntityId : start.legalEntities.some((one) => one.id === asked.organization) ? asked.organization : start.legalEntities.length === 1 ? start.legalEntities[0].id : ""
+  const { based } = start, line = start.line ?? null
+  const legalEntityId = based ? based.legalEntityId : line ? line.legalEntityId : start.legalEntities.some((one) => one.id === asked.organization) ? asked.organization : start.legalEntities.length === 1 ? start.legalEntities[0].id : ""
   const operation = offeredOperations(kind, start.accounts.length).find((one) => one === asked.operation) ?? null
   return {
-    legalEntityId, date: start.now, operation, counterpartyId: based?.counterpartyId ?? (asked.counterpartyId || null), counterpartyName: based?.counterpartyName ?? asked.counterpartyName, bankAccountId: isBank(kind) ? usualAccount(start, legalEntityId, asked.account) : null,
-    otherBankAccountId: operation && OPERATION_FORMS[operation].other === "bank" ? usualAccount(start, legalEntityId) : null, amount: "", lines: based ? based.lines.map((line) => ({ ...freshLine(), ...line, amount: typed(line.amount), vatAmount: line.vatAmount === vatInside(line.amount, line.vatRate) ? null : typed(line.vatAmount), repay: "document" as RepayWay, settlementDocumentId: based.documentId })) : [freshLine()], paperNumber: "", paperDate: "", purpose: null, comment: "", cashFlowItemId: undefined,
-    moneyAccount: null, costAccount: (operation && COUNTER_ACCOUNT[operation]) ?? null, costItemId: null, vatDue: false, vatPayment: false, vatFromDeposit: false, bankConfirmed: false, orderWords: { person: "", basis: "", attached: "" },
+    legalEntityId, date: line?.date ?? start.now, operation, counterpartyId: based?.counterpartyId ?? line?.counterpartyId ?? (asked.counterpartyId || null), counterpartyName: based?.counterpartyName ?? (line?.counterpartyName || asked.counterpartyName), bankAccountId: line ? line.bankAccountId : isBank(kind) ? usualAccount(start, legalEntityId, asked.account) : null,
+    otherBankAccountId: operation && OPERATION_FORMS[operation].other === "bank" ? usualAccount(start, legalEntityId) : null, amount: line ? typed(line.amount) : "", lines: based ? based.lines.map((line) => ({ ...freshLine(), ...line, amount: typed(line.amount), vatAmount: line.vatAmount === vatInside(line.amount, line.vatRate) ? null : typed(line.vatAmount), repay: "document" as RepayWay, settlementDocumentId: based.documentId })) : [{ ...freshLine(), ...(line ? { amount: typed(line.amount) } : {}) }], paperNumber: line?.paperNumber ?? "", paperDate: line?.day ?? "", purpose: line?.purpose || null, comment: "", cashFlowItemId: undefined,
+    moneyAccount: null, costAccount: (operation && COUNTER_ACCOUNT[operation]) ?? null, costItemId: null, vatDue: false, vatPayment: false, vatFromDeposit: false, bankConfirmed: Boolean(line), orderWords: { person: "", basis: "", attached: "" },
   }
 }
 
@@ -102,7 +103,7 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
   /** The sum of pressed invoices follows the presses until a person types their own. */
-  const [ownTotal, setOwnTotal] = useState(Boolean(saved) || Boolean(start.based))
+  const [ownTotal, setOwnTotal] = useState(Boolean(saved) || Boolean(start.based) || Boolean(start.line))
   /** One key for one press as the form stands: a second press of the same makes no second document. */
   const key = useRef<string | null>(null)
   const operation = form.operation
@@ -259,7 +260,7 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
   const body = () => ({
     legalEntityId: form.legalEntityId, date: form.date, operation: operation as string, bankAccountId: form.bankAccountId, otherBankAccountId: form.otherBankAccountId, counterpartyId: form.counterpartyId, ...(settles ? {} : { amount: form.amount }),
     paperNumber: form.paperNumber, paperDate: form.paperDate || null, purpose, comment: form.comment, ...(form.cashFlowItemId === undefined ? {} : { cashFlowItemId: form.cashFlowItemId }), moneyAccount: form.moneyAccount, costAccount: form.costAccount, costItemId: form.costItemId,
-    vatDue: form.vatDue, vatPayment: form.vatPayment, vatFromDeposit: form.vatFromDeposit, bankConfirmed: form.bankConfirmed, orderWords: form.orderWords,
+    vatDue: form.vatDue, vatPayment: form.vatPayment, vatFromDeposit: form.vatFromDeposit, bankConfirmed: form.bankConfirmed, orderWords: form.orderWords, ...(!saved && start.line ? { statementLineId: start.line.id } : {}),
     lines: settles ? form.lines.map((line) => ({
       contractId: line.contractId, amount: line.amount, vatRate: line.vatRate, vatKind: line.vatKind, ...(line.vatAmount === null ? {} : { vatAmount: line.vatAmount }), repay: line.repay, settlementDocumentId: line.repay === "document" ? line.settlementDocumentId : null,
       debtAccount: line.debtAccount, advanceAccount: line.advanceAccount, ...(form.lines.length > 1 ? { cashFlowItemId: line.cashFlowItemId } : {}),

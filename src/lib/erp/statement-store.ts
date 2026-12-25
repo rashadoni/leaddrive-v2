@@ -174,6 +174,23 @@ export async function offerLine(orgId: string, lineId: string, party: string): P
   return offerFor(orgId, lineOf(row), { accounts, ...known, now, open: openReader(orgId) }, party)
 }
 
+/** A line of the statement opened as a payment of its own: what the bank wrote stands in the form already. */
+export interface StatementStart { id: string; kind: MoneyKind; legalEntityId: string; bankAccountId: string; date: string; day: string; amount: string; counterpartyId: string | null; counterpartyName: string; paperNumber: string; purpose: string }
+export async function startOfLine(orgId: string, lineId: string): Promise<StatementStart> {
+  const row: LineRow | null = await prisma.bankStatementLine.findFirst({ where: { organizationId: orgId, id: lineId }, select: LINE })
+  if (!row) throw new ErpRefusal("STATEMENT_LINE_NOT_FOUND", 404)
+  const taken: { id: string } | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, statementLineId: lineId, state: { not: "marked" } }, select: { id: true } })
+  if (taken) throw new ErpRefusal("STATEMENT_LINE_TAKEN", 409, { payment: taken.id })
+  const [accounts, known, now] = await Promise.all([readBankAccounts(orgId), knownParties(orgId), organizationNow(orgId)])
+  const line = lineOf(row), account = accounts.find((one) => one.id === line.bankAccountId)
+  if (!account?.legalEntityId) throw new ErpRefusal("BANK_ACCOUNT_NOT_FOUND", 404)
+  const party = partyOf(line, known.parties, known.before)?.party
+  return {
+    id: line.id, kind: kindOfLine(line), legalEntityId: account.legalEntityId, bankAccountId: line.bankAccountId, date: momentOfLine(line.day, now), day: line.day, amount: line.amount,
+    counterpartyId: party?.id ?? null, counterpartyName: party?.name ?? "", paperNumber: line.reference.slice(0, 40), purpose: line.purpose.slice(0, PURPOSE_MAX),
+  }
+}
+
 const addDays = (day: string, count: number) => isoDay(new Date(Date.parse(`${day}T00:00:00Z`) + count * 86_400_000))
 /** What the page shows: the days that are loaded, and a statement with the lines of its account that wait — the earlier ones too. */
 export async function readStatements(orgId: string, filter: { legalEntityId?: string; statementId?: string } = {}): Promise<StatementView> {
@@ -231,7 +248,7 @@ export async function readStatements(orgId: string, filter: { legalEntityId?: st
     const payment = paymentOf.get(row.id) ?? hand.get(same.get(row.id) ?? "") ?? null
     lines.push({
       id: line.id, bankAccountId: line.bankAccountId, day: line.day, direction: line.direction, amount: line.amount, reference: line.reference, said: [line.name, line.purpose].filter(Boolean).join(", "),
-      state: paymentOf.has(row.id) ? "done" : payment ? "same" : "offer", payment: payment && glance(payment, names), offer: payment ? null : await offerFor(orgId, line, place),
+      state: paymentOf.has(row.id) ? "done" : payment ? "same" : "offer", payment: payment && glance(payment, names), offer: paymentOf.has(row.id) ? null : await offerFor(orgId, line, place),
     })
   }
   const total = (some: readonly LineRow[]) => some.reduce((all, row) => all + (row.direction === "in" ? units(row.amount) : -units(row.amount)), 0n)

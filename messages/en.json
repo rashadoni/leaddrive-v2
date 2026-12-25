@@ -778,7 +778,8 @@
     "warehouseMovementReport": "How much came in and went out, in money",
     "warehouseCheckReport": "Whether the pieces in stock match the books",
     "accountingBank": "How much is on our accounts, what came and what went",
-    "accountingCash": "How much cash is in the desk, what came and what went"
+    "accountingCash": "How much cash is in the desk, what came and what went",
+    "accountingStatement": "Load the bank file and get the payments prepared"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1423,7 +1424,8 @@
     "warehouseMovementReport": "Movement of goods",
     "warehouseCheckReport": "Warehouse against books",
     "accountingBank": "Bank",
-    "accountingCash": "Cash desk"
+    "accountingCash": "Cash desk",
+    "accountingStatement": "Bank statement"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -44118,6 +44120,21 @@
           "text": "You make the payment in the bank yourself. Here you write it into the books."
         },
         "trouble": "Made a mistake? Open the payment, press “Change” and correct it: the debt and the money are counted again by themselves."
+      },
+      "statement": {
+        "one": {
+          "name": "Download the file from the bank",
+          "text": "Once a day, for yesterday. Drop it here, the program knows the account."
+        },
+        "two": {
+          "name": "Look at the ready payments",
+          "text": "Who, how much and for which invoice: all is there. The VAT is yours to say."
+        },
+        "three": {
+          "name": "Answer the questions",
+          "text": "The payments the program does not know stand apart, a question each."
+        },
+        "trouble": "Wrote a wrong payment? Open it and press “Mark for deletion”: the line of the bank will wait again."
       }
     },
     "start": {
@@ -46791,7 +46808,11 @@
         "debtLate": "{days, plural, one {# day overdue} other {# days overdue}}",
         "recordOnly": "the cash document moves the money",
         "ofOther": "the document of the sending account moves the money",
-        "open": "Open the document"
+        "open": "Open the document",
+        "statement": {
+          "name": "Load a statement",
+          "text": "The bank file prepares the payments"
+        }
       },
       "operationsOfCash": {
         "customer_refund": "Refund to a buyer",
@@ -47175,6 +47196,156 @@
       "vatNotSent": "This payment charged no VAT to the budget",
       "vatLeft": "{sum} of VAT of these invoices still waits to be paid",
       "vatNoneLeft": "No VAT of these invoices is waiting"
+    },
+    "statement": {
+      "back": "Bank",
+      "title": "Bank statement",
+      "text": "Drop the file from your internet bank here, the program prepares the payments",
+      "another": "Load another",
+      "toLines": "Back to the payments",
+      "loaded": "The file is read: {lines} movements, {added} of them new",
+      "loadedBefore": "This file is loaded already: nothing new, nothing doubled",
+      "noAccounts": "No bank account yet",
+      "noAccountsText": "Write the company account first: a statement is known by its number.",
+      "addAccount": "Add an account",
+      "whichAccount": "Which account is this statement of?",
+      "whichAccountText": "The file “{file}” does not name the account.",
+      "whichColumns": "What is in the columns?",
+      "whichColumnsText": "Show it once, the program reads the next such file by itself.",
+      "columnsNeed": "A date and a sum are needed: “In” and “Out”, or one “Sum (+/−)”.",
+      "readFile": "Read the file",
+      "dropHere": "Drop the file here",
+      "reading": "Reading the file…",
+      "formats": "Excel, CSV, MT940 or a file for accounting",
+      "choose": "Choose a file",
+      "knowsAccount": "The program knows the account by the number in the file. The same file may be loaded twice: payments are not doubled.",
+      "otherFile": "Choose another file",
+      "otherAccount": "This file is of another account: {account}. It is not in the list.",
+      "whereFile": "Where to get the file?",
+      "where": {
+        "one": "Open the internet bank of your company",
+        "two": "Choose the account and yesterday",
+        "three": "Download the statement as Excel"
+      },
+      "alreadyLoaded": "What is loaded already",
+      "days": {
+        "loaded": "loaded",
+        "waits": "waits for a file",
+        "rest": "a day off"
+      },
+      "daysMean": "Green: loaded. Framed: waits for a file. Grey: a day off.",
+      "columns": {
+        "none": "— not needed —",
+        "date": "Date",
+        "credit": "In",
+        "debit": "Out",
+        "amount": "Sum (+/−)",
+        "counterparty": "Counterparty",
+        "taxId": "VÖEN",
+        "account": "Account of the counterparty",
+        "purpose": "Purpose",
+        "reference": "Document number"
+      },
+      "problems": {
+        "FILE_TYPE": "This is not a statement. Choose Excel, CSV or MT940.",
+        "FILE_PDF": "A PDF is not read. Download the same statement as Excel.",
+        "FILE_XLS": "This is an old Excel file. Save it as .xlsx and load it again.",
+        "FILE_EMPTY": "The file is empty.",
+        "FILE_TOO_BIG": "The file is over 8 MB. Download a shorter period.",
+        "UNREADABLE": "The file could not be read. Download it as Excel and try again.",
+        "COLUMNS_UNKNOWN": "The columns are not recognized.",
+        "NO_LINES": "There are no movements in this file.",
+        "TOO_MANY_LINES": "There are over 5000 movements. Download a shorter period."
+      },
+      "shelves": {
+        "ready": {
+          "name": "Ready to write",
+          "text": "the program knows it all"
+        },
+        "questions": {
+          "name": "Your answer is needed",
+          "text": "one question each"
+        },
+        "done": {
+          "name": "Written already",
+          "text": "not written twice"
+        }
+      },
+      "written": "{count, plural, one {# payment is written} other {# payments are written}}",
+      "vatOfAll": "VAT in these payments",
+      "vatAll": {
+        "vat18": "18 % in all",
+        "vat0": "0 % in all",
+        "exempt": "No VAT",
+        "each": "Each its own"
+      },
+      "vatMissing": "Say whether there is VAT in them: a payment is not written without it",
+      "vatMissingEach": "Say the VAT of every chosen payment",
+      "vatDue": "Charge the VAT of the buyers to the budget",
+      "what": {
+        "fromOwn": "Moved from our own account: {place}",
+        "toOwn": "Moved to our own account: {place}",
+        "whole": "{document}: the debt is closed",
+        "part": "{document}: {left} is left",
+        "several": "Payment of {count} invoices",
+        "rest": "The rest is an advance: {sum}",
+        "oldest": "From the oldest debt",
+        "advance": "No unpaid invoices: it becomes an advance"
+      },
+      "findParty": "Name or VÖEN",
+      "nobody": "Nobody found",
+      "fromOldest": "From the oldest debt",
+      "bankSays": "The bank writes: {text}",
+      "later": "Put aside",
+      "answerNow": "Answer",
+      "allDone": "All is written",
+      "allDoneText": "Load the next statement tomorrow.",
+      "moreLines": "{count, plural, one {# more movement waits} other {# more movements wait}}: shown when these are written",
+      "noVat": "no VAT",
+      "close": "Close",
+      "change": "Change",
+      "which": "For which invoice?",
+      "whoPaid": "Who paid?",
+      "whomPaid": "Who was paid?",
+      "contract": "Under which contract?",
+      "openWhole": "Open the whole payment",
+      "readOnly": "You can only look: the accountant writes the payments.",
+      "write": "{count, plural, =0 {Choose payments} one {Write # payment} other {Write # payments}}",
+      "nothingYet": "Nothing goes to the books until you press",
+      "questions": "{count, plural, one {Answer # question} other {Answer # questions}}",
+      "notPayment": "It is not a payment",
+      "putAside": "Put aside",
+      "sameTitle": "{count, plural, one {# movement is typed by hand already} other {# movements are typed by hand already}}",
+      "sameAs": "Payment {number}, {day}",
+      "tie": "Yes, this is it",
+      "notSame": "No, another one",
+      "meets": "Does it meet the bank?",
+      "figures": {
+        "opening": "At the start",
+        "came": "Came in",
+        "went": "Went out",
+        "closing": "Left at the bank"
+      },
+      "noFigures": "The bank wrote no balance in this file, there is nothing to compare.",
+      "willAgree": "When all of them are written, the program will have the same",
+      "agrees": "The program has the same",
+      "differs": "The program will have {books}, the difference is {sum}. Probably the opening balance or earlier payments are missing. It does not hold the writing.",
+      "done": "Written already",
+      "payment": "Payment {number}",
+      "showAll": "Show all: {count}",
+      "sheet": {
+        "take": "Choose",
+        "date": "Date",
+        "operation": "Kind of operation",
+        "party": "Counterparty",
+        "amount": "Amount",
+        "pays": "What it pays",
+        "vat": "Kind of payment",
+        "purpose": "Text of the bank",
+        "document": "Document",
+        "asks": "a question",
+        "waits": "waits"
+      }
     }
   },
   "erpSettings": {
@@ -47639,7 +47810,13 @@
       "PAYMENT_FIELD": "Check the marked fields.",
       "SETTLEMENT_DOCUMENT_NOT_FOUND": "This invoice was not found. Refresh the page.",
       "BANK_ACCOUNT_CURRENCY": "The books are kept in manats: this account is in another currency.",
-      "COST_ITEM_NOT_FOUND": "This cost item was not found. Refresh the page."
+      "COST_ITEM_NOT_FOUND": "This cost item was not found. Refresh the page.",
+      "STATEMENT_LINE_NOT_FOUND": "This line is not found. Refresh the page.",
+      "STATEMENT_LINE_TAKEN": "A payment is already written for this movement.",
+      "STATEMENT_LINE_DIFFERS": "The payment differs from the line of the bank: the account, the side and the sum must be the same.",
+      "STATEMENT_NOT_FOUND": "This statement is not found.",
+      "STATEMENT_CURRENCY": "The file is in another currency.",
+      "STATEMENT_OTHER_ACCOUNT": "This file is of another account."
     }
   },
   "dealFiles": {
