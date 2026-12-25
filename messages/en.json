@@ -25709,6 +25709,8 @@
     "afterCreate": "Will be searched.",
     "whileStopped": "Searched when you follow the brand.",
     "needsLink": "A link is needed to search here.",
+    "newsWatch": "News sites and open Telegram channels",
+    "newsWatchAbout": "12 Azerbaijani sites and 8 channels, about every 15 minutes. Free.",
     "newsLink": "Google Alerts link (RSS)",
     "newsLinkNew": "New Google Alerts link",
     "newsConnected": "The link is connected. Leave this empty to keep it.",

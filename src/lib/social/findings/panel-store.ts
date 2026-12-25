@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { monitoringSourceIdentityRole } from "@/lib/social/monitoring-source-identity"
 import { participatesInSchedule, SCHEDULABLE_SOURCE_STATUSES, SCHEDULE_SOURCE_SELECT, SOURCE_OVERDUE_GRACE_MINUTES, type ScheduleSourceRow } from "@/lib/social/monitoring-schedule-status"
 import { getSocialMonitoringSettings } from "@/lib/social/monitoring-settings"
+import { isNewsWatchSettings } from "@/lib/social/news-watch/places"
 import { MAIN_PLACES } from "./model"
 import { panelFigures, type PanelAsk, type PanelFigures } from "./panel"
 import { placeStatus, type PlaceSource, type PlaceStatus } from "./places"
@@ -47,15 +48,16 @@ export async function readSources(organizationId: string, now: Date): Promise<Pl
   const late = (settings.schedule.cadenceMinutes + SOURCE_OVERDUE_GRACE_MINUTES) * 60_000
   return rows
     .filter((row) => row.ownership !== "owned" && monitoringSourceIdentityRole(row.subjectSources) === "external")
-    .map((row) => ({
-      place: row.platform,
+    // The news watch reads open Telegram channels too: what it finds there must not stand under «not looked for».
+    .flatMap((row) => (isNewsWatchSettings(row.settings) ? [row.platform, "telegram"] : [row.platform]).map((place) => ({
+      place,
       brands: [...new Set(row.subjectSources.map((link) => link.subjectId))],
       automatic: settings.schedule.enabled && SCHEDULABLE_SOURCE_STATUSES.includes(row.status) && participatesInSchedule(row, organization?.settings),
       ...outcomeOf(row),
       overdue: Boolean(row.lastCheckedAt && row.lastCheckedAt.getTime() + late <= now.getTime()),
       createdAt: row.createdAt,
       checkedAt: row.lastCheckedAt,
-    }))
+    })))
 }
 
 export async function loadPanel(organizationId: string, ask: PanelAsk, viewer: { mayLegal: boolean }, now = new Date()): Promise<PanelPage> {

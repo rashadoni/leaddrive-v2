@@ -16,6 +16,8 @@
  *    kept for searches by hand stays so, paid comments begin only when asked for, a stale tab writes nothing;
  *  - «Hesabat»: its figures are those of the findings it opens, on the screen, in the files and in the letter; Monday's
  *    letter goes once to each person chosen, holds the week that ended and nothing of the legal desk;
+ *  - news sites and open channels are read only for the brand that chose them, each piece is one finding, and the brand's
+ *    own channel is not somebody else's voice;
  *  - whoever may only read decides nothing; the legal shelf is for those the legal desk is open to.
  *
  * Set SOCIAL_FINDINGS_TEST_DATABASE_URL to an admin connection, e.g.
@@ -459,6 +461,55 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       expect([saved.newsLink, saved.pages]).toEqual([true, []])
       expect(await bypass(() => prisma.monitoringSource.count({ where: { organizationId: ORG, url: { not: null } } }))).toBe(0)
     })
+
+    it("news sites and open channels: read for the brand that chose them, every quarter of an hour, each piece once", async () => {
+      const { findDueMonitoringSources, runDueMonitoringSources } = await import("@/lib/social/monitoring-collector")
+      const { forgetPlaces } = await import("@/lib/social/news-watch/read")
+      const stamp = (hours: number) => new Date(Date.now() - hours * 3_600_000)
+      const item = (path: string, title: string, about: string, hours = 1) => `<item><title><![CDATA[${title}]]></title><link>https://report.az/${path}</link><description><![CDATA[${about}]]></description><pubDate>${stamp(hours).toUTCString()}</pubDate></item>`
+      const post = (channel: string, id: number, text: string) => `<div class="tgme_widget_message_wrap js-widget_message_wrap"><div class="tgme_widget_message" data-post="${channel}/${id}"><div class="tgme_widget_message_text js-message_text" dir="auto">${text}</div><a href="https://t.me/${channel}/${id}"><time datetime="${stamp(1).toISOString()}" class="time">10:00</time></a></div></div>`
+      const asked: string[] = []
+      vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+        const url = String(input instanceof Request ? input.url : input)
+        asked.push(url)
+        if (url === "https://report.az/rss/") return new Response(`<rss><channel>${item("a/1", "Yeni bina", "Numunə Mağazasında yanğın olub, xilasedicilər gəlib")}${item("a/2", "Hava", "Sabah yağış yağacaq")}${item("a/3", "Köhnə", "Nümunə Mağaza açılıb", 200)}</channel></rss>`)
+        if (url === "https://t.me/s/apa_az") return new Response(`<html>${post("apa_az", 7, "Nümunə Mağazanın yeni filialı<br/>Bu gün açıldı")}</html>`)
+        if (url === "https://t.me/s/qafqazinfo") return new Response(`<html>${post("qafqazinfo", 9, "Nümunə Mağaza haqqında bizim yazı")}</html>`)
+        return new Response("closed", { status: 403 })
+      }))
+      forgetPlaces()
+      try {
+        const plain = await made({ places: ["web"], pages: [] })
+        expect([plain.newsWatch, (await searches(plain.id)).length]).toEqual([false, 0])
+        await turn(plain.id, false)
+        const brand = await made({ name: "Nümunə Mağazalar", words: [NAME, "Numune Magaza"], places: ["web"], pages: ["https://t.me/qafqazinfo"], newsWatch: true })
+        expect([brand.newsWatch, brand.places.find((place) => place.place === "web")?.state]).toEqual([true, "wait"])
+        const found = () => bypass(() => prisma.socialMention.findMany({ where: { organizationId: ORG, externalId: { startsWith: "news:" } }, orderBy: { platform: "asc" }, select: { platform: true, url: true, authorName: true, subjectMatches: { where: { subjectId: brand.id }, select: { status: true, reason: true } } } }))
+        await bypass(() => runDueMonitoringSources({ organizationId: ORG }))
+        const [source] = await searches(brand.id)
+        const run = await bypass(() => prisma.collectorRun.findFirst({ where: { sourceId: source.id }, orderBy: { startedAt: "desc" } })) as { status: string; newCount: number; error: string | null }
+        expect(run, JSON.stringify(run)).toMatchObject({ status: "success", newCount: 2 })
+        const rows = await found() as Array<{ platform: string; url: string; authorName: string; subjectMatches: Array<{ status: string }> }>
+        expect(rows.filter((row) => row.subjectMatches[0]?.status === "MATCHED").map((row) => [row.platform, row.url, row.authorName])).toEqual([["telegram", "https://t.me/apa_az/7", "APA"], ["web", "https://report.az/a/1", "Report"]])
+        expect(rows.some((row) => row.url.includes("a/2") || row.url.includes("a/3"))).toBe(false)
+        expect((await get(brand.id)).body.data.places.find((place: { place: string }) => place.place === "web").state).toBe("ok")
+        const { loadPanel } = await import("@/lib/social/findings/panel-store")
+        const panel = await bypass(() => loadPanel(ORG, { brand: brand.id } as never, { mayLegal: true }))
+        expect(panel.places.find((place) => place.place === "telegram")?.state).toBe("ok")
+
+        const due = async (minutes: number) => { await bypass(() => prisma.monitoringSource.updateMany({ where: { id: source.id }, data: { lastCheckedAt: new Date(Date.now() - minutes * 60_000) } })); return (await bypass(() => findDueMonitoringSources({ organizationId: ORG }))).some((one) => one.id === source.id) }
+        expect([await due(5), await due(14)]).toEqual([false, true])
+        const before = asked.length
+        await bypass(() => runDueMonitoringSources({ organizationId: ORG }))
+        // What answered is remembered for ten minutes, so another brand does not ask it again.
+        expect(asked.slice(before)).not.toContain("https://report.az/rss/")
+        expect((await found()).length).toBe(rows.length)
+
+        const off = await put(brand.id, form((await get(brand.id)).body.data, { newsWatch: false }))
+        expect([off.status, off.body.data.newsWatch]).toEqual([200, false])
+        expect(await due(600)).toBe(false)
+      } finally { vi.unstubAllGlobals(); await bypass(async () => { await prisma.socialMention.updateMany({ where: { organizationId: ORG }, data: { clusterId: null } }); await prisma.mentionCluster.deleteMany({ where: { organizationId: ORG } }); await prisma.ingestEnvelope.deleteMany({ where: { organizationId: ORG } }) }) }
+    }, 60_000)
 
     it("counts exactly what the brand's findings open; another organization and a reader change nothing", async () => {
       const { body } = await answer(await all.GET(request("/x"), undefined as never))
