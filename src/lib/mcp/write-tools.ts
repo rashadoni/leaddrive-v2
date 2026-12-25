@@ -12,11 +12,15 @@ import { openSigned, signed } from "./tokens"
 import { Refused, type Made, type Prepared, type WriteToolDefinition } from "./write-kit"
 import { MEETING_TOOLS } from "./write-meetings"
 import { RECORD_TOOLS } from "./write-records"
+import { ROUTE_TOOLS } from "./write-routes"
 import { SALES_TOOLS } from "./write-sales"
+import { STOCK_DRAFTS, STOCK_TOOLS } from "./write-stock"
+import { TICKET_TOOLS } from "./write-tickets"
 
 /**
  * What a connected assistant may write (owner, 2026-12-23: «давай, начинай вторую версию», then «делай всё»): records,
- * meetings, and quotes, invoices and contracts as drafts. Nothing here deletes, sends to a customer or signs: the
+ * meetings, and quotes, invoices and contracts as drafts; since 2026-12-25 («начинай») tickets, stock documents and field
+ * routes, the last two as drafts too: goods move and an employee is told only from the CRM. Nothing here deletes, sends to a customer or signs: the
  * server cannot tell the person's «yes» from the assistant's own, so what cannot be taken back keeps its button in the
  * CRM. A new kind needs its own decision by the owner.
  *
@@ -27,7 +31,7 @@ import { SALES_TOOLS } from "./write-sales"
  *
  * None of it spends the company's AI budget: the thinking is done by the person's own Claude or ChatGPT.
  */
-const TOOLS: Record<string, WriteToolDefinition> = { ...RECORD_TOOLS, ...MEETING_TOOLS, ...SALES_TOOLS }
+const TOOLS: Record<string, WriteToolDefinition> = { ...RECORD_TOOLS, ...MEETING_TOOLS, ...SALES_TOOLS, ...TICKET_TOOLS, ...STOCK_TOOLS, ...ROUTE_TOOLS }
 export const WRITE_TOOL_NAMES = Object.keys(TOOLS)
 export const isWriteTool = (name: string) => Object.hasOwn(TOOLS, name)
 const isEdit = (name: string) => /^(update|move)_/.test(name)
@@ -102,6 +106,8 @@ function preview(name: string, prepared: Prepared, digests: string, now: Date): 
 const HREF: Record<string, (id: string) => string> = {
   task: (id) => `/tasks/${id}`, lead: (id) => `/leads/${id}`, deal: (id) => `/deals/${id}`, contact: (id) => `/contacts/${id}`, company: (id) => `/companies/${id}`,
   quote: (id) => `/quotes/${id}`, invoice: (id) => `/invoices/${id}`, contract: (id) => `/contracts/${id}`, booking: (id) => `/meetings?booking=${id}`,
+  ticket: (id) => `/tickets/${id}`, ticket_comment: () => "/tickets", mtm_route: () => "/mtm/routes",
+  ...Object.fromEntries(STOCK_DRAFTS.map(({ type, page }) => [type, (id: string) => `${page}/${id}`])),
 }
 const done = (name: string, made: Made, again: boolean): Answer =>
   ({ success: true, data: { ...verb(name, true), ...(again ? (isEdit(name) ? { alreadyChanged: true } : { alreadyCreated: true }) : {}), ...made } })
