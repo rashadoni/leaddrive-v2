@@ -1,5 +1,6 @@
 /** The news watch (src/lib/social/news-watch): what a feed and a channel's public page give, and which source may use it. */
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { isAbroadOnly, ownNames } from "@/lib/social/news-watch/abroad"
 import { isNewsWatchSettings, NEWS_PLACES } from "@/lib/social/news-watch/places"
 import { forgetPlaces, readPlace, readSiteFeed, readTelegramPage } from "@/lib/social/news-watch/read"
 import { mentionsPhrase } from "@/lib/social/subject-relevance"
@@ -46,5 +47,13 @@ describe("news watch", () => {
   it("only the scenario's mark opens the route", () => {
     expect([isNewsWatchSettings({ newsWatch: true }), isNewsWatchSettings({ newsWatch: "true" }), isNewsWatchSettings({}), isNewsWatchSettings(null)]).toEqual([true, false, false, false])
     expect(new Set(NEWS_PLACES.map((place) => place.url)).size).toBe(NEWS_PLACES.length)
+  })
+
+  it("leaves out only what is about another country alone; any doubt keeps the piece", () => {
+    const names = ownNames("ABC", ["Alma Bağ Cəmiyyəti", "yanğın hadisəsi", "alma"])
+    expect(names).toEqual(["ABC", "Alma Bağ Cəmiyyəti"])
+    const abroad = (text: string) => isAbroadOnly(text, (said) => names.some((name) => mentionsPhrase(said, name)))
+    for (const text of ["İstanbulda dördmərtəbəli binada yanğın baş verib", "RUSİYADA dəhşətli yanğın", "Türkiyədə bir ailə dəm qazından zəhərlənib", "Səudiyyə Ərəbistanında tanker yandı", "Пожар в Стамбуле"]) expect([text, abroad(text)]).toEqual([text, true])
+    for (const text of ["Cəlilabadda yanğın", "Yolda qəza olub", "Türkiyədə qəza: Bakı sakini xəsarət alıb", "Rusiyada yanğın: Azərbaycan vətəndaşları var", "Alma Bağ Cəmiyyəti Türkiyəyə kömək göndərib", "Tbilisi prospektində yanğın", "Moskva prospektində qəza", "Çinar ağacı yandı", "Qazaxda yanğın", "Пожар в Баку, помощь из Турции"]) expect([text, abroad(text)]).toEqual([text, false])
   })
 })

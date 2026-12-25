@@ -1080,6 +1080,7 @@ export type MonitoringProfileInput = {
   /** undefined keeps the connected feed, null disconnects it. */
   googleAlertsRssUrl?: string | null
   newsWatch?: boolean
+  newsHomeOnly?: boolean
   /** An edit must not switch a paused brand on. */
   keepStatus?: boolean
 }
@@ -1173,6 +1174,7 @@ export async function createOrUpdateMonitoringProfile(
       archiveStartAt: input.archiveStartAt,
       ...(input.googleAlertsRssUrl !== undefined ? { googleAlertsRssUrl: input.googleAlertsRssUrl } : {}),
       ...(input.newsWatch !== undefined ? { newsWatch: input.newsWatch } : {}),
+      ...(input.newsHomeOnly !== undefined ? { newsHomeOnly: input.newsHomeOnly } : {}),
     }
     const scenario = existing
       ? await updateMonitoringScenario(organizationId, existing.id, scenarioInput)

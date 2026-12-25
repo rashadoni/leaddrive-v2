@@ -35,6 +35,9 @@ export const NEWS_PLACES: readonly NewsPlace[] = [
 export const isNewsWatchSettings = (settings: unknown): boolean =>
   Boolean(settings) && typeof settings === "object" && (settings as Record<string, unknown>).newsWatch === true
 
+/** «Only Azerbaijan»: a piece about another country alone is not taken. */
+export const isHomeOnlySettings = (settings: unknown): boolean => isNewsWatchSettings(settings) && (settings as Record<string, unknown>).newsHomeOnly === true
+
 export const NEWS_WATCH_CADENCE_MINUTES = 15
 /** The schedule comes every five minutes, a few seconds this way or that: without this the third visit is often missed. */
 export const NEWS_WATCH_EARLY_MS = 2 * 60_000
