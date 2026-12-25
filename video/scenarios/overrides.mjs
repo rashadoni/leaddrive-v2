@@ -52,6 +52,7 @@ import warehouseAccounting from "./warehouse-accounting.mjs";
 import eventsSurveys from "./events-surveys.mjs";
 import personCards from "./person-cards.mjs";
 import inboxMaterials from "./inbox-materials.mjs";
+import analytics from "./analytics.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1067,6 +1068,7 @@ export default {
   ...eventsSurveys,
   ...personCards,
   ...inboxMaterials,
+  ...analytics,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },

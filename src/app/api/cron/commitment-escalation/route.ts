@@ -22,6 +22,7 @@ import { runPersonnelDeadlines } from "@/lib/mtm/personnel-deadlines-store"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summary-tick"
 import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
+import { isSocialReportMinute, socialReportTick } from "@/lib/social/report/mail-tick"
 import { isWeeklyReportMinute, weeklyReportTick } from "@/lib/call-quality/weekly-report-run"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 import { isReportMailingMinute, reportMailingTick } from "@/lib/reports/mailing"
@@ -177,6 +178,8 @@ function analyseCallsAfterTheAnswer(now: Date) {
   const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick
     // Monday morning: the weekly report on calls to the people who lead (lib/call-quality/weekly-report-run).
     : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : isWeeklyReportMinute(now) ? weeklyReportTick
+    // Monday morning: the weekly report on the brands (lib/social/report/mail).
+    : isSocialReportMinute(now) ? socialReportTick
     // The inbox AI's memory of quiet conversations (lib/inbox/ai-memory-summary-run); minute 43 is the upkeep's.
     : isInboxMemoryMinute(now) ? inboxMemoryTick
     // «Susan müştərilər»: reminders to customers who went silent after our answer (lib/inbox/follow-ups-run).

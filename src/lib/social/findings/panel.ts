@@ -6,10 +6,10 @@
 import { surveyTopics } from "@/lib/surveys/topics"
 import { countShelves, dayOf, firstDay, foldFinding, matchFindings, shelfRows, type FindingFact, type FindingTone } from "./model"
 
-export interface PanelAsk { brand?: string | null; days: 7 | 30 }
+export interface PanelAsk { brand?: string | null; days: number }
 export interface PanelFigures {
   tones: Record<FindingTone, number>
-  /** The unhappy of the seven days before; `null` — nothing to compare with. */
+  /** The unhappy of as many days before; `null` — nothing to compare with. */
   before: number | null
   places: Array<{ place: string; total: number; bad: number; neu: number; good: number }>
   days: Array<{ day: string; total: number; bad: number }>
@@ -55,9 +55,10 @@ export function panelFigures(facts: readonly FindingFact[], ask: PanelAsk, clock
   const bad = others.filter((fact) => fact.tone === "bad")
 
   let before: number | null = null
-  if (ask.days === 7) {
-    const [from, to] = [firstDay(14, clock.now, clock.zone), firstDay(7, clock.now, clock.zone)]
-    // Nothing found before that week means the search began since, not that nobody was unhappy.
+  // Thirty days are kept: two fortnights fit, two months do not.
+  if (ask.days <= 14) {
+    const [from, to] = [firstDay(ask.days * 2, clock.now, clock.zone), firstDay(ask.days, clock.now, clock.zone)]
+    // Nothing found before that means the search began since, not that nobody was unhappy.
     if (facts.some((fact) => !fact.own && dayOf(fact.at, clock.zone) < from)) {
       before = shelfRows(matchFindings(facts, { brand, tone: "bad" }, clock), "any").filter((fact) => { const day = dayOf(fact.at, clock.zone); return day >= from && day < to }).length
     }
