@@ -39,7 +39,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const adminUrl = process.env.SOCIAL_ROUTE_CURSOR_TEST_DATABASE_URL
 if (!adminUrl && process.env.SOCIAL_ROUTE_CURSOR_DB_GATE === "required") {
@@ -117,7 +117,8 @@ type ApifyStart = { actor: string; build: string | null; capUsd: number; input: 
 const apify = {
   starts: [] as ApifyStart[],
   datasets: new Map<string, unknown[]>(),
-  answer: (_start: ApifyStart): { refused?: number; items?: unknown[] } => ({ items: [] }),
+  says: new Map<string, string>(),
+  answer: (_start: ApifyStart): { refused?: number; items?: unknown[]; says?: string } => ({ items: [] }),
 }
 
 const hourAgo = () => new Date(Date.now() - 60 * 60_000).toISOString()
@@ -195,10 +196,11 @@ pgDescribe("social monitoring route/provider cursors on a real Postgres with RLS
           if (answer.refused) return Response.json({ error: { type: "actor-not-found" } }, { status: answer.refused })
           const key = `cheap-${apify.datasets.size}`
           apify.datasets.set(key, answer.items ?? [])
+          if (answer.says) apify.says.set(key, answer.says)
           return Response.json({ data: { id: `ext-${key}`, defaultDatasetId: `ds-${key}` } }, { status: 201 })
         }
         const run = url.pathname.match(/^\/v2\/actor-runs\/ext-(.+)$/)
-        if (run) return Response.json({ data: { status: "SUCCEEDED", defaultDatasetId: `ds-${decodeURIComponent(run[1])}` } })
+        if (run) return Response.json({ data: { status: "SUCCEEDED", statusMessage: apify.says.get(decodeURIComponent(run[1])), defaultDatasetId: `ds-${decodeURIComponent(run[1])}` } })
         const items = url.pathname.match(/^\/v2\/datasets\/ds-(.+)\/items$/)
         const kept = items && apify.datasets.get(decodeURIComponent(items[1]))
         if (kept) return Response.json(kept)
@@ -561,7 +563,7 @@ pgDescribe("social monitoring route/provider cursors on a real Postgres with RLS
       }))
     })
 
-    async function search(platform: "tiktok" | "instagram", options: { switched?: boolean } = {}) {
+    async function search(platform: "tiktok" | "instagram" | "facebook", options: { switched?: boolean } = {}) {
       made += 1
       apify.starts.length = 0
       notified.mockClear()
@@ -679,6 +681,55 @@ pgDescribe("social monitoring route/provider cursors on a real Postgres with RLS
       expect(actors()).toEqual([...Array(3).fill("apidojo/tiktok-scraper"), "clockworks/tiktok-scraper"])
       expect(notified).toHaveBeenCalledTimes(1)
     }, 60_000)
+
+    describe("a Facebook search the supplier could not make", () => {
+      const outage = { items: [], says: "The data source is temporarily unavailable, so no results were returned. Please try again in a few minutes. (fetch failed)" }
+      const asked = () => apify.starts.map(start => start.input.query)
+      const post = { post_id: "880001", url: "https://www.facebook.com/shop/posts/880001", message: "Zorbex Baku açıldı", timestamp: Math.floor(Date.now() / 1000) - 3_600, author: { name: "Shop", url: "https://www.facebook.com/shop" } }
+      /** What the reconciliation does minutes later: every run with something left to do is read again. */
+      const later = async (sourceId: string, minutes: number) => {
+        vi.setSystemTime(Date.now() + minutes * 60_000)
+        for (let round = 0; round < 8; round += 1) {
+          const runs = await bypass(() => prisma.socialProviderRun.findMany({ where: { sourceId }, orderBy: { createdAt: "asc" } })) as Array<{ id: string; status: string; inputSnapshot: Record<string, unknown> }>
+          const left = runs.filter(run => run.status === "RUNNING" || Object.keys(run.inputSnapshot).some(key => /^leadDriveDependent.*Pending$/.test(key)))
+          for (const run of left) await tenant(CHEAP, () => importRun(run.id))
+        }
+      }
+      beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date() }) })
+      afterEach(() => { vi.useRealTimers() })
+
+      it("is made again after a pause, for that phrase alone and within its share", async () => {
+        let failed = false
+        apify.answer = ({ input }) => {
+          if (input.query !== "Zorbex Baku") return { items: [] }
+          if (!failed) { failed = true; return outage }
+          return { items: [post] }
+        }
+        const brand = await search("facebook")
+        await brand.pass()
+        await later(brand.source.id, 1)
+        expect(asked().sort()).toEqual(["Zorbex Baku", "zorbex", "zorbexaz"])
+
+        await later(brand.source.id, 6)
+        expect(asked().filter(query => query === "Zorbex Baku")).toHaveLength(2)
+        expect(asked()).toHaveLength(4)
+        const [first, second] = apify.starts.filter(start => start.input.query === "Zorbex Baku")
+        expect(second.input).toEqual(first.input)
+        expect(second.capUsd).toBeCloseTo(first.capUsd, 5)
+        expect((await mentions("facebook")).map((mention: { externalId: string }) => mention.externalId)).toEqual(["apify:880001"])
+        await later(brand.source.id, 30)
+        expect(asked()).toHaveLength(4)
+      }, 60_000)
+
+      it("is given up after two retries, the brand's own name too; a plain empty answer is not asked again", async () => {
+        apify.answer = ({ input }) => input.query === "zorbex" ? outage : { items: [] }
+        const brand = await search("facebook")
+        await brand.pass()
+        for (let step = 0; step < 5; step += 1) await later(brand.source.id, 6)
+        expect(asked().filter(query => query === "zorbex")).toHaveLength(3)
+        expect(asked()).toHaveLength(5)
+      }, 60_000)
+    })
 
     it("saving the monitoring settings keeps the switched brands", async () => {
       await search("tiktok")
