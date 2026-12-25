@@ -51,9 +51,9 @@ const START = {
   chart: CHART.filter((one) => !CHART.some((other) => other.code.startsWith(`${one.code}.`))).map(({ code, name }) => ({ code, name })),
 }
 const contract = (id: string, kind: string, more: object = {}) => ({ id, kind, legalEntityId: "ld", legalEntityName: LD.name, counterpartyId: "kofe", counterpartyName: "", number: "8", date: null, name: "8", validTo: null, closed: false, signed: true, without: false, dueSet: false, dueDays: 0, updatedAt: "x", ...more })
-const document = (id: string, kind: string, number: string, date: string, dueDate: string | null = null) => ({ id, kind, number: `LD00-0000${number}`, date: `${date}T10:00:00`, incomingNumber: "", dueDate })
-const owed = (doc: ReturnType<typeof document>, left: string, vat = "0.00", contractId = "c8") => ({ documentId: doc.id, contractId, date: `${doc.date}|${doc.number}`, left, document: doc, contractName: "8", vat })
-const ELDER = owed(document("r15", "receipt", "15", "2026-12-02", "2026-12-24"), "11800.00", "1800.00"), NEWER = owed(document("r16", "receipt", "16", "2026-12-16", "2027-01-15"), "4720.00", "720.00")
+const paper = (id: string, kind: string, number: string, date: string, dueDate: string | null = null) => ({ id, kind, number: `LD00-0000${number}`, date: `${date}T10:00:00`, incomingNumber: "", dueDate })
+const owed = (doc: ReturnType<typeof paper>, left: string, vat = "0.00", contractId = "c8") => ({ documentId: doc.id, contractId, date: `${doc.date}|${doc.number}`, left, document: doc, contractName: "8", vat })
+const ELDER = owed(paper("r15", "receipt", "15", "2026-12-02", "2026-12-24"), "11800.00", "1800.00"), NEWER = owed(paper("r16", "receipt", "16", "2026-12-16", "2027-01-15"), "4720.00", "720.00")
 const OPEN = { debts: [ELDER, NEWER], advances: [], paid: [], contracts: [contract("c8", "supplier")] }
 const PARTIES = { parties: [{ id: "kofe", name: "Kofe İdxal MMC", debt: "16520.00", due: "2026-12-24", advance: "0.00" }], total: "16520.00", owed: 1 }
 /** What the server would answer: the start, what is open, and a written payment as it was sent. */
@@ -180,7 +180,7 @@ describe("a payment in three questions", () => {
   })
 
   it("u3-D-05: money from a buyer — how much came, what it closes, the rest is his advance; the VAT is charged only when a person says so", async () => {
-    respond = books({ open: { debts: [owed(document("s14", "sale", "14", "2026-12-10"), "23600.00", "3600.00", "s1")], advances: [], paid: [], contracts: [contract("s1", "customer")] } })
+    respond = books({ open: { debts: [owed(paper("s14", "sale", "14", "2026-12-10"), "23600.00", "3600.00", "s1")], advances: [], paid: [], contracts: [contract("s1", "customer")] } })
     await open("bank_in", "operation=customer_payment&counterparty=serq&name=Serq")
     await type("payment-amount", "25000")
     await press("vat-vat18")
@@ -193,7 +193,7 @@ describe("a payment in three questions", () => {
   })
 
   it("u3-D-34a: money a supplier returns takes his advance first, and says which", async () => {
-    respond = books({ open: { debts: [], advances: [owed(document("a1", "bank_out", "09", "2026-12-05"), "310.00")], paid: [{ documentId: "r1", contractId: "c8", date: "2026-12-01", paid: "590.00", document: document("r1", "receipt", "01", "2026-12-01"), contractName: "8" }], contracts: [contract("c8", "supplier")] } })
+    respond = books({ open: { debts: [], advances: [owed(paper("a1", "bank_out", "09", "2026-12-05"), "310.00")], paid: [{ documentId: "r1", contractId: "c8", date: "2026-12-01", paid: "590.00", document: paper("r1", "receipt", "01", "2026-12-01"), contractName: "8" }], contracts: [contract("c8", "supplier")] } })
     await open("bank_in", "operation=supplier_refund&counterparty=kofe&name=Kofe")
     await type("payment-amount", "400")
     const w = words("az").erpWork.payment
