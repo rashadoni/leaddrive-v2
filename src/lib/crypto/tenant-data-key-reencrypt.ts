@@ -65,6 +65,8 @@ export const REENCRYPTABLE_COLUMNS: Readonly<Record<string, readonly string[]>> 
   mtm_positions: ["pay"],
   // What a labour contract, a bonus or a reprimand says (src/lib/mtm/employee-documents-store.ts).
   mtm_employee_sign_documents: ["sealedFields"],
+  // The sums of a final settlement (src/lib/mtm/employment-exits-store.ts); the order beside them is append-only, below.
+  mtm_employment_exits: ["settlement"],
   // «Müzakirə»: what colleagues say to each other in a record's card (src/lib/discussions/store.ts).
   team_messages: ["body"],
   // What a person asked Da Vinci and what it answered (src/lib/ai/conversations.ts).

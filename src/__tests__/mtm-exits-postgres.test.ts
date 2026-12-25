@@ -9,6 +9,8 @@
  *  - Before the last day an order may be cancelled — signed by both, only by an administrator; afterwards the way back is a
  *    return to work, and the person may leave again.
  *  - The accountant's sheet carries the days, the salaries and the unused leave; HR who may not see salaries get none there.
+ *  - «Son haqq-hesab» opens with what the CRM knows, is saved sealed by who sees salaries, prints the same sums on the sheet,
+ *    and is not written over by somebody who has not seen it; when what it was counted from changes, the page says so.
  *  - The order is not rewritten, not even by a query; another organization sees nothing; deleting a company takes it all.
  *
  * People and sums are invented. Runs with MTM_ATTENDANCE_TEST_DATABASE_URL («MTM attendance database gate»).
@@ -25,6 +27,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 import type { SettlementText } from "@/lib/mtm/employment-exits"
 import type { ExitPage } from "@/lib/mtm/employment-exits-store"
+import type { SettlementPage } from "@/lib/mtm/final-settlement-store"
+import { calculateSettlement, readSettlementInput } from "@/lib/mtm/final-settlement"
+import { payText } from "@/lib/mtm/positions"
 
 const adminUrl = process.env.MTM_ATTENDANCE_TEST_DATABASE_URL
 if (!adminUrl && process.env.MTM_ATTENDANCE_DB_GATE === "required") throw new Error("MTM_ATTENDANCE_TEST_DATABASE_URL is required")
@@ -87,6 +92,8 @@ pgDescribe("Personnel → leaving on real PostgreSQL", () => {
   let payRoute: typeof import("@/app/api/v1/mtm/attendance/positions/pay/route")
   let paySettings: typeof import("@/app/api/v1/mtm/attendance/positions/settings/route")
   let documents: typeof import("@/app/api/v1/mtm/attendance/documents/route")
+  let sendRoute: typeof import("@/app/api/v1/mtm/attendance/employees/[agentId]/documents/route")
+  let settlement: typeof import("@/app/api/v1/mtm/attendance/employees/[agentId]/exit/[exitId]/settlement/route")
   let createdRole = false, createdDb = false
   /** As the cron route calls it. */
   const tick = (now: Date) => bypass(() => runExits(now))
@@ -123,7 +130,7 @@ pgDescribe("Personnel → leaving on real PostgreSQL", () => {
     sql(scratch!.adminDb, `DROP TABLE mtm_certificates; DROP TABLE mtm_employee_property; DROP TABLE mtm_personnel_deadlines; DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions;
       DROP TABLE mtm_leave_orders; DROP TABLE mtm_leave_entitlements; DROP TABLE workforce_employment_events; DROP TYPE "WorkforceEmploymentEventKind"; DROP TABLE mtm_attendance_attachments; ALTER TABLE mtm_hrm_requests DROP COLUMN "attendanceDetails"; ALTER TABLE workforce_time_corrections DROP COLUMN "requestHash";`)
     for (const name of ["20260830150000_workforce_employment_history", "20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20261013040000_mtm_attendance_requests", "20261013060000_mtm_attendance_hr_recording", "20270209090000_mtm_leave_entitlements_orders",
-      "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines"]) sql(scratch!.adminDb, migration(name))
+      "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines", "20270330090000_mtm_exit_settlement"]) sql(scratch!.adminDb, migration(name))
     sql(scratch!.adminDb, readFileSync("scripts/rls/enable-batch-5.sql", "utf8"))
     sql(scratch!.adminDb, organizationForeignKeys())
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";`)
@@ -138,6 +145,8 @@ pgDescribe("Personnel → leaving on real PostgreSQL", () => {
     payRoute = await import("@/app/api/v1/mtm/attendance/positions/pay/route")
     paySettings = await import("@/app/api/v1/mtm/attendance/positions/settings/route")
     documents = await import("@/app/api/v1/mtm/attendance/documents/route")
+    sendRoute = await import("@/app/api/v1/mtm/attendance/employees/[agentId]/documents/route")
+    settlement = await import("@/app/api/v1/mtm/attendance/employees/[agentId]/exit/[exitId]/settlement/route")
     const { USER_HIDEABLE_MODULE_IDS } = await import("@/lib/user-module-access")
     await bypass(async () => {
       for (const orgId of ["exit-a", "exit-b"]) {
@@ -147,7 +156,7 @@ pgDescribe("Personnel → leaving on real PostgreSQL", () => {
       const user = (id: string, role: string, over: Record<string, unknown> = {}, organizationId = "exit-a") => prisma.user.create({ data: { id, organizationId, email: `${id}@example.test`, name: id === "exit-admin" ? "Rauf Səfərov" : id === "exit-hr" ? "Aytən Quliyeva" : id, role, passwordHash: "unusable-fixture-hash", ...over } })
       await user("exit-admin", "admin"); await user("exit-hr", "manager", { mtmAttendanceAll: true }); await user("exit-foreign", "admin", {}, "exit-b")
       const office = { hiddenModules: [...USER_HIDEABLE_MODULE_IDS] }
-      for (const id of ["elcin", "gunel", "orxan", "vusal"]) await user(`exit-${id}-user`, "viewer", office)
+      for (const id of ["elcin", "gunel", "orxan", "vusal", "nigar"]) await user(`exit-${id}-user`, "viewer", office)
       await user("exit-seller-user", "sales")
       await prisma.mtmDepartment.create({ data: { id: "exit-money", organizationId: "exit-a", name: "Mühasibatlıq" } })
       const base = { organizationId: "exit-a", attendanceParticipant: true, status: "ACTIVE" as const, role: "EMPLOYEE" as const, createdAt: at(-900) }
@@ -157,6 +166,7 @@ pgDescribe("Personnel → leaving on real PostgreSQL", () => {
         { ...base, id: "exit-orxan", name: "Orxan Əliyev", position: "Anbardar", userId: "exit-orxan-user", email: "orxan@example.test" },
         { ...base, id: "exit-vusal", name: "Vüsal Kərimov", position: "Sürücü", userId: "exit-vusal-user" },
         { ...base, id: "exit-seller", name: "Rəna Salmanova", position: "Satış meneceri", userId: "exit-seller-user", email: "rena@example.test" },
+        { ...base, id: "exit-nigar", name: "Nigar Səfərli", position: "Dizayner", userId: "exit-nigar-user", email: "nigar@example.test" },
         { ...base, id: "exit-hr-card", name: "Aytən Quliyeva", position: "Kadrlar", userId: "exit-hr", email: "hr@example.test" },
         { ...base, id: "exit-new", name: "Fərid Abbasov", email: "ferid@example.test" },
         { ...base, id: "exit-foreign-card", organizationId: "exit-b", name: "Başqa Şirkət" },
@@ -164,7 +174,7 @@ pgDescribe("Personnel → leaving on real PostgreSQL", () => {
     })
     // Hired as the card's own form writes it.
     const actor = { organizationId: "exit-a", userId: "exit-admin", principalType: "session" as const }
-    for (const id of ["exit-elcin", "exit-gunel", "exit-orxan", "exit-vusal", "exit-seller", "exit-hr-card"])
+    for (const id of ["exit-elcin", "exit-gunel", "exit-orxan", "exit-vusal", "exit-seller", "exit-nigar", "exit-hr-card"])
       await tenant("exit-a", () => prisma.$transaction((tx: Parameters<typeof employees.recordAttendanceInitialHire>[0]) => employees.recordAttendanceInitialHire(tx, actor, id, day(-800), "Asia/Baku")))
   }, 240_000)
   afterAll(async () => {
@@ -283,13 +293,83 @@ const { saveLeaveEntitlement } = await import("@/lib/mtm/leave-store")
     const text = sheets.seen[0] as SettlementText, section = (heading: string) => text.sections.find(one => one.heading.startsWith(heading))!
     expect(section("Aylıq").rows).toEqual([[expect.stringContaining(" – "), "1 300,00 AZN"]])
     // 21 and 4 of this work year, 2 left from before, 10 taken before LeadDrive.
-    expect(section("Məzuniyyət").rows).toContainEqual(["Əsas + əlavə gün", "21 + 4"]); expect(section("Məzuniyyət").rows).toContainEqual(["Qalıq (bütöv il)", "17 gün"])
+    expect(section("Məzuniyyət").rows).toContainEqual(["Əsas + əlavə gün", "21 + 4"]); 
+    // Due on the last day — a part of the year's 25, not all of it —, and the card says the same number.
+    const due = (await json(await exits.GET(request("employees/exit-gunel/exit"), of("exit-gunel")))).body.data.leaveLeft as number, words = String(Math.abs(due)).replace(".", ",")
+    expect(due).toBeLessThan(17); expect(section("Məzuniyyət").rows).toContainEqual(["Son iş gününə qalıq", due < 0 ? `${words} gün qabaqcadan istifadə edib` : `${words} gün`])
     expect((await json(await paySettings.PUT(request("positions/settings", "PUT", { payAdminOnly: true }), {}))).status).toBe(200)
     hr(); await file("exit-gunel", id, "settlement")
     expect(JSON.stringify(sheets.seen[1])).not.toContain("300,00")
     expect((await file("exit-gunel", id, "order")).status).toBe(200); expect((await file("exit-gunel", id, "secret")).status).toBe(404)
     // What was opened is in the journal.
     expect(await bypass(() => prisma.mtmAuditLog.count({ where: { action: "MTM_ATTENDANCE_DOCUMENT_OPENED", entityId: id } }))).toBe(3)
+  })
+
+  it("counts the final settlement from what the CRM knows, keeps it sealed, and prints the same sums on the sheet", async () => {
+    admin()
+    expect((await json(await paySettings.PUT(request("positions/settings", "PUT", { payAdminOnly: false }), {}))).status).toBe(200)
+    expect((await json(await payRoute.POST(request("positions/pay", "POST", { from: day(-500), people: [{ agentId: "exit-nigar", pay: "1 300" }] }), {}))).status).toBe(201)
+    // A bonus both have signed, paid with the last month's salary.
+    const lastDay = day(3), from = (await json(await sendRoute.GET(request("employees/exit-nigar/documents"), of("exit-nigar")))).body.data.templates
+    const bonus = await json(await sendRoute.POST(request("employees/exit-nigar/documents", "POST", { source: "template", templateKey: "bonus", fields: { ...from.bonus, amount: "150", month: lastDay.slice(0, 7), reason: "Yeni kampaniya" } }), of("exit-nigar")))
+    expect(bonus, JSON.stringify(bonus.body)).toMatchObject({ status: 201 }); await signAll(bonus.body.data.documentId)
+    const { id } = (await write("exit-nigar", order({ number: "10-X", lastDay }))).body.data
+    const read = async () => json(await settlement.GET(request(`employees/exit-nigar/exit/${id}/settlement`), of("exit-nigar", id)))
+    const save = async (body: unknown) => json(await settlement.POST(request(`employees/exit-nigar/exit/${id}/settlement`, "POST", body), of("exit-nigar", id)))
+
+    hr()
+    const opened = (await read()).body.data as SettlementPage
+    expect(opened).toMatchObject({ currency: "AZN", saved: null, version: null, exit: { reason: "own", hiredOn: day(-800), lastDay }, draft: { salary: "1300", average: "1300", overusedDays: "", extra: [{ name: "Mükafat, əmr № 1-P", cents: "150", taxed: true }], held: [], paidOn: lastDay }, leave: { known: true } })
+    expect(opened.draft.months).toHaveLength(12); expect(opened.draft.months.every(one => one.cents === "1300" && !one.skip)).toBe(true)
+    // Two whole work years of 21 days and the part of the third.
+    expect(opened.draft.leave.map(one => one.from)).toEqual(opened.leave.years.map(one => one.from)); expect(opened.draft.leave.slice(0, 2).map(one => one.days)).toEqual(["21", "21"])
+    expect((await json(await exits.GET(request("employees/exit-nigar/exit"), of("exit-nigar")))).body.data.leaveLeft, "the top of the card and the calculation").toBeCloseTo(opened.draft.leave.reduce((sum, one) => sum + Number(one.days.replace(",", ".")), 0), 2)
+    expect(Number(opened.draft.monthDays)).toBeGreaterThanOrEqual(20); expect(Number(opened.draft.workedDays)).toBeLessThanOrEqual(Number(opened.draft.monthDays))
+
+    // The rates of a year end with it: here the accountant writes what is withheld.
+    const draft = { ...opened.draft, taxes: "hand" as const, hand: { incomeTax: "50", social: "90,10", unemployment: "5", medical: "20" }, held: [{ name: "Avans", cents: "400" }] }
+    expect(await save({ draft: { ...draft, salary: "" }, version: null })).toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_SETTLEMENT_INVALID", problem: "salary:required" } })
+    const { input, problems } = readSettlementInput(draft, opened.exit, "AZN"), counted = calculateSettlement(input, opened.exit)
+    expect(problems).toEqual([])
+    const saved = await save({ draft, version: null })
+    expect(saved, JSON.stringify(saved.body)).toMatchObject({ status: 200, body: { data: { net: counted.net } } })
+    expect(counted.net).toBe(counted.gross! - 16_510 - 40_000)
+    const row = await bypass(() => prisma.mtmEmploymentExit.findUniqueOrThrow({ where: { id } }))
+    expect(row.settlement).toMatch(/^v2:\d+:/); expect(row.settledBy).toBe("exit-hr")
+    expect(() => sql(scratch!.adminDb, `UPDATE mtm_employment_exits SET settlement = '{"net":1}' WHERE id = '${id}'`)).toThrow(/settlement_check/)
+    expect(() => sql(scratch!.adminDb, `UPDATE mtm_employment_exits SET "settledBy" = NULL WHERE id = '${id}'`)).toThrow(/settled_check/)
+    expect((await read()).body.data).toMatchObject({ version: saved.body.data.version, saved: { by: "Aytən Quliyeva", stale: false, result: { net: counted.net }, draft: { held: [{ name: "Avans", cents: "400" }] } } })
+    expect((await page("exit-nigar")).exit!.settled).toEqual({ on: day(0), net: { cents: counted.net, currency: "AZN" } })
+
+    // The sheet carries the same sums on one paper with the facts.
+    sheets.seen.length = 0
+    expect((await PDFDocument.load((await file("exit-nigar", id, "settlement")).bytes)).getPageCount()).toBeLessThanOrEqual(2)
+    expect((sheets.seen[0] as SettlementText).counted!.lines.at(-1)).toMatchObject({ label: "Ödəniləcək, AZN", sum: payText(counted.net!) })
+    // Somebody who has not seen it does not write over it; of two at once one is kept.
+    expect(await save({ draft, version: null })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_SETTLEMENT_STALE" } })
+    const both = await Promise.all(["450", "500"].map(cents => save({ draft: { ...draft, held: [{ name: "Avans", cents }] }, version: saved.body.data.version })))
+    expect(both.map(one => one.status).sort()).toEqual([200, 409])
+
+    // A salary corrected afterwards: the kept sums stay as they were, and the page says they are to be counted again.
+    admin()
+    expect((await json(await payRoute.POST(request("positions/pay", "POST", { from: day(-500), people: [{ agentId: "exit-nigar", pay: "1 400" }] }), {}))).status).toBe(201)
+    expect((await read()).body.data).toMatchObject({ draft: { salary: "1400" }, saved: { stale: true, draft: { salary: "1300" } } })
+    // Who may not see salaries neither counts nor reads the sums, not on the sheet either.
+    expect((await json(await paySettings.PUT(request("positions/settings", "PUT", { payAdminOnly: true }), {}))).status).toBe(200)
+    hr()
+    expect(await read()).toMatchObject({ status: 403, body: { code: "MTM_ATTENDANCE_PAY_FORBIDDEN" } }); expect((await save({ draft, version: null })).status).toBe(403)
+    expect(await page("exit-nigar")).toMatchObject({ seesPay: false, exit: { settled: { on: day(0), net: null } } })
+    sheets.seen.length = 0; await file("exit-nigar", id, "settlement"); expect((sheets.seen[0] as SettlementText).counted).toBeNull()
+
+    admin()
+    const { version } = (await read()).body.data
+    expect(await save({ clear: true, version })).toMatchObject({ status: 200, body: { data: { version: null, net: null } } })
+    expect((await page("exit-nigar")).exit!.settled).toBeNull()
+    const journal = await bypass(() => prisma.mtmAuditLog.findMany({ where: { entityId: id, action: { startsWith: "MTM_ATTENDANCE_SETTLEMENT" } }, orderBy: { createdAt: "asc" }, select: { action: true, newData: true } }))
+    expect(journal.map((one: { action: string }) => one.action.slice(26))).toEqual(["SAVED", "SAVED", "CLEARED"]); expect(JSON.stringify(journal)).not.toMatch(/1300|1400|net|cents/)
+    expect((await act("exit-nigar", id, { action: "cancel", reason: "Qalır" })).status).toBe(200)
+    expect(await save({ draft, version: null })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_EXIT_CANCELLED" } })
+    as("exit-foreign", "admin", "exit-b"); expect((await read()).status).toBe(404)
   })
 
   it("leaves the account of the CRM to its own settings, and says so", async () => {
