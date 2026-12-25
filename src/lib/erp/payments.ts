@@ -151,6 +151,8 @@ export interface PaidSum { documentId: string; contractId: string; date: string;
 export interface Standing { debts: readonly OpenSum[]; advances: readonly OpenSum[]; paid: readonly PaidSum[] }
 /** A movement of the book of debts: above zero — the debt or the advance grows. `documentId: null` — the payment itself. */
 export interface Repaid { contractId: string; documentId: string | null; debtKind: "debt" | "advance"; amount: string }
+/** The same with the line of the payment it came from: the line names the accounts and the article of its entry. */
+export interface RepaidByLine extends Repaid { line: number }
 
 interface Purse { debts: { of: OpenSum; left: bigint }[]; advances: { of: OpenSum; left: bigint }[]; paid: { of: PaidSum; left: bigint }[] }
 const earliest = <T extends { of: { date: string; documentId: string } }>(rows: T[]): T[] => rows.sort((a, b) => (a.of.date < b.of.date ? -1 : a.of.date > b.of.date ? 1 : a.of.documentId < b.of.documentId ? -1 : 1))
@@ -163,20 +165,25 @@ const units = (text: string) => toUnits(text, SCALE.money)
  * that was paid last. «Прочие расчеты» have no invoices: the sum stands on the payment.
  */
 export function repay(operation: MoneyOperation, into: boolean, lines: readonly { contractId: string; amount: string; repay: RepayWay; settlementDocumentId?: string | null }[], standing: Standing): Repaid[] {
+  const together: Repaid[] = []
+  for (const { contractId, documentId, debtKind, amount } of repayByLine(operation, into, lines, standing)) {
+    const one: Repaid = { contractId, documentId, debtKind, amount }
+    const same = together.find((other) => other.contractId === one.contractId && other.documentId === one.documentId && other.debtKind === one.debtKind)
+    if (same) same.amount = fromUnits(units(same.amount) + units(one.amount), SCALE.money)
+    else together.push(one)
+  }
+  return together
+}
+export function repayByLine(operation: MoneyOperation, into: boolean, lines: readonly { contractId: string; amount: string; repay: RepayWay; settlementDocumentId?: string | null }[], standing: Standing): RepaidByLine[] {
   const form = OPERATION_FORMS[operation]
   if (!form.settles) return []
   const purse: Purse = {
     debts: earliest(standing.debts.map((of) => ({ of, left: units(of.left) }))), advances: earliest(standing.advances.map((of) => ({ of, left: units(of.left) }))),
     paid: earliest(standing.paid.map((of) => ({ of, left: units(of.paid) }))).reverse(),
   }
-  const made: Repaid[] = []
-  const put = (contractId: string, documentId: string | null, debtKind: Repaid["debtKind"], sum: bigint) => {
-    if (sum === 0n) return
-    const same = made.find((one) => one.contractId === contractId && one.documentId === documentId && one.debtKind === debtKind)
-    if (same) same.amount = fromUnits(units(same.amount) + sum, SCALE.money)
-    else made.push({ contractId, documentId, debtKind, amount: fromUnits(sum, SCALE.money) })
-  }
-  for (const line of lines) {
+  const made: RepaidByLine[] = []
+  for (const [at, line] of lines.entries()) {
+    const put = (contractId: string, documentId: string | null, debtKind: Repaid["debtKind"], sum: bigint) => { if (sum !== 0n) made.push({ line: at, contractId, documentId, debtKind, amount: fromUnits(sum, SCALE.money) }) }
     let left = units(line.amount)
     if (left <= 0n) continue
     if (form.settles === "other") {
@@ -297,4 +304,18 @@ export function rowWay(journal: "bank" | "cash", row: { kind: MoneyKind; operati
   if (journal === "bank" && !isBank(row.kind)) return row.kind === "cash_in" ? "out" : "in"
   if (row.operation === "own_transfer") return !account ? "within" : row.otherBankAccountId === account ? "in" : "out"
   return row.kind.endsWith("_in") ? "in" : "out"
+}
+
+/**
+ * «Сумма НДС» of a line between what the line pays (rules D-26, D-28a, D-29): each part by its own sum and the rate of the line,
+ * to the kopeck, and the last one takes what is left — an advance stands last. The parts always make the whole.
+ */
+export function vatOfParts(vatAmount: string, rate: VatRate, parts: readonly string[]): string[] {
+  let left = units(vatAmount)
+  return parts.map((part, index) => {
+    const own = units(vatInside(part, rate))
+    const taken = index === parts.length - 1 ? left : own < left ? own : left
+    left -= taken
+    return fromUnits(taken, SCALE.money)
+  })
 }

@@ -6,6 +6,7 @@
 import { logAudit, prisma } from "@/lib/prisma"
 import { ensureAccountRules, readRulesInForce } from "@/lib/erp/account-rules-store"
 import { accountFor, CASH_DESK, groupCodes, type AccountRule } from "@/lib/erp/account-rules"
+import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { BOOKS_CURRENCY, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
 import type { CashFlowItem } from "@/lib/erp/cash-flow-items"
@@ -21,9 +22,10 @@ import { NO_MONEY, vatOfInvoices, type CashLine, type MoneyLines, type Settlemen
 import { cashItemOf, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import {
-  asksParty, cashMoves, hasOperation, isBank, OPERATION_FORMS, paymentCommands, paymentProblems, paymentTotal, repay, settlementSide, vatInside,
-  type OpenSum, type PaidSum, type PaymentCommand, type PaymentInput, type Repaid, type RepayWay, type Standing, type VatKind,
+  asksParty, cashMoves, hasOperation, isBank, OPERATION_FORMS, paymentCommands, paymentProblems, paymentTotal, repayByLine, settlementSide, vatInside,
+  type OpenSum, type PaidSum, type PaymentCommand, type PaymentInput, type Repaid, type RepaidByLine, type RepayWay, type Standing, type VatKind,
 } from "@/lib/erp/payments"
+import { paymentFacts } from "@/lib/erp/payment-facts"
 import { bringBookTo, lockDebts } from "@/lib/erp/posting-store"
 import { foldForSearch } from "@/lib/products/picker-groups"
 
@@ -289,14 +291,19 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: MoneyKind
   const date = wallClock(head.date)
   const place = { legalEntityId: head.legalEntityId, side: settlementSide(form.settles ?? "supplier"), counterpartyId: head.counterpartyId ?? "" }
   let settlements: SettlementLine[] = []
+  let repaid: RepaidByLine[] = []
   if (form.settles) {
     await lockDebts(tx, orgId, [place])
     const standing = standingOf(await standingRows(tx, orgId, place, id), date, new Set(lines.flatMap((line) => line.settlementDocumentId ?? [])))
-    settlements = repay(head.operation, kind.endsWith("_in"), lines.map((line) => ({ ...line, contractId: line.contractId as string })), standing)
-      .map((one) => ({ ...place, contractId: one.contractId, settlementDocumentId: one.documentId ?? id, debtKind: one.debtKind, date, amount: one.amount }))
+    repaid = repayByLine(head.operation, kind.endsWith("_in"), lines.map((line) => ({ ...line, contractId: line.contractId as string })), standing)
+    settlements = repaid.map((one) => ({ ...place, contractId: one.contractId, settlementDocumentId: one.documentId ?? id, debtKind: one.debtKind, date, amount: one.amount }))
   }
   const cash: CashLine[] = cashMoves(kind, head.operation, head, money(head.amount)).map((move) => ({ legalEntityId: head.legalEntityId, date, ...move }))
-  const said: MoneyLines = { ...NO_MONEY, settlements, cash }
+  const facts = paymentFacts({
+    ...head, kind, id, date, amount: money(head.amount),
+    lines: rows.map((row) => ({ contractId: row.contractId, amount: money(row.amount), vatRate: row.vatRate as VatRate, vatAmount: money(row.vatAmount), debtAccount: row.debtAccount, advanceAccount: row.advanceAccount, cashFlowItemId: row.cashFlowItemId })),
+  }, repaid, await saleVatMode(tx, orgId, head.legalEntityId, date.slice(0, 10)))
+  const said: MoneyLines = { ...NO_MONEY, facts, settlements, cash }
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, [], now, said)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
