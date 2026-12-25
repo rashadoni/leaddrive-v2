@@ -309,7 +309,7 @@ export async function stepItems(orgId: string, kind: DocumentKind, place: { lega
   const ordered = [...rows].sort((a, b) => Number(b.id === asked.first) - Number(a.id === asked.first) || (times.get(b.id) ?? 0) - (times.get(a.id) ?? 0) || there(b.id) - there(a.id))
   const shown = ordered.slice(0, asked.all || asked.search ? STEP_ITEMS_ALL : STEP_ITEMS)
   const ids = shown.map((row) => row.id)
-  const [rates, prices]: [Map<string, VatRate>, Map<string, string>] = await Promise.all([ratesOn(orgId, ids, place.at.slice(0, 10)), linePrices(orgId, kind, ids, seesCost)])
+  const [rates, prices]: [Map<string, VatRate>, Map<string, string>] = await Promise.all([ratesOn(orgId, ids, place.at.slice(0, 10)), linePrices(orgId, kind, ids, seesCost, place.legalEntityId)])
   const items: StepItem[] = shown.map((row) => ({
     id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, price: prices.get(row.id) ?? "", stock: stock.get(row.id) ?? "0.000", usual: times.has(row.id),
   }))

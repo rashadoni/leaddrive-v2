@@ -169,19 +169,46 @@ describe("«Malların yerdəyişməsi» and «Malların inventarizasiyası»", (
     expect(person().value).toBe("Elçin Məmmədov")
   })
 
-  it("u2-B-432: the counted quantity beside the accounted one, and what they differ by; the value is empty until the accounts come", async () => {
+  it("u2-B-432: the counted quantity beside the accounted one, and what they differ by; without a price its sums are empty", async () => {
     respond = server("stocktaking", { lines: [{ ...LINE, quantity: "4999.000", accounted: "5000.000" }] })
     await show(page("stocktaking", "d1"))
     expect(headers()).toEqual(["N", "Nomenklatura", "Fakt say", "Uçot sayı", "Yayınma", "Qiymət", "Fakt məbləğ", "Uçot məbləği", "Uçot hesabı"])
     expect([text('[data-testid="line-accounted-1"]'), text('[data-testid="line-deviation-1"]')]).toEqual(["5 000,000", "-1,000"])
-    expect([text('[data-testid="line-count-price-1"]'), text('[data-testid="line-fact-amount-1"]')]).toEqual(["", ""])
-    expect(text('[data-testid="count-totals"]')).toBe("Məbləğ—Uçot üzrə məbləğ—")
+    expect([at<HTMLInputElement>('[data-testid="line-count-price-1"]').value, text('[data-testid="line-fact-amount-1"]'), text('[data-testid="line-accounted-amount-1"]')]).toEqual(["", "—", "—"])
+    expect(text('[data-testid="count-totals"]')).toBe("Məbləğ0,00Uçot üzrə məbləğ0,00")
     await type(at<HTMLInputElement>('[data-testid="line-quantity-1"]'), "5001")
     expect(text('[data-testid="line-deviation-1"]')).toBe("1,000")
     await press(at('[data-testid="command-write"]'))
     expect(lastBody("PATCH").lines).toEqual([{ itemId: "item-a", quantity: "5 001,000", accounted: "5000.000" }])
     // «Əlavə et», «Doldurmaq» and «Seçmə» stand under the lines.
     expect([maybe('[data-testid="line-add"]'), maybe('[data-testid="line-fill"]'), maybe('[data-testid="line-pick"]')].every(Boolean)).toBe(true)
+  })
+
+  it("u2-B-435a: «Doldurmaq» puts the price of each line; the two sums are the price by what was counted and by what the books hold", async () => {
+    const held = [{ itemId: "item-a", itemName: "Un", unit: "ədəd", quantity: "97.000", price: "100.00" }, { itemId: "item-b", itemName: "Şəkər", unit: "kq", quantity: "-3.000", price: "" }]
+    respond = (call) => (call.url.startsWith(`${URL_OF("stocktaking")}/fill?`) ? ok({ lines: held }) : server("stocktaking")(call))
+    await show(page("stocktaking", "new"))
+    await press(at('[data-testid="line-fill"]'))
+    await press(at('[data-testid="fill-by-stock"]'))
+    const sums = (no: number) => [at<HTMLInputElement>(`[data-testid="line-count-price-${no}"]`).value, text(`[data-testid="line-fact-amount-${no}"]`), text(`[data-testid="line-accounted-amount-${no}"]`), text(`[data-testid="line-deviation-${no}"]`)]
+    expect(sums(1)).toEqual(["100,00", "9 700,00", "9 700,00", "0,000"])
+    // Sold before they came, the goods stand below nothing in the books; on the shelf there are none.
+    expect([at<HTMLInputElement>('[data-testid="line-quantity-2"]').value, ...sums(2)]).toEqual(["0,000", "", "—", "—", "3,000"])
+    await type(at<HTMLInputElement>('[data-testid="line-quantity-1"]'), "99")
+    expect(sums(1)).toEqual(["100,00", "9 900,00", "9 700,00", "2,000"])
+    expect(text('[data-testid="count-totals"]')).toBe("Məbləğ9 900,00Uçot üzrə məbləğ9 700,00")
+    await type(at<HTMLInputElement>('[data-testid="line-count-price-1"]'), "90")
+    await press(at('[data-testid="command-write"]'))
+    expect(lastBody().lines).toEqual([{ itemId: "item-a", quantity: "99,000", accounted: "97.000", price: "90,00" }, { itemId: "item-b", quantity: "0,000", accounted: "-3.000" }])
+  })
+
+  it("whoever sees no costs counts without the price and the sums", async () => {
+    respond = server("stocktaking", { sums: false, lines: [{ ...LINE, quantity: "5.000", accounted: "5.000" }] })
+    await show(page("stocktaking", "d1"))
+    expect(headers()).toEqual(["N", "Nomenklatura", "Fakt say", "Uçot sayı", "Yayınma", "Uçot hesabı"])
+    expect(maybe('[data-testid="count-totals"]')).toBeNull()
+    await press(at('[data-testid="command-write"]'))
+    expect(lastBody("PATCH").lines).toEqual([{ itemId: "item-a", quantity: "5,000", accounted: "5.000" }])
   })
 
   it("u2-B-433: a posted stocktaking says that it only records the count; it has no entries to show", async () => {
@@ -236,7 +263,7 @@ describe("«Malların yerdəyişməsi» and «Malların inventarizasiyası»", (
     const [mine, other] = [card("stocktaking", { id: "k1", number: "LD00-000007", state: "posted" }), card("stocktaking", { id: "k2", number: "LD00-000008", warehouseId: "second" })]
     respond = (call) => {
       if (call.url.startsWith(`${URL_OF("stocktaking")}?`)) return ok({ documents: [mine, other], more: false, mayWrite: true })
-      if (call.url === `${URL_OF("surplus")}/fill?stocktaking=k1`) return ok({ lines: [{ itemId: "item-a", itemName: "Un", unit: "ədəd", quantity: "2.000" }] })
+      if (call.url === `${URL_OF("surplus")}/fill?stocktaking=k1`) return ok({ lines: [{ itemId: "item-a", itemName: "Un", unit: "ədəd", quantity: "2.000", price: "100.00" }] })
       return server("surplus")(call)
     }
     await show(page("surplus", "new"))

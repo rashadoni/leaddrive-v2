@@ -1,7 +1,7 @@
 import type { ErpAccountRule } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import {
-  accountFor, BEGINNING, groupCodes, REQUISITION_COST, RULE_KINDS, RULE_TABLES, rulesInForce, SUPPLIED_RULES, suits, takesCosts, takesIncome, WRITEOFF_COST,
+  accountFor, BEGINNING, groupCodes, REQUISITION_COST, RULE_KINDS, RULE_TABLES, rulesInForce, SUPPLIED_RULES, suits, SURPLUS_INCOME, takesCosts, takesIncome, WRITEOFF_COST,
   type AccountRule, type AccountRuleInput, type NamingKind, type RuleKind, type RuleRole, type RuleTable,
 } from "@/lib/erp/account-rules"
 import { closedThrough } from "@/lib/erp/books-state"
@@ -143,10 +143,12 @@ export async function readCostChoice(orgId: string, kind: NamingKind = "requisit
   const items: { id: string; name: string }[] = income ? await prisma.erpOtherIncomeExpense.findMany(named) : await prisma.erpCostItem.findMany(named)
   const groups = groupCodes(accounts)
   const fits = income ? takesIncome : takesCosts
+  // Taken out of the chart, it is not put: the document waits until a person names another.
+  const ownIncome = accounts.some((account) => account.code === SURPLUS_INCOME && fits(account, groups)) ? SURPLUS_INCOME : ""
   return {
     accounts: accounts.filter((account) => fits(account, groups))
       .map((account) => ({ code: account.code, name: account.name, byItem: account.subkonto.some((one) => one.kind === (income ? "otherIncomeExpenses" : "costItems")) })),
-    items, usual: { account: income ? "" : kind === "writeoff" ? WRITEOFF_COST : REQUISITION_COST.account, itemId },
+    items, usual: { account: income ? ownIncome : kind === "writeoff" ? WRITEOFF_COST : REQUISITION_COST.account, itemId },
   }
 }
 export interface CostPlace { costAccount: string | null; costItemId: string | null }

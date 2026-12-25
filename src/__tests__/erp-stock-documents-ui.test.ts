@@ -156,6 +156,20 @@ describe("the stock documents without a counterparty", () => {
     expect(lastBody()).not.toHaveProperty("counterpartyId")
   })
 
+  it("u2-B-444a: a chosen item stands with the price of its last purchase in the document's organization; the price can be changed", async () => {
+    respond = (call) => (call.url.startsWith("/api/v1/warehouse/nomenclature?")
+      ? ok({ items: [{ id: "item-a", name: "Un", unit: "ədəd", vatRate: "18", price: "100.00" }, { id: "item-b", name: "Şəkər", unit: "kq", vatRate: "18", price: "" }] }) : server("surplus")(call))
+    await show(page("surplus", "new"))
+    await press(at('[data-testid="line-add"]'))
+    await pickItem()
+    expect(calls.filter((one) => one.url.includes("/nomenclature?")).at(-1)!.url).toContain("document=surplus&organization=ld")
+    const price = () => at<HTMLInputElement>('[data-testid="line-price-1"]').value
+    expect([price(), text('[data-testid="line-amount-1"]')]).toEqual(["100,00", "100,00"])
+    await type(at<HTMLInputElement>('[data-testid="line-price-1"]'), "95")
+    await press(at('[data-testid="command-write"]'))
+    expect(lastBody().lines).toEqual([{ itemId: "item-a", quantity: "1", price: "95,00" }])
+  })
+
   it("u2-B-442: without a price «Оприходование» is posted by quantity", async () => {
     respond = server("surplus", { state: "posted", commands: commandsOf("posted", "surplus") })
     await show(page("surplus", "new"))

@@ -15,7 +15,7 @@ export const GET = withRlsAuth("warehouse", "read", (req, { orgId, role, erpProf
   const may = rights({ orgId, role, erpProfile })
   const list = await readItems(orgId, { folderId: query.get("folder") || null, search: query.get("search") ?? "" })
   if (!isWarehouseKind(kind)) return ok({ ...list, ...may })
-  const prices = await linePrices(orgId, kind, list.items.map((item) => item.id), seesPrice({ orgId, role, erpProfile }, kind))
+  const prices = await linePrices(orgId, kind, list.items.map((item) => item.id), seesPrice({ orgId, role, erpProfile }, kind), query.get("organization") ?? "")
   return ok({ ...list, items: list.items.map((item) => ({ ...item, price: prices.get(item.id) ?? "" })), ...may })
 }))
 

@@ -154,7 +154,8 @@ export function figuresOf(kind: DocumentKind, line: LineEntry, mode: PriceMode):
   if (form === "vat") return lineFigures({ quantity: line.quantity, price: line.price ?? "", vatRate: line.vatRate ?? "18", amount: line.amount }, mode)
   const bare = (value: string | number | undefined) => value === undefined || String(value).trim() === ""
   if (form === "price") return lineFigures({ quantity: line.quantity, price: bare(line.price) ? "0" : (line.price as string), vatRate: "none" }, "on_top")
-  const counted = lineFigures({ quantity: line.quantity, price: "0", vatRate: "none" }, "on_top")
+  // «Цена» of a stocktaking's line gives its two sums (rules B-432, B-435a).
+  const counted = lineFigures({ quantity: line.quantity, price: form === "count" && !bare(line.price) ? (line.price as string) : "0", vatRate: "none" }, "on_top")
   if (form !== "cost" || "problem" in counted || bare(line.cost)) return counted
   const cost = lineFigures({ quantity: "1", price: line.cost as string, vatRate: "none" }, "on_top")
   if ("problem" in cost) return { problem: cost.problem === "tooBig" ? "tooBig" : "cost" }

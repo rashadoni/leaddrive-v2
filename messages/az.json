@@ -44128,7 +44128,7 @@
       "lastNoSum": "Son dəfə: {day}, {count} mal",
       "lastPrice": "son alış: {price} ₼",
       "takeLast": "{price} ₼ götür",
-      "whyPrice": "Tapılan malın sənədi yoxdur, ona görə qiyməti siz deyirsiniz. Qiymətsiz satılsa, proqram artıq qazanc göstərər."
+      "whyPrice": "Tapılan malın sənədi yoxdur: son alış qiymətini proqram özü yazır, siz dəyişə bilərsiniz. Qiymətsiz satılsa, proqram artıq qazanc göstərər."
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -50036,6 +50036,7 @@
       "NO_SHORTAGE": "Bu inventarlaşdırmada çatışmayan mal yoxdur.",
       "STOCKTAKING_NOT_FOUND": "Bu inventarlaşdırma artıq yoxdur.",
       "TOO_MANY_LINES": "Bir sənəddə bu qədər sətir olmaz: bir neçə sənədə bölün.",
+      "NEGATIVE_STOCK_LINE": "Sətir {line}: «{warehouse}» anbarında «{item}» {at} tarixinə {stock} qalıb, {missing} çatmır. Sənəd keçirilmədi.",
       "NEGATIVE_STOCK_OF": "«{warehouse}» anbarında «{item}» çatmır: {at} tarixinə {missing} əskikdir. Sənəd keçirilmədi.",
       "INVOICE_NOT_FOUND": "Bu hesab artıq yoxdur.",
       "INVOICE_CURRENCY": "Bu hesab manatla deyil: onun sətirlərini sənədə köçürmək olmaz. Sətirləri əl ilə yazın.",
