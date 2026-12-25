@@ -13,10 +13,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { CONTRACT_KINDS, CONTRACT_LIMITS, contractName, contractProblem, type Contract, type ContractKind } from "@/lib/erp/contracts"
+import { TERM_DAYS_MAX } from "@/lib/erp/payment-terms"
 import { cn } from "@/lib/utils"
 
 export interface ContractStart { kind: ContractKind; party: { id: string; name: string } | null }
-interface Fields { number: string; date: string; validTo: string; name: string; signed: boolean; closed: boolean }
+interface Fields { number: string; date: string; validTo: string; name: string; signed: boolean; closed: boolean; dueSet: boolean; dueDays: string }
 
 export function ContractForm({ contract, start, legalEntities, organization, onSaved, onClose }: {
   /** null — a new one. */
@@ -38,17 +39,19 @@ export function ContractForm({ contract, start, legalEntities, organization, onS
   const usual = contract ? contractName(contract.number, contract.date) : ""
   const [fields, setFields] = useState<Fields>({
     number: contract?.number ?? "", date: contract?.date ?? "", validTo: contract?.validTo ?? "", name: contract && contract.name !== usual ? contract.name : "", signed: contract?.signed ?? false, closed: contract?.closed ?? false,
+    dueSet: contract?.dueSet ?? false, dueDays: String(contract?.dueDays ?? 0),
   })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState("")
   const type = (patch: Partial<Fields>) => setFields((before) => ({ ...before, ...patch }))
-  const written = { number: fields.number.trim(), date: fields.date || null, validTo: fields.validTo || null, name: fields.name.trim(), signed: fields.signed, closed: fields.closed }
+  const written = { number: fields.number.trim(), date: fields.date || null, validTo: fields.validTo || null, name: fields.name.trim(), signed: fields.signed, closed: fields.closed, dueSet: fields.dueSet, dueDays: fields.dueSet ? Number(fields.dueDays) || 0 : 0 }
+  const badDays = fields.dueSet && !(/^\d{1,4}$/.test(fields.dueDays.trim()) && Number(fields.dueDays) <= TERM_DAYS_MAX)
   const wrong = tried ? contractProblem({ ...written, without: contract?.without }) : null
   const save = async (event: FormEvent) => {
     event.preventDefault()
     setTried(true)
-    if (!party || !entity || contractProblem({ ...written, without: contract?.without })) return
+    if (!party || !entity || badDays || contractProblem({ ...written, without: contract?.without })) return
     setBusy(true)
     try {
       const answer = contract
@@ -126,6 +129,19 @@ export function ContractForm({ contract, start, legalEntities, organization, onS
           </div>
         </div>
       )}
+      {/* «Ödəniş müddəti təyin edilib» (rule A-28a): the days of this contract stand over the general ones. */}
+      <div className="rounded-xl bg-muted/60 px-3.5 py-2.5" data-testid="contract-term">
+        <label className="flex min-h-6 items-start gap-3">
+          <input type="checkbox" checked={fields.dueSet} onChange={(event) => type({ dueSet: event.target.checked })} className="mt-1 size-4 shrink-0" data-testid="contract-dueSet" />
+          <span><span className="block font-semibold leading-snug">{t("term.name")}</span><span className="block text-sm leading-snug text-muted-foreground">{t("term.text")}</span></span>
+        </label>
+        {fields.dueSet && (
+          <div className="mt-2.5 pl-7">
+            <span className="flex items-center gap-2"><Input id="contract-dueDays" value={fields.dueDays} inputMode="numeric" maxLength={4} aria-label={t("term.name")} onChange={(event) => type({ dueDays: event.target.value })} className={cn("h-11 w-20 bg-card text-center text-lg font-bold tabular-nums", tried && badDays && PROBLEM_FIELD)} data-testid="contract-dueDays" /><span className="text-sm text-muted-foreground">{t("term.days")}</span></span>
+            {tried && badDays && <FieldProblem text={t("term.bad")} testId="problem-dueDays" />}
+          </div>
+        )}
+      </div>
       <div className="grid gap-2">{!contract?.without && tick("signed")}{contract && tick("closed")}</div>
       <div className="flex flex-wrap items-center gap-2.5">
         <Button type="submit" className="min-h-12 px-7 text-base font-semibold max-sm:w-full" disabled={busy} data-testid="contract-save">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />}{t("save")}</Button>

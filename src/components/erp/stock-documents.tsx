@@ -14,7 +14,7 @@ import { DOCUMENT_PAGES, type DocumentKind } from "@/lib/erp/documents"
 
 /** The head of each kind, in the program's order (rules B-402, E-01, B-412, B-421, B-431, B-444, B-454, B-461); the marks of E-08 stand at the foot. */
 export const HEADS: Record<DocumentKind, readonly HeadField[]> = {
-  receipt: ["operation", "incoming", "counterparty", "contract", "warehouse", "original"],
+  receipt: ["operation", "incoming", "counterparty", "contract", "warehouse", "settlement", "original"],
   sale: ["operation", "incoming", "counterparty", "contract", "invoice", "warehouse", "bank", "settlement", "signed"],
   transfer: ["warehouse", "toWarehouse"],
   surplus: ["warehouse", "inventory", "priceKind", "basis"],

@@ -37,6 +37,7 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
       {warehouse && <p>{t("warehouse")} <Said>{warehouse}</Said>{toWarehouse && <> → <Said>{toWarehouse}</Said></>}</p>}
       {form.basis.trim() && <p>{words("head.basis")}: <Said>{form.basis.trim()}</Said></p>}
       {form.incomingNumber && <p>{words("head.incomingNumber")} <Said>{form.incomingNumber}</Said></p>}
+      {work.due && form.counterpartyName && <p data-testid="paper-due">{t("due")} <Said>{work.due.day.split("-").reverse().join(".")}</Said></p>}
       {lines.length === 0 ? <p className="mt-3 border-t border-[#ece7e1] pt-3 text-[#7a726a]">{t("empty")}</p> : (
         <table className="mt-3 w-full border-collapse tabular-nums">
           <tbody>

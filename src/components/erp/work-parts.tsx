@@ -20,7 +20,7 @@ export const KIND_PICTURE: Record<BookKind, string> = {
 }
 const PICTURE = { sm: ["size-10 rounded-xl", 28], md: ["size-13 rounded-2xl", 36], lg: ["size-16 rounded-[1.15rem]", 46] } as const
 
-export type PictureFolder = "warehouse" | "modules" | "kabinet" | "documents"
+export type PictureFolder = "warehouse" | "modules" | "kabinet" | "documents" | "accounting"
 /** The drawing stands on white in the dark theme too: its dark blue would be lost there. */
 export function Picture({ name, size = "md", from = "warehouse" }: { name: string; size?: keyof typeof PICTURE; from?: PictureFolder }) {
   const [box, px] = PICTURE[size]

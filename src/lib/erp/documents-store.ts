@@ -19,6 +19,8 @@ import { namesAccount } from "@/lib/erp/account-rules"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
 import { linePrices } from "@/lib/erp/nomenclature-store"
+import { addDays, hasTerm, termDays, type ContractTerm } from "@/lib/erp/payment-terms"
+import { readPaymentTerms } from "@/lib/erp/payment-terms-store"
 import { readWarehouses, responsibleOnDay } from "@/lib/erp/warehouses-store"
 import { bringBookTo, stockOn, type StockLine } from "@/lib/erp/posting-store"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
@@ -80,6 +82,10 @@ export interface DocumentHead {
   /** «Накладная №» and «от» (rules E-01, B-412); "" and null — not given. */
   incomingNumber: string
   incomingDate: string | null
+  /** «Срок оплаты» (rule A-28): the day of the document where nothing was set; null — a document that opens no debt. */
+  dueDate: string | null
+  /** A person's own day: it no longer goes with the date. */
+  dueByHand: boolean
   /** «Счет на оплату» of a sale: the CRM invoice. */
   invoiceId: string | null
   /** «Основание» (rules B-442, B-452). */
@@ -101,7 +107,7 @@ export interface DocumentHead {
 /** Who last changed «Накладная №» or «от», and when by the organization's clock (rule E-06). */
 export interface EqaimeEntry { authorName: string; at: string }
 /** The contract as a document shows it. */
-export type ContractGlance = Pick<Contract, "id" | "name" | "number" | "date" | "validTo" | "without" | "closed">
+export type ContractGlance = Pick<Contract, "id" | "name" | "number" | "date" | "validTo" | "without" | "closed" | "dueSet" | "dueDays">
 /** The stocktaking an «Оприходование» or a «Списание» was made from (rules B-444, B-454). */
 export interface StocktakingGlance { id: string; number: string; date: string }
 export interface DocumentCard extends DocumentHead {
@@ -127,6 +133,8 @@ export interface DocumentCard extends DocumentHead {
   cost: DocumentCost | null
   /** The day the cost is kept from; null — it is not. */
   costFrom: string | null
+  /** The general days of a debt of this kind; null — it opens none. */
+  dueDays: number | null
   updatedAt: string
   /** false — the person's profile shows no sums and the answer has none (lib/erp/hidden-sums.ts). */
   sums?: boolean
@@ -264,6 +272,22 @@ async function contractOf(orgId: string, kind: DocumentKind, input: DocumentInpu
   return contractFor(orgId, { kind: contractKind, legalEntityId: input.legalEntityId, counterpartyId: input.counterpartyId }, input.contractId, stood?.contractId)
 }
 
+/**
+ * «Срок оплаты» (rules A-28, A-28a): the day a person named, or the date of the document with the days of its contract —
+ * without them, of the general setting. A person's own day stays when the date is changed; the usual one goes with it.
+ */
+async function dueOf(orgId: string, kind: DocumentKind, input: DocumentInput, date: string, contractId: string | null, id?: string): Promise<{ dueDate: Date | null; dueByHand: boolean }> {
+  if (!hasTerm(kind)) return { dueDate: null, dueByHand: false }
+  const [terms, contract, stood]: [Awaited<ReturnType<typeof readPaymentTerms>>, ContractTerm | null, { dueDate: Date | null; dueByHand: boolean } | null] = await Promise.all([
+    readPaymentTerms(orgId),
+    contractId ? prisma.erpContract.findFirst({ where: { organizationId: orgId, id: contractId }, select: { dueSet: true, dueDays: true } }) : null,
+    id && input.dueDate === undefined ? prisma.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { dueDate: true, dueByHand: true } }) : null,
+  ])
+  const usual = addDays(date.slice(0, 10), termDays(kind, terms, contract))
+  const own = input.dueDate ?? (stood?.dueByHand ? dayOf(stood.dueDate) : null)
+  return own && own !== usual ? { dueDate: new Date(`${own}T00:00:00.000Z`), dueByHand: true } : { dueDate: new Date(`${usual}T00:00:00.000Z`), dueByHand: false }
+}
+
 async function warehouseNames(orgId: string, warehouseIds: readonly string[]): Promise<Map<string, string>> {
   const rows: { id: string; name: string }[] = warehouseIds.length
     ? await prisma.erpWarehouse.findMany({ where: { organizationId: orgId, id: { in: [...warehouseIds] } }, select: { id: true, name: true } })
@@ -285,6 +309,7 @@ interface HeadRow {
   warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
   invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean; costAccount: string | null; costItemId: string | null; otherIncomeId: string | null
   toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean; eqaimeId: string | null; eqaimeLines: unknown
+  dueDate: Date | null; dueByHand: boolean
 }
 interface LineRow {
   documentId: string; lineNo: number; itemId: string; warehouseId: string | null
@@ -334,6 +359,8 @@ function headOf(row: HeadRow, lines: readonly { amount: string; vatEntry: string
     contractId: row.contractId,
     warehouseId: row.warehouseId, warehouseName: row.warehouseId ? names.warehouse.get(row.warehouseId) ?? "" : "",
     incomingNumber: row.incomingNumber, incomingDate: dayOf(row.incomingDate), invoiceId: row.invoiceId,
+    // A document written before there was a term waits for nothing: the day it was made (rule A-27).
+    dueDate: hasTerm(row.kind as DocumentKind) ? dayOf(row.dueDate) ?? wallClock(row.date).slice(0, 10) : null, dueByHand: row.dueByHand,
     basis: row.basis, costAccountsInLines: row.costAccountsInLines, costAccount: row.costAccount ?? "", costItemId: row.costItemId ?? row.otherIncomeId ?? "",
     toWarehouseId: row.toWarehouseId, toWarehouseName: row.toWarehouseId ? names.warehouse.get(row.toWarehouseId) ?? "" : "", responsible: row.responsible,
     signed: row.signed, originalReceived: row.originalReceived,
@@ -375,7 +402,7 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
   if (!row) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   const lineRows: LineRow[] = await prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" } })
   const costItemIds = ids([row.costItemId, ...lineRows.map((line) => line.costItemId)])
-  const [items, names, invoice, banks, warehouses, stocktaking, eqaimeEntry, costItems, contracts, cost, costFrom] = await Promise.all([
+  const [items, names, invoice, banks, warehouses, stocktaking, eqaimeEntry, costItems, contracts, cost, costFrom, terms] = await Promise.all([
     itemsOf(orgId, lineRows.map((line) => line.itemId)), namesOf(orgId, [row]),
     row.invoiceId ? readInvoiceGlance(orgId, row.invoiceId) : null, bankAccounts(orgId, [row.legalEntityId]),
     warehouseNames(orgId, ids(lineRows.map((line) => line.warehouseId))),
@@ -386,6 +413,7 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     row.contractId ? readContracts(orgId, { ids: [row.contractId] }) : [],
     row.state === "posted" && STOCK_DIRECTION[kind] === "out" ? readDocumentCost(prisma, orgId, id) : null,
     readCostFrom(prisma, orgId),
+    hasTerm(kind) ? readPaymentTerms(orgId) : null,
   ])
   const costNames = new Map(costItems.map((one) => [one.id, one.name]))
   const lines = linesOf(lineRows, items, warehouses, costNames)
@@ -396,12 +424,12 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     commands: commandsOf(row.state as DocumentState, kind),
     basedOn: [...BASED_ON[kind]],
     costItemName: costNames.get(row.costItemId ?? row.otherIncomeId ?? "") ?? "",
-    invoice, contract: contracts[0] ? glanceOf(contracts[0]) : null, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry, eqaime: eqaime?.glance ?? null, cost, costFrom,
+    invoice, contract: contracts[0] ? glanceOf(contracts[0]) : null, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry, eqaime: eqaime?.glance ?? null, cost, costFrom, dueDays: hasTerm(kind) && terms ? termDays(kind, terms) : null,
     updatedAt: row.updatedAt.toISOString(),
   }
 }
 
-const glanceOf = ({ id, name, number, date, validTo, without, closed }: Contract): ContractGlance => ({ id, name, number, date, validTo, without, closed })
+const glanceOf = ({ id, name, number, date, validTo, without, closed, dueSet, dueDays }: Contract): ContractGlance => ({ id, name, number, date, validTo, without, closed, dueSet, dueDays })
 
 async function readEqaimeEntry(orgId: string, documentId: string): Promise<EqaimeEntry | null> {
   const entry: { authorId: string; createdAt: Date } | null = await prisma.erpEqaimeEntry.findFirst({
@@ -435,6 +463,8 @@ export interface NewDocument {
   responsible: string
   /** The day the cost is kept from (rule B-112): what is found needs a price from then on. */
   costFrom: string | null
+  /** Days the debt of this kind of document may wait by the general setting; null — it opens no debt (rule A-28). */
+  dueDays: number | null
 }
 
 /**
@@ -442,7 +472,7 @@ export interface NewDocument {
  * the person's main warehouse, «Товары (накладная)».
  */
 export async function newDocument(orgId: string, userId: string, kind: DocumentKind, invoiceId?: string, eqaimeId?: string): Promise<NewDocument> {
-  const [entities, date, priceMode, warehouses, filled, received, costFrom] = await Promise.all([
+  const [entities, date, priceMode, warehouses, filled, received, costFrom, terms] = await Promise.all([
     prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true }, take: 2 }) as Promise<{ id: string }[]>,
     organizationNow(orgId),
     readVatCalculation(orgId),
@@ -450,6 +480,7 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
     kind === "sale" && invoiceId ? fillFromInvoice(orgId, invoiceId) : null,
     kind === "receipt" && eqaimeId ? fillFromEqaime(orgId, eqaimeId) : null,
     readCostFrom(prisma, orgId),
+    hasTerm(kind) ? readPaymentTerms(orgId) : null,
   ])
   const warehouseId = warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
   return {
@@ -459,7 +490,7 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
     counterpartyId: received?.counterpartyId ?? filled?.invoice.counterpartyId ?? null,
     counterpartyName: received?.counterpartyName ?? (filled?.invoice.counterpartyId ? filled.invoice.counterpartyName : ""),
     invoice: filled?.invoice ?? null, lines: received?.lines ?? filled?.lines ?? [], left: filled?.left ?? [],
-    incomingNumber: received?.incomingNumber ?? "", incomingDate: received?.incomingDate ?? null, costFrom,
+    incomingNumber: received?.incomingNumber ?? "", incomingDate: received?.incomingDate ?? null, costFrom, dueDays: hasTerm(kind) && terms ? termDays(kind, terms) : null,
   }
 }
 
@@ -617,8 +648,9 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
   const year = Number(date.slice(0, 4))
   const mode = input.priceMode ?? (await readVatCalculation(orgId))
   const [lines, costs, contractId] = await Promise.all([countLines(orgId, kind, input, date, mode), costsOf(orgId, kind, input, id), contractOf(orgId, kind, input, id)])
+  const due = await dueOf(orgId, kind, input, date, contractId, id)
   const fields = {
-    date: asWallClock(date), priceMode: mode, comment: input.comment,
+    ...due, date: asWallClock(date), priceMode: mode, comment: input.comment,
     operation: input.operation ?? (OPERATION_KINDS.includes(kind) ? "goods" : null),
     counterpartyId: WITH_COUNTERPARTY.includes(kind) ? input.counterpartyId ?? null : null, contractId, warehouseId: LINE_FORM[kind] === "cost" ? null : input.warehouseId ?? null, invoiceId,
     basis: input.basis ?? "", costAccountsInLines: kind === "requisition" && input.costAccountsInLines === true,

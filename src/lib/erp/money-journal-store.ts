@@ -1,0 +1,107 @@
+/**
+ * «Банковские выписки» and «Кассовые документы» in the database (ERP card 031, rules D-01–D-03): the documents of a
+ * journal, and what the book of money says of each day — read from the book, so a document that is not posted stands in
+ * the list and moves nothing. Only reading.
+ */
+import { Prisma } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
+import type { BankAccountRow } from "@/lib/erp/bank-accounts"
+import { wallClock } from "@/lib/erp/document-writes"
+import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
+import { dayFigures, MONEY_JOURNALS, type DayFigures, type MoneyJournal, type MoneyJournalName, type MoneyKind, type MoneyOperation, type MoneyRow } from "@/lib/erp/money-documents"
+import { organizationNow } from "@/lib/erp/organization-clock"
+
+const units = (value: unknown) => toUnits(String(value ?? "0"), SCALE.money)
+const money = (sum: bigint) => fromUnits(sum, SCALE.money)
+const isoDay = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null)
+export const MONEY_LIST_LIMIT = 500
+/** How many points the little line of an account has. */
+const TREND_DAYS = 14
+
+export interface JournalFilter { legalEntityId?: string; bankAccountId?: string; /** «Получатель / Плательщик» (rule D-03). */ counterpartyId?: string; /** YYYY-MM-DD: the chosen day (rule D-02). */ day?: string }
+
+interface BookDay { day: string; came: string; went: string }
+/** What came and went by days, the oldest first: of one account, of all of them together, or of the cash desk. */
+async function bookDays(orgId: string, journal: MoneyJournalName, filter: Pick<JournalFilter, "legalEntityId" | "bankAccountId">): Promise<BookDay[]> {
+  return (await prisma.$queryRaw`
+    SELECT to_char("date", 'YYYY-MM-DD') AS "day",
+           COALESCE(SUM("amount") FILTER (WHERE "direction" = 'in'), 0)::text AS "came", COALESCE(SUM("amount") FILTER (WHERE "direction" = 'out'), 0)::text AS "went"
+      FROM "erp_cash_entries"
+     WHERE "organizationId" = ${orgId} AND ${journal === "cash" ? Prisma.sql`"bankAccountId" = ''` : Prisma.sql`"bankAccountId" <> ''`}
+       AND (${filter.legalEntityId ?? ""} = '' OR "legalEntityId" = ${filter.legalEntityId ?? ""}) AND (${filter.bankAccountId ?? ""} = '' OR "bankAccountId" = ${filter.bankAccountId ?? ""})
+     GROUP BY 1 ORDER BY 1`) as BookDay[]
+}
+/** Each asked day with its four figures; a day without a movement starts and ends with what was there. */
+function figuresOn(book: readonly BookDay[], asked: readonly string[]): DayFigures[] {
+  return [...new Set(asked)].sort().reverse().map((day) => {
+    const before = book.filter((one) => one.day < day).reduce((sum, one) => sum + units(one.came) - units(one.went), 0n)
+    const on = book.find((one) => one.day === day)
+    return dayFigures(day, money(before), on?.came ?? "0", on?.went ?? "0")
+  })
+}
+
+interface HeadRow {
+  id: string; kind: string; number: string; date: Date; state: string; operation: string; amount: unknown; purpose: string; counterpartyId: string | null
+  paperNumber: string; paperDate: Date | null; bankAccountId: string | null; legalEntityId: string
+}
+const nameOf = async (rows: Promise<{ id: string; name: string }[]>) => new Map((await rows).map((one) => [one.id, one.name]))
+
+export async function readMoneyJournal(orgId: string, journal: MoneyJournalName, filter: JournalFilter = {}): Promise<Omit<MoneyJournal, "mayWrite">> {
+  const kinds: readonly MoneyKind[] = MONEY_JOURNALS[journal]
+  const [found, book, now]: [HeadRow[], BookDay[], string] = await Promise.all([
+    prisma.erpDocument.findMany({
+      where: {
+        organizationId: orgId, kind: { in: [...kinds] }, ...(filter.legalEntityId ? { legalEntityId: filter.legalEntityId } : {}), ...(filter.bankAccountId ? { bankAccountId: filter.bankAccountId } : {}),
+        ...(filter.counterpartyId ? { counterpartyId: filter.counterpartyId } : {}),
+        ...(filter.day ? { date: { gte: new Date(`${filter.day}T00:00:00.000Z`), lte: new Date(`${filter.day}T23:59:59.000Z`) } } : {}),
+      },
+      orderBy: [{ date: "desc" }, { number: "desc" }], take: MONEY_LIST_LIMIT + 1,
+      select: { id: true, kind: true, number: true, date: true, state: true, operation: true, amount: true, purpose: true, counterpartyId: true, paperNumber: true, paperDate: true, bankAccountId: true, legalEntityId: true },
+    }),
+    bookDays(orgId, journal, filter),
+    organizationNow(orgId),
+  ])
+  const shown = found.slice(0, MONEY_LIST_LIMIT)
+  const ids = (values: (string | null)[]) => [...new Set(values.filter((one): one is string => Boolean(one)))]
+  const [parties, entities] = await Promise.all([
+    nameOf(prisma.company.findMany({ where: { organizationId: orgId, id: { in: ids(shown.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } })),
+    nameOf(prisma.erpLegalEntity.findMany({ where: { organizationId: orgId, id: { in: ids(shown.map((row) => row.legalEntityId)) } }, select: { id: true, name: true } })),
+  ])
+  const rows: MoneyRow[] = shown.map((row) => ({
+    id: row.id, kind: row.kind as MoneyKind, number: row.number, date: wallClock(row.date), state: row.state as MoneyRow["state"], operation: row.operation as MoneyOperation, amount: money(units(row.amount)),
+    purpose: row.purpose, counterpartyId: row.counterpartyId, counterpartyName: row.counterpartyId ? parties.get(row.counterpartyId) ?? "" : "", paperNumber: row.paperNumber, paperDate: isoDay(row.paperDate),
+    bankAccountId: row.bankAccountId, legalEntityId: row.legalEntityId, legalEntityName: entities.get(row.legalEntityId) ?? "",
+  }))
+  const today = now.slice(0, 10)
+  return {
+    journal, rows, more: found.length > MONEY_LIST_LIMIT, today,
+    days: figuresOn(book, [filter.day ?? today, ...rows.map((row) => row.date.slice(0, 10))]),
+    total: money(book.reduce((sum, one) => sum + units(one.came) - units(one.went), 0n)),
+  }
+}
+
+export interface MoneyAccount extends BankAccountRow { /** What was on it at the end of each of the last days, the oldest first. */ trend: number[] }
+/** The accounts of the journal's first look: what is on each, and how it went. */
+export async function readMoneyAccounts(orgId: string, legalEntityId?: string): Promise<MoneyAccount[]> {
+  const accounts = await readBankAccounts(orgId, legalEntityId)
+  const rows = (await prisma.$queryRaw`
+    SELECT "bankAccountId", to_char("date", 'YYYY-MM-DD') AS "day", SUM(CASE "direction" WHEN 'in' THEN "amount" ELSE -"amount" END)::text AS "net"
+      FROM "erp_cash_entries" WHERE "organizationId" = ${orgId} AND "bankAccountId" <> '' GROUP BY 1, 2 ORDER BY 2`) as { bankAccountId: string; day: string; net: string }[]
+  return accounts.map((account) => {
+    let sum = 0n
+    const ends = rows.filter((row) => row.bankAccountId === account.id).map((row) => { sum += units(row.net); return Number(money(sum)) })
+    return { ...account, trend: ends.slice(-TREND_DAYS) }
+  })
+}
+
+/** «На что ушли деньги»: the posted payments of a month by their articles, the largest first; money moved between our own places went nowhere. */
+export async function spentByItem(orgId: string, month: string, legalEntityId?: string): Promise<{ id: string; name: string; amount: string }[]> {
+  const rows = (await prisma.$queryRaw`
+    SELECT COALESCE(d."cashFlowItemId", '') AS "id", COALESCE(i."name", '') AS "name", SUM(d."amount")::text AS "amount"
+      FROM "erp_documents" d LEFT JOIN "erp_cash_flow_items" i ON i."organizationId" = d."organizationId" AND i."id" = d."cashFlowItemId"
+     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."kind" IN ('bank_out', 'cash_out') AND d."operation" NOT IN ('own_transfer', 'cash_withdrawal', 'to_bank')
+       AND to_char(d."date", 'YYYY-MM') = ${month} AND (${legalEntityId ?? ""} = '' OR d."legalEntityId" = ${legalEntityId ?? ""})
+     GROUP BY 1, 2 ORDER BY SUM(d."amount") DESC, 2`) as { id: string; name: string; amount: string }[]
+  return rows.map((row) => ({ ...row, amount: money(units(row.amount)) }))
+}
