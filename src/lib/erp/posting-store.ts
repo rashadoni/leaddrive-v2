@@ -90,6 +90,16 @@ async function lockTotals(tx: Tx, orgId: string, lines: readonly StockLine[]) {
   }
 }
 
+/**
+ * The debts of a counterparty, held until the document is written: two payments do not take one invoice twice, and an
+ * invoice is not taken back while it is being paid. Whoever reads the debts to divide a payment takes it first.
+ */
+export async function lockDebts(tx: Tx, orgId: string, lines: readonly { legalEntityId: string; side: string; counterpartyId: string }[]) {
+  for (const key of [...new Set(lines.map((line) => `${line.legalEntityId}:${line.side}:${line.counterpartyId}`))].sort()) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`erp_debts:${orgId}:${key}`}))`
+  }
+}
+
 async function writePosting(tx: Tx, orgId: string, userId: string, documentId: string, head: { postingNo: number; kind: PostingKind | "storno"; accounting: boolean; date: string }, lines: readonly StockLine[], money: MoneyLines) {
   const id = randomUUID()
   await tx.$executeRaw`
@@ -237,6 +247,7 @@ export async function bringBookTo(tx: Tx, orgId: string, userId: string, documen
   const inForce = await linesInForce(tx, orgId, document.id)
   const moneyWas = await moneyInForce(tx, orgId, document.id)
   await lockTotals(tx, orgId, [...inForce, ...target])
+  await lockDebts(tx, orgId, [...moneyWas.settlements, ...wantedMoney.settlements])
   // What the goods cost is asked under the locks: the batches do not change until the posting is written.
   const money = summedMoney(costed ? withCost(wantedMoney, await costOf(tx, orgId, costed.document, costed.lines)) : wantedMoney)
   if (same(inForce, target) && sameMoney(moneyWas, money)) return document.postingNo

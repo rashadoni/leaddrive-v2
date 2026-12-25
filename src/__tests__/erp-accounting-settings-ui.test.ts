@@ -613,6 +613,8 @@ describe("the «Organization» filter", () => {
       "accounting/operations/new": "one new entry: its organization is a field of it",
       "accounting/operations/reversal": "one storno: its organization is the one of the document taken back",
       "accounting/operations/[id]": "one written operation",
+      "accounting/bank/[way]/[id]": "one payment: its organization is a field of its head",
+      "accounting/cash/[way]/[id]": "one payment: its organization is a field of its head",
       "accounting/settings/functionality": "one for the whole company",
       "accounting/settings/parameters": "one for the whole company",
       "accounting/settings/parameters/chart": "one for the whole company",

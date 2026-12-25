@@ -45,6 +45,7 @@ export const GUIDES = {
   moneySettings: ["accounting/bank", "accounting/term", "accounting/pay"],
   bank: ["accounting/bank", "accounting/in", "draft"],
   cash: ["accounting/cash", "accounting/pay", "accounting/in"],
+  payment: ["receive", "accounting/term", "draft"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */

@@ -29,17 +29,19 @@ const entitiesOf = (orgId: string): Promise<Entity[]> => prisma.erpLegalEntity.f
  * it belongs to none until somebody says whose it is.
  */
 export async function readBankAccounts(orgId: string, legalEntityId?: string): Promise<BankAccountRow[]> {
-  const [rows, entities, balances, used]: [Kept[], Entity[], { bankAccountId: string; amount: unknown }[], { bankAccountId: string | null }[]] = await Promise.all([
+  const [rows, entities, balances, used]: [Kept[], Entity[], { bankAccountId: string; amount: unknown }[], { bankAccountId: string | null; otherBankAccountId: string | null }[]] = await Promise.all([
     prisma.bankAccount.findMany({ where: { organizationId: orgId, isActive: true }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], select: SELECT }),
     entitiesOf(orgId),
     prisma.erpCashBalance.findMany({ where: { organizationId: orgId, bankAccountId: { not: "" } }, select: { bankAccountId: true, amount: true } }),
-    prisma.erpDocument.findMany({ where: { organizationId: orgId, bankAccountId: { not: null } }, distinct: ["bankAccountId"], select: { bankAccountId: true } }),
+    prisma.erpDocument.findMany({
+      where: { organizationId: orgId, OR: [{ bankAccountId: { not: null } }, { otherBankAccountId: { not: null } }] }, distinct: ["bankAccountId", "otherBankAccountId"], select: { bankAccountId: true, otherBankAccountId: true },
+    }),
   ])
   const only = entities.length === 1 ? entities[0].id : null
   const name = new Map(entities.map((one) => [one.id, one.name]))
   const onIt = new Map<string, bigint>()
   for (const one of balances) onIt.set(one.bankAccountId, (onIt.get(one.bankAccountId) ?? 0n) + toUnits(money(one.amount), SCALE.money))
-  const inUse = new Set(used.map((one) => one.bankAccountId))
+  const inUse = new Set(used.flatMap((one) => [one.bankAccountId, one.otherBankAccountId]))
   return rows.map((row) => {
     const entity = row.legalEntityId ?? only
     return {

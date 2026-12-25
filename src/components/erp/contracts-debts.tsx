@@ -18,7 +18,7 @@ import { Badge, BLOCK, LookSwitch, Picture, Tag, useDays, useLook, type PictureF
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useOrgModules } from "@/lib/client/use-org-modules"
-import { daysLeft, type Contract, type ContractKind } from "@/lib/erp/contracts"
+import { CONTRACT_KINDS, daysLeft, type Contract, type ContractKind } from "@/lib/erp/contracts"
 import type { DebtContract, DebtInvoice, DebtParty, Debts } from "@/lib/erp/debts-store"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { DOCUMENT_PAGES } from "@/lib/erp/documents"
@@ -32,7 +32,7 @@ const some = (amount: string) => /[1-9]/.test(amount)
 const dayText = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`
 /** So many stand before «Hamısını göstər»; more than that are also found by name. */
 const FIRST = 8
-const SIDES = ["supplier", "customer"] as const
+const SIDES = CONTRACT_KINDS
 
 export function ContractsAndDebts({ filter }: { /** «Организация:» (rule A-04). */ filter?: ReactNode }) {
   const t = useTranslations("erpWork.contracts")
@@ -171,11 +171,11 @@ function Parties({ data, side, chosen, onSide, onChoose }: { data: Page; side: C
   const most = Math.max(...data.parties.map((one) => Number(one.debt)), 0)
   const about = (one: DebtParty) => [
     one.without ? t("without") : t("count", { count: one.contracts }),
-    ...(side === "customer" ? [] : [one.invoices ? t("invoices", { count: one.invoices }) : t("noDebt")]),
+    ...(side !== "supplier" ? [] : [one.invoices ? t("invoices", { count: one.invoices }) : t("noDebt")]),
   ].join(" · ")
   return (
     <section className={BLOCK} data-testid="debt-parties">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-extrabold leading-tight">{t(side === "supplier" ? "whom" : "customers")}</h2><Sides side={side} onSide={onSide} /></div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-extrabold leading-tight">{t(side === "supplier" ? "whom" : side === "customer" ? "customers" : "others")}</h2><Sides side={side} onSide={onSide} /></div>
       {side === "customer" && <p className="mb-3 rounded-xl bg-muted/60 px-3.5 py-2.5 text-sm leading-snug text-muted-foreground" data-testid="customers-later">{t("customersLater")}</p>}
       {data.parties.length > FIRST && <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("find")} aria-label={t("find")} className="mb-3 h-11 rounded-xl text-base" data-testid="party-search" autoComplete="off" />}
       <ul className="grid gap-2.5">
@@ -193,7 +193,7 @@ function Parties({ data, side, chosen, onSide, onChoose }: { data: Page; side: C
           </li>
         ))}
       </ul>
-      {!found.length && <p className="py-3 text-muted-foreground" data-testid="parties-empty">{words ? t("notFound", { search: search.trim() }) : t(side === "supplier" ? "nobody.supplier" : "nobody.customer")}</p>}
+      {!found.length && <p className="py-3 text-muted-foreground" data-testid="parties-empty">{words ? t("notFound", { search: search.trim() }) : t(`nobody.${side}`)}</p>}
       {found.length > shownOnes.length && <Button variant="ghost" className="mt-2 min-h-10 text-orange-800 dark:text-orange-300" onClick={() => setAll(true)} data-testid="parties-all">{t("all", { count: found.length })}</Button>}
     </section>
   )
@@ -204,9 +204,9 @@ function Nobody({ side }: { side: ContractKind }) {
   const modules = useOrgModules()
   return (
     <section className={cn(BLOCK, "flex items-start gap-3.5")} data-testid="nobody">
-      <Picture name={side === "supplier" ? "receive" : "sale"} />
+      <Picture name={side === "supplier" ? "receive" : side === "customer" ? "sale" : "party"} />
       <div className="min-w-0 space-y-3"><div><h2 className="font-bold leading-snug">{t("start.title")}</h2><p className="mt-1 text-muted-foreground">{t(`start.${side}`)}</p></div>
-        {modules.has("warehouse") && <Button asChild variant="outline" className="min-h-11"><Link href={`${DOCUMENT_PAGES[side === "supplier" ? "receipt" : "sale"]}/new`}>{t(`start.${side}Button`)}</Link></Button>}
+        {side !== "other" && modules.has("warehouse") && <Button asChild variant="outline" className="min-h-11"><Link href={`${DOCUMENT_PAGES[side === "supplier" ? "receipt" : "sale"]}/new`}>{t(`start.${side}Button`)}</Link></Button>}
       </div>
     </section>
   )
@@ -239,7 +239,7 @@ function Party({ party, side, place, today, version, mayWrite, several, onOpen, 
     <section className={BLOCK} data-testid="debt-party">
       <div className="mb-4 flex items-center gap-3.5">
         <Badge name={party.name} round />
-        <div className="min-w-0"><h2 className="break-words text-xl font-extrabold leading-tight">{party.name}</h2><p className="text-muted-foreground">{side === "customer" ? t("count", { count: party.contracts }) : some(party.debt) ? t("owed", { sum: sum(party.debt) }) : t("noDebt")}</p></div>
+        <div className="min-w-0"><h2 className="break-words text-xl font-extrabold leading-tight">{party.name}</h2><p className="text-muted-foreground">{side !== "supplier" ? t("count", { count: party.contracts }) : some(party.debt) ? t("owed", { sum: sum(party.debt) }) : t("noDebt")}</p></div>
       </div>
       {failed && <p className="mb-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert">{failed}</p>}
       {!data ? !failed && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={party.name} /> : (

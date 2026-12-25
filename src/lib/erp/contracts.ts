@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { DocumentKind } from "@/lib/erp/documents"
 import { TERM_DAYS_MAX } from "@/lib/erp/payment-terms"
 
-/** «Вид договора»: «С поставщиком», «С покупателем». */
-export const CONTRACT_KINDS = ["supplier", "customer"] as const
+/** «Вид договора»: «С поставщиком», «С покупателем», and «Прочее» — of «Прочие расчеты с контрагентами» alone (rule D-25). */
+export const CONTRACT_KINDS = ["supplier", "customer", "other"] as const
 export type ContractKind = (typeof CONTRACT_KINDS)[number]
 /** Which contracts a document takes; null — a document without a counterparty has none. */
 export const contractKindOf = (kind: DocumentKind): ContractKind | null => (kind === "receipt" ? "supplier" : kind === "sale" ? "customer" : null)

@@ -53,7 +53,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
+  "erp_payment_lines", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
   "acc_entries", "erp_operation_lines", "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
   "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
@@ -187,6 +187,7 @@ ${readFileSync("prisma/migrations/20270326090000_erp_document_entries/migration.
 ${readFileSync("prisma/migrations/20270327090000_erp_manual_operations/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270330090000_erp_stock_at_own_moment/migration.sql", "utf8")} COMMIT;
 BEGIN; ${readFileSync("prisma/migrations/20270331090000_erp_money_directories/migration.sql", "utf8")} COMMIT;
+BEGIN; ${readFileSync("prisma/migrations/20270401090000_erp_payments/migration.sql", "utf8")} COMMIT;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "acc_entries", "erp_cash_entries" FROM "${scratch!.role}";

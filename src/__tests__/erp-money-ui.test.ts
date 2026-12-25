@@ -61,12 +61,13 @@ const settings = ({ accounts = [account("kb"), VAT], onCards = [], legalEntities
   ?? (call.method !== "GET" ? null : call.url === `${API}/bank-accounts` ? ok({ accounts, onCards, legalEntities, mayWrite }) : call.url === `${API}/cash-flow-items` ? ok({ items, mayWrite }) : call.url === `${API}/payment-terms` ? ok({ terms, mayWrite }) : null)
 
 const row = (id: string, kind: string, date: string, operation: string, amount: string, more: object = {}) => ({
-  id, kind, number: `LD00-00000${id}`, date, state: "posted", operation, amount, purpose: "", counterpartyId: null, counterpartyName: "", paperNumber: "", paperDate: null, bankAccountId: kind.startsWith("bank") ? "kb" : null, legalEntityId: "ld", legalEntityName: LD.name, ...more,
+  id, kind, number: `LD00-00000${id}`, date, state: "posted", operation, amount, purpose: "", counterpartyId: null, counterpartyName: "", paperNumber: "", paperDate: null, otherBankAccountId: null, bankAccountId: kind.startsWith("bank") ? "kb" : null, legalEntityId: "ld", legalEntityName: LD.name, ...more,
 })
 const BANK = {
   journal: "bank", more: false, today: "2026-12-25", total: "84320.50", mayWrite: true, legalEntities: [LD], parties: [],
   days: [dayFigures("2026-12-25", "71200", "23600", "10479.5"), dayFigures("2026-12-24", "65300", "5900", "0")],
   accounts: [account("kb", { trend: [60, 71] }), VAT, account("old", { closedOn: "2026-10-01", balance: "0.00" })],
+  owed: { customer: { parties: [], total: "0.00", owed: 0 }, supplier: { parties: [], total: "0.00", owed: 0 } },
   spent: [{ id: "a", name: "Tədarükçülərə (podratçılara) ödəniş", amount: "7080.00" }, { id: "", name: "", amount: "82.40" }],
   rows: [
     row("1", "bank_in", "2026-12-25T15:20:00", "customer_payment", "23600.00", { counterpartyId: "p", counterpartyName: "Mağaza Şərq MMC", purpose: "Satış 14 üzrə", paperNumber: "318", paperDate: "2026-12-25" }),

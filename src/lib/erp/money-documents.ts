@@ -55,6 +55,8 @@ export interface MoneyRow {
   paperNumber: string
   paperDate: string | null
   bankAccountId: string | null
+  /** The other place of a transfer between our own (card 032). */
+  otherBankAccountId: string | null
   legalEntityId: string
   legalEntityName: string
 }

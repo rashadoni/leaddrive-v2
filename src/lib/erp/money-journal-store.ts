@@ -43,7 +43,7 @@ function figuresOn(book: readonly BookDay[], asked: readonly string[]): DayFigur
 
 interface HeadRow {
   id: string; kind: string; number: string; date: Date; state: string; operation: string; amount: unknown; purpose: string; counterpartyId: string | null
-  paperNumber: string; paperDate: Date | null; bankAccountId: string | null; legalEntityId: string
+  paperNumber: string; paperDate: Date | null; bankAccountId: string | null; otherBankAccountId: string | null; legalEntityId: string
 }
 const nameOf = async (rows: Promise<{ id: string; name: string }[]>) => new Map((await rows).map((one) => [one.id, one.name]))
 
@@ -52,12 +52,17 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
   const [found, book, now, met]: [HeadRow[], BookDay[], string, { counterpartyId: string | null }[]] = await Promise.all([
     prisma.erpDocument.findMany({
       where: {
-        organizationId: orgId, kind: { in: [...kinds] }, ...(filter.legalEntityId ? { legalEntityId: filter.legalEntityId } : {}), ...(filter.bankAccountId ? { bankAccountId: filter.bankAccountId } : {}),
+        organizationId: orgId, ...(filter.legalEntityId ? { legalEntityId: filter.legalEntityId } : {}),
+        OR: [
+          ...(filter.bankAccountId ? [{ kind: { in: [...kinds] }, bankAccountId: filter.bankAccountId }, { kind: { in: [...kinds] }, otherBankAccountId: filter.bankAccountId, operation: "own_transfer" }] : [{ kind: { in: [...kinds] } }]),
+          // Cash taken to the bank or from it moves the account too: without it the money of the day would not add up.
+          ...(journal === "bank" ? [{ kind: { in: [...MONEY_JOURNALS.cash] }, operation: { in: ["from_bank", "to_bank"] }, otherBankAccountId: filter.bankAccountId ?? { not: null } }] : []),
+        ],
         ...(filter.counterpartyId ? { counterpartyId: filter.counterpartyId } : {}),
         ...(filter.day ? { date: { gte: new Date(`${filter.day}T00:00:00.000Z`), lte: new Date(`${filter.day}T23:59:59.000Z`) } } : {}),
       },
       orderBy: [{ date: "desc" }, { number: "desc" }], take: MONEY_LIST_LIMIT + 1,
-      select: { id: true, kind: true, number: true, date: true, state: true, operation: true, amount: true, purpose: true, counterpartyId: true, paperNumber: true, paperDate: true, bankAccountId: true, legalEntityId: true },
+      select: { id: true, kind: true, number: true, date: true, state: true, operation: true, amount: true, purpose: true, counterpartyId: true, paperNumber: true, paperDate: true, bankAccountId: true, otherBankAccountId: true, legalEntityId: true },
     }),
     bookDays(orgId, journal, filter),
     organizationNow(orgId),
@@ -72,7 +77,7 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
   const rows: MoneyRow[] = shown.map((row) => ({
     id: row.id, kind: row.kind as MoneyKind, number: row.number, date: wallClock(row.date), state: row.state as MoneyRow["state"], operation: row.operation as MoneyOperation, amount: money(units(row.amount)),
     purpose: row.purpose, counterpartyId: row.counterpartyId, counterpartyName: row.counterpartyId ? parties.get(row.counterpartyId) ?? "" : "", paperNumber: row.paperNumber, paperDate: isoDay(row.paperDate),
-    bankAccountId: row.bankAccountId, legalEntityId: row.legalEntityId, legalEntityName: entities.get(row.legalEntityId) ?? "",
+    bankAccountId: row.bankAccountId, otherBankAccountId: row.otherBankAccountId, legalEntityId: row.legalEntityId, legalEntityName: entities.get(row.legalEntityId) ?? "",
   }))
   const today = now.slice(0, 10)
   return {
@@ -96,13 +101,18 @@ export async function readMoneyAccounts(orgId: string, legalEntityId?: string): 
   })
 }
 
-/** «На что ушли деньги»: the posted payments of a month by their articles, the largest first; money moved between our own places went nowhere. */
+/**
+ * «На что ушли деньги»: the posted payments of a month by their articles, the largest first; a line of a divided payment may name
+ * its own. Money moved between our own places went nowhere.
+ */
 export async function spentByItem(orgId: string, month: string, legalEntityId?: string): Promise<{ id: string; name: string; amount: string }[]> {
   const rows = (await prisma.$queryRaw`
-    SELECT COALESCE(d."cashFlowItemId", '') AS "id", COALESCE(i."name", '') AS "name", SUM(d."amount")::text AS "amount"
-      FROM "erp_documents" d LEFT JOIN "erp_cash_flow_items" i ON i."organizationId" = d."organizationId" AND i."id" = d."cashFlowItemId"
+    SELECT COALESCE(l."cashFlowItemId", d."cashFlowItemId", '') AS "id", COALESCE(i."name", '') AS "name", SUM(COALESCE(l."amount", d."amount"))::text AS "amount"
+      FROM "erp_documents" d
+      LEFT JOIN "erp_payment_lines" l ON l."organizationId" = d."organizationId" AND l."documentId" = d."id"
+      LEFT JOIN "erp_cash_flow_items" i ON i."organizationId" = d."organizationId" AND i."id" = COALESCE(l."cashFlowItemId", d."cashFlowItemId")
      WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."kind" IN ('bank_out', 'cash_out') AND d."operation" NOT IN ('own_transfer', 'cash_withdrawal', 'to_bank')
        AND to_char(d."date", 'YYYY-MM') = ${month} AND (${legalEntityId ?? ""} = '' OR d."legalEntityId" = ${legalEntityId ?? ""})
-     GROUP BY 1, 2 ORDER BY SUM(d."amount") DESC, 2`) as { id: string; name: string; amount: string }[]
+     GROUP BY 1, 2 ORDER BY SUM(COALESCE(l."amount", d."amount")) DESC, 2`) as { id: string; name: string; amount: string }[]
   return rows.map((row) => ({ ...row, amount: money(units(row.amount)) }))
 }

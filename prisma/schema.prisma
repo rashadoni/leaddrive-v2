@@ -27319,6 +27319,18 @@ model ErpDocument {
   amount         Decimal   @default(0) @db.Decimal(18, 2)
   paperNumber    String    @default("")
   paperDate      DateTime? @db.Date
+  /// The second place of our own money (card 032): «Счёт получателя» of a transfer, the bank of a cash order. «Счёт дебета» of a
+  /// payment without a debt stands in `costAccount`.
+  otherBankAccountId String?
+  /// «Счёт учёта» of the money, named by a person; empty — the rules of accounts say it.
+  moneyAccount   String?
+  /// «НДС к начислению», «Это оплата НДС», «Списать НДС с депозитного счета», «Подтверждено выпиской банка».
+  vatDue         Boolean   @default(false)
+  vatPayment     Boolean   @default(false)
+  vatFromDeposit Boolean   @default(false)
+  bankConfirmed  Boolean   @default(false)
+  /// «Реквизиты печатной формы» of a cash order: person, basis, attached.
+  orderWords     Json      @default("{}")
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27357,6 +27369,30 @@ model ErpDocumentLine {
 
   @@id([organizationId, documentId, lineNo])
   @@map("erp_document_lines")
+}
+
+/// What a payment is divided into (ERP card 032): src/lib/erp/payments.ts.
+model ErpPaymentLine {
+  organizationId String
+  documentId     String
+  lineNo         Int
+  contractId     String?
+  amount         Decimal @db.Decimal(18, 2)
+  vatRate        String  @default("none")
+  /// «Вид оплаты»: "" until a person says it.
+  vatKind        String  @default("")
+  vatAmount      Decimal @default(0) @db.Decimal(18, 2)
+  /// "auto" | "document" | "none"
+  repay          String  @default("auto")
+  settlementDocumentId String?
+  debtAccount    String?
+  advanceAccount String?
+  /// Empty — the article of the head.
+  cashFlowItemId String?
+
+  @@id([organizationId, documentId, lineNo])
+  @@index([organizationId, settlementDocumentId], map: "erp_payment_lines_settlement_document_idx")
+  @@map("erp_payment_lines")
 }
 
 /// «MCP Connect» (src/lib/mcp): one person's CRM connected to their own Claude or ChatGPT. Reads only, as that
