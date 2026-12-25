@@ -191,7 +191,8 @@ export function negativeStock(places: readonly PlaceSums[]): NegativeRow[] {
   }
   return [...rows.values()]
     .map(({ place, opening, expense, closing }) => ({ itemId: place.itemId, itemName: place.itemName, unit: place.unit, account: place.account ?? "", opening: text(opening), expense: text(expense), closing: text(closing) }))
-    .sort((a, b) => byName<NegativeRow>((row) => row.itemName, (row) => row.itemId)(a, b) || (a.account < b.account ? -1 : 1))
+    // One item on two accounts: its rows stand side by side, by the account.
+    .sort(byName((row) => row.itemName, (row) => `${row.itemId}|${row.account}`))
 }
 
 /** «Сверка остатков оперативного учета и себестоимости» (rule B-807): what the warehouses hold beside what the cost is kept of. */
