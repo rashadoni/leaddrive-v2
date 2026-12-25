@@ -467,7 +467,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     })
     for (const [kind, one] of [["supplier", supplier], ["customer", customer]] as const) good(await call(contracts.POST(req(`${WAREHOUSE}/contracts`, "POST", { kind, ...firm, counterpartyId: one.id, number: "2", date: "2026-01-01" }))))
     const batch = await posted("receipt", "2026-01-14", [line(goods, "5", "100")], { ...firm, counterpartyId: supplier.id })
-    const sale = await posted("sale", "2026-02-12", [line(goods, "1", "49.86")], { ...firm, counterpartyId: customer.id, priceMode: "in_sum" })
+    const sale = await posted("sale", "2026-01-28", [line(goods, "1", "49.86")], { ...firm, counterpartyId: customer.id, priceMode: "in_sum" })
     const back = good<{ operation: OperationCard }>(await send({ ...firm, date: "2026-02-18T12:00:00", reversedId: sale.id })).operation
     const [sold, storno] = [await moves(sale.id), await moves(back.id)]
     expect(brief(storno).map(([, ...entry]) => entry).sort()).toEqual([["211.01", "217.АВ", "-7.61"], ["211.01", "601.01.1", "-42.25"], ["701.01", "205.01", "-100.00"]])
