@@ -91,7 +91,7 @@ vi.mock("@/lib/email", async () => {
   const as = (id: string, role: string) => { session.current = { user: { id, organizationId: ORG, role, email: `${id}@example.test`, name: id } } }
 
   const request = (path: string, method: string, body?: unknown) =>
-    new NextRequest(`http://localhost${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }) })
+    new NextRequest(`http://localhost${path}`, { method, headers: { cookie: "NEXT_LOCALE=az", "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
   const preview = async (body: unknown) => {
     const { POST } = await import("@/app/api/v1/reports/builder/preview/route")
     const res = await POST(request("/api/v1/reports/builder/preview", "POST", body))
@@ -310,7 +310,7 @@ vi.mock("@/lib/email", async () => {
     await bypass(async () => {
       const modules = Object.fromEntries(["crm", "sales", "support", "analytics", "contracts", "finance", "omnichannel", "voip", "pos", "mtm", "boards", "ai"].map((id) => [id, true]))
       for (const [id, on] of [[HOME, modules], ["org-crm", { ...Object.fromEntries(Object.keys(modules).map((key) => [key, false])), crm: true, analytics: true }]] as const) {
-        await prisma.organization.create({ data: { id, name: id, slug: id, settings: { invoice: { defaultCurrency: "AZN" } }, modules: on } })
+        await prisma.organization.create({ data: { id, name: id, slug: id, settings: { language: "az", invoice: { defaultCurrency: "AZN" } }, modules: on } })
       }
       for (const [id, role] of [["boss", "admin"], ["lala", "sales"]]) await prisma.user.create({ data: { id, organizationId: HOME, email: `${id}@example.test`, name: id, passwordHash: "x", role } })
       const own = { organizationId: HOME }
@@ -421,5 +421,116 @@ vi.mock("@/lib/email", async () => {
     expect((await ask("ready=sources")).body.rows).toEqual([{ source: "instagram", _count: 2 }])
     expect((await ask("ready=everything")).status).toBe(400)
     expect((await ask("q=")).status).toBe(400)
+  })
+
+  // ── More sections and the company's own fields (owner 2026-12-25: «Всё хорошо, займись конструктором») ──
+  const rowsBy = (body: { rows: Array<Record<string, unknown>> }, key: string) => Object.fromEntries(body.rows.map((row) => [String(row[key]), row]))
+  const sectionsOf = async () => {
+    const { GET } = await import("@/app/api/v1/reports/builder/sections/route")
+    return (await (await GET(request("/api/v1/reports/builder/sections", "GET"))).json()).sections as Array<{ entity: string; hidden: string[]; own: Array<{ name: string; label: string; values: string[] | null }> }>
+  }
+
+  it("runs a report of every section, with every field it offers, by rows and in groups", async () => {
+    at("boss", "admin")
+    const { REPORT_ENTITIES } = await import("@/lib/reports/fields")
+    // The builder is opened to salespeople here, as for the first company above.
+    ;(await import("@/lib/role-access-server")).rememberRoleAccess(HOME, { roleAccess: { sales: { reports: "edit" }, support: { reports: "edit" } } })
+    const offered = await sectionsOf()
+    expect(offered.map((section) => section.entity)).toEqual(Object.keys(REPORT_ENTITIES))
+    for (const [entity, def] of Object.entries(REPORT_ENTITIES)) {
+      const columns = def.fields.map((field) => field.name)
+      expect((await preview({ entity, columns })).status, entity).toBe(200)
+      for (const field of columns) {
+        expect((await preview({ entity, columns, groupBy: field })).status, `${entity} by ${field}`).toBe(200)
+        expect((await preview({ entity, columns: [field], sortBy: field })).status, `${entity} sorted by ${field}`).toBe(200)
+      }
+      for (const field of def.fields.filter((row) => row.values)) {
+        for (const value of field.values!) expect((await preview({ entity, columns: [field.name], filters: [{ field: field.name, op: "eq", value }] })).status, `${entity} ${field.name} ${value}`).toBe(200)
+      }
+    }
+    // The same records the sections show, said in words.
+    const debts = await preview({ entity: "invoices", columns: ["balanceDue"], groupBy: "status" })
+    expect(debts.body.rows).toEqual(expect.arrayContaining([{ status: "Qismən ödənilib", currency: "AZN", _count: 1, balanceDue: 600 }, { status: "Göndərilib", currency: "AZN", _count: 2, balanceDue: 5100 }]))
+    expect((await preview({ entity: "receipts", columns: ["total"], groupBy: "cashierName" })).body.rows).toEqual([{ cashierName: "boss", currency: "AZN", _count: 3, total: 100 }])
+    expect((await preview({ entity: "calls", columns: ["direction", "status"] })).body).toMatchObject({ total: 1, rows: [{ direction: "Gələn", status: "Tamamlandı" }] })
+    expect((await preview({ entity: "visits", columns: ["agent.name", "customer.name", "status"], filters: [{ field: "status", op: "eq", value: "CHECKED_OUT" }] })).body.rows).toEqual([{ "agent.name": "Agent", "customer.name": "Klinika", status: "Bitib" }])
+    expect((await preview({ entity: "visits", columns: ["status"], filters: [{ field: "status", op: "contains", value: "x" }] })).body.code).toBe("BAD_FILTER")
+    expect((await preview({ entity: "contracts", columns: ["contractNumber", "signedAt"], filters: [{ field: "signedAt", op: "date_range", value: "this_month" }] })).body.total).toBe(1)
+
+    at("lala", "sales")
+    const hers = (await sectionsOf()).map((section) => section.entity)
+    expect(hers).not.toContain("bills")
+    expect((await preview({ entity: "bills", columns: ["vendorName"] })).body.code).toBe("FORBIDDEN")
+  })
+
+  it("shows, filters, sorts and groups by the company's own fields", async () => {
+    await bypass(async () => {
+      const field = (fieldName: string, fieldLabel: string, fieldType: string, options: string[] = [], organizationId = HOME) => prisma.customField.create({ data: { organizationId, entityType: "deal", fieldName, fieldLabel, fieldType, options } })
+      await field("area", "Sahə, m²", "number"); await field("until", "Təhvil", "date"); await field("city", "Şəhər", "select", ["Bakı", "Gəncə"])
+      await field("goods", "Məhsul", "multiselect", ["CRM", "Kassa"]); await field("vip", "VIP", "boolean"); await field("note", "Qeyd", "text")
+      await field("secret", "Özgə", "text", [], "org-crm")
+      const own = (id: string, customFields: object) => prisma.deal.update({ where: { id }, data: { customFields } })
+      await own("h-1", { area: 120, until: "2027-03-05", city: "Bakı", goods: ["CRM", "Kassa"], vip: true, note: "Dəniz mənzərəli" })
+      await own("h-2", { area: 45.5, until: "2027-04-01", city: "Gəncə", goods: "CRM", vip: false })
+      await own("h-usd", { area: 300, city: "Bakı" })
+    })
+    at("boss", "admin")
+    const deals = (await sectionsOf()).find((section) => section.entity === "deals")!
+    expect(deals.own.map((field) => field.label).sort()).toEqual(["Məhsul", "Qeyd", "Sahə, m²", "Təhvil", "VIP", "Şəhər"].sort())
+
+    const all = ["name", "own:area", "own:until", "own:city", "own:goods", "own:vip"]
+    const listed_ = await preview({ entity: "deals", columns: all, sortBy: "own:area", sortOrder: "desc" })
+    expect(listed_.status).toBe(200)
+    expect(listed_.body.columns[1]).toEqual({ key: "own:area", type: "number", label: "Sahə, m²" })
+    expect(listed_.body.rows.slice(0, 3).map((row: { name: string }) => row.name)).toEqual(["h-usd", "h-1", "h-2"])
+    expect(listed_.body.rows[1]).toEqual({ name: "h-1", "own:area": 120, "own:until": "2027-03-05T00:00:00.000Z", "own:city": "Bakı", "own:goods": "CRM, Kassa", "own:vip": "Bəli" })
+    expect(listed_.body.total).toBe(6)
+
+    const found = async (field: string, op: string, value: string) => (await preview({ entity: "deals", columns: ["name"], filters: [{ field, op, value }], sortBy: "name", sortOrder: "asc" })).body.rows.map((row: { name: string }) => row.name)
+    expect(await found("own:area", "gt", "100")).toEqual(["h-1", "h-usd"])
+    expect((await preview({ entity: "deals", columns: ["name"], filters: [{ field: "own:area", op: "between", value: "100" }] })).body.code).toBe("BAD_FILTER")
+    expect(await found("own:until", "between", "01.03.2027, 31.03.2027")).toEqual(["h-1"])
+    expect(await found("own:city", "eq", "Bakı")).toEqual(["h-1", "h-usd"])
+    expect(await found("own:city", "neq", "Bakı")).toEqual(["h-2", "h-may", "h-may-late", "h-open"])
+    expect(await found("own:goods", "eq", "CRM")).toEqual(["h-1", "h-2"])
+    expect(await found("own:goods", "neq", "Kassa")).toEqual(["h-2", "h-may", "h-may-late", "h-open", "h-usd"])
+    expect(await found("own:goods", "in", "Kassa, CRM")).toEqual(["h-1", "h-2"])
+    expect(await found("own:vip", "eq", "false")).toEqual(["h-2", "h-may", "h-may-late", "h-open", "h-usd"])
+    expect(await found("own:note", "contains", "dəniz")).toEqual(["h-1"])
+
+    // A deal of two goods is in both groups; the number of deals stays the number of deals.
+    const goods = await preview({ entity: "deals", columns: ["valueAmount"], groupBy: "own:goods", filters: [{ field: "currency", op: "eq", value: "AZN" }] })
+    expect(goods.body.total).toBe(5)
+    expect(rowsBy(goods.body, "own:goods")).toMatchObject({ CRM: { _count: 2, valueAmount: 1700 }, Kassa: { _count: 1, valueAmount: 1000 }, null: { _count: 3 } })
+    const area = await preview({ entity: "deals", columns: ["own:area", "valueAmount"], groupBy: "assignedTo", filters: [{ field: "currency", op: "eq", value: "AZN" }] })
+    expect(rowsBy(area.body, "assignedTo")).toMatchObject({ lala: { "own:area": 45.5, valueAmount: 700 }, boss: { "own:area": 120 } })
+    expect(rowsBy((await preview({ entity: "deals", columns: ["own:area"], groupBy: "own:until" })).body, "own:until")).toMatchObject({ "2027-03": { "own:area": 120 }, "2027-04": { "own:area": 45.5 } })
+
+    // A field of another company, and one that is gone.
+    expect((await preview({ entity: "deals", columns: ["own:secret"] })).body).toMatchObject({ code: "UNKNOWN_FIELD", field: "own:secret" })
+    expect((await preview({ entity: "invoices", columns: ["own:area"] })).body.code).toBe("UNKNOWN_FIELD")
+
+    // The letter carries them under their own names; removed later, it says why it did not go.
+    mail.sent.length = 0
+    const saved = await save({ name: "Sahələr", config: { entity: "deals", columns: ["name", "own:area"], filters: [{ field: "own:vip", operator: "eq", value: "true" }] }, scheduleFreq: "daily", scheduleEmails: ["boss@example.test"] })
+    await mailing(new Date(now.getTime() + 86_400_000))
+    expect(await rowsOf(mail.sent.find((letter) => letter.subject.includes("Sahələr"))!.file)).toEqual([["Sövdələşmə adı", "Sahə, m²"], ["h-1", 120]])
+    await bypass(() => prisma.customField.updateMany({ where: { organizationId: HOME, fieldName: "area" }, data: { isActive: false } }))
+    await mailing(new Date(now.getTime() + 2 * 86_400_000))
+    expect(await bypass(() => prisma.savedReport.findUnique({ where: { id: saved.body.data.id }, select: { scheduleProblem: true } }))).toEqual({ scheduleProblem: "UNKNOWN_FIELD" })
+
+    // The block hidden from a role: neither offered nor run.
+    await bypass(() => prisma.fieldPermission.create({ data: { organizationId: HOME, roleId: "support", entityType: "deal", fieldName: "customFields", access: "hidden" } }))
+    at("lala", "support")
+    const theirs = (await sectionsOf()).find((section) => section.entity === "deals")
+    expect(theirs?.own ?? []).toEqual([])
+    const refused = await preview({ entity: "deals", columns: ["own:city"] })
+    expect(refused.status).toBe(403)
+    // The rule itself, past the builder's own door: the mailing runs through it too.
+    const { runReport } = await import("@/lib/reports/run-report")
+    const { readReportDefinition } = await import("@/lib/reports/fields")
+    const run = (columns: string[]) => rls.runWithTenant(HOME, () => runReport({ orgId: HOME, userId: "boss", role: "support" }, readReportDefinition({ entity: "deals", columns }), { limit: 5, locale: "az", now }))
+    await expect(run(["own:city"])).rejects.toMatchObject({ code: "FIELD_HIDDEN" })
+    expect((await run(["name"])).total).toBeGreaterThan(0)
   })
 })

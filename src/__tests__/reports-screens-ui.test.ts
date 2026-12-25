@@ -78,6 +78,7 @@ beforeEach(() => {
       return refused ? Response.json({ code: "FIELD_HIDDEN", field: "score" }, { status: 403 })
         : Response.json({ columns: [{ key: "contactName", type: "string" }, { key: "score", type: "number" }], rows: [{ contactName: "Aysel", score: 70 }], total: 1, grouped: false })
     }
+    if (url.includes("/sections")) return Response.json({ sections: [{ entity: "deals", hidden: ["probability"], own: [{ name: "own:city", label: "Şəhər", type: "string", values: ["Bakı", "Gəncə"], yesNo: false }] }, { entity: "leads", hidden: [], own: [] }, { entity: "invoices", hidden: [], own: [] }] })
     if (init?.method === "DELETE") return Response.json({ success: true })
     if (init?.method === "POST") return Response.json({ success: true, data: { ...stored, mailing: body.scheduleFreq ? "on" : "off", scheduleFreq: body.scheduleFreq } })
     return Response.json({ success: true, data: [stored] })
@@ -141,5 +142,32 @@ describe("the report builder", () => {
     await press(button("Sütun qrafik"))
     expect(calls.filter((call) => call.url.includes("/preview")).at(-1)!.body).toMatchObject({ groupBy: "name", sortBy: "valueAmount", sortOrder: "desc" })
     expect(text()).toContain("sahəsi rolunuz üçün gizlidir")
+  })
+})
+
+describe("the builder's sections and the company's own fields", () => {
+  const choose = async (node: Element, value: string) => {
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(node, value); node.dispatchEvent(new Event("change", { bubbles: true })) })
+    await settle()
+  }
+  it("offers what is open, groups it, and filters by a choice instead of a typed code", async () => {
+    await open((await import("@/app/(dashboard)/reports/builder/page")).default)
+    const entity = document.querySelector("select")!
+    expect([...entity.querySelectorAll("optgroup")].map((group) => [group.label, ...[...group.children].map((option) => option.textContent)])).toEqual([["Satış və müştərilər", "Sövdələşmələr", "Lidlər"], ["Pul", "İnvoyslar"]])
+    expect(text()).toContain("Şirkətin öz sahələri")
+    expect(button("Ehtimal")).toBeUndefined()
+    await press(button("Şəhər"))
+    expect((calls.filter((call) => call.url.includes("/preview")).at(-1)!.body as { columns: string[] }).columns).toContain("own:city")
+
+    await press(button("Əlavə et"))
+    const selects = () => [...document.querySelectorAll("select")]
+    await choose(selects()[1], "own:city")
+    await choose(document.querySelector('select[aria-label="Dəyər"]')!, "Bakı")
+    expect((calls.filter((call) => call.url.includes("/preview")).at(-1)!.body as { filters: unknown[] }).filters).toEqual([expect.objectContaining({ field: "own:city", operator: "eq", value: "Bakı" })])
+
+    await choose(entity, "invoices")
+    await press(button("Əlavə et"))
+    await choose(selects()[1], "status")
+    expect([...document.querySelectorAll('select[aria-label="Dəyər"] option')].map((option) => option.textContent)).toContain("Qismən ödənilib")
   })
 })

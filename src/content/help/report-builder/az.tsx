@@ -30,6 +30,12 @@ export default function reportbuilderHelpAz() {
         düyməsi yoxdur, dəyişiklikdən təxminən yarım saniyə sonra nəticə avtomatik gəlir.
       </HelpScenario>
 
+      <HelpSection title="Bölmələr və öz sahələriniz">
+        <HelpStep n={1}><p>Hesabat sövdələşmələr, kontaktlar, şirkətlər, lidlər, qiymət təklifləri, müqavilələr, invoyslar, təchizatçı hesabları, kassa satışları, zənglər, sahə vizitləri, tiketlər, tapşırıqlar və fəaliyyətlər üzrə qurulur. Siyahıda yalnız sizə açıq olan bölmələr var.</p></HelpStep>
+        <HelpStep n={2}><p>Şirkətinizin öz sahələri «Şirkətin öz sahələri» başlığı altında ayrıca durur. Onları sütun kimi göstərmək, filtrləmək, sıralamaq və qruplaşdırmaq olar. Bir qeyddə bir neçə dəyər seçilibsə, qeyd hər dəyərin qrupunda sayılır.</p></HelpStep>
+        <HelpStep n={3}><p>Öz sahəniz üzrə ən çox 20 000 qeyd hesablanır. Çox olsa, filtrlə azaldın: natamam rəqəm göstərilmir.</p></HelpStep>
+      </HelpSection>
+
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda <HelpKey>Hesabat konstruktoru</HelpKey> adı və altında «Filtrlər, qruplaşdırma və
