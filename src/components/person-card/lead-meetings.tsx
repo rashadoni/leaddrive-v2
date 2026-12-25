@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslations } from "next-intl"
 import { CalendarCheck, Clock, Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -75,6 +75,7 @@ function Picker({ client, wanted, more, taken, onBooked }: { client: MeetingClie
   const tb = useTranslations("booking")
   const ti = useTranslations("inboxPanel")
   const { locale } = useMoments()
+  const queries = useQueryClient()
   const week = Array.from({ length: 7 }, (_, index) => { const date = new Date(); date.setHours(12, 0, 0, 0); date.setDate(date.getDate() + index); return date })
   const [day, setDay] = useState<string | null>(null)
   const [chosenPage, setPage] = useState<string | null>(null)
@@ -116,6 +117,7 @@ function Picker({ client, wanted, more, taken, onBooked }: { client: MeetingClie
       // The hour is taken now: left chosen, one more press would book it a second time.
       setDay(null)
       setStart(null)
+      void queries.invalidateQueries({ queryKey: ["booking-create-slots"] })
       onBooked()
     } catch { setRefused(tb("commandUnconfirmed")) } finally { setBusy(false) }
   }

@@ -140,9 +140,10 @@ export function LeadCard({ lead, orgId, userId, mayReport, mayEdit, showScore, c
     }
   }
 
-  // His own words first; a list of what he ticked in the form is shown as a list below, not said as a sentence.
+  // His own words first; a list of what he ticked in the form is shown as a list below, not said as a sentence. The note is
+  // quoted only where it is all there is: a form of the site puts the message there, later it is the seller's.
   const request = readRequestNotes(lead.notes)
-  const said = request.message ?? (interestParts(lead.interest).length > 0 ? null : lead.interest) ?? (request.note || null)
+  const said = request.message ?? (lead.interest ? (interestParts(lead.interest).length > 0 ? null : lead.interest) : request.note || null)
 
   const view = (step: LeadStep): StepView => {
     const k = (part: string, values?: Record<string, string | number>) => t(`step.${step.code}.${part}`, values)

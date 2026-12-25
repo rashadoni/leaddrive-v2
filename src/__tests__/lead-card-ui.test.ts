@@ -269,6 +269,16 @@ describe("the lead's card", () => {
     expect(sent).toEqual([{ method: "PATCH", url: "/api/v1/leads/l1", body: { notes: `${sheet}\nSabah danışırıq` } }])
   })
 
+  it("quotes the customer, not the seller: ticks without a message are a list, a lone note is the form's message", async () => {
+    lead = { ...LEAD, interest: "CRM, Zənglər", notes: "Mən zəng etdim, götürmədi" }
+    await open()
+    expect(el("card-step")!.querySelector("blockquote")).toBeNull()
+    await act(async () => { root!.unmount() }); document.body.innerHTML = ""
+    lead = { ...LEAD, interest: null, notes: "Qiymətlər maraqlıdır" }
+    await open()
+    expect(el("card-step")!.querySelector("blockquote")!.textContent).toBe("«Qiymətlər maraqlıdır»")
+  })
+
   it("the amount and the priority are changed in place; words instead of a number are not sent", async () => {
     await open()
     const field = host.querySelector<HTMLInputElement>("#lead-value")!
@@ -283,6 +293,13 @@ describe("the lead's card", () => {
     await leave()
     await press("lead-priority-low")
     expect(sent.map((one) => one.body)).toEqual([{ estimatedValue: 5200.5 }, { priority: "low" }])
+    // A thousands mark is not a decimal one: «4,500» is what an English reader sees and types.
+    sent = []
+    for (const [typed, saved] of [["4,500", 4500], ["12.750", 12750], ["1,200.50", 1200.5], ["99,9", 99.9]] as const) {
+      await type("#lead-value", typed)
+      await leave()
+      expect(sent.at(-1)?.body, typed).toEqual({ estimatedValue: saved })
+    }
   })
 
   it("books a meeting on the card: a day, an hour, one button — and one press is one meeting", async () => {

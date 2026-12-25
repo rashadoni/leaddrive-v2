@@ -54,7 +54,8 @@ export function WantWidget({ lead, currency, mayEdit, saidAbove, onSaved }: { le
     try { await sendJson(`/api/v1/leads/${lead.id}`, "PATCH", body); toast.success(said); onSaved() } catch { toast.error(t("w.failed")) } finally { setBusy(null) }
   }
   const saveValue = () => {
-    const typed = typedNumber(value)
+    if (value === shown(lead.estimatedValue, locale)) { setWrong(false); return }
+    const typed = typedAmount(value)
     setWrong(Number.isNaN(typed))
     if (!Number.isNaN(typed) && typed !== (lead.estimatedValue || null) && busy !== "value") void save("value", { estimatedValue: typed }, t("lead.valueSaved"))
   }
@@ -121,6 +122,8 @@ export function WantWidget({ lead, currency, mayEdit, saidAbove, onSaved }: { le
   )
 }
 
+/** «3,600» and «3.600» are three thousand six hundred to whoever writes a deal's amount, never three and a half. */
+const typedAmount = (text: string) => { const bare = text.replace(/[\s'’]/g, ""); return /^\d{1,3}([.,]\d{3})+$/.test(bare) ? Number(bare.replace(/[.,]/g, "")) : typedNumber(text) }
 const shown = (value: number | null, locale: string) => (value ? value.toLocaleString(locale === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 }).replace(/\u00a0/g, " ") : "")
 /** «2026-11-15 08:39 UTC» is how the sheet is stored; a person reads a day and an hour. */
 const requestValue = (value: string) => {
