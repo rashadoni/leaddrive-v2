@@ -77,6 +77,17 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() })
 
 describe("«Əmək haqqı»: a month of pay", () => {
+  it("leaves the address alone while a month is read: a section opened from the menu meanwhile is not called back", async () => {
+    window.history.replaceState(null, "", "/mtm/attendance/payroll")
+    const written = vi.spyOn(window.history, "replaceState")
+    await render()
+    expect(written, "reading a month is not a navigation").not.toHaveBeenCalled()
+    await click([...container.querySelectorAll("button")].find((one) => one.getAttribute("aria-label") === t("monthBefore")))
+    expect(written).toHaveBeenCalledTimes(1); expect(window.location.search, "the press itself names the month").toBe("?month=2026-11")
+    expect(calls.at(-1)!.url).toBe(`${API}?month=2026-11`)
+    written.mockRestore(); window.history.replaceState(null, "", "/")
+  })
+
   it("asks about the company once, before anybody's figures are called ready", async () => {
     rules = { ...DEFAULT_PAYROLL_RULES }
     await render()

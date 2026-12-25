@@ -155,7 +155,7 @@ export function MtmAttendancePayrollPage() {
     const read = ++reads.current, answer = await askJson(`${API}${month ? `?month=${month}` : ""}`)
     // The answer of a month left meanwhile does not come back over the new one.
     if (read !== reads.current) return
-    if (answer.ok) { const next = answer.data as Page; setPage(next); setFailed(null); window.history.replaceState(null, "", `?month=${next.month}`) } else setFailed(refusal(answer.body).text)
+    if (answer.ok) { const next = answer.data as Page; setPage(next); setFailed(null) } else setFailed(refusal(answer.body).text)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the words of a refusal do not start another read
   }, [])
   useEffect(() => { void load(new URLSearchParams(window.location.search).get("month")) }, [load])
@@ -179,7 +179,9 @@ export function MtmAttendancePayrollPage() {
   const view = page.people.find((one) => one.id === (chosen ?? asked?.view.id)) ?? page.people[0] ?? null
   const wanted = fold(query.trim()), listed = page.people.filter((one) => !wanted || fold(`${one.name} ${one.position ?? ""}`).includes(wanted)), shown = listed.slice(0, SHOWN)
   const month = words.month(page.month), current = page.today.slice(0, 7), ahead = page.people.reduce((most, one) => Math.max(most, one.facts?.ahead ?? 0), 0), below = page.people.filter((one) => one.result.pay < 0)
-  const go = (by: number) => { setPage(null); setChosen(null); setFocus(null); setLater([]); setPanel(null); setTell(null); void load(payMonthAfter(page.month, by)) }
+  // The month goes into the address with the press itself, never when its answer comes: Next takes a changed address for a
+  // navigation, and one written later cancelled the section the person had opened from the menu meanwhile.
+  const go = (by: number) => { const month = payMonthAfter(page.month, by); window.history.replaceState(null, "", `?month=${month}`); setPage(null); setChosen(null); setFocus(null); setLater([]); setPanel(null); setTell(null); void load(month) }
   const ask = (question: { id: string } & PayrollQuestion) => { setFocus(question); setChosen(question.id); window.setTimeout(() => askRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }), 60) }
   const setSector = async (sector: PayrollRules["sector"]) => { setBusy(true); const answer = await askJson(`${API}/month`, "PUT", { month: page.month, rules: { sector } }); if (answer.ok) await reload(""); else setTell({ tone: "error", text: refusal(answer.body).text }); setBusy(false) }
   const approve = async () => {
