@@ -33,6 +33,7 @@ import { Refused, answered, assigneeOf, day, defineTool, fold, line, lines, mayW
 const NOTED = ["contact", "company", "deal", "lead"] as const
 const HREF: Record<RecordEntity, (id: string) => string> = {
   task: (id) => `/tasks/${id}`, lead: (id) => `/leads/${id}`, deal: (id) => `/deals/${id}`, contact: (id) => `/contacts/${id}`, company: (id) => `/companies/${id}`,
+  ticket: (id) => `/tickets/${id}`,
 }
 const made = (entity: RecordEntity, id: string) => ({ type: entity, id, href: HREF[entity](id) })
 const RECORD_ID = { type: "string", description: "The record's id, from a list" }
@@ -43,7 +44,7 @@ const currency = z.string().trim().regex(/^[A-Za-z]{3}$/).transform((value) => v
 const id = line(64)
 
 /** Some of the CRM's own forms drop a field the role may not write. Here that is said before anything is shown. */
-async function requireRights(person: McpPerson, entity: RecordEntity, fields: Record<string, unknown>): Promise<Record<string, string>> {
+export async function requireRights(person: McpPerson, entity: RecordEntity, fields: Record<string, unknown>): Promise<Record<string, string>> {
   const permissions = await requireFieldPermissions(person.orgId, person.role, entity)
   requireWritableFields(fields, permissions, person.role)
   return permissions
@@ -239,7 +240,7 @@ type Edit = {
  * An edit of one record this person sees: every changed line as «was → becomes», only the fields that differ, and the
  * version it was read at. What the role may not see of the old value is not told; what it may not write is refused.
  */
-async function prepareEdit(
+export async function prepareEdit(
   person: McpPerson, entity: RecordEntity, recordId: string,
   edit: (row: Record<string, unknown>) => Promise<Edit>,
   save: (actor: CrmCommandActorContext, changes: Record<string, unknown>) => Promise<unknown>,
@@ -276,7 +277,7 @@ async function prepareEdit(
 }
 const some = (input: Record<string, unknown>) => Object.keys(input).length > 1
 const NOTHING = "Name at least one thing to change"
-const nameOf = async (orgId: string, userId: unknown): Promise<string> =>
+export const nameOf = async (orgId: string, userId: unknown): Promise<string> =>
   typeof userId === "string" ? ((await prisma.user.findFirst({ where: { id: userId, organizationId: orgId }, select: { name: true } })) as { name: string | null } | null)?.name ?? "" : ""
 
 const updateTask = defineTool({

@@ -13,6 +13,7 @@ export const brandSchema = z.object({
   pages: z.array(z.string().trim().min(1).max(500)).max(MAX_PAGES * 5),
   places: z.array(z.enum(MONITORING_SCENARIO_PLATFORMS)).min(1).max(8),
   comments: z.boolean(),
+  newsWatch: z.boolean().optional(),
   newsLink: z.string().trim().min(1).max(1000).nullable().optional(),
 }).strict()
 

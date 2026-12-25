@@ -583,6 +583,7 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
       const NAMES = [
         "create_task", "add_note", "create_lead", "create_contact", "create_company", "create_deal", "update_task", "update_lead", "update_deal",
         "update_contact", "update_company", "create_meeting", "move_meeting", "create_quote", "create_invoice", "create_contract",
+        "create_ticket", "update_ticket", "add_ticket_note",
       ]
       const reader = await connect("rauf")
       expect(reader.scope).toBe("crm:read")
@@ -887,6 +888,94 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
         const preview = await ask(access_token, "update_company", { id: COMPANY, phone: "+994502223344" })
         expect(preview.text).not.toContain("1110000")
         expect((await tool(access_token, "list_meetings", { dateFrom: day(4) })).data.meetings[0].starts).toBe(`${day(4)}T10:00`)
+      })
+
+      it("opens a ticket, changes it and notes in it, and leaves to the CRM what writes to the customer", async () => {
+        const { access_token } = await connect("rauf", ORG, true)
+        const opened = await write(access_token, "create_ticket", { subject: "The till is silent", priority: "high", companyId: COMPANY, assignee: "leyla" })
+        expect(opened.shown).toMatchObject({ ticket: "The till is silent", company: "Nur MMC", for: "leyla", priority: "high" })
+        const { id } = opened.made
+        expect(await one("ticket", { id })).toMatchObject({ companyId: COMPANY, assignedTo: `leyla-${ORG}`, priority: "high", createdBy: `rauf-${ORG}` })
+
+        const edited = await write(access_token, "update_ticket", { id, status: "waiting", priority: "medium" })
+        expect(edited.shown).toMatchObject({ priority: "high → medium" })
+        expect(await one("ticket", { id })).toMatchObject({ status: "waiting", priority: "medium" })
+        for (const status of ["resolved", "closed"]) expect((await ask(access_token, "update_ticket", { id, status })).isError, status).toBe(true)
+
+        await write(access_token, "add_ticket_note", { id, text: "Waiting for the spare part" })
+        expect(await bypass(() => prisma.ticketComment.findMany({ where: { ticketId: id } }))).toEqual([expect.objectContaining({ comment: "Waiting for the spare part", isInternal: true })])
+        expect(await one("ticket", { id })).toMatchObject({ firstResponseAt: null })
+
+        await bypass(() => prisma.ticket.update({ where: { id }, data: { tags: ["whatsapp"] } }))
+        expect((await ask(access_token, "update_ticket", { id, status: "open" })).text).toContain("WhatsApp")
+        expect((await ask(access_token, "update_ticket", { id, priority: "low" })).isError).toBe(false)
+
+        const foreign = await bypass(() => prisma.ticket.create({ data: { organizationId: OTHER, ticketNumber: "TK-X", subject: "Foreign ticket" } }))
+        for (const [name, args] of [["update_ticket", { priority: "low" }], ["add_ticket_note", { text: "x" }]] as const) expect((await ask(access_token, name, { id: foreign.id, ...args })).text).toBe("RECORD_NOT_FOUND")
+      })
+
+      it("draws up a stock document as a draft: no goods move, and what is missing is asked", async () => {
+        await company({ modules: { ...OPEN, warehouse: true } })
+        await bypass(async () => {
+          await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: "firm", shortName: "Nur", name: "NUR TEST MMC", prefix: "NR" } })
+          await prisma.erpWarehouse.createMany({ data: [{ organizationId: ORG, id: "main", code: "00-000901", name: "Main warehouse" }, { organizationId: ORG, id: "shop", code: "00-000902", name: "Shop" }, { organizationId: OTHER, id: "alien", code: "00-000901", name: "Alien place" }] })
+          await prisma.product.createMany({ data: [{ organizationId: ORG, name: "Cable 3m", sku: "CB-3", price: 5, unit: "pcs" }, { organizationId: ORG, name: "Cable 5m", sku: "CB-5", price: 7, unit: "pcs" }] })
+        })
+        const { access_token } = await connect("admin", ORG, true)
+        const receipt = { kind: "receipt", warehouse: "main", counterpartyId: COMPANY, lines: [{ item: "CB-3", quantity: 10, price: 4 }] }
+        const { shown, made } = await write(access_token, "create_stock_document", receipt)
+        expect(shown).toMatchObject({ organization: "NUR TEST MMC", supplier: "Nur MMC", "line 1": "Cable 3m × 10 pcs at 4", total: "47.20, VAT added on top" })
+        expect(made).toMatchObject({ created: true, type: "erp_document_receipt", href: `https://app.leaddrivecrm.org/warehouse/receipts/${made.id}` })
+        expect(await one("erpDocument", { id: made.id })).toMatchObject({ kind: "receipt", state: "draft", authorId: `admin-${ORG}`, postingNo: 0 })
+        const moved = await write(access_token, "create_stock_document", { kind: "transfer", warehouse: "Main warehouse", toWarehouse: "Shop", lines: [{ item: "Cable 5m", quantity: 2 }] })
+        expect(moved.warning).toContain("Not enough")
+        expect(await bypass(() => prisma.erpDocument.count({ where: { organizationId: ORG, state: { not: "draft" } } }))).toBe(0)
+
+        for (const [args, said] of [
+          [{ ...receipt, lines: [{ item: "Cable", quantity: 1, price: 1 }] }, "Several match"], [{ ...receipt, lines: [{ item: "CB-3", quantity: 1 }] }, "price of each item"],
+          [{ ...receipt, counterpartyId: undefined }, "other side"], [{ ...receipt, warehouse: "Alien place" }, "Nothing called"], [{ ...receipt, lines: [{ item: "Foreign product", quantity: 1, price: 1 }] }, "Nothing called"],
+          [{ kind: "transfer", warehouse: "Shop", toWarehouse: "Shop", lines: receipt.lines.map(({ item, quantity }) => ({ item, quantity })) }, "warehouse they are on"],
+        ] as const) expect((await ask(access_token, "create_stock_document", args)).text, said).toContain(said)
+
+        expect(await names((await connect("leyla", ORG, true)).access_token)).not.toContain("create_stock_document")
+        // Whoever sees no purchase prices names none and is shown none; whoever only sells draws up no receipt.
+        const profile = (erpProfile: string | null) => bypass(() => prisma.user.update({ where: { id: `rauf-${ORG}` }, data: { erpProfile } }))
+        await profile("storekeeper")
+        const keeper = await connect("rauf", ORG, true)
+        expect((await ask(keeper.access_token, "create_stock_document", receipt)).text).toContain("not shown to this person")
+        const blind = await write(keeper.access_token, "create_stock_document", { ...receipt, lines: [{ item: "CB-3", quantity: 1 }] })
+        expect(blind.shown).toMatchObject({ "line 1": "Cable 3m × 1 pcs", prices: "from the items' cards" })
+        expect(blind.shown).not.toHaveProperty("total")
+        await profile("sales")
+        expect((await ask(keeper.access_token, "create_stock_document", receipt)).text).toContain("may not write")
+        await profile("viewer")
+        expect(await names(keeper.access_token)).not.toContain("create_stock_document")
+        await profile(null)
+        await company({ modules: { ...OPEN, warehouse: true }, settings: { ...WRITE, mcpConnect: { enabled: true, write: true, closed: ["warehouse"] } } })
+        expect(await names(access_token)).not.toContain("create_stock_document")
+      })
+
+      it("plans a route as a draft of which the employee is not told", async () => {
+        await company({ modules: { ...OPEN, mtm: true, "route-field": true } })
+        await bypass(async () => {
+          await prisma.mtmAgent.createMany({ data: [{ id: "agent-1", organizationId: ORG, name: "Nigar Aliyeva", role: "AGENT", status: "ACTIVE" }, { id: "agent-2", organizationId: ORG, name: "Samir Aliyev", role: "AGENT", status: "ACTIVE" }, { id: "agent-x", organizationId: OTHER, name: "Foreign agent", role: "AGENT", status: "ACTIVE" }] })
+          await prisma.mtmCustomer.createMany({ data: [{ id: "point-1", organizationId: ORG, name: "Pharmacy 1" }, { id: "point-2", organizationId: ORG, name: "Pharmacy 2" }, { id: "point-x", organizationId: OTHER, name: "Foreign point" }] })
+          await prisma.mtmSetting.createMany({ skipDuplicates: true, data: [{ organizationId: ORG, key: "timezone", value: "Asia/Baku" }] })
+        })
+        const { access_token } = await connect("admin", ORG, true)
+        const route = { date: day(3), employee: "Nigar", stops: [{ customerId: "point-1", time: "10:00" }, { customerId: "point-2" }] }
+        const { shown, made } = await write(access_token, "create_route", route)
+        expect(shown).toMatchObject({ for: "Nigar Aliyeva", "stop 1": "10:00 Pharmacy 1", "stop 2": "Pharmacy 2" })
+        const saved = await bypass(() => prisma.mtmRoute.findUnique({ where: { id: made.id }, include: { points: { orderBy: { orderIndex: "asc" } } } }))
+        expect(saved).toMatchObject({ organizationId: ORG, agentId: "agent-1", status: "DRAFT", publishedAt: null, totalPoints: 2 })
+        expect(saved.points[0].plannedTime.toISOString()).toBe(`${day(3)}T06:00:00.000Z`)
+        const again = await ask(access_token, "create_route", route)
+        expect((await ask(access_token, "create_route", { ...route, confirmation: again.data.confirmation })).text).toContain("already in the CRM")
+        for (const [args, said] of [
+          [{ ...route, employee: "Aliy" }, "Several match"], [{ ...route, employee: "Foreign agent" }, "Nothing called"], [{ ...route, stops: [{ customerId: "point-x" }] }, "Stop 1 is not found"], [{ ...route, employee: undefined }, "whose route"],
+        ] as const) expect((await ask(access_token, "create_route", args)).text, said).toContain(said)
+        await company({ settings: { ...WRITE, mcpConnect: { enabled: true, write: true, closed: ["mtm"] } } })
+        expect(await names(access_token)).not.toContain("create_route")
       })
 
       it("asks no paid AI: the thinking is the person's own Claude or ChatGPT", async () => {
