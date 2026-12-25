@@ -319,7 +319,7 @@ export default {
     ],
   },
 
-  // ── Lid kartı ─────────────────────────────────
+  // ── Lid kartı (yeni görünüş, 2026-12-25) ──────
   "lead-card": {
     get route() { return `/leads/${film().leadId}`; }, title: v("Lidin kartı: zəngdən sövdələşməyə", "Карточка лида: от звонка до сделки", "The Lead's Card: from a Call to a Deal"),
     posterAfterScene: 1,
@@ -327,26 +327,26 @@ export default {
       {
         ready: T("card-step"),
         voice: v(
-          "Lidin kartında yuxarıda kim olduğu, əlaqə məlumatı və mərhələləri var: yeni, danışılıb, uyğundur, sövdələşmə.",
-          "На карточке лида сверху видно, кто это, его контакты и этапы: новый, поговорили, подходит, сделка.",
-          "At the top of the lead's card you see who this is, the contact details and the stages: new, talked, fits, deal."),
+          "Lidin kartını açanda əsas şey yuxarıdadır: kimdir, nə qədər gözləyir və öz sözləri ilə nə istəyir.",
+          "Открываете карточку лида, и главное сразу вверху: кто это, сколько ждёт и чего хочет своими словами.",
+          "Open a lead's card and the main thing is at the top: who this is, how long they have waited and what they want in their own words."),
         do: async (p, l, h) => {
-          await h.holdUntil(0.2);
-          await h.moveTo([`${T("card-head")} h1`]);
-          await h.holdUntil(0.6);
-          await h.moveTo([T("card-path")]);
+          await h.holdUntil(0.35);
+          await h.moveTo([`${T("card-step")} h2`]);
+          await h.holdUntil(0.7);
+          await h.moveTo([`${T("card-step")} blockquote`]);
         },
       },
       {
         voice: v(
-          "Əvvəlcə məsul şəxsi seçin: lidin kimin üzərində olduğu hamıya aydın olsun.",
-          "Сначала выберите ответственного: всем будет ясно, кто ведёт этого лида.",
-          "First choose who is responsible, so that everyone knows whose lead it is."),
+          "Altındakı oxlar mərhələlərdir: yeni, danışılıb, uyğundur, sövdələşmə. Sağdakı bal isə lidin almağa nə qədər yaxın olduğunu göstərir.",
+          "Стрелки под ним — это этапы: новый, поговорили, подходит, сделка. А балл справа показывает, насколько лид близок к покупке.",
+          "The arrows below are the stages: new, talked, fits, deal. The score on the right shows how close the lead is to buying."),
         do: async (p, l, h) => {
-          await h.holdUntil(0.25);
-          const select = "main select[data-testid='lead-assignee']";
-          await h.moveTo([select]);
-          await p.locator(select).first().selectOption({ label: "Aynur Həsənova" }, { timeout: 4000 }).catch(() => console.log("    ! not chosen: lead-assignee"));
+          await h.holdUntil(0.12);
+          await h.moveTo([T("card-path")]);
+          await h.holdUntil(0.6);
+          await h.moveTo([T("card-mood")]);
         },
       },
       {
@@ -355,8 +355,6 @@ export default {
           "Рауф ждёт звонка. Чем быстрее вы позвоните, тем вероятнее продажа. Нажмите «Позвонить».",
           "Rauf is waiting for a call. The sooner you call, the likelier the sale. Press «Call»."),
         do: async (p, l, h) => {
-          await h.holdUntil(0.15);
-          await h.moveTo([`${T("card-step")} h2`]);
           await h.holdUntil(0.78);
           await press(p, h, T("card-step-go"));
         },
@@ -365,7 +363,7 @@ export default {
         voice: v(
           "Danışandan sonra nəticəni bir toxunuşla seçin: məsələn, maraqlanır. Yadda saxlayanda lid özü növbəti mərhələyə keçir.",
           "После разговора выберите итог одним нажатием: например, интересно. Когда сохраните, лид сам перейдёт на следующий этап.",
-          "After the talk, choose the result in one press: interested, for example. Save it, and the lead moves to the next stage by itself."),
+          "After the talk, choose the result in one press: interested, for example. Add a short note if you like, and save it: the lead moves to the next stage by itself."),
         do: async (p, l, h) => {
           await press(p, h, T("card-talked"));
           await press(p, h, T("card-out-interested"));
@@ -376,13 +374,46 @@ export default {
       },
       {
         voice: v(
-          "Bal lidin almağa nə qədər yaxın olduğunu göstərir. Aşağıda nə istədiyi, gözlənilən məbləğ və qeydiniz var.",
-          "Балл показывает, насколько лид близок к покупке. Ниже — чего он хочет, ожидаемая сумма и ваша заметка.",
-          "The score shows how close the lead is to buying. Below are what they want, the expected amount and your note."),
+          "Aşağıda bloklar var. «Nə istəyir» blokunda məbləği yazın və prioriteti seçin: hər ikisi özü yadda qalır.",
+          "Ниже стоят блоки. В блоке «Что нужно» впишите сумму и выберите приоритет: оба сохраняются сами.",
+          "Below are the blocks. In «What they want» write the amount and choose the priority: both are saved by themselves."),
         do: async (p, l, h) => {
-          await h.moveTo([T("card-mood")]);
-          await h.holdUntil(0.5);
           await show(p, h, T("card-want"));
+          await write(p, h, "main #lead-value", "4800", 0.55);
+          await h.holdUntil(0.75);
+          await press(p, h, T("lead-priority-high"));
+        },
+      },
+      {
+        voice: v(
+          "Yanındakı blok balın səbəblərini göstərir. Müraciəti Da Vinci oxusun istəyirsinizsə, «Da Vinci ilə yenidən hesabla» düyməsi buradadır.",
+          "Рядом видно, из чего сложился балл. Если хотите, чтобы заявку прочитал Da Vinci, кнопка «Пересчитать с Da Vinci» стоит здесь же.",
+          "The next block shows what the score is made of. If you want Da Vinci to read the request, the «Recalculate with Da Vinci» button is right here."),
+        do: async (p, l, h) => {
+          await h.moveTo([T("card-score")]);
+          await h.holdUntil(0.65);
+          await h.moveTo([T("card-score-again")]);
+        },
+      },
+      {
+        voice: v(
+          "Növbəti addımı unutmayın: hazır tapşırığı bir toxunuşla əlavə edin, məsələn, «Qiymət göndər».",
+          "Чтобы не забыть следующий шаг, добавьте готовую задачу одним нажатием: например, «Отправить цену».",
+          "So that the next step is not forgotten, add a ready task in one press: «Send a price», for example."),
+        do: async (p, l, h) => {
+          await h.holdUntil(0.6);
+          await press(p, h, `${T("card-task-ready")} >> nth=0`);
+        },
+      },
+      {
+        voice: v(
+          "Aşağıdakı zolaqda «Mən götürüm» basın: lidin kimin üzərində olduğu hamıya aydın olsun.",
+          "В полосе ниже нажмите «Возьму себе»: всем будет ясно, кто ведёт этого лида.",
+          "In the strip below press «I will take it»: everyone will know whose lead this is."),
+        do: async (p, l, h) => {
+          await show(p, h, T("card-facts"));
+          await h.holdUntil(0.45);
+          await press(p, h, T("lead-take"));
         },
       },
       {
@@ -392,7 +423,7 @@ export default {
           "When the client is ready, press «Turn into a deal». The contact, the company and the deal are created at once."),
         do: async (p, l, h) => {
           await show(p, h, T("card-step"));
-          await h.holdUntil(0.3);
+          await h.holdUntil(0.45);
           await press(p, h, T("card-step-go"));
           await waitFor(p, "#dealTitle");
           await h.moveTo(["#dealTitle"]);
