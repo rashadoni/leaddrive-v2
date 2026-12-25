@@ -555,7 +555,16 @@
     "accountingCost": "Malın maya dəyəri hansı aydan hesablanır",
     "personnelProperty": "Noutbuk, telefon və açarlar: kimdə nə var",
     "accountingEntries": "Keçirilmiş sənədin yazılışları",
-    "accountingOperations": "Uçota əl ilə yazılar və sənədlərin ləğvi"
+    "accountingOperations": "Uçota əl ilə yazılar və sənədlərin ləğvi",
+    "accountingReports": "Hesablarda nə var, kim kimə borcludur, haradan gəlib, haraya gedib",
+    "accountingBalanceSheet": "Hesablarda indi nə var: pul, mal, borc",
+    "accountingAccountSheet": "Bir hesab nədən ibarətdir",
+    "accountingAccountCard": "Hesab günbəgün, bank çıxarışı kimi",
+    "accountingAccountAnalysis": "Hesaba haradan gəlib, haraya gedib",
+    "accountingSubkonto": "Bir tərəfdaş, müqavilə və ya mal haqqında hər şey",
+    "accountingJournal": "Bütün sənədlərin yazılışları bir siyahıda",
+    "warehouseMovementReport": "Mal hansı məbləğdə gəlib və gedib",
+    "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1185,7 +1194,16 @@
     "accountingCost": "Maya dəyəri",
     "personnelProperty": "Əmlak",
     "accountingEntries": "Sənəd uçotda nə yazıb",
-    "accountingOperations": "Əl ilə yazılanlar"
+    "accountingOperations": "Əl ilə yazılanlar",
+    "accountingReports": "Hesabatlar",
+    "accountingBalanceSheet": "Dövriyyə-saldo cədvəli",
+    "accountingAccountSheet": "Hesab üzrə dövriyyə-saldo cədvəli",
+    "accountingAccountCard": "Hesab kartı",
+    "accountingAccountAnalysis": "Hesabın analizi",
+    "accountingSubkonto": "Subkontonun analizi",
+    "accountingJournal": "Müxabirləşmələr jurnalı",
+    "warehouseMovementReport": "Malların hərəkəti",
+    "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -43005,6 +43023,141 @@
           "text": "Hər yazıya imza üçün yeri olan mühasibat arayışı çap olunur: qovluğa tikilir."
         },
         "trouble": "Səhv yazmısınız? Yazını açın, «Dəyiş» basın və düzəldin: uçotda yalnız yenisi qalacaq."
+      },
+      "ledger": {
+        "one": {
+          "name": "Suala basın",
+          "text": "Hər sualın altında mühasibin bu hesabata verdiyi ad yazılıb."
+        },
+        "two": {
+          "name": "Dövrü seçin",
+          "text": "İçəridə «Bu ay», «Keçən ay» və ya «Başqa dövr» basın."
+        },
+        "three": {
+          "name": "Lazım olanı saxlayın",
+          "text": "Tez-tez baxdığınız hesabatı «Mənim hesabatlarım» siyahısına salın: bir basışla açılacaq."
+        },
+        "trouble": "Rəqəm səhv görünür? Hesabatda ona basın: hansı sənədlərdən yığıldığı açılacaq."
+      },
+      "ledgerBalance": {
+        "one": {
+          "name": "Dörd əsas məbləğ",
+          "text": "Pul, mal, bizə borclu olanlar və bizim borclar. Ox necə dəyişdiklərini göstərir."
+        },
+        "two": {
+          "name": "Bütün hesablar qruplarla",
+          "text": "Qrupa basın, hesabları açılacaq: əvvəl, artıb, azalıb, qalıb."
+        },
+        "three": {
+          "name": "Məbləğə basın",
+          "text": "Nədən ibarət olduğuna, günbəgün nə olduğuna, haradan gəlib haraya getdiyinə baxmaq olar."
+        },
+        "trouble": "Debet və kredit bərabər deyil? «Uçot üçün nə çatmır» səhifəsini açın: hesabı tapılmayan sənədlər oradadır."
+      },
+      "ledgerAccount": {
+        "one": {
+          "name": "Hesabı seçin",
+          "text": "Nömrəni və ya adı yazmağa başlayın: mal, bank, 531."
+        },
+        "two": {
+          "name": "Nədən ibarətdir",
+          "text": "Mal adlara, borc tərəfdaşlara bölünüb. Böyüklər birinci durur."
+        },
+        "three": {
+          "name": "Sətrə basın",
+          "text": "Məhz bu mal və ya tərəfdaş üzrə hər yazılış açılacaq."
+        },
+        "trouble": "Sətir mənfidir? Deməli, olduğundan çox gedib: ona «Günbəgün» baxın."
+      },
+      "ledgerCard": {
+        "one": {
+          "name": "Qalıq xətti",
+          "text": "Hesabda hər gün nə qədər olduğunu göstərir."
+        },
+        "two": {
+          "name": "Hər yazılış",
+          "text": "Müsbət artırıb, mənfi azaldıb. Sağda nə qədər qaldığı yazılıb."
+        },
+        "three": {
+          "name": "Sənədi açın",
+          "text": "Yazılışın adına basın: onu yaradan sənəd açılacaq."
+        },
+        "trouble": "Bir ödəniş axtarırsınız? «Kimə, kimdən, nömrə» sahəsinə ad, nömrə və ya məbləğ yazın."
+      },
+      "ledgerAnalysis": {
+        "one": {
+          "name": "Solda gələn",
+          "text": "Məbləğ bu hesaba hansı hesablardan gəlib. Zolaq nə qədər uzundursa, məbləğ o qədər çoxdur."
+        },
+        "two": {
+          "name": "Ortada hesabın özü",
+          "text": "Əvvəldə nə qədər olub, sonda nə qədər qalıb."
+        },
+        "three": {
+          "name": "Sağda gedən",
+          "text": "Məbləğ bu hesabdan hansı hesablara gedib."
+        },
+        "trouble": "Məbləğin haradan gəldiyi aydın deyil? «Günbəgün» basın: orada hər yazılış və onun sənədi var."
+      },
+      "ledgerOne": {
+        "one": {
+          "name": "Kimə baxırıq",
+          "text": "Yuxarıda tərəfdaşları, müqavilələri və ya malları seçin və lazımi sətrə basın."
+        },
+        "two": {
+          "name": "Əsas məbləğ",
+          "text": "Tərəfdaşda bu borcdur, malda isə anbardakı dəyəridir."
+        },
+        "three": {
+          "name": "Aşağıda hər hesab",
+          "text": "Hər hesab üzrə ayrıca: əvvəl, artıb, azalıb, qalıb."
+        },
+        "trouble": "Borc tərəfdaşda olduğu kimi deyil? «Günbəgün» açın və sənədləri onunla bir-bir tutuşdurun."
+      },
+      "ledgerJournal": {
+        "one": {
+          "name": "Yenilər yuxarıda",
+          "text": "Yazılışlar sənədlər üzrə yığılıb: nə olub, nə vaxt və hansı məbləğə."
+        },
+        "two": {
+          "name": "Ox",
+          "text": "Məbləğin hansı hesabdan çıxıb hansına düşdüyünü göstərir."
+        },
+        "three": {
+          "name": "Axtarış",
+          "text": "Ad, mal, sənəd nömrəsi və məbləğ üzrə axtarır."
+        },
+        "trouble": "Yazılış səhvdir? «Sənədi aç» basın və onu düzəldin: yazılışlar onunla birlikdə dəyişəcək."
+      },
+      "goodsMovement": {
+        "one": {
+          "name": "Anbarı seçin",
+          "text": "Birinci kart bütün anbarları birlikdə, sonrakılar hər birini ayrıca göstərir."
+        },
+        "two": {
+          "name": "Malın zolağı",
+          "text": "Mavi qalıb, zolaqlı hissə dövr ərzində gedib."
+        },
+        "three": {
+          "name": "Hamısı maya dəyəri ilə",
+          "text": "Buradakı məbləğlər malın neçəyə satıldığını yox, neçəyə alındığını göstərir."
+        },
+        "trouble": "Malın məbləği yoxdur? «Maya dəyəri» səhifəsinə baxın: hansı aydan hesablandığı oradadır."
+      },
+      "stockCheck": {
+        "one": {
+          "name": "Bir malın iki sayı",
+          "text": "Anbar sayı, uçot isə hər birinin neçəyə alındığını yadda saxlayır. Say eyni olmalıdır."
+        },
+        "two": {
+          "name": "Yaşıl uyğundur",
+          "text": "Bu mallar üzrə heç nə etmək lazım deyil."
+        },
+        "three": {
+          "name": "Narıncıya baxın",
+          "text": "«Malın hərəkəti» basın: hansı sənədin anbardan keçib uçota düşmədiyi görünür."
+        },
+        "trouble": "Fərq köhnə sənədlərdədir? «Maya dəyəri»ni açın və «Yenidən hesabla» basın."
       }
     },
     "start": {
@@ -43523,6 +43676,14 @@
         "eqaime": {
           "name": "Qaimə ilə qəbul et",
           "text": "Yüklənmiş e-qaimədən"
+        },
+        "cost": {
+          "name": "Pulla hərəkət",
+          "text": "Hansı məbləğdə gəlib və gedib"
+        },
+        "chart": {
+          "name": "Anbar və uçot uyğundurmu",
+          "text": "Say hər iki yerdə eynidirmi"
         }
       }
     },
@@ -43670,6 +43831,13 @@
         "missingNone": "hər şey uçota düşüb",
         "byHand": "Əl ilə yazılanlar",
         "byHandText": "maaş, bank, düzəlişlər"
+      },
+      "reports": {
+        "balance": "Bu günə pul, mal və borclar",
+        "card": "Bank, kassa və ya istənilən hesab, çıxarış kimi",
+        "subkonto": "Təchizatçı, alıcı, müqavilə və ya mal",
+        "all": "Bütün hesabatlar",
+        "allText": "Saxladıqlarınız da burada"
       }
     },
     "eqaime": {
@@ -44977,6 +45145,274 @@
       },
       "whatMinus": "Nə çıxılacaq",
       "whatMinusDone": "Nə çıxılıb"
+    },
+    "ledger": {
+      "back": "Hesabatlar",
+      "warehouse": "Anbar",
+      "books": "Mühasibat",
+      "organization": "Təşkilat",
+      "allOrganizations": "Bütün təşkilatlar",
+      "account": "Hesab",
+      "pickAccount": "Hesabı seçin",
+      "findAccount": "Hesabın nömrəsi və ya adı",
+      "accountColumn": "Hesab",
+      "allAccounts": "Bütün hesablar",
+      "even": "Debet və kredit bərabərdir",
+      "uneven": "Debet və kredit bərabər deyil: hesabsız yazılışlar var",
+      "flow": {
+        "open": "Əvvəl",
+        "up": "Artıb",
+        "down": "Azalıb",
+        "close": "Qalıb"
+      },
+      "goods": {
+        "open": "Əvvəl",
+        "up": "Gəlib",
+        "down": "Gedib",
+        "close": "Qalıb"
+      },
+      "moved": {
+        "open": "əvvəl",
+        "up": "gəlib",
+        "down": "gedib"
+      },
+      "came": {
+        "in": "Gəlib",
+        "out": "Gedib",
+        "noIn": "Heç nə gəlməyib.",
+        "noOut": "Heç nə getməyib.",
+        "same": "nə qədər gəlib, o qədər gedib",
+        "more": "gələn gedəndən çoxdur",
+        "less": "gedən gələndən çoxdur"
+      },
+      "grew": {
+        "in": "Artıb",
+        "out": "Azalıb",
+        "noIn": "Heç nə artmayıb.",
+        "noOut": "Heç nə azalmayıb.",
+        "same": "nə qədər artıb, o qədər azalıb",
+        "more": "artan azalandan çoxdur",
+        "less": "azalan artandan çoxdur"
+      },
+      "widgets": {
+        "cash": "Pul",
+        "goods": "Anbardakı mal",
+        "owed": "Bizə borcludurlar",
+        "owe": "Biz borcluyuq"
+      },
+      "wentUp": "artıb",
+      "wentDown": "azalıb",
+      "changed": {
+        "month": "ay ərzində {sum}",
+        "period": "dövr ərzində {sum}"
+      },
+      "same": {
+        "month": "ay ərzində dəyişməyib",
+        "period": "dövr ərzində dəyişməyib"
+      },
+      "was": "əvvəl {sum}",
+      "nothing": "Bu dövrdə yazılış yoxdur.",
+      "stands": {
+        "goods": "Anbarda var",
+        "money": "Qalan pul",
+        "owed": "Bizə borcludurlar",
+        "owe": "Biz borcluyuq",
+        "other": "Hesabda durur"
+      },
+      "over": {
+        "month": "Ay ərzində",
+        "period": "Dövr ərzində"
+      },
+      "mostMoney": "Pulun çoxu haradadır",
+      "largest": "Ən böyükləri",
+      "by": {
+        "accounts": "Hesablar üzrə",
+        "items": "Mallar üzrə",
+        "batches": "Mədaxillər üzrə",
+        "counterparties": "Tərəfdaşlar üzrə",
+        "contracts": "Müqavilələr üzrə"
+      },
+      "noParts": "Nədən ibarətdir",
+      "notParted": "Bu hesab hissələrə bölünmür. Ona baxın:",
+      "dayByDay": "Günbəgün",
+      "total": "Cəmi",
+      "noAccount": "hesab yoxdur",
+      "emptySide": "ikinci hesab yoxdur",
+      "wasOn": "Əvvəl, {day}",
+      "isOn": "Qalıb, {day}",
+      "leftToday": "Bu gün qalıb, {day}",
+      "leftOn": "Qalıb, {day}",
+      "left": "qalıb {sum}",
+      "todayIs": "Bu gün, {day}",
+      "showOnly": "Yalnız bunları göstər",
+      "everything": "Hamısı",
+      "whoOrNumber": "Kimə, kimdən, nömrə",
+      "notFound": "Heç nə tapılmadı.",
+      "inside": "hesabın daxilində",
+      "fromAccount": "{account} hesabından",
+      "toAccount": "{account} hesabına",
+      "arrow": "haradan",
+      "takenBack": "Ləğv",
+      "line": "Günlər üzrə qalıq",
+      "thousands": "{n} min",
+      "millions": "{n} mln",
+      "aboutWhat": "Kim və ya nə haqqında",
+      "ones": {
+        "counterparties": "Tərəfdaşlar",
+        "contracts": "Müqavilələr",
+        "items": "Mallar"
+      },
+      "find": "Tap",
+      "debt": {
+        "none": "borc yoxdur",
+        "owe": "biz borcluyuq",
+        "owed": "bizə borcludur",
+        "goods": "anbarda",
+        "other": "hesablarda"
+      },
+      "onAccounts": "{count} hesabda durur",
+      "vatOfOne": "Onun qaimələrindən əvəzləşdirilə bilən ƏDV.",
+      "titles": {
+        "home": "Nəyi bilmək istəyirsiniz?",
+        "balance": "Hesablarda indi nə var",
+        "account": "Hesab nədən ibarətdir",
+        "card": "Hesab günbəgün",
+        "analysis": "Haradan gəlib, haraya gedib",
+        "subkonto": "Biri haqqında hər şey",
+        "journal": "Bütün yazılışlar ardıcıl",
+        "movement": "Malların pulla hərəkəti",
+        "check": "Anbar və uçot uyğundurmu"
+      },
+      "periods": {
+        "label": "Dövr",
+        "month": "Bu ay",
+        "before": "Keçən ay",
+        "quarter": "Rüb",
+        "year": "İl",
+        "other": "Başqa dövr",
+        "from": "Hansı gündən",
+        "to": "Hansı günə qədər",
+        "show": "Göstər"
+      },
+      "told": "Yalnız bu göstərilir:",
+      "tellAll": "Hamısını göstər",
+      "print": "Çap et",
+      "keep": "«Mənim hesabatlarım»a əlavə et",
+      "drill": {
+        "account": {
+          "name": "Nədən ibarətdir",
+          "items": "hər mal üzrə",
+          "counterparties": "hər tərəfdaş üzrə",
+          "parts": "hissələr üzrə"
+        },
+        "card": {
+          "name": "Günbəgün",
+          "text": "hesab üzrə hər yazılış"
+        },
+        "analysis": {
+          "name": "Haradan və haraya",
+          "text": "hansı hesablarla bağlıdır"
+        }
+      },
+      "more": "Daha çox göstər ({left})",
+      "sections": {
+        "1": "Uzun müddətə sahib olduqlarımız",
+        "2": "Pul, mal və bizə borclu olanlar",
+        "3": "Kapital",
+        "4": "Uzunmüddətli borclar",
+        "5": "Bizim borclarımız",
+        "6": "Gəlirlər",
+        "7": "Xərclər",
+        "8": "Mənfəət və zərər",
+        "9": "Mənfəət vergisi"
+      },
+      "did": {
+        "receipt": "mal gəlib",
+        "sale": "mal satılıb",
+        "transfer": "mal başqa anbara köçürülüb",
+        "surplus": "artıq mal tapılıb",
+        "writeoff": "mal silinib",
+        "requisition": "mal özümüz üçün götürülüb",
+        "opening": "başlanğıc qalıqlar yazılıb",
+        "reversal": "sənəd ləğv edilib"
+      },
+      "openDocument": "Sənədi aç",
+      "dt": "Dt",
+      "ct": "Kt",
+      "journalText": "Bütün sənədlərin müxabirləşmələri, yeniləri yuxarıda",
+      "journalFind": "Kim, mal, nömrə və ya məbləğ",
+      "journalLook": "Tap",
+      "journalFound": "{documents} sənəd, {entries} yazılış tapıldı",
+      "chooseMonth": "Ayı seç",
+      "allWarehouses": "Bütün anbarlar üzrə",
+      "goodsAll": "Mallar üzrə, bütün anbarlar",
+      "goodsAt": "Mallar üzrə, {name}",
+      "noItem": "Mal göstərilməyib",
+      "barLeft": "qalıb",
+      "barGone": "dövr ərzində gedib",
+      "checkText": "Anbarda malın sayı, uçotda isə həmin sayın pulu hesablanır. Say hər iki yerdə eyni olmalıdır.",
+      "forToday": "Bu günə",
+      "forDay": "Başqa günə",
+      "onlyDiffering": "Yalnız fərqlər",
+      "agree": "{count} mal uyğundur",
+      "agreeText": "say eynidir",
+      "differ": "{count} mal fərqlənir",
+      "gap": "fərq {amount}",
+      "seeBelow": "siyahının əvvəlindədir",
+      "noDiffer": "Fərq yoxdur",
+      "noDifferText": "Anbar və uçot eyni şeyi göstərir.",
+      "totalsHold": "Yekunlar yazılışlara bərabərdir",
+      "totalsHoldText": "bütün məbləğlər indi yoxlanıldı",
+      "totalsBroken": "Yekunlar yazılışlara bərabər deyil",
+      "totalsBrokenText": "uyğun olmayan yekunlar: {count}",
+      "accountsDiffer": "Malın dəyəri {book} ₼, mal hesablarında isə {accounts} ₼",
+      "accountsDifferText": "Adətən bunlar hələ hesablara düşməyən köhnə sənədlərdir. «Müqavilələr və borclar»ı açın və «Borcu hesabla» basın.",
+      "recount": "Aç",
+      "onStock": "Anbarlarda",
+      "inBooks": "Uçotda",
+      "itemMoves": "Malın hərəkəti",
+      "agrees": "uyğundur",
+      "homeText": "Hesabatlar keçirilmiş sənədlərdən və əl ilə yazılanlardan yığılır. Suala basın: dövrü və təşkilatı içəridə dəyişmək olar.",
+      "asks": {
+        "balance": {
+          "name": "Hesablarda indi nə var?",
+          "text": "Nə qədər pul, mal və borc var: əvvəl, artıb, azalıb, qalıb."
+        },
+        "account": {
+          "name": "Bir hesab nədən ibarətdir?",
+          "text": "Mal adları üzrə, borc hər təchizatçı və ya alıcı üzrə."
+        },
+        "card": {
+          "name": "Hesabda günbəgün nə olub?",
+          "text": "Hər yazılış və ondan sonra nə qalıb. Bank çıxarışı kimi."
+        },
+        "analysis": {
+          "name": "Haradan gəlib, haraya gedib?",
+          "text": "Məbləğ hansı hesablardan gəlib, hansılara gedib."
+        },
+        "subkonto": {
+          "name": "Bir tərəfdaş haqqında hər şey",
+          "text": "Və ya bir mal, bir müqavilə haqqında: hansı hesablarda durur."
+        },
+        "journal": {
+          "name": "Bütün yazılışlar ardıcıl",
+          "text": "Bütün sənədlərin müxabirləşmələri bir siyahıda, axtarışla."
+        }
+      },
+      "mine": "Mənim hesabatlarım",
+      "mineNone": "Yadda saxladığınız hesabatlar burada olacaq. İstənilən hesabatı qurun və aşağıda «Mənim hesabatlarım»a əlavə edin.",
+      "agreement": "Uçot uyğundurmu",
+      "sides": "Debet və kredit",
+      "sidesText": "hər tərəfdə {sum} ₼",
+      "sidesDiffer": "debet {debit}, kredit {credit}",
+      "totals": "Yekunlar və yazılışlar",
+      "stockAndBooks": "Anbar və uçot",
+      "stockDiffer": "{count} mal fərqlənir",
+      "stockAgrees": "{count} mal yoxlanıldı",
+      "look": "Bax",
+      "comparing": "Yoxlanılır",
+      "notCompared": "Yoxlamaq alınmadı. Səhifəni yeniləyin.",
+      "costNotKept": "Maya dəyəri hələ hesablanmır, ona görə anbar uçotla yoxlanılmır."
     }
   },
   "erpSettings": {
@@ -45051,7 +45487,8 @@
       "items": "Nomenklaturanın uçotu hesabları",
       "counterparties": "Kontragentlərlə hesablaşma hesabları",
       "inDocuments": "Sənədlərdə uçot hesabları:",
-      "show": "Göstərilir"
+      "show": "Göstərilir",
+      "journal": "Müxabirləşmələr jurnalı"
     },
     "retry": "Təkrar et",
     "loading": "Yüklənir",
@@ -49026,7 +49463,12 @@
       "EQAIME_REFUSED": "Bu qaimə ilə mal qəbul etmək olmaz.",
       "EQAIME_TAKEN": "Bu qaimə artıq anbardadır. Səhifəni yeniləyin: sənədi görəcəksiniz.",
       "EQAIME_SIMILAR": "Bu nömrə ilə mal qəbulu artıq var. İkincisini yazmayın.",
-      "EQAIME_FACTOR": "Bir vahiddə neçə ədəd olduğunu rəqəmlə yazın."
+      "EQAIME_FACTOR": "Bir vahiddə neçə ədəd olduğunu rəqəmlə yazın.",
+      "REPORT_ACCOUNT": "Hesabı seçin.",
+      "REPORT_SUBKONTO": "Subkonto növünü seçin.",
+      "SUMS_CLOSED": "Bu hesabat məbləğdədir. Profiliniz məbləğləri göstərmir.",
+      "COST_NOT_KEPT": "Maya dəyəri hələ hesablanmır. «Maya dəyəri» bölməsində ayı seçin.",
+      "SETTINGS_NOT_FOUND": "Bu tənzimləmələr artıq yoxdur."
     }
   },
   "erpReports": {
@@ -49089,7 +49531,16 @@
       "allItems": "Bütün mallar",
       "clearItem": "Seçimi götür",
       "nothingFound": "Heç nə tapılmadı",
-      "detail": "Sənədə qədər detallaşdırma"
+      "detail": "Sənədə qədər detallaşdırma",
+      "account": "Hesab",
+      "pickAccount": "Hesabı seçin",
+      "findAccount": "Nömrə və ya ad",
+      "about": "Subkonto növü",
+      "pickAbout": "Növü seçin",
+      "organization": "Təşkilat",
+      "allOrganizations": "Bütün təşkilatlar",
+      "allAccounts": "Bütün mal hesabları",
+      "differing": "Yalnız fərqləri göstər"
     },
     "columns": {
       "item": "Nomenklatura",
@@ -49199,7 +49650,70 @@
     "noValue": "göstərilməyib",
     "noAccount": "hesabsız",
     "noWarehouse": "Anbarsız",
-    "pieces": "{quantity} {unit}"
+    "pieces": "{quantity} {unit}",
+    "allReports": "Hesabatlar",
+    "quick": {
+      "label": "Dövrü seç",
+      "quarter": "{year}, {part}-cü rüb",
+      "year": "{year}-ci il"
+    },
+    "options": {
+      "group": "Qruplaşdırma",
+      "filter": "Seçmə",
+      "measures": "Göstəricilər",
+      "bySubaccounts": "Subhesablar üzrə",
+      "corrBySubaccounts": "Müxabir hesabların subhesabları üzrə",
+      "up": "Yuxarı",
+      "down": "Aşağı",
+      "remove": "Sil",
+      "order": "Sətirlərin sırası",
+      "orderName": "Ada görə",
+      "orderSum": "Əvvəlcə böyük məbləğlər",
+      "offBalance": "Balansarxası hesabları göstər",
+      "amount": "Məbləğ",
+      "quantity": "Miqdar",
+      "noQuantity": "Bu hesabda miqdar uçotu yoxdur.",
+      "detail": "Hesabların nədən ibarət olduğunu göstər",
+      "field": "Sahə",
+      "op": "Müqayisə növü",
+      "value": "Dəyər",
+      "add": "Əlavə et",
+      "noFields": "Əvvəlcə hesabı seçin.",
+      "pickValue": "Dəyəri seçin",
+      "findValue": "Tap",
+      "byAbout": "Subkonto üzrə"
+    },
+    "drill": {
+      "account": "{account} hesabı üzrə dövriyyə-saldo cədvəli",
+      "card": "{account} hesabının kartı",
+      "analysis": "{account} hesabının analizi"
+    },
+    "saved": {
+      "choose": "Tənzimləmələri seç…",
+      "save": "Tənzimləmələri yadda saxla…",
+      "chooseTitle": "Yadda saxlanmış tənzimləmələr",
+      "saveTitle": "Hesabatın tənzimləmələrini yadda saxla",
+      "none": "Bu hesabat üçün hələ tənzimləmə yoxdur.",
+      "mine": "Siz saxlamısınız",
+      "remove": "Tənzimləmələri sil",
+      "close": "Bağla",
+      "cancel": "Ləğv et",
+      "name": "Ad",
+      "seen": "Həmkarlarınız da bu tənzimləmələri görəcək. Dövr saxlanmır.",
+      "replaces": "Bu ad artıq var: yeni tənzimləmələr əvvəlkiləri əvəz edəcək.",
+      "keep": "Yadda saxla",
+      "kept": "«{name}» tənzimləmələri yadda saxlandı"
+    },
+    "journal": {
+      "find": "Tap…",
+      "cancel": "Axtarışı ləğv et",
+      "more": "Əvvəlkiləri göstər",
+      "further": "Axtarışı davam etdir",
+      "sought": "{day} tarixinədək baxılıb.",
+      "nothing": "Heç nə tapılmadı.",
+      "empty": "Hələ müxabirləşmə yoxdur.",
+      "loading": "Müxabirləşmələr oxunur"
+    }
   },
   "erpDocuments": {
     "tabs": {

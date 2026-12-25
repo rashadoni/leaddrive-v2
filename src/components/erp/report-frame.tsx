@@ -13,13 +13,13 @@ import { printHtml } from "@/components/erp/chart-print"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { Button } from "@/components/ui/button"
 import { BOOK_PAGES } from "@/lib/erp/documents"
-import { cellText, isNegative, sheetHtml, type Sheet } from "@/lib/erp/report-sheet"
+import { cellText, headings, isNegative, sheetHtml, type Sheet, type SheetRow } from "@/lib/erp/report-sheet"
 import { cn } from "@/lib/utils"
 
 /** A long sheet is drawn by parts; the print and the file always hold all of it. */
-const ROWS_AT_ONCE = 200
+export const ROWS_AT_ONCE = 200
 
-export function ReportFrame({ title, back, period, settings, sheet, stale, busy, failed, onForm, fileHref, above }: {
+export function ReportFrame<R extends SheetRow>({ title, back, period, settings, sheet, stale, busy, failed, onForm, fileHref, above, actions, looks, ready = true, figure }: {
   title: ReactNode
   back: { href: string; label: string }
   /** «Период» or «На дату», and «Организация». */
@@ -27,7 +27,7 @@ export function ReportFrame({ title, back, period, settings, sheet, stale, busy,
   /** The choice behind «Показать настройки»; none — the button is not there. */
   settings?: ReactNode
   /** null — not formed yet. */
-  sheet: Sheet | null
+  sheet: (Omit<Sheet, "rows"> & { rows: R[] }) | null
   /** Something was changed after the report was formed: what is on the screen is of the earlier choice. */
   stale: boolean
   busy: boolean
@@ -36,6 +36,13 @@ export function ReportFrame({ title, back, period, settings, sheet, stale, busy,
   /** The address of the file of the report on the screen. */
   fileHref: string | null
   above?: ReactNode
+  /** Beside the buttons: «Выбрать настройки…», «Сохранить настройки…». */
+  actions?: ReactNode
+  /** «Просто / Таблица» of a page with two looks. */
+  looks?: ReactNode
+  /** Something the report cannot do without is not chosen yet. */
+  ready?: boolean
+  figure?: (row: R, text: string) => ReactNode
 }) {
   const t = useTranslations("erpReports")
   const [open, setOpen] = useState(false)
@@ -44,12 +51,12 @@ export function ReportFrame({ title, back, period, settings, sheet, stale, busy,
     if (sheet && !printHtml(sheet.title, sheetHtml(sheet))) toast.error(t("printBlocked"))
   }
   return (
-    <SettingsPage title={title} back={back}>
+    <SettingsPage title={title} back={back} actions={looks}>
       <form className="space-y-4 rounded-xl border bg-card p-4 md:p-5" onSubmit={(event) => { event.preventDefault(); setShown(ROWS_AT_ONCE); onForm() }} data-testid="report-head">
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">{period}</div>
         {open && settings && <div className="flex flex-wrap items-end gap-x-5 gap-y-3 rounded-lg border bg-muted/30 p-3" id="report-settings" data-testid="report-settings">{settings}</div>}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy} data-testid="report-form">
+          <Button type="submit" disabled={busy || !ready} data-testid="report-form">
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Play className="size-4" aria-hidden />} {t("form")}
           </Button>
           {settings && (
@@ -57,6 +64,7 @@ export function ReportFrame({ title, back, period, settings, sheet, stale, busy,
               <SlidersHorizontal className="size-4" aria-hidden /> {t(open ? "hideSettings" : "showSettings")}
             </Button>
           )}
+          {actions}
           <Button type="button" variant="outline" disabled={!sheet} onClick={print} data-testid="report-print"><Printer className="size-4" aria-hidden /> {t("print")}</Button>
           {sheet && fileHref ? (
             <Button asChild variant="outline"><a href={fileHref} data-testid="report-file"><FileSpreadsheet className="size-4" aria-hidden /> {t("file")}</a></Button>
@@ -69,48 +77,63 @@ export function ReportFrame({ title, back, period, settings, sheet, stale, busy,
       {!sheet ? (
         <p className="rounded-xl border border-dashed px-6 py-14 text-center text-sm text-muted-foreground" data-testid="report-not-formed">{busy ? t("forming") : t("notFormed")}</p>
       ) : (
-        <section className="space-y-3 rounded-xl border bg-card p-4 md:p-5" data-testid="report-sheet" aria-busy={busy}>
-          <div>
-            <h2 className="text-base font-semibold" data-testid="report-title">{sheet.title}</h2>
-            {sheet.lines.map((line) => <p key={line} className="text-sm text-muted-foreground">{line}</p>)}
-          </div>
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-sm" data-testid="report-table">
-              <thead>
-                <tr className="border-b bg-muted/40 text-left text-xs font-semibold text-muted-foreground">
-                  {sheet.columns.map((column) => <th key={column.key} className={cn("px-3 py-2.5", column.right && "text-right")} data-column={column.key}>{column.label}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {sheet.rows.length === 0 && <tr><td colSpan={sheet.columns.length} className="px-3 py-8 text-center text-muted-foreground" data-testid="report-empty">{t("empty")}</td></tr>}
-                {sheet.rows.slice(0, shown).map((row) => (
-                  <tr key={row.key} data-row={row.key} data-level={row.level} data-late={row.late ? "" : undefined}
-                    className={cn("border-b last:border-b-0", row.level === 0 && "bg-muted/30 font-semibold", row.level === 2 && "text-muted-foreground")}>
-                    {row.cells.map((cell, index) => (
-                      <td key={sheet.columns[index].key} data-cell={sheet.columns[index].key}
-                        className={cn(
-                          "px-3 py-2", sheet.columns[index].right && "whitespace-nowrap text-right tabular-nums", isNegative(cell) && "font-medium text-destructive",
-                          index === 0 && row.level === 1 && sheet.rows[0].level === 0 && "pl-7", index === 0 && row.level === 2 && "pl-12",
-                          row.late && sheet.columns[index].key === "due" && "font-medium text-destructive",
-                        )}>
-                        {typeof cell !== "string" && "document" in cell
-                          ? <Link href={`${BOOK_PAGES[cell.document.kind]}/${cell.document.id}`} className="hover:underline">{cell.text}</Link>
-                          : cellText(cell)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {sheet.rows.length > shown && (
-            <div className="text-center">
-              <Button type="button" variant="outline" size="sm" onClick={() => setShown(shown + ROWS_AT_ONCE)} data-testid="report-more">{t("more", { shown, all: sheet.rows.length })}</Button>
-            </div>
-          )}
-        </section>
+        <ReportSheet sheet={sheet} busy={busy} shown={shown} onMore={() => setShown(shown + ROWS_AT_ONCE)} figure={figure} />
       )}
     </SettingsPage>
+  )
+}
+
+/**
+ * The sheet itself: its title, the lines under it, the headings in one floor or two, the rows by parts. `figure` — a figure
+ * that can be asked what it is made of (rule D-7.8) is drawn by the report it stands in.
+ */
+export function ReportSheet<R extends SheetRow>({ sheet, busy, shown, onMore, figure }: {
+  sheet: Omit<Sheet, "rows"> & { rows: R[] }; busy: boolean; shown: number; onMore: () => void; figure?: (row: R, text: string) => ReactNode
+}) {
+  const t = useTranslations("erpReports")
+  const deep = sheet.rows.some((row) => row.level === 0)
+  const over = sheet.columns.some((column) => column.over)
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-4 md:p-5" data-testid="report-sheet" aria-busy={busy}>
+      <div>
+        <h2 className="text-base font-semibold" data-testid="report-title">{sheet.title}</h2>
+        {sheet.lines.map((line) => <p key={line} className="text-sm text-muted-foreground">{line}</p>)}
+      </div>
+      <div className="relative overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm" data-testid="report-table">
+          <thead className="bg-muted/40 text-left text-xs font-semibold text-muted-foreground">
+            {over && <tr data-testid="report-headings">{headings(sheet.columns).map((one, index) => <th key={index} colSpan={one.span} className={cn("px-3 pt-2.5", one.span > 1 && "border-l text-center")}>{one.label}</th>)}</tr>}
+            <tr className="border-b">
+              {sheet.columns.map((column) => <th key={column.key} className={cn("px-3 py-2.5", column.right && "text-right")} data-column={column.key}>{column.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {sheet.rows.length === 0 && <tr><td colSpan={sheet.columns.length} className="px-3 py-8 text-center text-muted-foreground" data-testid="report-empty">{t("empty")}</td></tr>}
+            {sheet.rows.slice(0, shown).map((row) => (
+              <tr key={row.key} data-row={row.key} data-level={row.level} data-late={row.late ? "" : undefined}
+                className={cn("border-b align-top last:border-b-0", (row.level === 0 || row.total) && "bg-muted/30 font-semibold", !figure && row.level === 2 && "text-muted-foreground")}>
+                {row.cells.map((cell, index) => (
+                  <td key={sheet.columns[index].key} data-cell={sheet.columns[index].key} style={index === 0 && deep && row.level ? { paddingLeft: `${0.75 + Math.min(row.level, 6)}rem` } : undefined}
+                    className={cn(
+                      "whitespace-pre-line px-3 py-2", sheet.columns[index].right && "whitespace-nowrap text-right tabular-nums", isNegative(cell) && "font-medium text-destructive",
+                      row.late && sheet.columns[index].key === "due" && "font-medium text-destructive",
+                    )}>
+                    {typeof cell !== "string" && "document" in cell
+                      ? <Link href={`${BOOK_PAGES[cell.document.kind]}/${cell.document.id}`} className="hover:underline">{cell.text}</Link>
+                      : figure && typeof cell !== "string" ? figure(row, cellText(cell)) : cellText(cell)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {sheet.rows.length > shown && (
+        <div className="text-center">
+          <Button type="button" variant="outline" size="sm" onClick={onMore} data-testid="report-more">{t("more", { shown, all: sheet.rows.length })}</Button>
+        </div>
+      )}
+    </section>
   )
 }
 

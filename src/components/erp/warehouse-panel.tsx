@@ -31,6 +31,7 @@ const OPENS_NEW: Partial<Record<string, DocumentKind>> = { receive: "receipt", s
 /** Rarer jobs, with their drawings. */
 export const WAREHOUSE_MORE = [
   ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
+  ["cost", "/warehouse/reports/movement"], ["chart", "/warehouse/reports/check"],
 ] as const
 /** The directories and the settings, by the name the menu gives them. */
 export const WAREHOUSE_DIRECTORIES = [
@@ -288,7 +289,7 @@ function Rest() {
         <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       <div hidden={!open} className="mt-4 space-y-4">
-        <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-3">
           {WAREHOUSE_MORE.map(([tile, href]) => <Tile key={tile} picture={tile} name={t(`tiles.${tile}.name`)} text={t(`tiles.${tile}.text`)} href={href} testId={`panel-${tile}`} stacked />)}
         </div>
         {/* The names are the program's; what each is for is said in plain words beside it. */}

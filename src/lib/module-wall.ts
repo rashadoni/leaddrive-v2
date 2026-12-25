@@ -138,7 +138,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   warehouse: [
     { id: "documents", work: ["warehousePanel", "warehouseEqaime", "warehouseReceipts", "warehouseSales", "warehouseRequisitions", "warehouseTransfers"] },
     { id: "stocktaking", work: ["warehouseStocktakings", "warehouseSurpluses", "warehouseWriteoffs", "warehouseOpeningStock"] },
-    { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseNegativeReport"] },
+    { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseMovementReport", "warehouseNegativeReport", "warehouseCheckReport"] },
     { id: "directories", work: ["warehouseNomenclature", "warehouseWarehouses", "warehouseCounterparties"] },
   ],
 }

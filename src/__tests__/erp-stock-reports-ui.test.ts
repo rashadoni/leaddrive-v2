@@ -139,9 +139,9 @@ const choose = async (selector: string, value: string) => {
 const page = (report: "stock" | "turnover" | "negative") => createElement(StockReportPage, { report })
 
 describe("«Anbar → Hesabatlar»", () => {
-  it("u2-B-805: «Mənfi qalıqların nəzarəti» stands in «Hesabatlar» of the warehouse, beside the other two", () => {
+  it("u2-B-805: «Mənfi qalıqların nəzarəti» stands in «Hesabatlar» of the warehouse, beside the others", () => {
     const group = buildModuleWall(navItems.filter(isMenuEntry)).blocks.flatMap((block) => block.modules).find((one) => one.id === "warehouse")!.groups.find((one) => one.id === "reports")!
-    expect(group.work.map((one) => one.item.href)).toEqual(["/warehouse/reports/stock", "/warehouse/reports/turnover", "/warehouse/reports/negative"])
+    expect(group.work.map((one) => one.item.href)).toEqual(["/warehouse/reports/stock", "/warehouse/reports/turnover", "/warehouse/reports/movement", "/warehouse/reports/negative", "/warehouse/reports/check"])
     const az = words("az")
     expect([az.moduleWall.groups.warehouse.reports, az.nav.warehouseNegativeReport, words("ru").nav.warehouseNegativeReport]).toEqual(["Hesabatlar", "Mənfi qalıqların nəzarəti", "Контроль отрицательных остатков"])
   })

@@ -555,7 +555,16 @@
     "accountingCost": "From which month the cost of goods is counted",
     "personnelProperty": "Laptops, phones and keys: who has what",
     "accountingEntries": "The entries of a posted document",
-    "accountingOperations": "Entries made by hand and documents reversed"
+    "accountingOperations": "Entries made by hand and documents reversed",
+    "accountingReports": "What is on the accounts, who owes whom, where it came from and went",
+    "accountingBalanceSheet": "What is on the accounts now: money, goods, debts",
+    "accountingAccountSheet": "What one account is made of",
+    "accountingAccountCard": "An account day by day, like a bank statement",
+    "accountingAccountAnalysis": "Where it came to the account from and went",
+    "accountingSubkonto": "Everything about one counterparty, contract or item",
+    "accountingJournal": "Entries of all documents in one list",
+    "warehouseMovementReport": "How much came in and went out, in money",
+    "warehouseCheckReport": "Whether the pieces in stock match the books"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1185,7 +1194,16 @@
     "accountingCost": "Cost of goods",
     "personnelProperty": "Property",
     "accountingEntries": "What a document wrote into the books",
-    "accountingOperations": "Entered by hand"
+    "accountingOperations": "Entered by hand",
+    "accountingReports": "Reports",
+    "accountingBalanceSheet": "Trial balance",
+    "accountingAccountSheet": "Trial balance by account",
+    "accountingAccountCard": "Account card",
+    "accountingAccountAnalysis": "Account analysis",
+    "accountingSubkonto": "Analytics analysis",
+    "accountingJournal": "Journal of entries",
+    "warehouseMovementReport": "Movement of goods",
+    "warehouseCheckReport": "Warehouse against books"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -43009,6 +43027,141 @@
           "text": "Every entry has an accounting note with a place for the signature: it goes into the folder."
         },
         "trouble": "Wrote the wrong thing? Open the entry, press «Change» and correct it: only the new one stays in the books."
+      },
+      "ledger": {
+        "one": {
+          "name": "Press a question",
+          "text": "Under each question is the name an accountant uses for the report."
+        },
+        "two": {
+          "name": "Choose the period",
+          "text": "Inside press “This month”, “Last month” or “Another period”."
+        },
+        "three": {
+          "name": "Save the one you need",
+          "text": "Put a report you often use into “My reports”: it will open with one press."
+        },
+        "trouble": "A figure looks wrong? Press it in the report to see which documents it is made of."
+      },
+      "ledgerBalance": {
+        "one": {
+          "name": "Four main amounts",
+          "text": "Money, goods, who owes us and whom we owe. The arrow shows how they changed."
+        },
+        "two": {
+          "name": "All accounts by group",
+          "text": "Press a group to open its accounts: before, added, taken off, now."
+        },
+        "three": {
+          "name": "Press an amount",
+          "text": "See what it is made of, what happened day by day, where it came from and went."
+        },
+        "trouble": "Debit and credit differ? Open “What the books are missing”: it lists the documents that found no account."
+      },
+      "ledgerAccount": {
+        "one": {
+          "name": "Choose an account",
+          "text": "Start typing a number or a name: goods, bank, 531."
+        },
+        "two": {
+          "name": "What it is made of",
+          "text": "Goods are split by name, debt by counterparty. The largest come first."
+        },
+        "three": {
+          "name": "Press a row",
+          "text": "Every entry for that very item or counterparty will open."
+        },
+        "trouble": "A row is below zero? More went out than there was: see it “Day by day”."
+      },
+      "ledgerCard": {
+        "one": {
+          "name": "The balance line",
+          "text": "Shows how much was on the account each day."
+        },
+        "two": {
+          "name": "Every entry",
+          "text": "Plus added, minus took off. What was left is on the right."
+        },
+        "three": {
+          "name": "Open the document",
+          "text": "Press the name of an entry to open the document that made it."
+        },
+        "trouble": "Looking for one payment? Type a name, number or amount into “Who or a number”."
+      },
+      "ledgerAnalysis": {
+        "one": {
+          "name": "Came in on the left",
+          "text": "Which accounts it came from. The longer the bar, the larger the amount."
+        },
+        "two": {
+          "name": "The account in the middle",
+          "text": "How much there was at the start and at the end."
+        },
+        "three": {
+          "name": "Went out on the right",
+          "text": "Which accounts it went to from this one."
+        },
+        "trouble": "Not clear where an amount is from? Press “Day by day”: every entry and its document is there."
+      },
+      "ledgerOne": {
+        "one": {
+          "name": "Whom to look at",
+          "text": "Choose counterparties, contracts or items at the top and press the row you need."
+        },
+        "two": {
+          "name": "The main amount",
+          "text": "For a counterparty it is the debt, for an item what it is worth in stock."
+        },
+        "three": {
+          "name": "Each account below",
+          "text": "Before, added, taken off and now for each account."
+        },
+        "trouble": "The debt is not what the counterparty has? Open “Day by day” and compare the documents one by one."
+      },
+      "ledgerJournal": {
+        "one": {
+          "name": "The newest first",
+          "text": "Entries are grouped by document: what happened, when and for how much."
+        },
+        "two": {
+          "name": "The arrow",
+          "text": "Shows which account the amount left and which it came to."
+        },
+        "three": {
+          "name": "Search",
+          "text": "Looks by name, item, document number and amount."
+        },
+        "trouble": "An entry is wrong? Press “Open the document” and correct it: the entries will change with it."
+      },
+      "goodsMovement": {
+        "one": {
+          "name": "Choose a warehouse",
+          "text": "The first card shows all warehouses together, then each one."
+        },
+        "two": {
+          "name": "The bar of an item",
+          "text": "Blue is what is left, striped is what went out over the period."
+        },
+        "three": {
+          "name": "All at cost",
+          "text": "The amounts are what the goods were bought for, not sold for."
+        },
+        "trouble": "No amount for an item? Check “Cost of goods”: from which month it is kept."
+      },
+      "stockCheck": {
+        "one": {
+          "name": "Two counts of one item",
+          "text": "The warehouse remembers pieces, the books what each was bought for. The pieces must match."
+        },
+        "two": {
+          "name": "Green agrees",
+          "text": "Nothing to do for these items."
+        },
+        "three": {
+          "name": "Look at the orange",
+          "text": "Press “Moves of the item” to see which document passed the warehouse but not the books."
+        },
+        "trouble": "The difference is in older documents? Open “Cost of goods” and press “Count again”."
       }
     },
     "start": {
@@ -43527,6 +43680,14 @@
         "eqaime": {
           "name": "Receive by invoice",
           "text": "From a loaded e-qaimə"
+        },
+        "cost": {
+          "name": "Movement in money",
+          "text": "How much came in and went out in money"
+        },
+        "chart": {
+          "name": "Do the warehouse and the books agree",
+          "text": "Whether the pieces are the same"
         }
       }
     },
@@ -43674,6 +43835,13 @@
         "missingNone": "everything is in the books",
         "byHand": "Entered by hand",
         "byHandText": "wages, bank, corrections"
+      },
+      "reports": {
+        "balance": "Money, goods and debts as of today",
+        "card": "Bank, cash or any account, like a statement",
+        "subkonto": "A supplier, a customer, a contract or an item",
+        "all": "All reports",
+        "allText": "And the ones you saved"
       }
     },
     "eqaime": {
@@ -44981,6 +45149,274 @@
         "showMore": "Show more",
         "reversalOf": "Reversal of a document: {document}"
       }
+    },
+    "ledger": {
+      "back": "Reports",
+      "warehouse": "Warehouse",
+      "books": "Accounting",
+      "organization": "Organization",
+      "allOrganizations": "All organizations",
+      "account": "Account",
+      "pickAccount": "Choose an account",
+      "findAccount": "Account number or name",
+      "accountColumn": "Account",
+      "allAccounts": "All accounts",
+      "even": "Debit and credit agree",
+      "uneven": "Debit and credit differ: some entries have no account",
+      "flow": {
+        "open": "Before",
+        "up": "Added",
+        "down": "Taken off",
+        "close": "Now"
+      },
+      "goods": {
+        "open": "Before",
+        "up": "Came in",
+        "down": "Went out",
+        "close": "Now"
+      },
+      "moved": {
+        "open": "before",
+        "up": "came in",
+        "down": "went out"
+      },
+      "came": {
+        "in": "Came in",
+        "out": "Went out",
+        "noIn": "Nothing came in.",
+        "noOut": "Nothing went out.",
+        "same": "as much came in as went out",
+        "more": "more came in than went out",
+        "less": "more went out than came in"
+      },
+      "grew": {
+        "in": "Added",
+        "out": "Taken off",
+        "noIn": "Nothing was added.",
+        "noOut": "Nothing was taken off.",
+        "same": "as much was added as taken off",
+        "more": "more was added than taken off",
+        "less": "more was taken off than added"
+      },
+      "widgets": {
+        "cash": "Money",
+        "goods": "Goods in stock",
+        "owed": "Owed to us",
+        "owe": "We owe"
+      },
+      "wentUp": "up",
+      "wentDown": "down",
+      "changed": {
+        "month": "{sum} over the month",
+        "period": "{sum} over the period"
+      },
+      "same": {
+        "month": "no change over the month",
+        "period": "no change over the period"
+      },
+      "was": "before {sum}",
+      "nothing": "There are no entries for this period.",
+      "stands": {
+        "goods": "In stock",
+        "money": "Money left",
+        "owed": "Owed to us",
+        "owe": "We owe",
+        "other": "On the account"
+      },
+      "over": {
+        "month": "Over the month",
+        "period": "Over the period"
+      },
+      "mostMoney": "Where most of the money is",
+      "largest": "The largest",
+      "by": {
+        "accounts": "By account",
+        "items": "By item",
+        "batches": "By receipt",
+        "counterparties": "By counterparty",
+        "contracts": "By contract"
+      },
+      "noParts": "What it is made of",
+      "notParted": "This account has no parts. See it",
+      "dayByDay": "Day by day",
+      "total": "Total",
+      "noAccount": "no account",
+      "emptySide": "no second account",
+      "wasOn": "Before, {day}",
+      "isOn": "Now, {day}",
+      "leftToday": "Left today, {day}",
+      "leftOn": "Left on {day}",
+      "left": "left {sum}",
+      "todayIs": "Today, {day}",
+      "showOnly": "Show only",
+      "everything": "Everything",
+      "whoOrNumber": "Who or a number",
+      "notFound": "Nothing found.",
+      "inside": "within the account",
+      "fromAccount": "from {account}",
+      "toAccount": "to {account}",
+      "arrow": "from",
+      "takenBack": "Reversal",
+      "line": "Balance by day",
+      "thousands": "{n}k",
+      "millions": "{n}m",
+      "aboutWhat": "About whom or what",
+      "ones": {
+        "counterparties": "Counterparties",
+        "contracts": "Contracts",
+        "items": "Items"
+      },
+      "find": "Find",
+      "debt": {
+        "none": "no debt",
+        "owe": "we owe",
+        "owed": "owed to us",
+        "goods": "in stock",
+        "other": "on the accounts"
+      },
+      "onAccounts": "{count, plural, one {On # account} other {On # accounts}}",
+      "vatOfOne": "VAT from its invoices that can be offset.",
+      "titles": {
+        "home": "What would you like to know?",
+        "balance": "What is on the accounts now",
+        "account": "What an account is made of",
+        "card": "An account day by day",
+        "analysis": "Where it came from and went",
+        "subkonto": "Everything about one",
+        "journal": "All entries in a row",
+        "movement": "Goods movement in money",
+        "check": "Do the warehouse and the books agree"
+      },
+      "periods": {
+        "label": "Period",
+        "month": "This month",
+        "before": "Last month",
+        "quarter": "Quarter",
+        "year": "Year",
+        "other": "Another period",
+        "from": "From",
+        "to": "To",
+        "show": "Show"
+      },
+      "told": "Shown only:",
+      "tellAll": "Show everything",
+      "print": "Print",
+      "keep": "Save to “My reports”",
+      "drill": {
+        "account": {
+          "name": "What it is made of",
+          "items": "by each item",
+          "counterparties": "by each counterparty",
+          "parts": "by its parts"
+        },
+        "card": {
+          "name": "Day by day",
+          "text": "every entry on the account"
+        },
+        "analysis": {
+          "name": "From where and to where",
+          "text": "which accounts it is linked to"
+        }
+      },
+      "more": "Show more ({left})",
+      "sections": {
+        "1": "What we own for long",
+        "2": "Money, goods and who owes us",
+        "3": "Capital",
+        "4": "Long-term debts",
+        "5": "Our debts",
+        "6": "Income",
+        "7": "Expenses",
+        "8": "Profit and loss",
+        "9": "Profit tax"
+      },
+      "did": {
+        "receipt": "goods came in",
+        "sale": "goods sold",
+        "transfer": "goods moved to another warehouse",
+        "surplus": "extra goods found",
+        "writeoff": "goods written off",
+        "requisition": "goods taken for own use",
+        "opening": "opening stock entered",
+        "reversal": "document reversed"
+      },
+      "openDocument": "Open the document",
+      "dt": "Dr",
+      "ct": "Cr",
+      "journalText": "Entries of all documents, the newest first",
+      "journalFind": "Who, item, number or amount",
+      "journalLook": "Find",
+      "journalFound": "{documents, plural, one {# document} other {# documents}} and {entries, plural, one {# entry} other {# entries}} found",
+      "chooseMonth": "Choose the month",
+      "allWarehouses": "All warehouses",
+      "goodsAll": "By item, all warehouses",
+      "goodsAt": "By item, {name}",
+      "noItem": "No item given",
+      "barLeft": "left",
+      "barGone": "went out over the period",
+      "checkText": "The warehouse counts pieces, the books count money for the same pieces. The pieces must be equal.",
+      "forToday": "As of today",
+      "forDay": "As of another day",
+      "onlyDiffering": "Only differences",
+      "agree": "{count, plural, one {# item agrees} other {# items agree}}",
+      "agreeText": "the quantity is the same",
+      "differ": "{count, plural, one {# item differs} other {# items differ}}",
+      "gap": "the difference is {amount}",
+      "seeBelow": "they are first in the list",
+      "noDiffer": "No differences",
+      "noDifferText": "The warehouse and the books show the same.",
+      "totalsHold": "Totals equal the entries",
+      "totalsHoldText": "all amounts were checked just now",
+      "totalsBroken": "Totals do not equal the entries",
+      "totalsBrokenText": "totals that do not agree: {count}",
+      "accountsDiffer": "The goods cost {book} ₼, the goods accounts hold {accounts} ₼",
+      "accountsDifferText": "Usually these are older documents that have not reached the accounts yet. Open “Contracts and debts” and press “Count the debt”.",
+      "recount": "Open",
+      "onStock": "In warehouses",
+      "inBooks": "In the books",
+      "itemMoves": "Moves of the item",
+      "agrees": "agrees",
+      "homeText": "Reports are made of posted documents and manual entries. Press a question: the period and the organization can be changed inside.",
+      "asks": {
+        "balance": {
+          "name": "What is on the accounts now?",
+          "text": "How much money, goods and debt: before, added, taken off, now."
+        },
+        "account": {
+          "name": "What is one account made of?",
+          "text": "Goods by name, debt by each supplier or customer."
+        },
+        "card": {
+          "name": "What happened day by day?",
+          "text": "Every entry and what was left after it. Like a bank statement."
+        },
+        "analysis": {
+          "name": "Where did it come from and go?",
+          "text": "Which accounts the amount came from and which it went to."
+        },
+        "subkonto": {
+          "name": "Everything about one counterparty",
+          "text": "Or about one item, one contract: which accounts it stands on."
+        },
+        "journal": {
+          "name": "All entries in a row",
+          "text": "Entries of all documents in one list, with search."
+        }
+      },
+      "mine": "My reports",
+      "mineNone": "The reports you save will be here. Set up any report and save it with the button at the bottom.",
+      "agreement": "Do the books agree",
+      "sides": "Debit and credit",
+      "sidesText": "{sum} ₼ on each side",
+      "sidesDiffer": "debit {debit}, credit {credit}",
+      "totals": "Totals and entries",
+      "stockAndBooks": "Warehouse and books",
+      "stockDiffer": "{count, plural, one {# item differs} other {# items differ}}",
+      "stockAgrees": "{count, plural, one {# item compared} other {# items compared}}",
+      "look": "See",
+      "comparing": "Comparing",
+      "notCompared": "Could not compare. Refresh the page.",
+      "costNotKept": "Costs are not kept yet, so the warehouse is not compared with the books."
     }
   },
   "erpSettings": {
@@ -45055,7 +45491,8 @@
       "items": "Accounts of items",
       "counterparties": "Accounts of settlements with counterparties",
       "inDocuments": "Accounts in documents:",
-      "show": "Shown"
+      "show": "Shown",
+      "journal": "Journal of entries"
     },
     "retry": "Try again",
     "loading": "Loading",
@@ -49030,7 +49467,12 @@
       "EQAIME_REFUSED": "Goods are not received by this invoice.",
       "EQAIME_TAKEN": "This invoice is in the warehouse already. Refresh the page to see its document.",
       "EQAIME_SIMILAR": "A receipt with this number is already there. A second one is not written.",
-      "EQAIME_FACTOR": "Write in figures how many pieces one unit holds."
+      "EQAIME_FACTOR": "Write in figures how many pieces one unit holds.",
+      "REPORT_ACCOUNT": "Choose an account.",
+      "REPORT_SUBKONTO": "Choose a kind of analytics.",
+      "SUMS_CLOSED": "This report is in amounts, and your profile does not show them.",
+      "COST_NOT_KEPT": "Costs are not kept yet. Choose the month in “Cost of goods”.",
+      "SETTINGS_NOT_FOUND": "These settings are gone."
     }
   },
   "erpReports": {
@@ -49093,7 +49535,16 @@
       "allItems": "All items",
       "clearItem": "Clear the choice",
       "nothingFound": "Nothing found",
-      "detail": "Down to documents"
+      "detail": "Down to documents",
+      "account": "Account",
+      "pickAccount": "Choose an account",
+      "findAccount": "Number or name",
+      "about": "Kind of analytics",
+      "pickAbout": "Choose a kind",
+      "organization": "Organization",
+      "allOrganizations": "All organizations",
+      "allAccounts": "All goods accounts",
+      "differing": "Show only differences"
     },
     "columns": {
       "item": "Item",
@@ -49203,7 +49654,70 @@
     "noValue": "not given",
     "noAccount": "no account",
     "noWarehouse": "No warehouse",
-    "pieces": "{quantity} {unit}"
+    "pieces": "{quantity} {unit}",
+    "allReports": "Reports",
+    "quick": {
+      "label": "Choose a period",
+      "quarter": "Q{part} {year}",
+      "year": "{year}"
+    },
+    "options": {
+      "group": "Grouping",
+      "filter": "Filter",
+      "measures": "Figures",
+      "bySubaccounts": "By subaccounts",
+      "corrBySubaccounts": "Offsetting accounts by subaccounts",
+      "up": "Up",
+      "down": "Down",
+      "remove": "Remove",
+      "order": "Order of rows",
+      "orderName": "By name",
+      "orderSum": "Largest amounts first",
+      "offBalance": "Show off-balance accounts",
+      "amount": "Amount",
+      "quantity": "Quantity",
+      "noQuantity": "This account keeps no quantities.",
+      "detail": "Show what these accounts are made of",
+      "field": "Field",
+      "op": "Comparison",
+      "value": "Value",
+      "add": "Add",
+      "noFields": "Choose an account first.",
+      "pickValue": "Choose a value",
+      "findValue": "Find",
+      "byAbout": "By analytics"
+    },
+    "drill": {
+      "account": "Trial balance by account {account}",
+      "card": "Card of account {account}",
+      "analysis": "Analysis of account {account}"
+    },
+    "saved": {
+      "choose": "Choose settings…",
+      "save": "Save settings…",
+      "chooseTitle": "Saved settings",
+      "saveTitle": "Save the report settings",
+      "none": "No settings are saved for this report yet.",
+      "mine": "Saved by you",
+      "remove": "Remove these settings",
+      "close": "Close",
+      "cancel": "Cancel",
+      "name": "Name",
+      "seen": "Your colleagues will see these settings too. The period is not saved.",
+      "replaces": "This name is taken: the new settings will replace the old ones.",
+      "keep": "Save",
+      "kept": "Settings “{name}” are saved"
+    },
+    "journal": {
+      "find": "Find…",
+      "cancel": "Cancel the search",
+      "more": "Show earlier",
+      "further": "Search further",
+      "sought": "Looked back to {day}.",
+      "nothing": "Nothing found.",
+      "empty": "There are no entries yet.",
+      "loading": "Reading the entries"
+    }
   },
   "erpDocuments": {
     "tabs": {

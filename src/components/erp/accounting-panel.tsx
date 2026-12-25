@@ -56,6 +56,7 @@ export function AccountingPanel({ filter }: { /** «Организация:» (r
           <div className="grid gap-4 @[56rem]:grid-cols-2"><Eqaime data={data} href={`/accounting/eqaime${query}`} /><Month data={data} /></div>
           <Cancelled data={data} />
           <Debts data={data} query={query} />
+          <Reports query={query} />
           <Rules data={data} />
         </>
       )}
@@ -113,6 +114,21 @@ function Cancelled({ data }: { data: AccountingSummary }) {
       </div>
       <Button asChild variant="outline" className="min-h-11"><Link href="/warehouse/eqaime">{t("list")}</Link></Button>
     </section>
+  )
+}
+
+/** The questions asked most (ERP card 028), and the way to all of them. */
+const REPORTS = [["balance", "cost"], ["card", "eqaime"], ["subkonto", "party"]] as const
+function Reports({ query }: { query: string }) {
+  const t = useTranslations("erpWork.ledger")
+  const panel = useTranslations("erpWork.accounting.reports")
+  return (
+    <Block title={t("back")} testId="panel-reports" className="@container">
+      <div className="grid gap-2.5 @[34rem]:grid-cols-2 @[70rem]:grid-cols-4">
+        {REPORTS.map(([one, picture]) => <Tile key={one} picture={picture} name={t(`asks.${one}.name`)} text={panel(one)} href={`/accounting/reports/${one}${query}`} testId={`panel-report-${one}`} />)}
+        <Tile picture="turnover" name={panel("all")} text={panel("allText")} href="/accounting/reports" testId="panel-report-all" />
+      </div>
+    </Block>
   )
 }
 

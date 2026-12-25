@@ -150,6 +150,7 @@ function Written({ journal, several }: { journal: Journal; several: boolean }) {
 function JournalTable({ journal, query, filter }: { journal: Journal; query: string; filter?: ReactNode }) {
   const t = useTranslations("erpWork.operations.sheet")
   const words = useTranslations("erpDocuments")
+  const reports = useTranslations("erpReports.names")
   const router = useRouter()
   const [chosen, setChosen] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -169,6 +170,8 @@ function JournalTable({ journal, query, filter }: { journal: Journal; query: str
         )}
         <Button variant="outline" disabled={!stands} onClick={() => one && router.push(entriesAddress(one.id))} data-testid="command-entries"><NotebookText className="size-4" aria-hidden /> {words("commands.entries")}</Button>
         <Button variant="outline" disabled={!stands} onClick={() => one && window.open(noteAddress(one.id), "_blank")} data-testid="command-note"><Printer className="size-4" aria-hidden /> {t("note")}</Button>
+        {/* «Операции → Журнал проводок» of the program (rule D-7.11). */}
+        <Button asChild variant="outline"><Link href="/accounting/reports/journal" data-testid="command-journal">{reports("journal")}</Link></Button>
         {filter && <span className="ml-auto">{filter}</span>}
       </div>
       <div className="relative overflow-x-auto">
