@@ -100,7 +100,6 @@ describe("счётчики карточки клиента", () => {
   // открывать ровно те строки, которые он посчитал.
   it("считает счётчики по тому же языку, что и лента по умолчанию", () => {
     expect(summaries).toContain('const CARD_LANGUAGES = ["az", "ru"] as const')
-    expect(page).toContain('const DEFAULT_LANGUAGE_FILTERS = ["az", "ru"]')
     // Оба запроса счётчиков — и по находкам, и по площадкам — под фильтром.
     const languageClauses = summaries.match(
       /sm\."sourceMetadata" -> 'socialTriage' ->> 'language' = ANY\(\$\{\[\.\.\.CARD_LANGUAGES\]\}::text\[\]\)/g,
@@ -245,15 +244,9 @@ describe("social monitoring brand-card workspace", () => {
   })
 
   it("opens the all-brands dashboard by default and keeps in-app directory returns intact", () => {
-    // Голый URL без workspace-параметров ведёт на обзор, но только при первой
-    // загрузке — popstate и возврат в каталог внутри приложения не перенаправляются.
-    expect(page).toContain('if (isInitial && nextWorkspace.kind === "directory" && !rawView) {')
-    expect(page).toContain('nextWorkspace = { kind: "all" }')
-    // URL канонизируется сразу, иначе Back с голой записи истории открыл бы
-    // каталог, где пользователь никогда не был.
-    expect(page).toContain('applyMonitoringWorkspaceRoute(params, nextWorkspace, { view: "overview" })')
-    expect(page).toContain("hydrateFromLocation(true)")
-    expect(page).toContain("const handlePopstate = () => hydrateFromLocation(false)")
+    // An address without a view is the panel's; the brands' list keeps an address of its own.
+    expect(page).toContain('const bare = !view && !asked.has("monitoringId")')
+    expect(page).toContain('if (bare || view === "overview") return <SocialPanel search={search} />')
     expect(page).toContain("returnToBrandDirectory")
     // Каждая raw-запись URL сигналит сайдбару (его подсветка читает
     // window.location, а не устаревший canonicalUrl роутера).

@@ -29,6 +29,11 @@ export default function SocialMonitoringHelpAz() {
         yenilənir.
       </HelpScenario>
 
+      <HelpSection title="Panel: günə buradan başlayın">
+        <p><HelpKey>Panel</HelpKey> əvvəlcə qərar gözləyən narazı yazını göstərir, sonra insanların nə düşündüyünü, harada və hansı günlər yazdığını. İstənilən rəqəmə basın: məhz həmin yazılar açılacaq.</p>
+        <p>Sarı zolaq harada avtomatik axtarılmadığını deyir. Orada yazı görünməməsi heç nə yazılmayıb demək deyil.</p>
+      </HelpSection>
+
       <HelpSection title="Tapıntılar: brendiniz haqqında yazılanlara necə baxmalı">
         <HelpStep n={1}>
           <p>Menyuda <HelpKey>Tapıntılar</HelpKey> bölməsini açın. Baxılmamış yazılar birinci görünür, narazılar ən yuxarıda. Üstündəki düymələrlə brendi, yazının yerini və rəyi seçin.</p>
