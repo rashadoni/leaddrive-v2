@@ -44576,8 +44576,11 @@
         "sale": "Bu malı sat",
         "requisition": "Özümüzə götür",
         "surplus": "Artığı anbara yaz",
-        "writeoff": "Çatışmayanı sil"
-      }
+        "writeoff": "Çatışmayanı sil",
+        "pay": "Təchizatçıya ödə",
+        "paid": "Alıcı ödədi"
+      },
+      "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar"
     },
     "feed": {
       "title": "Sənədlər",
@@ -46017,7 +46020,8 @@
       "withoutContract": "Müqaviləsiz",
       "takenBack": "uçotdan çıxılıb",
       "emptySide": "ikinci hesab yoxdur",
-      "emptyTwin": "Bu sənəd uçotda heç nə yazmır: pulun yerini onun cütü olan sənəd artıq dəyişib."
+      "emptyTwin": "Bu sənəd uçotda heç nə yazmır: pulun yerini onun cütü olan sənəd artıq dəyişib.",
+      "goes": "Məxaric"
     },
     "own": {
       "ask": {
@@ -47247,7 +47251,16 @@
         "document": "Sənəd",
         "chooseDocument": "Sənədi seçin"
       },
-      "contractNamed": "Müqavilə {name}"
+      "contractNamed": "Müqavilə {name}",
+      "ratesRight": "Bəli, dərəcələr düzdür",
+      "vatOnTop": "Kassa bu puldan yenə də {sum} ƏDV hesablayacaq: proqram belə işləyir.",
+      "basedPaid": "Bu qaimə üzrə {paid} artıq ödənilib, {left} qalıb. Bütün məbləği yazsanız, artığı avans olacaq.",
+      "basedClosed": "Bu qaimə tam ödənilib. Bu ödəniş avans olacaq.",
+      "payRest": "Yalnız qalanı: {sum}",
+      "vatSent": "Büdcəyə hesablanan ƏDV: {sum}",
+      "vatNotSent": "Bu ödəniş büdcəyə ƏDV hesablamayıb",
+      "vatLeft": "Bu qaimələrdən hələ {sum} ƏDV ödəniş gözləyir",
+      "vatNoneLeft": "Bu qaimələrdə gözləyən ƏDV qalmayıb"
     }
   },
   "erpSettings": {

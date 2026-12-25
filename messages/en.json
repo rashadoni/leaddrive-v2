@@ -44580,8 +44580,11 @@
         "sale": "Sell these goods",
         "requisition": "Take for our own use",
         "surplus": "Enter the surplus",
-        "writeoff": "Write off the shortage"
-      }
+        "writeoff": "Write off the shortage",
+        "pay": "Pay the supplier",
+        "paid": "The customer paid"
+      },
+      "wholeInvoice": "A payment for the whole invoice opens, the sum can be changed"
     },
     "feed": {
       "title": "Documents",
@@ -46021,7 +46024,8 @@
       "withoutContract": "No contract",
       "takenBack": "taken out of the books",
       "emptySide": "no second account",
-      "emptyTwin": "This document writes nothing to the books: its pair has already moved the money."
+      "emptyTwin": "This document writes nothing to the books: its pair has already moved the money.",
+      "goes": "Out"
     },
     "own": {
       "ask": {
@@ -47251,7 +47255,16 @@
         "document": "Document",
         "chooseDocument": "Choose the document"
       },
-      "contractNamed": "Contract {name}"
+      "contractNamed": "Contract {name}",
+      "ratesRight": "Yes, the rates are right",
+      "vatOnTop": "The cash desk will still charge {sum} of VAT on this money: that is how the program works.",
+      "basedPaid": "{paid} of this invoice is already paid, {left} is left. If the whole sum stays, the rest becomes an advance.",
+      "basedClosed": "This invoice is already paid. This payment will be an advance.",
+      "payRest": "Only the rest: {sum}",
+      "vatSent": "VAT to the budget: {sum}",
+      "vatNotSent": "This payment charged no VAT to the budget",
+      "vatLeft": "{sum} of VAT of these invoices still waits to be paid",
+      "vatNoneLeft": "No VAT of these invoices is waiting"
     }
   },
   "erpSettings": {

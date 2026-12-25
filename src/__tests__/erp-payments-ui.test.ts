@@ -22,6 +22,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { MoneyJournalPage } from "@/components/erp/money-journal"
 import { PaymentPage } from "@/components/erp/payment-page"
+import { readSum } from "@/components/erp/payment-state"
 import { SUPPLIED_CASH_ITEMS } from "@/lib/erp/cash-flow-items"
 import { parseSupply } from "@/lib/erp/chart"
 import { CHART_SUPPLY } from "@/lib/erp/chart-supply"
@@ -45,7 +46,7 @@ const account = (id: string, more: object = {}) => ({ id, legalEntityId: "ld", l
 const VAT = account("vat", { kind: "vat_deposit", bankName: "DVX", accountNumber: "AZ11NABZ01360700000000006600" })
 const CHART = parseSupply(CHART_SUPPLY)
 const START = {
-  now: "2026-12-25T14:20:05", legalEntities: [LD], accounts: [account("kb"), VAT], costItems: [{ id: "ci", name: "Bank xidmətləri" }], places: { "": "1240.00", kb: "71340.50", vat: "4000.00" }, mayWrite: true,
+  now: "2026-12-25T14:20:05", legalEntities: [LD], accounts: [account("kb"), VAT], costItems: [{ id: "ci", name: "Bank xidmətləri" }], places: { "": "1240.00", kb: "71340.50", vat: "4000.00" }, mayWrite: true, split: true, based: null,
   items: SUPPLIED_CASH_ITEMS.map(([key, name, movement]) => ({ id: `supplied:${key}`, key, name, movement, used: false, updatedAt: "x" })),
   rules: { money: { cash: "221.01", kb: "223.01", vat: "223.01" }, settlements: { supplier: "531.01", advanceOut: "243.01", customer: "211.01", advanceIn: "543.01" } },
   chart: CHART.filter((one) => !CHART.some((other) => other.code.startsWith(`${one.code}.`))).map(({ code, name }) => ({ code, name })),
@@ -69,7 +70,7 @@ const books = ({ start = START, open = OPEN, saved = null as object | null }: { 
 const CARD = {
   id: "p1", kind: "bank_out", legalEntityId: "ld", legalEntityName: LD.name, number: "LD00-000031", date: "2026-12-25T14:20:05", state: "posted", operation: "supplier_payment", amount: "11800.00", counterpartyId: "kofe", counterpartyName: "Kofe İdxal MMC",
   bankAccountId: "kb", otherBankAccountId: null, paperNumber: "318", paperDate: "2026-12-25", purpose: "Müqavilə 8 üzrə", comment: "", cashFlowItemId: "supplied:supplier_payment", moneyAccount: null, costAccount: null, costItemId: null,
-  vatDue: false, vatPayment: false, vatFromDeposit: false, bankConfirmed: false, orderWords: { person: "", basis: "", attached: "" }, authorName: "Nigar", updatedAt: "2026-12-25T10:20:05.000Z", commands: ["write", "post", "unpost", "mark"],
+  vatDue: false, vatPayment: false, vatFromDeposit: false, bankConfirmed: false, orderWords: { person: "", basis: "", attached: "" }, authorName: "Nigar", vat: null, updatedAt: "2026-12-25T10:20:05.000Z", commands: ["write", "post", "unpost", "mark"],
   lines: [{ lineNo: 1, contractId: "c8", contractName: "8", amount: "11800.00", vatRate: "18", vatKind: "vat18", vatAmount: "1800.00", repay: "document", settlementDocumentId: "r15", settlementDocument: ELDER.document, debtAccount: null, advanceAccount: null, cashFlowItemId: null }],
   repaid: [{ contractId: "c8", documentId: "r15", debtKind: "debt", amount: "-11800.00", own: false, document: ELDER.document }],
 }
@@ -190,6 +191,57 @@ describe("a payment in three questions", () => {
     await press("payment-next")
     await press("payment-post")
     expect(body()).toMatchObject({ operation: "customer_payment", vatDue: true, lines: [{ repay: "auto", contractId: "s1" }] })
+  })
+
+  it("u3-D-28b: a payment opened from an invoice offers the whole of it, says what is paid already, and takes the rest by one press", async () => {
+    const based = { documentId: "r15", kind: "receipt", legalEntityId: "ld", counterpartyId: "kofe", counterpartyName: "Kofe İdxal MMC", total: "11800.00", lines: [{ contractId: "c8", amount: "11800.00", vatRate: "18", vatAmount: "1800.00" }] }
+    respond = books({ start: { ...START, based }, open: { ...OPEN, debts: [owed(ELDER.document, "7080.00", "1080.00"), NEWER] } })
+    await open("bank_out", "operation=supplier_payment&invoice=r15", "ru")
+    expect(calls.some((one) => one.url.includes("/payments/new?invoice=r15"))).toBe(true)
+    expect([at<HTMLInputElement>("payment-amount").value, plain("rest-advance")]).toEqual(["11 800,00", expect.stringContaining("4 720,00 ₼")])
+    expect(plain("based-paid")).toContain("уже оплачено 4 720,00 ₼, осталось 7 080,00 ₼")
+    await press("based-rest")
+    expect([plain("paper-total"), find("based-paid"), find("rest-advance")]).toEqual([expect.stringContaining("7 080,00"), null, null])
+    await press("vat-vat18")
+    await press("payment-next")
+    await press("payment-post")
+    expect(body()).toMatchObject({ counterpartyId: "kofe", lines: [{ repay: "document", settlementDocumentId: "r15", contractId: "c8", vatRate: "18", vatKind: "vat18" }] })
+    expect(readSum(body().lines[0].amount)).toBe("7080.00")
+  })
+
+  it("u3-D-26b: an invoice of two rates keeps its two lines, and a person says that the rates are right", async () => {
+    const based = { documentId: "s14", kind: "sale", legalEntityId: "ld", counterpartyId: "serq", counterpartyName: "Serq", total: "2860.00", lines: [{ contractId: "s1", amount: "2360.00", vatRate: "18", vatAmount: "360.00" }, { contractId: "s1", amount: "500.00", vatRate: "0", vatAmount: "0.00" }] }
+    respond = books({ start: { ...START, based }, open: { debts: [owed(paper("s14", "sale", "14", "2026-12-10"), "2860.00", "360.00", "s1")], advances: [], paid: [], contracts: [contract("s1", "customer")] } })
+    await open("bank_in", "operation=customer_payment&invoice=s14", "ru")
+    expect([[...at("vat-by-rates").querySelectorAll("li")].map((one) => one.textContent!.replace(/\s/g, " ")), find("vat-vat18")]).toEqual([[expect.stringMatching(/18.*2 360,00/), expect.stringMatching(/0.*500,00/)], null])
+    await press("payment-next")
+    expect(find("problem-vatKind")).not.toBeNull()
+    await press("vat-confirm")
+    await press("payment-next")
+    await press("payment-post")
+    expect(body().lines.map((one) => [one.amount.replace(/\s/g, ""), one.vatRate, one.vatKind, one.settlementDocumentId])).toEqual([[expect.stringContaining("2360"), "18", "vat18", "s14"], [expect.stringContaining("500"), "0", "vat0", "s14"]])
+  })
+
+  it("u3-S-01b: where the VAT is not split off the simple look offers nothing to send; the cash desk says what it charges on a sum without VAT", async () => {
+    const debts = { debts: [owed(paper("s14", "sale", "14", "2026-12-10"), "1180.00", "180.00", "s1")], advances: [], paid: [], contracts: [contract("s1", "customer")] }
+    respond = books({ start: { ...START, split: false }, open: debts })
+    await open("bank_in", "operation=customer_payment&counterparty=serq&name=Serq", "ru")
+    await press("invoice-s14")
+    await press("vat-vat18")
+    expect(find("vat-due")).toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    respond = books({ open: debts })
+    await open("cash_in", "operation=customer_payment&counterparty=serq&name=Serq", "ru")
+    await press("invoice-s14")
+    await press("vat-exempt")
+    expect(plain("vat-says")).toContain("НДС 212,40 ₼")
+  })
+
+  it("u3-S-04: a posted receipt says how much VAT went to the budget and how much still waits", async () => {
+    respond = books({ saved: { ...CARD, kind: "bank_in", operation: "customer_payment", vat: { due: "900.00", left: "2700.00" } } })
+    await open("bank_in", "", "ru", "p1")
+    expect(plain("payment-vat")).toBe("НДС в бюджет: 900,00 ₼По этим накладным ещё ждёт оплаты НДС 2 700,00 ₼")
   })
 
   it("u3-D-34a: money a supplier returns takes his advance first, and says which", async () => {

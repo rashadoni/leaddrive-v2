@@ -18,9 +18,10 @@ import { CountDifference, CountedGoods } from "@/components/erp/document-count"
 import { EqaimeNumber } from "@/components/erp/document-steps"
 import type { DocumentWork } from "@/components/erp/document-state"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
+import { useMayPay } from "@/components/erp/use-may-write"
 import { Badge, Block, BLOCK, KIND_PICTURE, Picture, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
-import { DOCUMENT_PAGES, documentDateText, STOCK_DIRECTION, WITH_COUNTERPARTY } from "@/lib/erp/documents"
+import { DOCUMENT_PAGES, documentDateText, paymentOf, STOCK_DIRECTION, WITH_COUNTERPARTY } from "@/lib/erp/documents"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
@@ -31,6 +32,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const { moment } = useDays()
   const say = useDocumentSaying()
   const { kind, card, commands, busy, failed, posted, marked, counting, pressOn, basedOn } = work
+  const mayPay = useMayPay()
   const [more, setMore] = useState(false)
   const [linked, setLinked] = useState(false)
   const [numbering, setNumbering] = useState(false)
@@ -44,6 +46,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
   const needsNumber = posted && WITH_COUNTERPARTY.includes(kind) && !card.incomingNumber
   // What a count makes stands in «Fərqi bağlayaq», each with what it is for.
   const making = commands.includes("basedOn") && !counting ? card.basedOn : []
+  const payment = mayPay ? paymentOf(kind, card.id) : null
   const quiet = commands.filter((one) => one === "unpost" || one === "mark" || one === "unmark")
   return (
     <div ref={page} className="@container scroll-mt-20" data-testid="document-text">
@@ -129,9 +132,10 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
           {wrote && <EntriesOfDocument id={card.id} version={card.updatedAt} />}
           <CostOfDocument card={card} />
           {linked && <LinkedDocuments kind={kind} id={card.id} version={card.updatedAt} onClose={() => setLinked(false)} />}
-          {making.length > 0 && posted && (
+          {(making.length > 0 || payment) && posted && (
             <Block title={t("basedOn")} testId="based-on" className="@container">
               <div className="grid gap-2.5 @[34rem]:grid-cols-2">
+                {payment && <Tile picture={kind === "sale" ? "in" : "pay"} from="accounting" name={t(kind === "sale" ? "make.paid" : "make.pay")} text={t("wholeInvoice")} href={payment} testId="based-on-payment" />}
                 {making.map((target) => <Tile key={target} picture={KIND_PICTURE[target]} name={t(`make.${target}`)} text={t("linesGo")} onPress={() => void basedOn(target)} testId={`based-on-${target}`} />)}
               </div>
             </Block>

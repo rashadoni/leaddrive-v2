@@ -32,7 +32,11 @@ export interface SettlementLine {
 }
 export interface VatLine {
   legalEntityId: string; side: "purchase" | "sale"; counterpartyId: string; settlementDocumentId: string
-  event: "charged" | "paid" | "recognized"; date: string
+  /**
+   * «Начислено» — by the invoice. «Оплачено» of a sale — with the customer, cost and VAT apart; of a purchase — for the offset, by the sum
+   * of the payment. `settled` — the same payment with the supplier, by its «Сумма НДС» (rule D-26v). `recognized` — in the budget.
+   */
+  event: "charged" | "paid" | "settled" | "recognized"; date: string
   /** Without VAT. */
   amount: string; vat: string
 }
@@ -210,6 +214,17 @@ export async function writeMoney(tx: Tx, orgId: string, postingId: string, docum
   await writeBook(tx, orgId, postingId, documentId, VALUE, money.value)
   await writeBook(tx, orgId, postingId, documentId, ENTRIES, money.entries)
   await writeBook(tx, orgId, postingId, documentId, CASH, money.cash)
+}
+
+/** What an invoice has still to be paid of its cost and of its VAT, by the settlements with the counterparty (rule D-26v). */
+export interface OpenVat { net: string; vat: string }
+export async function openVatOf(tx: Tx, orgId: string, documentIds: readonly string[], side: VatLine["side"], without: string): Promise<Map<string, OpenVat>> {
+  if (!documentIds.length) return new Map()
+  const rows = (await tx.$queryRaw`
+    SELECT "settlementDocumentId" AS "id", SUM(CASE "event" WHEN 'charged' THEN "amount" ELSE -"amount" END)::text AS "net", SUM(CASE "event" WHEN 'charged' THEN "vat" ELSE -"vat" END)::text AS "vat"
+      FROM "erp_vat_events" WHERE "organizationId" = ${orgId} AND "side" = ${side} AND "event" IN ('charged', ${side === "sale" ? "paid" : "settled"}) AND "settlementDocumentId" IN (${Prisma.join([...documentIds])}) AND "documentId" <> ${without}
+     GROUP BY 1`) as ({ id: string } & OpenVat)[]
+  return new Map(rows.map(({ id, net, vat }) => [id, { net, vat }]))
 }
 
 /** The four numbers of an invoice, a supplier's or our own (rules P-02, C-03): «начислено» and «оплачено», each without VAT and its VAT. */

@@ -3,12 +3,13 @@
  * the payment itself names one. Pure; apart from `payments.ts`, which the screens read too, because the books know the database.
  */
 import { CASH_DESK } from "@/lib/erp/account-rules"
-import { SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
-import { BUDGET_VAT, factOf, type FactLine } from "@/lib/erp/money-books"
+import { SCALE, fromUnits, toUnits, type VatRate } from "@/lib/erp/document-math"
+import { BUDGET_VAT, factOf, type FactLine, type OpenVat, type VatLine } from "@/lib/erp/money-books"
 import type { MoneyKind, MoneyOperation } from "@/lib/erp/money-documents"
-import { OPERATION_FORMS, settlementSide, vatOfParts, type RepaidByLine } from "@/lib/erp/payments"
+import { OPERATION_FORMS, settlementSide, vatDueOfParts, vatInside, vatOfParts, type RepaidByLine } from "@/lib/erp/payments"
 
 const toMoney = (text: string) => toUnits(text, SCALE.money)
+const positive = (text: string) => text.replace("-", "")
 
 export interface PaymentFactsAsked {
   kind: MoneyKind; operation: MoneyOperation; id: string; legalEntityId: string; date: string; amount: string
@@ -17,6 +18,16 @@ export interface PaymentFactsAsked {
 }
 /** «Выделение НДС из дохода» of the policy of the payment's month. */
 export interface PaymentVatMode { split: boolean }
+
+/** The VAT the money of a buyer makes due the same day, by what it paid: at the bank by the tick, at the cash desk always, and only where it is split off. */
+function dueToBudget(asked: PaymentFactsAsked, repaid: readonly RepaidByLine[], mode: PaymentVatMode): { documentId: string; contractId: string; rate: VatRate; /** The part of the payment, with VAT. */ sum: string; vat: string }[] {
+  if (asked.operation !== "customer_payment" || !mode.split || asked.kind !== "cash_in" && !asked.vatDue) return []
+  return asked.lines.flatMap((line, index) => {
+    const parts = repaid.filter((one) => one.line === index)
+    const sums = parts.map((one) => positive(one.amount))
+    return vatDueOfParts(line.vatAmount, line.vatRate, sums).flatMap((vat, at) => (toMoney(vat) === 0n ? [] : [{ documentId: parts[at].documentId ?? asked.id, contractId: parts[at].contractId, rate: line.vatRate, sum: sums[at], vat }]))
+  })
+}
 
 /**
  * The facts of a posted payment: one for each invoice and each advance (rules D-13–D-17), one for money with a counter account
@@ -39,21 +50,57 @@ export function paymentFacts(asked: PaymentFactsAsked, repaid: readonly RepaidBy
   const at = { placeId: place, placeAccount: asked.moneyAccount ?? "" }
   if (form.counter) return [factOf({ ...of, ...at, kind: into ? "receipt.income" : "payment.expense", amount: asked.amount, account: asked.costAccount ?? "", costItemId: asked.costItemId ?? "", cashFlowItemId: asked.cashFlowItemId ?? "" })]
   const side = settlementSide(form.settles!)
-  const due = operation === "customer_payment" && (kind === "cash_in" || asked.vatDue)
   const plain = operation === "customer_payment" && asked.vatDue && !mode.split
   const facts = repaid.map((one) => {
     const line = asked.lines[one.line]
     const advance = one.debtKind === "advance" && !plain
     return factOf({
-      ...of, ...at, kind: `${into ? "receipt" : "payment"}.${side}${advance ? "Advance" : ""}`, amount: one.amount.replace("-", ""), account: (advance ? line.advanceAccount : line.debtAccount) ?? "",
-      contractId: one.contractId, settlementDocumentId: plain ? "" : one.documentId ?? asked.id, cashFlowItemId: line.cashFlowItemId ?? asked.cashFlowItemId ?? "",
+      ...of, ...at, kind: `${into ? "receipt" : "payment"}.${side}${advance ? "Advance" : ""}`, amount: positive(one.amount), account: (advance ? line.advanceAccount : line.debtAccount) ?? "",
+      contractId: one.contractId, vatRate: line.vatRate, settlementDocumentId: plain ? "" : one.documentId ?? asked.id, cashFlowItemId: line.cashFlowItemId ?? asked.cashFlowItemId ?? "",
     })
   })
-  if (!due || !mode.split) return facts
-  return [...facts, ...asked.lines.flatMap((line, index) => {
+  return [...facts, ...dueToBudget(asked, repaid, mode).map((one) => factOf({ ...of, kind: "vat.due", amount: one.vat, account: BUDGET_VAT, vatRate: one.rate, contractId: one.contractId, settlementDocumentId: one.documentId }))]
+}
+
+const least = (a: bigint, b: bigint) => (a < b ? a : b)
+const above = (units: bigint) => (units > 0n ? units : 0n)
+
+/**
+ * What a payment does to the VAT of the invoices it paid (rules D-26–D-26v, D-28a, D-29, K-02, P-02, P-06a) — three numbers of one payment,
+ * which the program keeps apart. With the counterparty: «Сумма НДС» of the payment and the rest of it as cost, each onto what the
+ * invoice still has of its own kind; what finds nothing there stands on the payment itself, as an advance does. For the
+ * offset of a purchase: by the sum of the payment and its rate alone, only from the bank. In the budget: the same as the entries say.
+ * `open` — what stood on the invoices before this payment.
+ */
+export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }, repaid: readonly RepaidByLine[], mode: PaymentVatMode, open: ReadonlyMap<string, OpenVat>): VatLine[] {
+  const { kind, operation, legalEntityId, date, counterpartyId } = asked
+  if (operation !== "customer_payment" && operation !== "supplier_payment") return []
+  const side = operation === "customer_payment" ? "sale" : "purchase"
+  const made: VatLine[] = []
+  const say = (event: VatLine["event"], documentId: string, amount: bigint, vat: bigint) => {
+    if (amount !== 0n || vat !== 0n) made.push({ legalEntityId, side, counterpartyId, settlementDocumentId: documentId, event, date, amount: fromUnits(amount, SCALE.money), vat: fromUnits(vat, SCALE.money) })
+  }
+  const left = new Map([...open].map(([id, one]) => [id, { net: above(toMoney(one.net)), vat: above(toMoney(one.vat)) }]))
+  for (const [index, line] of asked.lines.entries()) {
     const parts = repaid.filter((one) => one.line === index)
-    return vatOfParts(line.vatAmount, line.vatRate, parts.map((one) => one.amount.replace("-", ""))).flatMap((amount, at) => (toMoney(amount) === 0n ? [] : [
-      factOf({ ...of, kind: "vat.due", amount, account: BUDGET_VAT, vatRate: line.vatRate, contractId: parts[at].contractId, settlementDocumentId: parts[at].documentId ?? asked.id }),
-    ]))
-  })]
+    const shares = vatOfParts(line.vatAmount, line.vatRate, parts.map((one) => positive(one.amount)))
+    parts.forEach((part, at) => {
+      const sum = toMoney(positive(part.amount)), vat = toMoney(shares[at]), net = sum - vat
+      const invoice = part.debtKind === "debt" && part.documentId ? left.get(part.documentId) : undefined
+      const onVat = invoice ? least(vat, invoice.vat) : 0n, onNet = invoice ? least(net, invoice.net) : 0n
+      const settled = side === "sale" ? "paid" : "settled"
+      if (invoice) {
+        invoice.vat -= onVat
+        invoice.net -= onNet
+        say(settled, part.documentId!, onNet, onVat)
+      }
+      say(settled, asked.id, net - onNet, vat - onVat)
+      if (side === "purchase" && kind === "bank_out" && part.debtKind === "debt" && part.documentId) {
+        const taken = toMoney(vatInside(positive(part.amount), line.vatRate))
+        say("paid", part.documentId, sum - taken, taken)
+      }
+    })
+  }
+  for (const { documentId, rate, sum, vat } of dueToBudget(asked, repaid, mode)) say("recognized", documentId, rate === "none" ? toMoney(sum) : toMoney(sum) - toMoney(vat), toMoney(vat))
+  return made
 }
