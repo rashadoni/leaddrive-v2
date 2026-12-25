@@ -5614,7 +5614,8 @@
       "payment": "Customer payment {number}",
       "sale": "Sale {number}",
       "paidThere": "Money for this invoice is received in the books. Refresh the page and press “Receive payment”.",
-      "waitsLines": "{lines, plural, one {Left: # item} other {Left: # items}}"
+      "waitsLines": "{lines, plural, one {Left: # item} other {Left: # items}}",
+      "openInvoice": "Open the invoice"
     }
   },
   "inbox": {

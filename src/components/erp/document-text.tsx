@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Network, Pencil, Trash2, Undo2 } from "lucide-react"
+import { DocumentRefusal } from "@/components/erp/document-refusal"
 import { DocumentAccountsBlock } from "@/components/erp/document-accounts"
 import { EntriesOfDocument } from "@/components/erp/document-entries"
 import { EqaimeOfDocument } from "@/components/erp/document-eqaime"
@@ -76,7 +77,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               </div>
               <Tag tone={posted ? "good" : marked ? "bad" : "plain"} testId="document-state">{words(`states.${card.state}`)}</Tag>
             </div>
-            {failed && <p className="mb-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>}
+            <DocumentRefusal text={failed} invoiceId={card.invoice?.id} className="mb-3 rounded-xl px-4 py-3" />
             {marked && <p className="mb-3 rounded-xl bg-muted/60 px-4 py-3 text-muted-foreground" data-testid="document-marked">{words("markedHint")}</p>}
             {needsNumber && mayEdit && (
               <div className="mb-3 rounded-2xl bg-primary/8 p-3.5" data-testid="needs-eqaime">

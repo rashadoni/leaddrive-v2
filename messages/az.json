@@ -5614,7 +5614,8 @@
       "payment": "Alıcıdan ödəniş {number}",
       "sale": "Satış {number}",
       "paidThere": "Bu hesabın pulu mühasibatda qəbul edilir. Səhifəni yeniləyin və «Ödənişi qəbul et» düyməsini basın.",
-      "waitsLines": "Qalıb: {lines} mal"
+      "waitsLines": "Qalıb: {lines} mal",
+      "openInvoice": "Hesabı aç"
     }
   },
   "inbox": {
