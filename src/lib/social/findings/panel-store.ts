@@ -60,6 +60,17 @@ export async function readSources(organizationId: string, now: Date): Promise<Pl
     })))
 }
 
+/** Each place as it stands for the brands looked after now; the brands missing there are named. */
+export async function loadPlaces(organizationId: string, now = new Date()): Promise<Array<PlaceStatus & { place: string }>> {
+  const [brands, sources] = await Promise.all([readBrands(organizationId), readSources(organizationId, now)])
+  const active = brands.filter((brand) => brand.active)
+  const nameOf = new Map(brands.map((brand) => [brand.id, brand.name]))
+  return MAIN_PLACES.map((place) => {
+    const status = placeStatus(place, sources, (active.length ? active : brands).map((brand) => brand.id), now)
+    return { place, ...status, missing: status.missing.map((id) => nameOf.get(id) ?? id) }
+  })
+}
+
 export async function loadPanel(organizationId: string, ask: PanelAsk, viewer: { mayLegal: boolean }, now = new Date()): Promise<PanelPage> {
   const [read, brands, sources, aliases] = await Promise.all([
     loadFindingFacts(organizationId, now),

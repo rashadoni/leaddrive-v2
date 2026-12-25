@@ -152,7 +152,7 @@ export function SocialPanel({ search }: { search: string }) {
             {silent.length > 0 && <><b className="block font-semibold">{t("silent", { places: silent.map((place) => placeName(place.place)).join(", ") })}</b><span className="block">{t("silentAbout")}</span></>}
             {partly.map((place) => <span key={place.place} className="block">{t("partly", { place: placeName(place.place), brands: place.missing.join(", ") })}</span>)}
           </div>
-          {data.write && <Button asChild variant="outline" className="h-11 text-[15px]"><Link href="/social-monitoring?scope=all&view=sources">{t("seeSources")}</Link></Button>}
+          {data.write && <Button asChild variant="outline" className="h-11 text-[15px]"><Link href="/social-monitoring?scope=all&view=settings&open=where">{t("seeSources")}</Link></Button>}
         </section>
       )}
       {data.capped && <p className="text-sm text-muted-foreground">{words("capped")}</p>}

@@ -55,10 +55,7 @@
     "src/lib/social/legal-workflow.ts TS2322": 2,
     "src/lib/social/monitoring-collector.ts TS2322": 1,
     "src/lib/social/monitoring-import-fence.ts TS2322": 1,
-    "src/lib/social/social-monitoring-pdf.ts TS2345": 1,
     "src/lib/social/twitter-poller.ts TS2322": 1,
-    "src/lib/social/visual-monitoring-report.ts TS2322": 1,
-    "src/lib/social/visual-monitoring-report.ts TS2339": 7,
     "src/lib/social/youtube-comments-adapter.ts TS2322": 1,
     "src/lib/voice-agent/place-callback.ts TS2322": 1,
     "src/lib/voice-agent/place-callback.ts TS2345": 1

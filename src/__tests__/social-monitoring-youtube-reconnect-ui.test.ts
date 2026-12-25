@@ -9,7 +9,7 @@ const page = readFileSync(
 
 describe("Brand Protection YouTube connection UI", () => {
   it("exposes the first-party OAuth flow from module settings", () => {
-    expect(page).toContain('activeView === "settings" && (')
+    expect(page).toContain('activeView === "advanced" && (')
     expect(page).toContain('href="/api/v1/social/oauth/youtube/start"')
   })
 

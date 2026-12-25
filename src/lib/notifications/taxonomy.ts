@@ -145,6 +145,7 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   call_quality_dispute: "voip",
   call_quality_report: "voip",
   social_report: "social",
+  social_finding: "social",
   // The customer said on a call that they will complain (src/lib/call-quality/complaint-notice.ts). The id is the call's.
   call_quality_complaint: "voip",
   survey:         "campaigns",   // Survey response — gated by campaigns module (Marketing group)
@@ -357,6 +358,8 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "call_quality.weekly_report", entityType: "call_quality_report" },
     // The weekly report on what is written about the brands.
     { kind: "social.weekly_report", entityType: "social_report" },
+    // Something bad was written about a brand, told to those chosen in «Parametrlər».
+    { kind: "social.complaint", entityType: "social_finding" },
     // The customer said on a call that they will complain.
     { kind: "call_quality.complaint", entityType: "call_quality_complaint" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)

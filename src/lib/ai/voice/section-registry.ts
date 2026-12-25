@@ -421,6 +421,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   mtm_attendance_documents: "surface",
   mtm_attendance_property: "surface",
   mtm_attendance_announcements: "surface",
+  mtm_attendance_company: "config",
   mtm_attendance_settings: "config",
   mtm_attendance_reports: "surface",
   mtm_attendance_explanations: "surface",
