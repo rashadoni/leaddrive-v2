@@ -42,13 +42,13 @@ export interface SettlementGlance { id: string; kind: BookKind | MoneyKind; numb
 export interface OpenRow extends OpenSum { document: SettlementGlance; contractName: string; /** The VAT that is still to be paid with it. */ vat: string }
 export interface OpenSums { debts: OpenRow[]; advances: OpenRow[]; paid: (PaidSum & { document: SettlementGlance; contractName: string })[] }
 
-interface Place { side: "supplier" | "customer"; legalEntityId: string; counterpartyId: string }
-interface StandingRow { contractId: string; documentId: string; debtKind: "debt" | "advance"; left: string; opened: string; date: string }
+export interface Place { side: "supplier" | "customer"; legalEntityId: string; counterpartyId: string }
+export interface StandingRow { contractId: string; documentId: string; debtKind: "debt" | "advance"; left: string; opened: string; date: string }
 /**
  * What is on each invoice and each earlier payment now, without the document that asks. An invoice of a later day than the
  * payment is not taken by itself: that day there was no such debt.
  */
-async function standingRows(db: Tx, orgId: string, place: Place, without: string | null): Promise<StandingRow[]> {
+export async function standingRows(db: Tx, orgId: string, place: Place, without: string | null): Promise<StandingRow[]> {
   return (await db.$queryRaw`
     SELECT s."contractId", s."settlementDocumentId" AS "documentId", s."debtKind", SUM(s."amount")::text AS "left",
            COALESCE(SUM(s."amount") FILTER (WHERE s."documentId" = s."settlementDocumentId"), 0)::text AS "opened", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') || '|' || d."number" AS "date"
@@ -68,7 +68,7 @@ function standingOf(rows: readonly StandingRow[], at: string, named: ReadonlySet
   }
 }
 
-async function glancesOf(orgId: string, ids: readonly string[]): Promise<Map<string, SettlementGlance>> {
+export async function settlementGlances(orgId: string, ids: readonly string[]): Promise<Map<string, SettlementGlance>> {
   const rows: { id: string; kind: string; number: string; date: Date; incomingNumber: string; dueDate: Date | null }[] = ids.length ? await prisma.erpDocument.findMany({
     where: { organizationId: orgId, id: { in: [...new Set(ids)] } }, select: { id: true, kind: true, number: true, date: true, incomingNumber: true, dueDate: true },
   }) : []
@@ -84,7 +84,7 @@ export async function readOpenSums(orgId: string, place: Place, asked: { at?: st
   const standing = standingOf(await standingRows(prisma, orgId, place, asked.without ?? null), asked.at ?? "9999-12-31T23:59:59")
   const ids = [...standing.debts, ...standing.advances, ...standing.paid].map((one) => one.documentId)
   const [documents, contracts, vat] = await Promise.all([
-    glancesOf(orgId, ids), readContracts(orgId, { legalEntityId: place.legalEntityId, counterpartyId: place.counterpartyId }),
+    settlementGlances(orgId, ids), readContracts(orgId, { legalEntityId: place.legalEntityId, counterpartyId: place.counterpartyId }),
     vatOfInvoices(prisma, orgId, standing.debts.map((one) => one.documentId), place.side === "supplier" ? "purchase" : "sale"),
   ])
   const nameOf = new Map(contracts.map((one) => [one.id, one.name]))
@@ -172,7 +172,7 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
          AND v."settlementDocumentId" IN (SELECT "settlementDocumentId" FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "documentId" = ${id})` as Promise<{ due: string; left: string }[]>,
   ])
   const [glances, contracts] = await Promise.all([
-    glancesOf(orgId, [...repaid.map((one) => one.documentId), ...lines.flatMap((one) => one.settlementDocumentId ?? [])]),
+    settlementGlances(orgId, [...repaid.map((one) => one.documentId), ...lines.flatMap((one) => one.settlementDocumentId ?? [])]),
     readContracts(orgId, { ids: lines.flatMap((one) => one.contractId ?? []) }),
   ])
   const nameOf = new Map(contracts.map((one) => [one.id, one.name]))
