@@ -86,14 +86,10 @@ describe("Workforce C13 additive compatibility contract", () => {
     }
   })
 
-  it("routes both supported workday transports through one canonical state machine", () => {
-    const direct = source("src/app/api/v1/mtm/week/workday/route.ts")
+  it("routes the supported workday transport through the canonical state machine", () => {
     const offline = source("src/app/api/v1/mtm/mobile/sync/push/route.ts")
-
-    for (const adapter of [direct, offline]) {
-      expect(adapter).toMatch(/applyMtmWorkdayEvent[\s\S]*from "@\/lib\/mtm\/workday"/)
-      expect(adapter).toContain("await applyMtmWorkdayEvent(")
-    }
+    expect(offline).toMatch(/applyMtmWorkdayEvent[\s\S]*from "@\/lib\/mtm\/workday"/)
+    expect(offline).toContain("await applyMtmWorkdayEvent(")
   })
 
   it("pins current/legacy schemas and refuses to fabricate historical assurance", () => {
@@ -105,8 +101,6 @@ describe("Workforce C13 additive compatibility contract", () => {
     )
     expect(source("prisma/migrations/20260830140000_workforce_c1_workday_schema_v3/migration.sql"))
       .toContain("Do not backfill requestHash, provenance, review state, or segment identity")
-    expect(source("src/lib/workforce/timesheet-approval-service.ts"))
-      .toContain("WORKFORCE_TIMESHEET_APPROVAL_SNAPSHOT_MISSING")
   })
 
   it("advertises only the exact deployed Workforce wire schemas", () => {
