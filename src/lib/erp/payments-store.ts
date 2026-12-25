@@ -435,6 +435,8 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
       const first = await pressedBefore(orgId, input.key)
       if (first) return readPayment(orgId, kind, first.documentId)
     }
+    // The index that keeps one payment of a line, should two writers ever get past its lock.
+    if (isPrisma(error, "P2002") && input.statementLineId) throw new ErpRefusal("STATEMENT_LINE_TAKEN", 409)
     throw error
   }
   const card = await readPayment(orgId, kind, written)

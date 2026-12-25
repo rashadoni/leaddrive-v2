@@ -279,7 +279,7 @@ export async function writeLines(orgId: string, userId: string, answers: readonl
   const found = new Map(rows.map((row) => [row.id, lineOf(row)]))
   const results: LineResult[] = []
   // One after another, the oldest first: a payment takes the invoices the earlier one has left.
-  for (const answer of [...answers].sort((a, b) => ((found.get(a.lineId)?.day ?? "") < (found.get(b.lineId)?.day ?? "") ? -1 : 1))) {
+  for (const answer of [...answers].sort((a, b) => (found.get(a.lineId)?.day ?? "").localeCompare(found.get(b.lineId)?.day ?? ""))) {
     const line = found.get(answer.lineId)
     try {
       if (!line) throw new ErpRefusal("STATEMENT_LINE_NOT_FOUND", 404)
