@@ -25,9 +25,6 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import type { LucideIcon } from "lucide-react"
-import { SocialAnalyticsPanel } from "@/components/social/analytics-panel"
-import { IncrementalMonitoringReportCard } from "@/components/social/incremental-monitoring-report-card"
-import { MonitoringClientOverview } from "@/components/social/monitoring-client-overview"
 import { MonitoringSourceWatchlist } from "@/components/social/monitoring-source-watchlist"
 import { CoverageInventoryCard } from "@/components/social/coverage-inventory-card"
 import { MonitoringScenarioBuilder } from "@/components/social/monitoring-scenario-builder"
@@ -44,10 +41,10 @@ import { SocialReplyChannelsCard } from "@/components/social/social-reply-channe
 import { SocialOutboundQueueCard } from "@/components/social/social-outbound-queue-card"
 import { BrandsBoard } from "@/components/social/findings/brands-board"
 import { FindingsBoard } from "@/components/social/findings/findings-board"
+import { ReportBoard } from "@/components/social/findings/report-board"
 import { SocialPanel } from "@/components/social/findings/social-panel"
 import { GoogleAlertsNewsSettingsCard } from "@/components/social/google-alerts-news-settings-card"
 import { LegalCasePanel } from "@/components/social/legal-case-panel"
-import { SocialMonitoringPdfReportBuilder } from "@/components/social/social-monitoring-pdf-report-builder"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
@@ -376,6 +373,7 @@ export default function SocialMonitoringPage() {
     dispatchRawLocationChange()
   }, [bare])
   if (bare || view === "overview") return <SocialPanel search={search} />
+  if (view === "reports") return <ReportBoard search={search} />
   // A brand named by `monitoringId` is still the workspace where a search is started by hand.
   if (view === "monitors" && !asked.has("monitoringId")) return <BrandsBoard search={search} />
   // «Cavablar» was the same records once more, those with a draft of a reply.
@@ -1128,15 +1126,6 @@ function SocialMonitoringScreens() {
       {activeView === "subjects" && <MonitoringSubjectManager accounts={accounts} headers={headers} />}
 
       {activeView === "media" && <MediaDiscoveryPanel headers={headers} />}
-
-      {activeView === "reports" && <SocialMonitoringPdfReportBuilder orgId={orgId} />}
-      {activeView === "reports" && (
-        <>
-          <MonitoringClientOverview onOpenProfile={openProfileResults} />
-          <IncrementalMonitoringReportCard orgId={orgId} />
-          <SocialAnalyticsPanel orgId={orgId} />
-        </>
-      )}
 
       {activeView === "monitors" && (
         <MonitoringProfileList
