@@ -234,6 +234,9 @@ export interface MtmPrismaMock {
   mtmEmploymentExit: ModelMock
   mtmCertificate: ModelMock
   mtmEmployeeProperty: ModelMock
+  mtmPayrollRun: ModelMock
+  mtmPayrollSlip: ModelMock
+  mtmPayrollPerson: ModelMock
   mtmPersonnelDeadline: ModelMock
   mtmEmployeeDossier: ModelMock
   mtmEmployeeFile: ModelMock
@@ -477,6 +480,9 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmEmploymentExit: makeModel(),
     mtmCertificate: makeModel(),
     mtmEmployeeProperty: makeModel(),
+    mtmPayrollRun: makeModel(),
+    mtmPayrollSlip: makeModel(),
+    mtmPayrollPerson: makeModel(),
     mtmPersonnelDeadline: makeModel(),
     mtmEmployeeDossier: makeModel(),
     mtmEmployeeFile: makeModel(),

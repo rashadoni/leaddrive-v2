@@ -28,7 +28,9 @@ export type MoneyOperation = (typeof MONEY_OPERATIONS)[MoneyKind][number]
  */
 const ITEM_OF: Partial<Record<MoneyOperation, CashItemKey>> = {
   supplier_payment: "supplier_payment", customer_payment: "customer_payment", customer_refund: "customer_refund", supplier_refund: "supplier_refund",
-  tax: "other_taxes", own_transfer: "own_transfer", from_own_account: "own_transfer", bank_fee: "bank_fees",
+  tax: "other_taxes", own_transfer: "own_transfer", from_own_account: "own_transfer", bank_fee: "bank_fees", other_in: "other_income", other_out: "other_expenses",
+  // Money that only changes its place among ours, the document that writes it and its pair alike (rules D-23, D-23a).
+  cash_deposit: "own_transfer", cash_withdrawal: "own_transfer", from_bank: "own_transfer", to_bank: "own_transfer",
 }
 export const cashItemOf = (operation: MoneyOperation): CashItemKey | null => ITEM_OF[operation] ?? null
 
