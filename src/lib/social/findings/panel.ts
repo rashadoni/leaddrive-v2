@@ -27,10 +27,19 @@ function tonesOf(facts: readonly FindingFact[]): Record<FindingTone, number> {
   return { bad: count("bad"), neu: count("neu"), good: count("good") }
 }
 
+// A city, a genre, «it was said»: in every news item and about nothing. Stems are met with any ending.
+const STEMS = ["xəbər", "bakı", "azərbaycan", "video", "kanal", "abunə", "məlumat", "haqqında", "barədə", "tərəfindən", "nəticəsində", "etdiyi", "olduğu", "olunduğu", "bildiri", "новост", "баку", "азербайджан", "канал", "сообща", "сообщи", "информац", "подпис", "news", "baku", "azerbaijan", "channel", "subscrib"].map(foldFinding)
+/** «edilib», «saxlanılıb», «bildirildi», «olunur»: Azerbaijani verbs of what was done, by their endings. */
+const DONE_TO = /(?:[ıiuü][lnş]|ed|et|ol|al|ver|de|gəl)(?:[ıiuü]b|[ıiuü]r|d[ıiuü]|m[ıiuü]ş)(?:d[ıiuü]r|lar|lər)?$/u
+/** «kanalizasiya» is a complaint, «kanal» is where it was said. */
+const SEWER = /^(?:kanaliz|канализ)/u
+const saysNothing = (word: string) => !SEWER.test(word) && (STEMS.some((stem) => foldFinding(word).startsWith(stem)) || DONE_TO.test(word))
+
 /** What the unhappy speak of: words of at least two posts. The brand's own name is in every one of them and says nothing. */
 function topicsOf(bad: readonly FindingFact[], brandNames: readonly string[], count: (word: string) => number): PanelFigures["topics"] {
   const names = new Set(brandNames.flatMap((name) => foldFinding(name).split(/[^\p{L}\p{N}]+/u)).filter((word) => word.length > 2))
   const plain = (text: string) => text.replace(/https?:\/\/\S+|www\.\S+|[@#][\p{L}\p{N}_.]+/gu, " ").split(/\s+/)
+    .filter((word) => !saysNothing(word.toLocaleLowerCase("az").replace(/[^\p{L}]/gu, "")))
     .filter((word) => { const folded = foldFinding(word).replace(/[^\p{L}\p{N}]/gu, ""); return ![...names].some((name) => folded.startsWith(name)) }).join(" ")
   return surveyTopics(bad.slice(0, WORDS_READ).map((fact) => ({ id: fact.id, comment: plain(fact.text), mood: "bad" as const })))
     .map(({ word }) => ({ word, count: count(word) }))

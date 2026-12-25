@@ -15,6 +15,7 @@ import { FINDING_TONES, type FindingTone } from "@/lib/social/findings/model"
 import type { PanelPage } from "@/lib/social/findings/panel-store"
 import { RAW_LOCATION_CHANGE_EVENT } from "@/lib/nav-items"
 import { cn } from "@/lib/utils"
+import { BrandChips } from "./brand-chips"
 import { Marked } from "./finding-card"
 import { PlaceSign, usePlaceName } from "./place"
 
@@ -96,11 +97,12 @@ export function SocialPanel({ search }: { search: string }) {
     step = (
       <section data-testid="panel-step" className="flex min-w-0 flex-col gap-3 rounded-2xl border border-orange-300 bg-orange-50 p-5 dark:border-orange-500/40 dark:bg-orange-500/10">
         <p className="text-sm font-semibold text-orange-900 dark:text-orange-200">{t("step.now")}</p>
-        <h2 className="text-xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-2xl">{first.kind === "news" || !first.author ? t("step.news", { place: first.author ?? placeName(first.place) }) : t("step.person", { name: first.author })}</h2>
+        <h2 className="text-xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-2xl">{t(first.kind === "news" ? "step.news" : "step.post", { name: first.author ?? placeName(first.place) })}</h2>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><PlaceSign place={first.place} className="h-7 w-7 rounded-lg" /><b className="font-semibold">{placeName(first.place)}</b><span>{moment(first.at)}</span>{first.views !== null && <span>{words("views", { n: first.views, shown: first.views.toLocaleString("ru") })}</span>}<span>{first.brands.map((id) => data.brands.find((one) => one.id === id)?.name).filter(Boolean).join(", ")}</span></p>
         <p className="line-clamp-4 max-w-[64ch] text-base leading-relaxed [overflow-wrap:anywhere]"><Marked text={first.title ?? first.text} words={first.words} /></p>
-        <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
-          <Button asChild className="h-auto min-h-12 max-w-full whitespace-normal py-2.5 text-base"><Link data-testid="panel-step-go" href={findings({ tone: "bad", one: "1" })}>{data.waiting > 1 ? t("step.oneByOne", { n: data.waiting }) : t("step.look")}</Link></Button>
+        {data.waiting > 1 && <p data-testid="panel-waiting" className="mt-auto text-[15px]">{t("step.waiting", { n: data.waiting })}</p>}
+        <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-2 pt-1", data.waiting < 2 && "mt-auto")}>
+          <Button asChild className="h-auto min-h-12 max-w-full whitespace-normal py-2.5 text-base"><Link data-testid="panel-step-go" href={findings({ tone: "bad", one: "1" })}>{data.waiting > 1 ? t("step.oneByOne") : t("step.look")}</Link></Button>
           {first.url && <a href={first.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-[15px] font-semibold underline underline-offset-4"><ExternalLink aria-hidden className="h-4 w-4" />{words(first.kind === "news" ? "openNews" : "openPost")}</a>}
         </div>
       </section>
@@ -141,7 +143,7 @@ export function SocialPanel({ search }: { search: string }) {
         {reading && <Loader2 aria-label={words("reading")} className="h-5 w-5 animate-spin text-muted-foreground" />}
         <div role="group" aria-label={t("period")} className="flex gap-2 sm:ml-auto">{[7, 30].map((n) => <Chip key={n} testId={`period-${n}`} pressed={days === n} onClick={() => choose({ days: n })}>{words("lastDays", { n })}</Chip>)}</div>
       </header>
-      {data.brands.length > 1 && <div role="group" aria-label={words("brand")} className="flex flex-wrap gap-2">{[{ id: null, name: words("allBrands") }, ...data.brands].map((one) => <Chip key={one.id ?? "all"} pressed={brand === one.id} onClick={() => choose({ brand: one.id })}>{one.name}</Chip>)}</div>}
+      <BrandChips brands={data.brands} chosen={brand} onChoose={(id) => choose({ brand: id })} />
       {failed && <p role="alert" className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-[15px] dark:border-red-500/40 dark:bg-red-500/10">{t("notRefreshed")}</p>}
       {(silent.length > 0 || partly.length > 0) && (
         <section data-testid="panel-silent" className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">

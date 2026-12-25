@@ -25465,9 +25465,10 @@
     },
     "step": {
       "now": "What matters now",
-      "news": "{place} published something unhappy",
-      "person": "{name} is unhappy",
-      "oneByOne": "Go through the unhappy one by one ({n})",
+      "news": "Negative news: {name}",
+      "post": "Negative post: {name}",
+      "oneByOne": "Go one by one",
+      "waiting": "Unhappy posts of the last 30 days waiting for a decision: {n}.",
       "look": "Look and decide",
       "calm": "No unhappy post is waiting",
       "calmAbout": "When a new one is found, it will stand here at the top.",
@@ -25511,6 +25512,7 @@
     "seeOwn": "See them"
   },
   "socialFindings": {
+    "pausedBrands": "Paused:",
     "title": "Findings",
     "webPlace": "News sites",
     "brand": "Brand",
