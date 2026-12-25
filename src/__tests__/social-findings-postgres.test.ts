@@ -345,7 +345,7 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
         expect(source.settings.searchIndex.includeComments).toBe(false)
       }
       expect((await aliases(brand.id)).filter((alias) => alias.isNegative).map((alias) => alias.value)).toEqual(["Nümunə rəngi"])
-      const own = await bypass(() => prisma.monitoringSource.findFirst({ where: { organizationId: ORG, url: { not: null } }, include: { subjectSources: true } }))
+      const own = await bypass(() => prisma.monitoringSource.findFirst({ where: { organizationId: ORG, url: { not: null } }, include: { subjectSources: true } })) as { status: string; subjectSources: Array<{ relationType: string }> } | null
       expect([own!.status, own!.subjectSources[0].relationType]).toEqual(["paused", "OFFICIAL"])
       expect(await bypass(() => prisma.collectorRun.count({ where: { sourceId: { in: found.map((source) => source.id) } } }))).toBe(0)
     })
@@ -380,7 +380,7 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       const saved = await put(brand.id, form(paused, { words: [...paused.words, "Yeni Söz"], places: ["instagram", "youtube", "tiktok"] }))
       expect([saved.status, saved.body.data.active]).toEqual([200, false])
       expect((await searches(brand.id)).every((source) => source.status === "paused")).toBe(true)
-      expect((await bypass(() => prisma.monitoringSubject.findFirst({ where: { id: brand.id } })))!.status).toBe("paused")
+      expect(await bypass(() => prisma.monitoringSubject.count({ where: { id: brand.id, status: "paused" } }))).toBe(1)
       expect((await turn(brand.id, true)).body.data.active).toBe(true)
       const found = await searches(brand.id)
       expect(found.map((source) => source.platform)).toEqual(["instagram", "tiktok", "youtube"])
