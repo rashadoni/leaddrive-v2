@@ -11,6 +11,8 @@ import { readReportFilters, reportAgentIds } from "@/lib/mtm/report-filters"
 import { buildXlsxWorkbook, contentDispositionAttachment } from "@/lib/export/tabular"
 import { protectMtmExcelText } from "@/lib/mtm/excel-contract"
 import { reportExportSheets } from "@/lib/mtm/report-export"
+import { LONG_VISIT_MINUTES } from "@/lib/mtm/field-reports"
+import { REPORT_EXPORT_LIMIT, exportCutSummary } from "@/lib/mtm/report-config"
 
 type ReportAgentRow = Prisma.MtmAgentGetPayload<{ select: { id: true; name: true; role: true } }>
 
@@ -22,8 +24,8 @@ function dailySeries(dates: Date[], range: ReportRange, timezone: string): { dat
   return reportDailySeries(dates.map((at) => ({ at })), range, timezone)
 }
 
-/** One sheet can hold what a manager exports; past this the export is cut and says so in its name. */
-const EXPORT_LIMIT = 5000
+/** One sheet can hold what a manager exports; past this the file is cut and its summary sheet says so. */
+const EXPORT_LIMIT = REPORT_EXPORT_LIMIT
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0)
 
@@ -113,9 +115,10 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
       // what was completed in the period by completedAt, not by when the task
       // happened to be created.
       const [visitGroups, taskGroups, photoGroups] = await Promise.all([
+        // A cancelled visit was not made: it is not one of the agent's visits.
         prisma.mtmVisit.groupBy({
           by: ["agentId"],
-          where: { ...visitWhere, deletedAt: null, agentId: { in: agentIds } },
+          where: { ...visitWhere, deletedAt: null, status: { not: "CANCELLED" }, agentId: { in: agentIds } },
           _count: { _all: true },
         }),
         prisma.mtmTask.groupBy({
@@ -157,7 +160,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
       // The same people as the table: a deactivated agent's visits are not
       // in any row, so they are not in the chart either.
       const vd = await prisma.mtmVisit.findMany({
-        where: { ...visitWhere, deletedAt: null, agentId: { in: agentIds } },
+        where: { ...visitWhere, deletedAt: null, status: { not: "CANCELLED" }, agentId: { in: agentIds } },
         select: { checkInAt: true },
       })
       series = dailySeries(vd.map((v: any) => v.checkInAt), range, timezone)
@@ -165,12 +168,14 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
     } else if (type === "visit") {
       const [byStatus, agg, dates, pageRows] = await Promise.all([
         prisma.mtmVisit.groupBy({ by: ["status"], where: { ...visitWhere, deletedAt: null }, _count: { _all: true } }),
-        prisma.mtmVisit.aggregate({ where: { ...visitWhere, deletedAt: null, status: "CHECKED_OUT" }, _avg: { duration: true } }),
+        // A visit left open for hours (the agent forgot «finish») is not a visit's length,
+        // as in «Sahədə gün» and «Şübhəli vizitlər».
+        prisma.mtmVisit.aggregate({ where: { ...visitWhere, deletedAt: null, status: "CHECKED_OUT", duration: { lte: LONG_VISIT_MINUTES } }, _avg: { duration: true } }),
         prisma.mtmVisit.findMany({ where: { ...visitWhere, deletedAt: null }, select: { checkInAt: true, agentId: true } }),
         prisma.mtmVisit.findMany({
           where: { ...visitWhere, deletedAt: null }, orderBy: { checkInAt: "desc" },
           skip: (page - 1) * limit, take: limit,
-          include: { agent: { select: { name: true } }, customer: { select: { name: true } } },
+          include: { agent: { select: { name: true } }, customer: { select: { name: true } }, contact: { select: { displayName: true } } },
         }),
       ])
       total = byStatus.reduce((s: number, g: any) => s + g._count._all, 0)
@@ -188,7 +193,8 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
       ]
       series = dailySeries(dates.map((d: any) => d.checkInAt), range, timezone)
       rows = pageRows.map((v: any) => ({
-        id: v.id, date: v.checkInAt, agent: v.agent?.name || "—", customer: v.customer?.name || "—",
+        // The doctor the agent came to, and where: a doctor's visit used to read as the clinic only.
+        id: v.id, date: v.checkInAt, agent: v.agent?.name || "—", contact: v.contact?.displayName || "", customer: v.customer?.name || "—",
         status: v.status, duration: v.duration ?? null,
       }))
 
@@ -256,7 +262,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
     }
 
     if (exporting && summary && rows) {
-      const workbook = buildXlsxWorkbook(await reportExportSheets(type, summary, rows, searchParams.get("lang"), protectMtmExcelText))
+      const workbook = buildXlsxWorkbook(await reportExportSheets(type, [...summary, ...exportCutSummary(rows.length, total)], rows, searchParams.get("lang"), protectMtmExcelText))
       const buffer = Buffer.from(await workbook.xlsx.writeBuffer())
       return new NextResponse(buffer as unknown as BodyInit, { headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

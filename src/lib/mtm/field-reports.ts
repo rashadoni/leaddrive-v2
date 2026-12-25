@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma"
-import { haversineMeters } from "@/lib/mtm/photo-watermark/haversine"
+import { visitPlaceSummary } from "@/lib/mtm/visit-place-check"
 import { reportDailySeries, type ReportRange } from "@/lib/mtm/report-period"
 import { storedVisitEvaluation } from "@/lib/mtm/joint-visit"
 
@@ -29,6 +29,8 @@ export interface FieldReportInput {
   limit: number
   language: "az" | "ru" | "en"
   now: Date
+  /** The organization's check-in zone, for a visit made before the zone was kept on it (visit-place-check.ts). */
+  geofenceRadius?: number | null
 }
 
 export interface FieldReport {
@@ -47,8 +49,6 @@ export const SHORT_VISIT_MINUTES = 5
  */
 export const LONG_VISIT_MINUTES = 180
 const isForgottenVisit = (duration: number | null) => duration !== null && duration > LONG_VISIT_MINUTES
-/** Checked in farther than this from the client, when the client has no zone of its own. */
-export const FAR_CHECK_IN_METERS = 200
 
 const CLASS_ORDER: Record<string, number> = { VIP: 0, A: 1, B: 2, C: 3, D: 4 }
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
@@ -190,13 +190,13 @@ async function suspicious(input: FieldReportInput): Promise<FieldReport> {
   const visits: Array<{
     id: string; checkInAt: Date; status: string; duration: number | null
     checkInLat: number | null; checkInLng: number | null; checkInCustomerLat: number | null; checkInCustomerLng: number | null; checkInGeofenceRadius: number | null
-    agent: { name: string } | null; customer: { name: string } | null
+    agent: { name: string } | null; customer: { name: string; latitude: number | null; longitude: number | null; geofenceRadius: number | null } | null
   }> = await prisma.mtmVisit.findMany({
     where: { organizationId: input.organizationId, checkInAt: inPeriod(input), deletedAt: null, status: { not: "CANCELLED" }, ...agentWhere(input) },
     select: {
       id: true, checkInAt: true, status: true, duration: true,
       checkInLat: true, checkInLng: true, checkInCustomerLat: true, checkInCustomerLng: true, checkInGeofenceRadius: true,
-      agent: { select: { name: true } }, customer: { select: { name: true } },
+      agent: { select: { name: true } }, customer: { select: { name: true, latitude: true, longitude: true, geofenceRadius: true } },
     },
     orderBy: { checkInAt: "desc" },
   }) ?? []
@@ -204,12 +204,13 @@ async function suspicious(input: FieldReportInput): Promise<FieldReport> {
     const reasons: string[] = []
     if (visit.status === "CHECKED_OUT" && visit.duration !== null && visit.duration < SHORT_VISIT_MINUTES) reasons.push("SHORT")
     if (isForgottenVisit(visit.duration)) reasons.push("LONG")
-    let distance: number | null = null
-    if (visit.checkInLat === null || visit.checkInLng === null) reasons.push("NO_GPS")
-    else if (visit.checkInCustomerLat !== null && visit.checkInCustomerLng !== null) {
-      distance = Math.round(haversineMeters({ latitude: visit.checkInLat, longitude: visit.checkInLng }, { latitude: visit.checkInCustomerLat, longitude: visit.checkInCustomerLng }))
-      if (distance > Math.max(visit.checkInGeofenceRadius ?? FAR_CHECK_IN_METERS, 50)) reasons.push("FAR")
-    }
+    // Where the visit started is the one answer every page gives (visit-place-check.ts): against
+    // the pin kept at check-in, or the client's pin for a visit made before it was kept — those
+    // older visits were never checked here at all (audit 2026-12-25).
+    const check = visitPlaceSummary(visit, input.geofenceRadius).checkIn
+    const distance = check.distanceMeters
+    if (check.state === "no_gps") reasons.push("NO_GPS")
+    else if (check.state === "outside") reasons.push("FAR")
     return reasons.length ? [{ visit, reasons, distance }] : []
   })
   const rows = flagged.map(({ visit, reasons, distance }) => ({

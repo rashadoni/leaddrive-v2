@@ -11,10 +11,11 @@ import { computeFieldReport, FIELD_REPORT_TYPES, type FieldReportType } from "@/
 import { buildXlsxWorkbook, contentDispositionAttachment } from "@/lib/export/tabular"
 import { protectMtmExcelText } from "@/lib/mtm/excel-contract"
 import { reportExportSheets } from "@/lib/mtm/report-export"
+import { REPORT_EXPORT_LIMIT, exportCutSummary } from "@/lib/mtm/report-config"
 
 const PAGE_SIZE = 50
 const MAX_LIMIT = 100
-const EXPORT_LIMIT = 5000
+const EXPORT_LIMIT = REPORT_EXPORT_LIMIT
 
 /**
  * The manager's reports added on 2026-11-01 (see src/lib/mtm/field-reports.ts).
@@ -37,7 +38,8 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
   const range = resolveReportRange(search, currentDateKey(now, timezone), timezone)
   if ("error" in range) return NextResponse.json({ success: false, error: range.error }, { status: 400 })
   const agentIds = await reportAgentIds(auth.orgId, scope.kind === "agents" ? scope.agentIds : null, readReportFilters(search))
-  const input = (pageNumber: number, limit: number) => ({ organizationId: auth.orgId, range, timezone, agentIds, page: pageNumber, limit, language, now })
+  const geofenceRadius = typeof settings.geofenceRadius === "number" ? settings.geofenceRadius : null
+  const input = (pageNumber: number, limit: number) => ({ organizationId: auth.orgId, range, timezone, agentIds, page: pageNumber, limit, language, now, geofenceRadius })
 
   try {
     if (!type) {
@@ -53,7 +55,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
     const report = await computeFieldReport(type, input(pageNumber, limit))
 
     if (exporting) {
-      const workbook = buildXlsxWorkbook(await reportExportSheets(type, report.summary, report.rows, language, protectMtmExcelText))
+      const workbook = buildXlsxWorkbook(await reportExportSheets(type, [...report.summary, ...exportCutSummary(report.rows.length, report.total)], report.rows, language, protectMtmExcelText))
       const buffer = Buffer.from(await workbook.xlsx.writeBuffer())
       return new NextResponse(buffer as unknown as BodyInit, { headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
