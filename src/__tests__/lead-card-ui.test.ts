@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /**
- * The lead's card on real React, in Azerbaijani, with the network stubbed (owner 2026-12-24, the second card of
- * docs/mockups/contact-lead-cards). What a lead is asked for is decided on the server and proved in lib-person-card.test.ts
+ * The lead's card on real React, in Azerbaijani, with the network stubbed (owner 2026-12-25, docs/mockups/lead-card-2). What a lead is asked for is decided on the server and proved in lib-person-card.test.ts
  * and person-card-postgres.test.ts; here is what the page does with it.
  */
 import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TOUR_DEFINITIONS } from "@/lib/tour-definitions"
@@ -84,14 +84,14 @@ describe("the lead's card", () => {
     await settle()
   }
   const type = async (selector: string, value: string) => {
-    const field = host.querySelector<HTMLTextAreaElement>(selector)!
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value); field.dispatchEvent(new Event("input", { bubbles: true })) })
+    const field = host.querySelector<HTMLTextAreaElement | HTMLInputElement>(selector)!
+    await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, value); field.dispatchEvent(new Event("input", { bubbles: true })) })
   }
   const open = async () => {
     host = document.createElement("div")
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => { root!.render(createElement(LeadPage)) })
+    await act(async () => { root!.render(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(LeadPage))) })
     await settle()
   }
   const as = (role: string) => { stable.session.data.user.role = role }
@@ -110,6 +110,8 @@ describe("the lead's card", () => {
       if (url === "/api/v1/leads/l1/card") return answer(200, { success: true, data: card })
       if (url.startsWith("/api/v1/leads/l1/timeline")) return answer(200, { success: true, data: { items: [], next: null, groups: [] } })
       if (url === "/api/v1/leads/l1") return answer(200, { success: true, data: lead })
+      if (url === "/api/v1/bookings/context") return answer(200, { success: true, data: { timezone: "Asia/Baku", hosts: [], pages: [{ id: "p0", title: "Köhnə", hostIds: ["u1"], isActive: false }, { id: "p1", title: "Demo", hostIds: ["u1"], isActive: true }] } })
+      if (url.startsWith("/api/v1/bookings/availability")) return answer(200, { success: true, data: { days: [{ slots: Array.from({ length: 10 }, (_, index) => ({ startsAt: `2027-01-11T${String(5 + index).padStart(2, "0")}:00:00.000Z` })) }] } })
       if (url === "/api/v1/users?module=sales") return answer(200, { success: true, data: [{ id: "u1", name: "Aynur", email: "a@x" }, { id: "u2", name: "Murad", email: "m@x" }] })
       return answer(404, { error: "not stubbed" })
     }))
@@ -123,9 +125,14 @@ describe("the lead's card", () => {
     expect(step.textContent).toContain("3 saatdır zəng gözləyir")
     expect(step.textContent).toContain("«12 nəfər üçün Excel kursu»")
     expect(host.querySelectorAll('[data-testid="lead-card"] [data-crm-button="default"]')).toHaveLength(1)
-    // The score says what makes it, in words, on one scale.
+    // The score in one word above, and what makes it in its own widget, on one scale and in a seller's words.
+    expect(el("card-mood")!.textContent).toContain("82")
     expect(el("card-mood")!.textContent).toContain("Güclü lid")
-    expect(el("card-mood")!.textContent).toContain("Mənbə keyfiyyəti: 90%")
+    expect(el("card-score")!.textContent).toContain("Niyə 82 bal?")
+    expect(el("card-score")!.textContent).toMatch(/Haradan gəlib90.*Pul və ehtiyac78.*Danışıq olub\?35/)
+    // Everything stands once: one button to call, six widgets, and the row has no hole at its end.
+    expect([...host.querySelectorAll("button, a")].filter((one) => one.textContent === "Zəng et")).toHaveLength(1)
+    expect([...el("lead-wall")!.children].map((one) => one.id)).toEqual(["card-want", "card-score", "card-tasks", "card-chat", "card-meetings", "card-davinci"])
     for (const stop of TOUR_DEFINITIONS.leadDetail.steps) expect(host.querySelector(`[data-tour-id="${stop.targetId}"]`), stop.targetId).not.toBeNull()
   })
 
@@ -164,7 +171,7 @@ describe("the lead's card", () => {
     expect(sent.at(-1)).toEqual({ method: "PATCH", url: "/api/v1/leads/l1", body: { status: "contacted" } })
     // The talk is saved even when what follows it is refused — and that is said.
     sent = []; refuse["/api/v1/leads/l1"] = 403
-    await press("card-act-call"); await press("card-talked"); await press("card-talk-save")
+    await press("card-step-go"); await press("card-talked"); await press("card-talk-save")
     expect(sent[0].url).toBe("/api/v1/activities")
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Zəng yazıldı"))
     expect(el("card-call")).toBeNull()
@@ -172,7 +179,7 @@ describe("the lead's card", () => {
     sent = []; as("admin")
     await act(async () => { root!.unmount() }); document.body.innerHTML = ""
     await open()
-    await press("card-act-call"); await press("card-talked"); await press("card-out-interested"); await press("card-talk-save")
+    await press("card-step-go"); await press("card-talked"); await press("card-out-interested"); await press("card-talk-save")
     expect(sent.map((one) => one.body.salesCallOutcomes ?? one.body.status ?? one.body.type)).toEqual(["call", ["sales_contacted", "interested"], "contacted"])
   })
 
@@ -210,7 +217,7 @@ describe("the lead's card", () => {
     await act(async () => { root!.unmount() }); document.body.innerHTML = ""
     lead = { ...LEAD, status: "lost" }; card = { ...CARD, steps: [] }
     await open()
-    expect(el("lead-card")!.textContent).toContain("Lid itirilib")
+    expect(el("card-step")!.textContent).toContain("Lid itirilib")
     await press("lead-stage-contacted")
     expect(sent.at(-1)!.body).toEqual({ status: "contacted" })
   })
@@ -224,17 +231,118 @@ describe("the lead's card", () => {
     expect(el("card-mood")!.dataset.level).toBe("unknown")
     expect(host.textContent).not.toContain("555 01 42")
     expect(host.textContent).not.toContain("Fevrala qədər")
-    for (const id of ["lead-stage-qualified", "card-act-meet", "card-act-task", "lead-note", "card-task-add"]) expect(el(id), id).toBeNull()
+    for (const id of ["lead-stage-qualified", "card-meetings", "card-tasks", "card-task-ready", "card-act-write", "card-score-again", "lead-take"]) expect(el(id), id).toBeNull()
+    // Nothing to do on the card where nothing may be written: a hidden note is not offered as an empty one to overwrite.
+    stable.fields = { isVisible: (field: string) => !["notes", "score"].includes(field), isEditable: () => true }
+    as("admin"); card = { ...CARD }
+    await act(async () => { root!.unmount() }); document.body.innerHTML = ""
+    await open()
     expect(host.querySelector("#lead-note")).toBeNull()
+    for (const id of ["card-mood", "card-score"]) expect(el(id), id).toBeNull()
   })
 
-  it("keeps the rarely used parts under one heading, read only when opened", async () => {
+  it("Da Vinci's tools open under the wall, one at a time, and are read only then", async () => {
     await open()
     expect(el("call-analytics")).toBeNull()
-    await press("card-extra-calls")
+    await press("card-tool-calls")
     expect(el("call-analytics")).not.toBeNull()
-    await press("card-extra-score")
+    await press("card-tool-mood")
     expect(el("call-analytics")).toBeNull()
-    expect(el("card-extra-open")!.textContent).toContain("78%")
+    expect(el("card-tool-open")!.textContent).toContain("Əhvalını yoxlasın")
+    await press("card-tool-close")
+    expect(el("card-tool-open")).toBeNull()
+  })
+
+  it("the request the site wrote is read apart from the seller's note, and a changed note is saved under it", async () => {
+    const sheet = "LeadDrive demo sorğusu\nKanal: website-hero\nVəzifə: Sahibkar\nMaraq: CRM, Zənglər\nMesaj: Sadə bir CRM lazımdır.\nTez olsun.\nRazılıq: 2026-11-15 04:39 UTC\nE-poçt təsdiqlənib: 2026-11-15 04:40 UTC"
+    lead = { ...LEAD, source: "demo", sourceDetail: "demo:website", interest: "Bütün kanallar, AI zənglər", notes: `${sheet}\nZəng etdim` }
+    await open()
+    // His own words, not the list of ticks and not the sheet.
+    expect(el("card-step")!.querySelector("blockquote")!.textContent).toBe("«Sadə bir CRM lazımdır.\nTez olsun.»")
+    expect([...el("card-want")!.querySelectorAll("ul li")].map((one) => one.textContent)).toEqual(["Bütün kanallar", "AI zənglər"])
+    expect(el("lead-request")!.textContent).toContain("Sahibkar")
+    expect(host.textContent).not.toMatch(/website-hero|demo:website|UTC/)
+    expect(host.textContent).toContain("Saytda demo sorğusu")
+    expect(host.querySelector<HTMLTextAreaElement>("#lead-note")!.value).toBe("Zəng etdim")
+    await type("#lead-note", "Sabah danışırıq")
+    await press("lead-note-save")
+    expect(sent).toEqual([{ method: "PATCH", url: "/api/v1/leads/l1", body: { notes: `${sheet}\nSabah danışırıq` } }])
+  })
+
+  it("quotes the customer, not the seller: ticks without a message are a list, a lone note is the form's message", async () => {
+    lead = { ...LEAD, interest: "CRM, Zənglər", notes: "Mən zəng etdim, götürmədi" }
+    await open()
+    expect(el("card-step")!.querySelector("blockquote")).toBeNull()
+    await act(async () => { root!.unmount() }); document.body.innerHTML = ""
+    lead = { ...LEAD, interest: null, notes: "Qiymətlər maraqlıdır" }
+    await open()
+    expect(el("card-step")!.querySelector("blockquote")!.textContent).toBe("«Qiymətlər maraqlıdır»")
+  })
+
+  it("the amount and the priority are changed in place; words instead of a number are not sent", async () => {
+    await open()
+    const field = host.querySelector<HTMLInputElement>("#lead-value")!
+    const leave = async () => { await act(async () => { field.focus(); field.blur() }); await settle() }
+    await leave()
+    expect(sent).toEqual([])
+    await type("#lead-value", "bir az")
+    await leave()
+    expect(sent).toEqual([])
+    expect(el("card-want")!.querySelector('[role="alert"]')!.textContent).toContain("Rəqəmlə yazın")
+    await type("#lead-value", "5 200,50")
+    await leave()
+    await press("lead-priority-low")
+    expect(sent.map((one) => one.body)).toEqual([{ estimatedValue: 5200.5 }, { priority: "low" }])
+    // A thousands mark is not a decimal one: «4,500» is what an English reader sees and types.
+    sent = []
+    for (const [typed, saved] of [["4,500", 4500], ["12.750", 12750], ["1,200.50", 1200.5], ["99,9", 99.9]] as const) {
+      await type("#lead-value", typed)
+      await leave()
+      expect(sent.at(-1)?.body, typed).toEqual({ estimatedValue: saved })
+    }
+  })
+
+  it("books a meeting on the card: a day, an hour, one button — and one press is one meeting", async () => {
+    await open()
+    expect(fetch).not.toHaveBeenCalledWith("/api/v1/bookings/context", expect.anything())
+    await press(host.querySelector<HTMLElement>('[data-testid^="card-day-"]'))
+    expect(host.querySelectorAll('[data-testid="card-hour"]')).toHaveLength(8)
+    expect((el("card-meet-book") as HTMLButtonElement).disabled).toBe(true)
+    await press("card-hours-all")
+    expect(host.querySelectorAll('[data-testid="card-hour"]')).toHaveLength(10)
+    // The company's own hours, whatever zone the reader's computer is in.
+    expect(el("card-hour")!.textContent).toBe("09:00")
+    await press(host.querySelectorAll<HTMLElement>('[data-testid="card-hour"]')[2])
+    expect(el("card-meet-book")!.textContent).toBe("11 yanvar, 11:00: təyin et")
+    refuse["/api/v1/bookings"] = 409
+    await press("card-meet-book")
+    expect(el("card-meet-refused")).not.toBeNull()
+    refuse = {}
+    await press("card-meet-book")
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toMatchObject({ url: "/api/v1/bookings", body: { startsAt: "2027-01-11T07:00:00.000Z", pageId: "p1", name: "Orxan Məmmədov", phone: "+994 50 555 01 42", client: { type: "lead", id: "l1" } } })
+    // An unanswered request is sent again under the same key; a booked hour is let go.
+    expect(sent[1].body.idempotencyKey).toBe(sent[0].body.idempotencyKey)
+    expect((el("card-meet-book") as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it("somebody nobody has written to: a ready text opens in the seller's own WhatsApp, and a ready task takes one press", async () => {
+    await open()
+    await press("card-act-write")
+    const text = host.querySelector<HTMLTextAreaElement>("#card-first")!.value
+    expect(text).toContain("Müraciətinizi aldıq")
+    await type("#card-first", "Salam & sabahınız xeyir")
+    expect(el("card-first-whatsapp")!.getAttribute("href")).toBe("https://wa.me/994505550142?text=Salam%20%26%20sabah%C4%B1n%C4%B1z%20xeyir")
+    expect(el("card-first-email")!.getAttribute("href")).toContain("mailto:orxan@x.test?body=Salam")
+    expect(sent).toEqual([])
+    await press("card-task-ready")
+    expect(sent[0]).toMatchObject({ url: "/api/v1/tasks", body: { title: "Qiymət göndər", relatedType: "lead", relatedId: "l1", assignedTo: "u1" } })
+  })
+
+  it("an unowned lead is taken by one press of the manager", async () => {
+    lead = { ...LEAD, assignedTo: null, assignedToName: null }
+    await open()
+    await press("lead-take")
+    expect(sent).toEqual([{ method: "PATCH", url: "/api/v1/leads/l1", body: { assignedTo: "u1" } }])
   })
 })

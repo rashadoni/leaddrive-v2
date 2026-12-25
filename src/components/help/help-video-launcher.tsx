@@ -375,7 +375,7 @@ export function HelpVideoLauncher() {
   // work area. Clicking the poster or "Open video" expands into a modal. The
   // card stays in place under the open player: the page does not jump, and the
   // closed player has somewhere to fly back to.
-  const card = (
+  const card = routeEntry?.ownButton ? null : (
       <aside className="mb-4" data-help-video-widget>
         <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
           <div className="flex items-center gap-3 p-3 sm:gap-4">

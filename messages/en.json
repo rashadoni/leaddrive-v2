@@ -1807,6 +1807,12 @@
       "history": {
         "block": "Sales calls blocked",
         "allow": "Sales calls allowed"
+      },
+      "short": {
+        "allow": "Confirm",
+        "block": "Forbid",
+        "restore": "Lift the ban",
+        "title": "Permission to call"
       }
     },
     "customerStage_sales_contacted": "Sales contacted",
@@ -8144,11 +8150,11 @@
     },
     "leadDetail": {
       "stepTitle": "Look here first",
-      "stepDesc": "The card picks the most important thing to do and says why. The rest wait under it in order.",
+      "stepDesc": "The card picks the most important thing itself: how long the lead waits, what they wrote and what to press.",
       "moodTitle": "The lead's score",
-      "moodDesc": "The higher the score, the closer the sale. Beside it is what raises it and what lowers it.",
+      "moodDesc": "The higher the score, the closer the sale. «Why?» under the dial opens the reasons.",
       "widgetsTitle": "Do it right here",
-      "widgetsDesc": "Answer, close a task, change a stage, record a payment. No need to go to another page.",
+      "widgetsDesc": "Write the amount, close a task, answer, book a meeting. No need to go to another page.",
       "feedTitle": "One history",
       "feedDesc": "The request, calls, messages, notes and tasks together. When the lead becomes a deal, the history moves to the contact."
     },
@@ -51189,7 +51195,8 @@
       "atHint": "A call, a message, a letter, a meeting or a survey answer: whichever came last.",
       "pathLabel": "The customer's path",
       "copy": "Copy the number",
-      "copied": "Copied"
+      "copied": "Copied",
+      "copyEmail": "Copy the email"
     },
     "when": {
       "today": "today {time}",
@@ -51324,8 +51331,8 @@
     },
     "span": {
       "minutes": "{n} min",
-      "hours": "{n} h",
-      "days": "{n} d"
+      "hours": "{n, plural, one {# hour} other {# hours}}",
+      "days": "{n, plural, one {# day} other {# days}}"
     },
     "call": {
       "kicker": "Call",
@@ -51401,7 +51408,8 @@
       "deal": "Deal",
       "dealHint": "A new deal: the customer is filled in.",
       "task": "Task",
-      "taskHint": "A task for yourself, with a reminder."
+      "taskHint": "A task for yourself, with a reminder.",
+      "whatsapp": "Write on WhatsApp"
     },
     "more": {
       "quote": "Create a quote",
@@ -51433,7 +51441,8 @@
       "what": "What is this?",
       "open": "Open",
       "cancel": "Cancel",
-      "failed": "It did not work. Try again."
+      "failed": "It did not work. Try again.",
+      "close": "Close"
     },
     "chat": {
       "title": "Conversation",
@@ -51454,7 +51463,19 @@
       "inbox": "Whole conversation",
       "refusedWindow": "The customer has not written for over 24 hours, and the channel refuses a plain message. A template can be sent from the whole conversation.",
       "refused": "The channel did not take the message. The text is still here, check in the whole conversation.",
-      "elsewhere": "This channel is answered from the inbox."
+      "elsewhere": "This channel is answered from the inbox.",
+      "firstHint": "The text opens in your own WhatsApp or mail; you press Send yourself.",
+      "first": "No messages yet. Choose a ready text; you can change it before sending.",
+      "ownWords": "Write in my own words",
+      "otherText": "Choose another text",
+      "ready": {
+        "meetName": "Say hello",
+        "meet": "Hello! We have received your request. When is a good time to call you?",
+        "visitName": "Offer a meeting",
+        "visit": "Hello! We could meet and talk this week. Which day suits you?",
+        "needName": "Ask what is needed",
+        "need": "Hello! We have received your request. What exactly do you need, and by when?"
+      }
     },
     "rev": {
       "title": "Reviews",
@@ -51525,13 +51546,29 @@
       "tomorrow": "Tomorrow",
       "week": "In a week",
       "when": "By when?",
-      "noDate": "no date"
+      "noDate": "no date",
+      "ready": {
+        "price": "Send a price",
+        "offer": "Send a presentation",
+        "invite": "Invite to a meeting"
+      }
     },
     "meet": {
       "title": "Meeting",
       "hint": "Choose a day to see the free times. The customer is reminded as set in Meetings.",
       "pick": "Which day?",
-      "on": "Book a meeting for {date}"
+      "on": "Book a meeting for {date}",
+      "hintHere": "Choose a day and an hour, the meeting is booked for this lead. The reminder follows the settings of Meetings.",
+      "set": "booked",
+      "open": "Open the meeting",
+      "another": "Need one more meeting? Choose a day:",
+      "what": "Kind of meeting",
+      "first": "Choose a day, the free hours will appear here.",
+      "noHours": "No free hours on this day. Choose another one.",
+      "book": "Book {date}, {time}",
+      "pickBoth": "Choose a day and an hour",
+      "allHours": "All hours: {n}",
+      "full": "More options"
     },
     "doc": {
       "title": "Contract",
@@ -51630,7 +51667,7 @@
         "converted": "Deal",
         "lost": "Lost"
       },
-      "lost": "The lead is lost. Change the stage to come back to it.",
+      "lost": "To talk again, change the stage.",
       "closedDeal": "The lead has already become a deal.",
       "strong": "Strong lead",
       "middle": "Promising lead",
@@ -51642,7 +51679,7 @@
       "want": "What they want",
       "wantHint": "What the request says and your note. The note can be changed right here.",
       "interest": "Interest",
-      "value": "Expected amount",
+      "value": "Amount",
       "product": "Line",
       "priority": "Priority",
       "note": "Note: what is needed, when, for how much",
@@ -51653,7 +51690,48 @@
       "taskMade": "Made",
       "fillIn": "Let Da Vinci fill it in",
       "historyMoves": "The history moves to the contact too: calls, messages, notes and tasks are not lost.",
-      "outcomeKept": "The call is saved, but the result is set only by the responsible seller or a manager."
+      "outcomeKept": "The call is saved, but the result is set only by the responsible seller or a manager.",
+      "take": "I will take it",
+      "chance": "{n}% likely to buy",
+      "outOf": "out of 100",
+      "whyShort": "Why {n}?",
+      "why": "Why {n} points?",
+      "scoreTitle": "The lead's score",
+      "thinking": "Da Vinci is looking…",
+      "byRules": "The CRM counted this score by its own rules. Da Vinci can read the request itself and refine it.",
+      "factor": {
+        "recency": "How fresh it is",
+        "dealPotential": "Money and interest",
+        "sourceQuality": "Where it came from",
+        "engagementLevel": "Any contact yet?",
+        "contactCompleteness": "Phone and email"
+      },
+      "wantEmpty": "What is needed is not written down yet. Add a note below after the call.",
+      "valueAsk": "Not set yet",
+      "valueWrong": "Write a number, for example 3600",
+      "valueSaved": "Amount saved",
+      "prioritySaved": "Priority changed",
+      "request": {
+        "position": "Position",
+        "phone": "Phone, not checked",
+        "consent": "Consent given",
+        "emailVerified": "Email confirmed"
+      },
+      "source": {
+        "demo": "Demo request on the site",
+        "booking": "Online booking"
+      },
+      "from": "Came from",
+      "davinci": "Let Da Vinci help",
+      "davinciHint": "Choose one, it opens below. Nothing is sent or created until you do it yourself.",
+      "tool": {
+        "text": "Write a letter",
+        "tasks": "Suggest tasks",
+        "calls": "Go through the calls",
+        "mood": "Check the mood",
+        "risk": "Say its opinion"
+      },
+      "lostTitle": "The lead is lost"
     },
     "facts": {
       "title": "Details",
@@ -51671,7 +51749,9 @@
       "addPhone": "Add a number",
       "addBirthday": "Add the birthday",
       "email": "E-mail",
-      "phones": "Other numbers"
+      "phones": "Other numbers",
+      "missing": "not set",
+      "write": "Add"
     },
     "extra": {
       "title": "More about them",

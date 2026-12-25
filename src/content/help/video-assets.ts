@@ -19,6 +19,8 @@ export interface HelpVideoEntry {
    * its own screen's list: opened anywhere else, it shows that one.
    */
   tour?: true
+  /** The screen draws `HelpVideoButton` in its own top row; the strip above the page is not drawn there. */
+  ownButton?: true
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
@@ -52,7 +54,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "projects", routes: ["/projects"] },
   { slug: "task-templates", routes: ["/settings/task-templates"] },
   { slug: "leads", routes: ["/leads"], more: ["lead-card"] },
-  { slug: "lead-card", routes: ["/leads/*"], helpSlugs: ["lead-detail"], more: ["leads"] },
+  { slug: "lead-card", routes: ["/leads/*"], helpSlugs: ["lead-detail"], more: ["leads"], ownButton: true },
   { slug: "web-to-lead", routes: ["/settings/web-to-lead"], helpSlugs: ["web-to-lead"] },
   { slug: "lead-rules", routes: ["/settings/lead-rules"], helpSlugs: ["lead-rules"] },
   // Quotes (re-filmed 2026-12-06 after the quote in blocks, #1928/#1931/#1935): one film from the list through a quote's

@@ -10,12 +10,12 @@ export default function LeadDetailHelpAz() {
 
       <HelpSection title="Kart nədən ibarətdir">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Lidin mərhələsi">Adın altındakı xətt: Yeni, Danışılıb, Uyğundur, Sövdələşmə. Mərhələnin üstünə basanda dəyişir.</HelpDef>
-          <HelpDef term="Əsas addım">Kart lidin öz yolunu izləyir: cavab yaz, zəng et, görüş təyin et, sövdələşməyə çevir, sövdələşməni aç. Qalan işlər «Sonra» sırasında durur.</HelpDef>
-          <HelpDef term="Bal">Lid almağa nə qədər yaxındır. Yanında balı ən çox qaldıran və endirən tərəflər yazılıb. Bal hələ hesablanmayıbsa, rəqəm yoxdur.</HelpDef>
-          <HelpDef term="Nə istəyir">Müraciətdə yazılan maraq, gözlənilən məbləğ, prioritet və sizin qeydiniz.</HelpDef>
+          <HelpDef term="Tünd zolaq">Lid kimdir, nə qədər gözləyir və öz sözləri ilə nə yazıb. Bir əsas düymə var: cavab yaz, zəng et, görüş təyin et, sövdələşməyə çevir və ya sövdələşməni aç.</HelpDef>
+          <HelpDef term="Lidin mərhələsi">Zolağın altındakı oxlar: Yeni, Danışılıb, Uyğundur, Sövdələşmə. Oxun üstünə basanda mərhələ dəyişir.</HelpDef>
+          <HelpDef term="Bal">Lid almağa nə qədər yaxındır. «Niyə?» düyməsi səbəbləri göstərir. Bal hələ hesablanmayıbsa, rəqəm yoxdur.</HelpDef>
+          <HelpDef term="Altı blok">Nə istəyir, balın səbəbləri, tapşırıqlar, yazışma, görüş və Da Vinci-nin köməyi. Sizə açıq olmayan bölmənin bloku görünmür.</HelpDef>
+          <HelpDef term="Məlumat zolağı">Məsul, şirkət, haradan gəlib, nə vaxtdan bazadadır və satış zəngi icazəsi.</HelpDef>
           <HelpDef term="Tarixçə">Forma, zənglər, mesajlar, qeydlər və tapşırıqlar bir siyahıda. Lid sövdələşməyə çevriləndə tarixçə kontakta da keçir.</HelpDef>
-          <HelpDef term="Əlavə">Aşağıda: zənglərin təhlili, balın tərkibi, Da Vinci-nin mətni, tapşırıqları və əhval təhlili.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -47,21 +47,29 @@ export default function LeadDetailHelpAz() {
 
       <HelpSection title="Kartdan çıxmadan işləmək">
         <HelpStep n={1}>
-          <p>Yazışmada cavabınızı yazın və <HelpKey>Göndər</HelpKey> basın.</p>
-          <HelpCallout kind="see" label="Nə olacaq">Cavab lidin yazdığı kanala gedir. Kanal qəbul etməsə, mətn yerində qalır və səbəbi yazılır.</HelpCallout>
+          <p>«Nə istəyir» blokunda məbləği yazın, prioriteti seçin, qeydinizi əlavə edin və <HelpKey>Yadda saxla</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Məbləğ xanadan çıxanda, prioritet basanda özü yadda qalır. Qeyd lidin özündə saxlanılır, onu bütün komanda görür.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>«Nə istəyir» blokunda qeydi dəyişin və <HelpKey>Yadda saxla</HelpKey> basın.</p>
-          <HelpCallout kind="see" label="Nə olacaq">Qeyd lidin özündə saxlanılır, onu bütün komanda görür.</HelpCallout>
+          <p>Yazışma yoxdursa, hazır mətni seçin və <HelpKey>WhatsApp-da aç</HelpKey> və ya <HelpKey>E-poçt yaz</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Mətn sizin WhatsApp-da və ya poçtunuzda açılır, göndər düyməsini özünüz basırsınız. Lid özü yazıbsa, cavab elə blokdan onun yazdığı kanala gedir; kanal qəbul etməsə, mətn yerində qalır və səbəbi yazılır.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Görüş üçün günün üstünə basın.</p>
-          <HelpCallout kind="see" label="Nə olacaq">Həmin günün boş vaxtları ilə «Görüşlər» pəncərəsi açılır, lid artıq seçilib.</HelpCallout>
+          <p>Görüş üçün günü, sonra boş saatı seçin və <HelpKey>təyin et</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Görüş lidin adına yazılır və «Görüşlər» bölməsində də görünür. Aparıcını, əlavələri və qeydi seçmək üçün <HelpKey>Ətraflı seçim</HelpKey> basın.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>Balı Da Vinci-yə yoxlatmaq üçün <HelpKey>Da Vinci ilə yenidən hesabla</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Da Vinci müraciəti oxuyur, balı, satış ehtimalını və səbəbini yazır. Lid dəyişməyincə bu bal qalır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>«Da Vinci kömək etsin» blokunda birini seçin: məktub, tapşırıqlar, zənglərin təhlili, əhval və ya rəy.</p>
+          <HelpCallout kind="see" label="Nə olacaq">Seçdiyiniz aşağıda açılır. Siz göndərməsəniz və ya yaratmasanız, heç nə özü getmir.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip"><p>İşə yaramayan lidi silməyin: <HelpKey>Daha çox</HelpKey> → <HelpKey>İtirilmiş kimi işarələ</HelpKey>. Lid siyahıda qalır, amma iş təklif olunmur; mərhələsini dəyişsəniz, qayıdacaq.</p></HelpCallout>
-      <HelpCallout kind="tip"><p>Kartı ilk dəfə açmısınızsa, <HelpKey>Necə işləyir?</HelpKey> basın: hissələri növbə ilə göstərəcək.</p></HelpCallout>
+      <HelpCallout kind="tip"><p>Kartı ilk dəfə açmısınızsa, <HelpKey>Daha çox</HelpKey> → <HelpKey>Necə işləyir?</HelpKey> basın: hissələri növbə ilə göstərəcək.</p></HelpCallout>
       <HelpCallout kind="security"><p>Lidi başqa satıcıya yalnız menecer və administrator verə bilər. Əməkdaşın yazılmış zəngində nə deyildiyini yalnız rəhbər və həmin əməkdaş görür.</p></HelpCallout>
     </div>
   )
