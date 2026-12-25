@@ -57,12 +57,18 @@ export const DOCUMENT_PAGES: Record<DocumentKind, string> = {
 export const OPERATION_KIND = "operation"
 /** «Verilmiş hesab-faktura» of an advance (card 035, rule C-06b): the program makes it from the payment, nobody writes it. */
 export const ADVANCE_INVOICE_KIND = "advance_invoice"
-export type BookKind = DocumentKind | typeof OPERATION_KIND | typeof ADVANCE_INVOICE_KIND | MoneyKind
+/** «Корректировка долга» (card 036, rule R-05): debts and advances that close one another; no money moves. */
+export const ADJUSTMENT_KIND = "debt_adjustment"
+/** «Акт сверки расчетов» (card 036, rule R-07): it is kept and printed, the books do not know of it. */
+export const RECONCILIATION_KIND = "reconciliation"
+const OF_ACCOUNTING = [OPERATION_KIND, ADVANCE_INVOICE_KIND, ADJUSTMENT_KIND, RECONCILIATION_KIND] as const
+type AccountingKind = (typeof OF_ACCOUNTING)[number] | MoneyKind
+export type BookKind = DocumentKind | AccountingKind
 export const BOOK_PAGES: Record<BookKind, string> = {
-  ...DOCUMENT_PAGES, operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
+  ...DOCUMENT_PAGES, operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
 }
 /** The documents that open in «Бухгалтерия» itself: a person without «Склад» opens them too. */
-export const ofAccounting = (kind: BookKind): kind is typeof OPERATION_KIND | typeof ADVANCE_INVOICE_KIND | MoneyKind => kind === OPERATION_KIND || kind === ADVANCE_INVOICE_KIND || isMoneyKind(kind)
+export const ofAccounting = (kind: BookKind): kind is AccountingKind => (OF_ACCOUNTING as readonly string[]).includes(kind) || isMoneyKind(kind)
 /**
  * «Создать на основании»: what a document makes, in the program's order (rules B-405, B-425, B-434). The return to the
  * supplier — 040. The payment is not in the list: it is opened to be looked at, not written at once (`paymentsOf`).
@@ -76,9 +82,13 @@ export const paymentsOf = (kind: DocumentKind, id: string): { kind: MoneyKind; h
   const open = (money: MoneyKind, operation: string) => ({ kind: money, href: `${BOOK_PAGES[money]}/new?operation=${operation}&invoice=${encodeURIComponent(id)}` })
   return kind === "receipt" ? [open("bank_out", "supplier_payment")] : kind === "sale" ? [open("bank_in", "customer_payment"), open("cash_in", "customer_payment")] : []
 }
-/** «Вид операции», chosen when the document is made (rules B-401, B-411): «Товары (накладная)». */
-export const OPERATIONS = ["goods"] as const
+/**
+ * «Вид операции», chosen when the document is made (rules B-401, B-411, CH-09): «Товары (накладная)», and of a «Поступление» — «Услуги (акт)»,
+ * whose lines are costs: nothing comes to a warehouse.
+ */
+export const OPERATIONS = ["goods", "services"] as const
 export type Operation = (typeof OPERATIONS)[number]
+export const isServices = (kind: DocumentKind, operation: Operation | null | undefined): boolean => kind === "receipt" && operation === "services"
 
 /**
  * Three states and no field «Статус» (rule B-302): «не проведён», «проведён», «помечен на удаление». A written
@@ -151,7 +161,7 @@ export const documentLineSchema = z.object({
   accounted: amountText.optional(),
   /** «Счёт учёта» of that line: one item goes in separate lines by its accounts (rule B-435). */
   account: z.string().trim().max(40).optional(),
-  /** «Счёт затрат» and its cost item of a line of «Требование-накладная» (rule A-46a); left out — they stay as they are. */
+  /** «Счёт затрат» and its cost item of a line of «Требование-накладная» (rule A-46a) or of a service (CH-09); left out — they stay as they are. */
   costAccount: z.string().trim().max(40).nullable().optional(),
   costItemId: z.string().trim().max(64).nullable().optional(),
 }).strict()
@@ -203,6 +213,8 @@ export const documentSchema = z.object({
   advances: z.array(z.object({ documentId: id, amount: z.string().regex(/^(?!0+(\.0+)?$)\d{1,15}(\.\d{1,2})?$/) }).strict()).max(100).optional(),
   // «Счет на оплату» of a «Реализация» (card 016): the CRM invoice.
   invoiceId: id.nullable().optional(),
+  /** The supplier's bill of the CRM a new «Поступление» of services is made from (card 036); a written document keeps its own. */
+  billId: id.optional(),
   /** The incoming e-qaimə a new «Поступление» is made from (card 024a); a written document keeps its own. */
   eqaimeId: id.optional(),
   // «Основание» of «Оприходование» and «Списание»; «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).

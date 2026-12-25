@@ -40,6 +40,9 @@ import {
   ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
   BriefcaseBusiness, Waypoints, UsersRound,
   Upload,
+  ArrowLeftRight,
+  Download,
+  FileCheck2,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -490,6 +493,10 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/eqaime", icon: FileWarning, tKey: "accountingEqaime", group: "Accounting", permissionScope: "accounting" },
   // ERP card 024: whom we owe and by which contract; the documents that found no account open from the panel.
   { module: "accounting", href: "/accounting/contracts", icon: FileSignature, tKey: "accountingContracts", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 036: debts that close one another, the act both sides sign, the package for the tax portal; opened from the two pages above.
+  { module: "accounting", href: "/accounting/adjustments", icon: ArrowLeftRight, tKey: "accountingAdjustments", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/contracts" },
+  { module: "accounting", href: "/accounting/reconciliations", icon: FileCheck2, tKey: "accountingReconciliations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/contracts" },
+  { module: "accounting", href: "/accounting/eqaime/package", icon: Download, tKey: "accountingEqaimePackage", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/eqaime" },
   // ERP cards 031–033: how much money there is and what came and went, in the bank and in the cash desk.
   { module: "accounting", href: "/accounting/bank", icon: Landmark, tKey: "accountingBank", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/cash", icon: Wallet, tKey: "accountingCash", group: "Accounting", permissionScope: "accounting" },

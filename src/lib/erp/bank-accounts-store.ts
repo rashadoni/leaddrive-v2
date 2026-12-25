@@ -28,6 +28,14 @@ const entitiesOf = (orgId: string): Promise<Entity[]> => prisma.erpLegalEntity.f
  * Our accounts with what is on them. An account nobody gave to an organization is of the only one there is; with several
  * it belongs to none until somebody says whose it is.
  */
+/** Our accounts by their number and bank, for a list to choose from: the asked ones, or those in use — of one organization, when it is named. */
+export async function bankAccountNames(orgId: string, asked: { ids?: readonly string[]; legalEntityId?: string; most: number }): Promise<{ id: string; text: string }[]> {
+  const rows: { id: string; accountName: string; bankName: string; accountNumber: string }[] = await prisma.bankAccount.findMany({
+    where: { organizationId: orgId, ...(asked.ids ? { id: { in: [...asked.ids] } } : { isActive: true, ...(asked.legalEntityId ? { legalEntityId: asked.legalEntityId } : {}) }) },
+    select: { id: true, accountName: true, bankName: true, accountNumber: true }, orderBy: { accountName: "asc" }, take: asked.most,
+  })
+  return rows.map((row) => ({ id: row.id, text: [row.accountNumber, row.bankName].filter(Boolean).join(", ") || row.accountName }))
+}
 export async function readBankAccounts(orgId: string, legalEntityId?: string): Promise<BankAccountRow[]> {
   const [rows, entities, balances, used]: [Kept[], Entity[], { bankAccountId: string; amount: unknown }[], { bankAccountId: string | null; otherBankAccountId: string | null }[]] = await Promise.all([
     prisma.bankAccount.findMany({ where: { organizationId: orgId, isActive: true }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], select: SELECT }),

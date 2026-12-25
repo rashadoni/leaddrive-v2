@@ -781,7 +781,10 @@
     "accountingBank": "Bank hesablarımızda nə qədər pul var, nə gəlib, nə gedib",
     "accountingCash": "Kassada nə qədər nağd pul var, nə gəlib, nə gedib",
     "accountingAdvanceInvoices": "Alıcıdan qabaqcadan gələn pula hesab-faktura",
-    "accountingStatement": "Bankın faylını yüklə, ödənişlər özü hazırlansın"
+    "accountingStatement": "Bankın faylını yüklə, ödənişlər özü hazırlansın",
+    "accountingAdjustments": "Avansı borca saymaq, qarşılıqlı borcu bağlamaq, borcu silmək",
+    "accountingReconciliations": "Şirkətlə hesablaşmaların aktı, möhür və imza ilə",
+    "accountingEqaimePackage": "Satışların vergi portalı üçün faylı"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1429,7 +1432,10 @@
     "accountingBank": "Bank",
     "accountingCash": "Kassa",
     "accountingAdvanceInvoices": "Avans üçün hesab-faktura",
-    "accountingStatement": "Bank çıxarışı"
+    "accountingStatement": "Bank çıxarışı",
+    "accountingAdjustments": "Borcu düzəlt",
+    "accountingReconciliations": "Üzləşmə aktı",
+    "accountingEqaimePackage": "Qaimələri paketə yığ"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -5581,7 +5587,35 @@
     "activeRules": "{count} aktiv",
     "noRecurringRules": "Aktiv təkrarlanan faktura yoxdur",
     "dataUnavailable": "Yükləmək alınmadı",
-    "analyticsBasedOnLatest": "Son {count} faktura üzrə (cəmi {total})"
+    "analyticsBasedOnLatest": "Son {count} faktura üzrə (cəmi {total})",
+    "books": {
+      "title": "Pul və mal",
+      "state": "Vəziyyəti dəyiş",
+      "came": "Pul gəlib",
+      "left": "Mal göndərilib",
+      "closed": {
+        "currency": "Hesab manatla deyil: ödənişi uçotda bu hesabdan yaratmaq olmur.",
+        "company": "Hesabda şirkət seçilməyib: uçotda borc şirkətin üzərində durur."
+      },
+      "take": "Ödənişi qəbul et",
+      "restVat": "Qalıb: {sum} ₼, ondan ƏDV {vat} ₼",
+      "rest": "Qalıb: {sum} ₼",
+      "paidWhole": "Tam ödənilib",
+      "ship": "Malı göndər",
+      "waits": "Qalıb: {lines} mal, {quantity} {unit}",
+      "shippedWhole": "Mal tam göndərilib",
+      "nothingToShip": "Göndəriləsi mal yoxdur",
+      "takeCash": "Pul kassaya gəldi",
+      "waiting": "Uçota düşməyən ödənişlər",
+      "waitingCount": "{count}",
+      "waitingText": "Bu pul CRM-də yazılıb, mühasibatda isə yoxdur. Uçota gətirilməyincə bu hesab üzrə ilk satış keçirilmir.",
+      "bring": "Uçota gətir",
+      "documents": "Bu hesab üzrə sənədlər",
+      "payment": "Alıcıdan ödəniş {number}",
+      "sale": "Satış {number}",
+      "paidThere": "Bu hesabın pulu mühasibatda qəbul edilir. Səhifəni yeniləyin və «Ödənişi qəbul et» düyməsini basın.",
+      "waitsLines": "Qalıb: {lines} mal"
+    }
   },
   "inbox": {
     "whatsappChannelMismatch": "Bu müştərinin son WhatsApp mesajı başqa biznes nömrəsinə aiddir. Yanlış nömrədən göndərilməməsi üçün burada cavab bloklanıb. Administratora söhbətin kanalını yoxlamağı xahiş edin.",
@@ -12243,7 +12277,9 @@
         "SUM_TOO_BIG": "Çıxarışdakı məbləğ bu hesab üzrə ödənilməli qalıqdan çoxdur. Bir ödənişlə bir neçə hesab ödənibsə, ödənişləri hesablarda əl ilə qeyd edin.",
         "STATEMENT_DECIDED": "Bu çıxarışın bəzi sətirlərinə artıq baxılıb. Əvvəlcə onları ləğv edin.",
         "STATEMENT_NOT_FOUND": "Bu çıxarış artıq yoxdur.",
-        "other": "Alınmadı. Yenidən cəhd edin."
+        "other": "Alınmadı. Yenidən cəhd edin.",
+        "INVOICE_IN_BOOKS": "Bu hesabın pulu «Mühasibat»da qəbul edilir: orada «Bank» səhifəsini açın.",
+        "PAYMENT_IN_BOOKS": "Bu ödəniş «Mühasibat»ın sənədidir: onu orada ləğv edin."
       }
     },
     "eqaime": {
@@ -12594,7 +12630,8 @@
         "bill_payment": "Təchizatçı hesabı",
         "payment_order": "Ödəniş tapşırığı",
         "fund_transaction": "Fond",
-        "bank_line": "Bank çıxarışı"
+        "bank_line": "Bank çıxarışı",
+        "erp_payment": "Mühasibatın ödənişi"
       },
       "registryAbout": {
         "invoice": "{number} hesabının ödənişi",
@@ -44153,6 +44190,66 @@
           "text": "Proqramın tanımadığı ödənişlər ayrıca durur, hər birində bir sual."
         },
         "trouble": "Səhv ödəniş yazılıb? Onu açın və «Silinmə üçün işarələ» basın: bankın sətri yenidən gözləyəcək."
+      },
+      "adjustments": {
+        "one": {
+          "name": "Nə etdiyinizi seçirsiniz",
+          "text": "Avansı borca saymaq, qarşılıqlı borcu bağlamaq və ya borcu silmək."
+        },
+        "two": {
+          "name": "Sol və sağ tərəfi basırsınız",
+          "text": "Solda nəyi götürürük, sağda nəyi bağlayırıq. İki məbləğ özü bərabərləşir."
+        },
+        "three": {
+          "name": "Borclar dəyişir, pul yox",
+          "text": "Bankda və kassada heç nə hərəkət etmir."
+        },
+        "trouble": "Səhv etdiniz? Sənədi açın, «Daha çox» → «Keçirilməni ləğv et»: borclar əvvəlki kimi olacaq."
+      },
+      "reconciliations": {
+        "one": {
+          "name": "Şirkəti və dövrü seçirsiniz",
+          "text": "Akt uçotdakı satış, alış və ödənişlərdən özü dolur."
+        },
+        "two": {
+          "name": "Onların rəqəmini yazırsınız",
+          "text": "Onların mühasibi hansı qalığı deyir? Fərq dərhal görünür."
+        },
+        "three": {
+          "name": "Çap edib imzalayırsınız",
+          "text": "PDF-də bizim hissə və onların güzgü hissəsi var. Akt borcu dəyişmir."
+        },
+        "trouble": "Sənəd sonra dəyişib? Saxlanmış akt olduğu kimi qalır. Yeniləmək üçün «Daha çox» → «Yenidən doldur»."
+      },
+      "package": {
+        "one": {
+          "name": "Dövrü seçirsiniz",
+          "text": "Portal nömrəsi olmayan satışlar görünür."
+        },
+        "two": {
+          "name": "Çatışmayanı tamamlayırsınız",
+          "text": "VÖEN, ƏDV kodu və ölçü vahidi olmadan qaimə paketə düşmür."
+        },
+        "three": {
+          "name": "Paketi endirib portala yükləyirsiniz",
+          "text": "Proqram portala heç nə göndərmir: imza və yükləmə sizdədir."
+        },
+        "trouble": "Portal faylı qəbul etmədi? Onun yazdığı səhvi bizə göndərin: forma hələ portalın nümunəsi ilə yoxlanmayıb."
+      },
+      "service": {
+        "one": {
+          "name": "Kimdən olduğunu seçirsiniz",
+          "text": "«Maliyyə»də hesab varsa, onu basın: şirkət və məbləğ özü gələcək."
+        },
+        "two": {
+          "name": "Xidməti və məbləği yazırsınız",
+          "text": "Xərcin hesabı uçot qaydalarından gəlir, onu dəyişmək olar."
+        },
+        "three": {
+          "name": "Borc və xərc yaranır",
+          "text": "Anbar dəyişmir. Hesabı sonra «Bank» səhifəsində ödəyirsiniz."
+        },
+        "trouble": "Səhv etdiniz? Sənədi açın, «Dəyiş» basın və düzəldin: borc və xərc yenidən hesablanacaq."
       }
     },
     "start": {
@@ -44488,7 +44585,12 @@
       "lastNoSum": "Son dəfə: {day}, {count} mal",
       "lastPrice": "son alış: {price} ₼",
       "takeLast": "{price} ₼ götür",
-      "whyPrice": "Tapılan malın sənədi yoxdur: son alış qiymətini proqram özü yazır, siz dəyişə bilərsiniz. Qiymətsiz satılsa, proqram artıq qazanc göstərər."
+      "whyPrice": "Tapılan malın sənədi yoxdur: son alış qiymətini proqram özü yazır, siz dəyişə bilərsiniz. Qiymətsiz satılsa, proqram artıq qazanc göstərər.",
+      "services": "Xidmət",
+      "vatOfService": "Təchizatçının hesabına baxın: ƏDV məbləğin içindədirsə, «Qiymətin içində» seçin.",
+      "isService": "Mal deyil, xidmətdir?",
+      "toService": "Xidməti yaz",
+      "whoServed": "Xidməti kim göstərib?"
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -44502,7 +44604,8 @@
       "total": "Cəmi",
       "change": "Anbarda nə dəyişəcək",
       "contract": "Müqavilə:",
-      "due": "Ödəniş müddəti:"
+      "due": "Ödəniş müddəti:",
+      "emptyService": "Xidməti seçin: sətir burada görünəcək."
     },
     "text": {
       "editMeans": "Səhv var? «Dəyiş» basın, düzəldin: qalıq özü yenidən hesablanacaq.",
@@ -44530,7 +44633,10 @@
         "paid": "Alıcı ödədi",
         "paidCash": "Alıcı nağd ödədi"
       },
-      "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar"
+      "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar",
+      "serviceSaid": "{party} xidmət göstərib",
+      "serviceDone": "Xidmət uçota düşdü",
+      "serviceAnother": "Daha bir xidmət"
     },
     "feed": {
       "title": "Sənədlər",
@@ -44830,7 +44936,13 @@
         "missingText": "{count} sənəd hesab gözləyir",
         "missingNone": "hər şey uçota düşüb",
         "byHand": "Əl ilə yazılanlar",
-        "byHandText": "maaş, bank, düzəlişlər"
+        "byHandText": "maaş, bank, düzəlişlər",
+        "service": "Xidmət aldıq",
+        "serviceText": "İcarə, internet, təmir",
+        "adjust": "Borcu düzəlt",
+        "adjustText": "Avansı borca say, qarşılıqlı borcu bağla",
+        "act": "Üzləşmə aktı",
+        "actText": "Kim kimə nə qədər borcludur"
       },
       "reports": {
         "balance": "Bu günə pul, mal və borclar",
@@ -44878,7 +44990,8 @@
       "write": "Yaz, sonrakı",
       "writeLast": "Yaz",
       "later": "Hələ yoxdur",
-      "open": "Sənədi aç"
+      "open": "Sənədi aç",
+      "toPackage": "Qaimələri paketə yığ"
     },
     "access": {
       "back": "Mühasibat: sazlamalar",
@@ -45322,7 +45435,9 @@
         "days": "gün",
         "bad": "0-dan 3650-yə qədər tam rəqəm yazın"
       },
-      "others": "Digər hesablaşmalar"
+      "others": "Digər hesablaşmalar",
+      "toAdjust": "Borcu düzəlt",
+      "toAct": "Üzləşmə aktı"
     },
     "change": {
       "none": "hesab yoxdur",
@@ -45393,7 +45508,8 @@
         "bank_in": "banka gələn pul",
         "bank_out": "bankdan ödəniş",
         "cash_in": "kassaya gələn pul",
-        "cash_out": "kassadan ödəniş"
+        "cash_out": "kassadan ödəniş",
+        "debt_adjustment": "borcun düzəlişi"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -45701,7 +45817,9 @@
         "bank_out": "Bu ödəniş uçotda nə yazıb?",
         "cash_in": "Kassaya gələn bu pul uçotda nə yazıb?",
         "cash_out": "Kassadan bu ödəniş uçotda nə yazıb?",
-        "advance_invoice": "Avans üçün hesab-faktura uçota nə yazdı?"
+        "advance_invoice": "Avans üçün hesab-faktura uçota nə yazdı?",
+        "debt_adjustment": "Bu düzəliş uçota nə yazıb?",
+        "reconciliation": "Bu akt uçota nə yazıb?"
       },
       "papers": {
         "sale": "Satış",
@@ -45717,7 +45835,9 @@
         "bank_out": "Bankdan ödəniş",
         "cash_in": "Kassaya gələn pul",
         "cash_out": "Kassadan ödəniş",
-        "advance_invoice": "Avans üçün hesab-faktura"
+        "advance_invoice": "Avans üçün hesab-faktura",
+        "debt_adjustment": "Borcun düzəlişi",
+        "reconciliation": "Üzləşmə aktı"
       },
       "groups": {
         "sale_revenue": {
@@ -45854,6 +45974,31 @@
           "name": "Büdcədən geri ƏDV",
           "short": "ƏDV geri",
           "means": "pulu qaytardıq, onun ƏDV-si də qayıtdı"
+        },
+        "purchase_service": {
+          "name": "Xidmət",
+          "short": "xərc",
+          "means": "xərc yarandı, təchizatçıya borcluyuq"
+        },
+        "adjust_advance": {
+          "name": "Avans borca sayıldı",
+          "short": "avans",
+          "means": "alıcının qabaqcadan verdiyi pul onun borcunu bağladı"
+        },
+        "adjust_advanceOut": {
+          "name": "Bizim avans borca sayıldı",
+          "short": "avans",
+          "means": "qabaqcadan verdiyimiz pul borcumuzu bağladı"
+        },
+        "adjust_debts": {
+          "name": "Qarşılıqlı borc bağlandı",
+          "short": "borc",
+          "means": "bizim borc və onun borcu bir-birini bağladı"
+        },
+        "adjust_writeoff": {
+          "name": "Borc silindi",
+          "short": "xərc",
+          "means": "bu pul gəlməyəcək, xərcə yazıldı"
         }
       },
       "budget": {
@@ -45936,7 +46081,12 @@
         "advance_customer": "Alıcının avansının hesaba alınması",
         "advance_supplier": "Tədarükçüyə verilmiş avansın hesaba alınması",
         "advance_vat": "Avansdan ƏDV-nin hesaba alınması",
-        "vat_back": "Hesablanmış ƏDV-nin qaytarılması"
+        "vat_back": "Hesablanmış ƏDV-nin qaytarılması",
+        "purchase_service": "Поступление услуг",
+        "adjust_advance": "Зачет аванса покупателя",
+        "adjust_advanceOut": "Зачет аванса поставщику",
+        "adjust_debts": "Зачет задолженности",
+        "adjust_writeoff": "Списание задолженности"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -46208,7 +46358,8 @@
         "bank_in": "Banka gələn pul ləğv olunub",
         "bank_out": "Bankdan ödəniş ləğv olunub",
         "cash_in": "Kassaya gələn pul ləğv olunub",
-        "cash_out": "Kassadan ödəniş ləğv olunub"
+        "cash_out": "Kassadan ödəniş ləğv olunub",
+        "debt_adjustment": "Borcun düzəlişi ləğv edilib"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -46222,7 +46373,8 @@
         "bank_in": "Banka gələn pul ləğv olunub: {party}",
         "bank_out": "Bankdan ödəniş ləğv olunub: {party}",
         "cash_in": "Kassaya gələn pul ləğv olunub: {party}",
-        "cash_out": "Kassadan ödəniş ləğv olunub: {party}"
+        "cash_out": "Kassadan ödəniş ləğv olunub: {party}",
+        "debt_adjustment": "Borcun düzəlişi ləğv edilib: {party}"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -46516,7 +46668,8 @@
         "bank_in": "banka pul gəldi",
         "bank_out": "bankdan ödədik",
         "cash_in": "kassaya pul gəldi",
-        "cash_out": "kassadan ödədik"
+        "cash_out": "kassadan ödədik",
+        "debt_adjustment": "borc düzəldilib"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -47240,7 +47393,16 @@
       "vatSent": "Büdcəyə hesablanan ƏDV: {sum}",
       "vatNotSent": "Bu ödəniş büdcəyə ƏDV hesablamayıb",
       "vatLeft": "Bu qaimələrdən hələ {sum} ƏDV ödəniş gözləyir",
-      "vatNoneLeft": "Bu qaimələrdə gözləyən ƏDV qalmayıb"
+      "vatNoneLeft": "Bu qaimələrdə gözləyən ƏDV qalmayıb",
+      "crm": {
+        "of": "Hesab {number} üzrə",
+        "takes": "Bu ödəniş CRM-də artıq var: {sum}. İndi uçota düşəcək.",
+        "left": "Hesab {total}, ödənilib {paid}, qalıb {left}",
+        "whole": "Hesab {total}, hələ ödənilməyib",
+        "total": "Hesabın məbləği {total}",
+        "clear": "Hesabsız",
+        "name": "Ödəniş hesabı"
+      }
     },
     "advance": {
       "paidUs": "Alıcı qabaqcadan ödəyib",
@@ -47449,6 +47611,313 @@
         "asks": "sual var",
         "waits": "gözləyir"
       }
+    },
+    "adjustment": {
+      "title": "Borcu düzəlt",
+      "text": "Pul hərəkət etmir: borclar bir-birini bağlayır.",
+      "backToDebts": "Müqavilələr və borclar",
+      "whatDo": "Nə etmək istəyirsiniz?",
+      "jobs": {
+        "advance": {
+          "name": "Avansı borca say",
+          "text": "Qabaqcadan ödənilib, borc isə başqa müqavilədədir"
+        },
+        "debts": {
+          "name": "Qarşılıqlı borcu bağla",
+          "text": "O bizə borcludur, biz də ona"
+        },
+        "writeoff": {
+          "name": "Borcu sil",
+          "text": "Bu pul artıq gəlməyəcək"
+        }
+      },
+      "done": "Edilənlər",
+      "nothing": "Hələ heç bir borc düzəldilməyib.",
+      "more": "Daha çox göstər",
+      "kinds": {
+        "customer_advances": "Alıcının avansı borca sayılıb",
+        "supplier_advances": "Bizim avans borca sayılıb",
+        "debts": "Qarşılıqlı borc bağlanıb",
+        "writeoff": "Borc silinib"
+      },
+      "whose": {
+        "customer_advances": "Alıcı bizə ödəyib",
+        "supplier_advances": "Biz təchizatçıya ödəmişik"
+      },
+      "ofWhom": "Hansı təşkilat üzrə?",
+      "onDay": "{day} tarixinə",
+      "anotherParty": "Başqasını seç",
+      "agrees": "bərabərdir",
+      "choose": "hər iki tərəfdən seçin",
+      "columns": {
+        "customer_advances": {
+          "taken": "Qabaqcadan ödəyib",
+          "closed": "Hələ ödəməyib"
+        },
+        "supplier_advances": {
+          "taken": "Biz qabaqcadan ödəmişik",
+          "closed": "Biz hələ ödəməmişik"
+        },
+        "debts": {
+          "taken": "Biz ona borcluyuq",
+          "closed": "O bizə borcludur"
+        },
+        "writeoff": {
+          "closed": "Hansı qaimələr üzrə pul gəlməyəcək?"
+        }
+      },
+      "none": {
+        "customer_advances": {
+          "taken": "Bu alıcının avansı yoxdur.",
+          "closed": "Bu alıcının borcu yoxdur."
+        },
+        "supplier_advances": {
+          "taken": "Bu təchizatçıya avans verilməyib.",
+          "closed": "Bu təchizatçıya borcumuz yoxdur."
+        },
+        "debts": {
+          "taken": "Biz ona borclu deyilik.",
+          "closed": "O bizə borclu deyil."
+        },
+        "writeoff": {
+          "closed": "Bu alıcının borcu yoxdur."
+        }
+      },
+      "ofLeft": "qalıq {sum}",
+      "late": "{day} tarixinə qədər idi",
+      "all": "Hamısını göstər: {count}",
+      "weTake": "Götürürük",
+      "weClose": "Bağlayırıq",
+      "weWriteOff": "Silirik",
+      "whichCost": "Hansı xərcə yazılsın?",
+      "whichCostText": "Hesabı mühasib seçir, proqram özü qoymur.",
+      "vatStays": "Bu satışların ƏDV-si silinmir: o, büdcəyə hesablanmış qalır.",
+      "problems": {
+        "costAccount": "Xərcin hesabını seçin: hesabsız borc silinmir.",
+        "counterpartyId": "Kiminlə hesablaşdığınızı seçin.",
+        "legalEntityId": "Təşkilatı seçin.",
+        "lines": "Ən azı bir borc seçin.",
+        "different": "Məbləğlər uyğun gəlmir: birinci hissə {taken}, ikinci hissə {closed}, fərq {difference}. Belə sənəd yazılmır."
+      },
+      "close": "Bağla · {sum}",
+      "writeOff": "Sil · {sum}",
+      "fill": "Bütün borcları doldur",
+      "draft": "Qaralama saxla",
+      "isDone": "Hazırdır, borclar dəyişdi.",
+      "onAccount": "Xərc hesabı: {account}",
+      "act": "Qarşılıqlı əvəzləşdirmə aktı",
+      "edit": "Dəyiş",
+      "moreActions": "Daha çox",
+      "whichSupplier": "Hansı təchizatçı?",
+      "whichBuyer": "Hansı alıcı?",
+      "debt": "borc {sum}",
+      "advance": "avans {sum}",
+      "nobody": "Borclu yoxdur. Şirkəti adı ilə axtarın.",
+      "findParty": "Şirkətin adı və ya VÖEN",
+      "sheet": {
+        "creating": "Borcun düzəlişi (yeni)",
+        "operation": "Əməliyyatın növü",
+        "date": "Tarix",
+        "organization": "Təşkilat",
+        "operations": {
+          "customer_advances": "Avansların hesabı: alıcı",
+          "supplier_advances": "Avansların hesabı: təchizatçı",
+          "debts": "Borcun hesablanması",
+          "writeoff": "Borcun silinməsi"
+        },
+        "supplier": "Təchizatçı",
+        "creditor": "Alıcı (kreditor)",
+        "debtor": "Alıcı (debitor)",
+        "costAccount": "Silinmə hesabı",
+        "comment": "Şərh",
+        "fill": "Doldurmaq",
+        "add": "Sətir əlavə et",
+        "contract": "Müqavilə",
+        "settlement": "Hesablaşmalar sənədi",
+        "amount": "Məbləğ",
+        "account": "Uçot hesabı",
+        "remove": "Sil",
+        "noLines": "Sətir yoxdur",
+        "debtorDebt": "Debitor borcu",
+        "creditorDebt": "Kreditor borcu",
+        "result": "Nəticə"
+      }
+    },
+    "act": {
+      "backToDebts": "Müqavilələr və borclar",
+      "title": "Üzləşmə aktı",
+      "text": "Kim kimə nə qədər borcludur: iki tərəf imzalayır.",
+      "new": "Yeni akt",
+      "kept": "Saxlanmış aktlar",
+      "nothing": "Hələ akt yoxdur. «Yeni akt» düyməsini basın və şirkəti seçin.",
+      "differs": "Fərq {sum}",
+      "isAgreed": "Razılaşdırılıb",
+      "owes": {
+        "none": "borc yoxdur",
+        "we": "biz borcluyuq",
+        "they": "bizə borcludur"
+      },
+      "more": "Daha çox göstər",
+      "owesOn": {
+        "none": "{day}: borc yoxdur",
+        "we": "{day}: bizim borcumuz",
+        "they": "{day}: bizə borcu"
+      },
+      "flow": {
+        "shipped": "Mal verdik",
+        "wePaid": "Biz ödədik",
+        "more": "Bizim xeyrimizə",
+        "theyPaid": "Ödədi",
+        "weTook": "Mal aldıq",
+        "less": "Onun xeyrinə"
+      },
+      "contract": "Müqavilə",
+      "allContracts": "Bütün müqavilələr",
+      "sides": {
+        "customer": "Yalnız alıcı kimi",
+        "supplier": "Yalnız təchizatçı kimi"
+      },
+      "agreed": "Üzləşmə razılaşdırılıb",
+      "agreedText": "İki tərəf imzalayandan sonra qeyd edin.",
+      "problems": {
+        "counterpartyId": "Şirkəti seçin.",
+        "legalEntityId": "Təşkilatı seçin.",
+        "theirs": "Bu, rəqəm deyil. Məsələn: 5 310,00."
+      },
+      "noMoves": "Bu dövrdə hərəkət olmayıb.",
+      "theirs": "Onlarda qalıq",
+      "anotherParty": "Başqa şirkət",
+      "who": {
+        "customer": "Alıcı",
+        "supplier": "Təchizatçı"
+      },
+      "whatTheirs": "Onlarda nə yazılıb?",
+      "theirsText": "Onların mühasibi hansı qalığı deyir? Yazın, proqram fərqi göstərəcək.",
+      "differsText": "Dövrün sənədlərini onlarla bir-bir tutuşdurun.",
+      "equal": "Uyğundur, fərq yoxdur.",
+      "give": "İmzaya verin",
+      "prints": {
+        "stamped": "Möhür və imza ilə PDF",
+        "plain": "Möhürsüz PDF",
+        "envelope": "Zərf"
+      },
+      "save": "Aktı saxla",
+      "moreActions": "Daha çox",
+      "fillAgain": "Yenidən doldur",
+      "showAll": "Bütün sətirləri göstər: {count}",
+      "sheet": {
+        "creating": "Hesablaşmaların yoxlanması aktı (yeni)",
+        "party": "Kontragent",
+        "contract": "Müqavilə",
+        "organization": "Təşkilat",
+        "from": "Dövr: başlanğıc",
+        "to": "Dövr: son",
+        "currency": "Yoxlanış valyutası",
+        "agreed": "Yoxlama uyğunlaşdırılmışdır",
+        "comment": "Şərh",
+        "fill": "Doldurmaq",
+        "opening": "Əvvələ qalıq",
+        "date": "Tarix",
+        "said": "Təqdimat",
+        "debit": "Debet",
+        "credit": "Kredit",
+        "closing": "Sona qalıq",
+        "difference": "Kontragent ilə ziddiyyət",
+        "prints": {
+          "plain": "Yoxlama aktı",
+          "stamped": "Möhürlü və imzalı akt",
+          "envelope": "Zərf"
+        }
+      }
+    },
+    "package": {
+      "back": "E-qaimə",
+      "title": "Qaimələri paketə yığ",
+      "text": "Proqram fayl hazırlayır, vergi portalına onu özünüz yükləyirsiniz.",
+      "chooseOrganization": "Təşkilatı seçin.",
+      "allNumbered": "Bu dövrün bütün satışlarının nömrəsi var.",
+      "nothing": "Bu dövrdə keçirilmiş satış yoxdur.",
+      "nothingText": "Başqa dövr seçin.",
+      "numbered": "Portal nömrəsi olan satışlar: {count}. Onlar bura düşmür.",
+      "fill": "Tamamlamaq lazımdır",
+      "waiting": "{count} qaimə gözləyir",
+      "inSale": "Satış {number}",
+      "inSales": "{count} qaimədə",
+      "gaps": {
+        "ourVoen": {
+          "lacks": "təşkilatın VÖEN-i yoxdur",
+          "fix": "VÖEN yaz"
+        },
+        "voen": {
+          "lacks": "alıcının VÖEN-i yoxdur",
+          "fix": "VÖEN yaz"
+        },
+        "code": {
+          "lacks": "ƏDV kodu yoxdur",
+          "fix": "Kodu yaz"
+        },
+        "unit": {
+          "lacks": "vergi təsnifatından ölçü vahidi yoxdur",
+          "fix": "Vahidi seç"
+        }
+      },
+      "ready": "Hazırdır",
+      "count": "{count} qaimə",
+      "noneReady": "Hazır qaimə yoxdur: əvvəl yuxarıdakıları tamamlayın.",
+      "sale": "Satış {number}, {day}",
+      "more": "Daha {count} qaimə göstər",
+      "onlyFirst": "Dövrün ilk {count} satışı göstərilib. Qalanı üçün dövrü qısaldın.",
+      "chosen": "{count} qaimə paketə düşəcək",
+      "sums": "{total}, ondan ƏDV {vat}",
+      "download": "Paketi endir",
+      "onlyPackage": "Yalnız paket",
+      "made": "Paket hazırdır: {count} qaimə",
+      "madeText": "Faylı imzalayın və portala yükləyin. Portal nömrə verəndə onu «E-qaimə» səhifəsində yazın.",
+      "unchecked": "Paketin forması hələ vergi portalının nümunəsi ilə yoxlanmayıb.",
+      "notMade": "Paket hazırlanmadı. Səhifəni yeniləyin və yenidən cəhd edin."
+    },
+    "service": {
+      "title": "Xidmət aldıq",
+      "edit": "Xidməti dəyişirik",
+      "document": "Daxilolma: xidmətlər (akt)",
+      "means": "Anbara heç nə gəlmir: xərc və borc yaranır.",
+      "step": {
+        "who": "Kimdən",
+        "goods": "Hansı xidmət",
+        "check": "Yoxla"
+      },
+      "ofBill": "Hesab {number} üzrə",
+      "noService": "Xidməti seçin.",
+      "postMeans": "«Keçir» düyməsindən sonra borc və xərc uçota düşəcək.",
+      "changes": "Nə dəyişəcək",
+      "weOwe": "Borcumuz: {party}",
+      "supplier": "təchizatçı",
+      "costOn": "Xərc: {account} {name}",
+      "cost": "Xərc",
+      "bills": "Uçotu gözləyən hesablar",
+      "moreBills": "Daha {count} hesab",
+      "usual": {
+        "rent": "İcarə",
+        "internet": "İnternet və telefon",
+        "repair": "Təmir",
+        "delivery": "Çatdırılma",
+        "advice": "Mühasib və hüquqşünas",
+        "power": "İşıq, su, qaz"
+      },
+      "another": "Daha bir xidmət",
+      "which": "Nə üçün hesab yazıblar?",
+      "writing": "yazılır…",
+      "ownName": "Başqa xidmət",
+      "ownNameHint": "Məsələn: ofisin təmizlənməsi",
+      "add": "Əlavə et",
+      "sumWith": "Məbləğ, ƏDV ilə",
+      "sumWithout": "Məbləğ, ƏDV-siz",
+      "remove": "Sil",
+      "noPrice": "Məbləği yazın.",
+      "whichCost": "Hansı xərcə yazılsın?",
+      "byItself": "Uçot qaydalarından özü gəlib",
+      "change": "Dəyiş",
+      "noCost": "Xərcin hesabını seçin."
     }
   },
   "erpSettings": {
@@ -47921,7 +48390,21 @@
       "STATEMENT_LINE_DIFFERS": "Ödəniş bankın sətrindən fərqlənir: hesab, istiqamət və məbləğ eyni olmalıdır.",
       "STATEMENT_NOT_FOUND": "Bu çıxarış tapılmadı.",
       "STATEMENT_CURRENCY": "Fayl başqa valyutadadır.",
-      "STATEMENT_OTHER_ACCOUNT": "Bu fayl başqa hesabındır."
+      "STATEMENT_OTHER_ACCOUNT": "Bu fayl başqa hesabındır.",
+      "ADJUSTMENT_DIFFERENT": "İki hissənin məbləği eyni olmalıdır.",
+      "ADJUSTMENT_TOO_MUCH": "Seçilmiş sənəddə bu qədər qalıq yoxdur. «Bütün borcları doldur» düyməsini basın.",
+      "INVOICE_PAYMENTS_WAIT": "Bu hesab üzrə CRM-də ödəniş var, uçotda isə yoxdur. Hesabı açın və «Uçota gətir» düyməsini basın, sonra satışı keçirin.",
+      "INVOICE_OTHER_PARTY": "Bu hesab başqa alıcınındır.",
+      "INVOICE_WITHOUT_COMPANY": "Hesabda şirkət seçilməyib: uçotda borc şirkətin üzərində durur.",
+      "CRM_PAYMENT_NOT_FOUND": "Bu ödəniş artıq CRM-də yoxdur.",
+      "CRM_PAYMENT_TAKEN": "Bu ödəniş artıq uçotdadır.",
+      "CRM_PAYMENT_DIFFERS": "Məbləğ CRM-dəki ödənişlə eyni olmalıdır.",
+      "INVOICE_IN_BOOKS": "Bu hesabın vəziyyəti uçotdakı ödənişlərdən hesablanır, əl ilə dəyişmir.",
+      "BILL_NOT_FOUND": "Bu hesab tapılmadı.",
+      "BILL_CURRENCY": "Hesab manatla deyil: uçot manatla aparılır.",
+      "BILL_TAKEN": "Bu hesab üzrə xidmət artıq uçotdadır.",
+      "BILLS_CLOSED": "Təchizatçı hesabları sizə açıq deyil.",
+      "PACKAGE_NOT_READY": "Seçilmiş qaimələrdən birində məlumat çatmır. Səhifəni yeniləyin."
     }
   },
   "dealFiles": {
@@ -51685,7 +52168,9 @@
       "bank_out": "Hesablaşma hesabından xaricolma",
       "cash_in": "Nağd pulların daxil olması",
       "cash_out": "Nağd pulların verilməsi",
-      "advance_invoice": "Verilmiş hesab-faktura"
+      "advance_invoice": "Verilmiş hesab-faktura",
+      "debt_adjustment": "Borcun düzəlişi",
+      "reconciliation": "Hesablaşmaların yoxlanması aktı"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -51744,7 +52229,12 @@
       "advance_customer": "Alıcının avansının hesaba alınması",
       "advance_supplier": "Tədarükçüyə verilmiş avansın hesaba alınması",
       "advance_vat": "Avansdan ƏDV-nin hesaba alınması",
-      "vat_back": "Hesablanmış ƏDV-nin qaytarılması"
+      "vat_back": "Hesablanmış ƏDV-nin qaytarılması",
+      "purchase_service": "Поступление услуг",
+      "adjust_advance": "Зачет аванса покупателя",
+      "adjust_advanceOut": "Зачет аванса поставщику",
+      "adjust_debts": "Зачет задолженности",
+      "adjust_writeoff": "Списание задолженности"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -51862,7 +52352,8 @@
       "left": {
         "noItem": "Sənədə keçmədi: «{name}» — hesabın sətrində nomenklatura seçilməyib.",
         "service": "Sənədə keçmədi: «{name}» — bu xidmətdir, «Mallar (qaimə)» yalnız mal götürür."
-      }
+      },
+      "rest": "Hesab {number} üzrə {rest} ₼-lıq mal hələ göndərilməyib: onu növbəti satışla göndərərsiniz."
     },
     "fill": {
       "byStock": "Anbarda qalıqlar üzrə doldurmaq",
@@ -51925,7 +52416,9 @@
       "bank_out": "Hesablaşma hesabından xaricolma",
       "cash_in": "Nağd pulların daxil olması",
       "cash_out": "Nağd pulların verilməsi",
-      "advance_invoice": "Verilmiş hesab-faktura"
+      "advance_invoice": "Verilmiş hesab-faktura",
+      "debt_adjustment": "Borcun düzəlişi",
+      "reconciliation": "Hesablaşmaların yoxlanması aktı"
     },
     "operations": {
       "goods": "Mallar (qaimə)"

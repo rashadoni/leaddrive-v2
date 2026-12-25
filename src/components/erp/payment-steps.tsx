@@ -151,6 +151,22 @@ function Place({ work }: { work: PaymentWork }) {
   )
 }
 
+/** «Счет на оплату» (rule CH-04): the CRM invoice the money is for, and what of it was paid before. */
+function OfInvoice({ work }: { work: PaymentWork }) {
+  const t = useTranslations("erpWork.payment.crm")
+  const { form, start, saved, operation } = work
+  if (operation !== "customer_payment" || !form.invoice) return null
+  const crm = !saved && start.crm?.invoice.id === form.invoice.id ? start.crm : null
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-2xl bg-primary/10 p-3.5" data-testid="payment-invoice">
+      <Picture name="sale" size="sm" />
+      <div className="min-w-0 flex-1 basis-52"><b className="block break-words leading-snug">{t("of", { number: form.invoice.number })}</b>
+        <span className="block text-sm leading-snug text-muted-foreground" data-testid="payment-invoice-left">{crm?.takes ? t("takes", { sum: manat(crm.takes.amount) }) : crm ? isSum(crm.paid) ? t("left", { total: manat(crm.invoice.total), paid: manat(crm.paid), left: manat(crm.left) }) : t("whole", { total: manat(crm.invoice.total) }) : t("total", { total: manat(form.invoice.total) })}</span></div>
+      {!saved?.invoice?.takes && !crm?.takes && <Button variant="ghost" size="sm" className={cn("min-h-9 text-sm", GO)} onClick={() => work.change({ invoice: null })} data-testid="payment-invoice-clear">{t("clear")}</Button>}
+    </div>
+  )
+}
+
 /** To whom and for what: each kind of payment asks only its own. */
 function ForStep({ work }: { work: PaymentWork }) {
   const t = useTranslations("erpWork.payment")
@@ -161,6 +177,7 @@ function ForStep({ work }: { work: PaymentWork }) {
     const chosen = Boolean(form.counterpartyId)
     return (
       <>
+        <OfInvoice work={work} />
         <Party work={work} />
         {chosen && <PaymentContract work={work} />}
         {chosen && (op.back || settles === "other"
@@ -438,6 +455,7 @@ function CheckStep({ work, onGo }: { work: PaymentWork; onGo: (step: PayStep) =>
       <Question>{steps("right")}</Question>
       <dl className="divide-y" data-testid="payment-facts">
         {form.counterpartyId && fact(t(into ? "payer" : "payee"), form.counterpartyName, true, "fact-party")}
+        {operation === "customer_payment" && form.invoice && fact(t("crm.name"), form.invoice.number, true, "fact-invoice")}
         {settles && settles !== "other" && repaid.length > 0 && fact(t("whatFor"), repaid.map((one) => { const document = documentOf(one.documentId); return <span key={`${one.documentId}-${one.debtKind}`} className="block">{one.documentId === null ? t(one.debtKind === "advance" ? "advance" : "openDebt") : document ? glance(document) : "—"}: {manat(one.amount.replace("-", ""))}</span> }), true, "fact-for")}
         {counter && work.op?.counter && fact(t(into ? "whatFrom" : "whatFor"), `${counter.code} · ${counter.name}`, true, "fact-counter")}
         {fact(t("sum"), <>{manat(total ?? "0")}{isSum(vat) && <span className="block font-normal text-muted-foreground">{t("vatOf", { sum: figure(vat) })}</span>}</>, true, "fact-sum")}
@@ -504,6 +522,7 @@ export function PaymentText({ work, looks, fresh, onEdit }: { work: PaymentWork;
           {!work.op?.moves && <p className="mb-3 rounded-xl bg-muted/60 px-4 py-3 text-muted-foreground" data-testid="moves-nothing">{t(`twins.${saved.operation}` as never)}</p>}
           <p className={cn("text-4xl font-extrabold leading-tight tabular-nums", !posted ? "text-muted-foreground" : into && "text-emerald-700 dark:text-emerald-300")} data-testid="payment-sum">{into ? "+" : "−"}{manat(saved.amount)}</p>
           <p className="text-muted-foreground">{saved.otherBankAccountId ? [placeName(saved.bankAccountId), placeName(saved.otherBankAccountId)][into ? "reverse" : "slice"]().join(" → ") : placeName(isBank(kind) ? saved.bankAccountId : null)}</p>
+          {saved.invoice && <p className="mt-1" data-testid="payment-of-invoice"><Link href={`/invoices/${saved.invoice.id}`} className={cn("font-semibold hover:underline", GO)}>{t("crm.of", { number: saved.invoice.number })}</Link></p>}
           {saved.repaid.length > 0 && work.settles !== "other" && <ul className="mt-3 divide-y border-t" data-testid="payment-repaid">{saved.repaid.map((one) => line(`${one.documentId}-${one.debtKind}`, one.own ? t(one.debtKind === "advance" ? "advance" : "openDebt") : one.document ? glance(one.document) : "—", one.own ? (one.debtKind === "advance" ? t(into ? "restAdvanceIn" : "restAdvanceOut") : "") : t(one.debtKind === "advance" ? "advanceTaken" : one.amount.startsWith("-") ? "paidPart" : "debtOpens"), one.amount))}</ul>}
           {saved.vat && (
             <div className="mt-3 flex items-start gap-3 rounded-2xl bg-muted/60 p-3.5" data-testid="payment-vat">

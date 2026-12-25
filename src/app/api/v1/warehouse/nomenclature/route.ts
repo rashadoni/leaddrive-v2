@@ -13,7 +13,7 @@ export const GET = withRlsAuth("warehouse", "read", (req, { orgId, role, erpProf
   const query = req.nextUrl.searchParams
   const kind = query.get("document") ?? ""
   const may = rights({ orgId, role, erpProfile })
-  const list = await readItems(orgId, { folderId: query.get("folder") || null, search: query.get("search") ?? "" })
+  const list = await readItems(orgId, { folderId: query.get("folder") || null, search: query.get("search") ?? "", ...(query.get("kind") === "services" ? { kind: "services" as const } : {}) })
   if (!isWarehouseKind(kind)) return ok({ ...list, ...may })
   const prices = await linePrices(orgId, kind, list.items.map((item) => item.id), seesPrice({ orgId, role, erpProfile }, kind), query.get("organization") ?? "")
   return ok({ ...list, items: list.items.map((item) => ({ ...item, price: prices.get(item.id) ?? "" })), ...may })

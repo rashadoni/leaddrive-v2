@@ -62,7 +62,7 @@ const DIRECTION_COLORS: Record<string, string> = {
 }
 
 /** Registry sources said in words; anything else shows its code. */
-const SOURCE_WORDS = ["invoice_payment", "bill_payment", "payment_order", "fund_transaction", "bank_line"]
+const SOURCE_WORDS = ["invoice_payment", "bill_payment", "payment_order", "fund_transaction", "bank_line", "erp_payment"]
 
 export function PaymentsDashboard() {
   const t = useTranslations("finance.pod")

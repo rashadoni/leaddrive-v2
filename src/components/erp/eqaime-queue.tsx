@@ -75,7 +75,7 @@ function Queue({ filter, looks, ready, onSheet }: { filter?: ReactNode; looks: R
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1><GuideButton guide={guide} /></div>
-        <Button variant="outline" className="min-h-11 bg-card" onClick={onSheet}>{t("print")}</Button>
+        <div className="flex flex-wrap gap-2"><Button asChild variant="outline" className="min-h-11 bg-card"><Link href="/accounting/eqaime/package" data-testid="to-package">{t("toPackage")}</Link></Button><Button variant="outline" className="min-h-11 bg-card" onClick={onSheet}>{t("print")}</Button></div>
       </div>
       <GuidePanel guide={guide} />
       <div className="flex flex-wrap items-center gap-2">

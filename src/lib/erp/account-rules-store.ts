@@ -160,9 +160,41 @@ export async function readCostChoice(orgId: string, kind: NamingKind = "requisit
   }
 }
 export interface CostPlace { costAccount: string | null; costItemId: string | null }
+/** «Digər xərclər»: the article a line of a service starts with (rule A-46b); a person's own of that name is taken as it is. */
+const SERVICE_COST_ITEM = { id: "supplied:other-costs", name: "Digər xərclər" } as const
+async function serviceCostItem(orgId: string): Promise<string> {
+  const named: { id: string } | null = await prisma.erpCostItem.findFirst({ where: { organizationId: orgId, name: SERVICE_COST_ITEM.name }, select: { id: true } })
+  if (named) return named.id
+  await prisma.erpCostItem.createMany({ data: [{ organizationId: orgId, ...SERVICE_COST_ITEM }], skipDuplicates: true })
+  return SERVICE_COST_ITEM.id
+}
+/**
+ * «Счёт затрат» of a service and of a requisition (rule A-46b): a new one takes «Основной счёт учёта затрат» of the organization's policy on
+ * the day of the document — a group too, when the policy names one, as the program does. Beside it stand «Digər xərclər» of a service and
+ * «Materialların silinməsi» of a requisition. Without a policy a requisition keeps the program's own account, and a service waits for a person.
+ */
+export async function readPolicyChoice(orgId: string, kind: "requisition" | "services", legalEntityId: string, day: string): Promise<CostChoice> {
+  const services = kind === "services"
+  const [choice, article, policy, accounts] = await Promise.all([readCostChoice(orgId, services ? "writeoff" : "requisition"), services ? serviceCostItem(orgId) : null, policyOnDay(orgId, legalEntityId, day), readChart(orgId)])
+  const itemId = article ?? choice.usual.itemId
+  const own = accounts.find((account) => account.code === policy)
+  const shown = !own || choice.accounts.some((account) => account.code === own.code) ? choice.accounts
+    : [...choice.accounts, { code: own.code, name: own.name, byItem: own.subkonto.some((one) => one.kind === "costItems") }].sort((a, b) => (a.code < b.code ? -1 : 1))
+  const items = choice.items.some((one) => one.id === itemId) ? choice.items : [...choice.items, { id: itemId, name: SERVICE_COST_ITEM.name }]
+  return { accounts: shown, items, usual: { account: own?.code ?? (services ? "" : choice.usual.account), itemId } }
+}
+/** «Основной счёт учёта затрат» of the organization's policy on a day; "" — it has no policy yet. */
+export async function policyOnDay(orgId: string, legalEntityId: string, day: string): Promise<string> {
+  const row: { costAccount: string } | null = await prisma.erpAccountingPolicy.findFirst({
+    where: { organizationId: orgId, legalEntityId, validFrom: { lte: new Date(`${day}T00:00:00.000Z`) } }, orderBy: { validFrom: "desc" }, select: { costAccount: true },
+  })
+  return row?.costAccount ?? ""
+}
 /** What stands in the document: the account a person chose, or the program's own; an account that keeps no cost items has none. */
 export async function costPlaces(orgId: string, kind: NamingKind, asked: readonly Partial<CostPlace>[]): Promise<CostPlace[]> {
-  const choice = await readCostChoice(orgId, kind)
+  return placesOf(orgId, await readCostChoice(orgId, kind), asked)
+}
+export async function placesOf(orgId: string, choice: CostChoice, asked: readonly Partial<CostPlace>[]): Promise<CostPlace[]> {
   return asked.map((one) => {
     const code = one.costAccount || choice.usual.account
     if (!code) return { costAccount: null, costItemId: null }

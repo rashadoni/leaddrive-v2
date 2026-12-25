@@ -1,0 +1,168 @@
+/**
+ * A CRM invoice that the books know of (ERP card 036; rules CH-04, CH-04a, CH-05, CH-07a, CH-08): its money comes by a payment of the accounting
+ * made from it, and the CRM's own record of that payment — with the state of the invoice, the registry, the reminders and the
+ * points — is written and taken back together with the document. A payment recorded in the CRM before the first sale is taken into
+ * the books by a document that names it: until then the sale is not posted.
+ */
+import { Prisma } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import { afterInvoicePaymentRecorded, afterInvoicePaymentRemoved, recordInvoicePaymentInTx, removeInvoicePaymentInTx, type RecordInvoicePaymentOutcome } from "@/lib/invoices/record-invoice-payment"
+import { organizationHasModule } from "@/lib/org-module-check"
+import { decimalToFixed, decimalToNumber } from "@/lib/prisma-decimal"
+import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
+import { wallClock } from "@/lib/erp/document-writes"
+import type { DocumentState } from "@/lib/erp/documents"
+import { ErpRefusal } from "@/lib/erp/legal-entity-store"
+import type { MoneyKind } from "@/lib/erp/money-documents"
+import { vatInside } from "@/lib/erp/payments"
+import { BOOK_CURRENCY, type InvoiceGlance } from "@/lib/erp/sale-invoice"
+import { fillFromInvoice, salesOfInvoice, type SaleOfInvoice } from "@/lib/erp/sale-invoice-store"
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
+type Tx = any
+
+const units = (text: string) => toUnits(text, SCALE.money)
+const text = (sum: bigint) => fromUnits(sum, SCALE.money)
+const money = (value: unknown) => text(units(decimalToFixed(value, 4)))
+
+/** «Счет на оплату» of money that came (rule CH-04): an invoice of this buyer, in manats; a payment of the CRM it takes is of the same invoice and sum. */
+export async function checkInvoiceOfPayment(orgId: string, asked: { invoiceId: string; takesPaymentId: string | null; counterpartyId: string | null; amount: string }, id?: string): Promise<void> {
+  const invoice: { companyId: string | null; currency: string } | null = await prisma.invoice.findFirst({ where: { organizationId: orgId, id: asked.invoiceId }, select: { companyId: true, currency: true } })
+  if (!invoice) throw new ErpRefusal("INVOICE_NOT_FOUND", 404, { field: "invoiceId" })
+  if (invoice.currency !== BOOK_CURRENCY) throw new ErpRefusal("INVOICE_CURRENCY", 409, { currency: invoice.currency })
+  if (invoice.companyId !== asked.counterpartyId) throw new ErpRefusal("INVOICE_OTHER_PARTY", 409, { field: "counterpartyId" })
+  if (!asked.takesPaymentId) return
+  const payment: { amount: unknown } | null = await prisma.invoicePayment.findFirst({ where: { organizationId: orgId, id: asked.takesPaymentId, invoiceId: asked.invoiceId }, select: { amount: true } })
+  if (!payment) throw new ErpRefusal("CRM_PAYMENT_NOT_FOUND", 404)
+  const taken: { id: string } | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, takesPaymentId: asked.takesPaymentId, state: { not: "marked" }, ...(id ? { id: { not: id } } : {}) }, select: { id: true } })
+  if (taken) throw new ErpRefusal("CRM_PAYMENT_TAKEN", 409, { document: taken.id })
+  if (money(payment.amount) !== money(asked.amount)) throw new ErpRefusal("CRM_PAYMENT_DIFFERS", 409, { field: "amount", amount: money(payment.amount) })
+}
+
+/** The posted sale an invoice of the CRM is kept in the books by; null — the CRM pays it as before. An organization without «Бухгалтерия» has nowhere else to pay it. */
+export async function invoiceInBooks(orgId: string, invoiceId: string, db: Tx = prisma): Promise<{ saleId: string } | null> {
+  const sale: { id: string } | null = await db.erpDocument.findFirst({ where: { organizationId: orgId, kind: "sale", state: "posted", invoiceId }, select: { id: true }, orderBy: { date: "asc" } })
+  return sale && (await organizationHasModule(orgId, "accounting")) ? { saleId: sale.id } : null
+}
+
+/** The document of the books a payment of the CRM stands behind. */
+export const paymentDocument = (orgId: string, id: string): Promise<{ id: string; kind: string; number: string } | null> => prisma.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { id: true, kind: true, number: true } })
+
+export interface CrmPayment { id: string; amount: string; date: string; method: string; /** The document of the books behind it; null — it waits to be taken into them. */ document: { id: string; kind: MoneyKind; number: string; date: string; state: DocumentState } | null }
+interface PaymentRow { id: string; amount: unknown; paymentDate: Date; paymentMethod: string; erpDocumentId: string | null }
+export async function crmPayments(orgId: string, invoiceId: string): Promise<CrmPayment[]> {
+  const rows: PaymentRow[] = await prisma.invoicePayment.findMany({ where: { organizationId: orgId, invoiceId }, select: { id: true, amount: true, paymentDate: true, paymentMethod: true, erpDocumentId: true }, orderBy: [{ paymentDate: "asc" }, { id: "asc" }] })
+  const documents: { id: string; kind: string; number: string; date: Date; state: string }[] = await prisma.erpDocument.findMany({
+    where: { organizationId: orgId, id: { in: rows.flatMap((row) => row.erpDocumentId ?? []) } }, select: { id: true, kind: true, number: true, date: true, state: true },
+  })
+  const of = new Map(documents.map((one) => [one.id, { id: one.id, kind: one.kind as MoneyKind, number: one.number, date: wallClock(one.date), state: one.state as DocumentState }]))
+  return rows.map((row) => ({ id: row.id, amount: money(row.amount), date: row.paymentDate.toISOString().slice(0, 10), method: row.paymentMethod, document: of.get(row.erpDocumentId ?? "") ?? null }))
+}
+/** Before the first sale of an invoice its money stands in the books as an advance (rule CH-08): a payment of the CRM no document has taken keeps the sale from being posted. */
+export async function refuseUntakenPayments(tx: Tx, orgId: string, invoiceId: string): Promise<void> {
+  if (await tx.erpDocument.findFirst({ where: { organizationId: orgId, kind: "sale", state: "posted", invoiceId }, select: { id: true } })) return
+  const waiting: { id: string } | null = await tx.invoicePayment.findFirst({ where: { organizationId: orgId, invoiceId, erpDocumentId: null, amount: { gt: 0 } }, select: { id: true }, orderBy: { paymentDate: "asc" } })
+  if (!waiting || !(await organizationHasModule(orgId, "accounting"))) return
+  throw new ErpRefusal("INVOICE_PAYMENTS_WAIT", 409, { invoiceId, paymentId: waiting.id })
+}
+
+/** What a payment made from the invoice starts with (rules CH-04, CH-04a): what is left to pay of it, and the VAT that is left. */
+export interface InvoiceBasis {
+  invoice: InvoiceGlance; paid: string; left: string; legalEntityId: string | null
+  line: { amount: string; vatRate: VatRate; vatAmount: string }
+  /** The payment of the CRM that is taken into the books: its sum and its day stand. */
+  takes: { id: string; amount: string; date: string; cash: boolean } | null
+}
+interface InvoiceRow { id: string; invoiceNumber: string; issueDate: Date; totalAmount: unknown; taxAmount: unknown; includeVat: boolean; currency: string; companyId: string | null; company: { name: string } | null; status: string }
+export async function readInvoiceBasis(orgId: string, invoiceId: string, paymentId?: string): Promise<InvoiceBasis> {
+  const row: InvoiceRow | null = await prisma.invoice.findFirst({
+    where: { organizationId: orgId, id: invoiceId }, select: { id: true, invoiceNumber: true, issueDate: true, totalAmount: true, taxAmount: true, includeVat: true, currency: true, companyId: true, company: { select: { name: true } }, status: true },
+  })
+  if (!row) throw new ErpRefusal("INVOICE_NOT_FOUND", 404, { field: "invoiceId" })
+  if (row.currency !== BOOK_CURRENCY) throw new ErpRefusal("INVOICE_CURRENCY", 409, { currency: row.currency })
+  // The debt stands on a counterparty of the books: an invoice to a person without a company has none.
+  if (!row.companyId) throw new ErpRefusal("INVOICE_WITHOUT_COMPANY", 409)
+  const [payments, sale] = await Promise.all([
+    crmPayments(orgId, invoiceId),
+    prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind: "sale", invoiceId, state: { not: "marked" } }, select: { legalEntityId: true }, orderBy: { date: "asc" } }) as Promise<{ legalEntityId: string } | null>,
+  ])
+  const vatRate: VatRate = !row.includeVat ? "none" : units(money(row.taxAmount)) > 0n ? "18" : "0"
+  const total = money(row.totalAmount), paid = text(payments.reduce((sum, one) => sum + units(one.amount), 0n))
+  const above = (sum: bigint) => (sum > 0n ? sum : 0n)
+  const taken = paymentId ? payments.find((one) => one.id === paymentId) : null
+  if (paymentId && !taken) throw new ErpRefusal("CRM_PAYMENT_NOT_FOUND", 404)
+  if (taken?.document) throw new ErpRefusal("CRM_PAYMENT_TAKEN", 409, { document: taken.document.id })
+  const left = text(above(units(total) - units(paid)))
+  // 30,50 of the invoice less 12,20 of what was paid: 18,30 — the last payment takes the rest of the VAT, to the kopeck.
+  const paidVat = payments.reduce((sum, one) => sum + units(vatInside(one.amount, vatRate)), 0n)
+  const amount = taken ? taken.amount : left
+  return {
+    invoice: { id: row.id, number: row.invoiceNumber, date: row.issueDate.toISOString().slice(0, 10), total, currency: row.currency, counterpartyId: row.companyId, counterpartyName: row.company?.name ?? "" }, paid, left, legalEntityId: sale?.legalEntityId ?? null,
+    line: { amount, vatRate, vatAmount: taken ? vatInside(amount, vatRate) : text(above(units(money(row.taxAmount)) - paidVat)) },
+    takes: taken ? { id: taken.id, amount: taken.amount, date: taken.date, cash: taken.method === "cash" } : null,
+  }
+}
+
+/** What the page of the invoice shows of the books: two bars, what is left of each, and the documents. */
+export interface InvoiceWork {
+  total: string; paid: string; left: string; /** The VAT that comes with the rest. */ leftVat: string; shipped: string; /** Lines and pieces that did not leave yet. */ waits: { lines: number; quantity: string; unit: string }
+  sales: SaleOfInvoice[]; payments: CrmPayment[]
+  /** A posted sale names it: the CRM neither pays it nor changes its state by hand (rules CH-04, CH-05). */ inBooks: boolean
+  /** Why no payment can be made from it: another currency, or a buyer who is not a company. */ closed: "currency" | "company" | null
+}
+export async function readInvoiceWork(orgId: string, invoiceId: string): Promise<InvoiceWork> {
+  const row: { totalAmount: unknown; currency: string; companyId: string | null } | null = await prisma.invoice.findFirst({ where: { organizationId: orgId, id: invoiceId }, select: { totalAmount: true, currency: true, companyId: true } })
+  if (!row) throw new ErpRefusal("INVOICE_NOT_FOUND", 404)
+  const closed = row.currency !== BOOK_CURRENCY ? "currency" : !row.companyId ? "company" : null
+  const [sales, payments, fill, basis] = await Promise.all([salesOfInvoice(orgId, invoiceId), crmPayments(orgId, invoiceId), fillFromInvoice(orgId, invoiceId), closed ? null : readInvoiceBasis(orgId, invoiceId)])
+  const total = money(row.totalAmount), paid = text(payments.reduce((sum, one) => sum + units(one.amount), 0n)), left = units(total) - units(paid)
+  const pieces = fill.lines.reduce((sum, line) => sum + toUnits(line.quantity, SCALE.quantity), 0n)
+  const posted = sales.filter((sale) => sale.state === "posted")
+  return {
+    total, paid, left: text(left > 0n ? left : 0n), leftVat: basis?.line.vatAmount ?? "0.00", shipped: text(posted.reduce((sum, sale) => sum + units(sale.total), 0n)), waits: { lines: fill.lines.length, quantity: fromUnits(pieces, SCALE.quantity), unit: new Set(fill.lines.map((line) => line.unit)).size === 1 ? fill.lines[0].unit : "" },
+    sales, payments, inBooks: posted.length > 0, closed,
+  }
+}
+
+/** What follows once the books and the CRM are committed together. */
+export type InvoiceEffect = { removed: NonNullable<Awaited<ReturnType<typeof removeInvoicePaymentInTx>>> } | { recorded: Extract<RecordInvoicePaymentOutcome, { kind: "created" }> }
+/**
+ * Brings the CRM's payment of an invoice to what its document says now: posted and not taken back by a storno, the invoice has it, with the
+ * sum and the day of the document; otherwise it has not. Runs in the transaction that posts the document. A payment the document
+ * took from the CRM is the CRM's own: it is only tied to the document and let go again.
+ */
+export async function syncInvoicePayment(tx: Tx, orgId: string, userId: string, documentId: string): Promise<InvoiceEffect[]> {
+  const document: { kind: string; number: string; state: string; date: Date; amount: unknown; invoiceId: string | null; takesPaymentId: string | null } | null = await tx.erpDocument.findFirst({
+    where: { organizationId: orgId, id: documentId }, select: { kind: true, number: true, state: true, date: true, amount: true, invoiceId: true, takesPaymentId: true },
+  })
+  if (!document || (document.kind !== "bank_in" && document.kind !== "cash_in")) return []
+  const reversed = document.state === "posted" && document.invoiceId !== null && (await tx.erpDocument.count({ where: { organizationId: orgId, kind: "operation", operation: "reversal", basedOnId: documentId, state: "posted" } })) > 0
+  const stands = document.state === "posted" && document.invoiceId !== null && !reversed
+  if (document.takesPaymentId) {
+    await tx.invoicePayment.updateMany({ where: { organizationId: orgId, id: document.takesPaymentId }, data: { erpDocumentId: stands ? documentId : null } })
+    return []
+  }
+  const held: { id: string; invoiceId: string; amount: unknown; paymentDate: Date; paymentMethod: string } | null = await tx.invoicePayment.findFirst({ where: { organizationId: orgId, erpDocumentId: documentId } })
+  const amount = money(document.amount), method = document.kind === "cash_in" ? "cash" : "bank_transfer"
+  if (held && stands && held.invoiceId === document.invoiceId && money(held.amount) === amount && held.paymentDate.getTime() === document.date.getTime() && held.paymentMethod === method) return []
+  const effects: InvoiceEffect[] = []
+  if (held) {
+    const removed = await removeInvoicePaymentInTx(tx as Prisma.TransactionClient, orgId, held.invoiceId, held.id)
+    if (removed) effects.push({ removed })
+  }
+  if (stands) {
+    const recorded = await recordInvoicePaymentInTx(tx as Prisma.TransactionClient, {
+      orgId, invoiceId: document.invoiceId as string, amount: decimalToNumber(amount), paymentMethod: method, paymentDate: document.date, reference: document.number, createdBy: userId, erpDocumentId: documentId,
+    })
+    if (recorded.kind !== "created") throw new ErpRefusal(recorded.kind === "not_found" ? "INVOICE_NOT_FOUND" : "INVOICE_CURRENCY", 409)
+    effects.push({ recorded })
+  }
+  return effects
+}
+/** The notices, the points and the shares of the funds: after the commit, and none of them fails the document. */
+export function afterInvoiceEffects(orgId: string, userId: string, effects: readonly InvoiceEffect[]): void {
+  for (const effect of effects) {
+    if ("removed" in effect) afterInvoicePaymentRemoved(orgId, effect.removed, { actorUserId: userId, because: "payment taken back in the accounting" })
+    else afterInvoicePaymentRecorded(orgId, effect.recorded.invoice, effect.recorded.newBalanceDue)
+  }
+}

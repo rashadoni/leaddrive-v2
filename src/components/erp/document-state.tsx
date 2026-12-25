@@ -18,7 +18,8 @@ import { useAccountsShown, useTakenAccounts } from "@/components/erp/document-ac
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
 import type { Filling } from "@/components/erp/fill-menu"
 import { documentTotals, formatFigure, fromUnits, lineFigures, partOf, readNumber, SCALE, sumCameFirst, toUnits, type LineFigures, type PriceMode, type VatRate } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES, figuresOf, incomingNumberOf, LINE_FORM, type DocumentCommand, type DocumentKind, type Operation } from "@/lib/erp/documents"
+import type { BillGlance } from "@/lib/erp/bills-store"
+import { DOCUMENT_PAGES, figuresOf, incomingNumberOf, isServices, LINE_FORM, type DocumentCommand, type DocumentKind, type Operation } from "@/lib/erp/documents"
 import type { AdvanceMode } from "@/lib/erp/advance-offset"
 import { contractKindOf, usualContract, type Contract } from "@/lib/erp/contracts"
 import { addDays } from "@/lib/erp/payment-terms"
@@ -159,11 +160,18 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   /** A card of a warehouse or of a company opens the new document with itself in the address. */
   const fromPlace = params.get("warehouse") ?? ""
   const fromParty = params.get("counterparty") ?? ""
+  /** «Услуги (акт)» of a supplier, and the CRM's bill they are received by (card 036, rule CH-09). */
+  const asksServices = kind === "receipt" && !id && params.get("operation") === "services"
+  const fromBill = asksServices ? params.get("bill") ?? "" : ""
   const base = `/documents/${kind}`
   /** The version of the document as it was last written, and the quiet writing that is on its way (`keep`). */
   const version = useRef<string | null>(null)
   const keeping = useRef<Promise<boolean> | null>(null)
-  const has = (field: HeadField) => fields.includes(field)
+  const services = isServices(kind, form?.operation ?? null)
+  // A service comes to no warehouse.
+  const has = (field: HeadField) => fields.includes(field) && !(services && field === "warehouse")
+  /** The supplier's bill the document was made from. */
+  const [bill, setBill] = useState<BillGlance | null>(null)
   /** false — this person's profile shows no sums: the answer has none, the lines ask for a quantity alone (lib/erp/access.ts). */
   const [sums, setSums] = useState(true)
   /** Whether this person sees the accounts of the document (rule A-46). */
@@ -193,6 +201,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
       return before && same && !read.contractId ? { ...read, contractId: before.contractId } : read
     })
     setInvoice(next.invoice ?? null)
+    setBill(next.bill ?? null)
     setSums(next.sums !== false)
     setAccountsOpen(next.accountsOpen !== false)
     setCostFrom(next.costFrom ?? null)
@@ -204,8 +213,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
         const answer = await warehouseRequest<{ document: {
           legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId?: string | null; operation?: Operation | null; commands: DocumentCommand[]
           counterpartyId?: string | null; counterpartyName?: string; invoice?: InvoiceGlance | null; lines?: (FilledLine & { amount?: string })[]; left?: LeftLine[]
-          responsible?: string; incomingNumber?: string; incomingDate?: string | null; costFrom?: string | null; dueDays?: number | null
-        }; legalEntities: Entity[]; invoicesOpen?: boolean; sums?: boolean; accountsOpen?: boolean }>(`${base}/new${eqaimeId ? `?eqaime=${encodeURIComponent(eqaimeId)}` : fromInvoice ? `?invoice=${encodeURIComponent(fromInvoice)}` : ""}`)
+          responsible?: string; incomingNumber?: string; incomingDate?: string | null; costFrom?: string | null; dueDays?: number | null; bill?: BillGlance | null
+        }; legalEntities: Entity[]; invoicesOpen?: boolean; sums?: boolean; accountsOpen?: boolean }>(`${base}/new${eqaimeId ? `?eqaime=${encodeURIComponent(eqaimeId)}` : fromInvoice ? `?invoice=${encodeURIComponent(fromInvoice)}` : asksServices ? `?operation=services${fromBill ? `&bill=${encodeURIComponent(fromBill)}` : ""}` : ""}`)
         const party = fromParty && !answer.document.counterpartyId && fields.includes("counterparty")
           ? await warehouseRequest<{ counterparty: { id: string; name: string } }>(`/counterparties/${encodeURIComponent(fromParty)}`).then(({ counterparty }) => counterparty).catch(() => null)
           : null
@@ -215,9 +224,10 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
           legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
           operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? party?.id ?? "", counterpartyName: answer.document.counterpartyName ?? party?.name ?? "", contractId: "",
           warehouseId: fromPlace || (answer.document.warehouseId ?? ""), incomingNumber: answer.document.incomingNumber ?? "", incomingDate: answer.document.incomingDate ?? "", invoiceId: answer.document.invoice?.id ?? "",
-          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, dueDate: "", advanceMode: "auto", advances: {},
+          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, /** The supplier has said the day on the bill itself. */ dueDate: answer.document.bill?.dueDate ?? "", advanceMode: "auto", advances: {},
         })
         setInvoice(answer.document.invoice ?? null)
+        setBill(answer.document.bill ?? null)
         setLeft(answer.document.left ?? [])
         setSums(answer.sums !== false)
         setAccountsOpen(answer.accountsOpen !== false)
@@ -235,7 +245,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
       setFailed(problemText(error))
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the head's fields do not change on a page
-  }, [base, eqaimeId, fromInvoice, fromParty, fromPlace, id, problemText, take])
+  }, [asksServices, base, eqaimeId, fromBill, fromInvoice, fromParty, fromPlace, id, problemText, take])
   useEffect(() => { void load() }, [load])
   useEffect(() => {
     if (!has("warehouse") && !byWarehouse) return
@@ -351,7 +361,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
       ...(byWarehouse ? { warehouseId: line.warehouseId, ...(line.cost.trim() ? { cost: line.cost } : {}) } : {}),
       ...(counting && line.accounted ? { accounted: line.accounted } : {}),
       ...(counting && line.account ? { account: line.account } : {}),
-      ...(written.costAccountsInLines && line.costAccount ? { costAccount: line.costAccount, costItemId: line.costItemId || null } : {}),
+      ...((written.costAccountsInLines || services) && line.costAccount ? { costAccount: line.costAccount, costItemId: line.costItemId || null } : {}),
     })),
     ...(has("operation") && written.operation ? { operation: written.operation } : {}),
     ...(has("counterparty") ? { counterpartyId: written.counterpartyId || null } : {}),
@@ -372,6 +382,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     ...(has("signed") ? { signed: written.signed } : {}),
     ...(has("original") ? { originalReceived: written.originalReceived } : {}),
     ...(eqaimeId && !card ? { eqaimeId } : {}),
+    ...(bill && !card ? { billId: bill.id } : {}),
   })
   /**
    * A draft kept while the person goes on working (a long count): the server gets the form as it is, the form stays as
@@ -489,7 +500,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     if (!form?.invoiceId) return
     setBusy(true)
     try {
-      const { fill } = await warehouseRequest<{ fill: { invoice: InvoiceGlance; priceMode: PriceMode; lines: FilledLine[]; left: LeftLine[] } }>(`/invoices/${encodeURIComponent(form.invoiceId)}?fill=1`)
+      const { fill } = await warehouseRequest<{ fill: { invoice: InvoiceGlance; priceMode: PriceMode; lines: FilledLine[]; left: LeftLine[] } }>(`/invoices/${encodeURIComponent(form.invoiceId)}?fill=1${card ? `&without=${encodeURIComponent(card.id)}` : ""}`)
       setInvoice(fill.invoice)
       setLeft(fill.left)
       change({
@@ -577,10 +588,10 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const [accountsShown, showAccounts] = useAccountsShown()
   const seen = accountsOpen && accountsShown
   const accountColumns = [
-    ...accounts.filter((column) => (ACCOUNTS_OF_BOOKS.includes(column) ? seen : sums)),
-    ...(form?.costAccountsInLines && accountsOpen ? ["costAccount" as const] : []),
+    ...accounts.filter((column) => !(services && column === "account") && (ACCOUNTS_OF_BOOKS.includes(column) ? seen : sums)),
+    ...((form?.costAccountsInLines || services) && accountsOpen ? ["costAccount" as const] : []),
   ]
-  const taken = useTakenAccounts({ kind, open: accountsOpen, organization: form?.legalEntityId ?? "", day: form?.date.slice(0, 10) ?? "", itemIds: form?.lines.slice(0, 500).map((line) => line.itemId) ?? [] })
+  const taken = useTakenAccounts({ kind, services, open: accountsOpen, organization: form?.legalEntityId ?? "", day: form?.date.slice(0, 10) ?? "", itemIds: form?.lines.slice(0, 500).map((line) => line.itemId) ?? [] })
   /** «Срок оплаты» as it stands now: the day, the usual one, and where it comes from (rules A-28, A-28a). */
   const ownTerm = contracts?.find((one) => one.id === form?.contractId) ?? (card?.contract?.id === form?.contractId ? card?.contract : null)
   const usualDays = ownTerm?.dueSet ? ownTerm.dueDays : dueDays ?? 0
@@ -590,7 +601,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const bankAccount = entities.find((one) => one.id === form?.legalEntityId)?.bankAccount ?? ""
 
   return {
-    kind, id, back, base, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
+    kind, id, back, base, services, bill, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
     failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
     due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,

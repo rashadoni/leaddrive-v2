@@ -17,6 +17,9 @@ import type { SaleOfInvoice } from "@/lib/erp/sale-invoice-store"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { cn } from "@/lib/utils"
 
+/** With «Бухгалтерия» the same place says more: the money of the invoice beside its goods (ERP card 036). */
+export { InvoiceBooks, useInvoiceWork } from "@/components/erp/invoice-books"
+
 const STATE_ICON = { draft: CircleDashed, posted: Check, marked: Trash2 } as const
 
 export function ShipmentBadge({ shipped }: { shipped: boolean }) {

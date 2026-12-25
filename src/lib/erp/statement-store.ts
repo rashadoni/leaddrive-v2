@@ -23,6 +23,10 @@ import type { ColumnMap } from "@/lib/finance/bank-statement/columns"
 import { compactAccount } from "@/lib/finance/bank-statement/model"
 import { readStatementFile } from "@/lib/finance/bank-statement/read"
 import { importStatement, sameAccount } from "@/lib/finance/bank-statement/store"
+/** What the route of the file needs of the reader: the one door from the books to it is here. */
+export { COLUMN_ROLES } from "@/lib/finance/bank-statement/columns"
+export { STATEMENT_MAX_BYTES, StatementReadError } from "@/lib/finance/bank-statement/model"
+export { BankError } from "@/lib/finance/bank-statement/store"
 
 const units = (value: unknown) => toUnits(String(value ?? "0"), SCALE.money)
 const money = (value: unknown) => fromUnits(units(value), SCALE.money)

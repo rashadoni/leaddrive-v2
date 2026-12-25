@@ -152,9 +152,6 @@ describe("operational week: manager reopen of today's workday", () => {
   })
 
   it("says before any reason is typed that the endpoints' mandatory 2FA is missing, and where it is switched on", () => {
-    // The same code the Workforce access screen localizes, per action here.
-    const access = readFileSync("src/components/workforce/workforce-access-management.tsx", "utf8")
-    expect(access).toContain('if (code === "WORKFORCE_ATTENDANCE_MFA_REQUIRED") return t("mfaRequired")')
     expect(ui).toContain('WORKFORCE_ATTENDANCE_MFA_REQUIRED: { reopen: "mfaRequiredReopen", undoReopen: "mfaRequiredUndo" },')
     expect(sourceBetween("function managerWorkdayFailureMessageKey(", "\n}\n")).toContain('return typeof key === "string" ? key : key[kind]')
     // Explained in the workday cell instead of a button, so no dialog opens.

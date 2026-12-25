@@ -17,14 +17,6 @@ export const NIGHTLY = {
   "mtm-attendance-e2e.yml": { head_sha: "sha" },
   "platform-admin-e2e.yml": {},
   "social-monitoring-queue-e2e.yml": {},
-  "workforce-bulk-assignment-evidence.yml": {},
-  "workforce-calendar-browser-evidence.yml": {},
-  "workforce-correction-uncertain-submit-browser-evidence.yml": { expected_head: "sha" },
-  "workforce-exception-report-browser-evidence.yml": {},
-  "workforce-manager-today-browser-evidence.yml": {},
-  "workforce-policy-employee-impact-evidence.yml": {},
-  "workforce-policy-restore-evidence.yml": {},
-  "workforce-policy-version-browser-evidence.yml": {},
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000

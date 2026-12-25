@@ -110,8 +110,9 @@ export interface Affected { count: number; from: string | null; to: string | nul
 /** Which facts ask this role; one whose document names the account itself asks nothing. */
 const FACTS_OF: Partial<Record<RuleRole, readonly string[]>> = {
   stock: ["purchase.goods", "sale.cost", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost"], expense: ["sale.cost"], income: ["sale.revenue"],
-  inputVat: ["purchase.vat"], supplier: ["purchase.goods", "purchase.vat", "payment.supplier", "receipt.supplier"], customer: ["sale.revenue", "sale.vat", "receipt.customer", "payment.customer"],
-  advanceOut: ["payment.supplierAdvance", "receipt.supplierAdvance"], advanceIn: ["receipt.customerAdvance", "payment.customerAdvance"],
+  inputVat: ["purchase.vat"], supplier: ["purchase.goods", "purchase.service", "purchase.vat", "payment.supplier", "receipt.supplier", "advance.supplier", "adjust.advanceOut", "adjust.debts"],
+  customer: ["sale.revenue", "sale.vat", "receipt.customer", "payment.customer", "advance.customer", "adjust.advance", "adjust.debts", "adjust.writeoff"],
+  advanceOut: ["payment.supplierAdvance", "receipt.supplierAdvance", "advance.supplier", "adjust.advanceOut"], advanceIn: ["receipt.customerAdvance", "payment.customerAdvance", "advance.customer", "adjust.advance"],
   money: ["payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "transfer.money"],
 }
 

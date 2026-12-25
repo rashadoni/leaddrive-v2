@@ -10,7 +10,8 @@ import { groupCodes } from "@/lib/erp/account-rules"
 import { readChart } from "@/lib/erp/chart-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
-import { OPERATION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
+import { afterInvoiceEffects, syncInvoicePayment, type InvoiceEffect } from "@/lib/erp/crm-invoice-store"
+import { ADJUSTMENT_KIND, OPERATION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { MONEY_KINDS } from "@/lib/erp/money-documents"
 import { hasMoney, moneyInForce, NO_MONEY, reversedMoney, type MoneyLines } from "@/lib/erp/money-books"
@@ -212,7 +213,7 @@ export async function readBalances(orgId: string, asked: { legalEntityId: string
 // «Сторнируемый документ» (rules D-4.4, D-4.5)
 
 /** The kinds a storno takes back: everything that writes to the books. */
-const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), ...MONEY_KINDS, OPERATION_KIND]
+const REVERSIBLE: readonly BookKind[] = [...(Object.keys(STOCK_DIRECTION) as BookKind[]), ...MONEY_KINDS, OPERATION_KIND, ADJUSTMENT_KIND]
 const FOUND = 20
 /** The posted documents to choose from, the newest first; by the number, the counterparty or «Содержание». */
 export async function findReversible(orgId: string, asked: { legalEntityId?: string; search?: string; id?: string }): Promise<{ documents: (ReversedGlance & { content: string; reversals: { id: string; number: string; date: string }[] })[]; more: boolean }> {
@@ -325,6 +326,7 @@ export async function writeOperation(orgId: string, userId: string, input: Opera
   const fields = { date: asWallClock(date), content: input.content, comment: input.comment, basedOnId: reversedId }
   const data = (documentId: string) => lines.map((line, index) => ({ organizationId: orgId, documentId, lineNo: index + 1, ...line }))
 
+  const effects: InvoiceEffect[] = []
   let written: string
   try {
     written = await inTransaction(async (tx: Tx) => {
@@ -354,6 +356,8 @@ export async function writeOperation(orgId: string, userId: string, input: Opera
       }
       if (lines.length) await tx.erpOperationLine.createMany({ data: data(documentId) })
       const last = await bring(tx, orgId, userId, { id: documentId, legalEntityId: input.legalEntityId, date, reversedId, postingNo }, reversedId ? locked.get(reversedId) : undefined, now)
+      // Taken back, a payment is no longer the CRM invoice's; the one a storno named before is again (card 036).
+      for (const one of new Set([reversedId, stood?.reversed?.id].filter((id): id is string => Boolean(id)))) effects.push(...(await syncInvoicePayment(tx, orgId, userId, one)))
       await keepReceipt(tx, orgId, input.key, documentId, "post", last)
       return documentId
     })
@@ -364,6 +368,7 @@ export async function writeOperation(orgId: string, userId: string, input: Opera
     }
     throw error
   }
+  afterInvoiceEffects(orgId, userId, effects)
   const card = await readOperation(orgId, written)
   const facts = (one: OperationCard) => ({ date: one.date, content: one.content, amount: one.amount, lines: one.lines.length, ...(one.reversed ? { reversed: one.reversed.number } : {}) })
   await logAudit(orgId, id ? "update" : "create", "erp_document_operation", written, card.number, { ...(stood ? { oldValue: facts(stood) } : {}), newValue: facts(card), userId })
@@ -374,6 +379,7 @@ export async function writeOperation(orgId: string, userId: string, input: Opera
 export async function markOperation(orgId: string, userId: string, id: string, marked: boolean): Promise<OperationCard> {
   const { reversed } = await readOperation(orgId, id)
   const now = await organizationNow(orgId)
+  let effects: InvoiceEffect[] = []
   await inTransaction(async (tx: Tx) => {
     const locked = await lockDocuments(tx, orgId, [id, ...(reversed ? [reversed.id] : [])])
     const own = ownOf(locked, id)
@@ -381,11 +387,14 @@ export async function markOperation(orgId: string, userId: string, id: string, m
     const date = wallClock(own.date)
     if (!marked) {
       await bring(tx, orgId, userId, { ...own, date, reversedId: own.basedOnId }, own.basedOnId ? locked.get(own.basedOnId) : undefined, now)
+      if (reversed) effects = await syncInvoicePayment(tx, orgId, userId, reversed.id)
       return
     }
     const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: own.postingNo, date }, [], now)
     await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "marked", postingNo, updatedAt: new Date() } })
+    if (reversed) effects = await syncInvoicePayment(tx, orgId, userId, reversed.id)
   })
+  afterInvoiceEffects(orgId, userId, effects)
   const card = await readOperation(orgId, id)
   await logAudit(orgId, "update", "erp_document_operation", id, card.number, { newValue: { state: card.state }, userId })
   return card

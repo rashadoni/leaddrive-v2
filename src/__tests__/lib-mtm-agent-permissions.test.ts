@@ -141,9 +141,9 @@ const HR_ACCOUNTING_EXCLUDES_AGENT: Fact[] = [
 
 const FACTS: Partial<Record<AgentPermissionId, Fact[]>> = {
   workdayOwn: [{
-    // Only the agent moves their own working day; a manager cannot close it for them.
-    file: "src/app/api/v1/mtm/week/workday/route.ts",
-    contains: 'if (!actor || actor.role !== "AGENT" || !actor.agentId) {',
+    // The phone moves only the day of whoever is signed in on it, and only for a role that may.
+    file: "src/app/api/v1/mtm/mobile/sync/push/route.ts",
+    contains: 'if (!attendanceWorkdayOperation && !hasMobilePermission(auth.role, "WORKTIME_SELF_MUTATE")) {',
   }],
   workdayReturn: [
     // Whoever may move a workday in the app may return to it, and to their own day only.

@@ -97,6 +97,10 @@ export const paymentSchema = z.object({
   lines: z.array(paymentLineSchema).max(100).default([]),
   /** The line of the bank's statement this payment is (card 034a). Left out, a payment keeps the one it has while its account and sum are the bank's. */
   statementLineId: id.optional(),
+  /** «Счет на оплату» (card 036, rule CH-04): the CRM invoice the money came for; null — none; left out — as it stands. */
+  invoiceId: id.nullable().optional(),
+  /** The payment of the CRM a new document takes into the books (rule CH-08). */
+  takesPaymentId: id.optional(),
   post: z.boolean().optional(), key: z.string().trim().min(8).max(80).optional(),
 }).strict()
 export type PaymentInput = z.output<typeof paymentSchema>

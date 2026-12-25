@@ -32,6 +32,8 @@ export interface RecordInvoicePaymentInput {
   reference?: string | null
   notes?: string | null
   createdBy?: string | null
+  /** The payment of the accounting it is recorded by (ERP card 036): it is taken off there. */
+  erpDocumentId?: string
 }
 
 type InvoiceRow = NonNullable<Awaited<ReturnType<typeof prisma.invoice.findFirst>>>
@@ -75,6 +77,7 @@ export async function recordInvoicePaymentInTx(
       reference: input.reference,
       notes: input.notes,
       ...(input.createdBy ? { createdBy: input.createdBy } : {}),
+      ...(input.erpDocumentId ? { erpDocumentId: input.erpDocumentId } : {}),
     },
   })
 
@@ -108,8 +111,8 @@ export async function recordInvoicePaymentInTx(
         || (invoice.companyId ? (await tx.company.findFirst({ where: { id: invoice.companyId, organizationId: orgId }, select: { name: true } }))?.name : null)
         || "—",
       counterpartyId: invoice.companyId,
-      sourceType: "invoice_payment",
-      sourceId: payment.id,
+      sourceType: input.erpDocumentId ? "erp_payment" : "invoice_payment",
+      sourceId: input.erpDocumentId ?? payment.id,
       invoiceId: id,
       category: "revenue",
       paymentDate: input.paymentDate,
@@ -159,7 +162,9 @@ export async function removeInvoicePaymentInTx(tx: Prisma.TransactionClient, org
   // The registry row written with the payment has no foreign key to it, so
   // nothing takes it out but this. Left behind, it kept the payment listed
   // as received and counted in the registry's totals.
-  await tx.paymentRegistryEntry.deleteMany({ where: { organizationId: orgId, sourceType: "invoice_payment", sourceId: paymentId } })
+  await tx.paymentRegistryEntry.deleteMany({
+    where: { organizationId: orgId, ...(payment.erpDocumentId ? { sourceType: "erp_payment", sourceId: payment.erpDocumentId } : { sourceType: "invoice_payment", sourceId: paymentId }) },
+  })
   const newPaidAmount = decimalToNumber(invoice.paidAmount) - decimalToNumber(payment.amount)
   const newBalanceDue = calculateBalance(decimalToNumber(invoice.totalAmount), newPaidAmount)
   const remainsFullyPaid = newBalanceDue <= 0

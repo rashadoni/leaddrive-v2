@@ -1,11 +1,8 @@
 import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { answer, ok, refuse } from "@/lib/erp/http"
-import { loadStatement, readStatements } from "@/lib/erp/statement-store"
+import { BankError, COLUMN_ROLES, loadStatement, readStatements, STATEMENT_MAX_BYTES, StatementReadError } from "@/lib/erp/statement-store"
 import { rightsOf } from "@/lib/erp/warehouse-rights"
-import { COLUMN_ROLES } from "@/lib/finance/bank-statement/columns"
-import { STATEMENT_MAX_BYTES, StatementReadError } from "@/lib/finance/bank-statement/model"
-import { BankError } from "@/lib/finance/bank-statement/store"
 
 const columns = z.object(Object.fromEntries(COLUMN_ROLES.map((role) => [role, z.number().int().min(0).max(199).optional()]))).strict()
 
