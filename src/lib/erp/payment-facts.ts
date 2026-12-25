@@ -56,7 +56,7 @@ export function paymentFacts(asked: PaymentFactsAsked, repaid: readonly RepaidBy
     const advance = one.debtKind === "advance" && !plain
     return factOf({
       ...of, ...at, kind: `${into ? "receipt" : "payment"}.${side}${advance ? "Advance" : ""}`, amount: positive(one.amount), account: (advance ? line.advanceAccount : line.debtAccount) ?? "",
-      contractId: one.contractId, settlementDocumentId: plain ? "" : one.documentId ?? asked.id, cashFlowItemId: line.cashFlowItemId ?? asked.cashFlowItemId ?? "",
+      contractId: one.contractId, vatRate: line.vatRate, settlementDocumentId: plain ? "" : one.documentId ?? asked.id, cashFlowItemId: line.cashFlowItemId ?? asked.cashFlowItemId ?? "",
     })
   })
   return [...facts, ...dueToBudget(asked, repaid, mode).map((one) => factOf({ ...of, kind: "vat.due", amount: one.vat, account: BUDGET_VAT, vatRate: one.rate, contractId: one.contractId, settlementDocumentId: one.documentId }))]

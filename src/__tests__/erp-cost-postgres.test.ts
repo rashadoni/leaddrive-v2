@@ -189,6 +189,7 @@ ${readFileSync("prisma/migrations/20270330090000_erp_stock_at_own_moment/migrati
 BEGIN; ${readFileSync("prisma/migrations/20270331090000_erp_money_directories/migration.sql", "utf8")} COMMIT;
 BEGIN; ${readFileSync("prisma/migrations/20270401090000_erp_payments/migration.sql", "utf8")} COMMIT;
 BEGIN; ${readFileSync("prisma/migrations/20270402090000_erp_payment_entries/migration.sql", "utf8")} COMMIT;
+BEGIN; ${readFileSync("prisma/migrations/20270403090000_erp_payment_vat/migration.sql", "utf8")} COMMIT;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "acc_entries", "erp_cash_entries" FROM "${scratch!.role}";

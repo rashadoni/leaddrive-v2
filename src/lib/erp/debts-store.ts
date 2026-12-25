@@ -2,6 +2,7 @@
  * «Договоры и долги» (ERP cards 024, 026; rules R-01, P-02, C-03): the debt read from the book of settlements — by counterparty, by
  * contract, by invoice. Payments come with their documents (slice 3); until then a debt only grows.
  */
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { daysLeft, type Contract, type ContractKind } from "@/lib/erp/contracts"
 import { readContracts } from "@/lib/erp/contracts-store"
@@ -10,7 +11,9 @@ import type { DocumentKind } from "@/lib/erp/documents"
 import { postDocument } from "@/lib/erp/documents-store"
 import { vatOfInvoices, type InvoiceVat } from "@/lib/erp/money-books"
 import { repeatReversalsOf } from "@/lib/erp/operations-store"
+import { isMoneyKind, MONEY_KINDS, type MoneyKind } from "@/lib/erp/money-documents"
 import { organizationNow } from "@/lib/erp/organization-clock"
+import { pressPayment } from "@/lib/erp/payments-store"
 
 interface DebtRow { counterpartyId: string; contractId: string; documentId: string; amount: string }
 /** What is not nothing: a counterparty, its contract, the invoice the debt stands on. */
@@ -112,16 +115,23 @@ export async function readPartyDebts(orgId: string, side: ContractKind, counterp
   }
 }
 
-/** The posted documents that have something to say to the books of money and say nothing: they were posted before the cards 024 and 026. */
-async function uncountedOf(orgId: string): Promise<{ id: string; kind: DocumentKind }[]> {
+/**
+ * The posted documents that have something to say to the books of money and say nothing: they were posted before the cards 024 and
+ * 026 — and the payments that said nothing of the VAT of their invoices, posted before card 034.
+ */
+async function uncountedOf(orgId: string): Promise<{ id: string; kind: DocumentKind | MoneyKind }[]> {
   return (await prisma.$queryRaw`
-    SELECT d."id", d."kind" FROM "erp_documents" d
+    SELECT d."id", d."kind", d."date", d."number" FROM "erp_documents" d
      WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND (d."kind" IN ('surplus', 'opening', 'writeoff', 'requisition') OR d."kind" IN ('receipt', 'sale') AND d."contractId" IS NOT NULL)
        AND CASE WHEN d."kind" IN ('writeoff', 'requisition')
              THEN EXISTS (SELECT 1 FROM "wh_value_entries" e WHERE e."organizationId" = d."organizationId" AND e."documentId" = d."id" HAVING SUM(e."quantity") <> 0)
              ELSE EXISTS (SELECT 1 FROM "erp_document_lines" l WHERE l."organizationId" = d."organizationId" AND l."documentId" = d."id" AND l."total" > 0) END
        AND NOT EXISTS (SELECT 1 FROM "erp_facts" f WHERE f."organizationId" = d."organizationId" AND f."documentId" = d."id" AND f."kind" <> 'sale.cost')
-     ORDER BY d."date", d."number"`) as { id: string; kind: DocumentKind }[]
+    UNION ALL
+    SELECT d."id", d."kind", d."date", d."number" FROM "erp_documents" d
+     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."operation" IN ('customer_payment', 'supplier_payment') AND d."kind" IN (${Prisma.join([...MONEY_KINDS])}) AND d."amount" > 0
+       AND NOT EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."documentId" = d."id")
+     ORDER BY "date", "number"`) as { id: string; kind: DocumentKind | MoneyKind }[]
 }
 const AT_ONCE = 100
 /** Brings the books of those documents up to what is written in them, as pressing «Провести» on each would; gives how many are left. */
@@ -129,7 +139,8 @@ export async function recountOld(orgId: string, userId: string): Promise<{ done:
   const waiting = await uncountedOf(orgId)
   const now = waiting.slice(0, AT_ONCE)
   for (const { id, kind } of now) {
-    await postDocument(orgId, userId, kind, id)
+    if (isMoneyKind(kind)) await pressPayment(orgId, userId, kind, id, "post")
+    else await postDocument(orgId, userId, kind, id)
     await repeatReversalsOf(orgId, userId, id)
   }
   return { done: now.length, left: waiting.length - now.length }
