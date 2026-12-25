@@ -58,7 +58,7 @@ const fold = (text: string) => text
 
 /** The legal forms say nothing of who it is: «Nümunə MMC» and «MMC Nümunə» are one company. */
 const LEGAL = new Set(["mmc", "asc", "qsc", "ass", "llc", "ltd", "ooo", "ооо", "оао", "зао", "ао", "ип", "fh", "inc", "gmbh", "sc", "cjsc", "ojsc", "company", "sirketi", "cemiyyeti", "mehdud", "mesuliyyetli", "sehmdar", "qapali", "aciq"])
-const words = (text: string) => fold(text).split(/[^\p{L}\d]+/u).filter((word) => word.length >= 3 && !LEGAL.has(word))
+export const partyWords = (text: string): string[] => fold(text).split(/[^\p{L}\d]+/u).filter((word) => word.length >= 3 && !LEGAL.has(word))
 
 /** A document's number in the bank's text: whole, and a short number only after a word that names a document. */
 export function mentionsNumber(text: string, number: string): boolean {
@@ -97,9 +97,9 @@ export function scoreCandidate(line: MatchLine, candidate: Candidate): Suggestio
   if (line.counterpartyTaxId && candidate.partyTaxId && line.counterpartyTaxId === candidate.partyTaxId.replace(/\D/g, "")) { score += 40; reasons.push("taxId") }
   else if (line.counterpartyAccount && candidate.partyAccount && compact(line.counterpartyAccount) === compact(candidate.partyAccount)) { score += 40; reasons.push("account") }
   if (sameSum(line.amount, candidate.amount)) { score += 30; reasons.push("amount") }
-  const party = candidate.party ? words(candidate.party) : []
+  const party = candidate.party ? partyWords(candidate.party) : []
   if (party.length > 0) {
-    const said = new Set(words(text))
+    const said = new Set(partyWords(text))
     if (party.every((word) => said.has(word))) { score += 20; reasons.push("name") }
   }
   if (candidate.day && line.bookedAt === candidate.day) { score += 10; reasons.push("day") }

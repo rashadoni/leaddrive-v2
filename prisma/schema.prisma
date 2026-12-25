@@ -6124,6 +6124,7 @@ model BankStatementLine {
   vatPayment          VatPayment?
 
   @@unique([bankAccountId, lineKey])
+  @@unique([organizationId, id, bankAccountId], map: "bank_statement_lines_org_id_account_key")
   @@index([organizationId, status])
   @@index([statementId])
   @@map("bank_statement_lines")
@@ -27266,6 +27267,8 @@ model ErpDocument {
   /// The second place of our own money (card 032): «Счёт получателя» of a transfer, the bank of a cash order. «Счёт дебета» of a
   /// payment without a debt stands in `costAccount`.
   otherBankAccountId String?
+  /// The line of the bank's statement this payment is (card 034a); one line has one payment that is not marked (partial index of the migration).
+  statementLineId String?
   /// «Счёт учёта» of the money, named by a person; empty — the rules of accounts say it.
   moneyAccount   String?
   /// «НДС к начислению», «Это оплата НДС», «Списать НДС с депозитного счета», «Подтверждено выпиской банка».
