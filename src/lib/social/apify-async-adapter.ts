@@ -65,6 +65,19 @@ import {
 import { canonicalProviderUrl } from "@/lib/social/provider-capability-contract"
 import { recordSourceRouteResult } from "@/lib/social/source-route-plan"
 import { ownedWebSearchExclusionHosts } from "@/lib/social/mention-author-scope"
+import {
+  APIDOJO_BUILD,
+  APIDOJO_OVERLAP_MINUTES,
+  apidojoActorForSource,
+  apidojoInput,
+  apidojoMainPhraseSaturated,
+  apidojoPlan,
+  EMPTY_PHRASE_RETRIES,
+  isApidojoActor,
+  readApidojoAnswer,
+} from "@/lib/social/apidojo-supplier"
+import { reportSearchSupplierTrouble } from "@/lib/social/supplier-trouble"
+import type { SearchSupplierTrouble } from "@/lib/notifications/crm-notice-text"
 import { withSocialProviderTimeout } from "@/lib/social/provider-request-timeout"
 import {
   isMetaGlobalSearchSource,
@@ -84,6 +97,15 @@ const APIFY_START_REQUEST_TIMEOUT_MS = 60_000
 const DEPENDENT_COMMENTS_PENDING_MARKER = "leadDriveDependentCommentsPending"
 const DEPENDENT_INSTAGRAM_REELS_PENDING_MARKER = "leadDriveDependentInstagramReelsPending"
 const DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER = "leadDriveDependentFacebookFanOutPending"
+const DEPENDENT_SUPPLIER_PENDING_MARKER = "leadDriveDependentSupplierPending"
+const DEPENDENT_PENDING_MARKERS = [
+  DEPENDENT_COMMENTS_PENDING_MARKER,
+  DEPENDENT_INSTAGRAM_REELS_PENDING_MARKER,
+  DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER,
+  DEPENDENT_SUPPLIER_PENDING_MARKER,
+]
+// A brand that had rows in these days and now has none for any phrase has not gone quiet: the search reads a week back.
+const SUPPLIER_SILENCE_LOOKBACK_MS = 3 * 24 * 3_600_000
 const APIFY_GOOGLE_SEARCH_ACTOR = "apify/google-search-scraper"
 const APIFY_FACEBOOK_SEARCH_ACTOR = "scrapeforge/facebook-search-posts"
 const APIFY_INSTAGRAM_HASHTAG_ACTOR = "apify/instagram-hashtag-scraper"
@@ -351,6 +373,8 @@ export function apifyStartError(status: number, error: unknown): string {
 }
 
 function actorBuild(actorId: string): string | null {
+  // The cheap suppliers keep no older build to pin; their answer is checked instead (`apidojo-supplier.ts`).
+  if (isApidojoActor(actorId)) return APIDOJO_BUILD
   return PINNED_ACTOR_BUILDS[actorId] ?? null
 }
 
@@ -404,6 +428,10 @@ async function settleStableApifyCharge(run: {
     },
   })
   return updated.count === 1
+}
+
+function hasPendingDependents(snapshot: unknown): boolean {
+  return DEPENDENT_PENDING_MARKERS.some(marker => record(snapshot)[marker] === true)
 }
 
 function sourceTerms(source: MonitoringSourceForRun): string[] {
@@ -1601,6 +1629,8 @@ async function queueDependentInstagramReelsRun(run: {
           : {}),
         fullArchiveRun: frozenCursorScope.fullArchiveRun === true,
         instagramResultsType: "reels",
+        // The pair belongs to the previous supplier, also when it stands in for the cheap one.
+        previousSupplier: true,
         suppressFreshDiscoveryReuse: true,
         dependentProviderRun: true,
         parentProviderRunId: run.id,
@@ -1891,6 +1921,161 @@ async function queueDependentFacebookFanOutRuns(run: {
   }
 }
 
+/**
+ * What a pass of the cheap supplier left to do: tell the administrators, ask its empty phrases again, or search with
+ * the previous supplier when the answer cannot be used. All of it keeps the pass's own window.
+ */
+async function queueDependentSupplierRun(run: {
+  id: string
+  organizationId: string
+  sourceId: string
+  collectorRunId: string | null
+  routePlanId: string
+  inputSnapshot?: unknown
+  source: MonitoringSourceForRun
+}): Promise<"complete" | "retry"> {
+  const snapshot = record(run.inputSnapshot)
+  const supplier = record(snapshot.leadDriveSupplier)
+  const followUp = record(snapshot.leadDriveSupplierFollowUp)
+  const trouble = stringValue(followUp.trouble) as SearchSupplierTrouble | null
+  const phrases = stringList(followUp.retryPhrases)
+  const usePrevious = followUp.previousSupplier === true
+  if (trouble) {
+    await reportSearchSupplierTrouble({
+      organizationId: run.organizationId,
+      sourceId: run.sourceId,
+      platform: run.source.platform,
+      trouble,
+      detail: stringValue(followUp.detail),
+    })
+  }
+  const window = record(snapshot.leadDriveProviderWindow)
+  if ((!usePrevious && phrases.length === 0) || !providerWindowFromSnapshot(snapshot)) return "complete"
+
+  const manualSourceRun = snapshot.leadDriveManualSourceRun === true
+  const eligible = {
+    organizationId: run.organizationId,
+    id: run.sourceId,
+    status: { in: ["active", "limited", "needs_setup", ...(manualSourceRun ? ["paused"] : [])] },
+  }
+  const claimToken = crypto.randomUUID()
+  const now = new Date()
+  const claimed = await prisma.monitoringSource.updateMany({
+    where: {
+      ...eligible,
+      OR: [{ runClaimToken: null }, { runClaimExpiresAt: null }, { runClaimExpiresAt: { lte: now } }],
+    },
+    data: {
+      runClaimToken: claimToken,
+      runClaimExpiresAt: new Date(now.getTime() + DEPENDENT_COMMENT_DISPATCH_LEASE_MS),
+      runClaimVersion: { increment: 1 },
+    },
+  })
+  if (claimed.count !== 1) {
+    return await prisma.monitoringSource.findFirst({ where: eligible, select: { id: true } }) ? "retry" : "complete"
+  }
+  try {
+    const family: Array<{ actorId: string | null; parentRunId: string | null; maxTotalChargeUsd: unknown }> =
+      await prisma.socialProviderRun.findMany({
+        where: {
+          organizationId: run.organizationId,
+          sourceId: run.sourceId,
+          collectorRunId: run.collectorRunId,
+          phase: "DISCOVER_CANDIDATE_POSTS",
+        },
+        select: { actorId: true, parentRunId: true, maxTotalChargeUsd: true },
+      })
+    // One spare search a pass; one retry of each run.
+    if (family.some(member => usePrevious
+      ? !isApidojoActor(member.actorId)
+      : member.parentRunId === run.id && isApidojoActor(member.actorId))) return "complete"
+    const plan = await prisma.sourceRoutePlan.findFirst({
+      where: {
+        id: run.routePlanId,
+        organizationId: run.organizationId,
+        sourceId: run.sourceId,
+        capability: "DISCOVER_POSTS",
+        primaryAdapter: "APIFY_ASYNC",
+        status: { in: ["ACTIVE", "DEGRADED"] },
+      },
+      select: { id: true, capability: true, acquisitionMode: true },
+    })
+    if (!plan) return "complete"
+
+    const manualPaidRun = snapshot.leadDriveManualPaidRun === true
+    const authorizedUsd = numberValue(supplier.authorizedMaxTotalChargeUsd)
+    const leftUsd = (authorizedUsd ?? 0)
+      - family.reduce((sum, member) => sum + (databaseMoneyValue(member.maxTotalChargeUsd) ?? 0), 0)
+    // What a person allowed for this pass covers the whole family of runs.
+    if (manualPaidRun && leftUsd < 0.02) return "complete"
+    const cursorScope = providerCursorScopeFromSnapshot(snapshot, { routePlanId: plan.id, adapterKey: "APIFY_ASYNC" })
+    const archiveStartAt = cursorScope.archiveStartAt instanceof Date
+      ? cursorScope.archiveStartAt.toISOString()
+      : cursorScope.archiveStartAt
+    const targetScenarioId = stringValue(snapshot.leadDriveTargetScenarioId)
+    const targetSubjectId = stringValue(snapshot.leadDriveTargetSubjectId)
+    const childResult = await runApifyAsyncCollector({
+      ...run.source,
+      routeExecution: {
+        collectorRunId: run.collectorRunId ?? "provider-reconcile",
+        routePlanId: plan.id,
+        capability: plan.capability,
+        adapterKey: "APIFY_ASYNC",
+        acquisitionMode: plan.acquisitionMode,
+        providerKey: APIFY_PROVIDER,
+        manualSourceRun,
+        ...(manualPaidRun
+          ? {
+              manualPaidRun: true,
+              manualMaxTotalChargeUsd: leftUsd,
+              clientFundedManual: snapshot.leadDriveClientFundedManual === true,
+            }
+          : {}),
+        fullArchiveRun: cursorScope.fullArchiveRun === true,
+        suppressFreshDiscoveryReuse: true,
+        parentProviderRunId: run.id,
+        ...(numberValue(supplier.authorizedMaxItems) !== null
+          ? { maxItems: numberValue(supplier.authorizedMaxItems)! }
+          : {}),
+        ...(usePrevious
+          ? {
+              previousSupplier: true,
+              suppressDependentPaidRuns: snapshot.leadDriveSuppressDependentPaidRuns === true,
+            }
+          : {
+              dependentProviderRun: true,
+              suppressDependentPaidRuns: true,
+              supplierRetry: {
+                phrases,
+                attempt: (numberValue(supplier.attempt) ?? 0) + 1,
+                mainPhrase: stringValue(supplier.mainPhrase) ?? phrases[0],
+                phraseCount: numberValue(supplier.phraseCount) ?? phrases.length,
+                authorizedUsd: authorizedUsd ?? 0,
+              },
+            }),
+        ...(targetScenarioId ? { targetScenarioId } : {}),
+        ...(targetSubjectId ? { targetSubjectId } : {}),
+        ...(archiveStartAt !== undefined ? { archiveStartAt } : {}),
+        providerWindowOverride: {
+          cursorSince: stringValue(window.cursorSince) ?? stringValue(window.since)!,
+          since: stringValue(window.since)!,
+          until: stringValue(window.until)!,
+          resumedFromWatermark: window.resumedFromWatermark === true,
+          clamped: window.clamped === true,
+        },
+      },
+    })
+    return stringValue(record(childResult.rawStats).providerRunId) ? "complete" : "retry"
+  } finally {
+    await prisma.monitoringSource.updateMany({
+      where: { organizationId: run.organizationId, id: run.sourceId, runClaimToken: claimToken },
+      data: { runClaimToken: null, runClaimExpiresAt: null },
+    }).catch((error: unknown) => {
+      console.error("[social-monitoring] dependent supplier source lease release failed", error)
+    })
+  }
+}
+
 async function dispatchDependentApifyRuns(run: {
   id: string
   organizationId: string
@@ -1909,6 +2094,8 @@ async function dispatchDependentApifyRuns(run: {
   let commentsOutcome: "complete" | "retry" = "complete"
   let reelsOutcome: "complete" | "retry" = "complete"
   let facebookFanOutOutcome: "complete" | "retry" = "complete"
+  const supplierRequested = snapshot[DEPENDENT_SUPPLIER_PENDING_MARKER] === true
+  let supplierPending = false
   if (commentsRequested) {
     commentsOutcome = "retry"
     try {
@@ -1934,6 +2121,15 @@ async function dispatchDependentApifyRuns(run: {
     }
   }
 
+  if (supplierRequested) {
+    supplierPending = true
+    try {
+      supplierPending = await queueDependentSupplierRun(run) === "retry"
+    } catch (error) {
+      console.error("[social-monitoring] dependent supplier dispatch failed", error)
+    }
+  }
+
   const commentsWerePending = snapshot[DEPENDENT_COMMENTS_PENDING_MARKER] === true
   const reelsWerePending = snapshot[DEPENDENT_INSTAGRAM_REELS_PENDING_MARKER] === true
   const facebookFanOutWerePending = snapshot[DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER] === true
@@ -1944,6 +2140,7 @@ async function dispatchDependentApifyRuns(run: {
     commentsWerePending === commentsPending
     && reelsWerePending === reelsPending
     && facebookFanOutWerePending === facebookFanOutPending
+    && supplierRequested === supplierPending
   ) return
   const nextSnapshot = { ...snapshot }
   if (commentsPending) nextSnapshot[DEPENDENT_COMMENTS_PENDING_MARKER] = true
@@ -1952,6 +2149,7 @@ async function dispatchDependentApifyRuns(run: {
   else delete nextSnapshot[DEPENDENT_INSTAGRAM_REELS_PENDING_MARKER]
   if (facebookFanOutPending) nextSnapshot[DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER] = true
   else delete nextSnapshot[DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER]
+  if (!supplierPending) delete nextSnapshot[DEPENDENT_SUPPLIER_PENDING_MARKER]
   const updated = await prisma.socialProviderRun.updateMany({
     where: {
       id: run.id,
@@ -2052,7 +2250,13 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
   ])
   if (!route) return { status: "failed", foundCount: 0, newCount: 0, duplicateCount: 0, ignoredCount: 0, error: "apify_route_not_found" }
   const configuredBudget = routeBudget(route.budget)
-  const actorId = apifyActorForSource(source, capability, settings.searchIndex.apifyActors)
+  const cheapActorId = apidojoActorForSource(
+    source,
+    capability,
+    settings.searchIndex.cheapSupplierSubjectIds ?? [],
+    settings.searchIndex.apifyActors,
+  )
+  const actorId = cheapActorId ?? apifyActorForSource(source, capability, settings.searchIndex.apifyActors)
   if (!actorId) return { status: "skipped", foundCount: 0, newCount: 0, duplicateCount: 0, ignoredCount: 0, error: "apify_actor_not_configured" }
   const requestedActorBuild = actorBuild(actorId)
   if (!requestedActorBuild) return {
@@ -2224,13 +2428,28 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
   const facebookFanOutParentMaxItems = facebookFanOutChildMaxItems === null
     ? null
     : authorizedTotalMaxItems - facebookFanOutChildMaxItems * facebookFanOutAliasTerms.length
+  // The cheap supplier asks the same phrases as the previous one did at this post cap (Instagram split its cap between
+  // posts and reels), reads more rows of each and still costs less.
+  const supplierPlatform = source.platform === "instagram" ? "instagram" : "tiktok"
+  const supplierRetry = source.routeExecution?.supplierRetry
+  const supplierPlan = cheapActorId
+    ? apidojoPlan(
+        supplierPlatform,
+        supplierRetry?.phrases
+          ?? (supplierPlatform === "instagram"
+            ? instagramActorKeywordTerms(source, Math.ceil(authorizedTotalMaxItems / 2))
+            : providerFanOutTerms(source, authorizedTotalMaxItems)),
+        authorizedTotalMaxItems,
+      )
+    : null
   const facebookFanOutParentMaxTotalChargeUsd = facebookFanOutChildMaxTotalChargeUsd === null
     ? null
     : authorizedTotalChargeUsd
       - facebookFanOutChildMaxTotalChargeUsd * facebookFanOutAliasTerms.length
   const budget = {
     ...configuredBudget,
-    maxItems: pairedPostsMaxItems
+    maxItems: supplierPlan?.maxItems
+      ?? pairedPostsMaxItems
       ?? facebookFanOutParentMaxItems
       ?? (
         dependentMaxItemsOverride !== null
@@ -2244,7 +2463,9 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
           : authorizedTotalMaxItems
       ),
   }
-  const requestedRunMaxTotalChargeUsd = pairedPostsMaxTotalChargeUsd
+  const requestedRunMaxTotalChargeUsd = (supplierPlan
+    ? Math.min(authorizedTotalChargeUsd, supplierPlan.maxTotalChargeUsd)
+    : pairedPostsMaxTotalChargeUsd)
     ?? facebookFanOutParentMaxTotalChargeUsd
     ?? (
       dependentMaxTotalChargeUsdOverride !== null
@@ -2270,11 +2491,12 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
   const frozenWindow = capability === "DISCOVER_POSTS"
     ? routeProviderWindowOverride(source)
     : null
+  const overlapMinutes = cheapActorId ? APIDOJO_OVERLAP_MINUTES : ARCHIVE_PROVIDER_CURSOR_OVERLAP_MINUTES
   const cursorWindow = capability === "DISCOVER_POSTS"
     ? frozenWindow?.cursorWindow ?? discoveryLookbackWindow(source, now)
     : null
   const providerWindow = capability === "DISCOVER_POSTS"
-    ? frozenWindow?.providerWindow ?? (cursorWindow ? discoveryProviderWindow(source, cursorWindow) : null)
+    ? frozenWindow?.providerWindow ?? (cursorWindow ? discoveryProviderWindow(source, cursorWindow, overlapMinutes) : null)
     : null
   const providerCursorScope = capability === "DISCOVER_POSTS" ? discoveryCursorScope(source) : undefined
   const candidates = capability === "READ_EXTERNAL_COMMENTS"
@@ -2282,7 +2504,11 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
     : { urls: [], parentRunId: null, approvedParents: [] }
   const input = capability === "READ_EXTERNAL_COMMENTS"
     ? commentsInput(source, candidates, budget.maxItems)
-    : apifyDiscoveryInput(source, budget.maxItems, providerWindow, actorId)
+    : supplierPlan
+      ? supplierPlan.phrases.length > 0 && providerWindow
+        ? apidojoInput(supplierPlatform, supplierPlan, providerWindow)
+        : null
+      : apifyDiscoveryInput(source, budget.maxItems, providerWindow, actorId)
   if (!input) {
     const configuredGoogleTerms = capability === "DISCOVER_POSTS"
       && actorId === APIFY_GOOGLE_SEARCH_ACTOR
@@ -2355,6 +2581,9 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
     // normalized input. Reusing a prior query after keywords or routing change
     // would report false coverage and could advance the new cursor without a
     // provider request.
+    // A pass is imported minutes after it starts, so with a freshness as long as the cadence the next day's pass would
+    // find this one «fresh» and be skipped. The previous suppliers rarely ended IMPORTED; the cheap one normally does.
+    const reuseShare = cheapActorId ? 0.5 : 1
     const recentImported = await prisma.socialProviderRun.findFirst({
       where: {
         organizationId: source.organizationId,
@@ -2366,7 +2595,7 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
         inputHash,
         purgedAt: null,
         status: "IMPORTED",
-        importedAt: { gte: new Date(now.getTime() - Math.max(15, route.freshnessMinutes) * 60_000) },
+        importedAt: { gte: new Date(now.getTime() - Math.max(15, route.freshnessMinutes) * 60_000 * reuseShare) },
       },
       orderBy: { importedAt: "desc" },
     })
@@ -2548,6 +2777,19 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
         ...(unsentProviderTerms.length > 0
           ? { leadDriveUnsentProviderTerms: unsentProviderTerms }
           : {}),
+        ...(supplierPlan
+          ? {
+              leadDriveSupplier: {
+                phrases: supplierPlan.phrases,
+                rowsPerPhrase: supplierPlan.rowsPerPhrase,
+                attempt: supplierRetry?.attempt ?? 0,
+                mainPhrase: supplierRetry?.mainPhrase ?? supplierPlan.phrases[0],
+                phraseCount: supplierRetry?.phraseCount ?? supplierPlan.phrases.length,
+                authorizedMaxItems: authorizedTotalMaxItems,
+                authorizedMaxTotalChargeUsd: supplierRetry?.authorizedUsd ?? authorizedTotalChargeUsd,
+              },
+            }
+          : {}),
         ...(fanOutAliasTerms.length > 0
           ? { leadDriveSearchFanOutAliasTerms: fanOutAliasTerms }
           : {}),
@@ -2559,7 +2801,7 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
                 until: providerWindow.until.toISOString(),
                 resumedFromWatermark: providerWindow.resumedFromWatermark,
                 clamped: providerWindow.clamped,
-                overlapMinutes: providerWindow.resumedFromWatermark ? ARCHIVE_PROVIDER_CURSOR_OVERLAP_MINUTES : 0,
+                overlapMinutes: providerWindow.resumedFromWatermark ? overlapMinutes : 0,
               },
             }
           : {}),
@@ -2937,6 +3179,21 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
     }
   }
   if (dispatchFence.value.kind === "rejected") {
+    // Refused before it started, so nothing was paid: the previous supplier takes the pass. A refused key is refused
+    // to both.
+    if (cheapActorId && !supplierRetry && !dispatchFence.value.error.startsWith("apify_start_401")) {
+      await reportSearchSupplierTrouble({
+        organizationId: source.organizationId,
+        sourceId: source.id,
+        platform: source.platform,
+        trouble: "refused",
+        detail: dispatchFence.value.error,
+      })
+      return runApifyAsyncCollector({
+        ...source,
+        routeExecution: { ...source.routeExecution!, previousSupplier: true, parentProviderRunId: providerRun.id },
+      })
+    }
     return {
       status: "failed",
       foundCount: 0,
@@ -2970,7 +3227,7 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
             until: providerWindow.until.toISOString(),
             resumedFromWatermark: providerWindow.resumedFromWatermark,
             providerWindowClamped: providerWindow.clamped,
-            providerWindowOverlapMinutes: providerWindow.resumedFromWatermark ? ARCHIVE_PROVIDER_CURSOR_OVERLAP_MINUTES : 0,
+            providerWindowOverlapMinutes: providerWindow.resumedFromWatermark ? overlapMinutes : 0,
           }
         : {}),
       manualPaidRun,
@@ -3354,6 +3611,7 @@ export function discoveryLookbackWindow(source: MonitoringSourceForRun, now = ne
 function discoveryProviderWindow(
   source: MonitoringSourceForRun,
   cursorWindow: ArchiveProviderWindow,
+  overlapMinutes = ARCHIVE_PROVIDER_CURSOR_OVERLAP_MINUTES,
 ): ArchiveProviderWindow {
   const route = source.routeExecution
   const archiveStartAt = route?.fullArchiveRun === true
@@ -3365,7 +3623,7 @@ function discoveryProviderWindow(
     : null
   return withArchiveProviderCursorOverlap(
     cursorWindow,
-    ARCHIVE_PROVIDER_CURSOR_OVERLAP_MINUTES,
+    overlapMinutes,
     archiveStartAt,
   )
 }
@@ -4125,11 +4383,7 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
     await settleStableApifyCharge(run).catch(error => {
       console.error("[social-monitoring] Apify charge settlement failed", error)
     })
-    if (
-      record(run.inputSnapshot)[DEPENDENT_COMMENTS_PENDING_MARKER] === true
-      || record(run.inputSnapshot)[DEPENDENT_INSTAGRAM_REELS_PENDING_MARKER] === true
-      || record(run.inputSnapshot)[DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER] === true
-    ) {
+    if (hasPendingDependents(run.inputSnapshot)) {
       await dispatchDependentApifyRuns(run)
     }
     return {
@@ -4460,7 +4714,11 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
         numberValue(record(run.inputSnapshot).leadDriveDiscoveryMaxTotalChargeUsd) ?? undefined,
     },
   } as MonitoringSourceForRun
-  const providerItems = expandCommentPayload(
+  const supplier = record(record(run.inputSnapshot).leadDriveSupplier)
+  const supplierAnswer = run.actorId && isApidojoActor(run.actorId)
+    ? readApidojoAnswer(run.actorId, payload, stringList(supplier.phrases))
+    : null
+  const providerItems = supplierAnswer?.rows ?? expandCommentPayload(
     expandDiscoveryPayload(payload, source, stringValue(run.actorId)),
     source,
     run.phase,
@@ -4786,7 +5044,8 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
     await markNormalizedItemProcessed()
   }
   const contentItemCount = providerItems.length - providerErrorCount
-  const schemaDrift = contentItemCount > 0 && invalidCount / contentItemCount > 0.2
+  const schemaDrift = supplierAnswer?.broken
+    ?? (contentItemCount > 0 && invalidCount / contentItemCount > 0.2)
   const providerCoverageGap = providerErrorCount > 0
   const fullyProviderBlocked = providerBlockedCount > 0 && contentItemCount === 0
   // A successful Actor status with no discovery rows is ambiguous: it can mean
@@ -4801,7 +5060,15 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
     run.inputSnapshot,
     run.maxItems,
   )
-  const resultLimitReached = providerItems.length >= effectiveResultCeiling
+  const resultLimitReached = supplierAnswer
+    ? apidojoMainPhraseSaturated(
+        run.actorId!,
+        providerItems,
+        stringValue(supplier.mainPhrase) ?? "",
+        numberValue(supplier.rowsPerPhrase) ?? run.maxItems,
+        new Date(stringValue(record(record(run.inputSnapshot).leadDriveProviderWindow).cursorSince) ?? lookbackWindow.since),
+      )
+    : providerItems.length >= effectiveResultCeiling
     || apifyPerInputResultLimitReached(run.actorId, run.inputSnapshot, payload)
   const actorResultCapReached = apifyActorResultCapReached(
     { actorId: run.actorId, maxItems: run.maxItems },
@@ -4835,6 +5102,46 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
             : providerCoverageGap
               ? "apify_provider_item_errors"
               : null)
+  const supplierAttempt = numberValue(supplier.attempt) ?? 0
+  const retryPhrases = supplierAnswer && !schemaDrift && !recoverableProviderFailure
+    && supplierAttempt < EMPTY_PHRASE_RETRIES
+    ? supplierAnswer.emptyPhrases
+    : []
+  // Every phrase came back empty every time it was asked.
+  const askedInVain = Boolean(supplierAnswer) && emptyDiscoveryDataset && retryPhrases.length === 0
+    && !recoverableProviderFailure
+    && supplierAnswer!.emptyPhrases.length === numberValue(supplier.phraseCount)
+  const wentSilent = askedInVain && Boolean(await prisma.socialProviderRun.findFirst({
+    where: {
+      organizationId: run.organizationId,
+      sourceId: run.sourceId,
+      actorId: run.actorId,
+      phase: "DISCOVER_CANDIDATE_POSTS",
+      receivedCount: { gt: 0 },
+      createdAt: { gte: new Date(run.createdAt.getTime() - SUPPLIER_SILENCE_LOOKBACK_MS) },
+    },
+    select: { id: true },
+  }))
+  const supplierTrouble: SearchSupplierTrouble | null = !supplierAnswer
+    ? null
+    : schemaDrift
+      ? "changed"
+      : recoverableProviderFailure
+        ? "failed"
+        : wentSilent
+          ? "silent"
+          : supplierAnswer.missingFigures.length > 0 ? "figures" : null
+  const supplierBroken = supplierTrouble !== null && supplierTrouble !== "figures"
+  const supplierFollowUp = supplierTrouble || retryPhrases.length > 0
+    ? {
+        retryPhrases,
+        previousSupplier: supplierBroken,
+        trouble: supplierTrouble,
+        detail: supplierTrouble === "figures"
+          ? supplierAnswer!.missingFigures.join(", ")
+          : recoverableProviderFailure,
+      }
+    : null
   const runSnapshot = record(run.inputSnapshot)
   const frozenCommentsAllocation = frozenManualCommentAllocation(runSnapshot)
   const isInstagramPairPostsMember = run.source.platform === "instagram"
@@ -4853,6 +5160,7 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
   // an explicitly authorized manual comments run must then continue from any
   // fresh source-scoped candidates already stored in LeadDrive.
   const shouldDispatchDependentComments = run.phase === "DISCOVER_CANDIDATE_POSTS"
+    && !supplierBroken
     && (
       !isInstagramPairPostsMember
       || (manualDependentCommentsAuthorized && fullyProviderBlocked)
@@ -4890,6 +5198,7 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
   const terminalInputSnapshot = shouldDispatchDependentComments
     || shouldDispatchDependentInstagramReels
     || shouldDispatchDependentFacebookFanOut
+    || supplierFollowUp
     ? {
         ...record(run.inputSnapshot),
         ...(shouldDispatchDependentComments
@@ -4900,6 +5209,9 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
           : {}),
         ...(shouldDispatchDependentFacebookFanOut
           ? { [DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER]: true }
+          : {}),
+        ...(supplierFollowUp
+          ? { [DEPENDENT_SUPPLIER_PENDING_MARKER]: true, leadDriveSupplierFollowUp: supplierFollowUp }
           : {}),
       }
     : run.inputSnapshot
@@ -4930,12 +5242,14 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
       ...(shouldDispatchDependentComments
         || shouldDispatchDependentInstagramReels
         || shouldDispatchDependentFacebookFanOut
+        || supplierFollowUp
         ? { inputSnapshot: terminalInputSnapshot }
       : {}),
     },
   })
   if (terminalUpdate.count !== 1) throw new Error("apify_import_lease_lost")
-  if (schemaDrift) await prisma.sourceRoutePlan.updateMany({
+  // The previous supplier takes over a changed answer, so the route itself has not failed.
+  if (schemaDrift && !supplierAnswer) await prisma.sourceRoutePlan.updateMany({
     where: { id: run.routePlanId, organizationId: run.organizationId },
     data: { status: "DEGRADED", lastFailureClass: "SCHEMA_DRIFT", failureCount: { increment: 1 } },
   })
@@ -4952,7 +5266,10 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
       forceCircuitOpen: fullyProviderBlocked,
     }))).catch(error => console.error("[social-monitoring] Apify provider block route update failed", error))
   }
-  if (run.phase === "DISCOVER_CANDIDATE_POSTS" && finalStatus === "IMPORTED") {
+  // Holding the mark back would not read deeper: the cheap supplier always gives the same share per phrase, and the next
+  // pass reads the last three days again anyway.
+  const coveredAsFarAsItGoes = Boolean(supplierAnswer) && finalError === "apify_result_limit_reached"
+  if (run.phase === "DISCOVER_CANDIDATE_POSTS" && (finalStatus === "IMPORTED" || coveredAsFarAsItGoes)) {
     await advanceMonitoringRouteProviderCursor({
       organizationId: run.organizationId,
       sourceId: run.sourceId,
@@ -5021,11 +5338,7 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
       },
       select: { inputSnapshot: true },
     })
-    if (current && (
-      record(current.inputSnapshot)[DEPENDENT_COMMENTS_PENDING_MARKER] === true
-      || record(current.inputSnapshot)[DEPENDENT_INSTAGRAM_REELS_PENDING_MARKER] === true
-      || record(current.inputSnapshot)[DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER] === true
-    )) {
+    if (current && hasPendingDependents(current.inputSnapshot)) {
       await dispatchDependentApifyRuns({
         ...run,
         inputSnapshot: current.inputSnapshot,
@@ -5078,6 +5391,13 @@ export async function reconcileApifyProviderRuns(limit = 50) {
           status: { in: ["IMPORTED", "PARTIAL"] },
           inputSnapshot: {
             path: [DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER],
+            equals: true,
+          },
+        },
+        {
+          status: { in: ["IMPORTED", "PARTIAL"] },
+          inputSnapshot: {
+            path: [DEPENDENT_SUPPLIER_PENDING_MARKER],
             equals: true,
           },
         },
