@@ -1,0 +1,191 @@
+{
+ "key": "031",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/031-money-directories-and-journals",
+  "taken_at": "2026-12-25",
+  "history": [
+   {
+    "date": "2026-12-25",
+    "what": "take",
+    "branch": "erp/031-money-directories-and-journals"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-27"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-28"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-60"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-60a"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-61"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-62"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-62a"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-63"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-N-10"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-01"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-02"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-03"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-28a"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u1-A-64"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-25",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "close",
+    "branch": "erp/031-money-directories-and-journals"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-25",
+   "branch": "erp/031-money-directories-and-journals",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u1-A-27",
+    "u1-A-28",
+    "u1-A-60",
+    "u1-A-60a",
+    "u1-A-61",
+    "u1-A-62",
+    "u1-A-62a",
+    "u1-A-63",
+    "u3-N-10",
+    "u3-D-01",
+    "u3-D-02",
+    "u3-D-03",
+    "u1-A-28a",
+    "u1-A-64"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-25",
+   "branch": "erp/031-money-directories-and-journals"
+  }
+ }
+}

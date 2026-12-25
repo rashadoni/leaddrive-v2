@@ -49,6 +49,12 @@ export const PROGRAM_ITEM_ACCOUNTS: Record<ItemKind, Accounts> = {
   materials: { stock: "201.01", inputVat: "241.03" },
   services: { inputVat: "241.04", income: "601.01.1", expense: "701.01", saleVat: "701.05.1" },
 }
+/**
+ * «Счета учёта денежных средств» (rules A-39, A-60, A-60a): one account of the chart for every bank account, whatever its
+ * kind — the deposit account of VAT as well — and one for the cash desk. The key of the desk is never an id of a row.
+ */
+export const CASH_DESK = "cash"
+export const PROGRAM_MONEY_ACCOUNTS = { bank: "223.01", cash: "221.01" } as const
 export const PROGRAM_SETTLEMENT_ACCOUNTS: Accounts = { supplier: "531.01", advanceOut: "243.01", customer: "211.01", advanceIn: "543.01" }
 /** «Счёт затрат» of a new «Требование-накладная» and its cost item (rule A-46a). */
 export const REQUISITION_COST = { account: "721.05", item: "Materialların silinməsi" } as const
@@ -81,7 +87,7 @@ export function rulesInForce<R extends AccountRule>(rules: readonly R[]): R[] {
   return [...last.values()].filter((rule) => rule.accountCode !== null)
 }
 
-export interface AccountQuestion { role: RuleRole; legalEntityId: string; /** The kind of the item, the bank account; "" — settlements. */ groupKey: string; /** YYYY-MM-DD */ day: string }
+export interface AccountQuestion { role: RuleRole; legalEntityId: string; /** The kind of the item, the bank account or the cash desk; "" — settlements. */ groupKey: string; /** YYYY-MM-DD */ day: string }
 export interface AccountAnswer<R extends AccountRule = AccountRule> { code: string | null; /** The rule it comes from; null — the program itself. */ rule: R | null }
 
 /**
@@ -100,7 +106,7 @@ export function accountFor<R extends AccountRule>(inForce: readonly R[], asked: 
 /** The program's own account; null — it has none, and the document waits for a rule. An item without a kind is goods. */
 export function programAccount(role: RuleRole, groupKey: string): string | null {
   if ((RULE_TABLES.settlements as readonly RuleRole[]).includes(role)) return PROGRAM_SETTLEMENT_ACCOUNTS[role] ?? null
-  if (role === "money") return null
+  if (role === "money") return groupKey === CASH_DESK ? PROGRAM_MONEY_ACCOUNTS.cash : PROGRAM_MONEY_ACCOUNTS.bank
   return PROGRAM_ITEM_ACCOUNTS[(groupKey || "goods") as ItemKind]?.[role] ?? null
 }
 

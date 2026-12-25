@@ -1,9 +1,10 @@
 import type { ErpAccountRule } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import {
-  accountFor, BEGINNING, groupCodes, REQUISITION_COST, RULE_KINDS, RULE_TABLES, rulesInForce, SUPPLIED_RULES, suits, SURPLUS_INCOME, takesCosts, takesIncome, WRITEOFF_COST,
+  accountFor, BEGINNING, CASH_DESK, groupCodes, REQUISITION_COST, RULE_KINDS, RULE_TABLES, rulesInForce, SUPPLIED_RULES, suits, SURPLUS_INCOME, takesCosts, takesIncome, WRITEOFF_COST,
   type AccountRule, type AccountRuleInput, type NamingKind, type RuleKind, type RuleRole, type RuleTable,
 } from "@/lib/erp/account-rules"
+import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
 import { closedThrough } from "@/lib/erp/books-state"
 import type { ChartAccount } from "@/lib/erp/chart"
 import { ensureChart, readChart } from "@/lib/erp/chart-store"
@@ -39,13 +40,18 @@ export async function readRulesInForce(orgId: string): Promise<AccountRule[]> {
 }
 
 /** The three tables with every edition of every rule: who changed what and when (rule A-47). */
-export async function readAccountRules(orgId: string): Promise<{ editions: RuleEdition[]; accounts: ChartAccount[]; legalEntities: { id: string; name: string }[]; today: string }> {
+export async function readAccountRules(orgId: string): Promise<{
+  editions: RuleEdition[]; accounts: ChartAccount[]; legalEntities: { id: string; name: string }[]; today: string
+  /** The rows of «Счета учёта денежных средств»: our bank accounts; the cash desk stands beside them by its own key. */
+  places: { id: string; bankName: string; accountNumber: string; vat: boolean }[]
+}> {
   await ensureAccountRules(orgId)
-  const [rows, accounts, legalEntities, clock]: [ErpAccountRule[], ChartAccount[], { id: string; name: string }[], (at: Date) => string] = await Promise.all([
+  const [rows, accounts, legalEntities, clock, places]: [ErpAccountRule[], ChartAccount[], { id: string; name: string }[], (at: Date) => string, { id: string; bankName: string; accountNumber: string | null; accountKind: string }[]] = await Promise.all([
     prisma.erpAccountRule.findMany({ where: { organizationId: orgId }, orderBy: [{ createdAt: "asc" }, { revision: "asc" }] }),
     readChart(orgId),
     prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
     organizationClock(orgId),
+    prisma.bankAccount.findMany({ where: { organizationId: orgId, isActive: true, currency: BOOKS_CURRENCY }, select: { id: true, bankName: true, accountNumber: true, accountKind: true }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] }),
   ])
   const authorIds = [...new Set(rows.map((row) => row.createdById).filter(Boolean))]
   const authors: { id: string; name: string | null }[] = authorIds.length ? await prisma.user.findMany({ where: { organizationId: orgId, id: { in: authorIds } }, select: { id: true, name: true } }) : []
@@ -53,6 +59,7 @@ export async function readAccountRules(orgId: string): Promise<{ editions: RuleE
   return {
     editions: rows.map((row) => ({ ...ruleOf(row), reason: row.reason, authorName: nameOf.get(row.createdById) ?? "", createdAt: clock(row.createdAt) })),
     accounts, legalEntities, today: clock(new Date()).slice(0, 10),
+    places: places.map((one) => ({ id: one.id, bankName: one.bankName, accountNumber: one.accountNumber ?? "", vat: one.accountKind === "vat_deposit" })),
   }
 }
 
@@ -64,9 +71,10 @@ const tableOf = (role: RuleRole): RuleTable => (Object.keys(RULE_TABLES) as Rule
  */
 export async function setAccount(orgId: string, userId: string, input: AccountRuleInput): Promise<void> {
   const table = tableOf(input.role)
-  // The bank accounts and the cash desks of «Счета учёта денежных средств» come with the slice of money.
-  if (table === "money") throw new ErpRefusal("RULE_TABLE_EMPTY", 409)
-  if (table === "settlements" ? input.groupKey !== "" : input.groupKey !== "" && !RULE_KINDS.includes(input.groupKey as RuleKind)) throw new ErpRefusal("RULE_KIND_UNKNOWN", 400)
+  // «Счета учёта денежных средств» (card 031): a row is one of our bank accounts, or the cash desk.
+  if (table === "money") {
+    if (input.groupKey !== CASH_DESK && !(input.groupKey && (await prisma.bankAccount.findFirst({ where: { organizationId: orgId, id: input.groupKey }, select: { id: true } })))) throw new ErpRefusal("RULE_KIND_UNKNOWN", 400)
+  } else if (table === "settlements" ? input.groupKey !== "" : input.groupKey !== "" && !RULE_KINDS.includes(input.groupKey as RuleKind)) throw new ErpRefusal("RULE_KIND_UNKNOWN", 400)
   const legalEntities: { id: string }[] = await prisma.erpLegalEntity.findMany({ where: { organizationId: orgId, ...(input.legalEntityId ? { id: input.legalEntityId } : {}) }, select: { id: true } })
   if (input.legalEntityId && !legalEntities.length) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404)
   for (const entity of legalEntities) {

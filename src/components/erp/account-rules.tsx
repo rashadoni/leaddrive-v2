@@ -20,14 +20,19 @@ import { Block, BLOCK, LookSwitch, Picture, Pill, Tag, Tile, useDays, useLook, t
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { RuleEdition } from "@/lib/erp/account-rules-store"
-import { accountFor, BEGINNING, groupCodes, RULE_KINDS, RULE_ROLES, RULE_TABLES, rulesInForce, suits, type RuleKind, type RuleRole, type RuleTable } from "@/lib/erp/account-rules"
+import { accountFor, BEGINNING, CASH_DESK, groupCodes, RULE_KINDS, RULE_ROLES, RULE_TABLES, rulesInForce, suits, type RuleKind, type RuleRole, type RuleTable } from "@/lib/erp/account-rules"
 import type { Affected } from "@/lib/erp/reflection-store"
 import { ITEM_KINDS, type ItemKind } from "@/lib/erp/nomenclature"
 import type { ChartAccount } from "@/lib/erp/chart"
+import { shortAccount } from "@/lib/erp/bank-accounts"
 import { foldWallText } from "@/lib/module-wall"
 import { cn } from "@/lib/utils"
 
-interface Rules { editions: RuleEdition[]; accounts: ChartAccount[]; legalEntities: { id: string; name: string }[]; today: string; mayWrite: boolean }
+interface Rules {
+  editions: RuleEdition[]; accounts: ChartAccount[]; legalEntities: { id: string; name: string }[]; today: string; mayWrite: boolean
+  /** Our bank accounts: the rows of the third table, the cash desk beside them. */
+  places?: { id: string; bankName: string; accountNumber: string; vat: boolean }[]
+}
 /** One cell: what the account is for, of which kind, for which organization ("" — for all). */
 interface Cell { role: RuleRole; groupKey: string; legalEntityId: string }
 
@@ -106,8 +111,8 @@ export function AccountRules() {
         </div>
       )}
       {!data ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>
-        : table === "money" ? <Block title={t("tables.money.name")} testId="rules-money"><p className="max-w-3xl text-muted-foreground">{t("moneyEmpty")}</p></Block>
-          : cell ? <Change key={[cell.role, cell.groupKey, cell.legalEntityId].join("|")} data={data} cell={cell} onSaved={(next, changed) => { setData(next); if (sent && changed) router.push("/accounting/not-reflected") }} onClose={() => (sent ? router.push("/accounting/not-reflected") : setCell(null))} />
+        : cell ? <Change key={[cell.role, cell.groupKey, cell.legalEntityId].join("|")} data={data} cell={cell} onSaved={(next, changed) => { setData(next); if (sent && changed) router.push("/accounting/not-reflected") }} onClose={() => (sent ? router.push("/accounting/not-reflected") : setCell(null))} />
+            : table === "money" ? <MoneyPlaces data={data} table={look === "sheet"} onOpen={open} />
             : look === "sheet" ? <Sheet data={data} table={table} onOpen={open} />
               : table === "items" ? (
                 <div className="grid items-start gap-4 @[56rem]:grid-cols-[20rem_minmax(0,1fr)]">
@@ -120,6 +125,54 @@ export function AccountRules() {
                 </div>
               ) : <Roles data={data} table="settlements" groupKey="" entity={entity} onOpen={open} />}
     </div>
+  )
+}
+
+/** The name of a money place: a bank account by its bank and number, or the cash desk. */
+function usePlaceName(data: Rules) {
+  const t = useTranslations("erpWork.rules")
+  return useCallback((id: string) => {
+    if (id === CASH_DESK) return t("cashDesk")
+    const one = data.places?.find((place) => place.id === id)
+    return one ? [one.vat ? t("vatDeposit") : one.bankName, shortAccount(one.accountNumber)].filter(Boolean).join(", ") : ""
+  }, [data.places, t])
+}
+
+/**
+ * «Счета учёта денежных средств» (ERP card 031, rules A-39, A-60, A-60a): which account each bank account and the cash desk
+ * stand on. The kind of a bank account changes nothing here: the deposit account of VAT is on 223.01 like the others.
+ */
+function MoneyPlaces({ data, table, onOpen }: { data: Rules; table: boolean; onOpen: (cell: Cell) => void }) {
+  const t = useTranslations("erpWork.rules")
+  const name = usePlaceName(data)
+  const inForce = useMemo(() => rulesInForce(data.editions), [data.editions])
+  const names = useMemo(() => new Map(data.accounts.map((account) => [account.code, account.name])), [data.accounts])
+  const rows = [...(data.places ?? []).map((one) => ({ id: one.id, picture: one.vat ? "vatacc" : "bank" })), { id: CASH_DESK, picture: "cash" }]
+    .map((one) => ({ ...one, code: accountFor(inForce, { role: "money", legalEntityId: "", groupKey: one.id, day: data.today }).code }))
+  const press = (id: string) => onOpen({ role: "money", groupKey: id, legalEntityId: "" })
+  return (
+    <Block title={t(table ? "sheet.money" : "tables.money.name")} testId="rules-money" className="@container">
+      <p className="-mt-1.5 mb-3.5 max-w-3xl text-muted-foreground">{t(data.places?.length ? "moneyText" : "moneyNoBank")} {!data.places?.length && <Link href="/accounting/settings/money" className="font-semibold text-orange-800 underline-offset-4 hover:underline dark:text-orange-300">{t("moneyAdd")}</Link>}</p>
+      {table ? (
+        <div className="overflow-x-auto rounded-xl border"><table className="w-full text-sm" data-testid="money-rules-table">
+          <thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"><th className="px-3 py-2.5">{t("sheet.place")}</th><th className="px-3 py-2.5">{t("columns.money")}</th></tr></thead>
+          <tbody>{rows.map((one) => <tr key={one.id} className="border-b last:border-b-0"><td className="px-3 py-2.5 font-medium">{name(one.id)}</td><td className="px-3 py-1.5"><button type="button" onClick={() => press(one.id)} className="min-h-8 min-w-14 rounded-md px-2 text-left tabular-nums hover:bg-muted" title={one.code ? names.get(one.code) : ""} data-testid={`money-${one.id}`}>{one.code}</button></td></tr>)}</tbody>
+        </table></div>
+      ) : (
+        <ul className="grid gap-2.5">
+          {rows.map((one) => (
+            <li key={one.id} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl bg-muted/60 p-3.5" data-testid={`rule-money-${one.id}`}>
+              <Picture name={one.picture} from="accounting" />
+              <b className="min-w-0 flex-1 basis-44 break-words leading-snug">{name(one.id)}</b>
+              <span className="flex min-w-0 items-center justify-end gap-3.5 max-sm:w-full">
+                <span className="min-w-0 text-right max-sm:flex-1 max-sm:text-left"><b className="inline-block rounded-xl border bg-card px-3 py-1 text-lg tabular-nums" data-testid={`code-money-${one.id}`}>{one.code}</b><span className="block max-w-[16rem] break-words text-sm leading-snug text-muted-foreground">{one.code && names.get(one.code)}</span></span>
+                <Button variant="outline" className="min-h-11 shrink-0 bg-card" onClick={() => press(one.id)} data-testid={`change-money-${one.id}`}>{t(data.mayWrite ? "change" : "look")}</Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Block>
   )
 }
 
@@ -293,7 +346,8 @@ function Change({ data, cell, onSaved, onClose }: { data: Rules; cell: Cell; onS
   const programs = !history.some((one) => one.supplied)
   const [picture, folder] = ROLE_PICTURES[role]
   const organization = data.legalEntities.find((one) => one.id === legalEntityId)?.name
-  const about = [groupKey ? t(`kinds.${groupKey as RuleKind}.name`) : role in { stock: 1, inputVat: 1, income: 1, expense: 1, saleVat: 1 } ? t("everyKind") : "", organization ?? (data.legalEntities.length > 1 ? t("everyOrganization") : "")].filter(Boolean).join(" · ")
+  const placeName = usePlaceName(data)
+  const about = [role === "money" ? placeName(groupKey) : groupKey ? t(`kinds.${groupKey as RuleKind}.name`) : role in { stock: 1, inputVat: 1, income: 1, expense: 1, saleVat: 1 } ? t("everyKind") : "", organization ?? (data.legalEntities.length > 1 ? t("everyOrganization") : "")].filter(Boolean).join(" · ")
   if (pending) {
     return (
       <ChangeConfirm picture={picture} from={folder} name={roleWords(role, groupKey).name} about={about} today={data.today} affected={pending.affected} busy={busy} failed={failed}
