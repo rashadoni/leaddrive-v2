@@ -196,7 +196,7 @@ export async function readViews(organizationId: string, facts: readonly FindingF
 export async function readBrands(organizationId: string): Promise<FindingBrand[]> {
   const subjects = await prisma.monitoringSubject.findMany({
     where: { organizationId, status: { in: ["active", "paused"] } },
-    orderBy: { name: "asc" },
+    orderBy: [{ status: "asc" }, { name: "asc" }], // «active» before «paused»
     select: { id: true, name: true, status: true, visualReferences: { where: { status: "active", referenceType: "LOGO" }, orderBy: { updatedAt: "desc" }, take: 1, select: { imageUrl: true } } },
   })
   return subjects.map((subject: { id: string; name: string; status: string; visualReferences: Array<{ imageUrl: string }> }) => ({ id: subject.id, name: subject.name, logoUrl: subject.visualReferences[0]?.imageUrl ?? null, active: subject.status === "active" }))

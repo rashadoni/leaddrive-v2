@@ -34,7 +34,7 @@ import { FindingsBoard } from "@/components/social/findings/findings-board"
 
 const row = (id: string, over: Json = {}): Json => ({ id, shelf: "new", tone: "neu", place: "youtube", kind: "video", brands: ["b1"], words: ["Nümunə"], author: `Müəllif ${id}`, handle: null, at: "2026-12-20T10:00:00.000Z", title: null, text: `Nümunə haqqında ${id}`, url: `https://video.example/${id}`, parentUrl: null, image: null, views: null, phone: null, wantsToBuy: false, decision: null, undo: false, ...over })
 const ALL = { write: true, ticket: true, task: true, lead: true, legal: true, seeLegal: true }
-const pageOf = (rows: Json[], over: Json = {}): Json => ({ brands: [{ id: "b1", name: "Nümunə Çay", logoUrl: null }, { id: "b2", name: "Nümunə Su", logoUrl: null }], counts: { new: rows.length, work: 1, legal: 0, done: 2, any: 5, own: 3 }, calm: 2, rows, total: rows.length, places: ["youtube"], capped: false, zone: "Asia/Baku", asOf: "2026-12-21T08:00:00.000Z", can: ALL, ...over })
+const pageOf = (rows: Json[], over: Json = {}): Json => ({ brands: [{ id: "b1", name: "Nümunə Çay", logoUrl: null, active: true }, { id: "b2", name: "Nümunə Su", logoUrl: null, active: true }], counts: { new: rows.length, work: 1, legal: 0, done: 2, any: 5, own: 3 }, calm: 2, rows, total: rows.length, places: ["youtube"], capped: false, zone: "Asia/Baku", asOf: "2026-12-21T08:00:00.000Z", can: ALL, ...over })
 
 describe("«Tapıntılar»", () => {
   let root: Root | null = null

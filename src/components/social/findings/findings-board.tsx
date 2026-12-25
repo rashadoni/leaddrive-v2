@@ -18,6 +18,7 @@ import { FINDING_SHELVES, FINDING_TONES, MAIN_PLACES, type FindingShelf, type Fi
 import type { FindingsPage, FindingView } from "@/lib/social/findings/store"
 import { RAW_LOCATION_CHANGE_EVENT } from "@/lib/nav-items"
 import { cn } from "@/lib/utils"
+import { BrandChips } from "./brand-chips"
 import { DoubtCard, type Doubt } from "./doubt-list"
 import { FindingCard, type FindingRights } from "./finding-card"
 import { usePlaceName } from "./place"
@@ -185,7 +186,7 @@ export function FindingsBoard({ search }: { search: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="findings">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2"><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("title")}</h1><HelpButton slug="social-monitoring" variant="label" />{reading && <Loader2 aria-label={t("reading")} className="h-5 w-5 animate-spin text-muted-foreground" />}</header>
-      {page.brands.length > 1 && <div role="group" aria-label={t("brand")} className="flex flex-wrap gap-2">{[{ id: null, name: t("allBrands") }, ...page.brands].map((brand) => <Chip key={brand.id ?? "all"} pressed={choice.brand === brand.id} onClick={() => choose({ brand: brand.id })}>{brand.name}</Chip>)}</div>}
+      <BrandChips brands={page.brands} chosen={choice.brand} onChoose={(brand) => choose({ brand })} />
       <div role="group" aria-label={t("shelves")} className="flex flex-wrap gap-2">
         {shelves.map(([shelf, count]) => (
           <button key={shelf} type="button" data-crm-color-role="toggle" data-testid={`shelf-${shelf}`} aria-pressed={choice.shelf === shelf} onClick={() => choose({ shelf })}

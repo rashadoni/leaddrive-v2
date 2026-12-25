@@ -25461,9 +25461,10 @@
     },
     "step": {
       "now": "Əsas addım",
-      "news": "{place} narazı yazıb",
-      "person": "{name} narazıdır",
-      "oneByOne": "Narazı yazılara bir-bir bax ({n})",
+      "news": "Mənfi xəbər: {name}",
+      "post": "Mənfi yazı: {name}",
+      "oneByOne": "Bir-bir bax",
+      "waiting": "Son 30 gündə qərar gözləyən {n} narazı yazı var.",
       "look": "Bax və qərar ver",
       "calm": "Baxılmamış narazı yazı yoxdur",
       "calmAbout": "Yenisi tapılanda burada, ən yuxarıda duracaq.",
@@ -25507,6 +25508,7 @@
     "seeOwn": "Onlara bax"
   },
   "socialFindings": {
+    "pausedBrands": "Dayandırılıb:",
     "title": "Tapıntılar",
     "webPlace": "Xəbər saytları",
     "brand": "Brend",
