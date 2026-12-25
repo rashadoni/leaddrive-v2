@@ -79,7 +79,112 @@
     "date": "2026-12-26",
     "what": "done",
     "rule": "u3-S-04a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-26",
+    "what": "note"
    }
-  ]
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-26",
+   "branch": "erp/034-payment-vat-amount-and-budget",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u3-D-26",
+    "u3-D-26a",
+    "u3-D-26b",
+    "u3-D-26v",
+    "u3-D-28b",
+    "u3-D-29",
+    "u3-K-02",
+    "u3-S-04",
+    "u3-S-05",
+    "u3-S-06",
+    "u3-S-07",
+    "u3-D-28a",
+    "u3-D-26g",
+    "u3-S-04a"
+   ],
+   "rules_open": [
+    "u1-A-22",
+    "u1-A-22b",
+    "u2-B-405",
+    "u3-K-01",
+    "u3-P-02",
+    "u3-S-01a",
+    "u4-D-2.3"
+   ],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  }
  }
 }
