@@ -11,8 +11,10 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { MtmPageHeader } from "@/components/mtm/page-header"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { Button } from "@/components/ui/button"
+import { ClientVisitsReport } from "@/components/mtm/client-visits-report"
+import { useNewMark } from "@/components/record-actions/use-new-mark"
 import {
-  REPORT_GROUPS, REPORT_TYPES, REPORTS, reportEndpoint, reportRowHref, statusClass, statusLabelKey, roleLabelKey, type ReportType,
+  REPORT_COUNT_ENDPOINTS, REPORT_GROUPS, REPORT_TYPES, REPORTS, reportEndpoint, reportRowHref, statusClass, statusLabelKey, roleLabelKey, type ReportType,
 } from "@/lib/mtm/report-config"
 import { previousRangeKeys } from "@/lib/mtm/report-range-keys"
 import { formatDate, formatDateTime } from "@/lib/format-date"
@@ -108,7 +110,7 @@ export default function MtmReportsPage() {
   // How many records each report holds — the numbers on the report list.
   const loadOverview = useCallback(async () => {
     try {
-      const answers = await Promise.all(["reports", "management-reports", "field-reports"].map((endpoint) =>
+      const answers = await Promise.all(REPORT_COUNT_ENDPOINTS.map((endpoint) =>
         fetch(`/api/v1/mtm/${endpoint}?${query}`, { headers }).then((response) => response.json()).catch(() => null)))
       setCounts(Object.assign({}, ...answers.map((answer) => (answer?.success ? answer.data.counts : {}))))
     } catch { /* ignore */ }
@@ -149,8 +151,11 @@ export default function MtmReportsPage() {
     if (!orgId || waiting) return
     void loadOverview()
   }, [orgId, waiting, loadOverview])
+  // «Müştəri üzrə vizitlər» reads and draws itself (ClientVisitsReport).
+  const ownScreen = selected === "client_visits"
+  const newClientVisits = useNewMark("mtm.client-visits-report")
   useEffect(() => {
-    if (!orgId || !selected || waiting) return
+    if (!orgId || !selected || waiting || selected === "client_visits") return
     setPrevious({})
     void loadReport(selected, 1, false)
   }, [orgId, selected, waiting, loadReport])
@@ -216,7 +221,7 @@ export default function MtmReportsPage() {
         title={t("title")}
         description={t("description")}
         help="mtm-reports"
-        actions={selected ? (
+        actions={selected && !ownScreen ? (
           <Hint text={t("hint.exportFull")}>
             <Button variant="outline" size="sm" onClick={exportReport} className="gap-1.5" data-testid="mtm-report-export">
               <Download className="h-4 w-4" aria-hidden="true" /> {t("exportExcel")}
@@ -242,12 +247,15 @@ export default function MtmReportsPage() {
                       role="tab"
                       aria-selected={on}
                       data-testid={`mtm-report-type-${rt}`}
-                      onClick={() => chooseReport(rt)}
+                      onClick={() => { if (rt === "client_visits") newClientVisits.seen(); chooseReport(rt) }}
                       className={`flex w-full min-h-9 items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm transition-colors ${on
                         ? "crm-choice-selected font-semibold"
                         : count > 0 ? "hover:bg-muted/60" : "text-muted-foreground hover:bg-muted/40"}`}
                     >
                       <span className="min-w-0 truncate">{t(`type_${rt}`)}</span>
+                      {rt === "client_visits" && newClientVisits.isNew ? (
+                        <span className="shrink-0 rounded-full bg-orange-600 px-1.5 text-[10px] font-bold text-white" data-testid="mtm-report-new">{t("clientVisits.new")}</span>
+                      ) : null}
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>
                     </button>
                   </Hint>
@@ -294,7 +302,9 @@ export default function MtmReportsPage() {
                 <h2 className="text-lg font-semibold" data-testid="mtm-report-title">{t(`type_${selected}`)}</h2>
                 <p className="text-sm text-muted-foreground">{t(`type_${selected}_desc`)}</p>
               </div>
-              {loading ? (
+              {ownScreen ? (
+                <ClientVisitsReport query={query} headers={headers} waiting={waiting || !orgId} />
+              ) : loading ? (
                 <div className="animate-pulse space-y-3"><div className="h-24 bg-muted rounded-lg" /><div className="h-56 bg-muted rounded-lg" /></div>
               ) : (
                 <>
