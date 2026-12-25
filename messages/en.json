@@ -50762,6 +50762,7 @@
     "retry": "Try again",
     "own": "This is your own card: an administrator writes property here.",
     "none": "{name} has nothing from the company yet.",
+    "noneNow": "{name} has returned everything.",
     "since": "since {date}",
     "span": "{from} – {to}",
     "returned": "Returned",

@@ -23,6 +23,7 @@ const words = (namespace: string) => createTranslator({ locale: "az", messages: 
 const c = words("personnelCertificates"), p = words("personnelProperty"), d = words("personnelDocuments"), l = words("personnelDeadlines")
 const API = "/api/v1/mtm/attendance", TODAY = "2026-12-24"
 const answer = (data: unknown, status = 200, extra: Record<string, unknown> = {}) => new Response(JSON.stringify({ success: status < 400, data, ...extra }), { status })
+let crowd: PropertyBook["people"] | null = null
 let root: Root, container: HTMLDivElement, calls: Array<{ method: string; url: string; body: any }>, seesPay: boolean, certificates: CertificatesPage, property: PropertyPage, refusal: { code: string; problem?: string; detail?: unknown } | null, deadlines: unknown[]
 
 const ask = (over: Partial<CertificateRow> = {}): CertificateRow => ({ id: "ask1", kind: "pay", state: "asked", addressee: "Nümunə Bank", note: "Kredit üçün", asked: true, askedAt: `${TODAY}T08:00:00Z`, number: null, issuedOn: null, delivery: null, declineReason: null, employee: { id: "elcin", name: "Elçin Babayev", position: "Mühasib" }, own: false, ...over })
@@ -46,7 +47,7 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
   if (url === `${API}/employees/elcin/property` && method === "POST") { property = { ...property, held: [...body.items.map((one: PropertyRow, at: number) => thing({ ...one, id: `n${at}` })), ...property.held] }; return answer({ issued: 1 }, 201) }
   if (url === `${API}/employees/elcin/property/t1`) { property = { ...property, held: property.held.filter(one => one.id !== "t1"), returned: [thing({ returnedOn: TODAY })] }; return answer({ id: "t1" }) }
   if (url === `${API}/employees/elcin/property/act`) return answer({ firstSigner: "Elçin Babayev", delivery: { whatsapp: "sent", email: null } }, 201)
-  if (url === `${API}/property`) return answer({ held: [{ ...thing(), employee: { id: "elcin", name: "Elçin Babayev", position: "Mühasib", left: false } }, { ...thing({ id: "t9", name: "Telefon", number: "T-9" }), employee: { id: "vusal", name: "Vüsal Kərimov", position: "Sürücü", left: true } }], returned: [], people, more: false } as PropertyBook)
+  if (url === `${API}/property`) return answer({ held: [{ ...thing(), employee: { id: "elcin", name: "Elçin Babayev", position: "Mühasib", left: false } }, { ...thing({ id: "t9", name: "Telefon", number: "T-9" }), employee: { id: "vusal", name: "Vüsal Kərimov", position: "Sürücü", left: true } }], returned: [], people: crowd ?? people, more: false } as PropertyBook)
   if (url.startsWith(`${API}/deadlines`)) { if (method === "POST") deadlines = body.closed ? [] : deadlines; return answer(method === "POST" ? { closed: body.closed } : { today: TODAY, deadlines }) }
   return answer(null, 404)
 }
@@ -65,7 +66,7 @@ const noRawWords = () => expect(container.textContent).not.toMatch(/personnel(Ce
 beforeEach(() => {
   container = document.createElement("div"); document.body.append(container); root = createRoot(container); calls = []; seesPay = true; refusal = null
   certificates = { today: TODAY, waiting: [ask()], done: [], nextNumber: "5-A", marks: { signature: true, stamp: true }, seesPay: true }
-  property = { today: TODAY, held: [thing()], returned: [], editable: true, reachable: true, companySigners: [{ id: "rauf", name: "Rauf Səfərov" }], act: null, usedNames: ["Dell noutbuk"] }
+  crowd = null; property = { today: TODAY, held: [thing()], returned: [], editable: true, reachable: true, companySigners: [{ id: "rauf", name: "Rauf Səfərov" }], act: null, usedNames: ["Dell noutbuk"] }
   deadlines = [{ employee: { id: "orxan", name: "Orxan Əliyev", position: null }, kind: "document", dueOn: "2026-12-29", left: 5, own: false }]
   window.history.replaceState(null, "", "/mtm/attendance/documents")
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => server(input, init)))
@@ -184,6 +185,20 @@ describe("the card's «Əmlak» and the page of it", () => {
     const cards = () => [...container.querySelectorAll('[data-testid="property-person"] a')].map((one) => one.textContent)
     expect(cards()).toEqual(["Vüsal Kərimov", "Elçin Babayev"]); expect(byTest("property-left")!.textContent).toBe(p("leftKept", { count: 1 }))
     await type('[data-testid="property-search"]', "sn-204"); expect(cards()).toEqual(["Elçin Babayev"]); noRawWords()
+  })
+
+  it("says that more people can be given a thing than the twelve it shows, and finds the thirteenth by name", async () => {
+    crowd = Array.from({ length: 13 }, (_, i) => ({ id: `p${i}`, name: i === 12 ? "Zaur Nəbiyev" : `Əməkdaş ${i + 1}`, position: "Anbardar" }))
+    await render(createElement(MtmAttendancePropertyPage)); await click(byTest("property-page-give"))
+    const shown = () => [...container.querySelectorAll('[data-testid="property-page-person"]')].map((one) => one.textContent)
+    expect(shown()).toHaveLength(12); expect(byTest("property-page-more")!.textContent).toBe(p("morePeople", { count: 1 }))
+    await type('[data-testid="property-page-who"] input', "zaur"); expect(shown().join()).toContain("Zaur Nəbiyev"); expect(byTest("property-page-more")).toBeNull(); noRawWords()
+  })
+
+  it("does not say «has not taken anything yet» of somebody who returned everything", async () => {
+    property = { ...property, held: [], returned: [thing({ returnedOn: TODAY })] }
+    await render(createElement(EmployeePropertyPanel, { agentId: "elcin", name: "Elçin Babayev" }))
+    expect(byTest("property-none")!.textContent).toBe(p("noneNow", { name: "Elçin Babayev" })); noRawWords()
   })
 })
 

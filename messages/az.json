@@ -50758,6 +50758,7 @@
     "retry": "Yenidən yoxla",
     "own": "Bu sizin kartınızdır: əmlakı burada administrator yazır.",
     "none": "{name} şirkətdən hələ heç nə götürməyib.",
+    "noneNow": "{name} götürdüyü hər şeyi qaytarıb.",
     "since": "{date} tarixindən",
     "span": "{from} – {to}",
     "returned": "Qaytardı",

@@ -26,6 +26,8 @@
   display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px;
   background: var(--mw-accent); color: #ffffff; font-size: 12.5px; font-weight: 800;
 }
+/* «09:06 AM – 06:00 PM» goes on two lines rather than squeeze the tile's name to a letter's width */
+.kb-screen .mw-tile-more { flex: 0 1 auto; max-width: 4.75rem; white-space: normal; text-align: right; }
 .mw-tile-more [data-tone="amber"] { color: #b45309; }
 .dark .mw-tile-more [data-tone="amber"] { color: #fbbf24; }
 
