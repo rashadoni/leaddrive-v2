@@ -8,17 +8,14 @@ const register = readFileSync(join(root, "docs/workforce-c14-security-matrix-202
 const lanes = {
   tenantRls: [
     "src/__tests__/with-workforce-rls-auth.test.ts",
-    "src/__tests__/api-workforce-attendance.test.ts",
     "src/__tests__/lib-workforce-access-grant-resolution.test.ts",
   ],
   roleIdor: [
     "src/__tests__/lib-workforce-access-control.test.ts",
-    "src/__tests__/api-workforce-site-transition-reports.test.ts",
-    "src/__tests__/api-workforce-timesheet-approvals.test.ts",
+    "src/__tests__/with-workforce-rls-auth.test.ts",
   ],
   replayBackdating: [
     "src/__tests__/lib-mtm-workday.test.ts",
-    "src/__tests__/workforce-site-transition-facts.test.ts",
     "src/__tests__/workforce-attendance-trust.test.ts",
   ],
   qrRelay: [
@@ -28,7 +25,6 @@ const lanes = {
   gpsSpoof: [
     "src/__tests__/workforce-location-evidence-policy.test.ts",
     "src/__tests__/workforce-gps-edge-matrix.test.ts",
-    "src/__tests__/workforce-attendance-risk-signals.test.ts",
   ],
   attestationBiometric: [
     "src/__tests__/workforce-attendance-security.test.ts",

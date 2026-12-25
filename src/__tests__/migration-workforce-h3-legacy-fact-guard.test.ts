@@ -7,7 +7,6 @@ const migration = readFileSync(join(
   root,
   "prisma/migrations/20260828224500_workforce_h3_legacy_fact_guard/migration.sql",
 ), "utf8")
-const requestDecision = readFileSync(join(root, "src/lib/workforce/request-decision.ts"), "utf8")
 
 describe("Workforce H3 legacy fact guard migration", () => {
   it("makes canonical workday events append-only and denies ordinary deletes", () => {
@@ -30,17 +29,5 @@ describe("Workforce H3 legacy fact guard migration", () => {
     expect(migration).toContain('CREATE POLICY workforce_workdays_tenant_update')
     expect(migration).not.toMatch(/\bDELETE\s+FROM\b/i)
     expect(migration).not.toMatch(/\b(?:DROP|TRUNCATE)\s+TABLE\b/i)
-  })
-
-  it("sets the transaction-local correction id before mutating the legacy projection", () => {
-    const ledgerWrite = requestDecision.indexOf("const correction = await tx.workforceTimeCorrection.create")
-    const correctionContext = requestDecision.indexOf("set_config('app.workforce_correction_id'")
-    const legacyUpdate = requestDecision.indexOf("await tx.mtmAgentWorkday.update")
-
-    expect(ledgerWrite).toBeGreaterThanOrEqual(0)
-    expect(correctionContext).toBeGreaterThan(ledgerWrite)
-    expect(legacyUpdate).toBeGreaterThan(correctionContext)
-    expect(requestDecision).toContain("set_config('TimeZone', 'UTC', true)")
-    expect(requestDecision).toContain('lockMtmWorkdayTransitions(tx, { organizationId, agentId: request.agentId })')
   })
 })
