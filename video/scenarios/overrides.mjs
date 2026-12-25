@@ -45,6 +45,7 @@
 // «Kadr uçotu» films (2026-12-21) live in their own file; see its header for what is needed before a take.
 import personnel from "./personnel.mjs";
 import personnelSections from "./personnel-sections.mjs";
+import personnelPapers from "./personnel-papers.mjs";
 import loyaltyProgram from "./loyalty-program.mjs";
 import inboxSections from "./inbox-sections.mjs";
 import warehouseAccounting from "./warehouse-accounting.mjs";
@@ -1060,6 +1061,7 @@ export default {
   ...loyaltyProgram,
   ...personnel,
   ...personnelSections,
+  ...personnelPapers,
   ...inboxSections,
   ...warehouseAccounting,
   ...eventsSurveys,
