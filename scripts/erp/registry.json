@@ -14,7 +14,7 @@
    "done",
    "blocked_to_look"
   ],
-  "exported": "2026-12-24"
+  "exported": "2026-12-25"
  },
  "rules": [
   {
@@ -393,6 +393,17 @@
    "blocked_by": [],
    "text_hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
    "status": "done",
+   "done": {
+    "hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "026"
+    ]
+   },
    "parts_done": {
     "010": {
      "hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
@@ -418,17 +429,6 @@
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
     }
-   },
-   "done": {
-    "hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
-    "date": "2026-12-24",
-    "card": "026",
-    "branch": "erp/026-dtkt-window-and-sale-postings",
-    "kind": "parts",
-    "parts": [
-     "010",
-     "026"
-    ]
    }
   },
   {
@@ -500,6 +500,17 @@
    "blocked_by": [],
    "text_hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
    "status": "done",
+   "done": {
+    "hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "025"
+    ]
+   },
    "parts_done": {
     "010": {
      "hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
@@ -524,17 +535,6 @@
      "run_id": "51634649426",
      "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
     }
-   },
-   "done": {
-    "hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
-    "date": "2026-12-24",
-    "card": "025",
-    "branch": "erp/025-cost-of-goods",
-    "kind": "parts",
-    "parts": [
-     "010",
-     "025"
-    ]
    }
   },
   {
@@ -834,12 +834,12 @@
    "id": "А-26а",
    "slug": "u1-A-26a",
    "title": "Количество по складам при выключенном флажке «по складам»",
-   "mark": "to_look",
-   "slice": 1,
-   "pre_look_behavior": true,
+   "mark": "as_1c",
+   "slice": "later",
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "1fe012cbbe53446fd40f13fbec3dff379b191b8170119d5de40aa26f9aa778e8",
-   "status": "blocked_to_look"
+   "text_hash": "e9e82878fbc19190b87b288197c2042a7354dde9ffb46c90a657ba18e9854b27",
+   "status": "not_started"
   },
   {
    "id": "А-27",
@@ -867,12 +867,12 @@
    "id": "А-28а",
    "slug": "u1-A-28a",
    "title": "Срок оплаты в карточке договора",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
-   "pre_look_behavior": true,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "f06d018b1afac6deb7d3faa4e82cf39ca52007d529f27f0290f4e685ef170671",
-   "status": "blocked_to_look"
+   "text_hash": "c0e59911c2aef9e965cb7f33cd4e61c16a08cf9e39a301e7711ae873f102fb90",
+   "status": "not_started"
   },
   {
    "id": "А-29",
@@ -1251,6 +1251,17 @@
    "blocked_by": [],
    "text_hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
    "status": "done",
+   "done": {
+    "hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "parts",
+    "parts": [
+     "012",
+     "023"
+    ]
+   },
    "parts_done": {
     "012": {
      "hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
@@ -1275,17 +1286,6 @@
      "run_id": "51586979523",
      "sha": "57da0c775ae824b709482307db94979044babfb1"
     }
-   },
-   "done": {
-    "hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
-    "date": "2026-12-24",
-    "card": "023",
-    "branch": "erp/023-access-profiles-and-account-rules",
-    "kind": "parts",
-    "parts": [
-     "012",
-     "023"
-    ]
    }
   },
   {
@@ -1342,12 +1342,12 @@
    "id": "А-46б",
    "slug": "u1-A-46b",
    "title": "Откуда берётся счёт затрат, который 1С подставляет сама",
-   "mark": "to_look",
-   "slice": 2,
-   "pre_look_behavior": true,
+   "mark": "as_1c",
+   "slice": 3,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "3ead6edd6d80a33adde2a7df3565472d6fb197a6d234eeeb5073f1b7a46d4ce0",
-   "status": "blocked_to_look"
+   "text_hash": "453ef0cef1682894c0254b7591f83980d6de870bfa1c69e3ca339dfbc510a1b9",
+   "status": "not_started"
   },
   {
    "id": "А-47",
@@ -2365,12 +2365,12 @@
    "id": "B-313",
    "slug": "u2-B-313",
    "title": "Текст отказа и проверка расхода задним числом",
-   "mark": "to_look",
-   "slice": 1,
-   "pre_look_behavior": true,
+   "mark": "as_1c",
+   "slice": 2,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "93363ab8fd87bdaf688fcbba03a5193c3a8516366c14c6fb7b3e2e170ac06870",
-   "status": "blocked_to_look"
+   "text_hash": "279273a7b623e7cbf806502b3bfd78e31661ed5a609c693ce221e7b7c024379d",
+   "status": "not_started"
   },
   {
    "id": "B-314",
@@ -2488,6 +2488,17 @@
    "blocked_by": [],
    "text_hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
    "status": "done",
+   "done": {
+    "hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "parts",
+    "parts": [
+     "015",
+     "025"
+    ]
+   },
    "parts_done": {
     "015": {
      "hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
@@ -2511,17 +2522,6 @@
      "run_id": "51634649426",
      "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
     }
-   },
-   "done": {
-    "hash": "c5125f8a2d65a92ae16fa5fbc67cbb856542d3967712bc75ba035a391a5ab668",
-    "date": "2026-12-24",
-    "card": "025",
-    "branch": "erp/025-cost-of-goods",
-    "kind": "parts",
-    "parts": [
-     "015",
-     "025"
-    ]
    }
   },
   {
@@ -2631,6 +2631,17 @@
    "blocked_by": [],
    "text_hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
    "status": "done",
+   "done": {
+    "hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
+    "date": "2026-12-24",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "parts",
+    "parts": [
+     "016",
+     "025"
+    ]
+   },
    "parts_done": {
     "016": {
      "hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
@@ -2654,17 +2665,6 @@
      "run_id": "51634649426",
      "sha": "781e92682d553140a4528c52ec38ccb1d5ed526c"
     }
-   },
-   "done": {
-    "hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
-    "date": "2026-12-24",
-    "card": "025",
-    "branch": "erp/025-cost-of-goods",
-    "kind": "parts",
-    "parts": [
-     "016",
-     "025"
-    ]
    }
   },
   {
@@ -2753,12 +2753,12 @@
    "id": "B-424",
    "slug": "u2-B-424",
    "title": "Сумма проводки перемещения при одинаковых счетах",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 2,
-   "pre_look_behavior": true,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "26d971b92bf844da46b664ec128c0bd0ae4e57ec530b6a015216d3e10e9ec14e",
-   "status": "blocked_to_look"
+   "text_hash": "f11ab5c6486a5f5f470f909a183ed4945fc4955ff71359e0c4a008ffd061d725",
+   "status": "not_started"
   },
   {
    "id": "B-425",
@@ -2890,6 +2890,17 @@
    "blocked_by": [],
    "text_hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
    "status": "done",
+   "done": {
+    "hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
+    "date": "2026-12-24",
+    "card": "023",
+    "branch": "erp/023-access-profiles-and-account-rules",
+    "kind": "parts",
+    "parts": [
+     "018",
+     "023"
+    ]
+   },
    "parts_done": {
     "018": {
      "hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
@@ -2915,29 +2926,18 @@
      "run_id": "51586979523",
      "sha": "57da0c775ae824b709482307db94979044babfb1"
     }
-   },
-   "done": {
-    "hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
-    "date": "2026-12-24",
-    "card": "023",
-    "branch": "erp/023-access-profiles-and-account-rules",
-    "kind": "parts",
-    "parts": [
-     "018",
-     "023"
-    ]
    }
   },
   {
    "id": "B-435а",
    "slug": "u2-B-435a",
    "title": "Цена, которую «Заполнить» ставит в строку инвентаризации",
-   "mark": "to_look",
-   "slice": 1,
-   "pre_look_behavior": true,
+   "mark": "as_1c",
+   "slice": 2,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "9f75854773f6ddb86e2f2137ec3a783655caff51851ba06c6a80129cfa7f5bef",
-   "status": "blocked_to_look"
+   "text_hash": "3620c4561b7aa36b4731d1b8ff41099847e6f2f81a2fa99cde7a12f656893f2c",
+   "status": "not_started"
   },
   {
    "id": "B-441",
@@ -3019,6 +3019,17 @@
    "blocked_by": [],
    "text_hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
    "status": "done",
+   "done": {
+    "hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "parts",
+    "parts": [
+     "017",
+     "026"
+    ]
+   },
    "parts_done": {
     "017": {
      "hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
@@ -3046,29 +3057,18 @@
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
     }
-   },
-   "done": {
-    "hash": "e90858e032a6275da02bfbe9eeb481b394e82c76c72855db9f374c91f0491370",
-    "date": "2026-12-24",
-    "card": "026",
-    "branch": "erp/026-dtkt-window-and-sale-postings",
-    "kind": "parts",
-    "parts": [
-     "017",
-     "026"
-    ]
    }
   },
   {
    "id": "B-444а",
    "slug": "u2-B-444a",
    "title": "Счёт дохода и цена в новом «Оприходовании товаров»",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 2,
-   "pre_look_behavior": true,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "c68ea25a930f970307eb4b64f2b2a30d452490c23755b4ca4ce6cf482efcb183",
-   "status": "blocked_to_look"
+   "text_hash": "35f5b471acef111db29be761830a95c45efab3e2ca53b61013c21145636d9055",
+   "status": "not_started"
   },
   {
    "id": "B-451",
@@ -3161,6 +3161,17 @@
    "blocked_by": [],
    "text_hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
    "status": "done",
+   "done": {
+    "hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
+    "date": "2026-12-24",
+    "card": "026",
+    "branch": "erp/026-dtkt-window-and-sale-postings",
+    "kind": "parts",
+    "parts": [
+     "017",
+     "026"
+    ]
+   },
    "parts_done": {
     "017": {
      "hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
@@ -3188,17 +3199,6 @@
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
     }
-   },
-   "done": {
-    "hash": "2dcd5346d367b15c3a6225f458a8141b40053c00b9db647eb16ef1a7f8a83598",
-    "date": "2026-12-24",
-    "card": "026",
-    "branch": "erp/026-dtkt-window-and-sale-postings",
-    "kind": "parts",
-    "parts": [
-     "017",
-     "026"
-    ]
    }
   },
   {
@@ -3274,13 +3274,13 @@
   {
    "id": "B-475",
    "slug": "u2-B-475",
-   "title": "Влияние «Корректировки поступления» на стоимость",
-   "mark": "to_look",
-   "slice": "later",
-   "pre_look_behavior": true,
+   "title": "«Корректировка поступления»: стоимость, НДС и аванс",
+   "mark": "as_1c",
+   "slice": 4,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "145e5a383c9fbfd603874b6bad4c5a4d4a8a44b38103d19e42744c1b39e847b0",
-   "status": "blocked_to_look"
+   "text_hash": "c6a5aa8504b68b732aae457a9825b8c0d439ef05318b4d2325e963067749d5be",
+   "status": "not_started"
   },
   {
    "id": "B-485",
@@ -3475,6 +3475,17 @@
    "blocked_by": [],
    "text_hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
    "status": "done",
+   "done": {
+    "hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "parts",
+    "parts": [
+     "019",
+     "028"
+    ]
+   },
    "parts_done": {
     "019": {
      "hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
@@ -3499,17 +3510,6 @@
      "run_id": "51762127858",
      "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
     }
-   },
-   "done": {
-    "hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
-    "date": "2026-12-25",
-    "card": "028",
-    "branch": "erp/028-accountant-reports",
-    "kind": "parts",
-    "parts": [
-     "019",
-     "028"
-    ]
    }
   },
   {
@@ -3593,6 +3593,17 @@
    "blocked_by": [],
    "text_hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
    "status": "done",
+   "done": {
+    "hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "parts",
+    "parts": [
+     "019",
+     "028"
+    ]
+   },
    "parts_done": {
     "019": {
      "hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
@@ -3617,17 +3628,6 @@
      "run_id": "51762127858",
      "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
     }
-   },
-   "done": {
-    "hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
-    "date": "2026-12-25",
-    "card": "028",
-    "branch": "erp/028-accountant-reports",
-    "kind": "parts",
-    "parts": [
-     "019",
-     "028"
-    ]
    }
   },
   {
@@ -3723,7 +3723,7 @@
    "slice": 1,
    "pre_look_behavior": true,
    "blocked_by": [],
-   "text_hash": "11a07bfcbeca86dad1d0e9adbaebef17c3a696bb12b58bad4c99e517db402dab",
+   "text_hash": "04ec4ec959e56d7a708e3747277a17d45056d81df4d5b30abc818dd339749c74",
    "status": "blocked_to_look"
   },
   {
@@ -4058,9 +4058,7 @@
    "mark": "as_1c",
    "slice": 3,
    "pre_look_behavior": false,
-   "blocked_by": [
-    "Д-23а"
-   ],
+   "blocked_by": [],
    "text_hash": "c72856ab31169ae6ba35f0c8256a5591243105df202cc3a5dd179518141791ca",
    "status": "not_started"
   },
@@ -4068,12 +4066,12 @@
    "id": "Д-23а",
    "slug": "u3-D-23a",
    "title": "Проводка банковского документа «Снятие наличных»",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "e90a263a4395ccf632f31d0660cc8b0728d7f31d63a04dba5c8147d382627cbc",
-   "status": "blocked_to_look"
+   "text_hash": "c775aabb56992e53acf52b4c0a8f25529debacf926aecae63037bf1de42b08e0",
+   "status": "not_started"
   },
   {
    "id": "Д-24",
@@ -4093,9 +4091,7 @@
    "mark": "as_1c",
    "slice": 3,
    "pre_look_behavior": false,
-   "blocked_by": [
-    "Д-25а"
-   ],
+   "blocked_by": [],
    "text_hash": "b0dcec138e4f4a00dce7bb222c8eead243b9b27fb6d2f8f66d334fa29f98c6bf",
    "status": "not_started"
   },
@@ -4103,12 +4099,12 @@
    "id": "Д-25а",
    "slug": "u3-D-25a",
    "title": "Проводки прочих банковских и кассовых операций",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "890f689afed25b453b164aec130c0c6a87e57750fe07b4c25d54b96a22d87dd8",
-   "status": "blocked_to_look"
+   "text_hash": "1d147d81b52c32e7f54207f953339934008a9a652eee486181cbd8bdfe61e4ea",
+   "status": "not_started"
   },
   {
    "id": "Д-26",
@@ -4147,12 +4143,12 @@
    "id": "Д-26г",
    "slug": "u3-D-26g",
    "title": "Частичная оплата накладной со смешанными ставками НДС",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
-   "pre_look_behavior": true,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "89411e11e36c82c47d4b3166ef7f7d4c58beaa93c34da39afb84a3427bcba516",
-   "status": "blocked_to_look"
+   "text_hash": "a72c0d7b88c95e47cfe427cef5961eec5c75f0253f8c9eae502c69c0a5697240",
+   "status": "not_started"
   },
   {
    "id": "Д-26в",
@@ -4191,12 +4187,12 @@
    "id": "Д-28а",
    "slug": "u3-D-28a",
    "title": "Платёж больше долга одним документом",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
-   "pre_look_behavior": true,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "40a8f9c6ce2a702c30c70dce454faca0f4b205e38e974eb8fcfbe474e7dbb0c1",
-   "status": "blocked_to_look"
+   "text_hash": "8e98a398a8083006c3a9c91defdc431938c76945aaf6ac4574db18bc99a2311b",
+   "status": "not_started"
   },
   {
    "id": "Д-28б",
@@ -4217,7 +4213,7 @@
    "slice": 3,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "a005088196f3906804810f09cd6e1f918056ffee57b61b6dd4a0fe4c09e93e4e",
+   "text_hash": "3b4fc2b90d5de9bc39a9ab44d9ecddbf7f7b71f2f561129439b6e3dffa2b00b3",
    "status": "not_started"
   },
   {
@@ -4290,12 +4286,12 @@
    "id": "Д-34а",
    "slug": "u3-D-34a",
    "title": "Ввод платежа, возвращённого банком, и его проводки",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "3386963e0b5ed6816a8d177d696404141460f50df980a05c3f3d2d2c14411865",
-   "status": "blocked_to_look"
+   "text_hash": "9bde04e4c93b03424eca45fd03e4389f78bc1d6096acbfc204d28f5a22300c4e",
+   "status": "not_started"
   },
   {
    "id": "Д-35",
@@ -4459,12 +4455,12 @@
    "id": "Р-04",
    "slug": "u3-R-04",
    "title": "Порядок зачёта нескольких авансов",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
-   "pre_look_behavior": true,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "e314502906c5f64e1d8067d1cfddb59ec90eaaff8c0ad41e25aea8c88dd839bd",
-   "status": "blocked_to_look"
+   "text_hash": "790f5c30088e1561169b721dbe4bd5fe1c40dd4592b28d7dd51c6f358664146e",
+   "status": "not_started"
   },
   {
    "id": "Р-05",
@@ -4484,9 +4480,7 @@
    "mark": "as_1c",
    "slice": 3,
    "pre_look_behavior": false,
-   "blocked_by": [
-    "Р-06а"
-   ],
+   "blocked_by": [],
    "text_hash": "6c38e8288630bb215845e4193f4e46354a9c9df35661f6d7f0bbc9d86a995b95",
    "status": "not_started"
   },
@@ -4494,12 +4488,12 @@
    "id": "Р-06а",
    "slug": "u3-R-06a",
    "title": "Проводки и записи в регистры НДС «Корректировки долга»",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "627c9d2bd86fe857898e6a7fa2efd3863012e5a3d5226f71d51689ea7e30a0e7",
-   "status": "blocked_to_look"
+   "text_hash": "acd46042c747dec2fec3527d2ca7b7be5909190da56f363e0294d50e2ab91661",
+   "status": "not_started"
   },
   {
    "id": "Р-07",
@@ -4642,12 +4636,12 @@
    "id": "П-08",
    "slug": "u3-P-08",
    "title": "Деление зачёта между товарами и услугами",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 4,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "7dd276fe9f18413bbac4ac255c5a266d7b9a416183f6fc8cc5097efeb13c6909",
-   "status": "blocked_to_look"
+   "text_hash": "ac01d9a283801c80a69fa671ff37413bfb3f0ea47fea4ad0cc920bbb74bd137e",
+   "status": "not_started"
   },
   {
    "id": "П-09",
@@ -4711,9 +4705,7 @@
    "mark": "as_1c",
    "slice": 4,
    "pre_look_behavior": false,
-   "blocked_by": [
-    "П-14а"
-   ],
+   "blocked_by": [],
    "text_hash": "222067ac3851f11607f02f639c3464877275e07678b3dbbad9306d0d6a7e81fa",
    "status": "not_started"
   },
@@ -4721,12 +4713,12 @@
    "id": "П-14а",
    "slug": "u3-P-14a",
    "title": "Проводки «Списания НДС» и режим «НДС включать в стоимость»",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 4,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "9a49f0bd44b45d2e96d8feba934dea585c03f7eea47b3298dcf813ac445f3c5c",
-   "status": "blocked_to_look"
+   "text_hash": "63f4b72574c5ce6038f202c6b1bee769949036a181fb27c27b8b02d72328df37",
+   "status": "not_started"
   },
   {
    "id": "С-01",
@@ -4872,12 +4864,12 @@
    "id": "С-04а",
    "slug": "u3-S-04a",
    "title": "Проводка НДС у платежа готовой фирмы при снятом флажке",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "4a43a40842d8924d34e0297ccacba4b9b717c2b5f35c595cfe047bdd7473e3cb",
-   "status": "blocked_to_look"
+   "text_hash": "9fc9bf3f4102d711743107c74f7aa45bead079f29116887f5073c45dff1e8451",
+   "status": "not_started"
   },
   {
    "id": "С-05",
@@ -4916,12 +4908,12 @@
    "id": "С-06б",
    "slug": "u3-S-06b",
    "title": "Экран «Счета-фактуры на аванс»: «Выполнить»; копейка в проводке аванса",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
-   "pre_look_behavior": true,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "d90ee9b89af0ae42c2c8b1cd01a845752b0b685097f0c3d912b2a8f8e4e4029d",
-   "status": "blocked_to_look"
+   "text_hash": "c9010ad5836c53bee56cbdf896062c6c7e6274a2cfd8399b6739264cdb09fd90",
+   "status": "not_started"
   },
   {
    "id": "С-07",
@@ -4975,7 +4967,7 @@
    "slice": 4,
    "pre_look_behavior": true,
    "blocked_by": [],
-   "text_hash": "31cf7018069b254abe17314cb437660761dae4646e6180fc4c305f7510fd4682",
+   "text_hash": "8675453e3cb8cae3069dcb140ed8e48d06a38e1ddf435ea8c1bb4f742f0db655",
    "status": "blocked_to_look"
   },
   {
@@ -5080,7 +5072,7 @@
    "slice": 4,
    "pre_look_behavior": true,
    "blocked_by": [],
-   "text_hash": "65b7c14898f0fb78027ad04833f3528286c6e66fbe7f19fbdaed94ea0f53790f",
+   "text_hash": "85059857b7a9d047e5b45025352800165ad85b089e92096107d767744402cf31",
    "status": "blocked_to_look"
   },
   {
@@ -5109,12 +5101,12 @@
    "id": "И-07а",
    "slug": "u3-I-07a",
    "title": "«Заполнить» следующего месяца после правки оплаты из проведённого зачёта",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 4,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "b4c4fa37f3a98424e0f55595d7d5771d43d1a1d9f24688a3db6018fa9f1cd992",
-   "status": "blocked_to_look"
+   "text_hash": "b61aac5d984041e6c08f4df7e8703a09682bf2cca725723669a2d4029c8881e7",
+   "status": "not_started"
   },
   {
    "id": "И-09",
@@ -5171,7 +5163,7 @@
    "slice": 3,
    "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "1f48e812d112a0d6111becc08d782efe33db032d2005e74e4117be68c5f874ed",
+   "text_hash": "326272816f9c52b27b32e9a63b8df128ac1067e655ac4900e3b3943958758166",
    "status": "not_started"
   },
   {
@@ -5589,12 +5581,12 @@
    "id": "Ч-04а",
    "slug": "u3-CH-04a",
    "title": "Смена состояния оплаты счёта при проведении платежа",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 3,
-   "pre_look_behavior": true,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "5c4ef70469985d394cb04afa20e7947e7b485627f404bef5bfaf47d7438516c0",
-   "status": "blocked_to_look"
+   "text_hash": "8583d15006db9600e9cf19e9a784dc35b85eb274d5360c4ef209b1f1abbbb8a0",
+   "status": "not_started"
   },
   {
    "id": "Ч-05",
@@ -5658,12 +5650,12 @@
    "id": "Ч-07а",
    "slug": "u3-CH-07a",
    "title": "Несколько «Реализаций» по одному счёту и остаток по счёту",
-   "mark": "to_look",
-   "slice": 1,
-   "pre_look_behavior": true,
+   "mark": "as_1c",
+   "slice": 3,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "c9f5d5edb977b6fd72b1ba86bb97e98a9d45f47c19858268312492740abe7fea",
-   "status": "blocked_to_look"
+   "text_hash": "4f1514efe210a9d9f2cf2e468e82dcf379875538454b47486a4c867d34981854",
+   "status": "not_started"
   },
   {
    "id": "Ч-08",
@@ -6333,12 +6325,12 @@
    "id": "D-4.5а",
    "slug": "u4-D-4.5a",
    "title": "Вид «Сторно документа» в окне «ДтКт»",
-   "mark": "to_look",
+   "mark": "as_1c",
    "slice": 2,
-   "pre_look_behavior": true,
+   "pre_look_behavior": false,
    "blocked_by": [],
-   "text_hash": "407f2169e51a7d4d40d51c56699730a1c28b97321e57f0d39bac23f36131cec6",
-   "status": "blocked_to_look"
+   "text_hash": "b20fbf8523ef641a64239248aa292b8adf528af583b33d8390069176e3907f62",
+   "status": "not_started"
   },
   {
    "id": "D-4.6",
