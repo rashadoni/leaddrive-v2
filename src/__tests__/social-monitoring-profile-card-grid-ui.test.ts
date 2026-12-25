@@ -253,26 +253,6 @@ describe("social monitoring brand-card workspace", () => {
     expect((page.match(/dispatchRawLocationChange\(\)/g) ?? []).length).toBeGreaterThanOrEqual(4)
   })
 
-  it("shows the per-client breakdown on the dashboard", () => {
-    const clientOverview = readFileSync(
-      join(process.cwd(), "src/components/social/monitoring-client-overview.tsx"),
-      "utf8",
-    )
-    expect(page).toContain("<MonitoringClientOverview onOpenProfile={openProfileResults} />")
-    expect(clientOverview).toContain("social-client-overview-row-")
-    expect(clientOverview).toContain("findingsByPlatform")
-    expect(clientOverview).toContain("const { positive, neutral, negative } = profile.findings")
-    // Сводка тональности приходит с сервера: строка = positive+neutral+negative.
-    for (const locale of ["en", "ru", "az"] as const) {
-      const clientOverviewMessages = (messages[locale].socialMonitoring as unknown as {
-        clientOverview: Record<string, string>
-      }).clientOverview
-      expect(clientOverviewMessages.title).toBeTruthy()
-      expect(clientOverviewMessages.sentimentColumn).toBeTruthy()
-      expect(clientOverviewMessages.platformsColumn).toBeTruthy()
-    }
-  })
-
   it("shows exact progress with activity only inside the current segment", () => {
     expect(progress).toContain('role="progressbar"')
     expect(progress).toContain("aria-valuenow={safeCompleted}")

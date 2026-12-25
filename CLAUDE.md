@@ -3716,12 +3716,14 @@ has expired», и об этом не сказал никто: нашли слу�
 - **Бренд правит один экран — «Brendlər»** (`src/lib/social/brands`): слова, площадки и комментарии уходят вместе, и сохранение не
   включает остановленный бренд. Комментарии платные: «не выбрано» — выключено. **Источник «только вручную» остаётся таким после
   любого сохранения** (`manualOnlyMark` в `monitoring-scenarios.ts`): новый код, который пересобирает `settings` источника, её переносит.
+- **«Hesabat» — один объект на экран, PDF, Excel и письмо** (`src/lib/social/report`): новую цифру отчёта — в `reportFigures`, а не в
+  рисующий файл. Письмо по понедельникам (`mail.ts`, тик `commitment-escalation`, минуты `% 10 === 2`) выключено, пока не включили.
 - **Новостные сайты и открытые Telegram-каналы читаются бесплатно, раз в ~15 минут** (`src/lib/social/news-watch`, 2026-12-25): RSS и `t.me/s`,
   только у бренда, где это включили; остальные web-источники закрыты, как раньше (только Google Alerts). Своих сборщиков для
   Instagram, Facebook и TikTok не писать: риск для нашего приложения Meta.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
   `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
-  `social-brands-ui.test.ts`.
+  `social-brands-ui.test.ts`, `social-report-ui.test.ts`.
 
 ## «Şirkətin göstəriciləri» — `/reports`: `src/lib/reports/home` (2026-12-25)
 
@@ -8579,6 +8581,10 @@ qur» на «Gələnlər analitikası», своего пункта меню не
 - **Отчёт собирают шагами** (`/reports/builder`, `steps.ts`, владелец по макету `docs/mockups/report-builder` — «Давай»): раздел → что считаем и по чему
   делим → период и условия. Прежняя форма — «Cədvəl» (`builder-table.tsx`): столбцы, точные условия, чужие адреса. Вид отчёта один: шаги пишут то же
   определение, а чего они сказать не могут (`stepsOf` = null), открывает форма. **Новый раздел — ещё и план в `STEP_PLANS`**, иначе красный `report-steps-ui.test.ts`.
+- **Источник и категория обращения хранятся кодом («website»), а пишутся словом** (`coded` в `fields.ts`, `codeWords`): на экране, в Excel и в письме; условие
+  находит и по слову на любом из трёх языков, и по коду.
+- **Уроки раздела** (az, ru, en) сняты на выдуманной мебельной мастерской: `scripts/help-video/analytics-film-seed.ts`, сценарии — `video/scenarios/analytics.mjs`.
+  Экран «Аналитики» или конструктора изменился — его ролик переснимается.
 - Конструктор по-прежнему открыт администратору и ролям, которым компания подняла «Отчёты» до правки: просмотр в нём — POST.
 - Стерегут `saved-reports-postgres.test.ts` (шаг «Record discussion database gate»), `lib-saved-reports.test.ts`, `reports-screens-ui.test.ts`.
 

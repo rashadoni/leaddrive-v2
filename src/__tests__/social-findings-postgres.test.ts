@@ -14,6 +14,8 @@
  *    schedule, a failed search and a source made for one brand only are told apart;
  *  - «Brendlər»: a word saved is searched and recognized, a word removed is neither; a paused brand stays paused, a source
  *    kept for searches by hand stays so, paid comments begin only when asked for, a stale tab writes nothing;
+ *  - «Hesabat»: its figures are those of the findings it opens, on the screen, in the files and in the letter; Monday's
+ *    letter goes once to each person chosen, holds the week that ended and nothing of the legal desk;
  *  - news sites and open channels are read only for the brand that chose them, each piece is one finding, and the brand's
  *    own channel is not somebody else's voice;
  *  - whoever may only read decides nothing; the legal shelf is for those the legal desk is open to.
@@ -53,6 +55,8 @@ const scratch = vi.hoisted(() => {
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
 vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
+const outbox = vi.hoisted(() => ({ letters: [] as Array<{ to: string; subject: string; html: string }>, refuse: false }))
+vi.mock("@/lib/email", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/email")>()), sendEmail: async (letter: { to: string; subject: string; html: string }) => { outbox.letters.push(letter); return { success: !outbox.refuse } } }))
 vi.mock("@/lib/push-send", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/push-send")>()), sendPushToUser: vi.fn(async () => ({ sent: 1, removed: 0 })) }))
 
 const ROOT = process.cwd()
@@ -167,6 +171,20 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
     expect(news).toMatchObject({ place: "web", kind: "news", title: "Başlıq", text: "Xəbərin mətni", author: "xeber.example", image: null })
     signIn(THEIRS, "admin", OTHER)
     expect(await ids()).toEqual(["theirs"])
+  })
+
+  it("a brand's own page takes away its own posts and nobody else's, though a post keeps one address of two", async () => {
+    const before = await ids()
+    await bypass(async () => {
+      await prisma.monitoringSource.create({ data: { id: "own-page", organizationId: ORG, platform: "facebook", sourceType: "page", collectionMode: "manual", url: "https://facebook.com/numune.sehife", ownership: "external", status: "paused" } as never })
+      await prisma.monitoringSubjectSource.create({ data: { organizationId: ORG, subjectId: "brand-a", sourceId: "own-page", relationType: "OFFICIAL" } })
+      await mention("own-post", { url: "https://facebook.com/numune.sehife/posts/1" })
+      await mention("no-address", { url: null, sourceProvider: "native", canonicalUrl: null })
+    })
+    try {
+      expect((await ids()).sort()).toEqual([...before, "no-address"].sort())
+      expect(await ids("shelf=own")).toContain("own-post")
+    } finally { await bypass(() => prisma.monitoringSource.deleteMany({ where: { id: "own-page" } })) }
   })
 
   it("a figure is the number of rows it opens, under any filter", async () => {
@@ -505,6 +523,122 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       signIn(THEIRS, "admin", OTHER)
       expect([(await get(brand.id)).status, (await put(brand.id, form(brand))).status]).toEqual([404, 404])
       expect(((await answer(await all.GET(request("/x"), undefined as never))).body.data.brands as Array<{ name: string }>).map((one) => one.name)).toEqual(["Başqa"])
+    })
+  })
+
+  describe("«Hesabat»", () => {
+    type Sheet = { report: import("@/lib/social/report/model").SocialReport; mail: import("@/lib/social/report/mail").ReportMail | null }
+    let sheet!: typeof import("@/app/api/v1/social/report/route")
+    let file!: typeof import("@/app/api/v1/social/report/export/route")
+    let mail!: typeof import("@/app/api/v1/social/report/mail/route")
+    let bell!: typeof import("@/app/api/v1/notifications/route")
+    let run!: typeof import("@/lib/social/report/mail").runSocialReports
+    const read = async (query = ""): Promise<Sheet> => { const { status, body } = await answer(await sheet.GET(request(`/x?${query}`), undefined as never)); expect(status, JSON.stringify(body)).toBe(200); return body.data }
+    const set = async (body: unknown) => answer(await mail.PUT(request("/x", body), undefined as never))
+    // The Monday of this week by Baku's clock, ten in the morning: the fixtures lie around it, not around the clock of the machine.
+    const today = new Date(Date.now() + 4 * 3_600_000)
+    const monday = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - (today.getUTCDay() + 6) % 7, 6))
+    const pass = (at = monday) => bypass(() => run(at))
+
+    beforeAll(async () => {
+      sheet = await import("@/app/api/v1/social/report/route"); file = await import("@/app/api/v1/social/report/export/route"); mail = await import("@/app/api/v1/social/report/mail/route")
+      bell = await import("@/app/api/v1/notifications/route"); run = (await import("@/lib/social/report/mail")).runSocialReports
+    })
+    beforeEach(async () => {
+      outbox.letters = []; outbox.refuse = false
+      await bypass(async () => {
+        await prisma.organization.update({ where: { id: ORG }, data: { settings: { language: "az", kept: "as it was" } } })
+        await prisma.monitoringSource.deleteMany({})
+        await prisma.socialMention.deleteMany({ where: { organizationId: ORG } })
+      })
+      const ago = (days: number, hour = 12) => new Date(monday.getTime() - days * DAY + (hour - 6) * 3_600_000)
+      await bypass(async () => {
+        await mention("w-bad", { sentiment: "negative", publishedAt: ago(1), authorName: "Aytən <b>", text: "Nümunə Çay pisdir 😡 𝗯𝗮𝗵𝗮" })
+        await mention("w-done", { sentiment: "negative", publishedAt: ago(3), status: "replied" })
+        await mention("w-good", { sentiment: "positive", publishedAt: ago(4), platform: "youtube" }, "brand-b")
+        await mention("w-late", { sentiment: "negative", publishedAt: ago(0, 3) })
+        await mention("w-before", { sentiment: "negative", publishedAt: ago(9) })
+        await mention("w-older", { publishedAt: ago(16) })
+      })
+    })
+    const last = new Date(monday.getTime() - DAY).toISOString().slice(0, 10)
+
+    it("counts what its findings open, whatever the brand and the period, and says what waits", async () => {
+      for (const scope of ["days=7", "days=14", "days=30", "days=30&brand=brand-b"]) {
+        const { report } = await read(scope)
+        expect((await page(`shelf=any&${scope}`)).total, scope).toBe(report.total)
+        for (const [tone, count] of Object.entries(report.tones)) expect((await page(`shelf=any&${scope}&tone=${tone}`)).total, `${scope} ${tone}`).toBe(count)
+        for (const place of report.places) expect((await page(`shelf=any&${scope}&place=${place.place}`)).total).toBe(place.total)
+        expect(report.decided + report.waiting).toBe(report.tones.bad)
+      }
+      const { report } = await read(`days=7&to=${last}`)
+      expect(report).toMatchObject({ last, total: 3, tones: { bad: 2, neu: 0, good: 1 }, before: 1, decided: 1, waiting: 1 })
+      expect(report.posts.map((post) => [post.id, post.decision])).toEqual([["w-bad", null], ["w-done", "replied"]])
+      expect(report.silent).toContain("instagram")
+    })
+
+    it("gives the same sheet as a PDF and every post of the period in Excel", async () => {
+      const take = async (format: string) => { const response = await file.GET(request(`/x?days=7&to=${last}&format=${format}&locale=az`), undefined as never); expect(response.status).toBe(200); return { bytes: Buffer.from(await response.arrayBuffer()), name: decodeURIComponent(response.headers.get("content-disposition")!) } }
+      const pdf = await take("pdf")
+      expect(pdf.bytes.subarray(0, 5).toString()).toBe("%PDF-")
+      expect(pdf.bytes.toString("latin1")).toContain("https://facebook.com/w-bad")
+      expect(pdf.name).toContain(last)
+      const book = new (await import("exceljs")).default.Workbook()
+      await book.xlsx.load((await take("xlsx")).bytes as never)
+      const [figures, posts] = book.worksheets
+      expect(figures.getRow(2).getCell(2).value).toBe(3)
+      expect(posts.rowCount).toBe(4)
+      expect(JSON.stringify(posts.getSheetValues())).toContain("https://facebook.com/w-good")
+      expect((await file.GET(request("/x?format=doc"), undefined as never)).status).toBe(400)
+      expect((await sheet.GET(request("/x?brand=brand-x"), undefined as never)).status).toBe(404)
+    })
+
+    it("mails the week that ended to each of those chosen, once, and leads there from the bell", async () => {
+      expect((await read()).mail).toMatchObject({ enabled: false, chosen: [], gets: [ADMIN, MANAGER] })
+      expect((await pass()).told).toBe(0)
+      expect((await set({ enabled: true })).status).toBe(200)
+      // Switched on after nine this Monday: the first letter is the next one's.
+      await bypass(() => prisma.$executeRaw`UPDATE organizations SET settings = jsonb_set(settings, '{socialWeeklyReport,enabledAt}', '"2026-01-01T00:00:00.000Z"') WHERE id = ${ORG}`)
+      const runs = await Promise.all([pass(), pass()])
+      expect(runs.reduce((sum, one) => sum + one.told, 0)).toBe(2)
+      expect(outbox.letters.map((letter) => letter.to).sort()).toEqual([`${ADMIN}@example.test`, `${MANAGER}@example.test`])
+      const { html, subject } = outbox.letters[0]
+      expect(subject).toContain("həftəlik hesabat")
+      expect(html).toContain("Bu dövrdə 3 yazı tapıldı, onlardan 2 narazıdır.")
+      expect(html).toContain("Aytən &lt;b&gt;")
+      expect(html).toContain(`to=${last}`)
+      expect(html).not.toContain("w-late")
+      expect((await pass(new Date(monday.getTime() + 600_000))).told).toBe(0)
+      signIn(MANAGER, "manager")
+      expect(JSON.stringify(await (await bell.GET(new NextRequest("http://localhost:3000/api/v1/notifications"), undefined as never)).json())).toContain("social_report")
+      expect(await bypass(() => prisma.organization.findUnique({ where: { id: ORG }, select: { settings: true } }))).toMatchObject({ settings: { kept: "as it was", language: "az" } })
+    })
+
+    it("sends nothing on another day, for an empty week or without the module; a refused letter is not tried again", async () => {
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { language: "az", socialWeeklyReport: { enabled: true, enabledAt: "2026-01-01T00:00:00.000Z", people: [MANAGER] } } } }))
+      expect((await pass(new Date(monday.getTime() + DAY))).told).toBe(0)
+      const modules = { social: true, boards: true, crm: true, sales: true, support: true, settings: true }
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules: { ...modules, social: false } } }))
+      expect((await pass()).told).toBe(0)
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules } }))
+      outbox.refuse = true
+      expect(await pass()).toEqual({ told: 1, mailFailed: 1, failed: 0 })
+      expect((await pass()).told).toBe(0)
+      await bypass(async () => { await prisma.notification.deleteMany({}); await prisma.socialMention.deleteMany({ where: { organizationId: ORG } }) })
+      expect(await pass()).toEqual({ told: 0, mailFailed: 0, failed: 0 })
+    })
+
+    it("only whoever runs the section sets the letter, and only for people who can open it", async () => {
+      for (const id of [THEIRS, "nobody"]) expect((await set({ people: [id] })).body.code).toBe("PERSON_UNKNOWN")
+      expect((await set({ enabled: "yes" })).status).toBe(400)
+      expect((await set({ people: [VIEWER] })).body.data.gets).toEqual([VIEWER])
+      const sent = await answer(await mail.POST(request("/x?locale=az", {}), undefined as never))
+      expect(sent.body.data).toEqual({ sentTo: `${ADMIN}@example.test` })
+      signIn(VIEWER, "viewer")
+      expect((await read()).mail).toBeNull()
+      expect((await set({ enabled: true })).status).toBe(403)
+      signIn(THEIRS, "admin", OTHER)
+      expect((await read("days=30")).report.brands).toEqual(["Başqa"])
     })
   })
 })
