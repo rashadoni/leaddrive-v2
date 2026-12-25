@@ -15,13 +15,14 @@ import { foldText, hoursText, initials, kabinetCall, readStored, RECENT_KEY, sto
 import { AskSection, ClockSection, DocsSection, LeaveSection, MeSection, SignSection } from "@/components/kabinet/kabinet-sections"
 import { ApprovalsSection, ColleaguesSection, TabelSection, TeamLeaveCalendar, TeamTodaySection } from "@/components/kabinet/kabinet-team-sections"
 import { CertificatesSection } from "@/components/kabinet/kabinet-certificates"
+import { PaySection } from "@/components/kabinet/kabinet-pay"
 import { KabinetCodeFlow } from "@/components/kabinet/kabinet-code-flow"
 import { KabinetNewsBlock, NewsSection } from "@/components/kabinet/kabinet-news"
 
-export type SectionId = "clock" | "tabel" | "leave" | "ask" | "sign" | "docs" | "certificates" | "me" | "colleagues" | "approvals" | "team" | "news" | "password"
+export type SectionId = "clock" | "tabel" | "pay" | "leave" | "ask" | "sign" | "docs" | "certificates" | "me" | "colleagues" | "approvals" | "team" | "news" | "password"
 type Block = { id: "work" | "papers" | "lead"; sections: SectionId[] }
 const BASE_BLOCKS: Block[] = [
-  { id: "work", sections: ["clock", "tabel", "leave", "ask"] },
+  { id: "work", sections: ["clock", "tabel", "pay", "leave", "ask"] },
   { id: "papers", sections: ["sign", "docs", "certificates", "me", "colleagues"] },
 ]
 /** «Rəhbərlər üçün»: only what the CRM lets this manager do — the server leaves a half out when it would refuse it. */
@@ -31,7 +32,7 @@ function blocksOf(panel: KabinetPanel): Block[] {
   if (panel.lead?.expected !== null && panel.lead?.expected !== undefined) lead.push("team")
   return lead.length ? [...BASE_BLOCKS, { id: "lead", sections: lead }] : BASE_BLOCKS
 }
-const ICON: Record<SectionId, string> = { clock: "clock", tabel: "tabel", leave: "leave", ask: "ask", sign: "sign", docs: "docs", certificates: "certificates", me: "me", colleagues: "colleagues",
+const ICON: Record<SectionId, string> = { clock: "clock", tabel: "tabel", pay: "pay", leave: "leave", ask: "ask", sign: "sign", docs: "docs", certificates: "certificates", me: "me", colleagues: "colleagues",
   approvals: "approvals", team: "team", news: "news", password: "account" }
 const LANGUAGES = ["az", "ru", "en"] as const
 
@@ -93,6 +94,8 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "certificates") return panel.certificates?.waiting ? { text: t("tiles.pending", { count: panel.certificates.waiting }), tone: "amber" } : panel.certificates?.ready ? { text: t("tiles.certificatesReady", { count: panel.certificates.ready }) } : null
     if (id === "me") return panel.file ? panel.file.missing ? { text: t("tiles.fileMissing", { count: panel.file.missing }), tone: "amber" } : { text: t("tiles.fileFull") } : null
     if (id === "tabel") return panel.month ? { text: t("tiles.tabelDays", { count: panel.month.workedDays }) } : null
+    // The month whose slip is ready, never the sum: the panel is open on the screen in front of whoever is near.
+    if (id === "pay") return panel.pay ? { text: formatDate(`${panel.pay}-01T12:00:00Z`, locale, { month: "long", timeZone: "UTC" }) } : null
     if (id === "colleagues") return panel.colleagues ? { text: t("tiles.people", { count: panel.colleagues }) } : null
     if (id === "approvals") return panel.lead?.pending ? { text: t("tiles.requests", { count: panel.lead.pending }), count: panel.lead.pending } : { text: t("tiles.noRequests") }
     if (id === "team") return panel.lead?.expected !== null && panel.lead?.expected !== undefined ? { text: `${panel.lead.arrived ?? 0} / ${panel.lead.expected}` } : null
@@ -122,6 +125,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "clock") return <ClockSection onAskFix={askFix} />
     if (id === "tabel") return <TabelSection onAskFix={askFix} />
     if (id === "leave") return <><LeaveSection panel={panel} onChanged={reload} startWriting={Boolean(hint?.write)} /><TeamLeaveCalendar /></>
+    if (id === "pay") return <PaySection />
     if (id === "colleagues") return <ColleaguesSection />
     if (id === "approvals") return <ApprovalsSection onChanged={reload} />
     if (id === "team") return <TeamTodaySection />
@@ -149,6 +153,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "certificates") return t("certificates.about")
     if (id === "me") return t("me.about")
     if (id === "tabel") return t("tabel.about")
+    if (id === "pay") return t("pay.about")
     if (id === "colleagues") return t("colleagues.about")
     if (id === "approvals") return t("approvals.about")
     if (id === "team") return t("team.about")

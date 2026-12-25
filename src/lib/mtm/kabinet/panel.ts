@@ -19,6 +19,7 @@ import { readAttendanceDayKinds } from "@/lib/mtm/attendance-day-kind-store"
 import { countColleagues, readOwnMonthFigure } from "@/lib/mtm/kabinet/team"
 import { readLeadFigures } from "@/lib/mtm/kabinet/lead"
 import { readCompanyNews, type CompanyNews } from "@/lib/mtm/announcements-store"
+import { newestOwnPayslip } from "@/lib/mtm/payroll-store"
 
 type Tx = Prisma.TransactionClient
 
@@ -44,6 +45,8 @@ export interface KabinetPanel {
   /** «Arayışlar»: how many HR have not answered, how many became ready this month. */
   certificates: { waiting: number; ready: number }
   file: { percent: number; missing: number } | null
+  /** «Maaşım»: the newest month whose payslip is ready; the sum is behind the tile. */
+  pay: string | null
   /** «Tabelim»: days worked and late arrivals this month, as the timesheet counts them. */
   month: { workedDays: number; lateCount: number } | null
   /** «Əməkdaşlar»: how many people the company directory lists. */
@@ -89,6 +92,7 @@ export async function readKabinetPanel(self: AttendanceSelf, now = new Date()): 
     const colleagues = await countColleagues(tx, self)
     const certificates = await countOwnCertificates(tx, self, now)
     const documents = await countOwnDocuments(tx, self, now)
+    const pay = await newestOwnPayslip(tx, self)
     let file: KabinetPanel["file"] = null
     try {
       const view: EmployeeDossierView = await readOwnDossierView(tx, self.organizationId, self.agentId, today)
@@ -116,6 +120,7 @@ export async function readKabinetPanel(self: AttendanceSelf, now = new Date()): 
       requests: { pending },
       certificates,
       colleagues,
+      pay,
       file,
     }
   })
