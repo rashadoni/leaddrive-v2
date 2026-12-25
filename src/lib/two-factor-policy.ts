@@ -50,6 +50,6 @@ export function twoFactorAdminStatus(state: TwoFactorState): TwoFactorAdminStatu
  * The update the "Require 2FA" switch saves: the opposite of the stored
  * requirement, whatever factors are enrolled.
  */
-export function requireTwoFactorToggleUpdate(state: Pick<TwoFactorState, "require2fa">): { require2fa: boolean } {
+export function requireTwoFactorToggleUpdate(state: TwoFactorState): { require2fa: boolean } {
   return { require2fa: !state.require2fa }
 }
