@@ -145,7 +145,7 @@ function Column({ work, part }: { work: AdjustmentWork; part: AdjustmentPart }) 
         return (
           <li key={row.documentId + row.contractId}><button type="button" aria-pressed={on} onClick={() => work.press(part, row)} data-testid={`${part}-${row.documentId}`} className={cn(CARD, on ? "border-primary bg-primary/8" : "border-transparent bg-muted/60 hover:border-border")}>
             <span className={cn("grid size-6 shrink-0 place-items-center rounded-md border-2", on ? "border-primary bg-primary text-white" : "border-muted-foreground/40 bg-card")} aria-hidden>{on && <Check className="size-4" />}</span>
-            <span className="min-w-0 flex-1 basis-40"><b className="block break-words leading-snug">{glance(row.document)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[row.contractName, line && line.amount !== row.left ? t("ofLeft", { sum: figure(row.left) }) : ""].filter(Boolean).join(" · ")}</span></span>
+            <span className="min-w-0 flex-1 basis-40"><b className="block break-words leading-snug">{glance(row.document)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[row.contractName, line && line.amount !== row.left ? t("ofLeft", { sum: figure(row.left).replace(/ /g, "\u00a0") }) : ""].filter(Boolean).join(" · ")}</span></span>
             {due && due < today && <Tag tone="hot">{t("late", { day: day(due) })}</Tag>}
             <b className="ml-auto whitespace-nowrap text-lg font-extrabold tabular-nums">{figure(line?.amount ?? row.left)}</b>
           </button></li>
