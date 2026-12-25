@@ -13,7 +13,7 @@ import { normalizeTaxRate } from "@/lib/validation/numeric"
 export const BOOK_CURRENCY = "AZN"
 
 /** What a sale shows of its invoice. */
-export interface InvoiceGlance { id: string; number: string; date: string; total: string; currency: string; counterpartyId: string | null; counterpartyName: string }
+export interface InvoiceGlance { id: string; number: string; date: string; total: string; currency: string; counterpartyId: string | null; counterpartyName: string; /** What its other posted sales come to (rule CH-07a). */ shipped?: string }
 
 export interface InvoiceLineSource { productId: string | null; name: string; quantity: number; unitPrice: string; discount: number; taxRate: number | null }
 export interface InvoiceSource { includeVat: boolean; taxRate: number; subtotal: string; discountAmount: string; items: InvoiceLineSource[] }
@@ -79,8 +79,8 @@ export function notShipped(lines: readonly FilledLine[], shipped: readonly Shipp
   })
 }
 
-/** «Итог накладной» less «Итог счёта» (rule CH-06): "0.00" — they agree; null — the invoice is in another currency. */
-export function totalDifference(saleTotal: string, invoice: Pick<InvoiceGlance, "total" | "currency">): string | null {
+/** «Итог накладной», with the other sales of the invoice, less «Итог счёта» (rule CH-06): "0.00" — they agree; null — the invoice is in another currency. */
+export function totalDifference(saleTotal: string, invoice: Pick<InvoiceGlance, "total" | "currency" | "shipped">): string | null {
   if (invoice.currency !== BOOK_CURRENCY) return null
-  return fromUnits(toUnits(saleTotal, SCALE.money) - toUnits(invoice.total, SCALE.money), SCALE.money)
+  return fromUnits(toUnits(saleTotal, SCALE.money) + toUnits(invoice.shipped ?? "0", SCALE.money) - toUnits(invoice.total, SCALE.money), SCALE.money)
 }

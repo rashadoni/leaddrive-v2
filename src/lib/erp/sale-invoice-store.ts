@@ -45,10 +45,12 @@ const glance = (row: InvoiceRow): InvoiceGlance => ({
   counterpartyId: row.companyId, counterpartyName: row.company?.name ?? row.contact?.fullName ?? row.recipientName ?? "",
 })
 
-export async function readInvoiceGlance(orgId: string, id: string): Promise<InvoiceGlance | null> {
-  const row = (await prisma.invoice.findFirst({ where: { organizationId: orgId, id }, select: GLANCE })) as InvoiceRow | null
-  return row ? glance(row) : null
+/** `without` — the sale that asks: the rest of the invoice's sales are its `shipped`. */
+export async function readInvoiceGlance(orgId: string, id: string, without = ""): Promise<InvoiceGlance | null> {
+  const [row, shipped] = (await Promise.all([prisma.invoice.findFirst({ where: { organizationId: orgId, id }, select: GLANCE }), shippedOf(orgId, id, without)])) as [InvoiceRow | null, ShippedLine[]]
+  return row ? withShipped(glance(row), shipped) : null
 }
+const withShipped = (invoice: InvoiceGlance, shipped: readonly ShippedLine[]): InvoiceGlance => ({ ...invoice, shipped: fromUnits(shipped.reduce((sum, one) => sum + toUnits(one.total, SCALE.money), 0n), SCALE.money) })
 
 /** «Счет на оплату»: the invoices to choose from, the newest first — of the counterparty when the sale names one. */
 export async function findInvoices(orgId: string, search: string, counterpartyId?: string): Promise<InvoiceGlance[]> {
@@ -102,7 +104,7 @@ export async function fillFromInvoice(orgId: string, id: string, without = ""): 
     items: row.items.map((item) => ({ ...item, unitPrice: decimalToFixed(item.unitPrice, SCALE.priceKept) })),
   }, new Map(products.map((product) => [product.id, { name: product.name, unit: product.unit ?? "", kind: product.erpKind }])))
   const shipped = await shippedOf(orgId, id, without)
-  return { invoice: glance(row), ...filled, lines: notShipped(filled.lines, shipped), shipped }
+  return { invoice: withShipped(glance(row), shipped), ...filled, lines: notShipped(filled.lines, shipped), shipped }
 }
 
 /** The invoices a posted sale names: «Отгружен»; every other is «Не отгружен» (rule CH-03). */

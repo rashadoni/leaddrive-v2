@@ -489,7 +489,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     if (!form?.invoiceId) return
     setBusy(true)
     try {
-      const { fill } = await warehouseRequest<{ fill: { invoice: InvoiceGlance; priceMode: PriceMode; lines: FilledLine[]; left: LeftLine[] } }>(`/invoices/${encodeURIComponent(form.invoiceId)}?fill=1`)
+      const { fill } = await warehouseRequest<{ fill: { invoice: InvoiceGlance; priceMode: PriceMode; lines: FilledLine[]; left: LeftLine[] } }>(`/invoices/${encodeURIComponent(form.invoiceId)}?fill=1${card ? `&without=${encodeURIComponent(card.id)}` : ""}`)
       setInvoice(fill.invoice)
       setLeft(fill.left)
       change({

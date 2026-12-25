@@ -419,7 +419,7 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
   const costItemIds = ids([row.costItemId, ...lineRows.map((line) => line.costItemId)])
   const [items, names, invoice, banks, warehouses, stocktaking, eqaimeEntry, costItems, contracts, cost, costFrom, terms, advances, bill] = await Promise.all([
     itemsOf(orgId, lineRows.map((line) => line.itemId)), namesOf(orgId, [row]),
-    row.invoiceId ? readInvoiceGlance(orgId, row.invoiceId) : null, bankAccounts(orgId, [row.legalEntityId]),
+    row.invoiceId ? readInvoiceGlance(orgId, row.invoiceId, id) : null, bankAccounts(orgId, [row.legalEntityId]),
     warehouseNames(orgId, ids(lineRows.map((line) => line.warehouseId))),
     MADE_FROM_STOCKTAKING.includes(kind) && row.basedOnId ? readStocktaking(orgId, row.basedOnId) : null,
     readEqaimeEntry(orgId, id),
