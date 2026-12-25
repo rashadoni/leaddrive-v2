@@ -11,6 +11,7 @@ import { Check, ChevronDown, Loader2, Pencil, Search, Trash2, Undo2 } from "luci
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { AccountPills, ChartChoice, GO, manat, OPERATION_DRAWING, PaymentChange, PaymentContract, PaymentPaper, figure, useGlance, usePlaceName } from "@/components/erp/payment-parts"
 import { isSum, paymentPage, type FormField, type PaymentWork } from "@/components/erp/payment-state"
+import { useContractText } from "@/components/erp/document-contract"
 import { erpRequest } from "@/components/erp/request"
 import { Badge, BLOCK, Picture, Pill, StepsBar, Tag, Tile, useDays } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
@@ -94,7 +95,7 @@ export function PaymentSteps({ work, looks, onDone }: { work: PaymentWork; looks
         <StepsBar steps={STEPS.map((key) => ({ key, name: t(`steps.${key}`) }))} at={step} reached={reached} onGo={go} />
         <Failed text={failed} />
         {step === "what" && (
-          <div className="grid gap-2.5 @[34rem]:grid-cols-2 @[56rem]:grid-cols-3" data-testid="payment-kinds">
+          <div className={cn("grid gap-2.5 @[34rem]:grid-cols-2", tiles.length % 4 === 0 && tiles.length > 4 ? "@[64rem]:grid-cols-4" : tiles.length % 3 === 0 && "@[56rem]:grid-cols-3")} data-testid="payment-kinds">
             {tiles.map((one) => <Tile key={one.operation} picture={OPERATION_DRAWING[one.operation][1]} from={OPERATION_DRAWING[one.operation][0]} name={t(`tiles.${kind}.${one.operation}.name` as never)} text={t(`tiles.${kind}.${one.operation}.text` as never)} on={operation === one.operation} onPress={() => choose(one)} testId={`pay-${one.operation}`} />)}
           </div>
         )}
@@ -131,7 +132,7 @@ function Place({ work }: { work: PaymentWork }) {
   const several = start.legalEntities.length > 1
   const bank = isBank(kind)
   const shown = open || (several && !form.legalEntityId) || (bank && Boolean(form.legalEntityId) && !form.bankAccountId)
-  const parts = [bank ? placeName(form.bankAccountId) : t("cashDesk"), several ? start.legalEntities.find((one) => one.id === form.legalEntityId)?.name : "", day(form.date)].filter(Boolean)
+  const parts = [op?.other === "ourBank" ? "" : bank ? placeName(form.bankAccountId) : t("cashDesk"), several ? start.legalEntities.find((one) => one.id === form.legalEntityId)?.name : "", day(form.date)].filter(Boolean)
   return (
     <div className="mb-6" data-testid="payment-place">
       {!shown ? <p className="flex flex-wrap items-center gap-x-2 rounded-2xl bg-muted/60 px-4 py-2.5"><span className="min-w-0 flex-1 basis-52 break-words font-semibold">{parts.join(" · ")}</span><Button variant="ghost" size="sm" className={cn("min-h-9 text-sm", GO)} onClick={() => setOpen(true)} data-testid="change-place">{t("change")}</Button></p> : (
@@ -178,7 +179,7 @@ function ForStep({ work }: { work: PaymentWork }) {
       <Question>{t(into ? "howMuchCame" : "howMuch")}</Question><Sum work={work} />
       {operation === "tax" ? <Taxes work={work} /> : operation === "bank_fee" ? <Party work={work} second /> : (
         <><Question second>{t(into ? "whatFrom" : "whatFor")}</Question><p className="-mt-1.5 mb-3 text-muted-foreground">{t("counterText")}</p>
-          <div className="max-w-xl"><ChartChoice work={work} value={form.costAccount} first={into ? ["611.09", "611.10", "621.01"] : ["731.09", "721.05", "731.10", "533.01"]} onPick={(costAccount) => work.change({ costAccount })} label={t(into ? "whatFrom" : "whatFor")} invalid={has("costAccount")} testId="counter-account" /></div>
+          <div className="max-w-xl"><ChartChoice work={work} value={form.costAccount} first={into ? ["611.09", "611.10", "621.01"] : ["721.05", "731.10", "533.01", "731.09"]} onPick={(costAccount) => work.change({ costAccount })} label={t(into ? "whatFrom" : "whatFor")} invalid={has("costAccount")} testId="counter-account" /></div>
           {has("costAccount") && <FieldProblem text={t("problems.costAccount")} testId="problem-costAccount" />}</>
       )}
     </>
@@ -249,7 +250,7 @@ function Party({ work, second = false }: { work: PaymentWork; second?: boolean }
       {form.counterpartyId ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted/60 p-3" data-testid="party-chosen">
           <Badge name={form.counterpartyName} round />
-          <span className="min-w-0 flex-1 basis-40"><b className="block break-words leading-snug">{form.counterpartyName}</b>{settles && settles !== "other" && open && <span className="block text-sm leading-snug text-muted-foreground" data-testid="party-owes">{said({ debt: debtNow, advance: advanceNow, due: null }) || t("nothingOwed")}</span>}</span>
+          <span className="min-w-0 flex-1 basis-28"><b className="block break-words leading-snug">{form.counterpartyName}</b>{settles && settles !== "other" && open && <span className="block text-sm leading-snug text-muted-foreground" data-testid="party-owes">{said({ debt: debtNow, advance: advanceNow, due: null }) || t("nothingOwed")}</span>}</span>
           <Button variant="ghost" className={cn("min-h-10", GO)} onClick={() => { setSearch(""); work.chooseParty(null) }} data-testid="party-change">{t("changeParty")}</Button>
         </div>
       ) : (
@@ -282,6 +283,8 @@ function Invoices({ work }: { work: PaymentWork }) {
   const today = start.now.slice(0, 10)
   const { day } = useDays(today, true)
   const glance = useGlance(today)
+  const say = useContractText()
+  const contractOf = (id: string, name: string) => { const one = work.contracts.find((row) => row.id === id); return one ? (one.without ? say(one) : t("contractNamed", { name: say(one).replace(/^№\s*/, "") })) : name }
   const [all, setAll] = useState(false)
   if (!open) return <Loader2 className="mt-7 size-5 animate-spin text-muted-foreground" aria-label={t("whatFor")} />
   const into = comesIn(kind)
@@ -308,7 +311,7 @@ function Invoices({ work }: { work: PaymentWork }) {
             <li key={one.documentId}>
               <button type="button" aria-pressed={on} disabled={own} onClick={() => press(one.documentId)} data-testid={`invoice-${one.documentId}`} className={cn(CARD, "flex-wrap gap-y-1.5 px-3.5 py-3", on && "border-primary bg-primary/8 hover:border-primary")}>
                 <span className={cn("grid size-6 shrink-0 place-items-center rounded-md border-2", on ? "border-primary bg-primary text-white" : "border-muted-foreground/40 bg-card")} aria-hidden>{on && <Check className="size-4" />}</span>
-                <span className="min-w-0 flex-1 basis-44"><b className="block break-words leading-snug">{glance(one.document)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{on && !whole ? t("partCloses", { part: manat(part) }) : on && into ? t("closesWhole") : [one.contractName, isSum(one.vat) ? t("vatOf", { sum: figure(one.vat) }) : ""].filter(Boolean).join(" · ")}</span></span>
+                <span className="min-w-0 flex-1 basis-44"><b className="block break-words leading-snug">{glance(one.document)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{on && !whole ? t("partCloses", { part: manat(part) }) : on && into ? t("closesWhole") : [contractOf(one.contractId, one.contractName), isSum(one.vat) ? t("vatOf", { sum: figure(one.vat) }) : ""].filter(Boolean).join(" · ")}</span></span>
                 {due && <Tag tone={due < today ? "hot" : "plain"}>{due < today ? t("late", { day: day(due) }) : t("until", { day: day(due) })}</Tag>}
                 <b className="ml-auto whitespace-nowrap text-lg font-extrabold tabular-nums">{manat(one.left)}</b>
               </button>

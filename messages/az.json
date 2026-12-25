@@ -46916,7 +46916,8 @@
         },
         "document": "Sənəd",
         "chooseDocument": "Sənədi seçin"
-      }
+      },
+      "contractNamed": "Müqavilə {name}"
     }
   },
   "erpSettings": {

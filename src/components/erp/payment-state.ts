@@ -64,7 +64,7 @@ export interface Wrong { field: FormField; line?: number; problem: string }
 /** A sum as it is typed, ready for the books; null — it is not a number. */
 export const readSum = (text: string): string | null => { const read = text.trim() ? readNumber(text) : "0"; return read === null || read.startsWith("-") ? null : fromUnits(toUnits(read, SCALE.money), SCALE.money) }
 export const isSum = (text: string | null | undefined) => /[1-9]/.test(text ?? "")
-const typed = (sum: string) => (isSum(sum) ? sum.replace(".", ",") : "")
+const typed = (sum: string) => (isSum(sum) ? formatFigure(sum, SCALE.money) : "")
 export const freshLine = (): DraftLine => ({ key: pressKey(), contractId: null, amount: "", vatRate: "none", vatKind: null, vatAmount: null, repay: "auto", settlementDocumentId: null, debtAccount: null, advanceAccount: null, cashFlowItemId: null })
 const NO_OPEN: OpenSums & { contracts: Contract[] } = { debts: [], advances: [], paid: [], contracts: [] }
 

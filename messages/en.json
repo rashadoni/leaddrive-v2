@@ -46920,7 +46920,8 @@
         },
         "document": "Document",
         "chooseDocument": "Choose the document"
-      }
+      },
+      "contractNamed": "Contract {name}"
     }
   },
   "erpSettings": {

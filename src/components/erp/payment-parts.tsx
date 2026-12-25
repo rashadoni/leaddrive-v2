@@ -115,7 +115,7 @@ export function PaymentChange({ work, done = false }: { work: PaymentWork; done?
               <span className="flex flex-wrap items-baseline justify-between gap-x-3 tabular-nums"><span className="whitespace-nowrap text-muted-foreground">{figure(one.before)}</span><b className={cn("whitespace-nowrap text-[1.05rem]", Number(one.after) < 0 && "text-destructive")}>→ {manat(one.after)}</b></span>
               <span className="relative mt-1.5 block h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
                 <span className={cn("absolute inset-y-0 left-0 rounded-full", less ? "bg-foreground/15" : "bg-primary")} style={{ width: `${(Math.max(before, after) / most) * 100}%` }} />
-                <span className={cn("absolute inset-y-0 left-0 rounded-full transition-[width]", less ? "bg-primary" : "bg-muted-foreground/50")} style={{ width: `${(Math.min(before, after) / most) * 100}%` }} />
+                <span className={cn("absolute inset-y-0 left-0 rounded-full transition-[width]", less && "bg-primary")} style={{ width: `${(Math.min(before, after) / most) * 100}%`, ...(less ? {} : { background: "color-mix(in srgb, currentColor 32%, hsl(var(--card)))" }) }} />
               </span>
             </li>
           )
@@ -173,8 +173,8 @@ export function PaymentContract({ work }: { work: PaymentWork }) {
 }
 
 /** One account of the chart; `first` stand before the others while nothing is searched. */
-export function ChartChoice({ work, value, first = [], onPick, label, invalid = false, small = false, usual = "", clears = true, testId }: {
-  work: PaymentWork; value: string | null; first?: readonly string[]; onPick: (code: string | null) => void; label: string; invalid?: boolean; small?: boolean; /** What the program puts when nothing is chosen. */ usual?: string; clears?: boolean; testId: string
+export function ChartChoice({ work, value, first = [], onPick, label, invalid = false, small = false, usual = "", clears = true, codeOnly = false, testId }: {
+  work: PaymentWork; value: string | null; first?: readonly string[]; onPick: (code: string | null) => void; label: string; invalid?: boolean; small?: boolean; /** What the program puts when nothing is chosen. */ usual?: string; clears?: boolean; /** In a row of the table: the name is under the cursor. */ codeOnly?: boolean; testId: string
 }) {
   const t = useTranslations("erpWork.operations")
   const [search, setSearch] = useState("")
@@ -187,7 +187,7 @@ export function ChartChoice({ work, value, first = [], onPick, label, invalid = 
   const chosen = chart.find((one) => one.code === (value ?? usual))
   return (
     <SearchChoice label={label} placeholder={t("pickAccount")} find={t("findAccount")} options={options} more={more} onSearch={setSearch} onPick={onPick} onClear={value && clears ? () => onPick(null) : undefined} invalid={invalid} disabled={!work.editable} small={small} testId={testId}
-      chosen={chosen && <span className="flex flex-wrap items-center gap-x-2.5"><span className="whitespace-nowrap rounded-md border bg-card px-1.5 text-sm font-bold tabular-nums">{chosen.code}</span><span className={cn("min-w-0 break-words", !small && "font-semibold")}>{chosen.name}</span></span>} />
+      chosen={chosen && <span className="flex flex-wrap items-center gap-x-2.5" title={codeOnly ? chosen.name : undefined}><span className="whitespace-nowrap rounded-md border bg-card px-1.5 text-sm font-bold tabular-nums">{chosen.code}</span>{!codeOnly && <span className={cn("min-w-0 break-words", !small && "font-semibold")}>{chosen.name}</span>}</span>} />
   )
 }
 
