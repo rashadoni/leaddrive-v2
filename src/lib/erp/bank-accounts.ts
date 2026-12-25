@@ -7,6 +7,9 @@
  */
 import { z } from "zod"
 import { emptyOurBankAccount, normaliseOurBankAccount, ourBankAccountProblem } from "@/lib/clm/our-bank-accounts"
+/** How «Финансы» reads the text of a bank's line: a company, a number and an account are recognised the same way here. */
+export { mentionsNumber, partyWords } from "@/lib/finance/bank-statement/match"
+export { compactAccount, foldText } from "@/lib/finance/bank-statement/model"
 
 /** «Вид счёта», in the program's order. */
 export const BANK_ACCOUNT_KINDS = ["settlement", "deposit", "loan", "other", "vat_deposit"] as const
