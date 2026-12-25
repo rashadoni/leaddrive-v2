@@ -213,6 +213,9 @@ for (const row of (await hr("/positions")).positions) {
   if (row.name.startsWith("Satış")) await hr(`/positions/${row.id}/instruction`, { method: "PUT", body: { duties: "Müştərilərlə danışıqlar aparır\nTəklif hazırlayır və göndərir\nSatış planını yerinə yetirir", rights: "5 %-ə qədər güzəşt etmək", responsibility: "Müştəri məlumatlarının məxfiliyinə görə", requirements: "Ali təhsil\nSatışda ən azı 1 il təcrübə" } })
 }
 await hr("/positions/pay", { method: "POST", body: { from, people: PEOPLE.map(([name, position]) => ({ agentId: id[name], pay: String(PAY[position]) })) } })
+// Where the money goes: all but the two of the stock are paid by the bank. The accounts are invented, their check digits hold.
+const iban = (n) => { const own = `FILM${String(n).padStart(20, "0")}`, digits = [...`${own}AZ00`].map((c) => parseInt(c, 36)).join(""); return `AZ${String(98n - (BigInt(digits) % 97n)).padStart(2, "0")}${own}` }
+for (const [i, [name]] of PEOPLE.entries()) if (!["Zaur Nəbiyev", "Fərid Abbasov"].includes(name)) await hr(`/payroll/people/${id[name]}`, { method: "PUT", body: { standing: { account: iban(1000 + i), bank: "Nümunə Bank", held: [] } } })
 // ── Personal files ───────────────────────────────────────────────────────────────────────────────────────────
 // Günel's contract has a number (her order is in the film of positions). Fərid's file is written but for the address:
 // his labour contract is made in the film. Two days come near: Tural's contract and Zaur's identity card end.

@@ -754,6 +754,7 @@
     "personnelLeave": "Requests, the team's calendar, balances and orders",
     "personnelPeople": "Employees, branches and phones",
     "personnelPositions": "Positions, the staff list, salaries and job descriptions",
+    "personnelPayroll": "The month’s pay, the advance, the bank’s list and payslips",
     "personnelDocuments": "Orders and documents sent to employees to sign, their files",
     "personnelAnnouncements": "HR's announcements and the coming birthdays",
     "personnelExplanations": "Why someone was late or absent — employees' answers",
@@ -1399,6 +1400,7 @@
     "personnelLeave": "Leave",
     "personnelPeople": "Employees",
     "personnelPositions": "Positions",
+    "personnelPayroll": "Pay",
     "personnelDocuments": "Documents",
     "personnelAnnouncements": "Announcements",
     "personnelExplanations": "Explanations",
@@ -25715,6 +25717,8 @@
     "needsLink": "A link is needed to search here.",
     "newsWatch": "News sites and open Telegram channels",
     "newsWatchAbout": "12 Azerbaijani sites and 8 channels, about every 15 minutes. Free.",
+    "newsHomeOnly": "Azerbaijan only",
+    "newsHomeOnlyAbout": "News only about another country is left out. If a place in Azerbaijan or the brand itself is named, it stays.",
     "newsLink": "Google Alerts link (RSS)",
     "newsLinkNew": "New Google Alerts link",
     "newsConnected": "The link is connected. Leave this empty to keep it.",
@@ -39895,6 +39899,7 @@
       "personnelLeave": "Leave: requests waiting for a decision, the team's calendar, everyone's balance and orders.",
       "personnelPeople": "Employees in time tracking, branches and phones.",
       "personnelPositions": "Positions: the staff list, who holds each place, salaries and job descriptions.",
+      "personnelPayroll": "Pay: the month’s calculation, the questions, approval and payment.",
       "personnelDocuments": "Documents: orders and documents sent to employees for signature, who signed and whom to remind.",
       "personnelAnnouncements": "Announcements: what HR writes to employees, the pinned ones and the coming birthdays.",
       "personnelExplanations": "Every explanation of the month: asked for or written unasked, with the decision.",
@@ -50643,6 +50648,8 @@
       "open": "Open",
       "tabel": "My timesheet",
       "tabelDesc": "Days and hours by month",
+      "pay": "My pay",
+      "payDesc": "Payslips",
       "colleagues": "Colleagues",
       "colleaguesDesc": "Departments and work phones",
       "approvals": "Waiting for you",
@@ -50880,6 +50887,14 @@
       "ownHidden": "Your birthday is hidden from colleagues.",
       "hideMine": "Hide",
       "showMine": "Show"
+    },
+    "pay": {
+      "about": "Your payslips for the approved months. Only you see them.",
+      "none": "No payslip is ready yet. Once a month is approved it appears here and Time tells you.",
+      "gets": "{month}. Paid on {date}",
+      "question": "If something is not clear, ask HR.",
+      "file": "Download the PDF",
+      "months": "Other months"
     },
     "certificates": {
       "about": "Ask for a certificate of employment or of your salary. Time will tell you when it is ready.",
@@ -52353,6 +52368,457 @@
       "MTM_ATTENDANCE_PAY_OWN": "Your own salary is changed by an administrator, not by you.",
       "MTM_ATTENDANCE_DOCUMENT_ALREADY_SENT": "The document is already out to be signed.",
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "The job description’s file could not be opened."
+    }
+  },
+  "personnelPayroll": {
+    "pageTitle": "Pay",
+    "managersOnly": "This page is for HR and administrators.",
+    "title": "Pay, {month}",
+    "about": "Days and hours come from the timesheet, leave and bonuses from the orders. You are asked only what the CRM cannot know.",
+    "monthBefore": "The month before",
+    "monthAfter": "The next month",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "change": "Change",
+    "back": "Back",
+    "path": {
+      "timesheet": "Timesheet",
+      "questions": "Questions",
+      "check": "A look",
+      "pay": "Payment",
+      "running": "The month is still running",
+      "finished": "The month is over, the days are counted",
+      "closed": "The timesheet is closed",
+      "answered": "All answered",
+      "look": "Look at the figures and approve",
+      "approved": "Approved"
+    },
+    "sector": {
+      "title": "Is your company in the private sector?",
+      "about": "The tax and insurance rates depend on the sector. The CRM knows those of 2026 and 2027 for private companies outside oil and gas. Asked once.",
+      "private": "Yes, private: the CRM counts the taxes",
+      "hand": "State-owned or oil and gas: the accountant writes the taxes"
+    },
+    "question": {
+      "left": "{count, plural, one {# question left} other {# questions left}}",
+      "write": "Write",
+      "later": "Later",
+      "otherSum": "Write another sum",
+      "moved": "This was answered already, or the timesheet has changed. What stands now is shown.",
+      "commonSaid": "{count, plural, one {Written for # person.} other {Written for # people.}}",
+      "salaryFirst": "No salary is written, so the sum cannot be counted.",
+      "salary": {
+        "title": "{name}: no salary is written. How much a month?",
+        "about": "Written once and kept on the card. The CRM will not ask again.",
+        "field": "Salary a month"
+      },
+      "absent": {
+        "title": "{name}: no mark on {days}. Pay for these days?",
+        "noMarks": "{count, plural, one {{name} has no mark in the whole month (# working day). Worked all of it?} other {{name} has no mark in the whole month (# working days). Worked all of it?}}",
+        "about": "{count, plural, one {Worked but did not mark? Pay. Did not come? # day leaves the salary.} other {Worked but did not mark? Pay. Did not come? # days leave the salary.}}",
+        "yes": "Yes, worked",
+        "no": "No, do not pay",
+        "fix": "Correct in the timesheet"
+      },
+      "leave": {
+        "title": "{name}: leave {days}. Was it paid before it began?",
+        "about": "{count, plural, one {# day at {monthly} a month on average. If it was paid, that sum comes off this payment.} other {# days at {monthly} a month on average. If it was paid, that sum comes off this payment.}}",
+        "unknown": "The average of the last 12 months is not in the CRM, write it.",
+        "before": "Yes, paid before",
+        "with": "No, pay it with the salary",
+        "change": "Change the average",
+        "monthly": "Average a month",
+        "monthlyHint": "The 12 full months before the leave",
+        "given": "How much was paid",
+        "givenHint": "After taxes it comes to {sum}"
+      },
+      "sick": {
+        "title": "{name}: ill {days}. Has the certificate come?",
+        "about": "{count, plural, one {If it has, the company pays # day. If not, the days stay unpaid, and when it comes the CRM shows the difference.} other {If it has, the company pays # days. If not, the days stay unpaid, and when it comes the CRM shows the difference.}}",
+        "aboutState": "{count, plural, one {The company pays the first 14 days: # day in this month. The other {state} are DSMF’s.} other {The company pays the first 14 days: # days in this month. The other {state} are DSMF’s.}}",
+        "before": "The illness began before 1 May 2026: the accountant writes the sum by the old rules.",
+        "yes": "Yes, pay",
+        "yesSum": "Yes, pay {sum}",
+        "no": "Not yet, do not pay",
+        "how": "See the calculation and change it",
+        "record": "With an insurance record under 6 months illness is not paid: choose the second answer.",
+        "sum": "The company’s sum",
+        "earned": "Earned in 4 quarters",
+        "earnedHint": "{from} – {to}, the sums insurance was paid from",
+        "excluded": "Days left out",
+        "excludedHint": "Earlier illness, maternity leave",
+        "counted": "{count, plural, one {{daily} a day, # day: {sum}} other {{daily} a day, # days: {sum}}}",
+        "pay": "Pay"
+      },
+      "other": {
+        "title": "{name}: paid absence {days}. How much to pay?",
+        "about": "{count, plural, one {Studies, a public duty, an examination: # day. The accountant writes the sum.} other {Studies, a public duty, an examination: # days. The accountant writes the sum.}}",
+        "sum": "Sum",
+        "zero": "Not paid"
+      },
+      "overtime": {
+        "title": "{name} worked {hours} over the schedule. Count it as overtime?",
+        "about": "If yes, the time is paid double. If they stayed on their own, it is not paid.",
+        "agreed": "There is an approved request for this time.",
+        "yes": "Yes, overtime: {sum}",
+        "no": "No, stayed on their own"
+      },
+      "offday": {
+        "title": "{name} worked {hours} on a day off ({days}). How to pay?",
+        "about": "Pay in money, or give another day off instead.",
+        "yes": "In money: {sum}",
+        "no": "Another day off instead"
+      },
+      "night": {
+        "title": "{name} worked {hours} between 22:00 and 06:00. Pay extra?",
+        "about": "20% is added to the hour; 40% for the night shift where people work in several shifts.",
+        "rate20": "Night work, +20%: {sum}",
+        "rate40": "Night shift, +40%: {sum}",
+        "no": "Do not pay"
+      },
+      "held": {
+        "title": "{name}: how much to hold back for “{held}” this month?",
+        "about": "If it is the same every month, write it once on the person’s slip.",
+        "zero": "Nothing this month"
+      },
+      "taxes": {
+        "title": "{name}: write the tax and the insurance",
+        "about": "Earned: {gross}. Nothing is withheld: write 0."
+      },
+      "common": {
+        "absent": "{count, plural, one {For # person: do not pay} other {For all # people: do not pay}}",
+        "leave": "{count, plural, one {For # person: with the salary} other {For all # people: with the salary}}",
+        "sick": "{count, plural, one {For # person: no certificate yet} other {For all # people: no certificate yet}}",
+        "overtime": "{count, plural, one {For # person: not overtime} other {For all # people: not overtime}}",
+        "offday": "{count, plural, one {For # person: in money} other {For all # people: in money}}",
+        "night": "{count, plural, one {For # person: +20%} other {For all # people: +20%}}"
+      }
+    },
+    "approve": {
+      "title": "No more questions. Look at the figures and approve",
+      "about": "Once approved, {month} does not change, and everybody sees their slip in Kabinet. A mistake found later is paid as a separate line in the next month.",
+      "ownTitle": "The question that is left is about your own pay",
+      "ownAbout": "You cannot answer about yourself: an administrator does, and then {month} is approved.",
+      "running": "{count, plural, =0 {The month is not over yet.} one {The month is not over yet: the # working day left is counted as worked.} other {The month is not over yet: the # working days left are counted as worked.}}",
+      "reopened": "The month was opened again. Reason: {reason}",
+      "below": "{name}: more is withheld and already paid than was earned. Check the lines.",
+      "payDay": "Pay day:",
+      "payDaySaved": "The pay day is changed.",
+      "act": "Approve {month}",
+      "done": "Approved: {month}. The slips are with the employees."
+    },
+    "payout": {
+      "title": "Approved: {month}. Now the money and the papers",
+      "by": "{name}, {date}",
+      "bank": "The bank’s list",
+      "bankFor": "{count, plural, one {# person, an Excel file} other {# people, an Excel file}}",
+      "bankNone": "No account is written. Choose a person and write theirs",
+      "sheet": "The pay sheet",
+      "sheetFor": "{count, plural, one {# person is paid in cash and signs} other {# people are paid in cash and sign}}",
+      "sheetAll": "Everybody is paid by the bank, PDF",
+      "slips": "Payslips",
+      "slipsOut": "In Kabinet and Time",
+      "finance": "Write to Finance",
+      "financeAbout": "Pay, tax and insurance as draft payment orders",
+      "financeDone": "{count, plural, one {# draft is ready} other {# drafts are ready}}",
+      "financeSaid": "The drafts are in Finance. They are approved and sent from there."
+    },
+    "changed": {
+      "title": "Something changed after the approval: {month}",
+      "about": "The month was counted again by its own rates. The difference is paid once and is not taxed as a new salary. A corrected declaration may be needed: tell the accountant.",
+      "line": "earned {gross}, withheld {withheld}",
+      "pay": "Pay the difference in {month}",
+      "saved": "The difference stands as a separate line in {month}.",
+      "wait": "It can be paid once the next month begins.",
+      "over": "Money paid too much is not held back by itself: that is done separately, with the person’s consent."
+    },
+    "late": {
+      "label": "After the approval: {month}",
+      "saved": "The answer is written. If there is a difference, it is shown below.",
+      "answer": "Answer",
+      "about": "The slip does not change. With another answer the difference is paid separately, in {month}.",
+      "new": "{count, plural, one {{name}: a question has come up since the approval.} other {Questions about # people have come up since the approval.}}"
+    },
+    "slip": {
+      "said": {
+        "waits": "not answered",
+        "paid": "paid",
+        "none": "not paid",
+        "hand": "the sum is written by hand",
+        "sum": "the sum is written",
+        "before": "paid before",
+        "with": "with the salary"
+      },
+      "noSalary": "The calculation appears once a salary is written.",
+      "gets": "Gets on {date}",
+      "soFar": "So far",
+      "employer": "The company pays {sum} of insurance on top, {total} in all.",
+      "over_alimony": "Alimony is over 70% of the income. Check the writ.",
+      "over_debt": "Over 50% of the income is held for a debt. Check the writ.",
+      "over_other": "Over 20% of the income is held back. The law usually does not allow more.",
+      "own": "Only an administrator changes your own slip.",
+      "answers": "Your answers",
+      "lines": "Add a line",
+      "standing": "Account, relief, alimony"
+    },
+    "reopen": {
+      "open": "Open the month again",
+      "about": "The slips leave the employees and the drafts in Finance are removed. The answers stay.",
+      "reason": "Reason",
+      "act": "Open again",
+      "done": "Opened again: {month}."
+    },
+    "advance": {
+      "dueTitle": "The advance is on {date}",
+      "due": "{percent}% of the salary stands for everybody. Look through it, change it and pay.",
+      "open": "See the advance",
+      "hint": "Whoever is left empty gets none.",
+      "on": "Paid on",
+      "give": "{count, plural, one {Pay # person, {sum}} other {Pay # people, {sum}}}",
+      "saved": "The advance is written and comes off the month.",
+      "givenTitle": "The advance was paid on {date}",
+      "given": "{count, plural, one {# person, {sum}} other {# people, {sum}}}",
+      "takeBack": "Take it back",
+      "takenBack": "The advance is taken back."
+    },
+    "totals": {
+      "pay": "To pay, {date}",
+      "gross": "Earned: {month}",
+      "cost": "The whole cost to the company, with insurance",
+      "costUnknown": "The accountant counts the company’s insurance",
+      "soFar": "While questions are left the figures are not complete."
+    },
+    "people": {
+      "search": "Search by name",
+      "more": "{count, plural, one {and # more person. Search by name} other {and # more people. Search by name}}",
+      "none": "Nobody was found.",
+      "leaving": "is leaving, the last day is {date}. Paid by the final settlement."
+    },
+    "tags": {
+      "question": "{count, plural, one {A question} other {# questions}}",
+      "admin": "An administrator answers",
+      "sickDays": "{count, plural, one {Ill, # day} other {Ill, # days}}",
+      "leaveDays": "{count, plural, one {Leave, # day} other {Leave, # days}}",
+      "tripDays": "{count, plural, one {Trip, # day} other {Trip, # days}}",
+      "bonus": "Bonus",
+      "alimony": "Alimony",
+      "absent": "Days without a mark",
+      "leave": "Leave",
+      "sick": "Illness",
+      "other": "Paid absence",
+      "overtime": "Overtime",
+      "offday": "Work on a day off",
+      "night": "Night work"
+    },
+    "lines": {
+      "title": "The lines of this month",
+      "saved": "The lines are saved.",
+      "name": "Name",
+      "sum": "Sum",
+      "remove": "Remove: {name}",
+      "heading": {
+        "extra": "Payments",
+        "off": "Deductions",
+        "given": "Already paid"
+      },
+      "add": {
+        "extra": "A payment",
+        "off": "A deduction",
+        "given": "Already paid"
+      },
+      "example": {
+        "extra": "For example, meals",
+        "off": "For example, damage",
+        "given": "For example, cash in advance"
+      },
+      "taxed": "What is withheld",
+      "withheld": {
+        "all": "Tax and insurance",
+        "income": "Income tax only",
+        "none": "Nothing"
+      },
+      "trip": "The sum for the days of the trip",
+      "counted": "The CRM counts it",
+      "taxesTitle": "Tax and insurance",
+      "taxesByHand": "Write the tax myself"
+    },
+    "standing": {
+      "title": "What stays from month to month",
+      "saved": "Saved.",
+      "account": "Account (IBAN)",
+      "accountHint": "Without one the person signs the pay sheet",
+      "bank": "Bank",
+      "reliefTitle": "Tax relief",
+      "mainJob": "This is the main job: reliefs apply only there",
+      "relief": "Relief by status",
+      "reliefNone": "None",
+      "reliefOf": "{sum} ₼ a month",
+      "reliefHint": "Only with a paper. If there are several, choose the largest",
+      "dependents": "Three or more dependants: 50 ₼ more",
+      "until": "The paper is valid until",
+      "untilHint": "The CRM stops the relief by itself afterwards. No end: leave empty",
+      "heldTitle": "Alimony and debts",
+      "heldKind": "Kind",
+      "held": {
+        "alimony": "Alimony",
+        "debt": "A debt by a writ",
+        "other": "Another deduction"
+      },
+      "heldName": "Its name on the slip",
+      "percent": "Percent",
+      "sum": "Sum a month",
+      "orSum": "or a fixed sum",
+      "heldEvery": "Held back every month until you remove it",
+      "heldAsk": "Left empty, the CRM asks for the sum every month",
+      "addHeld": "Add"
+    },
+    "settings": {
+      "title": "Set once, then it runs by itself",
+      "saved": "Saved.",
+      "name": {
+        "days": "Pay days",
+        "taxes": "Taxes",
+        "held": "Alimony and debts",
+        "relief": "Tax reliefs"
+      },
+      "days": "On day {pay} of the {next, select, yes {next} other {same}} month. No advance",
+      "daysAdvance": "The advance on day {advance}, {percent}%. The rest on day {pay} of the {next, select, yes {next} other {same}} month",
+      "taxes_private": "Private, not oil and gas: the CRM counts",
+      "taxes_hand": "The accountant writes them",
+      "taxes_none": "Not chosen yet",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "nobody": "Nobody yet",
+      "add": "Whom to add it to?",
+      "payDay": "Day of the month",
+      "payMonth": "In which month",
+      "payNext": "The next one",
+      "paySame": "The same one",
+      "advance": "We pay an advance",
+      "advanceDay": "Day of the advance",
+      "advancePercent": "Percent of the salary"
+    },
+    "empty": {
+      "title": "Nobody to count yet",
+      "about": "Employees who are in the records appear here by themselves.",
+      "open": "Open the employees"
+    },
+    "problems": {
+      "any": {
+        "required": "Write the sum.",
+        "number": "Write a number, like 1200 or 1200.50.",
+        "range": "This value is not possible.",
+        "long": "Too long.",
+        "many": "Too many lines.",
+        "date": "Write the date.",
+        "before": "The CRM does not have the rules before 1 May 2026: write the sum.",
+        "limit": "The CRM does not have this year’s limit: write the sum.",
+        "noDays": "No days are left to count by: write the sum."
+      },
+      "account": {
+        "number": "This IBAN is wrong: check it."
+      },
+      "reason": {
+        "required": "Write the reason."
+      },
+      "extra_name": {
+        "required": "Write the name."
+      },
+      "off_name": {
+        "required": "Write the name."
+      },
+      "given_name": {
+        "required": "Write the name."
+      },
+      "held_name": {
+        "required": "Write the name."
+      },
+      "held_percent": {
+        "range": "The percent is over 0 and up to 70."
+      },
+      "payDay": {
+        "range": "Write a day from 1 to 28."
+      },
+      "advanceDay": {
+        "range": "Write a day from 1 to 28."
+      },
+      "advancePercent": {
+        "range": "Write a percent from 1 to 90."
+      },
+      "paidOn": {
+        "range": "This day does not suit the month."
+      },
+      "month": {
+        "range": "This month cannot be opened."
+      }
+    },
+    "errors": {
+      "failed": "It did not work. Try again.",
+      "PAY_FORBIDDEN": "Only an administrator sees salaries.",
+      "PAYROLL_APPROVED": "This month is approved already.",
+      "PAYROLL_QUESTIONS": "A question is still unanswered.",
+      "PAYROLL_CHANGED": "The figures changed while you were looking. Look again and approve.",
+      "PAYROLL_NEGATIVE": "Somebody’s pay is below zero. Check the lines.",
+      "PAYROLL_OWN": "Only an administrator changes your own slip.",
+      "PAYROLL_ADMIN_ONLY": "Only an administrator does this.",
+      "PAYROLL_NOT_APPROVED": "The month is not approved.",
+      "PAYROLL_NO_OPEN_MONTH": "There is no open month for the difference.",
+      "PAYROLL_NOTHING_TO_PAY": "No difference is left to pay.",
+      "PAYROLL_EMPTY": "No sum is written.",
+      "PAYROLL_ADVANCE_GIVEN": "The advance of this month is paid already.",
+      "PAYROLL_ADJUSTED": "The difference of this month stands in a later one, so it cannot be opened.",
+      "PAYROLL_ORDER_SENT": "A payment order is on its way already. Cancel it in Finance first.",
+      "PAYROLL_ORDERS_MADE": "The drafts exist already.",
+      "PAYROLL_FINANCE_FORBIDDEN": "You may not write to Finance."
+    }
+  },
+  "payslip": {
+    "hours": "{count, plural, one {# hour} other {# hours}}",
+    "minutes": "{count, plural, one {# minute} other {# minutes}}",
+    "byHand": "written by hand",
+    "paid": "Earned",
+    "withheld": "Withheld",
+    "given": "Already paid",
+    "adjust": "Difference for earlier months",
+    "pdf": "Payslip, PDF",
+    "lines": {
+      "salary": "Salary",
+      "addition": "Extra for standing in",
+      "trip": "Days of the trip",
+      "leave": "Leave",
+      "sick": "Illness",
+      "other": "Paid absence",
+      "overtime": "Overtime",
+      "offday": "Work on a day off",
+      "night": "Night work",
+      "bonus": "Bonus",
+      "incomeTax": "Income tax",
+      "social": "Social insurance (DSMF)",
+      "unemployment": "Unemployment insurance",
+      "medical": "Medical insurance",
+      "leavePaid": "Leave pay",
+      "advance": "Advance",
+      "adjust": "Difference: {month}"
+    },
+    "how": {
+      "salaryFull": "{count, plural, one {The whole # working day worked} other {All # working days worked}}",
+      "salary": "{monthly} : {of} working days × {worked}",
+      "salaryChanged": "The salary changed in the month, {monthly} on average : {of} working days × {worked}",
+      "leave": "{count, plural, one {# day. Average month {monthly} : 30.4 × #} other {# days. Average month {monthly} : 30.4 × #}}",
+      "trip": "{count, plural, one {# working day. Two months {earned} : {of} working days × #} other {# working days. Two months {earned} : {of} working days × #}}",
+      "sick": "{count, plural, one {# day at {daily}} other {# days at {daily} a day}}",
+      "overtime": "{hours}, doubled. The month is {norm}",
+      "offdayWithin": "{hours}, once on top of the salary: within the hours of the month",
+      "offdayOver": "{hours}, twice on top of the salary: over the hours of the month",
+      "offdayBoth": "{within} once, {over} twice",
+      "night": "{hours}, +{rate}% of the hour",
+      "tax": "On {base} less a relief of {relief}",
+      "taxPlain": "On {base}, with no relief",
+      "share": "{percent}% of {of}",
+      "order": "Order № {number}",
+      "adjust": "The month was counted again: earned {gross}, withheld {withheld}"
     }
   },
   "personnelSettlement": {

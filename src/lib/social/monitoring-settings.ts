@@ -41,6 +41,8 @@ export type SocialMonitoringSettings = {
     encryptedToken: string | null
     hasToken: boolean
     apifyActors: ApifySearchActors
+    /** Brands whose TikTok and Instagram search goes to the cheap supplier (`apidojo-supplier.ts`). Kept by every save. */
+    cheapSupplierSubjectIds: string[]
   }
   provider: {
     allowedHosts: string[]
@@ -244,6 +246,9 @@ function normalizeSettings(row: ChannelConfigForSettings | null): SocialMonitori
       // overrides it (and budgets stay per-org either way).
       hasToken: Boolean(row?.apiKey) || platformApifyTokenAvailable(),
       apifyActors: normalizeApifyActors(searchIndex.apifyActors),
+      cheapSupplierSubjectIds: Array.isArray(searchIndex.cheapSupplierSubjectIds)
+        ? searchIndex.cheapSupplierSubjectIds.map(stringValue).filter((id): id is string => Boolean(id))
+        : [],
     },
     provider: {
       allowedHosts: parseHostList(provider.allowedHosts),
@@ -350,6 +355,7 @@ export async function saveSocialMonitoringSettings(
       apifyActors: searchInput.apifyActors !== undefined
         ? normalizeApifyActors({ ...current.searchIndex.apifyActors, ...recordFromUnknown(searchInput.apifyActors) })
         : current.searchIndex.apifyActors,
+      cheapSupplierSubjectIds: current.searchIndex.cheapSupplierSubjectIds,
     },
     provider: {
       allowedHosts: providerInput.allowedHosts !== undefined ? parseHostList(providerInput.allowedHosts) : current.provider.allowedHosts,
@@ -373,6 +379,9 @@ export async function saveSocialMonitoringSettings(
       limit: next.searchIndex.limit,
       includeComments: next.searchIndex.includeComments,
       apifyActors: next.searchIndex.apifyActors,
+      ...(next.searchIndex.cheapSupplierSubjectIds.length > 0
+        ? { cheapSupplierSubjectIds: next.searchIndex.cheapSupplierSubjectIds }
+        : {}),
     },
     provider: {
       allowedHosts: next.provider.allowedHosts,

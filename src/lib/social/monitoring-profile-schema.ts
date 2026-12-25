@@ -43,6 +43,7 @@ export const monitoringProfileSchema = z.object({
   exclusions: z.array(z.string().trim().min(1).max(200)).max(80).optional(),
   /** News sites and open Telegram channels for this brand; omitted keeps what was chosen. */
   newsWatch: z.boolean().optional(),
+  newsHomeOnly: z.boolean().optional(),
   extraKeywords: z.array(z.string().trim().min(1).max(120)).max(40).optional(),
   minConfidence: z.coerce.number().int().min(1).max(100).optional(),
   action: z.enum(MONITORING_SCENARIO_ACTIONS).optional(),

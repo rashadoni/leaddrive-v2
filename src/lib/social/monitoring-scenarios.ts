@@ -106,6 +106,8 @@ export type MonitoringScenario = {
     googleAlertsRssConfigured: boolean
     /** News sites and open Telegram channels, read every quarter of an hour. Off until chosen. */
     newsWatch?: boolean
+    /** The news watch leaves out what is only about another country. */
+    newsHomeOnly?: boolean
   }
   ai: {
     sentiments: MonitoringScenarioSentiment[]
@@ -173,6 +175,7 @@ export type MonitoringScenarioInput = {
   googleAlertsRssConfigured?: boolean | null
   /** undefined keeps what was chosen. */
   newsWatch?: boolean | null
+  newsHomeOnly?: boolean | null
 }
 
 export const SOCIAL_SCENARIO_MATCH_VERSION = "social_scenario_match_v1"
@@ -804,6 +807,12 @@ function manualOnlyMark(existingSettings: unknown): Record<string, unknown> {
     : { collectionPolicy: { ...policy, automaticCollectionAllowed: false, manualOnly: true } }
 }
 
+/** How many posts a search may bring was set by somebody for this source; the brand's screen does not show it, so a save keeps it. */
+function keptBudget(existingSettings: unknown): Record<string, unknown> {
+  const budget = recordFromUnknown(recordFromUnknown(existingSettings).budget)
+  return Object.keys(budget).length > 0 ? { budget } : {}
+}
+
 /**
  * Every managed provider source a scenario will create. Exported so the profile
  * layer can preview them and so the direction-isolation regression can assert
@@ -858,7 +867,7 @@ export function scenarioSourceTargets(scenario: MonitoringScenarioCollectionPlan
         const watched = `news-watch:${scenario.id}`
         push("web", "keyword", watched, {
           platform: "web", sourceType: "keyword", query: watched, keywords: [], ownership: "external",
-          settings: { newsWatch: true },
+          settings: { newsWatch: true, newsHomeOnly: scenario.web.newsHomeOnly === true },
         })
       }
       continue
@@ -1064,7 +1073,7 @@ async function upsertScenarioMonitoringSource(
           keywords: normalized.keywords,
           riskLevel: normalized.riskLevel,
           status: normalized.status,
-          settings: { ...managedSettingsWithSharedLinks, ...manualOnlyMark(existingSettings) } as Prisma.InputJsonObject,
+          settings: { ...managedSettingsWithSharedLinks, ...manualOnlyMark(existingSettings), ...keptBudget(existingSettings) } as Prisma.InputJsonObject,
         }
         : {
           settings: reusedSettings as Prisma.InputJsonObject,
@@ -1265,15 +1274,19 @@ export async function syncMonitoringScenarioSources(
   const before = targets.length > 0
     ? await db.monitoringSource.findMany({
         where: { organizationId, settings: { path: ["scenarioId"], equals: scenario.id }, sourceType: "keyword" },
-        select: { settings: true },
-      }) as Array<{ settings: unknown }> | undefined ?? []
+        select: { platform: true, settings: true },
+        orderBy: { updatedAt: "desc" },
+      }) as Array<{ platform: string; settings: unknown }> | undefined ?? []
     : []
   const createdSettings = before.length > 0 && before.every(source => !allowsAutomaticSourceCollection(source.settings))
     ? manualOnlyMark(before[0].settings)
     : {}
   for (const target of targets) {
     // «Manual only» is about money, and the news watch costs none.
-    const result = await upsertScenarioMonitoringSource(organizationId, scenario, target, userId, db, isNewsWatchSettings(target.input.settings) ? {} : createdSettings)
+    const result = await upsertScenarioMonitoringSource(organizationId, scenario, target, userId, db, isNewsWatchSettings(target.input.settings)
+      ? {}
+      // A new main word makes a new search: it keeps the limit of the one it replaces.
+      : { ...createdSettings, ...keptBudget(before.find(source => source.platform === target.input.platform)?.settings) })
     expectedKeys.add(result.key)
     sourceIds.push(result.id)
   }
@@ -1587,6 +1600,7 @@ function normalizeScenario(
       sourceMode: googleAlertsRssConfigured ? "google_alerts_rss" : "direct_publishers",
       googleAlertsRssConfigured,
       ...(normalizedPlatforms.includes("web") && (input.newsWatch ?? existing?.web?.newsWatch) === true ? { newsWatch: true } : {}),
+      ...(normalizedPlatforms.includes("web") && (input.newsHomeOnly ?? existing?.web?.newsHomeOnly) === true ? { newsHomeOnly: true } : {}),
     },
     ai: {
       sentiments: normalizeSentiments(input.sentiments ?? existing?.ai.sentiments),
@@ -1652,6 +1666,7 @@ function parseStoredScenario(value: unknown): MonitoringScenario | null {
       archiveStartAt: stringValue(archive.startAt),
       googleAlertsRssConfigured: web.googleAlertsRssConfigured === true,
       newsWatch: web.newsWatch === true,
+      newsHomeOnly: web.newsHomeOnly === true,
     }, {
       id: stringValue(record.id) ?? randomUUID(),
       subjectId: null,

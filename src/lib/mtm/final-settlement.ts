@@ -33,7 +33,7 @@ const lastOf = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), N
 const monthBefore = (month: string, back: number) => addLeaveMonths(`${month}-01`, -back).slice(0, 7)
 
 /** a × b ÷ c in whole numbers, half up: a sum of a million for a hundred days does not fit a double exactly. */
-function part(a: number, b: number, c: number): number {
+export function part(a: number, b: number, c: number): number {
   const over = BigInt(a) * BigInt(b), by = BigInt(c), two = BigInt(2)
   return Number((over * two + by) / (by * two))
 }
@@ -66,6 +66,8 @@ const withheld = (cents: number, table: readonly Band[]) => part(bands(cents, ta
 /** The income tax of one base; the 200 AZN go off only at the main job and while the base itself is within the limit. */
 export const incomeTaxOf = (cents: number, rates: SettlementRates, mainJob: boolean) => withheld(mainJob && cents <= rates.exemptUpTo ? Math.max(0, cents - rates.exempt) : cents, rates.income)
 export const socialOf = (cents: number, rates: SettlementRates) => withheld(cents, rates.social)
+export const unemploymentOf = (cents: number, rates: SettlementRates) => withheld(cents, rates.unemployment)
+export const medicalOf = (cents: number, rates: SettlementRates) => withheld(cents, rates.medical)
 
 // ── A cut of staff ───────────────────────────────────────────────────────────────────────────────────────────
 
