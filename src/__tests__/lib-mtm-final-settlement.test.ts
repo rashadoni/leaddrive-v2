@@ -3,7 +3,7 @@
  * docs/module-plans/hr-pay-and-orders.md. People and sums are invented.
  */
 import { describe, expect, it } from "vitest"
-import { calculateSettlement, cutTerms, incomeTaxOf, keptDraft, monthPay, noticeGap, readSettlementInput, readSettlementSaved, SETTLEMENT_RATES, settlementDraft, settlementPaper, socialOf, yearsWith, type SettlementCase, type SettlementDraft, type SettlementKnown } from "@/lib/mtm/final-settlement"
+import { calculateSettlement, earlierLeaveYear, cutTerms, incomeTaxOf, keptDraft, monthPay, noticeGap, readSettlementInput, readSettlementSaved, SETTLEMENT_RATES, settlementDraft, settlementPaper, socialOf, yearsWith, type SettlementCase, type SettlementDraft, type SettlementKnown } from "@/lib/mtm/final-settlement"
 import { leaveYearsLeft, type LeaveFacts } from "@/lib/mtm/leave-year"
 
 const weekday = (day: string) => ![0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())
@@ -28,7 +28,7 @@ describe("the worked example of the answers", () => {
   it("prints the same sums on the accountant's sheet, and says it is to be checked", () => {
     const draft = draftOf(), { problems, sum, ...result } = settle(draft), paper = settlementPaper({ currency: "AZN", draft, result })
     expect(problems).toEqual([]); expect(sum("salary")).toBe(100_000)
-    expect(paper.lines.find((line) => line.label.startsWith("Məzuniyyət"))).toEqual({ label: "Məzuniyyət, 01.03.2026 – 28.02.2027", how: "8,75 gün × 32,89", sum: "287,83", strong: false })
+    expect(paper.lines.find((line) => line.label.startsWith("Məzuniyyət"))).toEqual({ label: "Məzuniyyət, 01.03.2026 – 28.02.2027", how: "8,75 gün × 1 000,00 ÷ 30,4", sum: "287,83", strong: false })
     expect(paper.lines.at(-1)).toMatchObject({ label: "Ödəniləcək, AZN", sum: "1 128,22", strong: true })
     expect(paper.note).toContain("4 tam ayın ortası 1 000,00 ÷ 30,4"); expect(paper.note).toContain("mühasib tərəfindən yoxlanılmalıdır")
   })
@@ -149,6 +149,10 @@ describe("the leave of every work year", () => {
   it("is not known without the hire date or what was used before LeadDrive, and is asked for", () => {
     expect(left({ hireDate: null }, "2026-07-31")).toBeNull(); expect(left({ hireDate: "2020-01-10", cardSince: "2026-06-01" }, "2026-07-31")).toBeNull()
     expect(settle(draftOf({ leave: null })).problems).toEqual([{ field: "leave.0", what: "required" }])
+    // Tax is taken from each work year apart, so the last two are asked by the year; an earlier one is one press away.
+    const exit = { ...own, hiredOn: "2023-05-13", lastDay: "2027-01-15" }, asked = settlementDraft(known({ exit, leave: null }), NAMES).leave
+    expect(asked).toEqual([{ from: "2025-05-13", to: "2026-05-12", days: "" }, { from: "2026-05-13", to: "2027-05-12", days: "" }])
+    expect(earlierLeaveYear(exit.hiredOn, "2025-05-13")).toEqual({ from: "2024-05-13", to: "2025-05-12", days: "" }); expect(earlierLeaveYear(exit.hiredOn, "2023-05-13")).toBeNull()
   })
 })
 

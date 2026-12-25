@@ -51090,7 +51090,7 @@
       "ahead": "{count, plural, one {The # working day still ahead is taken as worked.} other {The # working days still ahead are taken as worked.}}",
       "salary": "Monthly salary",
       "worked": "Days worked",
-      "of": "Working days of the month",
+      "of": "Working days",
       "hint": "Leave and illness are paid apart. If they are not paid yet, add them in “Other payments and deductions”."
     },
     "leave": {
@@ -51099,10 +51099,10 @@
       "none": "No unused days.",
       "unknown": "Write the days left: what was used before LeadDrive is not known.",
       "year": "{from} – {to}",
-      "left": "Days left",
       "spare": "{count, plural, one {# day of the last work year does not make a whole month and is not counted.} other {# days of the last work year do not make a whole month and are not counted.}}",
       "months": "{count, plural, one {# whole month in this work year: {days} days are due.} other {# whole months in this work year: {days} days are due.}}",
       "hint": "Every work year is a line of its own: tax is taken from each year apart.",
+      "hintUnknown": "Write the days left by the work year, 0 if none. Tax is taken from each year apart.",
       "overused": "Taken ahead: {days}. Hold that money back?",
       "hold": "Hold it back",
       "forgive": "Do not"
@@ -51124,7 +51124,7 @@
     },
     "cut": {
       "title": "Severance for a position cut",
-      "says": "{years, plural, =0 {Less than a year of service} one {# whole year of service} other {# whole years of service}}: severance is {times} of an average month ({average}).",
+      "says": "{years, plural, =0 {Less than a year of service} one {# whole year of service} other {# whole years of service}}: severance: {times} × the average month ({average}).",
       "short": "{given, plural, one {Notice has to be {due} days, # day was given.} other {Notice has to be {due} days, # days were given.}}",
       "enough": "{due, plural, other {Notice was given in time: at least # days.}}",
       "average": "Average month for the severance",
@@ -51165,6 +51165,7 @@
     "how": {
       "salary": "{salary} ÷ {of} × {worked} days",
       "leave": "{days} × {daily}",
+      "leaveMonth": "{days} × {monthly} ÷ {of}",
       "severance": "{times} × {average}",
       "notice": "{times} × {average} × {left} ÷ {due} days"
     },

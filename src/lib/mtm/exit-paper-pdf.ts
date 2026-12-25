@@ -10,7 +10,7 @@ import { PDF_FONT, registerUnicodeFont } from "@/lib/pdf/unicode-font"
 import { drawPersonnelPaper } from "@/lib/mtm/leave-order-pdf"
 import type { PaperSignLine } from "@/lib/mtm/position-paper-pdf"
 import type { PersonnelPaperText } from "@/lib/mtm/employee-templates"
-import type { HandoverText, SettlementText } from "@/lib/mtm/employment-exits"
+import { BLANK, type HandoverText, type SettlementText } from "@/lib/mtm/employment-exits"
 import type { PropertyActText } from "@/lib/mtm/employee-property"
 
 const LEFT = 22, RIGHT = 188, WIDTH = RIGHT - LEFT, TOP = 24, BOTTOM = 278, CENTER = (LEFT + RIGHT) / 2
@@ -92,7 +92,8 @@ function drawCounted(page: Page, counted: NonNullable<SettlementText["counted"]>
 
 export function drawSettlement(text: SettlementText): Buffer {
   const page = sheet(text.company, text.title, text.subject)
-  for (const section of text.sections) {
+  // Lines to fill in by hand have nothing to say once the sums are counted below.
+  for (const section of text.sections.filter((one) => !text.counted || one.rows.some(([, value]) => value !== BLANK))) {
     page.room(18); page.font(11, true); page.doc.text(section.heading, LEFT, page.y + 4); page.down(6.4); page.line(150)
     if (section.wide) facts(page, section.rows); else pairs(page, section.rows)
     if (section.note) { page.font(9); const lines = page.wrap(section.note, WIDTH); page.room(lines.length * 4.2 + 2); page.doc.text(lines, LEFT, page.y + 4.4); page.down(lines.length * 4.2 + 1.6) }

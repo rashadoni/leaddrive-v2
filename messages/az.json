@@ -51086,7 +51086,7 @@
       "ahead": "{count, plural, other {Son günə qədər qalan # iş günü işlənmiş sayılıb.}}",
       "salary": "Aylıq maaş",
       "worked": "İşlədiyi gün",
-      "of": "Ayın iş günləri",
+      "of": "Ayda iş günü",
       "hint": "Məzuniyyət və xəstəlik ayrıca ödənilir. Hələ ödənilməyibsə, «Başqa ödəniş və tutulma»da əlavə edin."
     },
     "leave": {
@@ -51095,10 +51095,10 @@
       "none": "Qalan gün yoxdur.",
       "unknown": "Qalan günləri yazın: LeadDrive-dan əvvəl nə qədər istifadə etdiyi məlum deyil.",
       "year": "{from} – {to}",
-      "left": "Qalan günlər",
       "spare": "{count, plural, other {Son iş ilində tam ay olmayan # gün sayılmayıb.}}",
       "months": "{count, plural, other {Bu iş ilində # tam ay işləyib: {days} gün düşür.}}",
       "hint": "Hər iş ili ayrıca sətirdir: vergi hər il üçün ayrıca tutulur.",
+      "hintUnknown": "İş ili üzrə qalan günləri yazın, qalmayıbsa 0. Vergi hər il üçün ayrıca tutulur.",
       "overused": "{days} qabaqcadan istifadə edib. Pulu tutulsun?",
       "hold": "Tutulsun",
       "forgive": "Tutulmasın"
@@ -51146,10 +51146,10 @@
     },
     "tax": {
       "title": "Vergi və sığorta",
-      "says": "{year}-cı ilin dərəcələri, özəl qeyri-neft-qaz sektoru, {job}.",
+      "says": "Dərəcələr {year} il üzrədir: özəl qeyri-neft-qaz sektoru, {job}.",
       "main": "əsas iş yeri",
       "second": "əlavə iş yeri",
-      "yearUnknown": "{year}-cı ilin dərəcələri CRM-də yoxdur: tutulmaları mühasib yazır.",
+      "yearUnknown": "{year} il üzrə dərəcələr CRM-də yoxdur: tutulmaları mühasib yazır.",
       "currency": "Maaş manatla deyil: tutulmaları mühasib yazır.",
       "byHand": "Tutulmaları mühasib yazır.",
       "private": "Özəl, qeyri-neft-qaz: CRM hesablayır",
@@ -51161,6 +51161,7 @@
     "how": {
       "salary": "{salary} ÷ {of} × {worked} gün",
       "leave": "{days} × {daily}",
+      "leaveMonth": "{days} × {monthly} ÷ {of}",
       "severance": "{times} × {average}",
       "notice": "{times} × {average} × {left} ÷ {due} gün"
     },

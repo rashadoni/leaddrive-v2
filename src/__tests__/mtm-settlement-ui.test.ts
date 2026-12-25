@@ -64,8 +64,8 @@ describe("«Son haqq-hesab» on the card", () => {
     await render()
     expect(container.querySelectorAll("input"), "no field before «Dəyiş»").toHaveLength(0)
     expect(says("settlement-month")).toContain("23 iş günündən 23 gün işləyib, aylıq maaşı 1 000,00 ₼"); expect(says("settlement-leave")).toContain("8,75 gün qalıb")
-    expect(says("settlement-average")).toContain("Son 4 tam ay: ayda 1 000,00 ₼, gündə 32,89 ₼"); expect(says("settlement-tax")).toContain("2026-cı ilin dərəcələri, özəl qeyri-neft-qaz sektoru, əsas iş yeri")
-    expect(byTest("settlement-cut")).toBeNull(); expect(net()).toBe("1 128,22 ₼"); expect(says("settlement-line-leave")).toContain("8,75 gün × 32,89 ₼287,83 ₼"); noRawWords()
+    expect(says("settlement-average")).toContain("Son 4 tam ay: ayda 1 000,00 ₼, gündə 32,89 ₼"); expect(says("settlement-tax")).toContain("Dərəcələr 2026 il üzrədir: özəl qeyri-neft-qaz sektoru, əsas iş yeri")
+    expect(byTest("settlement-cut")).toBeNull(); expect(net()).toBe("1 128,22 ₼"); expect(says("settlement-line-leave")).toContain("8,75 gün × 1 000,00 ₼ ÷ 30,4287,83 ₼"); noRawWords()
   })
 
   it("counts while something is changed, and saves what is on the screen", async () => {
@@ -117,6 +117,14 @@ describe("«Son haqq-hesab» on the card", () => {
     // Somebody else saved meanwhile: nothing is lost on this screen.
     refuse = { status: 409, code: "MTM_ATTENDANCE_SETTLEMENT_STALE" }; await click(byTest("settlement-save"))
     expect(calls.at(-1)!.body.version).toBe("v0"); expect(byTest("settlement-tell")!.textContent).toBe(x("errors.MTM_ATTENDANCE_SETTLEMENT_STALE")); expect(net()).toBe("1 078,22 ₼")
+  })
+
+  it("asks for the leave left by the work year when nobody wrote what was used before", async () => {
+    page = opened({ exit: { ...own, hiredOn: "2024-03-01" }, leave: null }, { leave: { known: false, years: [] } })
+    await render(); expect(says("settlement-leave")).toContain(x("leave.unknown")); expect(net()).toBe("—"); expect(byTest("settlement-left")!.textContent).toContain("2 yer qalıb")
+    await click(byTest("settlement-leave-change")); await type("settle-leave-0", "4"); await type("settle-leave-1", "0"); expect(says("settlement-line-leave")).toContain("131,58")
+    await click(byTest("settlement-leave-earlier")); expect(byTest("settlement-leave-earlier"), "the first work year is the last to add").toBeNull()
+    await type("settle-leave-0", "2"); expect(container.querySelectorAll('[data-testid="settlement-line-leave"]')).toHaveLength(2); expect(says("settlement-line-leave")).toContain("1 mart 2024 – 28 fevral 2025")
   })
 
   it("asks about leave taken ahead, and speaks every language", async () => {

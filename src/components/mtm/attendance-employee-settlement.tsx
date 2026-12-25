@@ -21,7 +21,7 @@ import { getCurrencySymbol } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { payField, payText } from "@/lib/mtm/positions"
 import {
-  calculateSettlement, cutTerms, dayText, HAND_LINES, noticeGap, readSettlementInput, SETTLEMENT_NAME_MAX, SETTLEMENT_ROWS_MAX, yearsWith,
+  calculateSettlement, cutTerms, dayText, earlierLeaveYear, HAND_LINES, noticeGap, readSettlementInput, SETTLEMENT_NAME_MAX, SETTLEMENT_ROWS_MAX, yearsWith,
   type HandLine, type SettlementDraft, type SettlementHow, type SettlementLine, type SettlementProblem,
 } from "@/lib/mtm/final-settlement"
 import type { SettlementPage } from "@/lib/mtm/final-settlement-store"
@@ -48,8 +48,8 @@ function Part({ picture, title, open, onToggle, says, children, testId }: { pict
   return <section className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 py-5" data-testid={testId} data-open={open || undefined}>
     <Picture name={picture} className="h-11 w-11" />
     <div className="min-w-0">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h4 className="pt-0.5 text-base font-bold leading-snug">{title}</h4>
-        <Button type="button" variant="ghost" size="sm" className="-mr-2 min-h-10 rounded-full px-3 text-orange-700 dark:text-orange-300" aria-expanded={open} onClick={onToggle} data-testid={`${testId}-change`}>{t(open ? "done" : "change")}</Button></div>
+      <div className="flex items-center justify-between gap-x-3"><h4 className="text-base font-bold leading-snug">{title}</h4>
+        <Button type="button" variant="ghost" size="sm" className="-mr-2 min-h-10 shrink-0 rounded-full px-3 text-orange-700 dark:text-orange-300" aria-expanded={open} onClick={onToggle} data-testid={`${testId}-change`}>{t(open ? "done" : "change")}</Button></div>
       <div className="space-y-1 text-[15px]">{says}</div>
       {open ? <div className="mt-4 space-y-4">{children}</div> : null}
     </div>
@@ -62,13 +62,17 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
   const [open, setOpen] = useState<ReadonlySet<PartKey>>(new Set()), [byHand, setByHand] = useState<HandLine | null>(null), [tried, setTried] = useState(false), [busy, setBusy] = useState(false)
   const [tell, setTell] = useState<{ tone: "ok" | "error"; text: string } | null>(null)
 
-  const load = useCallback(async () => {
-    const answer = await askJson(url)
+  const take = useCallback((answer: Awaited<ReturnType<typeof askJson>>) => {
     if (!answer.ok) { setFailed(true); return }
     const next = answer.data as SettlementPage
     setPage(next); setDraft(next.saved?.draft ?? next.draft); setTouched(false); setTried(false); setFailed(false); setByHand(null)
-  }, [url])
-  useEffect(() => { void load() }, [load])
+  }, [])
+  const load = useCallback(async () => take(await askJson(url)), [take, url])
+  useEffect(() => {
+    let gone = false
+    void askJson(url).then((answer) => { if (!gone) take(answer) })
+    return () => { gone = true }
+  }, [take, url])
   const counted = useMemo(() => {
     if (!page || !draft) return null
     const { input, problems } = readSettlementInput(draft, page.exit, page.currency)
@@ -139,25 +143,27 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
     {quiet(t("month.hint"))}</Part>
 
   const leaveDays = input.leave.reduce((sum, one) => sum + (one.days ?? 0), 0), spare = page.leave.years.at(-1)?.spare ?? 0, overused = (input.overusedDays ?? 0) > 0
+  const [oldest] = draft.leave, earlier = !page.leave.known && oldest ? earlierLeaveYear(page.exit.hiredOn, oldest.from) : null
   const yearText = (from: string, to: string) => t("leave.year", { from: when.full(from), to: when.full(to) })
   const leavePart = <Part key="leave" picture="leave" title={t("leave.title")} open={isOpen("leave")} onToggle={() => toggle("leave")} testId="settlement-leave" says={<>
     <p>{input.leave.some((one) => one.days === null) ? t("leave.unknown") : leaveDays > 0 ? t("leave.says", { days: days(leaveDays) }) : t("leave.none")}</p>
     {input.leave.length > 1 && !isOpen("leave") ? <ul className="m-0 list-none space-y-0.5 p-0 text-sm text-muted-foreground">{input.leave.map((one) => <li key={one.from}>{yearText(one.from, one.to)}: {one.days === null ? "—" : days(one.days)}</li>)}</ul> : null}
     {spare > 0 ? quiet(t("leave.spare", { count: spare })) : null}
     {overused ? <div className="pt-2">{choice("overusedHeld", t("leave.overused", { days: days(input.overusedDays!) }), draft.overusedHeld, [t("leave.hold"), t("leave.forgive")], (overusedHeld) => set({ overusedHeld }))}</div> : null}</>}>
-    {draft.leave.map((one, index) => { const about = page.leave.years.find((year) => year.from === one.from); return <div key={one.from}>{field(`leave.${index}`, page.leave.known ? yearText(one.from, one.to) : t("leave.left"), one.days, (value) => set({ leave: draft.leave.map((row, at) => (at === index ? { ...row, days: value } : row)) }), { hint: about && about.months < 12 ? t("leave.months", { count: about.months, days: num(about.earned) }) : undefined })}</div> })}
-    {quiet(t("leave.hint"))}
+    {draft.leave.map((one, index) => { const about = page.leave.years.find((year) => year.from === one.from); return <div key={one.from}>{field(`leave.${index}`, yearText(one.from, one.to), one.days, (value) => set({ leave: draft.leave.map((row, at) => (at === index ? { ...row, days: value } : row)) }), { hint: about && about.months < 12 ? t("leave.months", { count: about.months, days: num(about.earned) }) : undefined })}</div> })}
+    {earlier ? <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={busy || draft.leave.length >= SETTLEMENT_ROWS_MAX} data-testid="settlement-leave-earlier" onClick={() => set({ leave: [earlier, ...draft.leave] })}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />{yearText(earlier.from, earlier.to)}</Button> : null}
+    {quiet(t(page.leave.known ? "leave.hint" : "leave.hintUnknown"))}
   </Part>
 
   const needsAverage = leaveDays > 0 || overused || input.leave.some((one) => one.days === null), used = draft.months.filter((one) => !one.skip), empty = used.filter((one) => !one.cents.trim())
   const averagePart = needsAverage ? <Part key="average" picture="certificate" title={t("average.title")} open={isOpen("average")} onToggle={() => toggle("average")} testId="settlement-average" says={
     result.average?.monthly != null ? <><p>{t("average.says", { count: result.average.months, monthly: money(result.average.monthly), daily: money(result.average.daily) })}</p></> : used.length ? <p>{t("average.missing", { count: empty.length })}</p> : <p>{t("average.none")}</p>}>
     {used.length ? null : field("daily", t("average.daily"), draft.daily, (daily) => set({ daily }), { suffix: symbol })}
-    {draft.months.length ? <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 @[52rem]:grid-cols-3">{draft.months.map((one, index) => {
+    {draft.months.length ? <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">{draft.months.map((one, index) => {
       const about = page.months.find((row) => row.month === one.month), change = (next: Partial<(typeof draft.months)[number]>) => set({ months: draft.months.map((row, at) => (at === index ? { ...row, ...next } : row)) }), name = `months.${one.month}`, problem = problemText(problemAt(name))
       return <li key={one.month} className={cn("min-w-0 rounded-2xl border p-3", one.skip && "bg-muted/50")} data-testid="settlement-average-month">
         <div className="flex items-center justify-between gap-2"><label htmlFor={idOf(name)} className="text-sm font-semibold first-letter:uppercase">{when.month(one.month)}</label>
-          <button type="button" className="min-h-9 rounded-full px-2 text-sm font-medium text-orange-700 underline-offset-4 hover:underline dark:text-orange-300" disabled={busy} onClick={() => change({ skip: !one.skip })}>{t(one.skip ? "average.count" : "average.skip")}</button></div>
+          <button type="button" className="min-h-9 shrink-0 whitespace-nowrap rounded-full px-2 text-sm font-medium text-orange-700 underline-offset-4 hover:underline dark:text-orange-300" disabled={busy} onClick={() => change({ skip: !one.skip })}>{t(one.skip ? "average.count" : "average.skip")}</button></div>
         {one.skip ? <p className="py-3 text-sm text-muted-foreground">{t("average.skipped")}</p> : <Input id={idOf(name)} inputMode="decimal" className={cn("mt-1 min-h-11 rounded-xl text-base", problem && PROBLEM_FIELD)} value={one.cents} disabled={busy} onChange={(event) => change({ cents: event.target.value })} />}
         {problem ? <FieldProblem text={problem} /> : null}
         {about?.sick ? quiet(t("average.sick", { count: about.sick })) : null}{about?.unpaid ? quiet(t("average.unpaid", { count: about.unpaid })) : null}
@@ -181,7 +187,7 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
       <Button type="button" variant="ghost" className="h-11 w-11 shrink-0 rounded-full p-0 text-muted-foreground" aria-label={t("other.remove", { name: one.name || t("other.sum") })} disabled={busy} onClick={() => set({ [list]: draft[list].filter((_, at) => at !== index) })}><X className="h-4 w-4" aria-hidden="true" /></Button></div>
       {"taxed" in one ? <label className="mt-2 flex min-h-10 items-center gap-2.5 text-sm"><input type="checkbox" className="h-5 w-5 accent-orange-600" checked={one.taxed} disabled={busy} onChange={(event) => change({ taxed: event.target.checked })} />{t("other.taxed")}</label> : null}</div>
   }
-  const added = [...draft.extra.map((one) => `${one.name || "…"} ${one.cents}`), ...draft.held.map((one) => `${one.name || "…"} −${one.cents}`)]
+  const added = [...draft.extra.map((one) => [one, ""] as const), ...draft.held.map((one) => [one, "− "] as const)].map(([one, sign]) => `${one.name || "…"}${one.cents.trim() ? `: ${sign}${one.cents} ${symbol}` : ""}`)
   const otherPart = <Part key="other" picture="bonus" title={t("other.title")} open={isOpen("other")} onToggle={() => toggle("other")} testId="settlement-other" says={<p>{rows ? added.join("; ") : t("other.none")}</p>}>
     {draft.extra.map((_, index) => row("extra", index))}{draft.held.map((_, index) => row("held", index))}
     <div className="flex flex-wrap gap-2">
@@ -201,7 +207,7 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
   const howText = (how: SettlementHow | null) => {
     if (!how) return null
     if (how.kind === "salary") return t("how.salary", { salary: money(how.salary), of: num(how.of), worked: num(how.worked) })
-    if (how.kind === "leave" || how.kind === "overused") return t("how.leave", { days: days(how.days), daily: money(how.daily) })
+    if (how.kind === "leave" || how.kind === "overused") return how.monthly === null ? t("how.leave", { days: days(how.days), daily: money(how.daily) }) : t("how.leaveMonth", { days: days(how.days), monthly: money(how.monthly), of: num(30.4) })
     return how.kind === "severance" ? t("how.severance", { times: num(how.times), average: money(how.average) }) : t("how.notice", { times: num(how.times), average: money(how.average), left: how.left, due: how.due })
   }
   const lineName = (line: SettlementLine) => line.name ?? (line.key.startsWith("leave.") ? t("lines.leave") : t(`lines.${line.key as HandLine}`)), manyYears = result.lines.filter((line) => line.key.startsWith("leave.")).length > 1
@@ -209,7 +215,7 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
     const mayWrite = (HAND_LINES as readonly string[]).includes(one.key), key = one.key as HandLine, ownTax = !crmTaxes && TAX_LINES.includes(one.key), writing = mayWrite && (byHand === key || ownTax), problem = writing ? problemText(problemAt(`hand.${key}`)) : null
     const without = () => Object.fromEntries(Object.entries(draft.hand).filter(([name]) => name !== key))
     return <li key={one.key} className="py-2.5" data-testid={`settlement-line-${one.key.split(".")[0]}`}>
-      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[15px] leading-snug">{lineName(one)}{manyYears && one.how?.kind === "leave" ? <span className="text-muted-foreground"> · {yearText(one.how.from, one.how.to)}</span> : null}</p>
+      <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="break-words text-[15px] leading-snug">{lineName(one)}{manyYears && one.how?.kind === "leave" ? <span className="text-muted-foreground"> · {yearText(one.how.from, one.how.to)}</span> : null}</p>
         {one.hand && !ownTax ? <p className="text-xs font-medium text-orange-700 dark:text-orange-300">{t("byHand")}</p> : howText(one.how) ? <p className="text-xs text-muted-foreground">{howText(one.how)}</p> : null}</div>
         <div className="flex shrink-0 items-center gap-1">{writing ? <Input id={idOf(`hand.${key}`)} aria-label={lineName(one)} inputMode="decimal" className={cn("h-10 w-28 rounded-xl text-right text-base", problem && PROBLEM_FIELD)} value={draft.hand[key] ?? ""} disabled={busy} onChange={(event) => set({ hand: { ...draft.hand, [key]: event.target.value } })} />
           : <span className="whitespace-nowrap text-[15px] font-semibold tabular-nums">{one.section === "paid" ? money(one.cents) : one.cents === null ? "—" : `− ${money(one.cents)}`}</span>}
@@ -226,6 +232,7 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
     <ul className="m-0 list-none divide-y p-0">{of("withheld").map(line)}</ul>{total(t("withheld"), result.withheld, "settlement-withheld")}
     {of("held").length ? <ul className="m-0 list-none divide-y p-0">{of("held").map(line)}</ul> : null}
     <div className="mt-1 rounded-2xl bg-orange-50 px-4 py-3.5 dark:bg-orange-950/30"><p className="text-sm font-semibold">{t("net")}</p><p className="text-2xl font-extrabold tabular-nums" data-testid="settlement-net" aria-live="polite">{money(result.net)}</p></div>
+    {problems.length ? <button type="button" className={cn("mt-3 min-h-10 text-left text-sm font-semibold underline-offset-4 hover:underline", tried ? "text-destructive" : "text-orange-700 dark:text-orange-300")} onClick={submit} data-testid="settlement-left">{t("left", { count: problems.length })}</button> : null}
     {notes.map((one) => <div key={one} className="mt-3"><Notice tone="warn" testId={`settlement-note-${one}`}>{t(`notes.${one}`)}</Notice></div>)}
     <p className="mt-3 text-xs text-muted-foreground">{t("check")}</p>
     {kept && page.saved ? <p className="mt-3 text-sm" data-testid="settlement-kept">{t("keptBy", { name: page.saved.by ?? "", date: when.day(page.saved.on) })}</p> : null}
@@ -233,11 +240,10 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
       {kept ? <Button asChild className="min-h-12 rounded-full px-6"><a href={printUrl} target="_blank" rel="noopener" data-testid="settlement-print">{t("print")}</a></Button> : <Button type="button" className="min-h-12 rounded-full px-6" disabled={busy} data-testid="settlement-save" onClick={submit}>{t(busy ? "saving" : "save")}</Button>}
       {touched && page.saved ? <Button type="button" variant="ghost" className="min-h-12 rounded-full" disabled={busy} onClick={() => { setDraft(page.saved!.draft); setTouched(false); setTried(false); setByHand(null) }}>{t("undo")}</Button> : null}
       {kept ? <Button type="button" variant="ghost" className="min-h-12 rounded-full text-rose-700 dark:text-rose-300" disabled={busy} data-testid="settlement-clear" onClick={() => void save({ clear: true }, t("clearedDone"))}>{t("clear")}</Button> : null}</div>
-    {tried && problems.length ? <button type="button" className="mt-3 text-left text-sm font-semibold text-destructive underline-offset-4 hover:underline" onClick={submit} data-testid="settlement-left">{t("left", { count: problems.length })}</button> : null}
   </aside>
 
   return <div className="@container" data-testid="settlement">
-    {tell ? <Notice tone={tell.tone} testId="settlement-tell">{tell.text}</Notice> : null}
+    {tell ? <div className="mb-3"><Notice tone={tell.tone} testId="settlement-tell">{tell.text}</Notice></div> : null}
     {page.saved?.stale && !touched ? <div className="mt-2 flex flex-wrap items-center gap-3 rounded-2xl border border-l-4 border-l-amber-500 px-4 py-3" data-testid="settlement-stale"><p className="min-w-0 flex-[1_1_16rem] text-[15px]">{t("stale")}</p>
       <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={busy} data-testid="settlement-refresh" onClick={() => set({ ...page.draft, held: draft.held, overusedHeld: draft.overusedHeld, noticePaid: draft.noticePaid, mainJob: draft.mainJob, taxes: draft.taxes, hand: draft.taxes === "hand" ? Object.fromEntries(Object.entries(draft.hand).filter(([name]) => TAX_LINES.includes(name))) : {} })}>{t("refresh")}</Button></div> : null}
     <div className="grid gap-x-8 gap-y-5 @[56rem]:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">

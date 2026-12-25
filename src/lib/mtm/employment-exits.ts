@@ -161,7 +161,7 @@ export function readExitItems(value: unknown): ExitItem[] {
 
 // ── The papers ───────────────────────────────────────────────────────────────────────────────────────────────
 
-const BLANK = "______"
+export const BLANK = "______"
 export const exitDate = (value: string | null | undefined) => (value ? `${value.slice(8)}.${value.slice(5, 7)}.${value.slice(0, 4)}` : BLANK)
 const or = (value: string | null | undefined) => value?.trim() || BLANK
 const directorOf = (company: ExitDetails["company"]) => [company.directorTitle || "Direktor", company.director].filter(Boolean).join(" ")

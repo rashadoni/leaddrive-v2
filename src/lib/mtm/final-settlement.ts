@@ -22,7 +22,7 @@
  * server and the printed sheet count by the same functions.
  */
 import { typedNumber } from "@/lib/clm/contract-documents"
-import { addLeaveMonths } from "@/lib/mtm/leave-year"
+import { addLeaveMonths, leaveWorkYear } from "@/lib/mtm/leave-year"
 import { payField, payText, readPay, type Pay } from "@/lib/mtm/positions"
 
 const DAY = 86_400_000
@@ -191,8 +191,8 @@ export function readSettlementInput(raw: unknown, exit: SettlementCase, currency
 /** How a line came out, in numbers: the screen and the paper each say it in their own words. */
 export type SettlementHow =
   | { kind: "salary"; salary: number; worked: number; of: number }
-  | { kind: "leave"; days: number; daily: number; from: string; to: string }
-  | { kind: "overused"; days: number; daily: number }
+  | { kind: "leave"; days: number; daily: number; /** The average month it is counted from: the day alone, rounded, would not give the sum back. */ monthly: number | null; from: string; to: string }
+  | { kind: "overused"; days: number; daily: number; monthly: number | null }
   | { kind: "severance"; times: number; average: number }
   | { kind: "notice"; times: number; average: number; left: number; due: number }
 export type SettlementSection = "paid" | "withheld" | "held"
@@ -237,7 +237,7 @@ export function calculateSettlement(input: SettlementInput, exit: SettlementCase
     input.salary !== null && input.workedDays !== null && input.monthDays ? { kind: "salary", salary: input.salary, worked: input.workedDays, of: input.monthDays } : null)
   const extras = input.extra.map((one, index) => ({ ...one, key: `extra.${index}` }))
   const taxedExtra = extras.filter((one) => one.taxed).map((one) => put(one.key, "paid", one.cents, null, one.name))
-  const leave = input.leave.filter((one) => one.days === null || one.days > 0).map((one) => put(`leave.${one.from}`, "paid", one.days === null ? null : forDays(one.days), one.days !== null && average ? { kind: "leave", days: one.days, daily: average.daily, from: one.from, to: one.to } : null))
+  const leave = input.leave.filter((one) => one.days === null || one.days > 0).map((one) => put(`leave.${one.from}`, "paid", one.days === null ? null : forDays(one.days), one.days !== null && average ? { kind: "leave", days: one.days, daily: average.daily, monthly: average.monthly, from: one.from, to: one.to } : null))
   if ((leave.length || (input.overusedDays ?? 0) > 0) && !average) notes.add("averageUnknown")
   const free: Array<number | null> = [], gap = noticeGap(exit)
   if (gap) {
@@ -262,7 +262,7 @@ export function calculateSettlement(input: SettlementInput, exit: SettlementCase
   if (own && taxable !== null && taxable > 250_000 && leave.length && input.hand.medical === undefined) notes.add("medicalTogether")
   const back: Array<number | null> = []
   if ((input.overusedDays ?? 0) > 0 && input.overusedHeld) {
-    const cents = put("overused", "held", forDays(input.overusedDays!), average ? { kind: "overused", days: input.overusedDays!, daily: average.daily } : null), wages = total([wage, ...taken.map((one) => (one === null ? null : -one))])
+    const cents = put("overused", "held", forDays(input.overusedDays!), average ? { kind: "overused", days: input.overusedDays!, daily: average.daily, monthly: average.monthly } : null), wages = total([wage, ...taken.map((one) => (one === null ? null : -one))])
     back.push(cents)
     if (cents !== null && wages !== null && cents * 10_000 > wages * HOLD_LIMIT) notes.add("overLimit")
   }
@@ -317,6 +317,17 @@ export interface SettlementDraft {
 }
 export const dayText = (days: number) => String(Math.round(days * DAY_PARTS) / DAY_PARTS).replace(".", ",")
 
+/** The work year before this one, to be written by hand; null — the person had not come yet. */
+export function earlierLeaveYear(hiredOn: string, from: string): SettlementDraft["leave"][number] | null {
+  const before = new Date(Date.parse(`${from}T00:00:00Z`) - DAY).toISOString().slice(0, 10), year = from > hiredOn ? leaveWorkYear(hiredOn, before) : null
+  return year && { ...year, days: "" }
+}
+/** Tax is taken from each work year apart, so days nobody knows are asked by the year, not as one number. */
+function askedLeaveYears(exit: SettlementCase): SettlementDraft["leave"] {
+  const last = leaveWorkYear(exit.hiredOn, exit.lastDay), before = last && earlierLeaveYear(exit.hiredOn, last.from)
+  return last ? [...(before ? [before] : []), { ...last, days: "" }] : []
+}
+
 /** `names` — the words of the lines the CRM adds by itself, in the language of the paper. */
 export function settlementDraft(known: SettlementKnown, names: { addition: string; bonus: (number: string) => string }): SettlementDraft {
   const { exit, last } = known, lastMonth = exit.lastDay.slice(0, 7), first = `${lastMonth}-01`, from = exit.hiredOn > first ? exit.hiredOn : first
@@ -332,8 +343,8 @@ export function settlementDraft(known: SettlementKnown, names: { addition: strin
   const addition = now?.addition && last.monthDays ? part(now.addition, Math.round(last.workedDays * DAY_PARTS), last.monthDays * DAY_PARTS) : 0
   return {
     salary: payField(now ? now.salary : null), monthDays: last.monthDays ? String(last.monthDays) : "", workedDays: last.monthDays ? dayText(last.workedDays) : "", months, daily: "",
-    // Not known is an empty field for the last work year, and it is asked for.
-    leave: known.leave ? known.leave.years.filter((one) => one.left > 0).map((one) => ({ from: one.from, to: one.to, days: dayText(one.left) })) : [{ from: exit.hiredOn, to: exit.lastDay, days: "" }],
+    // Not known is an empty field for the last two work years, and they are asked for.
+    leave: known.leave ? known.leave.years.filter((one) => one.left > 0).map((one) => ({ from: one.from, to: one.to, days: dayText(one.left) })) : askedLeaveYears(exit),
     overusedDays: known.leave && known.leave.overdrawn > 0 ? dayText(known.leave.overdrawn) : "", overusedHeld: null, average: payField(average), noticePaid: null,
     extra: [...(addition ? [{ name: names.addition, cents: payField(addition), taxed: true }] : []), ...bonuses.map((one) => ({ name: names.bonus(one.number), cents: payField(one.cents), taxed: true }))],
     held: [], paidOn: exit.lastDay, mainJob: true, taxes: "private", hand: {},
@@ -367,7 +378,7 @@ const dotted = (day: string) => `${day.slice(8)}.${day.slice(5, 7)}.${day.slice(
 function azHow(how: SettlementHow | null): string {
   if (!how) return ""
   if (how.kind === "salary") return `${payText(how.salary)} ÷ ${dayText(how.of)} × ${dayText(how.worked)} gün`
-  if (how.kind === "leave" || how.kind === "overused") return `${dayText(how.days)} gün × ${payText(how.daily)}`
+  if (how.kind === "leave" || how.kind === "overused") return `${dayText(how.days)} gün × ${how.monthly === null ? payText(how.daily) : `${payText(how.monthly)} ÷ 30,4`}`
   const times = `${String(how.times).replace(".", ",")} × ${payText(how.average)}`
   return how.kind === "severance" ? times : `${times} × ${how.left} ÷ ${how.due} gün`
 }
@@ -387,7 +398,7 @@ export function settlementPaper(saved: Pick<SettlementSaved, "currency" | "draft
   const parts = [
     result.average && of("paid").some((line) => line.key.startsWith("leave.")) ? `Orta gündəlik əmək haqqı ${payText(result.average.daily)}${result.average.monthly !== null ? `: ${result.average.months} tam ayın ortası ${payText(result.average.monthly)} ÷ 30,4` : " (əl ilə yazılıb)"}.` : "",
     result.notes.includes("severanceAverage") ? "Müavinət üçün orta aylıq əmək haqqı mühasib tərəfindən yoxlanılmalıdır." : "",
-    result.notes.includes("taxesByHand") ? "Tutulmaları mühasib yazıb." : `Tutulmalar ${draft.paidOn.slice(0, 4)}-cı il üzrə, özəl qeyri-neft-qaz sektoru${draft.mainJob ? ", əsas iş yeri" : ", əlavə iş yeri"}.`,
+    result.notes.includes("taxesByHand") ? "Tutulmaları mühasib yazıb." : `Tutulmalar ${draft.paidOn.slice(0, 4)} il üzrədir: özəl qeyri-neft-qaz sektoru${draft.mainJob ? ", əsas iş yeri" : ", əlavə iş yeri"}.`,
     "Hesablama ödənişdən əvvəl mühasib tərəfindən yoxlanılmalıdır.",
   ]
   return { lines, note: parts.filter(Boolean).join(" ") }
