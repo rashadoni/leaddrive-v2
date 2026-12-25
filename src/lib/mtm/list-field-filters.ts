@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client"
+import { azAreaLongerNames, azAreaSpellings, findAzArea } from "@/lib/mtm/az-areas"
 
 /**
  * The typed fields of the «Клиенты» and «Учреждения» filters (owner
@@ -41,17 +42,33 @@ export function organizationAddressFilter(value: string | null | undefined): Pri
  * geography columns (region … city district) are filled only by an import, and
  * both mean the same thing to the person typing «Yasamal».
  */
+const CUSTOMER_AREA_COLUMNS = ["city", "district", "region", "administrativeDistrict", "locality", "cityDistrict"] as const
+const CONTACT_AREA_COLUMNS = ["addressLocality", "addressDistrict", "addressRegion"] as const
+
+/**
+ * An area chosen from the list (owner 2026-12-25) is found under every way it
+ * is written — «Yasamal», «Yasamal r.», «Ясамальский р-н» — in any of the
+ * columns, and not inside a longer name: «Quba» does not find «Qubadlı».
+ * Anything else is matched word by word, as when the field was typed.
+ */
+function areaWhere<Column extends string>(value: string | null | undefined, columns: readonly Column[]): Array<Record<string, unknown>> {
+  const area = findAzArea(value)
+  if (!area) {
+    return listFilterWords(value).map((word) => ({ OR: columns.map((column) => ({ [column]: has(word) })) }))
+  }
+  const spellings = azAreaSpellings(area)
+  return [{
+    OR: columns.flatMap((column) => spellings.map((spelling) => {
+      const longer = azAreaLongerNames(spelling, area)
+      return longer.length === 0
+        ? { [column]: has(spelling) }
+        : { AND: [{ [column]: has(spelling) }, ...longer.map((name) => ({ NOT: { [column]: has(name) } }))] }
+    })),
+  }]
+}
+
 export function organizationAreaFilter(value: string | null | undefined): Prisma.MtmCustomerWhereInput[] {
-  return listFilterWords(value).map((word) => ({
-    OR: [
-      { city: has(word) },
-      { district: has(word) },
-      { region: has(word) },
-      { administrativeDistrict: has(word) },
-      { locality: has(word) },
-      { cityDistrict: has(word) },
-    ],
-  }))
+  return areaWhere(value, CUSTOMER_AREA_COLUMNS) as Prisma.MtmCustomerWhereInput[]
 }
 
 export interface ContactFieldFilterInput {
@@ -124,13 +141,7 @@ export function contactFieldFilters(input: ContactFieldFilterInput): Prisma.MtmC
         { addressDistrict: has(word) },
       ],
     })),
-    ...listFilterWords(input.area).map((word) => ({
-      OR: [
-        { addressLocality: has(word) },
-        { addressDistrict: has(word) },
-        { addressRegion: has(word) },
-      ],
-    })),
+    ...(areaWhere(input.area, CONTACT_AREA_COLUMNS) as Prisma.MtmContactWhereInput[]),
   ]
   and.push({ OR: [atWorkplace, { AND: ownAddress }] })
   return and

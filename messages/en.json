@@ -18701,6 +18701,13 @@
     "resolveDayConfirm": "{count, plural, one {Resolve # alert of this day?} other {Resolve all # alerts of this day?}}",
     "pickDay": "Pick a day"
   },
+  "mtmAreaField": {
+    "search": "Find a district or city",
+    "present": "In your list",
+    "others": "Other districts and cities",
+    "everything": "All districts and cities",
+    "asTyped": "Search for “{text}” as written"
+  },
   "mtmLocationPicker": {
     "title": "Place on the map",
     "searchPlaceholder": "Address: street, building, city",
