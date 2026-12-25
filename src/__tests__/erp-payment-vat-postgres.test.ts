@@ -376,7 +376,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
 
   it("u3-S-07: how the papers of an advance are registered is shown as the program has it, and nothing else is taken", () => {
     expect(NEW_VAT.advanceInvoices).toBe("always")
-    const written = { page: "vat", legalEntityId: "ld", validFrom: "2026-01", vatExempt: false }
+    const written = { page: "vat", validFrom: "2026-01", seen: "2026-01-01T00:00:00.000Z", isNew: true, vatExempt: false }
     expect([taxWriteSchema.safeParse({ ...written, advanceInvoices: "always" }).success, taxWriteSchema.safeParse({ ...written, advanceInvoices: "never" }).success]).toEqual([true, false])
   })
 
