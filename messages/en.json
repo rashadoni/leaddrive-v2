@@ -45796,6 +45796,26 @@
           "name": "VAT to the budget",
           "short": "VAT",
           "means": "the customer paid, now this VAT is owed to the budget"
+        },
+        "advance_customer": {
+          "name": "The customer’s advance",
+          "short": "advance",
+          "means": "the money that came ahead closed this invoice"
+        },
+        "advance_supplier": {
+          "name": "Our advance",
+          "short": "advance",
+          "means": "the money we paid ahead closed this invoice"
+        },
+        "advance_vat": {
+          "name": "VAT of the advance",
+          "short": "advance VAT",
+          "means": "it went to the budget with the advance and now moves to the invoice"
+        },
+        "vat_back": {
+          "name": "VAT back from the budget",
+          "short": "VAT back",
+          "means": "the money was returned, and its VAT with it"
         }
       },
       "budget": {
@@ -45874,7 +45894,11 @@
         "transfer_money_cash_out": "Cash brought to the bank",
         "vat_due": "VAT charged when the money came",
         "vat_due_cash_in": "VAT offset",
-        "vat_due_cash_out": "VAT offset"
+        "vat_due_cash_out": "VAT offset",
+        "advance_customer": "Offset of the customer’s advance",
+        "advance_supplier": "Offset of the advance to the supplier",
+        "advance_vat": "Offset of the VAT of the advance",
+        "vat_back": "Return of the VAT charged"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -46549,10 +46573,9 @@
       "offset": "How the advance is taken",
       "offsets": {
         "auto": "Automatically",
-        "byDocument": "By document",
-        "none": "Do not take"
+        "none": "Do not take",
+        "document": "By document"
       },
-      "offsetLater": "Advances come with the payment documents; the choice opens then.",
       "done": "Done"
     },
     "money": {
@@ -47175,6 +47198,31 @@
       "vatNotSent": "This payment charged no VAT to the budget",
       "vatLeft": "{sum} of VAT of these invoices still waits to be paid",
       "vatNoneLeft": "No VAT of these invoices is waiting"
+    },
+    "advance": {
+      "paidUs": "The customer paid ahead",
+      "wePaid": "We paid ahead",
+      "takes": "{sum} will be taken from the advance",
+      "takesNone": "Nothing will be taken from the advance",
+      "rest": "Left to pay: {sum}",
+      "closed": "The advance covers the whole invoice",
+      "waits": "The advance stays as it is: {sum}",
+      "modes": {
+        "auto": "Let the program take it",
+        "document": "I will choose the payments",
+        "none": "Leave the advance"
+      },
+      "means": {
+        "auto": "It starts with the earliest payment and takes as much as the invoice needs.",
+        "document": "Write how much to take from each payment.",
+        "none": "The invoice stays a debt in full, and so does the advance."
+      },
+      "left": "Left of the advance: {sum}",
+      "over": "There is only {sum} here",
+      "take": "{name}: how much to take",
+      "nothing": "There is no advance under this contract.",
+      "tookOfBuyer": "{sum} was taken from the customer’s advance",
+      "tookOfOurs": "{sum} was taken from our advance"
     }
   },
   "erpSettings": {
@@ -47639,7 +47687,9 @@
       "PAYMENT_FIELD": "Check the marked fields.",
       "SETTLEMENT_DOCUMENT_NOT_FOUND": "This invoice was not found. Refresh the page.",
       "BANK_ACCOUNT_CURRENCY": "The books are kept in manats: this account is in another currency.",
-      "COST_ITEM_NOT_FOUND": "This cost item was not found. Refresh the page."
+      "COST_ITEM_NOT_FOUND": "This cost item was not found. Refresh the page.",
+      "ADVANCE_TOO_MUCH": "This payment has no such advance. Make the sum smaller.",
+      "ADVANCE_NOT_FOUND": "The payment you chose was not found. Choose it from the list again."
     }
   },
   "dealFiles": {
@@ -51447,7 +51497,11 @@
       "transfer_money_cash_out": "Cash brought to the bank",
       "vat_due": "VAT charged when the money came",
       "vat_due_cash_in": "VAT offset",
-      "vat_due_cash_out": "VAT offset"
+      "vat_due_cash_out": "VAT offset",
+      "advance_customer": "Offset of the customer’s advance",
+      "advance_supplier": "Offset of the advance to the supplier",
+      "advance_vat": "Offset of the VAT of the advance",
+      "vat_back": "Return of the VAT charged"
     },
     "shown": {
       "sums": "Shown: amounts"

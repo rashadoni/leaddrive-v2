@@ -45792,6 +45792,26 @@
           "name": "Büdcəyə ƏDV",
           "short": "ƏDV",
           "means": "alıcı ödədi, indi bu ƏDV büdcəyə borcumuzdur"
+        },
+        "advance_customer": {
+          "name": "Alıcının avansı",
+          "short": "avans",
+          "means": "qabaqcadan gələn pul bu qaiməni bağladı"
+        },
+        "advance_supplier": {
+          "name": "Bizim avansımız",
+          "short": "avans",
+          "means": "qabaqcadan ödədiyimiz pul bu qaiməni bağladı"
+        },
+        "advance_vat": {
+          "name": "Avansın ƏDV-si",
+          "short": "avansın ƏDV-si",
+          "means": "avans gələndə büdcəyə yazılmışdı, indi qaiməyə keçdi"
+        },
+        "vat_back": {
+          "name": "Büdcədən geri ƏDV",
+          "short": "ƏDV geri",
+          "means": "pulu qaytardıq, onun ƏDV-si də qayıtdı"
         }
       },
       "budget": {
@@ -45870,7 +45890,11 @@
         "transfer_money_cash_out": "Banka nağd pulun verilməsi",
         "vat_due": "Pul daxil olanda ƏDV-nin hesablanması",
         "vat_due_cash_in": "ƏDV-nin əvəzləşdirilməsi",
-        "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi"
+        "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi",
+        "advance_customer": "Alıcının avansının hesaba alınması",
+        "advance_supplier": "Tədarükçüyə verilmiş avansın hesaba alınması",
+        "advance_vat": "Avansdan ƏDV-nin hesaba alınması",
+        "vat_back": "Hesablanmış ƏDV-nin qaytarılması"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -46545,10 +46569,9 @@
       "offset": "Avansın hesablanması üsulu",
       "offsets": {
         "auto": "Avtomatik",
-        "byDocument": "Sənəd üzrə",
-        "none": "Hesaba alma"
+        "none": "Hesaba alma",
+        "document": "Sənəd üzrə"
       },
-      "offsetLater": "Avanslar ödəniş sənədləri ilə birlikdə gələcək, seçim onda açılacaq.",
       "done": "Hazırdır"
     },
     "money": {
@@ -47171,6 +47194,31 @@
       "vatNotSent": "Bu ödəniş büdcəyə ƏDV hesablamayıb",
       "vatLeft": "Bu qaimələrdən hələ {sum} ƏDV ödəniş gözləyir",
       "vatNoneLeft": "Bu qaimələrdə gözləyən ƏDV qalmayıb"
+    },
+    "advance": {
+      "paidUs": "Alıcı qabaqcadan ödəyib",
+      "wePaid": "Biz qabaqcadan ödəmişik",
+      "takes": "Avansdan {sum} götürüləcək",
+      "takesNone": "Avansdan heç nə götürülməyəcək",
+      "rest": "Ödəniləcək qalıq: {sum}",
+      "closed": "Qaimə avansla tam bağlanır",
+      "waits": "Avans olduğu kimi qalır: {sum}",
+      "modes": {
+        "auto": "Proqram özü götürsün",
+        "document": "Ödənişləri özüm seçim",
+        "none": "Avansa toxunma"
+      },
+      "means": {
+        "auto": "Ən köhnə ödənişdən başlayır, qaimə bağlanana qədər.",
+        "document": "Hər ödənişdən nə qədər götürüləcəyini yazın.",
+        "none": "Qaimə bütöv borc qalacaq, avans da olduğu kimi."
+      },
+      "left": "Avansdan qalıb: {sum}",
+      "over": "Burada ancaq {sum} var",
+      "take": "{name}: nə qədər götürək",
+      "nothing": "Bu müqavilə üzrə avans yoxdur.",
+      "tookOfBuyer": "Alıcının avansından {sum} götürüldü",
+      "tookOfOurs": "Bizim avansımızdan {sum} götürüldü"
     }
   },
   "erpSettings": {
@@ -47635,7 +47683,9 @@
       "PAYMENT_FIELD": "İşarələnmiş xanaları yoxlayın.",
       "SETTLEMENT_DOCUMENT_NOT_FOUND": "Bu qaimə tapılmadı. Səhifəni yeniləyin.",
       "BANK_ACCOUNT_CURRENCY": "Uçot manatladır: bu hesab başqa valyutadadır.",
-      "COST_ITEM_NOT_FOUND": "Bu xərc maddəsi tapılmadı. Səhifəni yeniləyin."
+      "COST_ITEM_NOT_FOUND": "Bu xərc maddəsi tapılmadı. Səhifəni yeniləyin.",
+      "ADVANCE_TOO_MUCH": "Bu ödənişdə o qədər avans yoxdur. Məbləği azaldın.",
+      "ADVANCE_NOT_FOUND": "Seçdiyiniz ödəniş tapılmadı. Siyahıdan yenidən seçin."
     }
   },
   "dealFiles": {
@@ -51443,7 +51493,11 @@
       "transfer_money_cash_out": "Banka nağd pulun verilməsi",
       "vat_due": "Pul daxil olanda ƏDV-nin hesablanması",
       "vat_due_cash_in": "ƏDV-nin əvəzləşdirilməsi",
-      "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi"
+      "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi",
+      "advance_customer": "Alıcının avansının hesaba alınması",
+      "advance_supplier": "Tədarükçüyə verilmiş avansın hesaba alınması",
+      "advance_vat": "Avansdan ƏDV-nin hesaba alınması",
+      "vat_back": "Hesablanmış ƏDV-nin qaytarılması"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"

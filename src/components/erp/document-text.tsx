@@ -17,6 +17,7 @@ import { DocumentPaper } from "@/components/erp/document-paper"
 import { CountDifference, CountedGoods } from "@/components/erp/document-count"
 import { EqaimeNumber } from "@/components/erp/document-steps"
 import type { DocumentWork } from "@/components/erp/document-state"
+import { AdvanceTaken } from "@/components/erp/document-advances"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
 import { useMayPay } from "@/components/erp/use-may-write"
 import { Badge, Block, BLOCK, KIND_PICTURE, Picture, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
@@ -100,6 +101,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               ))}
               {!card.lines.length && <li className="py-3 text-muted-foreground">{words("lines.empty")}</li>}
             </ul>}
+            {posted && <AdvanceTaken advances={card.advances ?? []} kind={kind} total={card.totals.total} />}
             {(card.comment || card.basis || card.eqaimeEntry || card.stocktaking) && (
               <div className="mt-2 space-y-1 border-t pt-3 text-sm text-muted-foreground">
                 {card.stocktaking && <p className="text-base"><Link href={`${DOCUMENT_PAGES.stocktaking}/${card.stocktaking.id}`} className="font-semibold text-primary hover:underline" data-testid="document-of-count">{t("byCount", { number: card.stocktaking.number })}</Link></p>}
