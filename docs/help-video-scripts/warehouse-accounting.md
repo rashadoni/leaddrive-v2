@@ -24,6 +24,14 @@
 | `accounting`, `-policy`, `-chart`, `-eqaime` | «Mühasibat uçotu» | панель и правила; политика и налоги; план счетов; номера по одному |
 | `invoices` | «Hesab-fakturalar» | счёт от создания до оплаты |
 
+## Запись в GitHub (2026-12-26)
+
+Уроки `warehouse-…` снимаются тем же путём, что уроки «Kadr uçotu» (`docs/help-video-scripts/personnel-kadr-ucotu.md`, «Запись в
+GitHub»): `narrate-help-videos.yml` (только если нужен азербайджанский голос) → `record-personnel-lessons.yml` → `publish-help-videos.yml`.
+Стенд, базу и возврат примера перед каждым роликом workflow делает сам: таблицы склада после `db push` пересобирает
+`scripts/help-video/warehouse-film-db.mjs` из самих миграций. Не снимаются там только `warehouse-start` (ему нужен первый день
+компании), бухгалтерия и счета. Дальше — ручной стенд.
+
 ## Стенд
 
 1. Артефакт деплоя `main` с нужной правкой, своя база (Postgres с `vector`): `prisma db push`, поверх — таблицы и триггеры
