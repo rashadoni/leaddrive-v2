@@ -418,7 +418,7 @@ vi.mock("@/lib/email", async () => {
     expect(managers.body.rows).toEqual([
       { assignedTo: "boss", currency: "AZN", _count: 1, valueAmount: 1000 }, { assignedTo: "lala", currency: "AZN", _count: 1, valueAmount: 700 }, { assignedTo: "boss", currency: "USD", _count: 1, valueAmount: 40 },
     ])
-    expect((await ask("ready=sources")).body.rows).toEqual([{ source: "instagram", _count: 2 }])
+    expect((await ask("ready=sources")).body.rows).toEqual([{ source: "Instagram", _count: 2 }])
     expect((await ask("ready=everything")).status).toBe(400)
     expect((await ask("q=")).status).toBe(400)
   })
@@ -559,7 +559,9 @@ vi.mock("@/lib/email", async () => {
     const ready = async (key: (typeof steps.READY)[number]) => { const choice = steps.readyChoice(key, sections)!; return (await runs(choice, sections.find((section) => section.entity === choice.entity)!)).rows }
     expect((await ready("bestSeller")).filter((row: { currency: string }) => row.currency === "AZN").map((row: { assignedTo: string; valueAmount: number }) => [row.assignedTo, row.valueAmount])).toEqual([["boss", 1000], ["lala", 700]])
     expect((await ready("biggestDebt"))[0]).toMatchObject({ "company.name": "Nur", balanceDue: 5600 })
-    expect((await ready("whereFrom"))[0]).toMatchObject({ source: "instagram", _count: 2 })
+    expect((await ready("whereFrom"))[0]).toMatchObject({ source: "Instagram", _count: 2 })
+    // A source is a word on the screen and in the file, and is found by the word, in any language, and by its code.
+    for (const value of ["Sayt", "Сайт", "website"]) expect((await preview({ entity: "contacts", columns: ["fullName", "source"], filters: [{ field: "source", op: "eq", value }], groupBy: "", sortBy: "", sortOrder: "asc" })).body.rows).toEqual([{ fullName: "Nigar", source: "Sayt" }])
     expect((await ready("salesByMonth")).filter((row: { currency: string }) => row.currency === "AZN").map((row: { stageChangedAt: string; valueAmount: number }) => [row.stageChangedAt, row.valueAmount])).toEqual([[`${year}-05`, 10499], [`${year}-06`, 1700]])
   }, 120_000)
 })

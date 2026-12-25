@@ -29,7 +29,7 @@ import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { scopedVisitWhere } from "@/lib/mtm/visit-scope"
 import { COUNT_COLUMN, REPORT_ENTITIES, ReportError, isOwnColumn, reportField, type ReportDefinition, type ReportField, type ReportFilter } from "./fields"
 import { loadOwnReportFields, ownCell, ownCondition, ownGroups, type OwnReportField } from "./own-columns"
-import { reportWords } from "./report-words"
+import { codeWords, reportWords } from "./report-words"
 
 export interface ReportReader { orgId: string; userId: string; role: Role; hiddenModules?: string[]; hiddenChannelConfigIds?: string[]; agentId?: string | null }
 
@@ -139,6 +139,12 @@ function place(field: string, value: unknown): Where {
   return name ? { [relation]: { [name]: value } } : { [field]: value }
 }
 
+/** A source is written as the report shows it («Sayt») or as it is stored («website»): both find it. */
+function codeCondition({ op, value }: ReportFilter, kept: (typed: string) => string[]): unknown {
+  const codes = (op === "in" ? value.split(",") : [value]).map((part) => part.trim()).filter(Boolean).flatMap(kept)
+  return op === "eq" || op === "in" ? { in: codes } : op === "neq" ? { notIn: codes } : null
+}
+
 /** A stage is named as the board shows it («Təklif») or as it is stored («PROPOSAL»): both find it. */
 function stageCondition({ op, value }: ReportFilter): unknown {
   const named = (op === "in" ? value.split(/[,;]/) : [value]).map((part) => part.trim()).filter(Boolean)
@@ -218,7 +224,7 @@ export async function runReport(
   if (gone) throw new ReportError("UNKNOWN_FIELD", gone)
   const fieldOf = (name: string): ReportField => own.get(name) ?? reportField(definition.entity, name)!
   const columnOf = (name: string): ReportColumn => ({ key: name, type: fieldOf(name).type, ...(own.has(name) ? { label: own.get(name)!.own.fieldLabel } : {}) })
-  const words = await reportWords(locale)
+  const [words, codes] = await Promise.all([reportWords(locale), codeWords(locale)])
   const yesNo = { yes: words("v.yes"), no: words("v.no") }
 
   const chosen: Where = {
@@ -227,7 +233,7 @@ export async function runReport(
     AND: [...(entity.base ? [entity.base] : []), ...definition.filters.map((filter) => {
       const mine = own.get(filter.field)
       if (mine) return ownCondition(mine, filter.op, filter.value, { day: (value) => { const day = dayOf(value); dayStart(mine, day, zone); return day }, days: (preset) => presetDays(mine, preset, zone, now) })
-      return place(filter.field, (definition.entity === "deals" && filter.field === "stage" && stageCondition(filter)) || condition(fieldOf(filter.field), filter, zone, now))
+      return place(filter.field, (definition.entity === "deals" && filter.field === "stage" && stageCondition(filter)) || (fieldOf(filter.field).coded && codeCondition(filter, codes.kept)) || condition(fieldOf(filter.field), filter, zone, now))
     })],
   }
   const where = await visibleRecords(reader, entity.entity, chosen)
@@ -239,6 +245,7 @@ export async function runReport(
     if (field?.type === "number") return typeof value === "number" ? value : decimalToNumber(value)
     if (value instanceof Date) return value
     if (field?.values?.includes(String(value))) return words(`v.${value}`)
+    if (field?.coded) return codes.shown(String(value))
     return definition.entity === "deals" && name === "stage" ? shownStage(String(value), null, locale) : value
   }
   /** How many records there are when they have to be read one by one; more than that is refused, not cut. */
