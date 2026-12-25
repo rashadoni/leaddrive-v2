@@ -52502,7 +52502,8 @@
       "reconciliation": "Hesablaşmaların yoxlanması aktı"
     },
     "operations": {
-      "goods": "Mallar (qaimə)"
+      "goods": "Mallar (qaimə)",
+      "services": "Xidmətlər (akt)"
     },
     "pick": {
       "open": "Seçmə",

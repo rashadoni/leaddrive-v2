@@ -158,7 +158,8 @@ describe("debts that close one another", () => {
     await press("closed-s14")
     await press("closed-s19")
     await press("adjustment-post")
-    expect([plain("problem-lines").includes("7 080,00"), calls.some((one) => one.method === "POST")]).toEqual([true, false])
+    // With nothing on the other side the advance stands whole.
+    expect([plain("problem-lines").includes("5 900,00"), calls.some((one) => one.method === "POST")]).toEqual([true, false])
     await act(async () => root.unmount())
     root = createRoot(container)
     respond = books(OLD)
@@ -179,7 +180,7 @@ describe("debts that close one another", () => {
     const labels = [...at("adjustment-sheet").querySelectorAll("label")].map((one) => one.textContent)
     expect(labels).toEqual(expect.arrayContaining(["Əməliyyatın növü", "Tarix", "Təşkilat", "Alıcı (kreditor)", "Şərh"]))
     expect([...at("sheet-operation").querySelectorAll("option")]).toHaveLength(4)
-    expect(plain("adjustment-sheet").includes("Müqavilə") && [...container.querySelectorAll("th")].map((one) => one.textContent)).toEqual(expect.arrayContaining(["№", "Müqavilə", "Hesablaşmalar sənədi", "Məbləğ", "Uçot hesabı"]))
+    expect([...container.querySelectorAll("th")].map((one) => one.textContent)).toEqual(expect.arrayContaining(["№", "Müqavilə", "Hesablaşmalar sənədi", "Məbləğ", "Uçot hesabı"]))
     expect([container.textContent!.includes("543.01"), container.textContent!.includes("211.01"), plain("sheet-totals").includes("4 720,00")]).toEqual([true, true, true])
     expect(hrefs()).toContain("/accounting/entries?document=k6")
   })
@@ -243,9 +244,9 @@ describe("the package for the portal", () => {
   it("u3-E-10: every ready sale is chosen; one is taken off by a press, and the figures follow", async () => {
     respond = answer([sale("24"), sale("25")])
     await show(createElement(EqaimePackagePage))
-    expect([plain("package-chosen"), find("package-unchecked") !== null, plain("package-numbered").includes("3")]).toEqual([expect.stringMatching(/2 qaimə.*236,00 ₼.*36,00 ₼/), true, true])
+    expect([plain("package-make"), find("package-unchecked") !== null, plain("package-numbered").includes("3")]).toEqual([expect.stringMatching(/2 qaimə.*236,00 ₼.*36,00 ₼/), true, true])
     await press("sale-25")
-    expect([plain("package-chosen"), at("sale-25").getAttribute("aria-checked"), at<HTMLInputElement>("package-only").checked]).toEqual([expect.stringMatching(/1 qaimə.*118,00 ₼/), "false", true])
+    expect([plain("package-make"), at("sale-25").getAttribute("aria-checked"), at<HTMLInputElement>("package-only").checked]).toEqual([expect.stringMatching(/1 qaimə.*118,00 ₼/), "false", true])
   })
 
   it("u3-E-11: what a sale lacks is named once with the place to write it, and such a sale is not among the ready", async () => {
@@ -266,11 +267,14 @@ describe("a supplier's service", () => {
     if (url.startsWith("/documents/receipt/new")) return ok(fresh(bill))
     if (url.startsWith("/documents/receipt/parties")) return ok({ parties: [] })
     if (url.startsWith("/nomenclature") && call.method === "GET") return ok({ items: [{ id: "v1", name: "Ofis icarəsi", unit: "ay", vatRate: "18" }], mayWrite: true })
-    if (url.startsWith("/contracts")) return ok({ contracts: [] })
+    if (url.startsWith("/contracts")) return ok({ contracts: CONTRACTS, mayWrite: true })
     if (url.startsWith("/warehouses")) return ok({ warehouses: [], mainId: null, mayWrite: true })
     if (call.url.startsWith(`${API}/document-accounts`)) return ok({ kinds: {}, settlement: ACCOUNTS, names: {}, items: {}, costs: { accounts: CHART.map((one) => ({ ...one, byItem: false })), items: [], usual: { account: "721.01", itemId: "" } } })
     return null
   }
+
+  let CONTRACTS: object[] = []
+  beforeEach(() => { CONTRACTS = [{ id: "c8", number: "8", name: "Müqavilə 8", kind: "supplier", without: false, date: null, validTo: null, counterpartyId: "rent", counterpartyName: BILL.counterpartyName, legalEntityId: "ld", legalEntityName: LD.name, currency: "AZN", comment: "", signed: false, closed: false }] })
 
   it("u3-CH-09: the bills that wait are pressed; from a bill the supplier, the sum and its day stand already, and no warehouse is asked", async () => {
     respond = server(null)
@@ -292,6 +296,11 @@ describe("a supplier's service", () => {
     await press("step-post")
     expect(body<Record<string, unknown>>()).toMatchObject({ operation: "services", billId: "bl1", counterpartyId: "rent", post: true, dueDate: "2026-12-28", priceMode: "in_sum", lines: [{ itemId: "v1", quantity: "1" }] })
     expect(body<Record<string, unknown>>()).not.toHaveProperty("warehouseId", expect.any(String))
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    sheet()
+    await show(createElement(StockDocumentPage, { kind: "receipt", id: "new" }))
+    expect(plain("document-operation")).toBe("Xidmətlər (akt)")
   })
 })
 

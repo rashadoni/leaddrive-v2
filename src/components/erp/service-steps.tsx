@@ -55,7 +55,9 @@ export function ServiceSteps({ work }: { work: DocumentWork }) {
   if (!form) return null
   const go = (next: Step) => { setStep(next); setAsked(null); setReached((before) => Math.max(before, STEPS.indexOf(next))); if ((top.current?.getBoundingClientRect().top ?? 0) < 0) top.current?.scrollIntoView?.({ block: "start" }) }
   const forward = async () => {
-    if (missing(step)) { setAsked(step); return }
+    // From a bill the screen opens on the service: what «От кого» lacks is asked before going on, not at the end.
+    const at = missing("who") ?? missing(step)
+    if (at) { if (at !== step) go(at); setAsked(at); return }
     // A contract told on the way is written before the next question.
     if (step === "who" && (await work.settleContract()) === null) return
     go(STEPS[STEPS.indexOf(step) + 1])
