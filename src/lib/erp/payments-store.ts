@@ -139,6 +139,8 @@ export interface PaymentCard {
   lines: PaymentLineCard[]
   /** What the books hold of it: which invoice took how much, and what became an advance. Empty until it is posted. */
   repaid: (Omit<Repaid, "documentId"> & { documentId: string; own: boolean; document: SettlementGlance | null })[]
+  /** Money of a buyer: how much VAT it sent to the budget, and how much of the same invoices still waits to be paid; null — nothing of either. */
+  vat: { due: string; left: string } | null
   authorName: string; commands: PaymentCommand[]; updatedAt: string
 }
 interface Head {
@@ -154,7 +156,7 @@ const lineRows = (db: Tx, orgId: string, id: string): Promise<LineRow[]> => db.e
 export async function readPayment(orgId: string, kind: MoneyKind, id: string): Promise<PaymentCard> {
   const head: Head | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind, id } })
   if (!head) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
-  const [lines, entity, party, author, repaid] = await Promise.all([
+  const [lines, entity, party, author, repaid, [vat]] = await Promise.all([
     lineRows(prisma, orgId, id),
     prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: head.legalEntityId }, select: { name: true } }) as Promise<{ name: string } | null>,
     (head.counterpartyId ? prisma.company.findFirst({ where: { organizationId: orgId, id: head.counterpartyId }, select: { name: true } }) : null) as Promise<{ name: string } | null> | null,
@@ -162,6 +164,10 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
     prisma.$queryRaw`
       SELECT "contractId", "settlementDocumentId" AS "documentId", "debtKind", SUM("amount")::text AS "amount" FROM "erp_settlements"
        WHERE "organizationId" = ${orgId} AND "documentId" = ${id} GROUP BY 1, 2, 3 HAVING SUM("amount") <> 0` as Promise<{ contractId: string; documentId: string; debtKind: Repaid["debtKind"]; amount: string }[]>,
+    prisma.$queryRaw`
+      SELECT COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'recognized' AND v."documentId" = ${id}), 0)::text AS "due", COALESCE(SUM(CASE v."event" WHEN 'charged' THEN v."vat" WHEN 'recognized' THEN -v."vat" ELSE 0 END) FILTER (WHERE v."settlementDocumentId" <> ${id}), 0)::text AS "left"
+        FROM "erp_vat_events" v WHERE v."organizationId" = ${orgId} AND v."side" = 'sale'
+         AND v."settlementDocumentId" IN (SELECT "settlementDocumentId" FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "documentId" = ${id})` as Promise<{ due: string; left: string }[]>,
   ])
   const [glances, contracts] = await Promise.all([
     glancesOf(orgId, [...repaid.map((one) => one.documentId), ...lines.flatMap((one) => one.settlementDocumentId ?? [])]),
@@ -180,6 +186,7 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
       debtAccount: line.debtAccount, advanceAccount: line.advanceAccount, cashFlowItemId: line.cashFlowItemId,
     })),
     repaid: repaid.map((one) => ({ ...one, amount: money(one.amount), own: one.documentId === id, document: glances.get(one.documentId) ?? null })).sort((a, b) => ((a.document?.date ?? "") < (b.document?.date ?? "") ? -1 : 1)),
+    vat: head.operation === "customer_payment" && head.state === "posted" && [vat.due, vat.left].some((one) => toUnits(one, SCALE.money) > 0n) ? { due: money(vat.due), left: money(vat.left) } : null,
     authorName: author?.name ?? "", commands: paymentCommands(head.state), updatedAt: head.updatedAt.toISOString(),
   }
 }
@@ -195,20 +202,49 @@ export interface PaymentPlace {
   chart: { code: string; name: string }[]
   /** «Статьи затрат», for the counter account that keeps them. */
   costItems: { id: string; name: string }[]
+  /** «Выделение НДС из дохода» of this day: the VAT of a sale waits for the money, and the money sends it to the budget. */
+  split: boolean
+  /** «Создать на основании»: the invoice the payment is made from. */
+  based: PaymentBasis | null
+}
+/** An invoice whole, whatever was paid of it before (rule D-28b), a line for each of its rates (rules D-26b, D-26g). */
+export interface PaymentBasis {
+  documentId: string; kind: "receipt" | "sale"; legalEntityId: string; counterpartyId: string; counterpartyName: string; total: string
+  lines: { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string }[]
+}
+export async function readPaymentBasis(orgId: string, documentId: string): Promise<PaymentBasis> {
+  const head: { id: string; kind: string; state: string; legalEntityId: string; counterpartyId: string | null; contractId: string | null } | null = await prisma.erpDocument.findFirst({
+    where: { organizationId: orgId, id: documentId, kind: { in: ["receipt", "sale"] } }, select: { id: true, kind: true, state: true, legalEntityId: true, counterpartyId: true, contractId: true },
+  })
+  if (!head) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
+  if (head.state !== "posted" || !head.counterpartyId) throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
+  const [party, rows] = await Promise.all([
+    prisma.company.findFirst({ where: { organizationId: orgId, id: head.counterpartyId }, select: { name: true } }) as Promise<{ name: string } | null>,
+    prisma.$queryRaw`
+      SELECT "vatRate", SUM("total")::text AS "amount", SUM(ROUND("vat", 2))::text AS "vat" FROM "erp_document_lines"
+       WHERE "organizationId" = ${orgId} AND "documentId" = ${documentId} GROUP BY 1 HAVING SUM("total") <> 0 ORDER BY SUM(ROUND("vat", 2)) DESC, SUM("total") DESC` as Promise<{ vatRate: string; amount: string; vat: string }[]>,
+  ])
+  const lines = rows.map((row) => ({ contractId: head.contractId, amount: money(row.amount), vatRate: row.vatRate as VatRate, vatAmount: money(row.vat) }))
+  return {
+    documentId, kind: head.kind as PaymentBasis["kind"], legalEntityId: head.legalEntityId, counterpartyId: head.counterpartyId, counterpartyName: party?.name ?? "", lines,
+    total: fromUnits(lines.reduce((sum, line) => sum + toUnits(line.amount, SCALE.money), 0n), SCALE.money),
+  }
 }
 /** What the form of a payment needs beside the payment itself. */
 export async function readPaymentPlace(orgId: string, legalEntityId = "", on?: string): Promise<PaymentPlace> {
   await ensureAccountRules(orgId)
-  const [now, legalEntities, accounts, items, rules, chart, costItems] = await Promise.all([
-    organizationNow(orgId), prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }) as Promise<{ id: string; name: string }[]>,
+  const now = await organizationNow(orgId)
+  const day = on ?? now.slice(0, 10)
+  const [legalEntities, accounts, items, rules, chart, costItems, mode] = await Promise.all([
+    prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }) as Promise<{ id: string; name: string }[]>,
     readBankAccounts(orgId), readCashFlowItems(orgId), readRulesInForce(orgId), readChart(orgId),
     prisma.erpCostItem.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<{ id: string; name: string }[]>,
+    legalEntityId ? saleVatMode(prisma, orgId, legalEntityId, day) : null,
   ])
-  const day = on ?? now.slice(0, 10)
   const code = (role: AccountRule["role"], groupKey: string) => accountFor(rules, { role, legalEntityId, groupKey, day }).code ?? ""
   const groups = groupCodes(chart)
   return {
-    now, legalEntities, accounts, items, costItems,
+    now, legalEntities, accounts, items, costItems, split: mode?.split === true, based: null,
     rules: {
       money: Object.fromEntries([CASH_DESK, ...accounts.map((one) => one.id)].map((place) => [place, code("money", place)])),
       settlements: { supplier: code("supplier", ""), advanceOut: code("advanceOut", ""), customer: code("customer", ""), advanceIn: code("advanceIn", "") },

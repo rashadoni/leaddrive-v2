@@ -25,6 +25,7 @@ import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { InvoiceDifference } from "@/components/erp/sale-invoice-field"
 import { FillMenu } from "@/components/erp/fill-menu"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
+import { useMayPay } from "@/components/erp/use-may-write"
 import { OpeningFile } from "@/components/erp/opening-file"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { Button } from "@/components/ui/button"
@@ -32,7 +33,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits, VAT_RATES, type VatRate } from "@/lib/erp/document-math"
-import { deviationOf, DOCUMENT_LIMITS, documentDateText, hasSums, type DocumentKind } from "@/lib/erp/documents"
+import { deviationOf, DOCUMENT_LIMITS, documentDateText, hasSums, paymentOf, type DocumentKind } from "@/lib/erp/documents"
 import type { DocumentHead } from "@/lib/erp/documents-store"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { cn } from "@/lib/utils"
@@ -82,6 +83,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
     kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken,
     isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
   } = work
+  const mayPay = useMayPay()
+  const payment = mayPay && card && posted ? paymentOf(kind, card.id) : null
   const [picking, setPicking] = useState(false)
   const [basedOpen, setBasedOpen] = useState(false)
   const [linkedOpen, setLinkedOpen] = useState(false)
@@ -144,20 +147,21 @@ export function DocumentSheet({ work, title, extra, looks }: {
               <Undo2 className="size-4" aria-hidden /> {t("commands.unpost")}
             </Button>
           )}
-          {commands.includes("basedOn") && card && (
+          {(commands.includes("basedOn") || payment) && card && (
             <div className="relative">
               <Button variant="outline" onClick={() => setBasedOpen((open) => !open)} disabled={busy} aria-expanded={basedOpen} data-testid="command-basedOn">
                 {t("commands.basedOn")} <ChevronDown className="size-4" aria-hidden />
               </Button>
               {basedOpen && (
                 <ul className="absolute right-0 z-30 mt-1 min-w-56 rounded-lg border bg-popover p-1 shadow-md" data-testid="based-on-menu">
-                  {card.basedOn.map((target) => (
+                  {(commands.includes("basedOn") ? card.basedOn : []).map((target) => (
                     <li key={target}>
                       <button type="button" className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" onClick={() => { setBasedOpen(false); void basedOn(target) }} data-testid={`based-on-${target}`}>
                         {t(`kinds.${target}`)}
                       </button>
                     </li>
                   ))}
+                  {payment && <li><Link href={payment} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid="based-on-payment">{t(`kinds.${kind === "sale" ? "bank_in" : "bank_out"}`)}</Link></li>}
                 </ul>
               )}
             </div>
