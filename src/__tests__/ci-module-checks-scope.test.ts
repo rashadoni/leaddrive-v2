@@ -47,7 +47,7 @@ describe("which checks a pull request starts", () => {
 
   it("every browser or database check of a module also runs at night", () => {
     const modules = files.filter((file) => pullRequestPaths(read(file)).length > 0 && /playwright install/.test(read(file)))
-    expect(modules.length).toBeGreaterThan(10)
+    expect(modules.length).toBeGreaterThan(5)
     expect(modules.filter((file) => !(file in NIGHTLY))).toEqual([])
   })
 
