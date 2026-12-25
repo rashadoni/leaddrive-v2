@@ -19,7 +19,19 @@ export interface PanelPage extends Omit<PanelFigures, "waiting" | "places"> {
 
 type SourceRow = Omit<ScheduleSourceRow, "subjectSources"> & {
   lastSuccessfulAt: Date | null
+  collectorRuns: Array<{ status: string; foundCount: number; finishedAt: Date | null }>
   subjectSources: Array<ScheduleSourceRow["subjectSources"][number] & { subjectId: string }>
+}
+
+/**
+ * An error stays on the source even when the search itself answered — one video with its comments closed is enough. So
+ * the last finished run is asked what came of it; a source without runs is judged by its error alone.
+ */
+function outcomeOf(row: SourceRow): Pick<PlaceSource, "failed" | "succeededAt"> {
+  const run = row.collectorRuns[0]
+  const answered = Boolean(run && (run.status === "success" || run.status === "partial" || run.foundCount > 0))
+  const at = [row.lastSuccessfulAt, answered ? run.finishedAt : null].filter((date): date is Date => Boolean(date)).sort((a, b) => b.getTime() - a.getTime())
+  return { failed: Boolean(row.lastError) && !answered, succeededAt: at[0] ?? null }
 }
 
 /** The searches of what others write; the brand's own pages are not a search. */
@@ -29,7 +41,7 @@ async function readSources(organizationId: string, now: Date): Promise<PlaceSour
     prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } }),
     prisma.monitoringSource.findMany({
       where: { organizationId, status: { not: "disabled" } },
-      select: { ...SCHEDULE_SOURCE_SELECT, lastSuccessfulAt: true, subjectSources: { select: { ...SCHEDULE_SOURCE_SELECT.subjectSources.select, subjectId: true } } },
+      select: { ...SCHEDULE_SOURCE_SELECT, lastSuccessfulAt: true, collectorRuns: { where: { status: { in: ["success", "partial", "failed"] } }, orderBy: { startedAt: "desc" }, take: 1, select: { status: true, foundCount: true, finishedAt: true } }, subjectSources: { select: { ...SCHEDULE_SOURCE_SELECT.subjectSources.select, subjectId: true } } },
     }) as Promise<SourceRow[]>,
   ])
   const late = (settings.schedule.cadenceMinutes + SOURCE_OVERDUE_GRACE_MINUTES) * 60_000
@@ -39,11 +51,10 @@ async function readSources(organizationId: string, now: Date): Promise<PlaceSour
       place: row.platform,
       brands: [...new Set(row.subjectSources.map((link) => link.subjectId))],
       automatic: settings.schedule.enabled && SCHEDULABLE_SOURCE_STATUSES.includes(row.status) && participatesInSchedule(row, organization?.settings),
-      failed: Boolean(row.lastError),
+      ...outcomeOf(row),
       overdue: Boolean(row.lastCheckedAt && row.lastCheckedAt.getTime() + late <= now.getTime()),
       createdAt: row.createdAt,
       checkedAt: row.lastCheckedAt,
-      succeededAt: row.lastSuccessfulAt,
     }))
 }
 
@@ -57,7 +68,9 @@ export async function loadPanel(organizationId: string, ask: PanelAsk, viewer: {
   const facts = viewer.mayLegal ? read.facts : withoutLegal(read.facts)
   const places = [...MAIN_PLACES, ...new Set(facts.filter((fact) => !fact.own && !(MAIN_PLACES as readonly string[]).includes(fact.place)).map((fact) => fact.place))]
   const { waiting, ...figures } = panelFigures(facts, ask, read, [...brands.map((brand) => brand.name), ...aliases.map((alias) => alias.value)], places)
-  const looked = ask.brand ? [ask.brand] : brands.filter((brand) => brand.active).map((brand) => brand.id)
+  // With every brand paused the places are stopped, not unconnected.
+  const active = brands.filter((brand) => brand.active)
+  const looked = ask.brand ? [ask.brand] : (active.length ? active : brands).map((brand) => brand.id)
   const nameOf = new Map(brands.map((brand) => [brand.id, brand.name]))
   return {
     ...figures,

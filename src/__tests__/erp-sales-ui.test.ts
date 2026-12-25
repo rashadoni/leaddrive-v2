@@ -203,14 +203,19 @@ describe("«Realizasiya»", () => {
     expect(maybe('[data-testid="invoice-difference"]')).toBeNull()
   })
 
-  it("u2-B-312: a shortage is said in words — the goods, the warehouse, the moment, how much is missing; the form stays as typed", async () => {
+  it("u2-B-312, u2-B-313: a shortage is said in words — the line, the goods, the warehouse, the moment, what there is and what is missing; the form stays as typed", async () => {
+    let line: object = { line: 1, stock: "95.000" }
     respond = (call) => {
-      if (call.method === "PATCH") return { status: 409, body: { error: "NEGATIVE_STOCK", code: "NEGATIVE_STOCK", item: "Un", warehouse: "Əsas anbar", at: "2026-07-31T23:59:59", missing: "3.000" } }
+      if (call.method === "PATCH") return { status: 409, body: { error: "NEGATIVE_STOCK", code: "NEGATIVE_STOCK", item: "Un", warehouse: "Əsas anbar", at: "2026-07-31T23:59:59", missing: "4905.500", ...line } }
       return call.url === `${SALE}/s1` ? opened() : null
     }
     await show(page("s1"), "ru")
     await press(at('[data-testid="command-post"]'))
-    expect(text('[data-testid="document-failed"]')).toBe("На складе «Əsas anbar» не хватает товара «Un»: на 31.07.2026 23:59:59 недостаёт 3,000. Документ не проведён.")
+    expect(text('[data-testid="document-failed"]')!.replaceAll("\u00a0", " ")).toBe("Строка 1: товара «Un» на складе «Əsas anbar» на 31.07.2026 23:59:59 осталось 95, не хватает 4 905,5. Документ не проведён.")
+    // Of a document taken back no line is to blame.
+    line = {}
+    await press(at('[data-testid="command-post"]'))
+    expect(text('[data-testid="document-failed"]')!.replaceAll("\u00a0", " ")).toBe("На складе «Əsas anbar» не хватает товара «Un»: на 31.07.2026 23:59:59 недостаёт 4 905,5. Документ не проведён.")
     expect(at<HTMLInputElement>('[data-testid="line-quantity-1"]').value).toBe("2,000")
     expect(maybe('[data-testid="document-posted"]')).toBeNull()
   })

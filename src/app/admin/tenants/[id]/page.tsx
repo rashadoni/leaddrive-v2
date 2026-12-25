@@ -98,17 +98,17 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link href="/admin/tenants">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/admin/tenants" className="shrink-0">
             <Button variant="ghost" size="sm">
               <ArrowLeft className="w-4 h-4 mr-1" />
               {t("back")}
             </Button>
           </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold">{tenant.name}</h1>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="min-w-0 text-2xl font-bold [overflow-wrap:anywhere]">{tenant.name}</h1>
               <Badge variant={tenant.isActive ? "default" : "destructive"}>
                 {tenant.isActive ? t("active") : t("inactive")}
               </Badge>
@@ -116,7 +116,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
             <p className="text-sm text-muted-foreground font-mono">{tenant.slug}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={`/admin/tenants/${tenant.id}/edit`}>
             <Button variant="outline" size="sm">
               <Pencil className="w-4 h-4 mr-1" />
@@ -191,9 +191,9 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
               <dt className="text-muted-foreground">{t("serverType")}</dt>
               <dd className="capitalize">{tenant.serverType}</dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">{t("url")}</dt>
-              <dd className="font-mono text-xs">{tenantUrl}</dd>
+              <dd className="min-w-0 break-all text-right font-mono text-xs">{tenantUrl}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-muted-foreground">{t("created")}</dt>

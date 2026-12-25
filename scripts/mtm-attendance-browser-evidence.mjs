@@ -1173,6 +1173,24 @@ try {
       const paper = await page.request.get(await page.getByTestId(`exit-file-${what}`).getAttribute('href'))
       assert.equal(paper.status(), 200, what); assert.equal((await paper.body()).subarray(0, 4).toString(), '%PDF', what)
     }
+    // The sums (2026-12-25): with something missing the cursor goes there and nothing is sent; filled in, they are kept and printed.
+    const sums = `${base}/${exit.id}/settlement`, form = (await api('admin', `/employees/${card.id}/exit/${exit.id}/settlement`)).draft
+    await page.getByTestId('exit-count').click(); await page.getByTestId('settlement-save').click()
+    await poll(async () => (await page.evaluate(() => document.activeElement?.id ?? '')).startsWith('settle-'), 'The cursor at what the calculation lacks')
+    const opened = async part => { const button = page.getByTestId(`settlement-${part}-change`); if (await button.count() && await button.getAttribute('aria-expanded') === 'false') await button.click() }
+    await opened('month'); for (const [field, value] of [['salary', '1300'], ['monthDays', '20'], ['workedDays', '10']]) await page.locator(`#settle-${field}`).fill(value)
+    await opened('leave'); for (let index = 0; index < form.leave.length; index += 1) await page.locator(`#settle-leave-${index}`).fill('2')
+    await opened('average'); if (await page.locator('#settle-daily').count()) await page.locator('#settle-daily').fill('42,76')
+    if (await page.getByTestId('settlement-fill').count()) await page.getByTestId('settlement-fill').click()
+    if (await page.getByTestId('settle-overusedHeld-no').count()) await page.getByTestId('settle-overusedHeld-no').click()
+    // The invented company pays in dollars: the CRM has no rates for that and the accountant writes the four lines.
+    for (const line of ['incomeTax', 'social', 'unemployment', 'medical']) if (await page.locator(`#settle-hand-${line}`).count()) await page.locator(`#settle-hand-${line}`).fill('5')
+    await clickResponse(page.getByTestId('settlement-save'), sums, 'POST')
+    await page.getByTestId('settlement-kept').waitFor(); await page.getByTestId('exit-settled').waitFor()
+    const kept = (await api('admin', `/employees/${card.id}/exit/${exit.id}/settlement`)).saved
+    assert.equal(kept.result.lines.find(line => line.key === 'salary').cents, 65000); assert.ok(kept.result.net > 0 && kept.result.net < kept.result.gross)
+    const counted = await page.request.get(await page.getByTestId('settlement-print').getAttribute('href')); assert.equal(counted.status(), 200); assert.equal((await counted.body()).subarray(0, 4).toString(), '%PDF')
+    await page.getByTestId('exit-count').click()
     await clickResponse(page.getByTestId('exit-item').filter({ hasText: 'Fixture laptop' }).getByRole('checkbox'), `${base}/${exit.id}`)
     await page.locator('[data-testid="exit-item"] [aria-checked="true"]').waitFor()
     await page.getByTestId('exit-paper').click(); await clickResponse(page.getByTestId('exit-ask-yes'), `${base}/${exit.id}`)

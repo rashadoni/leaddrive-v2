@@ -34,6 +34,17 @@ describe("the figures", () => {
   })
 })
 
+describe("the words of the unhappy", () => {
+  const words = (...texts: string[]) => read(texts.map((text, index) => fact(`t${index}`, 1, { tone: "bad", text }))).topics.map((topic) => topic.word)
+  it("leaves out the city, the genre and what was merely done", () => {
+    expect(words("Bakıda xəbər: əməkdaşı saxlanılıb, mənimsəmə ittiham edilib, bildirilir", "Xəbərlər, Bakı: mənimsəmə edilib, əməkdaşı saxlanılıb, bildirilir").sort()).toEqual(["mənimsəmə", "əməkdaşı"].sort())
+  })
+  it("keeps nouns that only look like such verbs", () => {
+    expect(words("məktub gəlmədi, tələb rədd oldu, sahib yoxdur", "məktub itib, tələb qaldı, sahib danışmır").sort()).toEqual(["məktub", "sahib", "tələb"].sort())
+    expect(words("kanalizasiya daşır, kanalımıza abunə olun", "kanalizasiya iyi, kanala baxın")).toEqual(["kanalizasiya"])
+  })
+})
+
 describe("a place", () => {
   const source = (over: Partial<PlaceSource> = {}): PlaceSource => ({ place: "tiktok", brands: ["b1"], automatic: true, failed: false, overdue: false, createdAt: ago(30), checkedAt: ago(1), succeededAt: ago(1), ...over })
   const state = (sources: PlaceSource[], brands = ["b1"]) => placeStatus("tiktok", sources, brands, now).state

@@ -59,7 +59,9 @@ describe("«Panel»", () => {
 
   it("puts the one thing to decide first, and opens the unhappy one by one", async () => {
     await open()
-    expect(el("panel-step").textContent).toContain("Aytən narazıdır")
+    // A news channel is no unhappy customer: the post is negative, not its author.
+    expect(el("panel-step").textContent).toContain("Mənfi yazı: Aytən")
+    expect(el("panel-waiting").textContent).toBe("Son 30 gündə qərar gözləyən 3 narazı yazı var.")
     expect(leads("panel-step-go")).toEqual({ scope: "all", view: "mentions", tone: "bad", one: "1" })
   })
 
@@ -91,6 +93,12 @@ describe("«Panel»", () => {
     data = full({ first: null, waiting: 0, places: [place("youtube", { state: "paused" })] })
     await open()
     expect(el("panel-step").textContent).toContain(az.socialPanel.step.nowhere)
+  })
+
+  it("says which brands the company has paused", async () => {
+    data = full({ brands: [{ id: "b1", name: "Nümunə Çay", active: true }, { id: "b2", name: "Nümunə Su", active: false }] })
+    await open()
+    expect(el("brands-paused").textContent).toBe("Dayandırılıb:Nümunə Su")
   })
 
   it("a company without a brand is told what this is and where to begin", async () => {

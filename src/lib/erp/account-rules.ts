@@ -52,8 +52,10 @@ export const PROGRAM_ITEM_ACCOUNTS: Record<ItemKind, Accounts> = {
 export const PROGRAM_SETTLEMENT_ACCOUNTS: Accounts = { supplier: "531.01", advanceOut: "243.01", customer: "211.01", advanceIn: "543.01" }
 /** «Счёт затрат» of a new «Требование-накладная» and its cost item (rule A-46a). */
 export const REQUISITION_COST = { account: "721.05", item: "Materialların silinməsi" } as const
-/** «Счёт расходов» a new «Списание» starts with (rule B-453a until it is looked at). A new «Оприходование» has none: the accountant names it (B-444a). */
+/** «Счёт расходов» a new «Списание» starts with (rule B-453a until it is looked at). */
 export const WRITEOFF_COST = "731.09"
+/** «Gəlirlər hesabı (MU)» a new «Оприходование» starts with (rule B-444a); the accountant changes it in the document. */
+export const SURPLUS_INCOME = "611.10"
 /** The documents that name the other side of their entry themselves (rules B-443, B-453, B-463). */
 export const NAMING_KINDS = ["requisition", "writeoff", "surplus"] as const
 export type NamingKind = (typeof NAMING_KINDS)[number]

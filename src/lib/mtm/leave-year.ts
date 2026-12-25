@@ -137,3 +137,47 @@ export function leaveBalance(facts: LeaveFacts, asOf: string, today: string = as
   }
   return empty
 }
+
+/** Days due on the last working day in one number; below zero — taken ahead. Null — not known. */
+export const leaveDueOf = (left: { years: ReadonlyArray<{ left: number }>; overdrawn: number } | null) => left && round(left.years.reduce((sum, year) => sum + year.left, 0) - left.overdrawn)
+
+/** A work year and the leave of it that is not used, when the person leaves. `months` — whole ones worked in it; `spare` — the days after them. */
+export type LeaveYearLeft = LeaveWorkYear & { months: number; spare: number; earned: number; left: number }
+const DAY_PARTS = 10_000
+/**
+ * The unused leave of every work year on the last working day: the pay for it is taxed by the work year it is of
+ * (src/lib/mtm/final-settlement.ts). A year that is over gives its whole norm; the last one — a twelfth of it for every
+ * whole month worked, the days after the last whole month are named and not counted. What was used goes to the oldest year
+ * first. Null — the hire date, or what was used before LeadDrive, is not written.
+ *
+ * What is left from the time before the opening has no years of its own there: it is laid out over the years right before
+ * it, each up to its norm.
+ */
+export function leaveYearsLeft(facts: LeaveFacts, lastDay: string): { years: LeaveYearLeft[]; overdrawn: number } | null {
+  if (!facts.hireDate || !isDateKey(facts.hireDate) || !isDateKey(lastDay) || lastDay < facts.hireDate || leaveOpeningNeeded(facts)) return null
+  const opening = openingOf(facts), end = addDateKeyDays(lastDay, 1), parts = (value: number) => Math.round(value * DAY_PARTS)
+  const normOf = (year: LeaveWorkYear) => { const entitlement = inForce(facts.entitlements, year); return (entitlement?.baseDays ?? inForce(facts.norms, year)?.days ?? DEFAULT_LEAVE_NORM_DAYS) + (entitlement?.extraDays ?? 0) }
+  const years: LeaveYearLeft[] = [], first = leaveWorkYear(facts.hireDate, opening?.workYearStart ?? facts.hireDate)!
+  let used = parts((opening?.usedDays ?? 0) + Math.max(0, -(opening?.carryDays ?? 0))), carry = parts(Math.max(0, opening?.carryDays ?? 0))
+  for (let from = first.from; carry > 0 && from > facts.hireDate; ) {
+    const before = leaveWorkYear(facts.hireDate, addDateKeyDays(from, -1))!
+    const share = Math.min(carry, parts(normOf(before))) || carry
+    years.unshift({ ...before, months: 12, spare: 0, earned: share / DAY_PARTS, left: share / DAY_PARTS })
+    carry -= share; from = before.from
+  }
+  for (let year = first, guard = 0; year.from <= lastDay && guard < MAX_WORK_YEARS; guard += 1) {
+    let months = 0
+    while (months < 12 && addLeaveMonths(year.from, months + 1) <= end) months += 1
+    const until = addLeaveMonths(year.from, months), earned = parts(normOf(year) * months / 12) / DAY_PARTS
+    years.push({ ...year, months, spare: months === 12 ? 0 : Math.round((Date.parse(end) - Date.parse(until)) / 86_400_000), earned, left: earned })
+    year = leaveWorkYear(facts.hireDate, addDateKeyDays(year.to, 1))!
+  }
+  // More was written as left over than the years before could give: it belongs to the first of them.
+  if (carry > 0) { years[0].earned += carry / DAY_PARTS; years[0].left += carry / DAY_PARTS }
+  for (const [date, share] of facts.taken) if (date >= first.from && date <= lastDay) used += parts(share)
+  for (const year of years) {
+    const taken = Math.min(Math.max(0, used), parts(year.left))
+    year.left = (parts(year.left) - taken) / DAY_PARTS; used -= taken
+  }
+  return { years, overdrawn: Math.max(0, used) / DAY_PARTS }
+}

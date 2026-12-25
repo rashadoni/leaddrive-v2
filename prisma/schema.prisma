@@ -25083,6 +25083,10 @@ model MtmEmploymentExit {
   cancelledAt DateTime?
   cancelledBy String?
   cancelReason String?
+  /** What the person is paid (final-settlement.ts), sealed; counted again as often as it is asked for. */
+  settlement String?
+  settledBy String?
+  settledAt DateTime?
   createdBy String
   createdAt DateTime @default(now())
   signDocuments MtmEmployeeSignDocument[]

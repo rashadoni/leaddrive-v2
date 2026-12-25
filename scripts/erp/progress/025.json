@@ -2,19 +2,8 @@
  "key": "025",
  "kind": "card",
  "state": {
-  "taken_by": "erp/025-cost-of-goods",
-  "taken_at": "2026-12-24",
+  "taken_at": "2026-12-25",
   "history": [
-   {
-    "date": "2026-12-24",
-    "what": "take",
-    "branch": "erp/025-cost-of-goods"
-   },
-   {
-    "date": "2026-12-24",
-    "what": "step",
-    "step": 1
-   },
    {
     "date": "2026-12-24",
     "what": "step",
@@ -123,6 +112,50 @@
     "date": "2026-12-24",
     "what": "close",
     "branch": "erp/025-cost-of-goods"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "reopen",
+    "why": [
+     "правило u2-B-313 (B-313) не сделано",
+     "правило u2-B-424 (B-424) не сделано",
+     "правило u2-B-435a (B-435а) не сделано",
+     "правило u2-B-444a (B-444а) не сделано"
+    ]
+   },
+   {
+    "date": "2026-12-25",
+    "what": "take",
+    "branch": "erp/025-cost-of-goods"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u2-B-313"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u2-B-424"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u2-B-435a"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u2-B-444a"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "close",
+    "branch": "erp/025-cost-of-goods"
    }
   ],
   "steps_done": [
@@ -136,8 +169,9 @@
    8,
    9
   ],
+  "taken_by": "erp/025-cost-of-goods",
   "note": {
-   "date": "2026-12-24",
+   "date": "2026-12-25",
    "branch": "erp/025-cost-of-goods",
    "steps_at_note": 9,
    "steps_done": [
@@ -161,6 +195,10 @@
     "u2-B-508",
     "u2-B-704",
     "u2-B-423",
+    "u2-B-313",
+    "u2-B-424",
+    "u2-B-435a",
+    "u2-B-444a",
     "u1-A-19",
     "u1-A-81",
     "u2-B-404",
@@ -172,7 +210,7 @@
    "blocked_rules": []
   },
   "closed": {
-   "date": "2026-12-24",
+   "date": "2026-12-25",
    "branch": "erp/025-cost-of-goods"
   }
  }

@@ -53,7 +53,7 @@ vi.mock("@/lib/push-send", async (importOriginal) => ({ ...(await importOriginal
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(path.join(ROOT, "package.json")).resolve("prisma/build/index.js")
-const TABLES = ["users", "notifications", "tasks", "audit_logs", "social_mentions", "social_mention_subject_matches", "monitoring_subjects", "monitoring_subject_aliases", "social_legal_cases", "social_relevance_feedback", "monitoring_sources", "monitoring_subject_sources", "source_route_plans"]
+const TABLES = ["users", "notifications", "tasks", "audit_logs", "social_mentions", "social_mention_subject_matches", "monitoring_subjects", "monitoring_subject_aliases", "social_legal_cases", "social_relevance_feedback", "monitoring_sources", "monitoring_subject_sources", "source_route_plans", "collector_runs"]
 const ORG = "org-find"
 const OTHER = "org-find-other"
 const [ADMIN, MANAGER, VIEWER, THEIRS] = ["user-find-admin", "user-find-manager", "user-find-viewer", "user-find-theirs"]
@@ -277,6 +277,28 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       expect(await state("brand=brand-b")).toMatchObject({ instagram: "none", youtube: "ok" })
       await schedule(false)
       expect(await state()).toMatchObject({ youtube: "paused", instagram: "paused" })
+    })
+
+    it("a video with its comments closed is not a failed search; an unanswered one is", async () => {
+      const run = (sourceId: string, status: string, daysAgo: number, foundCount = 0) => bypass(() => { const at = new Date(Date.now() - daysAgo * DAY); return prisma.collectorRun.create({ data: { organizationId: ORG, sourceId, claimToken: `${sourceId}-${daysAgo}`, claimVersion: 1, leaseExpiresAt: at, startedAt: at, finishedAt: at, status, foundCount } }) })
+      await source("yt", "youtube", ["brand-a", "brand-b"], { lastError: "youtube_comments_disabled", lastSuccessfulAt: null })
+      await run("yt", "failed", 2); await run("yt", "partial", 1, 14)
+      await source("tt", "tiktok", ["brand-a", "brand-b"], { lastError: "timeout" })
+      await run("tt", "success", 2, 5); await run("tt", "failed", 1)
+      const places = Object.fromEntries((await read()).places.map((place) => [place.place, place]))
+      expect([places.youtube.state, places.tiktok.state]).toEqual(["ok", "fail"])
+      expect(Date.now() - new Date(places.youtube.at!).getTime()).toBeLessThan(1.5 * DAY)
+    })
+
+    it("puts the paused brands last; with all of them paused a place is stopped, not unconnected", async () => {
+      const status = (value: string, ids: string[]) => bypass(() => prisma.monitoringSubject.updateMany({ where: { organizationId: ORG, id: { in: ids } }, data: { status: value } }))
+      await source("yt", "youtube", ["brand-a", "brand-b"])
+      try {
+        await status("paused", ["brand-a"])
+        expect((await read()).brands.map((brand) => [brand.name, brand.active])).toEqual([["Nümunə Su", true], ["Nümunə Çay", false]])
+        await status("paused", ["brand-a", "brand-b"])
+        expect((await read()).places.find((place) => place.place === "youtube")!.state).toBe("paused")
+      } finally { await status("active", ["brand-a", "brand-b"]) }
     })
 
     it("another organization's panel knows nothing of ours", async () => {

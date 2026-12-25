@@ -5,7 +5,7 @@
  * change the ones after it — they are counted again when they are posted again (note 31).
  */
 import { Prisma } from "@prisma/client"
-import { carriesCost, leftOf, takeFromLayers, type Layer } from "@/lib/erp/cost-layers"
+import { carriesCost, leftOf, share, takeFromLayers, type Layer } from "@/lib/erp/cost-layers"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import type { DocumentKind } from "@/lib/erp/documents"
 import { factOf, NO_MONEY, type FactKind, type MoneyLines, type ValueLine } from "@/lib/erp/money-books"
@@ -71,6 +71,19 @@ export async function lastPrices(db: Tx, orgId: string, legalEntityId: string, i
   const last = await lastPurchases(db, orgId, legalEntityId, itemIds)
   // Kopecks a thousandth of a unit → a price with two places.
   return new Map([...last].map(([itemId, { quantity, amount }]) => [itemId, fromUnits((2n * amount * 1000n + quantity) / (2n * quantity), SCALE.price)]))
+}
+
+/**
+ * What a unit of these goods costs at a moment (rule B-435a): the sum that stands on their account over how many there
+ * are, to the kopeck. An item is left out when nothing is kept of it, or the cost is not kept on that day yet.
+ */
+export async function unitCosts(db: Tx, orgId: string, at: { legalEntityId: string; date: string }, itemIds: readonly string[]): Promise<Map<string, string>> {
+  if (!itemIds.length || !carriesCost(await readCostFrom(db, orgId), "stocktaking", at.date)) return new Map()
+  const layers = await layersAt(db, orgId, { ...at, without: "" }, itemIds)
+  return new Map([...layers].flatMap(([itemId, batches]) => {
+    const quantity = batches.reduce((sum, one) => sum + one.quantity, 0n), amount = batches.reduce((sum, one) => sum + one.amount, 0n)
+    return quantity > 0n && amount > 0n ? [[itemId, fromUnits(share(amount, 1000n, quantity), SCALE.price)] as const] : []
+  }))
 }
 
 /**

@@ -2,7 +2,6 @@
  "key": "027",
  "kind": "card",
  "state": {
-  "taken_by": "erp/027-manual-operation-and-reversal",
   "taken_at": "2026-12-24",
   "history": [
    {
@@ -97,6 +96,13 @@
     "date": "2026-12-25",
     "what": "close",
     "branch": "erp/027-manual-operation-and-reversal"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "reopen",
+    "why": [
+     "правило u4-D-4.5a (D-4.5а) не сделано"
+    ]
    }
   ],
   "steps_done": [
@@ -109,38 +115,15 @@
    7,
    8
   ],
-  "note": {
+  "reopened": {
    "date": "2026-12-25",
-   "branch": "erp/027-manual-operation-and-reversal",
-   "steps_at_note": 8,
-   "steps_done": [
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8
-   ],
-   "next_step": null,
-   "rules_done": [
-    "u4-D-4.1",
-    "u4-D-4.2",
-    "u4-D-4.3",
-    "u4-D-4.4",
-    "u4-D-4.5",
-    "u4-D-4.6",
-    "u4-D-4.7"
-   ],
-   "rules_open": [],
-   "rules_waiting": [],
-   "blocked": "none",
-   "blocked_rules": []
-  },
-  "closed": {
-   "date": "2026-12-25",
-   "branch": "erp/027-manual-operation-and-reversal"
+   "was_closed": {
+    "date": "2026-12-25",
+    "branch": "erp/027-manual-operation-and-reversal"
+   },
+   "why": [
+    "правило u4-D-4.5a (D-4.5а) не сделано"
+   ]
   }
  }
 }

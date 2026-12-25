@@ -33,7 +33,7 @@ export async function readyDefinition(question: ReadyQuestion, orgId: string): P
 }
 
 const FIELDS = Object.entries(REPORT_ENTITIES)
-  .map(([entity, { fields }]) => `${entity}: ${fields.map((field) => `${field.name} (${field.type}${field.total ? `, ${field.total}` : ""})`).join(", ")}`).join("\n")
+  .map(([entity, { fields }]) => `${entity}: ${fields.map((field) => `${field.name} (${field.type}${field.total ? `, ${field.total}` : ""}${field.values ? `, one of ${field.values.join("|")}` : ""})`).join(", ")}`).join("\n")
 
 const instructions = (won: string, lost: string, today: string) => `You turn a question about a company's CRM into one report definition. You do not answer the question.
 Today is ${today}. Entities and their fields:

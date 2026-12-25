@@ -62,6 +62,7 @@ const MIGRATIONS = [
   "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules", "20270323090000_erp_contracts_debt_facts",
   "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods", "20270326090000_erp_document_entries",
   "20270327090000_erp_manual_operations",
+  "20270330090000_erp_stock_at_own_moment",
 ]
 
 interface Line { itemId: string; itemName: string; quantity: string; price: string; accounted: string | null }
@@ -316,6 +317,19 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await filled("stocktaking", "organization=ld&at=x")).status).toBe(400)
     as("admin", OTHER)
     expect((await filled("stocktaking", `organization=ld&warehouse=fourth&at=${at("2026-05-10")}`)).body.data.lines).toEqual([])
+  })
+
+  it("goods given out with an earlier day than the rest stand below zero in the books; the count finds none on the shelf, and the surplus brings the books to it", async () => {
+    as("admin")
+    const item = await stocked("5")
+    await posted("writeoff", "2026-05-10", [{ itemId: item, quantity: "5" }])
+    await posted("writeoff", "2026-05-05", [{ itemId: item, quantity: "3" }])
+    expect(await stock(item)).toBe("-3.000")
+    const held = (await filled("stocktaking", `organization=ld&warehouse=main&at=${at("2026-05-20")}`)).body.data.lines.find((one: { itemId: string }) => one.itemId === item)
+    expect(held.quantity).toBe("-3.000")
+    const counted = card(await posted("stocktaking", "2026-05-20", [{ itemId: item, quantity: "0", accounted: held.quantity }]))
+    expect(counted.lines[0]).toMatchObject({ quantity: "0.000", accounted: "-3.000" })
+    expect(card(await made("stocktaking", counted.id, "surplus")).lines.map((one) => [one.itemId, one.quantity])).toEqual([[item, "3.000"]])
   })
 
   it("«İnventarizasiya üzrə doldurmaq» gives «Оприходование» the surplus of the chosen stocktaking; another company's is not named", async () => {

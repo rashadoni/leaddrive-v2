@@ -43,6 +43,8 @@ export type { AccountColumn, HeadField } from "@/components/erp/document-state"
 const TABS: readonly DocumentKind[] = ["surplus", "writeoff", "requisition"]
 /** A long opening stock is drawn by parts: thousands of rows of fields at once would hold the page. */
 const LINES_AT_ONCE = 100
+/** The figures of a stocktaking's line: they stand to the right, as the other sums. */
+const COUNT_SUMS: readonly AccountColumn[] = ["countPrice", "factAmount", "accountedAmount"]
 
 const hasSum = (line: FormLine) => /[1-9]/.test(readNumber(line.cost) ?? "")
 /** What one of them costs, for the eye: the books keep the sum. */
@@ -77,7 +79,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const opening = useTranslations("erpWork.openingSums")
   const own = useTranslations("erpWork.own")
   const {
-    kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals, sums, accountsOpen, accountsShown, showAccounts, taken,
+    kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken,
     isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
   } = work
   const [picking, setPicking] = useState(false)
@@ -90,6 +92,21 @@ export function DocumentSheet({ work, title, extra, looks }: {
   const primaryIs = commands.includes("postAndClose") ? "postAndClose" : "write"
   /** An account of a line: read, from the rules of the day; «Счёт затрат» alone is chosen here (rules A-46, A-46a). */
   const accountCell = (line: FormLine, column: AccountColumn, no: number) => {
+    const one = figures[no - 1]
+    if (column === "countPrice") {
+      return (
+        <td key={column} className="px-3 py-1.5">
+          <Input value={line.price} disabled={!editable} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })}
+            onBlur={() => one && !("problem" in one) && line.price.trim() && changeLine(line.key, { price: shown(one.price, SCALE.price) })}
+            aria-label={t("lines.countPrice")} className={cn("ml-auto h-8 w-28 text-right tabular-nums", isProblem("price", no) && PROBLEM_FIELD)} data-testid={`line-count-price-${no}`} />
+          {problemLine("price", no)}
+        </td>
+      )
+    }
+    if (column === "factAmount" || column === "accountedAmount") {
+      const amount = !line.price.trim() || !one || "problem" in one ? "" : column === "factAmount" ? one.amount : accountedSum(line)
+      return <td key={column} className="whitespace-nowrap px-3 pb-2 pt-3 text-right tabular-nums" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`}>{amount ? shown(amount, SCALE.money) : "—"}</td>
+    }
     const code = taken.of(line, column)
     return (
       <td key={column} className="px-3 pb-2 pt-2.5 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`}>
@@ -247,7 +264,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                       </>
                     )}
                     {byWarehouse && sums && <th className="px-3 py-2.5 text-right">{t("lines.cost")}</th>}
-                    {!byWarehouse && accountColumns.map((column) => <th key={column} className="px-3 py-2.5" data-account={column}>{t(`lines.${column}`)}</th>)}
+                    {!byWarehouse && accountColumns.map((column) => <th key={column} className={cn("px-3 py-2.5", COUNT_SUMS.includes(column) && "text-right")} data-account={column}>{t(`lines.${column}`)}</th>)}
                     <th className="w-10 px-2 py-2.5"><span className="sr-only">{t("lines.remove")}</span></th>
                   </tr>
                 </thead>
@@ -264,7 +281,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                         <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
                         {byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}
                         <td className="px-3 py-1.5">
-                          <ItemPicker kind={kind} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
+                          <ItemPicker kind={kind} organization={form.legalEntityId} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
                             onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", price: priceAfter(line, item), accounted: "", account: "" })} />
                           {problemLine("itemId", no)}
                         </td>
@@ -355,11 +372,11 @@ export function DocumentSheet({ work, title, extra, looks }: {
                   {has("warehouse") && !canPick && <span className="text-xs text-muted-foreground">{t("pick.needsWarehouse")}</span>}
                 </div>
               ) : <span />}
-              {/* The value of what was counted comes with the accounts: the foot of a stocktaking names its two sums (rule B-432). */}
-              {counting && (
+              {/* The foot of a stocktaking names its two sums (rule B-432). */}
+              {counting && sums && (
                 <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm" data-testid="count-totals">
-                  <dt className="text-muted-foreground">{t("totals.fact")}</dt><dd className="text-right">—</dd>
-                  <dt className="text-muted-foreground">{t("totals.accounted")}</dt><dd className="text-right">—</dd>
+                  <dt className="text-muted-foreground">{t("totals.fact")}</dt><dd className="text-right tabular-nums" data-testid="count-total-fact">{shown(totals.total, SCALE.money)}</dd>
+                  <dt className="text-muted-foreground">{t("totals.accounted")}</dt><dd className="text-right tabular-nums" data-testid="count-total-accounted">{shown(accountedTotal, SCALE.money)}</dd>
                 </dl>
               )}
               {hasSums(kind) && (
