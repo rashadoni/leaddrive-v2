@@ -52,7 +52,8 @@ const KABINET = () => `/kabinet/demo${lang === "az" ? "" : `?lang=${lang}`}`;
 const SIGN_IN = tid("kabinet-sign-in"), PANEL = tid("kabinet-panel");
 const enter = async (p, h) => {
   await waitFor(p, `${SIGN_IN}, ${PANEL}`, 20000);
-  if (await visible(p, PANEL)) return;
+  // The «Kabinetim» lesson leaves the manager signed in: his page is not hers.
+  if (await visible(p, PANEL)) { if (await visible(p, "text=Aynur Məmmədova")) return; await h.click([tid("kabinet-sign-out")]); await waitFor(p, SIGN_IN); }
   await type(p, h, tid("kabinet-phone"), process.env.GUIDE_KABINET_PHONE || "+447700900201");
   await h.click([tid("kabinet-password")]); await p.locator(tid("kabinet-password")).first().fill(process.env.GUIDE_KABINET_PASSWORD || process.env.HELP_VIDEO_PASSWORD || "").catch(() => {});
   await p.keyboard.press("Enter"); await waitFor(p, PANEL, 20000);
