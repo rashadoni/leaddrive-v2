@@ -17,6 +17,7 @@ import { SettingsPage } from "@/components/erp/settings-page"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { CASH_DESK } from "@/lib/erp/account-rules"
 import { VAT_RATES, type VatRate } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
 import { cashItemOf, comesIn, type MoneyOperation } from "@/lib/erp/money-documents"
@@ -48,7 +49,7 @@ export function PaymentSheet({ work, looks, back, onWrite, onPress }: {
   )
   const usualArticle = operation ? cashItemOf(operation) : null
   const article = form.cashFlowItemId === undefined ? (usualArticle ? `supplied:${usualArticle}` : "") : form.cashFlowItemId ?? ""
-  const moneyRule = start.rules.money[(bank ? form.bankAccountId : "") ?? ""] ?? ""
+  const moneyRule = start.rules.money[bank ? form.bankAccountId ?? "" : CASH_DESK] ?? ""
   return (
     <SettingsPage back={back} title={saved
       ? <span className={cn(marked && "text-muted-foreground line-through")} data-testid="payment-title">{t(`documents.${kind}`)} <span className="sm:whitespace-nowrap">{words("numberOfDate", { number: saved.number, date: documentDateText(saved.date) })}</span></span>
