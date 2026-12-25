@@ -19208,7 +19208,7 @@
       "onOf": "{all} bənddən {on} aktivdir",
       "wholeGroup": "Bütün «{group}» bölməsi",
       "enableModule": "Modulu aktiv et",
-      "ask": "Müştərilərə mesajlar özü getməyə başlayacaq. Bütün bölmə aktiv edilsin?",
+      "ask": "Müştərilərə mesajlar özü getməyə başlayacaq: {items}. Bütün bölmə aktiv edilsin?",
       "askYes": "Bəli, aktiv et",
       "askNo": "Lazım deyil",
       "effects": {

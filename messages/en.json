@@ -19212,7 +19212,7 @@
       "onOf": "{on} of {all} on",
       "wholeGroup": "The whole “{group}” section",
       "enableModule": "Turn the module on",
-      "ask": "Customers will start getting messages by themselves. Turn the whole section on?",
+      "ask": "Customers will start getting messages by themselves: {items}. Turn the whole section on?",
       "askYes": "Yes, turn on",
       "askNo": "No",
       "effects": {

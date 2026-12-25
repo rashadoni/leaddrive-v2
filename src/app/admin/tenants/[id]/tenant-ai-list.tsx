@@ -174,9 +174,9 @@ export function TenantAiList({ ai, selection, moduleName, words, onChange, onMod
           ) : null}
         </div>
         {asking === group.id && toCustomer.length > 0 ? (
-          <div role="alert" data-ai-ask="" className="flex flex-wrap items-center gap-3 border-t bg-amber-100 px-4 py-3 text-amber-950 dark:bg-amber-950 dark:text-amber-50">
+          <div role="alert" data-ai-ask="" className={`flex flex-wrap items-center gap-3 border-t bg-amber-100 px-4 py-3 text-amber-950 dark:bg-amber-950 dark:text-amber-50 ${expanded ? "" : "rounded-b-xl"}`}>
             <p className="min-w-0 flex-1 basis-60 text-sm leading-5">
-              {t("ask")} <b>{toCustomer.map((scenario) => t(`items.${scenario.id}.name`)).join(", ")}</b>
+              {t("ask", { items: toCustomer.map((scenario) => `«${t(`items.${scenario.id}.name`)}»`).join(", ") })}
             </p>
             <div className="flex gap-2">
               <Button type="button" className="min-h-11" onClick={() => chooseAll(group, "auto")}>{t("askYes")}</Button>
