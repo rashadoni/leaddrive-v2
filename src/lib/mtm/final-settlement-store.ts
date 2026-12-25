@@ -56,20 +56,22 @@ export interface SettlementPage {
   leave: { known: boolean; years: Array<{ from: string; to: string; months: number; spare: number; earned: number }> }
 }
 
-/** The company's working days: its own calendar first, then the weekend of the rule in force. */
-async function workingDays(tx: Tx, organizationId: string, card: { id: string; teamId: string | null }, from: string, to: string): Promise<(day: string) => boolean> {
+/** The company's working days, for anybody of it: its own calendar first, then the weekend of the rule in force. */
+export async function workingDaysOfCards(tx: Tx, organizationId: string, from: string, to: string, one?: { id: string; teamId: string | null }): Promise<(card: { id: string; teamId: string | null }) => (day: string) => boolean> {
   const rules = await readAttendanceRules(organizationId, tx)
   const rows = await tx.mtmWorkCalendarDay.findMany({
-    where: { organizationId, deletedAt: null, date: { gte: dateOf(from), lte: dateOf(to) }, OR: [{ teamId: null, agentId: null }, ...(card.teamId ? [{ teamId: card.teamId, agentId: null }] : []), { agentId: card.id, teamId: null }] },
+    where: { organizationId, deletedAt: null, date: { gte: dateOf(from), lte: dateOf(to) }, ...(one ? { OR: [{ teamId: null, agentId: null }, ...(one.teamId ? [{ teamId: one.teamId, agentId: null }] : []), { agentId: one.id, teamId: null }] } : {}) },
     select: { id: true, date: true, kind: true, name: true, teamId: true, agentId: true, movedToDate: true, routePlanningAllowed: true },
   }) as WorkCalendarOverride[]
   const byDay = new Map<string, WorkCalendarOverride[]>()
   for (const row of rows) { const day = workCalendarDateKey(row.date); byDay.set(day, [...(byDay.get(day) ?? []), row]) }
-  return (day) => {
-    const own = byDay.get(day), found = own ? resolveWorkCalendarDay({ date: day, overrides: own, teamId: card.teamId, agentId: card.id }) : null
+  return (card) => (day) => {
+    const own = byDay.get(day)?.filter((row) => (!row.teamId && !row.agentId) || (row.teamId !== null && row.teamId === card.teamId) || row.agentId === card.id)
+    const found = own?.length ? resolveWorkCalendarDay({ date: day, overrides: own, teamId: card.teamId, agentId: card.id }) : null
     return found?.overrideId ? found.isWorkingDay : !attendanceRuleForDate(rules, day).weekendDays.includes(dateOf(day).getUTCDay())
   }
 }
+const workingDays = async (tx: Tx, organizationId: string, card: { id: string; teamId: string | null }, from: string, to: string) => (await workingDaysOfCards(tx, organizationId, from, to, card))(card)
 
 /** The last month by the timesheet: its working days, and those the person works or will have worked by the last one. */
 async function lastMonth(tx: Tx, organizationId: string, exit: SettlementCase, card: { id: string }, works: (day: string) => boolean, now: Date) {

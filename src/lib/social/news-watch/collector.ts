@@ -5,7 +5,8 @@ import { ingestMentionWithResult } from "@/lib/social/ingest-mention"
 import type { MonitoringCollectorResult, MonitoringSourceForRun } from "@/lib/social/monitoring-collector"
 import { requiredMatchTermsForSource } from "@/lib/social/search-index-adapter"
 import { mentionsPhrase } from "@/lib/social/subject-relevance"
-import { NEWS_PLACES } from "./places"
+import { isAbroadOnly, ownNames } from "./abroad"
+import { isHomeOnlySettings, NEWS_PLACES } from "./places"
 import { readPlace, type NewsItem } from "./read"
 
 export const NEWS_WATCH_VERSION = "news-watch-v1"
@@ -27,7 +28,7 @@ const result = (status: MonitoringCollectorResult["status"], counts: { found?: n
 
 /** Reads every place once and keeps the items that carry one of the brand's phrases, however Azerbaijani declines it. */
 export async function runNewsWatchCollector(source: MonitoringSourceForRun, now = new Date()): Promise<MonitoringCollectorResult> {
-  const { terms } = await requiredMatchTermsForSource(source)
+  const { terms, scenarioNames } = await requiredMatchTermsForSource(source)
   if (terms.length === 0) return result("success", {}, null, { skippedReason: "no_terms" })
 
   const failed: Array<{ place: string; error: string }> = []
@@ -43,11 +44,16 @@ export async function runNewsWatchCollector(source: MonitoringSourceForRun, now 
 
   const since = now.getTime() - LOOKBACK_MS
   const until = now.getTime() + 5 * 60_000
+  const homeOnly = isHomeOnlySettings(source.settings)
+  const names = scenarioNames.flatMap((name) => ownNames(name, terms))
+  let abroad = 0
   const hits = new Map<string, { item: NewsItem; term: string }>()
   for (const item of items) {
     if (item.publishedAt.getTime() < since || item.publishedAt.getTime() > until) continue
     const term = terms.find((one) => mentionsPhrase(item.text, one))
-    if (term) hits.set(externalIdOf(item), { item, term })
+    if (!term) continue
+    if (homeOnly && isAbroadOnly(item.text, (text) => names.some((name) => mentionsPhrase(text, name)))) { abroad++; continue }
+    hits.set(externalIdOf(item), { item, term })
   }
 
   const memory = `${source.id}:${createHash("sha256").update(JSON.stringify([...terms].sort())).digest("hex")}`
@@ -85,5 +91,5 @@ export async function runNewsWatchCollector(source: MonitoringSourceForRun, now 
     if (kept.accepted === false) refused++
     else if (kept.created) added++
   }
-  return result("success", { found: hits.size, fresh: added, known: hits.size - fresh.length, refused }, null, stats)
+  return result("success", { found: hits.size, fresh: added, known: hits.size - fresh.length, refused }, null, { ...stats, abroad })
 }

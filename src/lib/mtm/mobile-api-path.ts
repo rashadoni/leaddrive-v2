@@ -39,6 +39,9 @@ const V2_MTM_MOBILE_EXACT_PATHS = new Set([
   "/api/v2/mtm/mobile/route-field/attendance/birthday",
   // «Arayışlar» (2026-12-24): the person asks HR for a certificate and takes the ready one.
   "/api/v2/mtm/mobile/route-field/attendance/certificates",
+  // «Maaşım» (2026-12-25): the person's own approved payslips and one of them as a PDF.
+  "/api/v2/mtm/mobile/route-field/attendance/pay",
+  "/api/v2/mtm/mobile/route-field/attendance/pay/file",
   "/api/v2/mtm/mobile/route-field/contact-create-requests",
   "/api/v2/mtm/mobile/route-field/contacts",
   "/api/v2/mtm/mobile/route-field/device-tokens",

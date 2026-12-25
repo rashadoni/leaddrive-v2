@@ -112,6 +112,14 @@ function schemaWithoutEmbeddings(): string {
   return file
 }
 
+/** Apify as the cheap-supplier cases see it: every start is kept, and each case says what comes back. */
+type ApifyStart = { actor: string; build: string | null; capUsd: number; input: Record<string, any> }
+const apify = {
+  starts: [] as ApifyStart[],
+  datasets: new Map<string, unknown[]>(),
+  answer: (_start: ApifyStart): { refused?: number; items?: unknown[] } => ({ items: [] }),
+}
+
 const hourAgo = () => new Date(Date.now() - 60 * 60_000).toISOString()
 
 /** What Apify's dataset holds for the run `ext-<key>`: one Instagram post naming the brand. */
@@ -171,12 +179,29 @@ pgDescribe("social monitoring route/provider cursors on a real Postgres with RLS
       END
       $rls$;`)
 
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input instanceof Request ? input.url : input))
       if (url.origin === "https://api.apify.com") {
+        const start = url.pathname.match(/^\/v2\/acts\/(.+)\/runs$/)
+        if (start) {
+          const asked: ApifyStart = {
+            actor: decodeURIComponent(start[1]).replace("~", "/"),
+            build: url.searchParams.get("build"),
+            capUsd: Number(url.searchParams.get("maxTotalChargeUsd")),
+            input: JSON.parse(String(init?.body)),
+          }
+          apify.starts.push(asked)
+          const answer = apify.answer(asked)
+          if (answer.refused) return Response.json({ error: { type: "actor-not-found" } }, { status: answer.refused })
+          const key = `cheap-${apify.datasets.size}`
+          apify.datasets.set(key, answer.items ?? [])
+          return Response.json({ data: { id: `ext-${key}`, defaultDatasetId: `ds-${key}` } }, { status: 201 })
+        }
         const run = url.pathname.match(/^\/v2\/actor-runs\/ext-(.+)$/)
         if (run) return Response.json({ data: { status: "SUCCEEDED", defaultDatasetId: `ds-${decodeURIComponent(run[1])}` } })
         const items = url.pathname.match(/^\/v2\/datasets\/ds-(.+)\/items$/)
+        const kept = items && apify.datasets.get(decodeURIComponent(items[1]))
+        if (kept) return Response.json(kept)
         if (items) return Response.json([apifyItem(decodeURIComponent(items[1]))])
       }
       throw new Error(`unexpected outbound request to ${url}`)
@@ -496,6 +521,177 @@ pgDescribe("social monitoring route/provider cursors on a real Postgres with RLS
           archiveStartAt: null,
         },
       })
+    }, 60_000)
+  })
+
+  describe("the cheap TikTok and Instagram search of a switched brand", () => {
+    const CHEAP = "org-cheap-supplier"
+    const SUBJECT = "subject-zorbex"
+    let importRun!: typeof import("@/lib/social/apify-async-adapter").importApifyProviderRun
+    let collect!: typeof import("@/lib/social/apify-async-adapter").runApifyAsyncCollector
+    let notified!: ReturnType<typeof vi.fn>
+    let made = 0
+
+    const tiktokRow = (phrase: string, id: string, overrides: Record<string, unknown> = {}) => ({
+      inputSource: phrase, keyword: phrase, id, title: `Zorbex açıldı ${id}`, views: 900, likes: 40, comments: 3, shares: 1,
+      emails: ["someone@example.com"], phones: ["+994500000000"],
+      channel: { id: "c1", name: "Shopper", username: "shopper", url: "https://www.tiktok.com/@shopper", avatar: "https://cdn.test/a.jpg" },
+      uploadedAtFormatted: new Date(Date.now() - 3_600_000).toISOString(),
+      video: { url: "https://cdn.test/v.mp4", cover: "https://cdn.test/c.jpg" },
+      postPage: `https://www.tiktok.com/@shopper/video/${id}`,
+      ...overrides,
+    })
+    const nothing = { noResults: true }
+
+    beforeAll(async () => {
+      process.env.SOCIAL_MONITORING_ENFORCE_USD_BUDGETS = "1"
+      ;({ importApifyProviderRun: importRun, runApifyAsyncCollector: collect } = await import("@/lib/social/apify-async-adapter"))
+      notified = (await import("@/lib/notifications")).createNotification as unknown as ReturnType<typeof vi.fn>
+      await bypass(() => prisma.organization.create({
+        data: {
+          id: CHEAP, name: "Cheap", slug: CHEAP, features: ["social"],
+          settings: { socialMonitoringPaidRuns: {
+            maxPerRunUsd: 0, dailyRunQuota: 100, dailyBudgetUsd: 0, monthlyBudgetUsd: 0, emergencyStopped: false,
+            manualRunsEnabled: true, clientFundedManualRunsEnabled: true, authorizedAt: new Date().toISOString(), authorizedBy: "admin", policyVersion: 59,
+          } },
+        },
+      }))
+      await bypass(() => prisma.user.create({
+        data: { organizationId: CHEAP, email: "admin@cheap.test", name: "Admin", role: "admin", passwordHash: "x", isActive: true },
+      }))
+    })
+
+    async function search(platform: "tiktok" | "instagram", options: { switched?: boolean } = {}) {
+      made += 1
+      apify.starts.length = 0
+      notified.mockClear()
+      const settings = { searchIndex: {
+        enabled: true, provider: "apify", ...(options.switched === false ? {} : { cheapSupplierSubjectIds: [SUBJECT] }),
+      } }
+      await bypass(async () => {
+        await prisma.channelConfig.deleteMany({ where: { organizationId: CHEAP } })
+        await prisma.aiAlert.deleteMany({ where: { organizationId: CHEAP } })
+        // A query is one source's own.
+        await prisma.monitoringSource.updateMany({ where: { organizationId: CHEAP, query: "zorbex" }, data: { query: `done-${made}` } })
+        await prisma.channelConfig.create({ data: {
+          organizationId: CHEAP, channelType: "social_monitoring", configName: "Monitoring providers", apiKey: "t", settings,
+        } })
+      })
+      const source = await bypass(() => prisma.monitoringSource.create({ data: {
+        organizationId: CHEAP, platform, sourceType: "keyword", collectionMode: "search_index", query: "zorbex", handle: `h${made}`,
+        settings: {
+          canonicalBrandQuery: true, searchFanOutTerms: ["Zorbex Baku", "zorbexaz"],
+          scenarioLinks: [{ scenarioId: "s1", subjectId: SUBJECT }],
+        },
+      } }))
+      const plan = await bypass(() => prisma.sourceRoutePlan.create({ data: {
+        organizationId: CHEAP, routeKey: `cheap-${made}`, sourceId: source.id, platform, capability: "DISCOVER_POSTS",
+        contentScope: "PUBLIC", primaryAdapter: ADAPTER, acquisitionMode: "APIFY_FALLBACK", policyVersion: "test", reason: "test",
+        budget: { maxItems: 50 }, freshnessMinutes: 1440,
+      } }))
+      const pass = async () => {
+        const collector = await bypass(() => prisma.collectorRun.create({
+          data: { organizationId: CHEAP, sourceId: source.id, claimToken: crypto.randomUUID(), claimVersion: 1, leaseExpiresAt: new Date(Date.now() + 86_400_000) },
+        }))
+        const started = await tenant(CHEAP, async () => collect({
+          ...(await prisma.monitoringSource.findUniqueOrThrow({ where: { id: source.id } })),
+          routeExecution: { collectorRunId: collector.id, routePlanId: plan.id, capability: "DISCOVER_POSTS", adapterKey: ADAPTER, acquisitionMode: "APIFY_FALLBACK", maxItems: 50 },
+        } as never))
+        // Every run the pass leaves behind is read, as the webhook and the reconciliation do.
+        for (let round = 0; round < 6; round += 1) {
+          const waiting = await bypass(() => prisma.socialProviderRun.findMany({ where: { collectorRunId: collector.id, status: "RUNNING" } }))
+          if (waiting.length === 0) break
+          for (const run of waiting) await tenant(CHEAP, () => importRun(run.id))
+        }
+        return started
+      }
+      const runs = () => bypass(() => prisma.socialProviderRun.findMany({ where: { sourceId: source.id }, orderBy: { createdAt: "asc" } }))
+      return { source, plan, pass, runs }
+    }
+    const actors = () => apify.starts.map(start => start.actor)
+    const mentions = (platform: string) => bypass(() => prisma.socialMention.findMany({ where: { organizationId: CHEAP, platform } }))
+
+    it("asks every phrase within a tight cap, asks the empty ones again and stores what came the second time", async () => {
+      apify.answer = ({ input }) => input.keywords.length === 3
+        ? { items: [tiktokRow("zorbex", "7100000000000000001"), nothing, nothing] }
+        : { items: input.keywords.length === 2 ? [tiktokRow("Zorbex Baku", "7100000000000000002"), nothing] : [nothing] }
+      const brand = await search("tiktok")
+      expect(await brand.pass()).toMatchObject({ status: "success" })
+
+      expect(actors()).toEqual(Array(3).fill("apidojo/tiktok-scraper"))
+      expect(apify.starts.map(start => start.input.keywords)).toEqual([
+        ["zorbex", "Zorbex Baku", "zorbexaz"], ["Zorbex Baku", "zorbexaz"], ["zorbexaz"],
+      ])
+      expect(apify.starts[0]).toMatchObject({ build: "latest", input: { sortType: "DATE_POSTED", dateRange: "THIS_WEEK", resultsPerPage: 25, maxItems: 75 } })
+      expect(apify.starts[0].capUsd).toBeLessThan(0.04)
+      const found = await mentions("tiktok")
+      expect(found.map((mention: { externalId: string }) => mention.externalId).sort()).toEqual([
+        "apify:7100000000000000001", "apify:7100000000000000002",
+      ])
+      expect(found[0]).toMatchObject({ authorHandle: "shopper", reach: 900, engagement: 40 })
+      expect(JSON.stringify(await bypass(() => prisma.mentionEvidence.findMany({ where: { organizationId: CHEAP } }))))
+        .not.toMatch(/someone@example|994500000000|v\.mp4/)
+      const runs = await brand.runs()
+      expect(runs[0].status).toBe("IMPORTED")
+      expect(JSON.stringify(runs)).not.toContain('"leadDriveDependentSupplierPending":true')
+      expect((await storedSettings(brand.source.id)).searchIndex?.routeProviderCursors).toHaveProperty(`${brand.plan.id}:${ADAPTER}`)
+      expect(notified).not.toHaveBeenCalled()
+    }, 60_000)
+
+    it("a changed answer is told to the administrator and the previous supplier takes the pass", async () => {
+      apify.answer = ({ actor }) => actor === "apidojo/tiktok-scraper"
+        ? { items: [1, 2, 3].map(id => { const { title, ...row } = tiktokRow("zorbex", `720000000000000000${id}`); return { ...row, caption: title } }) }
+        : { items: [{ id: "7300000000000000001", text: "Zorbex", createTimeISO: new Date(Date.now() - 3_600_000).toISOString(), webVideoUrl: "https://www.tiktok.com/@a/video/7300000000000000001", authorMeta: { name: "a" }, searchQuery: "zorbex" }] }
+      const brand = await search("tiktok")
+      await brand.pass()
+
+      expect(actors()).toEqual(["apidojo/tiktok-scraper", "clockworks/tiktok-scraper"])
+      expect((await mentions("tiktok")).map((mention: { externalId: string }) => mention.externalId)).toContain("apify:7300000000000000001")
+      expect((await brand.runs())[0]).toMatchObject({ status: "PARTIAL", lastError: "apify_schema_drift_threshold" })
+      expect(notified).toHaveBeenCalledTimes(1)
+      await brand.pass()
+      expect(notified).toHaveBeenCalledTimes(1)
+    }, 60_000)
+
+    it("a refused start costs nothing and goes to the previous supplier at once", async () => {
+      apify.answer = ({ actor }) => actor === "apidojo/instagram-scraper" ? { refused: 404 } : { items: [] }
+      const brand = await search("instagram")
+      await brand.pass()
+      // The previous Instagram search is a pair: posts, then reels.
+      expect(actors()).toEqual(["apidojo/instagram-scraper", "apify/instagram-hashtag-scraper", "apify/instagram-hashtag-scraper"])
+      expect(notified).toHaveBeenCalledTimes(1)
+    }, 60_000)
+
+    it("a brand nobody writes about stays quiet; one that had posts yesterday and has none for any phrase does not", async () => {
+      apify.answer = ({ actor }) => ({ items: actor.startsWith("apidojo") ? [nothing] : [] })
+      const brand = await search("tiktok")
+      await brand.pass()
+      expect(actors()).toEqual(Array(3).fill("apidojo/tiktok-scraper"))
+      expect(notified).not.toHaveBeenCalled()
+
+      apify.answer = ({ input }) => ({ items: input.keywords.map((phrase: string, index: number) => tiktokRow(phrase, `740000000000000000${index}`)) })
+      await brand.pass()
+      apify.starts.length = 0
+      apify.answer = ({ actor }) => ({ items: actor.startsWith("apidojo") ? [nothing] : [] })
+      // The next day's pass: the last one is no longer «fresh».
+      await bypass(() => prisma.socialProviderRun.updateMany({ where: { sourceId: brand.source.id }, data: { importedAt: new Date(Date.now() - 13 * 3_600_000) } }))
+      await brand.pass()
+      expect(actors()).toEqual([...Array(3).fill("apidojo/tiktok-scraper"), "clockworks/tiktok-scraper"])
+      expect(notified).toHaveBeenCalledTimes(1)
+    }, 60_000)
+
+    it("saving the monitoring settings keeps the switched brands", async () => {
+      await search("tiktok")
+      const { saveSocialMonitoringSettings } = await import("@/lib/social/monitoring-settings")
+      const saved = await tenant(CHEAP, () => saveSocialMonitoringSettings(CHEAP, { searchIndex: { limit: 40 } }))
+      expect(saved.searchIndex).toMatchObject({ limit: 40, cheapSupplierSubjectIds: [SUBJECT] })
+    })
+
+    it("a brand that was not switched keeps its supplier", async () => {
+      apify.answer = () => ({ items: [] })
+      const brand = await search("tiktok", { switched: false })
+      await brand.pass()
+      expect(actors()).toEqual(["clockworks/tiktok-scraper"])
     }, 60_000)
   })
 })

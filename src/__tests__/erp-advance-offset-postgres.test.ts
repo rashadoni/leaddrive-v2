@@ -246,7 +246,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const out = await paid("bank_out", { operation: "supplier_payment", date: "2026-02-04T12:00:00", counterpartyId: supplier, lines: [line("1180", bought, { repay: "none" })] })
     const receipt = await lined("receipt", supplier, bought, "2026-02-16T12:00:00", [["1000", "18"]])
     expect(sorted(await entries(receipt.id))).toEqual(["205.01 531.01 1000.00", "241.03 531.01 180.00", "531.01 243.01 1180.00"])
-    expect([await left(receipt.id), await left(out.id)]).toEqual([{ debt: "0.00" }, { advance: "0.00" }])
+    // Closed by the advance as it is posted, it opens no debt at all.
+    expect([await left(receipt.id), await left(out.id)]).toEqual([{}, { advance: "0.00" }])
   })
 
   it("u3-R-03a: an invoice of an earlier day takes an advance a later one has taken; the VAT of the advance goes whole even where it is more than the invoice has", async () => {
@@ -417,9 +418,10 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const [one] = (await month()).rows
     const told = (await moves(one.document!.id)).entries
     expect(told.map((row) => [row.debit.code, row.credit.code, row.amount, row.date, under(row.debit).issuedInvoices])).toEqual([["217.АВ", "521.02", "125.75", "2026-04-03T23:59:59", first.id]])
-    // The invoice that takes the advance takes off both: the VAT of the payment and the one of its document.
+    // The invoice that takes the advance takes off both: the VAT of the payment and the one of its document. In the program's own example the
+    // first is 144.93 — what was left of a payment that had paid an invoice too (rule D-28a); of an advance alone it is 144.94.
     const sale = good<{ document: DocumentCard }>(await sold(buyer, deal, "2026-05-02T10:00:00", "5000")).document
-    expect((await moves(sale.id)).entries.filter((row) => row.kind === "advance.vat").map((row) => [row.amount, under(row.credit).issuedInvoices])).toEqual([["270.68", first.id], ["78.09", second.id]])
+    expect((await moves(sale.id)).entries.filter((row) => row.kind === "advance.vat").map((row) => [row.amount, under(row.credit).issuedInvoices])).toEqual([["270.69", first.id], ["78.09", second.id]])
     // Taken by an invoice, the advances are offered all the same, by the sums they came with.
     expect((await month()).rows.map((row) => [row.amount, row.vat])).toEqual([["950.14", "125.75"], ["590.00", "78.09"]])
     // Taken back it leaves nothing and may be made again.
