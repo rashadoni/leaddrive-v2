@@ -51769,7 +51769,7 @@
       "invoice": "Invoice for payment",
       "bank": "Bank account",
       "settlement": "Settlements",
-      "settlementText": "Due {date}, {customer}, {advance}, the advance is taken automatically",
+      "settlementText": "Due {date}, {customer}, {advance}, {mode, select, none {the advance is not taken} document {the advance is taken by document} other {the advance is taken automatically}}",
       "operation": "Kind of operation",
       "incomingNumber": "Invoice No.",
       "incomingDate": "of",

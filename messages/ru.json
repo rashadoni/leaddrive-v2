@@ -51769,7 +51769,7 @@
       "invoice": "Счет на оплату",
       "bank": "Банковский счет",
       "settlement": "Расчеты",
-      "settlementText": "Срок {date}, {customer}, {advance}, зачет аванса автоматически",
+      "settlementText": "Срок {date}, {customer}, {advance}, {mode, select, none {аванс не зачитывать} document {зачет аванса по документу} other {зачет аванса автоматически}}",
       "operation": "Вид операции",
       "incomingNumber": "Накладная №",
       "incomingDate": "от",

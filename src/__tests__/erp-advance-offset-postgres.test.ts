@@ -75,7 +75,7 @@ const MIGRATIONS = [
 
 
 interface Doc { id: string; number: string; date: string; updatedAt: string; contractId: string }
-interface Line { contractId?: string | null; amount: string; vatRate?: string; vatKind?: string | null; vatAmount?: string; repay?: string; settlementDocumentId?: string | null }
+interface Line { contractId?: string | null; amount: string; vatRate?: string; vatKind?: string | null; vatAmount?: string; repay?: string; settlementDocumentId?: string | null; advanceAccount?: string | null }
 
 describe.skipIf(!databaseUrl)("the advance an invoice takes on a real Postgres", () => {
   type Prisma = typeof import("@/lib/prisma").prisma
@@ -195,6 +195,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
       await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: "ld", shortName: "LD TEST", name: "LD TEST MMC", prefix: "LD", voen: "1234567891" } })
       await prisma.product.create({ data: { organizationId: ORG, id: "goods", name: "Qəhvə", unit: "ədəd", erpKind: "goods", price: 10 } })
       await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: "plain", shortName: "LD PLAIN", name: "LD PLAIN MMC", prefix: "LP", voen: "1234567891" } })
+      // The policy names accounts of the chart, which the program lays when the books are first opened.
+      await (await import("@/lib/erp/chart-store")).ensureChart(ORG)
       // «Выделение НДС из дохода»: on at one organization and off at the other.
       for (const [legalEntityId, on] of [["ld", true], ["plain", false]] as const) await prisma.erpAccountingPolicy.create({ data: { organizationId: ORG, legalEntityId, validFrom: new Date("2026-01-01T00:00:00Z"), costAccount: "721.05", vatWholesale: on, vatRetail: true, vatAccount: "217.АВ" } })
       await prisma.bankAccount.create({ data: { organizationId: ORG, id: "pb", legalEntityId: "plain", accountKind: "settlement", accountName: "pb", bankName: "ABB", accountNumber: "AZ00pb", currency: "AZN" } })
@@ -222,7 +224,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(who).toEqual({ rolsuper: false, rolbypassrls: false })
   })
 
-  const sorted = (told: string[][]) => told.map((one) => one.join(" ")).sort()
+  const sorted = (told: (string | null)[][]) => told.map((one) => one.join(" ")).sort()
 
   it("u3-R-03: a sale takes the advance the moment it is posted, and the VAT of that advance with it; taken back, the advance is whole again", async () => {
     as("accountant")

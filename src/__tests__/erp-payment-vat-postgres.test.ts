@@ -184,6 +184,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
       await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: "ld", shortName: "LD TEST", name: "LD TEST MMC", prefix: "LD", voen: "1234567891" } })
       await prisma.product.create({ data: { organizationId: ORG, id: "goods", name: "Qəhvə", unit: "ədəd", erpKind: "goods", price: 10 } })
       await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: "plain", shortName: "LD PLAIN", name: "LD PLAIN MMC", prefix: "LP", voen: "1234567891" } })
+      // The policy names accounts of the chart, which the program lays when the books are first opened.
+      await (await import("@/lib/erp/chart-store")).ensureChart(ORG)
       // «Выделение НДС из дохода»: on at one organization and off at the other.
       for (const [legalEntityId, on] of [["ld", true], ["plain", false]] as const) await prisma.erpAccountingPolicy.create({ data: { organizationId: ORG, legalEntityId, validFrom: new Date("2026-01-01T00:00:00Z"), costAccount: "721.05", vatWholesale: on, vatRetail: true, vatAccount: "217.АВ" } })
       await prisma.bankAccount.create({ data: { organizationId: ORG, id: "pb", legalEntityId: "plain", accountKind: "settlement", accountName: "pb", bankName: "ABB", accountNumber: "AZ00pb", currency: "AZN" } })
@@ -318,7 +320,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     as("accountant")
     const buyer = await party(), deal = await contract("customer", buyer)
     const sold = await invoice("sale", buyer, deal, "1635.98", "2026-02-04T10:00:00")
-    const sent: string[] = []
+    const sent: (string | null)[] = []
     let last!: PaymentCard
     for (const [index, sum] of ["500", "500", "635.98"].entries()) {
       last = await paid("bank_in", { operation: "customer_payment", date: `2026-02-1${index}T10:00:00`, counterpartyId: buyer, vatDue: true, lines: [line(sum, deal, byDocument(sold.id))] })

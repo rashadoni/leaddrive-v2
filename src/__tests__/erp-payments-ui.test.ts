@@ -197,7 +197,7 @@ describe("a payment in three questions", () => {
     respond = books({ start: { ...START, based }, open: { ...OPEN, debts: [owed(ELDER.document, "7080.00", "1080.00"), NEWER] } })
     await open("bank_out", "operation=supplier_payment&invoice=r15", "ru")
     expect(calls.some((one) => one.url.includes("/payments/new?invoice=r15"))).toBe(true)
-    expect([at<HTMLInputElement>("payment-amount").value, plain("rest-advance")]).toEqual(["11 800,00".replace(" ", "\u00a0"), expect.stringContaining("4 720,00 ₼")])
+    expect([at<HTMLInputElement>("payment-amount").value, plain("rest-advance")]).toEqual(["11 800,00", expect.stringContaining("4 720,00 ₼")])
     expect(plain("based-paid")).toContain("уже оплачено 4 720,00 ₼, осталось 7 080,00 ₼")
     await press("based-rest")
     expect([plain("paper-total"), find("based-paid"), find("rest-advance")]).toEqual([expect.stringContaining("7 080,00"), null, null])

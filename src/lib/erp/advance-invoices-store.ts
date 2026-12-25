@@ -4,7 +4,7 @@
  * on the day the money came, at the last second of it; the document charges the VAT to the budget once more, by 18/136 of
  * the sum, as the program counts it, and says nothing where the payment has charged its own already.
  */
-import { prisma } from "@/lib/prisma"
+import { logAudit, prisma } from "@/lib/prisma"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { advanceInvoiceVat } from "@/lib/erp/advance-offset"
 import { SCALE, fromUnits, toUnits, type VatRate } from "@/lib/erp/document-math"
@@ -16,7 +16,6 @@ import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { MoneyKind } from "@/lib/erp/money-documents"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { bringBookTo } from "@/lib/erp/posting-store"
-import { logAudit } from "@/lib/audit"
 
 const money = (value: unknown) => fromUnits(toUnits(String(value ?? "0"), SCALE.money), SCALE.money)
 
