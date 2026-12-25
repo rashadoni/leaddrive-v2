@@ -19190,19 +19190,43 @@
     },
     "aiCard": {
       "actionsTitle": "AI işdə nə edir",
-      "reportsTitle": "AI nə barədə yalnız məlumat verir",
       "modes": {
         "off": "Söndürülüb",
         "suggest": "Təklif edir",
         "auto": "Özü edir"
       },
       "modeHints": {
-        "off": "AI heç nə etmir.",
         "suggest": "AI hazırlayır, qərarı əməkdaş verir.",
         "auto": "AI heç kimdən soruşmadan dərhal edir."
       },
       "changed": "{title}: {state}.",
       "moduleOff": "Müştəridə «{module}» modulu söndürülüb.",
+      "groups": {
+        "clients": "Müştərilər və görüşlər",
+        "digest": "Rəhbər üçün icmallar"
+      },
+      "onOf": "{all} bənddən {on} aktivdir",
+      "wholeGroup": "Bütün «{group}» bölməsi",
+      "enableModule": "Modulu aktiv et",
+      "ask": "Müştərilərə mesajlar özü getməyə başlayacaq: {items}. Bütün bölmə aktiv edilsin?",
+      "askYes": "Bəli, aktiv et",
+      "askNo": "Lazım deyil",
+      "effects": {
+        "suggest": "Hazırlayır, əməkdaş qərar verir",
+        "auto": "Heç kimdən soruşmadan dərhal edir",
+        "customer": "Müştəri bunu əməkdaş yoxlamadan alır"
+      },
+      "search": "Axtar: hesab, lid, müraciət…",
+      "filters": {
+        "all": "Hamısı {count}",
+        "on": "Aktiv {count}",
+        "off": "Söndürülüb {count}"
+      },
+      "waitingTitle": "Əvvəlcə modul lazımdır",
+      "waitingHint": "Bu modullar müştəridə söndürülüb, ona görə AI-nin orada görəcəyi iş yoxdur.",
+      "nothing": "«{query}» üzrə heç nə tapılmadı.",
+      "allOff": "Hələ heç nə aktiv deyil.",
+      "allOn": "Söndürülən yoxdur.",
       "items": {
         "assistant": {
           "name": "Da Vinci köməkçisi",
