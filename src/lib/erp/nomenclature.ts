@@ -3,6 +3,7 @@
  * directories and the blank it is loaded from. Read by the screen and the server alike.
  */
 import { z } from "zod"
+import { BANK_ACCOUNT_KINDS, bankAccountProblem, tidyBankAccount, type BankAccountKind } from "@/lib/erp/bank-accounts"
 import { WAREHOUSE_KINDS_NOW, WAREHOUSE_LIMITS, type WarehouseKind } from "@/lib/erp/warehouses"
 
 /** «Виды номенклатуры». The first version works with goods and services; materials are shown and not used. */
@@ -132,7 +133,7 @@ export function rateOn(history: readonly { validFrom: string | null; rate: VatRa
 /** The directories the wizard loads in the first version; warehouses come with card 013, bank accounts with 031. */
 export const LOADABLE = ["nomenclature", "nomenclatureGroups", "units", "warehouses", "bankAccounts"] as const
 export type Loadable = (typeof LOADABLE)[number]
-export const LOADABLE_NOW: readonly Loadable[] = ["nomenclature", "nomenclatureGroups", "units", "warehouses"]
+export const LOADABLE_NOW: readonly Loadable[] = LOADABLE
 
 export interface BlankColumn {
   /** The header as 1C writes it. */
@@ -149,7 +150,7 @@ export const column = (key: string, also: readonly string[], field: string | und
   ({ key, also, field, required, read: Boolean(field), max })
 
 /** The 20 columns of 1C's blank for «Nomenklatura», in its order. */
-export const BLANKS: Record<"nomenclature" | "nomenclatureGroups" | "units" | "warehouses", readonly BlankColumn[]> = {
+export const BLANKS: Record<Loadable, readonly BlankColumn[]> = {
   nomenclature: [
     column("Adı", ["Наименование", "Name"], "name", true, LIMITS.name),
     column("Qrupa daxildir", ["Входит в группу", "Folder"], "folder", false, LIMITS.folder),
@@ -187,6 +188,34 @@ export const BLANKS: Record<"nomenclature" | "nomenclatureGroups" | "units" | "w
     column("Qiymətlərin növü", ["Тип цен", "Price kind"], undefined),
     column("Şərh", ["Комментарий", "Comment"], "comment", false, WAREHOUSE_LIMITS.comment),
   ],
+  // «Bank hesabları» (ERP card 031): the fields of the account's card in its order; the program's own blank for it was not seen.
+  bankAccounts: [
+    column("Təşkilat", ["Организация", "Organization"], "organization"),
+    column("Bank", ["Банк"], "bankName", true, 200),
+    column("Hesabın nömrəsi", ["Номер счёта", "Номер счета", "Account number"], "accountNumber", true, 40),
+    column("Bankın kodu", ["Код банка", "Bank code"], "bankCode", false, 20),
+    column("SWIFT", ["BIC", "S.W.I.F.T."], "swiftCode", false, 11),
+    column("Hesabın valyutası", ["Валюта счёта", "Валюта счета", "Currency"], "currency"),
+    column("Hesab növü", ["Вид счёта", "Вид счета", "Account kind"], "kind"),
+    column("Açılış tarixi", ["Дата открытия", "Opened on"], "openedOn"),
+  ],
+}
+
+const BANK_KIND_WORDS: Record<BankAccountKind, readonly string[]> = {
+  settlement: ["Hesablaşma", "Расчётный", "Расчетный", "Settlement"], deposit: ["Depozit", "Депозитный", "Deposit"], loan: ["Borc", "Ссудный", "Loan"], other: ["Digər", "Иной", "Other"],
+  vat_deposit: ["Depozit (ƏDV)", "Депозитный (НДС)", "Deposit (VAT)"],
+}
+/** «Вид счёта» a table names, in any of the screen's languages; empty — «Расчётный». */
+export const bankKindOfWord = (word: string): BankAccountKind | null =>
+  !word.trim() ? "settlement" : BANK_ACCOUNT_KINDS.find((kind) => BANK_KIND_WORDS[kind].some((one) => fold(one) === fold(word))) ?? null
+/** «25.12.2026» or «2026-12-25» as a day; null — neither. */
+export function dayOfWord(word: string): string | null {
+  const text = word.trim()
+  const match = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(text)
+  const iso = match ? `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}` : text
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null
+  const at = new Date(`${iso}T00:00:00Z`)
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === iso ? iso : null
 }
 
 const WAREHOUSE_KIND_WORDS: Record<WarehouseKind, readonly string[]> = {
@@ -198,7 +227,7 @@ const WAREHOUSE_KIND_WORDS: Record<WarehouseKind, readonly string[]> = {
 export const warehouseKindOfWord = (word: string): WarehouseKind | null =>
   !word.trim() ? "wholesale" : (Object.keys(WAREHOUSE_KIND_WORDS) as WarehouseKind[]).find((kind) => WAREHOUSE_KIND_WORDS[kind].some((one) => fold(one) === fold(word))) ?? null
 
-export type RowProblem = { column: string; problem: "required" | "tooLong" | "unknownKind" | "kindNotUsed" | "unknownUnit" | "unknownRate" | "badCode" | "exists" | "duplicate" | "ambiguous" | "unknownItem" | "service" | "unknownWarehouse" | "badNumber" }
+export type RowProblem = { column: string; problem: "required" | "tooLong" | "unknownKind" | "kindNotUsed" | "unknownUnit" | "unknownRate" | "badCode" | "exists" | "duplicate" | "ambiguous" | "unknownItem" | "service" | "unknownWarehouse" | "badNumber" | "unknownAccountKind" | "unknownOrganization" | "whichOrganization" | "badAccount" | "badDate" | "onlyManats" | "badBankCode" | "badSwift" }
 export interface ReadRow { row: number; values: Record<string, string>; problems: RowProblem[] }
 
 /** Finds the column a header stands for: its 1C name or the same name in Russian or English. */
@@ -236,6 +265,18 @@ export function readRow(catalog: keyof typeof BLANKS, row: number, raw: Record<s
     if (!kind) problems.push({ column: "Anbarın növü", problem: "unknownKind" })
     else if (!WAREHOUSE_KINDS_NOW.includes(kind)) problems.push({ column: "Anbarın növü", problem: "kindNotUsed" })
     else values.kind = kind
+  }
+  if (catalog === "bankAccounts") {
+    Object.assign(values, tidyBankAccount({ bankName: values.bankName ?? "", bankCode: values.bankCode ?? "", swiftCode: values.swiftCode ?? "", accountNumber: values.accountNumber ?? "" }))
+    const kind = bankKindOfWord(values.kind ?? "")
+    if (kind) values.kind = kind
+    else problems.push({ column: "Hesab növü", problem: "unknownAccountKind" })
+    if (values.currency && !/^(azn|₼|manat|манат)$/i.test(values.currency)) problems.push({ column: "Hesabın valyutası", problem: "onlyManats" })
+    const opened = values.openedOn ? dayOfWord(values.openedOn) : ""
+    if (opened === null) problems.push({ column: "Açılış tarixi", problem: "badDate" })
+    else values.openedOn = opened
+    const wrong = problems.length ? null : bankAccountProblem({ bankName: values.bankName, bankCode: values.bankCode, swiftCode: values.swiftCode, accountNumber: values.accountNumber, openedOn: null, closedOn: null })
+    if (wrong) problems.push(wrong.field === "bankCode" ? { column: "Bankın kodu", problem: "badBankCode" } : wrong.field === "swiftCode" ? { column: "SWIFT", problem: "badSwift" } : { column: "Hesabın nömrəsi", problem: "badAccount" })
   }
   if (catalog === "units" && values.code && !/^\d{3}$/.test(values.code)) problems.push({ column: "Kod", problem: "badCode" })
   return { row, values, problems }

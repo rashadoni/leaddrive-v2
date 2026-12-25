@@ -6,7 +6,7 @@
  */
 export type SettingsItemId =
   | "functionality" | "organizations" | "policy" | "taxes" | "chart"
-  | "opening" | "parameters" | "posting" | "access" | "accountRules"
+  | "opening" | "parameters" | "posting" | "access" | "accountRules" | "money"
 
 export interface SettingsItem { id: SettingsItemId; href?: string }
 
@@ -21,6 +21,8 @@ export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administrat
       { id: "taxes", href: `${HOME}/taxes` },
       { id: "chart", href: `${HOME}/chart` },
       { id: "accountRules", href: `${HOME}/accounts` },
+      // «Банковские счета», «Сроки оплаты», «Статьи движения денежных средств» (card 031).
+      { id: "money", href: `${HOME}/money` },
     ],
   },
   { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting", href: "/warehouse/posting" }, { id: "access", href: `${HOME}/access` }] },
@@ -32,7 +34,7 @@ export const SETUP_ORDER = ["functionality", "parameters", "policy", "taxes", "d
 
 /** «Параметры учёта»: one for the whole tenant, no history. */
 export const ACCOUNTING_PARAMETERS: readonly { id: "chartSetup" | "customerTerms" | "supplierTerms" | "vat"; href?: string }[] = [
-  { id: "chartSetup", href: `${HOME}/parameters/chart` }, { id: "customerTerms" }, { id: "supplierTerms" },
+  { id: "chartSetup", href: `${HOME}/parameters/chart` }, { id: "customerTerms", href: `${HOME}/money` }, { id: "supplierTerms", href: `${HOME}/money` },
   // «НДС → Способ расчёта НДС» (card 014, rule N-09a).
   { id: "vat", href: `${HOME}/parameters/vat` },
 ]

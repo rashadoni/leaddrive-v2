@@ -14,7 +14,7 @@ import { BLOCK, Picture } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-/** The drawings of the three things; the names are the files of public/icons/warehouse. */
+/** The drawings of the three things; the names are the files of public/icons/warehouse, or of the folder they name. */
 export const GUIDES = {
   panel: ["receive", "stock", "sale"],
   documents: ["documents", "draft", "receive"],
@@ -41,6 +41,10 @@ export const GUIDES = {
   ledgerJournal: ["documents", "transfer", "manual"],
   goodsMovement: ["stock", "turnover", "cost"],
   stockCheck: ["count", "stock", "negative"],
+  // Money (card 031): these drawings are of public/icons/accounting.
+  moneySettings: ["accounting/bank", "accounting/term", "accounting/pay"],
+  bank: ["accounting/bank", "accounting/in", "draft"],
+  cash: ["accounting/cash", "accounting/pay", "accounting/in"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */
@@ -75,6 +79,8 @@ export function GuideButton({ guide }: { guide: ScreenGuide }) {
   )
 }
 
+const Drawing = ({ name }: { name: string }) => (name.startsWith("accounting/") ? <Picture name={name.slice("accounting/".length)} from="accounting" /> : <Picture name={name} />)
+
 export function GuidePanel({ guide }: { guide: ScreenGuide }) {
   const t = useTranslations("erpWork.guide")
   if (!guide.open) return null
@@ -83,7 +89,7 @@ export function GuidePanel({ guide }: { guide: ScreenGuide }) {
       <ol className="grid gap-x-8 gap-y-4 @[46rem]:grid-cols-3">
         {(["one", "two", "three"] as const).map((step, index) => (
           <li key={step} className="flex items-start gap-3.5">
-            <span className="relative"><Picture name={GUIDES[guide.id][index]} /><span className="absolute -left-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground" aria-hidden>{index + 1}</span></span>
+            <span className="relative"><Drawing name={GUIDES[guide.id][index]} /><span className="absolute -left-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground" aria-hidden>{index + 1}</span></span>
             <span className="min-w-0"><b className="block text-[1.05rem] leading-snug">{t(`${guide.id}.${step}.name`)}</b><span className="mt-0.5 block text-[0.95rem] leading-snug text-muted-foreground">{t(`${guide.id}.${step}.text`)}</span></span>
           </li>
         ))}

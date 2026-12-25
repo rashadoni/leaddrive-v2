@@ -137,6 +137,8 @@ ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLU
 ${readFileSync("prisma/migrations/20270302090000_erp_legal_entities/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270303090000_erp_accounts/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270304090000_erp_accounting_settings/migration.sql", "utf8")}
+-- The flag of card 031 (rule N-10), as its migration adds it.
+ALTER TABLE "erp_accounting_policies" ADD COLUMN "moneyInTransit" BOOLEAN NOT NULL DEFAULT false;
 ${readFileSync("prisma/migrations/20270305090000_erp_nomenclature/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270306090000_erp_nomenclature_item_links/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270308090000_erp_warehouses_counterparties/migration.sql", "utf8")}

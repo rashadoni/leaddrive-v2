@@ -126,6 +126,8 @@ ALTER TABLE "products" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUM
 ${readFileSync("prisma/migrations/20270302090000_erp_legal_entities/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270303090000_erp_accounts/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270304090000_erp_accounting_settings/migration.sql", "utf8")}
+-- The flag of card 031 (rule N-10), as its migration adds it.
+ALTER TABLE "erp_accounting_policies" ADD COLUMN "moneyInTransit" BOOLEAN NOT NULL DEFAULT false;
 ${readFileSync("prisma/migrations/20270305090000_erp_nomenclature/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270306090000_erp_nomenclature_item_links/migration.sql", "utf8")}
 ${policy("products")}
@@ -368,8 +370,8 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
   it("u1-A-64#012: the file loads directories only — items, item groups, units — and only for who changes the settings", async () => {
     const { LOADABLE, LOADABLE_NOW } = await import("@/lib/erp/nomenclature")
     expect([...LOADABLE]).toEqual(["nomenclature", "nomenclatureGroups", "units", "warehouses", "bankAccounts"])
-    // Warehouses came with card 013, bank accounts come with card 031.
-    expect([...LOADABLE_NOW]).toEqual(["nomenclature", "nomenclatureGroups", "units", "warehouses"])
+    // Warehouses came with card 013, bank accounts with card 031.
+    expect([...LOADABLE_NOW]).toEqual([...LOADABLE])
     expect(LOADABLE as readonly string[]).not.toContain("counterparties")
     as("admin")
     const groupsFile = Buffer.from("Adı\nPlitələr\nBoyalar\nPlitələr\n", "utf8")

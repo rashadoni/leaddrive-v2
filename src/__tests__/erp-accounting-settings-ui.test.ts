@@ -103,7 +103,7 @@ describe("«Настройки» of the books", () => {
     await show(createElement(SettingsPage), locale)
     const w = words(locale).accountingSettings
     const names = (group: string) => [...at(`[data-testid="erp-settings-${group}"]`).querySelectorAll("li")].map((li) => li.getAttribute("data-testid")!.replace("erp-settings-item-", ""))
-    expect(names("settings").sort()).toEqual(["accountRules", "chart", "functionality", "organizations", "policy", "taxes"])
+    expect(names("settings").sort()).toEqual(["accountRules", "chart", "functionality", "money", "organizations", "policy", "taxes"])
     expect(names("start")).toEqual(["opening"])
     expect(names("administration")).toEqual(["parameters", "posting", "access"])
     for (const id of [...names("settings"), ...names("start"), ...names("administration")]) {
@@ -618,6 +618,7 @@ describe("the «Organization» filter", () => {
       "accounting/settings/parameters/chart": "one for the whole company",
       "accounting/settings/parameters/vat": "one for the whole company",
       "accounting/settings/access": "the people of the whole company",
+      "accounting/settings/money": "our bank accounts each name their organization; the terms and the articles are one for the whole company",
       "accounting/settings/accounts": "a rule is for all organizations or for one, chosen on the page itself",
       "accounting/settings/chart": "one chart for every organization",
       "accounting/settings/policy": "a form of one organization, chosen over it (OneLegalEntity)",

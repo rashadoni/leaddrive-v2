@@ -4,6 +4,7 @@
  */
 import { z } from "zod"
 import type { DocumentKind } from "@/lib/erp/documents"
+import { TERM_DAYS_MAX } from "@/lib/erp/payment-terms"
 
 /** «Вид договора»: «С поставщиком», «С покупателем». */
 export const CONTRACT_KINDS = ["supplier", "customer"] as const
@@ -26,6 +27,9 @@ const fields = {
   validTo: day.nullable().default(null),
   closed: z.boolean().default(false),
   signed: z.boolean().default(false),
+  /** «Ödəniş müddəti təyin edilib» and its days (rule A-28a); not ticked — the general days. */
+  dueSet: z.boolean().optional(),
+  dueDays: z.number().int().min(0).max(TERM_DAYS_MAX).optional(),
 }
 export const contractSchema = z.object({
   kind: z.enum(CONTRACT_KINDS), legalEntityId: id, counterpartyId: id,
@@ -50,8 +54,12 @@ export interface Contract {
   closed: boolean
   signed: boolean
   without: boolean
+  dueSet: boolean
+  dueDays: number
   updatedAt: string
 }
+/** Without the tick there are no days. */
+export const contractTerm = (input: { dueSet?: boolean; dueDays?: number }): { dueSet: boolean; dueDays: number } => ({ dueSet: input.dueSet === true, dueDays: input.dueSet === true ? input.dueDays ?? 0 : 0 })
 
 const dayText = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`
 /** «Наименование» when the person gave none: the number and the date, in no language — «12, 10.01.2026». */
