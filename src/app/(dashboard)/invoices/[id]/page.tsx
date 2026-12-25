@@ -60,8 +60,7 @@ import { invoiceWord } from "@/lib/invoices/default-title"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-button"
-import { InvoiceShipment } from "@/components/invoices/invoice-shipment"
-import { InvoiceBooks, useInvoiceWork } from "@/components/invoices/invoice-books"
+import { InvoiceBooks, InvoiceShipment, useInvoiceWork } from "@/components/invoices/invoice-shipment"
 
 // ---------- Types ----------
 

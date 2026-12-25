@@ -9,8 +9,8 @@ import { accountFor, CASH_DESK, groupCodes, type AccountRule } from "@/lib/erp/a
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { BOOKS_CURRENCY, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
-import { afterInvoiceEffects, syncInvoicePayment, type InvoiceEffect } from "@/lib/erp/crm-invoice-store"
-import { BOOK_CURRENCY, type InvoiceGlance } from "@/lib/erp/sale-invoice"
+import { afterInvoiceEffects, checkInvoiceOfPayment, syncInvoicePayment, type InvoiceEffect } from "@/lib/erp/crm-invoice-store"
+import type { InvoiceGlance } from "@/lib/erp/sale-invoice"
 import { readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
 import type { CashFlowItem } from "@/lib/erp/cash-flow-items"
 import { readCashFlowItems, suppliedItemId } from "@/lib/erp/cash-flow-items-store"
@@ -384,19 +384,10 @@ async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, l
   return postingNo
 }
 
-/** «Счет на оплату» of money that came (rule CH-04): an invoice of this buyer, in manats; a payment of the CRM it takes is of the same invoice and sum. */
+/** Money that did not come from a buyer is for no invoice of the CRM. */
 async function invoiceOf(orgId: string, operation: MoneyOperation, counterpartyId: string | null, amount: string, asked: { invoiceId: string | null; takesPaymentId: string | null }, id?: string): Promise<{ invoiceId: string | null; takesPaymentId: string | null }> {
   if (operation !== "customer_payment" || !asked.invoiceId) return { invoiceId: null, takesPaymentId: null }
-  const invoice: { companyId: string | null; currency: string } | null = await prisma.invoice.findFirst({ where: { organizationId: orgId, id: asked.invoiceId }, select: { companyId: true, currency: true } })
-  if (!invoice) throw new ErpRefusal("INVOICE_NOT_FOUND", 404, { field: "invoiceId" })
-  if (invoice.currency !== BOOK_CURRENCY) throw new ErpRefusal("INVOICE_CURRENCY", 409, { currency: invoice.currency })
-  if (invoice.companyId !== counterpartyId) throw new ErpRefusal("INVOICE_OTHER_PARTY", 409, { field: "counterpartyId" })
-  if (!asked.takesPaymentId) return asked
-  const payment: { amount: unknown } | null = await prisma.invoicePayment.findFirst({ where: { organizationId: orgId, id: asked.takesPaymentId, invoiceId: asked.invoiceId }, select: { amount: true } })
-  if (!payment) throw new ErpRefusal("CRM_PAYMENT_NOT_FOUND", 404)
-  const taken: { id: string } | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, takesPaymentId: asked.takesPaymentId, state: { not: "marked" }, ...(id ? { id: { not: id } } : {}) }, select: { id: true } })
-  if (taken) throw new ErpRefusal("CRM_PAYMENT_TAKEN", 409, { document: taken.id })
-  if (money(payment.amount) !== money(amount)) throw new ErpRefusal("CRM_PAYMENT_DIFFERS", 409, { field: "amount", amount: money(payment.amount) })
+  await checkInvoiceOfPayment(orgId, { ...asked, invoiceId: asked.invoiceId, counterpartyId, amount }, id)
   return asked
 }
 

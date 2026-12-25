@@ -4,7 +4,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { organizationHasModule } from "@/lib/org-module-check"
-import { invoiceInBooks } from "@/lib/erp/crm-invoice-store"
+import { invoiceInBooks } from "@/lib/invoices/books-link"
 import { calculateItemTotal, calculateInvoiceTotals, calculateBalance } from "@/lib/invoice-calculations"
 import { decimalToNumber, normalizeInvoiceRow, normalizeInvoiceItemRow, normalizeInvoicePaymentRow } from "@/lib/prisma-decimal"
 import {
