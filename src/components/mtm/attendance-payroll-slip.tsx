@@ -41,7 +41,7 @@ const idOf = (field: string) => `payroll-${field.replaceAll(".", "-")}`
 
 /** The lines of a slip under their headings, and what is left at the end. */
 export function PayslipLines({ lines, currency, under }: { lines: readonly PayrollLine[]; currency: string; under?: (line: PayrollLine) => ReactNode }) {
-  const t = useTranslations("payslip"), words = usePayslipWords()
+  const p = useTranslations("payslip"), words = usePayslipWords()
   const part = (sections: readonly PayrollSection[], title: string, sign: string) => {
     const own = lines.filter((one) => sections.includes(one.section))
     return own.length ? <section className="mt-4"><h4 className="text-sm font-semibold text-muted-foreground">{title}</h4>
@@ -49,7 +49,7 @@ export function PayslipLines({ lines, currency, under }: { lines: readonly Payro
         <span className="break-words font-semibold leading-snug">{words.name(line)}</span><span className="whitespace-nowrap font-bold tabular-nums">{line.cents < 0 ? "−" : sign}{words.sum(Math.abs(line.cents))}</span>
         {how ? <span className="col-span-2 text-sm leading-snug text-muted-foreground">{how}</span> : null}{under?.(line)}</li> })}</ul></section> : null
   }
-  return <>{part(["paid"], t("paid"), "")}{part(["withheld", "held"], t("withheld"), "−")}{part(["given"], t("given"), "−")}{part(["adjust"], t("adjust"), "+")}</>
+  return <>{part(["paid"], p("paid"), "")}{part(["withheld", "held"], p("withheld"), "−")}{part(["given"], p("given"), "−")}{part(["adjust"], p("adjust"), "+")}</>
 }
 
 type Row = { name: string; cents: string; withheld: (typeof WITHHELD)[number] }

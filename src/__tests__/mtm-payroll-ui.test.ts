@@ -81,6 +81,7 @@ describe("«Əmək haqqı»: a month of pay", () => {
     rules = { ...DEFAULT_PAYROLL_RULES }
     await render()
     expect(byTest("payroll-sector")!.textContent).toContain(t("sector.title")); expect(byTest("payroll-approve")).toBeNull()
+    expect(byTest("payroll-left")!.textContent, "nobody's taxes are counted before it is known who counts them").toBe(t("question.left", { count: 1 }))
     await click(byTest("payroll-sector-private"))
     expect(sent("month")).toEqual([{ month: "2026-12", rules: { sector: "private" } }])
     expect(byTest("payroll-sector")).toBeNull(); expect(byTest("payroll-approve")).toBeTruthy(); noRawWords()

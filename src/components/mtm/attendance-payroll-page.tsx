@@ -170,7 +170,9 @@ export function MtmAttendancePayrollPage() {
   if (failed && !page) return <div className="space-y-4"><h1 className="text-2xl font-bold">{t("pageTitle")}</h1><Notice tone="error" testId="payroll-failed">{failed} <button type="button" className="font-semibold underline" onClick={() => void load(null)}>{t("retry")}</button></Notice></div>
   if (!page) return <div className="space-y-4"><h1 className="text-2xl font-bold">{t("pageTitle")}</h1><p role="status" className="text-muted-foreground">{t("loading")}</p></div>
 
-  const open = page.state === "open", sectorAsked = open && page.rules.sector === null, left = queue.length + (sectorAsked ? 1 : 0), ownWaits = open && page.people.some((one) => one.own && one.questions.length)
+  const open = page.state === "open", sectorAsked = open && page.rules.sector === null, 
+    // Whether anybody's taxes are asked about depends on the first answer: until then they are not counted as questions.
+    left = queue.filter((one) => !sectorAsked || one.question.kind !== "taxes").length + (sectorAsked ? 1 : 0), ownWaits = open && page.people.some((one) => one.own && one.questions.length)
   const asked = sectorAsked ? null : (focus && queue.find((one) => sameQuestion({ id: one.view.id, ...one.question }, focus))) || queue[0] || null
   // An approved month asks only what somebody opened, or what has come up since: the answer goes to the open month.
   const lateOf = (one: PayrollPersonView | undefined) => (!open && page.payChangesIn && one?.now && !one.own ? { ...one, facts: one.now.facts, answers: one.now.answers, questions: one.now.questions } : null), late = focus ? lateOf(page.people.find((one) => one.id === focus.id)) : null, waiting = page.people.filter((one) => lateOf(one)?.questions.length)
