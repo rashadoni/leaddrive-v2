@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hesabat konstruktoru maketi</title>
+<style>
+:root{color-scheme:light;--bg:#f5f3f0;--card:#fff;--ink:#1d1a18;--mut:#655c55;--line:#ddd6ce;--hair:#ece7e1;--soft:#f3efea;--org:#e8590c;--orgt:#9c3a05;--orgs:#fff2e8;--ok:#04704f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:26px;line-height:1.2;letter-spacing:-.02em}h2{font-size:20px;line-height:1.3;letter-spacing:-.01em}h3{font-size:13px;color:var(--mut);font-weight:600}
+button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--org);outline-offset:2px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.tip{background:var(--orgs);border-bottom:1px solid #f3cdb2;padding:10px 24px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;font-size:14px}.tip p{flex:1 1 320px}
+.seg{display:inline-flex;border:1px solid #cbbfb3;border-radius:8px;overflow:hidden;background:#fff}.seg button{border:0;background:none;padding:7px 12px;min-height:38px;font-weight:600;font-size:13px;color:var(--mut)}.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+main{padding:24px 28px 72px;max-width:1220px;margin:0 auto;display:grid;gap:18px}
+.top{display:flex;gap:12px 24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid #c3b8ac;background:#fff;border-radius:10px;padding:8px 15px;min-height:42px;font-weight:600;font-size:14px}.btn:hover{background:var(--soft)}.btn.pri{background:var(--org);border-color:var(--org);color:#fff}.btn.pri:hover{background:#cf4e08}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.tile{display:grid;grid-template-columns:44px 1fr;gap:2px 12px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:13px 14px}.tile:hover{background:var(--soft)}
+.tile svg{grid-row:span 2;width:44px;height:44px;border-radius:11px;padding:10px}.tile b{align-self:end}.tile span{font-size:13px;color:var(--mut);align-self:start}
+.tile.one{grid-template-columns:1fr}.tile.one b{align-self:auto}
+.tile[aria-pressed=true],.chip[aria-pressed=true]{border-color:var(--org);background:var(--orgs);box-shadow:inset 0 0 0 1px var(--org)}
+.steps{display:flex;gap:8px;flex-wrap:wrap}.steps button{display:flex;align-items:center;gap:9px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px 7px 8px;min-height:44px;font-weight:600;font-size:14px;color:var(--mut)}
+.steps i{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--soft);font-style:normal}.steps [aria-current=step]{border-color:var(--ink);color:var(--ink)}.steps [aria-current=step] i{background:var(--ink);color:#fff}.steps .done i{background:#e8f6ef;color:var(--ok)}
+.work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px;align-items:start}
+.q{display:grid;gap:16px}.part{display:grid;gap:8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 13px;min-height:42px;font-weight:600;font-size:14px;text-align:left}.chip:hover{background:var(--soft)}
+.own{font-size:12px;font-weight:600;color:var(--orgt);background:var(--orgs);border-radius:5px;padding:1px 6px;margin-left:6px}
+.nav{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--hair);padding-top:16px}
+.say{font-size:21px;line-height:1.55;font-weight:600;letter-spacing:-.01em;text-wrap:pretty}.say button{border:0;border-bottom:2px solid var(--org);background:none;font-weight:700;padding:0 1px;line-height:1.3;text-align:left}.say button:hover{background:var(--orgs)}
+.out{display:grid;gap:14px;position:sticky;top:16px}.tot{display:flex;gap:8px 28px;flex-wrap:wrap}.tot b{display:block;font-size:24px;letter-spacing:-.02em}
+.rr{display:grid;grid-template-columns:minmax(80px,30%) minmax(0,1fr) auto;gap:12px;align-items:center}.rr i{display:block;height:18px;background:var(--org);border-radius:4px}.rr b{white-space:nowrap}
+.cols{display:flex;gap:6px;align-items:flex-end;height:200px}.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:12px;color:var(--mut)}.cols i{display:block;background:var(--org);border-radius:4px 4px 0 0;margin-bottom:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;font-size:13px;color:var(--mut);font-weight:600}td,th{padding:9px 10px 9px 0;border-bottom:1px solid var(--hair);vertical-align:top}td:last-child,th:last-child{text-align:right;padding-right:0;white-space:nowrap}
+.act{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--hair);padding-top:14px}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);padding:12px 0;flex-wrap:wrap}.row:first-of-type{border-top:0}
+.done{color:var(--ok)}.mail{background:var(--soft);border-radius:12px;padding:14px 16px;display:grid;gap:12px}
+@media(max-width:900px){main{padding:18px 14px 64px}.work{grid-template-columns:minmax(0,1fr)}.out{position:static}.steps button span{display:none}.steps [aria-current=step] span{display:inline}.steps button{padding-right:8px}.say{font-size:18px}.tip{padding:10px 14px}.grid{grid-template-columns:minmax(0,1fr)}.card{padding:18px 16px}}
+</style>
+</head>
+<body>
+<div class="tip"><p id="tip"></p><div class="seg" id="lang"></div></div>
+<main id="main"></main>
+<script>
+{
+const st = { lang: 'az', page: 'start', step: 0, sec: null, what: null, by: null, per: 'month', cond: {}, view: 'bars', mail: 'off', name: '' }
+const L = (a, r) => st.lang === 'az' ? a : r, T = p => L(p[0], p[1])
+const n = v => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, '\u00a0'), money = v => n(v) + '\u00a0₼'
+const ic = { deal: 'M4 12l5-5 4 3 7-6M4 20h16', inv: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7', till: 'M4 9h16v11H4zM7 9V4h10v5M9 14h6', cli: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 4-7 8-7s7 2 8 7', call: 'M6 3l4 1 1 5-3 2c1 3 3 5 6 6l2-3 5 1v4c0 1-1 2-2 2C11 21 3 13 3 5c0-1 1-2 3-2z', vis: 'M12 21s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12zM12 11a2 2 0 100-4 2 2 0 000 4z', task: 'M4 12l5 5L20 6', con: 'M5 3h14v18H5zM8 8h8M8 12h8M8 16l2 2 4-4' }
+const S = {
+  deal: { t: ['Sövdələşmələr', 'Сделки'], d: ['satış, mərhələ, menecer', 'продажи, этапы, менеджеры'], c: '#e8590c', g: 0, what: [['sum', ['Məbləğ', 'Сумма'], 1], ['cnt', ['Sövdələşmə sayı', 'Число сделок']], ['m2', ['Sahə, m²', 'Площадь, м²'], 0, 1]], by: [['man', ['Menecer', 'Менеджер'], ['Aysel', 'Orxan', 'Nigar', 'Tural']], ['cli', ['Müştəri', 'Клиент'], ['Şəfəq Market', 'Memar Dizayn', 'Təmiz Ofis', 'Yol Logistika', 'Texno Servis']], ['stage', ['Mərhələ', 'Этап'], [['Təklif', 'Предложение'], ['Danışıqlar', 'Переговоры'], ['Qazanılıb', 'Выиграно']]], ['mon', ['Ay', 'Месяц'], 'm'], ['city', ['Şəhər', 'Город'], ['Bakı', 'Gəncə', 'Sumqayıt'], 1]], cond: [['stage', ['Mərhələ', 'Этап'], [['Qazanılıb', 'Выиграно'], ['Açıq', 'Открыта']]], ['city', ['Şəhər', 'Город'], ['Bakı', 'Gəncə'], 1]] },
+  con: { t: ['Müqavilələr', 'Договоры'], d: ['imza, müddət, məbləğ', 'подпись, срок, сумма'], c: '#0f766e', g: 0, what: [['sum', ['Məbləğ', 'Сумма'], 1], ['cnt', ['Müqavilə sayı', 'Число договоров']]], by: [['cli', ['Müştəri', 'Клиент'], ['Memar Dizayn', 'Şəfəq Market', 'Yol Logistika']], ['type', ['Növ', 'Вид'], [['Xidmət', 'Услуги'], ['İcarə', 'Аренда'], ['Təchizat', 'Поставка']]], ['mon', ['Ay', 'Месяц'], 'm']], cond: [['st', ['Status', 'Статус'], [['Qüvvədədir', 'Действует'], ['Müddəti bitib', 'Истёк']]]] },
+  cli: { t: ['Müştərilər', 'Клиенты'], d: ['mənbə, yeni müştərilər', 'источник, новые клиенты'], c: '#7c3aed', g: 0, what: [['cnt', ['Müştəri sayı', 'Число клиентов']]], by: [['src', ['Mənbə', 'Источник'], ['Instagram', 'WhatsApp', ['Sayt', 'Сайт'], ['Tövsiyə', 'Рекомендация']]], ['mon', ['Ay', 'Месяц'], 'm']], cond: [] },
+  inv: { t: ['İnvoyslar', 'Счета'], d: ['borc, ödəniş, gecikmə', 'долг, оплата, просрочка'], c: '#04704f', g: 1, what: [['debt', ['Qalıq borc', 'Осталось оплатить'], 1], ['sum', ['İnvoys məbləği', 'Сумма счетов'], 1], ['cnt', ['İnvoys sayı', 'Число счетов']]], by: [['cli', ['Müştəri', 'Клиент'], ['Yol Logistika', 'Memar Dizayn', 'Şəfəq Market', 'Təmiz Ofis']], ['st', ['Status', 'Статус'], [['Gecikib', 'Просрочен'], ['Göndərilib', 'Отправлен'], ['Ödənilib', 'Оплачен']]], ['mon', ['Ay', 'Месяц'], 'm']], cond: [['st', ['Status', 'Статус'], [['Gecikib', 'Просрочен'], ['Göndərilib', 'Отправлен']]]] },
+  till: { t: ['Kassa satışları', 'Продажи кассы'], d: ['çek, kassir, nağd və kart', 'чеки, кассиры, наличные и карта'], c: '#b45309', g: 1, what: [['sum', ['Satış məbləği', 'Сумма продаж'], 1], ['cnt', ['Çek sayı', 'Число чеков']]], by: [['man', ['Kassir', 'Кассир'], ['Leyla', 'Samir', 'Günel']], ['mon', ['Ay', 'Месяц'], 'm']], cond: [] },
+  call: { t: ['Zənglər', 'Звонки'], d: ['kim danışıb, neçə dəqiqə', 'кто говорил, сколько минут'], c: '#2563eb', g: 2, what: [['cnt', ['Zəng sayı', 'Число звонков']], ['min', ['Danışıq, dəqiqə', 'Разговор, минуты']]], by: [['man', ['Əməkdaş', 'Сотрудник'], ['Aysel', 'Orxan', 'AI']], ['dir', ['İstiqamət', 'Направление'], [['Gələn', 'Входящий'], ['Gedən', 'Исходящий']]], ['mon', ['Ay', 'Месяц'], 'm']], cond: [['dir', ['İstiqamət', 'Направление'], [['Gələn', 'Входящий'], ['Gedən', 'Исходящий']]]] },
+  vis: { t: ['Sahə vizitləri', 'Визиты'], d: ['agent, müştəri, nəticə', 'агент, клиент, результат'], c: '#be185d', g: 2, what: [['cnt', ['Vizit sayı', 'Число визитов']], ['min', ['Vizit müddəti, dəqiqə', 'Длительность, минуты']]], by: [['man', ['Agent', 'Агент'], ['Elnur', 'Vüsal', 'Aytən', 'Rauf']], ['res', ['Nəticə', 'Результат'], [['Uğurlu', 'Успешный'], ['Görüşmədi', 'Не встретились']]], ['mon', ['Ay', 'Месяц'], 'm']], cond: [['res', ['Nəticə', 'Результат'], [['Uğurlu', 'Успешный'], ['Görüşmədi', 'Не встретились']]]] },
+  task: { t: ['Tapşırıqlar', 'Задачи'], d: ['icraçı, status, müddət', 'исполнитель, статус, срок'], c: '#475569', g: 2, what: [['cnt', ['Tapşırıq sayı', 'Число задач']]], by: [['man', ['İcraçı', 'Исполнитель'], ['Nigar', 'Tural', 'Aysel']], ['st', ['Status', 'Статус'], [['Tamamlandı', 'Завершена'], ['İcrada', 'В работе'], ['Gecikib', 'Просрочена']]]], cond: [['st', ['Status', 'Статус'], [['Tamamlandı', 'Завершена'], ['Gecikib', 'Просрочена']]]] },
+}
+const G = [['Satış və müştərilər', 'Продажи и клиенты'], ['Pul', 'Деньги'], ['Komanda və iş', 'Команда и работа']]
+const PER = { week: ['bu həftə', 'эта неделя'], month: ['bu ay', 'этот месяц'], last: ['keçən ay', 'прошлый месяц'], quarter: ['bu rüb', 'этот квартал'], year: ['bu il', 'этот год'], all: ['bütün dövr', 'всё время'] }
+const K = { week: .25, month: 1, last: .9, quarter: 2.8, year: 10, all: 21 }
+const READY = [['Kim daha çox satıb?', 'Кто больше продал?', { sec: 'deal', what: 'sum', by: 'man', per: 'month', cond: { stage: 0 } }], ['Kimin borcu ən çoxdur?', 'У кого самый большой долг?', { sec: 'inv', what: 'debt', by: 'cli', per: 'all', cond: {} }], ['Müştərilər haradan gəlir?', 'Откуда приходят клиенты?', { sec: 'cli', what: 'cnt', by: 'src', per: 'quarter', cond: {} }], ['Satış aylar üzrə necə dəyişir?', 'Как меняются продажи по месяцам?', { sec: 'deal', what: 'sum', by: 'mon', per: 'year', cond: { stage: 0 }, view: 'cols' }]]
+let saved = [[['Aylıq satış, menecerlər üzrə', 'Продажи за месяц по менеджерам'], ['hər həftə, sonuncu 22.12.2026', 'каждую неделю, последнее 22.12.2026'], READY[0][2]], [['Gecikmiş borclar', 'Просроченные долги'], ['e-poçtla göndərilmir', 'на почту не отправляется'], { sec: 'inv', what: 'debt', by: 'cli', per: 'all', cond: { st: 0 } }]]
+const $ = s => document.querySelector(s), sec = () => S[st.sec], W = () => sec().what.find(w => w[0] === st.what), B = () => sec().by.find(b => b[0] === st.by)
+const txt = v => Array.isArray(v) ? T(v) : v, own = f => f ? `<span class="own">${L('öz sahəniz', 'своё поле')}</span>` : ''
+const btn = (a, on, inner, c = 'chip') => `<button class="${c}" data-a="${a}" aria-pressed="${!!on}">${inner}</button>`
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="${S[k].c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="background:${S[k].c}1a" aria-hidden="true"><path d="${ic[k]}"/></svg>`
+const val = v => W()[2] ? money(v) : n(v)
+function rows() {
+  const seed = [...(st.sec + st.what)].reduce((s, c) => s + c.charCodeAt(0), 0), scale = (W()[2] ? 24000 : st.what === 'cnt' ? 46 : 900) * K[st.per] * Object.keys(st.cond).reduce((k, c) => k * (st.cond[c] ? .3 : .62), 1)
+  const names = B()[2] === 'm' ? ['07.26', '08.26', '09.26', '10.26', '11.26', '12.26'] : B()[2].map(txt)
+  const out = names.map((name, i) => [name, B()[2] === 'm' ? scale * (.62 + i * .07 + (seed + i * 7) % 5 / 40) : scale / (1 + i * .42 + (seed + i) % 3 / 12)])
+  return B()[2] === 'm' ? out : out.sort((a, b) => b[1] - a[1])
+}
+function sentence() {
+  const part = (step, text) => `<button data-a="step:${step}">${text}</button>`
+  const conds = sec().cond.filter(c => c[0] in st.cond).map(c => part(2, `${T(c[1])}: ${txt(c[2][st.cond[c[0]]])}`))
+  return `<p class="say">${part(0, T(sec().t))}: ${part(1, W() ? T(W()[1]) : L('nəyi sayaq?', 'что считаем?'))}${W() ? L(', bölgü: ', ', по: ') + part(1, B() ? T(B()[1]) : L('nə üzrə?', 'по чему?')) : ''}, ${part(2, T(PER[st.per]))}${conds.length ? ', ' + conds.join(', ') : ''}</p>`
+}
+function result() {
+  if (!W() || !B()) return `<section class="card out">${sentence()}<p class="mut">${L('Nəyi sayacağımızı və nə üzrə böləcəyimizi seçin, nəticə burada görünəcək.', 'Выберите, что считаем и по чему делим, результат появится здесь.')}</p></section>`
+  const r = rows(), max = Math.max(...r.map(x => x[1])), sum = r.reduce((s, x) => s + x[1], 0)
+  const body = st.view === 'bars' ? r.map(x => `<div class="rr"><span>${x[0]}</span><i style="width:${x[1] / max * 100}%"></i><b>${val(x[1])}</b></div>`).join('')
+    : st.view === 'cols' ? `<div class="cols">${r.map(x => `<div title="${x[0]}: ${val(x[1])}"><i style="height:${x[1] / max * 82}%"></i>${x[0]}</div>`).join('')}</div>`
+    : `<table><tr><th>${T(B()[1])}</th><th>${T(W()[1])}</th></tr>${r.map(x => `<tr><td>${x[0]}</td><td>${val(x[1])}</td></tr>`).join('')}</table>`
+  const mail = st.mail === 'open' ? `<div class="mail"><b>${L('Nə vaxt göndərək?', 'Как часто присылать?')}</b><div class="chips">${[['Hər gün', 'Каждый день'], ['Hər həftə', 'Каждую неделю'], ['Hər ay', 'Каждый месяц']].map((x, i) => btn('mail:' + i, 0, T(x))).join('')}</div><p class="sm mut">${L('Səhər saat 8-dən sonra sizin ünvana gələcək. Faylda yalnız sizin görə bildiyiniz qeydlər olur.', 'Придёт на ваш адрес после 8 утра. В файле только записи, которые видны вам.')}</p></div>` : st.mail.startsWith('on') ? `<p class="done" role="status"><b>${L('Saxlanıldı.', 'Сохранено.')}</b> ${L('İlk məktub sabah səhər gələcək.', 'Первое письмо придёт завтра утром.')}</p>` : ''
+  return `<section class="card out">${sentence()}<div class="tot"><p><b>${val(sum)}</b><span class="sm mut">${L('cəmi', 'всего')}</span></p><div class="seg" style="margin-left:auto;align-self:center">${[['bars', ['Zolaq', 'Полосы']], ['cols', ['Sütun', 'Столбцы']], ['table', ['Cədvəl', 'Таблица']]].map(v => btn('view:' + v[0], st.view === v[0], T(v[1]), '')).join('')}</div></div><div style="display:grid;gap:9px">${body}</div>${mail}<div class="act"><button class="btn ${st.step === 2 ? 'pri' : ''}" data-a="save">${L('Hesabatı saxla', 'Сохранить отчёт')}</button><button class="btn" data-a="mailopen">${L('E-poçtuma göndər', 'Присылать на почту')}</button><button class="btn" data-a="noop">Excel</button></div></section>`
+}
+function start() {
+  return `<div class="top"><div><h1>${L('Hesabat konstruktoru', 'Конструктор отчётов')}</h1><p class="mut">${L('Hazır suala basın və ya bölmə seçib özünüz qurun.', 'Нажмите готовый вопрос или выберите раздел и соберите сами.')}</p></div></div>
+  <section class="card part"><h2>${L('Hazır suallar', 'Готовые вопросы')}</h2><div class="grid">${READY.map((r, i) => `<button class="tile" data-a="ready:${i}">${icon(r[2].sec)}<b>${T(r)}</b><span>${T(S[r[2].sec].t)}</span></button>`).join('')}</div></section>
+  <section class="card q"><h2>${L('Nədən hesabat quraq?', 'О чём отчёт?')}</h2>${G.map((g, i) => `<div class="part"><h3>${T(g)}</h3><div class="grid">${Object.keys(S).filter(k => S[k].g === i).map(k => `<button class="tile" data-a="sec:${k}">${icon(k)}<b>${T(S[k].t)}</b><span>${T(S[k].d)}</span></button>`).join('')}</div></div>`).join('')}</section>
+  <section class="card"><h2>${L('Saxlanmış hesabatlar', 'Сохранённые отчёты')}</h2>${saved.map((s, i) => `<div class="row"><div><b>${T(s[0])}</b><p class="sm mut">${T(s[1])}</p></div><button class="btn" data-a="open:${i}">${L('Aç', 'Открыть')}</button></div>`).join('')}</section>`
+}
+function build() {
+  const steps = [['Bölmə', 'Раздел'], ['Nəyi sayaq', 'Что считаем'], ['Dövr və şərtlər', 'Период и условия']]
+  const ok = [true, !!(W() && B()), !!(W() && B())]
+  const q = [() => `<h2>${L('Nədən hesabat quraq?', 'О чём отчёт?')}</h2><div class="grid">${Object.keys(S).map(k => `<button class="tile" data-a="sec:${k}" aria-pressed="${k === st.sec}">${icon(k)}<b>${T(S[k].t)}</b><span>${T(S[k].d)}</span></button>`).join('')}</div>`,
+    () => `<div class="part"><h2>${L('Nəyi sayaq?', 'Что считаем?')}</h2><div class="chips">${sec().what.map(w => btn('what:' + w[0], w[0] === st.what, T(w[1]) + own(w[3]))).join('')}</div></div><div class="part"><h2>${L('Nə üzrə bölək?', 'По чему делим?')}</h2><div class="chips">${sec().by.map(b => btn('by:' + b[0], b[0] === st.by, T(b[1]) + own(b[3]))).join('')}</div></div>`,
+    () => `<div class="part"><h2>${L('Hansı dövr üçün?', 'За какой период?')}</h2><div class="chips">${Object.keys(PER).map(p => btn('per:' + p, p === st.per, T(PER[p]))).join('')}</div></div>${sec().cond.map(c => `<div class="part"><h2>${T(c[1])}${own(c[3])}</h2><div class="chips">${btn(`cond:${c[0]}:-`, !(c[0] in st.cond), L('Hamısı', 'Все'))}${c[2].map((v, i) => btn(`cond:${c[0]}:${i}`, st.cond[c[0]] === i, txt(v))).join('')}</div></div>`).join('')}`][st.step]()
+  const next = st.step < 2 ? `<button class="btn pri" data-a="next">${L('Davam et', 'Дальше')}</button>` : ''
+  return `<div class="top"><div><h1>${L('Yeni hesabat', 'Новый отчёт')}</h1></div><button class="btn" data-a="start">${L('Bütün hesabatlar', 'Все отчёты')}</button></div>
+  <nav class="steps" aria-label="${L('Addımlar', 'Шаги')}">${steps.map((s, i) => `<button data-a="step:${i}" class="${ok[i] && i !== st.step ? 'done' : ''}" ${i === st.step ? 'aria-current="step"' : ''}><i>${i + 1}</i><span>${T(s)}</span></button>`).join('')}</nav>
+  <div class="work"><section class="card q">${q}<div class="nav">${st.step ? `<button class="btn" data-a="step:${st.step - 1}">${L('Geri', 'Назад')}</button>` : '<span></span>'}${next}</div></section>${result()}</div>`
+}
+function draw() {
+  document.documentElement.lang = st.lang
+  $('#tip').textContent = L('Bu maketdir, rəqəmlər uydurmadır. İstənilən yerə basın.', 'Это макет, цифры выдуманы. Нажимайте куда угодно.')
+  $('#lang').innerHTML = btn('lang:az', st.lang === 'az', 'AZ', '') + btn('lang:ru', st.lang === 'ru', 'RU', '')
+  $('#main').innerHTML = st.page === 'start' ? start() : build()
+}
+const load = d => Object.assign(st, { page: 'build', step: 2, view: 'bars', mail: 'off' }, d, { cond: { ...d.cond } })
+const A = {
+  lang: v => st.lang = v, start: () => st.page = 'start', ready: i => load(READY[i][2]), open: i => load(saved[i][2]),
+  sec: k => { if (k !== st.sec || st.page === 'start') Object.assign(st, { sec: k, what: S[k].what[0][0], by: S[k].by[0][0], cond: {}, view: 'bars', per: st.page === 'start' ? 'month' : st.per }); st.page = 'build'; st.step = 1; st.mail = 'off' },
+  step: i => st.step = +i, next: () => st.step++, what: k => st.what = k, by: k => { st.by = k; st.view = B()[2] === 'm' ? 'cols' : st.view === 'cols' ? 'bars' : st.view },
+  per: p => st.per = p, cond: (k, i) => i === '-' ? delete st.cond[k] : st.cond[k] = +i, view: v => st.view = v,
+  mailopen: () => st.mail = st.mail === 'open' ? 'off' : 'open', mail: () => { keep([['e-poçtla göndərilir, ilk məktub sabah', 'приходит на почту, первое письмо завтра']]); st.mail = 'on' }, save: () => { keep([['e-poçtla göndərilmir', 'на почту не отправляется']]); st.page = 'start' }, noop: () => {},
+}
+function keep([note]) { const name = [0, 1].map(i => `${W()[1][i]}, ${B()[1][i]}`); saved = [[name, note, { sec: st.sec, what: st.what, by: st.by, per: st.per, cond: { ...st.cond }, view: st.view }], ...saved.filter(s => s[0][0] !== name[0])] }
+addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const [a, ...v] = b.dataset.a.split(':'); const page = st.page; A[a](...v); draw(); if (st.page !== page) scrollTo(0, 0); const f = document.querySelector(`[data-a="${b.dataset.a}"]`); if (f) f.focus({ preventScroll: true }) })
+draw()
+}
+</script>
+</body>
+</html>
