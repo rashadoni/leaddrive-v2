@@ -3680,6 +3680,11 @@ has expired», и об этом не сказал никто: нашли слу�
 - **Бренд правит один экран — «Brendlər»** (`src/lib/social/brands`): слова, площадки и комментарии уходят вместе, и сохранение не
   включает остановленный бренд. Комментарии платные: «не выбрано» — выключено. **Источник «только вручную» остаётся таким после
   любого сохранения** (`manualOnlyMark` в `monitoring-scenarios.ts`): новый код, который пересобирает `settings` источника, её переносит.
+- **TikTok и Instagram у переключённых брендов ищет дешёвый поставщик** (`apidojo-supplier.ts`, владелец 2026-12-25: «Да,
+  переключай»; бренды — `searchIndex.cheapSupplierSubjectIds` компании, пока один). Версию у него не закрепить, поэтому форму ответа
+  проверяет `readApidojoAnswer`: изменилась, прогон упал или бренд с записями вдруг пуст по всем фразам — администраторам уведомление,
+  проход делает прежний поставщик. Пустые фразы спрашиваются ещё до двух раз: TikTok отдаёт их пустыми случайно. Стерегут
+  `lib-apidojo-supplier.test.ts` и `social-route-provider-cursor-postgres.test.ts`.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
   `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
   `social-brands-ui.test.ts`.

@@ -400,6 +400,23 @@ export function coverageBreakageNotice(input: { sources: number; sample: string 
   })
 }
 
+/** What happened to the cheap TikTok / Instagram search (src/lib/social/supplier-trouble.ts). */
+export type SearchSupplierTrouble = "refused" | "failed" | "changed" | "silent" | "figures"
+
+export function searchSupplierTroubleNotice(input: { platform: string; trouble: SearchSupplierTrouble }): NoticeText {
+  const place = input.platform === "tiktok" ? "TikTok" : "Instagram"
+  if (input.trouble === "figures") return say({
+    az: { title: `Monitorinq: ${place} rəqəmləri gəlmir`, message: `${place} yazıları tapılır, amma baxış və ya bəyənmə sayları gəlmir. Axtarış davam edir.` },
+    ru: { title: `Мониторинг: ${place} без цифр`, message: `Записи ${place} находятся, но просмотры или отметки «нравится» не приходят. Поиск продолжается.` },
+    en: { title: `Monitoring: ${place} figures are missing`, message: `${place} posts are found, but views or likes do not come with them. The search goes on.` },
+  })
+  return say({
+    az: { title: `Monitorinq: ${place} axtarışı pozuldu`, message: `${place} üzrə əsas axtarış cavab vermədi və ya cavabı dəyişdi. CRM ehtiyat axtarışa keçir — o daha bahadır.` },
+    ru: { title: `Мониторинг: сбой поиска ${place}`, message: `Основной поиск ${place} не ответил или его ответ изменился. CRM переходит на запасной поиск — он дороже.` },
+    en: { title: `Monitoring: ${place} search failed`, message: `The main ${place} search did not answer or its answer changed. The CRM turns to the spare search, which costs more.` },
+  })
+}
+
 // ── «Marşrut & Sahə» ───────────────────────────────────────────────────────
 
 const VISIT_CHANGE = {

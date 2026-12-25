@@ -61,6 +61,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
     [notices.silentCustomerTaskNotice({ customer: "Kamran", channel: "instagram", minutes: 4320 }), ["Kamran", "Instagram", "3"]],
   ],
   deliveryBreakdownNotice: [[notices.deliveryBreakdownNotice({ platform: "tiktok", failures: 3, contact: "Kamran", providerError: "40002" }), ["3", "Kamran", "40002"]]],
+  searchSupplierTroubleNotice: (["refused", "failed", "changed", "silent", "figures"] as const).map((trouble) => [notices.searchSupplierTroubleNotice({ platform: "tiktok", trouble }), ["TikTok"]]),
   coverageBreakageNotice: [[notices.coverageBreakageNotice({ sources: 4, sample: "tiktok" }), ["4", "tiktok"]]],
   certificateAskedNotice: (["work", "pay"] as const).map((kind) => [notices.certificateAskedNotice({ name: "Kamran", kind }), ["Kamran"]]),
   personnelDeadlinesNotice: [
