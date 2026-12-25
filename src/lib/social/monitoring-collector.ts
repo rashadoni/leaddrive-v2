@@ -1,3 +1,5 @@
+import { runNewsWatchCollector } from "@/lib/social/news-watch/collector"
+import { isNewsWatchSettings, NEWS_WATCH_CADENCE_MINUTES, NEWS_WATCH_EARLY_MS } from "@/lib/social/news-watch/places"
 import { prisma } from "@/lib/prisma"
 import { decryptToken } from "@/lib/secure-token"
 import { runBrowserCaptureCollector } from "@/lib/social/browser-capture-adapter"
@@ -1928,7 +1930,9 @@ async function dispatchRouteAdapterUnchecked(source: MonitoringSourceForRun, ada
   if (adapter === ROUTE_ADAPTERS.BRIGHT_DATA_SNAPSHOT) return runBrightDataCollector(source)
   if (adapter === ROUTE_ADAPTERS.APIFY_ASYNC) return runApifyAsyncCollector(source)
   if (adapter === ROUTE_ADAPTERS.GOOGLE_ALERTS_RSS) return runGoogleAlertsRssCollector(source)
-  if (adapter === ROUTE_ADAPTERS.AZERBAIJAN_NEWS_DIRECT) return runAzerbaijanNewsCollector(source)
+  if (adapter === ROUTE_ADAPTERS.AZERBAIJAN_NEWS_DIRECT) {
+    return isNewsWatchSettings(source.settings) ? runNewsWatchCollector(source) : runAzerbaijanNewsCollector(source)
+  }
   if (adapter === ROUTE_ADAPTERS.SEARCH_INDEX_GENERIC) return runSearchIndexCollector(source)
   if (adapter === ROUTE_ADAPTERS.NOTIFICATION_INBOX) return runNotificationInboxCollector(source)
   if (adapter === ROUTE_ADAPTERS.BROWSER_CAPTURE_READ_ONLY) return runBrowserCaptureCollector(source)
@@ -3612,7 +3616,7 @@ export async function findDueMonitoringSources(options: { organizationId?: strin
       && settings.managedBy === "google_alerts_rss"
     )
       ? "rss"
-      : null
+      : isNewsWatchSettings(source.settings) ? "news-watch" : null
     // Историческим web-строкам расписание не положено. У сценария остался
     // ровно один web-слот — лента Google Alerts (решение владельца
     // 2026-08-01). Прежний «канонический прямой поиск» отбирался здесь по
@@ -3671,11 +3675,14 @@ export async function findDueMonitoringSources(options: { organizationId?: strin
       take: 5,
       select: { status: true, startedAt: true, error: true, foundCount: true },
     })
+    // The news watch is free and only worth having when it is often: it keeps its
+    // own quarter of an hour, and a quiet hour is no reason to look less.
+    const newsWatch = isNewsWatchSettings(source.settings)
     if (monitoringSourceDueState(
       source,
-      recentRuns,
-      new Date(),
-      schedule.cadenceMinutes,
+      newsWatch ? recentRuns.map((run: RecentRun) => (run.status === "success" ? { ...run, foundCount: 1 } : run)) : recentRuns,
+      new Date(Date.now() + (newsWatch ? NEWS_WATCH_EARLY_MS : 0)),
+      newsWatch ? NEWS_WATCH_CADENCE_MINUTES : schedule.cadenceMinutes,
     ).due) appendDue(source)
     if (due.length >= limit) break
   }

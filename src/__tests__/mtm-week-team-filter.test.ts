@@ -16,7 +16,7 @@ import { visibleWeekPlanAgents } from "@/lib/mtm/week-plan-agents"
  * So the fix is in the API first: the team travels with the name on every
  * route path. Then the filter can be honest.
  */
-const ROUTES_API = "src/app/api/v1/mtm/routes/route.ts"
+const ROUTES_API = "src/lib/mtm/create-route.ts"
 const GRID = "src/components/mtm/route-week-plan.tsx"
 
 describe("C7 tail: filtering the team week by team", () => {
