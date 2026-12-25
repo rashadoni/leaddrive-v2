@@ -26,6 +26,8 @@ export interface BrandView extends Omit<BrandCard, "week"> {
   newsLink: boolean
   /** Azerbaijani news sites and open Telegram channels, read every quarter of an hour. Free. */
   newsWatch: boolean
+  /** Of it, only what is not about another country alone. */
+  newsHomeOnly: boolean
   version: string
 }
 export interface BrandInput {
@@ -37,6 +39,7 @@ export interface BrandInput {
   comments: boolean
   newsLink?: string | null
   newsWatch?: boolean
+  newsHomeOnly?: boolean
 }
 
 export class BrandError extends Error {
@@ -79,6 +82,7 @@ function viewOf(subject: Subject, scenario: MonitoringScenario | null, sources: 
     comments: scenario?.search.includeExternalComments === true,
     newsLink: scenario?.web?.googleAlertsRssConfigured === true,
     newsWatch: scenario?.web?.newsWatch === true,
+    newsHomeOnly: scenario?.web?.newsHomeOnly === true,
   }
   return {
     id: subject.id, logoUrl: subject.visualReferences[0]?.imageUrl ?? null, active, ...content,
@@ -194,6 +198,7 @@ async function write(organizationId: string, userId: string, subject: Subject | 
     search: searchOf(input.name, input.words, scenario?.search ?? null),
     includeExternalComments: input.comments,
     ...(input.newsWatch !== undefined ? { newsWatch: input.newsWatch } : {}),
+    ...(input.newsHomeOnly !== undefined ? { newsHomeOnly: input.newsHomeOnly } : {}),
     ...(input.newsLink !== undefined && input.places.includes("web") ? { googleAlertsRssUrl: input.newsLink } : {}),
   })
   const id = saved.subjectId!

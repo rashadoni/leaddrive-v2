@@ -225,3 +225,10 @@ textarea.kb-input { resize: vertical; }
 .kb-pin { display: inline; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; color: #c2410c; }
 .kb-announcement-body { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.5; font-size: 14px; color: #1e293b; }
 .kb-own-birthday { margin-top: 10px; }
+
+/* «Maaşım» */
+.kb-pay-sum { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 14px 16px; border: 2px solid var(--mw-accent); border-radius: 16px; color: var(--mw-ink); font-weight: 600; }
+.kb-pay-sum b { font-size: 28px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kb-pay-sum span::first-letter, .kb-pay-months b::first-letter { text-transform: uppercase; }
+.kb-pay-part { margin-top: 20px; }
+.kb-pay-num { font-size: 15px; font-weight: 700; color: var(--mw-ink); }

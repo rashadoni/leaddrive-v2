@@ -1761,6 +1761,18 @@
    "blocked_by": [],
    "text_hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
    "status": "done",
+   "done": {
+    "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "parts",
+    "parts": [
+     "012",
+     "013",
+     "031"
+    ]
+   },
    "parts_done": {
     "012": {
      "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
@@ -1796,18 +1808,6 @@
      "run_id": "51831002433",
      "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
     }
-   },
-   "done": {
-    "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
-    "date": "2026-12-25",
-    "card": "031",
-    "branch": "erp/031-money-directories-and-journals",
-    "kind": "parts",
-    "parts": [
-     "012",
-     "013",
-     "031"
-    ]
    }
   },
   {
@@ -4090,7 +4090,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "22684f00d2cf8767bb0bf330754f6b78e1bc64e5a1fea3685baab7dea24a51db",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "22684f00d2cf8767bb0bf330754f6b78e1bc64e5a1fea3685baab7dea24a51db",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-04: every field of «Списание с расчетного счета» is kept, the payment is posted and corrected in place",
+     "«Cədvəl»: the program's own form u3-D-04: «Списание с расчетного счета» — every field of the program, the list of kinds, the accounts by the rules",
+     "«Cədvəl»: the program's own form u3-D-04: «Разбить платеж» — a table of lines, the sum of the payment is theirs"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-05",
@@ -4101,7 +4115,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e8ff5c8f9f11fd7e2090e1998c1928336d0947ef618566c642dc9a25891dde33",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "e8ff5c8f9f11fd7e2090e1998c1928336d0947ef618566c642dc9a25891dde33",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-05: «Поступление на расчетный счет» — the payer's sum closes the sale, the rest stands on the payment as an advance",
+     "a payment in three questions u3-D-05: money from a buyer — how much came, what it closes, the rest is his advance; the VAT is charged only when a person says so"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-06",
@@ -4112,7 +4139,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3354a2f2728723458ab81c77dd98fc69dfc1e333591cdde858f3afa005c28acc",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3354a2f2728723458ab81c77dd98fc69dfc1e333591cdde858f3afa005c28acc",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-06: the ticks about VAT of a receipt are kept as they were set, and none of them sets itself",
+     "«Cədvəl»: the program's own form u3-D-06: «Поступление на расчетный счет» — the payer, the article of income, the ticks of VAT; none is set"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-07",
@@ -4123,7 +4163,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6447c37de42248b355aeebaf4cbdff7872b2cc454b5f836686d5e46cecaf2be6",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "6447c37de42248b355aeebaf4cbdff7872b2cc454b5f836686d5e46cecaf2be6",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-07: the two documents of the cash desk — a number, a counterparty, the sum and what it pays; the money is of the cash desk",
+     "«Cədvəl»: the program's own form u3-D-07: the two forms of the cash desk have the number and the counterparty, the account of the cash desk"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-08",
@@ -4134,7 +4187,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c16cc44994375ac2dbe12cbe2519ae64d16a554ebdce5e39b5ba1fd7fd506df7",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "c16cc44994375ac2dbe12cbe2519ae64d16a554ebdce5e39b5ba1fd7fd506df7",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-08: a cash order keeps what is printed on it; the ticks of a bank document are not of the cash desk",
+     "«Cədvəl»: the program's own form u3-D-08: a cash order has what is printed on it, and no ticks of a bank document"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-10",
@@ -4145,7 +4211,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9309ebfc004e1106550e990b6f217cf07a5483e8f58b35d3950bcfd8e102419f",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9309ebfc004e1106550e990b6f217cf07a5483e8f58b35d3950bcfd8e102419f",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-10: the kinds of «Списание с расчетного счета» — a transfer to our other account is there when there is one; a kind of another document is refused",
+     "a payment in three questions u3-D-10: what the money went to is chosen from tiles; cash and our own accounts are one document in words"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-11",
@@ -4156,7 +4235,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d616cdd43854901bf61dbe406564900eddb95a21b49e1ba79e78b3bcef5ca277",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "d616cdd43854901bf61dbe406564900eddb95a21b49e1ba79e78b3bcef5ca277",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-11: the kinds of the other three; the twin of a document that moves the money moves none itself",
+     "«Cədvəl»: the program's own form u3-D-11: the lists of kinds of the four documents, as the program orders them"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-12",
@@ -4167,7 +4259,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2eb9598f670e417192d08a3701a4121df2e661375323d95e12548f28045b6452",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "2eb9598f670e417192d08a3701a4121df2e661375323d95e12548f28045b6452",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-12: the kinds are called in Azerbaijani as the program calls them",
+     "«Cədvəl»: the program's own form u3-D-12: a document that moves no money says which one does"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-13",
@@ -4343,7 +4448,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b0dcec138e4f4a00dce7bb222c8eead243b9b27fb6d2f8f66d334fa29f98c6bf",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b0dcec138e4f4a00dce7bb222c8eead243b9b27fb6d2f8f66d334fa29f98c6bf",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-25: «Прочие расчеты» take a contract of their own kind and nothing else; the other expense and income need the account, not the counterparty",
+     "a payment in three questions u3-D-25: another expense asks for the account and goes without a counterparty; other settlements write their contract on the way"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-25а",
@@ -4420,7 +4538,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c389ddec31977d6c23bdd6bb9baf3005a3e202ad75d2186e476fe0c9f336d2c6",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "c389ddec31977d6c23bdd6bb9baf3005a3e202ad75d2186e476fe0c9f336d2c6",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-27: «Вид оплаты» is empty and needed — a draft waits for it, a payment is not posted without it; there is no 20 %",
+     "a payment in three questions u3-D-27: a payment does not go on until it is said whether there is VAT in it, in az",
+     "a payment in three questions u3-D-27: a payment does not go on until it is said whether there is VAT in it, in ru",
+     "a payment in three questions u3-D-27: a payment does not go on until it is said whether there is VAT in it, in en"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-28",
@@ -4431,7 +4564,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cfc8805e848b09cf87f067a1cbcfa6b448725b7179c6984fa7c3ea12b39ab6ab",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "cfc8805e848b09cf87f067a1cbcfa6b448725b7179c6984fa7c3ea12b39ab6ab",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-28: by itself — the oldest invoice of the contract first; by a document — that one; not at all — an advance. Two at once do not take one invoice",
+     "a payment in three questions u3-D-28: the unpaid invoices are pressed, the sum follows them; the oldest debt first and an advance are one press",
+     "a payment in three questions u3-D-28: a sum typed goes to the oldest debt, more than the debts is an advance; «this is an advance» pays none"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-28а",
@@ -4530,7 +4677,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7bd59ba8dd88bc694e8dd6fe464fec991d90b053d4ed11b25b00f9d494dc4d15",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "7bd59ba8dd88bc694e8dd6fe464fec991d90b053d4ed11b25b00f9d494dc4d15",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-34: money a supplier sends back is «Возврат от поставщика» under the contract with the supplier; there is no kind for a payment the bank returned"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-34а",
@@ -4541,7 +4700,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9bde04e4c93b03424eca45fd03e4389f78bc1d6096acbfc204d28f5a22300c4e",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9bde04e4c93b03424eca45fd03e4389f78bc1d6096acbfc204d28f5a22300c4e",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-34a: 1 000,00 paid for an invoice of 590,00 and 100,00 returned — the advance is 310,00; with no advance the debt of the invoice opens again",
+     "a payment in three questions u3-D-34a: money a supplier returns takes his advance first, and says which"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-35",
@@ -4552,7 +4724,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "382838fbb1e75e84a2ea289d5f31816fc56e58ffba539bc09a76a6f6c73cf0e2",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "382838fbb1e75e84a2ea289d5f31816fc56e58ffba539bc09a76a6f6c73cf0e2",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-35: what is left on the account is not checked — it goes below zero and nothing is refused",
+     "where a payment is started from u3-D-35: the bank offers both ways, who owes us and whom we owe; an account below zero is said and stops nothing"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
   },
   {
    "id": "Д-36",
@@ -4574,7 +4759,64 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "83cc93b6a2c1b853eb0530a1d6c181eb8219b480e3b0eddb36051d30190c4967",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "83cc93b6a2c1b853eb0530a1d6c181eb8219b480e3b0eddb36051d30190c4967",
+    "date": "2026-12-25",
+    "card": "032",
+    "branch": "erp/032-four-money-documents-forms",
+    "kind": "tests",
+    "tests": [
+     "the four documents of money on a real Postgres u3-D-37: the statement is written by hand, and a payment says that the bank confirmed it",
+     "a payment in three questions u3-D-37: a posted payment reads as text, and is taken back under «Daha çox»; «Dəyiş» opens the questions"
+    ],
+    "run_id": "51842681933",
+    "sha": "0e1424527b829c5e92b1311c231578e0f9783f94"
+   }
+  },
+  {
+   "id": "Д-37а",
+   "slug": "u3-D-37a",
+   "title": "Загрузка банковской выписки файлом",
+   "mark": "addition",
+   "slice": 3,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "c04567fafedf8fe0d7e1441d4ac99d5f367b483a3a6bfeab3d4a6521c901c311",
+   "status": "not_started"
+  },
+  {
+   "id": "Д-37б",
+   "slug": "u3-D-37b",
+   "title": "Одна строка выписки — один платёж",
+   "mark": "addition",
+   "slice": 3,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "7253628f02249ecca11a560a96b9fb66126fd88353fddbb5e3d062662ff058b3",
+   "status": "not_started"
+  },
+  {
+   "id": "Д-37в",
+   "slug": "u3-D-37v",
+   "title": "Что предлагает строка выписки",
+   "mark": "addition",
+   "slice": 3,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "47c08c4e33100a1c1c04ab22c5d7ce5866373278cb0ea9a55306583b65f95fc2",
+   "status": "not_started"
+  },
+  {
+   "id": "Д-37г",
+   "slug": "u3-D-37g",
+   "title": "Подтверждение строк выписки и сверка конца дня",
+   "mark": "addition",
+   "slice": 3,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "2cc8087e74bc4340b595142ca640685d51ee5d708600d51e9621b82bcbee4dae",
+   "status": "not_started"
   },
   {
    "id": "Д-39",

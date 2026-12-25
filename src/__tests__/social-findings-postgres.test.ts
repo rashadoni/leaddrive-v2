@@ -411,12 +411,13 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
     it("a brand searched by hand only is never put on the schedule by a save, a pause or a new place", async () => {
       const { allowsAutomaticSourceCollection: automatic } = await import("@/lib/social/automatic-collection-policy")
       const brand = await made()
-      for (const source of await searches(brand.id)) await bypass(() => prisma.monitoringSource.update({ where: { id: source.id }, data: { settings: { ...source.settings, collectionPolicy: { manualOnly: true, reason: "trial" } } } }))
+      for (const source of await searches(brand.id)) await bypass(() => prisma.monitoringSource.update({ where: { id: source.id }, data: { settings: { ...source.settings, collectionPolicy: { manualOnly: true, reason: "trial" }, budget: { maxItems: 50 } } } }))
       const byHand = async () => { const found = await searches(brand.id); expect(found.map((source) => automatic(source.settings)), JSON.stringify(found.map((source) => source.settings.collectionPolicy))).toEqual(found.map(() => false)); return found }
       await put(brand.id, form((await get(brand.id)).body.data, { words: [NAME, "Yeni Söz"], places: ["instagram", "youtube", "facebook"] }))
       expect((await byHand()).some((source) => source.platform === "facebook")).toBe(true)
       await turn(brand.id, false); await turn(brand.id, true)
       expect((await byHand()).find((source) => source.platform === "instagram")!.settings.collectionPolicy.reason).toBe("trial")
+      expect((await byHand()).find((source) => source.platform === "instagram")!.settings.budget).toEqual({ maxItems: 50 })
     })
 
     it("paid comments begin only when asked for, and a scenario that never chose is off", async () => {
@@ -472,7 +473,7 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
         const url = String(input instanceof Request ? input.url : input)
         asked.push(url)
-        if (url === "https://report.az/rss/") return new Response(`<rss><channel>${item("a/1", "Yeni bina", "Numunə Mağazasında yanğın olub, xilasedicilər gəlib")}${item("a/2", "Hava", "Sabah yağış yağacaq")}${item("a/3", "Köhnə", "Nümunə Mağaza açılıb", 200)}</channel></rss>`)
+        if (url === "https://report.az/rss/") return new Response(`<rss><channel>${item("a/1", "Yeni bina", "Numunə Mağazasında yanğın olub, xilasedicilər gəlib")}${item("a/2", "Hava", "Sabah yağış yağacaq")}${item("a/3", "Köhnə", "Nümunə Mağaza açılıb", 200)}${item("a/4", "İstanbulda yanğın olub", "Üç nəfər xəsarət alıb")}${item("a/5", "Türkiyədə yanğın", "Nümunə Mağazalar kömək göndərib")}</channel></rss>`)
         if (url === "https://t.me/s/apa_az") return new Response(`<html>${post("apa_az", 7, "Nümunə Mağazanın yeni filialı<br/>Bu gün açıldı")}</html>`)
         if (url === "https://t.me/s/qafqazinfo") return new Response(`<html>${post("qafqazinfo", 9, "Nümunə Mağaza haqqında bizim yazı")}</html>`)
         return new Response("closed", { status: 403 })
@@ -482,16 +483,16 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
         const plain = await made({ places: ["web"], pages: [] })
         expect([plain.newsWatch, (await searches(plain.id)).length]).toEqual([false, 0])
         await turn(plain.id, false)
-        const brand = await made({ name: "Nümunə Mağazalar", words: [NAME, "Numune Magaza"], places: ["web"], pages: ["https://t.me/qafqazinfo"], newsWatch: true })
+        const brand = await made({ name: "Nümunə Mağazalar", words: [NAME, "Numune Magaza", "yanğın"], places: ["web"], pages: ["https://t.me/qafqazinfo"], newsWatch: true, newsHomeOnly: true })
         expect([brand.newsWatch, brand.places.find((place) => place.place === "web")?.state]).toEqual([true, "wait"])
         const found = () => bypass(() => prisma.socialMention.findMany({ where: { organizationId: ORG, externalId: { startsWith: "news:" } }, orderBy: { platform: "asc" }, select: { platform: true, url: true, authorName: true, subjectMatches: { where: { subjectId: brand.id }, select: { status: true, reason: true } } } }))
         await bypass(() => runDueMonitoringSources({ organizationId: ORG }))
         const [source] = await searches(brand.id)
         const run = await bypass(() => prisma.collectorRun.findFirst({ where: { sourceId: source.id }, orderBy: { startedAt: "desc" } })) as { status: string; newCount: number; error: string | null }
-        expect(run, JSON.stringify(run)).toMatchObject({ status: "success", newCount: 2 })
+        expect(run, JSON.stringify(run)).toMatchObject({ status: "success", newCount: 3 })
         const rows = await found() as Array<{ platform: string; url: string; authorName: string; subjectMatches: Array<{ status: string }> }>
-        expect(rows.filter((row) => row.subjectMatches[0]?.status === "MATCHED").map((row) => [row.platform, row.url, row.authorName])).toEqual([["telegram", "https://t.me/apa_az/7", "APA"], ["web", "https://report.az/a/1", "Report"]])
-        expect(rows.some((row) => row.url.includes("a/2") || row.url.includes("a/3"))).toBe(false)
+        expect(rows.filter((row) => row.subjectMatches[0]?.status === "MATCHED").map((row) => [row.platform, row.url, row.authorName]).sort((a, b) => a[1].localeCompare(b[1]))).toEqual([["web", "https://report.az/a/1", "Report"], ["web", "https://report.az/a/5", "Report"], ["telegram", "https://t.me/apa_az/7", "APA"]])
+        expect(rows.some((row) => row.url.includes("a/2") || row.url.includes("a/4") || row.url.includes("a/3"))).toBe(false)
         expect((await get(brand.id)).body.data.places.find((place: { place: string }) => place.place === "web").state).toBe("ok")
         const { loadPanel } = await import("@/lib/social/findings/panel-store")
         const panel = await bypass(() => loadPanel(ORG, { brand: brand.id } as never, { mayLegal: true }))

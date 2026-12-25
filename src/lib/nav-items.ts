@@ -26,7 +26,7 @@ import {
   Ticket, BookOpen, Percent, PieChart, BarChart3, Mail, MessageSquare, MessageCircle, Zap,
   Settings, DollarSign, Target, Send, Clock,
   TrendingUp, Filter, Workflow, Server, Bell, CalendarDays, Headphones, Package, RefreshCw,
-  FolderKanban, Wallet, MapPin, Route, Camera, AlertTriangle,
+  FolderKanban, Wallet, Banknote, MapPin, Route, Camera, AlertTriangle,
   ClipboardCheck, ClipboardList, UserCog, GitBranch, Plug, Keyboard, Shield, Phone, PhoneIncoming,
   Trophy, Activity, FileBarChart, Bot, Sparkles, GraduationCap, Inbox, MessageSquareWarning, Key, Gauge, ChartPie, Award,
   Tag, Wrench, ScanLine, LayoutTemplate, Columns3, Library,
@@ -577,6 +577,8 @@ export const navItems: NavItem[] = [
   { tenantCapability: "personnel", href: "/mtm/attendance/people", icon: Users, tKey: "personnelPeople", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Positions, the staff list, salaries and job descriptions (owner, 2026-12-23, docs/module-plans/hr-pay-and-orders.md, step 1).
   { tenantCapability: "personnel", href: "/mtm/attendance/positions", icon: BriefcaseBusiness, tKey: "personnelPositions", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // A month of pay: questions, the figures, the bank's list, payslips (owner, 2026-12-25, step 3 of the same plan).
+  { tenantCapability: "personnel", href: "/mtm/attendance/payroll", icon: Banknote, tKey: "personnelPayroll", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Documents sent to employees for signature and the files HR keeps for them (owner, 2026-12-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/documents", icon: FileSignature, tKey: "personnelDocuments", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Laptops, phones, keys: what the company gave to whom (owner, 2026-12-24, step 4 of docs/module-plans/hr-pay-and-orders.md).

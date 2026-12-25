@@ -759,13 +759,31 @@
    "steps": 9
   },
   {
+   "number": "034a",
+   "slice": 3,
+   "slug": "bank-statement-file",
+   "title": "Загрузка банковской выписки файлом",
+   "kind": "work",
+   "after": [
+    "034"
+   ],
+   "parallel_ok": false,
+   "rules": [
+    "u3-D-37a",
+    "u3-D-37b",
+    "u3-D-37v",
+    "u3-D-37g"
+   ],
+   "steps": 9
+  },
+  {
    "number": "035",
    "slice": 3,
    "slug": "advance-offset-edit-paid-invoice-refunds",
    "title": "Зачёт аванса, правка оплаченной накладной, возврат денег",
    "kind": "work",
    "after": [
-    "034"
+    "034a"
    ],
    "parallel_ok": false,
    "rules": [

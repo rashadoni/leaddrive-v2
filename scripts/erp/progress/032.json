@@ -9,7 +9,189 @@
     "date": "2026-12-25",
     "what": "take",
     "branch": "erp/032-four-money-documents-forms"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-04"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-05"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-06"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-07"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-08"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-10"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-11"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-12"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-25"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-27"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-28"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-34"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-35"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-37"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-34a"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-25",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "close",
+    "branch": "erp/032-four-money-documents-forms"
    }
-  ]
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-25",
+   "branch": "erp/032-four-money-documents-forms",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u3-D-04",
+    "u3-D-05",
+    "u3-D-06",
+    "u3-D-07",
+    "u3-D-08",
+    "u3-D-10",
+    "u3-D-11",
+    "u3-D-12",
+    "u3-D-25",
+    "u3-D-27",
+    "u3-D-28",
+    "u3-D-34",
+    "u3-D-35",
+    "u3-D-37",
+    "u3-D-34a"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-25",
+   "branch": "erp/032-four-money-documents-forms"
+  }
  }
 }
