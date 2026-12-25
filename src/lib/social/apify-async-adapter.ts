@@ -90,8 +90,14 @@ const APIFY_INSTAGRAM_HASHTAG_ACTOR = "apify/instagram-hashtag-scraper"
 const APIFY_TIKTOK_SEARCH_ACTOR = "clockworks/tiktok-scraper"
 const TIKTOK_SEARCH_QUERY_LIMIT = 10
 // #638: every fan-out slot must keep at least this paid depth, so aliases can
-// never starve the canonical brand term below a usable page of results.
-const PROVIDER_FAN_OUT_MIN_ITEMS_PER_TERM = 15
+// never starve the canonical brand term. It was 15, and a run capped at 30 posts
+// searched only two spellings (Instagram, whose cap is halved between posts and
+// reels, only one). Measured live on 2026-12-25 for one brand: Instagram with one
+// spelling returned 7 rows and none newer than a month, with four spellings 26
+// rows and December posts; TikTok cost the same with one or four. The provider
+// charges per returned row, so more spellings within the same cap cost no more.
+const PROVIDER_FAN_OUT_MIN_ITEMS_PER_TERM = 7
+const INSTAGRAM_FAN_OUT_MIN_ITEMS_PER_TERM = 3
 const PROVIDER_FAN_OUT_MAX_ALIAS_TERMS = 3
 const FACEBOOK_NATIVE_DISCOVERY_SOURCE_TYPES = new Set(["keyword", "campaign", "hashtag"])
 const INSTAGRAM_KEYWORD_DISCOVERY_SOURCE_TYPES = new Set(["keyword", "campaign"])
@@ -495,9 +501,12 @@ function providerFanOutTerms(source: MonitoringSourceForRun, maxItems: number): 
   const canonical = uniqueNormalizedTerms(querySegments).slice(0, 1)
   const settings = record(source.settings)
   if (settings.canonicalBrandQuery !== true || canonical.length === 0) return canonical
+  const minItemsPerTerm = source.platform === "instagram"
+    ? INSTAGRAM_FAN_OUT_MIN_ITEMS_PER_TERM
+    : PROVIDER_FAN_OUT_MIN_ITEMS_PER_TERM
   const aliasBudget = Math.min(
     PROVIDER_FAN_OUT_MAX_ALIAS_TERMS,
-    Math.floor(Math.max(0, Math.trunc(maxItems)) / PROVIDER_FAN_OUT_MIN_ITEMS_PER_TERM) - 1,
+    Math.floor(Math.max(0, Math.trunc(maxItems)) / minItemsPerTerm) - 1,
   )
   if (aliasBudget < 1) return canonical
   return uniqueNormalizedTerms([

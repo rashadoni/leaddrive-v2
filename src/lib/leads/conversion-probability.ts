@@ -11,7 +11,9 @@
  * model itself returned. Its rule-based fallback adds up points and has no
  * probability model, so it stores none. The heuristic in
  * src/lib/ai/lead-scoring.ts — what the scoring cron and every lead event run —
- * produces no probability either, and rewrites `scoreDetails` without one.
+ * produces no probability either, and rewrites `scoreDetails` without one. The
+ * cron leaves a lead Da Vinci scored alone until that lead is changed
+ * (`modelScoreStands`): the probability stands as long as the screens say it does.
  */
 export function modelConversionProbability(scoreDetails: unknown): number | null {
   if (!scoreDetails || typeof scoreDetails !== "object" || Array.isArray(scoreDetails)) return null

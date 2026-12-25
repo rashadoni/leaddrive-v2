@@ -17,7 +17,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     invoice: { findMany: vi.fn(), count: vi.fn() },
     invoicePayment: { findMany: vi.fn() },
-    lead: { findMany: vi.fn(), update: vi.fn() },
+    lead: { findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     activity: { findMany: vi.fn().mockResolvedValue([]) },
     deal: { findMany: vi.fn().mockResolvedValue([]) },
     currency: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -126,12 +126,12 @@ describe("POST /api/v1/lead-scoring stores a probability only when the model pro
     else delete process.env.ANTHROPIC_API_KEY
     try {
       vi.mocked(prisma.lead.findMany).mockResolvedValue([lead] as never)
-      vi.mocked(prisma.lead.update).mockResolvedValue({} as never)
+      vi.mocked(prisma.lead.updateMany).mockResolvedValue({ count: 1 } as never)
       const res = await SCORE_LEADS(
         new Request("http://localhost/api/v1/lead-scoring", { method: "POST", body: JSON.stringify({ locale: "az" }) }) as never,
       )
       expect(res.status).toBe(200)
-      return vi.mocked(prisma.lead.update).mock.calls[0][0]!.data as { score: number; scoreDetails: Record<string, unknown> }
+      return vi.mocked(prisma.lead.updateMany).mock.calls[0][0]!.data as { score: number; scoreDetails: Record<string, unknown> }
     } finally {
       if (original === undefined) delete process.env.ANTHROPIC_API_KEY
       else process.env.ANTHROPIC_API_KEY = original
