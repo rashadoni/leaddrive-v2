@@ -19194,19 +19194,43 @@
     },
     "aiCard": {
       "actionsTitle": "What AI does at work",
-      "reportsTitle": "What AI only reports",
       "modes": {
         "off": "Off",
         "suggest": "Suggests",
         "auto": "Does it itself"
       },
       "modeHints": {
-        "off": "AI does nothing.",
         "suggest": "AI prepares, a person decides.",
         "auto": "AI acts at once without asking anyone."
       },
       "changed": "{title}: {state}.",
       "moduleOff": "The client's {module} module is off.",
+      "groups": {
+        "clients": "Customers and meetings",
+        "digest": "Summaries for the manager"
+      },
+      "onOf": "{on} of {all} on",
+      "wholeGroup": "The whole “{group}” section",
+      "enableModule": "Turn the module on",
+      "ask": "Customers will start getting messages by themselves. Turn the whole section on?",
+      "askYes": "Yes, turn on",
+      "askNo": "No",
+      "effects": {
+        "suggest": "Prepares it, an employee decides",
+        "auto": "Does it at once, asking nobody",
+        "customer": "The customer gets it without an employee's check"
+      },
+      "search": "Find: invoice, lead, ticket…",
+      "filters": {
+        "all": "All {count}",
+        "on": "On {count}",
+        "off": "Off {count}"
+      },
+      "waitingTitle": "A module is needed first",
+      "waitingHint": "These modules are off for the client, so the AI has nothing to do there.",
+      "nothing": "Nothing found for “{query}”.",
+      "allOff": "Nothing is on yet.",
+      "allOn": "Nothing is off.",
       "items": {
         "assistant": {
           "name": "Da Vinci assistant",
