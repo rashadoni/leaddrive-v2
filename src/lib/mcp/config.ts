@@ -32,6 +32,13 @@ export function mcpWritesOn(settings: unknown): boolean {
   return mcpTurnedOn(settings) && ((settings as Record<string, unknown>)[MCP_SETTING] as { write?: unknown }).write === true
 }
 
+/** Modules the company keeps from its people's assistants; empty — each person's own rights decide alone. */
+export function mcpClosedModules(settings: unknown): string[] {
+  const own = settings && typeof settings === "object" ? (settings as Record<string, unknown>)[MCP_SETTING] : null
+  const closed = own && typeof own === "object" ? (own as { closed?: unknown }).closed : null
+  return Array.isArray(closed) ? closed.filter((id): id is string => typeof id === "string") : []
+}
+
 /** How long a preview waits for the person's «yes», and how much one person's assistants may write in a day. */
 export const CONFIRM_LIFETIME_MS = 15 * 60_000
 export const WRITES_PER_DAY = 100

@@ -32283,6 +32283,10 @@
       }
     },
     "settings": {
+      "modulesTitle": "Modules for assistants: {open} of {all}",
+      "modulesText": "An assistant reads every module that is on, and shows each person only what is open to them in the CRM. Close those whose data must not leave the CRM, such as patients or staff: they close to everyone's assistants, and nothing changes in the CRM itself. Totals of a closed module may remain in the general reports.",
+      "modulesAll": "Open all",
+      "settingsModule": "Settings and journal",
       "write": "Create and change records",
       "writeOn": "Allowed to those who ticked it when connecting: customers, deals, tasks, meetings, and drafts of quotes, invoices and contracts. Nothing is deleted or sent to a customer. Whoever connected earlier connects again.",
       "writeOff": "Not allowed: assistants only read.",

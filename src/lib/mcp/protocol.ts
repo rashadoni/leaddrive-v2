@@ -12,7 +12,8 @@ const META = "io.modelcontextprotocol"
 const SERVER = { name: "leaddrive-crm", title: "LeadDrive CRM", version: "1.0.0" }
 
 const instructionsFor = (canWrite: boolean) => [
-  "LeadDrive CRM: companies, contacts, leads, deals, quotes, invoices, tasks, meetings and support tickets.",
+  "LeadDrive CRM: customers, sales, tasks, meetings, support, finance, contracts, stock, accounting, cash desk, production, purchasing, field routes and visits, staff, loyalty, marketing, conversations and every other module the company has.",
+  "When no tool of its own covers the question, call crm_sections to see the open modules and read_crm_section to read one.",
   "Everything is read as the employee who connected it, and only what that employee may open; a missing section means it is not open to them.",
   "For «how many» and «how much» use count_records, never count the rows of a list. Never add up money in different currencies.",
   canWrite

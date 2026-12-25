@@ -8,11 +8,15 @@ import { Switch } from "@/components/ui/switch"
 import { formatDate } from "@/lib/format-date"
 import type { ConnectionView } from "@/lib/mcp/connections"
 
-type State = { opened: boolean; enabled: boolean; write: boolean; address: string; connections: ConnectionView[] }
+/** Names of the modules are the ones the client's card in the CRM already uses. */
+const WALL: Record<string, string> = { booking: "meetings", omnichannel: "omni", voip: "calls", mtm: "field", analytics: "reports", "public-sector": "publicSector", ai: "davinci" }
+
+type State = { opened: boolean; enabled: boolean; write: boolean; modules: Array<{ id: string; open: boolean }>; address: string; connections: ConnectionView[] }
 
 /** «Settings → MCP Connect»: the company's switch, how to connect, and who is connected now. */
 export function McpConnectSettings() {
   const t = useTranslations("mcpConnect.settings")
+  const wall = useTranslations("moduleWall.modules")
   const apps = useTranslations("mcpConnect.consent.apps")
   const locale = useLocale()
   const [state, setState] = useState<State | null>(null)
@@ -47,10 +51,14 @@ export function McpConnectSettings() {
     }
   }
 
-  const turn = (next: { enabled: boolean; write?: boolean }) => send("/api/v1/settings/mcp-connect", {
+  const turn = (next: { enabled: boolean; write?: boolean; closed?: string[] }) => send("/api/v1/settings/mcp-connect", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next),
   })
   const end = (id: string) => send(`/api/v1/settings/mcp-connect/connections/${id}`, { method: "DELETE" })
+
+  const moduleName = (id: string) => id === "settings" ? t("settingsModule") : wall(`${WALL[id] ?? id}.name`)
+  const turnModule = (modules: State["modules"], id: string, open: boolean) =>
+    turn({ enabled: true, closed: modules.filter((one) => (one.id === id ? !open : !one.open)).map((one) => one.id) })
 
   async function copy(address: string) {
     try {
@@ -91,6 +99,26 @@ export function McpConnectSettings() {
             )}
             <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">{t("privacy")}</p>
           </section>
+
+          {state.enabled && (
+            <section className="rounded-xl border bg-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-semibold">{t("modulesTitle", { open: state.modules.filter((one) => one.open).length, all: state.modules.length })}</h2>
+                {state.modules.some((one) => !one.open) && (
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void turn({ enabled: true, closed: [] })}>{t("modulesAll")}</Button>
+                )}
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">{t("modulesText")}</p>
+              <ul className="mt-3 grid gap-x-8 sm:grid-cols-2">
+                {state.modules.map((one) => (
+                  <li key={one.id} className="flex min-h-11 items-center justify-between gap-4 border-b py-2">
+                    <span className="min-w-0 text-sm">{moduleName(one.id)}</span>
+                    <Switch aria-label={moduleName(one.id)} checked={one.open} disabled={busy} onCheckedChange={(open) => void turnModule(state.modules, one.id, open)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {state.enabled && (
             <section className="rounded-xl border bg-card p-5">

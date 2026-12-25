@@ -7,14 +7,17 @@ import { readIdentityCrmAuthorityInTransaction, resolveIdentityCrmSession, type 
 import { withIdentityMobileReadSnapshot } from "@/lib/identity/mobile-session-resolver"
 import { readLegacyCrmCredentialBoundary } from "@/lib/identity/legacy-crm-boundary"
 import { moduleRecordFromOrgFields, featureFlagsToArray } from "@/lib/modules"
-import { applyUserModuleMask, effectiveHiddenModules } from "@/lib/user-module-access"
+import { applyUserModuleMask, effectiveHiddenChannels, effectiveHiddenModules } from "@/lib/user-module-access"
 import { rememberRoleAccess } from "@/lib/role-access-server"
 import { customerPhonePrivacyEnabled } from "@/lib/customer-phone-privacy"
 import { requiresTwoFactorSetup } from "@/lib/two-factor-policy"
 import { readTrialState, trialEnded } from "@/lib/trial/trial"
 import { REVIEWER_ROLE } from "@/lib/reviewer-grant"
 import { isAdmin, type Role } from "@/lib/permissions"
-import { MCP_FEATURE, mcpTurnedOn, mcpWritesOn } from "./config"
+import { sessionProfile } from "@/lib/erp/access"
+import { effectiveSettingsSections } from "@/lib/settings-sections"
+import type { ActingPerson } from "@/lib/acting-person"
+import { MCP_FEATURE, mcpClosedModules, mcpTurnedOn, mcpWritesOn } from "./config"
 
 /**
  * Who a connection acts as, read from the database on EVERY request — never remembered from the day of consent.
@@ -31,6 +34,10 @@ export type McpPerson = {
   phonesHidden: boolean
   /** The company's switch for writing. What the person allowed this one connection is `canWrite` of its row. */
   writesOn: boolean
+  /** Modules the company closed to assistants, for everybody; `org` already goes without them. */
+  closedModules: string[]
+  /** What the CRM's own guards see in place of a browser session (./sections.ts). */
+  session: ActingPerson
   fingerprint: string
   identityClaims: IdentityCrmClaims | null
 }
@@ -52,7 +59,7 @@ export async function readMcpPerson(
     where: { id: userId, organizationId },
     select: {
       id: true, name: true, email: true, role: true, isActive: true, passwordHash: true, passwordChangedAt: true, platformSupport: true,
-      hiddenModules: true, require2fa: true, totpEnabled: true, smsAuthEnabled: true, verifiedPhone: true,
+      hiddenModules: true, hiddenChannelConfigIds: true, settingsSections: true, erpProfile: true, require2fa: true, totpEnabled: true, smsAuthEnabled: true, verifiedPhone: true,
       organization: { select: { name: true, isActive: true, plan: true, addons: true, features: true, modules: true, settings: true } },
     },
   }))
@@ -81,6 +88,9 @@ export async function readMcpPerson(
   // `canRead` asks this map for the organization of the request: it must hold the row just read.
   rememberRoleAccess(organizationId, org.settings)
   const tenant = { plan: org.plan || "starter", addons: featureFlagsToArray(org.addons), modules }
+  const closedModules = mcpClosedModules(org.settings)
+  const hidden = [...new Set([...effectiveHiddenModules(role, row.hiddenModules), ...closedModules])]
+  const erpProfile = sessionProfile(role, row.erpProfile)
   return {
     ok: true,
     person: {
@@ -89,9 +99,15 @@ export async function readMcpPerson(
       userId,
       name: row.name || row.email,
       role,
-      org: { ...tenant, modules: applyUserModuleMask(tenant, effectiveHiddenModules(role, row.hiddenModules)) ?? {} },
+      org: { ...tenant, modules: { ...applyUserModuleMask(tenant, hidden), ...(closedModules.includes("ai") ? { ai: false } : {}) } },
       phonesHidden: customerPhonePrivacyEnabled(org.settings) && !isAdmin(role),
       writesOn: mcpWritesOn(org.settings),
+      closedModules,
+      session: {
+        id: userId, organizationId, role, email: row.email, name: row.name || row.email, hiddenModules: hidden,
+        hiddenChannelConfigIds: effectiveHiddenChannels(role, row.hiddenChannelConfigIds),
+        settingsSections: effectiveSettingsSections(role, row.settingsSections), ...(erpProfile ? { erpProfile } : {}),
+      },
       fingerprint,
       identityClaims: authority.claims,
     },

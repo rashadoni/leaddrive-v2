@@ -9,6 +9,7 @@ import { NextIntlClientProvider } from "next-intl"
 import { readFileSync } from "node:fs"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ConsentView } from "@/components/mcp-connect/consent-view"
+import { MCP_MODULES } from "@/lib/mcp/company-modules"
 import { McpConnectSettings } from "@/components/mcp-connect/mcp-connect-settings"
 
 const texts = (locale: string) => JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"))
@@ -67,8 +68,28 @@ describe("the consent page", () => {
 describe("the administrator's page", () => {
   const one = { id: "c1", person: "Leyla", app: "chatgpt", connectedAt: "2027-01-01T08:00:00.000Z", lastUsedAt: null, calls: 0, expiresAt: "2027-04-01T08:00:00.000Z", canWrite: false }
 
+  it.each(["az", "ru", "en"])("lets the administrator close one module, by its name, and open all again (%s)", async (locale) => {
+    const state = { opened: true, enabled: true, write: true, modules: [...MCP_MODULES].map((id) => ({ id: id as string, open: id !== "health" })), address: "https://app.leaddrivecrm.org/api/mcp", connections: [] }
+    const sent: Array<{ enabled: boolean; write?: boolean; closed: string[] }> = []
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        sent.push(JSON.parse(String(init.body)))
+        state.modules = state.modules.map((module) => ({ ...module, open: !sent.at(-1)!.closed.includes(module.id) }))
+      }
+      return answer(200, { data: init?.method ? { enabled: true, write: true, closed: sent.at(-1)!.closed } : state })
+    }))
+    await show(createElement(McpConnectSettings), locale)
+    expect(page()).not.toMatch(/moduleWall|mcpConnect\./)
+    const warehouse = texts(locale).moduleWall.modules.warehouse.name
+    await press(document.querySelector(`[role="switch"][aria-label="${warehouse}"]`)!)
+    expect(sent[0]).toEqual({ enabled: true, closed: ["warehouse", "health"] })
+    await press(button(texts(locale).mcpConnect.settings.modulesAll))
+    expect(sent[1].closed).toEqual([])
+    expect([...document.querySelectorAll('[role="switch"]')].every((one) => one.getAttribute("aria-checked") === "true")).toBe(true)
+  })
+
   it("switches it, shows the address while it is on, and ends a connection after a second press", async () => {
-    const state = { opened: true, enabled: false, write: false, address: "https://app.leaddrivecrm.org/api/mcp", connections: [one] }
+    const state = { opened: true, enabled: false, write: false, modules: [{ id: "crm", open: true }, { id: "warehouse", open: true }, { id: "settings", open: true }], address: "https://app.leaddrivecrm.org/api/mcp", connections: [one] }
     const sent: string[] = []
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method) sent.push(`${init.method} ${url}`)

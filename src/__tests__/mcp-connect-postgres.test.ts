@@ -20,7 +20,7 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createRequire } from "node:module"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
@@ -55,6 +55,10 @@ vi.mock("@/lib/webhooks", () => ({ fireWebhooks: vi.fn(async () => {}) }))
 vi.mock("@/lib/workflow-engine", () => ({ executeWorkflows: vi.fn(async () => {}) }))
 vi.mock("@/lib/ai/lead-scoring", () => ({ scoreLeadNow: vi.fn(async () => {}) }))
 vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
+
+import { MCP_MODULES } from "@/lib/mcp/company-modules"
+import { MODULE_SECTIONS } from "@/lib/mcp/section-list"
+import { GROUP_MODULE_IDS } from "@/lib/modules"
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
@@ -164,6 +168,13 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
     const migration = readFileSync(path.join(ROOT, "prisma/migrations/20270314090000_mcp_connect/migration.sql"), "utf8")
       + readFileSync(path.join(ROOT, "prisma/migrations/20270315090000_mcp_connect_write/migration.sql"), "utf8")
     sql(scratch!.adminDb, `DROP TABLE "mcp_connections", "mcp_writes";\n${migration}\n${RLS_TABLES.map(tenantPolicy).join("\n")}`)
+    // What the accounting screens read through; `db push` makes tables only.
+    const bodies = new Map<string, string>()
+    for (const name of readdirSync(path.join(ROOT, "prisma/migrations")).filter((one) => one.includes("_erp_")).sort()) {
+      const text = readFileSync(path.join(ROOT, "prisma/migrations", name, "migration.sql"), "utf8")
+      for (const [body, fn] of text.matchAll(/^CREATE (?:OR REPLACE )?FUNCTION (?:public\.)?(acc_\w+)[\s\S]*?^\$\$;/gm)) bodies.set(fn, body)
+    }
+    sql(scratch!.adminDb, `SET check_function_bodies = off;\n${[...bodies.values()].join("\n")}`)
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -268,6 +279,120 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
     expect(hidden.text).toContain("Client of")
     expect(hidden.text).not.toContain("501112233")
     expect((await tool((await connect("admin")).access_token, "list_contacts")).text).toContain("+994501112233")
+  })
+
+  const ALL = Object.fromEntries([...MCP_MODULES, "route-field"].map((id) => [id, true]))
+  const section = (token: string, name: string, more: Record<string, unknown> = {}) => tool(token, "read_crm_section", { section: name, ...more })
+
+  it("reads every section of every module, and says word for word what the screen says", async () => {
+    await company({ modules: { ...OPEN, ...ALL } })
+    await bypass(() => prisma.mtmSetting.createMany({ data: ["attendanceEnabled", "planogramsEnabled"].map((key) => ({ organizationId: ORG, key, value: true })) }))
+    const { access_token } = await connect("admin")
+    const offered = (await tool(access_token, "crm_sections")).data.modules as Array<{ module: string; sections: string[] }>
+    expect(offered.map((one) => one.module)).toEqual(expect.arrayContaining([...GROUP_MODULE_IDS]))
+    const broken: string[] = []
+    const { readSection } = await import("@/lib/mcp/sections")
+    const { readMcpPerson } = await import("@/lib/mcp/person")
+    const admin = await readMcpPerson(ORG, `admin-${ORG}`)
+    if (!admin.ok) throw new Error(admin.reason)
+    for (const [module, entries] of Object.entries(MODULE_SECTIONS)) {
+      for (const [path, , load, more] of entries) {
+        if (path.includes("[")) continue
+        const mine = await rls.runWithTenant(ORG, () => readSection(admin.person, { section: path })).catch((error: Error) => ({ success: false, error: `threw ${error.message}` }))
+        as("admin")
+        const request = new NextRequest(`https://app.leaddrivecrm.org/api/${more?.outsideV1 ? "" : "v1/"}${path}`)
+        const screen = await (async () => ((await load()).GET as (req: NextRequest, ctx: unknown) => Promise<Response>)(request, { params: Promise.resolve({}) }))().catch(() => new Response(null, { status: 599 }))
+        const shown = screen.ok ? await screen.clone().json() : null
+        session.current = null
+        if (screen.ok !== mine.success || screen.status >= 500) broken.push(`${module}/${path}: screen ${screen.status}, assistant ${mine.success ? "ok" : mine.error}`)
+        else if (shown && Object.keys(shown).join() !== Object.keys((mine as { data?: object }).data ?? {}).join()) broken.push(`${module}/${path}: another answer than the screen's`)
+      }
+    }
+    expect(broken).toEqual([])
+  }, 300_000)
+
+  it("answers the sections that need a period or a document once they are given", async () => {
+    await company({ modules: { ...OPEN, ...ALL } })
+    await bypass(() => prisma.mtmSetting.createMany({ skipDuplicates: true, data: [{ organizationId: ORG, key: "attendanceEnabled", value: true }] }))
+    const { access_token } = await connect("admin")
+    const days = { from: "2026-12-01", to: "2026-12-31" }
+    for (const [name, more] of [
+      ["bookings/calendar", { filters: { from: "2026-12-01T00:00:00+04:00", to: "2026-12-31T00:00:00+04:00" } }],
+      ["accounting/operations/balances", { filters: { organization: "none", day: "2026-12-01" } }],
+      ["accounting/reports/[report]", { id: "balance", filters: days }],
+      ["accounting/reports/[report]", { id: "card", filters: { ...days, settings: '{"account":"211"}' } }],
+      ["warehouse/documents/[kind]", { id: "sale" }],
+      ["warehouse/reports/[report]", { id: "stock", filters: { date: "2026-12-31" } }],
+      ["warehouse/reports/[report]", { id: "turnover", filters: days }],
+      ["leaderboard/arena", { filters: { group: "sales" } }],
+      ["mtm/attendance/report", { filters: days }],
+      ["mtm/attendance/leave", { filters: days }],
+      ["mtm/attendance/shifts", { filters: days }],
+    ] as const) {
+      const answer = await section(access_token, name, more)
+      expect(answer.isError, `${name}: ${answer.text.slice(0, 300)}`).toBe(false)
+    }
+    expect((await section(access_token, "accounting/movements", { filters: { document: "none" } })).text).toContain("Nothing is found")
+  })
+
+  it("asks what the site's entrance asks: the address's own module, not only the one it is listed under", async () => {
+    await company({ modules: { ...OPEN, ...ALL, marketing: false } })
+    const { access_token } = await connect("admin")
+    expect((await section(access_token, "segments")).text).toContain("not open to this person")
+    expect((await section(access_token, "projects")).isError).toBe(false)
+    const crm = (await tool(access_token, "crm_sections", { module: "crm" })).data.sections.map((one: { section: string }) => one.section)
+    expect(crm).toContain("projects")
+    expect(crm).not.toContain("segments")
+    expect((await tool(access_token, "crm_sections", { module: "marketing" })).isError).toBe(true)
+  })
+
+  it("keeps in every module to the person's company, role, hidden sections and own records", async () => {
+    await company({ modules: { ...OPEN, ...ALL } })
+    const admin = (await connect("admin")).access_token
+    const users = await section(admin, "users")
+    expect(users.text).toContain(`leyla@${ORG}.example`)
+    expect(users.text).not.toContain(OTHER)
+    const foreign = await bypass(() => prisma.deal.findFirst({ where: { organizationId: OTHER } }))
+    expect((await section(admin, "deals/[id]", { id: foreign.id })).isError).toBe(true)
+
+    const seller = (await connect("leyla")).access_token
+    const theirs = await bypass(() => prisma.deal.findFirst({ where: { organizationId: ORG, assignedTo: `aysel-${ORG}` } }))
+    const own = await bypass(() => prisma.deal.findFirst({ where: { organizationId: ORG, assignedTo: `leyla-${ORG}` } }))
+    expect((await section(seller, "deals/[id]", { id: own.id })).text).toContain("Leyla's deal")
+    expect((await section(seller, "deals/[id]", { id: theirs.id })).isError).toBe(true)
+    for (const closed of ["users", "audit-log"]) expect((await section(seller, closed)).text, closed).toContain("not open to this person")
+
+    const nosales = (await connect("nosales")).access_token
+    expect((await section(nosales, "deals/[id]", { id: own.id })).text).toContain("not open to this person")
+    expect(JSON.stringify((await tool(nosales, "crm_sections")).data)).not.toContain('"sales"')
+
+    await company({ modules: { ...OPEN, ...ALL, warehouse: false } })
+    expect((await section(admin, "warehouse/stock")).text).toContain("not open to this person")
+  })
+
+  it("lets the administrator close a module to assistants, for everybody and in every tool", async () => {
+    await company({ modules: { ...OPEN, ...ALL } })
+    const admin = (await connect("admin", ORG)).access_token
+    expect((await section(admin, "warehouse/warehouses")).isError).toBe(false)
+    const turn = (closed: unknown) => read(routes.settingsPut(json("/api/v1/settings/mcp-connect", { enabled: true, closed }, {}, "PUT")))
+    as("admin")
+    expect((await turn(["nothing-like-it"])).status).toBe(400)
+    expect((await turn(["warehouse", "sales", "settings"])).body.data.closed).toEqual(["sales", "settings", "warehouse"])
+    const seen = (await read(routes.settingsGet(new NextRequest("https://app.leaddrivecrm.org/api/v1/settings/mcp-connect")))).body.data
+    expect(seen.modules).toEqual(expect.arrayContaining([{ id: "warehouse", open: false }, { id: "crm", open: true }]))
+    session.current = null
+    for (const closed of ["warehouse/warehouses", "deals/[id]", "users"]) expect((await section(admin, closed, closed.includes("[") ? { id: "x" } : {})).text, closed).toContain("not open to this person")
+    expect(await names(admin)).not.toContain("list_deals")
+    expect((await section(admin, "divisions")).isError).toBe(false)
+  })
+
+  it("refuses what it does not know instead of answering something else", async () => {
+    const { access_token } = await connect("admin")
+    expect((await section(access_token, "api-keys")).text).toContain("no such section")
+    expect((await section(access_token, "projects", { filters: { colour: "red" } })).text).toContain("No filter")
+    expect((await section(access_token, "projects/[id]")).text).toContain("give its id")
+    for (const id of ["../users", "..", "a/b", "x?y=1"]) expect((await section(access_token, "projects/[id]", { id })).text, id).toContain("give its id")
+    expect((await section(access_token, "projects", { id: "x" })).text).toContain("takes no id")
   })
 
   it("stops while a switch is off and comes back with it, without a new sign-in", async () => {
@@ -574,9 +699,9 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
     it("needs the first switch, and is not brought back by it", async () => {
       as("admin")
       const turn = (body: unknown) => read(routes.settingsPut(json("/api/v1/settings/mcp-connect", body, {}, "PUT")))
-      expect((await turn({ enabled: true, write: true })).body.data).toEqual({ enabled: true, write: true })
-      expect((await turn({ enabled: false })).body.data).toEqual({ enabled: false, write: false })
-      expect((await turn({ enabled: true })).body.data).toEqual({ enabled: true, write: false })
+      expect((await turn({ enabled: true, write: true })).body.data).toEqual({ enabled: true, write: true, closed: [] })
+      expect((await turn({ enabled: false })).body.data).toEqual({ enabled: false, write: false, closed: [] })
+      expect((await turn({ enabled: true })).body.data).toEqual({ enabled: true, write: false, closed: [] })
       expect((await turn({ enabled: true, write: "yes" })).status).toBe(400)
     })
 
