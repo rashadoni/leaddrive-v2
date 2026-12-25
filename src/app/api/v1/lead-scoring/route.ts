@@ -9,6 +9,7 @@ import { leadFacts, leadScoringPrompt, readLeadScore } from "@/lib/ai/lead-scori
 import { answerText } from "@/lib/ai/small-task"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { modelConversionProbability } from "@/lib/leads/conversion-probability"
+import { rescoredDetails } from "@/lib/ai/lead-scoring"
 
 function getGrade(score: number): string {
   if (score >= 80) return "A"
@@ -194,6 +195,7 @@ export const POST = withRls(async (req, { orgId }) => {
   const where: any = { organizationId: orgId }
   if (leadId) where.id = leadId
 
+  const readAt = new Date()
   const leads = await prisma.lead.findMany({ where })
 
   // The organization's key or the platform's, within its AI budget; without
@@ -236,22 +238,27 @@ export const POST = withRls(async (req, { orgId }) => {
       result = scoreLeadRuleBased(lead, locale)
     }
 
-    await prisma.lead.update({
-      where: { id: lead.id },
-      data: {
-        score: result.score,
-        scoreDetails: {
-          factors: result.factors,
-          ...(result.conversionProb != null ? { conversionProb: result.conversionProb } : {}),
-          grade: getGrade(result.score),
-          reasoning: result.reasoning,
-          // The model's own result, not "a key is configured": a failed call
-          // falls back to the rule-based scheme, and used to be stamped true.
-          aiPowered: result.aiPowered,
-        },
-        lastScoredAt: new Date(),
-      },
+    const written = {
+      score: result.score,
+      // What others keep in there stays: TikTok finds its own lead again by the id in it.
+      scoreDetails: rescoredDetails(lead.scoreDetails, {
+        factors: result.factors,
+        ...(result.conversionProb != null ? { conversionProb: result.conversionProb } : {}),
+        grade: getGrade(result.score),
+        reasoning: result.reasoning,
+        // The model's own result, not "a key is configured": a failed call
+        // falls back to the rule-based scheme, and used to be stamped true.
+        aiPowered: result.aiPowered,
+      }),
+    }
+    // One moment for both: the score's own write is no change of the lead, so the timer lets it stand
+    // (modelScoreStands). A lead somebody changed while the model was thinking was scored as it stood before.
+    const now = new Date()
+    const { count } = await prisma.lead.updateMany({
+      where: { id: lead.id, organizationId: orgId, updatedAt: lead.updatedAt },
+      data: { ...written, lastScoredAt: now, updatedAt: now },
     })
+    if (count === 0) await prisma.lead.update({ where: { id: lead.id }, data: { ...written, lastScoredAt: readAt } })
 
     results.push({ id: lead.id, name: lead.contactName, score: result.score, grade: getGrade(result.score) })
     scored++

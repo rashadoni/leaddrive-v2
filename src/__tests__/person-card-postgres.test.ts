@@ -39,11 +39,12 @@ const scratch = vi.hoisted(() => {
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
 vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
-const claude = vi.hoisted(() => ({ prompts: [] as string[], says: null as string | null }))
+const claude = vi.hoisted(() => ({ prompts: [] as string[], says: null as string | null, thinking: null as (() => Promise<unknown>) | null }))
 vi.mock("@/lib/ai/gateway", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   anthropicOrRefusal: async () => ({ messages: { create: async ({ messages }: { messages: Array<{ content: string }> }) => {
     claude.prompts.push(messages[0].content)
+    await claude.thinking?.()
     // As the real model answers (production, 2026-12-24): asked for bare JSON, it wraps it.
     return { content: [{ type: "text", text: claude.says ?? `\`\`\`json\n${JSON.stringify({ score: 71, conversionProb: 40, factors: { recency: 15 }, reasoning: "Uyğundur." }, null, 2)}\n\`\`\`` }] }
   } } }),
@@ -380,6 +381,45 @@ CREATE POLICY tenant_isolation ON "${table}"
     // Sections the organisation has not got are not empty lists: they are absent.
     as("admin", PLAIN)
     expect((await leadCard("l-plain")).data).toMatchObject({ conversation: null, meetings: null, tickets: null, can: { reply: false, meetings: false } })
+  })
+
+  it("Da Vinci's score stands until the lead is changed; the timer counts the others (owner 2026-12-25)", async () => {
+    const { POST } = await import("@/app/api/v1/lead-scoring/route")
+    const { recalculateOrgLeadScores } = await import("@/lib/ai/lead-scoring")
+    as("admin")
+    const press = async (leadId: string) => expect((await POST(new NextRequest("http://localhost:3000/api/v1/lead-scoring", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ leadId, locale: "az" }) }))).status).toBe(200)
+    const timer = () => bypass(() => recalculateOrgLeadScores(ORG))
+    const stored = (id: string) => bypass(() => prisma.lead.findUniqueOrThrow({ where: { id }, select: { score: true, scoreDetails: true, lastScoredAt: true } })) as Promise<Json>
+    const byDaVinci = { score: 71, scoreDetails: { aiPowered: true, conversionProb: 40, reasoning: "Uyğundur." } }
+    await bypass(() => prisma.lead.createMany({ data: [
+      { id: "l-stands", organizationId: ORG, contactName: "Durur", scoreDetails: { tiktokLeadId: "tt-1" } },
+      { id: "l-marked", organizationId: ORG, contactName: "Qeyd" },
+      { id: "l-meanwhile", organizationId: ORG, contactName: "Arada" },
+      { id: "l-rules", organizationId: ORG, contactName: "Qayda" },
+    ] }))
+
+    await press("l-stands")
+    await press("l-marked")
+    // Somebody writes in the lead while Da Vinci is still thinking about it as it was.
+    claude.thinking = () => bypass(() => prisma.lead.update({ where: { id: "l-meanwhile" }, data: { interest: "20 nəfərlik kurs" } }))
+    await press("l-meanwhile")
+    claude.thinking = null
+    for (const id of ["l-stands", "l-marked", "l-meanwhile"]) expect(await stored(id), id).toMatchObject(byDaVinci)
+
+    // What the salesperson marks in the inbox writes the lead and rescores nothing itself (customer-stage.ts).
+    await bypass(() => prisma.lead.update({ where: { id: "l-marked" }, data: { salesCallOutcomes: ["interested"] } }))
+    await timer()
+    await timer()
+
+    expect(await stored("l-stands")).toMatchObject(byDaVinci)
+    // TikTok finds its own lead again by this id: a score does not take it away.
+    expect((await stored("l-stands")).scoreDetails.tiktokLeadId).toBe("tt-1")
+    for (const id of ["l-marked", "l-meanwhile", "l-rules"]) {
+      const lead = await stored(id)
+      expect(lead.scoreDetails.aiPowered, id).toBeUndefined()
+      expect(lead.scoreDetails.factors, id).toBeTruthy()
+      expect(lead.lastScoredAt, id).not.toBeNull()
+    }
   })
 
   it("recalculates a lead's score by the company's own business and this customer's own deals", async () => {
