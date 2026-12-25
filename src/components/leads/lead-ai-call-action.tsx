@@ -346,6 +346,8 @@ export function LeadAiCallAction({
     <>
       <Button
         type="button"
+        // One of the ways to call, beside «Danışdıq»: the filled button of the panel is that one.
+        variant="outline"
         onClick={openPreflight}
         aria-haspopup="dialog"
         aria-expanded={open}

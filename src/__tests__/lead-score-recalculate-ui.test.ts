@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }))
 
-import { LeadScoreTool } from "@/components/leads/lead-ai-tools"
+import { ScoreWidget } from "@/components/person-card/lead-widgets"
 import az from "../../messages/az.json"
 
 /**
@@ -33,12 +33,12 @@ beforeEach(async () => {
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
-  const lead = { id: "lead-1", score: 55, scoreDetails: null, lastScoredAt: "2026-12-24T10:00:00Z" } as unknown as ComponentProps<typeof LeadScoreTool>["lead"]
+  const lead = { id: "lead-1", score: 55, scoreDetails: null }
   await act(async () => {
     root.render(createElement(
       NextIntlClientProvider,
       { locale: "az", messages: az as never, timeZone: "Asia/Baku" } as ComponentProps<typeof NextIntlClientProvider>,
-      createElement(LeadScoreTool, { lead, onScored: scored }),
+      createElement(ScoreWidget, { lead, scored: true, onScored: scored }),
     ))
   })
 })

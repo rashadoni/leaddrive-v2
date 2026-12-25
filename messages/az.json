@@ -1788,6 +1788,12 @@
       "history": {
         "block": "Satış zəngləri qadağan edildi",
         "allow": "Satış zənglərinə icazə verildi"
+      },
+      "short": {
+        "allow": "Təsdiqlə",
+        "block": "Qadağan et",
+        "restore": "Qadağanı götür",
+        "title": "Satış zəngi icazəsi"
       }
     },
     "customerStage_sales_contacted": "Satış əlaqə saxladı",
@@ -8127,11 +8133,11 @@
     },
     "leadDetail": {
       "stepTitle": "Əvvəlcə bura baxın",
-      "stepDesc": "Kart ən vacib işi özü seçir və səbəbini yazır. Qalan işlər altında növbə ilə durur.",
+      "stepDesc": "Kart ən vacib işi özü seçir: nə qədər gözləyir, müştəri nə yazıb və nəyi basmaq lazımdır.",
       "moodTitle": "Lidin balı",
-      "moodDesc": "Bal nə qədər yüksəkdirsə, almağa o qədər yaxındır. Yanında onu nəyin qaldırdığı və nəyin endirdiyi yazılıb.",
+      "moodDesc": "Bal nə qədər yüksəkdirsə, almağa o qədər yaxındır. Səbəblərini görmək üçün altındakı «Niyə?»-yə basın.",
       "widgetsTitle": "İşi elə burada görün",
-      "widgetsDesc": "Cavab yazın, tapşırığı bağlayın, mərhələni dəyişin, ödənişi yazın. Başqa səhifəyə keçmək lazım deyil.",
+      "widgetsDesc": "Məbləği yazın, tapşırığı bağlayın, cavab yazın, görüş təyin edin. Başqa səhifəyə keçmək lazım deyil.",
       "feedTitle": "Bir tarixçə",
       "feedDesc": "Müraciət, zəng, mesaj, qeyd və tapşırıqlar bir yerdə. Lid sövdələşməyə çevriləndə tarixçə kontakta keçir."
     },
@@ -50415,7 +50421,8 @@
       "atHint": "Zəng, mesaj, məktub, görüş və ya sorğu cavabı: hansı sonuncudursa, o yazılır.",
       "pathLabel": "Müştərinin yolu",
       "copy": "Nömrəni kopyala",
-      "copied": "Kopyalandı"
+      "copied": "Kopyalandı",
+      "copyEmail": "E-poçtu kopyala"
     },
     "when": {
       "today": "bu gün {time}",
@@ -50627,7 +50634,8 @@
       "deal": "Sövdələşmə",
       "dealHint": "Yeni sövdələşmə: müştəri özü yazılacaq.",
       "task": "Tapşırıq",
-      "taskHint": "Özünüzə tapşırıq yazın, vaxtında xatırladacağıq."
+      "taskHint": "Özünüzə tapşırıq yazın, vaxtında xatırladacağıq.",
+      "whatsapp": "WhatsApp-da yaz"
     },
     "more": {
       "quote": "Kommersiya təklifi yarat",
@@ -50659,7 +50667,8 @@
       "what": "Bu nədir?",
       "open": "Aç",
       "cancel": "Ləğv et",
-      "failed": "Alınmadı. Yenidən cəhd edin."
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "close": "Bağla"
     },
     "chat": {
       "title": "Yazışma",
@@ -50680,7 +50689,19 @@
       "inbox": "Bütün yazışma",
       "refusedWindow": "Müştəri 24 saatdan çoxdur yazmayıb, kanal adi mesajı qəbul etmir. «Bütün yazışma»da şablon göndərmək olar.",
       "refused": "Kanal mesajı qəbul etmədi. Mətn yerindədir, «Bütün yazışma»dan yoxlayın.",
-      "elsewhere": "Bu kanala cavab «Gələn qutusu»ndan yazılır."
+      "elsewhere": "Bu kanala cavab «Gələn qutusu»ndan yazılır.",
+      "firstHint": "Mətn sizin WhatsApp-da və ya poçtunuzda açılacaq, göndər düyməsini özünüz basacaqsınız.",
+      "first": "Hələ yazışma yoxdur. Hazır mətni seçin, göndərməzdən əvvəl dəyişə bilərsiniz.",
+      "ownWords": "Öz sözlərimlə yazım",
+      "otherText": "Başqa mətn seç",
+      "ready": {
+        "meetName": "Tanış olaq",
+        "meet": "Salam! Müraciətinizi aldıq. Sizə nə vaxt zəng etmək rahatdır?",
+        "visitName": "Görüş təklif et",
+        "visit": "Salam! Bu həftə görüşüb danışa bilərik. Sizə hansı gün uyğundur?",
+        "needName": "Nə lazım olduğunu soruş",
+        "need": "Salam! Müraciətinizi aldıq. Sizə dəqiq nə lazımdır və nə vaxta?"
+      }
     },
     "rev": {
       "title": "Rəyi",
@@ -50751,13 +50772,29 @@
       "tomorrow": "Sabah",
       "week": "1 həftəyə",
       "when": "Nə vaxta?",
-      "noDate": "tarixsiz"
+      "noDate": "tarixsiz",
+      "ready": {
+        "price": "Qiymət göndər",
+        "offer": "Təqdimat göndər",
+        "invite": "Görüşə dəvət et"
+      }
     },
     "meet": {
       "title": "Görüş",
       "hint": "Günü seçin, boş vaxtlar açılacaq. Müştəriyə xatırlatma «Görüşlər»in ayarı ilə gedir.",
       "pick": "Hansı günə yazaq?",
-      "on": "{date} üçün görüş yaz"
+      "on": "{date} üçün görüş yaz",
+      "hintHere": "Günü və saatı seçin, görüş lidin adına yazılacaq. Xatırlatma «Görüşlər»in ayarı ilə gedir.",
+      "set": "təyin olunub",
+      "open": "Görüşü aç",
+      "another": "Daha bir görüş lazımdırsa, günü seçin:",
+      "what": "Görüşün növü",
+      "first": "Günü seçin, boş saatlar burada çıxacaq.",
+      "noHours": "Bu gün boş saat yoxdur. Başqa günü seçin.",
+      "book": "{date}, {time}: təyin et",
+      "pickBoth": "Gün və saat seçin",
+      "allHours": "Bütün saatlar: {n}",
+      "full": "Ətraflı seçim"
     },
     "doc": {
       "title": "Müqavilə",
@@ -50856,7 +50893,7 @@
         "converted": "Sövdələşmə",
         "lost": "İtirilib"
       },
-      "lost": "Lid itirilib. Yenidən danışmaq istəsəniz, mərhələsini dəyişin.",
+      "lost": "Yenidən danışmaq istəsəniz, mərhələsini dəyişin.",
       "closedDeal": "Lid artıq sövdələşməyə çevrilib.",
       "strong": "Güclü lid",
       "middle": "Maraqlı lid",
@@ -50868,7 +50905,7 @@
       "want": "Nə istəyir",
       "wantHint": "Müraciətdə yazılanlar və sizin qeydiniz. Qeydi elə burada dəyişə bilərsiniz.",
       "interest": "Maraq",
-      "value": "Gözlənilən məbləğ",
+      "value": "Məbləğ",
       "product": "İstiqamət",
       "priority": "Prioritet",
       "note": "Qeyd: nə lazımdır, nə vaxt, neçəyə",
@@ -50879,7 +50916,48 @@
       "taskMade": "Yaradıldı",
       "fillIn": "Da Vinci doldursun",
       "historyMoves": "Tarixçə də kontakta keçir: zənglər, mesajlar, qeydlər və tapşırıqlar itmir.",
-      "outcomeKept": "Zəng yazıldı, amma nəticəni yalnız məsul satıcı və ya menecer qeyd edə bilər."
+      "outcomeKept": "Zəng yazıldı, amma nəticəni yalnız məsul satıcı və ya menecer qeyd edə bilər.",
+      "take": "Mən götürüm",
+      "chance": "Satış ehtimalı {n}%",
+      "outOf": "100 baldan",
+      "whyShort": "Niyə {n}?",
+      "why": "Niyə {n} bal?",
+      "scoreTitle": "Lidin balı",
+      "thinking": "Da Vinci baxır…",
+      "byRules": "Bu balı CRM öz qaydaları ilə hesablayıb. Da Vinci müraciətin özünü oxuyub dəqiqləşdirə bilər.",
+      "factor": {
+        "recency": "Nə qədər təzədir",
+        "dealPotential": "Pul və ehtiyac",
+        "sourceQuality": "Haradan gəlib",
+        "engagementLevel": "Danışıq olub?",
+        "contactCompleteness": "Telefon və e-poçt"
+      },
+      "wantEmpty": "Nə lazım olduğu hələ yazılmayıb. Zəngdən sonra aşağıya qeyd yazın.",
+      "valueAsk": "Hələ yazılmayıb",
+      "valueWrong": "Rəqəmlə yazın, məsələn 3600",
+      "valueSaved": "Məbləğ yadda saxlanıldı",
+      "prioritySaved": "Prioritet dəyişdi",
+      "request": {
+        "position": "Vəzifə",
+        "phone": "Telefon, yoxlanılmayıb",
+        "consent": "Razılıq verib",
+        "emailVerified": "E-poçtu təsdiqləyib"
+      },
+      "source": {
+        "demo": "Saytda demo sorğusu",
+        "booking": "Onlayn yazılış"
+      },
+      "from": "Haradan gəlib",
+      "davinci": "Da Vinci kömək etsin",
+      "davinciHint": "Birini seçin, aşağıda açılacaq. Siz göndərməsəniz və ya yaratmasanız, heç nə özü getmir.",
+      "tool": {
+        "text": "Məktub yazsın",
+        "tasks": "Tapşırıq təklif etsin",
+        "calls": "Zəngləri təhlil etsin",
+        "mood": "Əhvalını yoxlasın",
+        "risk": "Rəyini desin"
+      },
+      "lostTitle": "Lid itirilib"
     },
     "facts": {
       "title": "Məlumatlar",
@@ -50897,7 +50975,9 @@
       "addPhone": "Nömrə yaz",
       "addBirthday": "Doğum gününü yaz",
       "email": "E-poçt",
-      "phones": "Digər nömrələr"
+      "phones": "Digər nömrələr",
+      "missing": "yazılmayıb",
+      "write": "Yaz"
     },
     "extra": {
       "title": "Əlavə",

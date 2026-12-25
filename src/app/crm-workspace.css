@@ -89,6 +89,16 @@ html[data-wallpaper][data-wallpaper-scope="dashboard"] [data-crm-workspace]:not(
   background-color: hsl(var(--crm-action-hover));
 }
 
+/* The one filled button of a dark band (the lead's card): black would drown on it. */
+[data-crm-workspace] [data-crm-button="default"][data-crm-accent] {
+  --primary: 19 89% 41%;
+  --primary-foreground: 0 0% 100%;
+}
+
+[data-crm-workspace] [data-crm-button="default"][data-crm-accent].bg-primary:hover:not(:disabled):not([data-crm-color-role]) {
+  background-color: hsl(19 88% 44%);
+}
+
 [data-crm-workspace] [data-crm-button]:focus-visible {
   outline: 2px solid hsl(var(--foreground));
   outline-offset: 2px;

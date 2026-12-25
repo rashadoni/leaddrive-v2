@@ -14,7 +14,7 @@ const translateAz = (key: LeadScoreFactorTranslationKey): string => azMessages.l
 const scoringSurfaces = [
   "src/components/leads/lead-overview.tsx",
   "src/components/lead-item-modal.tsx",
-  "src/components/leads/lead-ai-tools.tsx",
+  "src/components/person-card/lead-widgets.tsx",
 ]
 
 describe("lead score factor labels", () => {
@@ -40,7 +40,7 @@ describe("lead score factor labels", () => {
 
   it("uses the localized label helper on every lead scoring surface", () => {
     for (const file of scoringSurfaces) {
-      expect(readFileSync(file, "utf8")).toContain("getLeadScoreFactorLabel(key, t)")
+      expect(readFileSync(file, "utf8")).toMatch(/getLeadScoreFactorLabel\(key, tl?\)/)
     }
   })
 })

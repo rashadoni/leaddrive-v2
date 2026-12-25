@@ -8,9 +8,10 @@
 import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
 
-export function LeadAssignee({ leadId, orgId, assignedTo, name, mayReassign, onChanged }: { leadId: string; orgId?: string; assignedTo: string | null; name: string | null; mayReassign: boolean; onChanged: () => void }) {
+export function LeadAssignee({ leadId, orgId, userId, assignedTo, name, mayReassign, onChanged }: { leadId: string; orgId?: string; userId?: string; assignedTo: string | null; name: string | null; mayReassign: boolean; onChanged: () => void }) {
   const tc = useTranslations("common")
   const t = useTranslations("personCard")
   const [people, setPeople] = useState<Array<{ id: string; name: string | null; email: string }> | null>(null)
@@ -39,9 +40,12 @@ export function LeadAssignee({ leadId, orgId, assignedTo, name, mayReassign, onC
   // Whoever holds the lead stays in the list even when sales is no longer open to them.
   const listed = assignedTo && !people.some((one) => one.id === assignedTo) ? [{ id: assignedTo, name, email: "" }, ...people] : people
   return (
-    <Select aria-label={t("lead.owner")} data-testid="lead-assignee" value={assignedTo ?? ""} disabled={saving} onChange={(event) => void give(event.target.value)} className="h-10 max-w-xs text-[15px] font-medium">
+    <span className="flex flex-wrap items-center gap-2">
+    <Select aria-label={t("lead.owner")} data-testid="lead-assignee" value={assignedTo ?? ""} disabled={saving} onChange={(event) => void give(event.target.value)} className="h-10 min-w-0 flex-[1_1_140px] text-[15px] font-medium">
       <option value="">{t("lead.nobody")}</option>
       {listed.map((one) => <option key={one.id} value={one.id}>{one.name || one.email}</option>)}
     </Select>
+    {!assignedTo && userId && people.some((one) => one.id === userId) && <Button variant="outline" size="sm" disabled={saving} data-testid="lead-take" onClick={() => void give(userId)} className="h-10 px-3 text-sm font-semibold">{t("lead.take")}</Button>}
+    </span>
   )
 }
