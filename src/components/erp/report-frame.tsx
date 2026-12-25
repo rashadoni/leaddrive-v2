@@ -12,7 +12,7 @@ import { toast } from "sonner"
 import { printHtml } from "@/components/erp/chart-print"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { Button } from "@/components/ui/button"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { BOOK_PAGES } from "@/lib/erp/documents"
 import { cellText, isNegative, sheetHtml, type Sheet } from "@/lib/erp/report-sheet"
 import { cn } from "@/lib/utils"
 
@@ -94,7 +94,7 @@ export function ReportFrame({ title, back, period, settings, sheet, stale, busy,
                           row.late && sheet.columns[index].key === "due" && "font-medium text-destructive",
                         )}>
                         {typeof cell !== "string" && "document" in cell
-                          ? <Link href={`${DOCUMENT_PAGES[cell.document.kind]}/${cell.document.id}`} className="hover:underline">{cell.text}</Link>
+                          ? <Link href={`${BOOK_PAGES[cell.document.kind]}/${cell.document.id}`} className="hover:underline">{cell.text}</Link>
                           : cellText(cell)}
                       </td>
                     ))}

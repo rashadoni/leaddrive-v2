@@ -4,7 +4,7 @@
  * `documents.ts` and its store.
  */
 import { formatFigure, readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
-import { STOCK_DIRECTION, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
+import { STOCK_DIRECTION, type BookKind, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
 
 /** A document in a line of a feed: who, what, how many. */
 export interface DocumentGlance {
@@ -90,7 +90,7 @@ export interface StockShelf {
   mayWrite: boolean
 }
 /** A document that moved the item: `change` — with its sign; a transfer seen over all warehouses only changes the place. */
-export interface ItemMove { documentId: string; kind: DocumentKind; number: string; date: string; counterpartyName: string; warehouseName: string; toWarehouseName: string; change: string; moved: string }
+export interface ItemMove { documentId: string; kind: BookKind; number: string; date: string; counterpartyName: string; warehouseName: string; toWarehouseName: string; change: string; moved: string }
 export interface ItemStory { id: string; name: string; unit: string; article: string; places: { warehouseId: string; quantity: string }[]; salePrice: string; purchasePrice: string; moves: ItemMove[]; more: boolean }
 
 /** A counterparty this kind of document was last made with. */

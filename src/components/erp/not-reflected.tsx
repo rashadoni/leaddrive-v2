@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import type { RuleKind, RuleRole } from "@/lib/erp/account-rules"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { BOOK_PAGES, OPERATION_KIND, type BookKind } from "@/lib/erp/documents"
 import type { EntryRole, NotReflected as Waiting } from "@/lib/erp/reflection-store"
 import { cn } from "@/lib/utils"
 
@@ -43,12 +43,14 @@ export function NotReflectedPage() {
     erpRequest<Waiting & { mayWrite: boolean }>("/not-reflected").then((answer) => { if (live) setData(answer) }).catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [problemText])
+  /** The storno of a document is of «Бухгалтерия», the others are of «Склад». */
+  const opens = (kind: BookKind) => kind === OPERATION_KIND || modules.has("warehouse")
   /** Where this account is set: its cell among the rules, the policy, or the document itself — then the first one that waits. */
   const placeOf = (cell: { role: EntryRole; groupKey: string }): { href: string; label: string } | null => {
     if (byRule(cell)) return data?.mayWrite ? { href: cellAddress(cell), label: t("put") } : null
     if (cell.role === "splitVat") return { href: "/accounting/settings/policy", label: t("toPolicy") }
-    const first = data?.documents.find((one) => one.missing.some((each) => each.role === cell.role))
-    return first && modules.has("warehouse") ? { href: `${DOCUMENT_PAGES[first.kind]}/${first.id}`, label: t("toDocument") } : null
+    const first = data?.documents.find((one) => opens(one.kind) && one.missing.some((each) => each.role === cell.role))
+    return first ? { href: `${BOOK_PAGES[first.kind]}/${first.id}`, label: t("toDocument") } : null
   }
   const naming = ({ role, groupKey }: { role: EntryRole; groupKey: string }) => {
     const account = t.has(`roles.${role}` as never) ? t(`roles.${role}` as never) : t("roles.other")
@@ -98,7 +100,7 @@ export function NotReflectedPage() {
                     <b className="whitespace-nowrap tabular-nums">{formatFigure(one.amount, SCALE.money)}</b>
                   </>
                 )
-                return <li key={one.id} data-testid={`waiting-${one.id}`}>{modules.has("warehouse") ? <Link href={`${DOCUMENT_PAGES[one.kind]}/${one.id}`} className="flex items-center gap-3 rounded-lg py-3 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{inside}</Link> : <span className="flex items-center gap-3 py-3">{inside}</span>}</li>
+                return <li key={one.id} data-testid={`waiting-${one.id}`}>{opens(one.kind) ? <Link href={`${BOOK_PAGES[one.kind]}/${one.id}`} className="flex items-center gap-3 rounded-lg py-3 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{inside}</Link> : <span className="flex items-center gap-3 py-3">{inside}</span>}</li>
               })}
             </ul>
             {data.count > data.documents.length && <p className="mt-2 text-sm text-muted-foreground">{t("rest", { count: data.count - data.documents.length })}</p>}

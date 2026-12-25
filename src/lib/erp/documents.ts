@@ -48,6 +48,14 @@ export const DOCUMENT_PAGES: Record<DocumentKind, string> = {
   stocktaking: "/warehouse/stocktakings",
 }
 /**
+ * The document of «Бухгалтерия» beside them (card 027): «Операция», entered by hand, or the storno of another document.
+ * It has no goods in its lines and none of the commands above — `lib/erp/operations.ts`; it is named and opened where
+ * documents of every kind are.
+ */
+export const OPERATION_KIND = "operation"
+export type BookKind = DocumentKind | typeof OPERATION_KIND
+export const BOOK_PAGES: Record<BookKind, string> = { ...DOCUMENT_PAGES, operation: "/accounting/operations" }
+/**
  * «Создать на основании»: what a document makes, in the program's order (rules B-405, B-425, B-434). The payment — 034,
  * the return to the supplier — 040.
  */

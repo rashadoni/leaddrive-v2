@@ -53,7 +53,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
+  "acc_entries", "erp_operation_lines", "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
   "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
   "erp_posting_settings", "erp_cost_items", "erp_other_income_expenses", "erp_warehouse_responsibles", "erp_warehouses",
@@ -195,10 +195,11 @@ ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "erpContactPersonId";
 ${MIGRATIONS.map((one) => readFileSync(`prisma/migrations/${one}/migration.sql`, "utf8")).join("\n")}`)
     sql(scratch!.adminDb, BEFORE_THE_CARD)
-    sql(scratch!.adminDb, `BEGIN; ${readFileSync(`prisma/migrations/${THIS_CARD}/migration.sql`, "utf8")} COMMIT;
+    sql(scratch!.adminDb, `BEGIN; ${readFileSync(`prisma/migrations/${THIS_CARD}/migration.sql`, "utf8")}
+${readFileSync("prisma/migrations/20270327090000_erp_manual_operations/migration.sql", "utf8")} COMMIT;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
-REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries" FROM "${scratch!.role}";
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "acc_entries" FROM "${scratch!.role}";
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balances" FROM "${scratch!.role}";`)
 
     prisma = (await import("@/lib/prisma")).prisma

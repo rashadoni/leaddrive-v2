@@ -17,8 +17,8 @@ import { hasMoney, moneyInForce, negateMoney, NO_MONEY, sameMoney, summedMoney, 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
 
-/** What a document's own posting is: an ordinary one, or «Ввод остатков». */
-export type PostingKind = "regular" | "opening"
+/** What a document's own posting is: an ordinary one, «Ввод остатков», «Операция», «Сторно документа». */
+export type PostingKind = "regular" | "opening" | "manual" | "document_storno"
 const ROWS_A_STATEMENT = 1000
 
 /** «Приход» — onto the warehouse, «Расход» — off it. */
@@ -59,6 +59,8 @@ export function summed(lines: readonly StockLine[]): StockLine[] {
 const same = (a: readonly StockLine[], b: readonly StockLine[]) =>
   a.length === b.length && a.every((line, index) => lineKey(line) === lineKey(b[index]) && line.quantity === b[index].quantity)
 
+/** The storno of a document's quantities, on a day of its own (rule D-4.4). */
+export const reversedStock = (lines: readonly StockLine[], date: string): StockLine[] => lines.map((line) => ({ ...negate(line), date }))
 const negate = (line: StockLine): StockLine => ({ ...line, quantity: fromUnits(-toUnits(line.quantity, SCALE.quantity), SCALE.quantity) })
 
 /** A document with more places than this holds the tenant's whole book of quantities for its moment, not a lock a place. */

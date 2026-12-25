@@ -18,7 +18,7 @@ import { Badge, BLOCK, LookSwitch, Pill, PlacesBar, PlacesLegend, Tag, useDays, 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { BOOK_PAGES, DOCUMENT_PAGES } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { plainQuantity, type ItemStory, type StockShelf, type StockView } from "@/lib/erp/warehouse-work"
 import { useMayWriteKind } from "@/components/erp/use-may-write"
@@ -212,7 +212,7 @@ function Story({ story, mayWrite, place, placesOf, nameOf, organization }: {
             return (
               <li key={one.documentId} className="grid grid-cols-[1rem_minmax(0,1fr)_auto] gap-x-3" data-move={one.documentId}>
                 <span className="flex flex-col items-center" aria-hidden><span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", stays ? "bg-[#3f9fe0]" : went ? "bg-primary" : "bg-emerald-600")} />{index < moves.length - 1 && <span className="w-px flex-1 bg-border" />}</span>
-                <Link href={`${DOCUMENT_PAGES[one.kind]}/${one.documentId}`} className="group min-w-0 pb-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Link href={`${BOOK_PAGES[one.kind]}/${one.documentId}`} className="group min-w-0 pb-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <span className="block break-words font-semibold leading-snug group-hover:text-orange-800 dark:group-hover:text-orange-300">{one.counterpartyName ? t(`moves.${one.kind}`, { party: one.counterpartyName }) : t(`movesPlain.${one.kind}`)}</span>
                   <span className="block text-sm text-muted-foreground">{moment(one.date)}{one.kind === "transfer" ? ` · ${one.warehouseName} → ${one.toWarehouseName}` : one.warehouseName && !place ? ` · ${one.warehouseName}` : ""}</span>
                 </Link>

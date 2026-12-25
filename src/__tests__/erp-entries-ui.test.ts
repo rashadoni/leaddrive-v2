@@ -105,7 +105,7 @@ const sold = (vat: "split" | "budget" | "none" = "split", contract = "3, 01.02.2
   const cost = (name: string, quantity: string, unit: string, amount: string, from: ReturnType<typeof glance>) => entry("sale.cost", side("701.01", "expense"), side("205.01", "stock", [goods(name), { kind: "batches", text: from.number, document: from }], quantity, unit), amount)
   const about = { party: "Mağaza Şərq MMC", contract }
   return {
-    document: { ...me, legalEntityName: FIRM.name, counterpartyName: "Mağaza Şərq MMC" },
+    document: { ...me, legalEntityName: FIRM.name, counterpartyName: "Mağaza Şərq MMC", reversed: null },
     entries: [
       cost("Qəhvə", "80.000", "ədəd", "960.00", glance("r1", "receipt", "NT00-000001", "2026-01-05T10:00:00")), cost("Şəkər", "90.000", "kq", "108.00", glance("o1", "opening", "NT00-000001", "2025-12-31T23:59:59")),
       revenue("Qəhvə", "80.000", "ədəd", vat === "budget" ? "2301.00" : "1950.00"), revenue("Şəkər", "90.000", "kq", vat === "budget" ? "177.00" : "150.00"),
@@ -120,7 +120,7 @@ const sold = (vat: "split" | "budget" | "none" = "split", contract = "3, 01.02.2
 /** What was found, its income account not chosen yet. */
 const found = (): Movements => {
   const me = glance("d", "surplus", "NT00-000002", DAY)
-  return { ...sold(), document: { ...me, legalEntityName: FIRM.name, counterpartyName: "" }, entries: [entry("surplus.goods", side("205.01", "stock", [goods("Bal"), { kind: "batches", text: me.number, document: me }], "2.000", "kq"), side(null, "ownIncome"), "23.00")], due: [], saleVat: [], saleSettlements: [] }
+  return { ...sold(), document: { ...me, legalEntityName: FIRM.name, counterpartyName: "", reversed: null }, entries: [entry("surplus.goods", side("205.01", "stock", [goods("Bal"), { kind: "batches", text: me.number, document: me }], "2.000", "kq"), side(null, "ownIncome"), "23.00")], due: [], saleVat: [], saleSettlements: [] }
 }
 const books = (movements: Movements) => (call: Call) => (call.url === `${BOOKS}/movements?document=d` ? ok({ movements }) : null)
 

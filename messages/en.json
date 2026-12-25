@@ -554,7 +554,8 @@
     "warehouseEqaime": "Take goods in by a loaded e-qaimə without typing",
     "accountingCost": "From which month the cost of goods is counted",
     "personnelProperty": "Laptops, phones and keys: who has what",
-    "accountingEntries": "The entries of a posted document"
+    "accountingEntries": "The entries of a posted document",
+    "accountingOperations": "Entries made by hand and documents reversed"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1183,7 +1184,8 @@
     "warehouseEqaime": "Receive by invoice",
     "accountingCost": "Cost of goods",
     "personnelProperty": "Property",
-    "accountingEntries": "What a document wrote into the books"
+    "accountingEntries": "What a document wrote into the books",
+    "accountingOperations": "Entered by hand"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -42992,6 +42994,21 @@
           "text": "“Sheet” shows the same with tabs, debit and credit."
         },
         "trouble": "A sum is wrong? Correct the document itself: its entries change with it."
+      },
+      "operations": {
+        "one": {
+          "name": "Enter by hand",
+          "text": "For what the program does not know itself: bank fees, wages, interest. Only the accounts change."
+        },
+        "two": {
+          "name": "Reverse a document",
+          "text": "When the month is already reported and has a mistake in it. The document stays on its day and is taken out on another."
+        },
+        "three": {
+          "name": "The note",
+          "text": "Every entry has an accounting note with a place for the signature: it goes into the folder."
+        },
+        "trouble": "Wrote the wrong thing? Open the entry, press «Change» and correct it: only the new one stays in the books."
       }
     },
     "start": {
@@ -43251,7 +43268,8 @@
         "writeoff": "Written off",
         "surplus": "Found extra",
         "opening": "Opening stock",
-        "stocktaking": "Counted"
+        "stocktaking": "Counted",
+        "operation": "Reversed: {party}"
       },
       "movesPlain": {
         "receipt": "Came",
@@ -43261,7 +43279,8 @@
         "writeoff": "Written off",
         "surplus": "Found extra",
         "opening": "Opening stock",
-        "stocktaking": "Counted"
+        "stocktaking": "Counted",
+        "operation": "Reversed"
       }
     },
     "steps": {
@@ -43652,7 +43671,9 @@
         "oweNone": "no debt",
         "missing": "What the books are missing",
         "missingText": "{count, plural, one {# document waits for an account} other {# documents wait for an account}}",
-        "missingNone": "everything is in the books"
+        "missingNone": "everything is in the books",
+        "byHand": "Entered by hand",
+        "byHandText": "wages, bank, corrections"
       }
     },
     "eqaime": {
@@ -44172,7 +44193,8 @@
         "writeoff": "write-off",
         "requisition": "own use",
         "opening": "opening stock",
-        "stocktaking": "count"
+        "stocktaking": "count",
+        "operation": "reversal of a document"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -44473,7 +44495,9 @@
         "writeoff": "What did this write-off write into the books?",
         "requisition": "What did the goods for own use write into the books?",
         "opening": "What did the opening stock write into the books?",
-        "stocktaking": "What did this count write into the books?"
+        "stocktaking": "What did this count write into the books?",
+        "operation": "What was entered by hand?",
+        "reversal": "What did this reversal take out of the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -44483,7 +44507,8 @@
         "writeoff": "Write-off",
         "requisition": "Own use",
         "opening": "Opening stock",
-        "stocktaking": "Count"
+        "stocktaking": "Count",
+        "operation": "Manual entry"
       },
       "groups": {
         "sale_revenue": {
@@ -44535,6 +44560,11 @@
           "name": "Taken for ourselves",
           "short": "expense",
           "means": "the goods left the warehouse, this is an expense"
+        },
+        "manual": {
+          "name": "Entered by hand",
+          "short": "entry",
+          "means": "only the accounts changed"
         }
       },
       "budget": {
@@ -44554,7 +44584,17 @@
         "lost": "Given away and lost",
         "otherIncome": "Other income",
         "ownNeeds": "Own expenses",
-        "opening": "Opening balances"
+        "opening": "Opening balances",
+        "cash": "Cash in the till",
+        "bank": "Money in the bank",
+        "accountable": "Advanced to employees",
+        "wages": "Wages owed",
+        "wageTaxes": "Contributions on wages",
+        "staff": "Wage costs",
+        "fines": "Fines",
+        "otherExpense": "Other expenses",
+        "interest": "Interest from the bank",
+        "interestPaid": "Interest on loans"
       },
       "roles": {
         "stock": "account of the goods",
@@ -44635,7 +44675,9 @@
         "operationCode": "Code of the operation"
       },
       "contractOf": "Contract {name}",
-      "withoutContract": "No contract"
+      "withoutContract": "No contract",
+      "takenBack": "taken out of the books",
+      "emptySide": "no second account"
     },
     "own": {
       "ask": {
@@ -44664,6 +44706,281 @@
       "incomeAccount": "Income account",
       "incomeItem": "Other income and expenses",
       "expenseAccount": "Expense account"
+    },
+    "operations": {
+      "note": {
+        "title": "Accounting note No. {number} of {date}",
+        "organization": "Organization",
+        "phone": "tel. {phone}",
+        "bankAccount": "acc. {account}",
+        "content": "What the operation is",
+        "reversal": "Reversal of a document: {document}",
+        "paper": "{name} {number} of {date}",
+        "debit": "Debit",
+        "credit": "Credit",
+        "account": "Account",
+        "about": "Analytics",
+        "quantity": "Quantity",
+        "amount": "Amount",
+        "entryContent": "What the entry is",
+        "total": "Total",
+        "performer": "Made by",
+        "signature": "signature",
+        "name": "name"
+      },
+      "noteButton": "Note",
+      "title": "Entered into the books by hand",
+      "text": "Sales, receipts and write-offs are entered by the program itself. Everything else is here: bank fees, wages, interest, the correction of a mistake.",
+      "jobs": {
+        "manual": "Enter by hand",
+        "manualText": "Move a sum from one account to another. Only the books change: the stock and the debts stay where they are.",
+        "reversal": "Reverse a document",
+        "reversalText": "The document stays on its day, and all it wrote is taken out on another: from the books, the stock and the debt."
+      },
+      "empty": "Nothing has been entered by hand yet",
+      "emptyText": "What you enter or reverse will stand here month by month.",
+      "inMonth": "{month}: {count, plural, one {# entry} other {# entries}}",
+      "show": "What to show",
+      "all": "All",
+      "byHand": "By hand",
+      "reversals": "Reversals",
+      "documentOf": "document of {day}",
+      "marked": "Marked for deletion",
+      "whatWritten": "What was written",
+      "showMore": "Show {count} more",
+      "onlyNewest": "The last {count} are shown, back to {day}. Choose an organization to see older ones.",
+      "change": "Change",
+      "whatManual": "What are we entering?",
+      "whatReversal": "Which document are we reversing?",
+      "stays": "The document itself is neither deleted nor changed",
+      "noContent": "No description",
+      "organization": "Organization",
+      "pickOrganization": "Choose the organization",
+      "day": "Day",
+      "phrase": "In one phrase, so that you understand it later",
+      "phraseSample": "For example: bank fee for December",
+      "another": "One more sum",
+      "total": "Total",
+      "print": "Print the note",
+      "write": "Write into the books",
+      "more": "More",
+      "comment": "Comment",
+      "markedText": "The entry is marked for deletion: it is not in the books now. Unmark it and it comes back.",
+      "mark": "Mark for deletion",
+      "unmark": "Unmark",
+      "done": "Written, {number}",
+      "doneManual": "The accounts have already changed. The note can be printed now or later.",
+      "doneReversal": "All the document wrote is taken out. The document itself stays on its day.",
+      "toList": "To the list",
+      "changes": "How the accounts will change",
+      "changesDone": "How the accounts changed",
+      "changesNone": "Choose the accounts, and what stood on them and what will stand appears here.",
+      "becomes": "becomes",
+      "keepsTitle": "What will not change",
+      "keptTitle": "What did not change",
+      "keepsStock": "The goods on the warehouse. A receipt, a sale and a write-off change them.",
+      "keepsDebts": "The list of what customers and suppliers owe.",
+      "where": "Where to",
+      "from": "Where from",
+      "pickAccount": "Choose an account",
+      "findAccount": "Number or name of the account",
+      "alone": "This account needs no second one.",
+      "quantity": "Quantity",
+      "pieces": "quantity: {count}",
+      "amount": "Sum, ₼",
+      "lineContent": "What it is (optional)",
+      "remove": "Remove",
+      "notChosen": "not chosen",
+      "find": "Find",
+      "findOrType": "Find or type",
+      "noAccount": "no account",
+      "choice": {
+        "clear": "Clear the choice",
+        "words": "Write «{text}»",
+        "loading": "Searching…",
+        "nothing": "Nothing found: {text}",
+        "typeIt": "Type it in words",
+        "none": "Nothing here yet",
+        "more": "There are more. Type more exactly"
+      },
+      "wrong": {
+        "debit": {
+          "required": "Choose where to write it",
+          "unknown": "There is no such account any more",
+          "group": "This is a group of accounts. Choose one inside it",
+          "offBalance": "An off-balance account does not stand with an ordinary one"
+        },
+        "credit": {
+          "required": "Choose where to take it from",
+          "unknown": "There is no such account any more",
+          "group": "This is a group of accounts. Choose one inside it",
+          "offBalance": "An off-balance account does not stand with an ordinary one"
+        },
+        "amount": {
+          "required": "Type the sum",
+          "number": "This is not a sum. Example: 1 200,50",
+          "tooBig": "The sum is too big"
+        },
+        "debitQuantity": {
+          "number": "This is not a quantity",
+          "tooBig": "The quantity is too big"
+        },
+        "creditQuantity": {
+          "number": "This is not a quantity",
+          "tooBig": "The quantity is too big"
+        },
+        "about": {
+          "unknown": "Choose it from the list"
+        }
+      },
+      "kinds": {
+        "fixedAssets": "Fixed asset",
+        "counterparties": "Counterparty",
+        "assetKinds": "Kind of asset or liability",
+        "securities": "Security",
+        "estimatedLiabilities": "Reserve",
+        "profitUse": "Use of the profit",
+        "contracts": "Contract",
+        "itemGroups": "Item group",
+        "otherIncomeExpenses": "Item of income and expenses",
+        "costItems": "Cost item",
+        "profitLoss": "Profit or loss",
+        "items": "Item",
+        "batches": "Document the goods came with",
+        "strictForms": "Controlled form",
+        "warehouses": "Warehouse",
+        "intangibles": "Intangible asset",
+        "research": "Research or development",
+        "constructionObjects": "Construction object",
+        "constructionMethods": "Construction method",
+        "divisions": "Division",
+        "employees": "Employee",
+        "settlementDocuments": "By which document",
+        "deferredExpenses": "Deferred expense",
+        "inUseBatches": "Batch of material",
+        "issuedInvoices": "Issued e-qaimə",
+        "cashFlowItems": "Cash flow item",
+        "bankAccounts": "Bank account",
+        "cashDocuments": "Cash document",
+        "receivedInvoices": "Received e-qaimə",
+        "salesDocuments": "Sales document",
+        "founders": "Founder",
+        "deferredIncome": "Deferred income",
+        "targetFunds": "Purpose of the funds",
+        "targetFundMoves": "Movement of the funds",
+        "budgetPaymentKinds": "Kind of payment to the budget",
+        "budgetLevels": "Budget level",
+        "vatRates": "VAT rate",
+        "soldAssets": "What is sold",
+        "customsDeclarations": "Customs declaration",
+        "countries": "Country of origin",
+        "depreciationDocuments": "Depreciation document"
+      },
+      "taken": {
+        "receipt": "Receipt reversed",
+        "sale": "Sale reversed",
+        "transfer": "Transfer reversed",
+        "surplus": "Goods found reversed",
+        "writeoff": "Write-off reversed",
+        "requisition": "Own use reversed",
+        "opening": "Opening stock reversed",
+        "operation": "Manual entry reversed"
+      },
+      "takenOf": {
+        "receipt": "Receipt from {party} reversed",
+        "sale": "Sale to {party} reversed",
+        "transfer": "Transfer reversed",
+        "surplus": "Goods found reversed",
+        "writeoff": "Write-off reversed",
+        "requisition": "Own use reversed",
+        "opening": "Opening stock reversed",
+        "operation": "Manual entry reversed"
+      },
+      "pickAnother": "Choose another",
+      "already": "It was already reversed on {day}.",
+      "alreadyText": "A second reversal takes the same out once more.",
+      "openIt": "Open that reversal",
+      "whichDay": "On which day to take it out?",
+      "monthStays": "{month} stays as it was",
+      "dayStays": "the document stays on its day",
+      "otherDay": "Another day",
+      "inCalendar": "choose in the calendar",
+      "early": "This is before the document itself: it is of {day}. Usually it is reversed on that day or later.",
+      "whatTake": "What will change",
+      "whatTaken": "What changed",
+      "whatMinus": "What will be taken out",
+      "whatMinusDone": "What was taken out",
+      "onAccounts": "On the accounts",
+      "allEntries": "Show all {count}",
+      "why": "Why it is reversed (optional)",
+      "whySample": "For example: the receipt was entered twice",
+      "writeReversal": "Write the reversal",
+      "close": "Close",
+      "effect": {
+        "goodsOut": "From the warehouse",
+        "goodsBack": "Back to the warehouse",
+        "goodsBackDone": "Came back to the warehouse",
+        "goodsCount": "{count, plural, one {# item} other {# items}}",
+        "moved": "Warehouses",
+        "movedBack": "Back",
+        "movedText": "the goods return to where they left",
+        "movedTextDone": "the goods are back where they came from",
+        "debt": {
+          "supplier": "From the debt to the supplier",
+          "customer": "From the customer's debt"
+        },
+        "vat": {
+          "purchase": "From the supplier's VAT",
+          "sale": "From the VAT of the sale"
+        },
+        "vatText": {
+          "purchase": "will not be offset",
+          "sale": "will not go to the budget"
+        },
+        "none": "Only the accounts change: this document touched neither the stock nor the debts."
+      },
+      "looks": {
+        "title": "How it looks",
+        "stands": "{when}: {paper} in its place",
+        "taken": "{when}: reversal",
+        "together": "Together"
+      },
+      "easier": {
+        "title": "Is the month not reported yet?",
+        "text": "Then there is a shorter way: press «Cancel posting» in the document itself, and what it wrote that day leaves the books. Reverse it from here when the month is already reported.",
+        "manual": "Then there is a shorter way: open the entry itself and correct it. Reverse it from here when the month is already reported.",
+        "itself": "The document itself",
+        "itselfText": "It stays on its day as it was.",
+        "open": "Open the document"
+      },
+      "findDocument": "Number of the document or the counterparty",
+      "foundNothing": "Nothing found: {search}",
+      "nothingPosted": "There are no posted documents yet.",
+      "foundMore": "The latest are shown. Type the number or the counterparty to find another.",
+      "sheet": {
+        "journal": "Operations entered by hand",
+        "title": "Operation",
+        "creating": "Operation (new)",
+        "writeAndClose": "Write and close",
+        "note": "Accounting note",
+        "content": "Content",
+        "sum": "Sum of the operation",
+        "debit": "Debit",
+        "credit": "Credit",
+        "amount": "Amount",
+        "lineContent": "Content of the entry",
+        "reversed": "Document reversed",
+        "pickDocument": "Choose the document",
+        "already": "This document is already reversed: operation {number} of {date}.",
+        "noEntries": "Choose the document to reverse, and its entries stand here with a minus.",
+        "types": {
+          "manual": "Operation",
+          "reversal": "Reversal of a document"
+        },
+        "empty": "There are no operations yet.",
+        "showMore": "Show more",
+        "reversalOf": "Reversal of a document: {document}"
+      }
     }
   },
   "erpSettings": {
@@ -45103,7 +45420,12 @@
       "CONTRACT_STALE": "Somebody else changed the contract while you were writing. Open it again.",
       "CONTRACT_FIELD": "Check the marked fields.",
       "PRICE_REQUIRED": "The price of the found goods is not known. Save a draft: the accountant will write the price.",
-      "COST_NOT_STARTED": "Choose a month first."
+      "COST_NOT_STARTED": "Choose a month first.",
+      "REVERSED_NOT_FOUND": "There is no such document, or it cannot be reversed from here.",
+      "REVERSED_NOT_POSTED": "This document is not posted: there is nothing to reverse.",
+      "REVERSED_OTHER_ORGANIZATION": "This document belongs to another organization.",
+      "NOTHING_TO_REVERSE": "This document wrote nothing into the books: there is nothing to reverse.",
+      "DOCUMENT_NOT_POSTED": "This document is not posted or is marked for deletion."
     }
   },
   "dealFiles": {
@@ -48779,7 +49101,8 @@
       "writeoff": "Write-off",
       "requisition": "Requisition note",
       "opening": "Opening stock",
-      "stocktaking": "Stocktaking"
+      "stocktaking": "Stocktaking",
+      "operation": "Reversal of a document"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -48841,7 +49164,8 @@
       "no": "Cancel"
     },
     "linked": {
-      "named": "{kind} {number} of {date}"
+      "named": "{kind} {number} of {date}",
+      "reversal": "Reversal of a document"
     },
     "loading": "Loading",
     "numberOfDate": "{number} of {date}",
@@ -48880,7 +49204,8 @@
       "invoice": "Customer invoice",
       "receipt": "Receipt (acts, invoices)",
       "sale": "Sale (act, invoice)",
-      "transfer": "Goods transfer"
+      "transfer": "Goods transfer",
+      "operation": "Manual operation"
     },
     "operations": {
       "goods": "Goods (invoice)"

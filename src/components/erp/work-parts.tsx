@@ -10,13 +10,13 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { Check } from "lucide-react"
 import { hueOf, initialsOf } from "@/lib/erp/warehouse-work"
-import type { DocumentKind } from "@/lib/erp/documents"
+import type { BookKind, DocumentKind } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 import { Hint } from "@/components/hint"
 
 /** The drawing of a document's kind: `public/icons/warehouse/<name>.svg`. */
-export const KIND_PICTURE: Record<DocumentKind, string> = {
-  receipt: "receive", sale: "sale", transfer: "transfer", surplus: "surplus", writeoff: "writeoff", requisition: "own", opening: "opening", stocktaking: "count",
+export const KIND_PICTURE: Record<BookKind, string> = {
+  receipt: "receive", sale: "sale", transfer: "transfer", surplus: "surplus", writeoff: "writeoff", requisition: "own", opening: "opening", stocktaking: "count", operation: "reversal",
 }
 const PICTURE = { sm: ["size-10 rounded-xl", 28], md: ["size-13 rounded-2xl", 36], lg: ["size-16 rounded-[1.15rem]", 46] } as const
 
