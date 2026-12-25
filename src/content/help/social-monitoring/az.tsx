@@ -56,6 +56,11 @@ export default function SocialMonitoringHelpAz() {
         <HelpCallout kind="tip" label="Bilməyiniz vacibdir">Paylaşımların altındakı şərhlərin axtarışı ödənişlidir. Siz özünüz yandırmayana qədər işləmir.</HelpCallout>
       </HelpSection>
 
+      <HelpSection title="Hesabat: dövrün xülasəsi, PDF və həftəlik məktub">
+        <p><HelpKey>Hesabat</HelpKey> bölməsində brendi və dövrü seçin: neçə yazı tapılıb, neçəsi narazıdır, harada yazıblar və nə qərar verilib. <HelpKey>PDF endir</HelpKey> bu vərəqi fayl kimi verir, <HelpKey>Excel endir</HelpKey> isə dövrün bütün yazılarını.</p>
+        <p><HelpKey>Hər bazar ertəsi e-poçtla göndər</HelpKey> yandırılanda seçdiyiniz şəxslər bitən həftənin hesabatını alır. Yazı tapılmayan həftədə məktub getmir. Məktubun necə göründüyünə baxmaq üçün <HelpKey>Keçən həftəni mənə göndər</HelpKey> basın.</p>
+      </HelpSection>
+
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda narıncı radio ikonası ilə <HelpKey>Sosial Monitorinq</HelpKey> adı və altında
