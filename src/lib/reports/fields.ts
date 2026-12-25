@@ -18,6 +18,8 @@ export interface ReportField {
   money?: boolean
   /** A user's id, shown as the person's name. */
   person?: boolean
+  /** Kept as a code of an open list («website»): shown by `codeWords`. */
+  coded?: boolean
   /** The codes it is kept in, each with its words under `reportBuilder.v`: a filter offers them, a cell says them. */
   values?: readonly string[]
   /** Kept as a database enum: it is compared whole, never searched. */
@@ -78,7 +80,7 @@ export const REPORT_ENTITIES: Record<string, ReportEntityDef> = {
       { name: "email", tKey: "fieldEmail", type: "string" },
       { name: "position", tKey: "fieldPosition", type: "string" },
       { name: "engagementScore", tKey: "fieldEngagement", type: "number", total: "avg" },
-      { name: "source", tKey: "fieldSource", type: "string" },
+      { name: "source", tKey: "fieldSource", type: "string", coded: true },
       created,
       { name: "company.name", tKey: "fieldCompanyName", type: "string" },
     ],
@@ -99,7 +101,7 @@ export const REPORT_ENTITIES: Record<string, ReportEntityDef> = {
     fields: [
       { name: "contactName", tKey: "fieldLeadName", type: "string" },
       { name: "companyName", tKey: "fieldCompany", type: "string" },
-      { name: "source", tKey: "fieldSource", type: "string" },
+      { name: "source", tKey: "fieldSource", type: "string", coded: true },
       { name: "status", tKey: "fieldStatus", type: "string", values: ["new", "contacted", "qualified", "converted", "lost"] },
       { name: "estimatedValue", tKey: "fieldEstValue", type: "number", total: "sum" },
       { name: "score", tKey: "fieldScore", type: "number", total: "avg" },
@@ -113,7 +115,7 @@ export const REPORT_ENTITIES: Record<string, ReportEntityDef> = {
       { name: "subject", tKey: "fieldSubject", type: "string" },
       { name: "priority", tKey: "fieldPriority", type: "string", values: ["low", "normal", "medium", "high", "urgent", "critical"] },
       { name: "status", tKey: "fieldStatus", type: "string", values: ["new", "open", "in_progress", "waiting", "resolved", "closed"] },
-      { name: "category", tKey: "fieldCategory", type: "string" },
+      { name: "category", tKey: "fieldCategory", type: "string", coded: true },
       created,
       { name: "contact.fullName", tKey: "fieldContactName", type: "string" },
     ],
