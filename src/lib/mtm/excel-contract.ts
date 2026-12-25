@@ -2,6 +2,7 @@ import ExcelJS from "exceljs"
 import JSZip from "jszip"
 import { createHash } from "node:crypto"
 import { contentDispositionAttachment } from "@/lib/export/tabular"
+import { mtmExcelErrorText } from "@/lib/mtm/excel-error-text"
 import { MTM_EXCEL_HOURS_COLUMNS, MTM_EXCEL_HOURS_EXAMPLE } from "@/lib/mtm/excel-customer-hours"
 
 export const MTM_EXCEL_TEMPLATE_VERSION = "1.0"
@@ -46,6 +47,13 @@ export interface ParsedMtmWorkbook {
   headers: string[]
   rows: Array<{ rowNumber: number; values: Record<string, unknown> }>
   errors: MtmExcelRowError[]
+}
+
+/** The file as a whole cannot be read as this template; `code` lets the window say it in the reader's language. */
+export class MtmExcelFileError extends Error {
+  constructor(readonly code: "SHEET_NOT_FOUND" | "NO_ROWS" | "TOO_MANY_ROWS", message: string) {
+    super(message)
+  }
 }
 
 const CONTRACTS: Record<MtmExcelImportType, MtmExcelContract> = {
@@ -330,9 +338,9 @@ export async function parseMtmExcelWorkbook(bytes: Buffer, expectedType: MtmExce
     errors.push({ sheetName: "_meta", rowNumber: 1, columnName: "template_type", errorCode: "TEMPLATE_TYPE_MISMATCH", message: `Expected ${expectedType}, received ${metaType}`, rawValue: metaType })
   }
   const sheet = workbook.getWorksheet(contract.sheet)
-  if (!sheet) throw new Error(`Required sheet '${contract.sheet}' was not found`)
-  if (sheet.actualRowCount < 1) throw new Error(`Sheet '${contract.sheet}' has no header row`)
-  if (sheet.actualRowCount - 1 > MTM_EXCEL_MAX_ROWS) throw new Error(`Workbook exceeds ${MTM_EXCEL_MAX_ROWS} data rows`)
+  if (!sheet) throw new MtmExcelFileError("SHEET_NOT_FOUND", `Required sheet '${contract.sheet}' was not found`)
+  if (sheet.actualRowCount < 1) throw new MtmExcelFileError("NO_ROWS", `Sheet '${contract.sheet}' has no header row`)
+  if (sheet.actualRowCount - 1 > MTM_EXCEL_MAX_ROWS) throw new MtmExcelFileError("TOO_MANY_ROWS", `Workbook exceeds ${MTM_EXCEL_MAX_ROWS} data rows`)
 
   const headers = (sheet.getRow(1).values as unknown[]).slice(1).map((value) => String(value ?? "").trim())
   const headerSet = new Set(headers)
@@ -347,8 +355,11 @@ export async function parseMtmExcelWorkbook(bytes: Buffer, expectedType: MtmExce
   })
 
   const rows: ParsedMtmWorkbook["rows"] = []
-  for (let rowNumber = 2; rowNumber <= sheet.actualRowCount; rowNumber += 1) {
-    const row = sheet.getRow(rowNumber)
+  // `actualRowCount` counts the rows that hold something; it is not the number
+  // of the last one. Read up to it, a file with one blank row between two pasted
+  // lists silently lost its end. `eachRow` visits every filled row by its number.
+  sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    if (rowNumber === 1) return
     const values: Record<string, unknown> = {}
     let hasValue = false
     headers.forEach((header, index) => {
@@ -362,7 +373,7 @@ export async function parseMtmExcelWorkbook(bytes: Buffer, expectedType: MtmExce
       if (value !== null && String(value).trim() !== "") hasValue = true
     })
     if (hasValue) rows.push({ rowNumber, values })
-  }
+  })
   return { type: expectedType, templateVersion, sheetName: contract.sheet, headers, rows, errors }
 }
 
@@ -389,7 +400,7 @@ export async function buildMtmExcelErrorWorkbook(
       error.rowNumber,
       error.columnName ?? "",
       error.errorCode,
-      protectMtmExcelText(error.message),
+      protectMtmExcelText(mtmExcelErrorText(locale, error)),
       protectMtmExcelText(error.rawValue == null ? "" : String(error.rawValue)),
     ])
   }

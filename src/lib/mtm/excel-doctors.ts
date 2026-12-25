@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client"
-import type { MtmExcelRowError, ParsedMtmWorkbook } from "@/lib/mtm/excel-contract"
+import { getMtmExcelContract, type MtmExcelRowError, type ParsedMtmWorkbook } from "@/lib/mtm/excel-contract"
 import { composePersonName, splitPersonName } from "@/lib/mtm/person-name"
 
 /**
@@ -109,6 +109,11 @@ function clinicKey(name: string, city: string | null): string {
 /** The file writes the name in one cell, in either order; it is kept as «Name Surname». */
 export const splitDoctorName = splitPersonName
 
+/** The template's own example, left in the file: a company whose employee has that code would get an invented doctor. */
+function isTemplateExample(values: Record<string, unknown>): boolean {
+  return getMtmExcelContract("DOCTORS").columns.every((column) => text(values[column.key]) === text(column.example))
+}
+
 export async function validateDoctorImport(
   db: DbClient,
   organizationId: string,
@@ -193,6 +198,10 @@ export async function validateDoctorImport(
     const name = text(values.doctor_name)
     const clinicName = text(values.clinic_name)
     const before = errors.length
+    if (isTemplateExample(values)) {
+      push(row.rowNumber, "doctor_name", "TEMPLATE_EXAMPLE_ROW", "This is the example row of the template; delete it", name)
+      continue
+    }
     if (!agentValue) push(row.rowNumber, "agent", "REQUIRED", "'agent' is required")
     if (!name) push(row.rowNumber, "doctor_name", "REQUIRED", "'doctor_name' is required")
     else if (name.length > 200) push(row.rowNumber, "doctor_name", "TOO_LONG", "'doctor_name' exceeds 200 characters", name)

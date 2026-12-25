@@ -113,7 +113,7 @@ type FileRow = { agent: string; doctor: string; code?: string; specialty?: strin
 type Warning = { code: string; params?: Record<string, string> }
 type ImportAnswer = {
   data?: {
-    job: { id: string }
+    job: { id: string; status?: string }
     summary: { createRows: number; updateRows: number; unchangedRows: number; errorRows: number; newPlaces?: number }
     preview: Array<{ doctorName: string; operation: string; warnings: Warning[] }>
     errors: Array<{ rowNumber: number; columnName: string; errorCode: string }>
@@ -168,20 +168,28 @@ pgDescribe("doctors from Excel on a real Postgres", () => {
     if (scratch) prismaCli(["db", "execute", "--url", adminUrl!, "--stdin"], process.env, `DROP DATABASE IF EXISTS "${scratch.name}" WITH (FORCE);`)
   }, 60_000)
 
-  async function upload(rows: FileRow[]) {
+  async function fileOf(rows: FileRow[], blankRowsBeforeLast = 0) {
     const workbook = buildMtmExcelTemplate("DOCTORS", "en")
     const sheet = workbook.getWorksheet("doctors")!
     sheet.spliceRows(2, 1) // the template's example row
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
+      if (blankRowsBeforeLast && index === rows.length - 1) for (let blank = 0; blank < blankRowsBeforeLast; blank++) sheet.addRow([])
       sheet.addRow([row.agent, row.doctor, row.code ?? null, row.specialty ?? null, row.clinic ?? null, row.city ?? null, row.district ?? null, row.address ?? null])
     }
-    const bytes = new Uint8Array(await workbook.xlsx.writeBuffer() as ArrayBuffer)
+    return new Uint8Array(await workbook.xlsx.writeBuffer() as ArrayBuffer)
+  }
+
+  async function send(bytes: Uint8Array<ArrayBuffer>) {
     const form = new FormData()
     form.set("type", "DOCTORS")
     form.set("file", new File([bytes], `doctors-${++files}.xlsx`, { type: XLSX }))
     const response = await postImport(new NextRequest(IMPORT_URL, { method: "POST", body: form }))
-    const body = await response.json() as ImportAnswer
-    expect(response.status, JSON.stringify(body)).toBe(201)
+    return { status: response.status, body: await response.json() as ImportAnswer & { data?: { reused?: boolean } } }
+  }
+
+  async function upload(rows: FileRow[]) {
+    const { status, body } = await send(await fileOf(rows))
+    expect(status, JSON.stringify(body)).toBe(201)
     return body.data!
   }
 
@@ -291,6 +299,41 @@ pgDescribe("doctors from Excel on a real Postgres", () => {
       { agentId: agents.get("first"), role: "PRIMARY" },
       { agentId: agents.get("second"), role: "SECONDARY" },
     ])
+  })
+
+  it("checks the same file again once the missing employee is there, loses no row after blank ones, and only shows it once applied", async () => {
+    // Two pasted lists with blank rows between them: the last row used to be dropped without a word.
+    const bytes = await fileOf([
+      { agent: "AG-1", doctor: "Doctor Beforegap", clinic: "Gap Clinic", city: "Bakı" },
+      { agent: "Late Agent", doctor: "Doctor Aftergap", clinic: "Gap Clinic", city: "Bakı" },
+    ], 3)
+    const first = await send(bytes)
+    expect(first.status).toBe(201)
+    expect(first.body.data!.errors.map((error) => [error.rowNumber, error.errorCode])).toEqual([[6, "AGENT_NOT_FOUND"]])
+
+    await bypass(() => prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Late Agent" } }))
+    const again = await send(bytes)
+    expect(again.status).toBe(200)
+    expect(again.body.data!.reused).toBeUndefined()
+    expect(again.body.data!.job.id).toBe(first.body.data!.job.id)
+    expect(again.body.data!.summary).toMatchObject({ createRows: 2, errorRows: 0 })
+    // The first verdict is gone, not added to.
+    expect(await bypass(() => prisma.mtmImportRowError.count({ where: { jobId: first.body.data!.job.id } }))).toBe(0)
+
+    expect((await apply(first.body.data!.job.id)).status).toBe(200)
+    expect(await doctorsNamed("Doctor Aftergap")).toHaveLength(1)
+    const before = await counts()
+    const applied = await send(bytes)
+    expect(applied.body.data).toMatchObject({ reused: true, job: { id: first.body.data!.job.id, status: "COMPLETED" } })
+    expect(await counts()).toEqual(before)
+  })
+
+  it("never turns the template's example into a doctor, even where an employee has its code", async () => {
+    await bypass(() => prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Code Owner", externalCode: "AG-001" } }))
+    const template = buildMtmExcelTemplate("DOCTORS", "az")
+    const { body } = await send(new Uint8Array(await template.xlsx.writeBuffer() as ArrayBuffer))
+    expect(body.data!.errors.map((error) => [error.rowNumber, error.errorCode])).toEqual([[2, "TEMPLATE_EXAMPLE_ROW"]])
+    expect(body.data!.summary.createRows).toBe(0)
   })
 
   it("turns «Surname Name» of the clients already stored into «Name Surname», and touches nothing else", async () => {

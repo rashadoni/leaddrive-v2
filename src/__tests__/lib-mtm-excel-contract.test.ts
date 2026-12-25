@@ -42,6 +42,16 @@ describe("MTM Excel contract", () => {
     expect(reopened.getWorksheet("customers")?.getColumn(1).numFmt).toBe("@")
   }, 15_000)
 
+  it("reads every filled row when blank rows stand between them, by its number in the file", async () => {
+    const workbook = buildMtmExcelTemplate("DOCTORS", "en")
+    const sheet = workbook.getWorksheet("doctors")!
+    for (const [rowNumber, name] of [[2, "Doctor One"], [5, "Doctor Two"], [9, "Doctor Last"]] as const) {
+      sheet.getRow(rowNumber).values = ["AG-1", name, "", "", "Clinic"]
+    }
+    const parsed = await parseMtmExcelWorkbook(Buffer.from(await workbook.xlsx.writeBuffer()), "DOCTORS")
+    expect(parsed.rows.map((row) => [row.rowNumber, row.values.doctor_name])).toEqual([[2, "Doctor One"], [5, "Doctor Two"], [9, "Doctor Last"]])
+  })
+
   it("preserves leading-zero codes and reports formulas at the exact cell", async () => {
     const workbook = buildMtmExcelTemplate("CUSTOMERS", "en")
     const sheet = workbook.getWorksheet("customers")!

@@ -15009,6 +15009,7 @@
       "quickAll": "Seçilmiş filtr sahələrinə uyğun bütün müştərilər.",
       "saveView": "Cari filtrləri görünüş kimi saxla ki, sonra bir seçimlə açasan.",
       "deleteView": "Seçilmiş görünüşü sil. Müştərilər özləri silinmir.",
+      "importExcel": "Həkimləri siyahı ilə yüklə: həkim, agenti və klinikası. Əvvəlcə fayl yoxlanılır, «Tətbiq et» basılmayınca bazada heç nə dəyişmir.",
       "createClient": "Bazaya yeni müştəri əlavə et.",
       "refresh": "Siyahını serverdən yenidən oxu.",
       "owner": "Bir məsul əməkdaşın müştərilərini göstər.",
@@ -15093,6 +15094,7 @@
     },
     "title": "Müştərilər",
     "subtitle": "Şəxsi siyahı, peşəkar profil, iş yeri və məsul təyinat",
+    "importFromExcel": "Excel-dən yüklə",
     "createClient": "Müştəri əlavə et",
     "clarityGuide": {
       "title": "Bu bölmə nə üçündür?",
@@ -17644,7 +17646,7 @@
   },
   "mtmExcel": {
     "hint": {
-      "excelImportCustomers": "Müştəri xarici koda görə axtarılır: tapılsa fayla görə yenilənir, yoxsa yaradılır. Boş xana əvvəlki dəyəri əvəz edir. İdxalla müştəri silinmir.",
+      "excelImportCustomers": "Müəssisə xarici koda görə axtarılır: tapılsa fayla görə yenilənir, yoxsa yaradılır. Boş xana əvvəlki dəyəri əvəz edir. İdxalla müəssisə silinmir.",
       "excelImportRoutes": "Marşrut — eyni marşrut kodlu sətirlərdir, hər nöqtəyə bir sətir. Yenilər qaralama kimi yaradılır; eyni kodlu qaralama tam əvəzlənir, dərc olunmuşu dəyişmək olmaz.",
       "excelImportSales": "Sətir — satış sənədinin bir mövqeyidir. Sənədin nömrəsi, tarixi və sətir nömrəsinə görə axtarılır: varsa yenilənir, yoxsa əlavə olunur.",
       "excelImportPlan": "Sətir — müştəri, əməkdaş, ərazi və ya məhsul üzrə dövr planıdır. Eyni dövr və kəsikli sətir yenilənir, yenisi əlavə olunur.",
@@ -17663,7 +17665,7 @@
       "excelApplyConflicts": "Əvvəlcə yuxarıdakı qutunu işarələyin — marşrut konfliktlərini yoxladığınızı təsdiqləyin.",
       "excelApply": "Yoxlamanın göstərdiyi hər şeyi bazaya yaz. 5000 sətirdən böyük fayl fonda tətbiq olunur — nəticə idxal tarixçəsində görünəcək.",
       "excelApplyRoutes": "Fayldakı marşrutları yarat və yenilə. Onlar qaralama olaraq qalır — dərc olunmayınca əməkdaşlar onları görmür.",
-      "excelExportCustomers": "Giriş zonanızdakı bütün müştərilər şablondakı sütunlarla: faylı düzəldib geri yükləmək olar.",
+      "excelExportCustomers": "Giriş zonanızdakı bütün müəssisələr şablondakı sütunlarla: faylı düzəldib geri yükləmək olar.",
       "excelExportRoutes": "Giriş zonanızdakı bütün marşrutlar bütün dövr üzrə, hər nöqtəyə bir sətir: status, müştəri, vaxt və ziyarət anı. Geri yüklənmir — idxal üçün şablon lazımdır.",
       "excelExportSales": "Giriş zonanızdakı bütün yüklənmiş satış sənədləri, hər mövqeyə bir sətir: müştəri, əməkdaş, məhsul, miqdar, məbləğ.",
       "excelExportVisits": "Giriş zonanızdakı bütün ziyarətlər: giriş, çıxış, nəticə, qeydlər və məcburi hərəkətlərin icrası — hər hərəkətə bir sətir.",
@@ -17698,7 +17700,7 @@
     "close": "Bağla",
     "historyFailed": "İdxal tarixçəsi yüklənmədi.",
     "validationFailed": "Excel kitabı yoxlanmadı.",
-    "sameFile": "Bu fayl artıq yüklənib; mövcud idxal açıldı.",
+    "sameFile": "Bu fayl artıq yüklənib; onun nəticəsi açıldı.",
     "applyFailed": "İdxal tətbiq edilmədi.",
     "queued": "Böyük idxal fon növbəsinə əlavə edildi.",
     "applied": "İdxal uğurla tətbiq edildi.",
@@ -17716,7 +17718,7 @@
       "OTHER_PRIMARY_AGENT": "{name}: həkimin artıq əsas agenti var — bu agent ikinci kimi əlavə olunacaq"
     },
     "types": {
-      "CUSTOMERS": "Müştərilər",
+      "CUSTOMERS": "Müəssisələr (aptek, klinika)",
       "ROUTES": "Marşrut planları",
       "SALES_FACTS": "Xarici sifarişlər və satışlar",
       "VISIT_RESULTS": "Ziyarət nəticələri və hərəkətlər",

@@ -221,6 +221,12 @@ export default function MtmroutesHelpAz() {
           Fayl yükləndikdə məlumat yazılmadan əvvəl yaradılacaq, yenilənəcək, dəyişməyəcək və səhv sətirlər
           ayrıca göstərilir.
         </p>
+        <p>
+          Həkimləri siyahı ilə <HelpKey>Müştərilər</HelpKey> səhifəsindəki <HelpKey>Excel-dən yüklə</HelpKey>{" "}
+          düyməsi ilə də yükləmək olar: bir sətir — həkim, onun agenti və klinikası. İki klinikada işləyən həkim
+          üçün iki sətir yazın. Bazada nəyisə düzəltdinizsə (məsələn, çatışmayan əməkdaşı əlavə etdinizsə), eyni
+          faylı yenidən yükləyin — o, yenidən yoxlanılacaq.
+        </p>
         <HelpCallout kind="tip">
           Sətir və sütunu göstərən səhv faylını yükləyib düzəliş edin. Marşrutun xarici ID-si, agent və
           müştəri kodları mövcud qeydləri təhlükəsiz yeniləyir; dublikat və konfliktlər səlahiyyətli
