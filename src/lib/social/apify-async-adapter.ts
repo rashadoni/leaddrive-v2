@@ -98,7 +98,10 @@ const TIKTOK_SEARCH_QUERY_LIMIT = 10
 // charges per returned row, so more spellings within the same cap cost no more.
 const PROVIDER_FAN_OUT_MIN_ITEMS_PER_TERM = 7
 const INSTAGRAM_FAN_OUT_MIN_ITEMS_PER_TERM = 3
-const PROVIDER_FAN_OUT_MAX_ALIAS_TERMS = 3
+// A ceiling, not the usual number: how many terms a pass really searches is set by
+// its post cap (30 posts — four terms, 50 — seven). Three was too few for a
+// customer who watches events rather than a name and gives six phrases.
+const PROVIDER_FAN_OUT_MAX_ALIAS_TERMS = 9
 const FACEBOOK_NATIVE_DISCOVERY_SOURCE_TYPES = new Set(["keyword", "campaign", "hashtag"])
 const INSTAGRAM_KEYWORD_DISCOVERY_SOURCE_TYPES = new Set(["keyword", "campaign"])
 const PINNED_ACTOR_BUILDS: Record<string, string> = {

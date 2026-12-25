@@ -998,6 +998,34 @@ describe("YouTube official comments", () => {
     })
   })
 
+  it("asks YouTube for every phrase of the customer in one search, and takes a video that carries any of them", async () => {
+    const asked: Array<string | null> = []
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input))
+      if (url.pathname.endsWith("/search")) {
+        asked.push(url.searchParams.get("q"))
+        return new Response(JSON.stringify({ items: [
+          { id: { videoId: "video-a" }, snippet: { title: "Dəm qazından zəhərlənmə", description: "", channelId: "UCa", channelTitle: "Xəbər", publishedAt: new Date().toISOString() } },
+        ] }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ items: [] }), { status: 200 })
+    }))
+    const result = await runYouTubeCommentsCollector(baseSource({
+      sourceType: "keyword",
+      ownership: "external",
+      query: "FHN",
+      keywords: [],
+      settings: {
+        canonicalBrandQuery: true,
+        searchFanOutTerms: ["dəm qazı", "yanğın hadisəsi", "Dəm Qazı", "-reklam", "#radiasiya"],
+        selectiveDiscovery: { contractVersion: "youtube-selective-query-pack-v1" },
+      },
+      routeExecution: { collectorRunId: "collector-1", routePlanId: "route-1", capability: "READ_EXTERNAL_COMMENTS", adapterKey: "YOUTUBE_DATA_API", acquisitionMode: "OFFICIAL_API", maxItems: 20 },
+    }))
+    expect(asked).toEqual(["FHN|dəm qazı|yanğın hadisəsi|radiasiya"])
+    expect(result.rawStats).toMatchObject({ discoveredVideos: 1, approvedVideos: 1 })
+  })
+
   it("discovers videos by keyword and then scans comments for every video", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input))
