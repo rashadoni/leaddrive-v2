@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { ClientVisitsReport } from "@/components/mtm/client-visits-report"
 import { useNewMark } from "@/components/record-actions/use-new-mark"
 import {
-  REPORT_COUNT_ENDPOINTS, REPORT_GROUPS, REPORT_TYPES, REPORTS, reportEndpoint, reportRowHref, statusClass, statusLabelKey, roleLabelKey, type ReportType,
+  REPORT_COUNT_ENDPOINTS, REPORT_EXPORT_LIMIT, REPORT_GROUPS, REPORT_TYPES, REPORTS, reportEndpoint, reportRowHref, statusClass, statusLabelKey, roleLabelKey, type ReportType,
 } from "@/lib/mtm/report-config"
 import { previousRangeKeys } from "@/lib/mtm/report-range-keys"
 import { formatDate, formatDateTime } from "@/lib/format-date"
@@ -201,6 +201,8 @@ export default function MtmReportsPage() {
   // the file used to be the 50 rows on screen, or the API's field names).
   const exportReport = () => {
     if (!selected || rows.length === 0) { toast.info(t("exportEmpty")); return }
+    // Said before the file arrives, not discovered in it: the file holds REPORT_EXPORT_LIMIT rows at most.
+    if (total > REPORT_EXPORT_LIMIT) toast.info(t("exportCutNotice", { total, limit: REPORT_EXPORT_LIMIT }))
     const anchor = document.createElement("a")
     anchor.href = `/api/v1/mtm/${endpointOf(selected)}?type=${selected}&${query}&format=xlsx&lang=${locale}`
     anchor.download = `mtm-${selected}.xlsx`
