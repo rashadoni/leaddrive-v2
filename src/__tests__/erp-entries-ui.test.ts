@@ -130,10 +130,10 @@ const line = (lineNo: number, itemId: string, itemName: string, unit: string, qu
 const COSTS: Record<string, object> = {
   writeoff: { accounts: [{ code: "731.09", name: "Əvəzsiz", byItem: false }, { code: "731.10", name: "Digər xərc", byItem: false }], items: [], usual: { account: "731.09", itemId: "" } },
   1: { accounts: [{ code: "721.05", name: "İnzibati", byItem: true }, { code: "731.09", name: "Əvəzsiz", byItem: false }], items: [{ id: "off", name: "Materialların silinməsi" }, { id: "ofis", name: "Ofis" }], usual: { account: "721.05", itemId: "off" } },
-  surplus: { accounts: [{ code: "601.01.1", name: "Gəlir", byItem: false }, { code: "611.10", name: "Digər gəlir", byItem: true }], items: [], usual: { account: "", itemId: "" } },
+  surplus: { accounts: [{ code: "601.01.1", name: "Gəlir", byItem: false }, { code: "611.10", name: "Digər gəlir", byItem: true }], items: [], usual: { account: "611.10", itemId: "" } },
 }
 /** The document and what its screen asks for; `more` — what the server says of it. */
-const paper = (kind: DocumentKind, more: object = {}) => {
+const paper = (kind: DocumentKind, more: object = {}, choice?: object) => {
   const card = {
     id: "d", kind, legalEntityId: "nt", legalEntityName: FIRM.name, number: "NT00-000014", date: DAY, state: "draft", priceMode: "on_top", comment: "", authorName: "Aysel", totals: { amount: "48.20", vat: "0.00", total: "48.20" },
     operation: "goods", counterpartyId: kind === "sale" ? "c" : null, counterpartyName: kind === "sale" ? "Mağaza Şərq MMC" : "", contractId: null, contract: null, warehouseId: "m", warehouseName: "Əsas anbar", toWarehouseId: null, toWarehouseName: "",
@@ -147,7 +147,7 @@ const paper = (kind: DocumentKind, more: object = {}) => {
     if (call.url.startsWith(`${BOOKS}/document-accounts?`)) {
       const costs = new URL(call.url, "http://x").searchParams.get("costs")
       const kinds = { stock: "205.01", inputVat: "241.03", income: "601.01.1", expense: "701.01", saleVat: "701.05.1" }
-      return ok({ kinds: { goods: kinds, materials: kinds, services: kinds }, settlement: { supplier: "531.01", customer: "211.01", advanceIn: "543.01", advanceOut: "243.01" }, names: NAMES, items: { ground: "goods", honey: "goods" }, costs: costs ? COSTS[costs] : null })
+      return ok({ kinds: { goods: kinds, materials: kinds, services: kinds }, settlement: { supplier: "531.01", customer: "211.01", advanceIn: "543.01", advanceOut: "243.01" }, names: NAMES, items: { ground: "goods", honey: "goods" }, costs: costs ? choice ?? COSTS[costs] : null })
     }
     if (call.url.includes("/goods")) return ok({ items: [], total: 0, held: { ground: "160.000", honey: "38.000" }, lastPrices: {}, guarded: false })
     if (call.url.startsWith(`${STOCK}/warehouses`)) return ok({ warehouses: [{ id: "m", name: "Əsas anbar", responsible: null }], mainId: "m", mayWrite: true })
@@ -307,18 +307,31 @@ describe("the account a document names itself", () => {
     expect(sent()!.body).toMatchObject({ costAccount: "731.10", costItemId: null })
   })
 
-  it("u2-B-444#026: «Оприходование» has no income account until a person chooses it, and may be posted without", async () => {
+  it("u2-B-444#026, u2-B-444a: a new «Оприходование» stands with the income account 611.10, and shows its entry; another is one press away", async () => {
     respond = paper("surplus")
     await open("surplus", "ru")
-    expect(["own-usual", "own-other"].map((id) => at(id).getAttribute("aria-pressed"))).toEqual(["false", "false"])
-    expect(text("own-none")).toContain("Счёт пока не выбран")
-    expect([find("own-entry"), Boolean(find("step-post"))]).toEqual([null, true])
-    await press("own-usual")
+    expect(["own-usual", "own-other"].map((id) => at(id).getAttribute("aria-pressed"))).toEqual(["true", "false"])
+    expect(text("own-account")).toContain("Обычный счёт программа уже поставила сама")
     expect(find("own-none")).toBeNull()
     expect([text("own-entry-dt").slice(0, 9), text("own-entry-ct").slice(0, 9)]).toEqual(["Дт 205.01", "Кт 611.10"])
     expect(text("own-entry").replaceAll(NBSP, " ")).toContain("48,20 ₼")
+    // Not touched, it is the server that puts it.
     await press("step-post")
-    expect(sent()!.body).toMatchObject({ costAccount: "611.10", costItemId: null })
+    expect(sent()!.body).toMatchObject({ costAccount: null, costItemId: null })
+    await again()
+    await open("surplus", "ru")
+    await press("own-other")
+    await choose("document-cost-account", "601.01.1")
+    expect(text("own-entry-ct").slice(0, 11)).toBe("Кт 601.01.1")
+    await press("step-post")
+    expect(sent()!.body).toMatchObject({ costAccount: "601.01.1", costItemId: null })
+  })
+
+  it("a chart without 611.10 leaves the income account of «Оприходование» to a person, and it may be posted without", async () => {
+    respond = paper("surplus", {}, { ...COSTS.surplus, usual: { account: "", itemId: "" } })
+    await open("surplus", "ru")
+    expect([find("own-usual"), at("own-other").getAttribute("aria-pressed"), find("own-entry"), Boolean(find("step-post"))]).toEqual([null, "false", null, true])
+    expect(text("own-none")).toContain("Счёт пока не выбран")
   })
 
   it("u2-B-463: «Требование-накладная» shows its cost item under 721.05; with the accounts line by line the question is not asked", async () => {

@@ -64,6 +64,7 @@ const MIGRATIONS = [
   "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules", "20270323090000_erp_contracts_debt_facts",
   "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods", "20270326090000_erp_document_entries",
   "20270327090000_erp_manual_operations",
+  "20270330090000_erp_stock_at_own_moment",
 ]
 
 interface Line { itemId: string; itemName: string; quantity: string; price: string; amount: string; vatRate: string; vat: string; total: string; warehouseId: string | null; warehouseName: string }
@@ -244,7 +245,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     await posted("surplus", "2026-05-10", [{ itemId: item, quantity: "4" }])
     const refused = await posted("writeoff", "2026-05-09", [{ itemId: item, quantity: "1" }])
     expect(refused.status).toBe(409)
-    expect(refused.body).toMatchObject({ code: "NEGATIVE_STOCK", itemId: item, warehouse: "Əsas anbar", at: "2026-05-09T10:00:00", missing: "1.000" })
+    expect(refused.body).toMatchObject({ code: "NEGATIVE_STOCK", itemId: item, warehouse: "Əsas anbar", at: "2026-05-09T10:00:00", line: 1, missing: "1.000" })
     expect((await posted("writeoff", "2026-05-11", [{ itemId: item, quantity: "4" }])).status).toBe(201)
     expect(await stock(item)).toBe("0.000")
   })
