@@ -180,7 +180,7 @@ export function CompanyMonitoringLink({ companyId, companyName }: { companyId: s
             <div key={profile.id} className="flex flex-wrap items-center gap-2">
               <a
                 className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-                href={`/social-monitoring?monitoringId=${encodeURIComponent(profile.id)}&subjectId=${encodeURIComponent(profile.id)}&subjectName=${encodeURIComponent(profile.name)}`}
+                href={`/social-monitoring?view=monitors&brand=${encodeURIComponent(profile.id)}`}
               >
                 {profile.name}
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

@@ -50,6 +50,12 @@ export default function SocialMonitoringHelpAz() {
         <p><HelpKey>Əmin deyilik</HelpKey> bölməsində axtarış sizdən soruşur: bu yazı sizin brend haqqındadır? <HelpKey>Öz paylaşımlarınız</HelpKey> isə öz səhifələrinizin yazdıqlarını ayrıca saxlayır. Yazılar 30 gün saxlanılır.</p>
       </HelpSection>
 
+      <HelpSection title="Brendlər: kimi, hansı sözlərlə və harada axtarırıq">
+        <p><HelpKey>Brendlər</HelpKey> bölməsində brendi açın. Adın başqa yazılışlarını əlavə edin və ya silin, axtarılan yerləri seçin, sonra <HelpKey>Yadda saxla</HelpKey> basın: axtarış növbəti dəfə yeni sözlərlə gedəcək. <strong>Bunlar sizin haqda deyil</strong> siyahısındakı sözlər olan yeni yazılar göstərilmir.</p>
+        <p><HelpKey>Dayandır</HelpKey> brendin bütün axtarışını bir dəfəyə saxlayır, tapılanlar yerində qalır. <HelpKey>İzləməyə başla</HelpKey> onu qaytarır. Dayandırılmış brendin sözlərini dəyişmək onu yandırmır.</p>
+        <HelpCallout kind="tip" label="Bilməyiniz vacibdir">Paylaşımların altındakı şərhlərin axtarışı ödənişlidir. Siz özünüz yandırmayana qədər işləmir.</HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda narıncı radio ikonası ilə <HelpKey>Sosial Monitorinq</HelpKey> adı və altında

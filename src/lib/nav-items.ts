@@ -380,11 +380,11 @@ export const navItems: NavItem[] = [
   // Href'ы несут query-параметры одного роута; sidebar и matchNavItem матчат
   // их по pathname-части (см. navItemPathname), подсветка — по query.
   { module: "social", href: "/social-monitoring?scope=all&view=overview", icon: Activity, tKey: "socialMonitoringOverview", searchKeys: ["socialMonitoringOverviewFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", searchKeys: ["socialMonitoringClientsFormer"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=mentions", icon: SearchCheck, tKey: "socialMonitoringFindings", searchKeys: ["socialMonitoringReplies"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=sources", icon: Plug, tKey: "socialMonitoringSources", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=scenarios", icon: Target, tKey: "socialMonitoringScenarios", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=subjects", icon: Tag, tKey: "socialMonitoringSubjects", searchKeys: ["socialMonitoringSubjectsFormer"], group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=scenarios", icon: Target, tKey: "socialMonitoringScenarios", group: "Social Monitoring", partOf: "/social-monitoring?view=monitors" },
+  { module: "social", href: "/social-monitoring?scope=all&view=subjects", icon: Tag, tKey: "socialMonitoringSubjects", searchKeys: ["socialMonitoringSubjectsFormer"], group: "Social Monitoring", partOf: "/social-monitoring?view=monitors" },
   { module: "social", href: "/social-monitoring?scope=all&view=media", icon: ScanLine, tKey: "socialMonitoringMedia", searchKeys: ["socialMonitoringMediaFormer"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=reports", icon: FileText, tKey: "socialMonitoringReports", group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=agent", icon: Sparkles, tKey: "socialMonitoringAgent", searchKeys: ["socialMonitoringAgentFormer"], group: "Social Monitoring" },
