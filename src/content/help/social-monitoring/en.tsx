@@ -55,6 +55,11 @@ export default function SocialMonitoringHelpEn() {
         <HelpCallout kind="tip" label="Good to know">Searching the comments under posts is paid. It does not run until you switch it on yourself.</HelpCallout>
       </HelpSection>
 
+      <HelpSection title="Report: a period summed up, PDF and a weekly letter">
+        <p>In <HelpKey>Report</HelpKey> choose the brand and the period: how many posts were found, how many are unhappy, where people wrote and what was decided. <HelpKey>Download PDF</HelpKey> gives this sheet as a file, <HelpKey>Download Excel</HelpKey> every post of the period.</p>
+        <p>With <HelpKey>Send by e-mail every Monday</HelpKey> on, the people you choose get the report of the week that ended. No letter goes for a week without posts. To see the letter first, press <HelpKey>Send me last week</HelpKey>.</p>
+      </HelpSection>
+
       <HelpSection title="What's on the page">
         <p>
           The header shows an orange radio icon, the title <HelpKey>Social Monitoring</HelpKey>, and the

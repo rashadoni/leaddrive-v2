@@ -1030,6 +1030,16 @@ export function callsWeeklyReportNotice(report: { period: string; analysed: numb
   })
 }
 
+/** Monday's report on what was written about the brands. The letter is in the mail; the notice opens the same week. */
+export function socialWeeklyReportNotice(report: { period: string; total: number; bad: number }): NoticeText {
+  const { period, total, bad } = report
+  return say({
+    az: { title: "Brendlər haqqında həftəlik hesabat", message: `${period}. Tapılan yazılar: ${total}. Narazı: ${bad}.` },
+    ru: { title: "Недельный отчёт о брендах", message: `${period}. Найдено записей: ${total}. Недовольных: ${bad}.` },
+    en: { title: "Weekly report on the brands", message: `${period}. Posts found: ${total}. Unhappy: ${bad}.` },
+  })
+}
+
 // ── Tasks, territories, contract requests ──────────────────────────────────
 
 /** `words` — the message itself, as the colleague wrote it. */
