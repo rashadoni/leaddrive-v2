@@ -21,7 +21,7 @@ import { NO_MONEY, vatOfInvoices, type CashLine, type MoneyLines, type Settlemen
 import { cashItemOf, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import {
-  cashMoves, hasOperation, isBank, OPERATION_FORMS, paymentCommands, paymentProblems, paymentTotal, repay, settlementSide, vatInside,
+  asksParty, cashMoves, hasOperation, isBank, OPERATION_FORMS, paymentCommands, paymentProblems, paymentTotal, repay, settlementSide, vatInside,
   type OpenSum, type PaidSum, type PaymentCommand, type PaymentInput, type Repaid, type RepayWay, type Standing, type VatKind,
 } from "@/lib/erp/payments"
 import { bringBookTo, lockDebts } from "@/lib/erp/posting-store"
@@ -191,19 +191,22 @@ export interface PaymentPlace {
   rules: { money: Record<string, string>; settlements: Record<"supplier" | "advanceOut" | "customer" | "advanceIn", string> }
   /** Accounts a payment may stand on, for the accountant's sheet. */
   chart: { code: string; name: string }[]
+  /** «Статьи затрат», for the counter account that keeps them. */
+  costItems: { id: string; name: string }[]
 }
 /** What the form of a payment needs beside the payment itself. */
 export async function readPaymentPlace(orgId: string, legalEntityId = "", on?: string): Promise<PaymentPlace> {
   await ensureAccountRules(orgId)
-  const [now, legalEntities, accounts, items, rules, chart] = await Promise.all([
+  const [now, legalEntities, accounts, items, rules, chart, costItems] = await Promise.all([
     organizationNow(orgId), prisma.erpLegalEntity.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }) as Promise<{ id: string; name: string }[]>,
     readBankAccounts(orgId), readCashFlowItems(orgId), readRulesInForce(orgId), readChart(orgId),
+    prisma.erpCostItem.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<{ id: string; name: string }[]>,
   ])
   const day = on ?? now.slice(0, 10)
   const code = (role: AccountRule["role"], groupKey: string) => accountFor(rules, { role, legalEntityId, groupKey, day }).code ?? ""
   const groups = groupCodes(chart)
   return {
-    now, legalEntities, accounts, items,
+    now, legalEntities, accounts, items, costItems,
     rules: {
       money: Object.fromEntries([CASH_DESK, ...accounts.map((one) => one.id)].map((place) => [place, code("money", place)])),
       settlements: { supplier: code("supplier", ""), advanceOut: code("advanceOut", ""), customer: code("customer", ""), advanceIn: code("advanceIn", "") },
@@ -229,7 +232,7 @@ async function checked(orgId: string, kind: MoneyKind, input: PaymentInput, id?:
   const operation = input.operation
   const form = OPERATION_FORMS[operation]
   const { legalEntityId } = input
-  const counterpartyId = input.counterpartyId
+  const counterpartyId = asksParty(operation) ? input.counterpartyId : null
   const bankIds = [isBank(kind) ? input.bankAccountId : null, form.other ? input.otherBankAccountId : null].filter((one): one is string => Boolean(one))
   const codes = [...new Set([input.moneyAccount, form.counter || form.other ? input.costAccount : null, ...input.lines.flatMap((line) => [line.debtAccount, line.advanceAccount])].filter((one): one is string => Boolean(one)))]
   const documents = [...new Set(input.lines.flatMap((line) => (line.repay === "document" && line.settlementDocumentId ? [line.settlementDocumentId] : [])))]
@@ -262,7 +265,7 @@ async function checked(orgId: string, kind: MoneyKind, input: PaymentInput, id?:
   lines.forEach((line, index) => {
     if (line.repay === "document" && line.settlementDocumentId && !found.has(line.settlementDocumentId)) throw new ErpRefusal("SETTLEMENT_DOCUMENT_NOT_FOUND", 404, { field: "settlementDocumentId", line: index + 1 })
   })
-  return { operation, form, lines, amount: paymentTotal(operation, { amount: input.amount, lines }), cashFlowItemId: input.cashFlowItemId === undefined ? suppliedItemId(cashItemOf(operation)) : input.cashFlowItemId }
+  return { operation, form, lines, counterpartyId, amount: paymentTotal(operation, { amount: input.amount, lines }), cashFlowItemId: input.cashFlowItemId === undefined ? suppliedItemId(cashItemOf(operation)) : input.cashFlowItemId }
 }
 /** «Договор» of each line (rule A-59): the named one, or the only open one of the kind; «Прочие расчеты» take no «Без договора» (rule D-25). */
 async function contractsOf(orgId: string, kind: ContractKind, place: { legalEntityId: string; counterpartyId: string }, input: PaymentInput, stood: readonly LineRow[]) {
@@ -309,7 +312,7 @@ async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, l
 export async function writePayment(orgId: string, userId: string, kind: MoneyKind, input: PaymentInput & { updatedAt?: string }, id?: string): Promise<PaymentCard> {
   const before = await pressedBefore(orgId, input.key)
   if (before) return readPayment(orgId, kind, before.documentId)
-  const { operation, form, lines, amount, cashFlowItemId } = await checked(orgId, kind, input, id)
+  const { operation, form, lines, counterpartyId, amount, cashFlowItemId } = await checked(orgId, kind, input, id)
   const now = await organizationNow(orgId)
   const date = input.date ?? now
   const year = Number(date.slice(0, 4))
@@ -317,7 +320,7 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
   // A draft of a bank document stands on an account from the first writing: without one it has no journal to stand in.
   if (bank && !input.bankAccountId) throw new ErpRefusal("PAYMENT_FIELD", 400, { field: "bankAccountId", problem: "required" })
   const fields = {
-    date: asWallClock(date), operation, amount, counterpartyId: input.counterpartyId, bankAccountId: bank ? input.bankAccountId : null, otherBankAccountId: form.other ? input.otherBankAccountId : null,
+    date: asWallClock(date), operation, amount, counterpartyId, bankAccountId: bank ? input.bankAccountId : null, otherBankAccountId: form.other ? input.otherBankAccountId : null,
     paperNumber: input.paperNumber, paperDate: input.paperDate ? new Date(`${input.paperDate}T00:00:00.000Z`) : null, purpose: input.purpose, comment: input.comment, cashFlowItemId, moneyAccount: input.moneyAccount,
     costAccount: form.counter || form.other ? input.costAccount : null, costItemId: form.counter ? input.costItemId : null,
     vatDue: bank && input.vatDue, vatPayment: bank && input.vatPayment, vatFromDeposit: bank && input.vatFromDeposit, bankConfirmed: bank && input.bankConfirmed,

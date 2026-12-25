@@ -228,3 +228,62 @@ export function paymentCommands(state: DocumentState | null): PaymentCommand[] {
   if (state === "marked") return ["unmark"]
   return state === "posted" ? ["write", "post", "unpost", "mark"] : ["write", "post", "mark"]
 }
+
+/** «Счет дебета» the program puts by itself (rules D-20, D-24): other taxes and fees, other operating costs. A person changes it. */
+export const COUNTER_ACCOUNT: Partial<Record<MoneyOperation, string>> = { tax: "521.10", bank_fee: "731.10" }
+/** Whether the form has «Получатель» or «Плательщик»: needed where there is a debt and of a bank's fee, free of the others that have a counter account. */
+export const asksParty = (operation: MoneyOperation): boolean => Boolean(OPERATION_FORMS[operation].settles) || OPERATION_FORMS[operation].counter
+
+// What a payment is for, as a person says it: the lines of the document follow
+
+/** «С самого старого долга», the invoices that were pressed, «это аванс»; null — the accountant divided it another way. */
+export type PayFor = "oldest" | "picked" | "advance"
+export interface PayForLine { contractId: string | null; amount: string; repay: RepayWay; settlementDocumentId: string | null }
+export function payForOf(lines: readonly PayForLine[]): PayFor | null {
+  if (!lines.length || lines.every((line) => line.repay === "auto")) return "oldest"
+  if (lines.every((line) => line.repay === "none")) return lines.length === 1 ? "advance" : null
+  // What no pressed invoice takes stands last, as an advance.
+  return lines.every((line, index) => line.repay === "document" || (line.repay === "none" && index === lines.length - 1)) ? "picked" : null
+}
+/**
+ * The lines of a payment said in words. `total` — what was typed; of pressed invoices with nothing typed it is their sum. A
+ * line has one contract, so money that goes to invoices of two contracts is two lines.
+ */
+export function linesFor(payFor: PayFor, asked: { total: string | null; picked?: readonly string[]; contractId: string | null }, debts: readonly OpenSum[]): PayForLine[] {
+  const whole = asked.total === null ? null : units(asked.total)
+  const byAge = [...debts].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.documentId < b.documentId ? -1 : 1))
+  const line = (contractId: string | null, amount: bigint, repay: RepayWay, settlementDocumentId: string | null = null): PayForLine => ({ contractId, amount: fromUnits(amount, SCALE.money), repay, settlementDocumentId })
+  if (payFor === "advance") return [line(asked.contractId, whole ?? 0n, "none")]
+  if (payFor === "picked") {
+    const picked = byAge.filter((one) => asked.picked?.includes(one.documentId))
+    let left = whole ?? picked.reduce((all, one) => all + units(one.left), 0n)
+    const lines: PayForLine[] = []
+    for (const one of picked) {
+      const sum = units(one.left) < left ? units(one.left) : left
+      if (sum <= 0n) continue
+      left -= sum
+      lines.push(line(one.contractId, sum, "document", one.documentId))
+    }
+    if (left > 0n) lines.push(line(picked.at(-1)?.contractId ?? asked.contractId, left, "none"))
+    return lines.length ? lines : [line(asked.contractId, whole ?? 0n, "auto")]
+  }
+  let left = whole ?? 0n
+  const sums = new Map<string, bigint>()
+  for (const one of byAge) {
+    if (left <= 0n) break
+    const sum = units(one.left) < left ? units(one.left) : left
+    sums.set(one.contractId, (sums.get(one.contractId) ?? 0n) + sum)
+    left -= sum
+  }
+  if (!sums.size) return [line(asked.contractId, whole ?? 0n, "auto")]
+  // More than all the debts: the rest is an advance under the contract asked about, or under the last one that was paid.
+  const last = asked.contractId && sums.has(asked.contractId) ? asked.contractId : [...sums.keys()].at(-1)!
+  sums.set(last, sums.get(last)! + left)
+  return [...sums].map(([contractId, sum]) => line(contractId, sum, "auto"))
+}
+
+/** What a payment changes between us and the counterparty: the debt grows below zero when it is paid. */
+export function settlementChange(repaid: readonly Repaid[]): { debt: string; advance: string } {
+  const sum = (kind: Repaid["debtKind"]) => fromUnits(repaid.filter((one) => one.debtKind === kind).reduce((all, one) => all + units(one.amount), 0n), SCALE.money)
+  return { debt: sum("debt"), advance: sum("advance") }
+}
