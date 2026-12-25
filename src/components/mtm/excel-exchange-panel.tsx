@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Select } from "@/components/ui/select"
 import { mtmStatusLabel } from "@/lib/mtm/status-labels"
 import { formatDate } from "@/lib/format-date"
+import { mtmExcelErrorText } from "@/lib/mtm/excel-error-text"
 
 type ImportType = "CUSTOMERS" | "ROUTES" | "SALES_FACTS" | "PLAN_FACT" | "DOCTORS"
 type ExportType = Exclude<ImportType, "DOCTORS"> | "VISIT_RESULTS" | "CUSTOMER_REQUESTS"
@@ -34,7 +35,7 @@ interface ImportResult {
   job: { id: string; status: string; originalFileName: string }
   summary: ImportSummary
   preview: Array<Record<string, unknown>>
-  errors: Array<{ rowNumber: number; columnName: string | null; errorCode: string; message: string }>
+  errors: Array<{ rowNumber: number; columnName: string | null; errorCode: string; message: string; rawValue?: unknown }>
 }
 
 interface HistoryJob {
@@ -53,6 +54,8 @@ interface Props {
   open: boolean
   onClose: () => void
   orgId?: string
+  /** The kind of file the window opens on. */
+  initialType?: ImportType
   onApplied?: () => void
 }
 
@@ -86,12 +89,12 @@ const SUMMARY_HINT = {
   errorRows: "hint.excelErrorRows",
 } as const
 
-export function MtmExcelExchangePanel({ open, onClose, orgId, onApplied }: Props) {
+export function MtmExcelExchangePanel({ open, onClose, orgId, initialType = "CUSTOMERS", onApplied }: Props) {
   const t = useTranslations("mtmExcel")
   const statusT = useTranslations("mtmStatus")
   const locale = useLocale()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [type, setType] = useState<ImportType>("CUSTOMERS")
+  const [type, setType] = useState<ImportType>(initialType)
   const [result, setResult] = useState<ImportResult | null>(null)
   const [history, setHistory] = useState<HistoryJob[]>([])
   const [canImport, setCanImport] = useState(false)
@@ -128,7 +131,9 @@ export function MtmExcelExchangePanel({ open, onClose, orgId, onApplied }: Props
       form.append("file", file)
       const response = await fetch("/api/v1/mtm/excel/imports", { method: "POST", headers, body: form })
       const payload = await response.json()
-      if (!response.ok) throw new Error(payload.error || t("validationFailed"))
+      if (!response.ok) {
+        throw new Error(mtmExcelErrorText(locale, { columnName: null, errorCode: String(payload.code ?? ""), message: payload.error || t("validationFailed") }))
+      }
       if (payload.data.reused) {
         const detailResponse = await fetch(`/api/v1/mtm/excel/imports/${payload.data.job.id}`, { headers })
         const detail = await detailResponse.json()
@@ -216,7 +221,7 @@ export function MtmExcelExchangePanel({ open, onClose, orgId, onApplied }: Props
                     <Download className="mr-2 h-4 w-4" />{t("downloadTemplate")}
                   </Button>
                 </Hint>
-                <input ref={fileRef} type="file" className="hidden" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file) }} />
+                <input ref={fileRef} type="file" className="hidden" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); /* the same file chosen again is a new choice */ event.target.value = "" }} />
                 <Hint wrap text={uploading ? null : canImport ? t("hint.excelUpload") : t("hint.excelImportRestricted")}>
                   <Button type="button" onClick={() => fileRef.current?.click()} disabled={!canImport || uploading}>
                     {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}{uploading ? t("validating") : t("selectFile")}
@@ -239,7 +244,7 @@ export function MtmExcelExchangePanel({ open, onClose, orgId, onApplied }: Props
                     <div className="border border-l-4 border-border border-l-red-500 bg-card text-foreground dark:border-l-red-500 p-3">
                       <div className="mb-2 flex items-center gap-2 text-sm font-medium text-red-700 dark:text-red-300"><AlertTriangle className="h-4 w-4" />{t("fixErrors")}</div>
                       <div className="space-y-1 text-xs">
-                        {result.errors.slice(0, 5).map((error, index) => <p key={`${error.rowNumber}-${error.columnName}-${index}`}>{t("errorAt", { row: error.rowNumber, column: error.columnName || "-", message: error.message })}</p>)}
+                        {result.errors.slice(0, 5).map((error, index) => <p key={`${error.rowNumber}-${error.columnName}-${index}`}>{t("errorAt", { row: error.rowNumber, column: error.columnName || "-", message: mtmExcelErrorText(locale, error) })}</p>)}
                       </div>
                       <Hint text={t("hint.excelDownloadErrors")}>
                         <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => download(`/api/v1/mtm/excel/imports/${result.job.id}/errors?locale=${locale}`, `mtm-import-errors.xlsx`)}><Download className="mr-2 h-4 w-4" />{t("downloadErrors")}</Button>

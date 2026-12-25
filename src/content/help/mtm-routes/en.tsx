@@ -209,6 +209,12 @@ export default function MtmroutesHelpEn() {
           Routes, Sales facts or Plan, and download a localized template. Uploading validates every row first:
           create, update, unchanged and error counts are shown before any business data is written.
         </p>
+        <p>
+          Doctors can also be loaded as a list from the <HelpKey>Clients</HelpKey> page with{" "}
+          <HelpKey>Load from Excel</HelpKey>: one row is a doctor, their agent and clinic. A doctor who works in two
+          clinics takes two rows. If you corrected something in the data (added a missing employee, for example),
+          upload the same file again — it is checked anew.
+        </p>
         <HelpCallout kind="tip">
           Fix the downloadable row-and-column error workbook before applying. Route external IDs, agent codes
           and customer codes are used to update existing records safely; duplicate or conflicting routes are
