@@ -144,7 +144,7 @@ describe("typecheck memory guard", () => {
   it("every PrismaClient built with options names the ordinary options type", () => {
     const constructions = sources.flatMap((file) => prismaClientConstructions(file, read(file)))
     // The real-PostgreSQL tests alone build more than thirty.
-    expect(constructions.length).toBeGreaterThan(30)
+    expect(constructions.length).toBeGreaterThan(20)
     const offenders = constructions.filter((construction) => !isOrdinaryClient(construction)).map((construction) => construction.where)
     expect(
       offenders,

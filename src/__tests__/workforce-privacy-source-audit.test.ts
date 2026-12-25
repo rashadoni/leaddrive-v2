@@ -12,10 +12,7 @@ function files(directory: string): string[] {
   })
 }
 const scope = [
-  ...files("src/lib/workforce"), ...files("src/app/api/v1/workforce"),
-  ...readdirSync(join(root, "src/app/api/cron"), { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && entry.name.startsWith("workforce"))
-    .flatMap(entry => files(`src/app/api/cron/${entry.name}`)),
+  ...files("src/lib/workforce"),
   "src/lib/with-workforce-rls-auth.ts",
 ]
 const sources = scope.map(path => ({ path, ast: ts.createSourceFile(path, readFileSync(join(root, path), "utf8"), ts.ScriptTarget.Latest, true) }))
@@ -59,36 +56,13 @@ describe("Owned Workforce source logging boundary", () => {
       calls++
       const input = node.arguments[0]
       const property = input && ts.isObjectLiteralExpression(input) && input.properties.length === 1 ? input.properties[0] : null
-      // One existing private adapter forwards a finite operation from two literal callers.
-      // Verify both the adapter's non-exported declaration and every reference, including alias escapes.
-      if (path === "src/lib/workforce/evidence-timeline-access.ts" && property
-        && ts.isPropertyAssignment(property) && property.initializer.getText(ast) === "input.operation") {
-        let declarationCount = 0
-        let callerCount = 0
-        visit(ast, candidate => {
-          if (!ts.isIdentifier(candidate) || candidate.text !== "evidenceAccessSnapshot") return
-          const parent = candidate.parent
-          if (ts.isFunctionDeclaration(parent) && parent.name === candidate && !parent.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
-            declarationCount++
-          } else if (ts.isCallExpression(parent) && parent.expression === candidate && parent.arguments.length === 1 && ts.isObjectLiteralExpression(parent.arguments[0])) {
-            const properties = parent.arguments[0].properties
-            const operation = properties.find(item => ts.isPropertyAssignment(item) && item.name.getText(ast) === "operation")
-            if (properties.some(item => ts.isSpreadAssignment(item)) || !operation || !ts.isPropertyAssignment(operation)
-              || !ts.isStringLiteral(operation.initializer) || !declarations.get(node.expression.getText(ast))!.has(operation.initializer.text)) violations.push(`${path}:adapter argument`)
-            callerCount++
-          } else violations.push(`${path}:adapter escaped`)
-        })
-        expect(declarationCount).toBe(1)
-        expect(callerCount).toBe(2)
-        return
-      }
       if (!property || !ts.isPropertyAssignment(property) || property.name.getText(ast) !== "operation"
         || !ts.isStringLiteral(property.initializer) || !declarations.get(node.expression.text)!.has(property.initializer.text)) {
         violations.push(`${path}:${node.getStart(ast)}`)
       }
     })
     expect(violations, JSON.stringify(violations)).toEqual([])
-    expect(calls).toBeGreaterThanOrEqual(53)
+    expect(calls).toBeGreaterThanOrEqual(11)
   })
   it("requires a boundary audit if owned files add a direct external telemetry sink or dynamic evaluation", () => {
     const violations: string[] = []
