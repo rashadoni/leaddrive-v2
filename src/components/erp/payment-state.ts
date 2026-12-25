@@ -221,10 +221,13 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
   }, [form, kind, operation, saved, start.places, total])
   const contractName = form.lines.length ? contracts.find((one) => one.id === form.lines[0].contractId && !one.without)?.name ?? "" : ""
   /** «Назначение платежа» in the program's own words, until a person writes their own. */
-  const suggested = !operation || !isSum(total) ? "" : settles && settles !== "other"
-    ? t(`purpose.${op?.back ? "back" : comesIn(kind) ? "came" : "went"}`, { contract: contractName, vat: isSum(vat) ? formatFigure(vat, SCALE.money) : "" })
-    : t(`purpose.${operation === "other_settlement" ? "contract" : operation === "bank_fee" ? "fee" : operation === "tax" ? "tax" : op?.other ? "own" : "plain"}`, { contract: contractName, amount: formatFigure(total!, SCALE.money) })
-  const purpose = form.purpose ?? suggested
+  const suggested = () => {
+    if (!operation || !isSum(total)) return ""
+    if (!settles) return operation === "bank_fee" ? t("purpose.fee") : operation === "tax" ? t("purpose.tax") : op?.other ? t("purpose.own") : ""
+    const about = settles === "other" ? "contract" : op?.back ? "back" : comesIn(kind) ? "came" : "went"
+    return [contractName ? t(`purpose.${about}Of`, { contract: contractName }) : t(`purpose.${about}`), isSum(vat) ? t("purpose.vat", { vat: formatFigure(vat, SCALE.money) }) : ""].filter(Boolean).join(", ")
+  }
+  const purpose = form.purpose ?? suggested()
 
   const check = (): Wrong[] => {
     if (!operation) return [{ field: "operation", problem: "required" }]

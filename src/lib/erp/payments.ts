@@ -287,3 +287,14 @@ export function settlementChange(repaid: readonly Repaid[]): { debt: string; adv
   const sum = (kind: Repaid["debtKind"]) => fromUnits(repaid.filter((one) => one.debtKind === kind).reduce((all, one) => all + units(one.amount), 0n), SCALE.money)
   return { debt: sum("debt"), advance: sum("advance") }
 }
+
+/**
+ * What a document of a journal does to the money that is looked at: comes, leaves, only changes our own place (`within`), or moves
+ * nothing — its twin does (`none`). Money taken to the bank or from it is one document of the cash desk, and the bank shows it from its own side.
+ */
+export function rowWay(journal: "bank" | "cash", row: { kind: MoneyKind; operation: MoneyOperation; otherBankAccountId: string | null }, account = ""): "in" | "out" | "within" | "none" {
+  if (!OPERATION_FORMS[row.operation].moves) return "none"
+  if (journal === "bank" && !isBank(row.kind)) return row.kind === "cash_in" ? "out" : "in"
+  if (row.operation === "own_transfer") return !account ? "within" : row.otherBankAccountId === account ? "in" : "out"
+  return row.kind.endsWith("_in") ? "in" : "out"
+}

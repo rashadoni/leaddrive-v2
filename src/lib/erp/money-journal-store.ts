@@ -52,7 +52,12 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
   const [found, book, now, met]: [HeadRow[], BookDay[], string, { counterpartyId: string | null }[]] = await Promise.all([
     prisma.erpDocument.findMany({
       where: {
-        organizationId: orgId, kind: { in: [...kinds] }, ...(filter.legalEntityId ? { legalEntityId: filter.legalEntityId } : {}), ...(filter.bankAccountId ? { OR: [{ bankAccountId: filter.bankAccountId }, { otherBankAccountId: filter.bankAccountId, operation: "own_transfer" }] } : {}),
+        organizationId: orgId, ...(filter.legalEntityId ? { legalEntityId: filter.legalEntityId } : {}),
+        OR: [
+          ...(filter.bankAccountId ? [{ kind: { in: [...kinds] }, bankAccountId: filter.bankAccountId }, { kind: { in: [...kinds] }, otherBankAccountId: filter.bankAccountId, operation: "own_transfer" }] : [{ kind: { in: [...kinds] } }]),
+          // Cash taken to the bank or from it moves the account too: without it the money of the day would not add up.
+          ...(journal === "bank" ? [{ kind: { in: [...MONEY_JOURNALS.cash] }, operation: { in: ["from_bank", "to_bank"] }, otherBankAccountId: filter.bankAccountId ?? { not: null } }] : []),
+        ],
         ...(filter.counterpartyId ? { counterpartyId: filter.counterpartyId } : {}),
         ...(filter.day ? { date: { gte: new Date(`${filter.day}T00:00:00.000Z`), lte: new Date(`${filter.day}T23:59:59.000Z`) } } : {}),
       },
