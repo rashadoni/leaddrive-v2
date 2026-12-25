@@ -13,7 +13,7 @@ import { rightsOf, seesSums } from "@/lib/erp/warehouse-rights"
 import { orgRoleAccess } from "@/lib/role-access-server"
 import { readerHasModule } from "@/lib/org-module-check"
 import { fromUnits, SCALE, toUnits, type PriceMode } from "@/lib/erp/document-math"
-import { BOOK_CURRENCY, saleFromInvoice, type FilledLine, type InvoiceGlance, type LeftLine } from "@/lib/erp/sale-invoice"
+import { BOOK_CURRENCY, notShipped, saleFromInvoice, type FilledLine, type InvoiceGlance, type LeftLine, type ShippedLine } from "@/lib/erp/sale-invoice"
 import type { DocumentState } from "@/lib/erp/documents"
 
 /** Whether this person may see the CRM's invoices: the «Финансы» module and the invoices' own right. */
@@ -63,10 +63,23 @@ export async function findInvoices(orgId: string, search: string, counterpartyId
   return rows.map(glance)
 }
 
-export interface SaleFill { invoice: InvoiceGlance; priceMode: PriceMode; lines: FilledLine[]; left: LeftLine[] }
+/** `shipped` — what the other posted sales of the invoice have taken; its lines are not offered again (rule CH-07a). */
+export interface SaleFill { invoice: InvoiceGlance; priceMode: PriceMode; lines: FilledLine[]; left: LeftLine[]; shipped: ShippedLine[] }
 
-/** «Заполнить по счёту покупателя» and «Создать на основании» (rules B-316, CH-01, CH-02): the sale's lines from the invoice's. */
-export async function fillFromInvoice(orgId: string, id: string): Promise<SaleFill> {
+/** What the posted sales of an invoice have shipped of each item, without the document that asks. */
+export async function shippedOf(orgId: string, invoiceId: string, without = ""): Promise<ShippedLine[]> {
+  const rows = (await prisma.$queryRaw`
+    SELECT l."itemId", SUM(l."quantity")::text AS "quantity", SUM(l."total")::text AS "total" FROM "erp_document_lines" l
+      JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId"
+     WHERE d."organizationId" = ${orgId} AND d."kind" = 'sale' AND d."state" = 'posted' AND d."invoiceId" = ${invoiceId} AND d."id" <> ${without} GROUP BY 1`) as ShippedLine[]
+  return rows.map((row) => ({ itemId: row.itemId, quantity: fromUnits(toUnits(row.quantity, SCALE.quantity), SCALE.quantity), total: money(row.total) }))
+}
+
+/**
+ * «Заполнить по счёту покупателя» and «Создать на основании» (rules B-316, CH-01, CH-02): the sale's lines from the invoice's — of an invoice that
+ * is shipped in part, only the lines that are not shipped yet (rule CH-07a).
+ */
+export async function fillFromInvoice(orgId: string, id: string, without = ""): Promise<SaleFill> {
   const row = (await prisma.invoice.findFirst({
     where: { organizationId: orgId, id },
     select: {
@@ -88,7 +101,8 @@ export async function fillFromInvoice(orgId: string, id: string): Promise<SaleFi
     includeVat: row.includeVat, taxRate: row.taxRate, subtotal: decimalToFixed(row.subtotal, 4), discountAmount: decimalToFixed(row.discountAmount, 4),
     items: row.items.map((item) => ({ ...item, unitPrice: decimalToFixed(item.unitPrice, SCALE.priceKept) })),
   }, new Map(products.map((product) => [product.id, { name: product.name, unit: product.unit ?? "", kind: product.erpKind }])))
-  return { invoice: glance(row), ...filled }
+  const shipped = await shippedOf(orgId, id, without)
+  return { invoice: glance(row), ...filled, lines: notShipped(filled.lines, shipped), shipped }
 }
 
 /** The invoices a posted sale names: «Отгружен»; every other is «Не отгружен» (rule CH-03). */
@@ -99,12 +113,15 @@ export async function shippedInvoices(orgId: string): Promise<string[]> {
   return rows.map((row) => row.invoiceId).filter((one): one is string => Boolean(one))
 }
 
-export interface SaleOfInvoice { id: string; number: string; date: string; state: DocumentState }
+export interface SaleOfInvoice { id: string; number: string; date: string; state: DocumentState; total: string }
 
 /** The sales made for one invoice, the oldest first. */
 export async function salesOfInvoice(orgId: string, invoiceId: string): Promise<SaleOfInvoice[]> {
   const rows: { id: string; number: string; date: Date; state: string }[] = await prisma.erpDocument.findMany({
     where: { organizationId: orgId, kind: "sale", invoiceId }, select: { id: true, number: true, date: true, state: true }, orderBy: [{ date: "asc" }, { number: "asc" }],
   })
-  return rows.map((row) => ({ id: row.id, number: row.number, date: row.date.toISOString().slice(0, 19), state: row.state as DocumentState }))
+  const sums = rows.length ? ((await prisma.$queryRaw`
+    SELECT "documentId" AS "id", SUM("total")::text AS "total" FROM "erp_document_lines" WHERE "organizationId" = ${orgId} AND "documentId" = ANY(${rows.map((row) => row.id)}::text[]) GROUP BY 1`) as { id: string; total: string }[]) : []
+  const totalOf = new Map(sums.map((one) => [one.id, money(one.total)]))
+  return rows.map((row) => ({ id: row.id, number: row.number, date: row.date.toISOString().slice(0, 19), state: row.state as DocumentState, total: totalOf.get(row.id) ?? "0.00" }))
 }

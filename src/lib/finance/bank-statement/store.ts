@@ -15,6 +15,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { recordBillPaymentInTx, removeBillPaymentInTx } from "@/lib/finance/bill-store"
 import { OPEN_BILL_STATUSES, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { executePaymentOrderInTx, OrderNoLongerApprovedError, unexecutePaymentOrderInTx } from "@/lib/finance/payment-order-execution"
+import { invoiceInBooks } from "@/lib/erp/crm-invoice-store"
 import { recordInvoicePaymentInTx, removeInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
 import { readSavedColumns, type ColumnMap } from "./columns"
 import { removeStatementFiles, storeStatementFile } from "./files"
@@ -41,6 +42,9 @@ export type BankRefusal =
   | "ALREADY_LINKED"
   /** More came or left than is owed on the document: one transfer for several documents is entered by hand for now. */
   | "SUM_TOO_BIG"
+  /** The debt of the invoice lives in «Бухгалтерия»: its money comes there (ERP card 036). */
+  | "INVOICE_IN_BOOKS"
+  | "PAYMENT_IN_BOOKS"
   /** A statement whose lines are decided is not deleted: undo the decisions first. */
   | "STATEMENT_DECIDED"
   | "STATEMENT_NOT_FOUND"
@@ -422,6 +426,7 @@ export async function decideLine(orgId: string, userId: string | null, lineId: s
           if (line.direction !== "in") throw new BankError("TARGET_GONE")
           const open = await tx.invoice.findFirst({ where: { id: decision.id, organizationId: orgId, status: { in: OPEN_INVOICE_STATUSES } }, select: { balanceDue: true } })
           if (!open) throw new BankError("TARGET_GONE")
+          if (await invoiceInBooks(orgId, decision.id, tx)) throw new BankError("INVOICE_IN_BOOKS")
           if (cents(amount.toNumber()) > cents(toNumber(open.balanceDue))) throw new BankError("SUM_TOO_BIG", { owed: toNumber(open.balanceDue) })
           const result = await recordInvoicePaymentInTx(tx, {
             orgId, invoiceId: decision.id, amount: amount.toNumber(), currency: line.currency, paymentMethod: "bank_transfer",
@@ -536,7 +541,8 @@ export async function undoLine(orgId: string, userId: string | null, lineId: str
     if (line.status === "new") throw new BankError("NOT_DECIDED")
     switch (line.outcome) {
       case "invoice_payment": {
-        const payment = line.invoicePaymentId ? await tx.invoicePayment.findFirst({ where: { id: line.invoicePaymentId, organizationId: orgId }, select: { invoiceId: true } }) : null
+        const payment = line.invoicePaymentId ? await tx.invoicePayment.findFirst({ where: { id: line.invoicePaymentId, organizationId: orgId }, select: { invoiceId: true, erpDocumentId: true } }) : null
+        if (payment?.erpDocumentId) throw new BankError("PAYMENT_IN_BOOKS")
         if (payment) {
           const removed = await removeInvoicePaymentInTx(tx, orgId, payment.invoiceId, line.invoicePaymentId!)
           if (removed) after.push(async () => {

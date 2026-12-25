@@ -9,6 +9,8 @@ import { accountFor, CASH_DESK, groupCodes, type AccountRule } from "@/lib/erp/a
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { BOOKS_CURRENCY, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
+import { afterInvoiceEffects, syncInvoicePayment, type InvoiceEffect } from "@/lib/erp/crm-invoice-store"
+import { BOOK_CURRENCY } from "@/lib/erp/sale-invoice"
 import type { CashFlowItem } from "@/lib/erp/cash-flow-items"
 import { readCashFlowItems, suppliedItemId } from "@/lib/erp/cash-flow-items-store"
 import { readChart } from "@/lib/erp/chart-store"
@@ -137,6 +139,8 @@ export interface PaymentCard {
   vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean
   /** The line of the bank's statement it was made from, or tied to. */
   statementLineId: string | null
+  /** «Счет на оплату»: the CRM invoice the money came for (rule CH-04); `takes` — it is a payment the CRM had already. */
+  invoice: { id: string; number: string; takes: boolean } | null
   orderWords: { person: string; basis: string; attached: string }
   lines: PaymentLineCard[]
   /** What the books hold of it: which invoice took how much, and what became an advance. Empty until it is posted. */
@@ -148,7 +152,7 @@ export interface PaymentCard {
 interface Head {
   id: string; kind: MoneyKind; legalEntityId: string; number: string; date: Date; state: DocumentState; operation: MoneyOperation; amount: unknown; counterpartyId: string | null; bankAccountId: string | null
   otherBankAccountId: string | null; paperNumber: string; paperDate: Date | null; purpose: string; comment: string; cashFlowItemId: string | null; moneyAccount: string | null; costAccount: string | null
-  costItemId: string | null; vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean; orderWords: { person?: string; basis?: string; attached?: string }; statementLineId: string | null; authorId: string; updatedAt: Date; postingNo: number
+  costItemId: string | null; vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean; orderWords: { person?: string; basis?: string; attached?: string }; statementLineId: string | null; invoiceId: string | null; takesPaymentId: string | null; authorId: string; updatedAt: Date; postingNo: number
 }
 interface LineRow {
   lineNo: number; contractId: string | null; amount: unknown; vatRate: string; vatKind: string; vatAmount: unknown; repay: string; settlementDocumentId: string | null; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null
@@ -158,7 +162,7 @@ const lineRows = (db: Tx, orgId: string, id: string): Promise<LineRow[]> => db.e
 export async function readPayment(orgId: string, kind: MoneyKind, id: string): Promise<PaymentCard> {
   const head: Head | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind, id } })
   if (!head) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
-  const [lines, entity, party, author, repaid, [vat]] = await Promise.all([
+  const [lines, entity, party, author, repaid, [vat], invoice] = await Promise.all([
     lineRows(prisma, orgId, id),
     prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: head.legalEntityId }, select: { name: true } }) as Promise<{ name: string } | null>,
     (head.counterpartyId ? prisma.company.findFirst({ where: { organizationId: orgId, id: head.counterpartyId }, select: { name: true } }) : null) as Promise<{ name: string } | null> | null,
@@ -170,6 +174,7 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
       SELECT COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'recognized' AND v."documentId" = ${id}), 0)::text AS "due", COALESCE(SUM(CASE v."event" WHEN 'charged' THEN v."vat" WHEN 'recognized' THEN -v."vat" ELSE 0 END) FILTER (WHERE v."settlementDocumentId" <> ${id}), 0)::text AS "left"
         FROM "erp_vat_events" v WHERE v."organizationId" = ${orgId} AND v."side" = 'sale'
          AND v."settlementDocumentId" IN (SELECT "settlementDocumentId" FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "documentId" = ${id})` as Promise<{ due: string; left: string }[]>,
+    (head.invoiceId ? prisma.invoice.findFirst({ where: { organizationId: orgId, id: head.invoiceId }, select: { id: true, invoiceNumber: true } }) : null) as Promise<{ id: string; invoiceNumber: string } | null> | null,
   ])
   const [glances, contracts] = await Promise.all([
     settlementGlances(orgId, [...repaid.map((one) => one.documentId), ...lines.flatMap((one) => one.settlementDocumentId ?? [])]),
@@ -181,7 +186,7 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
     id: head.id, kind, legalEntityId: head.legalEntityId, legalEntityName: entity?.name ?? "", number: head.number, date: wallClock(head.date), state: head.state, operation: head.operation, amount: money(head.amount),
     counterpartyId: head.counterpartyId, counterpartyName: party?.name ?? "", bankAccountId: head.bankAccountId, otherBankAccountId: head.otherBankAccountId, paperNumber: head.paperNumber, paperDate: isoDay(head.paperDate),
     purpose: head.purpose, comment: head.comment, cashFlowItemId: head.cashFlowItemId, moneyAccount: head.moneyAccount, costAccount: head.costAccount, costItemId: head.costItemId,
-    vatDue: head.vatDue, vatPayment: head.vatPayment, vatFromDeposit: head.vatFromDeposit, bankConfirmed: head.bankConfirmed, statementLineId: head.statementLineId, orderWords: { person: words.person ?? "", basis: words.basis ?? "", attached: words.attached ?? "" },
+    vatDue: head.vatDue, vatPayment: head.vatPayment, vatFromDeposit: head.vatFromDeposit, bankConfirmed: head.bankConfirmed, statementLineId: head.statementLineId, invoice: invoice && { id: invoice.id, number: invoice.invoiceNumber, takes: head.takesPaymentId !== null }, orderWords: { person: words.person ?? "", basis: words.basis ?? "", attached: words.attached ?? "" },
     lines: lines.map((line) => ({
       lineNo: line.lineNo, contractId: line.contractId, contractName: line.contractId ? nameOf.get(line.contractId) ?? "" : "", amount: money(line.amount), vatRate: line.vatRate as VatRate, vatKind: (line.vatKind || null) as VatKind | null,
       vatAmount: money(line.vatAmount), repay: line.repay as RepayWay, settlementDocumentId: line.settlementDocumentId, settlementDocument: line.settlementDocumentId ? glances.get(line.settlementDocumentId) ?? null : null,
@@ -378,6 +383,22 @@ async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, l
   return postingNo
 }
 
+/** «Счет на оплату» of money that came (rule CH-04): an invoice of this buyer, in manats; a payment of the CRM it takes is of the same invoice and sum. */
+async function invoiceOf(orgId: string, operation: MoneyOperation, counterpartyId: string | null, amount: string, asked: { invoiceId: string | null; takesPaymentId: string | null }, id?: string): Promise<{ invoiceId: string | null; takesPaymentId: string | null }> {
+  if (operation !== "customer_payment" || !asked.invoiceId) return { invoiceId: null, takesPaymentId: null }
+  const invoice: { companyId: string | null; currency: string } | null = await prisma.invoice.findFirst({ where: { organizationId: orgId, id: asked.invoiceId }, select: { companyId: true, currency: true } })
+  if (!invoice) throw new ErpRefusal("INVOICE_NOT_FOUND", 404, { field: "invoiceId" })
+  if (invoice.currency !== BOOK_CURRENCY) throw new ErpRefusal("INVOICE_CURRENCY", 409, { currency: invoice.currency })
+  if (invoice.companyId !== counterpartyId) throw new ErpRefusal("INVOICE_OTHER_PARTY", 409, { field: "counterpartyId" })
+  if (!asked.takesPaymentId) return asked
+  const payment: { amount: unknown } | null = await prisma.invoicePayment.findFirst({ where: { organizationId: orgId, id: asked.takesPaymentId, invoiceId: asked.invoiceId }, select: { amount: true } })
+  if (!payment) throw new ErpRefusal("CRM_PAYMENT_NOT_FOUND", 404)
+  const taken: { id: string } | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, takesPaymentId: asked.takesPaymentId, state: { not: "marked" }, ...(id ? { id: { not: id } } : {}) }, select: { id: true } })
+  if (taken) throw new ErpRefusal("CRM_PAYMENT_TAKEN", 409, { document: taken.id })
+  if (money(payment.amount) !== money(amount)) throw new ErpRefusal("CRM_PAYMENT_DIFFERS", 409, { field: "amount", amount: money(payment.amount) })
+  return asked
+}
+
 /** «Записать», and «Провести» when asked or when it is posted already: a posted payment is corrected in place (rule D-1.3). */
 export async function writePayment(orgId: string, userId: string, kind: MoneyKind, input: PaymentInput & { updatedAt?: string }, id?: string): Promise<PaymentCard> {
   const before = await pressedBefore(orgId, input.key)
@@ -405,7 +426,10 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
   if (tooMuch >= 0) throw new ErpRefusal("PAYMENT_FIELD", 400, { field: "vatAmount", problem: "tooMuch", line: tooMuch + 1 })
   const stood = id ? await readPayment(orgId, kind, id) : null
   const said = { kind, bankAccountId: fields.bankAccountId, amount }
+  const own: { invoiceId: string | null; takesPaymentId: string | null } | null = id ? await prisma.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { invoiceId: true, takesPaymentId: true } }) : null
+  const invoice = await invoiceOf(orgId, operation, counterpartyId, amount, { invoiceId: input.invoiceId === undefined ? own?.invoiceId ?? null : input.invoiceId, takesPaymentId: own ? own.takesPaymentId : input.takesPaymentId ?? null }, id)
 
+  let effects: InvoiceEffect[] = []
   let written: string
   try {
     written = await inTransaction(async (tx: Tx) => {
@@ -413,7 +437,7 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
       let state: DocumentState = "draft"
       if (!id) {
         const row: { id: string } = await tx.erpDocument.create({
-          data: { organizationId: orgId, kind, legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year, priceMode: "in_sum", authorId: userId, ...fields, statementLineId: await lineOf(tx, orgId, input.statementLineId, null, null, said) }, select: { id: true },
+          data: { organizationId: orgId, kind, legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year, priceMode: "in_sum", authorId: userId, ...fields, ...invoice, statementLineId: await lineOf(tx, orgId, input.statementLineId, null, null, said) }, select: { id: true },
         })
         documentId = row.id
       } else {
@@ -422,12 +446,15 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
         if (locked.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
         state = locked.state
         const renumber = locked.legalEntityId === input.legalEntityId ? {} : { legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year }
-        await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, ...fields, statementLineId: await lineOf(tx, orgId, input.statementLineId, stood?.statementLineId ?? null, id, said), updatedAt: new Date() } })
+        await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, ...fields, ...invoice, statementLineId: await lineOf(tx, orgId, input.statementLineId, stood?.statementLineId ?? null, id, said), updatedAt: new Date() } })
         await tx.erpPaymentLine.deleteMany({ where: { organizationId: orgId, documentId: id } })
         documentId = id
       }
       if (lines.length) await tx.erpPaymentLine.createMany({ data: data(documentId) })
-      if (input.post || state === "posted") await keepReceipt(tx, orgId, input.key, documentId, "post", await postLocked(tx, orgId, userId, kind, documentId, now))
+      if (input.post || state === "posted") {
+        await keepReceipt(tx, orgId, input.key, documentId, "post", await postLocked(tx, orgId, userId, kind, documentId, now))
+        effects = await syncInvoicePayment(tx, orgId, userId, documentId)
+      }
       return documentId
     })
   } catch (error) {
@@ -435,10 +462,12 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
       const first = await pressedBefore(orgId, input.key)
       if (first) return readPayment(orgId, kind, first.documentId)
     }
+    if (isPrisma(error, "P2002") && invoice.takesPaymentId) throw new ErpRefusal("CRM_PAYMENT_TAKEN", 409)
     // The index that keeps one payment of a line, should two writers ever get past its lock.
     if (isPrisma(error, "P2002") && input.statementLineId) throw new ErpRefusal("STATEMENT_LINE_TAKEN", 409)
     throw error
   }
+  afterInvoiceEffects(orgId, userId, effects)
   const card = await readPayment(orgId, kind, written)
   const facts = (one: PaymentCard) => ({ date: one.date, operation: one.operation, state: one.state, amount: one.amount, counterpartyId: one.counterpartyId, bankAccountId: one.bankAccountId, lines: one.lines.length })
   await logAudit(orgId, id ? "update" : "create", `erp_document_${kind}`, written, card.number, { ...(stood ? { oldValue: facts(stood) } : {}), newValue: facts(card), userId })
@@ -452,6 +481,7 @@ export async function pressPayment(orgId: string, userId: string, kind: MoneyKin
   if (before) return readPayment(orgId, kind, before.documentId)
   const now = await organizationNow(orgId)
   let from = ""
+  let effects: InvoiceEffect[] = []
   try {
     await inTransaction(async (tx: Tx) => {
       const locked = await lockPayment(tx, orgId, kind, id)
@@ -467,13 +497,20 @@ export async function pressPayment(orgId: string, userId: string, kind: MoneyKin
         await tx.$executeRaw`
           UPDATE "erp_documents" d SET "statementLineId" = NULL WHERE d."organizationId" = ${orgId} AND d."id" = ${id} AND d."statementLineId" IS NOT NULL
              AND EXISTS (SELECT 1 FROM "erp_documents" o WHERE o."organizationId" = d."organizationId" AND o."statementLineId" = d."statementLineId" AND o."id" <> d."id" AND o."state" <> 'marked')`
+        // The payment of the CRM it took may be behind another document by now.
+        await tx.$executeRaw`
+          UPDATE "erp_documents" d SET "takesPaymentId" = NULL, "invoiceId" = NULL WHERE d."organizationId" = ${orgId} AND d."id" = ${id} AND d."takesPaymentId" IS NOT NULL
+             AND EXISTS (SELECT 1 FROM "erp_documents" o WHERE o."organizationId" = d."organizationId" AND o."takesPaymentId" = d."takesPaymentId" AND o."id" <> d."id" AND o."state" <> 'marked')`
         await state("draft")
       }
       await keepReceipt(tx, orgId, key, id, action === "unmark" ? "mark" : action, postingNo)
+      effects = await syncInvoicePayment(tx, orgId, userId, id)
     })
   } catch (error) {
     if (!(isPrisma(error, "P2002") && key)) throw error
+    effects = []
   }
+  afterInvoiceEffects(orgId, userId, effects)
   const card = await readPayment(orgId, kind, id)
   if (from && from !== card.state) await logAudit(orgId, "update", `erp_document_${kind}`, id, card.number, { oldValue: { state: from }, newValue: { state: card.state }, userId })
   return card

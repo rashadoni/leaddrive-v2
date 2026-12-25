@@ -66,6 +66,19 @@ export function saleFromInvoice(invoice: InvoiceSource, catalog: ReadonlyMap<str
   return { priceMode: "on_top", lines, left }
 }
 
+/** What the posted sales of an invoice have taken of an item. */
+export interface ShippedLine { itemId: string; quantity: string; total: string }
+/** The lines that are not shipped yet, each with what is left of it (rule CH-07a): of two lines with one item the first is shipped first. */
+export function notShipped(lines: readonly FilledLine[], shipped: readonly ShippedLine[]): FilledLine[] {
+  const gone = new Map(shipped.map((one) => [one.itemId, toUnits(one.quantity, SCALE.quantity)]))
+  return lines.flatMap((line) => {
+    const asked = toUnits(line.quantity, SCALE.quantity), before = gone.get(line.itemId) ?? 0n
+    const taken = before < asked ? before : asked
+    gone.set(line.itemId, before - taken)
+    return asked === taken ? [] : [{ ...line, quantity: fromUnits(asked - taken, SCALE.quantity) }]
+  })
+}
+
 /** «Итог накладной» less «Итог счёта» (rule CH-06): "0.00" — they agree; null — the invoice is in another currency. */
 export function totalDifference(saleTotal: string, invoice: Pick<InvoiceGlance, "total" | "currency">): string | null {
   if (invoice.currency !== BOOK_CURRENCY) return null

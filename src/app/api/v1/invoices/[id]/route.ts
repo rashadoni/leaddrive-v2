@@ -4,6 +4,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { organizationHasModule } from "@/lib/org-module-check"
+import { invoiceInBooks } from "@/lib/erp/crm-invoice-store"
 import { calculateItemTotal, calculateInvoiceTotals, calculateBalance } from "@/lib/invoice-calculations"
 import { decimalToNumber, normalizeInvoiceRow, normalizeInvoiceItemRow, normalizeInvoicePaymentRow } from "@/lib/prisma-decimal"
 import {
@@ -117,6 +118,11 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
     }
 
     const d = parsed.data
+    // «Изменить статус» is for an invoice no «Реализация» names: the state of the others is counted from the payments (ERP card 036, rule CH-05).
+    if (d.status !== undefined && d.status !== existing.status) {
+      const books = await invoiceInBooks(orgId, id)
+      if (books) return NextResponse.json({ error: "The state of this invoice is counted from its payments in the accounting", code: "INVOICE_IN_BOOKS", saleId: books.saleId }, { status: 409 })
+    }
     const { items, issueDate, dueDate, ...rest } = d
 
     // Effective values, resolved BEFORE anything is written. These three fields
@@ -242,7 +248,7 @@ export const DELETE = withRls(async (_req, { orgId }, { params }: { params: Prom
       // The database deletes the invoice's payments with it. Their registry
       // rows have no foreign key and would stay, still counted as money received.
       await tx.paymentRegistryEntry.deleteMany({
-        where: { organizationId: orgId, sourceType: "invoice_payment", invoiceId: id },
+        where: { organizationId: orgId, sourceType: { in: ["invoice_payment", "erp_payment"] }, invoiceId: id },
       })
     })
     return NextResponse.json({ success: true })
