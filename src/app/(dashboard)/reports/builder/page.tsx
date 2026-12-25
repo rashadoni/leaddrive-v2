@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
+import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
@@ -47,74 +48,9 @@ import {
   Area,
 } from "recharts"
 import type { XAxisProps } from "recharts"
+import { REPORT_ENTITIES, reportField } from "@/lib/reports/fields"
 
-// ---------------------------------------------------------------------------
-// Entity field definitions — label keys mapped to translation keys
-// ---------------------------------------------------------------------------
-
-const ENTITY_FIELD_DEFS: Record<string, { name: string; tKey: string; type: string }[]> = {
-  deals: [
-    { name: "name", tKey: "fieldDealName", type: "string" },
-    { name: "valueAmount", tKey: "fieldValue", type: "number" },
-    { name: "stage", tKey: "fieldStage", type: "string" },
-    { name: "probability", tKey: "fieldProbability", type: "number" },
-    { name: "expectedClose", tKey: "fieldExpectedClose", type: "date" },
-    { name: "assignedTo", tKey: "fieldAssignedTo", type: "string" },
-    { name: "createdAt", tKey: "fieldCreated", type: "date" },
-    { name: "company.name", tKey: "fieldCompanyName", type: "string" },
-  ],
-  contacts: [
-    { name: "fullName", tKey: "fieldFullName", type: "string" },
-    { name: "email", tKey: "fieldEmail", type: "string" },
-    { name: "position", tKey: "fieldPosition", type: "string" },
-    { name: "engagementScore", tKey: "fieldEngagement", type: "number" },
-    { name: "source", tKey: "fieldSource", type: "string" },
-    { name: "createdAt", tKey: "fieldCreated", type: "date" },
-    { name: "company.name", tKey: "fieldCompanyName", type: "string" },
-  ],
-  companies: [
-    { name: "name", tKey: "fieldCompanyName", type: "string" },
-    { name: "industry", tKey: "fieldIndustry", type: "string" },
-    { name: "status", tKey: "fieldStatus", type: "string" },
-    { name: "annualRevenue", tKey: "fieldRevenue", type: "number" },
-    { name: "employeeCount", tKey: "fieldEmployees", type: "number" },
-    { name: "createdAt", tKey: "fieldCreated", type: "date" },
-  ],
-  leads: [
-    { name: "contactName", tKey: "fieldLeadName", type: "string" },
-    { name: "companyName", tKey: "fieldCompany", type: "string" },
-    { name: "source", tKey: "fieldSource", type: "string" },
-    { name: "status", tKey: "fieldStatus", type: "string" },
-    { name: "estimatedValue", tKey: "fieldEstValue", type: "number" },
-    { name: "score", tKey: "fieldScore", type: "number" },
-    { name: "createdAt", tKey: "fieldCreated", type: "date" },
-  ],
-  tickets: [
-    { name: "ticketNumber", tKey: "fieldTicketNumber", type: "string" },
-    { name: "subject", tKey: "fieldSubject", type: "string" },
-    { name: "priority", tKey: "fieldPriority", type: "string" },
-    { name: "status", tKey: "fieldStatus", type: "string" },
-    { name: "category", tKey: "fieldCategory", type: "string" },
-    { name: "createdAt", tKey: "fieldCreated", type: "date" },
-    { name: "contact.fullName", tKey: "fieldContactName", type: "string" },
-  ],
-  tasks: [
-    { name: "title", tKey: "fieldTitle", type: "string" },
-    { name: "status", tKey: "fieldStatus", type: "string" },
-    { name: "priority", tKey: "fieldPriority", type: "string" },
-    { name: "dueDate", tKey: "fieldDueDate", type: "date" },
-    { name: "createdAt", tKey: "fieldCreated", type: "date" },
-  ],
-  activities: [
-    { name: "type", tKey: "fieldType", type: "string" },
-    { name: "subject", tKey: "fieldSubject", type: "string" },
-    { name: "createdAt", tKey: "fieldCreated", type: "date" },
-    { name: "contact.fullName", tKey: "fieldContact", type: "string" },
-    { name: "company.name", tKey: "fieldCompany", type: "string" },
-  ],
-}
-
-const ENTITY_KEYS = ["deals", "contacts", "companies", "leads", "tickets", "tasks", "activities"] as const
+const ENTITY_KEYS = Object.keys(REPORT_ENTITIES)
 
 const CHART_COLORS = [
   "#6366f1", // indigo
@@ -155,15 +91,27 @@ interface ReportConfig {
 interface SavedReport {
   id: string
   name: string
-  config: ReportConfig
+  /** Null: saved by an earlier version in a way this one cannot read. */
+  config: ReportConfig | null
   createdAt: string
+  scheduleFreq: string | null
+  scheduleEmails: string[]
+  scheduleProblem: string | null
+  lastRunAt: string | null
+  mailing: "off" | "on" | "needs_saving"
 }
 
 interface PreviewData {
   rows: Record<string, unknown>[]
   total: number
-  aggregates?: Record<string, number>
+  columns: { key: string; type: string }[]
+  grouped: boolean
 }
+
+/** Codes of the server that the screen has words for: `reportBuilder.problems.<code>`. */
+const PROBLEMS = [
+  "FORBIDDEN", "FIELD_HIDDEN", "BAD_FILTER", "PHONES_HIDDEN", "OWNER_GONE", "MAIL_FAILED", "BAD_RECIPIENTS", "RECIPIENTS_REQUIRED", "NO_COLUMNS",
+] as const
 
 // ---------------------------------------------------------------------------
 // Component
@@ -197,8 +145,8 @@ export default function ReportBuilderPage() {
   // Build translated field labels
   const ENTITY_FIELDS = useMemo(() => {
     const result: Record<string, { name: string; label: string; type: string }[]> = {}
-    for (const [entityKey, fieldDefs] of Object.entries(ENTITY_FIELD_DEFS)) {
-      result[entityKey] = fieldDefs.map(f => ({
+    for (const [entityKey, fieldDefs] of Object.entries(REPORT_ENTITIES)) {
+      result[entityKey] = fieldDefs.fields.map(f => ({
         name: f.name,
         label: tr(f.tKey as any),
         type: f.type,
@@ -209,7 +157,7 @@ export default function ReportBuilderPage() {
 
   // -- Config state --
   const [entity, setEntity] = useState("deals")
-  const [columns, setColumns] = useState<string[]>(["name", "valueAmount", "stage"])
+  const [columns, setColumns] = useState<string[]>(["name", "stage", "valueAmount"])
   const [filters, setFilters] = useState<Filter[]>([])
   const [groupBy, setGroupBy] = useState("")
   const [sortBy, setSortBy] = useState("")
@@ -229,13 +177,24 @@ export default function ReportBuilderPage() {
   const [scheduleFreq, setScheduleFreq] = useState("")
   const [scheduleEmails, setScheduleEmails] = useState("")
 
+  const [deleting, setDeleting] = useState<SavedReport | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const problemText = (code: unknown, field?: string) => {
+    const known = PROBLEMS.find((name) => name === code)
+    return known ? tr(`problems.${known}`, { field: field ? fieldLabel(field) : "" }) : tr("problems.FAILED")
+  }
+
+  const previewRun = useRef(0)
   const debounceRef = useRef<NodeJS.Timeout | null>(null)
 
   const fields = useMemo(() => ENTITY_FIELDS[entity] || [], [entity, ENTITY_FIELDS])
 
-  // When entity changes, pick smart default columns (2 string + 1 numeric for charts)
-  useEffect(() => {
-    const f = ENTITY_FIELDS[entity] || []
+  // Another entity starts with columns of its own (2 text + 1 number, for charts). Opening a saved report does not
+  // come through here: it used to, and the defaults raced the report's own columns.
+  const chooseEntity = (next: string) => {
+    setEntity(next)
+    const f = ENTITY_FIELDS[next] || []
     const stringFields = f.filter(fd => fd.type === "string")
     const numericFields = f.filter(fd => fd.type === "number")
     const defaults: string[] = []
@@ -257,7 +216,7 @@ export default function ReportBuilderPage() {
     setGroupBy("")
     setSortBy("")
     setFilters([])
-  }, [entity, ENTITY_FIELDS])
+  }
 
   // -- Build config object --
   const buildConfig = useCallback(
@@ -274,34 +233,40 @@ export default function ReportBuilderPage() {
   )
 
   // -- Debounced preview fetch --
-  const fetchPreview = useCallback((cfg: ReportConfig) => {
+  const fetchPreview = (cfg: ReportConfig) => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(async () => {
+      const run = ++previewRun.current
       setLoading(true)
       try {
-        // Skip filters with empty values to avoid matching nothing
-        const cleanConfig = {
+        // A chart is of groups, and the groups are counted by the server over every record — not over the hundred rows
+        // of the preview, as they were.
+        const type = (name: string) => reportField(cfg.entity, name)?.type
+        const number = cfg.columns.find((name) => type(name) === "number")
+        const category = cfg.columns.find((name) => type(name) === "string") ?? cfg.columns.find((name) => type(name) === "date")
+        const asked = cfg.chartType === "table" || !number ? cfg : {
           ...cfg,
-          filters: cfg.filters.filter(f => f.value.trim() !== ""),
+          groupBy: cfg.groupBy || category || "",
+          ...(type(cfg.groupBy || category || "") === "date" ? { sortBy: "" } : { sortBy: number, sortOrder: "desc" }),
         }
         const res = await fetch("/api/v1/reports/builder/preview", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(cleanConfig),
+          body: JSON.stringify(asked),
         })
-        if (res.ok) {
-          const data = await res.json()
-          setPreviewData(data)
-        } else {
-          setPreviewData(null)
-        }
+        const data = await res.json().catch(() => null)
+        // Only the answer to the latest question is shown.
+        if (run !== previewRun.current) return
+        setPreviewData(res.ok ? data : null)
+        setProblem(res.ok ? null : problemText(data?.code, data?.field))
       } catch {
         setPreviewData(null)
+        setProblem(tr("problems.FAILED"))
       } finally {
         setLoading(false)
       }
     }, 600)
-  }, [])
+  }
 
   // Trigger preview on config changes
   useEffect(() => {
@@ -316,10 +281,10 @@ export default function ReportBuilderPage() {
     void (async () => {
       setSavedReportsLoading(true)
       try {
-        const res = await fetch("/api/v1/reports/builder")
+        const res = await fetch("/api/v1/reports/builder?limit=100")
         if (res.ok) {
           const data = await res.json()
-          setSavedReports(Array.isArray(data) ? data : data.reports ?? [])
+          setSavedReports(data.data ?? [])
         }
       } catch {
         // silent
@@ -357,31 +322,30 @@ export default function ReportBuilderPage() {
     if (!reportName.trim()) return
     setSaving(true)
     try {
-      const body: any = { name: reportName, config: buildConfig(), id: editingReportId }
-      if (scheduleFreq) body.scheduleFreq = scheduleFreq
-      if (scheduleEmails.trim()) body.scheduleEmails = scheduleEmails.split(",").map((e: string) => e.trim()).filter(Boolean)
       const res = await fetch("/api/v1/reports/builder", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          name: reportName,
+          config: buildConfig(),
+          ...(editingReportId ? { id: editingReportId } : {}),
+          // Always named, the empty one too: a mailing left out of the request could never be switched off.
+          scheduleFreq: scheduleFreq || null,
+          scheduleEmails: scheduleEmails.split(/[,;\s]+/).filter(Boolean),
+        }),
       })
-      if (res.ok) {
-        const saved = await res.json()
-        setSavedReports((prev) => {
-          const idx = prev.findIndex((r) => r.id === saved.id)
-          if (idx >= 0) {
-            const copy = [...prev]
-            copy[idx] = saved
-            return copy
-          }
-          return [saved, ...prev]
-        })
-        setSaveDialogOpen(false)
-        setReportName("")
-        setEditingReportId(null)
+      const answer = await res.json().catch(() => null)
+      if (!res.ok) {
+        toast.error(problemText(answer?.code, answer?.field))
+        return
       }
+      const saved: SavedReport = answer.data
+      setSavedReports((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)])
+      setSaveDialogOpen(false)
+      setEditingReportId(saved.id)
+      toast.success(saved.mailing === "on" ? tr("savedWithMailing") : tr("savedToast"))
     } catch {
-      // silent
+      toast.error(tr("problems.FAILED"))
     } finally {
       setSaving(false)
     }
@@ -390,20 +354,37 @@ export default function ReportBuilderPage() {
   // -- Load report --
   const loadReport = (report: SavedReport) => {
     const c = report.config
+    if (!c) return
     setEntity(c.entity)
-    // Defer so entity useEffect fires first, then we overwrite
-    setTimeout(() => {
-      setColumns(c.columns)
-      setFilters(c.filters)
-      setGroupBy(c.groupBy)
-      setSortBy(c.sortBy)
-      setSortOrder(c.sortOrder)
-      setChartType(c.chartType)
-      setEditingReportId(report.id)
-      setReportName(report.name)
-      setScheduleFreq((report as any).scheduleFreq || "")
-      setScheduleEmails(((report as any).scheduleEmails || []).join(", "))
-    }, 50)
+    setColumns(c.columns)
+    setFilters(c.filters)
+    setGroupBy(c.groupBy)
+    setSortBy(c.sortBy)
+    setSortOrder(c.sortOrder)
+    setChartType(c.chartType)
+    setEditingReportId(report.id)
+    setReportName(report.name)
+    setScheduleFreq(report.scheduleFreq || "")
+    setScheduleEmails(report.scheduleEmails.join(", "))
+  }
+
+  const startNewReport = () => {
+    setEditingReportId(null)
+    setReportName("")
+    setScheduleFreq("")
+    setScheduleEmails("")
+    chooseEntity("deals")
+    setChartType("table")
+  }
+
+  const deleteReport = async (report: SavedReport) => {
+    const res = await fetch(`/api/v1/reports/builder/${report.id}`, { method: "DELETE" }).catch(() => null)
+    if (!res?.ok) {
+      toast.error(tr("problems.FAILED"))
+      return
+    }
+    setSavedReports((prev) => prev.filter((r) => r.id !== report.id))
+    if (editingReportId === report.id) startNewReport()
   }
 
   // -- Export --
@@ -436,7 +417,8 @@ export default function ReportBuilderPage() {
 
   // -- Get label for a field name --
   const fieldLabel = (name: string) =>
-    fields.find((f) => f.name === name)?.label ?? name
+    name === "_count" ? tr("recordCount")
+      : fields.find((f) => f.name === name)?.label ?? (name === "currency" ? tr("fieldCurrency") : name)
 
   // -- Render chart preview --
   const renderChart = () => {
@@ -446,7 +428,7 @@ export default function ReportBuilderPage() {
           {loading ? (
             <Loader2 className="h-6 w-6 animate-spin" />
           ) : (
-            tr("noData")
+            problem ?? tr("noData")
           )}
         </div>
       )
@@ -455,7 +437,7 @@ export default function ReportBuilderPage() {
     const rows = previewData.rows
 
     if (chartType === "table") {
-      return renderDataTable(rows, columns, fieldLabel)
+      return renderDataTable(rows, previewData.columns.map((c) => c.key), fieldLabel)
     }
 
     // ----- Smart data preparation for charts -----
@@ -491,56 +473,18 @@ export default function ReportBuilderPage() {
 
     const numericCol = numericColFound
 
-    // For pie/bar without groupBy: auto-group by first string column (e.g. stage)
-    const stringCols = columns.filter((c) => {
-      const f = fields.find((fd) => fd.name === c)
-      return f?.type === "string" && c !== numericCol
-    })
-    const shouldAutoGroup = !groupBy && (chartType === "pie" || rows.length > 10)
-    const categoryCol = groupBy || (shouldAutoGroup ? stringCols[0] : undefined) || columns.find((c) => c !== numericCol) || columns[0]
-
+    // The server sent groups: the first column names one, and deals of several currencies are a group per currency.
+    const categoryCol = previewData.columns[0].key
+    const inCurrencies = new Set(rows.map((row) => row.currency)).size > 1 && previewData.columns.some((c) => c.key === "currency") && categoryCol !== "currency"
     const truncate = (s: string, max = 18) => s.length > max ? s.slice(0, max) + "…" : s
-
-    // Aggregate data by category (always for pie, auto for many rows)
-    const buildAggregatedData = () => {
-      const aggregated = new Map<string, number>()
-      for (const row of rows) {
-        const key = String(row[categoryCol] ?? "N/A")
-        aggregated.set(key, (aggregated.get(key) ?? 0) + Number(row[numericCol] ?? 0))
-      }
-      return Array.from(aggregated.entries())
-        .map(([key, val]) => ({ name: truncate(key), fullName: key, value: val }))
-        .sort((a, b) => b.value - a.value)
+    let chartData = rows.map((row) => {
+      const fullName = `${row[categoryCol] ?? tr("notSet")}${inCurrencies ? ` · ${row.currency}` : ""}`
+      return { name: truncate(fullName), fullName, value: Number(row[numericCol] ?? 0) }
+    })
+    if (chartType === "pie" && chartData.length > 8) {
+      const rest = chartData.slice(7).reduce((sum, d) => sum + d.value, 0)
+      chartData = [...chartData.slice(0, 7), { name: tr("other"), fullName: tr("other"), value: rest }]
     }
-
-    // Raw data (one entry per row)
-    const buildRawData = () =>
-      rows.map((row) => ({
-        name: truncate(String(row[categoryCol] ?? "N/A")),
-        fullName: String(row[categoryCol] ?? "N/A"),
-        value: Number(row[numericCol] ?? 0),
-      }))
-
-    let chartData: { name: string; fullName: string; value: number }[]
-
-    if (chartType === "pie") {
-      // Pie always aggregates + limits to 8 slices
-      chartData = buildAggregatedData()
-      if (chartData.length > 8) {
-        const top = chartData.slice(0, 7)
-        const otherValue = chartData.slice(7).reduce((sum, d) => sum + d.value, 0)
-        top.push({ name: tr("other" as any) || "Digər", fullName: tr("other" as any) || "Digər", value: otherValue })
-        chartData = top
-      }
-    } else if (shouldAutoGroup) {
-      chartData = buildAggregatedData()
-    } else {
-      chartData = buildRawData()
-    }
-
-    // Sort: bar desc, line/area asc
-    if (chartType === "bar") chartData = [...chartData].sort((a, b) => b.value - a.value)
-    if (chartType === "line" || chartType === "area") chartData = [...chartData].sort((a, b) => a.value - b.value)
 
     // Limit bar/line/area to 15 items max for readability
     if (chartType !== "pie" && chartData.length > 15) {
@@ -692,6 +636,12 @@ export default function ReportBuilderPage() {
               <Download className="h-4 w-4 mr-1" />
               {tr("export")}
             </Button>
+            {editingReportId && (
+              <Button variant="outline" size="sm" onClick={startNewReport}>
+                <Plus className="h-4 w-4 mr-1" />
+                {tr("newReport")}
+              </Button>
+            )}
             <Button size="sm" onClick={() => setSaveDialogOpen(true)}>
               <Save className="h-4 w-4 mr-1" />
               {tr("saveReport")}
@@ -715,7 +665,7 @@ export default function ReportBuilderPage() {
             <CardContent>
               <Select
                 value={entity}
-                onChange={(e) => setEntity(e.target.value)}
+                onChange={(e) => chooseEntity(e.target.value)}
               >
                 {entityOptions.map((ent) => (
                   <option key={ent.value} value={ent.value}>
@@ -924,21 +874,34 @@ export default function ReportBuilderPage() {
               )}
               <div className="space-y-1.5">
                 {savedReports.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => loadReport(r)}
-                    className="w-full flex items-center gap-2 rounded-md border border-border px-3 py-2 text-left text-xs hover:bg-muted transition-colors"
-                  >
-                    <FolderOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium truncate">{r.name}</div>
-                      <div className="text-muted-foreground">
-                        {r.config.entity} &middot;{" "}
-                        {new Date(r.createdAt).toLocaleDateString()}
-                      </div>
+                  <div key={r.id} className="rounded-md border border-border text-xs">
+                    <div className="flex items-center">
+                      <button
+                        type="button"
+                        disabled={!r.config}
+                        onClick={() => loadReport(r)}
+                        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-muted disabled:opacity-60"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{r.name}</span>
+                          <span className="block text-muted-foreground">
+                            {r.config ? entityOptions.find((e) => e.value === r.config!.entity)?.label : tr("unreadable")} &middot; {dayText(r.createdAt)}
+                          </span>
+                        </span>
+                      </button>
+                      <Button variant="ghost" size="sm" className="h-8 w-8 shrink-0 p-0 text-destructive hover:text-destructive" aria-label={tr("deleteReport", { name: r.name })} title={tr("deleteReport", { name: r.name })} onClick={() => setDeleting(r)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
-                  </button>
+                    {r.mailing !== "off" && (
+                      <p className={`border-t border-border px-3 py-1.5 ${r.mailing === "needs_saving" || r.scheduleProblem ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>
+                        {r.mailing === "needs_saving" ? tr("mailingNeedsSaving")
+                          : r.scheduleProblem ? tr("mailingFailed", { reason: problemText(r.scheduleProblem) })
+                          : r.lastRunAt ? tr("mailingLast", { day: dayText(r.lastRunAt) }) : tr("mailingOn")}
+                      </p>
+                    )}
+                  </div>
                 ))}
               </div>
             </CardContent>
@@ -961,23 +924,6 @@ export default function ReportBuilderPage() {
                 </div>
               </CardContent>
             </Card>
-            {previewData?.aggregates &&
-              Object.entries(previewData.aggregates)
-                .slice(0, 2)
-                .map(([key, val]) => (
-                  <Card key={key}>
-                    <CardContent className="pt-4 pb-3 px-4">
-                      <div className="text-xs text-muted-foreground capitalize">{key}</div>
-                      <div className="text-2xl font-bold">
-                        {typeof val === "number" ? val.toLocaleString() : val}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-            {/* Fill remaining slots when no aggregates */}
-            {(!previewData?.aggregates ||
-              Object.keys(previewData.aggregates).length === 0) && (
-              <>
                 <Card>
                   <CardContent className="pt-4 pb-3 px-4">
                     <div className="text-xs text-muted-foreground">{tr("columns")}</div>
@@ -990,8 +936,6 @@ export default function ReportBuilderPage() {
                     <div className="text-2xl font-bold">{filters.length}</div>
                   </CardContent>
                 </Card>
-              </>
-            )}
           </div>
 
           {/* Chart / Table */}
@@ -1027,7 +971,7 @@ export default function ReportBuilderPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {renderDataTable(previewData.rows, columns, fieldLabel, 300)}
+                {renderDataTable(previewData.rows, previewData.columns.map((c) => c.key), fieldLabel, 300)}
               </CardContent>
             </Card>
           )}
@@ -1069,6 +1013,7 @@ export default function ReportBuilderPage() {
               <div>
                 <Label htmlFor="schedule-freq" className="text-xs">{tr("frequency")}</Label>
                 <Select
+                  id="schedule-freq"
                   value={scheduleFreq}
                   onChange={(e) => setScheduleFreq(e.target.value)}
                   className="mt-1 h-8 text-xs"
@@ -1089,6 +1034,7 @@ export default function ReportBuilderPage() {
                     onChange={(e) => setScheduleEmails(e.target.value)}
                     className="mt-1 h-8 text-xs"
                   />
+                  <p className="mt-2 text-xs text-muted-foreground">{tr("mailingHow")}</p>
                 </div>
               )}
             </div>
@@ -1104,6 +1050,14 @@ export default function ReportBuilderPage() {
           </Button>
         </DialogFooter>
       </Dialog>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => { if (!open) setDeleting(null) }}
+        onConfirm={async () => { if (deleting) await deleteReport(deleting) }}
+        title={tr("deleteReport", { name: deleting?.name ?? "" })}
+        description={tr("deleteReportNote")}
+      />
 
       {/* ============== EXPORT DIALOG ============== */}
       <Dialog open={exportDialogOpen} onOpenChange={setExportDialogOpen}>
@@ -1143,20 +1097,16 @@ export default function ReportBuilderPage() {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** «25.12.2026»: digits — Chromium has no Azerbaijani dates. */
+function dayText(value: string): string {
+  const date = new Date(value)
+  return `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()}`
+}
+
 function formatCellValue(val: unknown): string {
-  if (val === null || val === undefined) return "-"
+  if (val === null || val === undefined || val === "") return "—"
   if (typeof val === "number") return val.toLocaleString()
-  if (typeof val === "boolean") return val ? "Yes" : "No"
-  if (typeof val === "string") {
-    if (/^\d{4}-\d{2}-\d{2}/.test(val)) {
-      try {
-        return new Date(val).toLocaleDateString()
-      } catch {
-        return val
-      }
-    }
-    return val
-  }
+  if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}T/.test(val)) return dayText(val)
   return String(val)
 }
 

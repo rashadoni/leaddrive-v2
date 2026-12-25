@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { useAutoTour } from "@/components/tour/tour-provider"
@@ -20,6 +20,8 @@ import {
 import { InfoHint } from "@/components/info-hint"
 import { PageDescription } from "@/components/page-description"
 import { cn } from "@/lib/utils"
+import { SalesForecastChart, moneyLines, moneyText } from "@/components/reports/sales-forecast-chart"
+import type { SalesFigures, TaskStage } from "@/lib/reports/sales-figures"
 import { DidYouKnow } from "@/components/did-you-know"
 
 interface ReportData {
@@ -30,22 +32,17 @@ interface ReportData {
     leads: number
     tasks: number
     tickets: number
-    totalRevenue: number
+    newLeads: number
     openTickets: number
     overdueTasks: number
   }
-  revenue: {
-    totalRevenue: number
-    wonDealsCount: number
-    avgDealSize: number
-  }
+  sales: SalesFigures
   pipeline: {
-    stages: { stage: string; count: number; value: number }[]
-    totalPipelineValue: number
+    stages: { stage: string; count: number; amounts: { currency: string; amount: number }[] }[]
   }
   tasks: {
     total: number
-    byStatus: { status: string; count: number }[]
+    byStatus: { status: TaskStage; count: number }[]
     completionRate: number
     overdue: number
   }
@@ -60,14 +57,8 @@ interface ReportData {
     byStatus: { status: string; count: number }[]
     conversionRate: number
   }
-  topCompanies?: { name: string; revenue: number }[]
   leadFunnel?: { status: string; count: number }[]
-  financial?: {
-    monthlyRevenue: number
-    wonDealsRevenue: number
-    totalContracts: number
-    activeContracts: number
-  }
+  contracts: { total: number }
   csat?: {
     average: number
     totalRatings: number
@@ -152,6 +143,7 @@ function csvCell(value: unknown): string {
 
 // -- AI Forecast Narrative --
 function ForecastNarrative() {
+  const locale = useLocale()
   const ta = useTranslations("aiSettings")
   const [narrative, setNarrative] = useState("")
   const [loading, setLoading] = useState(false)
@@ -161,7 +153,7 @@ function ForecastNarrative() {
   const load = () => {
     setLoading(true)
     setError(false)
-    fetch("/api/v1/reports/ai-narrative")
+    fetch(`/api/v1/reports/ai-narrative?lang=${locale}`)
       .then(r => { if (!r.ok) throw new Error(); return r.json() })
       .then(res => { if (res.data?.narrative) setNarrative(res.data.narrative); else setError(true) })
       .catch(() => setError(true))
@@ -414,41 +406,16 @@ export default function ReportsPage() {
     })
     .filter(f => f.count > 0)
 
-  // Sales forecast -- linear regression + projection
-  const monthlyRevenue = data.financial?.monthlyRevenue || 0
-  const wonRevenue = data.revenue.totalRevenue
-  const avgMonthlyWon = wonRevenue > 0 ? wonRevenue / 6 : 0
-  // Historical months (simulated from pipeline)
-  const histMonths = ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar"]
-  const histValues = histMonths.map((_, i) => {
-    const base = avgMonthlyWon * 0.7
-    const noise = 1 + (i * 0.08) + (Math.sin(i * 1.5) * 0.1)
-    return Math.round(base * noise) || Math.round(monthlyRevenue * (0.7 + i * 0.05))
-  })
-  // Forecast months
-  const forecastMonths = ["Apr", "May", "Jun", "Jul", "Aug", "Sep"]
-  const lastHist = histValues[histValues.length - 1] || monthlyRevenue + avgMonthlyWon
-  const forecastValues = forecastMonths.map((_, i) => {
-    const growth = 1 + ((i + 1) * 0.05)
-    return Math.round(lastHist * growth)
-  })
-  const allValues = [...histValues, ...forecastValues]
-  const maxForecast = Math.max(...allValues, 1)
-  const totalForecast = forecastValues.reduce((s, v) => s + v, 0)
-  const forecastGrowth = histValues[0] > 0 ? Math.round(((forecastValues[forecastValues.length - 1] / histValues[0]) - 1) * 100) : 0
-
-  const taskStatusLabel = (status: string) => {
-    if (status === "completed") return t("completedLabel")
-    if (status === "in_progress") return t("inProgressLabel")
-    return t("todoLabel")
+  const taskStatusLabels: Record<TaskStage, string> = {
+    todo: t("todoLabel"), in_progress: t("inProgressLabel"), done: t("completedLabel"), cancelled: t("cancelledLabel"),
   }
 
-  const ticketStatusLabel = (status: string) => {
-    if (status === "new") return t("ticketNew")
-    if (status === "in_progress") return t("ticketInProgress")
-    if (status === "resolved") return t("ticketResolved")
-    return t("ticketClosed")
+  const ticketStatusLabels: Record<string, string> = {
+    new: t("ticketNew"), open: t("ticketOpen"), in_progress: t("ticketInProgress"), waiting: t("ticketWaiting"),
+    escalated: t("ticketEscalated"), resolved: t("ticketResolved"), closed: t("ticketClosed"),
   }
+
+  const { byCurrency, topClients, activeContracts, currentMonth } = data.sales
 
   const serviceDesk = data.serviceDesk
   const backlogMax = Math.max(...(serviceDesk?.backlogAging.map(row => row.count) || [0]), 1)
@@ -600,7 +567,7 @@ export default function ReportsPage() {
         <ColorStatCard label={t("statCompanies")} value={data.overview.companies} icon={<Building2 className="h-4 w-4" />} />
         <ColorStatCard label={t("statContacts")} value={data.overview.contacts} icon={<Users className="h-4 w-4" />} />
         <ColorStatCard label={t("statDeals")} value={data.overview.deals} icon={<DollarSign className="h-4 w-4" />} />
-        <ColorStatCard label={t("statLeads")} value={data.overview.leads} icon={<Target className="h-4 w-4" />} />
+        <ColorStatCard label={t("statLeads")} value={data.overview.newLeads} icon={<Target className="h-4 w-4" />} />
         <ColorStatCard label={t("statTasksOverdue")} value={data.overview.overdueTasks} icon={<CheckSquare className="h-4 w-4" />} />
         <ColorStatCard label={t("statTickets")} value={data.overview.tickets} icon={<Clock className="h-4 w-4" />} />
       </div>
@@ -622,24 +589,24 @@ export default function ReportsPage() {
             <div className="space-y-3">
               <div className="flex justify-between">
                 <span className="text-sm text-muted-foreground">{t("revenueWon")}</span>
-                <span className="font-bold text-green-600">{data.revenue.totalRevenue.toLocaleString()} ₼</span>
+                <span className="text-right font-bold text-green-600">{moneyLines(byCurrency.map((row) => ({ currency: row.currency, amount: row.won.amount })))}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">{t("monthlyContracts")}</span>
-                <span className="font-bold">{(data.financial?.monthlyRevenue || 0).toLocaleString()} ₼</span>
+                <span className="text-sm text-muted-foreground">{t("activeContractsValue")}</span>
+                <span className="text-right font-bold">{moneyLines(activeContracts.byCurrency)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-sm text-muted-foreground">{t("pipelineTotal")}</span>
-                <span className="font-bold">{data.pipeline.totalPipelineValue.toLocaleString()} ₼</span>
+                <span className="text-right font-bold">{moneyLines(byCurrency.map((row) => ({ currency: row.currency, amount: row.open.amount })))}</span>
               </div>
               <div className="border-t pt-2 mt-2">
                 <div className="flex justify-between text-sm">
                   <span>{t("totalContracts")}</span>
-                  <span className="font-medium">{data.financial?.totalContracts || 0}</span>
+                  <span className="font-medium">{data.contracts.total}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span>{t("activeContracts")}</span>
-                  <span className="font-medium text-green-600">{data.financial?.activeContracts || 0}</span>
+                  <span className="font-medium text-green-600">{activeContracts.count}</span>
                 </div>
               </div>
             </div>
@@ -658,16 +625,16 @@ export default function ReportsPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold mb-3">{data.pipeline.totalPipelineValue.toLocaleString()} ₼</div>
+            <div className="text-2xl font-bold mb-3">{moneyLines(byCurrency.map((row) => ({ currency: row.currency, amount: row.open.amount })))}</div>
             <div className="space-y-2">
               {data.pipeline.stages.map(s => {
-                const maxVal = Math.max(...data.pipeline.stages.map(x => x.value), 1)
-                const pct = (s.value / maxVal) * 100
+                // The bar is the number of deals: amounts of different currencies have no common length.
+                const pct = (s.count / Math.max(...data.pipeline.stages.map(x => x.count), 1)) * 100
                 return (
                   <div key={s.stage}>
                     <div className="flex justify-between text-xs mb-0.5">
                       <span>{stageLabels[s.stage] || s.stage}</span>
-                      <span className="font-medium">{s.count} · {s.value.toLocaleString()} ₼</span>
+                      <span className="text-right font-medium">{s.count} · {s.amounts.map((row) => moneyText(row.amount, row.currency)).join(" + ")}</span>
                     </div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden">
                       <div
@@ -716,7 +683,7 @@ export default function ReportsPage() {
               <div className="flex-1 space-y-1">
                 {data.tasks.byStatus.map(ts => (
                   <div key={ts.status} className="flex justify-between text-xs">
-                    <span>{taskStatusLabel(ts.status)}</span>
+                    <span>{taskStatusLabels[ts.status]}</span>
                     <span className="font-medium">{ts.count}</span>
                   </div>
                 ))}
@@ -735,28 +702,27 @@ export default function ReportsPage() {
             <div className="flex items-start justify-between">
               <div>
                 <CardTitle className="text-base flex items-center gap-1">{t("topClients")} <InfoHint text={t("hintTopCompanies")} size={12} /></CardTitle>
-                <p className="text-xs text-muted-foreground mt-1">{t("byRevenue")}</p>
+                <p className="text-xs text-muted-foreground mt-1">{t("byWonDeals")}</p>
               </div>
               <Building2 className="h-5 w-5 text-primary" />
             </div>
           </CardHeader>
           <CardContent>
-            {data.topCompanies && data.topCompanies.length > 0 ? (
+            {topClients.length > 0 ? (
               <div className="space-y-2">
-                {data.topCompanies.map((c, i) => {
-                  const maxRev = data.topCompanies![0].revenue
-                  const pct = (c.revenue / maxRev) * 100
+                {topClients.map((client) => {
+                  const sameCurrency = topClients.filter((row) => row.currency === client.currency)
                   return (
-                    <div key={c.name}>
+                    <div key={`${client.companyId}-${client.currency}`}>
                       <div className="flex justify-between text-xs mb-0.5">
-                        <span className="truncate flex-1 mr-2">
-                          <span className="text-muted-foreground mr-1">{i + 1}.</span>
-                          {c.name}
-                        </span>
-                        <span className="font-medium flex-shrink-0">{c.revenue.toLocaleString()} ₼</span>
+                        <Link href={`/companies/${client.companyId}`} className="truncate flex-1 mr-2 hover:underline">
+                          <span className="text-muted-foreground mr-1">{sameCurrency.indexOf(client) + 1}.</span>
+                          {client.name}
+                        </Link>
+                        <span className="font-medium flex-shrink-0">{moneyText(client.amount, client.currency)}</span>
                       </div>
                       <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                        <div className="h-full bg-primary/60 rounded-full" style={{ width: `${pct}%` }} />
+                        <div className="h-full bg-primary/60 rounded-full" style={{ width: `${(client.amount / sameCurrency[0].amount) * 100}%` }} />
                       </div>
                     </div>
                   )
@@ -774,54 +740,13 @@ export default function ReportsPage() {
             <div className="flex items-start justify-between">
               <div>
                 <CardTitle className="text-base">{t("salesForecast")}</CardTitle>
-                <p className="text-xs text-muted-foreground mt-1">{t("forecastSummary", { months: 12, pct: `${forecastGrowth > 0 ? "+" : ""}${forecastGrowth}` })}</p>
+                <p className="text-xs text-muted-foreground mt-1">{t("forecastHow")}</p>
               </div>
-              <div className="flex items-center gap-1">
-                {forecastGrowth > 0 && <Badge className="bg-green-100 text-green-700 text-[10px]">+{forecastGrowth}%</Badge>}
-                <TrendingUp className="h-5 w-5 text-primary" />
-              </div>
+              <TrendingUp className="h-5 w-5 text-primary" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="flex items-end gap-0.5 h-24 mb-2">
-              {/* Historical bars */}
-              {histValues.map((val, i) => {
-                const heightPct = (val / maxForecast) * 100
-                return (
-                  <div key={`h-${i}`} className="flex-1 flex flex-col items-center gap-0.5">
-                    <span className="text-[8px] text-muted-foreground">{(val / 1000).toFixed(0)}k</span>
-                    <div className="w-full bg-muted rounded-t overflow-hidden" style={{ height: "72px" }}>
-                      <div className="w-full bg-muted-foreground/40 rounded-t transition-all" style={{ height: `${heightPct}%`, marginTop: `${100 - heightPct}%` }} />
-                    </div>
-                  </div>
-                )
-              })}
-              {/* Forecast bars */}
-              {forecastValues.map((val, i) => {
-                const heightPct = (val / maxForecast) * 100
-                return (
-                  <div key={`f-${i}`} className="flex-1 flex flex-col items-center gap-0.5">
-                    <span className="text-[8px] text-muted-foreground">{(val / 1000).toFixed(0)}k</span>
-                    <div className="w-full bg-muted rounded-t overflow-hidden" style={{ height: "72px" }}>
-                      <div className="w-full bg-primary/70 rounded-t transition-all border-t-2 border-dashed border-primary" style={{ height: `${heightPct}%`, marginTop: `${100 - heightPct}%` }} />
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-            <div className="flex gap-0.5">
-              {histMonths.map(m => (
-                <div key={m} className="flex-1 text-center text-[9px] text-muted-foreground">{m}</div>
-              ))}
-              {forecastMonths.map(m => (
-                <div key={m} className="flex-1 text-center text-[9px] text-primary font-medium">{m}</div>
-              ))}
-            </div>
-            <div className="flex items-center gap-4 mt-3 text-[10px]">
-              <span className="flex items-center gap-1"><span className="w-3 h-2 bg-muted-foreground/40 rounded" /> {t("legendActual")}</span>
-              <span className="flex items-center gap-1"><span className="w-3 h-2 bg-primary/70 rounded border-t border-dashed border-primary" /> {t("legendForecast")}</span>
-              <span className="ml-auto text-muted-foreground">6m total: {(totalForecast / 1000).toFixed(0)}k ₼</span>
-            </div>
+            <SalesForecastChart figures={byCurrency} currentMonth={currentMonth} />
             <div data-tour-id="reports-ai-commentary"><ForecastNarrative /></div>
           </CardContent>
         </Card>
@@ -843,7 +768,7 @@ export default function ReportsPage() {
               <div className="flex-1 space-y-1">
                 {data.tickets.byStatus.map(ts => (
                   <div key={ts.status} className="flex justify-between text-xs">
-                    <span>{ticketStatusLabel(ts.status)}</span>
+                    <span>{ticketStatusLabels[ts.status] ?? ts.status}</span>
                     <span className="font-medium">{ts.count}</span>
                   </div>
                 ))}
@@ -1181,9 +1106,15 @@ export default function ReportsPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data.revenue.totalRevenue.toLocaleString()} ₼</div>
-            <div className="text-xs text-muted-foreground">{data.revenue.wonDealsCount} {t("wonDealsCount")}</div>
-            <div className="text-xs text-muted-foreground mt-1">{t("avgDealSize")}: {data.revenue.avgDealSize.toLocaleString()} ₼</div>
+            <div className="space-y-3">
+              {byCurrency.map((row) => (
+                <div key={row.currency}>
+                  <div className="text-2xl font-bold">{moneyText(row.won.amount, row.currency)}</div>
+                  <div className="text-xs text-muted-foreground">{row.won.count} {t("wonDealsCount")}</div>
+                  <div className="text-xs text-muted-foreground mt-1">{t("avgDealSize")}: {moneyText(row.won.average, row.currency)}</div>
+                </div>
+              ))}
+            </div>
           </CardContent>
         </Card>
       </div>

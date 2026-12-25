@@ -2,19 +2,17 @@ import { NextResponse } from "next/server"
 import { withRls } from "@/lib/with-rls"
 import { checkAiBudget, calculateAiCost } from "@/lib/ai/budget"
 import { prisma } from "@/lib/prisma"
-import { generateRevenueForecast } from "@/lib/ai/predictive"
 import { calculateChurnRisk } from "@/lib/ai/predictive"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { anthropicFor } from "@/lib/ai/gateway"
-import { decimalToNumber } from "@/lib/prisma-decimal"
-import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
+import { loadSalesFigures } from "@/lib/reports/sales-figures"
 import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 
 /**
  * AI Revenue Forecast Narrative
  * GET → generates a text commentary on the forecast data
  */
-export const GET = withRls(async (_req, { orgId }) => {
+export const GET = withRls(async (req, { orgId }) => {
   const budget = await checkAiBudget(orgId)
   if (!budget.allowed) {
     return NextResponse.json({ error: "Monthly AI budget exceeded" }, { status: 429 })
@@ -22,53 +20,24 @@ export const GET = withRls(async (_req, { orgId }) => {
 
   try {
     // Gather data
-    const [forecast, churnRisks] = await Promise.all([
-      generateRevenueForecast(orgId, 3),
+    const [sales, churnRisks] = await Promise.all([
+      loadSalesFigures(orgId, new Date()),
       calculateChurnRisk(orgId),
     ])
 
-    /*
-     * Комментарий ИИ зачитывается как факт, поэтому набор стадий берётся по
-     * смыслу: с двумя литералами закрытая сделка попадала в открытый пайплайн,
-     * а «недавние победы» показывали ноль в тот самый месяц, когда крупнейшая
-     * сделка была закрыта как CLOSED_WON.
-     */
-    const { wonStages, closedStages } = await orgStageVocabulary(orgId)
-
-    // Pipeline summary
-    const pipeline = await prisma.deal.findMany({
-      where: { organizationId: orgId, stage: { notIn: closedStages } },
-      select: { stage: true, valueAmount: true, name: true, expectedClose: true },
-    })
-
-    const pipelineTotal = pipeline.reduce((s: number, d: any) => s + decimalToNumber(d.valueAmount), 0)
-    const dealsByStage: Record<string, { count: number; value: number }> = {}
-    for (const d of pipeline) {
-      if (!dealsByStage[d.stage]) dealsByStage[d.stage] = { count: 0, value: 0 }
-      dealsByStage[d.stage].count++
-      dealsByStage[d.stage].value += decimalToNumber(d.valueAmount)
-    }
-
-    // Recent wins
-    const recentWins = await prisma.deal.findMany({
-      where: {
-        organizationId: orgId,
-        stage: { in: wonStages },
-        updatedAt: { gte: new Date(Date.now() - 30 * 86400000) },
-      },
-      select: { name: true, valueAmount: true },
-    })
-    const wonTotal = recentWins.reduce((s: number, d: any) => s + decimalToNumber(d.valueAmount), 0)
-
+    // The chart's own figures (lib/reports/sales-figures): the comment stands under it and must not tell another story.
     const context = {
-      forecast: forecast.slice(-3), // next 3 months
-      pipelineTotal,
-      pipelineByStage: dealsByStage,
-      activeDealCount: pipeline.length,
-      recentWins: { count: recentWins.length, total: wonTotal },
+      currentMonth: sales.currentMonth,
+      byCurrency: sales.byCurrency.map(({ currency, open, months, unplacedOpen }) => ({
+        currency,
+        openDeals: open,
+        openDealsWithoutAFutureClosingDate: unplacedOpen,
+        months: months.map(({ month, won, expected }) => ({ month, won, expectedWeightedByProbability: expected })),
+      })),
       topChurnRisks: churnRisks.slice(0, 3).map((c: any) => ({ company: c.companyName, score: c.riskScore })),
     }
 
+    const language = { az: "Azerbaijani", ru: "Russian" }[new URL(req.url).searchParams.get("lang") ?? ""] ?? "English"
     const anthropic = await anthropicFor(orgId, "reports", { skipBudget: true })
     const piiMasker = new PiiMasker()
     const maskedContext = piiMasker.mask(JSON.stringify(context))
@@ -77,7 +46,7 @@ export const GET = withRls(async (_req, { orgId }) => {
       messages: [
         {
           role: "user",
-          content: `You are a CRM revenue analyst. Write a concise 2-3 sentence forecast commentary based on this data. Focus on: expected revenue, key risks, and one actionable recommendation. No headers, no bullet points — just plain text paragraphs. Keep it under 80 words.\n\nData:\n${maskedContext}`,
+          content: `You are a CRM revenue analyst. Write a concise 2-3 sentence forecast commentary based on this data. Focus on: expected revenue, key risks, and one actionable recommendation. Never add amounts of different currencies together. No headers, no bullet points — just plain text paragraphs. Keep it under 80 words. Write in ${language}.\n\nData:\n${maskedContext}`,
         },
       ],
     })
