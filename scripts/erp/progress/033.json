@@ -9,6 +9,86 @@
     "date": "2026-12-25",
     "what": "take",
     "branch": "erp/033-payment-postings-bank-and-cash"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-13"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-14"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-15"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-16"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-16a"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-S-01b"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-17"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-18"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-20"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-21"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-22"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-23"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-24"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-36"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-23a"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-25a"
    }
   ]
  }
