@@ -156,6 +156,8 @@ describe.skipIf(!databaseUrl)("the directories of money and its journals on a re
     if (state !== "posted") return { id: row.id, number: numbered, postingId: "" }
     const posting: { id: string } = await tx.erpPosting.create({ data: { organizationId: ORG, documentId: row.id, postingNo: 1, kind: "regular", accounting: true, date: writes.asWallClock(date), authorId: `admin-${ORG}` }, select: { id: true } })
     await tx.erpCashEntry.create({ data: { organizationId: ORG, postingId: posting.id, lineNo: 1, documentId: row.id, legalEntityId, bankAccountId: more.account ?? "", date: writes.asWallClock(date), direction: kind.endsWith("_in") ? "in" : "out", amount } })
+    // What the entries read of it: the book of money and the facts of one posting say the same sum (card 033).
+    await tx.erpFact.create({ data: { organizationId: ORG, postingId: posting.id, lineNo: 1, documentId: row.id, legalEntityId, kind: kind.endsWith("_in") ? "receipt.income" : "payment.expense", date: writes.asWallClock(date), amount, placeId: more.account ?? "cash" } })
     return { id: row.id, number: numbered, postingId: posting.id }
   }))
   const journal = async (name: "bank" | "cash", query = "") => good<MoneyJournal & { accounts: (BankAccountRow & { trend: number[] })[]; spent: { id: string; amount: string }[] }>(await call(journals.GET(req(`${ACCOUNTING}/money/${name}${query}`), ctx({ journal: name }))))

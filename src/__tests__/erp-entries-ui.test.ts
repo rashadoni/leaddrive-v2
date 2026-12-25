@@ -425,9 +425,9 @@ describe("what a payment wrote", () => {
     expect([...at("entry-groups").children].map((one) => one.getAttribute("data-testid"))).toEqual(["group-receipt.customer", "group-receipt.customerAdvance", "group-vat.due"])
     expect(text("group-vat.due").replaceAll(NBSP, " ")).toContain("3 813,56 ₼")
     // The invoice that was paid is named; the payment is not named to itself, and the article of the cash flow is for the sheet.
-    expect(text("entry-receipt.customer-0-ct")).toBe("Кт 211.01Долг покупателейMağaza Şərq MMCДоговор 14Продажа NT00-000014")
-    expect([text("entry-receipt.customer-0-dt"), text("entry-receipt.customerAdvance-0-ct")]).toEqual(["Дт 223.01Деньги в банкеAZ77, Kapital Bank", "Кт 543.01Авансы покупателейMağaza Şərq MMCДоговор 14"])
-    expect([text("entry-vat.due-0-dt"), text("entry-vat.due-1-dt")]).toEqual(["Дт 217.АВНДС: ждёт оплатыMağaza Şərq MMCПродажа NT00-000014", "Дт 217.АВНДС: ждёт оплатыMağaza Şərq MMC"])
+    expect(text("entry-receipt.customer-1-ct")).toBe("Кт 211.01Долг покупателейMağaza Şərq MMCДоговор 14Продажа NT00-000014")
+    expect([text("entry-receipt.customer-1-dt"), text("entry-receipt.customerAdvance-1-ct")]).toEqual(["Дт 223.01Деньги в банкеAZ77, Kapital Bank", "Кт 543.01Авансы покупателейMağaza Şərq MMCДоговор 14"])
+    expect([text("entry-vat.due-1-dt"), text("entry-vat.due-2-dt")]).toEqual(["Дт 217.АВНДС: ждёт оплатыMağaza Şərq MMCПродажа NT00-000014", "Дт 217.АВНДС: ждёт оплатыMağaza Şərq MMC"])
   })
 
   it("u3-D-18: the sheet words the VAT as the program does — one way at the bank, another at the cash desk", async () => {
