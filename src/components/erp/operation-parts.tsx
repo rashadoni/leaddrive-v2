@@ -62,7 +62,8 @@ export function SearchChoice({ id, label, chosen, placeholder, find, options, mo
     return () => { window.removeEventListener("scroll", put, true); window.removeEventListener("resize", put) }
   }, [open, small])
   const search = (next: string) => { setText(next); onSearch(next) }
-  const close = (back: boolean) => { setOpen(false); if (back) requestAnimationFrame(() => button.current?.focus()) }
+  /** The cursor goes back to the button only while nobody has it: taken from the next choice, already open, it would close that one. */
+  const close = (back: boolean) => { setOpen(false); if (back) requestAnimationFrame(() => { if (!document.activeElement || document.activeElement === document.body) button.current?.focus() }) }
   const words = text.trim()
   const pick = (key: string) => { onPick(key); close(true) }
   const takeWords = () => { onWords?.(words); close(true) }
