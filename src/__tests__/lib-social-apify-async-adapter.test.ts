@@ -89,6 +89,7 @@ import {
   apifyActorForSource,
   apifyDatasetItemError,
   apifyDiscoveryInput,
+  apifyStartError,
   apifyInputResultCeiling,
   apifyPerInputResultLimitReached,
   discoveryReviewDecision,
@@ -505,6 +506,14 @@ describe("async Apify provider boundary", () => {
       maxItems: 13,
       resultsPerPage: 13,
     })
+  })
+
+  it("names why Apify refused to start, without keeping its message", () => {
+    expect(apifyStartError(403, { type: "actor-build-gone", message: "token abc" }))
+      .toBe("apify_start_403:actor-build-gone")
+    expect(apifyStartError(403, { type: "Not A Type!" })).toBe("apify_start_403")
+    expect(apifyStartError(403, null)).toBe("apify_start_403")
+    expect(apifyStartError(402, { type: "not-enough-usage" })).toBe("apify_start_402")
   })
 
   it("searches four spellings of a brand within a 30-post cap", () => {
@@ -3994,13 +4003,13 @@ describe("async Apify provider boundary", () => {
   })
 
   it.each([
-    { label: "Instagram keyword discovery", platform: "instagram", sourceType: "search_url", query: "LeadDrive", url: "https://www.instagram.com/leaddrive/", actorId: "apify/instagram-hashtag-scraper", build: "0.0.596" },
+    { label: "Instagram keyword discovery", platform: "instagram", sourceType: "search_url", query: "LeadDrive", url: "https://www.instagram.com/leaddrive/", actorId: "apify/instagram-hashtag-scraper", build: "0.0.789" },
     { label: "Instagram profile discovery", platform: "instagram", sourceType: "profile", query: "leaddrive", url: "https://www.instagram.com/leaddrive/", actorId: "apify/instagram-scraper", build: "0.0.689" },
-    { label: "Instagram hashtag discovery", platform: "instagram", sourceType: "hashtag", query: "leaddrive", url: null, actorId: "apify/instagram-hashtag-scraper", build: "0.0.596" },
-    { label: "Facebook keyword discovery", platform: "facebook", sourceType: "keyword", query: "LeadDrive", url: null, actorId: "scrapeforge/facebook-search-posts", build: "1.0.19" },
-    { label: "Facebook hashtag discovery", platform: "facebook", sourceType: "hashtag", query: "LeadDrive", url: null, actorId: "scrapeforge/facebook-search-posts", build: "1.0.19" },
+    { label: "Instagram hashtag discovery", platform: "instagram", sourceType: "hashtag", query: "leaddrive", url: null, actorId: "apify/instagram-hashtag-scraper", build: "0.0.789" },
+    { label: "Facebook keyword discovery", platform: "facebook", sourceType: "keyword", query: "LeadDrive", url: null, actorId: "scrapeforge/facebook-search-posts", build: "1.0.26" },
+    { label: "Facebook hashtag discovery", platform: "facebook", sourceType: "hashtag", query: "LeadDrive", url: null, actorId: "scrapeforge/facebook-search-posts", build: "1.0.26" },
     { label: "Facebook page discovery", platform: "facebook", sourceType: "profile", query: "leaddrive", url: "https://www.facebook.com/leaddrive", actorId: "apify/facebook-posts-scraper", build: "0.0.351" },
-    { label: "TikTok global discovery", platform: "tiktok", sourceType: "keyword", query: "Bravo Supermarket", url: null, actorId: "clockworks/tiktok-scraper", build: "0.0.561" },
+    { label: "TikTok global discovery", platform: "tiktok", sourceType: "keyword", query: "Bravo Supermarket", url: null, actorId: "clockworks/tiktok-scraper", build: "0.0.680" },
   ])("pins the verified $label build instead of using the route contract", async ({ platform, sourceType, query, url, actorId, build }) => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const endpoint = new URL(String(input))
@@ -4230,7 +4239,7 @@ describe("async Apify provider boundary", () => {
       actorId: "scrapeforge/facebook-search-posts",
       maxItems: 100,
       timeoutSeconds: 900,
-      actorBuild: "1.0.19",
+      actorBuild: "1.0.26",
       createdAt: new Date("2026-07-28T10:00:00.000Z"),
       inputSnapshot: {},
       source: {
@@ -4914,7 +4923,7 @@ describe("async Apify provider boundary", () => {
       maxItems: 10,
       timeoutSeconds: 900,
       actorId: "clockworks/tiktok-scraper",
-      actorBuild: "0.0.561",
+      actorBuild: "0.0.680",
       createdAt: new Date("2026-07-30T00:00:00.000Z"),
       inputSnapshot: {
         searchQueries: ["Araz Supermarket"],
@@ -4953,7 +4962,7 @@ describe("async Apify provider boundary", () => {
           data: {
             status: "SUCCEEDED",
             defaultDatasetId: "dataset-1",
-            buildId: "0.0.561",
+            buildId: "0.0.680",
             usageTotalUsd: 0.04,
           },
         }), { status: 200 })
@@ -5432,7 +5441,7 @@ describe("async Apify provider boundary", () => {
       actorId: "scrapeforge/facebook-search-posts",
       maxItems: 10,
       timeoutSeconds: 900,
-      actorBuild: "1.0.19",
+      actorBuild: "1.0.26",
       createdAt: new Date("2026-07-22T21:00:00.000Z"),
       inputSnapshot: {
         query: "LeadDrive",
@@ -5515,7 +5524,7 @@ describe("async Apify provider boundary", () => {
       actorId: "apify/instagram-hashtag-scraper",
       maxItems: 10,
       timeoutSeconds: 900,
-      actorBuild: "0.0.596",
+      actorBuild: "0.0.789",
       createdAt: new Date("2026-07-22T21:00:00.000Z"),
       inputSnapshot: {
         hashtags: ["Araz Supermarket", "ArazMarket"],
@@ -5595,7 +5604,7 @@ describe("async Apify provider boundary", () => {
       actorId: "scrapeforge/facebook-search-posts",
       maxItems: 100,
       timeoutSeconds: 900,
-      actorBuild: "1.0.19",
+      actorBuild: "1.0.26",
       createdAt: new Date("2026-07-22T21:00:00.000Z"),
       inputSnapshot: {
         leadDriveSuppressDependentPaidRuns: true,

@@ -112,13 +112,16 @@ const PINNED_ACTOR_BUILDS: Record<string, string> = {
   // и принимает фразы. Проверено вручную на боевом аккаунте 2026-08-01:
   // 0.0.585 отклоняет «araz supermarket» валидацией схемы, 0.0.596 принимает и
   // возвращает релевантные посты бренда.
-  [APIFY_INSTAGRAM_HASHTAG_ACTOR]: "0.0.596",
+  // Publishers delete old builds: on 2026-12-25 all three discovery builds pinned
+  // in summer no longer existed and Apify refused every start. The three discovery
+  // builds below each returned a brand's posts in a live run that day.
+  [APIFY_INSTAGRAM_HASHTAG_ACTOR]: "0.0.789",
   // Community Actor. Its public metadata and input/output schemas were checked
   // before pinning; never follow `latest` because this is the native Facebook
   // discovery boundary used for paid runs.
-  [APIFY_FACEBOOK_SEARCH_ACTOR]: "1.0.19",
+  [APIFY_FACEBOOK_SEARCH_ACTOR]: "1.0.26",
   "apify/facebook-posts-scraper": "0.0.351",
-  "clockworks/tiktok-scraper": "0.0.561",
+  "clockworks/tiktok-scraper": "0.0.680",
   // Controlled capability proof 2026-07-14: 15 top-level comments + 4 replies,
   // all reply parent links resolved, build id b9EFc61xQ6Qctn1wM.
   "apify/instagram-comment-scraper": "0.0.502",
@@ -330,6 +333,18 @@ async function releaseUndispatchedApifyReservation(providerRun: {
 
 function actorApiId(actorId: string): string {
   return actorId.replace("/", "~")
+}
+
+/**
+ * Why Apify refused to start a run: the HTTP status and the machine type of its
+ * error ("apify_start_403:some-type"). The provider's message is not kept. 402
+ * stays bare: the watchlist explains that exact code in words.
+ */
+export function apifyStartError(status: number, error: unknown): string {
+  const type = stringValue(record(error).type)
+  return status !== 402 && type && /^[a-z0-9-]{1,80}$/.test(type)
+    ? `apify_start_${status}:${type}`
+    : `apify_start_${status}`
 }
 
 function actorBuild(actorId: string): string | null {
@@ -2795,6 +2810,7 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
             // remains true and callers must not try another paid fallback.
             const explicitClientRejection = DEFINITE_APIFY_START_REJECTIONS.has(response.status)
             if (!explicitClientRejection) return { kind: "unknown" as const }
+            const startError = apifyStartError(response.status, body?.error)
             const rejected = await prisma.socialProviderRun.updateMany({
               where: {
                 id: providerRun.id,
@@ -2807,13 +2823,13 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
               },
               data: {
                 status: "FAILED",
-                lastError: `apify_start_${response.status}`,
+                lastError: startError,
                 reservedChargeUsd: 0,
                 finishedAt: new Date(),
               },
             })
             return rejected.count === 1
-              ? { kind: "rejected" as const, error: `apify_start_${response.status}` }
+              ? { kind: "rejected" as const, error: startError }
               : { kind: "unknown" as const }
           }
           const data = body?.data
