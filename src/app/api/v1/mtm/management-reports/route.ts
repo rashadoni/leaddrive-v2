@@ -10,6 +10,7 @@ import { isValidTimezone } from "@/lib/timezone"
 import { planShareInRange, reportDailySeries, resolveReportRange } from "@/lib/mtm/report-period"
 import { readReportFilters, reportAgentIds } from "@/lib/mtm/report-filters"
 import { reportExportSheets } from "@/lib/mtm/report-export"
+import { promiseStatus } from "@/lib/mtm/promise-status"
 
 const TYPES = ["route_execution", "action_compliance", "promises", "sales"] as const
 type ManagementReportType = typeof TYPES[number]
@@ -33,6 +34,7 @@ interface RequirementSource {
 interface PromiseSource {
   id: string
   customerId: string
+  contactId: string | null
   checkInAt: Date
   nextActionDueAt: Date | null
   outcome: string | null
@@ -40,7 +42,14 @@ interface PromiseSource {
   notes: string | null
   agent: { name: string }
   customer: { name: string }
+  contact: { displayName: string } | null
 }
+
+/** A route still a draft, or called off, plans nothing: its stops are not the plan. */
+const ROUTE_COUNTED = { status: { notIn: ["DRAFT", "CANCELLED"] } }
+/** A visit removed or called off: its required actions were never due. */
+const VISIT_MADE = { deletedAt: null, status: { not: "CANCELLED" } }
+
 
 interface SalesDocumentSource {
   customerId: string
@@ -97,7 +106,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
   const routeScope = scopedAgentIds === null ? {} : { OR: [{ agentId: { in: scopedAgentIds } }, { assignments: { some: { agentId: { in: scopedAgentIds }, removedAt: null } } }] }
   const promiseWhere = {
     organizationId: auth.orgId,
-    deletedAt: null,
+    ...VISIT_MADE,
     ...agentWhere,
     OR: [
       { nextActionDueAt: window },
@@ -105,11 +114,49 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
     ],
   }
 
+  /** The period's promises and the earlier ones still late, each with what became of it. */
+  const readPromises = async () => {
+    const promiseRecords = (await prisma.mtmVisit.findMany({
+      where: promiseWhere,
+      include: { agent: true, customer: true, contact: { select: { displayName: true } } },
+      orderBy: { nextActionDueAt: "asc" },
+    })) as unknown as PromiseSource[]
+    const later = { byContact: new Map<string, Date>(), byCustomer: new Map<string, Date>() }
+    if (promiseRecords.length > 0) {
+      const groups = await prisma.mtmVisit.groupBy({
+        by: ["customerId", "contactId"],
+        where: {
+          organizationId: auth.orgId, ...VISIT_MADE, ...agentWhere,
+          checkInAt: { gt: new Date(Math.min(...promiseRecords.map((visit) => visit.checkInAt.getTime()))) },
+          OR: [
+            { contactId: null, customerId: { in: [...new Set(promiseRecords.filter((visit) => !visit.contactId).map((visit) => visit.customerId))] } },
+            { contactId: { in: [...new Set(promiseRecords.flatMap((visit) => (visit.contactId ? [visit.contactId] : [])))] } },
+          ],
+        },
+        _max: { checkInAt: true },
+      }) as Array<{ customerId: string; contactId: string | null; _max: { checkInAt: Date | null } }>
+      const keep = (map: Map<string, Date>, key: string | null, at: Date | null) => {
+        if (!key || !at) return
+        const before = map.get(key)
+        if (!before || at > before) map.set(key, at)
+      }
+      for (const group of groups) {
+        keep(later.byContact, group.contactId, group._max.checkInAt)
+        // The institution itself, not one of its doctors.
+        if (!group.contactId) keep(later.byCustomer, group.customerId, group._max.checkInAt)
+      }
+    }
+    return promiseRecords
+      .map((visit) => ({ visit, status: promiseStatus({ ...visit, nextActionDueAt: visit.nextActionDueAt! }, later, now) }))
+      .filter(({ visit, status }) => visit.nextActionDueAt! >= range.start || status === "OVERDUE")
+  }
+
   if (!type) {
     const [routes, requirements, promises, sales] = await Promise.all([
-      prisma.mtmRoute.count({ where: { organizationId: auth.orgId, date: days, deletedAt: null, ...routeScope } }),
-      prisma.mtmVisitRequirement.count({ where: { organizationId: auth.orgId, mode: "REQUIRED", snapshot: { visit: { checkInAt: window, ...agentWhere } } } }),
-      prisma.mtmVisit.count({ where: { organizationId: auth.orgId, nextActionDueAt: window, deletedAt: null, ...agentWhere } }),
+      prisma.mtmRoute.count({ where: { organizationId: auth.orgId, date: days, deletedAt: null, ...ROUTE_COUNTED, ...routeScope } }),
+      prisma.mtmVisitRequirement.count({ where: { organizationId: auth.orgId, mode: "REQUIRED", snapshot: { visit: { checkInAt: window, ...VISIT_MADE, ...agentWhere } } } }),
+      // The number on the list is the rows the report shows.
+      readPromises().then((shown) => shown.length),
       prisma.mtmExternalSalesLine.count({ where: { organizationId: auth.orgId, document: { documentDate: days, ...agentWhere } } }),
     ])
     return NextResponse.json({ success: true, data: { counts: { route_execution: routes, action_compliance: requirements, promises, sales } } })
@@ -122,7 +169,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
 
   if (type === "route_execution") {
     const routes = await prisma.mtmRoute.findMany({
-      where: { organizationId: auth.orgId, date: days, deletedAt: null, ...routeScope },
+      where: { organizationId: auth.orgId, date: days, deletedAt: null, ...ROUTE_COUNTED, ...routeScope },
       include: { agent: { include: { team: { include: { region: true } } } } },
       orderBy: { date: "desc" },
     })
@@ -135,7 +182,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
     series = reportDailySeries(routeRecords.map((route) => ({ at: route.date, value: route.visitedPoints })), range, "UTC")
   } else if (type === "action_compliance") {
     const requirements = await prisma.mtmVisitRequirement.findMany({
-      where: { organizationId: auth.orgId, mode: "REQUIRED", snapshot: { visit: { checkInAt: window, ...agentWhere } } },
+      where: { organizationId: auth.orgId, mode: "REQUIRED", snapshot: { visit: { checkInAt: window, ...VISIT_MADE, ...agentWhere } } },
       include: { actionResults: true, snapshot: { include: { visit: { include: { agent: { include: { team: true } } } } } } },
     })
     const groups = new Map<string, { team: string; action: string; required: number; compliant: number }>()
@@ -159,30 +206,8 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
     // Was one point «today» whatever the period: now the done actions day by day.
     series = reportDailySeries(compliantAt, range, timezone)
   } else if (type === "promises") {
-    const visits = await prisma.mtmVisit.findMany({
-      where: promiseWhere,
-      include: { agent: true, customer: true },
-      orderBy: { nextActionDueAt: "asc" },
-    })
-    const promiseRecords = visits as unknown as PromiseSource[]
-    // A promise is kept when somebody came back to the client after it was made.
-    // Before, nothing was ever «done»: every promise stayed open or overdue.
-    const lastVisits = promiseRecords.length > 0 ? await prisma.mtmVisit.groupBy({
-      by: ["customerId"],
-      where: { organizationId: auth.orgId, deletedAt: null, customerId: { in: [...new Set(promiseRecords.map((visit) => visit.customerId))] } },
-      _max: { checkInAt: true },
-    }) : []
-    const lastVisitOf = new Map((lastVisits as Array<{ customerId: string; _max: { checkInAt: Date | null } }>).map((item) => [item.customerId, item._max.checkInAt]))
-    const statusOf = (visit: PromiseSource) => {
-      const last = lastVisitOf.get(visit.customerId)
-      if (last && last.getTime() > visit.checkInAt.getTime()) return "DONE"
-      return visit.nextActionDueAt! < now ? "OVERDUE" : "OPEN"
-    }
-    // The period's promises, and the earlier ones that are still late.
-    const shown = promiseRecords
-      .map((visit) => ({ visit, status: statusOf(visit) }))
-      .filter(({ visit, status }) => visit.nextActionDueAt! >= range.start || status === "OVERDUE")
-    rows = shown.map(({ visit, status }) => ({ id: visit.id, dueAt: visit.nextActionDueAt, agent: visit.agent.name, customer: visit.customer.name, outcome: visit.outcome ?? "", status, notes: visit.resultNotes ?? visit.notes ?? "" }))
+    const shown = await readPromises()
+    rows = shown.map(({ visit, status }) => ({ id: visit.id, dueAt: visit.nextActionDueAt, agent: visit.agent.name, contact: visit.contact?.displayName ?? "", customer: visit.customer.name, outcome: visit.outcome ?? "", status, notes: visit.resultNotes ?? visit.notes ?? "" }))
     const overdue = shown.filter(({ status }) => status === "OVERDUE").length
     const done = shown.filter(({ status }) => status === "DONE").length
     summary = [
