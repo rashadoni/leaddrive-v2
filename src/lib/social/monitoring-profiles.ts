@@ -1079,6 +1079,7 @@ export type MonitoringProfileInput = {
   search?: Pick<MonitoringScenario["search"], "topics" | "keywords" | "hashtags">
   /** undefined keeps the connected feed, null disconnects it. */
   googleAlertsRssUrl?: string | null
+  newsWatch?: boolean
   /** An edit must not switch a paused brand on. */
   keepStatus?: boolean
 }
@@ -1171,6 +1172,7 @@ export async function createOrUpdateMonitoringProfile(
       replyMode: input.replyMode,
       archiveStartAt: input.archiveStartAt,
       ...(input.googleAlertsRssUrl !== undefined ? { googleAlertsRssUrl: input.googleAlertsRssUrl } : {}),
+      ...(input.newsWatch !== undefined ? { newsWatch: input.newsWatch } : {}),
     }
     const scenario = existing
       ? await updateMonitoringScenario(organizationId, existing.id, scenarioInput)

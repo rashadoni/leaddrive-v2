@@ -1,3 +1,4 @@
+import { isNewsWatchSettings } from "@/lib/social/news-watch/places"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { getSocialMonitoringSettings } from "@/lib/social/monitoring-settings"
@@ -180,7 +181,7 @@ export function participatesInSchedule(source: ScheduleSourceRow, organizationSe
     const googleAlertsInbox = source.sourceType === "notification_inbox"
       && source.collectionMode === "notification_inbox"
       && settings.managedBy === "google_alerts_rss"
-    if (scenarioLinked && !googleAlertsInbox) return false
+    if (scenarioLinked && !googleAlertsInbox && !isNewsWatchSettings(settings)) return false
   }
   return automaticSourceCollectionDecision({
     settings: source.settings,

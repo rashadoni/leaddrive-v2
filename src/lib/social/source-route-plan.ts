@@ -1,3 +1,4 @@
+import { isNewsWatchSettings } from "@/lib/social/news-watch/places"
 import crypto from "crypto"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -445,6 +446,20 @@ function chooseRoute(
       acquisitionMode: "NEWS_INDEX",
       contractVersion: GOOGLE_ALERTS_RSS_POLICY_VERSION,
       reason: "The scenario-bound official Google Alerts RSS feed is the selected WEB news source.",
+      status: "ACTIVE",
+    }
+  }
+  // Owner 2026-12-25: the news watch — publishers' own feeds and open channels —
+  // for the brands it was switched on for. The mark is written by the scenario.
+  if (source.platform === "web" && capability === "DISCOVER_POSTS" && isNewsWatchSettings(source.settings)) {
+    return {
+      primaryAdapter: ROUTE_ADAPTERS.AZERBAIJAN_NEWS_DIRECT,
+      fallbackAdapters: [],
+      capabilityProofId: null,
+      connectionAccountId: null,
+      acquisitionMode: "NEWS_INDEX",
+      contractVersion: null,
+      reason: "The brand's news watch reads the publishers' own RSS feeds and open Telegram channels.",
       status: "ACTIVE",
     }
   }
