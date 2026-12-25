@@ -26,6 +26,9 @@ import { cn } from "@/lib/utils"
 export const entriesAddress = (id: string) => `/accounting/entries?document=${encodeURIComponent(id)}`
 const units = (text: string) => toUnits(text, SCALE.money)
 const figure = (text: string) => formatFigure(text, SCALE.money)
+/** What a storno takes back stands with a minus, in a colour of its own (rule D-4.5a). */
+export const isBelow = (amount: string) => amount.startsWith("-") && /[1-9]/.test(amount)
+export const MINUS = "text-orange-800 dark:text-orange-300"
 /** «sale.revenue» of the books is `sale_revenue` of the messages. */
 const word = <K extends EntryKind>(kind: K) => kind.replace(".", "_") as K extends `${infer A}.${infer B}` ? `${A}_${B}` : K
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
@@ -124,7 +127,7 @@ function SimpleEntries({ data }: { data: Movements }) {
             <>
               <Picture name={PICTURES[kind]} size="sm" />
               <span className="mt-2 block text-sm leading-snug text-muted-foreground">{t(`groups.${word(kind)}.name`)}</span>
-              <span className="block whitespace-nowrap text-2xl font-extrabold tabular-nums">{figure(sum)} ₼</span>
+              <span className={cn("block whitespace-nowrap text-2xl font-extrabold tabular-nums", isBelow(sum) && MINUS)}>{figure(sum)} ₼</span>
               <span className={cn("block text-sm leading-snug", waits ? "font-semibold text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>{waits ? t("waits") : means(kind)}</span>
             </>
           )
@@ -138,14 +141,14 @@ function SimpleEntries({ data }: { data: Movements }) {
       {groups.filter(({ kind }) => !only || only === kind).map(({ kind, rows }) => (
         <section key={kind} className="mt-6" data-testid={`entries-${kind}`}>
           <h2 className="mb-2.5 text-lg font-bold leading-tight">{t(`groups.${word(kind)}.name`)}</h2>
-          <ul className="grid gap-2.5">{rows.map((row, index) => <EntryRow key={index} debit={sideOf(row.debit)} credit={sideOf(row.credit)} amount={`${figure(row.amount)} ₼`} testId={`entry-${kind}-${index + 1}`} />)}</ul>
+          <ul className="grid gap-2.5">{rows.map((row, index) => <EntryRow key={index} debit={sideOf(row.debit)} credit={sideOf(row.credit)} amount={<span className={cn(isBelow(row.amount) && MINUS)}>{figure(row.amount)} ₼</span>} testId={`entry-${kind}-${index + 1}`} />)}</ul>
         </section>
       ))}
     </>
   )
 }
 
-interface Column<R> { key: string; value: (row: R, index: number) => ReactNode; right?: true; /** The program writes it in every row the same: shown with the empty ones. */ quiet?: true }
+interface Column<R> { key: string; value: (row: R, index: number) => ReactNode; right?: true; strong?: true; /** The program writes it in every row the same: shown with the empty ones. */ quiet?: true }
 interface Tab { key: string; count: number; table: (all: boolean) => ReactNode; hidden: number }
 
 /** «Движения документа»: the program's tabs, each with the number of its lines, and its columns by name (rule D-2.4). */
@@ -174,7 +177,7 @@ function SheetEntries({ data }: { data: Movements }) {
         return (
           <table className="w-full text-sm" data-testid={`movements-${key}`}>
             <thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold leading-snug text-muted-foreground">{shown.map(({ column }) => <th key={column.key} className={cn("px-3 py-2.5 align-bottom", column.right && "text-right")}>{t(`columns.${column.key}` as never)}</th>)}</tr></thead>
-            <tbody>{rows.map((_row, index) => <tr key={index} className="border-b align-top last:border-b-0">{shown.map(({ column, cells }) => <td key={column.key} className={cn("px-3 py-2.5", column.right && "whitespace-nowrap text-right tabular-nums")} data-cell={column.key}>{cells[index]}</td>)}</tr>)}</tbody>
+            <tbody>{rows.map((_row, index) => <tr key={index} className="border-b align-top last:border-b-0">{shown.map(({ column, cells }) => <td key={column.key} className={cn("px-3 py-2.5", column.right && "whitespace-nowrap text-right tabular-nums", column.strong && "font-bold", column.right && isBelow(String(cells[index])) && MINUS)} data-cell={column.key}>{cells[index]}</td>)}</tr>)}</tbody>
           </table>
         )
       },
@@ -186,7 +189,7 @@ function SheetEntries({ data }: { data: Movements }) {
     tabOf("entries", data.entries, [
       { key: "date", value: (row) => documentDateText(row.date) }, { key: "debit", value: (row) => side(row.debit) }, { key: "credit", value: (row) => side(row.credit) },
       { key: "quantity", right: true, value: (row) => { const kept = row.credit.quantity ?? row.debit.quantity; return kept === null ? "" : formatFigure(kept, SCALE.quantity) } },
-      { key: "amount", right: true, value: (row) => <b>{figure(row.amount)}</b> }, { key: "content", value: (row) => row.content ?? t(`content.${word(row.kind)}` as never) },
+      { key: "amount", right: true, strong: true, value: (row) => figure(row.amount) }, { key: "content", value: (row) => row.content ?? t(`content.${word(row.kind)}` as never) },
     ]),
     tabOf("owed", data.owed, [
       no, move, { key: "supplier", value: (row) => row.party }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") }, { key: "document", value: (row) => paper(row.document) },

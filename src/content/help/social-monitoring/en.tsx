@@ -49,6 +49,12 @@ export default function SocialMonitoringHelpEn() {
         <p>Under <HelpKey>Not sure</HelpKey> the search asks you whether a post is about your brand. <HelpKey>Your own posts</HelpKey> keeps apart what your own pages published. Posts are kept for 30 days.</p>
       </HelpSection>
 
+      <HelpSection title="Brands: whom, by which words and where we look">
+        <p>Open a brand in <HelpKey>Brands</HelpKey>. Add or remove spellings of the name, choose where to look and press <HelpKey>Save</HelpKey>: the next search uses the new words. New posts with words from <strong>Not about you</strong> are not shown.</p>
+        <p><HelpKey>Stop</HelpKey> ends the whole search of the brand at once, what was found stays. <HelpKey>Start following</HelpKey> brings it back. Changing the words of a stopped brand does not switch it on.</p>
+        <HelpCallout kind="tip" label="Good to know">Searching the comments under posts is paid. It does not run until you switch it on yourself.</HelpCallout>
+      </HelpSection>
+
       <HelpSection title="What's on the page">
         <p>
           The header shows an orange radio icon, the title <HelpKey>Social Monitoring</HelpKey>, and the

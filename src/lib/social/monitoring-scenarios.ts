@@ -19,6 +19,8 @@ import {
   syncGoogleAlertsRssSource,
 } from "@/lib/social/google-alerts-rss"
 
+import { allowsAutomaticSourceCollection } from "@/lib/social/automatic-collection-policy"
+
 export const SOCIAL_MONITORING_SCENARIOS_CHANNEL = "social_monitoring"
 export const SOCIAL_MONITORING_SCENARIOS_NAME = "Monitoring scenarios"
 
@@ -786,6 +788,18 @@ export function preserveManagedScenarioRouteProviderCursors(
 }
 
 /**
+ * «Manual only» is somebody's decision about money, not a field of the scenario: a save, a pause or a resume must not
+ * rebuild the source without it — the schedule would then start paying for searches nobody allowed.
+ */
+function manualOnlyMark(existingSettings: unknown): Record<string, unknown> {
+  const current = recordFromUnknown(existingSettings)
+  const policy = recordFromUnknown(current.collectionPolicy)
+  return allowsAutomaticSourceCollection(current)
+    ? {}
+    : { collectionPolicy: { ...policy, automaticCollectionAllowed: false, manualOnly: true } }
+}
+
+/**
  * Every managed provider source a scenario will create. Exported so the profile
  * layer can preview them and so the direction-isolation regression can assert
  * this output is byte-identical across direction sets.
@@ -928,6 +942,7 @@ async function upsertScenarioMonitoringSource(
   target: ScenarioMonitoringSourceTarget,
   userId?: string,
   db: ScenarioDbClient = prisma,
+  createdSettings: Record<string, unknown> = {},
 ): Promise<{ key: string; id: string }> {
   const normalized = applySelectiveYouTubeSourcePolicy(applySelectiveTikTokSourcePolicy(normalizeMonitoringSourceInput(target.input)))
   const protectedCollision = await findProtectedMonitoringIdentityCollision({
@@ -1035,7 +1050,7 @@ async function upsertScenarioMonitoringSource(
           keywords: normalized.keywords,
           riskLevel: normalized.riskLevel,
           status: normalized.status,
-          settings: managedSettingsWithSharedLinks as Prisma.InputJsonObject,
+          settings: { ...managedSettingsWithSharedLinks, ...manualOnlyMark(existingSettings) } as Prisma.InputJsonObject,
         }
         : {
           settings: reusedSettings as Prisma.InputJsonObject,
@@ -1061,7 +1076,7 @@ async function upsertScenarioMonitoringSource(
       keywords: normalized.keywords,
       riskLevel: normalized.riskLevel,
       status: normalized.status,
-      settings: linkedSettings as Prisma.InputJsonObject,
+      settings: { ...linkedSettings, ...createdSettings } as Prisma.InputJsonObject,
       createdBy: userId,
     },
   })
@@ -1231,8 +1246,19 @@ export async function syncMonitoringScenarioSources(
 
   const expectedKeys = new Set<string>()
   const sourceIds: string[] = []
-  for (const target of scenarioSourceTargets(scenario)) {
-    const result = await upsertScenarioMonitoringSource(organizationId, scenario, target, userId, db)
+  const targets = scenarioSourceTargets(scenario)
+  // A new place or a new main word of a brand searched by hand only is searched by hand too.
+  const before = targets.length > 0
+    ? await db.monitoringSource.findMany({
+        where: { organizationId, settings: { path: ["scenarioId"], equals: scenario.id }, sourceType: "keyword" },
+        select: { settings: true },
+      }) as Array<{ settings: unknown }> | undefined ?? []
+    : []
+  const createdSettings = before.length > 0 && before.every(source => !allowsAutomaticSourceCollection(source.settings))
+    ? manualOnlyMark(before[0].settings)
+    : {}
+  for (const target of targets) {
+    const result = await upsertScenarioMonitoringSource(organizationId, scenario, target, userId, db, createdSettings)
     expectedKeys.add(result.key)
     sourceIds.push(result.id)
   }

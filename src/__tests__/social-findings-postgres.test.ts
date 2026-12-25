@@ -12,6 +12,8 @@
  *    until the task is done;
  *  - «Panel»: every figure opens exactly the findings it counted, and a place nobody searches is said so — a stopped
  *    schedule, a failed search and a source made for one brand only are told apart;
+ *  - «Brendlər»: a word saved is searched and recognized, a word removed is neither; a paused brand stays paused, a source
+ *    kept for searches by hand stays so, paid comments begin only when asked for, a stale tab writes nothing;
  *  - whoever may only read decides nothing; the legal shelf is for those the legal desk is open to.
  *
  * Set SOCIAL_FINDINGS_TEST_DATABASE_URL to an admin connection, e.g.
@@ -53,7 +55,7 @@ vi.mock("@/lib/push-send", async (importOriginal) => ({ ...(await importOriginal
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(path.join(ROOT, "package.json")).resolve("prisma/build/index.js")
-const TABLES = ["users", "notifications", "tasks", "audit_logs", "social_mentions", "social_mention_subject_matches", "monitoring_subjects", "monitoring_subject_aliases", "social_legal_cases", "social_relevance_feedback", "monitoring_sources", "monitoring_subject_sources", "source_route_plans", "collector_runs"]
+const TABLES = ["users", "notifications", "tasks", "audit_logs", "social_mentions", "social_mention_subject_matches", "monitoring_subjects", "monitoring_subject_aliases", "social_legal_cases", "social_relevance_feedback", "monitoring_sources", "monitoring_subject_sources", "source_route_plans", "collector_runs", "channel_configs"]
 const ORG = "org-find"
 const OTHER = "org-find-other"
 const [ADMIN, MANAGER, VIEWER, THEIRS] = ["user-find-admin", "user-find-manager", "user-find-viewer", "user-find-theirs"]
@@ -306,6 +308,152 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       signIn(THEIRS, "admin", OTHER)
       const theirs = await read("days=30")
       expect([theirs.brands.map((brand) => brand.name), theirs.tones, theirs.places.every((place) => place.state === "none")]).toEqual([["Başqa"], { bad: 0, neu: 1, good: 0 }, true])
+    })
+  })
+
+  describe("«Brendlər»", () => {
+    type Brand = import("@/lib/social/brands/store").BrandView
+    let all!: typeof import("@/app/api/v1/social/brands/route")
+    let single!: typeof import("@/app/api/v1/social/brands/[id]/route")
+    const NAME = "Nümunə Mağaza"
+    const FORM = { name: NAME, words: ["Нумуне Магаза", "Numune Magaza"], not: ["Nümunə rəngi"], pages: ["instagram.com/numune.magaza"], places: ["instagram", "youtube"], comments: false }
+    const form = (brand: Brand, over: Record<string, unknown> = {}) => ({ name: brand.name, words: brand.words, not: brand.not, pages: brand.pages.map((page) => page.url), places: brand.places.filter((place) => place.on).map((place) => place.place), comments: brand.comments, version: brand.version, ...over })
+    const create = async (body: unknown) => answer(await all.POST(request("/x", body), undefined as never))
+    const get = async (id: string) => answer(await single.GET(request("/x"), at(id)))
+    const put = async (id: string, body: unknown) => answer(await single.PUT(request("/x", body), at(id)))
+    const turn = async (id: string, active: boolean) => answer(await single.PATCH(request("/x", { active }), at(id)))
+    const made = async (over: Record<string, unknown> = {}): Promise<Brand> => { const { status, body } = await create({ ...FORM, ...over }); expect(status, JSON.stringify(body)).toBe(201); return body.data }
+    type Source = { id: string; platform: string; status: string; query: string | null; settings: any; ownership: string } // eslint-disable-line @typescript-eslint/no-explicit-any
+    const searches = (id: string): Promise<Source[]> => bypass(() => prisma.monitoringSource.findMany({ where: { organizationId: ORG, sourceType: "keyword", settings: { path: ["scenarioLinks", "0", "subjectId"], equals: id } }, orderBy: { platform: "asc" } })) as Promise<Source[]>
+    const aliases = async (id: string) => (await bypass(() => prisma.monitoringSubjectAlias.findMany({ where: { subjectId: id }, orderBy: { value: "asc" } })) as Array<{ kind: string; value: string; isNegative: boolean; isAmbiguous: boolean }>)
+    const terms = (source: Source) => [source.query, ...source.settings.searchFanOutTerms]
+
+    beforeAll(async () => { all = await import("@/app/api/v1/social/brands/route"); single = await import("@/app/api/v1/social/brands/[id]/route") })
+    beforeEach(() => bypass(async () => {
+      await prisma.monitoringSource.deleteMany({}); await prisma.channelConfig.deleteMany({})
+      await prisma.monitoringSubject.deleteMany({ where: { organizationId: ORG, id: { notIn: ["brand-a", "brand-b"] } } })
+    }))
+
+    it("a new brand is searched by every spelling given, without comments; its own page is not searched", async () => {
+      const brand = await made()
+      expect(brand).toMatchObject({ active: true, comments: false, newsLink: false, words: ["Нумуне Магаза", "Numune Magaza", NAME], not: ["Nümunə rəngi"], pages: [{ url: "https://instagram.com/numune.magaza", place: "instagram" }] })
+      const found = await searches(brand.id)
+      expect(found.map((source) => source.platform)).toEqual(["instagram", "youtube"])
+      for (const source of found) {
+        expect(source.query).toBe("нумуне магаза")
+        expect(source.settings.searchFanOutTerms.slice(0, 2)).toEqual(["Numune Magaza", NAME])
+        expect(source.settings.searchIndex.includeComments).toBe(false)
+      }
+      expect((await aliases(brand.id)).filter((alias) => alias.isNegative).map((alias) => alias.value)).toEqual(["Nümunə rəngi"])
+      const own = await bypass(() => prisma.monitoringSource.findFirst({ where: { organizationId: ORG, url: { not: null } }, include: { subjectSources: true } })) as { status: string; subjectSources: Array<{ relationType: string }> } | null
+      expect([own!.status, own!.subjectSources[0].relationType]).toEqual(["paused", "OFFICIAL"])
+      expect(await bypass(() => prisma.collectorRun.count({ where: { sourceId: { in: found.map((source) => source.id) } } }))).toBe(0)
+    })
+
+    it("a word added is searched and recognized, a word removed is neither; other marks stay", async () => {
+      const brand = await made()
+      await bypass(async () => {
+        await prisma.monitoringSubjectAlias.create({ data: { organizationId: ORG, subjectId: brand.id, kind: "DOMAIN", value: "numune.example", normalizedValue: "numune.example" } })
+        await prisma.monitoringSubjectAlias.updateMany({ where: { subjectId: brand.id, value: NAME }, data: { isAmbiguous: true } })
+      })
+      const now = (await get(brand.id)).body.data as Brand
+      const { status, body } = await put(brand.id, form(now, { words: ["Нумуне Магаза", NAME, "Numunə Market"], not: ["Nümunə rəngi", "nümunə göstər"] }))
+      expect(status, JSON.stringify(body)).toBe(200)
+      expect(body.data.words).toEqual(["Нумуне Магаза", NAME, "Numunə Market"])
+      for (const source of await searches(brand.id)) {
+        expect(terms(source)).toContain("Numunə Market")
+        expect(terms(source).some((term: string) => /^numune ?magaza$/i.test(term))).toBe(false)
+      }
+      const kept = await aliases(brand.id)
+      expect(kept.some((alias) => alias.value === "Numunə Market")).toBe(true)
+      expect(kept.some((alias) => /^numune ?magaza$/i.test(alias.value))).toBe(false)
+      expect(kept.find((alias) => alias.kind === "DOMAIN")?.value).toBe("numune.example")
+      expect(kept.find((alias) => alias.value === NAME && alias.kind === "NAME")?.isAmbiguous).toBe(true)
+      expect(kept.filter((alias) => alias.isNegative).map((alias) => alias.value).sort()).toEqual(["Nümunə rəngi", "nümunə göstər"])
+    })
+
+    it("a paused brand stays paused through a save and is searched by the new words once followed again", async () => {
+      const brand = await made()
+      const paused = (await turn(brand.id, false)).body.data as Brand
+      expect(paused.active).toBe(false)
+      expect((await searches(brand.id)).every((source) => source.status === "paused")).toBe(true)
+      const saved = await put(brand.id, form(paused, { words: [...paused.words, "Yeni Söz"], places: ["instagram", "youtube", "tiktok"] }))
+      expect([saved.status, saved.body.data.active]).toEqual([200, false])
+      expect((await searches(brand.id)).every((source) => source.status === "paused")).toBe(true)
+      expect(await bypass(() => prisma.monitoringSubject.count({ where: { id: brand.id, status: "paused" } }))).toBe(1)
+      expect((await turn(brand.id, true)).body.data.active).toBe(true)
+      const found = await searches(brand.id)
+      expect(found.map((source) => source.platform)).toEqual(["instagram", "tiktok", "youtube"])
+      expect(found.every((source) => source.status !== "paused" && terms(source).includes("Yeni Söz"))).toBe(true)
+      expect(found.every((source) => source.settings.searchIndex.includeComments === false)).toBe(true)
+    })
+
+    it("a brand searched by hand only is never put on the schedule by a save, a pause or a new place", async () => {
+      const { allowsAutomaticSourceCollection: automatic } = await import("@/lib/social/automatic-collection-policy")
+      const brand = await made()
+      for (const source of await searches(brand.id)) await bypass(() => prisma.monitoringSource.update({ where: { id: source.id }, data: { settings: { ...source.settings, collectionPolicy: { manualOnly: true, reason: "trial" } } } }))
+      const byHand = async () => { const found = await searches(brand.id); expect(found.map((source) => automatic(source.settings)), JSON.stringify(found.map((source) => source.settings.collectionPolicy))).toEqual(found.map(() => false)); return found }
+      await put(brand.id, form((await get(brand.id)).body.data, { words: [NAME, "Yeni Söz"], places: ["instagram", "youtube", "facebook"] }))
+      expect((await byHand()).some((source) => source.platform === "facebook")).toBe(true)
+      await turn(brand.id, false); await turn(brand.id, true)
+      expect((await byHand()).find((source) => source.platform === "instagram")!.settings.collectionPolicy.reason).toBe("trial")
+    })
+
+    it("paid comments begin only when asked for, and a scenario that never chose is off", async () => {
+      const brand = await made()
+      const on = await put(brand.id, form(brand, { comments: true }))
+      expect(on.body.data.comments).toBe(true)
+      expect((await searches(brand.id)).every((source) => source.settings.searchIndex.includeComments === true)).toBe(true)
+      await bypass(async () => {
+        const config = (await prisma.channelConfig.findFirst({ where: { organizationId: ORG, configName: "Monitoring scenarios" } }))!
+        const settings = config.settings as any // eslint-disable-line @typescript-eslint/no-explicit-any
+        settings.scenarios[0].search.includeExternalComments = null
+        await prisma.channelConfig.update({ where: { id: config.id }, data: { settings } })
+      })
+      const never = (await get(brand.id)).body.data as Brand
+      expect(never.comments).toBe(false)
+      await put(brand.id, form(never))
+      expect((await searches(brand.id)).every((source) => source.settings.searchIndex.includeComments === false)).toBe(true)
+    })
+
+    it("refuses before writing: a stale tab, a name taken, somebody's page, a word on both lists, a wrong link", async () => {
+      const brand = await made()
+      const first = await put(brand.id, form(brand, { words: [...brand.words, "Birinci"] }))
+      expect((await put(brand.id, form(brand, { words: [NAME] }))).body.code).toBe("STALE")
+      const now = first.body.data as Brand
+      const codes = [
+        await create({ ...FORM, name: "nümunə mağaza", pages: [] }),
+        await create({ ...FORM, name: "Tamam Başqa", words: [], pages: ["https://www.instagram.com/Numune.Magaza/?hl=az"] }),
+        await put(brand.id, form(now, { not: ["birinci"] })),
+        await put(brand.id, form(now, { pages: ["sadəcə söz"] })),
+        await put(brand.id, form(now, { places: ["web"], newsLink: "https://example.com/feed" })),
+        await put(brand.id, form(now, { places: [] })),
+      ].map(({ status, body }) => [status, body.code])
+      expect(codes).toEqual([[409, "EXISTS"], [409, "PAGE_TAKEN"], [400, "NOT_IS_WORD"], [400, "PAGE"], [400, "NEWS_LINK"], [400, "INVALID"]])
+      expect((await get(brand.id)).body.data).toEqual({ ...now, write: true })
+      expect(await bypass(() => prisma.monitoringSubject.count({ where: { organizationId: ORG } }))).toBe(3)
+    })
+
+    it("a news link is kept by a save that does not name it, and its page leaves with the brand's list", async () => {
+      const brand = await made({ places: ["youtube", "web"], newsLink: "https://www.google.com/alerts/feeds/12345678901234567890/9876543210987654321" })
+      expect(brand.newsLink).toBe(true)
+      const saved = (await put(brand.id, form(brand, { pages: [] }))).body.data as Brand
+      expect([saved.newsLink, saved.pages]).toEqual([true, []])
+      expect(await bypass(() => prisma.monitoringSource.count({ where: { organizationId: ORG, url: { not: null } } }))).toBe(0)
+    })
+
+    it("counts exactly what the brand's findings open; another organization and a reader change nothing", async () => {
+      const { body } = await answer(await all.GET(request("/x"), undefined as never))
+      for (const card of body.data.brands as Array<import("@/lib/social/brands/store").BrandCard>) {
+        expect((await page(`shelf=any&days=7&brand=${card.id}`)).total).toBe(card.week.total)
+        expect((await page(`shelf=any&days=7&tone=bad&brand=${card.id}`)).total).toBe(card.week.bad)
+      }
+      const brand = await made()
+      signIn(VIEWER, "viewer")
+      expect([(await get(brand.id)).body.data.write, (await put(brand.id, form(brand))).status, (await turn(brand.id, false)).status]).toEqual([false, 403, 403])
+      signIn(THEIRS, "admin", OTHER)
+      expect([(await get(brand.id)).status, (await put(brand.id, form(brand))).status]).toEqual([404, 404])
+      expect(((await answer(await all.GET(request("/x"), undefined as never))).body.data.brands as Array<{ name: string }>).map((one) => one.name)).toEqual(["Başqa"])
     })
   })
 })

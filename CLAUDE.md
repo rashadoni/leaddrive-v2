@@ -3677,8 +3677,12 @@ has expired», и об этом не сказал никто: нашли слу�
   нулём**, и «всё спокойно» говорится, только если хоть где-то ищем. Новый экран, где видно площадку, спрашивает её же.
   Ошибка на источнике ещё не провал: видео с закрытыми комментариями оставляет её при удачном поиске, поэтому спрашивают итог
   последнего прогона (`outcomeOf`). О записи говорим «негативная», а не «автор недоволен»: автором бывает СМИ.
+- **Бренд правит один экран — «Brendlər»** (`src/lib/social/brands`): слова, площадки и комментарии уходят вместе, и сохранение не
+  включает остановленный бренд. Комментарии платные: «не выбрано» — выключено. **Источник «только вручную» остаётся таким после
+  любого сохранения** (`manualOnlyMark` в `monitoring-scenarios.ts`): новый код, который пересобирает `settings` источника, её переносит.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
-  `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`.
+  `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
+  `social-brands-ui.test.ts`.
 
 ## «Şirkətin göstəriciləri» — `/reports`: `src/lib/reports/home` (2026-12-25)
 

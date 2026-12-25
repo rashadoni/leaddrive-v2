@@ -19,12 +19,11 @@ import type { AboutShown } from "@/lib/erp/operations-store"
 import { foldWallText } from "@/lib/module-wall"
 import { cn } from "@/lib/utils"
 
+export { isBelow, MINUS } from "@/components/erp/document-entries"
 /** A sum as the screens say it; below zero with a real minus. */
 export const signed = (amount: string) => formatFigure(amount, SCALE.money).replace("-", "−")
-export const isBelow = (amount: string) => amount.startsWith("-") && /[1-9]/.test(amount)
 export const isSome = (amount: string) => /[1-9]/.test(amount)
 export const negative = (amount: string, scale: number = SCALE.money) => fromUnits(-toUnits(amount, scale), scale)
-export const MINUS = "text-orange-800 dark:text-orange-300"
 /** «Бухгалтерская справка» of a written operation: the sheet itself, in a tab of its own. */
 export const noteAddress = (id: string) => `/api/v1/accounting/operations/${encodeURIComponent(id)}/note/export`
 export const SEEN_AT_ONCE = 8
