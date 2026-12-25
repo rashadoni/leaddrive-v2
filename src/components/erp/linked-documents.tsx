@@ -11,7 +11,7 @@ import { Check, CircleDashed, FileText, Loader2, Trash2, X } from "lucide-react"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Button } from "@/components/ui/button"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { ADVANCE_INVOICE_KIND, BOOK_PAGES, documentDateText, hasSums, OPERATION_KIND, type DocumentKind } from "@/lib/erp/documents"
+import { BOOK_PAGES, documentDateText, hasSums, isWarehouseKind, OPERATION_KIND, type DocumentKind } from "@/lib/erp/documents"
 import type { LinkedDocument } from "@/lib/erp/linked-documents-store"
 import { isMoneyKind } from "@/lib/erp/money-documents"
 import { cn } from "@/lib/utils"
@@ -51,7 +51,7 @@ export function LinkedDocuments({ kind, id, version, onClose }: { kind: Document
                 {one.current
                   ? <span className="font-semibold" aria-current="true">{name}</span>
                   : <Link href={one.kind === "invoice" ? `/invoices/${one.id}` : `${BOOK_PAGES[one.kind]}/${one.id}`} className="hover:underline">{name}</Link>}
-                {one.total !== null && one.kind !== OPERATION_KIND && (one.kind === "invoice" || isMoneyKind(one.kind) || one.kind === ADVANCE_INVOICE_KIND || hasSums(one.kind)) && <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">{formatFigure(one.total, SCALE.money)} {one.currency}</span>}
+                {one.total !== null && one.kind !== OPERATION_KIND && (one.kind === "invoice" || !isWarehouseKind(one.kind) || hasSums(one.kind)) && <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">{formatFigure(one.total, SCALE.money)} {one.currency}</span>}
               </li>
             )
           })}

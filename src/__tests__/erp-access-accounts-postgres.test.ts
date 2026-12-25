@@ -401,11 +401,11 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await again({ costAccount: "205.01" }, usual.updatedAt)).body).toMatchObject({ code: "ACCOUNT_NOT_IN_LIST" })
   })
 
-  it("u1-A-46b#pre: 721.05 stands there whatever «Основной счёт учёта затрат» of the policy is", async () => {
+  it("u1-A-46b: a new requisition takes «Основной счёт учёта затрат» of the policy, a group too", async () => {
     as("admin")
     const { readPolicy } = await import("@/lib/erp/accounting-settings-store")
     expect((await inTenant(() => readPolicy(ORG, "ld"))).records[0].costAccount).toBe("721")
-    expect(card(await write("requisition", { warehouseId: "main", date: at("2026-05-06"), lines: [] })).costAccount).toBe("721.05")
+    expect(card(await write("requisition", { warehouseId: "main", date: at("2026-05-06"), lines: [] })).costAccount).toBe("721")
   })
 
   it("u1-A-47: a change begins on its day, says who made it and when, and is never rewritten", async () => {

@@ -80,7 +80,7 @@ export function PaymentSheet({ work, looks, back, onWrite, onPress }: {
             {bank && <>{field(s("paperNumber"), "sheet-paper", <Input id="sheet-paper" value={form.paperNumber} disabled={!editable} maxLength={40} onChange={(event) => change({ paperNumber: event.target.value })} className="mt-1.5" autoComplete="off" data-testid="sheet-paperNumber" />)}
               {field(s("paperDate"), "sheet-paper-date", <Input id="sheet-paper-date" type="date" value={form.paperDate} disabled={!editable} onChange={(event) => change({ paperDate: event.target.value })} className="mt-1.5 tabular-nums" data-testid="sheet-paperDate" />)}</>}
             {operation && asksParty(operation) && field(s(into ? (bank ? "payer" : "party") : "payee"), "document-counterparty", <><CounterpartyPicker form={{ counterpartyName: form.counterpartyName }} disabled={!editable} invalid={has("counterpartyId")} onPick={(one) => work.chooseParty({ id: one.id, name: one.name })} />{said("counterpartyId")}</>)}
-            {operation === "customer_payment" && <InvoiceField chosen={form.invoice} counterpartyId={form.counterpartyId ?? ""} disabled={!editable || Boolean(saved?.invoice?.takes) || (!saved && Boolean(start.crm?.takes))} onPick={(invoice) => change({ invoice, ...(invoice?.counterpartyId && !form.counterpartyId ? { counterpartyId: invoice.counterpartyId, counterpartyName: invoice.counterpartyName } : {}) })} />}
+            {table && operation === "customer_payment" && <InvoiceOfPayment work={work} />}
             {op?.other && field(s(op.other === "ourBank" ? "accountTo" : "bankAccount"), "sheet-other", <><select id="sheet-other" value={form.otherBankAccountId ?? ""} disabled={!editable} onChange={(event) => change({ otherBankAccountId: event.target.value || null })} className={cn(SELECT, has("otherBankAccountId") && PROBLEM_FIELD)} data-testid="sheet-otherBankAccountId"><option value="">{s("chooseAccount")}</option>{ours.filter((one) => op.other !== "ourBank" || one.id !== form.bankAccountId).map((one) => <option key={one.id} value={one.id}>{placeName(one.id, true)}</option>)}</select>{said("otherBankAccountId")}</>)}
             {field(s("sum"), "sheet-sum", <>
               {table ? <Input id="sheet-sum" value={total === null ? "" : figure(total)} readOnly className="mt-1.5 bg-muted/40 text-right tabular-nums" data-testid="sheet-amount" />
@@ -137,6 +137,13 @@ function problemKey(work: PaymentWork, field: FormField, line?: number) {
   return `problems.${field === "amount" ? "amount" : PROBLEM_KEYS[field] ?? "amount"}` as never
 }
 
+/** «Счет на оплату» of money that came (rule CH-04): of the CRM's invoices of this buyer; of a payment the CRM has taken already it is not changed. */
+function InvoiceOfPayment({ work }: { work: PaymentWork }) {
+  const { form, saved, start, editable, change } = work
+  const taken = Boolean(saved ? saved.invoice?.takes : start.crm?.takes)
+  return <InvoiceField chosen={form.invoice} counterpartyId={form.counterpartyId ?? ""} disabled={!editable || taken} onPick={(invoice) => change({ invoice, ...(invoice?.counterpartyId && !form.counterpartyId ? { counterpartyId: invoice.counterpartyId, counterpartyName: invoice.counterpartyName } : {}) })} />
+}
+
 /** The fields of one line: of an undivided payment they stand in the two halves of the form, of a divided one — in a row. */
 function LineFields({ work, line, no, part }: { work: PaymentWork; line: DraftLine; no: number; part: "details" | "accounts" | "row" }) {
   const t = useTranslations("erpWork.payment")
@@ -152,7 +159,7 @@ function LineFields({ work, line, no, part }: { work: PaymentWork; line: DraftLi
   const rules = start.rules.settlements
   const contract = box("contract", <><select id={`line-contract-${no}`} aria-label={s("contract")} value={line.contractId ?? ""} disabled={!editable} onChange={(event) => put({ contractId: event.target.value || null, settlementDocumentId: null })} className={cn(SELECT, has("contractId", no) && PROBLEM_FIELD)} data-testid={`line-contractId-${no}`}><option value="">{s("chooseContract")}</option>{contracts.map((one) => <option key={one.id} value={one.id}>{say(one)}</option>)}</select>{said("contractId")}</>)
   const sum = row && box("sum", <><Input value={line.amount} aria-label={s("sum")} inputMode="decimal" maxLength={20} disabled={!editable} onChange={(event) => put({ amount: event.target.value })} className={cn("mt-1.5 text-right tabular-nums", has("amount", no) && PROBLEM_FIELD)} autoComplete="off" data-testid={`line-amount-${no}`} />{said("amount")}</>)
-  const invoice = !row && box("invoice", <Input id={`line-invoice-${no}`} value="" placeholder={s("invoiceLater")} disabled className="mt-1.5" data-testid="sheet-invoice" />)
+  const invoice = !row && work.form.operation === "customer_payment" ? <InvoiceOfPayment key="invoice" work={work} /> : !row && box("invoice", <Input id={`line-invoice-${no}`} value="" placeholder={s("invoiceLater")} disabled className="mt-1.5" data-testid="sheet-invoice" />)
   const rate = box("vatRate", <select id={`line-vatRate-${no}`} aria-label={s("vatRate")} value={line.vatRate} disabled={!editable} onChange={(event) => put({ vatRate: event.target.value as VatRate, vatAmount: null })} className={SELECT} data-testid={`line-vatRate-${no}`}>{VAT_RATES.map((one) => <option key={one} value={one}>{one === "none" ? s("noVat") : `${one}%`}</option>)}</select>)
   const vatKind = box("vatKind", <><select id={`line-vatKind-${no}`} aria-label={s("vatKind")} value={line.vatKind ?? ""} disabled={!editable} onChange={(event) => put({ vatKind: (event.target.value || null) as VatKind | null })} className={cn(SELECT, has("vatKind", no) && PROBLEM_FIELD)} data-testid={`line-vatKind-${no}`}><option value="" />{VAT_KINDS.map((one) => <option key={one} value={one}>{s(`vatKinds.${one}`)}</option>)}</select>{said("vatKind")}</>)
   const vatAmount = box("vatAmount", <><Input id={`line-vatAmount-${no}`} aria-label={s("vatAmount")} value={line.vatAmount ?? figure(lineVat(line) ?? "0")} inputMode="decimal" maxLength={20} disabled={!editable || line.vatRate === "none"} onChange={(event) => put({ vatAmount: event.target.value })} className={cn("mt-1.5 text-right tabular-nums", has("vatAmount", no) && PROBLEM_FIELD)} autoComplete="off" data-testid={`line-vatAmount-${no}`} />{said("vatAmount")}</>)

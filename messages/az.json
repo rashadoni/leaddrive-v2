@@ -44205,7 +44205,7 @@
           "name": "Borclar dəyişir, pul yox",
           "text": "Bankda və kassada heç nə hərəkət etmir."
         },
-        "trouble": "Səhv etdiniz? Sənədi açın, «Daha çox» → «Keçirilməni ləğv et»: borclar əvvəlki kimi olacaq."
+        "trouble": "Səhv etdiniz? Sənədi açın, «Daha çox» basın və keçirilməni ləğv edin: borclar əvvəlki kimi olacaq."
       },
       "reconciliations": {
         "one": {
@@ -44240,7 +44240,7 @@
       "service": {
         "one": {
           "name": "Kimdən olduğunu seçirsiniz",
-          "text": "«Maliyyə»də hesab varsa, onu basın: şirkət və məbləğ özü gələcək."
+          "text": "Hesab CRM-də artıq varsa, onu basın: şirkət və məbləğ özü gələcək."
         },
         "two": {
           "name": "Xidməti və məbləği yazırsınız",
@@ -44248,7 +44248,7 @@
         },
         "three": {
           "name": "Borc və xərc yaranır",
-          "text": "Anbar dəyişmir. Hesabı sonra «Bank» səhifəsində ödəyirsiniz."
+          "text": "Anbar dəyişmir. Hesabı sonra bankdan ödəyirsiniz."
         },
         "trouble": "Səhv etdiniz? Sənədi açın, «Dəyiş» basın və düzəldin: borc və xərc yenidən hesablanacaq."
       }

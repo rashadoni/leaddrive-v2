@@ -55,8 +55,8 @@ const headOf = (row: Head, act: ActRow, names: Map<string, string>): Reconciliat
 })
 
 const LIST_LIMIT = 500
-export async function listReconciliations(orgId: string): Promise<{ documents: ReconciliationHead[]; more: boolean }> {
-  const rows: Head[] = await prisma.erpDocument.findMany({ where: { organizationId: orgId, kind: RECONCILIATION_KIND }, orderBy: [{ date: "desc" }, { number: "desc" }], take: LIST_LIMIT + 1 })
+export async function listReconciliations(orgId: string, asked: { legalEntityId?: string } = {}): Promise<{ documents: ReconciliationHead[]; more: boolean }> {
+  const rows: Head[] = await prisma.erpDocument.findMany({ where: { organizationId: orgId, kind: RECONCILIATION_KIND, ...(asked.legalEntityId ? { legalEntityId: asked.legalEntityId } : {}) }, orderBy: [{ date: "desc" }, { number: "desc" }], take: LIST_LIMIT + 1 })
   const shown = rows.slice(0, LIST_LIMIT)
   const [acts, names]: [ActRow[], Map<string, string>] = await Promise.all([prisma.erpReconciliation.findMany({ where: { organizationId: orgId, documentId: { in: shown.map((row) => row.id) } } }), namesOf(orgId, shown)])
   const of = new Map(acts.map((act) => [act.documentId, act]))

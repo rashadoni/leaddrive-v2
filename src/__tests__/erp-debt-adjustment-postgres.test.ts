@@ -238,7 +238,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const found = await standing("debts", both)
     expect([found.taken.map((row) => [row.documentId, row.left]), found.closed.map((row) => [row.documentId, row.left])]).toEqual([[[receipt.id, "1180.00"]], [[sale.id, "590.00"]]])
     const draft = await adjusted("debts", both, [line("taken", found.taken[0], "590.00"), line("closed", found.closed[0])], { post: false })
-    expect([draft.state, draft.number, draft.amount, await entries(draft.id)]).toEqual(["draft", expect.stringMatching(/^LD/), "590.00", []])
+    expect([draft.state, draft.number, draft.amount, await left(sale.id)]).toEqual(["draft", expect.stringMatching(/^LD/), "590.00", { debt: "590.00" }])
     expect(good<{ adjustment: AdjustmentCard }>(await state(draft.id, "post")).adjustment.state).toBe("posted")
     expect(await entries(draft.id)).toEqual([["531.01", "211.01", "590.00"]])
     expect([await left(receipt.id), await left(sale.id)]).toEqual([{ debt: "590.00" }, { debt: "0.00" }])
@@ -288,7 +288,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const a = await invoice("sale", buyer, deal, "2026-02-05T12:00:00", "1000"), b = await invoice("sale", buyer, deal, "2026-02-06T12:00:00", "500")
     const found = await standing("customer_advances", buyer)
     const before = (await rows<{ n: number }>(`SELECT COUNT(*)::int AS n FROM erp_documents WHERE kind = 'debt_adjustment'`))[0].n
-    for (const post of [true, false]) expect(await send("customer_advances", buyer, [line("taken", found.taken[0]), line("closed", found.closed[0])], { post })).toMatchObject({ status: 400, body: { code: "ADJUSTMENT_DIFFERENT", taken: "590.00", closed: "1180.00", difference: "590.00" } })
+    for (const post of [true, false]) expect(await send("customer_advances", buyer, [line("taken", found.taken[0]), line("closed", found.closed[0])], { post })).toMatchObject({ status: 409, body: { code: "ADJUSTMENT_DIFFERENT", taken: "590.00", closed: "1180.00", difference: "590.00" } })
     expect((await rows<{ n: number }>(`SELECT COUNT(*)::int AS n FROM erp_documents WHERE kind = 'debt_adjustment'`))[0].n).toBe(before)
     const done = await adjusted("customer_advances", buyer, [...found.taken.map((row) => line("taken", row)), ...found.closed.map((row) => line("closed", row))])
     const told = (await moves(done.id)).entries

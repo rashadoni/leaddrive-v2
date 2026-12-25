@@ -44244,7 +44244,7 @@
       "service": {
         "one": {
           "name": "You choose from whom",
-          "text": "If the bill is in “Finance” already, press it: the company and the amount come by themselves."
+          "text": "If the CRM has the bill already, press it: the company and the amount come by themselves."
         },
         "two": {
           "name": "You name the service and the amount",
@@ -44252,7 +44252,7 @@
         },
         "three": {
           "name": "A debt and a cost appear",
-          "text": "The warehouse does not change. The bill is paid later on the “Bank” page."
+          "text": "The warehouse does not change. The bill is paid later from the bank."
         },
         "trouble": "A mistake? Open the document, press “Edit” and correct it: the debt and the cost are counted again."
       }
