@@ -233,7 +233,7 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
     <ul className="m-0 mt-2 list-none divide-y p-0">{of("paid").map(line)}</ul>{total(t("gross"), result.gross, "settlement-gross")}
     <ul className="m-0 list-none divide-y p-0">{of("withheld").map(line)}</ul>{total(t("withheld"), result.withheld, "settlement-withheld")}
     {of("held").length ? <ul className="m-0 list-none divide-y p-0">{of("held").map(line)}</ul> : null}
-    <div className="mt-1 rounded-2xl bg-orange-50 px-4 py-3.5 dark:bg-orange-950/30"><p className="text-sm font-semibold">{t("net")}</p><p className="text-2xl font-extrabold tabular-nums" data-testid="settlement-net" aria-live="polite">{money(result.net)}</p></div>
+    <div className="mt-1 rounded-2xl border-2 border-orange-600 px-4 py-3.5"><p className="text-sm font-semibold">{t("net")}</p><p className="text-2xl font-extrabold tabular-nums" data-testid="settlement-net" aria-live="polite">{money(result.net)}</p></div>
     {problems.length ? <button type="button" className={cn("mt-3 min-h-10 text-left text-sm font-semibold underline-offset-4 hover:underline", tried ? "text-destructive" : "text-orange-700 dark:text-orange-300")} onClick={submit} data-testid="settlement-left">{t("left", { count: problems.length })}</button> : null}
     {notes.map((one) => <div key={one} className="mt-3"><Notice tone="warn" testId={`settlement-note-${one}`}>{t(`notes.${one}`)}</Notice></div>)}
     <p className="mt-3 text-xs text-muted-foreground">{t("check")}</p>
