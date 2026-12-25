@@ -75,7 +75,7 @@ const MIGRATIONS = [
 
 
 interface Doc { id: string; number: string; date: string; updatedAt: string; contractId: string }
-interface Line { contractId?: string | null; amount: string; vatRate?: string; vatKind?: string | null; vatAmount?: string; repay?: string; settlementDocumentId?: string | null }
+interface Line { contractId?: string | null; amount: string; vatRate?: string; vatKind?: string | null; vatAmount?: string; repay?: string; settlementDocumentId?: string | null; advanceAccount?: string | null }
 
 describe.skipIf(!databaseUrl)("the advance an invoice takes on a real Postgres", () => {
   type Prisma = typeof import("@/lib/prisma").prisma
@@ -224,7 +224,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(who).toEqual({ rolsuper: false, rolbypassrls: false })
   })
 
-  const sorted = (told: string[][]) => told.map((one) => one.join(" ")).sort()
+  const sorted = (told: (string | null)[][]) => told.map((one) => one.join(" ")).sort()
 
   it("u3-R-03: a sale takes the advance the moment it is posted, and the VAT of that advance with it; taken back, the advance is whole again", async () => {
     as("accountant")

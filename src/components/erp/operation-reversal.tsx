@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { SCALE } from "@/lib/erp/document-math"
-import { BOOK_PAGES, documentDateText, OPERATION_KIND } from "@/lib/erp/documents"
+import { ADVANCE_INVOICE_KIND, BOOK_PAGES, documentDateText, OPERATION_KIND } from "@/lib/erp/documents"
 import { isMoneyKind } from "@/lib/erp/money-documents"
 import type { MovementEntry, Movements } from "@/lib/erp/movements-store"
 import type { Effect, OperationCard, ReversedGlance } from "@/lib/erp/operations-store"
@@ -45,7 +45,7 @@ export function useReversedWords() {
   const entries = useTranslations("erpWork.entries")
   const t = useTranslations("erpWork.operations")
   const { day } = useDays(undefined, true)
-  const name = useCallback((one: ReversedGlance & { content?: string }) => (one.kind === OPERATION_KIND ? one.content || entries("papers.operation") : isMoneyKind(one.kind) ? one.counterpartyName ? t(`paid.${one.kind}`, { party: one.counterpartyName }) : entries(`papers.${one.kind}`) : say({ kind: one.kind, state: "posted", counterpartyName: one.counterpartyName, warehouseName: one.counterpartyName || entries(`papers.${one.kind}`), toWarehouseName: "", count: one.items })), [entries, say, t])
+  const name = useCallback((one: ReversedGlance & { content?: string }) => (one.kind === OPERATION_KIND ? one.content || entries("papers.operation") : isMoneyKind(one.kind) ? one.counterpartyName ? t(`paid.${one.kind}`, { party: one.counterpartyName }) : entries(`papers.${one.kind}`) : one.kind === ADVANCE_INVOICE_KIND ? entries(`papers.${one.kind}`) : say({ kind: one.kind, state: "posted", counterpartyName: one.counterpartyName, warehouseName: one.counterpartyName || entries(`papers.${one.kind}`), toWarehouseName: "", count: one.items })), [entries, say, t])
   const about = useCallback((one: ReversedGlance) => [`${entries(`papers.${one.kind}`)} ${one.number}`, day(one.date), isSome(one.sum) ? `${signed(one.sum)} ₼` : ""].filter(Boolean).join(" · "), [day, entries])
   /** «Отменён приход от Kofe İdxal MMC»: the storno by the document it took back. */
   const taken = useCallback((one: ReversedGlance | null) => (one ? t(`${one.counterpartyName ? "takenOf" : "taken"}.${one.kind}` as never, { party: one.counterpartyName } as never) : t("taken.operation")), [t])
