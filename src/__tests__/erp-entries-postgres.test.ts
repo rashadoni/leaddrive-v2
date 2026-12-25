@@ -196,7 +196,8 @@ ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLU
 ${MIGRATIONS.map((one) => readFileSync(`prisma/migrations/${one}/migration.sql`, "utf8")).join("\n")}`)
     sql(scratch!.adminDb, BEFORE_THE_CARD)
     sql(scratch!.adminDb, `BEGIN; ${readFileSync(`prisma/migrations/${THIS_CARD}/migration.sql`, "utf8")}
-${readFileSync("prisma/migrations/20270327090000_erp_manual_operations/migration.sql", "utf8")} COMMIT;
+${readFileSync("prisma/migrations/20270327090000_erp_manual_operations/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270330090000_erp_stock_at_own_moment/migration.sql", "utf8")} COMMIT;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "acc_entries" FROM "${scratch!.role}";
@@ -439,21 +440,25 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(words(entries[0].debit)[1]).toBe(found.id)
   })
 
-  it("u2-B-444#026: the income account is a field of «Оприходование»: empty in a new one, chosen by a person, changed there and taken by the entry", async () => {
+  it("u2-B-444#026: the income account is a field of «Оприходование»: 611.10 in a new one, changed there by a person and taken by the entry; one entered before that waits until it is written again", async () => {
     as("admin")
     const goods = await item()
     const costs = (await call(choice.GET(req(`${ACCOUNTING}/document-accounts?organization=ld&day=2026-02-10&costs=surplus`)))).body.data.costs
-    expect(costs.usual).toEqual({ account: "", itemId: "" })
+    expect(costs.usual).toEqual({ account: "611.10", itemId: "" })
     expect(costs.accounts.map((one: { code: string }) => one.code)).toEqual(expect.arrayContaining(["611.10", "601.01.1"]))
     expect(costs.accounts.some((one: { code: string }) => /^(7|2|5)/.test(one.code))).toBe(false)
-    // Nobody has named it yet: the goods are on the shelf, the entry waits and says for what.
     const found = await posted("surplus", "2026-02-10", [{ itemId: goods, quantity: "2", price: "11.50" }])
-    expect(found.costAccount).toBe("")
+    expect(found.costAccount).toBe("611.10")
+    // A document of the time when nobody named it: the goods are on the shelf, the entry waits and says for what.
+    await rls.runWithRlsBypass(() => prisma.erpDocument.updateMany({ where: { organizationId: ORG, id: found.id }, data: { costAccount: null } }))
+    await repost("surplus", found.id)
     expect(brief(await moves(found.id))).toEqual([["surplus.goods", "205.01", null, "23.00"]])
     expect((await call(missing.GET(req(`${ACCOUNTING}/not-reflected`)))).body.data.missing).toEqual(expect.arrayContaining([expect.objectContaining({ role: "ownIncome", groupKey: "" })]))
     const change = (costAccount: string, more: object = {}) => rewrite("surplus", found.id, { date: at("2026-02-10"), lines: [{ itemId: goods, quantity: "2", price: "11.50" }], costAccount, ...more })
-    expect((await change("611.10")).status).toBe(200)
+    expect((await change("")).status).toBe(200)
     expect(brief(await moves(found.id))).toEqual([["surplus.goods", "205.01", "611.10", "23.00"]])
+    expect((await change("601.01.1")).status).toBe(200)
+    expect(brief(await moves(found.id))).toEqual([["surplus.goods", "205.01", "601.01.1", "23.00"]])
     // «Прочие доходы» stands under an account that keeps them; an account of costs is not an income.
     await rls.runWithRlsBypass(() => prisma.erpOtherIncomeExpense.create({ data: { organizationId: ORG, id: "found-goods", name: "Tapılan mallar" } }))
     expect(card(await change("611.10", { costItemId: "found-goods" })).costItemName).toBe("Tapılan mallar")
