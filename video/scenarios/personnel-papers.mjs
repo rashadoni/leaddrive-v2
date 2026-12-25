@@ -219,6 +219,70 @@ export default {
     ],
   },
 
+  // ── Əmək haqqı (step 3, 2026-12-25) ─────────────────────────────────────────
+  // The seed leaves the month unasked: somebody without marks, two leaves, an illness, hours over the schedule. The voice
+  // names no day and no sum of the month: they move with the day of filming.
+  "personnel-payroll": {
+    route: `${BASE}/payroll`, title: v("Əmək haqqı", "Зарплата", "Pay"),
+    scenes: [
+      { voice: v(
+        "Ay bitir, maaşı hesablamaq vaxtıdır. «Əmək haqqı» bunu dörd addımda edir: tabel, suallar, yoxlama və ödəniş. Günləri, saatları, maaşları, məzuniyyətləri və mükafatları CRM artıq özü götürüb.",
+        "Месяц заканчивается, пора считать зарплату. Раздел «Зарплата» делает это за четыре шага: табель, вопросы, проверка и выплата. Дни, часы, оклады, отпуска и премии CRM уже взяла сама.",
+        "The month is ending, and it is time to count the pay. The «Pay» section does it in four steps: the timesheet, the questions, a look and the payment. The CRM has already taken the days, the hours, the salaries, the leave and the bonuses by itself."),
+        ready: [tid("payroll-path")], do: async (p, l, h) => { await waitFor(p, tid("payroll-path")); for (const [at, step] of [[0.3, 1], [0.4, 2], [0.48, 3], [0.55, 4]]) { await h.holdUntil(at); await h.hover([`${tid("payroll-path")} li:nth-child(${step})`]); } } },
+      { voice: v(
+        "Sizdən yalnız CRM-in bilmədiyi soruşulur, hər dəfə bir sual. Birincisi şirkət haqqındadır: özəldirsə, vergi və sığortanı CRM hesablayır. Bu sual bir dəfə verilir.",
+        "Вас спрашивают только о том, чего CRM не знает, по одному вопросу за раз. Первый — о компании: если она частная, налог и взносы считает CRM. Этот вопрос задаётся один раз.",
+        "You are asked only what the CRM does not know, one question at a time. The first is about the company: if it is private, the CRM counts the tax and the contributions. This question is asked once."),
+        do: async (p, l, h) => { await show(p, h, tid("payroll-sector")); await h.holdUntil(0.68); await press(p, h, tid("payroll-sector-private")); await waitFor(p, tid("payroll-question")); } },
+      { voice: v(
+        "Fəridin bəzi günlərdə işarəsi yoxdur. İşləyib, amma qeyd etməyibsə, ödəyirik. Gəlməyibsə, həmin günlər maaşdan çıxılır. Tabeldə düzəliş lazımdırsa, keçid də buradadır. Turalın vəziyyəti eynidir.",
+        "У Фарида в некоторые дни нет отметки. Если работал, но не отметился, — оплачиваем. Если не пришёл, эти дни уходят из оклада. Нужно исправить табель — ссылка здесь же. У Турала то же самое.",
+        "Farid has no mark on some days. If he worked but did not mark, we pay. If he did not come, those days leave the salary. If the timesheet needs correcting, the link is right here. It is the same with Tural."),
+        do: async (p, l, h) => { await show(p, h, tid("payroll-answer-yes")); await h.holdUntil(0.38); await show(p, h, tid("payroll-answer-no")); await h.holdUntil(0.56); await press(p, h, tid("payroll-answer-no")); await p.waitForTimeout(1200); await h.holdUntil(0.86); await press(p, h, tid("payroll-answer-no")); await p.waitForTimeout(1200); } },
+      { voice: v(
+        "Günel məzuniyyətdədir. Məzuniyyət pulu əvvəlcədən verilibsə, «Bəli» basırıq: CRM vergilərdən sonra nə qədər olduğunu özü yazır. Bu məbləğ indiki ödənişdən çıxılacaq. Nigara isə maaşla birlikdə verilir.",
+        "Гюнель в отпуске. Если отпускные выплачены заранее, нажимаем «Да»: CRM сама пишет, сколько это после налогов. Эта сумма вычтется из нынешней выплаты. А Нигяр получит их вместе с зарплатой.",
+        "Gunel is on leave. If the leave was paid before it began, we press «Yes»: the CRM itself writes how much that is after taxes. That sum comes off this payment. Nigar will get hers with the salary."),
+        do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, tid("payroll-answer-yes")); await waitFor(p, tid("payroll-answer-given")); await show(p, h, tid("payroll-field-given")); await h.holdUntil(0.64); await press(p, h, tid("payroll-answer-given")); await p.waitForTimeout(1200); await h.holdUntil(0.88); await press(p, h, tid("payroll-answer-no")); await p.waitForTimeout(1200); } },
+      { voice: v(
+        "Elçin xəstə olub, vərəqəsi gəlib. Keçən ilin qazancı CRM-də yoxdur, ona görə soruşur: dörd rübdə nə qədər qazanıb. Yazırıq, və bir günün məbləği də, cəmi də dərhal görünür. İlk on dörd günü şirkət ödəyir.",
+        "Эльчин болел, больничный лист пришёл. Заработка за прошлый год в CRM нет, поэтому она спрашивает, сколько он заработал за четыре квартала. Пишем — и сразу видно, сколько стоит день и сколько всего. Первые четырнадцать дней оплачивает компания.",
+        "Elchin was ill, and his certificate has come. His earnings of last year are not in the CRM, so it asks how much he earned in four quarters. We write it, and at once it shows the sum for a day and in all. The company pays the first fourteen days."),
+        do: async (p, l, h) => { await h.holdUntil(0.1); await press(p, h, tid("payroll-answer-yes")); await waitFor(p, tid("payroll-field-earned")); await h.holdUntil(0.4); await type(p, h, tid("payroll-field-earned"), "9600"); await show(p, h, tid("payroll-counted")); await h.holdUntil(0.88); await press(p, h, tid("payroll-answer-sick")); await p.waitForTimeout(1200); } },
+      { voice: v(
+        "Vüsal qrafikdən artıq işləyib. Cavab verməzdən əvvəl məbləğ düymənin üstündə görünür. Artıq işdirsə, iki qat ödənilir. Zaur isə özü gec qalıb: ona ödənilmir.",
+        "Вюсал отработал больше графика. Сумма видна на кнопке ещё до ответа. Если это сверхурочные, они оплачиваются вдвойне. А Заур задержался сам: ему не платим.",
+        "Vusal worked over the schedule. The sum is on the button before you answer. If it is overtime, it is paid double. Zaur stayed on his own, so he is not paid for it."),
+        do: async (p, l, h) => { await show(p, h, tid("payroll-answer-yes")); await h.holdUntil(0.6); await press(p, h, tid("payroll-answer-yes")); await p.waitForTimeout(1200); await h.holdUntil(0.84); await press(p, h, tid("payroll-answer-no")); await waitFor(p, tid("payroll-approve")); } },
+      { voice: v(
+        "Suallar bitdi. Hər əməkdaşın öz vərəqəsi var. Vüsalınkını açırıq: nə hesablanıb, nə tutulub, və hər sətrin altında necə çıxdığı yazılıb. Fikrinizi dəyişsəniz, «Dəyiş» basın: sual yenidən verilər.",
+        "Вопросы закончились. У каждого сотрудника свой лист. Открываем лист Вюсала: что начислено, что удержано, и под строкой написано, как она посчитана. Передумали — нажмите «Изменить», и вопрос зададут снова.",
+        "No questions are left. Every employee has a slip of their own. We open Vusal's: what was earned, what is withheld, and under a line it says how it came out. If you change your mind, press «Change», and the question is asked again."),
+        do: async (p, l, h) => { const ROW = `${PERSON("payroll-person", "Vüsal")} button`; await h.holdUntil(0.16); await press(p, h, ROW); await waitFor(p, tid("payroll-line-overtime")); await h.holdUntil(0.4); await show(p, h, tid("payroll-line-overtime")); await h.holdUntil(0.6); await show(p, h, tid("payroll-line-incomeTax")); await h.holdUntil(0.78); await show(p, h, `${tid("payroll-answered-overtime")} button`); } },
+      { voice: v(
+        "Hər ay eyni qalanı bir dəfə yazırsınız: bank hesabını, vergi güzəştini, alimenti. Elçin iyirmi beş faiz aliment ödəyir. Əlavə edib yadda saxlayırıq, və bundan sonra hər ay özü tutulacaq.",
+        "То, что не меняется из месяца в месяц, пишется один раз: счёт в банке, налоговая льгота, алименты. Эльчин платит двадцать пять процентов алиментов. Добавляем, сохраняем — и дальше они удерживаются сами каждый месяц.",
+        "What stays the same from month to month is written once: the bank account, a tax relief, alimony. Elchin pays twenty-five percent of alimony. We add it and save, and from now on it is held back every month by itself."),
+        do: async (p, l, h) => { await press(p, h, `${PERSON("payroll-person", "Elçin")} button`); await press(p, h, tid("payroll-open-standing")); await waitFor(p, "#payroll-account"); await show(p, h, "#payroll-account"); await h.holdUntil(0.3); await show(p, h, "#payroll-relief"); await h.holdUntil(0.4); await press(p, h, tid("payroll-add-held")); await type(p, h, "#payroll-held-0-percent", "25"); await h.holdUntil(0.66); await press(p, h, tid("payroll-standing-save")); await waitFor(p, tid("payroll-line-held")); await show(p, h, tid("payroll-line-held")); } },
+      { voice: v(
+        "Avans verirsinizsə, gününü və faizini aşağıda, «Ödəniş günləri»ndə yazın. İndi isə cəmi rəqəmlərə baxırıq: nə qədər veriləcək, nə qədər hesablanıb və şirkətə neçəyə başa gəlir. Hər şey düzdürsə, ayı təsdiqləyirik.",
+        "Если выдаёте аванс, впишите его день и процент внизу, в «Днях выплаты». А сейчас смотрим на общие цифры: сколько выдать, сколько начислено и во что это обходится компании. Если всё верно, утверждаем месяц.",
+        "If you pay an advance, write its day and percent below, in «Pay days». Now we look at the totals: how much to pay out, how much was earned and what it costs the company. If everything is right, we approve the month."),
+        do: async (p, l, h) => { await show(p, h, tid("payroll-setting-days")); await h.holdUntil(0.4); await show(p, h, tid("payroll-totals")); await h.holdUntil(0.78); await press(p, h, tid("payroll-approve-act")); await waitFor(p, tid("payroll-payout"), 20000); } },
+      { voice: v(
+        "Ay bağlandı. Bank üçün siyahı və nağd alanların imza atdığı cədvəl hazırdır, vərəqələr isə artıq əməkdaşlardadır. Sonradan səhv tapılsa və ya xəstəlik vərəqəsi gec gəlsə, bu ay dəyişmir: fərq növbəti ayda ayrıca ödənilir.",
+        "Месяц закрыт. Готовы список для банка и ведомость, в которой расписываются те, кто получает наличными, а расчётные листы уже у сотрудников. Если потом найдётся ошибка или больничный придёт поздно, этот месяц не изменится: разница платится отдельно в следующем.",
+        "The month is closed. The list for the bank and the sheet signed by those who are paid in cash are ready, and the payslips are already with the employees. If a mistake is found later, or a certificate comes late, this month does not change: the difference is paid separately in the next one."),
+        do: async (p, l, h) => { await top(p); await show(p, h, `${tid("payroll-bank")}, ${tid("payroll-bank-none")}`); await h.holdUntil(0.22); await show(p, h, tid("payroll-sheet")); await h.holdUntil(0.42); await show(p, h, tid("payroll-slips-out")); await h.holdUntil(0.7); await show(p, h, tid("payroll-path")); } },
+      { voice: v(
+        "Aynur öz kabinetində «Maaşım»ı açır və eyni vərəqəni görür: nə üçün nə qədər. Başqasının maaşını burada heç kim görmür. İstəsə, vərəqəni PDF kimi yükləyir.",
+        "Айнур в своём кабинете открывает «Моя зарплата» и видит тот же лист: за что и сколько. Чужую зарплату здесь не видит никто. При желании лист можно скачать в PDF.",
+        "Aynur opens «My pay» in her own page and sees the same slip: how much, and what for. Nobody sees another person's pay here. If she wishes, she downloads the slip as a PDF."),
+        get route() { return KABINET(); }, ready: [SIGN_IN, PANEL], do: async (p, l, h) => { lang = l; await enter(p, h); await press(p, h, tid("kabinet-tile-pay")); await waitFor(p, tid("kabinet-pay")); await show(p, h, tid("kabinet-pay-sum")); await h.holdUntil(0.6); await show(p, h, `${tid("kabinet-pay-line")} >> nth=1`); await h.holdUntil(0.82); await show(p, h, tid("kabinet-pay-file")); } },
+    ],
+  },
+
   // ── İşdən çıxma ──────────────────────────────────────────────────────────
   "personnel-leaving": {
     route: EMPLOYEES, title: v("İşdən çıxma", "Увольнение", "Leaving"),

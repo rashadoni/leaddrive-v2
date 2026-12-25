@@ -91,6 +91,15 @@ export async function readAttendanceHireDates(tx: Prisma.TransactionClient, orga
   for (const event of await history(tx, organizationId, agentIds)) if (event.kind !== "TERMINATION") dates.set(event.agentId, employmentDate(event, timezone))
   return dates
 }
+/** Since when and, after the last word of the history, till when each of these people works; nobody without a history is here. */
+export async function readAttendanceEmploymentSpans(tx: Prisma.TransactionClient, organizationId: string, agentIds: string[], timezone: string): Promise<Map<string, { hiredOn: string | null; leftOn: string | null }>> {
+  const spans = new Map<string, { hiredOn: string | null; leftOn: string | null }>()
+  for (const event of await history(tx, organizationId, agentIds)) {
+    const was = spans.get(event.agentId), date = employmentDate(event, timezone)
+    spans.set(event.agentId, event.kind === "TERMINATION" ? { hiredOn: was?.hiredOn ?? null, leftOn: date } : { hiredOn: date, leftOn: null })
+  }
+  return spans
+}
 /** Whether a person works by the employment history, since which day and, when they left, till which (employment-exits-store.ts). */
 export async function readAttendanceEmploymentState(tx: Prisma.TransactionClient, organizationId: string, agentId: string, timezone: string): Promise<{ state: "NEVER" | "EMPLOYED" | "TERMINATED"; hiredOn: string | null; leftOn: string | null }> {
   const events = await history(tx, organizationId, [agentId]), last = events.at(-1), hire = events.filter(event => event.kind !== "TERMINATION").at(-1)
