@@ -34,6 +34,16 @@ CREATE POLICY tenant_isolation ON "erp_document_advances"
   USING (CASE WHEN current_setting('app.rls_bypass', true) = 'on' THEN true ELSE "organizationId" = erp_require_org() END)
   WITH CHECK (CASE WHEN current_setting('app.rls_bypass', true) = 'on' THEN true ELSE "organizationId" = erp_require_org() END);
 
+-- «Счёт-фактура на аванс» (rule C-06b): made from the payment that became an advance, one for each. It has a sum and none of the words of a payment.
+ALTER TABLE "erp_documents" DROP CONSTRAINT "erp_documents_purpose_check";
+ALTER TABLE "erp_documents" ADD CONSTRAINT "erp_documents_purpose_check"
+  CHECK (length("purpose") <= 500 AND length("paperNumber") <= 40 AND "amount" >= 0
+         AND ("purpose" = '' AND "cashFlowItemId" IS NULL AND ("amount" = 0 OR "kind" = 'advance_invoice') AND "paperNumber" = '' AND "paperDate" IS NULL
+              OR "kind" IN ('bank_in', 'bank_out', 'cash_in', 'cash_out')));
+ALTER TABLE "erp_documents" ADD CONSTRAINT "erp_documents_advance_invoice_check"
+  CHECK ("kind" <> 'advance_invoice' OR "basedOnId" IS NOT NULL AND "counterpartyId" IS NOT NULL AND "amount" > 0);
+CREATE UNIQUE INDEX "erp_documents_advance_invoice_key" ON "erp_documents" ("organizationId", "basedOnId") WHERE "kind" = 'advance_invoice' AND "state" <> 'marked';
+
 ALTER TABLE "erp_facts" DROP CONSTRAINT "erp_facts_kind_check";
 ALTER TABLE "erp_facts" ADD CONSTRAINT "erp_facts_kind_check"
   CHECK ("kind" IN ( 'purchase.goods', 'purchase.vat', 'sale.cost', 'transfer.goods', 'sale.revenue', 'sale.vat', 'surplus.goods', 'writeoff.cost', 'requisition.cost', 'opening.goods',
@@ -177,6 +187,13 @@ BEGIN
     -- before this card has neither, and its storno has none either.
     IF v_vat.bought <> 0 OR v_vat.bought_vat <> 0 OR v_vat.sold <> 0 OR v_vat.sold_vat <> 0 OR v_vat.due_lines > 0 AND v_vat.due_vat <> v_fact.due
        OR v_vat.paid_lines > 0 AND (v_vat.paid_by_customer <> -v_owed.customer OR v_vat.paid_to_supplier <> -v_owed.supplier) THEN
+      RAISE EXCEPTION 'The VAT of posting % does not agree with its money', NEW."id" USING ERRCODE = 'check_violation', CONSTRAINT = 'erp_postings_money_agrees';
+    END IF;
+    RETURN NULL;
+  END IF;
+  -- «Счёт-фактура на аванс» charges the VAT of an advance once more, and does nothing else.
+  IF v_fact.due <> 0 THEN
+    IF v_fact.due <> v_vat.due_vat OR v_owed.lines > 0 OR v_vat.sold <> 0 OR v_vat.bought <> 0 OR v_fact.goods <> 0 OR v_fact.revenue <> 0 OR v_fact.taken <> 0 THEN
       RAISE EXCEPTION 'The VAT of posting % does not agree with its money', NEW."id" USING ERRCODE = 'check_violation', CONSTRAINT = 'erp_postings_money_agrees';
     END IF;
     RETURN NULL;

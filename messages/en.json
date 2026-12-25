@@ -778,7 +778,8 @@
     "warehouseMovementReport": "How much came in and went out, in money",
     "warehouseCheckReport": "Whether the pieces in stock match the books",
     "accountingBank": "How much is on our accounts, what came and what went",
-    "accountingCash": "How much cash is in the desk, what came and what went"
+    "accountingCash": "How much cash is in the desk, what came and what went",
+    "accountingAdvanceInvoices": "Invoices for the money customers paid ahead"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1423,7 +1424,8 @@
     "warehouseMovementReport": "Movement of goods",
     "warehouseCheckReport": "Warehouse against books",
     "accountingBank": "Bank",
-    "accountingCash": "Cash desk"
+    "accountingCash": "Cash desk",
+    "accountingAdvanceInvoices": "Invoices for advances"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -44118,6 +44120,21 @@
           "text": "You make the payment in the bank yourself. Here you write it into the books."
         },
         "trouble": "Made a mistake? Open the payment, press “Change” and correct it: the debt and the money are counted again by themselves."
+      },
+      "advanceInvoices": {
+        "one": {
+          "name": "You see the advances",
+          "text": "All the money that came ahead in the chosen days stands here."
+        },
+        "two": {
+          "name": "You press one button",
+          "text": "An invoice is made for every advance without one."
+        },
+        "three": {
+          "name": "The VAT goes to the budget",
+          "text": "On the day the money came. When the goods go out, the invoice takes it back."
+        },
+        "trouble": "Made one too many? Press “Take back”: it is not deleted, its entries are taken back."
       }
     },
     "start": {
@@ -45665,7 +45682,8 @@
         "bank_in": "What did this bank receipt write to the books?",
         "bank_out": "What did this payment write to the books?",
         "cash_in": "What did this cash receipt write to the books?",
-        "cash_out": "What did this cash payment write to the books?"
+        "cash_out": "What did this cash payment write to the books?",
+        "advance_invoice": "What did the invoice for an advance write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -45680,7 +45698,8 @@
         "bank_in": "Bank receipt",
         "bank_out": "Bank payment",
         "cash_in": "Cash receipt",
-        "cash_out": "Cash payment"
+        "cash_out": "Cash payment",
+        "advance_invoice": "Invoice for an advance"
       },
       "groups": {
         "sale_revenue": {
@@ -46815,7 +46834,8 @@
         "debtLate": "{days, plural, one {# day overdue} other {# days overdue}}",
         "recordOnly": "the cash document moves the money",
         "ofOther": "the document of the sending account moves the money",
-        "open": "Open the document"
+        "open": "Open the document",
+        "advanceInvoices": "Invoices for advances"
       },
       "operationsOfCash": {
         "customer_refund": "Refund to a buyer",
@@ -47224,6 +47244,39 @@
       "nothing": "There is no advance under this contract.",
       "tookOfBuyer": "{sum} was taken from the customer’s advance",
       "tookOfOurs": "{sum} was taken from our advance"
+    },
+    "advanceInvoices": {
+      "back": "Bank",
+      "title": "Invoices for advances",
+      "text": "A customer paid ahead: this money needs an invoice too",
+      "from": "From",
+      "to": "To",
+      "empty": "No advances came in these days.",
+      "ready": "Ready",
+      "charged": "VAT already charged",
+      "vatOf": "VAT {sum} ₼",
+      "written": "What was written to the books",
+      "drop": "Take back",
+      "make": "{count, plural, one {Make # invoice} other {Make # invoices}}",
+      "allMade": "All are ready",
+      "sums": "Advances {sum} ₼, VAT {vat} ₼",
+      "made": "{count, plural, =0 {No new invoices were needed} one {# invoice is ready} other {# invoices are ready}}",
+      "twice": "Some payments have already charged their VAT to the budget. The invoice will charge it a second time: that is how the program works. When an invoice takes the advance, both are closed.",
+      "sheet": {
+        "organization": "Organization",
+        "counterparty": "Counterparty",
+        "contract": "Contract",
+        "amount": "Amount",
+        "rate": "VAT %",
+        "vat": "VAT",
+        "basis": "Basis document",
+        "document": "Invoice",
+        "date": "Date",
+        "noVat": "No VAT",
+        "total": "Total",
+        "make": "Run",
+        "numbering": "Numbering of invoices: single. Always registered when an advance is received."
+      }
     }
   },
   "erpSettings": {
@@ -51443,7 +51496,8 @@
       "bank_in": "Receipt to the settlement account",
       "bank_out": "Payment from the settlement account",
       "cash_in": "Cash receipt",
-      "cash_out": "Cash payment"
+      "cash_out": "Cash payment",
+      "advance_invoice": "Invoice issued"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -51682,7 +51736,8 @@
       "bank_in": "Receipt to the settlement account",
       "bank_out": "Payment from the settlement account",
       "cash_in": "Cash receipt",
-      "cash_out": "Cash payment"
+      "cash_out": "Cash payment",
+      "advance_invoice": "Invoice issued"
     },
     "operations": {
       "goods": "Goods (invoice)"

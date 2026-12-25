@@ -50,3 +50,6 @@ export function divideByAdvances(net: string, vat: string, standing: readonly St
   }
   return { onAdvances, own: { net: text(netLeft), vat: text(vatLeft) } }
 }
+
+/** The VAT «Счёт-фактура на аванс» charges (rule C-06b): the form is signed «18/118», and the program counts 18/136 — 42,35 of 320,00. */
+export const advanceInvoiceVat = (sum: string, rate: string): string => (rate === "18" ? text((units(sum) * 18n * 2n + 136n) / (136n * 2n)) : "0.00")

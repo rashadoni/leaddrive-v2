@@ -14,6 +14,8 @@ import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 import { paymentsOf } from "@/lib/erp/documents"
 import type { MoneyKind } from "@/lib/erp/money-documents"
 import type { Movements } from "@/lib/erp/movements-store"
+import { advanceInvoiceVat } from "@/lib/erp/advance-offset"
+import type { AdvanceInvoices } from "@/lib/erp/advance-invoices-store"
 import type { DocumentCard } from "@/lib/erp/documents-store"
 import type { PaymentCard } from "@/lib/erp/payments-store"
 
@@ -84,6 +86,8 @@ describe.skipIf(!databaseUrl)("the advance an invoice takes on a real Postgres",
   let document!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/route")
   let unpost!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/unpost/route")
   let ahead!: typeof import("@/app/api/v1/warehouse/documents/[kind]/advances/route")
+  let papers!: typeof import("@/app/api/v1/accounting/advance-invoices/route")
+  let paper!: typeof import("@/app/api/v1/accounting/advance-invoices/[id]/route")
   let create!: typeof import("@/app/api/v1/accounting/payments/[kind]/route")
   let movements!: typeof import("@/app/api/v1/accounting/movements/route")
   let runtime = ""
@@ -178,6 +182,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     document = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/route")
     unpost = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/unpost/route")
     ahead = await import("@/app/api/v1/warehouse/documents/[kind]/advances/route")
+    papers = await import("@/app/api/v1/accounting/advance-invoices/route")
+    paper = await import("@/app/api/v1/accounting/advance-invoices/[id]/route")
     create = await import("@/app/api/v1/accounting/payments/[kind]/route")
     movements = await import("@/app/api/v1/accounting/movements/route")
     await rls.runWithRlsBypass(async () => {
@@ -392,6 +398,32 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const came = await paid("bank_in", { operation: "supplier_refund", date: "2026-02-10T12:00:00", counterpartyId: supplier, lines: [line("5900", deal)] })
     const [only, ...more] = (await moves(came.id)).entries
     expect([only.debit.code, only.credit.code, only.amount, under(only.credit).settlementDocuments, more.length, await left(came.id)]).toEqual(["223.01", "531.01", "5900.00", came.id, 0, { debt: "5900.00" }])
+  })
+
+  it("u3-S-06b: «Счета-фактуры на аванс» — every advance of the period by the sum it came with, 18/136 of it charged once more, a document for each and once", async () => {
+    expect(["320.00", "958.80", "950.14", "590.00"].map((sum) => advanceInvoiceVat(sum, "18"))).toEqual(["42.35", "126.90", "125.75", "78.09"])
+    as("accountant")
+    const buyer = await party(), deal = await contract("customer", buyer)
+    const first = await advance(buyer, deal, "950.14", "2026-04-03T10:00:00"), second = await advance(buyer, deal, "590", "2026-04-10T10:00:00", { vatDue: false })
+    const month = async () => good<AdvanceInvoices & { mayWrite: boolean }>(await call(papers.GET(req(`${ACCOUNTING}/advance-invoices?organization=ld&from=2026-04-01&to=2026-04-30`))))
+    expect((await month()).rows.map((row) => [row.payment.id, row.amount, row.vat, row.charged, row.document])).toEqual([[first.id, "950.14", "125.75", true, null], [second.id, "590.00", "78.09", false, null]])
+    const press = () => call(papers.POST(req(`${ACCOUNTING}/advance-invoices`, "POST", { organization: "ld", from: "2026-04-01", to: "2026-04-30" })))
+    // Two presses at once make one document of each.
+    const both = await Promise.all([press(), press()])
+    expect(both.map((one) => good<{ made: number }>(one).made).reduce((a, b) => a + b, 0)).toBe(2)
+    const [one] = (await month()).rows
+    const told = (await moves(one.document!.id)).entries
+    expect(told.map((row) => [row.debit.code, row.credit.code, row.amount, row.date, under(row.debit).issuedInvoices])).toEqual([["217.АВ", "521.02", "125.75", "2026-04-03T23:59:59", first.id]])
+    // The invoice that takes the advance takes off both: the VAT of the payment and the one of its document.
+    const sale = good<{ document: DocumentCard }>(await sold(buyer, deal, "2026-05-02T10:00:00", "5000")).document
+    expect((await moves(sale.id)).entries.filter((row) => row.kind === "advance.vat").map((row) => [row.amount, under(row.credit).issuedInvoices])).toEqual([["270.68", first.id], ["78.09", second.id]])
+    // Taken by an invoice, the advances are offered all the same, by the sums they came with.
+    expect((await month()).rows.map((row) => [row.amount, row.vat])).toEqual([["950.14", "125.75"], ["590.00", "78.09"]])
+    // Taken back it leaves nothing and may be made again.
+    good(await call(paper.DELETE(req(`${ACCOUNTING}/advance-invoices/${one.document!.id}`, "DELETE"), ctx({ id: one.document!.id }))))
+    expect([(await month()).rows[0].document, (await rows<{ sum: string }>(`SELECT COALESCE(SUM(amount), 0)::text AS sum FROM erp_facts WHERE "documentId" = $1`, one.document!.id))[0].sum, good<{ made: number }>(await press()).made]).toEqual([null, "0.00", 1])
+    as("viewer")
+    expect((await press()).status).toBe(403)
   })
 
   it("u2-B-415#035: a sale leads to its money, by the bank and by the cash desk", () => {

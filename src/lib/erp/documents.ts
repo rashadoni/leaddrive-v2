@@ -55,12 +55,14 @@ export const DOCUMENT_PAGES: Record<DocumentKind, string> = {
  * documents of every kind are.
  */
 export const OPERATION_KIND = "operation"
-export type BookKind = DocumentKind | typeof OPERATION_KIND | MoneyKind
+/** «Verilmiş hesab-faktura» of an advance (card 035, rule C-06b): the program makes it from the payment, nobody writes it. */
+export const ADVANCE_INVOICE_KIND = "advance_invoice"
+export type BookKind = DocumentKind | typeof OPERATION_KIND | typeof ADVANCE_INVOICE_KIND | MoneyKind
 export const BOOK_PAGES: Record<BookKind, string> = {
-  ...DOCUMENT_PAGES, operation: "/accounting/operations", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
+  ...DOCUMENT_PAGES, operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
 }
 /** The documents that open in «Бухгалтерия» itself: a person without «Склад» opens them too. */
-export const ofAccounting = (kind: BookKind): kind is typeof OPERATION_KIND | MoneyKind => kind === OPERATION_KIND || isMoneyKind(kind)
+export const ofAccounting = (kind: BookKind): kind is typeof OPERATION_KIND | typeof ADVANCE_INVOICE_KIND | MoneyKind => kind === OPERATION_KIND || kind === ADVANCE_INVOICE_KIND || isMoneyKind(kind)
 /**
  * «Создать на основании»: what a document makes, in the program's order (rules B-405, B-425, B-434). The return to the
  * supplier — 040. The payment is not in the list: it is opened to be looked at, not written at once (`paymentsOf`).

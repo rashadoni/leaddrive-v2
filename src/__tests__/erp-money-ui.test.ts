@@ -21,6 +21,7 @@ vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u1
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { AccountRules } from "@/components/erp/account-rules"
+import { AdvanceInvoicesPage } from "@/components/erp/advance-invoices"
 import { ContractForm } from "@/components/erp/contract-form"
 import { FileLoad } from "@/components/erp/file-load"
 import { MoneyJournalPage } from "@/components/erp/money-journal"
@@ -420,6 +421,26 @@ describe("where the money stands and when a debt is to be paid", () => {
     await show(createElement(StockDocumentPage, { kind: "receipt", id: "d1" }), "ru")
     expect(spaced("advance-taken")).toBe("Из нашего аванса взято 200,00 ₼Останется заплатить: 135,12 ₼Платёж 9, 5 декабря200,00 ₼")
     expect(at("advance-taken").querySelector("a")!.getAttribute("href")).toBe("/accounting/bank/out/p9")
+  })
+
+  it("u3-S-06b: the advances of the month, a tag where the payment has charged its VAT already, and one press for the documents", async () => {
+    const row = (id: string, more: object = {}) => ({ payment: { id, kind: "bank_in", number: "LD00-000041", date: "2026-12-04T10:00:00" }, counterpartyId: "serq", counterpartyName: "Mağaza Şərq MMC", contractId: "c", contractName: "14", amount: "950.14", vatRate: "18", vat: "125.75", charged: false, document: null, ...more })
+    const answer = { from: "2026-12-01", to: "2026-12-31", legalEntityId: "ld", legalEntities: [LD], mayWrite: true, total: "1900.28", vat: "251.50", rows: [row("p1", { charged: true }), row("p2", { document: { id: "x3", number: "LD00-000003" } })] }
+    respond = (call) => (call.url.startsWith(`${API}/advance-invoices`) ? ok(call.method === "POST" ? { made: 1 } : answer) : null)
+    await show(createElement(AdvanceInvoicesPage), "ru")
+    expect([find("advance-charged-p1") !== null, find("advance-charged-p2"), find("advance-twice") !== null, spaced("advance-sums")]).toEqual([true, null, true, "Авансы 1 900,28 ₼, НДС 251,50 ₼"])
+    expect(text("advance-make")).toBe("Сделать 1 счёт-фактуру")
+    await press("advance-make")
+    expect([sent()!.body, text("advance-invoices-made")]).toEqual([{ from: "2026-12-01", to: "2026-12-31", organization: "ld" }, "Готов 1 счёт-фактура"])
+    await press("advance-drop-p2")
+    expect(sent("DELETE")!.url).toBe(`${API}/advance-invoices/x3`)
+    // The accountant's own form has the columns of the program.
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    sheet()
+    await show(createElement(AdvanceInvoicesPage), "ru")
+    expect([...at("advance-table").querySelectorAll("th")].map((one) => one.textContent)).toEqual(["Контрагент", "Договор", "Сумма", "% НДС", "НДС", "Документ-основание", "Счёт-фактура", "Дата"])
+    expect(text("advance-make")).toBe("Выполнить")
   })
 
   it("u1-A-28a: the days of the contract stand over the general ones, and the sheet says them", async () => {
