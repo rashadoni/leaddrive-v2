@@ -217,7 +217,8 @@ CONFIRM_REMOTE_HELP_VIDEO=app.leaddrivecrm.org ALLOW_MUTATIONS=1 HELP_VIDEO_ORG_
    компания, посев перед каждым языком. `rehearsal` — без голоса.
 3. **Прочесть лог съёмки**: длина, тихие места, контрольные суммы и лист кадров каждого ролика (строки `SHEET`, base64;
    как собрать — в шапке `scripts/help-video/review-films.sh`). Файлы запуска облачная сессия скачать не может, лог — может.
-4. **`publish-help-videos.yml`** (номер запуска, новая версия) выгружает набор в хранилище. Стоит в очереди
+4. **`publish-help-videos.yml`** (номер запуска, новая версия) выгружает набор в хранилище. Запуск съёмки он берёт один,
+   поэтому всё, что идёт одним PR, снимать одним запуском: пять уроков на трёх языках — около получаса из часа. Стоит в очереди
    `production-deploy`: запускать, когда в ней никто не ждёт. Людям ролики ещё не видны.
 5. **PR**: `masters.sha256` (функция `nextManifest`, суммы — из строк `SHA`; сумма всего файла обязана совпасть со строкой
    `MANIFEST` выгрузки), `HELP_VIDEO_ASSET_VERSION`, длительности в `video-availability.generated.ts`. В SUMMARY выкладки —
@@ -237,7 +238,7 @@ CONFIRM_REMOTE_HELP_VIDEO=app.leaddrivecrm.org ALLOW_MUTATIONS=1 HELP_VIDEO_ORG_
 строку, которая есть только в своём отчёте, и сцена про опоздания вышла длиннее голоса. Рекордер теперь пишет
 `waited for in vain: <селектор>` — такой дубль, как и `ran over its voice`, переснимается.
 
-## Уроки «Sənədlər», «Arayışlar», «Əmlak», «İşdən çıxma» (2026-12-25)
+## Уроки «Sənədlər», «Arayışlar», «Əmlak», «İşdən çıxma» — сняты (2026-12-25)
 
 Владелец 2026-12-23: «не забудь потом обновить видео гайды» — после шагов 2 и 4 плана `docs/module-plans/hr-pay-and-orders.md`.
 Сценарии — `video/scenarios/personnel-papers.mjs`, снимаются в GitHub, как «Hesabatlar» и «Vəzifələr»; прежний урок
@@ -250,7 +251,7 @@ CONFIRM_REMOTE_HELP_VIDEO=app.leaddrivecrm.org ALLOW_MUTATIONS=1 HELP_VIDEO_ORG_
 | `personnel-property` | «Əmlak» → карточка | 6 | у кого что, поиск по номеру, выдать телефон, акт на подпись, «Qaytardı» |
 | `personnel-leaving` | карточка → «Daha çox» → «İşdən çıxma» | 8 | причина, последний день, список сдачи, приказ на бумаге, лист для бухгалтера, ноутбук возвращён, отмена |
 
-- **«Əməkdaşlar» переснимается**: вторая сцена — «Yaxınlaşan müddətlər» (договор Tural и удостоверение Zaur).
+- **«Əməkdaşlar» переснят** тем же запуском (версия `20261225-personnel-papers`): вторая сцена — «Yaxınlaşan müddətlər» (договор Tural и удостоверение Zaur).
 - **Подписи в посеве — настоящие.** Ссылка и код уходят в «WhatsApp», который стенд не отправляет, а складывает в
   `FILM_DIR/whatsapp.jsonl` (`scripts/help-video/events-surveys-film-net.cjs`, подключён к серверу стенда через
   `NODE_OPTIONS`); посев читает их оттуда и подписывает публичными маршрутами. Письма — туда же. Нужны `ESIGN_SECRET`,
