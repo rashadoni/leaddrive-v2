@@ -36,6 +36,9 @@ export type RoadMatch = MatchedTrack & {
   complete: boolean
 }
 
+/** The employee's break; `endedAt: null` — still running. */
+export type MatchBreak = { startedAt: Date; endedAt: Date | null }
+
 /** A trace is cut where the phone was silent this long: no road is invented across it. */
 export const MATCH_SPLIT_GAP_SECONDS = 10 * 60
 /** Coordinates per OSRM request — its default `max-matching-size`. */
@@ -65,22 +68,29 @@ const epochSeconds = (value: Date | string) => Math.floor(new Date(value).getTim
 /**
  * Indices of the fixes to match: runs split where the phone was silent,
  * with strictly increasing timestamps (OSRM refuses a repeated second), cut
- * to the request size with one shared fix so the stretches join.
+ * to the request size with one shared fix so the stretches join. A run is
+ * also cut at every break, however short: matched as one stretch, the road
+ * drawn from «Перерыв» to «Продолжить» would say which way he went in his own
+ * time. The step across it is counted as across any other silence.
  */
-function buildIndexedTraces(points: readonly MatchPoint[], chunkSize: number): { runs: number[][]; chunks: number[][] } {
+function buildIndexedTraces(points: readonly MatchPoint[], chunkSize: number, breaks: readonly MatchBreak[] = []): { runs: number[][]; chunks: number[][] } {
   const runs: number[][] = []
   let run: number[] = []
   let lastSecond = Number.NEGATIVE_INFINITY
+  let lastMs = Number.NEGATIVE_INFINITY
   points.forEach((point, index) => {
     const second = epochSeconds(point.recordedAt)
     if (!Number.isFinite(second) || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) return
     if (second <= lastSecond) return
-    if (run.length && second - lastSecond > MATCH_SPLIT_GAP_SECONDS) {
+    const ms = new Date(point.recordedAt).getTime()
+    const breakBetween = breaks.some((pause) => pause.startedAt.getTime() < ms && (!pause.endedAt || pause.endedAt.getTime() > lastMs))
+    if (run.length && (second - lastSecond > MATCH_SPLIT_GAP_SECONDS || breakBetween)) {
       runs.push(run)
       run = []
     }
     run.push(index)
     lastSecond = second
+    lastMs = ms
   })
   if (run.length) runs.push(run)
 
@@ -94,8 +104,8 @@ function buildIndexedTraces(points: readonly MatchPoint[], chunkSize: number): {
   return { runs, chunks }
 }
 
-export function buildMatchChunks(points: readonly MatchPoint[], chunkSize = MATCH_CHUNK_SIZE): MatchPoint[][] {
-  return buildIndexedTraces(points, chunkSize).chunks.map((chunk) => chunk.map((index) => points[index]))
+export function buildMatchChunks(points: readonly MatchPoint[], chunkSize = MATCH_CHUNK_SIZE, breaks: readonly MatchBreak[] = []): MatchPoint[][] {
+  return buildIndexedTraces(points, chunkSize, breaks).chunks.map((chunk) => chunk.map((index) => points[index]))
 }
 
 export function osrmMatchUrl(baseUrl: string, chunk: readonly MatchPoint[]): string {
@@ -223,7 +233,7 @@ function hashKey(parts: string[]): string {
  */
 export async function matchRoads(
   points: readonly MatchPoint[],
-  options: { baseUrl?: string | null; fetchImpl?: typeof fetch; now?: () => number; deadlineMs?: number } = {},
+  options: { baseUrl?: string | null; fetchImpl?: typeof fetch; now?: () => number; deadlineMs?: number; breaks?: readonly MatchBreak[] } = {},
 ): Promise<RoadMatch | null> {
   const baseUrl = options.baseUrl === undefined ? mapMatchingBaseUrl() : options.baseUrl
   if (!baseUrl || points.length < 2) return null
@@ -232,7 +242,7 @@ export async function matchRoads(
   const fetchImpl = options.fetchImpl ?? fetch
   const deadline = now() + (options.deadlineMs ?? DEFAULT_DEADLINE_MS)
 
-  const { runs, chunks } = buildIndexedTraces(points, MATCH_CHUNK_SIZE)
+  const { runs, chunks } = buildIndexedTraces(points, MATCH_CHUNK_SIZE, options.breaks)
   const stepMeters: Array<number | null> = Array(points.length).fill(null)
   const matched: boolean[] = Array(points.length).fill(false)
   const chunkAnswers: Array<ChunkAnswer | null> = Array(chunks.length).fill(null)
