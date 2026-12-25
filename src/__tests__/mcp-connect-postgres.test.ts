@@ -918,7 +918,7 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
         await company({ modules: { ...OPEN, warehouse: true } })
         await bypass(async () => {
           await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: "firm", shortName: "Nur", name: "NUR TEST MMC", prefix: "NR" } })
-          await prisma.erpWarehouse.createMany({ data: [{ organizationId: ORG, id: "main", code: "00-000001", name: "Main warehouse" }, { organizationId: ORG, id: "shop", code: "00-000002", name: "Shop" }, { organizationId: OTHER, id: "alien", code: "00-000001", name: "Alien place" }] })
+          await prisma.erpWarehouse.createMany({ data: [{ organizationId: ORG, id: "main", code: "00-000901", name: "Main warehouse" }, { organizationId: ORG, id: "shop", code: "00-000902", name: "Shop" }, { organizationId: OTHER, id: "alien", code: "00-000901", name: "Alien place" }] })
           await prisma.product.createMany({ data: [{ organizationId: ORG, name: "Cable 3m", sku: "CB-3", price: 5, unit: "pcs" }, { organizationId: ORG, name: "Cable 5m", sku: "CB-5", price: 7, unit: "pcs" }] })
         })
         const { access_token } = await connect("admin", ORG, true)
