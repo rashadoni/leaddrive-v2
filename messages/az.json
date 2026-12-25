@@ -25707,6 +25707,8 @@
     "needsLink": "Axtarış üçün link lazımdır.",
     "newsWatch": "Xəbər saytları və açıq Telegram kanalları",
     "newsWatchAbout": "Azərbaycanın 12 saytı və 8 kanalı, təxminən 15 dəqiqədən bir. Pulsuzdur.",
+    "newsHomeOnly": "Yalnız Azərbaycan",
+    "newsHomeOnlyAbout": "Yalnız başqa ölkədən bəhs edən xəbərlər götürülmür. Azərbaycanda bir yer və ya brendin adı çəkilibsə, xəbər qalır.",
     "newsLink": "Google Alerts linki (RSS)",
     "newsLinkNew": "Yeni Google Alerts linki",
     "newsConnected": "Link qoşulub. Dəyişmək istəmirsinizsə, boş buraxın.",
