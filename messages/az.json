@@ -45600,7 +45600,7 @@
         "phone": "tel. {phone}",
         "bankAccount": "h/h {account}",
         "content": "Əməliyyatın məzmunu",
-        "reversal": "Sənədin ləğvi: {document}",
+        "reversal": "\"{document}\" sənədinin stornosu",
         "paper": "{name} {number}, {date}",
         "debit": "Debet",
         "credit": "Kredit",
@@ -45863,7 +45863,7 @@
         },
         "empty": "Hələ əməliyyat yoxdur.",
         "showMore": "Daha çox göstər",
-        "reversalOf": "Sənədin stornosu: {document}"
+        "reversalOf": "\"{document}\" sənədinin stornosu"
       },
       "whatMinus": "Nə çıxılacaq",
       "whatMinusDone": "Nə çıxılıb"

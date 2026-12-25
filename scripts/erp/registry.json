@@ -6383,7 +6383,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b20fbf8523ef641a64239248aa292b8adf528af583b33d8390069176e3907f62",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b20fbf8523ef641a64239248aa292b8adf528af583b33d8390069176e3907f62",
+    "date": "2026-12-25",
+    "card": "027",
+    "branch": "erp/027-manual-operation-and-reversal",
+    "kind": "tests",
+    "tests": [
+     "what a document wrote, as a person reads it u4-D-4.5a: a storno's sums and quantities stand with a minus and in their own colour, in words and in the table; nothing else does",
+     "the entries by hand and the storno of a document on a real Postgres u4-D-4.5a: in «ДтКт» the storno has the document's own accounts, its settlement document and batch, the sum and the quantity below z"
+    ],
+    "run_id": "51816768563",
+    "sha": "5cc58dbb3ef33e42e97be5c977ae50740b423214"
+   }
   },
   {
    "id": "D-4.6",
