@@ -32277,6 +32277,10 @@
       }
     },
     "settings": {
+      "modulesTitle": "Köməkçilər üçün modullar: {open} / {all}",
+      "modulesText": "Köməkçi açıq olan bütün modulları oxuyur, amma əməkdaşa yalnız CRM-də ona açıq olanı göstərir. Məlumatı ötürülə bilməyənləri, məsələn pasiyentləri və ya əməkdaşları bağlayın: onlar hamının köməkçiləri üçün bağlanır, CRM-in özündə heç nə dəyişmir. Bağlı modulun yekunları ümumi hesabatlarda qala bilər.",
+      "modulesAll": "Hamısını aç",
+      "settingsModule": "Parametrlər və jurnal",
       "write": "Qeydləri yaratmaq və dəyişmək",
       "writeOn": "Qoşularkən bunu seçənlərə icazə var: müştərilər, sövdələşmələr, tapşırıqlar, görüşlər, həmçinin təklif, hesab və müqavilə qaralamaları. Silmək və müştəriyə göndərmək olmur. Daha əvvəl qoşulanlar yenidən qoşulmalıdır.",
       "writeOff": "İcazə yoxdur: köməkçilər yalnız oxuyur.",

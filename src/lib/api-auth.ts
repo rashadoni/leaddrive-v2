@@ -1,6 +1,7 @@
 import { logOperationalFailure } from "./telemetry/operational-failure"
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "./auth"
+import { actingPerson } from "./acting-person"
 import { prisma } from "./prisma"
 import { readTrialState, trialEnded } from "@/lib/trial/trial"
 import { runWithRlsBypass, enterTenantContext } from "./rls-context"
@@ -17,6 +18,15 @@ import { getMobileAuth, resolveMobileAuth } from "./mobile-auth"
 import crypto from "crypto"
 import { recordReviewerRead } from "./audit/reviewer-read-log"
 import { orgRoleAccess, rememberRoleAccess } from "./role-access-server"
+
+/**
+ * The browser's session, or — inside `readAsPerson` (lib/acting-person.ts, MCP Connect) — the person whose access was
+ * already proven. Everything below asks that person exactly what it asks a session.
+ */
+async function currentSession() {
+  const person = actingPerson()
+  return person ? { user: { ...person, needs2fa: false, needsSetup2fa: false } } : auth()
+}
 
 /**
  * Enter the tenant context for the rest of this request and load the
@@ -278,7 +288,7 @@ type CookieSessionResolution =
  */
 async function resolveCookieSession(): Promise<CookieSessionResolution> {
   try {
-    const rawSession = await auth()
+    const rawSession = await currentSession()
     if (!rawSession?.user) return { denial: "unauthenticated" }
 
     const securityClaims = rawSession.user as SessionUserSecurityClaims
@@ -576,8 +586,13 @@ export async function requireAuth(
   action?: Action,
   options?: RequireAuthOptions,
 ): Promise<AuthResult | NextResponse> {
+  // Whoever is acted for only reads, whatever the route is.
+  if (actingPerson() && (req.method !== "GET" || (action ?? "read") !== "read")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   // Try session auth first, then API key
-  const rawSession = await auth()
+  const rawSession = await currentSession()
   if (!rawSession?.user) {
     // SECURITY (FIX 1): mobile JWTs are NOT permitted on requireAuth routes.
     // requireAuth enforces RBAC, org-status, tenant-binding, and password-changed
