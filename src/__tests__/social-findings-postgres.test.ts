@@ -201,7 +201,7 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
     const press = () => toTask.POST(request("/x", { assignedTo: MANAGER }), at("angry"))
     const statuses = (await Promise.all([press(), press()])).map((response) => response.status).sort()
     expect(statuses).toEqual([200, 409])
-    const tasks = await bypass(() => prisma.task.findMany({ where: { organizationId: ORG } }))
+    const tasks: Array<{ id: string; description: string | null }> = await bypass(() => prisma.task.findMany({ where: { organizationId: ORG } }))
     expect(tasks).toHaveLength(1)
     expect(tasks[0]).toMatchObject({ assignedTo: MANAGER, priority: "high" })
     expect(tasks[0].description).toContain("https://facebook.com/angry")

@@ -30,6 +30,7 @@ import { SocialAnalyticsPanel } from "@/components/social/analytics-panel"
 import { IncrementalMonitoringReportCard } from "@/components/social/incremental-monitoring-report-card"
 import { MonitoringClientOverview } from "@/components/social/monitoring-client-overview"
 import { MonitoringSourceWatchlist } from "@/components/social/monitoring-source-watchlist"
+import { mentionSurfaceCounts } from "@/lib/social/mention-surface-counts"
 import { CoverageInventoryCard } from "@/components/social/coverage-inventory-card"
 import { MonitoringScenarioBuilder } from "@/components/social/monitoring-scenario-builder"
 import { MonitoringSubjectManager } from "@/components/social/monitoring-subject-manager"
@@ -1185,6 +1186,7 @@ function SocialMonitoringScreens() {
       tone: "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/25 dark:text-amber-100",
     },
   ]
+  const surfaceCounts = mentionSurfaceCounts(stats?.bySourceType, stats?.withMedia, stats?.bySurface)
   const newMentionCount = stats?.byStatus.new ?? mentions.filter(mention => mention.status === "new").length
   // Brand-protection-only tenants still need the draft-review queue and agent
   // configuration. Live external sending remains disabled independently.
@@ -1308,20 +1310,22 @@ function SocialMonitoringScreens() {
     setMentionQueryFilter("")
   }
 
-  /** «Tapıntılar» of one brand: the screen reads what to show from the address, and nothing here has to remember it. */
+  /** The screen reads what to show from the address, and nothing here has to remember it. */
+  const openFindings = (choice: Record<string, string>) => {
+    window.history.pushState(null, "", `${window.location.pathname}?${new URLSearchParams({ scope: "all", view: "mentions", ...choice })}`)
+    dispatchRawLocationChange()
+  }
+
   const openProfileResults = (
     profile: { id: string; subjectId: string | null; name: string },
     target: MonitoringProfileFindingsTarget = {},
   ) => {
-    const params = new URLSearchParams({ scope: "all", view: "mentions" })
-    if (target.status !== "new") params.set("shelf", "any")
-    if (profile.subjectId) params.set("subjectId", profile.subjectId)
-    else params.set("q", profile.name)
-    if (target.platform) params.set("platform", target.platform)
-    if (target.sentiment) params.set("tone", "bad")
-    if (target.dateRange) params.set("days", "1")
-    window.history.pushState(null, "", `${window.location.pathname}?${params}`)
-    dispatchRawLocationChange()
+    const params: Record<string, string> = profile.subjectId ? { subjectId: profile.subjectId } : { q: profile.name }
+    if (target.status !== "new") params.shelf = "any"
+    if (target.platform) params.platform = target.platform
+    if (target.sentiment) params.tone = "bad"
+    if (target.dateRange) params.days = "1"
+    openFindings(params)
   }
 
   const openWorkspaceView = (nextView: SocialMonitoringView) => {
@@ -1551,14 +1555,8 @@ function SocialMonitoringScreens() {
             setSourcesTab("monitoring")
             openWorkspaceView("sources")
           }}
-          onOpenMentions={() => {
-            setMentionStream("search")
-            openWorkspaceView("mentions")
-          }}
-          onShowResults={(term) => {
-            applyScenarioFilter(term)
-            openWorkspaceView("mentions")
-          }}
+          onOpenMentions={() => openFindings({})}
+          onShowResults={(term) => openFindings({ shelf: "any", q: term })}
           canManagePaidPolicy={session?.user?.role === "admin"}
         />
       )}

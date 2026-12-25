@@ -75,7 +75,7 @@ describe("счётчики карточки клиента", () => {
     expect(profileGrid).toContain('onOpenFindings(profile.id, { dateRange: "24h" })')
     expect(profileGrid).toContain('onOpenFindings(profile.id, { status: "new", sentiment: "negative" })')
     // Иначе плитка «за 24 часа» открыла бы ленту за весь период.
-    expect(page).toContain('if (target.dateRange) params.set("days", "1")')
+    expect(page).toContain('if (target.dateRange) params.days = "1"')
   })
 
   it("считает «требуют реакции» как нетронутый негатив или юридического кандидата", () => {
@@ -238,10 +238,10 @@ describe("social monitoring brand-card workspace", () => {
   it("opens a brand's findings by the address alone, with exactly what the figure counted", () => {
     expect(page).toContain("onOpenResults={openProfileResults}")
     expect(page).toContain("target: MonitoringProfileFindingsTarget = {},")
-    expect(page).toContain('params.set("subjectId", profile.subjectId)')
-    expect(page).toContain('if (target.status !== "new") params.set("shelf", "any")')
-    expect(page).toContain('if (target.platform) params.set("platform", target.platform)')
-    expect(page).toContain('if (target.sentiment) params.set("tone", "bad")')
+    expect(page).toContain('profile.subjectId ? { subjectId: profile.subjectId } : { q: profile.name }')
+    expect(page).toContain('if (target.status !== "new") params.shelf = "any"')
+    expect(page).toContain('if (target.platform) params.platform = target.platform')
+    expect(page).toContain('if (target.sentiment) params.tone = "bad"')
   })
 
   it("opens the all-brands dashboard by default and keeps in-app directory returns intact", () => {
