@@ -106,6 +106,22 @@ export function mtmWorkdayPauses(events: readonly MtmWorkdayPauseEvent[]): MtmWo
 }
 
 /**
+ * The breaks of a window that may hold several shifts, as History reads them.
+ * Each shift's journal is read on its own: a FINISH closes a break of its own
+ * shift only, and one shift's break must not run on into the next one's day.
+ */
+export function mtmWorkdayBreakIntervals(
+  events: readonly (MtmWorkdayPauseEvent & { workdayId: string })[],
+): Array<{ startedAt: Date; endedAt: Date | null }> {
+  const byShift = new Map<string, MtmWorkdayPauseEvent[]>()
+  for (const event of events) byShift.set(event.workdayId, [...(byShift.get(event.workdayId) ?? []), event])
+  return [...byShift.values()]
+    .flatMap((shift) => mtmWorkdayPauses(shift))
+    .map((pause) => ({ startedAt: pause.from, endedAt: pause.to }))
+    .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
+}
+
+/**
  * True when the moment falls inside a break.
  *
  * The boundary belongs to work on both ends: the point captured at the very

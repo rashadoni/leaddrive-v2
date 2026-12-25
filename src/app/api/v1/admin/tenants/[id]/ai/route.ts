@@ -4,17 +4,22 @@ import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireSuperAdmin } from "@/lib/superadmin-guard"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { changeTenantAi, readTenantAi } from "@/lib/tenant-ai-access"
+import { changeTenantAiTogether, readTenantAi } from "@/lib/tenant-ai-access"
 
-const patchSchema = z.object({
+const changeSchema = z.object({
   id: z.string().min(1).max(64),
   mode: z.enum(["off", "suggest", "auto"]),
 })
+/** One choice, or a whole section of the list at once. */
+const patchSchema = z.union([
+  z.object({ changes: z.array(changeSchema).min(1).max(50) }).transform(({ changes }) => changes),
+  changeSchema.transform((change) => [change]),
+])
 
 const ATTEMPTS = 3
 
 /**
- * PATCH /api/v1/admin/tenants/[id]/ai — one AI scenario (or the assistant) of one tenant. Each press is
+ * PATCH /api/v1/admin/tenants/[id]/ai — AI scenarios (or the assistant) of one tenant. Each press is
  * its own save over the tenant as it is now, like the module switches next to it.
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +29,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params
   const parsed = patchSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: "Invalid AI change", code: "INVALID" }, { status: 400 })
-  const { id: scenario, mode } = parsed.data
+  const changes = parsed.data
 
   return runWithRlsBypass(async () => {
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
@@ -34,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       })
       if (!tenant) return NextResponse.json({ error: "Tenant not found", code: "NOT_FOUND" }, { status: 404 })
 
-      const change = changeTenantAi(tenant, scenario, mode)
+      const change = changeTenantAiTogether(tenant, changes)
       if (!change) return NextResponse.json({ error: "Unknown AI scenario or mode", code: "UNKNOWN_SCENARIO" }, { status: 400 })
 
       const saved = await prisma.organization.updateMany({
@@ -50,10 +55,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
       const before = readTenantAi(tenant)
       const after = readTenantAi({ ...tenant, ...change })
-      logAudit(auth.orgId, "update", "tenant", id, tenant.name, {
-        oldValue: { ai: scenario, mode: before.modes[scenario] ?? (before.assistant ? "auto" : "off") },
-        newValue: { ai: scenario, mode },
-      })
+      for (const { id: scenario, mode } of changes) {
+        logAudit(auth.orgId, "update", "tenant", id, tenant.name, {
+          oldValue: { ai: scenario, mode: before.modes[scenario] ?? (before.assistant ? "auto" : "off") },
+          newValue: { ai: scenario, mode },
+        })
+      }
       return NextResponse.json({ data: after })
     }
     return NextResponse.json({ error: "Tenant is being changed by someone else. Try again.", code: "TENANT_UPDATE_CONFLICT" }, { status: 409 })

@@ -1399,6 +1399,18 @@ describe("middleware", async () => {
     expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe("webhook:bright-data:7.7.7.7")
   })
 
+  it("lets Apify's «run is over» call reach the route that checks its secret, and nothing beside it", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(true)
+    const call = (pathname: string) => authMiddleware(makeReq({
+      pathname, method: "POST", auth: null, headers: { "x-real-ip": "7.7.7.7" },
+    }))
+    const res = await call("/api/v1/social/providers/apify/webhook")
+    expect(res.status).toBe(200)
+    expect(res.headers.get("location")).toBeNull()
+    expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe("webhook:apify:7.7.7.7")
+    expect((await call("/api/v1/social/providers/apify/webhook/debug")).status).toBe(307)
+  })
+
   it("does not expose paths adjacent to the Bright Data callback", async () => {
     const req = makeReq({
       pathname: "/api/v1/social/providers/bright-data/webhook/debug",

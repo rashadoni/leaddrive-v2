@@ -1,0 +1,246 @@
+<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Müştəri üzrə vizitlər — макет</title><style>
+  :root { --block:#fff; --row:#f5f6f8; --ink:#1f2328; --text:#2a2f36; --muted:#5f6670; --faint:#7a818b; --line:#e2e4e8;
+          --accent:#ea580c; --soft:rgb(234 88 12 / .12); --page:#f4f3f1; --ok:#15803d; --okbg:#ecfdf3; --bad:#b42318; --badbg:#fef3f2;
+          --warn:#b54708; --warnbg:#fffaeb; --shadow:0 1px 2px rgb(20 20 20 / .06), 0 10px 24px -14px rgb(20 20 20 / .25); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  .note { max-width:1360px; margin:16px auto 0; padding:14px 18px; border-radius:14px; background:#2b2622; color:#f3ede6; font-size:13.5px; }
+  .note b { color:#ffb37a; } .note ol { margin:6px 0 0 18px; padding:0; } .note li { margin:3px 0; }
+  .page { max-width:1360px; margin:0 auto; padding:18px 24px 80px; display:grid; gap:18px; }
+  h1 { margin:0; font-size:22px; color:var(--ink); } h2 { margin:0 0 4px; font-size:17px; color:var(--ink); }
+  .sub { margin:2px 0 0; color:var(--muted); }
+  .block { background:var(--block); border-radius:20px; box-shadow:var(--shadow); padding:18px 20px; }
+  .layout { display:grid; grid-template-columns:270px minmax(0,1fr); gap:18px; align-items:start; }
+  /* report list */
+  .grp { font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); font-weight:700; margin:12px 4px 6px; }
+  .grp:first-child { margin-top:0; }
+  .rep { display:flex; gap:10px; align-items:flex-start; padding:9px 10px; border-radius:12px; margin-bottom:4px; border:1.5px solid transparent; }
+  .rep .i { flex:none; width:30px; height:30px; border-radius:9px; background:var(--row); display:grid; place-items:center; font-size:15px; }
+  .rep b { display:block; font-size:13.5px; color:var(--ink); } .rep small { display:block; color:var(--muted); font-size:12px; }
+  .rep.on { border-color:var(--accent); background:#fff7ed; box-shadow:0 0 0 4px var(--soft); }
+  .new { display:inline-block; margin-left:6px; padding:0 7px; border-radius:999px; background:var(--accent); color:#fff; font-size:10.5px; font-weight:700; vertical-align:2px; }
+  .renamed { display:inline-block; margin-left:6px; padding:0 7px; border-radius:999px; background:#e0e7ff; color:#3730a3; font-size:10.5px; font-weight:700; vertical-align:2px; }
+  /* head */
+  .head { display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .head .t { display:flex; gap:12px; align-items:center; }
+  .bigico { width:46px; height:46px; border-radius:14px; background:#fff7ed; display:grid; place-items:center; font-size:24px; }
+  .btn { border:1.5px solid var(--line); background:#fff; border-radius:12px; padding:8px 14px; font-weight:600; }
+  .btn.main { background:var(--accent); border-color:var(--accent); color:#fff; }
+  /* filters */
+  .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+  .chip { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:5px 12px; font-size:13px; font-weight:600; color:var(--muted); }
+  .chip.on { border-color:var(--accent); background:var(--soft); color:#9a3412; }
+  .sel { border:1.5px solid var(--line); background:#fff; border-radius:10px; padding:6px 10px; font-size:13px; color:var(--text); min-width:132px; display:inline-flex; justify-content:space-between; gap:8px; }
+  .sel::after { content:"▾"; color:var(--faint); }
+  .sel.set { border-color:var(--accent); }
+  .sep { width:1px; height:24px; background:var(--line); margin:0 4px; }
+  .toggle { display:inline-flex; gap:8px; align-items:center; font-size:13px; color:var(--text); }
+  .sw { position:relative; width:38px; height:22px; border-radius:22px; background:var(--accent); }
+  .sw::before { content:""; position:absolute; top:3px; right:3px; width:16px; height:16px; border-radius:50%; background:#fff; }
+  /* tiles */
+  .tiles { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:10px; margin-top:14px; }
+  .tile { background:var(--row); border-radius:14px; padding:11px 13px; }
+  .tile .v { font-size:22px; font-weight:800; color:var(--ink); } .tile .l { font-size:12.5px; color:var(--muted); }
+  .tile .d { font-size:11.5px; color:var(--faint); margin-top:2px; }
+  .tile.warn { background:var(--warnbg); } .tile.warn .v { color:var(--warn); }
+  /* table */
+  table { width:100%; border-collapse:separate; border-spacing:0; margin-top:14px; }
+  th { text-align:left; font-size:12px; color:var(--faint); font-weight:700; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:11px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr.click:hover td { background:#fafafa; }
+  .name b { color:var(--ink); } .name small { display:block; color:var(--muted); font-size:12px; }
+  .cat { display:inline-block; min-width:26px; text-align:center; border-radius:7px; padding:1px 6px; font-size:11.5px; font-weight:800; background:#f1f5f9; color:#334155; margin-left:6px; }
+  .cat.vip { background:#fef3c7; color:#92400e; } .cat.a { background:#dcfce7; color:#166534; }
+  .ag { display:inline-flex; gap:5px; align-items:center; margin:0 6px 4px 0; padding:2px 9px 2px 3px; border-radius:999px; background:var(--row); font-size:12.5px; }
+  .ag .av { width:20px; height:20px; border-radius:50%; background:#cbd5e1; display:grid; place-items:center; font-size:10px; font-weight:800; color:#334155; }
+  .ag b { color:var(--accent); }
+  .num { font-weight:800; color:var(--ink); font-size:15px; }
+  .dates { display:flex; flex-wrap:wrap; gap:4px; max-width:240px; }
+  .dt { font-size:12px; padding:1px 7px; border-radius:6px; background:#f1f5f9; color:#334155; }
+  .dt.j { background:#ede9fe; color:#5b21b6; }
+  .more { font-size:12px; color:var(--accent); font-weight:700; }
+  .last b { display:block; color:var(--ink); } .last small { color:var(--muted); font-size:12px; }
+  .late small { color:var(--bad); font-weight:700; }
+  .never td { background:#fffdf8; }
+  .never .num { color:var(--bad); }
+  .tag { display:inline-block; font-size:11.5px; font-weight:700; border-radius:999px; padding:1px 8px; }
+  .tag.ok { background:var(--okbg); color:var(--ok); } .tag.bad { background:var(--badbg); color:var(--bad); } .tag.mid { background:var(--warnbg); color:var(--warn); }
+  .dash { color:var(--faint); }
+  /* expanded */
+  .exp td { background:#fcfcfd; padding:0 10px 14px 34px; }
+  .vl { display:grid; grid-template-columns:150px 150px minmax(0,1fr) 90px 150px 170px; gap:8px; align-items:center; padding:8px 12px; border-radius:10px; background:#fff; border:1px solid var(--line); margin-top:6px; font-size:13px; }
+  .vl.h { background:transparent; border:0; color:var(--faint); font-size:11.5px; font-weight:700; padding-bottom:0; }
+  .hint { font-size:12.5px; color:var(--muted); margin-top:10px; }
+  .callout { margin-top:12px; padding:10px 14px; border-radius:12px; background:var(--row); color:var(--muted); font-size:13px; }
+  .callout b { color:var(--ink); }
+  .xl { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .sheet { border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:12px; }
+  .sheet .tab { background:#107c41; color:#fff; padding:6px 10px; font-weight:700; }
+  .sheet table { margin:0; } .sheet th, .sheet td { padding:5px 8px; font-size:12px; border-bottom:1px solid #eef0f2; }
+  .who { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .who div { background:var(--row); border-radius:14px; padding:12px 14px; } .who b { display:block; color:var(--ink); margin-bottom:3px; }
+</style></head><body>
+
+<div class="note">
+  <b>Что это.</b> Макет отчёта «Müştəri üzrə vizitlər» в «Marşrut &amp; Sahə → Hesabatlar». Экран на азербайджанском, как увидит клиент Зейтуна. Ниже — пояснения по-русски.
+  <ol>
+    <li><b>Почему клиент не нашёл отчёт.</b> В разделе уже есть пункт «Müştəri vizitləri». Его описание обещает «частоту визитов клиентов», а внутри — просто список визитов по одному. Я переименую его в «Vizitlər jurnalı» и рядом поставлю новый отчёт «Müştəri üzrə vizitlər» с отметкой «Yeni».</li>
+    <li><b>Одна строка — один клиент</b> (врач или учреждение). В строке: какие агенты у него были и сколько раз каждый, даты визитов, последний визит и сколько дней прошло. Нажатие на строку раскрывает каждый визит: время, агент, место работы, длительность, был ли агент в зоне клиента, был ли с ним руководитель.</li>
+    <li><b>Фильтры:</b> период, команда, агент, район, категория, специальность.</li>
+    <li><b>Выгрузка в Excel</b> — два листа. Первый — клиенты, как на экране. Второй — все визиты по одному.</li>
+    <li><b>Что добавлено от себя.</b> Переключатель «Показывать клиентов без визитов»: клиенты агентов, к которым за период никто не пришёл. Совместные визиты с руководителем. Средняя длительность визита. Доля визитов, начатых в зоне клиента.</li>
+    <li><b>Норма по категории</b> показывается, только если у компании подписаны нормы визитов и выбран целый месяц: нормы считаются помесячно. Иначе колонки нет, и под таблицей одна строка объясняет почему. Выдумывать норму из категории не буду.</li>
+    <li><b>Кто что видит.</b> Админ — всех. Руководитель — только визиты своих агентов. Агент — только свои визиты.</li>
+  </ol>
+</div>
+
+<div class="page">
+  <div class="layout">
+    <!-- the list of reports, as it is now, with the change -->
+    <div class="block">
+      <div class="grp">Komanda</div>
+      <div class="rep"><span class="i">👥</span><div><b>Agent performansı</b><small>Agent aktivliyi</small></div></div>
+      <div class="rep"><span class="i">🧭</span><div><b>Marşrut planı və icra</b></div></div>
+      <div class="rep"><span class="i">🕘</span><div><b>Sahədə gün</b></div></div>
+      <div class="grp">Müştərilər</div>
+      <div class="rep on"><span class="i">🩺</span><div><b>Müştəri üzrə vizitlər<span class="new">Yeni</span></b><small>Kimə, hansı agent, neçə dəfə və hansı tarixlərdə gəlib</small></div></div>
+      <div class="rep"><span class="i">📊</span><div><b>Əhatə: kimə gəlinib</b></div></div>
+      <div class="rep"><span class="i">⏳</span><div><b>Ziyarət edilməyən müştərilər</b></div></div>
+      <div class="rep"><span class="i">📍</span><div><b>Vizitlər jurnalı<span class="renamed">əvvəl «Müştəri vizitləri»</span></b><small>Hər vizit ayrıca sətir: tarix, agent, müştəri, müddət</small></div></div>
+      <div class="rep"><span class="i">🖥️</span><div><b>Təqdimatlar</b></div></div>
+      <div class="grp">Nəzarət</div>
+      <div class="rep"><span class="i">⚠️</span><div><b>Şübhəli vizitlər</b></div></div>
+    </div>
+
+    <div class="block">
+      <div class="head">
+        <div class="t"><span class="bigico">🩺</span><div><h1>Müştəri üzrə vizitlər</h1><p class="sub">Hər müştəri bir sətirdir: kim gəlib, neçə dəfə, hansı tarixlərdə və son dəfə nə vaxt.</p></div></div>
+        <button class="btn main">⬇ Excel-ə yüklə</button>
+      </div>
+
+      <div class="filters">
+        <span class="chip">Bu gün</span><span class="chip">Bu həftə</span><span class="chip on">Bu ay</span><span class="chip">Keçən ay</span><span class="chip">Rüb</span>
+        <span class="sel">01.12.2026 — 25.12.2026</span>
+        <span class="sep"></span>
+        <span class="sel">Komanda: hamısı</span>
+        <span class="sel set">Agent: hamısı</span>
+        <span class="sel">Rayon: hamısı</span>
+        <span class="sel set">Kateqoriya: VIP, A</span>
+        <span class="sel">İxtisas: hamısı</span>
+        <span class="sep"></span>
+        <span class="toggle"><span class="sw"></span>Vizitsiz müştəriləri də göstər</span>
+      </div>
+
+      <div class="tiles">
+        <div class="tile"><div class="v">184</div><div class="l">Gəlinən müştəri</div><div class="d">+12% keçən dövrə görə</div></div>
+        <div class="tile"><div class="v">412</div><div class="l">Vizit</div><div class="d">müştəri başına 2,2</div></div>
+        <div class="tile warn"><div class="v">37</div><div class="l">Heç kim gəlməyib</div><div class="d">agentlərə bağlı müştərilərdən</div></div>
+        <div class="tile"><div class="v">18 dəq</div><div class="l">Orta vizit</div><div class="d">3 saatdan uzunlar sayılmır</div></div>
+        <div class="tile"><div class="v">86%</div><div class="l">Zonada başlanıb</div><div class="d">koordinatı olan vizitlərdən</div></div>
+        <div class="tile"><div class="v">23</div><div class="l">Birgə vizit</div><div class="d">rəhbərlə birlikdə</div></div>
+      </div>
+
+      <table>
+        <thead><tr>
+          <th>Müştəri</th><th>Agentlər · neçə dəfə</th><th>Vizit</th><th>Tarixlər</th><th>Son vizit</th><th>Orta müddət</th><th>Zonada</th><th>Birgə</th>
+        </tr></thead>
+        <tbody>
+          <tr class="click">
+            <td class="name">▾ <b>Aysel Məmmədova</b><span class="cat vip">VIP</span><small>Kardioloq · Yasamal · 6 saylı poliklinika</small></td>
+            <td><span class="ag"><span class="av">EH</span>Elnur Həsənov <b>×3</b></span><span class="ag"><span class="av">NQ</span>Nigar Quliyeva <b>×1</b></span></td>
+            <td class="num">4</td>
+            <td><div class="dates"><span class="dt">03.12</span><span class="dt j" title="Rəhbərlə birlikdə">10.12 👥</span><span class="dt">17.12</span><span class="dt">23.12</span></div></td>
+            <td class="last"><b>23.12.2026</b><small>2 gün əvvəl</small></td>
+            <td>21 dəq</td>
+            <td><span class="tag ok">4 / 4</span></td>
+            <td>1</td>
+          </tr>
+          <tr class="exp"><td colspan="8">
+            <div class="vl h"><span>Tarix</span><span>Agent</span><span>Harada</span><span>Müddət</span><span>Yer</span><span>Kiminlə</span></div>
+            <div class="vl"><span>23.12 · 10:42</span><span>Elnur Həsənov</span><span>6 saylı poliklinika</span><span>24 dəq</span><span class="tag ok">Zonada · 32 m</span><span class="dash">—</span></div>
+            <div class="vl"><span>17.12 · 11:05</span><span>Nigar Quliyeva</span><span>6 saylı poliklinika</span><span>15 dəq</span><span class="tag ok">Zonada · 54 m</span><span class="dash">—</span></div>
+            <div class="vl"><span>10.12 · 09:58</span><span>Elnur Həsənov</span><span>6 saylı poliklinika</span><span>28 dəq</span><span class="tag ok">Zonada · 18 m</span><span>👥 Rəşad Rəhimov (rəhbər)</span></div>
+            <div class="vl"><span>03.12 · 12:20</span><span>Elnur Həsənov</span><span>Mərkəzi klinika</span><span>17 dəq</span><span class="tag ok">Zonada · 71 m</span><span class="dash">—</span></div>
+            <div class="hint">Vizitin üstünə basanda vizitin kartı açılır.</div>
+          </td></tr>
+          <tr class="click">
+            <td class="name">▸ <b>Rauf Əliyev</b><span class="cat a">A</span><small>Terapevt · Nəsimi · Mərkəzi klinika</small></td>
+            <td><span class="ag"><span class="av">EH</span>Elnur Həsənov <b>×2</b></span></td>
+            <td class="num">2</td>
+            <td><div class="dates"><span class="dt">05.12</span><span class="dt">19.12</span></div></td>
+            <td class="last"><b>19.12.2026</b><small>6 gün əvvəl</small></td>
+            <td>12 dəq</td>
+            <td><span class="tag mid">1 / 2</span></td>
+            <td class="dash">—</td>
+          </tr>
+          <tr class="click">
+            <td class="name">▸ <b>"Zəfər" aptek №12</b><span class="cat a">A</span><small>Aptek · Xətai</small></td>
+            <td><span class="ag"><span class="av">KS</span>Kamran Səfərov <b>×5</b></span><span class="ag"><span class="av">EH</span>Elnur Həsənov <b>×1</b></span></td>
+            <td class="num">6</td>
+            <td><div class="dates"><span class="dt">02.12</span><span class="dt">06.12</span><span class="dt">09.12</span><span class="dt">13.12</span><span class="more">+2</span></div></td>
+            <td class="last"><b>22.12.2026</b><small>3 gün əvvəl</small></td>
+            <td>9 dəq</td>
+            <td><span class="tag ok">6 / 6</span></td>
+            <td class="dash">—</td>
+          </tr>
+          <tr class="click">
+            <td class="name">▸ <b>Leyla Hüseynova</b><span class="cat vip">VIP</span><small>Nevroloq · Yasamal · 2 saylı xəstəxana</small></td>
+            <td><span class="ag"><span class="av">NQ</span>Nigar Quliyeva <b>×1</b></span></td>
+            <td class="num">1</td>
+            <td><div class="dates"><span class="dt">02.12</span></div></td>
+            <td class="last late"><b>02.12.2026</b><small>23 gün əvvəl</small></td>
+            <td>31 dəq</td>
+            <td><span class="tag bad">0 / 1</span></td>
+            <td class="dash">—</td>
+          </tr>
+          <tr class="never">
+            <td class="name"><b>Tural Babayev</b><span class="cat a">A</span><small>Pediatr · Səbail · Uşaq klinikası</small></td>
+            <td><small style="color:var(--muted)">Məsul: Kamran Səfərov</small></td>
+            <td class="num">0</td>
+            <td class="dash">Bu dövrdə vizit yoxdur</td>
+            <td class="last late"><b>14.10.2026</b><small>72 gün əvvəl</small></td>
+            <td class="dash">—</td><td class="dash">—</td><td class="dash">—</td>
+          </tr>
+          <tr class="never">
+            <td class="name"><b>Səbinə Kərimova</b><span class="cat vip">VIP</span><small>Endokrinoloq · Nərimanov</small></td>
+            <td><small style="color:var(--muted)">Məsul: Elnur Həsənov</small></td>
+            <td class="num">0</td>
+            <td class="dash">Bu dövrdə vizit yoxdur</td>
+            <td class="last late"><b>Heç vaxt</b><small>heç kim gəlməyib</small></td>
+            <td class="dash">—</td><td class="dash">—</td><td class="dash">—</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="callout"><b>Norma:</b> kateqoriya üzrə vizit norması yalnız şirkətdə təsdiqlənmiş vizit qaydası olanda və dövr tam bir ay olanda göstərilir — normalar aylıq hesablanır. İndi ya qayda yoxdur, ya dövr tam ay deyil, ona görə bu sütun yoxdur.</div>
+      <div class="hint">Sıra: əvvəl vizitsiz müştərilər (VIP və A birinci), sonra ən çoxdan gəlinməyənlər. Sütun başlığına basıb başqa cür düzmək olar: vizit sayına, son vizitə, ada görə.</div>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>Excel — iki vərəq</h2>
+    <p class="sub">Ekrandakı süzgəclərlə, hamısı birdən (yalnız ekrandakı 50 sətir yox).</p>
+    <div class="xl" style="margin-top:12px">
+      <div class="sheet"><div class="tab">Müştərilər</div><table>
+        <tr><th>Müştəri</th><th>İxtisas</th><th>Kateqoriya</th><th>Rayon</th><th>Agentlər</th><th>Vizit</th><th>Tarixlər</th><th>Son vizit</th><th>Gün keçib</th></tr>
+        <tr><td>Aysel Məmmədova</td><td>Kardioloq</td><td>VIP</td><td>Yasamal</td><td>Elnur Həsənov ×3, Nigar Quliyeva ×1</td><td>4</td><td>03.12, 10.12, 17.12, 23.12</td><td>23.12.2026</td><td>2</td></tr>
+        <tr><td>Tural Babayev</td><td>Pediatr</td><td>A</td><td>Səbail</td><td></td><td>0</td><td></td><td>14.10.2026</td><td>72</td></tr>
+      </table></div>
+      <div class="sheet"><div class="tab">Vizitlər</div><table>
+        <tr><th>Tarix</th><th>Müştəri</th><th>Agent</th><th>Harada</th><th>Müddət, dəq</th><th>Yer</th><th>Rəhbərlə</th></tr>
+        <tr><td>23.12.2026 10:42</td><td>Aysel Məmmədova</td><td>Elnur Həsənov</td><td>6 saylı poliklinika</td><td>24</td><td>Zonada</td><td></td></tr>
+        <tr><td>10.12.2026 09:58</td><td>Aysel Məmmədova</td><td>Elnur Həsənov</td><td>6 saylı poliklinika</td><td>28</td><td>Zonada</td><td>Rəşad Rəhimov</td></tr>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>Kim nəyi görür</h2>
+    <div class="who" style="margin-top:10px">
+      <div><b>Admin</b>Bütün agentlər və bütün müştərilər.</div>
+      <div><b>Rəhbər</b>Yalnız öz komandasının agentlərinin vizitləri. Müştəriyə başqa komandadan da gəlinibsə, o vizitlər sayılmır və görünmür.</div>
+      <div><b>Agent</b>Yalnız öz vizitləri.</div>
+    </div>
+  </div>
+</div>
+</body></html>

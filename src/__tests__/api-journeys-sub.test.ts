@@ -57,9 +57,7 @@ vi.mock("@/lib/cron/job-lease", () => ({
   })),
 }))
 
-vi.mock("@/lib/report-engine", () => ({
-  executeReport: vi.fn(),
-}))
+vi.mock("@/lib/reports/run-report", () => ({ REPORT_FILE_ROWS: 10_000, COUNT_COLUMN: "_count", runReport: vi.fn() }))
 
 vi.mock("@/lib/segment-conditions", () => ({
   buildContactWhere: vi.fn().mockReturnValue({ organizationId: "org-1" }),
@@ -94,8 +92,8 @@ import { POST as reportExportPOST } from "@/app/api/v1/reports/builder/export/ro
 import { GET as segmentGET, PUT as segmentPUT, DELETE as segmentDELETE } from "@/app/api/v1/segments/[id]/route"
 import { POST as segmentPreviewPOST } from "@/app/api/v1/segments/preview/route"
 import { prisma } from "@/lib/prisma"
-import { getOrgId, requireAuth } from "@/lib/api-auth"
-import { executeReport } from "@/lib/report-engine"
+import { getOrgId, getSession, requireAuth } from "@/lib/api-auth"
+import { runReport } from "@/lib/reports/run-report"
 import { processEnrollmentStep } from "@/lib/journey-engine"
 import { requireCronAuth } from "@/lib/cron-auth"
 
@@ -639,6 +637,7 @@ describe("Report Builder Preview — POST /api/v1/reports/builder/preview", () =
   })
 
   it("returns 400 when entity/entityType missing", async () => {
+    vi.mocked(getSession).mockResolvedValueOnce({ orgId: "org-1", userId: "u1", role: "admin" } as any)
     vi.mocked(getOrgId).mockResolvedValue("org-1")
     const res = await reportPreviewPOST(jsonReq("http://localhost/api/v1/reports/builder/preview", { columns: [] }))
     expect(res.status).toBe(400)
@@ -646,10 +645,12 @@ describe("Report Builder Preview — POST /api/v1/reports/builder/preview", () =
 
   it("executes report and returns rows", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(executeReport).mockResolvedValue({ data: [{ id: "1", name: "Test" }], type: "flat" } as any)
+    // A report is read with somebody's rights.
+    vi.mocked(getSession).mockResolvedValueOnce({ orgId: "org-1", userId: "u1", role: "admin" } as any)
+    vi.mocked(runReport).mockResolvedValue({ columns: [], rows: [{ name: "Test" }], total: 1, grouped: false, truncated: false })
     const res = await reportPreviewPOST(jsonReq("http://localhost/api/v1/reports/builder/preview", {
-      entityType: "contact",
-      columns: ["id", "name"],
+      entityType: "contacts",
+      columns: ["fullName"],
     }))
     const json = await res.json()
     expect(json.rows).toHaveLength(1)

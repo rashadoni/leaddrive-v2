@@ -2,7 +2,7 @@
  * What a person's card says, as rules (src/lib/person-card/model.ts and the folding of feed.ts): the order of what to do,
  * when each thing stops being asked, the number and its reasons, the path, and one history out of many sources.
  */
-import { leadSteps, scoreLines, scoreParts, type LeadStepsInput } from "@/lib/person-card/lead-model"
+import { leadSteps, scoreReasons, type LeadStepsInput } from "@/lib/person-card/lead-model"
 import { describe, expect, it } from "vitest"
 import { cardMood, cardPath, cardSteps, lastTouch, type CardConversation, type CardInvoice, type CardMoney, type CardQuote, type CardReview, type PathPoint, type StepsInput } from "@/lib/person-card/model"
 import { FEED_PAGE, foldMessages, foldTalks, mergePage, type FeedItem } from "@/lib/person-card/feed"
@@ -182,12 +182,24 @@ describe("what a lead asks for", () => {
     expect(codes({ status: "lost" })).toEqual([])
   })
 
-  it("puts every scorer's parts on one scale, and shows the two strongest and the two weakest", () => {
-    // The automatic scorer writes shares; a recalculation writes points of 20, its rules — points of their own.
-    expect(scoreParts({ factors: { a: 90, b: 35 } })).toEqual([{ key: "a", value: 90 }, { key: "b", value: 35 }])
-    expect(scoreParts({ aiPowered: true, factors: { recency: 20, dealPotential: 5 } })).toEqual([{ key: "recency", value: 100 }, { key: "dealPotential", value: 25 }])
-    expect(scoreParts({ aiPowered: false, factors: { source: 20, email: 15, status: 10 } }).map((line) => line.value)).toEqual([100, 100, 50])
-    expect(scoreLines({ factors: { a: 90, b: 80, c: 70, d: 60, e: 50 } }).map((line) => line.key)).toEqual(["a", "b", "d", "e"])
-    for (const nothing of [null, undefined, "x", {}, { factors: [1] }, { factors: { a: "x" } }]) expect(scoreParts(nothing)).toEqual([])
+  it("says why the score is what it is: points that add up to it, the start first, words where there is nothing to add", () => {
+    const why = (details: unknown) => scoreReasons(details).lines.map((line) => [line.key, line.word ?? line.value])
+    const points = { start: 30, contactCompleteness: 25, person: 5, dealPotential: 8, engagementLevel: null, sourceQuality: null, recency: -5 }
+    expect(why({ points, sourceHistory: { leads: 2, deals: 0 } })).toEqual([["start", 30], ["contactCompleteness", 25], ["dealPotential", 8], ["person", 5], ["recency", -5], ["engagementLevel", "notYet"], ["sourceQuality", "sourceNew"]])
+    // A source with leads and no deals is not an unknown one, and neither is a fault of the lead.
+    expect(why({ points: { ...points, person: 0, dealPotential: null, sourceQuality: 0 }, sourceHistory: { leads: 40, deals: 0 } })).toEqual([["start", 30], ["contactCompleteness", 25], ["recency", -5], ["dealPotential", "empty"], ["engagementLevel", "notYet"], ["sourceQuality", "sourceNoDeals"]])
+    expect(why({ points: { ...points, sourceQuality: 0 }, sourceHistory: { leads: 40, deals: 2 } }).at(-2)).toEqual(["recency", -5])
+    // A talk whose pluses and minuses met is a nought, not «hələ yox».
+    expect(why({ points: { ...points, engagementLevel: 0 } })).toContainEqual(["engagementLevel", 0])
+    // One scale for every bar: the longest gave the most.
+    expect(scoreReasons({ points }).lines.slice(0, 3).map((line) => line.bar)).toEqual([86, 71, 23])
+    expect([scoreReasons({ points }).beyond, scoreReasons({ points: { ...points, engagementLevel: 60 } }).beyond, scoreReasons({ points: { ...points, engagementLevel: -80 } }).beyond]).toEqual([null, "over", "under"])
+  })
+
+  it("reads the other scorers too: Da Vinci out of twenty, his silent rules in points, old rows in shares", () => {
+    expect(scoreReasons({ aiPowered: true, factors: { recency: 20, dealPotential: 5 } }).lines).toEqual([{ key: "recency", kind: "of20", value: 20, bar: 100 }, { key: "dealPotential", kind: "of20", value: 5, bar: 25 }])
+    expect(scoreReasons({ aiPowered: false, factors: { source: 20, email: 15 } }).lines.map((line) => [line.kind, line.value])).toEqual([["points", 20], ["points", 15]])
+    expect(scoreReasons({ factors: { recency: 90, sourceQuality: 0, dealPotential: 35 } }).lines.map((line) => [line.key, line.kind, line.word ?? line.value])).toEqual([["recency", "share", 90], ["dealPotential", "share", 35], ["sourceQuality", "share", "sourceNew"]])
+    for (const nothing of [null, undefined, "x", {}, { factors: [1] }, { factors: { a: "x" } }, { points: [] }]) expect(scoreReasons(nothing).lines).toEqual([])
   })
 })

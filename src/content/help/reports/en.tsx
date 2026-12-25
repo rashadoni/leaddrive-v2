@@ -45,19 +45,19 @@ export default function ReportsHelpEn() {
           <HelpDef term="Leads (new)">Number of new leads.</HelpDef>
           <HelpDef term="Tasks (overdue)">Number of past-due tasks.</HelpDef>
           <HelpDef term="Tickets">Total number of support tickets.</HelpDef>
-          <HelpDef term="Financial Overview">Revenue won, monthly contracts, total pipeline value, and contract counts.</HelpDef>
+          <HelpDef term="Financial Overview">Revenue won, the value of active contracts, total pipeline value, and contract counts.</HelpDef>
           <HelpDef term="Deals Pipeline">Deals by stage with value and count — each stage as a horizontal bar.</HelpDef>
           <HelpDef term="Lead Funnel">New → contacted → qualified → converted pyramid; each stage is clickable.</HelpDef>
           <HelpDef term="Task Summary">A circular gauge (completion %) plus a status breakdown plus the overdue count.</HelpDef>
-          <HelpDef term="Top 10 Clients">Companies ranked by revenue; shows "No data" when empty.</HelpDef>
-          <HelpDef term="Sales Forecast">Actual (grey) + forecast (blue, dashed) bar chart plus AI commentary.</HelpDef>
+          <HelpDef term="Top 10 Clients">Companies by the value of their won deals; shows "No data" when empty.</HelpDef>
+          <HelpDef term="Sales Forecast">Deals won by month, what open ones should bring (amount × probability), and AI commentary.</HelpDef>
           <HelpDef term="Ticket SLA">A circular gauge (resolution %) plus a ticket-status breakdown.</HelpDef>
           <HelpDef term="Lead Conversion">Conversion rate plus lead counts by status.</HelpDef>
           <HelpDef term="Customer Satisfaction (CSAT)">Average score (… / 5) plus a star-rating breakdown.</HelpDef>
           <HelpDef term="Deal Revenue">Revenue won, count of won deals, and average deal size.</HelpDef>
         </dl>
         <p>
-          All money values are shown in manat (<strong>₼</strong>). Nothing is edited on this page — to change
+          Amounts are in the currency of the deals; different currencies stand apart and are never added up. Nothing is edited on this page — to change
           a number you update records in the relevant module (deals, leads, tickets); here you just read the
           result.
         </p>
@@ -91,10 +91,10 @@ export default function ReportsHelpEn() {
             explanation of what that card shows.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The <strong>Financial Overview</strong> card shows "Revenue (won)" in green, plus "Monthly
-            (contracts)", "Pipeline (total)", and below a divider the "Total contracts" and "Active" rows. The{" "}
+            The <strong>Financial Overview</strong> card shows "Revenue (won)" in green, plus "Value of
+            active contracts", "Pipeline (total)", and below a divider the "Total contracts" and "Active" rows. The{" "}
             <strong>Deals Pipeline</strong> card shows total pipeline value at the top, then each stage ("Lead",
-            "Qualified", "Proposal", "Negotiation", "Won", "Lost") with count · value and a filling bar.
+            "Qualified", "Proposal", "Negotiation", "Won", "Lost") with count · value; the bar is the number of deals.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -152,9 +152,10 @@ export default function ReportsHelpEn() {
             Find the <strong>Sales Forecast</strong> card (with the trending-up icon).
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A bar chart: grey bars are past months (<strong>Actual</strong>) and blue dashed-edged bars are
-            future months (<strong>Forecast</strong>). Below are month labels, then a legend and a "6m total: …k
-            ₼" summary. If growth is positive a green "+…%" badge appears in the header.
+            Eleven months: five past, the current one and five to come. A solid bar is deals won in that month
+            (<strong>Won</strong>). A light bar with a dashed edge is open deals due to close in that month, amount
+            × probability (<strong>Expected</strong>). Under the chart it says how many deals are left out for want
+            of a date.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

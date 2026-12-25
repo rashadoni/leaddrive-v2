@@ -159,7 +159,8 @@ describe("the day as a trip", () => {
     const trip = buildDayTrip({ points: unique, stops: [], visits: [], gaps, workday: null })
     expect(trip.entries.find((entry) => entry.kind === "GAP")).toMatchObject({ reason: "WORKDAY_PAUSED" })
     expect(trip.summary.unknownSeconds).toBe(0)
-    expect(trip.summary.pausedSeconds).toBe(60 * 60)
+    // From «Перерыв» at 09:31, not from the last fix at 09:30.
+    expect(trip.summary.pausedSeconds).toBe(59 * 60)
     expect(trip.entries[0]).toMatchObject({ kind: "START", source: "GPS" })
   })
 

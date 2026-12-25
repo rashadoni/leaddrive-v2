@@ -15,7 +15,7 @@ const KEPT_DAYS = 30
 /** Thirty days of the largest client are far below it; at the edge the screen says it counted the newest. */
 const READ_AT_MOST = 6000
 
-export interface FindingBrand { id: string; name: string; logoUrl: string | null }
+export interface FindingBrand { id: string; name: string; logoUrl: string | null; /** Not paused by the company. */ active: boolean }
 
 export interface FindingView {
   id: string
@@ -138,7 +138,7 @@ const said = (value: unknown): string | null => (typeof value === "string" && va
 /** An address a person may press: a scheme of the web and no other. */
 const link = (value: unknown): string | null => { const url = said(value); return url && /^https?:\/\//i.test(url) ? url : null }
 
-async function readViews(organizationId: string, facts: readonly FindingFact[], mayLegal: boolean): Promise<FindingView[]> {
+export async function readViews(organizationId: string, facts: readonly FindingFact[], mayLegal: boolean): Promise<FindingView[]> {
   if (!facts.length) return []
   const rows = await prisma.socialMention.findMany({
     where: { organizationId, id: { in: facts.map((fact) => fact.id) } },
@@ -193,17 +193,17 @@ async function readViews(organizationId: string, facts: readonly FindingFact[], 
   })
 }
 
-async function readBrands(organizationId: string): Promise<FindingBrand[]> {
+export async function readBrands(organizationId: string): Promise<FindingBrand[]> {
   const subjects = await prisma.monitoringSubject.findMany({
     where: { organizationId, status: { in: ["active", "paused"] } },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, visualReferences: { where: { status: "active", referenceType: "LOGO" }, orderBy: { updatedAt: "desc" }, take: 1, select: { imageUrl: true } } },
+    select: { id: true, name: true, status: true, visualReferences: { where: { status: "active", referenceType: "LOGO" }, orderBy: { updatedAt: "desc" }, take: 1, select: { imageUrl: true } } },
   })
-  return subjects.map((subject: { id: string; name: string; visualReferences: Array<{ imageUrl: string }> }) => ({ id: subject.id, name: subject.name, logoUrl: subject.visualReferences[0]?.imageUrl ?? null }))
+  return subjects.map((subject: { id: string; name: string; status: string; visualReferences: Array<{ imageUrl: string }> }) => ({ id: subject.id, name: subject.name, logoUrl: subject.visualReferences[0]?.imageUrl ?? null, active: subject.status === "active" }))
 }
 
 /** Whoever may not read the legal desk sees the case as work somebody has, and no shelf of its own. */
-function withoutLegal(facts: FindingFact[]): FindingFact[] {
+export function withoutLegal(facts: FindingFact[]): FindingFact[] {
   return facts.map((fact) => (fact.shelf === "legal" ? { ...fact, shelf: "work", decision: "seen" } : fact))
 }
 

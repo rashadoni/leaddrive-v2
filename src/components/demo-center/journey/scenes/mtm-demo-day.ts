@@ -207,6 +207,7 @@ export function mtmDemoElvinHistoryView(today: string) {
     radiusMeters: policy.stopRadiusMeters,
     minimumSeconds: policy.stopMinimumMinutes * 60,
     offlineThresholdSeconds: policy.offlineThresholdSeconds,
+    pauses: facts.pauses,
   })
   const anomalies = detectHistoryAnomalies({ acceptedPoints: prepared.points, rawPoints: facts.points, gaps, maxAccuracyMeters: policy.maxAccuracyMeters, impossibleSpeedKmh: 180 })
   const trip = buildDayTrip({ points: prepared.points, stops, visits: facts.visits, gaps, workday: facts.workday, roadSteps: facts.roadSteps })

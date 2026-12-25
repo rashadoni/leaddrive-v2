@@ -1034,7 +1034,7 @@ jobs:
         # And a person's conversations with Da Vinci: kept sealed, read and deleted
         # by that person alone. And the dashboard and Da Vinci giving one number for
         # each figure (lib/crm-metrics).
-        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts
+        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts src/__tests__/saved-reports-postgres.test.ts
         env:
           RECORD_DISCUSSION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           RECORD_DISCUSSION_DB_GATE: required
@@ -1398,13 +1398,16 @@ jobs:
         # migration itself applied: two presses publish one version, the agents
         # of the chosen stores get the file and lose it with the store or the
         # switch, a photo is checked once, and the week's figures add up.
-        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts src/__tests__/mtm-client-visits-report-postgres.test.ts
         env:
           MTM_PLANOGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_PLANOGRAM_DB_GATE: required
           # Orders an agent takes on his phone: one order for two sends, 1C's prices, the office and back.
           MTM_AGENT_ORDERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_AGENT_ORDERS_DB_GATE: required
+          # «Müştəri üzrə vizitlər»: one row per client, a manager sees his own line only, another organization nothing.
+          MTM_CLIENT_VISITS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MTM_CLIENT_VISITS_DB_GATE: required
 
       - name: Tenant data keys database gate
         # PII encryption stage 2b (2026-10-22): each organization's own random

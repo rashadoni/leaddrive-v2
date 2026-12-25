@@ -92,6 +92,15 @@ export function FindingsBoard({ search }: { search: string }) {
     } catch { if (mine === reads.current) setFailed(true) } finally { if (mine === reads.current) setReading(false) }
   }, [choice, take])
   useEffect(() => { void reload() }, [reload])
+  // «Panel» sends straight to the unhappy, one at a time; the address keeps only what is shown.
+  const straight = useRef(new URLSearchParams(search).get("one") === "1")
+  useEffect(() => {
+    if (!page || !straight.current) return
+    straight.current = false
+    choose({})
+    if (page.can.write) void oneByOne()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the first page has come
+  }, [page])
 
   const choose = useCallback((part: Partial<Choice>) => {
     setChoice((now) => {
