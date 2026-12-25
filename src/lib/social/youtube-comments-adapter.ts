@@ -242,9 +242,33 @@ function configuredChannelHandle(source: MonitoringSourceForRun): string | null 
   return null
 }
 
+/**
+ * A brand's source carries its name as the query and the other phrases the
+ * customer gave as `searchFanOutTerms`. YouTube reads «|» as «or», so one search
+ * — one unit of the daily quota — covers them all. A phrase that does not fit
+ * whole is left out rather than cut.
+ */
+function everyPhraseQuery(source: MonitoringSourceForRun, query: string): string {
+  const settings = record(source.settings)
+  const more = settings.canonicalBrandQuery === true && Array.isArray(settings.searchFanOutTerms)
+    ? settings.searchFanOutTerms
+    : []
+  const seen = new Set([query.toLocaleLowerCase()])
+  let joined = query.slice(0, 500)
+  for (const value of more) {
+    const term = typeof value === "string" ? value.replace(/^#+/, "").replace(/\|/g, " ").trim() : ""
+    const key = term.toLocaleLowerCase()
+    if (!term || term.startsWith("-") || seen.has(key) || seen.size >= 10) continue
+    if (joined.length + 1 + term.length > 500) continue
+    seen.add(key)
+    joined += `|${term}`
+  }
+  return joined
+}
+
 function searchQuery(source: MonitoringSourceForRun, keywords: string[]): string | null {
   const explicit = source.query?.trim()
-  if (explicit) return explicit.slice(0, 500)
+  if (explicit) return everyPhraseQuery(source, explicit)
   if (!["keyword", "hashtag", "campaign", "search_url", "manual"].includes(source.sourceType)) return null
   const terms = keywords.map(value => value.replace(/^#+/, "").trim()).filter(Boolean).slice(0, 10)
   return terms.length > 0 ? terms.join("|").slice(0, 500) : null
@@ -560,7 +584,7 @@ export async function runYouTubeCommentsCollector(source: MonitoringSourceForRun
   const query = explicitVideoId ? null : searchQuery(source, keywords)
   const publicationMatchTerms = Array.from(new Set([
     ...keywords,
-    ...(source.query?.split("|") ?? []),
+    ...((query ?? source.query)?.split("|") ?? []),
   ].map(value => value.trim()).filter(Boolean)))
   const keywordCommentSearchTerms = commentSearchTerms(source.query?.trim() || query, keywords)
   const filterVideoCommentsByKeyword = source.routeExecution?.capability === "READ_EXTERNAL_COMMENTS"
