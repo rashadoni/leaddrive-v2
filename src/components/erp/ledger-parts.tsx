@@ -111,12 +111,12 @@ export function Waiting() {
 }
 
 /** «Этот месяц · Прошлый месяц · Квартал · Год · Другой период». */
-export function PeriodPills({ today, value, onPick }: { today: string; value: LedgerPeriod; onPick: (period: LedgerPeriod) => void }) {
+export function PeriodPills({ today, value, onPick, until }: { today: string; value: LedgerPeriod; onPick: (period: LedgerPeriod) => void; /** A paper is signed for what has happened: no period of it ends after this day. */ until?: string }) {
   const t = useTranslations("erpWork.ledger.periods")
   const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))]
-  const offered = [
+  const offered = ([
     ["month", thisMonth(today)], ["before", month === 1 ? monthOf(year - 1, 12) : monthOf(year, month - 1)], ["quarter", quarterOf(year, Math.ceil(month / 3))], ["year", { from: `${year}-01-01`, to: `${year}-12-31` }],
-  ] as const
+  ] as [string, LedgerPeriod][]).map(([key, one]): [string, LedgerPeriod] => [key, until && one.to > until ? { ...one, to: until } : one])
   const at = offered.find(([, one]) => one.from === value.from && one.to === value.to)?.[0]
   const [other, setOther] = useState<LedgerPeriod | null>(null)
   const open = other !== null

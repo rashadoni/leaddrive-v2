@@ -50,7 +50,7 @@ export const GUIDES = {
   advanceInvoices: ["accounting/in", "vat", "documents"],
   // Card 036: debts that close one another, the act of both sides, the package for the portal, a supplier's service.
   adjustments: ["accounting/swap", "accounting/refund", "accounting/term"],
-  reconciliations: ["party", "documents", "count"],
+  reconciliations: ["party", "count", "documents/signed"],
   package: ["sale", "draft", "eqaime"],
   service: ["party", "accounting/fee", "accounting/term"],
 } as const

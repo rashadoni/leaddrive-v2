@@ -81,9 +81,9 @@ export function EqaimePackagePage() {
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="package-page">
       <Link href="/accounting/eqaime" className={cn("inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold hover:underline", GO)}><ArrowLeft className="size-4" aria-hidden /> {t("back")}</Link>
       <section className={BLOCK}>
-        <div className="mb-4 flex flex-wrap items-center gap-4"><Picture name="documents" size="lg" /><div className="min-w-0 flex-1 basis-60"><h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">{t("title")}</h1><p className="max-w-3xl text-muted-foreground">{t("text")}</p><GuideButton guide={guide} /></div></div>
+        <div className="mb-4 flex flex-wrap items-center gap-4"><Picture name="eqaime" size="lg" /><div className="min-w-0 flex-1 basis-60"><h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">{t("title")}</h1><p className="max-w-3xl text-muted-foreground">{t("text")}</p><GuideButton guide={guide} /></div></div>
         {data && data.legalEntities.length > 1 && <div className="mb-3 flex flex-wrap gap-2">{data.legalEntities.map((one) => <Pill key={one.id} on={data.legalEntityId === one.id} onPress={() => { setOff(new Set()); setAsked((before) => ({ ...before, organization: one.id })) }} testId={`entity-${one.id}`}>{one.name}</Pill>)}</div>}
-        {data && <PeriodPills today={data.today} value={{ from: data.from, to: data.to }} onPick={(period) => { setOff(new Set()); setDone(0); setAsked((before) => ({ ...before, from: period.from ?? data.from, to: period.to })) }} />}
+        {data && <PeriodPills today={data.today} until={data.today} value={{ from: data.from, to: data.to }} onPick={(period) => { setOff(new Set()); setDone(0); setAsked((before) => ({ ...before, from: period.from ?? data.from, to: period.to })) }} />}
       </section>
       <GuidePanel guide={guide} />
       {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="package-failed">{failed}</p>}
@@ -103,7 +103,7 @@ export function EqaimePackagePage() {
               )}
               <Block title={t("ready")} side={<span className="text-sm text-muted-foreground">{t("count", { count: ready.length })}</span>} testId="package-ready">
                 {!ready.length && <p className="text-muted-foreground">{t("noneReady")}</p>}
-                <ul className="grid gap-2.5">{ready.slice(0, shown).map((one) => { const on = !off.has(one.id); return (
+                <ul className="grid gap-2.5 @[34rem]:grid-cols-2">{ready.slice(0, shown).map((one) => { const on = !off.has(one.id); return (
                   <li key={one.id}><button type="button" role="checkbox" aria-checked={on} onClick={() => { setDone(0); setOff((before) => { const next = new Set(before); if (on) next.add(one.id); else next.delete(one.id); return next }) }} data-testid={`sale-${one.id}`} className={cn("flex min-h-[4.25rem] w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border-2 px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-primary bg-primary/8" : "border-transparent bg-muted/60 hover:border-border")}>
                     <span className={cn("grid size-6 shrink-0 place-items-center rounded-md border-2", on ? "border-primary bg-primary text-white" : "border-muted-foreground/40 bg-card")} aria-hidden>{on && <Check className="size-4" />}</span>
                     <span className="min-w-0 flex-1 basis-40"><b className="block break-words leading-snug">{one.counterpartyName}</b><span className="text-sm text-muted-foreground">{t("sale", { number: sheetNumber(one.number), day: day(one.date) })}</span></span><b className="ml-auto whitespace-nowrap text-lg font-extrabold tabular-nums">{figure(one.total)}</b>

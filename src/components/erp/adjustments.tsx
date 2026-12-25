@@ -175,7 +175,7 @@ function AdjustmentPress({ work, looks, onDone }: { work: AdjustmentWork; looks:
         {job.key === "advance" && <div className="mt-4 flex flex-wrap gap-2" data-testid="advance-side">{job.operations.map((one) => <Pill key={one} on={form.operation === one} onPress={() => { if (one !== form.operation) work.restart({ operation: one, counterpartyId: null, counterpartyName: "" }) }} testId={`operation-${one}`}>{t(`whose.${one}`)}</Pill>)}</div>}
         {start.legalEntities.length > 1 && <div className="mt-4"><h3 className="mb-2 font-bold">{t("ofWhom")}</h3><div className="flex flex-wrap gap-2">{start.legalEntities.map((one) => <Pill key={one.id} on={form.legalEntityId === one.id} onPress={() => work.restart({ legalEntityId: one.id })} testId={`entity-${one.id}`}>{one.name}</Pill>)}</div>{work.has("legalEntityId") && <FieldProblem text={t("problems.legalEntityId")} testId="problem-legalEntityId" />}</div>}
       </section>
-      <section className={cn(BLOCK, "@container")}>
+      <section className={cn(BLOCK, "@container max-sm:flex max-sm:flex-col")}>
         {!form.counterpartyId ? <PartyPick side={form.operation === "supplier_advances" ? "supplier" : "customer"} organization={form.legalEntityId} problem={work.has("counterpartyId") ? t("problems.counterpartyId") : ""} onPick={(one) => work.restart({ counterpartyId: one.id, counterpartyName: one.name })} /> : (
           <>
             <div className="mb-5 flex flex-wrap items-center gap-3" data-testid="party-chosen"><Badge name={form.counterpartyName} round /><div className="min-w-0 flex-1 basis-40"><h2 className="break-words text-xl font-extrabold leading-tight">{form.counterpartyName}</h2><span className="text-sm text-muted-foreground">{t("onDay", { day: documentDateText(form.date).slice(0, 10) })}</span></div><Button variant="outline" className="min-h-10" onClick={() => work.restart({ counterpartyId: null, counterpartyName: "" })} data-testid="party-change">{t("anotherParty")}</Button></div>
@@ -193,10 +193,15 @@ function AdjustmentPress({ work, looks, onDone }: { work: AdjustmentWork; looks:
                 <p className="mt-4 rounded-2xl bg-muted/60 px-4 py-3 text-sm leading-snug" data-testid="writeoff-vat">{t("vatStays")}</p></div>
             )}
             {different && <FieldProblem text={different.problem === "different" ? t("problems.different", { taken: figure(different.taken), closed: figure(different.closed), difference: figure(different.difference) }) : t("problems.lines")} testId="problem-lines" />}
-            <div className="mt-6 flex flex-wrap items-center gap-2.5 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:-mb-4 max-sm:rounded-b-2xl max-sm:border-t max-sm:bg-card max-sm:p-3">
-              <Button className="min-h-12 px-7 text-base max-sm:w-full" onClick={() => void write("post")} disabled={busy} data-testid="adjustment-post">{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {t(form.operation === "writeoff" ? "writeOff" : "close", { sum: manat(equal ? amount : "0.00") })}</Button>
-              {two && <Button variant="outline" className="min-h-12 max-sm:flex-1" onClick={work.fill} disabled={busy || !open} data-testid="adjustment-fill">{t("fill")}</Button>}
-              {!posted && <Button variant="outline" className="min-h-12 max-sm:flex-1" onClick={() => void write("write")} disabled={busy} data-testid="adjustment-draft">{t("draft")}</Button>}
+            {/* On the phone the one button stays at hand, and the two others stand above it in the page. */}
+            <div className="mt-6 flex flex-wrap items-center gap-2.5 max-sm:contents">
+              <div className="max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:order-2 max-sm:-mx-4 max-sm:-mb-4 max-sm:mt-3 max-sm:rounded-b-2xl max-sm:border-t max-sm:bg-card max-sm:p-3">
+                <Button className="min-h-12 px-7 text-base max-sm:w-full" onClick={() => void write("post")} disabled={busy} data-testid="adjustment-post">{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} {form.operation === "writeoff" && !form.lines.length ? t("jobs.writeoff.name") : t(form.operation === "writeoff" ? "writeOff" : "close", { sum: manat(equal ? amount : "0.00") })}</Button>
+              </div>
+              <div className="flex flex-wrap gap-2.5 max-sm:order-1 max-sm:mt-5">
+                {two && <Button variant="outline" className="min-h-12 max-sm:flex-1" onClick={work.fill} disabled={busy || !open} data-testid="adjustment-fill">{t("fill")}</Button>}
+                {!posted && <Button variant="outline" className="min-h-12 max-sm:flex-1" onClick={() => void write("write")} disabled={busy} data-testid="adjustment-draft">{t("draft")}</Button>}
+              </div>
             </div>
           </>
         )}

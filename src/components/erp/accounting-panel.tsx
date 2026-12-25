@@ -162,7 +162,7 @@ function Debts({ data, query }: { data: AccountingSummary; query: string }) {
         <Tile picture="manual" name={t("byHand")} text={t("byHandText")} href={`/accounting/operations${query}`} testId="panel-by-hand" />
         {modules.has("warehouse") && <Tile picture="fee" from="accounting" name={t("service")} text={t("serviceText")} href={NEW_SERVICE} testId="panel-service" />}
         <Tile picture="swap" from="accounting" name={t("adjust")} text={t("adjustText")} href="/accounting/adjustments" testId="panel-adjust" />
-        <Tile picture="documents" name={t("act")} text={t("actText")} href="/accounting/reconciliations" testId="panel-act" />
+        <Tile picture="documents/signed" name={t("act")} text={t("actText")} href="/accounting/reconciliations" testId="panel-act" />
       </div>
     </Block>
   )

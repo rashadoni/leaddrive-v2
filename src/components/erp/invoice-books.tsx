@@ -11,7 +11,8 @@ import { useTranslations } from "next-intl"
 import { Check, CircleDashed, Trash2 } from "lucide-react"
 import { paymentPage } from "@/components/erp/payment-state"
 import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
-import { Block, GO, Picture, Tag } from "@/components/erp/work-parts"
+import { GO } from "@/components/erp/payment-parts"
+import { Block, Picture, Tag } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { formatFigure, SCALE, toUnits } from "@/lib/erp/document-math"
 import { documentDateText, DOCUMENT_PAGES } from "@/lib/erp/documents"
@@ -106,7 +107,7 @@ export function InvoiceBooks({ invoiceId, books, state, onChanged }: { invoiceId
               ? <Button asChild className={cn(BIG, "h-auto justify-start whitespace-normal font-normal")}><Link href={pay("bank_in")} data-testid="invoice-pay"><Picture name="in" from="accounting" /><b className="text-lg leading-tight">{t("take")}</b><span className="text-sm leading-snug">{isSome(work.leftVat) ? t("restVat", { sum: figure(work.left), vat: figure(work.leftVat) }) : t("rest", { sum: figure(work.left) })}</span></Link></Button>
               : <div className={cn(BIG, "bg-emerald-600/12")} data-testid="invoice-paid"><Picture name="in" from="accounting" /><b className="text-lg leading-tight">{t("paidWhole")}</b></div>)}
             {maySell && (work.waits.lines > 0
-              ? <Link href={`${DOCUMENT_PAGES.sale}/new?invoice=${encodeURIComponent(invoiceId)}`} className={cn(BIG, "bg-muted/60 hover:bg-muted")} data-testid="invoice-ship"><Picture name="sale" /><b className="text-lg leading-tight">{t("ship")}</b><span className="text-sm leading-snug text-muted-foreground">{t("waits", { lines: work.waits.lines, quantity: formatFigure(work.waits.quantity, SCALE.quantity).replace(/[.,]?0+$/, ""), unit: work.waits.unit })}</span></Link>
+              ? <Link href={`${DOCUMENT_PAGES.sale}/new?invoice=${encodeURIComponent(invoiceId)}`} className={cn(BIG, "bg-muted/60 hover:bg-muted")} data-testid="invoice-ship"><Picture name="sale" /><b className="text-lg leading-tight">{t("ship")}</b><span className="text-sm leading-snug text-muted-foreground">{t(work.waits.unit ? "waits" : "waitsLines", { lines: work.waits.lines, quantity: formatFigure(work.waits.quantity, SCALE.quantity).replace(/[.,]?0+$/, ""), unit: work.waits.unit })}</span></Link>
               : <div className={cn(BIG, "bg-muted/60")} data-testid="invoice-shipped-whole"><Picture name="sale" /><b className="text-lg leading-tight">{t(work.sales.length ? "shippedWhole" : "nothingToShip")}</b></div>)}
           </div>
         )}

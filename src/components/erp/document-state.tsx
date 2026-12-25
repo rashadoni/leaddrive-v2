@@ -224,7 +224,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
           legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
           operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? party?.id ?? "", counterpartyName: answer.document.counterpartyName ?? party?.name ?? "", contractId: "",
           warehouseId: fromPlace || (answer.document.warehouseId ?? ""), incomingNumber: answer.document.incomingNumber ?? "", incomingDate: answer.document.incomingDate ?? "", invoiceId: answer.document.invoice?.id ?? "",
-          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, dueDate: "", advanceMode: "auto", advances: {},
+          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, /** The supplier has said the day on the bill itself. */ dueDate: answer.document.bill?.dueDate ?? "", advanceMode: "auto", advances: {},
         })
         setInvoice(answer.document.invoice ?? null)
         setBill(answer.document.bill ?? null)

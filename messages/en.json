@@ -5613,7 +5613,8 @@
       "documents": "Documents for this invoice",
       "payment": "Customer payment {number}",
       "sale": "Sale {number}",
-      "paidThere": "Money for this invoice is received in the books. Refresh the page and press “Receive payment”."
+      "paidThere": "Money for this invoice is received in the books. Refresh the page and press “Receive payment”.",
+      "waitsLines": "{lines, plural, one {Left: # item} other {Left: # items}}"
     }
   },
   "inbox": {
@@ -44592,7 +44593,8 @@
       "services": "Service",
       "vatOfService": "Check the supplier’s bill: if VAT is already in the amount, choose “Inside the price”.",
       "isService": "Is it a service, not goods?",
-      "toService": "Record a service"
+      "toService": "Record a service",
+      "whoServed": "Who provided the service?"
     },
     "paper": {
       "buyer": "Buyer:",
@@ -44606,7 +44608,8 @@
       "total": "Total",
       "change": "What changes in stock",
       "contract": "Contract:",
-      "due": "Payment due:"
+      "due": "Payment due:",
+      "emptyService": "Choose a service: its line will appear here."
     },
     "text": {
       "editMeans": "Made a mistake? Press “Change” and correct it: the stock is counted again by itself.",

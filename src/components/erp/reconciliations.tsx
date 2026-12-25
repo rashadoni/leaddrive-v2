@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label"
 import type { Contract } from "@/lib/erp/contracts"
 import { BOOKS_CURRENCY } from "@/lib/erp/bank-accounts"
 import { documentDateText } from "@/lib/erp/documents"
+import { sheetNumber } from "@/lib/erp/operations"
 import { actDay, actTotals, inColumns, mirrored, sumWithout, type ActLine, type ActSheet, type ActSide } from "@/lib/erp/reconciliation"
 import type { ReconciliationCard, ReconciliationHead } from "@/lib/erp/reconciliation-store"
 import { cn } from "@/lib/utils"
@@ -57,7 +58,7 @@ export function ReconciliationsPage() {
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="acts-page">
       <Back href="/accounting/contracts">{t("backToDebts")}</Back>
       <section className={cn(BLOCK, "flex flex-wrap items-center gap-4")}>
-        <Picture name="documents" size="lg" /><div className="min-w-0 flex-1 basis-60"><h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">{t("title")}</h1><p className="max-w-3xl text-muted-foreground">{t("text")}</p><GuideButton guide={guide} /></div>
+        <Picture name="documents/signed" size="lg" /><div className="min-w-0 flex-1 basis-60"><h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">{t("title")}</h1><p className="max-w-3xl text-muted-foreground">{t("text")}</p><GuideButton guide={guide} /></div>
         {data?.mayWrite && <Button asChild className="min-h-11 px-6 max-sm:w-full"><Link href={`${RECONCILIATIONS_PAGE}/new`} data-testid="act-new">{t("new")}</Link></Button>}
       </section>
       <GuidePanel guide={guide} />
@@ -241,7 +242,7 @@ function ActOpened({ start, saved, mayWrite, asked, look, setLook, take }: { sta
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="act-page">
       <Back href={RECONCILIATIONS_PAGE}>{t("title")}</Back>
       <section className={BLOCK}>
-        <div className="mb-4 flex flex-wrap items-center gap-3.5"><Picture name="documents" size="lg" /><div className="min-w-0 flex-1 basis-52"><h1 className={cn("text-2xl font-extrabold leading-tight", marked && "text-muted-foreground line-through")} data-testid="act-title">{t("title")}{saved ? ` ${saved.number}` : ""}</h1><p className="text-muted-foreground">{t("text")}</p><GuideButton guide={guide} /></div>{looks}</div>
+        <div className="mb-4 flex flex-wrap items-center gap-3.5"><Picture name="documents/signed" size="lg" /><div className="min-w-0 flex-1 basis-52"><h1 className={cn("text-2xl font-extrabold leading-tight", marked && "text-muted-foreground line-through")} data-testid="act-title">{t("title")}{saved ? ` ${sheetNumber(saved.number)}` : ""}</h1><p className="text-muted-foreground">{t("text")}</p><GuideButton guide={guide} /></div>{looks}</div>
         {guide.open && <div className="mb-4"><GuidePanel guide={guide} /></div>}
         <Failed text={failed} />
         {start.legalEntities.length > 1 && <div className="mb-4 flex flex-wrap gap-2">{start.legalEntities.map((one) => <Pill key={one.id} on={form.legalEntityId === one.id} onPress={() => editable && change({ legalEntityId: one.id, contractId: null })} testId={`entity-${one.id}`}>{one.name}</Pill>)}</div>}
@@ -252,7 +253,7 @@ function ActOpened({ start, saved, mayWrite, asked, look, setLook, take }: { sta
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-3" data-testid="party-chosen"><Badge name={form.counterpartyName} round /><b className="min-w-0 flex-1 basis-40 break-words text-lg leading-tight">{form.counterpartyName}</b><div className="w-full max-w-72">{contractPick}</div>{editable && <Button variant="outline" className="min-h-11" onClick={() => change({ counterpartyId: "", counterpartyName: "", contractId: null, side: null, lines: [], opening: "0.00" })} data-testid="party-change">{t("anotherParty")}</Button>}</div>
-            {editable && <div className="mt-4"><PeriodPills today={today} value={{ from: form.dateFrom, to: form.dateTo }} onPick={(period) => change({ dateFrom: period.from ?? form.dateFrom, dateTo: period.to })} /></div>}
+            {editable && <div className="mt-4"><PeriodPills today={today} until={today} value={{ from: form.dateFrom, to: form.dateTo }} onPick={(period) => change({ dateFrom: period.from ?? form.dateFrom, dateTo: period.to })} /></div>}
             {!ready ? <Wait /> : (
               <div className="mt-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap" data-testid="act-flow">
                 {tile(day(form.dateFrom), totals.opening, "", "flow-opening")}{sign("+")}{tile(t(`flow.${flow.up}` as never), totals.debit, "", "flow-debit")}{sign("−")}{tile(t(`flow.${flow.down}` as never), totals.credit, "bg-emerald-600/12", "flow-credit")}{sign("=")}

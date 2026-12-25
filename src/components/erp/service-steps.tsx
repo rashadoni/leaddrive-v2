@@ -30,7 +30,11 @@ import { cn } from "@/lib/utils"
 const STEPS: readonly Step[] = ["who", "goods", "check"]
 export const NEW_SERVICE = `${DOCUMENT_PAGES.receipt}/new?operation=services`
 /** What companies are billed for most; one press writes the item into «Номенклатура» as a service. */
-const USUAL = [["rent", "accounting/term"], ["internet", "accounting/swap"], ["repair", "own"], ["delivery", "sale"], ["advice", "documents"], ["power", "accounting/fee"]] as const
+const USUAL = [["rent", "accounting/term"], ["internet", "accounting/swap"], ["repair", "own"], ["delivery", "sale"], ["advice", "documents/contract"], ["power", "accounting/fee"]] as const
+/** A service the company named itself is not offered a second time by its usual name: «Ofis icarəsi» is the rent. */
+const ALIKE: Record<(typeof USUAL)[number][0], readonly string[]> = {
+  rent: ["icar", "аренд", "rent"], internet: ["internet", "интернет"], repair: ["temir", "ремонт", "repair"], delivery: ["catdir", "доставк", "deliver"], advice: ["muhasib", "huquq", "бухгалт", "юрист", "accountant", "lawyer"], power: ["isiq", "elektrik", "свет", "электр", "power"],
+}
 interface Service { id: string; name: string; unit: string; vatRate: VatRate | null }
 const MAIN = "min-h-12 px-7 text-base font-semibold max-sm:grow max-sm:px-4"
 const SIDE = "min-h-12 px-5 text-base max-sm:px-3"
@@ -168,8 +172,8 @@ function WhichStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
     return () => { live = false }
   }, [problemText])
   if (!form) return null
-  const known = new Set((services?.items ?? []).map((one) => fold(one.name)))
-  const usual = USUAL.filter(([key]) => !known.has(fold(t(`usual.${key}`))))
+  const known = (services?.items ?? []).map((one) => fold(one.name))
+  const usual = USUAL.filter(([key]) => !known.some((one) => one === fold(t(`usual.${key}`)) || ALIKE[key].some((stem) => one.includes(stem))))
   const take = (item: Service) => {
     addItem({ ...item, price: linePrice({}) })
     // Made from a bill, the first service is all of it: its sum has the VAT inside.

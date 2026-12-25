@@ -5613,7 +5613,8 @@
       "documents": "Bu hesab üzrə sənədlər",
       "payment": "Alıcıdan ödəniş {number}",
       "sale": "Satış {number}",
-      "paidThere": "Bu hesabın pulu mühasibatda qəbul edilir. Səhifəni yeniləyin və «Ödənişi qəbul et» düyməsini basın."
+      "paidThere": "Bu hesabın pulu mühasibatda qəbul edilir. Səhifəni yeniləyin və «Ödənişi qəbul et» düyməsini basın.",
+      "waitsLines": "Qalıb: {lines} mal"
     }
   },
   "inbox": {
@@ -44588,7 +44589,8 @@
       "services": "Xidmət",
       "vatOfService": "Təchizatçının hesabına baxın: ƏDV məbləğin içindədirsə, «Qiymətin içində» seçin.",
       "isService": "Mal deyil, xidmətdir?",
-      "toService": "Xidməti yaz"
+      "toService": "Xidməti yaz",
+      "whoServed": "Xidməti kim göstərib?"
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -44602,7 +44604,8 @@
       "total": "Cəmi",
       "change": "Anbarda nə dəyişəcək",
       "contract": "Müqavilə:",
-      "due": "Ödəniş müddəti:"
+      "due": "Ödəniş müddəti:",
+      "emptyService": "Xidməti seçin: sətir burada görünəcək."
     },
     "text": {
       "editMeans": "Səhv var? «Dəyiş» basın, düzəldin: qalıq özü yenidən hesablanacaq.",
