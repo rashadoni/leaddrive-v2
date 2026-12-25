@@ -101,7 +101,7 @@ describe("help video availability", () => {
     // "Video hələ yüklənməyib". (/leads was the reported case; it has a guide
     // since 2026-07-29, so the assertion moved to still-unrecorded sections.)
     // /contracts has its film since 2026-12-03 and its analytics screen since 2026-12-07 (az).
-    for (const path of ["/campaign-roi", "/mtm/map", "/reports", "/companies"]) {
+    for (const path of ["/campaign-roi", "/mtm/map", "/reports/sales", "/companies"]) {
       expect(resolveHelpVideoRouteEntry(path)).not.toBeNull() // still registered…
       expect(getHelpVideoForPath(path, "az")).toBeNull() // …but not offered
       expect(getHelpVideoForPath(path, "en")).toBeNull()

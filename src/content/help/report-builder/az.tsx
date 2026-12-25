@@ -190,7 +190,9 @@ export default function reportbuilderHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Tezlik «Cədvəl yoxdur» olduqda alıcılar xanası gizli qalır; bir tezlik seçən kimi{" "}
-            <strong>Alıcılar (vergüllə ayrılmış)</strong> xanası görünür.
+            <strong>Alıcılar (vergüllə ayrılmış)</strong> xanası görünür. Excel faylı olan məktub səhər saat 8-dən
+            sonra gedir. Faylda hesabatı son saxlayanın görə bildiyi qeydlər olur. Göndərişi dayandırmaq üçün
+            hesabatı açın, «Cədvəl yoxdur» seçin və saxlayın.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -200,7 +202,8 @@ export default function reportbuilderHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Düymədə qısa müddət fırlanan göstərici çıxır, sonra pəncərə bağlanır və hesabat sol paneldəki{" "}
-            <strong>Saxlanmış hesabatlar</strong> siyahısının yuxarısında peyda olur.
+            <strong>Saxlanmış hesabatlar</strong> siyahısının yuxarısında peyda olur. Göndərişi olan hesabatın altında
+            sonuncu məktubun nə vaxt getdiyi və ya niyə getmədiyi yazılır.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -273,7 +276,7 @@ export default function reportbuilderHelpAz() {
         <p>
           Bütün obyektlər, önbaxış nəticələri, saxlanmış hesabatlar və ixraclar təşkilatınızla məhdudlaşır
           — yalnız öz tenant-ınızın məlumatını görür və ixrac edirsiniz, başqa təşkilatın qeydləri heç vaxt
-          daxil olmur. Email cədvəli də yalnız sizin yazdığınız alıcılara göndərilir.
+          daxil olmur. Rolunuzdan gizlədilən qeydlər və sahələr də hesabata düşmür. Email cədvəli də yalnız sizin yazdığınız alıcılara göndərilir.
         </p>
       </HelpCallout>
     </div>

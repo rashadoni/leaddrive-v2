@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TenantModulesCard } from "@/app/admin/tenants/[id]/tenant-modules-card"
 import TenantEditPage from "@/app/admin/tenants/[id]/edit/page"
 import { TENANT_MODULE_SECTIONS } from "@/lib/admin-sidebar-catalog"
-import { TENANT_AI_SCENARIOS, changeTenantAi, readTenantAi } from "@/lib/tenant-ai-access"
+import { TENANT_AI_CONNECT, TENANT_AI_GROUPS, TENANT_AI_SCENARIOS, changeTenantAi, changeTenantAiTogether, readTenantAi } from "@/lib/tenant-ai-access"
 import { applyTenantFlagChanges, changeTenantModules, readTenantModules, type TenantModuleFields } from "@/lib/tenant-module-access"
 
 /**
@@ -42,7 +42,7 @@ beforeEach(() => {
       return answer({ data: readTenantModules(row) })
     }
     if (url === `${URL}/ai`) {
-      const change = changeTenantAi(row, body.id, body.mode)
+      const change = changeTenantAiTogether(row, body.changes ?? [body])
       if (!change) return answer({}, 400)
       row = { ...row, ...change }
       return answer({ data: readTenantAi(row) })
@@ -302,6 +302,75 @@ describe("what AI does itself", () => {
     await choose("hotLead", "auto")
     expect(choice("hotLead")).toBe("off")
     expect(notice()).toContain(words.failed)
+  })
+
+  const group = (id: string) => one("aiGroup", id)
+  const opened = (id: string) => group(id)!.querySelector("[aria-expanded]")!.getAttribute("aria-expanded")
+  const chooseGroup = (id: string, mode: string) => click(group(id)!.querySelector<HTMLInputElement>(`input[name="ai-group-${id}"][value="${mode}"]`))
+  const rows = () => byData("aiGroup").flatMap((section) => Array.from(section.querySelectorAll<HTMLElement>("[data-ai-scenario]"))).map((item) => item.dataset.aiScenario)
+
+  it("has every scenario in one section, and opens only the sections something works in", async () => {
+    expect(TENANT_AI_GROUPS.flatMap((item) => item.scenarios.map((scenario) => scenario.id)).sort())
+      .toEqual(TENANT_AI_SCENARIOS.map((scenario) => scenario.id).filter((id) => id !== TENANT_AI_CONNECT).sort())
+    await card({ ...ZEYTUN, features: [...ZEYTUN.features as string[], "ai_auto_followup"] })
+    await openAi()
+    expect([opened("sales"), opened("finance")]).toEqual(["true", "false"])
+    await click(group("finance")!.querySelector<HTMLElement>("[aria-expanded]"))
+    expect(opened("finance")).toBe("true")
+  })
+
+  it("puts sections of modules the client lacks last, and turns the module on from there", async () => {
+    await card(ZEYTUN)
+    await openAi()
+    expect(byData("aiGroup").map((item) => item.dataset.aiGroup).slice(-2).sort()).toEqual(["social", "support"])
+    await click(Array.from(group("support")!.querySelectorAll("button")).find((item) => item.textContent === aiWords.enableModule))
+    expect(modulesNow().support).toBe(true)
+    expect(byData("aiGroup").at(-1)!.dataset.aiGroup).toBe("social")
+    expect(readTenantAi(row).modes.triage).toBe("off")
+  })
+
+  it("sets a whole section in one save, and one «Вернуть» puts each row back as it was", async () => {
+    await card({ ...ZEYTUN, features: [...ZEYTUN.features as string[], "ai_auto_followup"] })
+    await openAi()
+    await chooseGroup("sales", "suggest")
+    expect(sent()).toHaveLength(1)
+    expect(["hotLead", "stageAdvance", "followup"].map((id) => readTenantAi(row).modes[id])).toEqual(["suggest", "suggest", "suggest"])
+    expect(readTenantAi(row).modes.leadScoring).toBe("off")
+    await click(button(words.undo))
+    expect(["hotLead", "stageAdvance", "followup"].map((id) => choice(id))).toEqual(["off", "off", "auto"])
+    expect(notice()).toContain(words.undone)
+  })
+
+  it("asks before a whole section starts writing to customers, naming what will", async () => {
+    await card(ZEYTUN)
+    await openAi()
+    await chooseGroup("clients", "auto")
+    expect(sent()).toEqual([])
+    const ask = container.querySelector("[data-ai-ask]")!
+    expect(ask.textContent).toContain(aiWords.items.meetingRecap.name)
+    expect(ask.textContent).not.toContain(aiWords.items.duplicate.name)
+    await click(button(aiWords.askNo))
+    expect(container.querySelector("[data-ai-ask]")).toBeNull()
+    expect(choice("meetingRecap")).toBe("off")
+    await chooseGroup("clients", "auto")
+    await click(button(aiWords.askYes))
+    expect([choice("meetingRecap"), choice("duplicate")]).toEqual(["auto", "auto"])
+    expect(one("aiScenario", "meetingRecap")!.textContent).toContain(aiWords.effects.customer)
+    expect(one("aiScenario", "duplicate")!.textContent).toContain(aiWords.effects.auto)
+  })
+
+  it("finds by a word and by what is on, opening the section it is in", async () => {
+    await card({ ...ZEYTUN, features: [...ZEYTUN.features as string[], "ai_daily_briefing"] })
+    await openAi()
+    await type("просрочен")
+    expect(rows()).toEqual(["payment", "briefing"])
+    expect(opened("finance")).toBe("true")
+    await type("щщщ")
+    expect(container.textContent).toContain("щщщ")
+    expect(rows()).toEqual([])
+    await type("")
+    await click(byData("aiFilter").find((item) => item.dataset.aiFilter === "on"))
+    expect(rows()).toEqual(["briefing"])
   })
 })
 

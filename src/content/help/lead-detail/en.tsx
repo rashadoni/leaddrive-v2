@@ -12,7 +12,7 @@ export default function LeadDetailHelpEn() {
         <dl className="rounded-md border p-3">
           <HelpDef term="The dark band">Who this is, how long they have waited and what they wrote in their own words. There is one main button: answer, call, set a meeting, turn into a deal or open the deal.</HelpDef>
           <HelpDef term="The lead's stage">The arrows under the band: New, Talked, Fits, Deal. Press an arrow to change the stage.</HelpDef>
-          <HelpDef term="The score">How close the lead is to buying. «Why?» shows the reasons. There is no number until it has been counted.</HelpDef>
+          <HelpDef term="The score">How close the lead is to buying. «Why?» shows the reasons: every lead is given 30 points, and the phone, the talk, the money and how fresh the request is add to them or take away. There is no number until it has been counted.</HelpDef>
           <HelpDef term="Six blocks">What they want, the reasons of the score, tasks, conversation, meeting and Da Vinci's help. A section you cannot open has no block here.</HelpDef>
           <HelpDef term="The strip of facts">Who is responsible, the company, where the lead came from, since when it is here and the permission to call.</HelpDef>
           <HelpDef term="History">The form, calls, messages, notes and tasks in one list. When the lead becomes a deal, the history moves to the contact too.</HelpDef>

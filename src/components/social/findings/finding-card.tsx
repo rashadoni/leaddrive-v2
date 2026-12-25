@@ -24,7 +24,7 @@ export const PILL_OF: Record<FindingTone, Tone> = { bad: "bad", neu: "plain", go
 const TONE_WORD: Record<FindingTone, string> = { bad: "negative", neu: "neutral", good: "positive" }
 const LINK = "inline-flex min-h-10 items-center gap-1.5 text-[15px] font-semibold text-orange-800 underline decoration-orange-300 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300 dark:decoration-orange-500/50 [&_svg]:h-4 [&_svg]:w-4"
 
-function Marked({ text, words }: { text: string; words: string[] }) {
+export function Marked({ text, words }: { text: string; words: string[] }) {
   const found = findName(text, words)
   if (!found) return <>{text}</>
   const [at, length] = found
@@ -110,7 +110,7 @@ export function FindingCard({ finding, brands, can, open, always, onToggle, onCh
 
   const undecided = finding.shelf === "new" && can.write
   const shown = undecided && (open || always)
-  const views = finding.views === null ? null : t("views", { n: finding.views })
+  const views = finding.views === null ? null : t("views", { n: finding.views, shown: finding.views.toLocaleString("ru") })
   return (
     <article data-testid="finding" data-finding={finding.id} className={cn("min-w-0 rounded-2xl border bg-card", shown && !always && "border-orange-300 dark:border-orange-500/50")}>
       <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-3 p-4 sm:flex-nowrap sm:px-5">

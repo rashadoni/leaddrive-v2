@@ -61,7 +61,7 @@ const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOStr
 const ALL = { reply: true, edit: true, convert: true, tasks: true, meetings: true, notes: true, remove: true }
 const LEAD: Json = {
   id: "l1", contactName: "Orxan Məmmədov", companyName: "Nümunə", company: null, email: "orxan@x.test", phone: "+994 50 555 01 42", phoneWhatsApp: null, telegramHandle: null, source: "website", sourceDetail: null, sourceProfileUrl: null,
-  interest: "12 nəfər üçün Excel kursu", brand: null, category: null, status: "new", priority: "high", score: 82, scoreDetails: { factors: { sourceQuality: 90, engagementLevel: 35, dealPotential: 78 } }, estimatedValue: 4800, customFields: {}, notes: "Fevrala qədər",
+  interest: "12 nəfər üçün Excel kursu", brand: null, category: null, status: "new", priority: "high", score: 82, scoreDetails: { factors: { sourceQuality: 0, engagementLevel: 43 }, points: { start: 30, contactCompleteness: 25, person: 0, dealPotential: 12, engagementLevel: 20, sourceQuality: null, recency: -5 }, sourceHistory: { leads: 3, deals: 0 } }, estimatedValue: 4800, customFields: {}, notes: "Fevrala qədər",
   salesCallOutcomes: [], assignedTo: "u1", assignedToName: "Aynur", pipelineId: null, pipeline: null, convertedAt: null, lastScoredAt: ago(1), createdAt: ago(3), updatedAt: ago(1),
 }
 const CARD: Json = { lead: { id: "l1", status: "new", contactId: null }, lastTouch: null, steps: [{ code: "lead_call", since: ago(3.2) }], conversation: null, tasks: [], meetings: [], tickets: null, can: ALL }
@@ -125,11 +125,12 @@ describe("the lead's card", () => {
     expect(step.textContent).toContain("3 saatdır zəng gözləyir")
     expect(step.textContent).toContain("«12 nəfər üçün Excel kursu»")
     expect(host.querySelectorAll('[data-testid="lead-card"] [data-crm-button="default"]')).toHaveLength(1)
-    // The score in one word above, and what makes it in its own widget, on one scale and in a seller's words.
+    // The score in one word above, and what makes it in its own widget: points that add up to it, in a seller's words.
     expect(el("card-mood")!.textContent).toContain("82")
     expect(el("card-mood")!.textContent).toContain("Güclü lid")
     expect(el("card-score")!.textContent).toContain("Niyə 82 bal?")
-    expect(el("card-score")!.textContent).toMatch(/Haradan gəlib90.*Pul və ehtiyac78.*Danışıq olub\?35/)
+    expect(el("score-reasons")!.textContent).toBe("Hər lidə verilir+30Telefon və e-poçt+25Danışıq olub?+20Pul və ehtiyac+12Nə qədər təzədir−5Haradan gəlibhələ bilinmir")
+    expect(30 + 25 + 20 + 12 - 5).toBe(LEAD.score)
     // Everything stands once: one button to call, six widgets, and the row has no hole at its end.
     expect([...host.querySelectorAll("button, a")].filter((one) => one.textContent === "Zəng et")).toHaveLength(1)
     expect([...el("lead-wall")!.children].map((one) => one.id)).toEqual(["card-want", "card-score", "card-tasks", "card-chat", "card-meetings", "card-davinci"])

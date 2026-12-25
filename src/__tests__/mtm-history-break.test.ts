@@ -134,8 +134,8 @@ describe("a break in the day's path", () => {
     const breakRow = rows.find((row) => row.textContent?.startsWith("Перерыв"))!
     const signalRow = rows.find((row) => row.textContent?.startsWith("Нет данных с телефона"))!
 
-    // «Перерыв 40 мин 09:30–10:10», and nothing to press.
-    expect(breakRow.textContent).toBe("Перерыв40 мин09:30–10:10")
+    // «Перерыв 39 мин 09:31–10:10», as the journal says, and nothing to press.
+    expect(breakRow.textContent).toBe("Перерыв39 мин09:31–10:10")
     expect(breakRow.querySelector("button, a, [tabindex], [role='button']")).toBeNull()
     expect(breakRow.querySelector("[aria-pressed]")).toBeNull()
     await act(async () => { (breakRow.querySelector("span") as HTMLElement).click() })

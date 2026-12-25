@@ -3,6 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react"
 import { Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { useTranslations } from "next-intl"
+import { AZ_AREAS, findAzArea, foldAreaText, type AreaFacets, type AzArea } from "@/lib/mtm/az-areas"
 
 /**
  * One filter row for every MTM list (owner 2026-09-27, on «Клиенты»: «слишком
@@ -638,6 +640,155 @@ export function MtmFilterMultiField({
                 </li>
               )
             })}
+          </ul>
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}
+
+type AreaChoice = { value: string; name: string; parent?: string; spellings: string[] }
+
+function areaChoice(area: AzArea): AreaChoice {
+  return {
+    value: area.name,
+    name: area.name,
+    parent: area.parent,
+    spellings: [area.name, ...(area.also ?? [])].map(foldAreaText),
+  }
+}
+
+/**
+ * «Şəhər və ya rayon» as a choice, not a box to type in (owner 2026-12-25):
+ * first the areas this tenant's clients are kept in, then every city and
+ * district of Azerbaijan. Typing narrows the list in Azerbaijani with or
+ * without its letters, or in Russian; what is typed and matches nothing can
+ * still be looked for as written (a village the list does not hold).
+ */
+export function MtmFilterAreaField({
+  label,
+  value,
+  facets,
+  onChange,
+  allLabel,
+  clearLabel,
+  testId,
+}: {
+  label: string
+  value: string
+  /** What the clients carry; empty while it loads. */
+  facets?: AreaFacets | null
+  onChange: (value: string) => void
+  allLabel: string
+  clearLabel: string
+  testId?: string
+}) {
+  const t = useTranslations("mtmAreaField")
+  const labelId = useId()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState("")
+  const { present, rest } = useMemo(() => {
+    const known = new Set(facets?.known ?? [])
+    const presentChoices: AreaChoice[] = [
+      ...AZ_AREAS.filter((area) => known.has(area.name)).map(areaChoice),
+      ...(facets?.other ?? []).map((other) => ({ value: other, name: other, spellings: [foldAreaText(other)] })),
+    ]
+    return { present: presentChoices, rest: AZ_AREAS.filter((area) => !known.has(area.name)).map(areaChoice) }
+  }, [facets])
+  const needle = foldAreaText(query.trim())
+  const matches = (choice: AreaChoice) => !needle || choice.spellings.some((spelling) => spelling.includes(needle))
+  const shownPresent = present.filter(matches)
+  const shownRest = rest.filter(matches)
+  const first = shownPresent[0] ?? shownRest[0]
+  const active = value.trim() !== ""
+  const chosenArea = findAzArea(value)
+  const chosen = chosenArea ? `${chosenArea.name}${chosenArea.parent ? ` · ${chosenArea.parent}` : ""}` : value
+  const pick = (next: string) => {
+    onChange(next)
+    setOpen(false)
+    setQuery("")
+  }
+  const row = (choice: AreaChoice) => {
+    const selected = active && foldAreaText(choice.value) === foldAreaText(value)
+    return (
+      <li key={`${choice.parent ?? ""}:${choice.value}`}>
+        <button type="button" role="option" aria-selected={selected} onClick={() => pick(choice.value)} className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-md px-2 text-left text-sm hover:bg-muted ${selected ? "bg-muted font-medium" : ""}`}>
+          <span className="min-w-0 truncate">
+            {choice.name}
+            {choice.parent ? <span className="ml-1.5 text-xs text-muted-foreground">{choice.parent}</span> : null}
+          </span>
+          {selected ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
+        </button>
+      </li>
+    )
+  }
+  const heading = (text: string) => (
+    <li role="presentation" className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{text}</li>
+  )
+
+  return (
+    <div className="grid min-w-0 content-start gap-1">
+      <MtmFilterFieldLabel id={labelId}>{label}</MtmFilterFieldLabel>
+      <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQuery("") }}>
+        <div className={`${FIELD_BOX} flex items-center ${active ? FIELD_SET : FIELD_IDLE}`}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              data-testid={testId}
+              aria-labelledby={labelId}
+              aria-haspopup="dialog"
+              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pl-3 pr-2 text-left outline-none"
+              title={active ? chosen : undefined}
+            >
+              <span className={`min-w-0 flex-1 truncate ${active ? "text-foreground" : "text-muted-foreground"}`}>{active ? chosen : allLabel}</span>
+              {active ? null : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+            </button>
+          </PopoverTrigger>
+          {active ? (
+            <button type="button" className="mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`${label}: ${clearLabel}`} onClick={() => onChange("")}>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+        <PopoverContent align="start" collisionPadding={8} className="w-[max(var(--radix-popover-trigger-width),18rem)] max-w-[calc(100vw-2rem)] p-0">
+          <label className="flex items-center gap-2 border-b border-border px-3">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <input
+              type="text"
+              autoFocus
+              data-testid={testId ? `${testId}-search` : undefined}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return
+                event.preventDefault()
+                if (first) pick(first.value)
+                else if (query.trim()) pick(query.trim())
+              }}
+              placeholder={t("search")}
+              aria-label={t("search")}
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/60"
+            />
+          </label>
+          <ul role="listbox" aria-label={label} className="max-h-80 overflow-y-auto p-1">
+            {needle ? null : (
+              <li>
+                <button type="button" role="option" aria-selected={!active} onClick={() => pick("")} className={`flex min-h-10 w-full items-center rounded-md px-2 text-left text-sm text-muted-foreground hover:bg-muted ${active ? "" : "bg-muted"}`}>
+                  {allLabel}
+                </button>
+              </li>
+            )}
+            {shownPresent.length > 0 ? heading(t("present")) : null}
+            {shownPresent.map(row)}
+            {shownRest.length > 0 ? heading(present.length > 0 ? t("others") : t("everything")) : null}
+            {shownRest.map(row)}
+            {needle && !first ? (
+              <li>
+                <button type="button" role="option" aria-selected={false} onClick={() => pick(query.trim())} className="flex min-h-10 w-full items-center rounded-md px-2 text-left text-sm hover:bg-muted">
+                  {t("asTyped", { text: query.trim() })}
+                </button>
+              </li>
+            ) : null}
           </ul>
         </PopoverContent>
       </Popover>

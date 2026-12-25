@@ -19,13 +19,14 @@ import {
   detectHistoryGaps,
   type HistoryPauseInterval,
   detectHistoryStops,
+  withoutBreakPoints,
   downsampleHistoryPoints,
   prepareHistoryPoints,
   type HistoryLocationPoint,
   type HistoryVisit,
 } from "@/lib/mtm/location-history"
 import { buildDayTrip } from "@/lib/mtm/day-trip"
-import { MTM_WORKDAY_PAUSE_EVENT_TYPES, mtmWorkdayPauses, type MtmWorkdayPauseEvent } from "@/lib/mtm/workday-pauses"
+import { MTM_WORKDAY_PAUSE_EVENT_TYPES, mtmWorkdayBreakIntervals } from "@/lib/mtm/workday-pauses"
 import { matchRoads } from "@/lib/mtm/map-matching"
 import { dayTripLegMode, historyPointMovement } from "@/lib/mtm/history-replay"
 import { distanceBasis, drivingDistanceMeters } from "@/lib/mtm/road-distance"
@@ -338,38 +339,14 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
     })
     : []
 
-  const rawLocations: HistoryLocationPoint[] = rawLocationRows.map((row) => ({
-    ...row,
-    workdayId: workforceEnabled && "workdayId" in row
-      ? row.workdayId as string | null
-      : null,
-  }))
-
-  const prepared = prepareHistoryPoints(
-    rawLocations,
-    maxAccuracyMeters,
-  )
-  const rawTruncated = rawLocations.length === rawLimit
-  // Kilometres and the drawn track along the roads, from the self-hosted OSRM
-  // (map-matching.ts), on the full accepted track; the rule for what counts
-  // is road-distance.ts. Without an answer: straight lines, as before.
-  const road = rawTruncated ? null : await matchRoads(prepared.points).catch(() => null)
-  const distanceMeters = rawTruncated ? null : drivingDistanceMeters(prepared.points, road?.stepMeters)
-  const gapThresholdSeconds = Math.max(settings.offlineThresholdSeconds, settings.gpsInterval * 3)
   /**
-   * The workday's own breaks, so a break is not reported as a telemetry
-   * failure. The app stops tracking while the workday is on hold — the
-   * silence that follows is expected, and the day's card should say which
-   * silence was which.
-   *
-   * Read by the one reader of the journal (workday-pauses.ts), each shift on
-   * its own. This route used to pair PAUSE with RESUME by itself and ignored
-   * FINISH and REOPEN: a day finished during a break left that break open to
-   * the end of the window — over a range it swallowed the next day's real
-   * signal loss as «Перерыв», and the next day's own break with it.
+   * The workday's own breaks, by the one reader of the journal
+   * (workday-pauses.ts), each shift on its own. A break is told by these times
+   * and never by the silence around it (detectHistoryGaps); no fix taken
+   * during one takes part in the day.
    */
-  const pauseEvents: Array<MtmWorkdayPauseEvent & { workdayId: string }> = workforceEnabled
-    ? await prisma.mtmAgentWorkdayEvent.findMany({
+  const pauses: HistoryPauseInterval[] = workforceEnabled
+    ? mtmWorkdayBreakIntervals(await prisma.mtmAgentWorkdayEvent.findMany({
       where: {
         organizationId: auth.orgId,
         agentId,
@@ -378,25 +355,37 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
       },
       orderBy: { occurredAt: "asc" },
       select: { workdayId: true, type: true, occurredAt: true, appliedAt: true },
-    })
+    }))
     : []
-  const eventsByWorkday = new Map<string, MtmWorkdayPauseEvent[]>()
-  for (const event of pauseEvents) {
-    const list = eventsByWorkday.get(event.workdayId) ?? []
-    list.push(event)
-    eventsByWorkday.set(event.workdayId, list)
-  }
-  const pauses: HistoryPauseInterval[] = [...eventsByWorkday.values()]
-    .flatMap((events) => mtmWorkdayPauses(events))
-    .map((pause) => ({ startedAt: pause.from, endedAt: pause.to }))
-    .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
-  const gaps = detectHistoryGaps(prepared.points, gapThresholdSeconds, pauses)
+  const rawTruncated = rawLocationRows.length === rawLimit
+  const rawLocations: HistoryLocationPoint[] = withoutBreakPoints(rawLocationRows.map((row) => ({
+    ...row,
+    workdayId: workforceEnabled && "workdayId" in row
+      ? row.workdayId as string | null
+      : null,
+  })), pauses)
+
+  const prepared = prepareHistoryPoints(
+    rawLocations,
+    maxAccuracyMeters,
+  )
+  // Kilometres and the drawn track along the roads, from the self-hosted OSRM
+  // (map-matching.ts), on the full accepted track; the rule for what counts
+  // is road-distance.ts. Without an answer: straight lines, as before.
+  const road = rawTruncated ? null : await matchRoads(prepared.points, { breaks: pauses }).catch(() => null)
+  const distanceMeters = rawTruncated ? null : drivingDistanceMeters(prepared.points, road?.stepMeters)
+  const gapThresholdSeconds = Math.max(settings.offlineThresholdSeconds, settings.gpsInterval * 3)
+  // A read cut short ends where the reading stopped, not the signal: the
+  // breaks after that say nothing about what it holds.
+  const readUntil = rawTruncated ? rawLocationRows.at(-1)?.recordedAt ?? to : to
+  const gaps = detectHistoryGaps(prepared.points, gapThresholdSeconds, pauses.filter((pause) => pause.startedAt < readUntil))
   const stops = detectHistoryStops({
     points: prepared.points,
     visits: visits as HistoryVisit[],
     radiusMeters: policyStopRadiusMeters,
     minimumSeconds: policyStopMinimumMinutes * 60,
     offlineThresholdSeconds: settings.offlineThresholdSeconds,
+    pauses,
   })
   const anomalies = detectHistoryAnomalies({
     acceptedPoints: prepared.points,

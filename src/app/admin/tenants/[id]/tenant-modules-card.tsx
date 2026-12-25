@@ -15,7 +15,7 @@ import {
   type TenantModuleSelection,
 } from "@/lib/admin-sidebar-catalog"
 import { WALL_BLOCK_ORDER, WALL_MODULES, foldWallText, moduleIconSrc, type WallBlockId } from "@/lib/module-wall"
-import { TENANT_AI_SCENARIOS, readTenantAi, type TenantAiMode, type TenantAiState } from "@/lib/tenant-ai-access"
+import { TENANT_AI_SCENARIOS, readTenantAi, type TenantAiChange, type TenantAiMode, type TenantAiState } from "@/lib/tenant-ai-access"
 import { modulesRequiring, readTenantModules } from "@/lib/tenant-module-access"
 import { TenantAiList } from "./tenant-ai-list"
 import { TenantSwitch } from "./tenant-switch"
@@ -228,24 +228,27 @@ export function TenantModulesCard({ tenantId, initial, initialAi, requests: init
     })
   }
 
-  const switchAi = (id: string, title: string, mode: TenantAiMode) => {
+  /** One choice or a whole section: one save, and one «Вернуть» for all of it. */
+  const switchAi = (changes: TenantAiChange[], title: string, undoing = false) => {
     setNotice(null)
-    hold(`ai:${id}`)
-    setPendingAi((current) => ({ ...current, [id]: mode }))
+    for (const { id } of changes) hold(`ai:${id}`)
+    setPendingAi((current) => ({ ...current, ...Object.fromEntries(changes.map(({ id, mode }) => [id, mode])) }))
     void enqueue(async () => {
-      const before: TenantAiMode = latestAi.current.modes[id] ?? (latestAi.current.assistant ? "auto" : "off")
+      const before = changes.map(({ id }): TenantAiChange => ({ id, mode: latestAi.current.modes[id] ?? (latestAi.current.assistant ? "auto" : "off") }))
       try {
-        const { ok, body } = await call("/ai", "PATCH", { id, mode })
+        const { ok, body } = await call("/ai", "PATCH", changes.length === 1 ? changes[0] : { changes })
         if (!ok || !body?.data?.modes) return failed()
         latestAi.current = body.data
         setAi(body.data)
+        if (undoing) return setNotice({ kind: "saved", text: t("undone") })
+        const { id, mode } = changes[0]
         const onOff = !TENANT_AI_SCENARIOS.some((scenario) => scenario.id === id && scenario.suggest)
         const state = onOff ? (mode === "off" ? words.off : words.on) : tAi(`modes.${mode}`)
-        setNotice({ kind: "saved", text: tAi("changed", { title, state }), undo: () => switchAi(id, title, before) })
+        setNotice({ kind: "saved", text: tAi("changed", { title, state }), undo: () => switchAi(before, title, true) })
       } catch {
         failed()
       } finally {
-        if (isLastPress(`ai:${id}`)) setPendingAi((current) => without(current, id))
+        for (const { id } of changes) if (isLastPress(`ai:${id}`)) setPendingAi((current) => without(current, id))
       }
     })
   }
@@ -276,6 +279,11 @@ export function TenantModulesCard({ tenantId, initial, initialAi, requests: init
         failed()
       }
     })
+  }
+
+  const switchModuleOn = (id: string) => {
+    const entry = ENTRIES.find((item) => item.ids.includes(id))
+    if (entry) void switchEntry(entry, true)
   }
 
   const icon = (wallId: string | null, size: string) => (
@@ -477,7 +485,7 @@ export function TenantModulesCard({ tenantId, initial, initialAi, requests: init
       </div>
 
       {tab === "modules" ? modulesTab : (
-        <TenantAiList ai={aiNow} selection={selection} moduleName={moduleName} words={words} onChange={switchAi} />
+        <TenantAiList ai={aiNow} selection={selection} moduleName={moduleName} words={words} onChange={switchAi} onModule={switchModuleOn} />
       )}
 
       <div role="status" aria-live="polite" className="pointer-events-none sticky bottom-4 z-10 flex justify-center">

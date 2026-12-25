@@ -10,6 +10,8 @@
  *  - «all seen» closes the calm ones shown and never an unhappy one or one that came later;
  *  - a task from a finding: two presses make one, the person named gets it with one notice, the finding is in progress
  *    until the task is done;
+ *  - «Panel»: every figure opens exactly the findings it counted, and a place nobody searches is said so — a stopped
+ *    schedule, a failed search and a source made for one brand only are told apart;
  *  - whoever may only read decides nothing; the legal shelf is for those the legal desk is open to.
  *
  * Set SOCIAL_FINDINGS_TEST_DATABASE_URL to an admin connection, e.g.
@@ -51,7 +53,7 @@ vi.mock("@/lib/push-send", async (importOriginal) => ({ ...(await importOriginal
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(path.join(ROOT, "package.json")).resolve("prisma/build/index.js")
-const TABLES = ["users", "notifications", "tasks", "audit_logs", "social_mentions", "social_mention_subject_matches", "monitoring_subjects", "monitoring_subject_aliases", "social_legal_cases", "social_relevance_feedback"]
+const TABLES = ["users", "notifications", "tasks", "audit_logs", "social_mentions", "social_mention_subject_matches", "monitoring_subjects", "monitoring_subject_aliases", "social_legal_cases", "social_relevance_feedback", "monitoring_sources", "monitoring_subject_sources", "source_route_plans"]
 const ORG = "org-find"
 const OTHER = "org-find-other"
 const [ADMIN, MANAGER, VIEWER, THEIRS] = ["user-find-admin", "user-find-manager", "user-find-viewer", "user-find-theirs"]
@@ -74,6 +76,7 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
   let list!: typeof import("@/app/api/v1/social/findings/route")
   let one!: typeof import("@/app/api/v1/social/findings/[id]/route")
   let seen!: typeof import("@/app/api/v1/social/findings/seen/route")
+  let panel!: typeof import("@/app/api/v1/social/panel/route")
   let toTask!: typeof import("@/app/api/v1/social/mentions/[id]/convert-to-task/route")
   let createdDb = false
   let createdRole = false
@@ -112,6 +115,7 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
     list = await import("@/app/api/v1/social/findings/route")
     one = await import("@/app/api/v1/social/findings/[id]/route")
     seen = await import("@/app/api/v1/social/findings/seen/route")
+    panel = await import("@/app/api/v1/social/panel/route")
     toTask = await import("@/app/api/v1/social/mentions/[id]/convert-to-task/route")
     await bypass(async () => {
       const modules = { social: true, boards: true, crm: true, sales: true, support: true, settings: true }
@@ -205,7 +209,11 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
     expect(tasks).toHaveLength(1)
     expect(tasks[0]).toMatchObject({ assignedTo: MANAGER, priority: "high" })
     expect(tasks[0].description).toContain("https://facebook.com/angry")
-    expect(await bypass(() => prisma.notification.count({ where: { userId: MANAGER, entityType: "task" } }))).toBe(1)
+    // The command tells the person after it has answered: wait for the first, then see that no second follows.
+    const told = () => bypass(() => prisma.notification.count({ where: { userId: MANAGER, entityType: "task" } }))
+    await vi.waitFor(async () => expect(await told()).toBe(1), { timeout: 10_000, interval: 50 })
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(await told()).toBe(1)
     expect((await page("shelf=work")).rows[0]).toMatchObject({ id: "angry", undo: false, decision: { kind: "task", href: `/tasks/${tasks[0].id}` } })
     await bypass(() => prisma.task.update({ where: { id: tasks[0].id }, data: { status: "completed" } }))
     expect(await ids("shelf=done")).toEqual(["angry"])
@@ -219,5 +227,63 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
     signIn(MANAGER, "manager")
     const theirs = await page("shelf=legal")
     expect([theirs.can.seeLegal, theirs.counts.legal, theirs.counts.work]).toEqual([false, 0, 1])
+  })
+
+  describe("«Panel»", () => {
+    type Panel = import("@/lib/social/findings/panel-store").PanelPage & { write: boolean }
+    const read = async (query = ""): Promise<Panel> => {
+      const { status, body } = await answer(await panel.GET(request(`/api/v1/social/panel?${query}`), undefined as never))
+      expect(status, JSON.stringify(body)).toBe(200)
+      return body.data
+    }
+    const source = (id: string, platform: string, subjects: string[], over: Record<string, unknown> = {}) => bypass(async () => {
+      await prisma.monitoringSource.create({ data: { id, organizationId: ORG, platform, sourceType: "keyword", collectionMode: "official_api", query: id, ownership: "external", lastCheckedAt: new Date(), lastSuccessfulAt: new Date(), ...over } as never })
+      for (const subjectId of subjects) await prisma.monitoringSubjectSource.create({ data: { organizationId: ORG, subjectId, sourceId: id, relationType: (over.relation as string) ?? "MONITORS" } })
+    })
+    const schedule = (enabled: boolean) => bypass(async () => {
+      await prisma.channelConfig.deleteMany({ where: { organizationId: ORG, channelType: "social_monitoring" } })
+      await prisma.channelConfig.create({ data: { organizationId: ORG, channelType: "social_monitoring", configName: "Monitoring providers", isActive: true, settings: { schedule: { enabled, cadenceMinutes: 1440 } } } })
+    })
+    beforeEach(async () => { await bypass(() => prisma.monitoringSource.deleteMany({})); await schedule(true) })
+
+    it("counts exactly what each press opens", async () => {
+      await bypass(() => mention("angry-2", { sentiment: "negative", text: "Nümunə Çay: qablaşdırma cırıqdır" }))
+      await bypass(() => mention("angry-3", { sentiment: "negative", text: "Qablaşdırma yenə cırıq, Nümunə Çay" }))
+      const shown = async (query: string) => (await page(`shelf=any&${query}`)).total
+      for (const scope of ["days=7", "days=30", "days=7&brand=brand-b"]) {
+        const now = await read(scope)
+        for (const [tone, count] of Object.entries(now.tones)) expect(await shown(`${scope}&tone=${tone}`), `${scope} ${tone}`).toBe(count)
+        for (const place of now.places) expect(await shown(`${scope}&place=${place.place}`), `${scope} ${place.place}`).toBe(place.total)
+        for (const day of now.days.filter((one) => one.total)) expect(await shown(`${scope.replace(/days=\d+/, "")}&day=${day.day}`)).toBe(day.total)
+        for (const topic of now.topics) expect(await shown(`${scope}&tone=bad&q=${encodeURIComponent(topic.word)}`)).toBe(topic.count)
+        expect((await page(`shelf=own&${scope}`)).total).toBe(now.own)
+        expect((await page(`shelf=new&tone=bad${scope.includes("brand") ? "&brand=brand-b" : ""}`)).total).toBe(now.waiting)
+      }
+      const week = await read("days=7")
+      expect(week.days).toHaveLength(7)
+      expect(week.topics.map((topic) => topic.word)).toContain("qablaşdırma")
+      expect(week.topics.some((topic) => /nümunə|çay/.test(topic.word))).toBe(false)
+      expect(["angry-2", "angry-3"]).toContain(week.first!.id)
+    })
+
+    it("tells a place nobody searches from a place where nothing was written", async () => {
+      await source("yt", "youtube", ["brand-a", "brand-b"])
+      await source("ig", "instagram", ["brand-a"])
+      await source("fb", "facebook", ["brand-a", "brand-b"], { settings: { collectionPolicy: { manualOnly: true } } })
+      await source("tt", "tiktok", ["brand-a", "brand-b"], { lastError: "timeout" })
+      const state = async (query = "") => Object.fromEntries((await read(query)).places.map((place) => [place.place, place.state]))
+      expect(await state()).toEqual({ youtube: "ok", instagram: "part", facebook: "paused", tiktok: "fail", web: "none" })
+      expect((await read()).places.find((place) => place.place === "instagram")!.missing).toEqual(["Nümunə Su"])
+      expect(await state("brand=brand-b")).toMatchObject({ instagram: "none", youtube: "ok" })
+      await schedule(false)
+      expect(await state()).toMatchObject({ youtube: "paused", instagram: "paused" })
+    })
+
+    it("another organization's panel knows nothing of ours", async () => {
+      await source("yt", "youtube", [])
+      signIn(THEIRS, "admin", OTHER)
+      const theirs = await read("days=30")
+      expect([theirs.brands.map((brand) => brand.name), theirs.tones, theirs.places.every((place) => place.state === "none")]).toEqual([["Başqa"], { bad: 0, neu: 1, good: 0 }, true])
+    })
   })
 })

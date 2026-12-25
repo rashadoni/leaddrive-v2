@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import {
-  Radio, Plus, MessageSquare, ThumbsUp, ThumbsDown, Check, Eye, Ticket, TrendingUp, RefreshCw, Link as LinkIcon, CheckSquare, ShieldCheck, X,
+  Radio, Plus, MessageSquare, Check, RefreshCw, Link as LinkIcon, CheckSquare, ShieldCheck, X,
   MoreHorizontal, Activity, ShieldAlert, Target, Tags, Settings2,
   Loader2, ArrowLeft, ArrowRight, ChartNoAxesCombined, LayoutGrid, SearchCheck, ScanSearch, FileText,
 } from "lucide-react"
@@ -24,13 +24,11 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import { useCountUp } from "@/hooks/use-count-up"
 import type { LucideIcon } from "lucide-react"
 import { SocialAnalyticsPanel } from "@/components/social/analytics-panel"
 import { IncrementalMonitoringReportCard } from "@/components/social/incremental-monitoring-report-card"
 import { MonitoringClientOverview } from "@/components/social/monitoring-client-overview"
 import { MonitoringSourceWatchlist } from "@/components/social/monitoring-source-watchlist"
-import { mentionSurfaceCounts } from "@/lib/social/mention-surface-counts"
 import { CoverageInventoryCard } from "@/components/social/coverage-inventory-card"
 import { MonitoringScenarioBuilder } from "@/components/social/monitoring-scenario-builder"
 import { MonitoringSubjectManager } from "@/components/social/monitoring-subject-manager"
@@ -45,6 +43,7 @@ import { SocialAgentEditor } from "@/components/social/social-agent-editor"
 import { SocialReplyChannelsCard } from "@/components/social/social-reply-channels-card"
 import { SocialOutboundQueueCard } from "@/components/social/social-outbound-queue-card"
 import { FindingsBoard } from "@/components/social/findings/findings-board"
+import { SocialPanel } from "@/components/social/findings/social-panel"
 import { GoogleAlertsNewsSettingsCard } from "@/components/social/google-alerts-news-settings-card"
 import { LegalCasePanel } from "@/components/social/legal-case-panel"
 import { SocialMonitoringPdfReportBuilder } from "@/components/social/social-monitoring-pdf-report-builder"
@@ -93,88 +92,6 @@ interface ConnectedPage {
   updatedAt: string
 }
 
-interface Mention {
-  id: string
-  platform: string
-  sourceType: string
-  sourceProvider: string
-  contentKind: string
-  parentExternalId: string | null
-  threadExternalId: string | null
-  replyToExternalId: string | null
-  depth: number
-  parentPostUrl: string | null
-  sourceMetadata: Record<string, unknown>
-  authorName: string | null
-  authorHandle: string | null
-  authorAvatar: string | null
-  text: string
-  url: string | null
-  sentiment: string | null
-  matchedTerm: string | null
-  reach: number
-  engagement: number
-  status: string
-  ticketId: string | null
-  leadId: string | null
-  taskId: string | null
-  whatsappGroupStatus: string
-  whatsappGroupDestination: Record<string, unknown>
-  whatsappGroupLastError: string | null
-  whatsappGroupDeliveredAt: string | null
-  publishedAt: string | null
-  createdAt: string
-  account?: { handle: string; displayName: string | null } | null
-  cluster?: { id: string; mentionCount: number; topic: string | null; riskLevel: string } | null
-  evidences?: Array<{
-    id: string
-    sourceTrustTier: string
-    confidence: number
-    permalink: string | null
-    screenshotUrl: string | null
-    rawSnippet: string | null
-    capturedAt: string
-    source: { platform: string; sourceType: string; collectionMode: string } | null
-  }>
-  aiDrafts?: Array<{ id: string; status: string; sendMode: string; sentAt: string | null; forbiddenReason: string | null; createdAt: string }>
-  manualEngagementTasks?: Array<{ id: string; status: string; engagementMode: string; reason: string; draftId: string | null }>
-  subjectMatches?: Array<{
-    subjectId: string
-    status: string
-    reason: string
-    confidence: number
-    matchedAliasIds: string[]
-    contextSignals: Record<string, unknown>
-    subject: { name: string; aliases: Array<{ id: string; value: string }> } | null
-  }>
-  relevanceFeedback?: Array<{ subjectId: string; feedbackType: string }>
-  mediaObservations?: Array<{
-    id: string
-    mediaType: string
-    sourceUrl: string
-    thumbnailUrl: string | null
-    status: string
-  }>
-  /** Сколько находок в этой ветке (под тем же родительским постом) при текущем фильтре. */
-  threadCommentTotal?: number | null
-}
-
-interface Stats {
-  total: number
-  byStatus: Record<string, number>
-  bySentiment: Record<string, number>
-  bySourceType?: Record<string, number>
-  withMedia?: number
-  replyQueueTotal?: number
-  bySurface?: {
-    all: number
-    posts: number
-    comments: number
-    media: number
-    unknown: number
-  }
-}
-
 interface SocialReplyChannel {
   platform: string
   liveSupported: boolean
@@ -199,9 +116,6 @@ interface SocialAiReplySettings {
 }
 
 type SocialMonitoringView = "monitors" | "scenarios" | "subjects" | "overview" | "sources" | "media" | "mentions" | "reports" | "agent" | "legal" | "settings"
-type MentionStream = "owned" | "search" | "all"
-type MentionSurfaceFilter = "posts" | "comments" | "media" | "unknown"
-type MentionSort = "newest" | "oldest" | "sentiment_negative_first" | "sentiment_positive_first"
 
 const PLATFORMS: Array<{ value: Account["platform"]; label: string }> = [
   { value: "twitter", label: "X" },
@@ -212,68 +126,9 @@ const PLATFORMS: Array<{ value: Account["platform"]; label: string }> = [
   { value: "youtube", label: "YouTube" },
   { value: "tiktok", label: "TikTok" },
 ]
-const FILTER_PLATFORMS: Array<{ value: string; label: string }> = [
-  ...PLATFORMS,
-  { value: "web", label: "Web" },
-]
-const SENTIMENT_FILTER_VALUES = ["positive", "neutral", "negative", "unknown"] as const
-const STATUS_FILTER_VALUES = ["new", "reviewed", "replied", "ignored"] as const
-const SURFACE_FILTER_VALUES = ["posts", "comments", "media", "unknown"] as const
-const LANGUAGE_FILTER_VALUES = ["az", "ru", "en", "unknown"] as const
-// Рынок — Азербайджан, где много русскоговорящих: русскоязычное упоминание бренда
-// такой же релевантный сигнал, как азербайджанское, и прятать его по умолчанию нельзя.
-// `en` сюда пока НЕ входит осознанно: detectSocialReplyLanguage отдаёт `en` безусловным
-// fallback'ом, поэтому в этой корзине сейчас лежат арабский, испанский и азербайджанский
-// без диакритики. Добавлять `en` в дефолт можно только после того, как язык начнёт
-// определять модель (см. #659), иначе лента снова наберёт чужеязычных тёзок.
-const DEFAULT_LANGUAGE_FILTERS = ["az", "ru"]
-
-function parseMultiValueParam(
-  params: URLSearchParams,
-  key: string,
-  allowedValues: readonly string[],
-): string[] {
-  const allowed = new Set(allowedValues)
-  return Array.from(new Set(
-    params.getAll(key)
-      .flatMap(value => value.split(","))
-      .map(value => value.trim().toLowerCase())
-      .filter(value => allowed.has(value)),
-  ))
-}
-
-function setMultiValueParam(
-  params: URLSearchParams,
-  key: string,
-  values: string[],
-  options: { defaultValues?: string[]; emptyValue?: string } = {},
-) {
-  params.delete(key)
-  const defaults = options.defaultValues ?? []
-  if (values.length === defaults.length && values.every((value, index) => value === defaults[index])) return
-  if (values.length === 0) {
-    if (options.emptyValue) params.set(key, options.emptyValue)
-    return
-  }
-  params.set(key, values.join(","))
-}
 
 const META_ACCOUNT_PLATFORMS = new Set(["facebook", "instagram"])
 const OFFICIAL_POLL_PLATFORMS = new Set(["twitter", "facebook", "instagram"])
-const RESULT_PAGE_SIZES = [25, 50, 100, 200] as const
-type ResultPageSize = (typeof RESULT_PAGE_SIZES)[number] | "all"
-type ResultPagination = {
-  page: number
-  pageSize: ResultPageSize
-  total: number
-  totalPages: number
-}
-const DEFAULT_RESULT_PAGINATION: ResultPagination = {
-  page: 1,
-  pageSize: 25,
-  total: 0,
-  totalPages: 1,
-}
 const META_IMPORT_PERMISSION_RE = /Unsupported get request|missing permissions|does not have the capability|\(#3\)|\(#100\)|instagram_manage_messages|pages_messaging/i
 
 function isMetaImportPermissionError(error: string): boolean {
@@ -510,7 +365,16 @@ export default function SocialMonitoringPage() {
       window.removeEventListener(RAW_LOCATION_CHANGE_EVENT, read)
     }
   }, [routed])
-  const view = new URLSearchParams(search).get("view")
+  const asked = new URLSearchParams(search)
+  const view = asked.get("view")
+  // The module opens on «Panel»; an address without a view names it, so the menu knows where the person stands.
+  const bare = !view && !asked.has("monitoringId")
+  useEffect(() => {
+    if (!bare) return
+    window.history.replaceState(null, "", `${window.location.pathname}?scope=all&view=overview`)
+    dispatchRawLocationChange()
+  }, [bare])
+  if (bare || view === "overview") return <SocialPanel search={search} />
   // «Cavablar» was the same records once more, those with a draft of a reply.
   return view === "mentions" || view === "replies" ? <FindingsBoard search={search} /> : <SocialMonitoringScreens />
 }
@@ -533,13 +397,6 @@ function SocialMonitoringScreens() {
 
   const [accounts, setAccounts] = useState<Account[]>([])
   const [connectedPages, setConnectedPages] = useState<ConnectedPage[]>([])
-  const [mentions, setMentions] = useState<Mention[]>([])
-  const mentionsRequestRef = useRef<{ sequence: number; controller: AbortController | null }>({
-    sequence: 0,
-    controller: null,
-  })
-  const [stats, setStats] = useState<Stats | null>(null)
-  const [loading, setLoading] = useState(true)
   const [activeView, setActiveView] = useState<SocialMonitoringView>("monitors")
   const [workspace, setWorkspace] = useState<MonitoringWorkspaceRoute>({ kind: "directory" })
   const [monitoringRunActive, setMonitoringRunActive] = useState(false)
@@ -556,36 +413,6 @@ function SocialMonitoringScreens() {
     setMonitoringRunActive(active)
   }, [])
   const [sourcesTab, setSourcesTab] = useState<"status" | "pages" | "monitoring">("monitoring")
-  const [platformFilters, setPlatformFilters] = useState<string[]>([])
-  const [sentimentFilters, setSentimentFilters] = useState<string[]>([])
-  const [authorScopeFilter, setAuthorScopeFilter] = useState<"" | "others" | "official">("others")
-  const [statusFilters, setStatusFilters] = useState<string[]>([])
-  const [mentionStream, setMentionStream] = useState<MentionStream>("search")
-  const [mentionQueryFilter, setMentionQueryFilter] = useState<string>("")
-  const [mentionSubjectFilter, setMentionSubjectFilter] = useState<{ id: string; name: string } | null>(null)
-  const effectiveMentionSubjectFilter = workspace.kind === "brand" && workspace.subjectId
-    ? { id: workspace.subjectId, name: workspace.name }
-    : mentionSubjectFilter
-  const [sourceTypeFilter, setSourceTypeFilter] = useState<string>("")
-  const [contentKindFilter, setContentKindFilter] = useState<"" | "ARTICLE">("")
-  // First-class Posts|Comments segmentation ("" = all); the granular sourceType
-  // select in the advanced disclosure still exists for dm/lead_ad. The two are
-  // mutually exclusive — pickSurface/pickSourceType keep them consistent so the
-  // server never receives both (surface would silently win and the UI would show
-  // a badge-counted granular filter that does nothing).
-  const [surfaceFilters, setSurfaceFilters] = useState<MentionSurfaceFilter[]>([])
-  const [languageFilters, setLanguageFilters] = useState<string[]>(DEFAULT_LANGUAGE_FILTERS)
-  const [aiStatusFilter, setAiStatusFilter] = useState<string>("")
-  const [whatsappStatusFilter, setWhatsappStatusFilter] = useState<string>("")
-  const [phoneLeadFilter, setPhoneLeadFilter] = useState<string>("")
-  const [triageFilter, setTriageFilter] = useState<string>("")
-  const [mentionDateRange, setMentionDateRange] = useState<"24h" | "7d" | "30d" | "all">("30d")
-  const [mentionDateSort, setMentionDateSort] = useState<MentionSort>("newest")
-  // Page size is shared by accepted mentions and the REVIEW queue, while each
-  // list keeps its own page. Both APIs apply every filter before skip/take.
-  const [resultPageSize, setResultPageSize] = useState<ResultPageSize>(25)
-  const [mentionPage, setMentionPage] = useState(1)
-  const [, setMentionPagination] = useState<ResultPagination>(DEFAULT_RESULT_PAGINATION)
   const filtersHydratedRef = useRef(false)
 
   useEffect(() => {
@@ -626,7 +453,7 @@ function SocialMonitoringScreens() {
 
   useEffect(() => {
     let hydrationFrame = 0
-    const hydrateFromLocation = (isInitial = false) => {
+    const hydrateFromLocation = () => {
       if (monitoringRunActiveRef.current) {
         const lockedLocation = monitoringRunLocationRef.current
         if (lockedLocation) {
@@ -642,24 +469,7 @@ function SocialMonitoringScreens() {
       const nextView = rawView && ["monitors", "mentions", "reports", "media", "sources", "scenarios", "overview", "subjects", "legal", "settings", "agent"].includes(rawView)
         ? rawView as SocialMonitoringView
         : "monitors"
-      let nextWorkspace = parseMonitoringWorkspaceRoute(params)
-      // Клиент просил дашборд первым экраном: голый URL без workspace-параметров
-      // открывает обзор всех брендов вместо каталога. Только при первой загрузке —
-      // возврат в каталог внутри приложения и навигация «назад» не перенаправляются.
-      if (isInitial && nextWorkspace.kind === "directory" && !rawView) {
-        nextWorkspace = { kind: "all" }
-        // Сразу канонизируем URL: иначе в истории остаётся голый адрес, который
-        // Back превратит в каталог, где пользователь никогда не был (эффект
-        // синхронизации URL пропускает первый проход из-за filtersHydratedRef).
-        const canonicalParams = applyMonitoringWorkspaceRoute(params, nextWorkspace, { view: "overview" })
-        const canonicalSearch = canonicalParams.toString()
-        window.history.replaceState(
-          window.history.state,
-          "",
-          window.location.pathname + (canonicalSearch ? `?${canonicalSearch}` : "") + window.location.hash,
-        )
-        dispatchRawLocationChange()
-      }
+      const nextWorkspace = parseMonitoringWorkspaceRoute(params)
       setActiveView(
         nextWorkspace.kind === "all" && nextView === "monitors"
           ? "overview"
@@ -671,63 +481,6 @@ function SocialMonitoringScreens() {
             ? "monitors"
           : nextView,
       )
-      setPlatformFilters(parseMultiValueParam(params, "platform", FILTER_PLATFORMS.map(item => item.value)))
-      setSentimentFilters(parseMultiValueParam(params, "sentiment", SENTIMENT_FILTER_VALUES))
-      setStatusFilters(parseMultiValueParam(params, "status", STATUS_FILTER_VALUES))
-      setMentionQueryFilter(params.get("q") ?? "")
-      setSourceTypeFilter(params.get("sourceType") ?? "")
-      setContentKindFilter(params.get("contentKind") === "ARTICLE" ? "ARTICLE" : "")
-      const stream = params.get("stream")
-      const nextMentionStream = stream === "all" || stream === "owned" || stream === "search" ? stream : "search"
-      setMentionStream(nextMentionStream)
-      const authorScope = params.get("authorScope")
-      const defaultToExternalAuthors = (
-        nextWorkspace.kind === "brand"
-        && Boolean(nextWorkspace.subjectId)
-        && nextView === "mentions"
-      ) || nextMentionStream === "search"
-      setAuthorScopeFilter(
-        authorScope === "others" || authorScope === "official"
-          ? authorScope
-          : defaultToExternalAuthors
-            ? "others"
-            : "",
-      )
-      setSurfaceFilters(parseMultiValueParam(params, "surface", SURFACE_FILTER_VALUES) as MentionSurfaceFilter[])
-      const requestedLanguages = parseMultiValueParam(params, "language", LANGUAGE_FILTER_VALUES)
-      const requestsAllLanguages = params.getAll("language")
-        .flatMap(value => value.split(","))
-        .some(value => value.trim().toLowerCase() === "all")
-      setLanguageFilters(
-        requestsAllLanguages
-          ? []
-          : requestedLanguages.length > 0
-            ? requestedLanguages
-            : DEFAULT_LANGUAGE_FILTERS,
-      )
-      const dateRange = params.get("dateRange")
-      setMentionDateRange(dateRange === "24h" || dateRange === "7d" || dateRange === "30d" || dateRange === "all" ? dateRange : "30d")
-      const requestedSort = params.get("sort")
-      setMentionDateSort(
-        requestedSort === "oldest"
-          || requestedSort === "sentiment_negative_first"
-          || requestedSort === "sentiment_positive_first"
-          ? requestedSort
-          : "newest",
-      )
-      const pageSize = params.get("pageSize")
-      if (pageSize === "all") setResultPageSize("all")
-      else {
-        const parsedPageSize = Number.parseInt(pageSize ?? "", 10)
-        setResultPageSize(
-          RESULT_PAGE_SIZES.includes(parsedPageSize as (typeof RESULT_PAGE_SIZES)[number])
-            ? parsedPageSize as (typeof RESULT_PAGE_SIZES)[number]
-            : 25,
-        )
-      }
-      const subjectId = params.get("subjectId")
-      const subjectName = params.get("subjectName") ?? subjectId ?? ""
-      setMentionSubjectFilter(subjectId ? { id: subjectId, name: subjectName } : null)
       setWorkspace(nextWorkspace)
       window.cancelAnimationFrame(hydrationFrame)
       hydrationFrame = window.requestAnimationFrame(() => {
@@ -735,12 +488,10 @@ function SocialMonitoringScreens() {
       })
     }
 
-    hydrateFromLocation(true)
-    // Обёртка нужна, чтобы PopStateEvent не попал в isInitial.
-    const handlePopstate = () => hydrateFromLocation(false)
-    window.addEventListener("popstate", handlePopstate)
+    hydrateFromLocation()
+    window.addEventListener("popstate", hydrateFromLocation)
     return () => {
-      window.removeEventListener("popstate", handlePopstate)
+      window.removeEventListener("popstate", hydrateFromLocation)
       window.cancelAnimationFrame(hydrationFrame)
     }
     // routerSearchParams в зависимостях: сайдбар-ссылки на /social-monitoring?view=…
@@ -750,35 +501,6 @@ function SocialMonitoringScreens() {
   useEffect(() => {
     if (!filtersHydratedRef.current) return
     const url = new URL(window.location.href)
-    const setOrDelete = (key: string, value: string) => value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
-    setMultiValueParam(url.searchParams, "platform", platformFilters)
-    setMultiValueParam(url.searchParams, "sentiment", sentimentFilters)
-    setOrDelete("authorScope", authorScopeFilter)
-    setMultiValueParam(url.searchParams, "status", statusFilters)
-    setOrDelete("stream", mentionStream === "search" ? "" : mentionStream)
-    setOrDelete("q", mentionQueryFilter.trim())
-    setOrDelete(
-      "subjectId",
-      workspace.kind === "brand"
-        ? workspace.subjectId ?? ""
-        : mentionSubjectFilter?.id ?? "",
-    )
-    setOrDelete(
-      "subjectName",
-      workspace.kind === "brand"
-        ? workspace.name
-        : mentionSubjectFilter?.name ?? "",
-    )
-    setOrDelete("sourceType", sourceTypeFilter)
-    setOrDelete("contentKind", contentKindFilter)
-    setMultiValueParam(url.searchParams, "surface", surfaceFilters)
-    setMultiValueParam(url.searchParams, "language", languageFilters, {
-      defaultValues: DEFAULT_LANGUAGE_FILTERS,
-      emptyValue: "all",
-    })
-    setOrDelete("dateRange", mentionDateRange === "30d" ? "" : mentionDateRange)
-    setOrDelete("sort", mentionDateSort === "newest" ? "" : mentionDateSort)
-    setOrDelete("pageSize", resultPageSize === 25 ? "" : String(resultPageSize))
     const canonicalWorkspaceParams = applyMonitoringWorkspaceRoute(
       url.searchParams,
       workspace,
@@ -787,7 +509,7 @@ function SocialMonitoringScreens() {
     url.search = canonicalWorkspaceParams.toString()
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
     dispatchRawLocationChange()
-  }, [activeView, workspace, platformFilters, sentimentFilters, authorScopeFilter, statusFilters, mentionStream, mentionQueryFilter, mentionSubjectFilter, sourceTypeFilter, contentKindFilter, surfaceFilters, languageFilters, mentionDateRange, mentionDateSort, resultPageSize])
+  }, [activeView, workspace])
 
   const [showAddAccount, setShowAddAccount] = useState(false)
   const [newAccPlatform, setNewAccPlatform] = useState("twitter")
@@ -800,7 +522,6 @@ function SocialMonitoringScreens() {
   const [whatsappGroupMsg, setWhatsappGroupMsg] = useState<string | null>(null)
   const [aiReplySettings, setAiReplySettings] = useState<SocialAiReplySettings | null>(null)
   const [togglingAiReply, setTogglingAiReply] = useState<string | null>(null)
-  const effectiveSourceTypeFilter = contentKindFilter || sourceTypeFilter
 
   const loadAccounts = async () => {
     const res = await fetch("/api/v1/social/accounts", { headers })
@@ -811,77 +532,6 @@ function SocialMonitoringScreens() {
     }
   }
 
-  const loadMentions = async () => {
-    mentionsRequestRef.current.controller?.abort()
-    const controller = new AbortController()
-    const sequence = mentionsRequestRef.current.sequence + 1
-    mentionsRequestRef.current = { sequence, controller }
-    // A newly selected server-side filter must never be displayed alongside
-    // rows from the previous selection while the request is pending or after
-    // it fails. In particular, do not leave Instagram/Facebook cards visible
-    // when the user has switched the destination filter to Web.
-    setMentions([])
-    setStats(null)
-    setMentionPagination({
-      page: mentionPage,
-      pageSize: resultPageSize,
-      total: 0,
-      totalPages: 1,
-    })
-    const params = new URLSearchParams()
-    if (platformFilters.length > 0) params.set("platform", platformFilters.join(","))
-    if (sentimentFilters.length > 0) params.set("sentiment", sentimentFilters.join(","))
-    if (authorScopeFilter) params.set("authorScope", authorScopeFilter)
-    if (statusFilters.length > 0) params.set("status", statusFilters.join(","))
-    if (mentionStream !== "all") params.set("stream", mentionStream)
-    if (mentionQueryFilter.trim()) params.set("q", mentionQueryFilter.trim())
-    if (effectiveMentionSubjectFilter?.id) params.set("subjectId", effectiveMentionSubjectFilter.id)
-    if (effectiveSourceTypeFilter) params.set("sourceType", effectiveSourceTypeFilter)
-    if (contentKindFilter) {
-      params.delete("sourceType")
-      params.set("contentKind", contentKindFilter)
-    }
-    if (surfaceFilters.length > 0) params.set("surface", surfaceFilters.join(","))
-    if (languageFilters.length > 0) params.set("language", languageFilters.join(","))
-    if (aiStatusFilter) params.set("aiStatus", aiStatusFilter)
-    if (whatsappStatusFilter) params.set("whatsappStatus", whatsappStatusFilter)
-    if (phoneLeadFilter) params.set("phoneLead", phoneLeadFilter)
-    if (triageFilter) params.set("triage", triageFilter)
-    params.set("dateRange", mentionDateRange)
-    params.set("sort", mentionDateSort)
-    params.set("limit", String(resultPageSize))
-    params.set("page", String(mentionPage))
-    try {
-      const res = await fetch(`/api/v1/social/mentions?${params}`, { headers, signal: controller.signal })
-      const data = await res.json()
-      if (sequence !== mentionsRequestRef.current.sequence) return
-      if (!res.ok || !data.success) {
-        setMentions([])
-        setStats(null)
-        toast.error(data.error || t("mentionLoadFailed"))
-        return
-      }
-      setMentions(data.data.mentions)
-      setStats(data.data.stats)
-      const pagination = data.data.pagination
-      const responsePageSize = pagination?.pageSize === "all"
-        ? "all"
-        : RESULT_PAGE_SIZES.includes(Number(pagination?.pageSize) as (typeof RESULT_PAGE_SIZES)[number])
-          ? Number(pagination.pageSize) as (typeof RESULT_PAGE_SIZES)[number]
-          : resultPageSize
-      setMentionPagination({
-        page: typeof pagination?.page === "number" ? pagination.page : mentionPage,
-        pageSize: responsePageSize,
-        total: typeof pagination?.total === "number" ? pagination.total : data.data.mentions.length,
-        totalPages: typeof pagination?.totalPages === "number" ? pagination.totalPages : 1,
-      })
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return
-      setMentions([])
-      setStats(null)
-      toast.error(t("mentionLoadFailed"))
-    }
-  }
 
   const loadWhatsappGroupSettings = async () => {
     const res = await fetch("/api/v1/social/whatsapp-group-settings", { headers })
@@ -917,11 +567,8 @@ function SocialMonitoringScreens() {
 
 
   useEffect(() => {
-    Promise.all([loadAccounts(), loadMentions(), loadWhatsappGroupSettings(), loadAiReplySettings()]).finally(() => setLoading(false))
+    void Promise.all([loadAccounts(), loadWhatsappGroupSettings(), loadAiReplySettings()])
     loadInboxStatus()
-    return () => {
-      mentionsRequestRef.current.controller?.abort()
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId])
 
@@ -938,18 +585,6 @@ function SocialMonitoringScreens() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId])
-
-  useEffect(() => {
-    loadMentions()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeView, platformFilters, sentimentFilters, authorScopeFilter, statusFilters, mentionStream, mentionQueryFilter, effectiveMentionSubjectFilter?.id, sourceTypeFilter, contentKindFilter, surfaceFilters, languageFilters, aiStatusFilter, whatsappStatusFilter, phoneLeadFilter, triageFilter, mentionDateRange, mentionDateSort, resultPageSize, mentionPage])
-
-  // Any filter change restarts both independently paginated result sets at page
-  // one. The API still searches the complete matching dataset before slicing.
-  useEffect(() => {
-    setMentionPage(1)
-  }, [platformFilters, sentimentFilters, authorScopeFilter, statusFilters, mentionStream, mentionQueryFilter, effectiveMentionSubjectFilter?.id, sourceTypeFilter, contentKindFilter, surfaceFilters, languageFilters, aiStatusFilter, whatsappStatusFilter, phoneLeadFilter, triageFilter, mentionDateRange, mentionDateSort])
-
 
   const addAccount = async () => {
     if (!newAccHandle.trim()) return
@@ -1025,7 +660,6 @@ function SocialMonitoringScreens() {
         : t("alertIngestedAcross", { count: total, n: results.length })
       alert(msg)
       loadAccounts()
-      loadMentions()
     } finally {
       setPollingAll(false)
     }
@@ -1104,7 +738,6 @@ function SocialMonitoringScreens() {
     if (data.success) {
       alert(t("alertIngested", { count: data.data.ingested }))
       loadAccounts()
-      loadMentions()
     } else {
       alert(data.error || data.data?.error || t("alertPollFailed"))
     }
@@ -1186,8 +819,6 @@ function SocialMonitoringScreens() {
       tone: "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/25 dark:text-amber-100",
     },
   ]
-  const surfaceCounts = mentionSurfaceCounts(stats?.bySourceType, stats?.withMedia, stats?.bySurface)
-  const newMentionCount = stats?.byStatus.new ?? mentions.filter(mention => mention.status === "new").length
   // Brand-protection-only tenants still need the draft-review queue and agent
   // configuration. Live external sending remains disabled independently.
   const brandProtectionOnly = aiReplySettings?.brandProtectionOnly ?? false
@@ -1198,7 +829,7 @@ function SocialMonitoringScreens() {
   // daily work, configuration, and specialist tools so operators do not have to
   // parse one flat navigation row.
   const socialMonitoringTabs: SocialMonitoringNavigationItem[] = [
-    { value: "overview", label: t("views.overview"), icon: Activity, count: newMentionCount, group: "work" },
+    { value: "overview", label: t("views.overview"), icon: Activity, group: "work" },
     { value: "monitors", label: t("views.monitors"), icon: Radio, group: "work" },
     { value: "mentions", label: t("views.mentions"), icon: SearchCheck, group: "work" },
     { value: "sources", label: t("views.sources"), icon: LinkIcon, count: accountCount, group: "setup" },
@@ -1249,27 +880,6 @@ function SocialMonitoringScreens() {
     dispatchRawLocationChange()
   }
 
-  const resetWorkspaceMentionFilters = () => {
-    setPlatformFilters([])
-    setSentimentFilters([])
-    setAuthorScopeFilter("")
-    setStatusFilters([])
-    setMentionStream("all")
-    setMentionQueryFilter("")
-    setSourceTypeFilter("")
-    setContentKindFilter("")
-    setSurfaceFilters([])
-    setLanguageFilters(DEFAULT_LANGUAGE_FILTERS)
-    setAiStatusFilter("")
-    setWhatsappStatusFilter("")
-    setPhoneLeadFilter("")
-    setTriageFilter("")
-    setMentionDateRange("30d")
-    setMentionDateSort("newest")
-    setResultPageSize(25)
-    setMentionPage(1)
-  }
-
   const openBrandWorkspace = (profile: MonitoringProfileWorkspaceItem) => {
     if (monitoringRunActive) return
     const nextWorkspace: MonitoringWorkspaceRoute = {
@@ -1281,12 +891,6 @@ function SocialMonitoringScreens() {
     pushWorkspaceLocation(nextWorkspace, "monitors")
     setWorkspace(nextWorkspace)
     setActiveView("monitors")
-    resetWorkspaceMentionFilters()
-    setMentionSubjectFilter(
-      profile.subjectId
-        ? { id: profile.subjectId, name: profile.name }
-        : null,
-    )
   }
 
   const openAllBrandsView = (nextView: SocialMonitoringView = "overview") => {
@@ -1295,8 +899,6 @@ function SocialMonitoringScreens() {
     pushWorkspaceLocation(nextWorkspace, nextView)
     setWorkspace(nextWorkspace)
     setActiveView(nextView)
-    resetWorkspaceMentionFilters()
-    setMentionSubjectFilter(null)
   }
   const openAllBrandsWorkspace = () => openAllBrandsView("overview")
 
@@ -1306,8 +908,6 @@ function SocialMonitoringScreens() {
     pushWorkspaceLocation(nextWorkspace, "monitors")
     setWorkspace(nextWorkspace)
     setActiveView("monitors")
-    setMentionSubjectFilter(null)
-    setMentionQueryFilter("")
   }
 
   /** The screen reads what to show from the address, and nothing here has to remember it. */
@@ -1338,12 +938,8 @@ function SocialMonitoringScreens() {
       )
     ) return
     pushWorkspaceLocation(workspace, nextView)
-    if (workspace.kind === "brand" && workspace.subjectId) {
-      setMentionSubjectFilter({ id: workspace.subjectId, name: workspace.name })
-    }
     if (workspace.kind === "all") {
-      setMentionSubjectFilter(null)
-    }
+      }
     setActiveView(nextView)
   }
 
@@ -1413,8 +1009,8 @@ function SocialMonitoringScreens() {
             </Button>
           )}
           {/* Brand-protection tenants would get a single-item menu — show it
-              only on Overview there, matching the old header behavior. */}
-          {(!brandProtectionOnly || activeView === "overview") && (
+              only on Sources there. */}
+          {(!brandProtectionOnly || activeView === "sources") && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -1531,6 +1127,13 @@ function SocialMonitoringScreens() {
       {activeView === "media" && <MediaDiscoveryPanel headers={headers} />}
 
       {activeView === "reports" && <SocialMonitoringPdfReportBuilder orgId={orgId} />}
+      {activeView === "reports" && (
+        <>
+          <MonitoringClientOverview onOpenProfile={openProfileResults} />
+          <IncrementalMonitoringReportCard orgId={orgId} />
+          <SocialAnalyticsPanel orgId={orgId} />
+        </>
+      )}
 
       {activeView === "monitors" && (
         <MonitoringProfileList
@@ -1561,7 +1164,7 @@ function SocialMonitoringScreens() {
         />
       )}
 
-      {activeView === "overview" && (
+      {activeView === "sources" && (
         <SocialOnboardingChecklist
           hasFacebook={accounts.some(a => a.platform === "facebook")}
           hasInstagram={accounts.some(a => a.platform === "instagram")}
@@ -1783,50 +1386,6 @@ function SocialMonitoringScreens() {
         </div>
         <p className="mt-3 text-xs text-muted-foreground">{t("deliveryMatrixFootnote")}</p>
       </div>
-      )}
-
-      {activeView === "overview" && !stats && loading && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex animate-pulse flex-col gap-3 rounded-xl border border-border bg-card p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="h-3 w-20 rounded bg-muted" />
-                <div className="h-7 w-7 rounded-lg bg-muted" />
-              </div>
-              <div className="h-6 w-14 rounded bg-muted" />
-            </div>
-          ))}
-        </div>
-      )}
-      {activeView === "overview" && stats && (
-        <div className="stagger-children grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <StatCard icon={TrendingUp} label={t("totalMentions")} value={surfaceCounts.all} color="primary" />
-          <StatCard icon={Eye} label={t("newCount")} value={stats.byStatus.new ?? 0} color="blue" />
-          <StatCard
-            icon={MessageSquare}
-            label={t("commentsStat")}
-            // Stay consistent with the sibling cards, which reflect the active
-            // mention filters: an active non-comment surface/type means 0 comments
-            // in scope, not the filter-agnostic total.
-            value={
-              (surfaceFilters.length > 0 && !surfaceFilters.includes("comments")) || (sourceTypeFilter && sourceTypeFilter !== "comment")
-                ? 0
-                : stats.bySourceType?.comment ?? 0
-            }
-            color="purple"
-          />
-          <StatCard icon={ThumbsUp} label={t("positive")} value={stats.bySentiment.positive ?? 0} color="green" />
-          <StatCard icon={ThumbsDown} label={t("negative")} value={stats.bySentiment.negative ?? 0} color="red" />
-          <StatCard icon={Ticket} label={t("ticketsCreated")} value={stats.byStatus.converted_to_ticket ?? 0} color="amber" />
-        </div>
-      )}
-
-      {activeView === "overview" && (
-        <>
-          <MonitoringClientOverview onOpenProfile={openProfileResults} />
-          <IncrementalMonitoringReportCard orgId={orgId} />
-          <SocialAnalyticsPanel orgId={orgId} />
-        </>
       )}
 
       {activeView === "sources" && (
@@ -2336,29 +1895,6 @@ function SocialMonitoringScreens() {
       
 
       
-    </div>
-  )
-}
-
-function StatCard({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: number; color: string }) {
-  const display = useCountUp({ end: value, duration: 900 })
-  const colorClass: Record<string, string> = {
-    primary: "bg-primary/10 text-primary",
-    blue: "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400",
-    green: "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400",
-    red: "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400",
-    amber: "bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400",
-    purple: "bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400",
-  }
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-sm transition-all duration-200 hover:shadow-md">
-      <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
-        <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${colorClass[color] || colorClass.primary}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-      </div>
-      <p className="text-2xl font-bold leading-none tracking-tight tabular-nums">{display}</p>
     </div>
   )
 }

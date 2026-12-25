@@ -99,7 +99,7 @@ export async function readMcpPerson(
 }
 
 /** An account moved to the shared identity takes its role from the grant, and its old hint never revives it. */
-async function crmAuthority(
+export async function crmAuthority(
   organizationId: string, userId: string, role: string, approved?: { identityClaims: unknown },
 ): Promise<{ role: string; claims: IdentityCrmClaims | null } | null> {
   return runWithTenant(organizationId, async () => {

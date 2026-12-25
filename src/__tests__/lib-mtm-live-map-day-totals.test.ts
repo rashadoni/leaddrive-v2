@@ -121,7 +121,7 @@ describe("the card's day in numbers", () => {
       fix("08:01:00", 40.4010),
       fix("08:01:30", 40.4020),
     ]
-    const track = liveMapDayTrack(rows, POLICY.maxAccuracyMeters)
+    const track = liveMapDayTrack(rows, POLICY.maxAccuracyMeters, [])
     expect(track.map((point) => point.id)).toEqual([rows[0].id, rows[2].id, rows[3].id])
     // The road server is asked about the three fixes that count and answers per step of them.
     expect(totals(rows, { roadSteps: [null, 130, 120] }).distanceMeters).toBe(250)

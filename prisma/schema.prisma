@@ -19283,6 +19283,11 @@ model SavedReport {
   createdBy      String
   scheduleFreq   String? // "daily", "weekly", "monthly", null = no schedule
   scheduleEmails String[]     @default([])
+  /// When whoever saved the report turned its mailing on. Null on a schedule saved before 2026-12-25, when nothing was
+  /// mailed and a saved report could not be opened again: such a schedule sends nothing until it is saved anew.
+  scheduleStartedAt DateTime?
+  /// Why the last letter did not go (lib/reports/mailing), null when it went.
+  scheduleProblem   String?
   lastRunAt      DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt

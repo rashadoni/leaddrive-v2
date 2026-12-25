@@ -21,25 +21,38 @@ export interface TenantAiScenario {
   suggest?: AiAutomationFlag
   /** The module whose records it works on. */
   module?: ModuleId
+  /** A section of the list other than its module's; named in `admin.aiCard.groups`. */
+  group?: "clients" | "digest"
+  /** Acting by itself, it sends the customer something nobody at the company has read. */
+  reachesCustomer?: true
+}
+
+export interface TenantAiChange { id: string; mode: TenantAiMode }
+
+export interface TenantAiGroup {
+  /** The module's id, or the section's own when `named`. */
+  id: string
+  named: boolean
+  scenarios: TenantAiScenario[]
 }
 
 export const TENANT_AI_SCENARIOS: readonly TenantAiScenario[] = [
   { id: "hotLead", auto: "ai_auto_hot_lead", suggest: "ai_auto_hot_lead_shadow", module: "sales" },
   { id: "stageAdvance", auto: "ai_auto_stage_advance", suggest: "ai_auto_stage_advance_shadow", module: "sales" },
   { id: "followup", auto: "ai_auto_followup", suggest: "ai_auto_followup_shadow", module: "sales" },
-  { id: "meetingRecap", auto: "ai_auto_meeting_recap", suggest: "ai_auto_meeting_recap_shadow" },
-  { id: "renewal", auto: "ai_auto_renewal", suggest: "ai_auto_renewal_shadow", module: "contracts" },
-  { id: "duplicate", auto: "ai_auto_duplicate", suggest: "ai_auto_duplicate_shadow", module: "crm" },
+  { id: "meetingRecap", auto: "ai_auto_meeting_recap", suggest: "ai_auto_meeting_recap_shadow", reachesCustomer: true, group: "clients" },
+  { id: "renewal", auto: "ai_auto_renewal", suggest: "ai_auto_renewal_shadow", module: "contracts", reachesCustomer: true },
+  { id: "duplicate", auto: "ai_auto_duplicate", suggest: "ai_auto_duplicate_shadow", module: "crm", group: "clients" },
   { id: "triage", auto: "ai_auto_triage", suggest: "ai_auto_triage_shadow", module: "support" },
-  { id: "acknowledge", auto: "ai_auto_acknowledge", suggest: "ai_auto_acknowledge_shadow", module: "support" },
+  { id: "acknowledge", auto: "ai_auto_acknowledge", suggest: "ai_auto_acknowledge_shadow", module: "support", reachesCustomer: true },
   { id: "sentiment", auto: "ai_auto_sentiment", suggest: "ai_auto_sentiment_shadow", module: "support" },
-  { id: "kbClose", auto: "ai_auto_kb_close", suggest: "ai_auto_kb_close_shadow", module: "support" },
-  { id: "payment", auto: "ai_auto_payment_reminder", suggest: "ai_auto_payment_reminder_shadow", module: "finance" },
+  { id: "kbClose", auto: "ai_auto_kb_close", suggest: "ai_auto_kb_close_shadow", module: "support", reachesCustomer: true },
+  { id: "payment", auto: "ai_auto_payment_reminder", suggest: "ai_auto_payment_reminder_shadow", module: "finance", reachesCustomer: true },
   { id: "creditLimit", auto: "ai_auto_credit_limit", suggest: "ai_auto_credit_limit_shadow", module: "finance" },
   { id: "socialReply", auto: "ai_auto_social_reply", suggest: "ai_auto_social_reply_shadow", module: "social" },
   { id: "socialViral", auto: "ai_auto_social_viral", suggest: "ai_auto_social_viral_shadow", module: "social" },
-  { id: "briefing", auto: "ai_daily_briefing" },
-  { id: "anomaly", auto: "ai_anomaly_detection" },
+  { id: "briefing", auto: "ai_daily_briefing", group: "digest" },
+  { id: "anomaly", auto: "ai_anomaly_detection", group: "digest" },
   { id: "leadScoring", auto: "ai_lead_scoring", module: "sales" },
   // «MCP Connect» (src/lib/mcp): not something the AI does by itself, but the client's own Claude or ChatGPT let in.
   // Here because its page is under Settings, which the module card has no row for.
@@ -48,6 +61,19 @@ export const TENANT_AI_SCENARIOS: readonly TenantAiScenario[] = [
 
 /** On or off, shown beside the assistant and not among the reports. */
 export const TENANT_AI_CONNECT = "mcpConnect"
+
+/** The scenarios by section, in the order they first appear above. */
+export const TENANT_AI_GROUPS: readonly TenantAiGroup[] = (() => {
+  const groups = new Map<string, TenantAiGroup>()
+  for (const scenario of TENANT_AI_SCENARIOS) {
+    if (scenario.id === TENANT_AI_CONNECT) continue
+    const id = scenario.group ?? scenario.module ?? "digest"
+    const group = groups.get(id) ?? { id, named: Boolean(scenario.group) || !scenario.module, scenarios: [] }
+    group.scenarios.push(scenario)
+    groups.set(id, group)
+  }
+  return [...groups.values()]
+})()
 
 /** The Da Vinci assistant itself: the `ai` module, which no menu group switches. */
 export const TENANT_AI_ASSISTANT = "assistant"
@@ -100,4 +126,14 @@ export function changeTenantAi(
   // A capability approval once copied every flag into the map; a copy there would outlive the choice.
   for (const flag of own) delete modules[flag]
   return { features, modules }
+}
+
+/** Several choices as one save: all of them, or null and none. */
+export function changeTenantAiTogether(fields: TenantModuleFields, changes: readonly TenantAiChange[]): ReturnType<typeof changeTenantAi> {
+  let result: ReturnType<typeof changeTenantAi> = null
+  for (const { id, mode } of changes) {
+    result = changeTenantAi({ ...fields, ...result }, id, mode)
+    if (!result) return null
+  }
+  return result
 }

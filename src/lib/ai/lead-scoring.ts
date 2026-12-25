@@ -107,8 +107,30 @@ export type LeadScoreInput = {
   createdAt: Date
 }
 
+/**
+ * The points themselves, by reason: together they are the score (which stays between 0 and 100). `start` is what every lead
+ * begins with. Null is «there is nothing to judge by» — nothing written, nobody talked, too few leads of this source — and
+ * the card says it in words; a zero is a judgement: a talk whose pluses and minuses met.
+ */
+export type LeadScorePoints = {
+  start: number
+  contactCompleteness: number
+  person: number
+  dealPotential: number | null
+  engagementLevel: number | null
+  sourceQuality: number | null
+  recency: number
+}
+
+/** Leads of one source before its history says anything about it. */
+export const SOURCE_KNOWN_FROM = 5
+
 export type LeadScoreResult = {
   score: number
+  points: LeadScorePoints
+  /** How many leads the source has brought and how many of them became deals. */
+  sourceHistory: { leads: number; deals: number }
+  /** Shares of a hundred, each on its own scale: what the screens showed before the points were kept. */
   factors: {
     contactCompleteness: number
     engagementLevel: number
@@ -122,8 +144,6 @@ export async function calculateLeadScore(
   orgId: string,
   lead: LeadScoreInput,
 ): Promise<LeadScoreResult> {
-  let score = 30 // Base
-
   // 1. Can we reach them at all — and on how many channels?
   //
   // This replaces "has a work email". A phone number is worth more than an
@@ -132,22 +152,19 @@ export async function calculateLeadScore(
   const channels = [lead.email, lead.phone, lead.phoneWhatsApp, lead.telegramHandle]
     .filter((value) => typeof value === "string" && value.trim().length > 0).length
   const reachability = channels === 0 ? -15 : Math.min(15, channels * 8)
-  score += reachability
-  score += scoreEmail(lead.email)
+  const contactPoints = reachability + scoreEmail(lead.email)
 
   // 2. Title seniority, where a title exists to read.
-  score += scoreTitle(`${lead.contactName || ""} ${lead.notes || ""}`)
+  let personPoints = scoreTitle(`${lead.contactName || ""} ${lead.notes || ""}`)
 
   // 3. Money on the table.
   const valuePoints = scoreEstimatedValue(lead.estimatedValue)
-  score += valuePoints
-  if (lead.companyName && lead.companyName.trim().length > 2) score += 5
+  if (lead.companyName && lead.companyName.trim().length > 2) personPoints += 5
 
   // 4. Did they say what they want? A stated need is the difference between a
   //    contact and a lead, and it was not read at all before.
   const interest = (lead.interest || "").trim()
   const interestPoints = interest.length >= 60 ? 10 : interest.length >= 15 ? 6 : 0
-  score += interestPoints
 
   // 5. The salesperson's verdict. Largest single term on purpose.
   const stagePoints = lead.customerStage ? (STAGE_SCORES[lead.customerStage] ?? 0) : 0
@@ -156,7 +173,6 @@ export async function calculateLeadScore(
     0,
   )
   const verdict = stagePoints !== 0 ? stagePoints : outcomePoints
-  score += verdict
 
   // 6. Source conversion history — kept, but it can no longer punish.
   //
@@ -164,6 +180,8 @@ export async function calculateLeadScore(
   // low, so they are worked last, so it converts poorly. It may reward a proven
   // source; it may not sentence a new one.
   let sourceRate = 0
+  let sourcePoints: number | null = null
+  const sourceHistory = { leads: 0, deals: 0 }
   if (lead.source) {
     const sourceStats = await prisma.lead.groupBy({
       by: ["status"],
@@ -172,10 +190,11 @@ export async function calculateLeadScore(
     })
     const converted = sourceStats.find((s) => s.status === "converted")?._count.id || 0
     const total = sourceStats.reduce((sum, s) => sum + s._count.id, 0)
-    if (total >= 5) {
+    sourceHistory.leads = total
+    sourceHistory.deals = converted
+    if (total >= SOURCE_KNOWN_FROM) {
       sourceRate = converted / total
-      if (sourceRate >= 0.3) score += 10
-      else if (sourceRate >= 0.1) score += 5
+      sourcePoints = sourceRate >= 0.3 ? 10 : sourceRate >= 0.1 ? 5 : 0
     }
   }
 
@@ -192,7 +211,6 @@ export async function calculateLeadScore(
   else if (actCount >= 1) engagement = 2
   // No deduction for zero: a lead created five minutes ago has no history yet,
   // and docking it for that is docking it for being new.
-  score += engagement
 
   // 8. Recency of the last touch.
   let recencyPoints = 0
@@ -203,22 +221,36 @@ export async function calculateLeadScore(
     else if (daysSince > 30) recencyPoints = -10
     else if (daysSince > 14) recencyPoints = -5
   }
-  score += recencyPoints
 
   // 9. Age decay for leads nobody has moved.
   const leadAge = Math.floor((Date.now() - lead.createdAt.getTime()) / 86400000)
-  if (leadAge > 90) score -= 15
-  else if (leadAge > 60) score -= 10
-  else if (leadAge > 30) score -= 5
+  const agePoints = leadAge > 90 ? -15 : leadAge > 60 ? -10 : leadAge > 30 ? -5 : 0
 
   // 10. Urgency words in the notes.
+  let notePoints = 0
   if (lead.notes) {
-    if (/\b(budget|бюджет|asap|urgent|срочно|təcili|this month|этом месяце)\b/i.test(lead.notes)) score += 10
-    if (lead.notes.length > 100) score += 3
+    if (/\b(budget|бюджет|asap|urgent|срочно|təcili|this month|этом месяце)\b/i.test(lead.notes)) notePoints += 10
+    if (lead.notes.length > 100) notePoints += 3
   }
 
+  // The score is the sum of what the card shows, so the two cannot disagree: a new term goes into one of these.
+  const wanted = valuePoints + interestPoints + notePoints
+  const talked = actCount > 0 || Boolean(lead.customerStage) || (lead.salesCallOutcomes ?? []).length > 0
+  const points: LeadScorePoints = {
+    start: 30,
+    contactCompleteness: contactPoints,
+    person: personPoints,
+    dealPotential: wanted === 0 && !interest && !lead.estimatedValue ? null : wanted,
+    engagementLevel: talked ? verdict + engagement : null,
+    sourceQuality: sourcePoints,
+    recency: recencyPoints + agePoints,
+  }
+  const sum = Object.values(points).reduce<number>((total, part) => total + (part ?? 0), 0)
+
   return {
-    score: Math.max(0, Math.min(100, Math.round(score))),
+    score: Math.max(0, Math.min(100, Math.round(sum))),
+    points,
+    sourceHistory,
     factors: {
       contactCompleteness: pct(Math.max(0, reachability) + Math.max(0, scoreEmail(lead.email)), 25),
       engagementLevel: pct(engagement + Math.max(0, verdict), 35),
@@ -256,7 +288,7 @@ const SCORE_FIELDS = {
  * a phone/email guess. The manual Da Vinci keys are on the list because a rescore
  * has to drop them: a reasoning written for another number is worse than none.
  */
-const SCORE_EXPLANATION_KEYS = new Set(["factors", "conversionProb", "grade", "reasoning", "aiPowered"])
+const SCORE_EXPLANATION_KEYS = new Set(["factors", "points", "sourceHistory", "conversionProb", "grade", "reasoning", "aiPowered"])
 
 export function rescoredDetails(previous: unknown, explanation: { factors: LeadScoreResult["factors"] | Record<string, number>; [key: string]: unknown }): Prisma.InputJsonValue {
   const kept = previous && typeof previous === "object" && !Array.isArray(previous)
@@ -264,6 +296,8 @@ export function rescoredDetails(previous: unknown, explanation: { factors: LeadS
     : {}
   return { ...kept, ...explanation } as Prisma.InputJsonValue
 }
+
+const explained = ({ factors, points, sourceHistory }: LeadScoreResult) => ({ factors, points, sourceHistory })
 
 /**
  * Da Vinci's own score, for the lead as it still stands. The timer leaves it alone: it used to replace every one of them
@@ -298,7 +332,7 @@ export async function scoreLeadNow(orgId: string, leadId: string): Promise<numbe
     const result = await calculateLeadScore(orgId, lead)
     await prisma.lead.update({
       where: { id: lead.id },
-      data: { score: result.score, scoreDetails: rescoredDetails(lead.scoreDetails, { factors: result.factors }), lastScoredAt: new Date() },
+      data: { score: result.score, scoreDetails: rescoredDetails(lead.scoreDetails, explained(result)), lastScoredAt: new Date() },
     })
     return result.score
   } catch (e) {
@@ -328,7 +362,7 @@ export async function recalculateOrgLeadScores(orgId: string): Promise<number> {
     const { count } = await prisma.lead.updateMany({
       where: { id: lead.id, organizationId: orgId, updatedAt: lead.updatedAt },
       // Stamped so that "never scored" and "scored badly" stop looking alike.
-      data: { score: result.score, scoreDetails: rescoredDetails(lead.scoreDetails, { factors: result.factors }), lastScoredAt: new Date() },
+      data: { score: result.score, scoreDetails: rescoredDetails(lead.scoreDetails, explained(result)), lastScoredAt: new Date() },
     })
     updated += count
   }

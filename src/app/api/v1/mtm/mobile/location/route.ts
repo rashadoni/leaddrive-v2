@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { hasMtmCoordinates } from "@/lib/mtm/geo-coordinates"
 import { withMobileRls } from "@/lib/with-mobile-rls"
 import { distanceToPolyline } from "@/lib/geo-utils"
+import { withoutBreakPoints } from "@/lib/mtm/location-history"
 import { matchRoads } from "@/lib/mtm/map-matching"
 import { drivingDistanceMeters } from "@/lib/mtm/road-distance"
 import { checkRateLimit, hashForRateLimit } from "@/lib/rate-limit"
@@ -493,7 +494,11 @@ export const GET = withMobileRls(async (req, auth) => {
       }),
     ])
     const workforceEnabled = auth.tenantCapabilities?.workforceHrm === true
-    const road = await matchRoads(locations, { deadlineMs: ROAD_DEADLINE_MS }).catch(() => null)
+    const pauses = mtmWorkdayPauses(pauseEvents)
+    const breaks = pauses.map((pause) => ({ startedAt: pause.from, endedAt: pause.to }))
+    // Counted as the manager's History counts it: a break is not matched across.
+    const track = withoutBreakPoints<(typeof locations)[number]>(locations, breaks)
+    const road = await matchRoads(track, { deadlineMs: ROAD_DEADLINE_MS, breaks }).catch(() => null)
 
     return NextResponse.json({
       success: true,
@@ -501,8 +506,8 @@ export const GET = withMobileRls(async (req, auth) => {
         date: requestedDate,
         timezone,
         gpsIntervalSeconds: settings.gpsInterval,
-        distanceMeters: drivingDistanceMeters(locations, road?.stepMeters),
-        pauses: serializeMtmWorkdayPauses(mtmWorkdayPauses(pauseEvents)),
+        distanceMeters: drivingDistanceMeters(track, road?.stepMeters),
+        pauses: serializeMtmWorkdayPauses(pauses),
         locations: locations.map((location) => locationForEnabledProducts(location, workforceEnabled)),
       },
     })
