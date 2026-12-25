@@ -192,6 +192,10 @@ export interface MonitoringSourceForRun {
      * своим курсором.
      */
     providerSearchTermOverride?: string
+    /** The cheap supplier failed this pass: search with the previous one (`apidojo-supplier.ts`). */
+    previousSupplier?: boolean
+    /** Phrases the cheap supplier handed back empty, asked again. */
+    supplierRetry?: { phrases: string[]; attempt: number; mainPhrase: string; phraseCount: number; authorizedUsd: number }
     providerRunMaxItemsOverride?: number
     providerRunMaxTotalChargeUsdOverride?: number
     providerWindowOverride?: {

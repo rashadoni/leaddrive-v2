@@ -6982,6 +6982,8 @@ model MtmAgent {
   employmentChanges MtmEmploymentChange[]
   employmentExits MtmEmploymentExit[]
   certificates MtmCertificate[]
+  payrollSlips MtmPayrollSlip[]
+  payrollPersons MtmPayrollPerson[]
   issuedProperty MtmEmployeeProperty[]
   personnelDeadlines MtmPersonnelDeadline[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
@@ -25108,6 +25110,60 @@ model MtmEmploymentExit {
  * new salary, standing in for somebody (src/lib/mtm/employment-changes.ts). Rows are not rewritten (a trigger): a change is
  * signed, comes into force on its day, or is cancelled. Sums and words are sealed in `details`.
  */
+/// Personnel → «Əmək haqqı»: a month of pay, or the advance of a month (src/lib/mtm/payroll-store.ts).
+model MtmPayrollRun {
+  id String @id @default(cuid())
+  organizationId String
+  month DateTime @db.Date
+  /** month | advance */
+  kind String
+  paidOn DateTime @db.Date
+  approvedAt DateTime?
+  approvedBy String?
+  reopenReason String?
+  /** The draft payment orders made of it in «Maliyyə». */
+  paymentOrderIds String[] @default([])
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  slips MtmPayrollSlip[]
+  @@unique([organizationId, id])
+  @@unique([organizationId, month, kind])
+  @@map("mtm_payroll_runs")
+}
+
+model MtmPayrollSlip {
+  id String @id @default(cuid())
+  organizationId String
+  runId String
+  run MtmPayrollRun @relation(fields: [organizationId, runId], references: [organizationId, id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** What was answered and written by hand (PayrollAnswers), sealed. */
+  answers String?
+  /** The slip as it was approved, sealed; null until then. */
+  slip String?
+  updatedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([organizationId, runId, agentId])
+  @@index([organizationId, agentId])
+  @@map("mtm_payroll_slips")
+}
+
+/// What stands from month to month: the account, the main job, alimony and debts — sealed.
+model MtmPayrollPerson {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  details String
+  updatedBy String
+  updatedAt DateTime @updatedAt
+  @@unique([organizationId, agentId])
+  @@map("mtm_payroll_persons")
+}
+
 model MtmEmploymentChange {
   id String @id @default(cuid())
   organizationId String

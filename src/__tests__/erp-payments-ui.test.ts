@@ -22,6 +22,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { MoneyJournalPage } from "@/components/erp/money-journal"
 import { PaymentPage } from "@/components/erp/payment-page"
+import { readSum } from "@/components/erp/payment-state"
 import { SUPPLIED_CASH_ITEMS } from "@/lib/erp/cash-flow-items"
 import { parseSupply } from "@/lib/erp/chart"
 import { CHART_SUPPLY } from "@/lib/erp/chart-supply"
@@ -204,7 +205,8 @@ describe("a payment in three questions", () => {
     await press("vat-vat18")
     await press("payment-next")
     await press("payment-post")
-    expect(body()).toMatchObject({ counterpartyId: "kofe", lines: [{ amount: "7080.00", repay: "document", settlementDocumentId: "r15", contractId: "c8", vatRate: "18", vatKind: "vat18" }] })
+    expect(body()).toMatchObject({ counterpartyId: "kofe", lines: [{ repay: "document", settlementDocumentId: "r15", contractId: "c8", vatRate: "18", vatKind: "vat18" }] })
+    expect(readSum(body().lines[0].amount)).toBe("7080.00")
   })
 
   it("u3-D-26b: an invoice of two rates keeps its two lines, and a person says that the rates are right", async () => {
