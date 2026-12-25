@@ -258,11 +258,22 @@ const SCORE_FIELDS = {
  */
 const SCORE_EXPLANATION_KEYS = new Set(["factors", "conversionProb", "grade", "reasoning", "aiPowered"])
 
-function rescoredDetails(previous: unknown, factors: LeadScoreResult["factors"]): Prisma.InputJsonValue {
+export function rescoredDetails(previous: unknown, explanation: { factors: LeadScoreResult["factors"] | Record<string, number>; [key: string]: unknown }): Prisma.InputJsonValue {
   const kept = previous && typeof previous === "object" && !Array.isArray(previous)
     ? Object.fromEntries(Object.entries(previous).filter(([key]) => !SCORE_EXPLANATION_KEYS.has(key)))
     : {}
-  return { ...kept, factors } as Prisma.InputJsonValue
+  return { ...kept, ...explanation } as Prisma.InputJsonValue
+}
+
+/**
+ * Da Vinci's own score, for the lead as it still stands. The timer leaves it alone: it used to replace every one of them
+ * by the rules within six hours, while the screens say it stays «until the lead is next changed» (owner 2026-12-25:
+ * «Да, сделай»). Scoring stamps the row with one moment (POST /api/v1/lead-scoring), so a later `updatedAt` is a change
+ * — also one that rescored nothing itself: what the salesperson marks in the inbox (customer-stage.ts), a call.
+ */
+export function modelScoreStands(lead: { scoreDetails: unknown; lastScoredAt: Date | null; updatedAt: Date }): boolean {
+  const details = lead.scoreDetails as { aiPowered?: unknown } | null
+  return details?.aiPowered === true && lead.lastScoredAt !== null && lead.updatedAt.getTime() <= lead.lastScoredAt.getTime()
 }
 
 /**
@@ -287,7 +298,7 @@ export async function scoreLeadNow(orgId: string, leadId: string): Promise<numbe
     const result = await calculateLeadScore(orgId, lead)
     await prisma.lead.update({
       where: { id: lead.id },
-      data: { score: result.score, scoreDetails: rescoredDetails(lead.scoreDetails, result.factors), lastScoredAt: new Date() },
+      data: { score: result.score, scoreDetails: rescoredDetails(lead.scoreDetails, { factors: result.factors }), lastScoredAt: new Date() },
     })
     return result.score
   } catch (e) {
@@ -297,7 +308,7 @@ export async function scoreLeadNow(orgId: string, leadId: string): Promise<numbe
 }
 
 /**
- * Recalculate scores for all active leads in an organization.
+ * Recalculate scores for all active leads in an organization, but those Da Vinci scored and nobody has changed since.
  * Called by cron.
  */
 export async function recalculateOrgLeadScores(orgId: string): Promise<number> {
@@ -306,18 +317,20 @@ export async function recalculateOrgLeadScores(orgId: string): Promise<number> {
       organizationId: orgId,
       status: { notIn: ["converted", "lost"] },
     },
-    select: SCORE_FIELDS,
+    select: { ...SCORE_FIELDS, updatedAt: true, lastScoredAt: true },
   })
 
   let updated = 0
   for (const lead of leads) {
+    if (modelScoreStands(lead)) continue
     const result = await calculateLeadScore(orgId, lead)
-    await prisma.lead.update({
-      where: { id: lead.id },
+    // Only the row that was read: the list is long, and Da Vinci may have scored this lead since.
+    const { count } = await prisma.lead.updateMany({
+      where: { id: lead.id, organizationId: orgId, updatedAt: lead.updatedAt },
       // Stamped so that "never scored" and "scored badly" stop looking alike.
-      data: { score: result.score, scoreDetails: rescoredDetails(lead.scoreDetails, result.factors), lastScoredAt: new Date() },
+      data: { score: result.score, scoreDetails: rescoredDetails(lead.scoreDetails, { factors: result.factors }), lastScoredAt: new Date() },
     })
-    updated++
+    updated += count
   }
 
   return updated
