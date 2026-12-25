@@ -13,6 +13,8 @@ vi.mock("next/link", async () => {
   const react = await import("react")
   return { default: react.forwardRef(({ href, children, ...rest }: { href: string; children?: ReactNode }, ref) => react.createElement("a", { href, ref, ...rest }, children)) }
 })
+// Nobody here writes payments: «Əsasında yaratmaq» offers the documents of the warehouse only.
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u1" } }, status: "authenticated" }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { ReceiptList, StockDocumentPage } from "@/components/erp/stock-documents"

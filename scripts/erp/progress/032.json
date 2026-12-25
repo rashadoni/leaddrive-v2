@@ -1,0 +1,15 @@
+{
+ "key": "032",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/032-four-money-documents-forms",
+  "taken_at": "2026-12-25",
+  "history": [
+   {
+    "date": "2026-12-25",
+    "what": "take",
+    "branch": "erp/032-four-money-documents-forms"
+   }
+  ]
+ }
+}
