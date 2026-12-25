@@ -9,6 +9,26 @@
     "date": "2026-12-26",
     "what": "take",
     "branch": "erp/034a-bank-statement-file"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-37a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-37b"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-37v"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-37g"
    }
   ]
  }
