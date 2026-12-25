@@ -615,8 +615,8 @@ assert.ok(
 // pr-scope — and pr-scope must itself be required, because a failed detector
 // skips its dependants and GitHub counts a skip as a pass.
 // Since 2026-11-27 the required `static-checks` is a summary of two halves that
-// run side by side, static-checks-db and static-checks-unit. All four gated
-// jobs read pr-scope, and no other job does.
+// run side by side, static-checks-db and static-checks-unit; since 2026-12-25
+// the database half is three jobs (-db, -db-2, -db-3). All six gated jobs read pr-scope, and no other job does.
 const prChecksJob = (name) => {
   const start = prChecksWorkflow.indexOf(`\n  ${name}:\n`)
   if (start < 0) return ""
@@ -624,7 +624,7 @@ const prChecksJob = (name) => {
   const next = rest.slice(1).search(/\n {2}\S/u)
   return next < 0 ? rest : rest.slice(0, next + 1)
 }
-const gatedPrJobs = ["static-checks-db", "static-checks-unit", "static-checks", "typecheck"]
+const gatedPrJobs = ["static-checks-db", "static-checks-db-2", "static-checks-db-3", "static-checks-unit", "static-checks", "typecheck"]
 assert.ok(
   prChecksWorkflow.includes("  pr-scope:")
     && gatedPrJobs.every((name) => {
@@ -642,14 +642,16 @@ assert.ok(
 {
   const summary = prChecksJob("static-checks")
   assert.ok(
-    /^ {4}needs: \[pr-scope, static-checks-db, static-checks-unit\]$/mu.test(summary)
+    /^ {4}needs: \[pr-scope, static-checks-db, static-checks-db-2, static-checks-db-3, static-checks-unit\]$/mu.test(summary)
       && /^ {4}if: \$\{\{ always\(\) && /mu.test(summary)
       && summary.includes("DB_RESULT: ${{ needs.static-checks-db.result }}")
+      && summary.includes("DB2_RESULT: ${{ needs.static-checks-db-2.result }}")
+      && summary.includes("DB3_RESULT: ${{ needs.static-checks-db-3.result }}")
       && summary.includes("UNIT_RESULT: ${{ needs.static-checks-unit.result }}")
-      && summary.includes('if [ "$DB_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then')
+      && summary.includes('if [ "$DB_RESULT" != success ] || [ "$DB2_RESULT" != success ] || [ "$DB3_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then')
       && summary.includes("exit 1")
       && (summary.match(/^ {6}- name: /gmu) ?? []).length === 1,
-    "static-checks must pass only when static-checks-db and static-checks-unit both succeed, even when one of them failed",
+    "static-checks must pass only when every static-checks-db part and static-checks-unit succeed, even when one of them failed",
   )
 }
 // The same goes for skipping a draft. `github.event.pull_request.draft` is a
@@ -1534,9 +1536,9 @@ assert.ok(
     && !githubDeploy.includes("deployment: false")
     && !githubDeploy.includes("secrets.NEXTAUTH_SECRET")
     && githubDeploy.includes("BUILD_ONLY_NEXTAUTH_SECRET")
-    // One per job that checks out the target and runs its code: the two
-    // halves of the quality gates (checks-db, checks-unit) and the build.
-    && (githubDeploy.match(/Remove checkout credential before repository code/g) ?? []).length === 3,
+    // One per job that checks out the target and runs its code: the quality
+    // gates (checks-db, checks-db-2, checks-db-3, checks-unit) and the build.
+    && (githubDeploy.match(/Remove checkout credential before repository code/g) ?? []).length === 5,
   "historical bootstrap code must be rejected before approval and receive neither a live auth secret nor checkout credential",
 )
 const downloadedArtifactVerificationStart = deployJob.indexOf("Verify downloaded SHA-bound artifact")

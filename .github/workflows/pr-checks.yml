@@ -132,7 +132,7 @@ jobs:
     needs: pr-scope
     # Every database gate and the rest of the static checks; the unit suite is
     # static-checks-unit below, and the required context `static-checks` is
-    # green only when both succeed. Split on 2026-11-27: one job had grown to
+    # green only when all succeed. Split on 2026-11-27: one job had grown to
     # 24–40 min on a cache hit and was cancelled at its 45-min cap twice in a
     # week. A new gate goes here (or into static-checks-unit if it needs no
     # database) — never into the `static-checks` summary job.
@@ -191,6 +191,9 @@ jobs:
     # (Prisma generate 7–13 min; 12–15 on GitHub's AWS-hosted runners); two such
     # runs were cancelled at 45. The 63 database gates alone take 15–24 min.
     # 60 by the owner's decision of 2026-11-27, the same budget as typecheck.
+    # 2026-12-25: 35–51 min on the last thirteen pull requests. Now three jobs,
+    # with static-checks-db-2 and -3 below; a gate that reads event_platform_test
+    # itself, instead of creating its own database, belongs in this one.
     timeout-minutes: 60
     env:
       # Hosted runners had 4 vCPU; the shared box has 8 and up to three general
@@ -597,6 +600,81 @@ jobs:
         env:
           MCP_CONNECT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MCP_CONNECT_DB_GATE: required
+
+      - name: Previous Prisma client rollback-window gate
+        run: node scripts/event-platform-legacy-client-probe.mjs
+        env:
+          LEGACY_PRISMA_CLIENT_MODULE: ${{ github.workspace }}/node_modules/.event-platform-legacy-client
+          LEGACY_RUNTIME_DATABASE_URL: postgresql://event_app:event-app-password@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LEGACY_VERIFY_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+
+  static-checks-db-2:
+    # Part 2 of the database gates; see static-checks-db for the rules and the cap.
+    needs: pr-scope
+    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    services:
+      event-platform-postgres:
+        image: mirror.gcr.io/pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: event_platform_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d event_platform_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    timeout-minutes: 60
+    env:
+      VITEST_MAX_WORKERS: "4"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Cache node_modules
+        uses: actions/cache@v5
+        id: cache-deps
+        with:
+          path: node_modules
+          key: deps-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            deps-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
+        run: npm ci --include=dev
+
+      - name: Cache generated Prisma client
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
+
+      - name: Resolve the per-job Postgres port
+        env:
+          PG_PORT: ${{ job.services.event-platform-postgres.ports['5432'] }}
+        run: |
+          test -n "$PG_PORT" || { echo "::error::service port for event-platform-postgres was not published"; exit 1; }
+          echo "EVENT_PLATFORM_PG_PORT=$PG_PORT" >> "$GITHUB_ENV"
+          echo "event-platform-postgres is on 127.0.0.1:$PG_PORT"
 
       - name: Cash desk database gate
         # «Kassa» (src/lib/pos), on a real Postgres: the module and the person's card
@@ -1089,6 +1167,74 @@ jobs:
         env:
           CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_DEADLINES_DB_GATE: required
+
+  static-checks-db-3:
+    # Part 3 of the database gates; see static-checks-db for the rules and the cap.
+    needs: pr-scope
+    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    services:
+      event-platform-postgres:
+        image: mirror.gcr.io/pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: event_platform_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d event_platform_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    timeout-minutes: 60
+    env:
+      VITEST_MAX_WORKERS: "4"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Cache node_modules
+        uses: actions/cache@v5
+        id: cache-deps
+        with:
+          path: node_modules
+          key: deps-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            deps-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
+        run: npm ci --include=dev
+
+      - name: Cache generated Prisma client
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
+
+      - name: Resolve the per-job Postgres port
+        env:
+          PG_PORT: ${{ job.services.event-platform-postgres.ports['5432'] }}
+        run: |
+          test -n "$PG_PORT" || { echo "::error::service port for event-platform-postgres was not published"; exit 1; }
+          echo "EVENT_PLATFORM_PG_PORT=$PG_PORT" >> "$GITHUB_ENV"
+          echo "event-platform-postgres is on 127.0.0.1:$PG_PORT"
 
       - name: Deal own fields database gate
         # The organisation's own fields of a deal: an administrator defines
@@ -1646,13 +1792,6 @@ jobs:
           AI_VOICE_ASSISTANT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           AI_VOICE_ASSISTANT_DB_GATE: required
 
-      - name: Previous Prisma client rollback-window gate
-        run: node scripts/event-platform-legacy-client-probe.mjs
-        env:
-          LEGACY_PRISMA_CLIENT_MODULE: ${{ github.workspace }}/node_modules/.event-platform-legacy-client
-          LEGACY_RUNTIME_DATABASE_URL: postgresql://event_app:event-app-password@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
-          LEGACY_VERIFY_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
-
       - name: PII column-wrap lint guard
         # Verifies every assignment to an encrypted column passes
         # through encryptForTenant{,OrNull} / softDecryptForTenant /
@@ -1751,25 +1890,29 @@ jobs:
 
   static-checks:
     # The required context (scripts/ci/configure-main-protection.sh). It runs
-    # nothing itself: it is green only when both halves are `success`.
+    # nothing itself: it is green only when every part is `success`.
     # `always()` is the whole point. Without it a red half would skip this job,
     # and GitHub counts a skipped required check as passed — a failed test
     # would merge. The pr-scope condition is the halves' own, so draft and
     # documentation-only pull requests still skip all three, as before.
-    needs: [pr-scope, static-checks-db, static-checks-unit]
+    needs: [pr-scope, static-checks-db, static-checks-db-2, static-checks-db-3, static-checks-unit]
     if: ${{ always() && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Both halves passed
+      - name: Every part passed
         env:
           DB_RESULT: ${{ needs.static-checks-db.result }}
+          DB2_RESULT: ${{ needs.static-checks-db-2.result }}
+          DB3_RESULT: ${{ needs.static-checks-db-3.result }}
           UNIT_RESULT: ${{ needs.static-checks-unit.result }}
         run: |
           echo "static-checks-db: $DB_RESULT"
+          echo "static-checks-db-2: $DB2_RESULT"
+          echo "static-checks-db-3: $DB3_RESULT"
           echo "static-checks-unit: $UNIT_RESULT"
-          if [ "$DB_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then
-            echo "::error::static-checks passes only when static-checks-db and static-checks-unit both succeed (got db=$DB_RESULT, unit=$UNIT_RESULT)"
+          if [ "$DB_RESULT" != success ] || [ "$DB2_RESULT" != success ] || [ "$DB3_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then
+            echo "::error::static-checks passes only when static-checks-db, static-checks-db-2, static-checks-db-3 and static-checks-unit all succeed (got db=$DB_RESULT, db2=$DB2_RESULT, db3=$DB3_RESULT, unit=$UNIT_RESULT)"
             exit 1
           fi
 

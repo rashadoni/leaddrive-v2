@@ -79,10 +79,10 @@ function evaluate(value: string, ctx: Context): string | boolean {
 }
 
 type Queue = { group: string; cancel: boolean }
-// Since 2026-12-07 the gates run in two halves side by side (checks-db,
-// checks-unit; deploy-checks-halves.test.ts), each with a queue of its own.
-type Kind = "checks-db" | "checks-unit" | "build" | "deploy"
-const CHECKS = ["checks-db", "checks-unit"] as const
+// Since 2026-12-07 the gates run side by side (checks-db, since 2026-12-25 in
+// three parts, and checks-unit; deploy-checks-halves.test.ts), each with a queue of its own.
+type Kind = "checks-db" | "checks-db-2" | "checks-db-3" | "checks-unit" | "build" | "deploy"
+const CHECKS = ["checks-db", "checks-db-2", "checks-db-3", "checks-unit"] as const
 
 function queueOf(jobName: Kind, ctx: Context): Queue {
   const { group, cancel } = concurrencyOf(jobName)
@@ -101,7 +101,7 @@ const dispatch = (mode: string): Context => ({
 
 // Median durations of the successful jobs on 2026-09-21, in minutes. The
 // checks were one job then; each half is modelled with its time.
-const MINUTES: Record<Kind, number> = { "checks-db": 10.5, "checks-unit": 10.5, build: 17.9, deploy: 7.3 }
+const MINUTES: Record<Kind, number> = { "checks-db": 10.5, "checks-db-2": 10.5, "checks-db-3": 10.5, "checks-unit": 10.5, build: 17.9, deploy: 7.3 }
 
 // Every push to main that started «Deploy to Production» on 2026-09-21, UTC.
 const PUSHES_2026_09_21 = (
