@@ -93,7 +93,7 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   const entries = book.map(({ kind, date, debit, credit, amount, content }): MovementEntry => ({ kind, date, debit: side(debit), credit: side(credit), amount, ...(kind === "manual" ? { content } : {}) }))
 
   const place = (id: string): DocumentGlance => (id === head.id ? itself : papers.get(id) ?? base)
-  if (isMoneyKind(base.kind)) return { ...empty, entries, ...paymentMoves(vat, await ratesOf(orgId, base.id), { contract: (id) => contractOf.get((settlements.find((row) => row.documentId === id) ?? settlements[0])?.contractId ?? "") ?? "", place }) }
+  if (isMoneyKind(base.kind)) return { ...empty, entries, ...paymentMoves(vat, await ratesOf(orgId, base.id), { contract: (id) => contractOf.get((settlements.find((row) => row.documentId === id) ?? settlements[0])?.contractId ?? "") ?? "", place, itself }) }
 
   // Not split off, the VAT is recognized the day of the sale: the books tell the two ways apart (rules C-01, C-01a).
   const sales = saleRows(rows, !vat.some((row) => row.side === "sale" && row.recognized), vat.filter((row) => row.side === "sale").reduce((sum, row) => sum + units(row.chargedVat), 0n))
@@ -126,16 +126,17 @@ async function ratesOf(orgId: string, documentId: string): Promise<{ rate: strin
  * What a payment did to the settlements and to the VAT of the invoices (rules D-2.3, D-26v, P-02, P-06a): with the supplier or the buyer — by
  * its «Сумма НДС»; for the offset — by its sum, and nothing of it from the cash desk. What it made due stands among the entries.
  */
-function paymentMoves(vat: Awaited<ReturnType<typeof vatOf>>, lines: { rate: string; named: string | null }[], { contract, place }: { contract: (id: string) => string; place: (id: string) => DocumentGlance }): Partial<Movements> {
+function paymentMoves(vat: Awaited<ReturnType<typeof vatOf>>, lines: { rate: string; named: string | null }[], { contract, place, itself }: { contract: (id: string) => string; place: (id: string) => DocumentGlance; itself: DocumentGlance }): Partial<Movements> {
   const rateOf = (documentId: string) => (lines.find((line) => line.named === documentId) ?? lines[0])?.rate ?? "none"
-  const settled = (side: "purchase" | "sale") => vat.filter((row) => row.side === side).flatMap(({ documentId, party, settled: net, settledVat }): DebtMove[] => (units(net) === 0n && units(settledVat) === 0n ? [] : [
+  const settled = (side: "purchase" | "sale", rows = vat) => rows.filter((row) => row.side === side).flatMap(({ documentId, party, settled: net, settledVat }): DebtMove[] => (units(net) === 0n && units(settledVat) === 0n ? [] : [
     { out: true, party, contract: contract(documentId), document: place(documentId), net, vat: settledVat, byRate: side === "sale" ? [{ rate: rateOf(documentId), net }] : [] },
   ]))
-  const due = settled("sale")
+  // Of an invoice «Не зачитывать» the program writes what is paid to «Kreditor borcları», on the payment itself (rule R-02a).
+  const apart = settled("sale", vat.filter((row) => row.unsettled)).map((row): DebtMove => ({ ...row, document: itself, byRate: [] }))
   return {
-    owed: settled("purchase"), due,
+    owed: [...settled("purchase"), ...apart], due: settled("sale", vat.filter((row) => !row.unsettled)),
     vatOffsets: vat.filter((row) => row.side === "purchase" && (units(row.paid) !== 0n || units(row.paidVat) !== 0n)).map(({ documentId, party, charged, chargedVat, paid, paidVat }) => ({ out: true, party, contract: contract(documentId), document: place(documentId), charged, chargedVat, paid, paidVat })),
-    saleSettlements: due.map(({ party, contract: under, document, net, vat: ofVat }) => ({ out: true, party, contract: under, document, charged: net, chargedVat: ofVat, paid: "0.00", paidVat: "0.00" })),
+    saleSettlements: settled("sale").map(({ party, contract: under, document, net, vat: ofVat }) => ({ out: true, party, contract: under, document, charged: net, chargedVat: ofVat, paid: "0.00", paidVat: "0.00" })),
   }
 }
 
@@ -184,10 +185,11 @@ async function vatOf(orgId: string, documentId: string) {
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'charged'), 0)::text AS "charged", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'charged'), 0)::text AS "chargedVat",
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'paid'), 0)::text AS "paid", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'paid'), 0)::text AS "paidVat",
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = CASE v."side" WHEN 'sale' THEN 'paid' ELSE 'settled' END), 0)::text AS "settled", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = CASE v."side" WHEN 'sale' THEN 'paid' ELSE 'settled' END), 0)::text AS "settledVat",
-           COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'recognized'), 0) <> 0 AS "recognized"
+           COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'recognized'), 0) <> 0 AS "recognized", COALESCE(b."advanceMode" = 'none', false) AS "unsettled"
       FROM "erp_vat_events" v LEFT JOIN "companies" c ON c."organizationId" = v."organizationId" AND c."id" = v."counterpartyId"
+      LEFT JOIN "erp_documents" b ON b."organizationId" = v."organizationId" AND b."id" = v."settlementDocumentId"
      WHERE v."organizationId" = ${orgId} AND v."documentId" = ${documentId}
-     GROUP BY v."side", v."settlementDocumentId", c."name" HAVING SUM(v."amount") <> 0 OR SUM(v."vat") <> 0`) as { side: string; documentId: string; party: string; charged: string; chargedVat: string; paid: string; paidVat: string; settled: string; settledVat: string; recognized: boolean }[]
+     GROUP BY v."side", v."settlementDocumentId", c."name", b."advanceMode" HAVING SUM(v."amount") <> 0 OR SUM(v."vat") <> 0`) as { side: string; documentId: string; party: string; charged: string; chargedVat: string; paid: string; paidVat: string; settled: string; settledVat: string; recognized: boolean; unsettled: boolean }[]
   const text = (value: string) => money(units(value))
   return rows.map((row) => ({ ...row, charged: text(row.charged), chargedVat: text(row.chargedVat), paid: text(row.paid), paidVat: text(row.paidVat), settled: text(row.settled), settledVat: text(row.settledVat) }))
 }
