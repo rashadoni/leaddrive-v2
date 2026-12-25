@@ -140,8 +140,9 @@ export async function readEntries(orgId: string, asked: EntriesAsked): Promise<B
         FROM (${entryRows(orgId, asked)}) x ${withDocument(orgId)}
         LEFT JOIN "erp_documents" b ON b."organizationId" = ${orgId} AND b."id" = x."layerId"
         LEFT JOIN "erp_documents" s ON s."organizationId" = ${orgId} AND s."id" = NULLIF(x."settlementDocumentId", '')
+        LEFT JOIN "erp_documents" w ON w."organizationId" = ${orgId} AND w."id" = NULLIF(x."otherDocumentId", '')
        WHERE true ${chosen(asked)}
-       ORDER BY x."date", d."number", x."documentId", x."rowNo", x."kind", x."itemId", b."date" NULLS LAST, b."number", s."date" NULLS LAST, s."number"
+       ORDER BY x."date", d."number", x."documentId", x."rowNo", x."kind", x."itemId", b."date" NULLS LAST, b."number", s."date" NULLS LAST, s."number", w."date" NULLS LAST, w."number"
        LIMIT ${ENTRIES_LIMIT + 1}`) as EntryRow[],
     await readChart(orgId),
   ]
