@@ -3,6 +3,7 @@
  * account keeps, as far as the document says them. One answer for «ДтКт», the reports of the accountant and the journal.
  * By id: the names are read apart (operation-about-store.ts).
  */
+import { CASH_DESK } from "@/lib/erp/account-rules"
 import type { AboutValue } from "@/lib/erp/operations"
 
 /** What a document and its fact know of an entry. */
@@ -16,13 +17,19 @@ export interface EntryFacts {
   vatRate: string
   counterpartyId: string | null
   contractId: string | null
-  /** The document the debt and the VAT stand on: a storno names the one it takes back. */
+  /** The document the debt and the VAT stand on: a storno names the one it takes back, a payment — what it pays; "" — none. */
   baseId: string
+  /** Of money (card 033): our place it left or came to, the other place of a transfer, the article. */
+  placeId?: string
+  otherPlaceId?: string
+  cashFlowItemId?: string
 }
 /** What brings a batch of its own: the document itself is «партия». */
 export const OWN_BATCH: readonly string[] = ["purchase.goods"]
 
-export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFacts, role: string): AboutValue[] {
+/** `debit` — which side of the entry it is: the two sides of a transfer are two places of ours. */
+export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFacts, role: string, debit = false): AboutValue[] {
+  const place = facts.kind === "transfer.money" && debit ? facts.otherPlaceId : facts.placeId
   const idOf = (kind: string): string | null => {
     switch (kind) {
       case "items": return facts.itemId
@@ -35,8 +42,20 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
       case "settlementDocuments": case "issuedInvoices": case "receivedInvoices": return facts.counterpartyId && facts.baseId
       // «Статья затрат» or «Прочие доходы и расходы»: the document keeps one of them, its own list knows which.
       case "costItems": case "otherIncomeExpenses": return facts.costItemId
+      case "bankAccounts": return role === "money" && place && place !== CASH_DESK ? place : null
+      case "cashFlowItems": return role === "money" ? facts.cashFlowItemId ?? null : null
       default: return null
     }
   }
   return kinds.flatMap(({ kind }) => { const id = idOf(kind); return id ? [{ kind, id, text: "" }] : [] })
+}
+
+/**
+ * «Содержание» as the program words it, by the kind of the entry — and by the document where two of them say it differently: the
+ * cash desk «Зачет НДС», the bank «Начисление НДС при поступлении денег» (rule C-04); money taken from the bank and brought to it.
+ */
+export function contentWord(kind: string, document: string): string {
+  const cash = document === "cash_in" || document === "cash_out"
+  if (cash && (kind === "vat.due" || kind === "transfer.money")) return `${kind.replace(".", "_")}_${document}`
+  return kind.replace(".", "_")
 }

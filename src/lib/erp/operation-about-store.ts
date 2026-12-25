@@ -3,10 +3,12 @@
  * or the words written there before — and the names of what already stands. Nothing is written here.
  */
 import { prisma } from "@/lib/prisma"
+import { bankAccountNames } from "@/lib/erp/bank-accounts-store"
 import { readContracts } from "@/lib/erp/contracts-store"
-import type { BookKind, DocumentKind } from "@/lib/erp/documents"
+import type { BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { VAT_RATES } from "@/lib/erp/nomenclature"
+import { MONEY_KINDS } from "@/lib/erp/money-documents"
 import { isListed, type AboutValue, type ListedAbout } from "@/lib/erp/operations"
 import { foldForSearch } from "@/lib/products/picker-groups"
 
@@ -15,8 +17,20 @@ export interface AboutDocument { id: string; kind: BookKind; number: string; dat
 export interface AboutChoice { id?: string; text: string; document?: AboutDocument }
 
 /** Which documents a kind of analytics is about. */
-const DOCUMENTS: Partial<Record<ListedAbout, readonly DocumentKind[]>> = {
-  batches: ["receipt", "surplus", "opening"], settlementDocuments: ["receipt", "sale"], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
+const DOCUMENTS: Partial<Record<ListedAbout, readonly BookKind[]>> = {
+  batches: ["receipt", "surplus", "opening"], settlementDocuments: ["receipt", "sale", ...MONEY_KINDS], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
+}
+/**
+ * «Банковские счета» and «Статьи движения денежных средств» have a list since card 031, and the payments name them by it. A
+ * person may still write a word of their own, as before: a value without an id stays the word it is.
+ */
+const OWN_LISTS = ["bankAccounts", "cashFlowItems"] as const
+type OwnList = (typeof OWN_LISTS)[number]
+const isOwnList = (kind: string): kind is OwnList => (OWN_LISTS as readonly string[]).includes(kind)
+async function ownListOf(orgId: string, kind: OwnList, ids?: readonly string[], legalEntityId?: string): Promise<AboutChoice[]> {
+  const where = { organizationId: orgId, ...(ids ? { id: { in: [...ids] } } : {}) }
+  if (kind === "cashFlowItems") return ((await prisma.erpCashFlowItem.findMany({ where, ...byName })) as Named[]).map(({ id, name }) => ({ id, text: name }))
+  return bankAccountNames(orgId, { ids, legalEntityId, most: MOST })
 }
 const SHOWN = 30
 const MOST = 20_000
@@ -40,12 +54,13 @@ async function listOf(orgId: string, kind: ListedAbout, ids?: readonly string[],
     default: {
       const rows: { id: string; kind: string; number: string; date: Date }[] = await prisma.erpDocument.findMany({
         where: {
-          ...where, kind: { in: [...(DOCUMENTS[kind] ?? [])] },
+          // The VAT of an advance waits under the payment itself: it is named there, and not offered as an invoice (rule C-06).
+          ...where, kind: { in: [...(DOCUMENTS[kind] ?? []), ...(ids ? MONEY_KINDS : [])] },
           ...(ids ? {} : { state: "posted", ...(asked.legalEntityId ? { legalEntityId: asked.legalEntityId } : {}), ...(asked.counterpartyId && kind !== "batches" ? { counterpartyId: asked.counterpartyId } : {}) }),
         },
         select: { id: true, kind: true, number: true, date: true }, orderBy: [{ date: "desc" }, { number: "desc" }], take: MOST,
       })
-      return rows.map((row) => ({ id: row.id, text: row.number, document: { id: row.id, kind: row.kind as DocumentKind, number: row.number, date: row.date.toISOString().slice(0, 19) } }))
+      return rows.map((row) => ({ id: row.id, text: row.number, document: { id: row.id, kind: row.kind as BookKind, number: row.number, date: row.date.toISOString().slice(0, 19) } }))
     }
   }
 }
@@ -55,7 +70,9 @@ export async function aboutChoices(orgId: string, kind: string, asked: Asked): P
   const words = foldForSearch((asked.search ?? "").trim())
   const fits = (one: AboutChoice) => !words || foldForSearch(one.text).includes(words)
   const listed = isListed(kind)
-  const found = (listed ? await listOf(orgId, kind, undefined, asked) : await wordsBefore(orgId, kind, asked.legalEntityId)).filter(fits)
+  const own = isOwnList(kind) ? await ownListOf(orgId, kind, undefined, asked.legalEntityId) : []
+  const before = listed ? await listOf(orgId, kind, undefined, asked) : await wordsBefore(orgId, kind, asked.legalEntityId)
+  const found = [...own, ...before.filter((one) => !own.some((each) => each.text === one.text))].filter(fits)
   return { choices: found.slice(0, SHOWN), more: found.length > SHOWN, listed }
 }
 
@@ -76,9 +93,14 @@ async function wordsBefore(orgId: string, kind: string, legalEntityId?: string):
 /** What stands under accounts, each with the name it has now; one that is gone keeps the name it had. */
 export async function nameAbouts(orgId: string, values: readonly AboutValue[]): Promise<(value: AboutValue) => AboutChoice> {
   const ids = new Map<ListedAbout, Set<string>>()
+  const own = new Map<OwnList, Set<string>>()
+  for (const { kind, id } of values) if (id && isOwnList(kind)) own.set(kind, (own.get(kind) ?? new Set<string>()).add(id))
   for (const { kind, id } of values) if (id && isListed(kind)) ids.set(kind, (ids.get(kind) ?? new Set<string>()).add(id))
   const known = new Map<string, AboutChoice>()
-  await Promise.all([...ids].map(async ([kind, some]) => { for (const one of await listOf(orgId, kind, [...some])) known.set(`${kind}|${one.id}`, one) }))
+  await Promise.all([
+    ...[...ids].map(async ([kind, some]) => { for (const one of await listOf(orgId, kind, [...some])) known.set(`${kind}|${one.id}`, one) }),
+    ...[...own].map(async ([kind, some]) => { for (const one of await ownListOf(orgId, kind, [...some])) known.set(`${kind}|${one.id}`, one) }),
+  ])
   return ({ kind, id, text }) => (id && known.get(`${kind}|${id}`)) || { ...(id ? { id } : {}), text }
 }
 
@@ -89,7 +111,7 @@ export async function checkAbouts<L extends { debitAbout: AboutValue[]; creditAb
   const said = (values: AboutValue[], line: number, field: "debit" | "credit") => values.map((value): AboutValue => {
     // Of a list a value is chosen, not typed.
     if (isListed(value.kind) && !value.id) throw new ErpRefusal("LINE_PROBLEM", 400, { line, field, problem: "unknown", about: value.kind })
-    if (!value.id || !isListed(value.kind)) return { kind: value.kind, text: value.text }
+    if (!value.id || !isListed(value.kind) && !isOwnList(value.kind)) return { kind: value.kind, text: value.text }
     const { text } = nameOf({ ...value, text: "" })
     if (!text) throw new ErpRefusal("LINE_PROBLEM", 400, { line, field, problem: "unknown", about: value.kind })
     return { kind: value.kind, id: value.id, text }

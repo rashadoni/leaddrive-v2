@@ -5,6 +5,7 @@
  */
 import { z } from "zod"
 import { fromUnits, lineFigures, PRICE_MODES, SCALE, toUnits, VAT_RATES, type LineFigures, type LineProblem, type PriceMode, type VatRate } from "@/lib/erp/document-math"
+import { isMoneyKind, type MoneyKind } from "@/lib/erp/money-documents"
 
 /**
  * The kinds of documents, each with its own counter of numbers: «Поступление (акты, накладные)» (card 015),
@@ -53,8 +54,12 @@ export const DOCUMENT_PAGES: Record<DocumentKind, string> = {
  * documents of every kind are.
  */
 export const OPERATION_KIND = "operation"
-export type BookKind = DocumentKind | typeof OPERATION_KIND
-export const BOOK_PAGES: Record<BookKind, string> = { ...DOCUMENT_PAGES, operation: "/accounting/operations" }
+export type BookKind = DocumentKind | typeof OPERATION_KIND | MoneyKind
+export const BOOK_PAGES: Record<BookKind, string> = {
+  ...DOCUMENT_PAGES, operation: "/accounting/operations", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
+}
+/** The documents that open in «Бухгалтерия» itself: a person without «Склад» opens them too. */
+export const ofAccounting = (kind: BookKind): kind is typeof OPERATION_KIND | MoneyKind => kind === OPERATION_KIND || isMoneyKind(kind)
 /**
  * «Создать на основании»: what a document makes, in the program's order (rules B-405, B-425, B-434). The payment — 034,
  * the return to the supplier — 040.

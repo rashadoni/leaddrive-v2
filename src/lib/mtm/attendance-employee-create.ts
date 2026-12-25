@@ -4,6 +4,7 @@ import { z } from "zod"
 import type { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { checkUserLimit } from "@/lib/plan-limits"
+import { NO_CRM_PASSWORD } from "@/lib/identity/no-crm-password"
 import { passwordPolicyError } from "@/lib/password-policy"
 import { USER_HIDEABLE_MODULE_IDS, parseHiddenModulesInput } from "@/lib/user-module-access"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
@@ -18,8 +19,7 @@ import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 /**
  * Personnel → Employees → "Add employee" (owner, 2026-10-15): HR adds office
- * staff here, apart from MTM field agents. The owner chose a CRM user (it counts
- * against the plan's user limit), but an office employee must not read the CRM:
+ * staff here, apart from MTM field agents. The owner chose a CRM user, but an office employee must not read the CRM:
  * the "viewer" role reads every module, so every hideable module is hidden from
  * them. The phone does not read the module mask, so marks and requests work.
  *
@@ -28,14 +28,13 @@ import { isWholePhoneNumber } from "@/lib/phone-countries"
  * WhatsApp number is required: the person opens the app, gets a code there and
  * sets their own password (/api/v1/mtm/mobile/auth/code). The email is
  * optional; without one the CRM user gets an address that cannot receive mail
- * (the schema requires one) and the CRM user a password nobody can type.
+ * (the schema requires one) and the CRM user a password nobody can type — and
+ * so takes no seat of the plan (owner, 2026-12-25; src/lib/identity/crm-seat-policy.ts).
  */
 export { OFFICE_EMPLOYEE_CRM_ROLE }
 
 /** `.local` under `invalid.`, as anonymised users: it resolves nowhere, so no mail can go to it. */
 const NO_EMAIL_DOMAIN = "invalid.local"
-/** Not a bcrypt hash: no password compares equal to it, and comparing does not throw. */
-const NO_CRM_PASSWORD = "!personnel:sign-in-by-whatsapp-code"
 
 export function hasRealEmail(email: string | null | undefined): email is string {
   return Boolean(email) && !email!.endsWith(`@${NO_EMAIL_DOMAIN}`)
@@ -63,8 +62,8 @@ export async function createAttendanceEmployee(actor: AttendanceReviewer, raw: u
   const email = parsed.data.email ?? null
   if (password !== undefined && passwordPolicyError(password)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_PASSWORD_WEAK", 400)
   const organizationId = actor.organizationId
-  // Read before the transaction, refused only when a new CRM user would be created.
-  const limit = await checkUserLimit(organizationId)
+  // Only a CRM password takes a seat. Read before the transaction, refused only when a new CRM user would be created.
+  const limit = password !== undefined ? await checkUserLimit(organizationId) : { allowed: true }
   const hiddenModules = parseHiddenModulesInput(OFFICE_EMPLOYEE_CRM_ROLE, [...USER_HIDEABLE_MODULE_IDS])!
   const passwordHash = password !== undefined ? await bcrypt.hash(password, 12) : NO_CRM_PASSWORD
 

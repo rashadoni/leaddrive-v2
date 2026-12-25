@@ -2368,7 +2368,7 @@ id и проваливало всех участников; ожидание п�
 прихода и продажи — день документа плюс дни договора, а без галочки — общие (`termDays`); он идёт за датой, пока человек не назвал свой день
 (`dueByHand`). 22 статьи движения денег кладёт программа (`SUPPLIED_CASH_ITEMS`), удалить их не даёт база. Деньги считает книга
 `erp_cash_entries` (только добавление, пустой `bankAccountId` — касса), итог — `erp_cash_balances`; журналы банка и кассы читают её
-(`money-journal-store.ts`), черновик в них стоит и ничего не двигает. **«Банк» и «Касса» встают в меню вместе с проводками платежа (карточка 033).**
+(`money-journal-store.ts`), черновик в них стоит и ничего не двигает. «Банк» и «Касса» стоят в меню с карточки 033.
 Стерегут `erp-money-postgres.test.ts` и `erp-money-ui.test.ts`.
 
 **Платежи: банк и касса** (карточка 032; те же картинки). Четыре документа денег — `erp_documents.kind` `bank_in` / `bank_out` / `cash_in` /
@@ -2379,6 +2379,15 @@ id и проваливало всех участников; ожидание п�
 накладные, аванс). «Вид оплаты» обязателен и сам не ставится; остаток счёта не проверяется. Деньги между своими местами двигает один
 документ, его пара (`moves: false`) проводится и не пишет ничего; в простом виде пары нет. Прочие расчёты берут только договор вида
 «Прочее», «Без договора» для них нет. Стерегут `erp-payments-postgres.test.ts` и `erp-payments-ui.test.ts`.
+
+**Проводки платежа** (карточка 033). Платёж пишет факты, как любой документ (`paymentFacts` в `payment-facts.ts`; виды `payment.*`, `receipt.*`,
+`transfer.money`, `vat.due`): по факту на каждую накладную и аванс, место денег — `placeId` (`cash` или id счёта), а счёт — только если его
+назвал сам платёж; остальные ставят правила (`acc_reflection`). НДС с денег покупателя уходит в бюджет в банке по галочке, в кассе всегда,
+частями по сумме каждой накладной, последняя забирает остаток (`vatOfParts`); без «Выделения НДС» галочка проводки не даёт, и аванс стоит на
+211.01 без документа. База не принимает платёж, у которого проводки и деньги расходятся. Парный документ проводок не имеет, и «ДтКт» это
+говорит (`twin`). `BookKind` включает документы денег: **новый экран, который называет документ, берёт `KIND_PICTURE`, `BOOK_PAGES` и
+`ofAccounting`** (что открывается без «Склада»). Платёж можно отменить «Сторно документа». «Задолженность» и «Взаимозачёты НДС» платежа —
+карточка 034. Стережёт `erp-payment-entries-postgres.test.ts`.
 
 **Макет склада одобрен** (2026-12-20, владелец: «да, только не ana səhifə, а panel»):
 `docs/mockups/warehouse/index.html`. Вход в модуль — стена плиток, как «Все модули» (блок — дело, плитка — одно
@@ -3725,6 +3734,10 @@ has expired», и об этом не сказал никто: нашли слу�
   проверяет `readApidojoAnswer`: изменилась, прогон упал или бренд с записями вдруг пуст по всем фразам — администраторам уведомление,
   проход делает прежний поставщик. Пустые фразы спрашиваются ещё до двух раз: TikTok отдаёт их пустыми случайно. Стерегут
   `lib-apidojo-supplier.test.ts` и `social-route-provider-cursor-postgres.test.ts`.
+- **«Parametrlər» (`src/lib/social/settings`) — плитки; в меню пять пунктов**, остальные страницы модуля открываются из них, поиском и
+  по адресу (`partOf`), прежние настройки — `view=advanced`. О недовольной записи говорим выбранным людям (`complaints.ts`, те же
+  минуты тика, что у письма): выключено, пока не включили; запись занимается (`complaintToldAt`) до отправки. Группа WhatsApp для
+  лидов ничего не отправляет — не обещать. Тон (`socialReplyTone`) доходит до каждого черновика через `companyReplyVoice`.
 - **«Hesabat» — один объект на экран, PDF, Excel и письмо** (`src/lib/social/report`): новую цифру отчёта — в `reportFigures`, а не в
   рисующий файл. Письмо по понедельникам (`mail.ts`, тик `commitment-escalation`, минуты `% 10 === 2`) выключено, пока не включили.
 - **Новостные сайты и открытые Telegram-каналы читаются бесплатно, раз в ~15 минут** (`src/lib/social/news-watch`, 2026-12-25): RSS и `t.me/s`,
@@ -3732,7 +3745,7 @@ has expired», и об этом не сказал никто: нашли слу�
   Instagram, Facebook и TikTok не писать: риск для нашего приложения Meta.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
   `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
-  `social-brands-ui.test.ts`, `social-report-ui.test.ts`.
+  `social-brands-ui.test.ts`, `social-report-ui.test.ts`, `social-settings-ui.test.ts`.
 
 ## «Şirkətin göstəriciləri» — `/reports`: `src/lib/reports/home` (2026-12-25)
 
@@ -4673,6 +4686,21 @@ keçirilmə» в карточке сотрудника. Расчёта зарп�
 - Стерегут `mtm-personnel-papers-postgres.test.ts` (шаг «MTM attendance database gate» в `static-checks` и в деплое),
   `lib-mtm-personnel-papers.test.ts`, `mtm-personnel-papers-ui.test.ts`, случай «Arayışlar» в `mtm-kabinet-postgres.test.ts` и
   `browser-certificate-and-property` в `mtm-attendance-e2e.yml`.
+
+## Сотрудники не занимают места, «Şirkət məlumatları» в кадрах — `src/lib/identity/crm-seat-policy.ts`, `attendance-company-page.tsx` (2026-12-25)
+
+Владелец по макету `docs/mockups/staffdrive-inside` — «Давай, строй»: компания, купившая одни кадры, упиралась в число пользователей
+тарифа на шестом сотруднике и не имела страницы, где написать своё название, VÖEN и директора.
+
+- **Место занимает тот, кто может открыть программу.** Сотрудник, добавленный в кадрах, хранит вместо пароля `NO_CRM_PASSWORD` и не
+  считается; считать места — только через `identityCrmSeatUserWhere`. Открыть ему модули — ещё не место, дать первый пароль CRM — место.
+  **Новый маршрут, который пишет человеку пароль CRM, спрашивает `firstCrmPasswordRefusal`** (так делают кнопка администратора и
+  «Забыли пароль»): 403 `USER_LIMIT`, пароль не записан.
+- «Əməkdaşlar» показывает два числа: сколько сотрудников и сколько пользователей программы (`programUsers`).
+- **Данные компании одни**: `/mtm/attendance/company` читает и пишет `settings.invoice` тем же маршрутом, что счета и «Наши реквизиты»,
+  и шлёт только изменённое. Пишет администратор (`settings` write), HR читает. Пробел трудового договора ведёт сюда, а не в «Договоры».
+- Стерегут случаи о местах в `mtm-mobile-login-code-postgres.test.ts` и `mtm-attendance-employees-postgres.test.ts` (гейты в
+  `static-checks` и в деплое), `mtm-company-page-ui.test.ts`.
 
 ## «Əmək haqqı»: зарплата за месяц — `src/lib/mtm/payroll.ts`, `payroll-rules.ts`, `payroll-store.ts` (2026-12-25)
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { Prisma, PrismaClient } from "@prisma/client"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { accessibleNavItems, isNavPathRoleBlocked } from "@/lib/nav-items"
+import { accessibleNavItems, isNavPathRoleBlocked, navItems } from "@/lib/nav-items"
 import { GROUP_MODULE_IDS, hasModule, moduleRecordFromOrgFields } from "@/lib/modules"
 import { checkPermission, MODULES, PERMISSION_MODULE_TO_MODULE_ID, resolveModuleFromPath } from "@/lib/permissions"
 import { resolveCapabilitiesOverview } from "@/lib/capabilities-overview"
@@ -75,6 +75,12 @@ describe("two ERP modules, two switches", () => {
         expect(isNavPathRoleBlocked(contextOf(on, role), `/${id}`), role).toBe(true)
       }
     }
+  })
+
+  it("the bank and the cash desk stand in the menu of «Бухгалтерия», after the panel and the contracts", () => {
+    const books = navItems.filter((item) => item.group === "Accounting" && !item.partOf && !item.menuHidden).map((item) => item.href)
+    expect(books.slice(0, 5)).toEqual(expect.arrayContaining(["/accounting", "/accounting/contracts", "/accounting/bank", "/accounting/cash"]))
+    expect(books.indexOf("/accounting/cash")).toBe(books.indexOf("/accounting/bank") + 1)
   })
 
   it("a person whose card hides one still has the other", () => {

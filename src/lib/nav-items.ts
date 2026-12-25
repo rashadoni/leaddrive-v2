@@ -380,16 +380,18 @@ export const navItems: NavItem[] = [
   // Href'ы несут query-параметры одного роута; sidebar и matchNavItem матчат
   // их по pathname-части (см. navItemPathname), подсветка — по query.
   { module: "social", href: "/social-monitoring?scope=all&view=overview", icon: Activity, tKey: "socialMonitoringOverview", searchKeys: ["socialMonitoringOverviewFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", searchKeys: ["socialMonitoringClientsFormer"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=mentions", icon: SearchCheck, tKey: "socialMonitoringFindings", searchKeys: ["socialMonitoringReplies"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=sources", icon: Plug, tKey: "socialMonitoringSources", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", searchKeys: ["socialMonitoringClientsFormer"], group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=reports", icon: FileText, tKey: "socialMonitoringReports", searchKeys: ["socialMonitoringReportsFormer"], group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=settings", icon: Settings, tKey: "socialMonitoringSettings", searchKeys: ["socialMonitoringSettingsFormer"], group: "Social Monitoring" },
+  // Inside those five: found by the search and by their address.
   { module: "social", href: "/social-monitoring?scope=all&view=scenarios", icon: Target, tKey: "socialMonitoringScenarios", group: "Social Monitoring", partOf: "/social-monitoring?view=monitors" },
   { module: "social", href: "/social-monitoring?scope=all&view=subjects", icon: Tag, tKey: "socialMonitoringSubjects", searchKeys: ["socialMonitoringSubjectsFormer"], group: "Social Monitoring", partOf: "/social-monitoring?view=monitors" },
-  { module: "social", href: "/social-monitoring?scope=all&view=media", icon: ScanLine, tKey: "socialMonitoringMedia", searchKeys: ["socialMonitoringMediaFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=reports", icon: FileText, tKey: "socialMonitoringReports", searchKeys: ["socialMonitoringReportsFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=agent", icon: Sparkles, tKey: "socialMonitoringAgent", searchKeys: ["socialMonitoringAgentFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=legal", icon: Scale, tKey: "socialMonitoringLegal", group: "Social Monitoring", permissionScope: "social-legal" },
-  { module: "social", href: "/social-monitoring?scope=all&view=settings", icon: Settings, tKey: "socialMonitoringSettings", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=legal", icon: Scale, tKey: "socialMonitoringLegal", group: "Social Monitoring", permissionScope: "social-legal", partOf: "/social-monitoring?scope=all&view=settings" },
+  { module: "social", href: "/social-monitoring?scope=all&view=sources", icon: Plug, tKey: "socialMonitoringSources", group: "Social Monitoring", partOf: "/social-monitoring?scope=all&view=settings" },
+  { module: "social", href: "/social-monitoring?scope=all&view=media", icon: ScanLine, tKey: "socialMonitoringMedia", searchKeys: ["socialMonitoringMediaFormer"], group: "Social Monitoring", partOf: "/social-monitoring?scope=all&view=settings" },
+  { module: "social", href: "/social-monitoring?scope=all&view=agent", icon: Sparkles, tKey: "socialMonitoringAgent", searchKeys: ["socialMonitoringAgentFormer"], group: "Social Monitoring", partOf: "/social-monitoring?scope=all&view=settings" },
+  { module: "social", href: "/social-monitoring?scope=all&view=advanced", icon: Settings, tKey: "socialMonitoringAdvanced", group: "Social Monitoring", partOf: "/social-monitoring?scope=all&view=settings" },
   // Post-call analysis is part of the independently purchasable VoIP module,
   // not Support. A tenant with VoIP but without the service-desk module must
   // still see the summaries, transcripts and next steps from its AI calls.
@@ -489,6 +491,9 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/eqaime", icon: FileWarning, tKey: "accountingEqaime", group: "Accounting", permissionScope: "accounting" },
   // ERP card 024: whom we owe and by which contract; the documents that found no account open from the panel.
   { module: "accounting", href: "/accounting/contracts", icon: FileSignature, tKey: "accountingContracts", group: "Accounting", permissionScope: "accounting" },
+  // ERP cards 031–033: how much money there is and what came and went, in the bank and in the cash desk.
+  { module: "accounting", href: "/accounting/bank", icon: Landmark, tKey: "accountingBank", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/cash", icon: Wallet, tKey: "accountingCash", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/not-reflected", icon: AlertTriangle, tKey: "accountingNotReflected", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
   // ERP card 025: from which month the goods have a cost; opened from the panel's rule «Себестоимость».
   { module: "accounting", href: "/accounting/cost", icon: PieChart, tKey: "accountingCost", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
@@ -585,6 +590,8 @@ export const navItems: NavItem[] = [
   // Explanations for being late or absent, all in one place (owner, 2026-11-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/explanations", icon: MessageSquareText, tKey: "personnelExplanations", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/reports", icon: BarChart3, tKey: "personnelReports", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // The company's name, VÖEN, director, signature and stamp for its papers (owner, 2026-12-25, docs/mockups/staffdrive-inside).
+  { tenantCapability: "personnel", href: "/mtm/attendance/company", icon: Building2, tKey: "personnelCompany", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/settings", icon: Settings, tKey: "personnelSettings", group: "Personnel", orgSetting: "attendanceEnabled", orgSettingAdminBypass: true },
   // Workforce is a first-class capability, not a Route & Field child. It has
   // no `module` on purpose: a tenant can run timekeeping with no routes.

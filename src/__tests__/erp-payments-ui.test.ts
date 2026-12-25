@@ -233,6 +233,22 @@ describe("a payment in three questions", () => {
     expect(sent()).toMatchObject({ url: `${API}/payments/contract`, body: { kind: "other", counterpartyId: "kofe", number: "B-1" } })
   })
 
+  it("a posted payment says what it wrote to the accounts and leads there; a draft and a document that moves nothing do not", async () => {
+    const wrote = { document: { id: "p1", kind: "bank_out", number: CARD.number, date: CARD.date, legalEntityName: LD.name, counterpartyName: "", reversed: null }, owed: [], due: [], vatOffsets: [], saleVat: [], saleSettlements: [],
+      entries: [{ kind: "payment.supplier", date: CARD.date, debit: { code: "531.01", name: "", role: "supplier", about: [], quantity: null, unit: "" }, credit: { code: "223.01", name: "", role: "money", about: [], quantity: null, unit: "" }, amount: "11800.00" }] }
+    const withBooks = (saved: object) => (call: Call) => (call.url === `${API}/movements?document=p1` ? ok({ movements: wrote }) : books({ saved })(call))
+    respond = withBooks(CARD)
+    await open("bank_out", "", "ru", "p1")
+    expect([at("document-entries").getAttribute("href"), plain("document-entries-sums")]).toEqual(["/accounting/entries?document=p1", "оплата 11 800,00"])
+    for (const other of [{ ...CARD, state: "draft", repaid: [] }, { ...CARD, operation: "cash_withdrawal", lines: [], repaid: [] }]) {
+      await act(async () => root.unmount())
+      root = createRoot(container)
+      respond = withBooks(other)
+      await open("bank_out", "", "ru", "p1")
+      expect(find("document-entries")).toBeNull()
+    }
+  })
+
   it("u3-D-37: a posted payment reads as text, and is taken back under «Daha çox»; «Dəyiş» opens the questions", async () => {
     respond = books({ saved: CARD })
     await open("bank_out", "posted=1", "az", "p1")

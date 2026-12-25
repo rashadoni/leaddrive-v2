@@ -620,7 +620,8 @@
     "socialMonitoringReports": "Müştəriyə göndərmək üçün",
     "socialMonitoringAgent": "Cavabı AI hazırlayır",
     "socialMonitoringLegal": "Hüquqşünasa verilənlər",
-    "socialMonitoringSettings": "Monitorinq ayarları",
+    "socialMonitoringSettings": "Kimə xəbər getsin, cavabların tonu",
+    "socialMonitoringAdvanced": "YouTube, TikTok, Google Alerts",
     "accountEngagement": "Hesab fəallığı",
     "attributionModels": "Atribusiya modelləri",
     "kpiArena": "Oyunlaşdırılmış KPI lider lövhəsi",
@@ -766,6 +767,7 @@
     "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb",
     "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et",
     "accountingCost": "Malın maya dəyəri hansı aydan hesablanır",
+    "personnelCompany": "Əmrlərdə və müqavilələrdə yazılan ad, VÖEN, direktor, imza və möhür",
     "personnelProperty": "Noutbuk, telefon və açarlar: kimdə nə var",
     "accountingEntries": "Keçirilmiş sənədin yazılışları",
     "accountingOperations": "Uçota əl ilə yazılar və sənədlərin ləğvi",
@@ -777,7 +779,9 @@
     "accountingSubkonto": "Bir tərəfdaş, müqavilə və ya mal haqqında hər şey",
     "accountingJournal": "Bütün sənədlərin yazılışları bir siyahıda",
     "warehouseMovementReport": "Mal hansı məbləğdə gəlib və gedib",
-    "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu"
+    "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu",
+    "accountingBank": "Bank hesablarımızda nə qədər pul var, nə gəlib, nə gedib",
+    "accountingCash": "Kassada nə qədər nağd pul var, nə gəlib, nə gedib"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1221,7 +1225,9 @@
     "socialMonitoringAgent": "AI agent",
     "socialMonitoringAgentFormer": "AI agent",
     "socialMonitoringLegal": "Hüquqi işlər",
-    "socialMonitoringSettings": "Monitorinq ayarları",
+    "socialMonitoringSettings": "Parametrlər",
+    "socialMonitoringSettingsFormer": "Monitorinq ayarları",
+    "socialMonitoringAdvanced": "Qoşulmalar və göndərmə",
     "snippets": "Hazır cavablar",
     "fieldPermissions": "Sahə icazələri",
     "voip": "VoIP",
@@ -1410,6 +1416,7 @@
     "accountingNotReflected": "Uçot üçün nə çatmır",
     "warehouseEqaime": "Qaimə ilə mal qəbulu",
     "accountingCost": "Maya dəyəri",
+    "personnelCompany": "Şirkət məlumatları",
     "personnelProperty": "Əmlak",
     "accountingEntries": "Sənəd uçotda nə yazıb",
     "accountingOperations": "Əl ilə yazılanlar",
@@ -1421,9 +1428,12 @@
     "accountingSubkonto": "Subkontonun analizi",
     "accountingJournal": "Müxabirləşmələr jurnalı",
     "warehouseMovementReport": "Malların hərəkəti",
-    "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi"
+    "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi",
+    "accountingBank": "Bank",
+    "accountingCash": "Kassa"
   },
   "auth": {
+    "resetNoSeat": "Proqrama giriş üçün boş yer yoxdur. Şirkətinizin administratoruna müraciət edin.",
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
     "crossTenantBody": "Bu tab {host} ünvanında açıqdır, brauzer isə {session} təşkilatına daxil olub. Bir brauzer eyni vaxtda bir təşkilatla işləyir, ona görə bu səhifədə heç nə yüklənməyəcək.",
     "crossTenantBodyUnknown": "Bu tab brauzerin daxil olduğundan başqa təşkilatda açıqdır. Bir brauzer eyni vaxtda bir təşkilatla işləyir, ona görə bu səhifədə heç nə yüklənməyəcək.",
@@ -25750,6 +25760,78 @@
     },
     "not": "Bunlar sizin haqda deyil"
   },
+  "socialSettings": {
+    "title": "Parametrlər",
+    "saving": "Yadda saxlanılır",
+    "saved": "Yadda saxlandı.",
+    "notSaved": "Yadda saxlanmadı. Bir az sonra yenidən yoxlayın.",
+    "notRead": "Parametrlər oxunmadı.",
+    "readOnly": "Burada nəyin necə qurulduğunu görürsünüz. Dəyişmək üçün administratora və ya menecerə deyin.",
+    "notice": {
+      "title": "Narazı yazı çıxanda kimə deyək",
+      "off": "İndi heç kimə xəbər getmir",
+      "nobody": "Xəbər alacaq adam yoxdur",
+      "nowSoon": "{names}: {how}, tapılan kimi",
+      "nowMorning": "{names}: {how}, hər səhər",
+      "bellOnly": "CRM bildirişi",
+      "bellAndMail": "CRM bildirişi və e-poçt",
+      "switch": "Narazı yazı çıxanda xəbər ver",
+      "who": "Kimə",
+      "when": "Nə vaxt",
+      "times": {
+        "now": "Tapılan kimi",
+        "morning": "Hər səhər 09:00-da"
+      },
+      "mail": "E-poçtla da göndər",
+      "about": "«Tapılan kimi» 10 dəqiqəyə qədər deməkdir. Bir neçə yazı birlikdə tapılanda bir bildiriş gəlir. Yalnız yandırandan sonra tapılan yazılar barədə xəbər gedir. Bir saatda narazı yazılar kəskin çoxalanda administrator və menecerlər bundan asılı olmadan xəbər alır."
+    },
+    "where": {
+      "title": "Harada axtarırıq",
+      "all": "Hər yerdə axtarılır",
+      "silent": "{n} yerdə axtarılmır",
+      "missing": "Bu brendlər axtarılmır: {brands}.",
+      "works": "İşləyir",
+      "about": "Harada axtarılacağını hər brendin öz səhifəsində seçirsiniz.",
+      "toBrands": "Brendlərə keç"
+    },
+    "tone": {
+      "title": "Cavabların tonu",
+      "names": {
+        "own": "AI yazıya görə özü seçir",
+        "warm": "Mehriban",
+        "formal": "Rəsmi",
+        "short": "Qısa"
+      },
+      "sample": "AI qaralamanı təxminən belə yazacaq:",
+      "samples": {
+        "warm": "Salam! Belə olduğuna görə çox təəssüf edirik. Bizə mesaj yazın, nə baş verdiyini birlikdə aydınlaşdıraq.",
+        "formal": "Salam. Yaranmış vəziyyətə görə üzr istəyirik. Zəhmət olmasa, müraciətinizin təfərrüatlarını bizə şəxsi mesajla göndərin.",
+        "short": "Üzr istəyirik. Təfərrüatı mesajla yazın, baxaq."
+      },
+      "ownAbout": "Şikayətə üzrxahlıqla, suala məlumatla, tərifə təşəkkürlə cavab hazırlanır.",
+      "about": "Seçim yeni qaralamalara aiddir. Cavab öz-özünə göndərilmir, son sözü siz deyirsiniz."
+    },
+    "legal": {
+      "title": "Hüquqi işlər",
+      "on": "Yeni yazılar siyahıya özü düşür",
+      "off": "Yeni yazılar siyahıya özü düşmür",
+      "switch": "Təhqir, böhtan və hədəni ayrıca siyahıya yığ",
+      "about": "Belə yazılar ayrıca siyahıda yoxlamanızı gözləyir, onlardan müraciətin qaralaması hazırlanır. Göndərməzdən əvvəl onu hüquqşünas oxumalıdır. Söndürəndə artıq yığılanlar qalır. Bu bölmə yalnız hüquqi işlərə icazəsi olanlara görünür.",
+      "open": "Hüquqi işləri aç"
+    },
+    "expert": {
+      "title": "Mütəxəssis üçün",
+      "about": "Gündəlik işdə bunlara ehtiyac yoxdur.",
+      "sources": "Axtarış mənbələri",
+      "sourcesAbout": "Hər axtarışın vəziyyəti, qoşulmuş səhifələr, əl ilə axtarış",
+      "media": "Şəkil və videolar",
+      "mediaAbout": "Şəkil və videoda brendin tanınması",
+      "agent": "AI agent",
+      "agentAbout": "Cavab üçün öz göstərişləriniz və cavab yazan hesablar",
+      "advanced": "Qoşulmalar və göndərmə",
+      "advancedAbout": "YouTube və TikTok hesabı, Google Alerts, AI qaralamalarının avtomatik hazırlanması"
+    }
+  },
   "socialReport": {
     "title": "Hesabat",
     "notRead": "Hesabatı yükləmək alınmadı.",
@@ -32435,6 +32517,7 @@
     "noServiceCalls": "Xidmət müraciəti tapılmadı"
   },
   "settingsUsers": {
+    "error_USER_LIMIT": "Tarif üzrə istifadəçi yerləri dolub. Bu əməkdaşa CRM parolu versəniz, o, bir yer tutacaq: yer boşaldın və ya tarifi genişləndirin. Time tətbiqinə girişi parolsuz da işləyir.",
     "error_MANAGER_INVALID": "Rəhbər kimi işləyən başqa əməkdaşı seçin",
     "managerHint": "Bu əməkdaşın sorğularına ilk o baxır. Boşdursa — administrator.",
     "managerGone": "Artıq işləmir — başqasını seçin",
@@ -35504,6 +35587,7 @@
       "Settings": "Sistem konfiqurasiya hadisələri"
     },
     "kinds": {
+      "social_complaint": "Brend haqqında yeni narazı yazı tapıldı",
       "social_weekly_report": "Brendlər haqqında həftəlik hesabat hazırdır",
       "call_quality_weekly_report": "Zənglərin həftəlik hesabatı hazırdır",
       "call_quality_complaint": "Müştəri zəngdə şikayət etmək istədiyini dedi",
@@ -39849,6 +39933,10 @@
     }
   },
   "personnel": {
+    "seatEmployees": "əməkdaş",
+    "seatEmployeesHint": "Telefonda qeyd edir, öz səhifəsini görür. İstifadəçi yeri tutmur.",
+    "seatUsers": "proqram istifadəçisi",
+    "seatUsersHint": "Proqramı açan şəxslər: rəhbər, kadrlar və digərləri. Tarif yalnız onları sayır.",
     "explainAsk": "İzahat istə ({count})",
     "noGrantTitle": "Kadr uçotu sizə hələ açılmayıb",
     "noGrantBody": "HR girişi və ya rəhbər kartı lazımdır. Administrator «Parametrlər → İstifadəçilər» bölməsində kartınızda «HR girişi» seçimini aktiv edir.",
@@ -39897,6 +39985,7 @@
       "personnelExplanations": "Ayın bütün izahatları: istənilən və əməkdaşın özü yazdığı, qərarla birlikdə.",
       "personnelReports": "Bütün hesabatlar: gecikmələr, gəlməyənlər, mühasibatlıq üçün tabel və başqaları.",
       "personnelSettings": "İş saatları, bayramlar, gün növləri, müraciətlər və yoxlamalar.",
+      "personnelCompany": "Şirkət məlumatları: sənədlərdə yazılan ad, VÖEN, direktor, imza və möhür.",
       "personnelProperty": "Əmlak: şirkət kimə nə verib və nə qaytarılıb."
     },
     "settingsTabs": "Parametr bölmələri",
@@ -44796,6 +44885,15 @@
         "subkonto": "Təchizatçı, alıcı, müqavilə və ya mal",
         "all": "Bütün hesabatlar",
         "allText": "Saxladıqlarınız da burada"
+      },
+      "money": {
+        "title": "Pulumuz",
+        "bank": "Bankda",
+        "cash": "Kassada",
+        "came": "Pul gəldi",
+        "cameText": "Alıcı ödədi və ya başqa mədaxil",
+        "paid": "Pul göndərdik",
+        "paidText": "Təchizatçıya, vergiyə, öz hesabımıza"
       }
     },
     "eqaime": {
@@ -45320,7 +45418,12 @@
         "customer": "alıcının borc hesabı",
         "ownIncome": "sənədin özündəki gəlir hesabı",
         "ownCost": "sənədin özündəki xərc hesabı",
-        "splitVat": "uçot siyasətindəki satış ƏDV-si hesabı"
+        "splitVat": "uçot siyasətindəki satış ƏDV-si hesabı",
+        "money": "pul hesabı",
+        "advanceOut": "təchizatçıya avans hesabı",
+        "advanceIn": "alıcıdan avans hesabı",
+        "budgetVat": "büdcəyə ƏDV hesabı",
+        "counter": "sənədin özündəki xərc və ya gəlir hesabı"
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "Bütün sənədlər: {account}",
@@ -45333,7 +45436,11 @@
         "requisition": "özümüz üçün",
         "opening": "ilkin qalıq",
         "stocktaking": "sayım",
-        "operation": "sənədin ləğvi"
+        "operation": "sənədin ləğvi",
+        "bank_in": "banka gələn pul",
+        "bank_out": "bankdan ödəniş",
+        "cash_in": "kassaya gələn pul",
+        "cash_out": "kassadan ödəniş"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -45636,7 +45743,11 @@
         "opening": "Başlanğıc qalıqlar uçotda nə yazdı?",
         "stocktaking": "Bu sayım uçotda nə yazdı?",
         "operation": "Əl ilə nə yazılıb?",
-        "reversal": "Bu ləğv uçotdan nəyi çıxdı?"
+        "reversal": "Bu ləğv uçotdan nəyi çıxdı?",
+        "bank_in": "Banka gələn bu pul uçotda nə yazıb?",
+        "bank_out": "Bu ödəniş uçotda nə yazıb?",
+        "cash_in": "Kassaya gələn bu pul uçotda nə yazıb?",
+        "cash_out": "Kassadan bu ödəniş uçotda nə yazıb?"
       },
       "papers": {
         "sale": "Satış",
@@ -45647,7 +45758,11 @@
         "requisition": "Özümüz üçün",
         "opening": "Başlanğıc qalıqlar",
         "stocktaking": "Sayım",
-        "operation": "Əl ilə yazı"
+        "operation": "Əl ilə yazı",
+        "bank_in": "Banka gələn pul",
+        "bank_out": "Bankdan ödəniş",
+        "cash_in": "Kassaya gələn pul",
+        "cash_out": "Kassadan ödəniş"
       },
       "groups": {
         "sale_revenue": {
@@ -45704,6 +45819,66 @@
           "name": "Əl ilə yazılıb",
           "short": "yazı",
           "means": "yalnız hesablar dəyişib"
+        },
+        "receipt_customer": {
+          "name": "Alıcının ödənişi",
+          "short": "ödəniş",
+          "means": "alıcının borcu azaldı"
+        },
+        "receipt_customerAdvance": {
+          "name": "Alıcının avansı",
+          "short": "avans",
+          "means": "qabaqcadan ödəyib, mal hələ satılmayıb"
+        },
+        "receipt_supplier": {
+          "name": "Təchizatçıdan gələn pul",
+          "short": "qayıdan pul",
+          "means": "pul bizə qayıtdı"
+        },
+        "receipt_supplierAdvance": {
+          "name": "Qayıdan avans",
+          "short": "avans",
+          "means": "təchizatçı qabaqcadan ödədiyimizi qaytardı"
+        },
+        "receipt_income": {
+          "name": "Başqa mədaxil",
+          "short": "mədaxil",
+          "means": "pul gəldi, heç kimin borcu dəyişmədi"
+        },
+        "payment_supplier": {
+          "name": "Təchizatçıya ödəniş",
+          "short": "ödəniş",
+          "means": "təchizatçıya borcumuz azaldı"
+        },
+        "payment_supplierAdvance": {
+          "name": "Təchizatçıya avans",
+          "short": "avans",
+          "means": "qabaqcadan ödədik, mal hələ gəlməyib"
+        },
+        "payment_customer": {
+          "name": "Alıcıya qaytarılan pul",
+          "short": "qaytarılan pul",
+          "means": "pulu qaytardıq, faktura yenidən ödənilməmiş sayılır"
+        },
+        "payment_customerAdvance": {
+          "name": "Alıcıya qaytarılan avans",
+          "short": "avans",
+          "means": "qabaqcadan ödədiyini qaytardıq"
+        },
+        "payment_expense": {
+          "name": "Xərcə gedən pul",
+          "short": "xərc",
+          "means": "pul xərcə və ya vergiyə getdi"
+        },
+        "transfer_money": {
+          "name": "Pulun yeri dəyişdi",
+          "short": "köçürmə",
+          "means": "pul azalmadı, sadəcə başqa yerdədir"
+        },
+        "vat_due": {
+          "name": "Büdcəyə ƏDV",
+          "short": "ƏDV",
+          "means": "alıcı ödədi, indi bu ƏDV büdcəyə borcumuzdur"
         }
       },
       "budget": {
@@ -45733,7 +45908,11 @@
         "fines": "Cərimələr",
         "otherExpense": "Digər xərclər",
         "interest": "Bankın faiz gəliri",
-        "interestPaid": "Kredit faizləri"
+        "interestPaid": "Kredit faizləri",
+        "paidAhead": "Təchizatçılara avans",
+        "gotAhead": "Alıcılardan avans",
+        "taxes": "Vergilər",
+        "vatDeposit": "ƏDV depozit hesabı"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -45745,7 +45924,12 @@
         "ownIncome": "gəlir hesabı: onu sənəddə seçin",
         "ownCost": "xərc hesabı: onu sənəddə seçin",
         "splitVat": "ƏDV hesabı: onu uçot siyasətində qoyun",
-        "opening": "qalıqlar hesabı"
+        "opening": "qalıqlar hesabı",
+        "money": "pul hesabı",
+        "advanceOut": "təchizatçıya avans hesabı",
+        "advanceIn": "alıcıdan avans hesabı",
+        "budgetVat": "büdcəyə ƏDV hesabı",
+        "counter": "xərc və ya gəlir hesabı: onu sənəddə seçin"
       },
       "content": {
         "sale_revenue": "Malların satışı",
@@ -45757,7 +45941,23 @@
         "surplus_goods": "Artıq materialların mədaxilə yazılması",
         "opening_goods": "Bölmə üzrə qalıqlar: Mallar",
         "writeoff_cost": "Materialların silinməsi",
-        "requisition_cost": "Materialların istehsalata silinməsi"
+        "requisition_cost": "Materialların istehsalata silinməsi",
+        "receipt_customer": "Alıcıdan ödəniş",
+        "receipt_customerAdvance": "Alıcıdan alınan avans",
+        "receipt_supplier": "Təchizatçıdan qayıdan pul",
+        "receipt_supplierAdvance": "Təchizatçıdan qayıdan avans",
+        "receipt_income": "Digər mədaxil",
+        "payment_supplier": "Təchizatçıya ödəniş",
+        "payment_supplierAdvance": "Təchizatçıya avans",
+        "payment_customer": "Alıcıya pulun qaytarılması",
+        "payment_customerAdvance": "Alıcıya avansın qaytarılması",
+        "payment_expense": "Pulun silinməsi",
+        "transfer_money": "Başqa hesaba köçürmə",
+        "transfer_money_cash_in": "Bankdan nağd pulun alınması",
+        "transfer_money_cash_out": "Banka nağd pulun verilməsi",
+        "vat_due": "Pul daxil olanda ƏDV-nin hesablanması",
+        "vat_due_cash_in": "ƏDV-nin əvəzləşdirilməsi",
+        "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -45816,7 +46016,8 @@
       "contractOf": "Müqavilə {name}",
       "withoutContract": "Müqaviləsiz",
       "takenBack": "uçotdan çıxılıb",
-      "emptySide": "ikinci hesab yoxdur"
+      "emptySide": "ikinci hesab yoxdur",
+      "emptyTwin": "Bu sənəd uçotda heç nə yazmır: pulun yerini onun cütü olan sənəd artıq dəyişib."
     },
     "own": {
       "ask": {
@@ -46023,7 +46224,11 @@
         "writeoff": "Silinmə ləğv olunub",
         "requisition": "Özümüz üçün verilən ləğv olunub",
         "opening": "Başlanğıc qalıqlar ləğv olunub",
-        "operation": "Əl ilə yazı ləğv olunub"
+        "operation": "Əl ilə yazı ləğv olunub",
+        "bank_in": "Banka gələn pul ləğv olunub",
+        "bank_out": "Bankdan ödəniş ləğv olunub",
+        "cash_in": "Kassaya gələn pul ləğv olunub",
+        "cash_out": "Kassadan ödəniş ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -46033,7 +46238,11 @@
         "writeoff": "Silinmə ləğv olunub",
         "requisition": "Özümüz üçün verilən ləğv olunub",
         "opening": "Başlanğıc qalıqlar ləğv olunub",
-        "operation": "Əl ilə yazı ləğv olunub"
+        "operation": "Əl ilə yazı ləğv olunub",
+        "bank_in": "Banka gələn pul ləğv olunub: {party}",
+        "bank_out": "Bankdan ödəniş ləğv olunub: {party}",
+        "cash_in": "Kassaya gələn pul ləğv olunub: {party}",
+        "cash_out": "Kassadan ödəniş ləğv olunub: {party}"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -46074,7 +46283,15 @@
           "purchase": "əvəzləşməyə getməyəcək",
           "sale": "büdcəyə getməyəcək"
         },
-        "none": "Yalnız hesablar dəyişir: bu sənəd anbara və borclara toxunmayıb."
+        "none": "Yalnız hesablar dəyişir: bu sənəd anbara və borclara toxunmayıb.",
+        "moneyOut": "Bizim puldan",
+        "moneyBack": "Pul bizə qayıdacaq",
+        "moneyBackDone": "Pul bizə qayıtdı",
+        "cashDesk": "Kassa",
+        "debtBack": {
+          "supplier": "Təchizatçıya borc qayıdır",
+          "customer": "Alıcının borcu qayıdır"
+        }
       },
       "looks": {
         "title": "Necə görünür",
@@ -46119,7 +46336,13 @@
         "reversalOf": "\"{document}\" sənədinin stornosu"
       },
       "whatMinus": "Nə çıxılacaq",
-      "whatMinusDone": "Nə çıxılıb"
+      "whatMinusDone": "Nə çıxılıb",
+      "paid": {
+        "bank_in": "{party}: banka pul gəldi",
+        "bank_out": "{party}: bankdan ödəniş",
+        "cash_in": "{party}: kassaya pul gəldi",
+        "cash_out": "{party}: kassadan ödəniş"
+      }
     },
     "ledger": {
       "back": "Hesabatlar",
@@ -46309,7 +46532,11 @@
         "writeoff": "mal silinib",
         "requisition": "mal özümüz üçün götürülüb",
         "opening": "başlanğıc qalıqlar yazılıb",
-        "reversal": "sənəd ləğv edilib"
+        "reversal": "sənəd ləğv edilib",
+        "bank_in": "banka pul gəldi",
+        "bank_out": "bankdan ödədik",
+        "cash_in": "kassaya pul gəldi",
+        "cash_out": "kassadan ödədik"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -49447,7 +49674,7 @@
     "contractEmas": "Müqaviləni ƏMAS-da şirkət özü qeyd edir: CRM bunu etmir.",
     "contractGaps": "Müqavilədə bunlar boş qalacaq:",
     "gapsPerson": "Kartda yazın",
-    "gapsCompany": "«Bizim rekvizitlər»də yazılır",
+    "gapsCompany": "«Şirkət məlumatları»nda yazılır",
     "gaps": {
       "voen": "şirkətin VÖEN-i",
       "companyAddress": "şirkətin ünvanı",
@@ -49904,11 +50131,6 @@
         "places": "Müştərilər və məhsullar",
         "team": "Komanda",
         "results": "Nəticələr"
-      },
-      "social": {
-        "read": "Oxumaq və cavab vermək",
-        "watch": "Nəyi izləyirik",
-        "tools": "Hesabat və AI"
       },
       "omni": {
         "chat": "Yazışmaq",
@@ -51244,7 +51466,11 @@
       "opening": "Qalıqların daxil edilməsi",
       "stocktaking": "İnventarizasiya",
       "operation": "Sənədin stornosu",
-      "manual": "Əməliyyat"
+      "manual": "Əməliyyat",
+      "bank_in": "Hesablaşma hesabına daxilolma",
+      "bank_out": "Hesablaşma hesabından xaricolma",
+      "cash_in": "Nağd pulların daxil olması",
+      "cash_out": "Nağd pulların verilməsi"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -51283,7 +51509,23 @@
       "surplus_goods": "Malların mədaxili",
       "opening_goods": "Qalıqların daxil edilməsi",
       "writeoff_cost": "Malların silinməsi",
-      "requisition_cost": "Xərclərə silinmə"
+      "requisition_cost": "Xərclərə silinmə",
+      "receipt_customer": "Alıcıdan ödəniş",
+      "receipt_customerAdvance": "Alıcıdan alınan avans",
+      "receipt_supplier": "Təchizatçıdan qayıdan pul",
+      "receipt_supplierAdvance": "Təchizatçıdan qayıdan avans",
+      "receipt_income": "Digər mədaxil",
+      "payment_supplier": "Təchizatçıya ödəniş",
+      "payment_supplierAdvance": "Təchizatçıya avans",
+      "payment_customer": "Alıcıya pulun qaytarılması",
+      "payment_customerAdvance": "Alıcıya avansın qaytarılması",
+      "payment_expense": "Pulun silinməsi",
+      "transfer_money": "Başqa hesaba köçürmə",
+      "transfer_money_cash_in": "Bankdan nağd pulun alınması",
+      "transfer_money_cash_out": "Banka nağd pulun verilməsi",
+      "vat_due": "Pul daxil olanda ƏDV-nin hesablanması",
+      "vat_due_cash_in": "ƏDV-nin əvəzləşdirilməsi",
+      "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -51459,7 +51701,11 @@
       "receipt": "Daxil olma (aktlar, qaimələr)",
       "sale": "Realizasiya (akt, qaimə)",
       "transfer": "Malların yerdəyişməsi",
-      "operation": "Əməliyyat"
+      "operation": "Əməliyyat",
+      "bank_in": "Hesablaşma hesabına daxilolma",
+      "bank_out": "Hesablaşma hesabından xaricolma",
+      "cash_in": "Nağd pulların daxil olması",
+      "cash_out": "Nağd pulların verilməsi"
     },
     "operations": {
       "goods": "Mallar (qaimə)"
@@ -54106,6 +54352,31 @@
       "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşı yalnız administrator görür.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "Arayışın tarixində əməkdaş hələ işə başlamayıb."
     }
+  },
+  "personnelCompany": {
+    "pageTitle": "Şirkət məlumatları",
+    "managersOnly": "Şirkət məlumatlarını kadr işini aparan şəxs və administrator görür.",
+    "intro": "Əmrlərdə, arayışlarda və əmək müqavilələrində bu məlumatlar yazılır.",
+    "loading": "Yüklənir…",
+    "missing": "Hələ yazılmayıb: {fields}. Sənədlərdə bu yerlər boş qalacaq.",
+    "fields": {
+      "companyVoen": "VÖEN",
+      "companyName": "Şirkətin adı",
+      "companyAddress": "Hüquqi ünvan",
+      "signerName": "Direktor (sənədləri imzalayan)",
+      "signerTitle": "Vəzifəsi"
+    },
+    "find": "Vergidən doldur",
+    "finding": "Axtarılır…",
+    "found": "Vergi orqanından götürüldü. Yoxlayın və «Yadda saxla» basın.",
+    "marks": "İmza və möhür",
+    "marksHint": "Fayl kimi verilən arayışlara qoyulur. Şəkli ağ kağızda çəkin.",
+    "save": "Yadda saxla",
+    "saving": "Saxlanılır…",
+    "saved": "Yadda saxlanıldı.",
+    "unsaved": "Dəyişikliklər hələ saxlanmayıb.",
+    "saveFailed": "Yadda saxlamaq alınmadı. Yenə cəhd edin.",
+    "sameEverywhere": "Bu, şirkətin yeganə məlumatlarıdır: hesab-fakturalar və müqavilələr də buradan götürür. Göndərilmiş sənədlər dəyişmir."
   },
   "personnelProperty": {
     "pageTitle": "Əmlak",

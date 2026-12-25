@@ -107,11 +107,6 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "share", work: ["skillRouting", "agentCalendar", "supportAiNav"] },
     { id: "time", work: ["entitlements"], setup: ["slaPoliciesNav", "escalationRules", "entitlementTemplatesNav"] },
   ],
-  social: [
-    { id: "read", work: ["socialMonitoringOverview", "socialMonitoringFindings", "socialMonitoringLegal"] },
-    { id: "watch", work: ["socialMonitoringClients", "socialMonitoringSources"], setup: ["socialMonitoringSettings"] },
-    { id: "tools", work: ["socialMonitoringReports", "socialMonitoringAgent", "socialMonitoringMedia"] },
-  ],
   loyalty: [
     { id: "daily", work: ["loyaltyProgram", "loyaltyPos", "loyaltyCampaigns"] },
     { id: "rules", work: ["loyaltyBuilder", "loyaltyEarnRules", "loyaltyTiers", "loyaltyPromoCodes"] },
@@ -128,7 +123,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   personnel: [
     { id: "day", work: ["personnelToday", "personnelTimesheet", "personnelLeave", "personnelExplanations"] },
-    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelPayroll", "personnelDocuments", "personnelProperty", "personnelAnnouncements", "personnelReports"], setup: ["personnelSettings"] },
+    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelPayroll", "personnelDocuments", "personnelProperty", "personnelAnnouncements", "personnelReports"], setup: ["personnelCompany", "personnelSettings"] },
   ],
   hrm: [
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
@@ -143,7 +138,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   // «Бухгалтерия»: what the accountant watches and writes, then what the books answer (ERP cards 019, 024, 027, 028).
   accounting: [
-    { id: "books", work: ["accountingPanel", "accountingContracts", "accountingOperations"], setup: ["accountingSettings"] },
+    { id: "books", work: ["accountingPanel", "accountingContracts", "accountingBank", "accountingCash", "accountingOperations"], setup: ["accountingSettings"] },
     { id: "reports", work: ["accountingReports", "accountingEqaime"] },
   ],
 }

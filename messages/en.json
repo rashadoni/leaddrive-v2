@@ -620,7 +620,8 @@
     "socialMonitoringReports": "To send to the client",
     "socialMonitoringAgent": "AI prepares the reply",
     "socialMonitoringLegal": "What was passed to a lawyer",
-    "socialMonitoringSettings": "Monitoring preferences",
+    "socialMonitoringSettings": "Who is told, tone of the replies",
+    "socialMonitoringAdvanced": "YouTube, TikTok, Google Alerts",
     "accountEngagement": "Account activity tracking",
     "attributionModels": "Revenue attribution models",
     "kpiArena": "Gamified KPI leaderboard",
@@ -766,6 +767,7 @@
     "accountingNotReflected": "Not in the books: no account is set",
     "warehouseEqaime": "Take goods in by a loaded e-qaimə without typing",
     "accountingCost": "From which month the cost of goods is counted",
+    "personnelCompany": "Name, VÖEN, director, signature and stamp for orders and contracts",
     "personnelProperty": "Laptops, phones and keys: who has what",
     "accountingEntries": "The entries of a posted document",
     "accountingOperations": "Entries made by hand and documents reversed",
@@ -777,7 +779,9 @@
     "accountingSubkonto": "Everything about one counterparty, contract or item",
     "accountingJournal": "Entries of all documents in one list",
     "warehouseMovementReport": "How much came in and went out, in money",
-    "warehouseCheckReport": "Whether the pieces in stock match the books"
+    "warehouseCheckReport": "Whether the pieces in stock match the books",
+    "accountingBank": "How much is on our accounts, what came and what went",
+    "accountingCash": "How much cash is in the desk, what came and what went"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1221,7 +1225,9 @@
     "socialMonitoringAgent": "AI agent",
     "socialMonitoringAgentFormer": "AI agent",
     "socialMonitoringLegal": "Legal cases",
-    "socialMonitoringSettings": "Monitoring settings",
+    "socialMonitoringSettings": "Settings",
+    "socialMonitoringSettingsFormer": "Monitoring settings",
+    "socialMonitoringAdvanced": "Connections and sending",
     "snippets": "Saved replies",
     "fieldPermissions": "Field Permissions",
     "voip": "VoIP",
@@ -1410,6 +1416,7 @@
     "accountingNotReflected": "What the books are missing",
     "warehouseEqaime": "Receive by invoice",
     "accountingCost": "Cost of goods",
+    "personnelCompany": "Company details",
     "personnelProperty": "Property",
     "accountingEntries": "What a document wrote into the books",
     "accountingOperations": "Entered by hand",
@@ -1421,9 +1428,12 @@
     "accountingSubkonto": "Analytics analysis",
     "accountingJournal": "Journal of entries",
     "warehouseMovementReport": "Movement of goods",
-    "warehouseCheckReport": "Warehouse against books"
+    "warehouseCheckReport": "Warehouse against books",
+    "accountingBank": "Bank",
+    "accountingCash": "Cash desk"
   },
   "auth": {
+    "resetNoSeat": "There is no free seat to sign in to the program. Please contact your company’s administrator.",
     "crossTenantTitle": "You are signed in to another organization",
     "crossTenantBody": "This tab is open on {host}, and this browser is signed in to {session}. One browser works with one organization at a time, so nothing on this page will load.",
     "crossTenantBodyUnknown": "This tab is open on a different organization from the one this browser is signed in to. One browser works with one organization at a time, so nothing on this page will load.",
@@ -25754,6 +25764,78 @@
     },
     "not": "Not about you"
   },
+  "socialSettings": {
+    "title": "Settings",
+    "saving": "Saving",
+    "saved": "Saved.",
+    "notSaved": "Not saved. Try again a little later.",
+    "notRead": "The settings were not read.",
+    "readOnly": "This is how everything is set. An administrator or a manager can change it.",
+    "notice": {
+      "title": "Who hears of unhappy posts",
+      "off": "Nobody is told now",
+      "nobody": "There is nobody to tell",
+      "nowSoon": "{names}: {how}, as soon as found",
+      "nowMorning": "{names}: {how}, every morning",
+      "bellOnly": "a CRM notification",
+      "bellAndMail": "a CRM notification and an email",
+      "switch": "Tell about unhappy posts",
+      "who": "Whom",
+      "when": "When",
+      "times": {
+        "now": "As soon as found",
+        "morning": "Every morning at 09:00"
+      },
+      "mail": "Send an email too",
+      "about": "“As soon as found” means within 10 minutes. Several posts found together come as one notification. Only what is found after switching on is told. Administrators and managers hear of a sharp rise in unhappy posts within an hour whatever is chosen here."
+    },
+    "where": {
+      "title": "Where we look",
+      "all": "We look everywhere",
+      "silent": "{n, plural, one {Not looking in # place} other {Not looking in # places}}",
+      "missing": "These brands are not searched: {brands}.",
+      "works": "Works",
+      "about": "Where to look is chosen on each brand's page.",
+      "toBrands": "Go to the brands"
+    },
+    "tone": {
+      "title": "Tone of the replies",
+      "names": {
+        "own": "The AI chooses by the post",
+        "warm": "Warm",
+        "formal": "Formal",
+        "short": "Short"
+      },
+      "sample": "The AI will write a draft roughly like this:",
+      "samples": {
+        "warm": "Hello! We are so sorry it turned out this way. Send us a message and we will work out together what happened.",
+        "formal": "Hello. We apologise for the situation. Please send us the details of your request in a private message.",
+        "short": "We are sorry. Message us the details and we will look into it."
+      },
+      "ownAbout": "A complaint gets an apology, a question gets information, praise gets thanks.",
+      "about": "The choice applies to new drafts. A reply is never sent by itself, the last word is yours."
+    },
+    "legal": {
+      "title": "Legal cases",
+      "on": "New posts reach the list by themselves",
+      "off": "New posts do not reach the list by themselves",
+      "switch": "Gather insults, defamation and threats in a list of their own",
+      "about": "Such posts wait for your check in a separate list, and a draft of a claim is prepared from them. A lawyer must read it before it is sent. What is already gathered stays when this is off. The section is seen only by those with access to legal cases.",
+      "open": "Open the legal cases"
+    },
+    "expert": {
+      "title": "For a specialist",
+      "about": "None of this is needed day to day.",
+      "sources": "Search sources",
+      "sourcesAbout": "The state of each search, connected pages, searching by hand",
+      "media": "Photos and videos",
+      "mediaAbout": "Recognizing the brand in photos and videos",
+      "agent": "AI agent",
+      "agentAbout": "Your own instructions for replies and the accounts that reply",
+      "advanced": "Connections and sending",
+      "advancedAbout": "YouTube and TikTok accounts, Google Alerts, drafts the AI prepares by itself"
+    }
+  },
   "socialReport": {
     "title": "Report",
     "notRead": "The report could not be loaded.",
@@ -32439,6 +32521,7 @@
     "noServiceCalls": "No service calls found"
   },
   "settingsUsers": {
+    "error_USER_LIMIT": "The plan’s user seats are taken. With a CRM password this employee takes one: free a seat or extend the plan. They sign in to the Time app without it.",
     "error_MANAGER_INVALID": "Choose another working colleague as the manager",
     "managerHint": "Decides this person’s requests first. If empty — an administrator.",
     "managerGone": "No longer works here — choose another",
@@ -35508,6 +35591,7 @@
       "Settings": "System configuration events"
     },
     "kinds": {
+      "social_complaint": "A new unhappy post about a brand",
       "social_weekly_report": "The weekly report on the brands is ready",
       "call_quality_weekly_report": "The weekly report on calls is ready",
       "call_quality_complaint": "A customer said on a call that they will complain",
@@ -39853,6 +39937,10 @@
     }
   },
   "personnel": {
+    "seatEmployees": "employees",
+    "seatEmployeesHint": "They mark their day on the phone and see their own page. They take no user seats.",
+    "seatUsers": "program users",
+    "seatUsersHint": "People who open the program: the manager, HR and others. The plan counts only them.",
     "explainAsk": "Ask for an explanation ({count})",
     "noGrantTitle": "Personnel is not open to you yet",
     "noGrantBody": "It needs HR access or a manager's card. An administrator turns on «HR access» on your card in Settings → Users.",
@@ -39901,6 +39989,7 @@
       "personnelExplanations": "Every explanation of the month: asked for or written unasked, with the decision.",
       "personnelReports": "Every report: late arrivals, absences, the timesheet for accounting and more.",
       "personnelSettings": "Working hours, holidays, day kinds, requests and checks.",
+      "personnelCompany": "Company details: the name, VÖEN, director, signature and stamp for papers.",
       "personnelProperty": "Property: what the company gave out and what came back."
     },
     "settingsTabs": "Settings sections",
@@ -44800,6 +44889,15 @@
         "subkonto": "A supplier, a customer, a contract or an item",
         "all": "All reports",
         "allText": "And the ones you saved"
+      },
+      "money": {
+        "title": "Our money",
+        "bank": "In the bank",
+        "cash": "In the cash desk",
+        "came": "Money came in",
+        "cameText": "A customer paid, or another receipt",
+        "paid": "We paid",
+        "paidText": "To a supplier, a tax, our own account"
       }
     },
     "eqaime": {
@@ -45324,7 +45422,12 @@
         "customer": "account of the customer's debt",
         "ownIncome": "income account in the document itself",
         "ownCost": "expense account in the document itself",
-        "splitVat": "account of the VAT on sales in the accounting policy"
+        "splitVat": "account of the VAT on sales in the accounting policy",
+        "money": "the account of money",
+        "advanceOut": "the account of advances to suppliers",
+        "advanceIn": "the account of customer advances",
+        "budgetVat": "the account of VAT to the budget",
+        "counter": "the account of the expense or income in the document itself"
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "All documents: {account}",
@@ -45337,7 +45440,11 @@
         "requisition": "own use",
         "opening": "opening stock",
         "stocktaking": "count",
-        "operation": "reversal of a document"
+        "operation": "reversal of a document",
+        "bank_in": "bank receipt",
+        "bank_out": "bank payment",
+        "cash_in": "cash receipt",
+        "cash_out": "cash payment"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -45640,7 +45747,11 @@
         "opening": "What did the opening stock write into the books?",
         "stocktaking": "What did this count write into the books?",
         "operation": "What was entered by hand?",
-        "reversal": "What did this reversal take out of the books?"
+        "reversal": "What did this reversal take out of the books?",
+        "bank_in": "What did this bank receipt write to the books?",
+        "bank_out": "What did this payment write to the books?",
+        "cash_in": "What did this cash receipt write to the books?",
+        "cash_out": "What did this cash payment write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -45651,7 +45762,11 @@
         "requisition": "Own use",
         "opening": "Opening stock",
         "stocktaking": "Count",
-        "operation": "Manual entry"
+        "operation": "Manual entry",
+        "bank_in": "Bank receipt",
+        "bank_out": "Bank payment",
+        "cash_in": "Cash receipt",
+        "cash_out": "Cash payment"
       },
       "groups": {
         "sale_revenue": {
@@ -45708,6 +45823,66 @@
           "name": "Entered by hand",
           "short": "entry",
           "means": "only the accounts changed"
+        },
+        "receipt_customer": {
+          "name": "Customer payment",
+          "short": "payment",
+          "means": "the customer owes less"
+        },
+        "receipt_customerAdvance": {
+          "name": "Customer advance",
+          "short": "advance",
+          "means": "paid ahead, nothing is sold yet"
+        },
+        "receipt_supplier": {
+          "name": "Money from the supplier",
+          "short": "returned",
+          "means": "the money came back to us"
+        },
+        "receipt_supplierAdvance": {
+          "name": "Returned advance",
+          "short": "advance",
+          "means": "the supplier returned what we paid ahead"
+        },
+        "receipt_income": {
+          "name": "Other receipt",
+          "short": "receipt",
+          "means": "money came in, no debt changed"
+        },
+        "payment_supplier": {
+          "name": "Payment to the supplier",
+          "short": "payment",
+          "means": "we owe the supplier less"
+        },
+        "payment_supplierAdvance": {
+          "name": "Advance to the supplier",
+          "short": "advance",
+          "means": "paid ahead, the goods have not come yet"
+        },
+        "payment_customer": {
+          "name": "Refund to the customer",
+          "short": "refund",
+          "means": "the money is returned, the invoice is unpaid again"
+        },
+        "payment_customerAdvance": {
+          "name": "Advance returned to the customer",
+          "short": "advance",
+          "means": "returned what was paid ahead"
+        },
+        "payment_expense": {
+          "name": "Money spent",
+          "short": "expense",
+          "means": "the money went to an expense or a tax"
+        },
+        "transfer_money": {
+          "name": "Money changed its place",
+          "short": "transfer",
+          "means": "the money is the same, only its place changed"
+        },
+        "vat_due": {
+          "name": "VAT to the budget",
+          "short": "VAT",
+          "means": "the customer paid, now this VAT is owed to the budget"
         }
       },
       "budget": {
@@ -45737,7 +45912,11 @@
         "fines": "Fines",
         "otherExpense": "Other expenses",
         "interest": "Interest from the bank",
-        "interestPaid": "Interest on loans"
+        "interestPaid": "Interest on loans",
+        "paidAhead": "Advances to suppliers",
+        "gotAhead": "Customer advances",
+        "taxes": "Taxes",
+        "vatDeposit": "VAT deposit account"
       },
       "roles": {
         "stock": "account of the goods",
@@ -45749,7 +45928,12 @@
         "ownIncome": "income account: choose it in the document",
         "ownCost": "expense account: choose it in the document",
         "splitVat": "VAT account: set it in the accounting policy",
-        "opening": "account of the opening balances"
+        "opening": "account of the opening balances",
+        "money": "the account of money",
+        "advanceOut": "the account of advances to suppliers",
+        "advanceIn": "the account of customer advances",
+        "budgetVat": "the account of VAT to the budget",
+        "counter": "the account of the expense or income: choose it in the document"
       },
       "content": {
         "sale_revenue": "Sale of goods",
@@ -45761,7 +45945,23 @@
         "surplus_goods": "Surplus materials taken in",
         "opening_goods": "Balances of the section: Goods",
         "writeoff_cost": "Materials written off",
-        "requisition_cost": "Materials written off to production"
+        "requisition_cost": "Materials written off to production",
+        "receipt_customer": "Payment from the customer",
+        "receipt_customerAdvance": "Advance from the customer",
+        "receipt_supplier": "Refund from the supplier",
+        "receipt_supplierAdvance": "Advance returned by the supplier",
+        "receipt_income": "Other receipt",
+        "payment_supplier": "Payment to the supplier",
+        "payment_supplierAdvance": "Advance to the supplier",
+        "payment_customer": "Refund to the customer",
+        "payment_customerAdvance": "Advance returned to the customer",
+        "payment_expense": "Money written off",
+        "transfer_money": "Transfer to another account",
+        "transfer_money_cash_in": "Cash taken from the bank",
+        "transfer_money_cash_out": "Cash brought to the bank",
+        "vat_due": "VAT charged when the money came",
+        "vat_due_cash_in": "VAT offset",
+        "vat_due_cash_out": "VAT offset"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -45820,7 +46020,8 @@
       "contractOf": "Contract {name}",
       "withoutContract": "No contract",
       "takenBack": "taken out of the books",
-      "emptySide": "no second account"
+      "emptySide": "no second account",
+      "emptyTwin": "This document writes nothing to the books: its pair has already moved the money."
     },
     "own": {
       "ask": {
@@ -46027,7 +46228,11 @@
         "writeoff": "Write-off reversed",
         "requisition": "Own use reversed",
         "opening": "Opening stock reversed",
-        "operation": "Manual entry reversed"
+        "operation": "Manual entry reversed",
+        "bank_in": "Bank receipt reversed",
+        "bank_out": "Bank payment reversed",
+        "cash_in": "Cash receipt reversed",
+        "cash_out": "Cash payment reversed"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -46037,7 +46242,11 @@
         "writeoff": "Write-off reversed",
         "requisition": "Own use reversed",
         "opening": "Opening stock reversed",
-        "operation": "Manual entry reversed"
+        "operation": "Manual entry reversed",
+        "bank_in": "Bank receipt reversed: {party}",
+        "bank_out": "Bank payment reversed: {party}",
+        "cash_in": "Cash receipt reversed: {party}",
+        "cash_out": "Cash payment reversed: {party}"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -46080,7 +46289,15 @@
           "purchase": "will not be offset",
           "sale": "will not go to the budget"
         },
-        "none": "Only the accounts change: this document touched neither the stock nor the debts."
+        "none": "Only the accounts change: this document touched neither the stock nor the debts.",
+        "moneyOut": "From our money",
+        "moneyBack": "The money will come back to us",
+        "moneyBackDone": "The money came back to us",
+        "cashDesk": "Cash desk",
+        "debtBack": {
+          "supplier": "The debt to the supplier comes back",
+          "customer": "The customer debt comes back"
+        }
       },
       "looks": {
         "title": "How it looks",
@@ -46123,6 +46340,12 @@
         "empty": "There are no operations yet.",
         "showMore": "Show more",
         "reversalOf": "Reversal of the document \"{document}\""
+      },
+      "paid": {
+        "bank_in": "{party}: money came to the bank",
+        "bank_out": "{party}: bank payment",
+        "cash_in": "{party}: money came to the cash desk",
+        "cash_out": "{party}: cash payment"
       }
     },
     "ledger": {
@@ -46313,7 +46536,11 @@
         "writeoff": "goods written off",
         "requisition": "goods taken for own use",
         "opening": "opening stock entered",
-        "reversal": "document reversed"
+        "reversal": "document reversed",
+        "bank_in": "money came to the bank",
+        "bank_out": "paid from the bank",
+        "cash_in": "money came to the cash desk",
+        "cash_out": "paid from the cash desk"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -49451,7 +49678,7 @@
     "contractEmas": "The company enters the contract into ƏMAS itself: the CRM does not.",
     "contractGaps": "The contract would leave blank:",
     "gapsPerson": "Fill in on the card",
-    "gapsCompany": "written in “Our details”",
+    "gapsCompany": "written in “Company details”",
     "gaps": {
       "voen": "the company’s VÖEN",
       "companyAddress": "the company’s address",
@@ -49908,11 +50135,6 @@
         "places": "Customers and products",
         "team": "The team",
         "results": "Results"
-      },
-      "social": {
-        "read": "Read and reply",
-        "watch": "What we watch",
-        "tools": "Reports and AI"
       },
       "omni": {
         "chat": "Conversations",
@@ -51248,7 +51470,11 @@
       "opening": "Opening stock",
       "stocktaking": "Stocktaking",
       "operation": "Reversal of a document",
-      "manual": "Manual entry"
+      "manual": "Manual entry",
+      "bank_in": "Receipt to the settlement account",
+      "bank_out": "Payment from the settlement account",
+      "cash_in": "Cash receipt",
+      "cash_out": "Cash payment"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -51287,7 +51513,23 @@
       "surplus_goods": "Goods found",
       "opening_goods": "Opening stock",
       "writeoff_cost": "Goods written off",
-      "requisition_cost": "Goods used"
+      "requisition_cost": "Goods used",
+      "receipt_customer": "Payment from the customer",
+      "receipt_customerAdvance": "Advance from the customer",
+      "receipt_supplier": "Refund from the supplier",
+      "receipt_supplierAdvance": "Advance returned by the supplier",
+      "receipt_income": "Other receipt",
+      "payment_supplier": "Payment to the supplier",
+      "payment_supplierAdvance": "Advance to the supplier",
+      "payment_customer": "Refund to the customer",
+      "payment_customerAdvance": "Advance returned to the customer",
+      "payment_expense": "Money written off",
+      "transfer_money": "Transfer to another account",
+      "transfer_money_cash_in": "Cash taken from the bank",
+      "transfer_money_cash_out": "Cash brought to the bank",
+      "vat_due": "VAT charged when the money came",
+      "vat_due_cash_in": "VAT offset",
+      "vat_due_cash_out": "VAT offset"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -51463,7 +51705,11 @@
       "receipt": "Receipt (acts, invoices)",
       "sale": "Sale (act, invoice)",
       "transfer": "Goods transfer",
-      "operation": "Manual operation"
+      "operation": "Manual operation",
+      "bank_in": "Receipt to the settlement account",
+      "bank_out": "Payment from the settlement account",
+      "cash_in": "Cash receipt",
+      "cash_out": "Cash payment"
     },
     "operations": {
       "goods": "Goods (invoice)"
@@ -54110,6 +54356,31 @@
       "MTM_ATTENDANCE_PAY_FORBIDDEN": "Only an administrator sees salaries.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "On the certificate’s date the employee has not started yet."
     }
+  },
+  "personnelCompany": {
+    "pageTitle": "Company details",
+    "managersOnly": "Company details are seen by those who run Personnel and by an administrator.",
+    "intro": "Orders, certificates and labour contracts carry these details.",
+    "loading": "Loading…",
+    "missing": "Not filled in yet: {fields}. Papers will leave these places blank.",
+    "fields": {
+      "companyVoen": "VÖEN",
+      "companyName": "Company name",
+      "companyAddress": "Legal address",
+      "signerName": "Director (who signs papers)",
+      "signerTitle": "Their position"
+    },
+    "find": "Fill from the tax register",
+    "finding": "Searching…",
+    "found": "Taken from the tax register. Check it and press “Save”.",
+    "marks": "Signature and stamp",
+    "marksHint": "Put on certificates issued as a file. Photograph them on white paper.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "unsaved": "Changes are not saved yet.",
+    "saveFailed": "Could not save. Please try again.",
+    "sameEverywhere": "These are the company’s only details: invoices and contracts take them from here too. Papers already sent do not change."
   },
   "personnelProperty": {
     "pageTitle": "Property",

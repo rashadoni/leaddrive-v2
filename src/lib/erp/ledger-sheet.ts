@@ -5,6 +5,7 @@
  */
 import { SCALE } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
+import { contentWord } from "@/lib/erp/entry-analytics"
 import type { BookEntry, EntryKind, NamedAbout } from "@/lib/erp/entries-store"
 import { columnsOf, sided, type AnalysisRow, type Columns, type Figures, type ReportFilter, type ReportRow, type RowSubject } from "@/lib/erp/ledger-reports"
 import type { LedgerReportData } from "@/lib/erp/ledger-reports-store"
@@ -27,7 +28,7 @@ export function aboutText(value: NamedAbout | null, words: LedgerWords): string 
 }
 export const subjectText = (subject: RowSubject, words: LedgerWords) => (subject.type === "account" ? [subject.code, subject.name].filter(Boolean).join(", ") : aboutText(subject.about, words))
 /** «Содержание»: of a document — what the entry is about; of «Операция» — what was written. */
-export const contentText = (kind: EntryKind, content: string, { t }: LedgerWords) => (kind === "manual" ? content : t(`contents.${kind.replace(".", "_")}`))
+export const contentText = (kind: EntryKind, content: string, document: AboutDocument["kind"], { t }: LedgerWords) => (kind === "manual" ? content : t(`contents.${contentWord(kind, document)}`))
 
 const filterOf = (subject: Extract<RowSubject, { type: "about" }>): ReportFilter => (subject.about
   ? { field: subject.kind, op: "equal", values: [{ ...(subject.about.id ? { id: subject.about.id } : {}), text: subject.about.text }] } : { field: subject.kind, op: "empty", values: [] })
@@ -125,7 +126,7 @@ function cardRows(data: LedgerReportData, words: LedgerWords): Pick<LedgerSheet,
       ...edge("opening", card.money, card.pieces),
       ...card.rows.flatMap((row, index): LedgerSheetRow[] => {
         const on = (side: "debit" | "credit") => row.on === side || row.on === "both"
-        const paper = [paperText(row.document, row.reversal, words), contentText(row.kind, row.content, words)].filter(Boolean).join("\n")
+        const paper = [paperText(row.document, row.reversal, words), contentText(row.kind, row.content, row.document.kind, words)].filter(Boolean).join("\n")
         return [
           { key: `${index}`, level: 1, cells: [
             documentDateText(row.date), { document: { kind: row.document.kind, id: row.documentId }, text: paper }, values(row.debit.about), values(row.credit.about), ...floor("amount"),
@@ -148,7 +149,7 @@ export function journalSheet(entries: readonly BookEntry[], organizations: Reado
     columns: [{ key: "n", label: t("columns.n") }, { key: "document", label: t("columns.document") }, { key: "debit", label: t("columns.debit") }, { key: "credit", label: t("columns.credit") }, { key: "total", label: t("columns.total"), right: true }, { key: "content", label: t("columns.content") }],
     rows: entries.map((entry) => ({
       key: `${entry.documentId}|${entry.date}|${entry.n}`, level: 1,
-      cells: [String(entry.n), { document: { kind: entry.document.kind, id: entry.documentId }, text: [paperText(entry.document, entry.reversal, words), organizations.get(entry.legalEntityId)].filter(Boolean).join("\n") }, side(entry.debit), side(entry.credit), cell(entry.amount, SCALE.money), contentText(entry.kind, entry.content, words)],
+      cells: [String(entry.n), { document: { kind: entry.document.kind, id: entry.documentId }, text: [paperText(entry.document, entry.reversal, words), organizations.get(entry.legalEntityId)].filter(Boolean).join("\n") }, side(entry.debit), side(entry.credit), cell(entry.amount, SCALE.money), contentText(entry.kind, entry.content, entry.document.kind, words)],
     })),
   }
 }
