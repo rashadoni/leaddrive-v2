@@ -48,9 +48,17 @@ import {
   Area,
 } from "recharts"
 import type { XAxisProps } from "recharts"
-import { REPORT_ENTITIES, reportField } from "@/lib/reports/fields"
+import { REPORT_ENTITIES, isOwnColumn } from "@/lib/reports/fields"
+import type { ReportSection } from "@/lib/reports/sections"
 
 const ENTITY_KEYS = Object.keys(REPORT_ENTITIES)
+/** The sections as a person looks for them; one added to the list and not here stands in the last group. */
+const ENTITY_GROUPS: Array<{ tKey: string; keys: string[] }> = [
+  { tKey: "groupSales", keys: ["deals", "contacts", "companies", "leads", "quotes", "contracts"] },
+  { tKey: "groupMoney", keys: ["invoices", "bills", "receipts"] },
+]
+const GROUPED = ENTITY_GROUPS.flatMap((group) => group.keys)
+interface BuilderField { name: string; label: string; type: string; values: Array<{ value: string; label: string }> | null; exact?: boolean }
 
 const CHART_COLORS = [
   "#6366f1", // indigo
@@ -110,7 +118,7 @@ interface PreviewData {
 
 /** Codes of the server that the screen has words for: `reportBuilder.problems.<code>`. */
 const PROBLEMS = [
-  "FORBIDDEN", "FIELD_HIDDEN", "BAD_FILTER", "PHONES_HIDDEN", "OWNER_GONE", "MAIL_FAILED", "BAD_RECIPIENTS", "RECIPIENTS_REQUIRED", "NO_COLUMNS",
+  "FORBIDDEN", "FIELD_HIDDEN", "BAD_FILTER", "PHONES_HIDDEN", "OWNER_GONE", "MAIL_FAILED", "BAD_RECIPIENTS", "RECIPIENTS_REQUIRED", "NO_COLUMNS", "TOO_MANY", "UNKNOWN_FIELD",
 ] as const
 
 // ---------------------------------------------------------------------------
@@ -137,23 +145,36 @@ export default function ReportBuilderPage() {
     { value: "pie", label: tr("chartPie") },
     { value: "area", label: tr("chartArea") },
   ]
-  const entityOptions = ENTITY_KEYS.map(key => ({
-    value: key,
-    label: tr(`entity${key.charAt(0).toUpperCase() + key.slice(1)}` as any),
-  }))
+  // What is open to this person, with the company's own fields; until it is known, everything is offered and the server decides.
+  const [sections, setSections] = useState<ReportSection[] | null>(null)
+  useEffect(() => {
+    void fetch("/api/v1/reports/builder/sections")
+      .then(async (res) => { if (res.ok) setSections((await res.json()).sections ?? null) })
+      .catch(() => {})
+  }, [])
+  const entityLabel = (key: string) => tr(`entity${key.charAt(0).toUpperCase() + key.slice(1)}`)
+  const offered = ENTITY_KEYS.filter((key) => !sections || sections.some((section) => section.entity === key))
+  const entityGroups = [...ENTITY_GROUPS, { tKey: "groupWork", keys: ENTITY_KEYS.filter((key) => !GROUPED.includes(key)) }]
+    .map((group) => ({ label: tr(group.tKey), keys: group.keys.filter((key) => offered.includes(key)) })).filter((group) => group.keys.length > 0)
 
-  // Build translated field labels
+  // Every field by its label: the section's, then the company's own.
   const ENTITY_FIELDS = useMemo(() => {
-    const result: Record<string, { name: string; label: string; type: string }[]> = {}
-    for (const [entityKey, fieldDefs] of Object.entries(REPORT_ENTITIES)) {
-      result[entityKey] = fieldDefs.fields.map(f => ({
-        name: f.name,
-        label: tr(f.tKey as any),
-        type: f.type,
-      }))
+    const result: Record<string, BuilderField[]> = {}
+    for (const [entityKey, def] of Object.entries(REPORT_ENTITIES)) {
+      const section = sections?.find((row) => row.entity === entityKey)
+      result[entityKey] = [
+        ...def.fields.filter((f) => !section?.hidden.includes(f.name)).map((f) => ({
+          name: f.name, label: tr(f.tKey), type: f.type as string, exact: f.exact,
+          values: f.values ? f.values.map((value) => ({ value, label: tr(`v.${value}`) })) : null,
+        })),
+        ...(section?.own ?? []).map((f) => ({
+          name: f.name, label: f.label, type: f.type as string, exact: f.yesNo,
+          values: f.yesNo ? [{ value: "true", label: tr("v.yes") }, { value: "false", label: tr("v.no") }] : f.values?.map((value) => ({ value, label: value })) ?? null,
+        })),
+      ]
     }
     return result
-  }, [tr])
+  }, [tr, sections])
 
   // -- Config state --
   const [entity, setEntity] = useState("deals")
@@ -241,7 +262,7 @@ export default function ReportBuilderPage() {
       try {
         // A chart is of groups, and the groups are counted by the server over every record — not over the hundred rows
         // of the preview, as they were.
-        const type = (name: string) => reportField(cfg.entity, name)?.type
+        const type = (name: string) => ENTITY_FIELDS[cfg.entity]?.find((f) => f.name === name)?.type
         const number = cfg.columns.find((name) => type(name) === "number")
         const category = cfg.columns.find((name) => type(name) === "string") ?? cfg.columns.find((name) => type(name) === "date")
         const asked = cfg.chartType === "table" || !number ? cfg : {
@@ -419,6 +440,27 @@ export default function ReportBuilderPage() {
   const fieldLabel = (name: string) =>
     name === "_count" ? tr("recordCount")
       : fields.find((f) => f.name === name)?.label ?? (name === "currency" ? tr("fieldCurrency") : name)
+
+  const optionLabel = (f: BuilderField) => (isOwnColumn(f.name) ? tr("ownField", { name: f.label }) : f.label)
+
+  /** What a filter compares with: one of the field's own values where there are such, a day from a calendar, else typed. */
+  const renderValue = (filter: Filter) => {
+    const field = fields.find((f) => f.name === filter.field)
+    const set = (value: string) => updateFilter(filter.id, { value })
+    const whole = filter.operator === "eq" || filter.operator === "neq"
+    if (field?.values && whole) {
+      const known = field.values.some((option) => option.value === filter.value)
+      return (
+        <Select className="h-8 text-xs" aria-label={tr("valuePlaceholder")} value={filter.value} onChange={(e) => set(e.target.value)}>
+          <option value="">{tr("chooseValue")}</option>
+          {filter.value && !known && <option value={filter.value}>{filter.value}</option>}
+          {field.values.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </Select>
+      )
+    }
+    const day = field?.type === "date" && (whole || filter.operator === "gt" || filter.operator === "lt") && /^(\d{4}-\d{2}-\d{2})?$/.test(filter.value)
+    return <Input type={day ? "date" : "text"} className="h-8 text-xs" aria-label={tr("valuePlaceholder")} placeholder={tr("valuePlaceholder")} value={filter.value} onChange={(e) => set(e.target.value)} />
+  }
 
   // -- Render chart preview --
   const renderChart = () => {
@@ -651,11 +693,10 @@ export default function ReportBuilderPage() {
       />
 
       {/* Main layout: left config + right preview */}
-      <div className="flex gap-4 items-start">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         {/* ============== LEFT PANEL ============== */}
         <div
-          className="w-[350px] shrink-0 space-y-4 overflow-y-auto pr-1 pb-8 sticky top-4 scrollbar-thin"
-          style={{ maxHeight: "calc(100vh - 80px)" }}
+          className="w-full shrink-0 space-y-4 scrollbar-thin lg:sticky lg:top-4 lg:max-h-[calc(100vh-80px)] lg:w-[350px] lg:overflow-y-auto lg:pb-8 lg:pr-1"
         >
           {/* Entity Selector */}
           <Card>
@@ -667,10 +708,10 @@ export default function ReportBuilderPage() {
                 value={entity}
                 onChange={(e) => chooseEntity(e.target.value)}
               >
-                {entityOptions.map((ent) => (
-                  <option key={ent.value} value={ent.value}>
-                    {ent.label}
-                  </option>
+                {entityGroups.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.keys.map((key) => <option key={key} value={key}>{entityLabel(key)}</option>)}
+                  </optgroup>
                 ))}
               </Select>
             </CardContent>
@@ -687,8 +728,11 @@ export default function ReportBuilderPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
+              {[fields.filter((f) => !isOwnColumn(f.name)), fields.filter((f) => isOwnColumn(f.name))].map((part, index) => part.length > 0 && (
+              <div key={index} className={index === 1 ? "mt-3" : undefined}>
+              {index === 1 && <p className="mb-1.5 text-xs text-muted-foreground">{tr("ownFields")}</p>}
               <div className="flex flex-wrap gap-1.5">
-                {fields.map((f) => {
+                {part.map((f) => {
                   const selected = columns.includes(f.name)
                   return (
                     <button
@@ -707,6 +751,8 @@ export default function ReportBuilderPage() {
                   )
                 })}
               </div>
+              </div>
+              ))}
             </CardContent>
           </Card>
 
@@ -727,25 +773,38 @@ export default function ReportBuilderPage() {
               )}
               <div className="space-y-2">
                 {filters.map((filter) => (
-                  <div key={filter.id} className="flex items-end gap-1.5">
+                  <div key={filter.id} className="space-y-1.5 border-t border-border/60 pt-2 first:border-t-0 first:pt-0">
+                    <div className="flex items-center gap-1.5">
                     {/* Field */}
                     <div className="flex-1 min-w-0">
                       <Select
                         className="h-8 text-xs"
                         value={filter.field}
                         onChange={(e) =>
-                          updateFilter(filter.id, { field: e.target.value })
+                          updateFilter(filter.id, { field: e.target.value, operator: "eq", value: "" })
                         }
                       >
                         {fields.map((f) => (
                           <option key={f.name} value={f.name}>
-                            {f.label}
+                            {optionLabel(f)}
                           </option>
                         ))}
                       </Select>
                     </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={tr("removeFilter")}
+                      title={tr("removeFilter")}
+                      className="h-8 w-8 p-0 shrink-0 text-destructive hover:text-destructive"
+                      onClick={() => removeFilter(filter.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                    </div>
+                    <div className="flex gap-1.5">
                     {/* Operator */}
-                    <div className="w-[100px] shrink-0">
+                    <div className="w-[45%] shrink-0">
                       <Select
                         className="h-8 text-xs"
                         value={filter.operator}
@@ -753,7 +812,7 @@ export default function ReportBuilderPage() {
                           updateFilter(filter.id, { operator: e.target.value })
                         }
                       >
-                        {operators.map((op) => (
+                        {operators.filter((op) => !fields.find((f) => f.name === filter.field)?.exact || op.value === "eq" || op.value === "neq").map((op) => (
                           <option key={op.value} value={op.value}>
                             {op.label}
                           </option>
@@ -761,23 +820,8 @@ export default function ReportBuilderPage() {
                       </Select>
                     </div>
                     {/* Value */}
-                    <Input
-                      className="h-8 text-xs flex-1 min-w-0"
-                      placeholder={tr("valuePlaceholder")}
-                      value={filter.value}
-                      onChange={(e) =>
-                        updateFilter(filter.id, { value: e.target.value })
-                      }
-                    />
-                    {/* Remove */}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 shrink-0 text-destructive hover:text-destructive"
-                      onClick={() => removeFilter(filter.id)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    <div className="flex-1 min-w-0">{renderValue(filter)}</div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -797,7 +841,7 @@ export default function ReportBuilderPage() {
                 <option value="">{tr("none")}</option>
                 {fields.map((f) => (
                   <option key={f.name} value={f.name}>
-                    {f.label}
+                    {optionLabel(f)}
                   </option>
                 ))}
               </Select>
@@ -817,7 +861,7 @@ export default function ReportBuilderPage() {
                 <option value="">{tr("none")}</option>
                 {fields.map((f) => (
                   <option key={f.name} value={f.name}>
-                    {f.label}
+                    {optionLabel(f)}
                   </option>
                 ))}
               </Select>
@@ -886,7 +930,7 @@ export default function ReportBuilderPage() {
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{r.name}</span>
                           <span className="block text-muted-foreground">
-                            {r.config ? entityOptions.find((e) => e.value === r.config!.entity)?.label : tr("unreadable")} &middot; {dayText(r.createdAt)}
+                            {r.config ? entityLabel(r.config.entity) : tr("unreadable")} &middot; {dayText(r.createdAt)}
                           </span>
                         </span>
                       </button>
@@ -909,7 +953,7 @@ export default function ReportBuilderPage() {
         </div>
 
         {/* ============== RIGHT PANEL ============== */}
-        <div className="flex-1 min-w-0 space-y-4">
+        <div className="w-full min-w-0 flex-1 space-y-4">
           {/* Summary stats */}
           <div className="grid grid-cols-3 gap-3">
             <Card>
@@ -951,7 +995,7 @@ export default function ReportBuilderPage() {
                 </CardTitle>
                 <div className="flex items-center gap-1.5">
                   <Badge variant="outline" className="text-xs">
-                    {entityOptions.find((e) => e.value === entity)?.label}
+                    {entityLabel(entity)}
                   </Badge>
                   <Badge variant="outline" className="text-xs">
                     {chartTypes.find((c) => c.value === chartType)?.label}
@@ -999,7 +1043,7 @@ export default function ReportBuilderPage() {
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Badge variant="outline">
-                {entityOptions.find((e) => e.value === entity)?.label}
+                {entityLabel(entity)}
               </Badge>
               <Badge variant="outline">{columns.length} {tr("columnsLower")}</Badge>
               <Badge variant="outline">{filters.length} {tr("filtersLower")}</Badge>

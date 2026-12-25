@@ -1,18 +1,13 @@
 /** A report as a file: the same columns, in the same words, on the screen's button and in the mailing. */
 import ExcelJS from "exceljs"
-import { createTranslator } from "next-intl"
-import type { Locale } from "@/i18n/routing"
 import { reportField } from "./fields"
-import { COUNT_COLUMN, type ReportCell, type ReportResult } from "./run-report"
+import { COUNT_COLUMN, type ReportCell, type ReportColumn, type ReportResult } from "./run-report"
+import type { BuilderWords } from "./report-words"
 
-export type BuilderWords = (key: string, values?: Record<string, string | number>) => string
+export { reportWords as builderWords, type BuilderWords } from "./report-words"
 
-export async function builderWords(locale: Locale): Promise<BuilderWords> {
-  const messages = (await import(`../../../messages/${locale}.json`)).default
-  return createTranslator({ locale, messages, namespace: "reportBuilder" }) as unknown as BuilderWords
-}
-
-export function columnLabel(entity: string, key: string, words: BuilderWords): string {
+export function columnLabel(entity: string, { key, label }: Pick<ReportColumn, "key" | "label">, words: BuilderWords): string {
+  if (label) return label
   if (key === COUNT_COLUMN) return words("recordCount")
   return words(reportField(entity, key)?.tKey ?? "fieldCurrency")
 }
@@ -23,7 +18,7 @@ export async function reportWorkbook(entity: string, result: ReportResult, words
   const workbook = new ExcelJS.Workbook()
   const sheet = workbook.addWorksheet("Report")
   sheet.columns = result.columns.map((column) => ({ width: column.type === "string" ? 28 : 16 }))
-  sheet.addRow(result.columns.map((column) => columnLabel(entity, column.key, words))).font = { bold: true }
+  sheet.addRow(result.columns.map((column) => columnLabel(entity, column, words))).font = { bold: true }
   for (const row of result.rows) {
     const added = sheet.addRow(result.columns.map((column) => row[column.key] ?? null))
     result.columns.forEach((column, index) => {
@@ -43,7 +38,7 @@ export function reportCsv(entity: string, result: ReportResult, words: BuilderWo
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
   }
   const lines = [
-    result.columns.map((column) => cell(columnLabel(entity, column.key, words))).join(","),
+    result.columns.map((column) => cell(columnLabel(entity, column, words))).join(","),
     ...result.rows.map((row) => result.columns.map((column) => cell(row[column.key] ?? null)).join(",")),
     ...(result.truncated ? [cell(words("fileTruncated", { rows: result.rows.length }))] : []),
   ]

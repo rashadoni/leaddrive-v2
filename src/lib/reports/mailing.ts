@@ -63,15 +63,15 @@ interface Organization { id: string; settings: unknown }
 
 /** Whoever saved the report, as the CRM knows them this morning; null — they no longer work in it. */
 async function readerOf(organization: Organization, userId: string): Promise<{ reader: ReportReader; locale: Locale } | null> {
-  const user: { role: string; hiddenModules: string[]; preferredLanguage: string | null } | null = await prisma.user.findFirst({
+  const user: { role: string; hiddenModules: string[]; hiddenChannelConfigIds: string[]; preferredLanguage: string | null } | null = await prisma.user.findFirst({
     where: { id: userId, organizationId: organization.id, isActive: true, platformSupport: false },
-    select: { role: true, hiddenModules: true, preferredLanguage: true },
+    select: { role: true, hiddenModules: true, hiddenChannelConfigIds: true, preferredLanguage: true },
   })
   const authority = user && await crmAuthority(organization.id, userId, user.role)
   if (!user || !authority || authority.role === REVIEWER_ROLE) return null
   const role = (authority.role === "superadmin" ? "admin" : authority.role) as Role
   const locale = (locales as readonly string[]).includes(user.preferredLanguage ?? "") ? user.preferredLanguage as Locale : organizationLocale(organization.settings)
-  return { reader: { orgId: organization.id, userId, role, hiddenModules: effectiveHiddenModules(role, user.hiddenModules) }, locale }
+  return { reader: { orgId: organization.id, userId, role, hiddenModules: effectiveHiddenModules(role, user.hiddenModules), hiddenChannelConfigIds: user.hiddenChannelConfigIds }, locale }
 }
 
 const esc = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")

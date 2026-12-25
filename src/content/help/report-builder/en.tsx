@@ -29,6 +29,12 @@ export default function reportbuilderHelpEn() {
         automatically about half a second after each change.
       </HelpScenario>
 
+      <HelpSection title="Sections and your own fields">
+        <HelpStep n={1}><p>A report can be built of deals, contacts, companies, leads, quotes, contracts, invoices, supplier bills, cash desk sales, calls, field visits, tickets, tasks and activities. Only the sections open to you are listed.</p></HelpStep>
+        <HelpStep n={2}><p>Your company’s own fields stand apart, under «Your company’s own fields». Show them as columns, filter, sort and group by them. A record with several values is counted in the group of each.</p></HelpStep>
+        <HelpStep n={3}><p>At most 20,000 records are counted by an own field. If there are more, narrow the report with a filter: an incomplete figure is never shown.</p></HelpStep>
+      </HelpSection>
+
       <HelpSection title="What's on the page">
         <p>
           The header shows the <HelpKey>Report Builder</HelpKey> title with the subtitle "Create custom
