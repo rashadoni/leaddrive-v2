@@ -1,0 +1,15 @@
+{
+ "key": "034",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/034-payment-vat-amount-and-budget",
+  "taken_at": "2026-12-25",
+  "history": [
+   {
+    "date": "2026-12-25",
+    "what": "take",
+    "branch": "erp/034-payment-vat-amount-and-budget"
+   }
+  ]
+ }
+}

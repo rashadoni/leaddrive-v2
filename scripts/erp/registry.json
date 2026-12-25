@@ -4654,7 +4654,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a855b4edd84f5f357bbe7165cf0e81f8eae06dd7b1a2907ebd7930dc1b1853b0",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "Д-26а",
@@ -4665,7 +4665,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f6c3f222a485f9143f4f6c2fdab0ec686f3c034fe022312a7c0a2a701b73381a",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "Д-26б",
@@ -4676,7 +4676,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e5d804f2d46754ae3a083db3d7b32ba2cee46748c6d549f29187dc88a7b1f132",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "Д-26г",
@@ -4687,7 +4687,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a72c0d7b88c95e47cfe427cef5961eec5c75f0253f8c9eae502c69c0a5697240",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "Д-26в",
@@ -4698,7 +4698,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c811ae6b8aa679238f3f9992edf9fea0acaa73b4136ed52589422910bf6391e3",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "Д-27",
@@ -4760,7 +4760,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8e98a398a8083006c3a9c91defdc431938c76945aaf6ac4574db18bc99a2311b",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "Д-28б",
@@ -4771,7 +4771,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8d24592a2481193a899d4402956a0236c2ba9a4a5ce6e65bc16cec56bd222be9",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "Д-29",
@@ -4782,7 +4782,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3b4fc2b90d5de9bc39a9ab44d9ecddbf7f7b71f2f561129439b6e3dffa2b00b3",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "Д-30",
@@ -5545,7 +5545,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f38099df95aa4d607f1813cd5b5a38916210840a1b9de60586d0cb8f9c943b7b",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "С-04а",
@@ -5556,7 +5556,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9fc9bf3f4102d711743107c74f7aa45bead079f29116887f5073c45dff1e8451",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "С-05",
@@ -5567,7 +5567,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e4928250d4a4ab887e52c2175dadf8064a9681f8aa0c6421606fea0b46a6b80d",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "С-06",
@@ -5578,7 +5578,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "70fd1a5cae86bd86b93b68816e46ee07764db2f24e6a77064bcd6b14d20d580e",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "С-06а",
@@ -5611,7 +5611,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "48b8541d07482ba4044d5cd0a93e321a49f54d953e2943658160c635715b6c87",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "В-01",
@@ -5851,7 +5851,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "326272816f9c52b27b32e9a63b8df128ac1067e655ac4900e3b3943958758166",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "Э-01",
