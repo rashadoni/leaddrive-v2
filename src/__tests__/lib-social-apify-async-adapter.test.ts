@@ -536,8 +536,30 @@ describe("async Apify provider boundary", () => {
     })
     // Предел Instagram делится пополам: 15 на посты и 15 на reels.
     expect(apifyDiscoveryInput({ ...brand, platform: "instagram" }, 15)).toMatchObject({
-      hashtags: spellings,
+      hashtags: [...spellings, "arazmarket"],
       resultsLimit: 3,
+    })
+  })
+
+  it("searches the name and all six phrases of a customer who watches events", () => {
+    const phrases = ["avtomobil qəzası", "dəm qazı", "torpaq sürüşməsi", "yanğın hadisəsi", "bağlı qapı", "radiasiya"]
+    const watch = {
+      ...source,
+      sourceType: "keyword",
+      query: "FHN",
+      keywords: [],
+      url: null,
+      settings: { canonicalBrandQuery: true, searchFanOutTerms: phrases },
+    }
+    expect(apifyDiscoveryInput({ ...watch, platform: "tiktok" }, 50)).toMatchObject({
+      searchQueries: ["FHN", ...phrases], maxItems: 50, resultsPerPage: 7,
+    })
+    expect(apifyDiscoveryInput({ ...watch, platform: "instagram" }, 25)).toMatchObject({
+      hashtags: ["FHN", ...phrases], resultsLimit: 3,
+    })
+    // The post cap still decides: thirty posts are four phrases deep.
+    expect(apifyDiscoveryInput({ ...watch, platform: "tiktok" }, 30)).toMatchObject({
+      searchQueries: ["FHN", ...phrases.slice(0, 3)],
     })
   })
 
