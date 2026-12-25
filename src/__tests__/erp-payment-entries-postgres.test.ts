@@ -311,8 +311,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const came = await paid("cash_in", { operation: "customer_payment", date: "2026-02-08T10:00:00", counterpartyId: buyer, lines: [line("2360", deal)] })
     expect([came.vatDue, await entries(came.id)]).toEqual([false, [["221.01", "211.01", "2360.00"], ["217.АВ", "521.02", "360.00"]]])
     expect(await entries((await paid("cash_in", { operation: "customer_payment", date: "2026-02-08T11:00:00", counterpartyId: buyer, lines: [line("118", deal)] })).id)).toEqual([["221.01", "543.01", "118.00"], ["217.АВ", "521.02", "18.00"]])
-    // A sum with no VAT in it makes none due.
-    expect(await entries((await paid("cash_in", { operation: "customer_payment", date: "2026-02-08T12:00:00", counterpartyId: buyer, lines: [line("100", deal, { vatRate: "none", vatKind: "exempt" })] })).id)).toEqual([["221.01", "543.01", "100.00"]])
+    // At the rate 0 % there is nothing to charge.
+    expect(await entries((await paid("cash_in", { operation: "customer_payment", date: "2026-02-08T12:00:00", counterpartyId: buyer, lines: [line("100", deal, { vatRate: "0", vatKind: "vat0" })] })).id)).toEqual([["221.01", "543.01", "100.00"]])
   })
 
   it("u3-D-20: a tax goes off the account the accountant named; the ticks of VAT change neither side", async () => {
