@@ -35,7 +35,7 @@ function outcomeOf(row: SourceRow): Pick<PlaceSource, "failed" | "succeededAt"> 
 }
 
 /** The searches of what others write; the brand's own pages are not a search. */
-async function readSources(organizationId: string, now: Date): Promise<PlaceSource[]> {
+export async function readSources(organizationId: string, now: Date): Promise<PlaceSource[]> {
   const [settings, organization, rows] = await Promise.all([
     getSocialMonitoringSettings(organizationId),
     prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } }),

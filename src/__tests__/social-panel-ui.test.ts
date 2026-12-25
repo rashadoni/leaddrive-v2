@@ -104,7 +104,7 @@ describe("«Panel»", () => {
   it("a company without a brand is told what this is and where to begin", async () => {
     data = full({ brands: [] })
     await open()
-    expect(el("panel-empty").querySelector("a")?.getAttribute("href")).toBe("/social-monitoring?view=monitors")
+    expect(el("panel-empty").querySelector("a")?.getAttribute("href")).toBe("/social-monitoring?view=monitors&brand=new")
     expect(host.querySelector('[data-testid="social-panel"]')).toBeNull()
   })
 

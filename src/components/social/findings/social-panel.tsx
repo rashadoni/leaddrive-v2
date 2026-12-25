@@ -77,7 +77,7 @@ export function SocialPanel({ search }: { search: string }) {
         <span aria-hidden className="grid h-16 w-16 place-items-center rounded-2xl bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300"><Radar className="h-8 w-8" /></span>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("empty.title")}</h1>
         <p className="max-w-[60ch] text-base leading-relaxed text-muted-foreground">{t("empty.about")}</p>
-        {data.write ? <Button asChild className="h-12 text-base"><Link href="/social-monitoring?view=monitors"><Plus aria-hidden />{t("empty.add")}</Link></Button> : <p className="text-[15px]">{t("empty.askAdmin")}</p>}
+        {data.write ? <Button asChild className="h-12 text-base"><Link href="/social-monitoring?view=monitors&brand=new"><Plus aria-hidden />{t("empty.add")}</Link></Button> : <p className="text-[15px]">{t("empty.askAdmin")}</p>}
       </section>
     )
   }

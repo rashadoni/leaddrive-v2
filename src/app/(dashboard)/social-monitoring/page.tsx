@@ -42,6 +42,7 @@ import { SocialOnboardingChecklist } from "@/components/social/onboarding-checkl
 import { SocialAgentEditor } from "@/components/social/social-agent-editor"
 import { SocialReplyChannelsCard } from "@/components/social/social-reply-channels-card"
 import { SocialOutboundQueueCard } from "@/components/social/social-outbound-queue-card"
+import { BrandsBoard } from "@/components/social/findings/brands-board"
 import { FindingsBoard } from "@/components/social/findings/findings-board"
 import { SocialPanel } from "@/components/social/findings/social-panel"
 import { GoogleAlertsNewsSettingsCard } from "@/components/social/google-alerts-news-settings-card"
@@ -375,6 +376,8 @@ export default function SocialMonitoringPage() {
     dispatchRawLocationChange()
   }, [bare])
   if (bare || view === "overview") return <SocialPanel search={search} />
+  // A brand named by `monitoringId` is still the workspace where a search is started by hand.
+  if (view === "monitors" && !asked.has("monitoringId")) return <BrandsBoard search={search} />
   // «Cavablar» was the same records once more, those with a draft of a reply.
   return view === "mentions" || view === "replies" ? <FindingsBoard search={search} /> : <SocialMonitoringScreens />
 }
