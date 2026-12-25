@@ -620,7 +620,8 @@
     "socialMonitoringReports": "To send to the client",
     "socialMonitoringAgent": "AI prepares the reply",
     "socialMonitoringLegal": "What was passed to a lawyer",
-    "socialMonitoringSettings": "Monitoring preferences",
+    "socialMonitoringSettings": "Who is told, tone of the replies",
+    "socialMonitoringAdvanced": "YouTube, TikTok, Google Alerts",
     "accountEngagement": "Account activity tracking",
     "attributionModels": "Revenue attribution models",
     "kpiArena": "Gamified KPI leaderboard",
@@ -1221,7 +1222,9 @@
     "socialMonitoringAgent": "AI agent",
     "socialMonitoringAgentFormer": "AI agent",
     "socialMonitoringLegal": "Legal cases",
-    "socialMonitoringSettings": "Monitoring settings",
+    "socialMonitoringSettings": "Settings",
+    "socialMonitoringSettingsFormer": "Monitoring settings",
+    "socialMonitoringAdvanced": "Connections and sending",
     "snippets": "Saved replies",
     "fieldPermissions": "Field Permissions",
     "voip": "VoIP",
@@ -25754,6 +25757,78 @@
     },
     "not": "Not about you"
   },
+  "socialSettings": {
+    "title": "Settings",
+    "saving": "Saving",
+    "saved": "Saved.",
+    "notSaved": "Not saved. Try again a little later.",
+    "notRead": "The settings were not read.",
+    "readOnly": "This is how everything is set. An administrator or a manager can change it.",
+    "notice": {
+      "title": "Who hears of unhappy posts",
+      "off": "Nobody is told now",
+      "nobody": "There is nobody to tell",
+      "nowSoon": "{names}: {how}, as soon as found",
+      "nowMorning": "{names}: {how}, every morning",
+      "bellOnly": "a CRM notification",
+      "bellAndMail": "a CRM notification and an email",
+      "switch": "Tell about unhappy posts",
+      "who": "Whom",
+      "when": "When",
+      "times": {
+        "now": "As soon as found",
+        "morning": "Every morning at 09:00"
+      },
+      "mail": "Send an email too",
+      "about": "“As soon as found” means within 10 minutes. Several posts found together come as one notification. Only what is found after switching on is told. Administrators and managers hear of a sharp rise in unhappy posts within an hour whatever is chosen here."
+    },
+    "where": {
+      "title": "Where we look",
+      "all": "We look everywhere",
+      "silent": "{n, plural, one {Not looking in # place} other {Not looking in # places}}",
+      "missing": "These brands are not searched: {brands}.",
+      "works": "Works",
+      "about": "Where to look is chosen on each brand's page.",
+      "toBrands": "Go to the brands"
+    },
+    "tone": {
+      "title": "Tone of the replies",
+      "names": {
+        "own": "The AI chooses by the post",
+        "warm": "Warm",
+        "formal": "Formal",
+        "short": "Short"
+      },
+      "sample": "The AI will write a draft roughly like this:",
+      "samples": {
+        "warm": "Hello! We are so sorry it turned out this way. Send us a message and we will work out together what happened.",
+        "formal": "Hello. We apologise for the situation. Please send us the details of your request in a private message.",
+        "short": "We are sorry. Message us the details and we will look into it."
+      },
+      "ownAbout": "A complaint gets an apology, a question gets information, praise gets thanks.",
+      "about": "The choice applies to new drafts. A reply is never sent by itself, the last word is yours."
+    },
+    "legal": {
+      "title": "Legal cases",
+      "on": "New posts reach the list by themselves",
+      "off": "New posts do not reach the list by themselves",
+      "switch": "Gather insults, defamation and threats in a list of their own",
+      "about": "Such posts wait for your check in a separate list, and a draft of a claim is prepared from them. A lawyer must read it before it is sent. What is already gathered stays when this is off. The section is seen only by those with access to legal cases.",
+      "open": "Open the legal cases"
+    },
+    "expert": {
+      "title": "For a specialist",
+      "about": "None of this is needed day to day.",
+      "sources": "Search sources",
+      "sourcesAbout": "The state of each search, connected pages, searching by hand",
+      "media": "Photos and videos",
+      "mediaAbout": "Recognizing the brand in photos and videos",
+      "agent": "AI agent",
+      "agentAbout": "Your own instructions for replies and the accounts that reply",
+      "advanced": "Connections and sending",
+      "advancedAbout": "YouTube and TikTok accounts, Google Alerts, drafts the AI prepares by itself"
+    }
+  },
   "socialReport": {
     "title": "Report",
     "notRead": "The report could not be loaded.",
@@ -35508,6 +35583,7 @@
       "Settings": "System configuration events"
     },
     "kinds": {
+      "social_complaint": "A new unhappy post about a brand",
       "social_weekly_report": "The weekly report on the brands is ready",
       "call_quality_weekly_report": "The weekly report on calls is ready",
       "call_quality_complaint": "A customer said on a call that they will complain",
@@ -49908,11 +49984,6 @@
         "places": "Customers and products",
         "team": "The team",
         "results": "Results"
-      },
-      "social": {
-        "read": "Read and reply",
-        "watch": "What we watch",
-        "tools": "Reports and AI"
       },
       "omni": {
         "chat": "Conversations",

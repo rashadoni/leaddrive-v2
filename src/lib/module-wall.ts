@@ -107,11 +107,6 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "share", work: ["skillRouting", "agentCalendar", "supportAiNav"] },
     { id: "time", work: ["entitlements"], setup: ["slaPoliciesNav", "escalationRules", "entitlementTemplatesNav"] },
   ],
-  social: [
-    { id: "read", work: ["socialMonitoringOverview", "socialMonitoringFindings", "socialMonitoringLegal"] },
-    { id: "watch", work: ["socialMonitoringClients", "socialMonitoringSources"], setup: ["socialMonitoringSettings"] },
-    { id: "tools", work: ["socialMonitoringReports", "socialMonitoringAgent", "socialMonitoringMedia"] },
-  ],
   loyalty: [
     { id: "daily", work: ["loyaltyProgram", "loyaltyPos", "loyaltyCampaigns"] },
     { id: "rules", work: ["loyaltyBuilder", "loyaltyEarnRules", "loyaltyTiers", "loyaltyPromoCodes"] },

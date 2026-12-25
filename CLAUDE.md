@@ -3724,6 +3724,10 @@ has expired», и об этом не сказал никто: нашли слу�
   проверяет `readApidojoAnswer`: изменилась, прогон упал или бренд с записями вдруг пуст по всем фразам — администраторам уведомление,
   проход делает прежний поставщик. Пустые фразы спрашиваются ещё до двух раз: TikTok отдаёт их пустыми случайно. Стерегут
   `lib-apidojo-supplier.test.ts` и `social-route-provider-cursor-postgres.test.ts`.
+- **«Parametrlər» (`src/lib/social/settings`) — плитки; в меню пять пунктов**, остальные страницы модуля открываются из них, поиском и
+  по адресу (`partOf`), прежние настройки — `view=advanced`. О недовольной записи говорим выбранным людям (`complaints.ts`, те же
+  минуты тика, что у письма): выключено, пока не включили; запись занимается (`complaintToldAt`) до отправки. Группа WhatsApp для
+  лидов ничего не отправляет — не обещать. Тон (`socialReplyTone`) доходит до каждого черновика через `companyReplyVoice`.
 - **«Hesabat» — один объект на экран, PDF, Excel и письмо** (`src/lib/social/report`): новую цифру отчёта — в `reportFigures`, а не в
   рисующий файл. Письмо по понедельникам (`mail.ts`, тик `commitment-escalation`, минуты `% 10 === 2`) выключено, пока не включили.
 - **Новостные сайты и открытые Telegram-каналы читаются бесплатно, раз в ~15 минут** (`src/lib/social/news-watch`, 2026-12-25): RSS и `t.me/s`,
@@ -3731,7 +3735,7 @@ has expired», и об этом не сказал никто: нашли слу�
   Instagram, Facebook и TikTok не писать: риск для нашего приложения Meta.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
   `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
-  `social-brands-ui.test.ts`, `social-report-ui.test.ts`.
+  `social-brands-ui.test.ts`, `social-report-ui.test.ts`, `social-settings-ui.test.ts`.
 
 ## «Şirkətin göstəriciləri» — `/reports`: `src/lib/reports/home` (2026-12-25)
 

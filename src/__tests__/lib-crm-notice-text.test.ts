@@ -116,6 +116,10 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   callNeedsPersonNotice: [true, false].map((personal) => [notices.callNeedsPersonNotice({ personal, name: "Kamran" }), ["Kamran"]]),
   callsWeeklyReportNotice: [[notices.callsWeeklyReportNotice({ period: "14.12 – 20.12.2026", analysed: 86, attention: 5 }), ["14.12 – 20.12.2026", "86", "5"]]],
   socialWeeklyReportNotice: [[notices.socialWeeklyReportNotice({ period: "14.12 – 20.12.2026", total: 61, bad: 9 }), ["14.12 – 20.12.2026", "61", "9"]]],
+  socialComplaintNotice: [
+    [notices.socialComplaintNotice({ count: 1, brands: ["Brend"], places: ["TikTok"], author: "Kamran" }), ["Brend", "TikTok", "Kamran"]],
+    [notices.socialComplaintNotice({ count: 4, brands: ["Brend"], places: ["YouTube", "web"], author: null }), ["4", "Brend", "YouTube"]],
+  ],
   complaintOnCallNotice: [
     [notices.complaintOnCallNotice({ at: "21.12, 14:15", ai: true, operator: null }), ["21.12, 14:15"]],
     [notices.complaintOnCallNotice({ at: "21.12, 14:15", ai: false, operator: "Kamran" }), ["21.12, 14:15", "Kamran"]],

@@ -13,7 +13,6 @@ import {
   HelpStep,
   HelpCallout,
   HelpKey,
-  HelpDef,
 } from "@/components/help/help-content"
 
 export default function SocialMonitoringHelpEn() {
@@ -60,33 +59,11 @@ export default function SocialMonitoringHelpEn() {
         <p>With <HelpKey>Send by e-mail every Monday</HelpKey> on, the people you choose get the report of the week that ended. No letter goes for a week without posts. To see the letter first, press <HelpKey>Send me last week</HelpKey>.</p>
       </HelpSection>
 
-      <HelpSection title="What's on the page">
-        <p>
-          The header shows an orange radio icon, the title <HelpKey>Social Monitoring</HelpKey>, and the
-          subtitle "Track brand mentions across social networks." Top-right holds several buttons:{" "}
-          <HelpKey>AI</HelpKey> (jumps to AI automation settings), <HelpKey>Refresh all</HelpKey>{" "}
-          (polls every handle at once), <HelpKey>Connect Twitter</HelpKey>, and{" "}
-          <HelpKey>Monitor handle</HelpKey>. If you have a connected Facebook/Instagram handle, two more
-          buttons appear: <HelpKey>Add to inbox</HelpKey> and <HelpKey>Import conversations</HelpKey>.
-        </p>
-        <p>
-          Below the header, in order: a yellow <strong>reconnect</strong> banner (only if Facebook/Instagram
-          DMs need attention), the onboarding checklist, a "Did you know?" tip card, an AI-automation link
-          card, five stat cards, the analytics panel, and the <strong>Monitored handles</strong> block.
-        </p>
-        <dl className="rounded-md border p-3">
-          <HelpDef term="Handle">A platform profile or page you track — shown with its platform badge, name, and keywords.</HelpDef>
-          <HelpDef term="Mention">A post/comment matching your brand or keyword — appears as a card in the feed with author, text, sentiment, reach, and engagement.</HelpDef>
-          <HelpDef term="Sentiment">Whether a mention reads as positive, neutral, or negative — shown by a thumbs-up/down or dash icon.</HelpDef>
-          <HelpDef term="Status">A mention's working state: New, Reviewed, Replied, Ignored, or converted (Ticket/Lead/Task).</HelpDef>
-          <HelpDef term="Keywords">Comma-separated terms attached to a handle; when a comment or tagged post contains one, the mention is flagged with it.</HelpDef>
-          <HelpDef term="Poll">The action that pulls new comments and mentions from a platform into the feed.</HelpDef>
-          <HelpDef term="Reach / Engagement">How many people a mention reached (reach) and how many reactions/comments it drew (engagement).</HelpDef>
-        </dl>
-        <p>
-          The five stat cards are: <strong>Total mentions</strong>, <strong>New</strong>,{" "}
-          <strong>Positive</strong>, <strong>Negative</strong>, and <strong>Tickets created</strong>.
-        </p>
+      <HelpSection title="Settings: who is told and how a reply sounds">
+        <p>In <HelpKey>Settings</HelpKey> each tile says how things stand now and opens its setting when pressed. Every choice is saved at once.</p>
+        <p><HelpKey>Who hears of unhappy posts</HelpKey>: choose the people, and whether they hear within 10 minutes or every morning. Until it is switched on nobody is told.</p>
+        <p><HelpKey>Tone of the replies</HelpKey> applies to new drafts by the AI. A reply is never sent by itself.</p>
+        <p><HelpKey>For a specialist</HelpKey> holds the search sources, photos and videos, the AI agent&apos;s instructions and the connected accounts. The steps below are about the <HelpKey>Search sources</HelpKey> page.</p>
       </HelpSection>
 
       <HelpSection title="Step by step: add a handle to monitor">
@@ -202,15 +179,6 @@ export default function SocialMonitoringHelpEn() {
           </HelpCallout>
         </HelpStep>
       </HelpSection>
-
-      <HelpCallout kind="tip">
-        <p>
-          Keywords are the most useful filter: add product names and campaign hashtags to a handle — mentions
-          containing one get tagged and surface under "Top matched keywords" in analytics. To automate reply
-          drafts and viral-mention alerts with AI, use the <HelpKey>AI</HelpKey> button or the AI-automation
-          card to jump to settings.
-        </p>
-      </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
