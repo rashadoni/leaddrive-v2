@@ -9,6 +9,76 @@
     "date": "2026-12-25",
     "what": "take",
     "branch": "erp/034-payment-vat-amount-and-budget"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-26"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-26a"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-26b"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-26v"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-28b"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-D-29"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-K-02"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-S-04"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-S-05"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-S-06"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u3-S-07"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-28a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-26g"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-S-04a"
    }
   ]
  }
