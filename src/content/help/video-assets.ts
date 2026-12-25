@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261224-personnel-lessons"
+const HELP_VIDEO_ASSET_VERSION = "20261225-personnel-papers"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -337,23 +337,27 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // Personnel → Leave (filmed 2026-12-20): a request from Time approved, the calendar, balances from the hire date, an order.
   { slug: "personnel-leave", routes: ["/mtm/attendance/leave"] },
   // Personnel (filmed 2026-12-22 in `demo`): the personal file, documents for signature, «Kabinetim», announcements.
-  { slug: "personnel-dossier", routes: ["/mtm/attendance/people/*"] },
+  { slug: "personnel-dossier", routes: ["/mtm/attendance/people/*"], more: ["personnel-property", "personnel-leaving"] },
   { slug: "personnel-kabinet", routes: [] },
-  { slug: "personnel-documents", routes: ["/mtm/attendance/documents"] },
+  { slug: "personnel-documents", routes: ["/mtm/attendance/documents"], more: ["personnel-certificates"] },
   { slug: "personnel-announcements", routes: ["/mtm/attendance/announcements"] },
   // Personnel, the other sections (filmed 2026-12-22 on a stand with an invented company). The first menu entry plays them all.
   {
     slug: "personnel-today",
     routes: ["/mtm/attendance"],
     tour: true,
-    more: ["personnel-timesheet", "personnel-leave", "personnel-people", "personnel-positions", "personnel-dossier", "personnel-documents", "personnel-announcements", "personnel-explanations", "personnel-reports", "personnel-settings", "personnel-kabinet"],
+    more: ["personnel-timesheet", "personnel-leave", "personnel-people", "personnel-positions", "personnel-dossier", "personnel-documents", "personnel-certificates", "personnel-property", "personnel-leaving", "personnel-announcements", "personnel-explanations", "personnel-reports", "personnel-settings", "personnel-kabinet"],
   },
   { slug: "personnel-timesheet", routes: ["/mtm/attendance/timesheet"] },
-  { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-dossier", "personnel-kabinet"] },
+  { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-dossier", "personnel-leaving", "personnel-kabinet"] },
   { slug: "personnel-positions", routes: ["/mtm/attendance/positions"] },
   { slug: "personnel-explanations", routes: ["/mtm/attendance/explanations"] },
   { slug: "personnel-reports", routes: ["/mtm/attendance/reports"] },
   { slug: "personnel-settings", routes: ["/mtm/attendance/settings"] },
+  // Personnel, the papers around a person's work (filmed 2026-12-25 on the same invented company): certificates, issued things, leaving.
+  { slug: "personnel-certificates", routes: [] },
+  { slug: "personnel-property", routes: ["/mtm/attendance/property"] },
+  { slug: "personnel-leaving", routes: [] },
   { slug: "mtm-reports", routes: ["/mtm/reports"], helpSlugs: ["mtm-reports"] },
   { slug: "mtm-settings", routes: ["/mtm/settings"], helpSlugs: ["mtm-settings"] },
   // The guided demo's intro clips (src/lib/demo-center/journey). Filmed on the
@@ -516,6 +520,9 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "personnel-explanations": "Personnel · Explanations",
   "personnel-reports": "Personnel · Reports",
   "personnel-settings": "Personnel · Settings",
+  "personnel-certificates": "Personnel · Certificates",
+  "personnel-property": "Personnel · Company Property",
+  "personnel-leaving": "Personnel · Leaving",
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
   "voip-insights": "Conversation Intelligence",
@@ -753,6 +760,9 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "personnel-explanations": { az: "İzahatlar", ru: "Объяснительные" },
   "personnel-reports": { az: "Hesabatlar", ru: "Отчёты" },
   "personnel-settings": { az: "Parametrlər", ru: "Настройки" },
+  "personnel-certificates": { az: "Arayışlar", ru: "Справки" },
+  "personnel-property": { az: "Əmlak", ru: "Имущество" },
+  "personnel-leaving": { az: "İşdən çıxma", ru: "Увольнение" },
   "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
   "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },
   "loyalty-tiers": { az: "Loyallıq səviyyələri", ru: "Уровни лояльности" },
