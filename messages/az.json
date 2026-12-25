@@ -18697,6 +18697,13 @@
     "resolveDayConfirm": "{count, plural, one {Bu günün # xəbərdarlığı həll olunsun?} other {Bu günün bütün # xəbərdarlığı həll olunsun?}}",
     "pickDay": "Gün seç"
   },
+  "mtmAreaField": {
+    "search": "Rayon və ya şəhər axtarın",
+    "present": "Siyahınızda var",
+    "others": "Digər rayon və şəhərlər",
+    "everything": "Bütün rayon və şəhərlər",
+    "asTyped": "«{text}» — yazıldığı kimi axtar"
+  },
   "mtmLocationPicker": {
     "title": "Xəritədə yer",
     "searchPlaceholder": "Ünvan: küçə, bina, şəhər",

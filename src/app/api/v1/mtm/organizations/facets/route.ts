@@ -13,6 +13,7 @@ import {
   organizationAreaFilter,
   organizationNameFilter,
 } from "@/lib/mtm/list-field-filters"
+import { areaFacets } from "@/lib/mtm/az-areas"
 
 function utcDate(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`)
@@ -97,8 +98,8 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
   baseAnd.push(
     ...organizationNameFilter(params.get("name")),
     ...organizationAddressFilter(params.get("address")),
-    ...organizationAreaFilter(params.get("area")),
   )
+  const areaAnd = organizationAreaFilter(params.get("area"))
 
   const attributeSelection = (omit?: AttributeFacet) => ({
     ...(omit !== "medicalCategoryCode" && attributeValues.medicalCategoryCode
@@ -117,6 +118,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
     omitScalar?: ScalarFacet,
     omitAttribute?: AttributeFacet,
     includeAttributeFilters = true,
+    withArea = true,
   ): Prisma.MtmCustomerWhereInput => {
     const scalarFilters: Prisma.MtmCustomerWhereInput = {}
     for (const field of SCALAR_FACETS) {
@@ -146,7 +148,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
       } : assignmentState === "ASSIGNED" ? {
         agentAssignments: { some: activeFieldAssignmentWindow(asOf) },
       } : {}),
-      AND: baseAnd,
+      AND: withArea ? [...baseAnd, ...areaAnd] : baseAnd,
     }
   }
 
@@ -165,6 +167,18 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
         .filter((value: string | null | undefined): value is string => Boolean(value)),
     ] as const
   }))
+
+  // Where institutions are, every other filter applied but the area's own —
+  // for the «Şəhər və ya rayon» list.
+  const areaRows = await prisma.mtmCustomer.findMany({
+    where: customerWhere(undefined, undefined, true, false),
+    distinct: ["city", "district", "region", "administrativeDistrict", "locality", "cityDistrict"],
+    select: { city: true, district: true, region: true, administrativeDistrict: true, locality: true, cityDistrict: true },
+    take: 2000,
+  })
+  const areas = areaFacets(areaRows.flatMap((row: Record<"city" | "district" | "region" | "administrativeDistrict" | "locality" | "cityDistrict", string | null>) => [
+    row.city, row.district, row.region, row.administrativeDistrict, row.locality, row.cityDistrict,
+  ]))
 
   const agents = await prisma.mtmAgent.findMany({
     where: {
@@ -220,6 +234,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
     success: true,
     data: {
       ...Object.fromEntries(values),
+      areas,
       managers: agents.filter((agent: { role: string }) => agent.role !== "AGENT"),
       assignableAgents: agents.filter((agent: { role: string }) => agent.role === "AGENT"),
       medicalCategories: medicalCategoryFacts

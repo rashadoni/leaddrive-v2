@@ -1,5 +1,6 @@
 "use client"
 
+import type { AreaFacets } from "@/lib/mtm/az-areas"
 import { Hint, HintValue } from "@/components/hint"
 import {
   useCallback,
@@ -44,6 +45,7 @@ import {
   MtmFilterSearch,
   MtmFilterSelect,
   MtmFilterSelectField,
+  MtmFilterAreaField,
   MtmFilterTextField,
   MtmQuickChips,
   type MtmQuickChip,
@@ -193,6 +195,8 @@ type Facets = {
   polygons: Array<{ code: string; labels: AttributeLabels | null }>
   managers: Agent[]
   assignableAgents: Agent[]
+  /** Areas institutions are kept in, for «Şəhər və ya rayon». */
+  areas?: AreaFacets
   asOf: string
 }
 
@@ -1222,7 +1226,7 @@ export function MtmOrganizationExplorer({ orgId }: { orgId?: string }) {
           ) : null}
           <MtmFilterTextField testId="organization-name" label={tx("explorer.filterName")} placeholder={tx("explorer.filterNamePlaceholder")} value={filters.name} onChange={(value) => setFilter("name", value)} clearLabel={tf("clear")} />
           <MtmFilterTextField testId="organization-address" label={tx("explorer.filterAddress")} placeholder={tx("explorer.filterAddressPlaceholder")} value={filters.address} onChange={(value) => setFilter("address", value)} clearLabel={tf("clear")} />
-          <MtmFilterTextField testId="organization-area" label={tx("explorer.filterArea")} placeholder={tx("explorer.filterAreaPlaceholder")} value={filters.area} onChange={(value) => setFilter("area", value)} clearLabel={tf("clear")} />
+          <MtmFilterAreaField testId="organization-area" label={tx("explorer.filterArea")} value={filters.area} facets={facets?.areas} onChange={(value) => setFilter("area", value)} allLabel={tx("explorer.all")} clearLabel={tf("clear")} />
           <MtmFilterSelectField testId="organization-object-type" label={tx("explorer.objectType")} value={filters.objectType} allLabel={tx("explorer.all")}
             options={["PHARMACY", "CLINIC", "STORE", "OTHER"].map((value) => ({ value, label: tx(`explorer.objectTypes.${value}`) }))}
             onChange={(value) => setFilter("objectType", value)} />
