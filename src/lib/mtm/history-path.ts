@@ -9,19 +9,31 @@
 export type HistoryPathPoint = { latitude: number; longitude: number; recordedAt: string }
 export type HistoryPathGap = { startedAt: string; endedAt: string }
 
-/** The accepted points as runs of the actual track, split at every gap. */
+/** A gap or a break takes some of the time between two fixes: nothing may join them. */
+export function isGapBetween(earlierMs: number, laterMs: number, gap: { from: number; to: number }): boolean {
+  return gap.from < laterMs && gap.to > earlierMs
+}
+
+/**
+ * The accepted points as runs of the actual track, split at every gap. A lost
+ * signal runs from fix to fix, a break by the workday's journal, so the cut is
+ * wherever the gap takes any of the time between two points — also where the
+ * map's thinned day left out the very point the gap began at.
+ */
 export function splitHistoryPathAtGaps(
   points: readonly HistoryPathPoint[],
   gaps: readonly HistoryPathGap[],
 ): Array<Array<[number, number]>> {
-  const gapStarts = gaps.map((gap) => Date.parse(gap.startedAt)).filter(Number.isFinite)
+  const spans = gaps
+    .map((gap) => ({ from: Date.parse(gap.startedAt), to: Date.parse(gap.endedAt) }))
+    .filter((span) => Number.isFinite(span.from) && Number.isFinite(span.to))
   const runs: Array<Array<[number, number]>> = []
   let run: Array<[number, number]> = []
   let previous: number | null = null
   for (const point of points) {
     const at = Date.parse(point.recordedAt)
-    // A gap starts at the last point before the silence (to the second).
-    if (previous !== null && gapStarts.some((start) => Math.abs(start - previous!) < 1_000 && at > start)) {
+    const from = previous
+    if (from !== null && spans.some((span) => isGapBetween(from, at, span))) {
       if (run.length > 1) runs.push(run)
       run = []
     }

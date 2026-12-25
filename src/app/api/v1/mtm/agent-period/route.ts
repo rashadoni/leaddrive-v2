@@ -7,6 +7,8 @@ import { isDateKey } from "@/lib/mtm/mobile-week"
 import { isValidTimezone, localDateTimeToUtc } from "@/lib/timezone"
 import { AGENT_PERIOD_MAX_DAYS, agentPeriodDayTracks, buildAgentPeriod, periodDays } from "@/lib/mtm/agent-period"
 import { matchRoads } from "@/lib/mtm/map-matching"
+import { withoutBreakPoints } from "@/lib/mtm/location-history"
+import { MTM_WORKDAY_PAUSE_EVENT_TYPES, mtmWorkdayBreakIntervals } from "@/lib/mtm/workday-pauses"
 import { distanceBasis } from "@/lib/mtm/road-distance"
 
 /**
@@ -57,7 +59,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
   const rangeStart = localDateTimeToUtc(`${from}T00:00`, timezone)
   const rangeEnd = localDateTimeToUtc(`${next.toISOString().slice(0, 10)}T00:00`, timezone)
 
-  const [workdays, visits, routes, points] = await Promise.all([
+  const [workdays, visits, routes, points, pauseEvents] = await Promise.all([
     prisma.mtmAgentWorkday.findMany({
       where: {
         organizationId: auth.orgId,
@@ -98,14 +100,26 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
       take: MAX_POINTS,
       select: { id: true, latitude: true, longitude: true, accuracy: true, speed: true, heading: true, battery: true, isMoving: true, recordedAt: true },
     }),
+    prisma.mtmAgentWorkdayEvent.findMany({
+      where: {
+        organizationId: auth.orgId,
+        agentId,
+        type: { in: [...MTM_WORKDAY_PAUSE_EVENT_TYPES] },
+        occurredAt: { gte: rangeStart, lt: rangeEnd },
+      },
+      orderBy: { occurredAt: "asc" },
+      select: { workdayId: true, type: true, occurredAt: true, appliedAt: true },
+    }),
   ])
 
-  const periodPoints = points.map((point) => ({ ...point, workdayId: null }))
+  // The kilometres of a day are History's: no fix of a break, no road across one.
+  const pauses = mtmWorkdayBreakIntervals(pauseEvents)
+  const periodPoints = withoutBreakPoints(points, pauses).map((point) => ({ ...point, workdayId: null }))
   // Kilometres along the roads: every day's track in one request to OSRM, so
   // the days share its time budget; the steps come back cut per day.
   const tracks = agentPeriodDayTracks({ points: periodPoints, timezone, maxAccuracyMeters: settings.historyMaxAccuracyMeters })
   const joined = [...tracks.values()].flat()
-  const road = await matchRoads(joined, { deadlineMs: ROAD_DEADLINE_MS }).catch(() => null)
+  const road = await matchRoads(joined, { deadlineMs: ROAD_DEADLINE_MS, breaks: pauses }).catch(() => null)
   const roadStepsByDay = new Map<string, Array<number | null>>()
   if (road) {
     let offset = 0
