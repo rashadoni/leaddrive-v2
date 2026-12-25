@@ -49,7 +49,7 @@ const destinations = {
 const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/positions', '/mtm/attendance/documents', '/mtm/attendance/property', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/reports', '/mtm/attendance/settings']
 const caseNames = ['fixture-rls', 'credentials-and-roles', 'hr-read-grant', 'mobile-workday', 'report-scope-exports', 'views-crud', 'deliveries-crud', 'rules-calendar', 'day-kinds-quotas', 'employee-participation', 'employment-history', 'branches-assignments', 'geo-policy-consent', 'requests-decisions', 'hr-recording-batch', 'installation-decisions', 'shift-day-night', 'leave-policy-profile', 'month-freeze', 'risk-dismissal', ...routes.map(route => `page:${route || 'report'}`), 'browser-report-tabs-filters-pagination', 'browser-views-save-rename-delete-cancel', 'browser-employee-search-switch-history', 'browser-branch-create-edit-archive-cancel', 'browser-request-approve-reject-revoke', 'browser-qr-branch-screen-pair-show-revoke', 'browser-locales-mobile-width', 'hr-revoke-fresh-session', 'final-privacy-invariants', 'browser-settings-hr-catalogue-quotas', 'browser-delivery-create-edit-cancel-delete', 'browser-batch-recording-and-decision-journal', 'browser-shift-publish-cancel-and-leave-profile', 'browser-geo-off-legal-block-and-branch-summary', 'browser-installation-approve-revoke-history', 'browser-month-frozen-download']
 caseNames.push('browser-rules-calendar-crud', 'browser-hr-grant-revoke', 'browser-kind-create-archive-restore', 'browser-employment-record', 'browser-primary-branch-assignment', 'browser-risk-dismissal', 'browser-leave-policy-publication', 'browser-month-preview-close-blockers', 'browser-sidebar-click-traversal', 'browser-branch-lost-acknowledgement-retry', 'browser-catalogue-competing-tabs', 'browser-private-document-download-and-permissions')
-caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire', 'browser-position-and-raise', 'browser-leaving-order', 'browser-certificate-and-property')
+caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire', 'browser-position-and-raise', 'browser-leaving-order', 'browser-certificate-and-property', 'browser-payroll-month')
 const manifest = {
   version: 1, status: 'RUNNING', headSha: head, workflowSha: process.env.GITHUB_SHA,
   runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
@@ -1227,6 +1227,26 @@ try {
     await page.goto(`/mtm/attendance/people/${card.id}`); await page.getByTestId('employee-tile-property').click()
     await clickResponse(page.getByTestId('property-return'), `${base}/${thing.id}`)
     await page.getByTestId('property-row').waitFor({ state: 'detached' }); assert.deepEqual(await held(), [])
+  })
+  // A month of pay (2026-12-25): the company is asked once, a missing salary is written from its question, and the slip has it.
+  await run('browser-payroll-month', 'browser-action+database-backed-http', async () => {
+    const month = date(0).slice(0, 7), base = `${apiRoot}/payroll`, read = () => api('admin', `/payroll?month=${month}`)
+    await page.goto(`/mtm/attendance/payroll?month=${month}`); await page.getByTestId('payroll-path').waitFor()
+    await clickResponse(page.getByTestId('payroll-sector-hand'), `${base}/month`, 'PUT')
+    await page.getByTestId('payroll-question').waitFor()
+    const waits = (await read()).people.find(person => person.questions[0]?.kind === 'salary'); assert.ok(waits, 'Somebody without a salary')
+    if (await page.getByTestId('payroll-search').count()) await page.getByTestId('payroll-search').fill(waits.name)
+    await page.locator(`[data-person="${waits.id}"]`).getByTestId('payroll-person-question').click()
+    await page.getByTestId('payroll-question').getByText(waits.name).first().waitFor()
+    await page.getByTestId('payroll-field-pay').fill('1000')
+    await clickResponse(page.getByTestId('payroll-answer-salary'), `${base}/answers`, 'POST')
+    await poll(async () => (await read()).people.find(person => person.id === waits.id).facts.salary === 100000, 'The salary on the slip')
+    // Nothing is approved while somebody is still asked about, whatever the request says.
+    const now = await read(); assert.equal(now.state, 'open')
+    const refused = await page.request.post(`${base}/approve`, { data: { month, seal: now.seal } }); assert.equal(refused.status(), 409)
+    await page.setViewportSize({ width: 390, height: 844 }); await page.getByTestId('payroll-path').waitFor()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'The month fits a phone')
+    await page.setViewportSize({ width: 1440, height: 1000 })
   })
   await run('browser-primary-branch-assignment', 'browser-action+database-backed-http', async () => {
     assert.ok(state.branch)

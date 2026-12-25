@@ -754,6 +754,7 @@
     "personnelLeave": "Müraciətlər, komandanın təqvimi, qalıqlar və əmrlər",
     "personnelPeople": "Əməkdaşlar, filiallar və telefonlar",
     "personnelPositions": "Vəzifələr, ştat cədvəli, maaşlar və vəzifə təlimatları",
+    "personnelPayroll": "Ayın hesablanması, avans, bank siyahısı və vərəqələr",
     "personnelDocuments": "İmza üçün göndərilən əmr və sənədlər, əməkdaşların faylları",
     "personnelAnnouncements": "Kadrlar şöbəsinin elanları və yaxın ad günləri",
     "personnelExplanations": "Niyə gecikib və ya gəlməyib — əməkdaşların cavabları",
@@ -1396,6 +1397,7 @@
     "personnelLeave": "Məzuniyyətlər",
     "personnelPeople": "Əməkdaşlar",
     "personnelPositions": "Vəzifələr",
+    "personnelPayroll": "Əmək haqqı",
     "personnelDocuments": "Sənədlər",
     "personnelAnnouncements": "Elanlar",
     "personnelExplanations": "İzahatlar",
@@ -39812,6 +39814,7 @@
       "personnelLeave": "Məzuniyyətlər: qərar gözləyən müraciətlər, komandanın təqvimi, hər kəsin qalığı və əmrlər.",
       "personnelPeople": "Uçotda olan əməkdaşlar, filiallar və telefonlar.",
       "personnelPositions": "Vəzifələr: ştat, kim hansı yerdədir, maaşlar və vəzifə təlimatları.",
+      "personnelPayroll": "Əmək haqqı: ayın hesablanması, suallar, təsdiq və ödəniş.",
       "personnelDocuments": "Sənədlər: əməkdaşlara imza üçün göndərilən əmr və sənədlər, kim imzalayıb, kimə xatırlatmaq lazımdır.",
       "personnelAnnouncements": "Elanlar: əməkdaşlara yazılan elanlar, sabitlənənlər və yaxın ad günləri.",
       "personnelExplanations": "Ayın bütün izahatları: istənilən və əməkdaşın özü yazdığı, qərarla birlikdə.",
@@ -49692,6 +49695,8 @@
       "open": "Aç",
       "tabel": "Tabelim",
       "tabelDesc": "Ay üzrə günlər və saatlar",
+      "pay": "Maaşım",
+      "payDesc": "Hesablama vərəqələri",
       "colleagues": "Əməkdaşlar",
       "colleaguesDesc": "Şöbələr və iş telefonları",
       "approvals": "Təsdiq gözləyənlər",
@@ -49929,6 +49934,14 @@
       "ownHidden": "Sizin ad gününüz həmkarlardan gizlədilib.",
       "hideMine": "Gizlət",
       "showMine": "Göstər"
+    },
+    "pay": {
+      "about": "Təsdiqlənmiş aylar üzrə hesablama vərəqələriniz. Onları yalnız siz görürsünüz.",
+      "none": "Hələ hazır vərəqə yoxdur. Ay təsdiqlənəndə burada görünəcək və Time-a bildiriş gələcək.",
+      "gets": "{month}. Ödəniş günü: {date}",
+      "question": "Sualınız varsa, kadrlar şöbəsinə müraciət edin.",
+      "file": "PDF yüklə",
+      "months": "Digər aylar"
     },
     "certificates": {
       "about": "İş yerindən və ya maaşınız barədə arayış istəyin. Hazır olanda Time-a bildiriş gələcək.",
@@ -51370,6 +51383,457 @@
       "MTM_ATTENDANCE_PAY_OWN": "Öz maaşınızı siz yox, administrator dəyişir.",
       "MTM_ATTENDANCE_DOCUMENT_ALREADY_SENT": "Sənəd artıq imzadadır.",
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "Vəzifə təlimatının faylını açmaq alınmadı."
+    }
+  },
+  "personnelPayroll": {
+    "pageTitle": "Əmək haqqı",
+    "managersOnly": "Bu səhifəni kadrlar və administrator görür.",
+    "title": "Əmək haqqı, {month}",
+    "about": "Günlər və saatlar tabeldən, məzuniyyət və mükafatlar əmrlərdən gəlir. Sizdən yalnız CRM-in bilmədiyi soruşulur.",
+    "monthBefore": "Əvvəlki ay",
+    "monthAfter": "Növbəti ay",
+    "loading": "Yüklənir…",
+    "retry": "Yenidən cəhd edin",
+    "save": "Yadda saxla",
+    "saving": "Saxlanılır…",
+    "cancel": "Ləğv et",
+    "change": "Dəyiş",
+    "back": "Geri",
+    "path": {
+      "timesheet": "Tabel",
+      "questions": "Suallar",
+      "check": "Yoxlama",
+      "pay": "Ödəniş",
+      "running": "Ay hələ davam edir",
+      "finished": "Ay bitib, günlər sayılıb",
+      "closed": "Tabel bağlanıb",
+      "answered": "Hamısı cavablanıb",
+      "look": "Rəqəmlərə baxın və təsdiqləyin",
+      "approved": "Təsdiqlənib"
+    },
+    "sector": {
+      "title": "Şirkətiniz özəl sektordadır?",
+      "about": "Vergi və sığorta dərəcələri sektordan asılıdır. CRM özəl, neft-qazdan kənar şirkətlərin 2026 və 2027-ci il dərəcələrini bilir. Bir dəfə soruşulur.",
+      "private": "Bəli, özəl: vergiləri CRM hesablasın",
+      "hand": "Dövlət və ya neft-qaz: vergiləri mühasib yazacaq"
+    },
+    "question": {
+      "left": "{count, plural, other {# sual qalıb}}",
+      "write": "Yaz",
+      "later": "Sonra",
+      "otherSum": "Başqa məbləğ yaz",
+      "moved": "Bu suala artıq cavab verilib və ya tabel dəyişib. Hazırkı vəziyyət göstərilir.",
+      "commonSaid": "{count, plural, other {# nəfər üçün yazıldı.}}",
+      "salaryFirst": "Maaş yazılmayıb, ona görə məbləğ hesablanmır.",
+      "salary": {
+        "title": "{name}: maaş yazılmayıb. Ayda nə qədər alır?",
+        "about": "Bir dəfə yazılır və kartına düşür. Növbəti aylarda CRM soruşmayacaq.",
+        "field": "Aylıq maaş"
+      },
+      "absent": {
+        "title": "{name}: {days} işarə yoxdur. Bu günlər ödənilsin?",
+        "noMarks": "{count, plural, other {{name} bu ay heç işarə qoymayıb (# iş günü). Bütün ay işləyib?}}",
+        "about": "{count, plural, other {İşləyib, amma qeyd etməyibsə, ödəyin. Gəlməyibsə, maaşdan # gün çıxılır.}}",
+        "yes": "Bəli, işləyib",
+        "no": "Xeyr, ödənilməsin",
+        "fix": "Tabeldə düzəlt"
+      },
+      "leave": {
+        "title": "{name}: məzuniyyət {days}. Pulu əvvəlcədən verilib?",
+        "about": "{count, plural, other {# gün, orta aylıq {monthly}. Verilibsə, həmin məbləğ indiki ödənişdən çıxılacaq.}}",
+        "unknown": "Son 12 ayın orta maaşı CRM-də yoxdur, onu yazın.",
+        "before": "Bəli, əvvəlcədən verilib",
+        "with": "Xeyr, maaşla birlikdə verilsin",
+        "change": "Orta maaşı dəyiş",
+        "monthly": "Orta aylıq maaş",
+        "monthlyHint": "Məzuniyyətdən əvvəlki 12 tam ay",
+        "given": "Nə qədər verilib",
+        "givenHint": "Vergilərdən sonra {sum} düşür"
+      },
+      "sick": {
+        "title": "{name}: xəstəlik {days}. Vərəqə gəlib?",
+        "about": "{count, plural, other {Gəlibsə, # günü şirkət ödəyir. Gəlməyibsə, günlər ödənişsiz qalır, vərəqə gələndə fərqi CRM ayrıca göstərəcək.}}",
+        "aboutState": "{count, plural, other {Şirkət ilk 14 günü ödəyir: bu ayda # gün. Qalan {state} günü DSMF ödəyir.}}",
+        "before": "Xəstəlik 1 may 2026-dan əvvəl başlayıb: məbləği köhnə qayda ilə mühasib yazır.",
+        "yes": "Bəli, ödə",
+        "yesSum": "Bəli, ödə: {sum}",
+        "no": "Hələ yox, ödənilməsin",
+        "how": "Hesaba bax və dəyiş",
+        "record": "Sığorta stajı 6 aydan azdırsa, xəstəlik ödənilmir: ikinci cavabı seçin.",
+        "sum": "Şirkətin ödədiyi məbləğ",
+        "earned": "4 rübün qazancı",
+        "earnedHint": "{from} – {to}, sosial sığorta tutulan məbləğ",
+        "excluded": "Sayılmayan günlər",
+        "excludedHint": "Əvvəlki xəstəlik, analıq məzuniyyəti",
+        "counted": "{count, plural, other {Bir gün {daily}, # gün: {sum}}}",
+        "pay": "Ödə"
+      },
+      "other": {
+        "title": "{name}: ödənişli gün {days}. Nə qədər ödənilsin?",
+        "about": "{count, plural, other {Təhsil, dövlət vəzifəsi, tibbi müayinə: # gün. Məbləği mühasib yazır.}}",
+        "sum": "Məbləğ",
+        "zero": "Ödənilmir"
+      },
+      "overtime": {
+        "title": "{name}: {hours} artıq işləyib. Bu, artıq iş sayılsın?",
+        "about": "Sayılsa, bu vaxt iki qat ödənilir. Özü gec qalıbsa, ödənilmir.",
+        "agreed": "Bu vaxt üçün təsdiqlənmiş müraciət var.",
+        "yes": "Bəli, artıq işdir: {sum}",
+        "no": "Xeyr, özü qalıb"
+      },
+      "offday": {
+        "title": "{name}: istirahət günü {hours} işləyib ({days}). Necə ödənilsin?",
+        "about": "Pulla ödəyin, ya da əvəzinə başqa istirahət günü verin.",
+        "yes": "Pulla: {sum}",
+        "no": "Əvəzinə istirahət günü verilir"
+      },
+      "night": {
+        "title": "{name}: gecə 22:00–06:00 arasında {hours} işləyib. Əlavə ödənilsin?",
+        "about": "Adi iş rejimində saata 20 %, çoxnövbəli rejimdə gecə növbəsinə 40 % əlavə olunur.",
+        "rate20": "Gecə işi, +20 %: {sum}",
+        "rate40": "Gecə növbəsi, +40 %: {sum}",
+        "no": "Ödənilməsin"
+      },
+      "held": {
+        "title": "{name}: «{held}» üçün bu ay nə qədər tutulsun?",
+        "about": "Hər ay eyni məbləğdirsə, onu bir dəfə işçinin vərəqəsində yazın.",
+        "zero": "Bu ay tutulmasın"
+      },
+      "taxes": {
+        "title": "{name}: vergi və sığortanı yazın",
+        "about": "Hesablanıb: {gross}. Tutulmur, 0 yazın."
+      },
+      "common": {
+        "absent": "{count, plural, other {# nəfərin hamısına: ödənilməsin}}",
+        "leave": "{count, plural, other {# nəfərin hamısına: maaşla birlikdə}}",
+        "sick": "{count, plural, other {# nəfərin hamısına: vərəqə hələ yoxdur}}",
+        "overtime": "{count, plural, other {# nəfərin hamısına: artıq iş deyil}}",
+        "offday": "{count, plural, other {# nəfərin hamısına: pulla}}",
+        "night": "{count, plural, other {# nəfərin hamısına: +20 %}}"
+      }
+    },
+    "approve": {
+      "title": "Suallar bitdi. Rəqəmlərə baxın və təsdiqləyin",
+      "about": "Təsdiqdən sonra {month} dəyişmir və hər kəs öz vərəqəsini Kabinetdə görür. Sonradan səhv tapılsa, fərq növbəti ayın hesablamasına ayrıca sətirlə yazılır.",
+      "ownTitle": "Qalan sual sizin hesablamanız barədədir",
+      "ownAbout": "Öz sualınıza cavab verə bilməzsiniz: bunu administrator edir, sonra {month} təsdiqlənir.",
+      "running": "{count, plural, =0 {Ay hələ bitməyib.} other {Ay hələ bitməyib: qalan # iş günü işlənmiş sayılıb.}}",
+      "reopened": "Ay yenidən açılıb. Səbəb: {reason}",
+      "below": "{name}: tutulan və artıq verilən məbləğ hesablanandan çoxdur. Sətirlərini yoxlayın.",
+      "payDay": "Ödəniş günü:",
+      "payDaySaved": "Ödəniş günü dəyişdirildi.",
+      "act": "Təsdiqlə: {month}",
+      "done": "Təsdiqləndi: {month}. Vərəqələr əməkdaşlara göndərildi."
+    },
+    "payout": {
+      "title": "Təsdiqlənib: {month}. İndi pul və sənədlər",
+      "by": "{name}, {date}",
+      "bank": "Bank siyahısı",
+      "bankFor": "{count, plural, other {# nəfər, Excel faylı}}",
+      "bankNone": "Hesab nömrəsi yazılmayıb. İşçini seçin və hesabını yazın",
+      "sheet": "Ödəniş cədvəli",
+      "sheetFor": "{count, plural, other {# nəfər nağd alır və imza atır}}",
+      "sheetAll": "Hamı bank vasitəsilə alır, PDF",
+      "slips": "Hesablama vərəqələri",
+      "slipsOut": "Kabinet və Time-dadır",
+      "finance": "Maliyyəyə yaz",
+      "financeAbout": "Maaş, vergi və sığorta: ödəniş tapşırığı qaralamaları",
+      "financeDone": "{count, plural, other {# qaralama hazırdır}}",
+      "financeSaid": "Qaralamalar «Maliyyə»dədir. Göndərmək üçün orada təsdiqləyin."
+    },
+    "changed": {
+      "title": "Təsdiqdən sonra nə isə dəyişib: {month}",
+      "about": "Ay öz dərəcələri ilə yenidən hesablanıb. Fərq bir dəfə ödənilir və yeni maaş kimi vergiyə cəlb olunmur. Düzəliş bəyannaməsi lazım ola bilər, mühasibə deyin.",
+      "line": "hesablama {gross}, tutulma {withheld}",
+      "pay": "Fərqi ödə: {month}",
+      "saved": "Fərq ayrıca sətirlə yazıldı: {month}.",
+      "wait": "Növbəti ay başlayanda ödəmək mümkün olacaq.",
+      "over": "Artıq ödənilən pul özü tutulmur: bunu işçinin razılığı ilə ayrıca edin."
+    },
+    "late": {
+      "label": "Təsdiqdən sonra: {month}",
+      "saved": "Cavab yazıldı. Fərq varsa, aşağıda görünür.",
+      "answer": "Cavab ver",
+      "about": "Vərəqə dəyişmir. Cavabı dəyişsəniz, fərq ayrıca ödənilir: {month}.",
+      "new": "{count, plural, =1 {{name}: təsdiqdən sonra yeni sual yaranıb.} other {# nəfərdə təsdiqdən sonra yeni sual yaranıb.}}"
+    },
+    "slip": {
+      "said": {
+        "waits": "cavab yoxdur",
+        "paid": "ödənilir",
+        "none": "ödənilmir",
+        "hand": "məbləğ əl ilə yazılıb",
+        "sum": "məbləğ yazılıb",
+        "before": "əvvəlcədən verilib",
+        "with": "maaşla birlikdə"
+      },
+      "noSalary": "Maaş yazılan kimi hesablama burada görünəcək.",
+      "gets": "Alacaq, {date}",
+      "soFar": "Hələlik",
+      "employer": "Şirkət üstəlik {sum} sığorta ödəyir, cəmi {total}.",
+      "over_alimony": "Aliment gəlirin 70 %-indən çoxdur. İcra sənədini yoxlayın.",
+      "over_debt": "Borc üzrə tutulma gəlirin 50 %-indən çoxdur. İcra sənədini yoxlayın.",
+      "over_other": "Tutulma gəlirin 20 %-indən çoxdur. Qanun, adətən, bundan artığına icazə vermir.",
+      "own": "Öz hesablamanızı yalnız administrator dəyişir.",
+      "answers": "Cavablarınız",
+      "lines": "Sətir əlavə et",
+      "standing": "Hesab, güzəşt, aliment"
+    },
+    "reopen": {
+      "open": "Ayı yenidən aç",
+      "about": "Vərəqələr əməkdaşlardan geri götürülür, «Maliyyə»dəki qaralamalar silinir. Cavablar qalır.",
+      "reason": "Səbəb",
+      "act": "Yenidən aç",
+      "done": "Yenidən açıldı: {month}."
+    },
+    "advance": {
+      "dueTitle": "Avans günü: {date}",
+      "due": "Hər kəsə maaşının {percent} %-i yazılıb. Baxın, dəyişin və verin.",
+      "open": "Avansa bax",
+      "hint": "Boş saxladığınız adam avans almır.",
+      "on": "Verilmə günü",
+      "give": "{count, plural, other {Ver: # nəfər, {sum}}}",
+      "saved": "Avans yazıldı və ayın hesablamasından çıxılacaq.",
+      "givenTitle": "Avans verilib: {date}",
+      "given": "{count, plural, other {# nəfər, {sum}}}",
+      "takeBack": "Geri götür",
+      "takenBack": "Avans geri götürüldü."
+    },
+    "totals": {
+      "pay": "Veriləcək, {date}",
+      "gross": "Hesablanıb: {month}",
+      "cost": "Şirkətə cəmi başa gəlir, sığorta ilə",
+      "costUnknown": "Şirkətin sığorta payını mühasib hesablayır",
+      "soFar": "Suallar qaldığı üçün rəqəmlər hələ tam deyil."
+    },
+    "people": {
+      "search": "Ad üzrə axtar",
+      "more": "{count, plural, other {və daha # nəfər. Ada görə axtarın}}",
+      "none": "Heç kim tapılmadı.",
+      "leaving": "işdən çıxır, son gün {date}. Pulu son haqq-hesabda hesablanır."
+    },
+    "tags": {
+      "question": "{count, plural, =1 {Sual var} other {# sual var}}",
+      "admin": "Administrator cavablandırır",
+      "sickDays": "{count, plural, other {Xəstəlik, # gün}}",
+      "leaveDays": "{count, plural, other {Məzuniyyət, # gün}}",
+      "tripDays": "{count, plural, other {Ezamiyyət, # gün}}",
+      "bonus": "Mükafat",
+      "alimony": "Aliment",
+      "absent": "İşarəsiz günlər",
+      "leave": "Məzuniyyət",
+      "sick": "Xəstəlik",
+      "other": "Ödənişli gün",
+      "overtime": "Artıq iş",
+      "offday": "İstirahət günü işi",
+      "night": "Gecə işi"
+    },
+    "lines": {
+      "title": "Bu ayın sətirləri",
+      "saved": "Sətirlər yadda saxlandı.",
+      "name": "Adı",
+      "sum": "Məbləğ",
+      "remove": "Sil: {name}",
+      "heading": {
+        "extra": "Ödənişlər",
+        "off": "Tutulmalar",
+        "given": "Artıq verilib"
+      },
+      "add": {
+        "extra": "Ödəniş",
+        "off": "Tutulma",
+        "given": "Artıq verilib"
+      },
+      "example": {
+        "extra": "Məsələn, yemək pulu",
+        "off": "Məsələn, zərərin əvəzi",
+        "given": "Məsələn, nağd avans"
+      },
+      "taxed": "Nə tutulur",
+      "withheld": {
+        "all": "Vergi və sığorta tutulur",
+        "income": "Yalnız gəlir vergisi tutulur",
+        "none": "Heç nə tutulmur"
+      },
+      "trip": "Ezamiyyət günlərinin məbləği",
+      "counted": "CRM hesablayır",
+      "taxesTitle": "Vergi və sığorta",
+      "taxesByHand": "Vergini özüm yazım"
+    },
+    "standing": {
+      "title": "Hər ay eyni qalan",
+      "saved": "Yadda saxlandı.",
+      "account": "Hesab nömrəsi (IBAN)",
+      "accountHint": "Yazılmasa, əməkdaş ödəniş cədvəlində imza atır",
+      "bank": "Bank",
+      "reliefTitle": "Vergi güzəşti",
+      "mainJob": "Bura əsas iş yeridir: güzəştlər yalnız əsas işdə tətbiq olunur",
+      "relief": "Status üzrə güzəşt",
+      "reliefNone": "Yoxdur",
+      "reliefOf": "Ayda {sum} ₼",
+      "reliefHint": "Yalnız sənədi varsa. Bir neçəsi varsa, ən böyüyünü seçin",
+      "dependents": "Himayəsində 3 və daha çox adam var: üstəlik 50 ₼",
+      "until": "Sənəd hansı tarixədək etibarlıdır",
+      "untilHint": "Vaxtı bitəndə CRM güzəşti özü dayandırır. Müddətsizdirsə, boş saxlayın",
+      "heldTitle": "Aliment və borclar",
+      "heldKind": "Növü",
+      "held": {
+        "alimony": "Aliment",
+        "debt": "Borc, icra sənədi üzrə",
+        "other": "Başqa tutulma"
+      },
+      "heldName": "Vərəqədə necə yazılsın",
+      "percent": "Faiz",
+      "sum": "Ayda məbləğ",
+      "orSum": "və ya sabit məbləğ",
+      "heldEvery": "Hər ay özü tutulur, siz silənədək",
+      "heldAsk": "Boş saxlasanız, CRM hər ay məbləği soruşacaq",
+      "addHeld": "Əlavə et"
+    },
+    "settings": {
+      "title": "Bir dəfə qurulur, sonra özü işləyir",
+      "saved": "Yadda saxlandı.",
+      "name": {
+        "days": "Ödəniş günləri",
+        "taxes": "Vergi qaydası",
+        "held": "Aliment və borclar",
+        "relief": "Vergi güzəştləri"
+      },
+      "days": "Hər ayın {pay}-i, {next, select, yes {növbəti ayda} other {həmin ayda}}. Avans yoxdur",
+      "daysAdvance": "Avans: ayın {advance}-i, {percent} %. Qalanı: {next, select, yes {növbəti ayın} other {həmin ayın}} {pay}-i",
+      "taxes_private": "Özəl sektor, neft-qazdan kənar: CRM hesablayır",
+      "taxes_hand": "Mühasib özü yazır",
+      "taxes_none": "Hələ seçilməyib",
+      "people": "{count, plural, other {# nəfər}}",
+      "nobody": "Hələ heç kimdə yoxdur",
+      "add": "Kimə əlavə edək?",
+      "payDay": "Ayın hansı günü",
+      "payMonth": "Hansı ayda",
+      "payNext": "Növbəti ayda",
+      "paySame": "Həmin ayın içində",
+      "advance": "Avans veririk",
+      "advanceDay": "Avans günü",
+      "advancePercent": "Maaşın neçə faizi"
+    },
+    "empty": {
+      "title": "Hesablanacaq əməkdaş yoxdur",
+      "about": "Uçotda olan əməkdaşlar burada özü görünür.",
+      "open": "Əməkdaşlara keç"
+    },
+    "problems": {
+      "any": {
+        "required": "Məbləği yazın.",
+        "number": "Rəqəm yazın, məsələn 1200 və ya 1200,50.",
+        "range": "Bu qiymət mümkün deyil.",
+        "long": "Çox uzundur.",
+        "many": "Sətir çoxdur.",
+        "date": "Tarixi yazın.",
+        "before": "1 may 2026-dan əvvəlki qayda CRM-də yoxdur: məbləği yazın.",
+        "limit": "Ödəniş həddi bu il üçün CRM-də yoxdur: məbləği yazın.",
+        "noDays": "Sayılan gün qalmır: məbləği yazın."
+      },
+      "account": {
+        "number": "IBAN düzgün deyil: rəqəmləri yoxlayın."
+      },
+      "reason": {
+        "required": "Səbəbi yazın."
+      },
+      "extra_name": {
+        "required": "Adını yazın."
+      },
+      "off_name": {
+        "required": "Adını yazın."
+      },
+      "given_name": {
+        "required": "Adını yazın."
+      },
+      "held_name": {
+        "required": "Adını yazın."
+      },
+      "held_percent": {
+        "range": "Faiz 0-dan çox, 70-dən çox olmamalıdır."
+      },
+      "payDay": {
+        "range": "1-dən 28-dək gün yazın."
+      },
+      "advanceDay": {
+        "range": "1-dən 28-dək gün yazın."
+      },
+      "advancePercent": {
+        "range": "1-dən 90-dək faiz yazın."
+      },
+      "paidOn": {
+        "range": "Bu gün həmin ayın ödənişinə uyğun deyil."
+      },
+      "month": {
+        "range": "Bu ay hələ açılmır."
+      }
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "PAY_FORBIDDEN": "Maaşları yalnız administrator görür.",
+      "PAYROLL_APPROVED": "Bu ay artıq təsdiqlənib.",
+      "PAYROLL_QUESTIONS": "Hələ cavabsız sual var.",
+      "PAYROLL_CHANGED": "Siz baxarkən rəqəmlər dəyişib. Yenidən baxın və təsdiqləyin.",
+      "PAYROLL_NEGATIVE": "Birinin alacağı məbləğ mənfidir. Sətirlərini yoxlayın.",
+      "PAYROLL_OWN": "Öz hesablamanızı yalnız administrator dəyişir.",
+      "PAYROLL_ADMIN_ONLY": "Bunu yalnız administrator edir.",
+      "PAYROLL_NOT_APPROVED": "Ay təsdiqlənməyib.",
+      "PAYROLL_NO_OPEN_MONTH": "Fərqi yazmaq üçün açıq ay yoxdur.",
+      "PAYROLL_NOTHING_TO_PAY": "Ödəniləcək fərq qalmayıb.",
+      "PAYROLL_EMPTY": "Məbləğ yazılmayıb.",
+      "PAYROLL_ADVANCE_GIVEN": "Bu ayın avansı artıq verilib.",
+      "PAYROLL_ADJUSTED": "Bu ayın fərqi artıq növbəti aya yazılıb, ona görə açılmır.",
+      "PAYROLL_ORDER_SENT": "Ödəniş tapşırığı artıq təsdiqə gedib. Əvvəlcə onu «Maliyyə»də ləğv edin.",
+      "PAYROLL_ORDERS_MADE": "Qaralamalar artıq yaradılıb.",
+      "PAYROLL_FINANCE_FORBIDDEN": "«Maliyyə»yə yazmaq hüququnuz yoxdur."
+    }
+  },
+  "payslip": {
+    "hours": "{count, plural, other {# saat}}",
+    "minutes": "{count, plural, other {# dəqiqə}}",
+    "byHand": "əl ilə yazılıb",
+    "paid": "Hesablanıb",
+    "withheld": "Tutulub",
+    "given": "Artıq verilib",
+    "adjust": "Əvvəlki ayların fərqi",
+    "pdf": "Vərəqə, PDF",
+    "lines": {
+      "salary": "Maaş",
+      "addition": "Əvəzetmə üçün əlavə",
+      "trip": "Ezamiyyət günləri",
+      "leave": "Məzuniyyət",
+      "sick": "Xəstəlik",
+      "other": "Ödənişli gün",
+      "overtime": "Artıq iş",
+      "offday": "İstirahət günü işi",
+      "night": "Gecə işi",
+      "bonus": "Mükafat",
+      "incomeTax": "Gəlir vergisi",
+      "social": "Sosial sığorta (DSMF)",
+      "unemployment": "İşsizlikdən sığorta",
+      "medical": "Tibbi sığorta",
+      "leavePaid": "Məzuniyyət pulu",
+      "advance": "Avans",
+      "adjust": "Fərq: {month}"
+    },
+    "how": {
+      "salaryFull": "{count, plural, other {Bütün # iş günü işlənib}}",
+      "salary": "{monthly} : {of} iş günü × {worked} gün",
+      "salaryChanged": "Ay ərzində maaş dəyişib, orta {monthly} : {of} iş günü × {worked} gün",
+      "leave": "{count, plural, other {# gün. Orta aylıq {monthly} : 30,4 × #}}",
+      "trip": "{count, plural, other {# iş günü. Son iki ay {earned} : {of} iş günü × #}}",
+      "sick": "{count, plural, other {# gün, bir gün {daily}}}",
+      "overtime": "{hours}, iki qat. Ayın norması {norm}",
+      "offdayWithin": "{hours}, maaşın üstünə bir qat: ayın norması dolmayıb",
+      "offdayOver": "{hours}, maaşın üstünə iki qat: ayın normasından artıqdır",
+      "offdayBoth": "{within} bir qat, {over} iki qat",
+      "night": "{hours}, saatın +{rate} %-i",
+      "tax": "{base} gəlirdən {relief} güzəşt çıxılıb",
+      "taxPlain": "{base} gəlirdən, güzəştsiz",
+      "share": "{of} məbləğin {percent} %-i",
+      "order": "Əmr № {number}",
+      "adjust": "Ay yenidən hesablanıb: hesablama {gross}, tutulma {withheld}"
     }
   },
   "personnelSettlement": {

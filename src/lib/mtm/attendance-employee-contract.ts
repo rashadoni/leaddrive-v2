@@ -120,7 +120,7 @@ export function officeAttendanceMobilePath(method: string, path: string) {
   if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/desks\/[a-f0-9-]{36}\/revoke$/.test(path)) return true
   // «Kabinetim» in the Time app (step 4, 2026-12-21): the kabinet's own stores, read with the Time token. Each one
   // asks `requireAttendanceSelf` again; «Rəhbərlər üçün» also asks the card's CRM login, so an employee gets 403.
-  if (method === "GET" && ["panel", "documents", "my-data", "month", "colleagues", "team-leave", "team-today", "team-approvals", "announcements", "certificates"]
+  if (method === "GET" && ["panel", "documents", "my-data", "month", "colleagues", "team-leave", "team-today", "team-approvals", "announcements", "certificates", "pay", "pay/file"]
     .some(section => path === `/api/v2/mtm/mobile/route-field/attendance/${section}`)) return true
   // A signature document is a cuid; a uuid is admitted too, and the handler answers 404 for any id not the person's own.
   if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/documents\/[a-z0-9][a-z0-9-]{19,39}\/(?:sign|copy)$/.test(path)) return true

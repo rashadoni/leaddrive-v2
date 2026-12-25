@@ -67,6 +67,8 @@ export const REENCRYPTABLE_COLUMNS: Readonly<Record<string, readonly string[]>> 
   mtm_employee_sign_documents: ["sealedFields"],
   // The sums of a final settlement (src/lib/mtm/employment-exits-store.ts); the order beside them is append-only, below.
   mtm_employment_exits: ["settlement"],
+  // A person's account, alimony and debts (src/lib/mtm/payroll-store.ts); the slips are append-only, below.
+  mtm_payroll_persons: ["details"],
   // «Müzakirə»: what colleagues say to each other in a record's card (src/lib/discussions/store.ts).
   team_messages: ["body"],
   // What a person asked Da Vinci and what it answered (src/lib/ai/conversations.ts).
@@ -91,6 +93,8 @@ export const APPEND_ONLY_COLUMNS: Readonly<Record<string, readonly string[]>> = 
   mtm_employment_exits: ["details"],
   // An issued certificate is not rewritten (src/lib/mtm/certificates-store.ts).
   mtm_certificates: ["details"],
+  // The slips of an approved month are not rewritten (src/lib/mtm/payroll-store.ts).
+  mtm_payroll_slips: ["answers", "slip"],
 }
 
 /** The column that names a row, where it is not `id`: the sweep pages by it and writes back by it. */

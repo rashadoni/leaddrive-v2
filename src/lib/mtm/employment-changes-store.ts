@@ -212,8 +212,17 @@ function documentOf(row: ChangeRecord, now: Date): ChangeView["document"] {
 }
 
 /** The salaries that came into force one after another and the additions for standing in: what the accountant's sheet of a leaving reads. */
-export async function payHistoryOf(tx: Tx, organizationId: string, agentId: string): Promise<{ salaries: Array<{ from: string; pay: Pay }>; additions: Array<{ from: string; to: string; pay: Pay }> }> {
-  const rows = (await readChanges(tx, organizationId, agentId)).map((row) => termsRow(organizationId, row)).filter((row) => !row.cancelled && (row.kind === "start" || row.signed))
+export interface PayHistory { salaries: Array<{ from: string; pay: Pay }>; additions: Array<{ from: string; to: string; pay: Pay }> }
+export const payHistoryOf = async (tx: Tx, organizationId: string, agentId: string): Promise<PayHistory> => historyOf(organizationId, await readChanges(tx, organizationId, agentId))
+/** The same for a whole company at once (payroll-facts.ts). Somebody without a written salary has an empty one. */
+export async function payHistoriesOf(tx: Tx, organizationId: string, agentIds: readonly string[]): Promise<Map<string, PayHistory>> {
+  const rows = agentIds.length ? await tx.mtmEmploymentChange.findMany({ where: { organizationId, agentId: { in: [...agentIds] }, cancelledAt: null }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: CHANGE_SELECT }) as ChangeRecord[] : []
+  const byCard = new Map<string, ChangeRecord[]>()
+  for (const row of rows) byCard.set(row.agentId, [...(byCard.get(row.agentId) ?? []), row])
+  return new Map(agentIds.map((id) => [id, historyOf(organizationId, byCard.get(id) ?? [])]))
+}
+function historyOf(organizationId: string, records: readonly ChangeRecord[]): PayHistory {
+  const rows = records.map((row) => termsRow(organizationId, row)).filter((row) => !row.cancelled && (row.kind === "start" || row.signed))
     .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.createdAt.localeCompare(b.createdAt))
   const salaries: Array<{ from: string; pay: Pay }> = [], additions: Array<{ from: string; to: string; pay: Pay }> = []
   for (const { kind, effectiveFrom, effectiveTo, details } of rows) {
