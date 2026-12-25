@@ -1,0 +1,15 @@
+{
+ "key": "031",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/031-money-directories-and-journals",
+  "taken_at": "2026-12-25",
+  "history": [
+   {
+    "date": "2026-12-25",
+    "what": "take",
+    "branch": "erp/031-money-directories-and-journals"
+   }
+  ]
+ }
+}
