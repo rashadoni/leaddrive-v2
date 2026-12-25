@@ -13,6 +13,7 @@ import { AccountPills, ChartChoice, GO, manat, OPERATION_DRAWING, PaymentChange,
 import { isSum, paymentPage, type FormField, type PaymentWork } from "@/components/erp/payment-state"
 import { useContractText } from "@/components/erp/document-contract"
 import { erpRequest } from "@/components/erp/request"
+import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { Badge, BLOCK, Picture, Pill, StepsBar, Tag, Tile, useDays } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -47,6 +48,7 @@ export function PaymentSteps({ work, looks, onDone }: { work: PaymentWork; looks
   const t = useTranslations("erpWork.payment")
   const steps = useTranslations("erpWork.steps")
   const router = useRouter()
+  const guide = useScreenGuide("payment")
   const { kind, form, operation, saved, posted, busy, failed, total, start } = work
   const [step, setStep] = useState<PayStep>(() => (!operation ? "what" : saved && !work.check().length ? "check" : "for"))
   const [reached, setReached] = useState(() => STEPS.indexOf(step))
@@ -89,9 +91,11 @@ export function PaymentSteps({ work, looks, onDone }: { work: PaymentWork; looks
           <div className="min-w-0 flex-1 basis-52">
             <h1 className="text-2xl font-extrabold leading-tight" data-testid="payment-title">{step === "what" || !operation ? t(`${kind}.title`) : t(`titles.${kind}.${operation}` as never)}</h1>
             <p className="text-muted-foreground">{step === "what" || !operation ? t(`${kind}.text`) : `${t(`documents.${kind}`)}${saved ? ` ${saved.number}` : ""}`}</p>
+            <GuideButton guide={guide} />
           </div>
           {looks}
         </div>
+        {guide.open && <div className="mb-4"><GuidePanel guide={guide} /></div>}
         <StepsBar steps={STEPS.map((key) => ({ key, name: t(`steps.${key}`) }))} at={step} reached={reached} onGo={go} />
         <Failed text={failed} />
         {step === "what" && (

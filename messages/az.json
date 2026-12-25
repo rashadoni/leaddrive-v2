@@ -44020,6 +44020,21 @@
           "text": "Günün əvvəli, aldığımız, verdiyimiz və günün sonu bir sətirdə."
         },
         "trouble": "Kassadakı pulla düz gəlmir? Bu günün sətirlərini orderlərlə tutuşdurun."
+      },
+      "payment": {
+        "one": {
+          "name": "Qaimələri basın",
+          "text": "Hansı qaimələrin pulu ödənildisə, onları basın: məbləğ özü yazılacaq."
+        },
+        "two": {
+          "name": "Artıq pul avansdır",
+          "text": "Borcdan çox yazsanız, artığı avans olur. Növbəti qaimə onu özü götürəcək."
+        },
+        "three": {
+          "name": "Proqram pul köçürmür",
+          "text": "Bankda ödənişi özünüz edirsiniz. Burada onu uçota yazırsınız."
+        },
+        "trouble": "Səhv yazdınız? Ödənişi açın, «Dəyiş» basın və düzəldin: borc və pul özü yenidən hesablanacaq."
       }
     },
     "start": {

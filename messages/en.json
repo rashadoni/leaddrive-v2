@@ -44024,6 +44024,21 @@
           "text": "The start of the day, what came, what was given and the end of the day in one line."
         },
         "trouble": "It does not match the cash? Compare the lines of the day with the orders."
+      },
+      "payment": {
+        "one": {
+          "name": "Press the invoices",
+          "text": "Press the invoices that were paid: the sum writes itself."
+        },
+        "two": {
+          "name": "Extra money is an advance",
+          "text": "If the sum is more than the debt, the rest is an advance. The next invoice takes it by itself."
+        },
+        "three": {
+          "name": "The program sends no money",
+          "text": "You make the payment in the bank yourself. Here you write it into the books."
+        },
+        "trouble": "Made a mistake? Open the payment, press “Change” and correct it: the debt and the money are counted again by themselves."
       }
     },
     "start": {
