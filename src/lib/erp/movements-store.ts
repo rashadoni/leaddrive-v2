@@ -96,7 +96,7 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   if (isMoneyKind(base.kind)) return { ...empty, entries, ...paymentMoves(vat, await ratesOf(orgId, base.id), { contract: (id) => contractOf.get((settlements.find((row) => row.documentId === id) ?? settlements[0])?.contractId ?? "") ?? "", place }) }
 
   // Not split off, the VAT is recognized the day of the sale: the books tell the two ways apart (rules C-01, C-01a).
-  const sales = saleRows(rows, !vat.some((row) => row.side === "sale" && row.recognized))
+  const sales = saleRows(rows, !vat.some((row) => row.side === "sale" && row.recognized), vat.filter((row) => row.side === "sale").reduce((sum, row) => sum + units(row.chargedVat), 0n))
   const rates = new Map<string, bigint>()
   for (const row of sales) rates.set(row.rate, (rates.get(row.rate) ?? 0n) + row.net)
   /** The debt of the invoice whole, whatever of it an advance closes (rule R-03); «Не зачитывать» writes it the other way, as the program does (R-02a). */
@@ -139,8 +139,11 @@ function paymentMoves(vat: Awaited<ReturnType<typeof vatOf>>, lines: { rate: str
   }
 }
 
-/** A sale by the kind of its goods and the rate: `standing` — the revenue as it stands on its account, `net` — without VAT. */
-function saleRows(rows: readonly Entry[], split: boolean) {
+/**
+ * A sale by the kind of its goods and the rate: `standing` — the revenue as it stands on its account, `net` — without VAT. `charged` — the whole
+ * VAT of the sale: a part of it the entries may have on the advance the sale took, and the register of sales has it whole.
+ */
+function saleRows(rows: readonly Entry[], split: boolean, charged: bigint) {
   const found = new Map<string, { itemKind: ItemKind; rate: string; standing: bigint; vat: bigint }>()
   for (const row of rows) {
     if (row.kind !== "sale.revenue" && row.kind !== "sale.vat") continue
@@ -150,6 +153,15 @@ function saleRows(rows: readonly Entry[], split: boolean) {
     else one.vat += units(row.amount)
     found.set(key, one)
   }
+  const taxed = [...found.values()].filter((one) => one.rate === "18")
+  let covered = charged - [...found.values()].reduce((sum, one) => sum + one.vat, 0n)
+  taxed.forEach((one, index) => {
+    if (!split || covered <= 0n) return
+    const missing = (one.standing * 18n + 50n) / 100n - one.vat
+    const part = index === taxed.length - 1 || missing > covered ? covered : missing > 0n ? missing : 0n
+    one.vat += part
+    covered -= part
+  })
   return [...found.values()].map((one) => ({ ...one, net: split ? one.standing : one.standing - one.vat }))
 }
 
