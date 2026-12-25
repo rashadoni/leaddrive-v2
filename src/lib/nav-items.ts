@@ -492,6 +492,8 @@ export const navItems: NavItem[] = [
   // ERP cards 031–033: how much money there is and what came and went, in the bank and in the cash desk.
   { module: "accounting", href: "/accounting/bank", icon: Landmark, tKey: "accountingBank", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/cash", icon: Wallet, tKey: "accountingCash", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 035: the invoices of the money that came ahead; opened from «Bank».
+  { module: "accounting", href: "/accounting/advance-invoices", icon: Receipt, tKey: "accountingAdvanceInvoices", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },
   { module: "accounting", href: "/accounting/not-reflected", icon: AlertTriangle, tKey: "accountingNotReflected", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
   // ERP card 025: from which month the goods have a cost; opened from the panel's rule «Себестоимость».
   { module: "accounting", href: "/accounting/cost", icon: PieChart, tKey: "accountingCost", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },

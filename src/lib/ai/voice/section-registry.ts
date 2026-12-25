@@ -378,6 +378,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   accounting_eqaime: "surface",
   accounting_contracts: "surface",
   "accounting_not-reflected": "surface",
+  "accounting_advance-invoices": "surface",
   accounting_cost: "config",
   accounting_entries: "surface",
   accounting_operations: "surface",

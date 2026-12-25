@@ -5,6 +5,7 @@
  * ever added to; the database holds that they agree (migrations 20270323090000–20270327090000).
  */
 import { Prisma } from "@prisma/client"
+import { divideByAdvances, type StandingAdvance, type StandingVat, type TakenAdvance } from "@/lib/erp/advance-offset"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
@@ -14,6 +15,8 @@ export type FactKind = "purchase.goods" | "purchase.vat" | "sale.revenue" | "sal
   // Money (card 033): what was paid and what came, by whose debt or advance it was, between our own places, and the VAT it makes due.
   | "payment.supplier" | "payment.supplierAdvance" | "payment.customer" | "payment.customerAdvance" | "payment.expense"
   | "receipt.customer" | "receipt.customerAdvance" | "receipt.supplier" | "receipt.supplierAdvance" | "receipt.income" | "transfer.money" | "vat.due"
+  // The advance an invoice takes, the VAT of a buyer's advance it brings back, and the VAT that comes out of the budget with money given back (card 035).
+  | "advance.customer" | "advance.supplier" | "advance.vat" | "vat.back"
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
@@ -54,10 +57,26 @@ export const NO_MONEY: MoneyLines = { facts: [], settlements: [], vat: [], value
 /** One posting's money from two hands: what the document says and what its goods cost. */
 export const withCost = (money: MoneyLines, cost: Pick<MoneyLines, "facts" | "value">): MoneyLines => ({ ...money, facts: [...money.facts, ...cost.facts], value: [...money.value, ...cost.value] })
 
-/** What a posted «Поступление» says: each item's goods and VAT, the debt with VAT in one sum, «начислено» of the invoice. */
+/** What an invoice finds on the earlier payments at its own moment (card 035): the advances it takes, and the cost and VAT that stand on them. */
+export interface AdvancesTaken { taken: readonly TakenAdvance[]; vat: readonly StandingVat[] }
+const NO_ADVANCES: AdvancesTaken = { taken: [], vat: [] }
+type InvoiceHead = { id: string; legalEntityId: string; counterpartyId: string; contractId: string; date: string }
+const sumOf = (rows: readonly string[]) => rows.reduce((sum, one) => sum + toUnits(one, SCALE.money), 0n)
+/** The entries and the settlements of an offset: the advance falls, and the debt of the invoice with it (rule R-03). */
+function offsetOf(head: InvoiceHead, side: "supplier" | "customer", taken: readonly TakenAdvance[]): Pick<MoneyLines, "facts" | "settlements"> {
+  const { legalEntityId, counterpartyId, contractId, date } = head
+  const line = (settlementDocumentId: string, debtKind: SettlementLine["debtKind"], amount: string): SettlementLine => ({ legalEntityId, side, counterpartyId, contractId, settlementDocumentId, debtKind, date, amount: `-${amount}` })
+  return {
+    facts: taken.map((one) => factOf({ legalEntityId, kind: `advance.${side}`, date, itemId: "", amount: one.amount, contractId, settlementDocumentId: one.documentId })),
+    settlements: taken.flatMap((one) => [line(one.documentId, "advance", one.amount), line(head.id, "debt", one.amount)]),
+  }
+}
+
+/** What a posted «Поступление» says: each item's goods and VAT, the debt with VAT in one sum, «начислено» of the invoice, the advance it takes. */
 export function purchaseMoney(
-  head: { id: string; legalEntityId: string; counterpartyId: string; contractId: string; date: string },
+  head: InvoiceHead,
   lines: readonly { itemId: string; /** With VAT. */ total: string; /** To the kopeck. */ vatEntry: string }[],
+  advances: AdvancesTaken = NO_ADVANCES,
 ): MoneyLines {
   const { legalEntityId, counterpartyId, date } = head
   let goods = 0n
@@ -72,10 +91,15 @@ export function purchaseMoney(
   })
   // A receipt written without prices has goods and no debt yet: the accountant puts the prices, and the books follow.
   if (goods + vat === 0n) return NO_MONEY
+  const offset = offsetOf(head, "supplier", advances.taken)
+  // «Начислено» of a supplier's invoice stands on it whole (rule P-02); what was settled ahead moves from the payment onto the invoice.
+  const moved = divideByAdvances(fromUnits(goods, SCALE.money), fromUnits(vat, SCALE.money), advances.vat).onAdvances
+  const settled = (settlementDocumentId: string, amount: bigint, tax: bigint): VatLine => ({ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId, event: "settled", date, amount: fromUnits(amount, SCALE.money), vat: fromUnits(tax, SCALE.money) })
   return {
-    ...NO_MONEY, facts,
-    settlements: [{ legalEntityId, side: "supplier", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(goods + vat, SCALE.money) }],
-    vat: [{ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId: head.id, event: "charged", date, amount: fromUnits(goods, SCALE.money), vat: fromUnits(vat, SCALE.money) }],
+    ...NO_MONEY, facts: [...facts, ...offset.facts],
+    settlements: [...offset.settlements, { legalEntityId, side: "supplier", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(goods + vat, SCALE.money) }],
+    vat: [{ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId: head.id, event: "charged", date, amount: fromUnits(goods, SCALE.money), vat: fromUnits(vat, SCALE.money) },
+      ...moved.map((one) => settled(one.documentId, -toUnits(one.net, SCALE.money), -toUnits(one.vat, SCALE.money))), settled(head.id, sumOf(moved.map((one) => one.net)), sumOf(moved.map((one) => one.vat)))],
   }
 }
 
@@ -90,13 +114,19 @@ export const OPENING_ACCOUNT = "000"
  * What a posted «Реализация» says besides the cost: the revenue by item and rate, its VAT, the customer's debt, «начислено».
  * Split off, the revenue stands without VAT and the VAT waits on its account (rule C-01); not split, the revenue stands
  * with VAT, the VAT once more on 521.02, and it is recognized the day of the sale (rule C-01a) — as the program does.
+ * Taking an advance, the sale brings back the whole VAT of that advance and leaves on itself the rest of its own (rules R-03,
+ * C-06): where the advance had more VAT than the invoice, the debt of the invoice grows by the difference, as in the program.
  */
 export function saleMoney(
-  head: { id: string; legalEntityId: string; counterpartyId: string; contractId: string; date: string },
+  head: InvoiceHead,
   lines: readonly { itemId: string; quantity: string; vatRate: string; /** With VAT. */ total: string; /** To the kopeck. */ vatEntry: string }[],
   mode: SaleVatMode,
+  advances: AdvancesTaken = NO_ADVANCES,
 ): MoneyLines {
   const { legalEntityId, counterpartyId, date } = head
+  /** The VAT of the advances, brought back: so much less of its own is left to the invoice. */
+  const back = mode.split ? advances.taken.filter((one) => toUnits(one.vat, SCALE.money) > 0n) : []
+  let covered = sumOf(back.map((one) => one.vat))
   let net = 0n
   let vat = 0n
   const facts = lines.flatMap((line): FactLine[] => {
@@ -104,18 +134,26 @@ export function saleMoney(
     const tax = toUnits(line.vatEntry, SCALE.money)
     net += total - tax
     vat += tax
+    const taken = covered < tax ? covered : tax
+    covered -= taken
     const of = { legalEntityId, date, itemId: line.itemId, vatRate: line.vatRate }
     return [
       ...(total === 0n ? [] : [factOf({ ...of, kind: "sale.revenue", quantity: line.quantity, amount: fromUnits(mode.split ? total - tax : total, SCALE.money) })]),
-      ...(tax === 0n ? [] : [factOf({ ...of, kind: "sale.vat", account: mode.split ? mode.account : BUDGET_VAT, amount: fromUnits(tax, SCALE.money) })]),
+      ...(tax === taken ? [] : [factOf({ ...of, kind: "sale.vat", account: mode.split ? mode.account : BUDGET_VAT, amount: fromUnits(tax - taken, SCALE.money) })]),
     ]
   })
   if (net + vat === 0n) return NO_MONEY
-  const event = (name: VatLine["event"]): VatLine => ({ legalEntityId, side: "sale", counterpartyId, settlementDocumentId: head.id, event: name, date, amount: fromUnits(net, SCALE.money), vat: fromUnits(vat, SCALE.money) })
+  const event = (name: VatLine["event"], settlementDocumentId: string, one: { net: string; vat: string }): VatLine => ({ legalEntityId, side: "sale", counterpartyId, settlementDocumentId, event: name, date, amount: one.net, vat: one.vat })
+  const whole = { net: fromUnits(net, SCALE.money), vat: fromUnits(vat, SCALE.money) }
+  const { onAdvances, own } = divideByAdvances(whole.net, whole.vat, advances.vat)
+  const offset = offsetOf(head, "customer", advances.taken)
+  const more = mode.split ? sumOf(back.map((one) => one.vat)) : 0n
   return {
-    ...NO_MONEY, facts,
-    settlements: [{ legalEntityId, side: "customer", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(net + vat, SCALE.money) }],
-    vat: [event("charged"), ...(mode.split ? [] : [event("recognized")])],
+    ...NO_MONEY,
+    facts: [...facts, ...offset.facts, ...back.map((one) => factOf({ legalEntityId, kind: "advance.vat", date, itemId: "", amount: one.vat, contractId: head.contractId, settlementDocumentId: one.documentId }))],
+    settlements: [...offset.settlements, { legalEntityId, side: "customer", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(net + (more > vat ? more : vat), SCALE.money) }],
+    // By the documents of settlement (rule C-03): the part closed ahead stands on the payment, the rest on the invoice.
+    vat: [...onAdvances.map((one) => event("charged", one.documentId, one)), event("charged", head.id, own), ...(mode.split ? [] : [event("recognized", head.id, whole)])],
   }
 }
 
@@ -214,6 +252,35 @@ export async function writeMoney(tx: Tx, orgId: string, postingId: string, docum
   await writeBook(tx, orgId, postingId, documentId, VALUE, money.value)
   await writeBook(tx, orgId, postingId, documentId, ENTRIES, money.entries)
   await writeBook(tx, orgId, postingId, documentId, CASH, money.cash)
+}
+
+/**
+ * What stands on the earlier payments of a counterparty at the moment of an invoice (rules R-03a, R-04), the earliest first, without the invoice
+ * itself: the advances of its contract, the VAT of each that is in the budget, and the cost and VAT settled ahead.
+ */
+export async function advancesAt(tx: Tx, orgId: string, side: "supplier" | "customer", head: InvoiceHead & { number: string }): Promise<{ advances: StandingAdvance[]; vat: StandingVat[] }> {
+  /** The line was written before the invoice: its document is of an earlier moment, or of the same one with a smaller number. */
+  const before = Prisma.sql`(l."date" < ${head.date}::timestamp OR l."date" = ${head.date}::timestamp AND w."number" < ${head.number}) AND l."documentId" <> ${head.id}`
+  const advances = (await tx.$queryRaw`
+    SELECT a."documentId", a."left"::text AS "left", COALESCE(v."vat", 0)::text AS "vat"
+      FROM (SELECT l."settlementDocumentId" AS "documentId", SUM(l."amount") AS "left"
+              FROM "erp_settlements" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId"
+             WHERE l."organizationId" = ${orgId} AND l."side" = ${side} AND l."debtKind" = 'advance' AND l."legalEntityId" = ${head.legalEntityId} AND l."counterpartyId" = ${head.counterpartyId} AND l."contractId" = ${head.contractId} AND ${before}
+             GROUP BY 1 HAVING SUM(l."amount") > 0) a
+      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = a."documentId"
+      LEFT JOIN (SELECT l."settlementDocumentId" AS "documentId", SUM(CASE l."kind" WHEN 'vat.due' THEN l."amount" ELSE -l."amount" END) AS "vat"
+                   FROM "erp_facts" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId"
+                  WHERE l."organizationId" = ${orgId} AND l."kind" IN ('vat.due', 'vat.back', 'advance.vat') AND ${before} GROUP BY 1) v ON v."documentId" = a."documentId"
+     ORDER BY d."date", d."number"`) as StandingAdvance[]
+  const vat = (await tx.$queryRaw`
+    SELECT s."documentId", s."net"::text AS "net", s."vat"::text AS "vat"
+      FROM (SELECT l."settlementDocumentId" AS "documentId", SUM(CASE l."event" WHEN 'charged' THEN -l."amount" ELSE l."amount" END) AS "net", SUM(CASE l."event" WHEN 'charged' THEN -l."vat" ELSE l."vat" END) AS "vat"
+              FROM "erp_vat_events" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId"
+             WHERE l."organizationId" = ${orgId} AND l."side" = ${side === "customer" ? "sale" : "purchase"} AND l."event" IN ('charged', ${side === "customer" ? "paid" : "settled"}) AND l."legalEntityId" = ${head.legalEntityId} AND l."counterpartyId" = ${head.counterpartyId} AND ${before}
+             GROUP BY 1 HAVING SUM(CASE l."event" WHEN 'charged' THEN -l."amount" ELSE l."amount" END) > 0 OR SUM(CASE l."event" WHEN 'charged' THEN -l."vat" ELSE l."vat" END) > 0) s
+      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = s."documentId" AND d."kind" IN ('bank_in', 'bank_out', 'cash_in', 'cash_out')
+     ORDER BY d."date", d."number"`) as StandingVat[]
+  return { advances, vat }
 }
 
 /** What an invoice has still to be paid of its cost and of its VAT, by the settlements with the counterparty (rule D-26v). */

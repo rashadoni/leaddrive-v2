@@ -16,7 +16,7 @@ import { OPERATION_DRAWING, useOperationName } from "@/components/erp/payment-pa
 import { paymentPage } from "@/components/erp/payment-state"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
-import { Badge, Block, BLOCK, LookSwitch, Picture, Pill, Tag, useDays, useLook } from "@/components/erp/work-parts"
+import { Badge, Block, BLOCK, LookSwitch, Picture, Pill, Tag, Tile, useDays, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { bankAccountLabel, shortAccount } from "@/lib/erp/bank-accounts"
@@ -98,7 +98,7 @@ export function MoneyJournalPage({ journal, filter }: { journal: MoneyJournalNam
           {journal === "bank" && <AccountCards accounts={read.accounts} chosen={account} onChoose={setAccount} />}
           <div className={cn("grid items-start gap-4", beside && "@[64rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
             <Feed data={read} journal={journal} account={account} />
-            {beside && <div className="grid gap-4"><Debts data={read} side="customer" journal={journal} organization={organization} /><Debts data={read} side="supplier" journal={journal} organization={organization} />{journal === "bank" && read.spent.length > 0 && <Spent data={read} />}</div>}
+            {beside && <div className="grid gap-4"><Debts data={read} side="customer" journal={journal} organization={organization} /><Debts data={read} side="supplier" journal={journal} organization={organization} />{journal === "bank" && <Tile picture="vat" name={t("advanceInvoices")} href="/accounting/advance-invoices" testId="money-advance-invoices" />}{journal === "bank" && read.spent.length > 0 && <Spent data={read} />}</div>}
           </div>
         </>
       )}

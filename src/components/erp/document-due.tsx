@@ -7,6 +7,7 @@
  */
 import { useState } from "react"
 import { useTranslations } from "next-intl"
+import { AdvanceChoice } from "@/components/erp/document-advances"
 import { useDays } from "@/components/erp/work-parts"
 import type { DocumentWork } from "@/components/erp/document-state"
 import { Button } from "@/components/ui/button"
@@ -54,8 +55,6 @@ function DueInput({ work, id }: { work: DocumentWork; id: string }) {
   )
 }
 
-const OFFSETS = ["auto", "byDocument", "none"] as const
-
 /** «Расчёты»: what stands there in one line; pressed, the window «Hesablaşmalar» with the day and the accounts. */
 export function SettlementLine({ work }: { work: DocumentWork }) {
   const t = useTranslations("erpWork.due")
@@ -69,7 +68,7 @@ export function SettlementLine({ work }: { work: DocumentWork }) {
     <div className="md:col-span-2">
       <span className="text-sm font-medium">{head("settlement")}</span>
       <p className="mt-1.5"><button type="button" onClick={() => setOpen(true)} data-testid="document-settlement" className="min-h-9 text-left text-sm font-medium text-orange-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300">
-        {head("settlementText", { date: dayText(due.day), customer: code(debt), advance: code(advance) })}
+        {head("settlementText", { date: dayText(due.day), customer: code(debt), advance: code(advance) })}, {t(`offsets.${work.form?.advanceMode ?? "auto"}`).toLowerCase()}
       </button></p>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogHeader><DialogTitle>{head("settlement")}</DialogTitle><DialogDescription>{t("windowText")}</DialogDescription></DialogHeader>
@@ -80,8 +79,7 @@ export function SettlementLine({ work }: { work: DocumentWork }) {
             <div><Label htmlFor="settlement-advance">{t("advanceAccount")}</Label><Input id="settlement-advance" value={code(advance)} readOnly className="mt-1.5 bg-muted/40 tabular-nums" data-testid="settlement-advance" /></div>
             <div className="sm:col-span-2">
               <Label htmlFor="settlement-offset">{t("offset")}</Label>
-              <select id="settlement-offset" value="auto" disabled className="mt-1.5 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-60" data-testid="settlement-offset">{OFFSETS.map((one) => <option key={one} value={one}>{t(`offsets.${one}`)}</option>)}</select>
-              <p className="mt-1 text-xs text-muted-foreground">{t("offsetLater")}</p>
+              <AdvanceChoice work={work} sheet />
             </div>
           </div>
         </DialogContent>

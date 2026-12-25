@@ -4,6 +4,7 @@
  * server alike; each document (card 015 on) adds its own fields to this frame.
  */
 import { z } from "zod"
+import { ADVANCE_MODES } from "@/lib/erp/advance-offset"
 import { fromUnits, lineFigures, PRICE_MODES, SCALE, toUnits, VAT_RATES, type LineFigures, type LineProblem, type PriceMode, type VatRate } from "@/lib/erp/document-math"
 import { isMoneyKind, type MoneyKind } from "@/lib/erp/money-documents"
 
@@ -54,23 +55,27 @@ export const DOCUMENT_PAGES: Record<DocumentKind, string> = {
  * documents of every kind are.
  */
 export const OPERATION_KIND = "operation"
-export type BookKind = DocumentKind | typeof OPERATION_KIND | MoneyKind
+/** «Verilmiş hesab-faktura» of an advance (card 035, rule C-06b): the program makes it from the payment, nobody writes it. */
+export const ADVANCE_INVOICE_KIND = "advance_invoice"
+export type BookKind = DocumentKind | typeof OPERATION_KIND | typeof ADVANCE_INVOICE_KIND | MoneyKind
 export const BOOK_PAGES: Record<BookKind, string> = {
-  ...DOCUMENT_PAGES, operation: "/accounting/operations", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
+  ...DOCUMENT_PAGES, operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
 }
 /** The documents that open in «Бухгалтерия» itself: a person without «Склад» opens them too. */
-export const ofAccounting = (kind: BookKind): kind is typeof OPERATION_KIND | MoneyKind => kind === OPERATION_KIND || isMoneyKind(kind)
+export const ofAccounting = (kind: BookKind): kind is typeof OPERATION_KIND | typeof ADVANCE_INVOICE_KIND | MoneyKind => kind === OPERATION_KIND || kind === ADVANCE_INVOICE_KIND || isMoneyKind(kind)
 /**
  * «Создать на основании»: what a document makes, in the program's order (rules B-405, B-425, B-434). The return to the
- * supplier — 040. The payment is not in the list: it is opened to be looked at, not written at once (`paymentOf`).
+ * supplier — 040. The payment is not in the list: it is opened to be looked at, not written at once (`paymentsOf`).
  */
 export const BASED_ON: Record<DocumentKind, readonly DocumentKind[]> = {
   receipt: ["transfer", "sale"], sale: [], transfer: ["requisition"], surplus: [], writeoff: [], requisition: [], opening: [],
   stocktaking: ["surplus", "writeoff"],
 }
-/** «Создать на основании» → the payment of an invoice (rules B-405, D-28b): the address where it opens. */
-export const paymentOf = (kind: DocumentKind, id: string): string | null =>
-  kind === "receipt" ? `${BOOK_PAGES.bank_out}/new?operation=supplier_payment&invoice=${encodeURIComponent(id)}` : kind === "sale" ? `${BOOK_PAGES.bank_in}/new?operation=customer_payment&invoice=${encodeURIComponent(id)}` : null
+/** «Создать на основании» → the payments of an invoice (rules B-405, B-415, D-28b): by the bank, and money for a sale by the cash desk too. */
+export const paymentsOf = (kind: DocumentKind, id: string): { kind: MoneyKind; href: string }[] => {
+  const open = (money: MoneyKind, operation: string) => ({ kind: money, href: `${BOOK_PAGES[money]}/new?operation=${operation}&invoice=${encodeURIComponent(id)}` })
+  return kind === "receipt" ? [open("bank_out", "supplier_payment")] : kind === "sale" ? [open("bank_in", "customer_payment"), open("cash_in", "customer_payment")] : []
+}
 /** «Вид операции», chosen when the document is made (rules B-401, B-411): «Товары (накладная)». */
 export const OPERATIONS = ["goods"] as const
 export type Operation = (typeof OPERATIONS)[number]
@@ -193,6 +198,9 @@ export const documentSchema = z.object({
   incomingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   /** «Срок оплаты» a person chose (card 031, rule A-28); null — the program's own again; left out — as it stands. */
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  /** «Расчёты» of a receipt and a sale (card 035, rule R-02): how the advance is taken, and — «По документу» — which ones; left out — as it stands. */
+  advanceMode: z.enum(ADVANCE_MODES).optional(),
+  advances: z.array(z.object({ documentId: id, amount: z.string().regex(/^(?!0+(\.0+)?$)\d{1,15}(\.\d{1,2})?$/) }).strict()).max(100).optional(),
   // «Счет на оплату» of a «Реализация» (card 016): the CRM invoice.
   invoiceId: id.nullable().optional(),
   /** The incoming e-qaimə a new «Поступление» is made from (card 024a); a written document keeps its own. */

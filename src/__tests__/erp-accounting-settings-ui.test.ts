@@ -602,6 +602,8 @@ describe("the «Organization» filter", () => {
       "accounting/settings": "the menu of the settings",
       "accounting/not-reflected": "a rule of accounts is missing for the whole company or for one organization: the list names every document that waits",
       "accounting/cost": "the month the cost is kept from is one for the whole company",
+      "accounting/advance-invoices": "«Təşkilat» is a field of the form itself, as in the program: the documents are made for one",
+      "accounting/advance-invoices/[id]": "one of them, among the others of its month and organization",
       "accounting/entries": "the entries of one document, opened from the document itself",
       "accounting/reports": "the questions; each report asks for the organization itself",
       "accounting/reports/balance": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",

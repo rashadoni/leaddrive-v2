@@ -778,7 +778,8 @@
     "warehouseMovementReport": "Mal hansı məbləğdə gəlib və gedib",
     "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu",
     "accountingBank": "Bank hesablarımızda nə qədər pul var, nə gəlib, nə gedib",
-    "accountingCash": "Kassada nə qədər nağd pul var, nə gəlib, nə gedib"
+    "accountingCash": "Kassada nə qədər nağd pul var, nə gəlib, nə gedib",
+    "accountingAdvanceInvoices": "Alıcıdan qabaqcadan gələn pula hesab-faktura"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1423,7 +1424,8 @@
     "warehouseMovementReport": "Malların hərəkəti",
     "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi",
     "accountingBank": "Bank",
-    "accountingCash": "Kassa"
+    "accountingCash": "Kassa",
+    "accountingAdvanceInvoices": "Avans üçün hesab-faktura"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -44114,6 +44116,21 @@
           "text": "Bankda ödənişi özünüz edirsiniz. Burada onu uçota yazırsınız."
         },
         "trouble": "Səhv yazdınız? Ödənişi açın, «Dəyiş» basın və düzəldin: borc və pul özü yenidən hesablanacaq."
+      },
+      "advanceInvoices": {
+        "one": {
+          "name": "Avansları görürsünüz",
+          "text": "Seçdiyiniz günlərdə qabaqcadan gələn bütün pullar burada durur."
+        },
+        "two": {
+          "name": "Bir düyməni basırsınız",
+          "text": "Sənədi olmayan hər avansa hesab-faktura hazırlanır."
+        },
+        "three": {
+          "name": "ƏDV büdcəyə yazılır",
+          "text": "Pul gələn günlə. Mal veriləndə qaimə onu geri götürür."
+        },
+        "trouble": "Artıq sənəd hazırlanıb? «Ləğv et» basın: sənəd silinmir, yazıları geri götürülür."
       }
     },
     "start": {
@@ -44488,7 +44505,8 @@
         "surplus": "Artığı anbara yaz",
         "writeoff": "Çatışmayanı sil",
         "pay": "Təchizatçıya ödə",
-        "paid": "Alıcı ödədi"
+        "paid": "Alıcı ödədi",
+        "paidCash": "Alıcı nağd ödədi"
       },
       "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar"
     },
@@ -45660,7 +45678,8 @@
         "bank_in": "Banka gələn bu pul uçotda nə yazıb?",
         "bank_out": "Bu ödəniş uçotda nə yazıb?",
         "cash_in": "Kassaya gələn bu pul uçotda nə yazıb?",
-        "cash_out": "Kassadan bu ödəniş uçotda nə yazıb?"
+        "cash_out": "Kassadan bu ödəniş uçotda nə yazıb?",
+        "advance_invoice": "Avans üçün hesab-faktura uçota nə yazdı?"
       },
       "papers": {
         "sale": "Satış",
@@ -45675,7 +45694,8 @@
         "bank_in": "Banka gələn pul",
         "bank_out": "Bankdan ödəniş",
         "cash_in": "Kassaya gələn pul",
-        "cash_out": "Kassadan ödəniş"
+        "cash_out": "Kassadan ödəniş",
+        "advance_invoice": "Avans üçün hesab-faktura"
       },
       "groups": {
         "sale_revenue": {
@@ -45792,6 +45812,26 @@
           "name": "Büdcəyə ƏDV",
           "short": "ƏDV",
           "means": "alıcı ödədi, indi bu ƏDV büdcəyə borcumuzdur"
+        },
+        "advance_customer": {
+          "name": "Alıcının avansı",
+          "short": "avans",
+          "means": "qabaqcadan gələn pul bu qaiməni bağladı"
+        },
+        "advance_supplier": {
+          "name": "Bizim avansımız",
+          "short": "avans",
+          "means": "qabaqcadan ödədiyimiz pul bu qaiməni bağladı"
+        },
+        "advance_vat": {
+          "name": "Avansın ƏDV-si",
+          "short": "avansın ƏDV-si",
+          "means": "avans gələndə büdcəyə yazılmışdı, indi qaiməyə keçdi"
+        },
+        "vat_back": {
+          "name": "Büdcədən geri ƏDV",
+          "short": "ƏDV geri",
+          "means": "pulu qaytardıq, onun ƏDV-si də qayıtdı"
         }
       },
       "budget": {
@@ -45870,7 +45910,11 @@
         "transfer_money_cash_out": "Banka nağd pulun verilməsi",
         "vat_due": "Pul daxil olanda ƏDV-nin hesablanması",
         "vat_due_cash_in": "ƏDV-nin əvəzləşdirilməsi",
-        "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi"
+        "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi",
+        "advance_customer": "Alıcının avansının hesaba alınması",
+        "advance_supplier": "Tədarükçüyə verilmiş avansın hesaba alınması",
+        "advance_vat": "Avansdan ƏDV-nin hesaba alınması",
+        "vat_back": "Hesablanmış ƏDV-nin qaytarılması"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -46545,10 +46589,9 @@
       "offset": "Avansın hesablanması üsulu",
       "offsets": {
         "auto": "Avtomatik",
-        "byDocument": "Sənəd üzrə",
-        "none": "Hesaba alma"
+        "none": "Hesaba alma",
+        "document": "Sənəd üzrə"
       },
-      "offsetLater": "Avanslar ödəniş sənədləri ilə birlikdə gələcək, seçim onda açılacaq.",
       "done": "Hazırdır"
     },
     "money": {
@@ -46787,7 +46830,8 @@
         "debtLate": "{days, plural, one {# gün gecikir} other {# gün gecikir}}",
         "recordOnly": "pulu kassa sənədi hərəkət etdirir",
         "ofOther": "pulu göndərən hesabın sənədi hərəkət etdirir",
-        "open": "Sənədi aç"
+        "open": "Sənədi aç",
+        "advanceInvoices": "Avans üçün hesab-faktura"
       },
       "operationsOfCash": {
         "customer_refund": "Alıcıya qaytarılma",
@@ -47171,6 +47215,64 @@
       "vatNotSent": "Bu ödəniş büdcəyə ƏDV hesablamayıb",
       "vatLeft": "Bu qaimələrdən hələ {sum} ƏDV ödəniş gözləyir",
       "vatNoneLeft": "Bu qaimələrdə gözləyən ƏDV qalmayıb"
+    },
+    "advance": {
+      "paidUs": "Alıcı qabaqcadan ödəyib",
+      "wePaid": "Biz qabaqcadan ödəmişik",
+      "takes": "Avansdan {sum} götürüləcək",
+      "takesNone": "Avansdan heç nə götürülməyəcək",
+      "rest": "Ödəniləcək qalıq: {sum}",
+      "closed": "Qaimə avansla tam bağlanır",
+      "waits": "Avans olduğu kimi qalır: {sum}",
+      "modes": {
+        "auto": "Proqram özü götürsün",
+        "document": "Ödənişləri özüm seçim",
+        "none": "Avansa toxunma"
+      },
+      "means": {
+        "auto": "Ən köhnə ödənişdən başlayır, qaimə bağlanana qədər.",
+        "document": "Hər ödənişdən nə qədər götürüləcəyini yazın.",
+        "none": "Qaimə bütöv borc qalacaq, avans da olduğu kimi."
+      },
+      "left": "Avansdan qalıb: {sum}",
+      "over": "Burada ancaq {sum} var",
+      "take": "{name}: nə qədər götürək",
+      "nothing": "Bu müqavilə üzrə avans yoxdur.",
+      "tookOfBuyer": "Alıcının avansından {sum} götürüldü",
+      "tookOfOurs": "Bizim avansımızdan {sum} götürüldü"
+    },
+    "advanceInvoices": {
+      "back": "Bank",
+      "title": "Avans üçün hesab-faktura",
+      "text": "Alıcı qabaqcadan ödəyəndə, bu pula da hesab-faktura lazımdır",
+      "from": "Hansı gündən",
+      "to": "Hansı günə qədər",
+      "empty": "Bu günlərdə avans gəlməyib.",
+      "ready": "Hazırdır",
+      "charged": "ƏDV artıq yazılıb",
+      "vatOf": "ƏDV {sum} ₼",
+      "written": "Uçota nə yazılıb",
+      "drop": "Ləğv et",
+      "make": "{count} hesab-faktura hazırla",
+      "allMade": "Hamısı hazırdır",
+      "sums": "Avans {sum} ₼, ƏDV {vat} ₼",
+      "made": "{count, plural, =0 {Yeni hesab-faktura lazım olmadı} other {# hesab-faktura hazırdır}}",
+      "twice": "Bəzi ödənişlər öz ƏDV-sini artıq büdcəyə yazıb. Hesab-faktura onu ikinci dəfə yazacaq: proqram belə işləyir. Qaimə avansı götürəndə hər ikisi bağlanacaq.",
+      "sheet": {
+        "organization": "Təşkilat",
+        "counterparty": "Kontragent",
+        "contract": "Müqavilə",
+        "amount": "Məbləğ",
+        "rate": "ƏDV-nin %",
+        "vat": "ƏDV",
+        "basis": "Sənəd-əsas",
+        "document": "Hesab-faktura",
+        "date": "Tarix",
+        "noVat": "ƏDV-siz",
+        "total": "Cəmi",
+        "make": "Yerinə yetirmək",
+        "numbering": "Hesab-fakturaların nömrələnməsi: vahid. Avans alınanda həmişə qeydiyyata alınır."
+      }
     }
   },
   "erpSettings": {
@@ -47635,7 +47737,9 @@
       "PAYMENT_FIELD": "İşarələnmiş xanaları yoxlayın.",
       "SETTLEMENT_DOCUMENT_NOT_FOUND": "Bu qaimə tapılmadı. Səhifəni yeniləyin.",
       "BANK_ACCOUNT_CURRENCY": "Uçot manatladır: bu hesab başqa valyutadadır.",
-      "COST_ITEM_NOT_FOUND": "Bu xərc maddəsi tapılmadı. Səhifəni yeniləyin."
+      "COST_ITEM_NOT_FOUND": "Bu xərc maddəsi tapılmadı. Səhifəni yeniləyin.",
+      "ADVANCE_TOO_MUCH": "Bu ödənişdə o qədər avans yoxdur. Məbləği azaldın.",
+      "ADVANCE_NOT_FOUND": "Seçdiyiniz ödəniş tapılmadı. Siyahıdan yenidən seçin."
     }
   },
   "dealFiles": {
@@ -51388,7 +51492,8 @@
       "bank_in": "Hesablaşma hesabına daxilolma",
       "bank_out": "Hesablaşma hesabından xaricolma",
       "cash_in": "Nağd pulların daxil olması",
-      "cash_out": "Nağd pulların verilməsi"
+      "cash_out": "Nağd pulların verilməsi",
+      "advance_invoice": "Verilmiş hesab-faktura"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -51443,7 +51548,11 @@
       "transfer_money_cash_out": "Banka nağd pulun verilməsi",
       "vat_due": "Pul daxil olanda ƏDV-nin hesablanması",
       "vat_due_cash_in": "ƏDV-nin əvəzləşdirilməsi",
-      "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi"
+      "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi",
+      "advance_customer": "Alıcının avansının hesaba alınması",
+      "advance_supplier": "Tədarükçüyə verilmiş avansın hesaba alınması",
+      "advance_vat": "Avansdan ƏDV-nin hesaba alınması",
+      "vat_back": "Hesablanmış ƏDV-nin qaytarılması"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -51623,7 +51732,8 @@
       "bank_in": "Hesablaşma hesabına daxilolma",
       "bank_out": "Hesablaşma hesabından xaricolma",
       "cash_in": "Nağd pulların daxil olması",
-      "cash_out": "Nağd pulların verilməsi"
+      "cash_out": "Nağd pulların verilməsi",
+      "advance_invoice": "Verilmiş hesab-faktura"
     },
     "operations": {
       "goods": "Mallar (qaimə)"

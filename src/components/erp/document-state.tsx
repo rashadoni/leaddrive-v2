@@ -13,11 +13,13 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { FieldProblem } from "@/components/contracts/field-problem"
+import { advancesBody, useAhead } from "@/components/erp/document-advances"
 import { useAccountsShown, useTakenAccounts } from "@/components/erp/document-accounts"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
 import type { Filling } from "@/components/erp/fill-menu"
 import { documentTotals, formatFigure, fromUnits, lineFigures, partOf, readNumber, SCALE, sumCameFirst, toUnits, type LineFigures, type PriceMode, type VatRate } from "@/lib/erp/document-math"
 import { DOCUMENT_PAGES, figuresOf, incomingNumberOf, LINE_FORM, type DocumentCommand, type DocumentKind, type Operation } from "@/lib/erp/documents"
+import type { AdvanceMode } from "@/lib/erp/advance-offset"
 import { contractKindOf, usualContract, type Contract } from "@/lib/erp/contracts"
 import { addDays } from "@/lib/erp/payment-terms"
 import type { DocumentCard } from "@/lib/erp/documents-store"
@@ -50,6 +52,8 @@ export interface Form {
   toWarehouseId: string; responsible: string; stocktakingId: string; signed: boolean; originalReceived: boolean
   /** «Срок оплаты» a person named; "" — the program's own, which goes with the date (rule A-28). */
   dueDate: string
+  /** «Способ зачёта аванса» and — «По документу» — how much of each payment, as it is typed (rule R-02). */
+  advanceMode: AdvanceMode; advances: Record<string, string>
 }
 /** A contract that is being written in the document itself: it becomes one when the person goes on (rule A-59). */
 export interface NewContract { how: "with" | "without"; number: string; date: string; validTo: string }
@@ -84,6 +88,7 @@ const toForm = (card: DocumentCard): Form => ({
   invoiceId: card.invoiceId ?? "", basis: card.basis ?? "", costAccountsInLines: card.costAccountsInLines === true, costAccount: card.costAccount ?? "", costItemId: card.costItemId ?? "",
   toWarehouseId: card.toWarehouseId ?? "", responsible: card.responsible ?? "", stocktakingId: card.stocktaking?.id ?? "",
   signed: card.signed === true, originalReceived: card.originalReceived === true, dueDate: card.dueByHand ? card.dueDate ?? "" : "",
+  advanceMode: card.advanceMode ?? "auto", advances: card.advanceMode === "document" ? Object.fromEntries((card.advances ?? []).map((one) => [one.documentId, shown(one.amount, SCALE.money)])) : {},
   lines: card.lines.map((line) => ({
     key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
     quantity: shown(line.quantity, SCALE.quantity), price: optionalFigure(card.kind, "price", line.price), vatRate: line.vatRate,
@@ -210,7 +215,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
           legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
           operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? party?.id ?? "", counterpartyName: answer.document.counterpartyName ?? party?.name ?? "", contractId: "",
           warehouseId: fromPlace || (answer.document.warehouseId ?? ""), incomingNumber: answer.document.incomingNumber ?? "", incomingDate: answer.document.incomingDate ?? "", invoiceId: answer.document.invoice?.id ?? "",
-          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, dueDate: "",
+          basis: "", costAccountsInLines: false, costAccount: "", costItemId: "", toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false, dueDate: "", advanceMode: "auto", advances: {},
         })
         setInvoice(answer.document.invoice ?? null)
         setLeft(answer.document.left ?? [])
@@ -270,7 +275,9 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     if (!before) return before
     // A contract is of one organization with one counterparty: another of them starts without it.
     const another = (["legalEntityId", "counterpartyId"] as const).some((field) => patch[field] !== undefined && patch[field] !== before[field])
-    return { ...before, ...(another ? { contractId: "" } : {}), ...patch }
+    // Of another contract there are other payments: what was named among the first ones goes.
+    const others = another || (patch.contractId !== undefined && patch.contractId !== before.contractId)
+    return { ...before, ...(another ? { contractId: "" } : {}), ...(others ? { advances: {} } : {}), ...patch }
   })
   /** «Məsul şəxs» goes with the warehouse while it is the warehouse's own; a name written by hand stays. */
   const chooseWarehouse = (warehouseId: string) => setForm((before) => {
@@ -352,6 +359,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     ...(has("warehouse") ? { warehouseId: written.warehouseId || null } : {}),
     // Said only when it is a person's own day, or when that day is taken back.
     ...(written.dueDate ? { dueDate: written.dueDate } : card?.dueByHand ? { dueDate: null } : {}),
+    ...(due && sums ? advancesBody(written) : {}),
     ...(has("incoming") ? { incomingNumber: written.incomingNumber, incomingDate: written.incomingDate || null } : {}),
     ...(has("invoice") ? { invoiceId: written.invoiceId || null } : {}),
     ...(has("basis") ? { basis: written.basis } : {}),
@@ -578,13 +586,14 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const usualDays = ownTerm?.dueSet ? ownTerm.dueDays : dueDays ?? 0
   const usualDue = form && dueDays !== null ? addDays(form.date.slice(0, 10), usualDays) : ""
   const due = usualDue ? { day: form?.dueDate || usualDue, usual: usualDue, byHand: Boolean(form?.dueDate) && form?.dueDate !== usualDue, days: usualDays, ofContract: ownTerm?.dueSet === true } : null
+  const ahead = useAhead({ kind, form, total: totals.total, sums, documentId: card?.id ?? null, version: card?.updatedAt ?? "" })
   const bankAccount = entities.find((one) => one.id === form?.legalEntityId)?.bankAccount ?? ""
 
   return {
     kind, id, back, base, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
     failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
-    due, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
+    due, ahead, contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
     change, chooseWarehouse, changeLine, addLine, addItem, countItems, removeLine, priceAfter, takePicked, takeOpening,
     problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice,
   }

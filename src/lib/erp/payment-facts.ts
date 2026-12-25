@@ -30,6 +30,19 @@ function dueToBudget(asked: PaymentFactsAsked, repaid: readonly RepaidByLine[], 
 }
 
 /**
+ * Money given back to a buyer takes the VAT of it out of the budget the same day (rules D-19, C-06a): by each advance it took from, by the
+ * sum given back alone — even of an advance whose VAT never went there, and whatever the tick says.
+ */
+function backFromBudget(asked: PaymentFactsAsked, repaid: readonly RepaidByLine[], mode: PaymentVatMode): { documentId: string; contractId: string; rate: VatRate; sum: string; vat: string }[] {
+  if (asked.operation !== "customer_refund" || !mode.split) return []
+  return asked.lines.flatMap((line, index) => {
+    const parts = repaid.filter((one) => one.line === index)
+    const sums = parts.map((one) => positive(one.amount))
+    return vatOfParts(line.vatAmount, line.vatRate, sums).flatMap((vat, at) => (toMoney(vat) === 0n ? [] : [{ documentId: parts[at].documentId ?? asked.id, contractId: parts[at].contractId, rate: line.vatRate, sum: sums[at], vat }]))
+  })
+}
+
+/**
  * The facts of a posted payment: one for each invoice and each advance (rules D-13–D-17), one for money with a counter account
  * (D-20, D-24, D-25a), one between our own places (D-21–D-23) and none for the twin that moves nothing (D-23a). Money from a buyer
  * makes its VAT due the same day: at the bank by the tick, at the cash desk always (D-16a, D-18, C-05). With no VAT split off
@@ -59,7 +72,8 @@ export function paymentFacts(asked: PaymentFactsAsked, repaid: readonly RepaidBy
       contractId: one.contractId, vatRate: line.vatRate, settlementDocumentId: plain ? "" : one.documentId ?? asked.id, cashFlowItemId: line.cashFlowItemId ?? asked.cashFlowItemId ?? "",
     })
   })
-  return [...facts, ...dueToBudget(asked, repaid, mode).map((one) => factOf({ ...of, kind: "vat.due", amount: one.vat, account: BUDGET_VAT, vatRate: one.rate, contractId: one.contractId, settlementDocumentId: one.documentId }))]
+  const budget = (kindOf: "vat.due" | "vat.back", rows: ReturnType<typeof dueToBudget>) => rows.map((one) => factOf({ ...of, kind: kindOf, amount: one.vat, account: BUDGET_VAT, vatRate: one.rate, contractId: one.contractId, settlementDocumentId: one.documentId }))
+  return [...facts, ...budget("vat.due", dueToBudget(asked, repaid, mode)), ...budget("vat.back", backFromBudget(asked, repaid, mode))]
 }
 
 const least = (a: bigint, b: bigint) => (a < b ? a : b)
@@ -74,8 +88,9 @@ const above = (units: bigint) => (units > 0n ? units : 0n)
  */
 export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }, repaid: readonly RepaidByLine[], mode: PaymentVatMode, open: ReadonlyMap<string, OpenVat>): VatLine[] {
   const { kind, operation, legalEntityId, date, counterpartyId } = asked
-  if (operation !== "customer_payment" && operation !== "supplier_payment") return []
-  const side = operation === "customer_payment" ? "sale" : "purchase"
+  const back = OPERATION_FORMS[operation].back === true
+  if (operation !== "customer_payment" && operation !== "supplier_payment" && !back) return []
+  const side = operation === "customer_payment" || operation === "customer_refund" ? "sale" : "purchase"
   const made: VatLine[] = []
   const say = (event: VatLine["event"], documentId: string, amount: bigint, vat: bigint) => {
     if (amount !== 0n || vat !== 0n) made.push({ legalEntityId, side, counterpartyId, settlementDocumentId: documentId, event, date, amount: fromUnits(amount, SCALE.money), vat: fromUnits(vat, SCALE.money) })
@@ -84,6 +99,11 @@ export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }
   for (const [index, line] of asked.lines.entries()) {
     const parts = repaid.filter((one) => one.line === index)
     const shares = vatOfParts(line.vatAmount, line.vatRate, parts.map((one) => positive(one.amount)))
+    if (back) {
+      // What was settled is open again, on the document it was settled by.
+      parts.forEach((part, at) => say(side === "sale" ? "paid" : "settled", part.documentId ?? asked.id, toMoney(shares[at]) - toMoney(positive(part.amount)), -toMoney(shares[at])))
+      continue
+    }
     parts.forEach((part, at) => {
       const sum = toMoney(positive(part.amount)), vat = toMoney(shares[at]), net = sum - vat
       const invoice = part.debtKind === "debt" && part.documentId ? left.get(part.documentId) : undefined
@@ -102,5 +122,6 @@ export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }
     })
   }
   for (const { documentId, rate, sum, vat } of dueToBudget(asked, repaid, mode)) say("recognized", documentId, rate === "none" ? toMoney(sum) : toMoney(sum) - toMoney(vat), toMoney(vat))
+  for (const { documentId, sum, vat } of backFromBudget(asked, repaid, mode)) say("recognized", documentId, toMoney(vat) - toMoney(sum), -toMoney(vat))
   return made
 }
