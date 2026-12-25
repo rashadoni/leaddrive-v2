@@ -339,6 +339,22 @@ describe("«Операция»: a sum from one account to another", () => {
     expect(written()).toEqual([])
   })
 
+  it("the next choice keeps the cursor: the one just made does not take it back and close it", async () => {
+    await showNew("manual")
+    // A slow machine: the frame asked for after the first choice comes when the second is already open.
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => frames.push(run))
+    await pick("debit-1", "721.05", "721.05")
+    expect(frames.length).toBeGreaterThan(0)
+    await press("credit-1")
+    await act(async () => { frames.splice(0).forEach((run) => run(0)) })
+    expect(document.activeElement).toBe(at("credit-1-search"))
+    // With nothing else open the cursor does go back to the button it came from.
+    await pressOn(at("credit-1-list").querySelector('[data-option="223.01"]')!)
+    await act(async () => { frames.splice(0).forEach((run) => run(0)) })
+    expect(document.activeElement).toBe(at("credit-1"))
+  })
+
   it("a written one is read as sentences; it is corrected in place, and marked it leaves the books", async () => {
     nav.query = "written=1"
     await showOne("o4")

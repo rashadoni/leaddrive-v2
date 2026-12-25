@@ -457,12 +457,12 @@ describe("async Apify provider boundary", () => {
       clamped: false,
     })
 
-    // 50 позиций / минимум 15 на термин => канонический + 2 алиасных слота.
+    // 50 позиций / минимум 7 на термин => канонический + все 3 алиасных слота.
     // Слот 0 всегда бренд; вечно растущие merged-aliases в поиск не попадают.
     expect(input).toMatchObject({
-      searchQueries: ["Araz Supermarket", "Araz", "arazsupermarket"],
+      searchQueries: ["Araz Supermarket", "Araz", "arazsupermarket", "Araz Market"],
       maxItems: 50,
-      resultsPerPage: 16,
+      resultsPerPage: 12,
     })
     // #657: тройка «/video + LATEST + датовый фильтр» на проде отдавала пусто
     // на всех брендах, поэтому по умолчанию не отправляется.
@@ -493,17 +493,42 @@ describe("async Apify provider boundary", () => {
       maxItems: 50,
       resultsPerPage: 50,
     })
-    // Бюджет 20 < 2×15: алиасный слот не помещается, веер не раскрывается.
+    // Бюджет 13 < 2×7: алиасный слот не помещается, веер не раскрывается.
     expect(apifyDiscoveryInput({
       ...legacySource,
       settings: {
         canonicalBrandQuery: true,
         searchFanOutTerms: ["Araz", "arazsupermarket"],
       },
-    }, 20)).toMatchObject({
+    }, 13)).toMatchObject({
       searchQueries: ["Araz Supermarket"],
-      maxItems: 20,
-      resultsPerPage: 20,
+      maxItems: 13,
+      resultsPerPage: 13,
+    })
+  })
+
+  it("searches four spellings of a brand within a 30-post cap", () => {
+    const brand = {
+      ...source,
+      sourceType: "keyword",
+      query: "Araz Supermarket",
+      keywords: [],
+      url: null,
+      settings: {
+        canonicalBrandQuery: true,
+        searchFanOutTerms: ["Araz", "arazsupermarket", "Araz Market", "arazmarket"],
+      },
+    }
+    const spellings = ["Araz Supermarket", "Araz", "arazsupermarket", "Araz Market"]
+    expect(apifyDiscoveryInput({ ...brand, platform: "tiktok" }, 30)).toMatchObject({
+      searchQueries: spellings,
+      maxItems: 30,
+      resultsPerPage: 7,
+    })
+    // Предел Instagram делится пополам: 15 на посты и 15 на reels.
+    expect(apifyDiscoveryInput({ ...brand, platform: "instagram" }, 15)).toMatchObject({
+      hashtags: spellings,
+      resultsLimit: 3,
     })
   })
 
@@ -532,9 +557,9 @@ describe("async Apify provider boundary", () => {
     expect(apifyDiscoveryInput({
       ...packedCanonical,
       settings: { canonicalBrandQuery: true },
-    }, 20)).toMatchObject({
+    }, 13)).toMatchObject({
       searchQueries: ["Araz Supermarket"],
-      resultsPerPage: 20,
+      resultsPerPage: 13,
     })
   })
 
@@ -580,11 +605,11 @@ describe("async Apify provider boundary", () => {
       query: "Araz Supermarket",
       max_results: 50,
     })
-    // 50 позиций / минимум 15 на термин => бренд + 2 алиасных слота, глубина
+    // 50 позиций / минимум 3 на термин => бренд + 3 алиасных слота, глубина
     // делится поровну. Merged-aliases и легаси keywords в поиск не попадают.
     expect(instagramInput).toEqual({
-      hashtags: ["Araz Supermarket", "Araz", "arazsupermarket"],
-      resultsLimit: 16,
+      hashtags: ["Araz Supermarket", "Araz", "arazsupermarket", "Araz Market"],
+      resultsLimit: 12,
       resultsType: "posts",
       keywordSearch: true,
     })
