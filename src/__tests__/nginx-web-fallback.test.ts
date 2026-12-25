@@ -304,7 +304,15 @@ describe.skipIf(!NGINX || spawnSync("curl", ["--version"]).status !== 0)("a real
     execFile("bash", [INSTALLER, ...args], { env: { ...h.env, SETTLE_SECONDS: "0.5" }, encoding: "utf8" }, (error, stdout, stderr) =>
       resolve({ status: error ? Number(error.code ?? 1) : 0, out: stdout + stderr }))
   })
-  const accessLog = () => readFileSync(h.at("log/access.log"), "utf8").trim().split("\n")
+  /** nginx writes the line after the answer has left, so a quick reader has to wait for it. */
+  async function logged(request: string) {
+    const until = Date.now() + 5_000
+    for (;;) {
+      const line = readFileSync(h.at("log/access.log"), "utf8").split("\n").slice(0, -1).findLast((entry) => entry.includes(request) && entry.includes('" 200 '))
+      if (line || Date.now() > until) return line ?? ""
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+  }
 
   beforeAll(async () => {
     for (const stub of [web, slotA, slotB]) await stub.up()
@@ -372,11 +380,11 @@ exec "$(PATH="${process.env.PATH}" command -v curl)" --noproxy '*' --connect-to 
     slotA.seen = []
     expect(await ask(COMPANY, "/login")).toEqual({ status: 200, body: "slot a" })
     // nginx does not even try the web process for a while (whole seconds: up to two); the next request finds it refused again.
-    await new Promise((resolve) => setTimeout(resolve, 2100))
+    await new Promise((resolve) => setTimeout(resolve, 2500))
     expect(await ask(COMPANY, "/api/v2/mtm/mobile/location/batch", { method: "POST", body: "x".repeat(300_000) })).toEqual({ status: 200, body: "slot a" })
     expect(slotA.seen).toEqual(["GET /login 0", "POST /api/v2/mtm/mobile/location/batch 300000"])
     // The timed log names both processes: this is how a deploy's seconds are counted afterwards.
-    expect(accessLog().at(-1)).toMatch(new RegExp(`"POST /api/v2/mtm/mobile/location/batch HTTP/1\\.1" 200 .* rt=[\\d.]+ urt="[\\d., ]+" ua="${IP}:${PORT.web}, ${IP}:${PORT.slotA}" us="502, 200"$`))
+    expect(await logged("POST /api/v2/mtm/mobile/location/batch")).toMatch(new RegExp(`"POST /api/v2/mtm/mobile/location/batch HTTP/1\\.1" 200 .* rt=[\\d.]+ urt="[\\d., ]+" ua="${IP}:${PORT.web}, ${IP}:${PORT.slotA}" us="502, 200"$`))
     await web.up()
     await answeredBy(COMPANY, "/login", "web")
   })
