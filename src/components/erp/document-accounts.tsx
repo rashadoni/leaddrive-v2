@@ -51,16 +51,16 @@ export interface TakenAccounts {
 }
 
 /** Asked by the organization, the day and the goods of the document; without an answer the cells stay empty. */
-export function useTakenAccounts({ kind, open, organization, day, itemIds }: { kind: DocumentKind; open: boolean; organization: string; day: string; itemIds: readonly string[] }): TakenAccounts {
+export function useTakenAccounts({ kind, services = false, open, organization, day, itemIds }: { kind: DocumentKind; /** «Услуги»: each line names its account (card 036). */ services?: boolean; open: boolean; organization: string; day: string; itemIds: readonly string[] }): TakenAccounts {
   const [taken, setTaken] = useState<{ of: string; answer: Answer } | null>(null)
   const [kinds, setKinds] = useState<Record<string, ItemKind>>({})
-  const place = open && organization && day ? `${organization}|${day}` : ""
+  const place = open && organization && day ? `${organization}|${day}${services ? "|services" : ""}` : ""
   const missing = [...new Set(itemIds)].filter((id) => id && !(id in kinds)).slice(0, AT_ONCE).join(",")
   const needed = place !== "" && (taken?.of !== place || missing !== "")
   useEffect(() => {
     if (!needed) return
     let live = true
-    const query = new URLSearchParams({ organization, day, ...(missing ? { items: missing } : {}), ...(namesAccount(kind) ? { costs: kind === "requisition" ? "1" : kind } : {}) })
+    const query = new URLSearchParams({ organization, day, ...(missing ? { items: missing } : {}), ...(services ? { costs: "services" } : namesAccount(kind) ? { costs: kind === "requisition" ? "1" : kind } : {}) })
     erpRequest<Answer>(`/document-accounts?${query.toString()}`).then((answer) => {
       if (!live) return
       setTaken({ of: place, answer })
@@ -68,7 +68,7 @@ export function useTakenAccounts({ kind, open, organization, day, itemIds }: { k
       if (missing) setKinds((before) => ({ ...before, ...Object.fromEntries(missing.split(",").map((id) => [id, answer.items?.[id] ?? "goods"])) }))
     }).catch(() => { /* the document works without its accounts */ })
     return () => { live = false }
-  }, [day, kind, missing, needed, organization, place])
+  }, [day, kind, missing, needed, organization, place, services])
   return useMemo(() => {
     const answer = taken && taken.of === place ? taken.answer : null
     const rows = (itemId: string): Rows | null => (answer?.kinds && itemId && kinds[itemId] ? answer.kinds[kinds[itemId]] : null)

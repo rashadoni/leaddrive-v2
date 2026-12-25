@@ -781,7 +781,10 @@
     "accountingBank": "How much is on our accounts, what came and what went",
     "accountingCash": "How much cash is in the desk, what came and what went",
     "accountingAdvanceInvoices": "Invoices for the money customers paid ahead",
-    "accountingStatement": "Load the bank file and get the payments prepared"
+    "accountingStatement": "Load the bank file and get the payments prepared",
+    "accountingAdjustments": "Offset an advance, close mutual debts, write off a debt",
+    "accountingReconciliations": "The act of settlements with a company, stamped and signed",
+    "accountingEqaimePackage": "The file of sales for the tax portal"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1429,7 +1432,10 @@
     "accountingBank": "Bank",
     "accountingCash": "Cash desk",
     "accountingAdvanceInvoices": "Invoices for advances",
-    "accountingStatement": "Bank statement"
+    "accountingStatement": "Bank statement",
+    "accountingAdjustments": "Adjust a debt",
+    "accountingReconciliations": "Reconciliation act",
+    "accountingEqaimePackage": "Export invoices"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -5581,7 +5587,34 @@
     "activeRules": "{count} active",
     "noRecurringRules": "No active recurring invoices",
     "dataUnavailable": "Couldn't load",
-    "analyticsBasedOnLatest": "Based on the latest {count} invoices (of {total})"
+    "analyticsBasedOnLatest": "Based on the latest {count} invoices (of {total})",
+    "books": {
+      "title": "Money and goods",
+      "state": "Change status",
+      "came": "Money received",
+      "left": "Goods shipped",
+      "closed": {
+        "currency": "The invoice is not in manats: a payment cannot be made from it in the books.",
+        "company": "The invoice has no company: in the books a debt stands on a company."
+      },
+      "take": "Receive payment",
+      "restVat": "Left: {sum} ₼, of which VAT {vat} ₼",
+      "rest": "Left: {sum} ₼",
+      "paidWhole": "Paid in full",
+      "ship": "Ship the goods",
+      "waits": "{lines, plural, one {Left: # item} other {Left: # items}}, {quantity} {unit}",
+      "shippedWhole": "Shipped in full",
+      "nothingToShip": "Nothing to ship",
+      "takeCash": "The money came to the cash desk",
+      "waiting": "Payments not in the books",
+      "waitingCount": "{count}",
+      "waitingText": "This money is in the CRM but not in the books. Until it is, the first sale for the invoice is not posted.",
+      "bring": "Bring into the books",
+      "documents": "Documents for this invoice",
+      "payment": "Customer payment {number}",
+      "sale": "Sale {number}",
+      "paidThere": "Money for this invoice is received in the books. Refresh the page and press “Receive payment”."
+    }
   },
   "inbox": {
     "whatsappChannelMismatch": "This customer’s latest WhatsApp message belongs to a different business number. Replying here is blocked to avoid sending from the wrong number. Ask an administrator to check the conversation’s channel.",
@@ -12247,7 +12280,9 @@
         "SUM_TOO_BIG": "The sum in the statement is more than is left to pay on this document. If one transfer paid several documents, record the payments on them by hand.",
         "STATEMENT_DECIDED": "Some lines of this statement are sorted out. Undo them first.",
         "STATEMENT_NOT_FOUND": "This statement no longer exists.",
-        "other": "That did not work. Please try again."
+        "other": "That did not work. Please try again.",
+        "INVOICE_IN_BOOKS": "Money for this invoice is received in “Accounting”: open its “Bank” page.",
+        "PAYMENT_IN_BOOKS": "This payment is a document of “Accounting”: cancel it there."
       }
     },
     "eqaime": {
@@ -12598,7 +12633,8 @@
         "bill_payment": "Supplier bill",
         "payment_order": "Payment order",
         "fund_transaction": "Fund",
-        "bank_line": "Bank statement"
+        "bank_line": "Bank statement",
+        "erp_payment": "Accounting payment"
       },
       "registryAbout": {
         "invoice": "Payment of invoice {number}",
@@ -44157,6 +44193,66 @@
           "text": "The payments the program does not know stand apart, a question each."
         },
         "trouble": "Wrote a wrong payment? Open it and press “Mark for deletion”: the line of the bank will wait again."
+      },
+      "adjustments": {
+        "one": {
+          "name": "You choose what to do",
+          "text": "Offset an advance, close mutual debts or write off a debt."
+        },
+        "two": {
+          "name": "You press on the left and on the right",
+          "text": "What is taken on the left, what is closed on the right. The two sums become equal by themselves."
+        },
+        "three": {
+          "name": "The debts change, not the money",
+          "text": "Nothing moves in the bank or in the cash desk."
+        },
+        "trouble": "A mistake? Open the document, “More” → cancel the posting: the debts go back as they were."
+      },
+      "reconciliations": {
+        "one": {
+          "name": "You choose the company and the period",
+          "text": "The act fills itself from the sales, purchases and payments in the books."
+        },
+        "two": {
+          "name": "You enter their figure",
+          "text": "What balance does their accountant have? The difference shows at once."
+        },
+        "three": {
+          "name": "You print and sign",
+          "text": "The PDF has our half and its mirror for them. The act changes no debt."
+        },
+        "trouble": "Did a document change later? A saved act stays as it was. To update it: “More” → “Fill in again”."
+      },
+      "package": {
+        "one": {
+          "name": "You choose the period",
+          "text": "The sales without a portal number are shown."
+        },
+        "two": {
+          "name": "You fill in what is missing",
+          "text": "Without a tax ID, a VAT code and a unit an invoice does not go into the package."
+        },
+        "three": {
+          "name": "You download the package and upload it",
+          "text": "The program sends nothing to the portal: signing and uploading are yours."
+        },
+        "trouble": "Did the portal refuse the file? Send us the error it shows: the format has not been checked against its sample yet."
+      },
+      "service": {
+        "one": {
+          "name": "You choose from whom",
+          "text": "If the bill is in “Finance” already, press it: the company and the amount come by themselves."
+        },
+        "two": {
+          "name": "You name the service and the amount",
+          "text": "The cost account comes from the accounting rules and can be changed."
+        },
+        "three": {
+          "name": "A debt and a cost appear",
+          "text": "The warehouse does not change. The bill is paid later on the “Bank” page."
+        },
+        "trouble": "A mistake? Open the document, press “Edit” and correct it: the debt and the cost are counted again."
       }
     },
     "start": {
@@ -44492,7 +44588,9 @@
       "lastNoSum": "Last time: {day}, {count, plural, one {# item} other {# items}}",
       "lastPrice": "last purchase: {price} ₼",
       "takeLast": "Take {price} ₼",
-      "whyPrice": "Found goods have no papers: the program puts the price of the last purchase, and you can change it. Without a price it would show extra profit when they are sold."
+      "whyPrice": "Found goods have no papers: the program puts the price of the last purchase, and you can change it. Without a price it would show extra profit when they are sold.",
+      "services": "Service",
+      "vatOfService": "Check the supplier’s bill: if VAT is already in the amount, choose “Inside the price”."
     },
     "paper": {
       "buyer": "Buyer:",
@@ -44534,7 +44632,10 @@
         "paid": "The customer paid",
         "paidCash": "The customer paid in cash"
       },
-      "wholeInvoice": "A payment for the whole invoice opens, the sum can be changed"
+      "wholeInvoice": "A payment for the whole invoice opens, the sum can be changed",
+      "serviceSaid": "{party} provided a service",
+      "serviceDone": "The service is in the books",
+      "serviceAnother": "Another service"
     },
     "feed": {
       "title": "Documents",
@@ -44689,7 +44790,9 @@
           "name": "Do the warehouse and the books agree",
           "text": "Whether the pieces are the same"
         }
-      }
+      },
+      "service": "We received a service",
+      "serviceText": "Rent, internet, repairs"
     },
     "directories": {
       "panel": "Warehouse",
@@ -44882,7 +44985,8 @@
       "write": "Save, next",
       "writeLast": "Save",
       "later": "No number yet",
-      "open": "Open the document"
+      "open": "Open the document",
+      "toPackage": "Export invoices"
     },
     "access": {
       "back": "Accounting: settings",
@@ -45326,7 +45430,9 @@
         "days": "days",
         "bad": "Write a whole number from 0 to 3650"
       },
-      "others": "Other settlements"
+      "others": "Other settlements",
+      "toAdjust": "Adjust a debt",
+      "toAct": "Reconciliation act"
     },
     "change": {
       "none": "no account",
@@ -45397,7 +45503,8 @@
         "bank_in": "bank receipt",
         "bank_out": "bank payment",
         "cash_in": "cash receipt",
-        "cash_out": "cash payment"
+        "cash_out": "cash payment",
+        "debt_adjustment": "debt adjustment"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -45705,7 +45812,9 @@
         "bank_out": "What did this payment write to the books?",
         "cash_in": "What did this cash receipt write to the books?",
         "cash_out": "What did this cash payment write to the books?",
-        "advance_invoice": "What did the invoice for an advance write to the books?"
+        "advance_invoice": "What did the invoice for an advance write to the books?",
+        "debt_adjustment": "What did this adjustment write to the books?",
+        "reconciliation": "What did this act write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -45721,7 +45830,9 @@
         "bank_out": "Bank payment",
         "cash_in": "Cash receipt",
         "cash_out": "Cash payment",
-        "advance_invoice": "Invoice for an advance"
+        "advance_invoice": "Invoice for an advance",
+        "debt_adjustment": "Debt adjustment",
+        "reconciliation": "Reconciliation act"
       },
       "groups": {
         "sale_revenue": {
@@ -45858,6 +45969,31 @@
           "name": "VAT back from the budget",
           "short": "VAT back",
           "means": "the money was returned, and its VAT with it"
+        },
+        "purchase_service": {
+          "name": "Service",
+          "short": "cost",
+          "means": "a cost appeared, we owe the supplier"
+        },
+        "adjust_advance": {
+          "name": "Advance offset",
+          "short": "advance",
+          "means": "money paid ahead closed the customer’s debt"
+        },
+        "adjust_advanceOut": {
+          "name": "Our advance offset",
+          "short": "advance",
+          "means": "money we paid ahead closed our debt"
+        },
+        "adjust_debts": {
+          "name": "Mutual debts closed",
+          "short": "debt",
+          "means": "our debt and theirs closed each other"
+        },
+        "adjust_writeoff": {
+          "name": "Debt written off",
+          "short": "cost",
+          "means": "this money will not come, it is a cost"
         }
       },
       "budget": {
@@ -45940,7 +46076,12 @@
         "advance_customer": "Offset of the customer’s advance",
         "advance_supplier": "Offset of the advance to the supplier",
         "advance_vat": "Offset of the VAT of the advance",
-        "vat_back": "Return of the VAT charged"
+        "vat_back": "Return of the VAT charged",
+        "purchase_service": "Поступление услуг",
+        "adjust_advance": "Зачет аванса покупателя",
+        "adjust_advanceOut": "Зачет аванса поставщику",
+        "adjust_debts": "Зачет задолженности",
+        "adjust_writeoff": "Списание задолженности"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -46212,7 +46353,8 @@
         "bank_in": "Bank receipt reversed",
         "bank_out": "Bank payment reversed",
         "cash_in": "Cash receipt reversed",
-        "cash_out": "Cash payment reversed"
+        "cash_out": "Cash payment reversed",
+        "debt_adjustment": "Debt adjustment reversed"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -46226,7 +46368,8 @@
         "bank_in": "Bank receipt reversed: {party}",
         "bank_out": "Bank payment reversed: {party}",
         "cash_in": "Cash receipt reversed: {party}",
-        "cash_out": "Cash payment reversed: {party}"
+        "cash_out": "Cash payment reversed: {party}",
+        "debt_adjustment": "Debt adjustment reversed: {party}"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -46520,7 +46663,8 @@
         "bank_in": "money came to the bank",
         "bank_out": "paid from the bank",
         "cash_in": "money came to the cash desk",
-        "cash_out": "paid from the cash desk"
+        "cash_out": "paid from the cash desk",
+        "debt_adjustment": "debt adjusted"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -47244,7 +47388,16 @@
       "vatSent": "VAT to the budget: {sum}",
       "vatNotSent": "This payment charged no VAT to the budget",
       "vatLeft": "{sum} of VAT of these invoices still waits to be paid",
-      "vatNoneLeft": "No VAT of these invoices is waiting"
+      "vatNoneLeft": "No VAT of these invoices is waiting",
+      "crm": {
+        "of": "For invoice {number}",
+        "takes": "The CRM has this payment already: {sum}. Now it goes into the books.",
+        "left": "Invoice {total}, paid {paid}, left {left}",
+        "whole": "Invoice {total}, not paid yet",
+        "total": "Invoice amount {total}",
+        "clear": "Without the invoice",
+        "name": "Invoice"
+      }
     },
     "advance": {
       "paidUs": "The customer paid ahead",
@@ -47453,6 +47606,313 @@
         "asks": "a question",
         "waits": "waits"
       }
+    },
+    "adjustment": {
+      "title": "Adjust a debt",
+      "text": "No money moves: debts close one another.",
+      "backToDebts": "Contracts and debts",
+      "whatDo": "What do you want to do?",
+      "jobs": {
+        "advance": {
+          "name": "Set an advance against a debt",
+          "text": "Paid ahead, and the debt is under another contract"
+        },
+        "debts": {
+          "name": "Offset mutual debts",
+          "text": "They owe us, and we owe them"
+        },
+        "writeoff": {
+          "name": "Write off a debt",
+          "text": "This money will not come"
+        }
+      },
+      "done": "Done so far",
+      "nothing": "No debts have been adjusted yet.",
+      "more": "Show more",
+      "kinds": {
+        "customer_advances": "Customer advance offset",
+        "supplier_advances": "Our advance offset",
+        "debts": "Mutual debts offset",
+        "writeoff": "Debt written off"
+      },
+      "whose": {
+        "customer_advances": "The customer paid us",
+        "supplier_advances": "We paid the supplier"
+      },
+      "ofWhom": "For which organization?",
+      "onDay": "As of {day}",
+      "anotherParty": "Choose another",
+      "agrees": "equal",
+      "choose": "choose on both sides",
+      "columns": {
+        "customer_advances": {
+          "taken": "Paid ahead",
+          "closed": "Not paid yet"
+        },
+        "supplier_advances": {
+          "taken": "We paid ahead",
+          "closed": "We have not paid yet"
+        },
+        "debts": {
+          "taken": "We owe them",
+          "closed": "They owe us"
+        },
+        "writeoff": {
+          "closed": "Which invoices will not be paid?"
+        }
+      },
+      "none": {
+        "customer_advances": {
+          "taken": "This customer has no advance.",
+          "closed": "This customer has no debt."
+        },
+        "supplier_advances": {
+          "taken": "No advance was paid to this supplier.",
+          "closed": "We owe this supplier nothing."
+        },
+        "debts": {
+          "taken": "We owe them nothing.",
+          "closed": "They owe us nothing."
+        },
+        "writeoff": {
+          "closed": "This customer has no debt."
+        }
+      },
+      "ofLeft": "left {sum}",
+      "late": "was due by {day}",
+      "all": "Show all: {count}",
+      "weTake": "We take",
+      "weClose": "We close",
+      "weWriteOff": "We write off",
+      "whichCost": "Which cost does it go to?",
+      "whichCostText": "The accountant chooses the account; the program does not fill it in.",
+      "vatStays": "The VAT of these sales is not written off: it stays accrued.",
+      "problems": {
+        "costAccount": "Choose the cost account: a debt is not written off without it.",
+        "counterpartyId": "Choose the counterparty.",
+        "legalEntityId": "Choose the organization.",
+        "lines": "Choose at least one debt.",
+        "different": "The sums differ: the first part is {taken}, the second {closed}, the difference {difference}. Such a document is not saved."
+      },
+      "close": "Offset · {sum}",
+      "writeOff": "Write off · {sum}",
+      "fill": "Fill in all debts",
+      "draft": "Save a draft",
+      "isDone": "Done, the debts have changed.",
+      "onAccount": "Cost account: {account}",
+      "act": "Offset act",
+      "edit": "Edit",
+      "moreActions": "More",
+      "whichSupplier": "Which supplier?",
+      "whichBuyer": "Which customer?",
+      "debt": "debt {sum}",
+      "advance": "advance {sum}",
+      "nobody": "Nobody owes anything. Search for a company by name.",
+      "findParty": "Company name or tax ID",
+      "sheet": {
+        "creating": "Debt adjustment (new)",
+        "operation": "Operation",
+        "date": "Date",
+        "organization": "Organization",
+        "operations": {
+          "customer_advances": "Advance offset: customer",
+          "supplier_advances": "Advance offset: supplier",
+          "debts": "Mutual debt offset",
+          "writeoff": "Debt write-off"
+        },
+        "supplier": "Supplier",
+        "creditor": "Customer (creditor)",
+        "debtor": "Customer (debtor)",
+        "costAccount": "Write-off account",
+        "comment": "Comment",
+        "fill": "Fill",
+        "add": "Add a line",
+        "contract": "Contract",
+        "settlement": "Settlement document",
+        "amount": "Amount",
+        "account": "Account",
+        "remove": "Delete",
+        "noLines": "No lines",
+        "debtorDebt": "Debtor’s debt",
+        "creditorDebt": "Creditor’s debt",
+        "result": "Result"
+      }
+    },
+    "act": {
+      "backToDebts": "Contracts and debts",
+      "title": "Reconciliation act",
+      "text": "Who owes whom and how much: both sides sign it.",
+      "new": "New act",
+      "kept": "Saved acts",
+      "nothing": "No acts yet. Press “New act” and choose a company.",
+      "differs": "Difference {sum}",
+      "isAgreed": "Agreed",
+      "owes": {
+        "none": "no debt",
+        "we": "we owe",
+        "they": "they owe us"
+      },
+      "more": "Show more",
+      "owesOn": {
+        "none": "{day}: no debt",
+        "we": "{day}: we owe",
+        "they": "{day}: they owe us"
+      },
+      "flow": {
+        "shipped": "We shipped",
+        "wePaid": "We paid",
+        "more": "In our favour",
+        "theyPaid": "They paid",
+        "weTook": "We received goods",
+        "less": "In their favour"
+      },
+      "contract": "Contract",
+      "allContracts": "All contracts",
+      "sides": {
+        "customer": "As a customer only",
+        "supplier": "As a supplier only"
+      },
+      "agreed": "The reconciliation is agreed",
+      "agreedText": "Mark it once both sides have signed.",
+      "problems": {
+        "counterpartyId": "Choose the company.",
+        "legalEntityId": "Choose the organization.",
+        "theirs": "This is not a number. For example: 5 310,00."
+      },
+      "noMoves": "There were no movements in this period.",
+      "theirs": "Their balance",
+      "anotherParty": "Another company",
+      "who": {
+        "customer": "Customer",
+        "supplier": "Supplier"
+      },
+      "whatTheirs": "What do they have?",
+      "theirsText": "What balance does their accountant have? Enter it to see the difference.",
+      "differsText": "Compare the documents of the period with them one by one.",
+      "equal": "It agrees, there is no difference.",
+      "give": "Give it to sign",
+      "prints": {
+        "stamped": "PDF with stamp and signature",
+        "plain": "PDF without a stamp",
+        "envelope": "Envelope"
+      },
+      "save": "Save the act",
+      "moreActions": "More",
+      "fillAgain": "Fill in again",
+      "showAll": "Show all lines: {count}",
+      "sheet": {
+        "creating": "Reconciliation act (new)",
+        "party": "Counterparty",
+        "contract": "Contract",
+        "organization": "Organization",
+        "from": "Period: from",
+        "to": "Period: to",
+        "currency": "Currency",
+        "agreed": "Reconciliation agreed",
+        "comment": "Comment",
+        "fill": "Fill",
+        "opening": "Opening balance",
+        "date": "Date",
+        "said": "Description",
+        "debit": "Debit",
+        "credit": "Credit",
+        "closing": "Closing balance",
+        "difference": "Difference with the counterparty",
+        "prints": {
+          "plain": "Reconciliation act",
+          "stamped": "Act with stamp and signature",
+          "envelope": "Envelope"
+        }
+      }
+    },
+    "package": {
+      "back": "E-invoices",
+      "title": "Export invoices",
+      "text": "The program makes the file; you upload it to the tax portal yourself.",
+      "chooseOrganization": "Choose the organization.",
+      "allNumbered": "Every sale of this period has a number already.",
+      "nothing": "There are no posted sales in this period.",
+      "nothingText": "Choose another period.",
+      "numbered": "{count, plural, one {# sale has a portal number already and is not shown here.} other {# sales have a portal number already and are not shown here.}}",
+      "fill": "To fill in",
+      "waiting": "{count, plural, one {# invoice waits} other {# invoices wait}}",
+      "inSale": "Sale {number}",
+      "inSales": "{count, plural, one {in # invoice} other {in # invoices}}",
+      "gaps": {
+        "ourVoen": {
+          "lacks": "no tax ID of the organization",
+          "fix": "Enter tax ID"
+        },
+        "voen": {
+          "lacks": "no tax ID of the customer",
+          "fix": "Enter tax ID"
+        },
+        "code": {
+          "lacks": "no VAT code",
+          "fix": "Enter the code"
+        },
+        "unit": {
+          "lacks": "no unit from the tax classification",
+          "fix": "Choose the unit"
+        }
+      },
+      "ready": "Ready",
+      "count": "{count, plural, one {# invoice} other {# invoices}}",
+      "noneReady": "None are ready: fill in the items above first.",
+      "sale": "Sale {number}, {day}",
+      "more": "Show {count} more",
+      "onlyFirst": "The first {count} sales of the period are shown. Shorten the period to see the rest.",
+      "chosen": "{count, plural, one {# invoice goes into the package} other {# invoices go into the package}}",
+      "sums": "{total}, of which VAT {vat}",
+      "download": "Download the package",
+      "onlyPackage": "Package only",
+      "made": "{count, plural, one {The package is ready: # invoice} other {The package is ready: # invoices}}",
+      "madeText": "Sign the file and upload it to the portal. When the portal gives a number, enter it on the “E-invoices” page.",
+      "unchecked": "The format of the package has not been checked against the tax portal’s sample yet.",
+      "notMade": "The package was not made. Refresh the page and try again."
+    },
+    "service": {
+      "title": "We received a service",
+      "edit": "Changing the service",
+      "document": "Receipt: services (act)",
+      "means": "Nothing comes to the warehouse: a cost and a debt appear.",
+      "step": {
+        "who": "From whom",
+        "goods": "Which service",
+        "check": "Check"
+      },
+      "ofBill": "By bill {number}",
+      "noService": "Choose the service.",
+      "postMeans": "After posting, the debt and the cost go into the books.",
+      "changes": "What will change",
+      "weOwe": "We owe: {party}",
+      "supplier": "supplier",
+      "costOn": "Cost: {account} {name}",
+      "cost": "Cost",
+      "bills": "Bills waiting for the books",
+      "moreBills": "{count} more",
+      "usual": {
+        "rent": "Rent",
+        "internet": "Internet and phone",
+        "repair": "Repair",
+        "delivery": "Delivery",
+        "advice": "Accountant and lawyer",
+        "power": "Power, water, gas"
+      },
+      "another": "Another service",
+      "which": "What is the bill for?",
+      "writing": "saving…",
+      "ownName": "Another service",
+      "ownNameHint": "For example: office cleaning",
+      "add": "Add",
+      "sumWith": "Amount with VAT",
+      "sumWithout": "Amount without VAT",
+      "remove": "Remove",
+      "noPrice": "Enter the amount.",
+      "whichCost": "Which cost does it go to?",
+      "byItself": "Taken from the accounting rules",
+      "change": "Change",
+      "noCost": "Choose the cost account."
     }
   },
   "erpSettings": {
@@ -47925,7 +48385,21 @@
       "STATEMENT_LINE_DIFFERS": "The payment differs from the line of the bank: the account, the side and the sum must be the same.",
       "STATEMENT_NOT_FOUND": "This statement is not found.",
       "STATEMENT_CURRENCY": "The file is in another currency.",
-      "STATEMENT_OTHER_ACCOUNT": "This file is of another account."
+      "STATEMENT_OTHER_ACCOUNT": "This file is of another account.",
+      "ADJUSTMENT_DIFFERENT": "The two parts must have the same sum.",
+      "ADJUSTMENT_TOO_MUCH": "The chosen document does not have that much left. Press “Fill in all debts”.",
+      "INVOICE_PAYMENTS_WAIT": "The CRM has a payment for this invoice that is not in the books. Open the invoice, press “Bring into the books”, then post the sale.",
+      "INVOICE_OTHER_PARTY": "This invoice belongs to another customer.",
+      "INVOICE_WITHOUT_COMPANY": "The invoice has no company: in the books a debt stands on a company.",
+      "CRM_PAYMENT_NOT_FOUND": "This payment is no longer in the CRM.",
+      "CRM_PAYMENT_TAKEN": "This payment is in the books already.",
+      "CRM_PAYMENT_DIFFERS": "The amount must be the same as the CRM payment.",
+      "INVOICE_IN_BOOKS": "The status of this invoice is counted from the payments in the books and is not changed by hand.",
+      "BILL_NOT_FOUND": "This bill was not found.",
+      "BILL_CURRENCY": "The bill is not in manats: the books are kept in manats.",
+      "BILL_TAKEN": "The service of this bill is in the books already.",
+      "BILLS_CLOSED": "Supplier bills are not open to you.",
+      "PACKAGE_NOT_READY": "One of the chosen invoices lacks data. Refresh the page."
     }
   },
   "dealFiles": {
@@ -51689,7 +52163,9 @@
       "bank_out": "Payment from the settlement account",
       "cash_in": "Cash receipt",
       "cash_out": "Cash payment",
-      "advance_invoice": "Invoice issued"
+      "advance_invoice": "Invoice issued",
+      "debt_adjustment": "Debt adjustment",
+      "reconciliation": "Reconciliation act"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -51748,7 +52224,12 @@
       "advance_customer": "Offset of the customer’s advance",
       "advance_supplier": "Offset of the advance to the supplier",
       "advance_vat": "Offset of the VAT of the advance",
-      "vat_back": "Return of the VAT charged"
+      "vat_back": "Return of the VAT charged",
+      "purchase_service": "Поступление услуг",
+      "adjust_advance": "Зачет аванса покупателя",
+      "adjust_advanceOut": "Зачет аванса поставщику",
+      "adjust_debts": "Зачет задолженности",
+      "adjust_writeoff": "Списание задолженности"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -51866,7 +52347,8 @@
       "left": {
         "noItem": "Not taken into the document: “{name}” — the invoice line names no item.",
         "service": "Not taken into the document: “{name}” — it is a service, and “Goods (invoice)” takes goods only."
-      }
+      },
+      "rest": "Goods for {rest} ₼ of invoice {number} are not shipped yet: the next sale will take them."
     },
     "fill": {
       "byStock": "Fill in by the warehouse's stock",
@@ -51929,7 +52411,9 @@
       "bank_out": "Payment from the settlement account",
       "cash_in": "Cash receipt",
       "cash_out": "Cash payment",
-      "advance_invoice": "Invoice issued"
+      "advance_invoice": "Invoice issued",
+      "debt_adjustment": "Debt adjustment",
+      "reconciliation": "Reconciliation act"
     },
     "operations": {
       "goods": "Goods (invoice)"

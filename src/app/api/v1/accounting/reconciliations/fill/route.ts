@@ -1,4 +1,5 @@
 import { withRlsAuth } from "@/lib/with-rls"
+import { readContracts } from "@/lib/erp/contracts-store"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { fillAct } from "@/lib/erp/reconciliation-store"
 import { rightsOf } from "@/lib/erp/warehouse-rights"
@@ -11,5 +12,9 @@ export const GET = withRlsAuth("accounting", "read", (req, auth) => answer(async
   const query = req.nextUrl.searchParams
   const legalEntityId = query.get("organization") ?? "", counterpartyId = query.get("counterparty") ?? "", dateFrom = query.get("from") ?? "", dateTo = query.get("to") ?? "", side = query.get("side")
   if (!legalEntityId || !counterpartyId || !DAY.test(dateFrom) || !DAY.test(dateTo) || dateFrom > dateTo || (side && side !== "customer" && side !== "supplier")) return refuse("INVALID", 400)
-  return ok(await fillAct(auth.orgId, { legalEntityId, counterpartyId, dateFrom, dateTo, contractId: query.get("contract") || null, side: (side || null) as "customer" | "supplier" | null }))
+  const [filled, contracts] = await Promise.all([
+    fillAct(auth.orgId, { legalEntityId, counterpartyId, dateFrom, dateTo, contractId: query.get("contract") || null, side: (side || null) as "customer" | "supplier" | null }),
+    readContracts(auth.orgId, { legalEntityId, counterpartyId }),
+  ])
+  return ok({ ...filled, contracts })
 }))

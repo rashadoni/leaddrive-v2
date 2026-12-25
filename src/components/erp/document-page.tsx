@@ -14,6 +14,7 @@ import { DocumentSheet } from "@/components/erp/document-frame"
 import { useDocument, type DocumentSource } from "@/components/erp/document-state"
 import { DocumentSteps, type Step } from "@/components/erp/document-steps"
 import { DocumentText } from "@/components/erp/document-text"
+import { ServiceSteps } from "@/components/erp/service-steps"
 import { LookSwitch, useLook } from "@/components/erp/work-parts"
 
 /** The document posted in this tab a moment ago: its page, opened under its own address, says so once. */
@@ -54,7 +55,7 @@ export function DocumentPage({ title, ...source }: DocumentSource & { title: Rea
         ? failed
           ? <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>
           : <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>
-        : steps ? (work.counting ? <DocumentCount work={stepped} /> : <DocumentSteps work={stepped} at={step} onStep={setStep} />) : <DocumentText work={work} fresh={fresh && posted} onEdit={() => { setFresh(false); setStep(null); setEditing(true) }} />}
+        : steps ? (work.counting ? <DocumentCount work={stepped} /> : work.services ? <ServiceSteps work={stepped} /> : <DocumentSteps work={stepped} at={step} onStep={setStep} />) : <DocumentText work={work} fresh={fresh && posted} onEdit={() => { setFresh(false); setStep(null); setEditing(true) }} />}
     </div>
   )
 }
