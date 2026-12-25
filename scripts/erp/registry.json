@@ -2370,7 +2370,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "279273a7b623e7cbf806502b3bfd78e31661ed5a609c693ce221e7b7c024379d",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "279273a7b623e7cbf806502b3bfd78e31661ed5a609c693ce221e7b7c024379d",
+    "date": "2026-12-25",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-313: a sale is asked about its own moment alone — with an earlier day it passes, whatever the later days come to; the refusal names the line, w",
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-313: a cancelled or marked receipt is asked at the end of every later month and today",
+     "«Realizasiya» u2-B-312, u2-B-313: a shortage is said in words — the line, the goods, the warehouse, the moment, what there is and what is missing; the form stays as typed"
+    ],
+    "run_id": "51803269919",
+    "sha": "7e1d35423a29dad56d92181191bd0d2bd836581e"
+   }
   },
   {
    "id": "B-314",
@@ -2758,7 +2772,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f11ab5c6486a5f5f470f909a183ed4945fc4955ff71359e0c4a008ffd061d725",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f11ab5c6486a5f5f470f909a183ed4945fc4955ff71359e0c4a008ffd061d725",
+    "date": "2026-12-25",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u2-B-424: a transfer between two warehouses of one account has its entry all the same — the sum by the batches of its own moment, and no batch of its own"
+    ],
+    "run_id": "51803269919",
+    "sha": "7e1d35423a29dad56d92181191bd0d2bd836581e"
+   }
   },
   {
    "id": "B-425",
@@ -2937,7 +2963,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3620c4561b7aa36b4731d1b8ff41099847e6f2f81a2fa99cde7a12f656893f2c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3620c4561b7aa36b4731d1b8ff41099847e6f2f81a2fa99cde7a12f656893f2c",
+    "date": "2026-12-25",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u2-B-435a: «Doldurmaq» puts what a unit costs at the document's date; the surplus made from the count takes it",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-435a: «Doldurmaq» puts the price of each line; the two sums are the price by what was counted and by what the books hold"
+    ],
+    "run_id": "51803269919",
+    "sha": "7e1d35423a29dad56d92181191bd0d2bd836581e"
+   }
   },
   {
    "id": "B-441",
@@ -3068,7 +3107,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "35f5b471acef111db29be761830a95c45efab3e2ca53b61013c21145636d9055",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "35f5b471acef111db29be761830a95c45efab3e2ca53b61013c21145636d9055",
+    "date": "2026-12-25",
+    "card": "025",
+    "branch": "erp/025-cost-of-goods",
+    "kind": "tests",
+    "tests": [
+     "what goods cost on a real Postgres u2-B-444a: a new «Оприходование» starts with the income account 611.10, and its goods with the price of the last purchase, without VAT",
+     "the account a document names itself u2-B-444#026, u2-B-444a: a new «Оприходование» stands with the income account 611.10, and shows its entry; another is one press away",
+     "the stock documents without a counterparty u2-B-444a: a chosen item stands with the price of its last purchase in the document's organization; the price can be changed"
+    ],
+    "run_id": "51803269919",
+    "sha": "7e1d35423a29dad56d92181191bd0d2bd836581e"
+   }
   },
   {
    "id": "B-451",
