@@ -6139,7 +6139,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "515009d10b174c4372fcace3e3234c5a31a667ac1d5d44f1b1f88c54b79a9f12",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "515009d10b174c4372fcace3e3234c5a31a667ac1d5d44f1b1f88c54b79a9f12",
+    "date": "2026-12-25",
+    "card": "027",
+    "branch": "erp/027-manual-operation-and-reversal",
+    "kind": "tests",
+    "tests": [
+     "the entries by hand and the storno of a document on a real Postgres u4-D-4.1: the journal holds the operations and the stornos with their day, number, sum, «Содержание», organization, comment and who ",
+     "the journal of what was written by hand u4-D-4.1: the program's journal has its seven columns, the sum of a storno below zero, and «Создать» offers the two, in az",
+     "the journal of what was written by hand u4-D-4.1: the program's journal has its seven columns, the sum of a storno below zero, and «Создать» offers the two, in ru",
+     "the journal of what was written by hand u4-D-4.1: the program's journal has its seven columns, the sum of a storno below zero, and «Создать» offers the two, in en",
+     "the journal of what was written by hand u4-D-4.1: «ДтКт» and the note are about the row that was pressed, and two presses open it"
+    ],
+    "run_id": "51685981449",
+    "sha": "3ad2c979c388f6e5f56e4ec510fd696c8db24ea6"
+   }
   },
   {
    "id": "D-4.2",
@@ -6150,7 +6166,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "acfcdf349c1bddc23d085e9b2cb496a906410cd0635d56735691980055437102",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "acfcdf349c1bddc23d085e9b2cb496a906410cd0635d56735691980055437102",
+    "date": "2026-12-25",
+    "card": "027",
+    "branch": "erp/027-manual-operation-and-reversal",
+    "kind": "tests",
+    "tests": [
+     "the entries by hand and the storno of a document on a real Postgres u4-D-4.2: an «Операция» writes entries on any accounts of the chart, with a line of analytics for each kind the account keeps, and i",
+     "«Операция»: a sum from one account to another u4-D-4.2: the program's form has its fields and its table, and no «Провести», in az",
+     "«Операция»: a sum from one account to another u4-D-4.2: the program's form has its fields and its table, and no «Провести», in ru",
+     "«Операция»: a sum from one account to another u4-D-4.2: the program's form has its fields and its table, and no «Провести», in en",
+     "«Операция»: a sum from one account to another u4-D-4.2: an account asks for the analytics it keeps; «Сумма операции» is the lines; what is written goes as it was filled"
+    ],
+    "run_id": "51685981449",
+    "sha": "3ad2c979c388f6e5f56e4ec510fd696c8db24ea6"
+   }
   },
   {
    "id": "D-4.3",
@@ -6161,7 +6193,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "027": {
+     "hash": "722e3f725f41108425a6815585a4a0d743e199a5dc34edd4e21ba98fcad27334",
+     "date": "2026-12-25",
+     "card": "027",
+     "branch": "erp/027-manual-operation-and-reversal",
+     "tests": [
+      "the entries by hand and the storno of a document on a real Postgres u4-D-4.3#027: an «Операция» on the accounts of goods and of debts moves neither the warehouses, nor the cost, nor the debts, nor the"
+     ],
+     "run_id": "51685981449",
+     "sha": "3ad2c979c388f6e5f56e4ec510fd696c8db24ea6"
+    }
+   }
   },
   {
    "id": "D-4.4",
@@ -6172,7 +6217,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e806aa3ae3fcd1fd6d847a8f0ba5f095e0faab4f08ce634f225c91c0b2650c55",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "e806aa3ae3fcd1fd6d847a8f0ba5f095e0faab4f08ce634f225c91c0b2650c55",
+    "date": "2026-12-25",
+    "card": "027",
+    "branch": "erp/027-manual-operation-and-reversal",
+    "kind": "tests",
+    "tests": [
+     "the entries by hand and the storno of a document on a real Postgres u4-D-4.4: the storno takes a document back on its own day out of every book, while the document stays in its month as it was",
+     "the entries by hand and the storno of a document on a real Postgres u4-D-4.4: documents of every kind are taken back; the entries of the two together are nothing, and the goods return to the batch the"
+    ],
+    "run_id": "51685981449",
+    "sha": "3ad2c979c388f6e5f56e4ec510fd696c8db24ea6"
+   }
   },
   {
    "id": "D-4.5",
@@ -6183,7 +6241,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "263028236354239e0a4fe6204985cb43df1b5c5ee10aace005f8734aaad05620",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "263028236354239e0a4fe6204985cb43df1b5c5ee10aace005f8734aaad05620",
+    "date": "2026-12-25",
+    "card": "027",
+    "branch": "erp/027-manual-operation-and-reversal",
+    "kind": "tests",
+    "tests": [
+     "the entries by hand and the storno of a document on a real Postgres u4-D-4.5: the storno has the number, the day, the organization, the document, the sum, «Содержание», the entries, the comment and wh",
+     "the entries by hand and the storno of a document on a real Postgres u4-D-4.5а#pre: «Движения документа» of the storno — the document's own accounts, the sum and the quantity below zero",
+     "«Сторно документа»: a posted document is taken back u4-D-4.5: the program's form has its fields, the document is required, and its entries stand with a minus, in az",
+     "«Сторно документа»: a posted document is taken back u4-D-4.5: the program's form has its fields, the document is required, and its entries stand with a minus, in ru",
+     "«Сторно документа»: a posted document is taken back u4-D-4.5: the program's form has its fields, the document is required, and its entries stand with a minus, in en"
+    ],
+    "run_id": "51685981449",
+    "sha": "3ad2c979c388f6e5f56e4ec510fd696c8db24ea6"
+   }
   },
   {
    "id": "D-4.5а",
@@ -6205,7 +6279,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f3f0780a9807ad7515cc446f02676ef13cfa3e49847378a6db5d6190801640e2",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f3f0780a9807ad7515cc446f02676ef13cfa3e49847378a6db5d6190801640e2",
+    "date": "2026-12-25",
+    "card": "027",
+    "branch": "erp/027-manual-operation-and-reversal",
+    "kind": "tests",
+    "tests": [
+     "the entries by hand and the storno of a document on a real Postgres u4-D-4.6: «Бухгалтерская справка» is printed for an «Операция» and for a storno by whoever reads the books",
+     "«Бухгалтерская справка» u4-D-4.6: it is printed from the operation o4 (manual), in words and in the table",
+     "«Бухгалтерская справка» u4-D-4.6: it is printed from the operation o3 (reversal), in words and in the table",
+     "«Бухгалтерская справка» u4-D-4.6: printing what is not written yet writes it first, and opens its note"
+    ],
+    "run_id": "51685981449",
+    "sha": "3ad2c979c388f6e5f56e4ec510fd696c8db24ea6"
+   }
   },
   {
    "id": "D-4.7",
@@ -6216,7 +6305,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0fba6e734f1670c31f481420e263d4620de4143bcf490676cfc392e6307a250d",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "0fba6e734f1670c31f481420e263d4620de4143bcf490676cfc392e6307a250d",
+    "date": "2026-12-25",
+    "card": "027",
+    "branch": "erp/027-manual-operation-and-reversal",
+    "kind": "tests",
+    "tests": [
+     "the entries by hand and the storno of a document on a real Postgres u4-D-4.7: the sheet has the organization with its requisites, «Содержание операции», both sides with the account, the analytics and "
+    ],
+    "run_id": "51685981449",
+    "sha": "3ad2c979c388f6e5f56e4ec510fd696c8db24ea6"
+   }
   },
   {
    "id": "D-4.8",

@@ -29,13 +29,105 @@
     "date": "2026-12-24",
     "what": "step",
     "step": 4
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u4-D-4.1"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u4-D-4.2"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "part",
+    "rule": "u4-D-4.3"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u4-D-4.4"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u4-D-4.5"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u4-D-4.6"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "done",
+    "rule": "u4-D-4.7"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-25",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 8
    }
   ],
   "steps_done": [
    1,
    2,
    3,
-   4
-  ]
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-25",
+   "branch": "erp/027-manual-operation-and-reversal",
+   "steps_at_note": 6,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u4-D-4.1",
+    "u4-D-4.2",
+    "u4-D-4.3",
+    "u4-D-4.4",
+    "u4-D-4.5",
+    "u4-D-4.6",
+    "u4-D-4.7"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  }
  }
 }
