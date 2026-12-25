@@ -349,7 +349,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([told.due.map((one) => [one.net, one.vat]), told.saleVat.map((one) => one.vat)]).toEqual([[["170216.50", "30638.97"]], ["30638.97"]])
   })
 
-  it("u4-D-1.10: a paid invoice is corrected in place — its entries are new, the payment stands as it was, and what is left shows in the settlements", async () => {
+  it("u4-D-1.10#035: a paid invoice is corrected in place — its entries are new, the payment stands as it was, and what is left shows in the settlements", async () => {
     as("accountant")
     const supplier = await party(), deal = await contract("supplier", supplier)
     const receipt = await lined("receipt", supplier, deal, "2026-02-02T12:00:00", [["10000", "18"]])
@@ -389,7 +389,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await entries(ticked.id)).toEqual([["543.01", "223.01", "590.00"], ["521.02", "217.АВ", "90.00"]])
   })
 
-  it("u3-D-19: money back to a buyer and from a supplier — two entries and one, with the articles of their own", async () => {
+  it("u3-D-19#035: money back to a buyer and from a supplier — two entries and one, with the articles of their own", async () => {
     as("accountant")
     const buyer = await party(), deal = await contract("customer", buyer)
     const ahead = await advance(buyer, deal, "11800", "2026-02-04T12:00:00")
@@ -402,7 +402,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await entries(came.id)).toEqual([["223.01", "177.02.1", "5900.00"]])
   })
 
-  it("u3-D-19a: the sum given back is compared with nothing: what is over opens the debt on the payment itself", async () => {
+  it("u3-D-19a#035: the sum given back is compared with nothing: what is over opens the debt on the payment itself", async () => {
     as("accountant")
     const supplier = await party(), deal = await contract("supplier", supplier)
     const came = await paid("bank_in", { operation: "supplier_refund", date: "2026-02-10T12:00:00", counterpartyId: supplier, lines: [line("5900", deal)] })
