@@ -415,7 +415,6 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   mtm_settings: "config",
   social_monitoring_overview: "surface",
   social_monitoring_monitors: "surface",
-  social_monitoring_replies: "surface",
   social_monitoring_sources: "surface",
   social_monitoring_scenarios: "config",
   social_monitoring_subjects: "config",

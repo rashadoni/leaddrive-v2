@@ -1334,6 +1334,17 @@ jobs:
           INBOX_FOLLOW_UPS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           INBOX_FOLLOW_UPS_DB_GATE: required
 
+      - name: Social findings database gate
+        # «Tapıntılar» (src/lib/social/findings): what others wrote about the brands, on shelves by what
+        # is still to be decided. The brand's own posts lie apart; hidden noise, private letters, old and
+        # purged rows and another organization's are nowhere. Every figure is the number of rows it opens;
+        # a colleague's decision is not written over; «all seen» never closes an unhappy one or one that
+        # came later; two presses make one task. Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/social-findings-postgres.test.ts
+        env:
+          SOCIAL_FINDINGS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          SOCIAL_FINDINGS_DB_GATE: required
+
       - name: Inbox materials database gate
         # «Materiallar» (src/lib/inbox/materials): the files and links a company sends to customers.
         # A file over the 10 MB the Next proxy lets through arrives whole, in parts, and lies sealed;

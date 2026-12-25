@@ -16,7 +16,7 @@ describe("social monitoring visual PDF report builder", () => {
     expect(page).toContain('| "reports" |')
     expect(page).toContain('{ value: "reports", label: t("views.reports"), icon: FileText, group: "tools" }')
     expect(page).toContain('activeView === "reports" && <SocialMonitoringPdfReportBuilder orgId={orgId} />')
-    expect(page).toContain('"replies", "reports", "media"')
+    expect(page).toContain('"mentions", "reports", "media"')
   })
 
   it("supports explicit multi-client selection without silently treating none as all", () => {

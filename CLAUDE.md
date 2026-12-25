@@ -3641,6 +3641,21 @@ has expired», и об этом не сказал никто: нашли слу�
 - Стерегут `finance-open-items-postgres.test.ts` (настоящие маршруты оплат и поручений, экран и файл Excel; гейт «Finance
   open items database gate» в `static-checks` и в деплое) и `finance-money-screens-ui.test.ts`.
 
+## «Sosial Monitorinq» → «Tapıntılar» — `src/lib/social/findings` (2026-12-25)
+
+Владелец: «он очень отстал в плане UI/UX»; макет `docs/mockups/social-monitoring` — «Давай», план — `docs/module-plans/social-monitoring.md`.
+
+- **Цифру и список считает одно место**: `loadFindingFacts` читает 30 дней целиком, полки, фильтры и счёт — чистые функции
+  `model.ts`. **Новая цифра о находках (панель, отчёт) — оттуда**, и нажатие на неё открывает ровно посчитанное. Какие строки
+  вообще находки — `findingsWhere`; куски отбора общие с API упоминаний (`mention-list-where.ts`).
+- **Публикации самого бренда — своя полка**, в остальные цифры не входят. Полка «в работе» держится записью CRM: закрыли задачу,
+  обращение или лид — находка сама «разобрана».
+- **Решение коллеги не переписывается** (409 `MOVED`), «все спокойные просмотрены» не трогает недовольных и пришедших после чтения.
+- Что показано, живёт в адресе (`view=mentions&shelf=…&subjectId=…&tone=…`); прежние `view=replies` и `sentiment=` работают.
+- **Сколько собрано и лимиты сбора клиенту не показывать.** CRM под записью сама не отвечает — экран так и говорит.
+- Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
+  `social-findings-ui.test.ts`.
+
 ## Уведомление видят, только если его тип есть в `ENTITY_TO_MODULE` (2026-12-04)
 
 `src/lib/notifications/taxonomy.ts`. Колокольчик показывает строку, только если её `entityType` назван там и

@@ -29,6 +29,22 @@ export default function SocialMonitoringHelpAz() {
         yenilənir.
       </HelpScenario>
 
+      <HelpSection title="Tapıntılar: brendiniz haqqında yazılanlara necə baxmalı">
+        <HelpStep n={1}>
+          <p>Menyuda <HelpKey>Tapıntılar</HelpKey> bölməsini açın. Baxılmamış yazılar birinci görünür, narazılar ən yuxarıda. Üstündəki düymələrlə brendi, yazının yerini və rəyi seçin.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Hər yazıda kimin, harada və nə vaxt yazdığı göstərilir, brendinizin adı mətndə rənglənir. <HelpKey>Paylaşımı aç</HelpKey> orijinalı yeni pəncərədə açır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Yazıda <HelpKey>Qərar ver</HelpKey> düyməsini basın: <HelpKey>Cavab hazırla</HelpKey>, <HelpKey>Tapşırıq ver</HelpKey> və ya <HelpKey>Dəstəyə ötür</HelpKey>. Heç nə lazım deyilsə, <HelpKey>Baxdım, heç nə lazım deyil</HelpKey>. Hüquqi iş, lid və «Bizim haqda deyil» <HelpKey>Daha çox</HelpKey> altındadır.</p>
+          <HelpCallout kind="tip" label="Bilməyiniz vacibdir">CRM paylaşımın altına özü heç nə yazmır: AI mətni hazırlayır, siz kopyalayıb paylaşımın altında göndərirsiniz, sonra <HelpKey>Cavab yazdım</HelpKey> basırsınız.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Narazı yazı çoxdursa, <HelpKey>Bir-bir bax</HelpKey> onları növbə ilə göstərir. Qalanlarını <HelpKey>Narazı olmayanların hamısına baxdım</HelpKey> düyməsi bir dəfəyə bağlayır, narazılara toxunmur.</p>
+        </HelpStep>
+        <p>Tapşırıq, müraciət və ya lid yaratdığınız yazı iş bitənə qədər <strong>İşdədir</strong> bölməsində durur, sonra özü <strong>Baxılıb</strong> bölməsinə keçir.</p>
+        <p><HelpKey>Əmin deyilik</HelpKey> bölməsində axtarış sizdən soruşur: bu yazı sizin brend haqqındadır? <HelpKey>Öz paylaşımlarınız</HelpKey> isə öz səhifələrinizin yazdıqlarını ayrıca saxlayır. Yazılar 30 gün saxlanılır.</p>
+      </HelpSection>
+
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda narıncı radio ikonası ilə <HelpKey>Sosial Monitorinq</HelpKey> adı və altında
@@ -42,7 +58,7 @@ export default function SocialMonitoringHelpAz() {
           Aşağıda sırayla: (lazım olduqda) Facebook/Instagram birbaşa mesaj problemini bildirən sarı{" "}
           <strong>yenidən qoş</strong> banneri, onboarding addımları siyahısı, «Bilirsinizmi?» ipucu kartı,
           AI avtomatlaşdırmaya keçid kartı, beş statistika kartı, analitika paneli,{" "}
-          <strong>İzlənən hesablar</strong> bloku, filtrlər sətri və ən altda qeydlər lenti gəlir.
+          və <strong>İzlənən hesablar</strong> bloku gəlir.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Hesab (handle)">İzlədiyiniz platforma profili və ya səhifə — platforma nişanı, adı və açar sözləri ilə.</HelpDef>
@@ -55,8 +71,7 @@ export default function SocialMonitoringHelpAz() {
         </dl>
         <p>
           Beş statistika kartı bunlardır: <strong>Ümumi qeydlər</strong>, <strong>Yeni</strong>,{" "}
-          <strong>Müsbət</strong>, <strong>Mənfi</strong> və <strong>Yaradılan biletlər</strong>. Filtrlər
-          sətrində üç açılan siyahı var — platforma, ton və status üzrə süzgəc.
+          <strong>Müsbət</strong>, <strong>Mənfi</strong> və <strong>Yaradılan biletlər</strong>.
         </p>
       </HelpSection>
 
@@ -136,75 +151,6 @@ export default function SocialMonitoringHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Bu hesabı izlənmədən silmək?» təsdiq sorğusu çıxır. Təsdiqlədikdən sonra hesab blokdan çıxır.
-          </HelpCallout>
-        </HelpStep>
-      </HelpSection>
-
-      <HelpSection title="Addım-addım: qeydi emal et (ton, status, cavab)">
-        <HelpStep n={1}>
-          <p>
-            Lentdə hər qeyd bir kart kimi görünür: müəllif adı/handle-ı, platforma nişanı, ton ikonası,
-            (yeni deyilsə) status nişanı, mətn, əhatə/cəlb göstəriciləri, dərc tarixi və varsa{" "}
-            <HelpKey>Aç</HelpKey> linki.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Heç qeyd yoxdursa, «Hələ qeyd yoxdur» başlıqlı boş vəziyyət göstərilir. Filtrlər sətrindəki üç
-            açılan siyahı (platforma, ton, status) ilə lenti süzgəcdən keçirə bilərsiniz.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            Kartın altındakı əməliyyat sətrində <HelpKey>Baxıldı</HelpKey> və <HelpKey>İgnor</HelpKey>{" "}
-            düymələri ilə statusu dəyişin. Sağ tərəfdə üç ton düyməsi (baş barmaq yuxarı, tire, baş barmaq
-            aşağı) ilə qeydi müsbət / neytral / mənfi kimi işarələyin.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Status dəyişdikdə kartda uyğun nişan görünür (məs. «Baxıldı»). Seçilmiş ton düyməsi rənglənir
-            (müsbət — yaşıl, mənfi — qırmızı), <strong>Müsbət</strong>/<strong>Mənfi</strong> statistika
-            kartları isə uyğun olaraq dəyişir.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={3}>
-          <p>
-            X, Facebook və Instagram qeydlərində <HelpKey>Cavab ver</HelpKey> düyməsi olur — basın,
-            açılan mətn sahəsinə cavabınızı yazıb <HelpKey>Göndər</HelpKey> düyməsini basın. Digər
-            platformalarda bunun yerinə qeydi əl ilə «Cavab verildi» kimi işarələyən düymə olur.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Kartın altında cavab mətn qutusu açılır. Mətn boş olduqda <HelpKey>Göndər</HelpKey> qeyri-aktiv
-            qalır; göndərilərkən «Göndərilir…»-ə keçir. Uğurlu olduqda qutu bağlanır və lent yenilənir.
-          </HelpCallout>
-        </HelpStep>
-      </HelpSection>
-
-      <HelpSection title="Addım-addım: qeydi biletə, lidə və ya tapşırığa çevir">
-        <HelpStep n={1}>
-          <p>
-            Qeyd bir dəstək problemidirsə, əməliyyat sətrindəki <HelpKey>→ Bilet</HelpKey> düyməsini basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Bilet yaradıldıqda nömrəsini bildirən bildiriş çıxır və düymə yaşıl <HelpKey>Bilet ↗</HelpKey>{" "}
-            keçidinə çevrilir; basanda bilet yeni tabda açılır. <strong>Yaradılan biletlər</strong>{" "}
-            statistika kartındakı say bir vahid artır.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            Qeyd potensial müştəridirsə, <HelpKey>→ Lid</HelpKey> düyməsini basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Redaktə oluna bilən lid forması açılır — müəllif adı, mənbə (məs. <code>social:twitter</code>),
-            prioritet və qeyddən gələn mətn əvvəlcədən doldurulur. Çatışmayan əlaqə məlumatını əlavə edib
-            yadda saxladıqda qeyd «→ Lid» statusuna keçir və düymə <HelpKey>Lid ↗</HelpKey> keçidinə çevrilir.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={3}>
-          <p>
-            Daxili izləmə lazımdırsa, <HelpKey>→ Tapşırıq</HelpKey> düyməsini basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Tapşırığın yaradıldığını bildirən bildiriş çıxır və düymə <HelpKey>Tapşırıq ↗</HelpKey>{" "}
-            keçidinə çevrilir; basanda tapşırıq yeni tabda açılır.
           </HelpCallout>
         </HelpStep>
       </HelpSection>

@@ -241,7 +241,7 @@ describe("ссылки из карточки компании в соцмони�
     expect(card).toContain("view=monitors&newMonitoringName=")
     expect(card).not.toContain("view=monitorings")
     // "monitors" входит в белый список значений view на странице.
-    expect(page).toContain('"monitors", "mentions", "replies"')
+    expect(page).toContain('"monitors", "mentions", "reports"')
     // Параметр реально читается и открывает мастер с подставленным именем.
     expect(list).toContain('new URLSearchParams(window.location.search).get("newMonitoringName")')
     expect(list).toContain("initialName={prefilledName ?? undefined}")
