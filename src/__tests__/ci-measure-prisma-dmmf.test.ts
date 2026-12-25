@@ -112,7 +112,8 @@ describe("measure-prisma-dmmf", () => {
 
     const release = readFileSync(path.join(ROOT, ".github/workflows/deploy.yml"), "utf8").split("\n")
     const generates = release.flatMap((line, index) => (/^\s*npx prisma generate\s*$/.test(line) ? [index] : []))
-    expect(generates).toHaveLength(3)
+    // The three database parts, the unit half and the build.
+    expect(generates).toHaveLength(5)
     for (const index of generates) {
       expect(release[index - 2].trim()).toBe("test ! -f scripts/ci/measure-prisma-dmmf.mjs || node scripts/ci/measure-prisma-dmmf.mjs")
     }
