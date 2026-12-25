@@ -328,6 +328,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   dashboard: "surface",
   notifications: "surface",
   reports: "surface",
+  reports_sales: "surface",
   reports_builder: "surface",
   "ai_actions": "surface",
   "ai-command-center": "surface",

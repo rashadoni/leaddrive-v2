@@ -24,7 +24,7 @@ const BASE_ROUTES = [
   "/tickets", "/knowledge-base",
   "/support/agent-desktop", "/support/entitlements", "/support/skill-routing", "/support/calendar",
   // Analytics
-  "/reports", "/reports/builder",
+  "/reports", "/reports/sales", "/reports/builder",
   "/forecast",
   // Projects
   "/projects",
@@ -106,7 +106,7 @@ const PROFESSIONAL_MODULES = [
   "/loyalty/builder", "/loyalty/dashboard", "/loyalty/tiers",
   "/loyalty/earn-rules", "/loyalty/promo-codes", "/loyalty/pos",
   "/campaign-roi", "/ai-scoring", "/journeys", "/events",
-  "/reports", "/settings/workflows", "/settings/lead-rules", "/settings/web-to-lead",
+  "/reports", "/reports/sales", "/settings/workflows", "/settings/lead-rules", "/settings/web-to-lead",
   "/projects",
 ] as const
 

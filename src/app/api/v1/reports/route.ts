@@ -13,6 +13,7 @@ import { overdueTaskWhere } from "@/lib/crm-metrics"
 import { withRls } from "@/lib/with-rls"
 import { canonicalDealStage } from "@/lib/deal-stage-normalization"
 import { lostStageNames, wonStageNames } from "@/lib/marketing-attribution/won-stages"
+import { loadSalesFigures, taskFigures } from "@/lib/reports/sales-figures"
 
 const ACTIVE_TICKET_STATUSES = ["new", "open", "in_progress", "waiting", "escalated"]
 const TERMINAL_TICKET_STATUSES = ["resolved", "closed"]
@@ -502,28 +503,28 @@ export const GET = withRls(async (req, { orgId }) => {
       }),
     ])
 
-    // Pipeline by stage
+    // Pipeline by stage, each currency apart
     const dealsByStage = await prisma.deal.groupBy({
-      by: ["stage"],
+      by: ["stage", "currency"],
       where: { organizationId: orgId },
       _count: true,
       _sum: { valueAmount: true },
     })
-    const stageSummary = new Map<string, { stage: string; count: number; value: number }>()
+    const stageSummary = new Map<string, { stage: string; count: number; amounts: Map<string, number> }>()
     for (const row of dealsByStage) {
       const stage = canonicalDealStage(row.stage, configuredWonStages, configuredLostStages)
-      const existing = stageSummary.get(stage) ?? { stage, count: 0, value: 0 }
+      const existing = stageSummary.get(stage) ?? { stage, count: 0, amounts: new Map<string, number>() }
       existing.count += row._count
-      existing.value += decimalToNumber(row._sum.valueAmount)
+      const currency = (row.currency || "").toUpperCase()
+      existing.amounts.set(currency, (existing.amounts.get(currency) ?? 0) + decimalToNumber(row._sum.valueAmount))
       stageSummary.set(stage, existing)
     }
-    const normalizedDealStages = Array.from(stageSummary.values())
-    const wonDealStage = stageSummary.get("WON")
-    const totalRevenue = wonDealStage?.value ?? 0
-    const wonDealsCount = wonDealStage?.count ?? 0
-    const totalPipelineValue = normalizedDealStages
-      .filter(stage => stage.stage !== "WON" && stage.stage !== "LOST")
-      .reduce((sum, stage) => sum + stage.value, 0)
+    const dealStages = Array.from(stageSummary.values()).map(({ stage, count, amounts }) => ({
+      stage,
+      count,
+      amounts: Array.from(amounts, ([currency, amount]) => ({ currency, amount })),
+    }))
+    const sales = await loadSalesFigures(orgId, now)
 
     // Tasks by status
     const tasksByStatus = await prisma.task.groupBy({
@@ -546,9 +547,7 @@ export const GET = withRls(async (req, { orgId }) => {
       _count: true,
     })
 
-    const completedTasks = tasksByStatus.find((t: { status: string; _count: number }) => t.status === "completed")?._count || 0
-    const totalTasks = tasks
-    const taskCompletionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
+    const taskSummary = taskFigures(tasksByStatus.map((t: { status: string; _count: number }) => ({ status: t.status, count: t._count })))
 
     const resolvedTickets = ticketsByStatus.find((t: { status: string; _count: number }) => t.status === "resolved")?._count || 0
     const closedTickets = ticketsByStatus.find((t: { status: string; _count: number }) => t.status === "closed")?._count || 0
@@ -1186,29 +1185,6 @@ export const GET = withRls(async (req, { orgId }) => {
         missedAt: milestone.missedAt,
       }))
 
-    // Top 10 companies by revenue (from contracts)
-    const topCompanies = await prisma.company.findMany({
-      where: { organizationId: orgId },
-      select: {
-        id: true,
-        name: true,
-        contracts: {
-          where: { organizationId: orgId },
-          select: { valueAmount: true },
-        },
-      },
-      take: 100,
-    })
-
-    const topCompaniesByRevenue = topCompanies
-      .map((c: { name: string; contracts: { valueAmount: unknown }[] }) => ({
-        name: c.name,
-        revenue: c.contracts.reduce((s: number, ct: { valueAmount: unknown }) => s + decimalToNumber(ct.valueAmount), 0),
-      }))
-      .filter((c: { name: string; revenue: number }) => c.revenue > 0)
-      .sort((a: { revenue: number }, b: { revenue: number }) => b.revenue - a.revenue)
-      .slice(0, 10)
-
     // CSAT (Customer Satisfaction) from ticket ratings
     const csatData = await prisma.ticket.aggregate({
       where: { organizationId: orgId, satisfactionRating: { not: null } },
@@ -1221,15 +1197,8 @@ export const GET = withRls(async (req, { orgId }) => {
       _count: true,
     })
 
-    // Financial overview from contracts
-    const contractsData = await prisma.contract.findMany({
-      where: { organizationId: orgId },
-      select: { valueAmount: true, status: true },
-      take: PAGE_SIZE.EXPORT,
-    })
-    const totalContractRevenue = contractsData
-      .filter((c: { status: string; valueAmount: unknown }) => c.status === "active")
-      .reduce((s: number, c: { status: string; valueAmount: unknown }) => s + decimalToNumber(c.valueAmount), 0)
+    const totalContracts = await prisma.contract.count({ where: { organizationId: orgId } })
+    const newLeads = leadsByStatus.find((l: { status: string; _count: number }) => l.status === "new")?._count || 0
 
     return NextResponse.json({
       success: true,
@@ -1241,23 +1210,16 @@ export const GET = withRls(async (req, { orgId }) => {
           leads,
           tasks,
           tickets,
-          totalRevenue,
+          newLeads,
           openTickets,
           overdueTasks,
         },
-        revenue: {
-          totalRevenue,
-          wonDealsCount,
-          avgDealSize: wonDealsCount > 0 ? Math.round(totalRevenue / wonDealsCount) : 0,
-        },
-        pipeline: {
-          stages: normalizedDealStages,
-          totalPipelineValue,
-        },
+        sales,
+        pipeline: { stages: dealStages },
         tasks: {
           total: tasks,
-          byStatus: tasksByStatus.map((t: { status: string; _count: number }) => ({ status: t.status, count: t._count })),
-          completionRate: taskCompletionRate,
+          byStatus: taskSummary.byStatus,
+          completionRate: taskSummary.completionRate,
           overdue: overdueTasks,
         },
         tickets: {
@@ -1371,17 +1333,11 @@ export const GET = withRls(async (req, { orgId }) => {
           byStatus: leadsByStatus.map((l: { status: string; _count: number }) => ({ status: l.status, count: l._count })),
           conversionRate: leads > 0 ? Math.round((leadsByStatus.find((l: { status: string; _count: number }) => l.status === "converted")?._count || 0) / leads * 100) : 0,
         },
-        topCompanies: topCompaniesByRevenue,
         leadFunnel: leadsByStatus.map((lead: { status: string; _count: number }) => ({
           status: lead.status,
           count: lead._count,
         })),
-        financial: {
-          monthlyRevenue: totalContractRevenue,
-          wonDealsRevenue: totalRevenue,
-          totalContracts: contractsData.length,
-          activeContracts: contractsData.filter((c: { status: string; valueAmount: unknown }) => c.status === "active" || c.status === "Active").length,
-        },
+        contracts: { total: totalContracts },
         csat: {
           average: csatData._avg.satisfactionRating ? Math.round(csatData._avg.satisfactionRating * 10) / 10 : 0,
           totalRatings: csatData._count.satisfactionRating,

@@ -20,7 +20,9 @@ vi.mock("@/lib/prisma", () => ({
     entitlementTicketMilestone: { count: vi.fn(), findMany: vi.fn() },
     slaPolicy: { findMany: vi.fn() },
     user: { findMany: vi.fn() },
-    contract: { findMany: vi.fn() },
+    contract: { count: vi.fn(), groupBy: vi.fn() },
+    currency: { findFirst: vi.fn(async () => ({ code: "AZN" })) },
+    organization: { findUnique: vi.fn(async () => ({ settings: {} })) },
     savedReport: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -29,7 +31,7 @@ vi.mock("@/lib/prisma", () => ({
       create: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
-      delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
     journey: {
       findMany: vi.fn(),
@@ -142,10 +144,12 @@ describe("GET /api/v1/reports", () => {
     vi.mocked(prisma.ticketClosureRequest.count)
       .mockResolvedValueOnce(1)    // pending closure
       .mockResolvedValueOnce(0)    // auto-closed last 30 days
-    vi.mocked(prisma.deal.groupBy).mockResolvedValue([
-      { stage: "LEAD", _count: 3, _sum: { valueAmount: 3000 } },
-      { stage: "WON", _count: 2, _sum: { valueAmount: 8000 } },
-    ] as any)
+    vi.mocked(prisma.deal.groupBy).mockImplementation((async ({ by }: { by: string[] }) => by.includes("stage") ? [
+      { stage: "LEAD", currency: "AZN", _count: 3, _sum: { valueAmount: 3000 } },
+      { stage: "WON", currency: "AZN", _count: 2, _sum: { valueAmount: 8000 } },
+    ] : []) as any)
+    vi.mocked(prisma.deal.findMany).mockImplementation((async ({ select }: { select: Record<string, boolean> }) => select.stageChangedAt
+      ? [{ valueAmount: 5000, currency: "AZN", stageChangedAt: null }, { valueAmount: 3000, currency: "AZN", stageChangedAt: null }] : []) as any)
     vi.mocked(prisma.task.groupBy).mockResolvedValue([
       { status: "completed", _count: 5 },
       { status: "in_progress", _count: 10 },
@@ -337,9 +341,7 @@ describe("GET /api/v1/reports", () => {
       { status: "new", _count: 15 },
       { status: "converted", _count: 5 },
     ] as any)
-    vi.mocked(prisma.company.findMany)
-      .mockResolvedValueOnce([{ id: "company-1", name: "Acme" }] as any)
-      .mockResolvedValueOnce([{ name: "Acme", contracts: [{ valueAmount: 10000 }] }] as any)
+    vi.mocked(prisma.company.findMany).mockResolvedValue([{ id: "company-1", name: "Acme" }] as any)
     vi.mocked(prisma.company.groupBy).mockResolvedValue([
       { leadStatus: "active", _count: 8 },
     ] as any)
@@ -347,10 +349,8 @@ describe("GET /api/v1/reports", () => {
       _avg: { satisfactionRating: 4.2 },
       _count: { satisfactionRating: 10 },
     } as any)
-    vi.mocked(prisma.contract.findMany).mockResolvedValue([
-      { valueAmount: 5000, status: "active" },
-      { valueAmount: 2000, status: "expired" },
-    ] as any)
+    vi.mocked(prisma.contract.count).mockResolvedValue(2)
+    vi.mocked(prisma.contract.groupBy).mockResolvedValue([{ currency: "AZN", _sum: { valueAmount: 5000 }, _count: { _all: 1 } }] as any)
 
     const res = await GET_REPORTS(makeReq("http://localhost:3000/api/v1/reports"))
     expect(res.status).toBe(200)
@@ -359,15 +359,15 @@ describe("GET /api/v1/reports", () => {
     expect(json.data.overview.companies).toBe(10)
     expect(json.data.overview.contacts).toBe(50)
     expect(json.data.overview.deals).toBe(5)
-    expect(json.data.revenue.totalRevenue).toBe(8000)
-    expect(json.data.revenue.wonDealsCount).toBe(2)
+    expect(json.data.sales.byCurrency[0]).toMatchObject({ currency: "AZN", won: { amount: 8000, count: 2, average: 4000 } })
     expect(json.data.pipeline.stages).toHaveLength(2)
     expect(json.data.tasks.total).toBe(15)
     expect(json.data.tasks.completionRate).toBe(33) // 5/15 * 100 = 33
     expect(json.data.tickets.resolutionRate).toBe(50) // (3+2)/10 * 100 = 50
     expect(json.data.leads.conversionRate).toBe(25) // 5/20 * 100 = 25
     expect(json.data.csat.average).toBe(4.2)
-    expect(json.data.financial.activeContracts).toBe(1)
+    expect(json.data.sales.activeContracts.count).toBe(1)
+    expect(json.data.contracts.total).toBe(2)
     expect(json.data.serviceDesk.totals.pendingClosure).toBe(1)
     expect(json.data.serviceDesk.byCategory[0]).toMatchObject({
       id: "cat-1",
@@ -481,7 +481,8 @@ describe("GET /api/v1/reports", () => {
       _avg: { satisfactionRating: null },
       _count: { satisfactionRating: 0 },
     } as any)
-    vi.mocked(prisma.contract.findMany).mockResolvedValue([] as any)
+    vi.mocked(prisma.contract.count).mockResolvedValue(0)
+    vi.mocked(prisma.contract.groupBy).mockResolvedValue([] as any)
     vi.mocked(prisma.entitlement.count).mockResolvedValue(0)
     vi.mocked(prisma.entitlementTicketMilestone.count).mockResolvedValue(0)
     vi.mocked(prisma.entitlement.findMany).mockResolvedValue([] as any)
@@ -564,6 +565,11 @@ describe("GET /api/v1/reports/builder", () => {
 
 // ─── POST /api/v1/reports/builder ───────────────────────────────────
 
+const savedRow = (over: Record<string, unknown> = {}) => ({
+  id: "r1", name: "My Report", entityType: "deals", columns: ["name"], filters: [], groupBy: null, sortBy: null, sortOrder: "desc",
+  chartType: "table", scheduleFreq: null, scheduleEmails: [], scheduleStartedAt: null, scheduleProblem: null, ...over,
+}) as any
+
 describe("POST /api/v1/reports/builder", () => {
   it("returns 401 when no orgId", async () => {
     vi.mocked(getOrgId).mockResolvedValue(null as any)
@@ -593,12 +599,11 @@ describe("POST /api/v1/reports/builder", () => {
   })
 
   it("creates a report and returns 201", async () => {
-    const created = { id: "r-new", name: "Sales Report", entityType: "deals", columns: ["name", "value"] }
-    vi.mocked(prisma.savedReport.create).mockResolvedValue(created as any)
+    vi.mocked(prisma.savedReport.create).mockImplementation((async ({ data }: any) => savedRow({ ...data, id: "r-new" })) as any)
 
     const res = await POST_BUILDER(makeReq("http://localhost:3000/api/v1/reports/builder", {
       method: "POST",
-      body: JSON.stringify({ name: "Sales Report", entityType: "deals", columns: ["name", "value"] }),
+      body: JSON.stringify({ name: "Sales Report", entityType: "deals", columns: ["name", "valueAmount"] }),
     }))
     expect(res.status).toBe(201)
     const json = await res.json()
@@ -607,8 +612,8 @@ describe("POST /api/v1/reports/builder", () => {
   })
 
   it("updates existing report when id is provided in body", async () => {
-    vi.mocked(prisma.savedReport.updateMany).mockResolvedValue({ count: 1 } as any)
-    vi.mocked(prisma.savedReport.findUnique).mockResolvedValue({ id: "r1", name: "Updated" } as any)
+    vi.mocked(prisma.savedReport.findFirst).mockResolvedValue(savedRow())
+    vi.mocked(prisma.savedReport.update).mockImplementation((async ({ data }: any) => savedRow(data)) as any)
 
     const res = await POST_BUILDER(makeReq("http://localhost:3000/api/v1/reports/builder", {
       method: "POST",
@@ -616,7 +621,7 @@ describe("POST /api/v1/reports/builder", () => {
     }))
     expect(res.status).toBe(200)
     const json = await res.json()
-    expect(json.name).toBe("Updated")
+    expect(json.data.name).toBe("Updated")
   })
 
   it("returns 400 when validation fails (missing entityType)", async () => {
@@ -638,7 +643,7 @@ describe("GET /api/v1/reports/builder/:id", () => {
   })
 
   it("returns report by id", async () => {
-    vi.mocked(prisma.savedReport.findFirst).mockResolvedValue({ id: "r1", name: "My Report" } as any)
+    vi.mocked(prisma.savedReport.findFirst).mockResolvedValue(savedRow())
     const res = await GET_REPORT_BY_ID(makeReq("http://localhost:3000/api/v1/reports/builder/r1"), makeParams("r1"))
     expect(res.status).toBe(200)
     const json = await res.json()
@@ -660,8 +665,8 @@ describe("PUT /api/v1/reports/builder/:id", () => {
   })
 
   it("updates report and returns updated data", async () => {
-    vi.mocked(prisma.savedReport.findFirst).mockResolvedValue({ id: "r1" } as any)
-    vi.mocked(prisma.savedReport.update).mockResolvedValue({ id: "r1", name: "Updated Report", chartType: "bar" } as any)
+    vi.mocked(prisma.savedReport.findFirst).mockResolvedValue(savedRow())
+    vi.mocked(prisma.savedReport.update).mockImplementation((async ({ data }: any) => savedRow(data)) as any)
 
     const res = await PUT_REPORT(
       makeReq("http://localhost:3000/api/v1/reports/builder/r1", { method: "PUT", body: JSON.stringify({ name: "Updated Report", chartType: "bar" }) }),
@@ -686,7 +691,7 @@ describe("PUT /api/v1/reports/builder/:id", () => {
 
 describe("DELETE /api/v1/reports/builder/:id", () => {
   it("returns 404 when report not found", async () => {
-    vi.mocked(prisma.savedReport.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.savedReport.deleteMany).mockResolvedValue({ count: 0 } as any)
     const res = await DELETE_REPORT(
       makeReq("http://localhost:3000/api/v1/reports/builder/missing", { method: "DELETE" }),
       makeParams("missing"),
@@ -695,8 +700,7 @@ describe("DELETE /api/v1/reports/builder/:id", () => {
   })
 
   it("deletes report and returns success", async () => {
-    vi.mocked(prisma.savedReport.findFirst).mockResolvedValue({ id: "r1" } as any)
-    vi.mocked(prisma.savedReport.delete).mockResolvedValue({ id: "r1" } as any)
+    vi.mocked(prisma.savedReport.deleteMany).mockResolvedValue({ count: 1 } as any)
 
     const res = await DELETE_REPORT(
       makeReq("http://localhost:3000/api/v1/reports/builder/r1", { method: "DELETE" }),
