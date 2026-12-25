@@ -1,0 +1,15 @@
+{
+ "key": "033",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/033-payment-postings-bank-and-cash",
+  "taken_at": "2026-12-25",
+  "history": [
+   {
+    "date": "2026-12-25",
+    "what": "take",
+    "branch": "erp/033-payment-postings-bank-and-cash"
+   }
+  ]
+ }
+}
