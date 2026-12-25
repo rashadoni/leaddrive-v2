@@ -1,0 +1,215 @@
+"use client"
+
+/** What both looks of a payment are put together from (ERP card 032): names of its documents, the paper, what changes, a contract written on the way. */
+import { useCallback, useMemo, useState } from "react"
+import Link from "next/link"
+import { useTranslations } from "next-intl"
+import { Check, Loader2 } from "lucide-react"
+import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { useContractText } from "@/components/erp/document-contract"
+import { SearchChoice } from "@/components/erp/operation-parts"
+import { isSum, readSum, type PaymentWork } from "@/components/erp/payment-state"
+import { Block, Picture, Pill, useDays, type PictureFolder } from "@/components/erp/work-parts"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { bankAccountLabel, shortAccount, type BankAccountRow } from "@/lib/erp/bank-accounts"
+import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
+import { documentDateText } from "@/lib/erp/documents"
+import { comesIn, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
+import { isBank } from "@/lib/erp/payments"
+import type { SettlementGlance } from "@/lib/erp/payments-store"
+import { foldWallText } from "@/lib/module-wall"
+import { cn } from "@/lib/utils"
+
+export const GO = "text-orange-800 dark:text-orange-300"
+export const manat = (sum: string) => `${formatFigure(sum, SCALE.money).replace("-", "−")} ₼`
+export const figure = (sum: string) => formatFigure(sum, SCALE.money).replace("-", "−")
+/** The drawing of an operation: the folder and the name in it. */
+export const OPERATION_DRAWING: Record<MoneyOperation, readonly [PictureFolder, string]> = {
+  customer_payment: ["accounting", "in"], supplier_refund: ["accounting", "refund"], other_settlement: ["warehouse", "party"], from_own_account: ["accounting", "swap"], cash_deposit: ["accounting", "cash"], other_in: ["accounting", "in"],
+  supplier_payment: ["warehouse", "receive"], customer_refund: ["accounting", "refund"], tax: ["accounting", "tax"], own_transfer: ["accounting", "swap"], cash_withdrawal: ["accounting", "cash"], bank_fee: ["accounting", "fee"],
+  other_out: ["accounting", "other"], from_bank: ["accounting", "bank"], to_bank: ["accounting", "bank"],
+}
+
+/** «Вид операции» as the program calls it: two of them the cash desk names its own way (rule D-12). */
+export function useOperationName() {
+  const t = useTranslations("erpWork.money")
+  return useCallback((kind: MoneyKind, operation: MoneyOperation) => (!isBank(kind) && t.has(`operationsOfCash.${operation}` as never) ? t(`operationsOfCash.${operation}` as never) : t(`operations.${operation}`)), [t])
+}
+
+/** «Приход NT00-000015 от 2 декабря», «Аванс от 5 декабря»: an invoice or an earlier payment as a person knows it. */
+export function useGlance(today?: string) {
+  const t = useTranslations("erpWork.payment.glance")
+  const { day } = useDays(today, true)
+  return useCallback((one: SettlementGlance) => {
+    const name = one.kind === "receipt" ? "receipt" : one.kind === "sale" ? "sale" : one.kind === "operation" ? "operation" : "payment"
+    return t(name, { number: one.number.replace(/^.*?-?0*(\d+)$/, "$1"), day: day(one.date) })
+  }, [day, t])
+}
+/** One of our places as it is called: an account of a bank, or the cash desk. */
+export function usePlaceName(accounts: readonly BankAccountRow[]) {
+  const t = useTranslations("erpWork.payment")
+  return useCallback((id: string | null, long = false) => {
+    if (!id) return t("cashDesk")
+    const one = accounts.find((row) => row.id === id)
+    return one ? (long ? bankAccountLabel(one) : one.kind === "vat_deposit" ? t("vatAccount") : `${one.bankName}, ${shortAccount(one.accountNumber)}`) : ""
+  }, [accounts, t])
+}
+
+const Said = ({ children }: { children: string }) => <mark className="rounded bg-[#ffe9d9] px-1 font-semibold text-inherit">{children}</mark>
+/** The document as it stands on paper: always on white, in both themes. */
+export function PaymentPaper({ work }: { work: PaymentWork }) {
+  const t = useTranslations("erpWork.payment")
+  const documents = useTranslations("erpWork.payment.documents")
+  const operationName = useOperationName()
+  const { kind, start, saved, form, operation, settles, repaid, total, vat, purpose, open } = work
+  const glance = useGlance(start.now.slice(0, 10))
+  const placeName = usePlaceName(start.accounts)
+  if (!operation) return null
+  const into = comesIn(kind)
+  const documentOf = (id: string) => [...(open?.debts ?? []), ...(open?.advances ?? []), ...(open?.paid ?? [])].find((one) => one.documentId === id)?.document
+  const organization = start.legalEntities.find((one) => one.id === form.legalEntityId)?.name ?? ""
+  const row = (key: string, name: string, sum: string) => <tr key={key} className="border-b border-[#ece7e1] align-top"><td className="py-1.5 pr-2">{name}</td><td className="whitespace-nowrap py-1.5 text-right tabular-nums">{figure(sum.replace("-", ""))}</td></tr>
+  return (
+    <div className="rounded-lg bg-white px-5 py-5 text-[0.82rem] leading-relaxed text-[#26221e] shadow-md ring-1 ring-black/5" data-testid="payment-paper">
+      <p className="text-[#7a726a]">{[organization, documentDateText(form.date).slice(0, 16)].filter(Boolean).join(" · ")}</p>
+      <p className="mb-2 mt-1.5 text-[0.98rem] font-bold leading-snug">{documents(kind)}{saved ? ` ${saved.number}` : ""}</p>
+      <p>{operationName(kind, operation)}</p>
+      {form.counterpartyName && <p>{t(into ? "payer" : "payee")} <Said>{form.counterpartyName}</Said></p>}
+      <p>{t(isBank(kind) ? "account" : "desk")} <Said>{placeName(isBank(kind) ? form.bankAccountId : null) || "—"}</Said>{form.otherBankAccountId && <> {into ? "←" : "→"} <Said>{placeName(form.otherBankAccountId)}</Said></>}</p>
+      {form.paperNumber && <p>{t("bankPaper")} <Said>{[form.paperNumber, form.paperDate && form.paperDate.split("-").reverse().join(".")].filter(Boolean).join(", ")}</Said></p>}
+      {repaid.length > 0 && settles && settles !== "other" && (
+        <table className="mt-3 w-full border-collapse"><tbody>{repaid.map((one) => {
+          const document = one.documentId ? documentOf(one.documentId) : null
+          return row(`${one.contractId}-${one.documentId}-${one.debtKind}`, one.documentId === null ? t(one.debtKind === "advance" ? "advance" : "openDebt") : document ? glance(document) : "—", one.amount)
+        })}</tbody></table>
+      )}
+      <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1 tabular-nums">
+        {isSum(vat) && <><dt>{t("vatInside")}</dt><dd className="text-right">{figure(vat)}</dd></>}
+        <dt className="pt-1 text-[0.95rem] font-bold">{t(into ? "comes" : "leaves")}</dt><dd className="pt-1 text-right text-[0.95rem] font-bold" data-testid="paper-total">{total === null ? "—" : manat(total)}</dd>
+      </dl>
+      {purpose && <p className="mt-3 border-t border-[#ece7e1] pt-3"><span className="block text-[#7a726a]">{t("purposeName")}</span><Said>{purpose}</Said></p>}
+    </div>
+  )
+}
+
+/** «Nə dəyişəcək»: the debt, the advance and the money of our places, before and after. */
+export function PaymentChange({ work, done = false }: { work: PaymentWork; done?: boolean }) {
+  const t = useTranslations("erpWork.payment")
+  const { start, form, operation, settles, side, total, open, debtNow, advanceNow, moved, places } = work
+  const placeName = usePlaceName(start.accounts)
+  if (!operation || total === null || !isSum(total)) return null
+  const plus = (one: string, other: string) => fromUnits(toUnits(one, SCALE.money) + toUnits(other, SCALE.money), SCALE.money)
+  const rows: { key: string; name: string; before: string; after: string }[] = []
+  if (settles && settles !== "other" && open && form.counterpartyId) {
+    const party = form.counterpartyName
+    if (isSum(debtNow) || isSum(moved.debt)) rows.push({ key: "debt", name: t(side === "supplier" ? "weOwe" : "theyOwe", { party }), before: debtNow, after: plus(debtNow, moved.debt) })
+    if (isSum(moved.advance)) rows.push({ key: "advance", name: t(side === "supplier" ? "ourAdvance" : "theirAdvance", { party }), before: advanceNow, after: plus(advanceNow, moved.advance) })
+  }
+  for (const one of places) rows.push({ key: `place-${one.id}`, name: t(one.id ? "moneyAt" : "moneyInCash", { place: placeName(one.id) }), before: one.before, after: one.after })
+  if (!rows.length) return null
+  return (
+    <Block title={t(done ? "changed" : "changes")} testId="payment-change">
+      <ul className="grid gap-4">
+        {rows.map((one) => {
+          const before = Math.max(Number(one.before), 0), after = Math.max(Number(one.after), 0), most = Math.max(before, after, 0.01)
+          const less = Number(one.after) < Number(one.before)
+          return (
+            <li key={one.key} data-change={one.key}>
+              <span className="block break-words font-semibold leading-snug">{one.name}</span>
+              <span className="flex flex-wrap items-baseline justify-between gap-x-3 tabular-nums"><span className="whitespace-nowrap text-muted-foreground">{figure(one.before)}</span><b className={cn("whitespace-nowrap text-[1.05rem]", Number(one.after) < 0 && "text-destructive")}>→ {manat(one.after)}</b></span>
+              <span className="relative mt-1.5 block h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                <span className={cn("absolute inset-y-0 left-0 rounded-full", less ? "bg-foreground/15" : "bg-primary")} style={{ width: `${(Math.max(before, after) / most) * 100}%` }} />
+                <span className={cn("absolute inset-y-0 left-0 rounded-full transition-[width]", less && "bg-primary")} style={{ width: `${(Math.min(before, after) / most) * 100}%`, ...(less ? {} : { background: "color-mix(in srgb, currentColor 32%, hsl(var(--card)))" }) }} />
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {!done && places.some((one) => Number(one.after) < 0) && <p className="mt-3 text-sm leading-snug text-muted-foreground" data-testid="below-zero">{t("belowZero")}</p>}
+    </Block>
+  )
+}
+
+/** «Hansı müqavilə üzrə?»: asked only when it does not stand by itself; a new one is written right here. */
+export function PaymentContract({ work }: { work: PaymentWork }) {
+  const t = useTranslations("erpWork.payment")
+  const words = useTranslations("erpWork.contract")
+  const say = useContractText()
+  const { contracts, settles, form, open, usual, payFor, busy, has, addContract, say: tell } = work
+  const [adding, setAdding] = useState(false)
+  const [fresh, setFresh] = useState({ number: "", date: "", validTo: "" })
+  const [tried, setTried] = useState(false)
+  if (!settles || !form.counterpartyId || !open) return null
+  const offered = contracts.filter((one) => !one.closed || form.lines.some((line) => line.contractId === one.id))
+  // Several contracts matter to an advance and where nothing is owed: a debt names its own.
+  const asks = offered.length > 1 && payFor !== "picked" && !(payFor === "oldest" && open.debts.length > 0 && !work.op?.back)
+  if (usual && !adding && offered.length === 1) return null
+  if (offered.length > 1 && !asks && !adding) return null
+  const stands = form.lines.find((line) => line.repay !== "document")?.contractId ?? null
+  const bad = tried && !fresh.number.trim()
+  const save = async () => {
+    setTried(true)
+    if (!fresh.number.trim()) return
+    if (await addContract({ number: fresh.number.trim(), date: fresh.date || null, validTo: fresh.validTo || null })) { setAdding(false); setTried(false); setFresh({ number: "", date: "", validTo: "" }) }
+  }
+  return (
+    <section className="mt-7" data-testid="payment-contract">
+      <h2 className="mb-1 text-xl font-extrabold leading-snug">{offered.length ? t("whichContract") : words("question")}</h2>
+      <p className="mb-3 text-muted-foreground">{t(settles === "other" ? "contractOther" : offered.length ? "contractWhich" : "contractOnce")}</p>
+      <div className="flex flex-wrap gap-2">
+        {offered.map((one) => <Pill key={one.id} on={stands === one.id && !adding} onPress={() => { setAdding(false); tell({ contractId: one.id }) }} testId={`pay-contract-${one.id}`}>{say(one)}</Pill>)}
+        {!offered.some((one) => one.without) && settles !== "other" && <Pill on={false} onPress={() => { if (!busy) void addContract({ without: true }) }} testId="pay-contract-without">{words("none")}</Pill>}
+        <Pill on={adding} onPress={() => setAdding((before) => !before)} testId="pay-contract-new">{offered.length ? words("another") : words("yes")}</Pill>
+      </div>
+      {adding && (
+        <div className="mt-3 rounded-2xl bg-muted/60 p-4" data-testid="pay-contract-form">
+          <div className="grid gap-3 @[34rem]:grid-cols-3">
+            <div><Label htmlFor="pay-contract-number">{words("number")}</Label><Input id="pay-contract-number" value={fresh.number} maxLength={60} onChange={(event) => setFresh((before) => ({ ...before, number: event.target.value }))} className={cn("mt-1.5 h-11 bg-card", bad && PROBLEM_FIELD)} autoComplete="off" data-testid="pay-contract-number" />{bad && <FieldProblem text={t("problems.contractNumber")} />}</div>
+            <div><Label htmlFor="pay-contract-date">{words("date")}</Label><Input id="pay-contract-date" type="date" value={fresh.date} onChange={(event) => setFresh((before) => ({ ...before, date: event.target.value }))} className="mt-1.5 h-11 bg-card tabular-nums" /></div>
+            <div><Label htmlFor="pay-contract-to">{words("validTo")}</Label><Input id="pay-contract-to" type="date" value={fresh.validTo} onChange={(event) => setFresh((before) => ({ ...before, validTo: event.target.value }))} className="mt-1.5 h-11 bg-card tabular-nums" /></div>
+          </div>
+          <Button type="button" variant="outline" className="mt-3 min-h-11" disabled={busy} onClick={() => void save()} data-testid="pay-contract-save">{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}{t("saveContract")}</Button>
+        </div>
+      )}
+      {has("contractId") && !adding && <FieldProblem text={t("problems.contractId")} testId="problem-contractId" />}
+    </section>
+  )
+}
+
+/** One account of the chart; `first` stand before the others while nothing is searched. */
+export function ChartChoice({ work, value, first = [], onPick, label, invalid = false, small = false, usual = "", clears = true, codeOnly = false, testId }: {
+  work: PaymentWork; value: string | null; first?: readonly string[]; onPick: (code: string | null) => void; label: string; invalid?: boolean; small?: boolean; /** What the program puts when nothing is chosen. */ usual?: string; clears?: boolean; /** In a row of the table: the name is under the cursor. */ codeOnly?: boolean; testId: string
+}) {
+  const t = useTranslations("erpWork.operations")
+  const [search, setSearch] = useState("")
+  const chart = work.start.chart
+  const { options, more } = useMemo(() => {
+    const words = foldWallText(search.trim())
+    const found = words ? chart.filter((one) => one.code.startsWith(search.trim()) || foldWallText(one.name).includes(words)) : first.length ? first.flatMap((code) => chart.find((one) => one.code === code) ?? []) : chart
+    return { options: found.slice(0, 12).map((one) => ({ key: one.code, name: one.name, lead: one.code })), more: found.length > 12 || (!words && first.length > 0) }
+  }, [chart, first, search])
+  const chosen = chart.find((one) => one.code === (value ?? usual))
+  return (
+    <SearchChoice label={label} placeholder={t("pickAccount")} find={t("findAccount")} options={options} more={more} onSearch={setSearch} onPick={onPick} onClear={value && clears ? () => onPick(null) : undefined} invalid={invalid} disabled={!work.editable} small={small} testId={testId}
+      chosen={chosen && <span className="flex flex-wrap items-center gap-x-2.5" title={codeOnly ? chosen.name : undefined}><span className="whitespace-nowrap rounded-md border bg-card px-1.5 text-sm font-bold tabular-nums">{chosen.code}</span>{!codeOnly && <span className={cn("min-w-0 break-words", !small && "font-semibold")}>{chosen.name}</span>}</span>} />
+  )
+}
+
+/** Our accounts as cards to press; of one there is nothing to choose. */
+export function AccountPills({ work, field, without }: { work: PaymentWork; field: "bankAccountId" | "otherBankAccountId"; without?: string | null }) {
+  const t = useTranslations("erpWork.payment")
+  const { start, form, has, change } = work
+  const placeName = usePlaceName(start.accounts)
+  const ours = start.accounts.filter((one) => one.id !== without && (one.legalEntityId ?? form.legalEntityId) === form.legalEntityId && (!one.closedOn || one.id === form[field]))
+  if (!ours.length) return <p className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted/60 p-3.5" data-testid="no-account"><Picture name="bank" from="accounting" size="sm" /><span className="min-w-0 flex-1 font-semibold leading-snug">{t("noAccount")}</span><Button asChild variant="outline" className="min-h-10"><Link href="/accounting/settings/money">{t("addAccount")}</Link></Button></p>
+  return (
+    <>
+      <div className="flex flex-wrap gap-2" data-testid={`choose-${field}`}>{ours.map((one) => <Pill key={one.id} on={form[field] === one.id} onPress={() => change({ [field]: one.id })} testId={`${field}-${one.id}`}>{placeName(one.id)}</Pill>)}</div>
+      {has(field) && <FieldProblem text={t(work.problemOf(field) === "same" ? "problems.sameAccount" : `problems.${field}`)} testId={`problem-${field}`} />}
+    </>
+  )
+}
+/** Whether the sum that is typed reads as a number. */
+export const isNumber = (text: string) => readSum(text) !== null

@@ -5965,6 +5965,12 @@ model BankAccount {
   isActive      Boolean @default(true)
   /// The columns a person named for this bank's Excel statement: `{ signature, columns }` (lib/finance/bank-statement/columns.ts).
   statementColumns Json?
+  /// ERP card 031 (src/lib/erp/bank-accounts.ts): the organization of the books it belongs to — empty, the only one there
+  /// is; «Вид счёта»: settlement, deposit, loan, other, vat_deposit; when it was opened and closed.
+  legalEntityId String?
+  accountKind   String    @default("settlement")
+  openedOn      DateTime? @db.Date
+  closedOn      DateTime? @db.Date
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -26971,6 +26977,8 @@ model ErpAccountingPolicy {
   vatWholesale   Boolean  @default(false)
   vatRetail      Boolean  @default(false)
   vatAccount     String?
+  /// «Переводы в пути» between our own accounts (card 031, rule N-10): seen, not ticked in the first version.
+  moneyInTransit Boolean  @default(false)
   createdById    String   @default("")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -27111,6 +27119,51 @@ model ErpCostItem {
   @@map("erp_cost_items")
 }
 
+/// «Статьи движения денежных средств» (ERP card 031, src/lib/erp/cash-flow-items.ts). `key` — one that came with the program.
+model ErpCashFlowItem {
+  organizationId String
+  id             String   @default(cuid())
+  key            String   @default("")
+  name           String
+  movement       String   @default("")
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@map("erp_cash_flow_items")
+}
+
+/// The book of money (ERP card 031): what a posting brought to a bank account or to the cash desk ("") or took from it. Only added to.
+model ErpCashEntry {
+  organizationId String
+  postingId      String
+  lineNo         Int
+  documentId     String
+  legalEntityId  String
+  bankAccountId  String              @default("")
+  date           DateTime            @db.Timestamp(0)
+  direction      String
+  amount         Decimal             @db.Decimal(18, 2)
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+
+  @@id([organizationId, postingId, lineNo])
+  @@index([organizationId, documentId], map: "erp_cash_entries_document_idx")
+  @@index([organizationId, legalEntityId, bankAccountId, date], map: "erp_cash_entries_place_idx")
+  @@map("erp_cash_entries")
+}
+
+/// Its total, written by the book's trigger alone.
+model ErpCashBalance {
+  organizationId String
+  legalEntityId  String
+  bankAccountId  String  @default("")
+  amount         Decimal @default(0) @db.Decimal(18, 2)
+
+  @@id([organizationId, legalEntityId, bankAccountId])
+  @@map("erp_cash_balances")
+}
+
 /// «Проведение документов» (ERP card 013): one row a company; no row — the program's defaults.
 model ErpPostingSettings {
   organizationId     String   @id
@@ -27128,6 +27181,10 @@ model ErpAccountingParameters {
   organizationId String   @id
   /// "on_top" — «НДС сверху» («Əlavə ƏDV»), "in_sum" — «НДС в сумме» («ƏDV cəmi»).
   vatCalculation String   @default("on_top")
+  /// «Сроки оплаты» (card 031): days for a customer's debt and for ours to a supplier, working days for an issued invoice.
+  customerDays   Int      @default(0)
+  supplierDays   Int      @default(0)
+  invoiceDays    Int      @default(0)
   updatedById    String   @default("")
   updatedAt      DateTime @default(now()) @updatedAt
 
@@ -27196,6 +27253,28 @@ model ErpDocument {
   /// The incoming e-qaimə a «Поступление» was made from, and what each of its lines was said to be (card 024a).
   eqaimeId       String?
   eqaimeLines    Json?
+  /// «Срок оплаты» (card 031): empty — the day of the document; by hand — it no longer follows the date.
+  dueDate        DateTime? @db.Date
+  dueByHand      Boolean  @default(false)
+  /// The money documents (card 031): our account, «Назначение платежа», the article of the cash flow.
+  bankAccountId  String?
+  purpose        String   @default("")
+  cashFlowItemId String?
+  amount         Decimal   @default(0) @db.Decimal(18, 2)
+  paperNumber    String    @default("")
+  paperDate      DateTime? @db.Date
+  /// The second place of our own money (card 032): «Счёт получателя» of a transfer, the bank of a cash order. «Счёт дебета» of a
+  /// payment without a debt stands in `costAccount`.
+  otherBankAccountId String?
+  /// «Счёт учёта» of the money, named by a person; empty — the rules of accounts say it.
+  moneyAccount   String?
+  /// «НДС к начислению», «Это оплата НДС», «Списать НДС с депозитного счета», «Подтверждено выпиской банка».
+  vatDue         Boolean   @default(false)
+  vatPayment     Boolean   @default(false)
+  vatFromDeposit Boolean   @default(false)
+  bankConfirmed  Boolean   @default(false)
+  /// «Реквизиты печатной формы» of a cash order: person, basis, attached.
+  orderWords     Json      @default("{}")
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27234,6 +27313,30 @@ model ErpDocumentLine {
 
   @@id([organizationId, documentId, lineNo])
   @@map("erp_document_lines")
+}
+
+/// What a payment is divided into (ERP card 032): src/lib/erp/payments.ts.
+model ErpPaymentLine {
+  organizationId String
+  documentId     String
+  lineNo         Int
+  contractId     String?
+  amount         Decimal @db.Decimal(18, 2)
+  vatRate        String  @default("none")
+  /// «Вид оплаты»: "" until a person says it.
+  vatKind        String  @default("")
+  vatAmount      Decimal @default(0) @db.Decimal(18, 2)
+  /// "auto" | "document" | "none"
+  repay          String  @default("auto")
+  settlementDocumentId String?
+  debtAccount    String?
+  advanceAccount String?
+  /// Empty — the article of the head.
+  cashFlowItemId String?
+
+  @@id([organizationId, documentId, lineNo])
+  @@index([organizationId, settlementDocumentId], map: "erp_payment_lines_settlement_document_idx")
+  @@map("erp_payment_lines")
 }
 
 /// «MCP Connect» (src/lib/mcp): one person's CRM connected to their own Claude or ChatGPT. Reads only, as that
@@ -27416,6 +27519,9 @@ model ErpContract {
   signed         Boolean  @default(false)
   /// «Без договора».
   without        Boolean  @default(false)
+  /// «Ödəniş müddəti təyin edilib» and its days (card 031, rule A-28a).
+  dueSet         Boolean  @default(false)
+  dueDays        Int      @default(0)
   createdById    String   @default("")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @default(now()) @updatedAt

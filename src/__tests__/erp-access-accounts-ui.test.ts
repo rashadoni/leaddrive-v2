@@ -307,11 +307,13 @@ describe("«Nə hansı hesaba düşür»", () => {
     expect(sent()!.body).toEqual({ role: "advanceIn", groupKey: "", legalEntityId: "ld", validFrom: "2026-12-24", accountCode: "543.21" })
   })
 
-  it("u1-A-39: the third table waits for the bank accounts and the cash desks, and says so", async () => {
+  it("u1-A-39: the third table — the cash desk stands in it by itself, and a company without a bank account is led to write one", async () => {
     respond = books()
     nav.query = "table=money"
     await show(createElement(AccountRules))
-    expect(text("rules-money")).toContain("cədvəl boşdur")
+    expect(text("code-money-cash")).toBe("221.01")
+    expect(text("rules-money")).toContain("Bank hesabınız hələ siyahıda yoxdur")
+    expect(at("rules-money").querySelector("a")!.getAttribute("href")).toBe("/accounting/settings/money")
     expect(find("rule-cells")).toBeNull()
   })
 })

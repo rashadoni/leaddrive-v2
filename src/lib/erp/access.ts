@@ -18,7 +18,7 @@ export type ErpScope = "warehouse" | "accounting"
  * stock — posts every warehouse document; sell — «Реализация»; directories — items, companies, warehouses;
  * salePrices — sees what it is sold for; cost — sees what it was bought for and costs; money — pays; operations — enters
  * «Операции» and stornos of documents; accounts — changes the accounts; settings — the organization's books; people —
- * gives these profiles. «money» waits for its documents (slice 3).
+ * gives these profiles.
  */
 export const ERP_SWITCHES = ["stock", "sell", "directories", "salePrices", "cost", "money", "operations", "accounts", "settings", "people"] as const
 export type ErpSwitch = (typeof ERP_SWITCHES)[number]
@@ -71,9 +71,11 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/accounting\/(accounts|account-rules)(\/|$)/, "accounts"],
   // «Сохранить настройки…» of a report is for whoever keeps the books; reading them needs nothing.
   [/^\/api\/v1\/accounting\/(operations|reports)(\/|$)/, "operations"],
+  // Our bank accounts, the articles of the cash flow and the payments are for who pays (cards 031, 032); how long a debt may wait — for who keeps the settings.
+  [/^\/api\/v1\/accounting\/(bank-accounts|cash-flow-items|payments)(\/|$)/, "money"],
   [/^\/api\/v1\/accounting\/access(\/|$)/, "people"],
   [/^\/api\/v1\/accounting\/contracts(\/|$)/, "stock"],
-  [/^\/api\/v1\/accounting\/(legal-entities|parameters|cost)(\/|$)/, "settings"],
+  [/^\/api\/v1\/accounting\/(legal-entities|parameters|payment-terms|cost)(\/|$)/, "settings"],
 ]
 export const switchOfPath = (pathname: string): ErpSwitch | null => NEEDS.find(([address]) => address.test(pathname))?.[1] ?? null
 

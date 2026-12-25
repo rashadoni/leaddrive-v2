@@ -43979,6 +43979,66 @@
           "text": "Press “Moves of the item” to see which document passed the warehouse but not the books."
         },
         "trouble": "The difference is in older documents? Open “Cost of goods” and press “Count again”."
+      },
+      "moneySettings": {
+        "one": {
+          "name": "You write an account once",
+          "text": "Press «Add an account»: the number and the bank are enough. Contracts and finance show the same list."
+        },
+        "two": {
+          "name": "The due day counts itself",
+          "text": "A new receipt or sale takes these days. If the contract has its own term, that one applies."
+        },
+        "three": {
+          "name": "An article says what the money went to",
+          "text": "When a payment is written, the program puts the article itself. You can add your own too."
+        },
+        "trouble": "Made a mistake in an account? Press «Change» and correct it. Give a closed account its closing date."
+      },
+      "bank": {
+        "one": {
+          "name": "How much is on each account",
+          "text": "Press an account: only its payments stay. Press again and all of them are back."
+        },
+        "two": {
+          "name": "How the day went",
+          "text": "What there was in the morning, what came, what went and what is left at the end of the day."
+        },
+        "three": {
+          "name": "A draft moves no money",
+          "text": "A document that is not posted is in the list but not in the balance."
+        },
+        "trouble": "The balance does not match the bank? Choose a day in «Sheet» and compare it with the statement line by line."
+      },
+      "cash": {
+        "one": {
+          "name": "How much is in the desk",
+          "text": "The sum at the top is the cash that should be in the desk."
+        },
+        "two": {
+          "name": "Receipts and payments",
+          "text": "Orders are numbered separately: receipts have their own row of numbers, payments theirs."
+        },
+        "three": {
+          "name": "How the day went",
+          "text": "The start of the day, what came, what was given and the end of the day in one line."
+        },
+        "trouble": "It does not match the cash? Compare the lines of the day with the orders."
+      },
+      "payment": {
+        "one": {
+          "name": "Press the invoices",
+          "text": "Press the invoices that were paid: the sum writes itself."
+        },
+        "two": {
+          "name": "Extra money is an advance",
+          "text": "If the sum is more than the debt, the rest is an advance. The next invoice takes it by itself."
+        },
+        "three": {
+          "name": "The program sends no money",
+          "text": "You make the payment in the bank yourself. Here you write it into the books."
+        },
+        "trouble": "Made a mistake? Open the payment, press “Change” and correct it: the debt and the money are counted again by themselves."
       }
     },
     "start": {
@@ -44327,7 +44387,8 @@
       "vatInside": "Including VAT",
       "total": "Total",
       "change": "What changes in stock",
-      "contract": "Contract:"
+      "contract": "Contract:",
+      "due": "Payment due:"
     },
     "text": {
       "editMeans": "Made a mistake? Press “Change” and correct it: the stock is counted again by itself.",
@@ -44830,7 +44891,6 @@
       "change": "Change",
       "put": "Put an account",
       "look": "Look",
-      "moneyEmpty": "Bank accounts and cash desks will appear here together with money documents, each with its own account. The table is empty for now.",
       "which": "Which account to put?",
       "find": "Account number or name",
       "notInList": "Account «{code}» does not fit here. These do:",
@@ -44866,7 +44926,7 @@
         },
         "money": {
           "name": "Cash and bank",
-          "text": "which account each cash desk has"
+          "text": "an account for each bank account and the cash desk"
         }
       },
       "roles": {
@@ -44998,8 +45058,15 @@
         "validFrom": "In force from",
         "empty": "An empty cell is for all",
         "none": "The table is empty: the program puts the accounts itself.",
-        "program": "When no row fits, the program puts the account itself:"
-      }
+        "program": "When no row fits, the program puts the account itself:",
+        "money": "Money accounts",
+        "place": "Bank account or cash desk"
+      },
+      "moneyText": "The account where the money in the bank and in the cash desk is counted. The program puts it itself; change it if needed.",
+      "moneyNoBank": "There is no bank account in the list yet.",
+      "moneyAdd": "Add a bank account",
+      "cashDesk": "Cash desk",
+      "vatDeposit": "VAT deposit account"
     },
     "contract": {
       "none": "No contract",
@@ -45033,7 +45100,8 @@
       "customers": "With whom",
       "sides": {
         "supplier": "Suppliers",
-        "customer": "Customers"
+        "customer": "Customers",
+        "other": "Other"
       },
       "find": "Company name",
       "without": "no contract",
@@ -45044,7 +45112,8 @@
       "notFound": "“{search}” was not found.",
       "nobody": {
         "supplier": "There are no contracts with suppliers yet.",
-        "customer": "There are no contracts with customers yet."
+        "customer": "There are no contracts with customers yet.",
+        "other": "There are no contracts of the kind “Other” yet."
       },
       "customersLater": "The program does not count the customers’ debts yet. Only the contracts with them are here.",
       "uncounted": "{count, plural, one {# receipt was written} other {# receipts were written}} before the program began to count debts",
@@ -45059,7 +45128,8 @@
         "supplier": "When you receive goods, the program asks about the contract once. You can also add it here: “New contract”.",
         "customer": "When you sell goods, the program asks about the contract once. You can also add it here: “New contract”.",
         "supplierButton": "Receive goods",
-        "customerButton": "Sell goods"
+        "customerButton": "Sell goods",
+        "other": "For settlements with those you neither buy from nor sell to: a loan, a deposit, a compensation. The program will ask for the contract when you write a payment."
       },
       "isClosed": "closed",
       "endless": "no end date",
@@ -45096,7 +45166,8 @@
       },
       "kinds": {
         "supplier": "With a supplier",
-        "customer": "With a customer"
+        "customer": "With a customer",
+        "other": "Other"
       },
       "saved": "The contract is written",
       "edit": "Contract",
@@ -45117,7 +45188,14 @@
         "text": "New documents will not offer it. The debt stays where it is."
       },
       "save": "Save",
-      "cancel": "Back"
+      "cancel": "Back",
+      "term": {
+        "name": "The payment term is set",
+        "text": "Without the tick the term of the general setting applies.",
+        "days": "days",
+        "bad": "Write a whole number from 0 to 3650"
+      },
+      "others": "Other settlements"
     },
     "change": {
       "none": "no account",
@@ -46234,6 +46312,639 @@
       "comparing": "Comparing",
       "notCompared": "Could not compare. Refresh the page.",
       "costNotKept": "Costs are not kept yet, so the warehouse is not compared with the books."
+    },
+    "due": {
+      "title": "Payment due",
+      "payUs": "The buyer pays by",
+      "wePay": "We pay by",
+      "byHand": "the day was chosen by hand",
+      "ofContract": "{days} days by the contract",
+      "general": "{days} days by the general setting",
+      "atOnce": "the day of the document: no days are given",
+      "usual": "Back to the usual day: {day}",
+      "windowText": "After this day the debt is late. The day moves with the date of the document until you choose your own.",
+      "debtAccount": "Settlement account",
+      "advanceAccount": "Advance account",
+      "offset": "How the advance is taken",
+      "offsets": {
+        "auto": "Automatically",
+        "byDocument": "By document",
+        "none": "Do not take"
+      },
+      "offsetLater": "Advances come with the payment documents; the choice opens then.",
+      "done": "Done"
+    },
+    "money": {
+      "settings": {
+        "back": "Accounting settings",
+        "title": "Money settings",
+        "text": "Accounts, payment terms and the articles that show where the money goes."
+      },
+      "accounts": {
+        "title": "Our bank accounts",
+        "add": "Add an account",
+        "fromFile": "Load from a file",
+        "empty": "No bank accounts yet",
+        "emptyText": "Write an account: payments and the balance are counted by it.",
+        "noOrganization": "Write your organization first: the account belongs to it.",
+        "organizations": "Organizations",
+        "onCard": "Written on the card of «{name}», not in the list yet",
+        "take": "Add to the list",
+        "edit": "Change",
+        "editTitle": "Bank account",
+        "newTitle": "New bank account",
+        "formText": "The number and the bank are enough; the rest can be written later.",
+        "ofWhom": "Whose account is it?",
+        "whichKind": "What is the account for?",
+        "vatMeans": "Only VAT money stands on this account. In the books it is counted on 223.01 like the other bank accounts.",
+        "vatDeposit": "VAT deposit account",
+        "onlyVat": "VAT only",
+        "whose": "choose the organization",
+        "closed": "closed {day}",
+        "otherCurrency": "{currency}: manats only for now",
+        "closedHint": "Empty — the account is open",
+        "saved": "The account is saved",
+        "save": "Save",
+        "cancel": "Back",
+        "kinds": {
+          "settlement": "Settlement",
+          "deposit": "Deposit",
+          "loan": "Loan",
+          "other": "Other",
+          "vat_deposit": "Deposit (VAT)"
+        },
+        "fields": {
+          "accountNumber": "Account number",
+          "bankName": "Bank",
+          "bankCode": "Bank code",
+          "swiftCode": "SWIFT",
+          "openedOn": "Opened on",
+          "closedOn": "Closed on"
+        },
+        "columns": {
+          "number": "Account number",
+          "bank": "Bank",
+          "kind": "Kind of account",
+          "currency": "Currency",
+          "organization": "Organization",
+          "openedOn": "Opened on",
+          "closedOn": "Closed on"
+        },
+        "problems": {
+          "legalEntityId": {
+            "required": "Choose the organization",
+            "used": "There are payments on the account: the organization stays"
+          },
+          "accountNumber": {
+            "required": "Write the account number",
+            "account": "The number is wrong. Write it as the bank gave it, with AZ",
+            "exists": "This account is already in the list"
+          },
+          "bankName": {
+            "required": "Write the name of the bank",
+            "tooLong": "The name is too long"
+          },
+          "bankCode": {
+            "bankCode": "The code is letters and digits, 3 to 20"
+          },
+          "swiftCode": {
+            "swift": "SWIFT is 8 or 11 characters, for example AIIBAZ2X"
+          },
+          "closedOn": {
+            "beforeStart": "An account cannot close before it opened"
+          }
+        }
+      },
+      "terms": {
+        "title": "Payment terms",
+        "text": "After this day a debt is late. If the contract has its own term, that one applies.",
+        "rows": {
+          "customerDays": "The buyer pays us",
+          "supplierDays": "We pay the supplier",
+          "invoiceDays": "Payment term of issued invoices"
+        },
+        "invoiceNote": "The last day of an invoice is written in the invoice itself; this number is only kept for now.",
+        "days": "days",
+        "workingDays": "working days",
+        "count": "{count} days",
+        "badDays": "Write a whole number from 0 to 3650",
+        "example": "Example: sold on {sold}, {days} days — the buyer pays by {until}.",
+        "exampleContract": "If the contract says another term, that one is taken.",
+        "save": "Save",
+        "saved": "The payment terms are saved",
+        "soldOn": "Sold",
+        "paidBy": "The buyer pays"
+      },
+      "articles": {
+        "title": "What the money goes to",
+        "text": "The program puts the article by the kind of payment; it can be changed.",
+        "count": "{count, plural, one {# article} other {# articles}}",
+        "all": "All articles",
+        "fewer": "Show the main ones only",
+        "add": "Add an article",
+        "edit": "Change",
+        "delete": "Delete",
+        "name": "Name of the article",
+        "noName": "Write the name of the article",
+        "exists": "There is an article with this name already",
+        "movement": "Kind of movement",
+        "noMovement": "Not chosen",
+        "save": "Save",
+        "cancel": "Back",
+        "saved": "The article is saved",
+        "way": {
+          "in": "comes in",
+          "out": "goes out",
+          "own": "our own accounts"
+        }
+      },
+      "operations": {
+        "customer_payment": "Payment from a buyer",
+        "supplier_refund": "Refund from a supplier",
+        "other_settlement": "Other settlements with counterparties",
+        "from_own_account": "Transfer from another account",
+        "cash_deposit": "Cash paid in from the desk",
+        "other_in": "Other receipt",
+        "supplier_payment": "Payment to a supplier",
+        "customer_refund": "Refund to a buyer",
+        "tax": "Tax payment",
+        "own_transfer": "Transfer to another account of ours",
+        "cash_withdrawal": "Cash withdrawal",
+        "bank_fee": "Bank fee",
+        "other_out": "Other payment",
+        "from_bank": "Cash taken from the bank",
+        "to_bank": "Cash paid into the bank"
+      },
+      "journal": {
+        "back": "Accounting",
+        "bank": {
+          "title": "Money in the bank",
+          "sheet": "Bank statements",
+          "text": "Every payment that came to an account or left it is here.",
+          "now": "On all accounts, {day}",
+          "empty": "No payments yet",
+          "emptyText": "Money that comes to an account and leaves it will stand here day by day.",
+          "feed": "Payments",
+          "in": "Came in",
+          "out": "Went out",
+          "start": "Start of the day",
+          "came": "Came in",
+          "went": "Went out",
+          "end": "End of the day",
+          "moneyIn": "Money came in",
+          "moneyInText": "A buyer paid, gave an advance, or someone returned money",
+          "moneyOut": "We paid",
+          "moneyOutText": "To a supplier, the tax office, the bank, our other account",
+          "createIn": "Receipt to the account",
+          "createOut": "Payment from the account"
+        },
+        "cash": {
+          "title": "Cash desk",
+          "sheet": "Cash documents",
+          "text": "Who gave the cash and who got it.",
+          "now": "In the cash desk, {day}",
+          "empty": "No cash documents yet",
+          "emptyText": "Cash taken and given will stand here day by day.",
+          "feed": "Cash documents",
+          "in": "Receipts",
+          "out": "Payments",
+          "start": "Start of the day",
+          "came": "Taken",
+          "went": "Given",
+          "end": "End of the day",
+          "moneyIn": "We took cash",
+          "moneyInText": "A buyer paid or we withdrew it from the bank",
+          "moneyOut": "We gave cash",
+          "moneyOutText": "To a supplier, to the bank, for an expense",
+          "createIn": "Cash receipt",
+          "createOut": "Cash payment"
+        },
+        "onAccount": "{name}, {day}",
+        "noAccounts": "No bank account is written yet",
+        "noAccountsText": "Write the account once: payments are counted by it.",
+        "addAccount": "Add an account",
+        "show": "What to show",
+        "all": "All",
+        "draft": "draft",
+        "marked": "to be deleted",
+        "showMore": "Show {count} more",
+        "onlyNewest": "The last {count} documents are shown.",
+        "spent": "What the money went to",
+        "noArticle": "No article",
+        "tableEmpty": "No documents.",
+        "totalsOf": "Totals of the day",
+        "filters": {
+          "date": "Date:",
+          "account": "Bank account:",
+          "party": "Payee / Payer:",
+          "any": "All"
+        },
+        "columns": {
+          "bank": {
+            "date": "Date",
+            "came": "Came in",
+            "went": "Went out",
+            "purpose": "Purpose of payment",
+            "party": "Counterparty",
+            "operation": "Kind of operation",
+            "paperNumber": "Incoming number",
+            "paperDate": "Incoming date",
+            "account": "Bank account"
+          },
+          "cash": {
+            "date": "Date",
+            "number": "Number",
+            "came": "Receipt",
+            "went": "Payment",
+            "currency": "Currency",
+            "party": "Counterparty",
+            "operation": "Kind of operation"
+          }
+        },
+        "owedToUs": "They owe us",
+        "weOwe": "We owe",
+        "inAll": "{sum} in all",
+        "cameButton": "Money came in",
+        "payButton": "Pay",
+        "debtUntil": "by {day}",
+        "debtLate": "{days, plural, one {# day overdue} other {# days overdue}}",
+        "recordOnly": "the cash document moves the money",
+        "ofOther": "the document of the sending account moves the money",
+        "open": "Open the document"
+      },
+      "operationsOfCash": {
+        "customer_refund": "Refund to a buyer",
+        "other_out": "Other expense"
+      }
+    },
+    "payment": {
+      "documents": {
+        "bank_in": "Receipt to the settlement account",
+        "bank_out": "Payment from the settlement account",
+        "cash_in": "Cash receipt",
+        "cash_out": "Cash payment"
+      },
+      "steps": {
+        "what": "What it is",
+        "for": "To whom and for what",
+        "check": "Check"
+      },
+      "bank_out": {
+        "title": "We paid",
+        "text": "Choose what the money went to; the program will ask the rest."
+      },
+      "bank_in": {
+        "title": "Money came in",
+        "text": "Choose where the money came from; the program will ask the rest."
+      },
+      "cash_in": {
+        "title": "We took cash",
+        "text": "Choose who gave the cash."
+      },
+      "cash_out": {
+        "title": "We gave cash",
+        "text": "Choose what the cash was given for."
+      },
+      "tiles": {
+        "bank_out": {
+          "supplier_payment": {
+            "name": "To a supplier",
+            "text": "A debt for goods or an advance"
+          },
+          "tax": {
+            "name": "A tax",
+            "text": "VAT, profit and other taxes"
+          },
+          "own_transfer": {
+            "name": "To our other account",
+            "text": "The VAT deposit account too"
+          },
+          "cash_withdrawal": {
+            "name": "We withdrew cash",
+            "text": "Together with the cash receipt"
+          },
+          "bank_fee": {
+            "name": "Bank fee",
+            "text": "For transfers and service"
+          },
+          "customer_refund": {
+            "name": "We refunded a buyer",
+            "text": "An advance or goods were returned"
+          },
+          "other_settlement": {
+            "name": "Other settlements",
+            "text": "Under a contract of the kind “Other”"
+          },
+          "other_out": {
+            "name": "Another expense",
+            "text": "You choose the account yourself"
+          }
+        },
+        "bank_in": {
+          "customer_payment": {
+            "name": "A buyer paid",
+            "text": "The debt is closed, the rest is an advance"
+          },
+          "supplier_refund": {
+            "name": "A supplier returned money",
+            "text": "An advance or an overpayment"
+          },
+          "from_own_account": {
+            "name": "From our other account",
+            "text": "A transfer between our accounts"
+          },
+          "cash_deposit": {
+            "name": "Cash taken to the bank",
+            "text": "Together with the cash payment"
+          },
+          "other_settlement": {
+            "name": "Other settlements",
+            "text": "Under a contract of the kind “Other”"
+          },
+          "other_in": {
+            "name": "Other income",
+            "text": "You choose the account yourself"
+          }
+        },
+        "cash_in": {
+          "customer_payment": {
+            "name": "A buyer paid",
+            "text": "The debt is closed, the rest is an advance"
+          },
+          "from_bank": {
+            "name": "Withdrawn from the bank",
+            "text": "The money goes from the account to the cash desk"
+          }
+        },
+        "cash_out": {
+          "supplier_payment": {
+            "name": "To a supplier",
+            "text": "A debt for goods or an advance"
+          },
+          "to_bank": {
+            "name": "Taken to the bank",
+            "text": "The money goes from the cash desk to the account"
+          },
+          "customer_refund": {
+            "name": "We refunded a buyer",
+            "text": "An advance or goods were returned"
+          },
+          "other_out": {
+            "name": "Another expense",
+            "text": "You choose the account yourself"
+          }
+        }
+      },
+      "titles": {
+        "bank_out": {
+          "supplier_payment": "Payment to a supplier",
+          "tax": "Tax payment",
+          "own_transfer": "Transfer between our accounts",
+          "cash_withdrawal": "Cash withdrawal",
+          "bank_fee": "Bank fee",
+          "customer_refund": "Refund to a buyer",
+          "other_settlement": "Other settlement",
+          "other_out": "Other payment"
+        },
+        "bank_in": {
+          "customer_payment": "A buyer paid",
+          "supplier_refund": "Refund from a supplier",
+          "from_own_account": "Transfer from another account",
+          "cash_deposit": "Cash paid in from the cash desk",
+          "other_settlement": "Other settlement",
+          "other_in": "Other receipt"
+        },
+        "cash_in": {
+          "customer_payment": "A buyer paid in cash",
+          "from_bank": "Cash taken from the bank"
+        },
+        "cash_out": {
+          "supplier_payment": "Cash payment to a supplier",
+          "to_bank": "Cash taken to the bank",
+          "customer_refund": "Refund to a buyer",
+          "other_out": "Other expense"
+        }
+      },
+      "twins": {
+        "from_own_account": "This document moves no money: the document of the sending account does.",
+        "cash_deposit": "This document moves no money: “Cash payment” does.",
+        "cash_withdrawal": "This document moves no money: “Cash receipt” does."
+      },
+      "cashDesk": "Cash desk",
+      "vatAccount": "VAT deposit account",
+      "account": "Account",
+      "desk": "Money",
+      "way": "From and to",
+      "change": "Change",
+      "ofWhom": "Which organization?",
+      "day": "Date",
+      "fromWhich": "From which account?",
+      "toWhich": "To which account?",
+      "fromWhichBank": "From which account was it withdrawn?",
+      "toWhichBank": "To which account was it paid in?",
+      "noAccount": "The bank account is not written yet",
+      "addAccount": "Add an account",
+      "whom": "To whom?",
+      "whoPaid": "Who paid?",
+      "whoReturned": "Who returned it?",
+      "whomReturn": "Whom did we refund?",
+      "whichBank": "Which bank?",
+      "payer": "Payer",
+      "payee": "Payee",
+      "changeParty": "Change",
+      "owesUs": "Owes us {sum}",
+      "weOweThem": "We owe {sum}",
+      "advanceAtUs": "Their advance with us {sum}",
+      "advanceAtThem": "Our advance with them {sum}",
+      "until": "by {day}",
+      "late": "overdue, was due {day}",
+      "nothingOwed": "No open debts",
+      "nobodyOwes": "Nobody owes us now.",
+      "oweNobody": "We owe nobody now.",
+      "whichContract": "Under which contract?",
+      "contractOther": "These settlements need a contract of the kind “Other”.",
+      "contractWhich": "There are several contracts: choose one.",
+      "contractOnce": "We ask once. Next time the contract will stand by itself.",
+      "saveContract": "Write the contract",
+      "whatFor": "For what?",
+      "whatFrom": "What is the money for?",
+      "whatCloses": "What this money closes",
+      "counterText": "Choose the account: the money will be written to it.",
+      "howMuch": "How much?",
+      "howMuchCame": "How much came?",
+      "howMuchBack": "How much came back?",
+      "isVatInside": "Is there VAT in this sum?",
+      "vatKinds": {
+        "vat18": "With 18% VAT",
+        "vat0": "With 0% VAT",
+        "exempt": "Without VAT"
+      },
+      "vatIs": "Including VAT: {sum}",
+      "vatInInvoices": "The chosen invoices have VAT.",
+      "vatWhy": "Look at the invoice: the VAT is written there.",
+      "vatInside": "Including VAT",
+      "vatOf": "VAT {sum}",
+      "vat": "VAT",
+      "vatDue": "Charge the VAT to the budget today: {sum}",
+      "vatDueOn": "The VAT of this payment becomes a debt to the tax office.",
+      "vatDueOff": "Off: the VAT waits and is not charged. The accountant decides.",
+      "noDebtsOut": "There are no unpaid invoices: this money will be an advance.",
+      "noDebtsIn": "There is no open debt: this money will be their advance.",
+      "partCloses": "{part} of the debt is closed",
+      "closesWhole": "The debt is closed in full",
+      "restAdvance": "The rest is an advance",
+      "isAdvance": "An advance",
+      "restAdvanceIn": "The next sale will take it by itself",
+      "restAdvanceOut": "The next receipt will take it by itself",
+      "fromOldest": "From the oldest debt, the program divides it",
+      "asAdvance": "No invoice — this is an advance",
+      "asAdvanceIn": "Do not close the debt — this is an advance",
+      "allInvoices": "All invoices: {count}",
+      "dividedInSheet": "The payment was divided in the “Sheet” look. Change it there.",
+      "whatReturns": "What comes back",
+      "noDocument": "Without a document",
+      "advanceTaken": "The advance gets smaller",
+      "debtOpens": "The debt is open again",
+      "paidPart": "Closed of the debt",
+      "advance": "Advance",
+      "openDebt": "Debt",
+      "whichTax": "Which tax?",
+      "taxes": {
+        "521_02": "VAT",
+        "521_04_1": "Profit tax",
+        "521_12": "Simplified tax",
+        "521_10": "Other taxes and fees"
+      },
+      "otherTax": "Another tax",
+      "sum": "Sum",
+      "purposeName": "Purpose of payment",
+      "forAccountant": "For the accountant: the bank's paper, the article, a comment",
+      "paperNumber": "Number of the bank's paper",
+      "paperDate": "Date of the bank's paper",
+      "bankPaper": "The bank's paper",
+      "article": "What the money went to",
+      "articleByKind": "By the kind of payment",
+      "articleNone": "No article",
+      "comment": "Comment",
+      "inSheet": "The accounts and dividing a payment are in the “Sheet” look.",
+      "noPartyText": "No payee is named: the payment is posted without one.",
+      "missing": "Something is missing: look where it is marked red.",
+      "postMeans": "“Post” writes the payment into the books. The program does not move money in the bank, and a mistake can be corrected later.",
+      "postAgainMeans": "The debts and the money on the account will be counted again by themselves.",
+      "comes": "Comes in",
+      "leaves": "To pay",
+      "changes": "What will change",
+      "changed": "What changed",
+      "weOwe": "We owe: {party}",
+      "theyOwe": "Owes us: {party}",
+      "ourAdvance": "Our advance: {party}",
+      "theirAdvance": "Their advance with us: {party}",
+      "moneyAt": "Money on the account: {place}",
+      "moneyInCash": "Money in the cash desk",
+      "belowZero": "By the books there is not enough money, but the document will be posted. The incoming payments are probably not written yet.",
+      "glance": {
+        "receipt": "Receipt {number}, {day}",
+        "sale": "Sale {number}, {day}",
+        "payment": "Payment {number}, {day}",
+        "operation": "Manual entry {number}, {day}"
+      },
+      "purpose": {
+        "went": "Payment for goods",
+        "wentOf": "For goods under contract {contract}",
+        "came": "Payment for goods",
+        "cameOf": "For goods under contract {contract}",
+        "back": "Refund",
+        "backOf": "Refund under contract {contract}",
+        "contract": "Payment under a contract",
+        "contractOf": "Payment under contract {contract}",
+        "fee": "Bank fee",
+        "tax": "Tax payment",
+        "own": "Transfer between our own accounts",
+        "vat": "incl. VAT {vat}"
+      },
+      "doneOut": "The payment is written",
+      "doneIn": "The receipt is written",
+      "another": "Write another",
+      "continue": "Finish and post",
+      "unpostText": "If you undo it, the debt and the money return to what they were, and the document stays a draft.",
+      "noPage": "There is no such page.",
+      "loading": "Opening the payment",
+      "problems": {
+        "operation": "Choose the kind of operation",
+        "counterpartyId": "Choose who it is",
+        "contractId": "Choose the contract",
+        "contractNumber": "Write the number of the contract",
+        "amount": "Write the sum",
+        "number": "This is not a number. Write it like 1200.50",
+        "vatKind": "Choose whether there is VAT in the sum: the payment is not posted without it",
+        "vatAmount": "The VAT cannot be more than the sum",
+        "settlementDocumentId": "Choose which invoice is paid",
+        "bankAccountId": "Choose the bank account",
+        "otherBankAccountId": "Choose the second account",
+        "sameAccount": "This is the same account: choose another",
+        "costAccount": "Choose the account"
+      },
+      "sheet": {
+        "creating": "{document} (new)",
+        "details": "Payment details",
+        "accounts": "Accounts",
+        "number": "Number",
+        "date": "Date",
+        "operation": "Kind of operation",
+        "chooseOperation": "Choose the kind",
+        "paperNumber": "By document No.",
+        "paperDate": "Dated",
+        "payer": "Payer",
+        "payee": "Payee",
+        "party": "Counterparty",
+        "accountTo": "Payee's account",
+        "bankAccount": "Bank account",
+        "chooseAccount": "Choose the account",
+        "sum": "Sum",
+        "divide": "Divide the payment",
+        "debit": "Debit account",
+        "credit": "Credit account",
+        "costItem": "Cost item",
+        "articleOut": "Expense article",
+        "articleIn": "Income article",
+        "purpose": "Purpose of payment",
+        "printed": "Details of the printed form",
+        "from": "Received from",
+        "to": "Given to",
+        "basis": "Ground",
+        "attached": "Attached",
+        "comment": "Comment",
+        "moneyAccount": "Account",
+        "organization": "Organization",
+        "vatFromDeposit": "Write off VAT from the deposit account",
+        "vatPayment": "This is a VAT payment",
+        "vatDue": "VAT to be charged",
+        "bankConfirmed": "Confirmed by the bank statement",
+        "contract": "Contract",
+        "chooseContract": "Choose the contract",
+        "invoice": "Invoice for payment",
+        "invoiceLater": "Soon",
+        "vatRate": "VAT rate",
+        "noVat": "No VAT",
+        "vatKind": "Kind of payment",
+        "vatKinds": {
+          "vat18": "Sum with 18% VAT",
+          "vat0": "Sum with 0% VAT",
+          "exempt": "Exempt from VAT"
+        },
+        "vatAmount": "VAT amount",
+        "debtAccount": "Settlement account",
+        "advanceAccount": "Advance account",
+        "repay": "Debt repayment",
+        "repays": {
+          "auto": "Automatically",
+          "document": "By document",
+          "none": "Do not repay"
+        },
+        "document": "Document",
+        "chooseDocument": "Choose the document"
+      },
+      "contractNamed": "Contract {name}"
     }
   },
   "erpSettings": {
@@ -46271,7 +46982,9 @@
       "vatAccount": "VAT account for separate calculation",
       "empty": "Not chosen",
       "findAccount": "Account code or name",
-      "noAccount": "No such account"
+      "noAccount": "No such account",
+      "transit": "Transfers between our own accounts",
+      "transitText": "The «Transfers in transit» account is used when money is moved"
     },
     "repost": {
       "title": "The accounting policy has changed",
@@ -46485,6 +47198,10 @@
       "accountRules": {
         "name": "What goes to which account",
         "text": "The accounts for goods, debts and money"
+      },
+      "money": {
+        "name": "Money settings",
+        "text": "Bank accounts, payment terms and what the money goes to"
       }
     },
     "functionality": {
@@ -46669,7 +47386,6 @@
       "RULE_SAME": "This account already stands from this day.",
       "RULE_NOT_FOUND": "This change has already been taken back. Refresh the page.",
       "RULE_KIND_UNKNOWN": "There is no such kind. Refresh the page.",
-      "RULE_TABLE_EMPTY": "The accounts of cash desks and banks come with money documents.",
       "CONTRACT_NOT_FOUND": "This contract was not found. Refresh the page.",
       "CONTRACT_STALE": "Somebody else changed the contract while you were writing. Open it again.",
       "CONTRACT_FIELD": "Check the marked fields.",
@@ -46679,7 +47395,21 @@
       "REVERSED_NOT_POSTED": "This document is not posted: there is nothing to reverse.",
       "REVERSED_OTHER_ORGANIZATION": "This document belongs to another organization.",
       "NOTHING_TO_REVERSE": "This document wrote nothing into the books: there is nothing to reverse.",
-      "DOCUMENT_NOT_POSTED": "This document is not posted or is marked for deletion."
+      "DOCUMENT_NOT_POSTED": "This document is not posted or is marked for deletion.",
+      "BANK_ACCOUNT_EXISTS": "An account with this number is already in the list.",
+      "BANK_ACCOUNT_NOT_FOUND": "This account was not found. Refresh the page.",
+      "BANK_ACCOUNT_STALE": "Someone changed the account while you were writing. Refresh the page.",
+      "BANK_ACCOUNT_USED": "There are payments on this account already: its organization stays.",
+      "BANK_ACCOUNT_FIELD": "Check the marked fields.",
+      "CASH_ITEM_EXISTS": "There is an article with this name already.",
+      "CASH_ITEM_NOT_FOUND": "This article was not found. Refresh the page.",
+      "CASH_ITEM_STALE": "Someone changed the article while you were writing. Refresh the page.",
+      "CASH_ITEM_SUPPLIED": "An article that came with the program is not deleted. It can be renamed.",
+      "CASH_ITEM_USED": "This article stands in payments, so it is not deleted.",
+      "PAYMENT_FIELD": "Check the marked fields.",
+      "SETTLEMENT_DOCUMENT_NOT_FOUND": "This invoice was not found. Refresh the page.",
+      "BANK_ACCOUNT_CURRENCY": "The books are kept in manats: this account is in another currency.",
+      "COST_ITEM_NOT_FOUND": "This cost item was not found. Refresh the page."
     }
   },
   "dealFiles": {
@@ -50155,7 +50885,7 @@
     },
     "load": {
       "title": "Load data from a file",
-      "subtitle": "Directories are loaded from a table: items, item groups, units of measure, warehouses.",
+      "subtitle": "Directories are loaded from a table: items, item groups, units, warehouses, bank accounts.",
       "steps": "Steps",
       "step1": "Choose the directory",
       "step2": "Blank and table",
@@ -50210,7 +50940,15 @@
         "badCode": "The code is three digits",
         "exists": "Already in the directory",
         "duplicate": "Twice in the file",
-        "ambiguous": "Several have this name"
+        "ambiguous": "Several have this name",
+        "unknownAccountKind": "There is no such kind of account",
+        "unknownOrganization": "There is no such organization",
+        "whichOrganization": "You have several organizations: write whose account it is",
+        "badAccount": "The account number is wrong",
+        "badBankCode": "The bank code is wrong",
+        "badSwift": "The SWIFT code is wrong",
+        "badDate": "The date is wrong: write it as 25.12.2026",
+        "onlyManats": "Only manat accounts for now"
       },
       "missingColumns": "The table has no required columns: {columns}"
     },

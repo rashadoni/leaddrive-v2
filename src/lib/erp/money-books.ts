@@ -30,6 +30,8 @@ export interface VatLine {
   /** Without VAT. */
   amount: string; vat: string
 }
+/** What came to our bank account or left it (card 032); "" — the cash desk. */
+export interface CashLine { legalEntityId: string; bankAccountId: string; date: string; direction: "in" | "out"; amount: string }
 /** What came to a batch or left it: the batch is the document that brought the goods, "" — there was none to take from. */
 export interface ValueLine { legalEntityId: string; itemId: string; layerId: string; date: string; direction: "in" | "out"; quantity: string; amount: string }
 /**
@@ -37,8 +39,8 @@ export interface ValueLine { legalEntityId: string; itemId: string; layerId: str
  * account; the analytics as `aboutKey` writes them (operations.ts).
  */
 export interface EntryLine { legalEntityId: string; date: string; rowNo: string; debit: string; credit: string; debitAbout: string; creditAbout: string; content: string; debitQuantity: string; creditQuantity: string; amount: string }
-export interface MoneyLines { facts: FactLine[]; settlements: SettlementLine[]; vat: VatLine[]; value: ValueLine[]; entries: EntryLine[] }
-export const NO_MONEY: MoneyLines = { facts: [], settlements: [], vat: [], value: [], entries: [] }
+export interface MoneyLines { facts: FactLine[]; settlements: SettlementLine[]; vat: VatLine[]; value: ValueLine[]; entries: EntryLine[]; cash: CashLine[] }
+export const NO_MONEY: MoneyLines = { facts: [], settlements: [], vat: [], value: [], entries: [], cash: [] }
 /** One posting's money from two hands: what the document says and what its goods cost. */
 export const withCost = (money: MoneyLines, cost: Pick<MoneyLines, "facts" | "value">): MoneyLines => ({ ...money, facts: [...money.facts, ...cost.facts], value: [...money.value, ...cost.value] })
 
@@ -121,6 +123,7 @@ const ENTRIES: Book<EntryLine> = {
   table: "acc_entries", keys: ["rowNo", "legalEntityId", "date", "debit", "credit", "debitAbout", "creditAbout", "content"],
   sums: [AMOUNT, { name: "debitQuantity", scale: SCALE.quantity }, { name: "creditQuantity", scale: SCALE.quantity }],
 }
+const CASH: Book<CashLine> = { table: "erp_cash_entries", keys: ["legalEntityId", "bankAccountId", "date", "direction"], sums: [AMOUNT] }
 /** What a column holds when it is not a text, and the accounts, whose empty side is no account at all. */
 const HELD: Record<string, "timestamp" | "integer" | "jsonb" | "account"> = { date: "timestamp", rowNo: "integer", debitAbout: "jsonb", creditAbout: "jsonb", debit: "account", credit: "account" }
 const ROWS_A_STATEMENT = 1000
@@ -140,18 +143,18 @@ function summed<L>(book: Book<L>, lines: readonly L[]): L[] {
     .map(([, { line, units }]) => ({ ...line, ...Object.fromEntries(book.sums.map((sum, index) => [sum.name, fromUnits(units[index], sum.scale)])) }))
 }
 export const summedMoney = (money: MoneyLines): MoneyLines => ({
-  facts: summed(FACTS, money.facts), settlements: summed(SETTLEMENTS, money.settlements), vat: summed(VAT, money.vat), value: summed(VALUE, money.value), entries: summed(ENTRIES, money.entries),
+  facts: summed(FACTS, money.facts), settlements: summed(SETTLEMENTS, money.settlements), vat: summed(VAT, money.vat), value: summed(VALUE, money.value), entries: summed(ENTRIES, money.entries), cash: summed(CASH, money.cash),
 })
 
 const sameBook = <L>(book: Book<L>, a: readonly L[], b: readonly L[]) =>
   a.length === b.length && a.every((line, index) => keyOf(book, line) === keyOf(book, b[index]) && book.sums.every((sum) => line[sum.name] === b[index][sum.name]))
 /** Both sides summed. */
-export const sameMoney = (a: MoneyLines, b: MoneyLines) => sameBook(FACTS, a.facts, b.facts) && sameBook(SETTLEMENTS, a.settlements, b.settlements) && sameBook(VAT, a.vat, b.vat) && sameBook(VALUE, a.value, b.value) && sameBook(ENTRIES, a.entries, b.entries)
-export const hasMoney = (money: MoneyLines) => money.facts.length + money.settlements.length + money.vat.length + money.value.length + money.entries.length > 0
+export const sameMoney = (a: MoneyLines, b: MoneyLines) => sameBook(FACTS, a.facts, b.facts) && sameBook(SETTLEMENTS, a.settlements, b.settlements) && sameBook(VAT, a.vat, b.vat) && sameBook(VALUE, a.value, b.value) && sameBook(ENTRIES, a.entries, b.entries) && sameBook(CASH, a.cash, b.cash)
+export const hasMoney = (money: MoneyLines) => money.facts.length + money.settlements.length + money.vat.length + money.value.length + money.entries.length + money.cash.length > 0
 
 const negated = <L>(book: Book<L>, lines: readonly L[]): L[] => lines.map((line) => ({ ...line, ...Object.fromEntries(book.sums.map((sum) => [sum.name, fromUnits(-toUnits(String(line[sum.name]), sum.scale), sum.scale)])) }))
 export const negateMoney = (money: MoneyLines): MoneyLines => ({
-  facts: negated(FACTS, money.facts), settlements: negated(SETTLEMENTS, money.settlements), vat: negated(VAT, money.vat), value: negated(VALUE, money.value), entries: negated(ENTRIES, money.entries),
+  facts: negated(FACTS, money.facts), settlements: negated(SETTLEMENTS, money.settlements), vat: negated(VAT, money.vat), value: negated(VALUE, money.value), entries: negated(ENTRIES, money.entries), cash: negated(CASH, money.cash),
 })
 /**
  * The storno of a document on a day of its own (rule D-4.4): every line it has in force with a minus, the same sides, the
@@ -159,8 +162,8 @@ export const negateMoney = (money: MoneyLines): MoneyLines => ({
  */
 export const reversedMoney = (money: MoneyLines, date: string): MoneyLines => {
   const on = <L extends { date: string }>(lines: readonly L[]): L[] => lines.map((line) => ({ ...line, date }))
-  const { facts, settlements, vat, value, entries } = negateMoney(money)
-  return { facts: facts.map((fact) => ({ ...fact, date, rulesDay: fact.rulesDay || fact.date.slice(0, 10) })), settlements: on(settlements), vat: on(vat), value: on(value), entries: on(entries) }
+  const { facts, settlements, vat, value, entries, cash } = negateMoney(money)
+  return { facts: facts.map((fact) => ({ ...fact, date, rulesDay: fact.rulesDay || fact.date.slice(0, 10) })), settlements: on(settlements), vat: on(vat), value: on(value), entries: on(entries), cash: on(cash) }
 }
 
 const column = (name: string) => Prisma.raw(`"${name}"`)
@@ -178,7 +181,7 @@ async function readBook<L>(tx: Tx, orgId: string, documentId: string, book: Book
 }
 /** What a document has in force in the books of money: its lines summed, a corrected one with its storno. */
 export async function moneyInForce(tx: Tx, orgId: string, documentId: string): Promise<MoneyLines> {
-  return { facts: await readBook(tx, orgId, documentId, FACTS), settlements: await readBook(tx, orgId, documentId, SETTLEMENTS), vat: await readBook(tx, orgId, documentId, VAT), value: await readBook(tx, orgId, documentId, VALUE), entries: await readBook(tx, orgId, documentId, ENTRIES) }
+  return { facts: await readBook(tx, orgId, documentId, FACTS), settlements: await readBook(tx, orgId, documentId, SETTLEMENTS), vat: await readBook(tx, orgId, documentId, VAT), value: await readBook(tx, orgId, documentId, VALUE), entries: await readBook(tx, orgId, documentId, ENTRIES), cash: await readBook(tx, orgId, documentId, CASH) }
 }
 
 async function writeBook<L>(tx: Tx, orgId: string, postingId: string, documentId: string, book: Book<L>, lines: readonly L[]) {
@@ -200,6 +203,7 @@ export async function writeMoney(tx: Tx, orgId: string, postingId: string, docum
   await writeBook(tx, orgId, postingId, documentId, VAT, money.vat)
   await writeBook(tx, orgId, postingId, documentId, VALUE, money.value)
   await writeBook(tx, orgId, postingId, documentId, ENTRIES, money.entries)
+  await writeBook(tx, orgId, postingId, documentId, CASH, money.cash)
 }
 
 /** The four numbers of an invoice, a supplier's or our own (rules P-02, C-03): «начислено» and «оплачено», each without VAT and its VAT. */

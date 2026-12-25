@@ -1,6 +1,6 @@
 import type { ErpContract } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
-import { contractName, contractProblem, usualContract, WITHOUT_CONTRACT, type Contract, type ContractInput, type ContractKind } from "@/lib/erp/contracts"
+import { contractName, contractProblem, contractTerm, usualContract, WITHOUT_CONTRACT, type Contract, type ContractInput, type ContractKind } from "@/lib/erp/contracts"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 
 /** Reads and writes of «Договоры» (ERP card 024). Runs under the tenant's RLS scope of the route. */
@@ -18,7 +18,7 @@ async function named(orgId: string, rows: readonly ErpContract[]): Promise<Contr
   return rows.map((row) => ({
     id: row.id, kind: row.kind as ContractKind, legalEntityId: row.legalEntityId, legalEntityName: entity.get(row.legalEntityId) ?? "",
     counterpartyId: row.counterpartyId, counterpartyName: party.get(row.counterpartyId) ?? "",
-    number: row.number, date: dayOf(row.date), name: row.name, validTo: dayOf(row.validTo), closed: row.closed, signed: row.signed, without: row.without,
+    number: row.number, date: dayOf(row.date), name: row.name, validTo: dayOf(row.validTo), closed: row.closed, signed: row.signed, without: row.without, dueSet: row.dueSet, dueDays: row.dueDays,
     updatedAt: row.updatedAt.toISOString(),
   }))
 }
@@ -60,8 +60,8 @@ export async function createContract(orgId: string, userId: string, input: Contr
   let row: { id: string }
   try {
     row = await prisma.erpContract.create({
-      data: input.without ? { ...base, name: WITHOUT_CONTRACT, without: true } : {
-        ...base, number: input.number, date: asDay(input.date), name: input.name || contractName(input.number, input.date), validTo: asDay(input.validTo), closed: input.closed, signed: input.signed,
+      data: input.without ? { ...base, ...contractTerm(input), name: WITHOUT_CONTRACT, without: true } : {
+        ...base, ...contractTerm(input), number: input.number, date: asDay(input.date), name: input.name || contractName(input.number, input.date), validTo: asDay(input.validTo), closed: input.closed, signed: input.signed,
       },
       select: { id: true },
     })
@@ -77,16 +77,17 @@ export async function createContract(orgId: string, userId: string, input: Contr
 
 export async function updateContract(orgId: string, userId: string, id: string, input: Omit<ContractInput, "kind" | "legalEntityId" | "counterpartyId" | "without"> & { updatedAt: string }): Promise<Contract> {
   const before = await readContract(orgId, id)
-  // «Без договора» has nothing to fill; it can only be closed.
-  const data = before.without ? { closed: input.closed } : {
-    number: input.number, date: asDay(input.date), name: input.name || contractName(input.number, input.date), validTo: asDay(input.validTo), closed: input.closed, signed: input.signed,
+  // «Без договора» has nothing to fill but the days it may be paid in; it can only be closed. Left out, the days stay.
+  const term = input.dueSet === undefined ? {} : contractTerm(input)
+  const data = before.without ? { closed: input.closed, ...term } : {
+    ...term, number: input.number, date: asDay(input.date), name: input.name || contractName(input.number, input.date), validTo: asDay(input.validTo), closed: input.closed, signed: input.signed,
   }
   const problem = contractProblem({ ...input, without: before.without })
   if (problem) throw new ErpRefusal("CONTRACT_FIELD", 400, problem)
   const { count }: { count: number } = await prisma.erpContract.updateMany({ where: { organizationId: orgId, id, updatedAt: new Date(input.updatedAt) }, data: { ...data, updatedAt: new Date() } })
   if (!count) throw new ErpRefusal("CONTRACT_STALE", 409)
   const after = await readContract(orgId, id)
-  const facts = (one: Contract) => ({ number: one.number, date: one.date, name: one.name, validTo: one.validTo, closed: one.closed, signed: one.signed })
+  const facts = (one: Contract) => ({ number: one.number, date: one.date, name: one.name, validTo: one.validTo, closed: one.closed, signed: one.signed, dueSet: one.dueSet, dueDays: one.dueDays })
   await logAudit(orgId, "update", "erp_contract", id, after.name, { oldValue: facts(before), newValue: facts(after), userId })
   return after
 }

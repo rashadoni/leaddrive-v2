@@ -43975,6 +43975,66 @@
           "text": "«Malın hərəkəti» basın: hansı sənədin anbardan keçib uçota düşmədiyi görünür."
         },
         "trouble": "Fərq köhnə sənədlərdədir? «Maya dəyəri»ni açın və «Yenidən hesabla» basın."
+      },
+      "moneySettings": {
+        "one": {
+          "name": "Hesabı bir dəfə yazırsınız",
+          "text": "«Hesab əlavə et» basın: nömrə və bank kifayətdir. Bu siyahı müqavilələrdə və maliyyədə də görünür."
+        },
+        "two": {
+          "name": "Müddət özü hesablanır",
+          "text": "Yeni qəbul və satış bu günləri götürür. Müqavilədə öz müddəti varsa, o işləyir."
+        },
+        "three": {
+          "name": "Maddə pulun nəyə getdiyini deyir",
+          "text": "Ödəniş yazılanda proqram maddəni özü qoyacaq. Öz maddənizi də əlavə edə bilərsiniz."
+        },
+        "trouble": "Hesabı səhv yazmısınız? «Dəyiş» basın və düzəldin. Bağlanmış hesaba bağlanma tarixini yazın."
+      },
+      "bank": {
+        "one": {
+          "name": "Hər hesabda nə qədər var",
+          "text": "Hesabı basın: yalnız onun ödənişləri qalacaq. Bir də basın — hamısı qayıdacaq."
+        },
+        "two": {
+          "name": "Gün necə keçib",
+          "text": "Günün əvvəlində nə qədər idi, nə qədər gəldi, nə qədər getdi, günün sonunda nə qaldı."
+        },
+        "three": {
+          "name": "Qaralama pulu dəyişmir",
+          "text": "Keçirilməmiş sənəd siyahıda görünür, amma qalığa düşmür."
+        },
+        "trouble": "Qalıq bankdakı ilə düz gəlmir? «Cədvəl»də günü seçin və çıxarışla sətir-sətir tutuşdurun."
+      },
+      "cash": {
+        "one": {
+          "name": "Kassada nə qədər var",
+          "text": "Yuxarıdakı məbləğ kassada olmalı olan nağd puldur."
+        },
+        "two": {
+          "name": "Mədaxil və məxaric",
+          "text": "Hər order ayrıca nömrələnir: mədaxilin öz sırası, məxaricin öz sırası var."
+        },
+        "three": {
+          "name": "Gün necə keçib",
+          "text": "Günün əvvəli, aldığımız, verdiyimiz və günün sonu bir sətirdə."
+        },
+        "trouble": "Kassadakı pulla düz gəlmir? Bu günün sətirlərini orderlərlə tutuşdurun."
+      },
+      "payment": {
+        "one": {
+          "name": "Qaimələri basın",
+          "text": "Hansı qaimələrin pulu ödənildisə, onları basın: məbləğ özü yazılacaq."
+        },
+        "two": {
+          "name": "Artıq pul avansdır",
+          "text": "Borcdan çox yazsanız, artığı avans olur. Növbəti qaimə onu özü götürəcək."
+        },
+        "three": {
+          "name": "Proqram pul köçürmür",
+          "text": "Bankda ödənişi özünüz edirsiniz. Burada onu uçota yazırsınız."
+        },
+        "trouble": "Səhv yazdınız? Ödənişi açın, «Dəyiş» basın və düzəldin: borc və pul özü yenidən hesablanacaq."
       }
     },
     "start": {
@@ -44323,7 +44383,8 @@
       "vatInside": "O cümlədən ƏDV",
       "total": "Cəmi",
       "change": "Anbarda nə dəyişəcək",
-      "contract": "Müqavilə:"
+      "contract": "Müqavilə:",
+      "due": "Ödəniş müddəti:"
     },
     "text": {
       "editMeans": "Səhv var? «Dəyiş» basın, düzəldin: qalıq özü yenidən hesablanacaq.",
@@ -44826,7 +44887,6 @@
       "change": "Dəyiş",
       "put": "Hesab qoy",
       "look": "Bax",
-      "moneyEmpty": "Bank hesablarınız və kassalarınız pul sənədləri ilə birlikdə burada görünəcək: hərəsinin öz uçot hesabı olacaq. Hələlik cədvəl boşdur.",
       "which": "Hansı hesabı qoyaq?",
       "find": "Hesabın nömrəsi və ya adı",
       "notInList": "«{code}» hesabı bura uyğun deyil. Uyğun olanlar:",
@@ -44862,7 +44922,7 @@
         },
         "money": {
           "name": "Kassa və bank",
-          "text": "hər kassanın öz hesabı"
+          "text": "hər bank hesabının və kassanın öz hesabı"
         }
       },
       "roles": {
@@ -44994,8 +45054,15 @@
         "validFrom": "Nə vaxtdan",
         "empty": "Boş xana hamısı üçündür",
         "none": "Cədvəl boşdur: hesabları proqram özü qoyur.",
-        "program": "Uyğun sətir yoxdursa, hesabı proqram özü qoyur:"
-      }
+        "program": "Uyğun sətir yoxdursa, hesabı proqram özü qoyur:",
+        "money": "Pul vəsaitlərinin uçotu hesabları",
+        "place": "Bank hesabı və ya kassa"
+      },
+      "moneyText": "Bankdakı və kassadakı pulun hansı hesabda sayıldığı. Hesabı proqram özü qoyur, lazım olsa dəyişin.",
+      "moneyNoBank": "Bank hesabınız hələ siyahıda yoxdur.",
+      "moneyAdd": "Bank hesabı əlavə et",
+      "cashDesk": "Kassa",
+      "vatDeposit": "ƏDV depozit hesabı"
     },
     "contract": {
       "none": "Müqaviləsiz",
@@ -45029,7 +45096,8 @@
       "customers": "Kimlə",
       "sides": {
         "supplier": "Təchizatçılar",
-        "customer": "Alıcılar"
+        "customer": "Alıcılar",
+        "other": "Digər"
       },
       "find": "Şirkətin adı",
       "without": "müqaviləsiz",
@@ -45040,7 +45108,8 @@
       "notFound": "«{search}» tapılmadı.",
       "nobody": {
         "supplier": "Təchizatçılarla hələ müqavilə yoxdur.",
-        "customer": "Alıcılarla hələ müqavilə yoxdur."
+        "customer": "Alıcılarla hələ müqavilə yoxdur.",
+        "other": "«Digər» növündə müqavilə hələ yoxdur."
       },
       "customersLater": "Alıcıların borcunu proqram hələ saymır. Burada yalnız onlarla müqavilələrdir.",
       "uncounted": "{count} mal qəbulu borclar sayılmağa başlamazdan əvvəl yazılıb",
@@ -45055,7 +45124,8 @@
         "supplier": "Mal qəbul edəndə proqram müqaviləni bir dəfə soruşur. Buradan da əlavə edə bilərsiniz: «Yeni müqavilə».",
         "customer": "Mal satanda proqram müqaviləni bir dəfə soruşur. Buradan da əlavə edə bilərsiniz: «Yeni müqavilə».",
         "supplierButton": "Mal qəbul et",
-        "customerButton": "Mal sat"
+        "customerButton": "Mal sat",
+        "other": "Mal alıb-satmadığınız tərəflərlə hesablaşma üçündür: borc, girov, kompensasiya. Ödəniş yazanda proqram müqaviləni soruşacaq."
       },
       "isClosed": "bağlanıb",
       "endless": "müddətsiz",
@@ -45092,7 +45162,8 @@
       },
       "kinds": {
         "supplier": "Təchizatçı ilə",
-        "customer": "Alıcı ilə"
+        "customer": "Alıcı ilə",
+        "other": "Digər"
       },
       "saved": "Müqavilə yazıldı",
       "edit": "Müqavilə",
@@ -45113,7 +45184,14 @@
         "text": "Yeni sənədlərdə daha təklif olunmayacaq. Borc yerində qalır."
       },
       "save": "Yadda saxla",
-      "cancel": "Geri"
+      "cancel": "Geri",
+      "term": {
+        "name": "Ödəniş müddəti təyin edilib",
+        "text": "İşarə yoxdursa, ümumi ayardakı müddət işləyir.",
+        "days": "gün",
+        "bad": "0-dan 3650-yə qədər tam rəqəm yazın"
+      },
+      "others": "Digər hesablaşmalar"
     },
     "change": {
       "none": "hesab yoxdur",
@@ -46230,6 +46308,639 @@
       "comparing": "Yoxlanılır",
       "notCompared": "Yoxlamaq alınmadı. Səhifəni yeniləyin.",
       "costNotKept": "Maya dəyəri hələ hesablanmır, ona görə anbar uçotla yoxlanılmır."
+    },
+    "due": {
+      "title": "Ödəniş müddəti",
+      "payUs": "Alıcı nə vaxta qədər ödəyir",
+      "wePay": "Nə vaxta qədər ödəyirik",
+      "byHand": "günü özünüz seçmisiniz",
+      "ofContract": "müqavilə üzrə {days} gün",
+      "general": "ümumi ayar üzrə {days} gün",
+      "atOnce": "elə sənədin günü: müddət verilməyib",
+      "usual": "Adi günə qaytar: {day}",
+      "windowText": "Borc bu gündən sonra gecikmiş sayılır. Gün sənədin tarixi ilə birlikdə dəyişir, özünüz seçmədikcə.",
+      "debtAccount": "Kontragentlə hesablaşma hesabı",
+      "advanceAccount": "Avanslar üzrə hesablaşma hesabı",
+      "offset": "Avansın hesablanması üsulu",
+      "offsets": {
+        "auto": "Avtomatik",
+        "byDocument": "Sənəd üzrə",
+        "none": "Hesaba alma"
+      },
+      "offsetLater": "Avanslar ödəniş sənədləri ilə birlikdə gələcək, seçim onda açılacaq.",
+      "done": "Hazırdır"
+    },
+    "money": {
+      "settings": {
+        "back": "Mühasibat ayarları",
+        "title": "Pulun ayarları",
+        "text": "Hesablar, ödəniş müddəti və pulun nəyə getdiyini göstərən maddələr."
+      },
+      "accounts": {
+        "title": "Bank hesablarımız",
+        "add": "Hesab əlavə et",
+        "fromFile": "Fayldan yüklə",
+        "empty": "Bank hesabı hələ yoxdur",
+        "emptyText": "Hesabı yazın: ödənişlər və qalıq onun üzrə sayılacaq.",
+        "noOrganization": "Əvvəlcə təşkilatınızı yazın: hesab onundur.",
+        "organizations": "Təşkilatlar",
+        "onCard": "«{name}» təşkilatının kartında yazılıb, siyahıda hələ yoxdur",
+        "take": "Siyahıya əlavə et",
+        "edit": "Dəyiş",
+        "editTitle": "Bank hesabı",
+        "newTitle": "Yeni bank hesabı",
+        "formText": "Nömrə və bank kifayətdir, qalanını sonra yazmaq olar.",
+        "ofWhom": "Hansı təşkilatın hesabıdır?",
+        "whichKind": "Hesab nə üçündür?",
+        "vatMeans": "Bu hesabda yalnız ƏDV pulu durur. Uçotda o, digər bank hesabları kimi 223.01-də sayılır.",
+        "vatDeposit": "ƏDV depozit hesabı",
+        "onlyVat": "yalnız ƏDV",
+        "whose": "təşkilatı seçin",
+        "closed": "{day} bağlanıb",
+        "otherCurrency": "{currency}: hələlik yalnız manat",
+        "closedHint": "Boş qalsa, hesab açıqdır",
+        "saved": "Hesab yazıldı",
+        "save": "Yadda saxla",
+        "cancel": "Geri",
+        "kinds": {
+          "settlement": "Hesablaşma",
+          "deposit": "Depozit",
+          "loan": "Borc",
+          "other": "Digər",
+          "vat_deposit": "Depozit (ƏDV)"
+        },
+        "fields": {
+          "accountNumber": "Hesabın nömrəsi",
+          "bankName": "Bank",
+          "bankCode": "Bankın kodu",
+          "swiftCode": "SWIFT",
+          "openedOn": "Açılış tarixi",
+          "closedOn": "Bağlanma tarixi"
+        },
+        "columns": {
+          "number": "Hesabın nömrəsi",
+          "bank": "Bank",
+          "kind": "Hesab növü",
+          "currency": "Hesabın valyutası",
+          "organization": "Təşkilat",
+          "openedOn": "Açılış tarixi",
+          "closedOn": "Bağlanma tarixi"
+        },
+        "problems": {
+          "legalEntityId": {
+            "required": "Təşkilatı seçin",
+            "used": "Bu hesabda artıq ödənişlər var: təşkilat dəyişmir"
+          },
+          "accountNumber": {
+            "required": "Hesabın nömrəsini yazın",
+            "account": "Nömrə düz deyil. Bankın verdiyi kimi, AZ ilə yazın",
+            "exists": "Bu hesab siyahıda artıq var"
+          },
+          "bankName": {
+            "required": "Bankın adını yazın",
+            "tooLong": "Ad çox uzundur"
+          },
+          "bankCode": {
+            "bankCode": "Kod hərf və rəqəmlərdən ibarətdir, 3–20 işarə"
+          },
+          "swiftCode": {
+            "swift": "SWIFT 8 və ya 11 işarədir, məsələn, AIIBAZ2X"
+          },
+          "closedOn": {
+            "beforeStart": "Hesab açılmazdan əvvəl bağlana bilməz"
+          }
+        }
+      },
+      "terms": {
+        "title": "Ödəniş müddəti",
+        "text": "Bu gündən sonra borc gecikmiş sayılır. Müqavilədə öz müddəti varsa, o üstündür.",
+        "rows": {
+          "customerDays": "Alıcı bizə ödəyir",
+          "supplierDays": "Biz təchizatçıya ödəyirik",
+          "invoiceDays": "Təqdim edilmiş hesabların ödəniş müddəti"
+        },
+        "invoiceNote": "Hesabın son günü onun özündə yazılır; bu rəqəm hələlik yalnız saxlanılır.",
+        "days": "gün",
+        "workingDays": "iş günü",
+        "count": "{count} gün",
+        "badDays": "0-dan 3650-yə qədər tam rəqəm yazın",
+        "example": "Nümunə: {sold} satılıb, {days} gün — alıcı {until} tarixinə qədər ödəməlidir.",
+        "exampleContract": "Müqavilədə başqa müddət yazılıbsa, o götürülür.",
+        "save": "Yadda saxla",
+        "saved": "Ödəniş müddəti yazıldı",
+        "soldOn": "Satdıq",
+        "paidBy": "Alıcı ödəyir"
+      },
+      "articles": {
+        "title": "Pul nəyə gedir",
+        "text": "Proqram maddəni ödənişin növünə görə özü qoyur, dəyişmək olar.",
+        "count": "{count} maddə",
+        "all": "Bütün maddələr",
+        "fewer": "Yalnız əsasları göstər",
+        "add": "Maddə əlavə et",
+        "edit": "Dəyiş",
+        "delete": "Sil",
+        "name": "Maddənin adı",
+        "noName": "Maddənin adını yazın",
+        "exists": "Bu adla maddə artıq var",
+        "movement": "Hərəkətin növü",
+        "noMovement": "Seçilməyib",
+        "save": "Yadda saxla",
+        "cancel": "Geri",
+        "saved": "Maddə yazıldı",
+        "way": {
+          "in": "gəlir",
+          "out": "gedir",
+          "own": "öz hesablarımız"
+        }
+      },
+      "operations": {
+        "customer_payment": "Alıcıdan ödəniş",
+        "supplier_refund": "Satıcıdan qaytarılan",
+        "other_settlement": "Kontraqentlərlə digər hesablaşmalar",
+        "from_own_account": "Digər hesabdan köçürmə",
+        "cash_deposit": "Nağd ödəmə",
+        "other_in": "Digər mədaxil",
+        "supplier_payment": "Tədarükçüyə ödəniş",
+        "customer_refund": "Alıcıya qaytarmaq",
+        "tax": "Verginin ödənişi",
+        "own_transfer": "Təşkilatın digər hesabına köçürmə",
+        "cash_withdrawal": "Nağd pulun çıxarılması",
+        "bank_fee": "Bankın komissiyası",
+        "other_out": "Digər silinmələr",
+        "from_bank": "Bankdan nağd pulun alınması",
+        "to_bank": "Banka nağd pulun verilməsi"
+      },
+      "journal": {
+        "back": "Mühasibat",
+        "bank": {
+          "title": "Bankdakı pul",
+          "sheet": "Bankdan çıxarışlar",
+          "text": "Hesaba gələn və hesabdan gedən hər ödəniş buradadır.",
+          "now": "Bütün hesablarda, {day}",
+          "empty": "Ödəniş hələ yoxdur",
+          "emptyText": "Hesaba gələn və hesabdan gedən pul burada gün-gün yazılacaq.",
+          "feed": "Ödənişlər",
+          "in": "Gələnlər",
+          "out": "Gedənlər",
+          "start": "Günün başlanğıcı",
+          "came": "Daxil oldu",
+          "went": "Köçürüldü",
+          "end": "Günün sonu",
+          "moneyIn": "Pul gəldi",
+          "moneyInText": "Alıcı ödədi, avans verdi və ya kimsə pul qaytardı",
+          "moneyOut": "Pul göndərdik",
+          "moneyOutText": "Təchizatçıya, vergiyə, banka, öz başqa hesabımıza",
+          "createIn": "Hesaba daxilolma",
+          "createOut": "Hesabdan xaricolma"
+        },
+        "cash": {
+          "title": "Kassa",
+          "sheet": "Kassa sənədləri",
+          "text": "Nağd pulu kim verdi, kimə verildi.",
+          "now": "Kassada, {day}",
+          "empty": "Kassa sənədi hələ yoxdur",
+          "emptyText": "Alınan və verilən nağd pul burada gün-gün yazılacaq.",
+          "feed": "Kassa sənədləri",
+          "in": "Mədaxil",
+          "out": "Məxaric",
+          "start": "Günün başlanğıcı",
+          "came": "Aldıq",
+          "went": "Verdik",
+          "end": "Günün sonu",
+          "moneyIn": "Nağd pul aldıq",
+          "moneyInText": "Alıcı ödədi və ya bankdan çıxardıq",
+          "moneyOut": "Nağd pul verdik",
+          "moneyOutText": "Təchizatçıya, banka, xərcə",
+          "createIn": "Nağd pulların daxil olması",
+          "createOut": "Nağd pulların verilməsi"
+        },
+        "onAccount": "{name}, {day}",
+        "noAccounts": "Bank hesabı hələ yazılmayıb",
+        "noAccountsText": "Hesabı bir dəfə yazın: ödənişlər onun üzrə sayılacaq.",
+        "addAccount": "Hesab əlavə et",
+        "show": "Nəyi göstərək",
+        "all": "Hamısı",
+        "draft": "qaralama",
+        "marked": "silinəcək",
+        "showMore": "Daha {count} göstər",
+        "onlyNewest": "Yalnız son {count} sənəd göstərilir.",
+        "spent": "Pul nəyə getdi",
+        "noArticle": "Maddəsi yazılmayıb",
+        "tableEmpty": "Sənəd yoxdur.",
+        "totalsOf": "Gün üzrə yekun",
+        "filters": {
+          "date": "Tarix:",
+          "account": "Bank hesabı:",
+          "party": "Alan / Ödəyən:",
+          "any": "Hamısı"
+        },
+        "columns": {
+          "bank": {
+            "date": "Tarix",
+            "came": "Daxil olma",
+            "went": "Silinmə",
+            "purpose": "Ödənişin teyinatı",
+            "party": "Kontragent",
+            "operation": "Əməliyyatın növü",
+            "paperNumber": "Daxil olan nömrə",
+            "paperDate": "Daxil olan tarix",
+            "account": "Bank hesabı"
+          },
+          "cash": {
+            "date": "Tarix",
+            "number": "Nömrə",
+            "came": "Mədaxil",
+            "went": "Məxaric",
+            "currency": "Valyuta",
+            "party": "Kontragent",
+            "operation": "Əməliyyatın növü"
+          }
+        },
+        "owedToUs": "Bizə borcludurlar",
+        "weOwe": "Biz borcluyuq",
+        "inAll": "cəmi {sum}",
+        "cameButton": "Pul gəldi",
+        "payButton": "Ödə",
+        "debtUntil": "{day} qədər",
+        "debtLate": "{days, plural, one {# gün gecikir} other {# gün gecikir}}",
+        "recordOnly": "pulu kassa sənədi hərəkət etdirir",
+        "ofOther": "pulu göndərən hesabın sənədi hərəkət etdirir",
+        "open": "Sənədi aç"
+      },
+      "operationsOfCash": {
+        "customer_refund": "Alıcıya qaytarılma",
+        "other_out": "Vasitəli xərc"
+      }
+    },
+    "payment": {
+      "documents": {
+        "bank_in": "Hesablaşma hesabına daxilolma",
+        "bank_out": "Hesablaşma hesabından xaricolma",
+        "cash_in": "Nağd pulların daxil olması",
+        "cash_out": "Nağd pulların verilməsi"
+      },
+      "steps": {
+        "what": "Nədir",
+        "for": "Kimə və nəyə görə",
+        "check": "Yoxla"
+      },
+      "bank_out": {
+        "title": "Pul göndərdik",
+        "text": "Pulun nə üçün getdiyini seçin, qalanını proqram soruşacaq."
+      },
+      "bank_in": {
+        "title": "Pul gəldi",
+        "text": "Pulun haradan gəldiyini seçin, qalanını proqram soruşacaq."
+      },
+      "cash_in": {
+        "title": "Nağd pul aldıq",
+        "text": "Nağd pulu kimdən aldığınızı seçin."
+      },
+      "cash_out": {
+        "title": "Nağd pul verdik",
+        "text": "Nağd pulun nəyə verildiyini seçin."
+      },
+      "tiles": {
+        "bank_out": {
+          "supplier_payment": {
+            "name": "Təchizatçıya",
+            "text": "Mala görə borc və ya avans"
+          },
+          "tax": {
+            "name": "Vergi",
+            "text": "ƏDV, mənfəət, digər vergilər"
+          },
+          "own_transfer": {
+            "name": "Öz başqa hesabımıza",
+            "text": "ƏDV depozit hesabına da"
+          },
+          "cash_withdrawal": {
+            "name": "Nağd pul çıxardıq",
+            "text": "Kassaya mədaxil ilə birlikdə"
+          },
+          "bank_fee": {
+            "name": "Bankın komissiyası",
+            "text": "Köçürmə və xidmət haqqı"
+          },
+          "customer_refund": {
+            "name": "Alıcıya qaytardıq",
+            "text": "Avans və ya mal qaytarılıb"
+          },
+          "other_settlement": {
+            "name": "Başqa hesablaşma",
+            "text": "«Digər» müqavilə üzrə"
+          },
+          "other_out": {
+            "name": "Başqa xərc",
+            "text": "Hesabı özünüz seçirsiniz"
+          }
+        },
+        "bank_in": {
+          "customer_payment": {
+            "name": "Alıcı ödədi",
+            "text": "Borc bağlanır, artığı avansdır"
+          },
+          "supplier_refund": {
+            "name": "Təchizatçı qaytardı",
+            "text": "Avans və ya artıq ödəniş"
+          },
+          "from_own_account": {
+            "name": "Öz başqa hesabımızdan",
+            "text": "Hesablarımız arasında köçürmə"
+          },
+          "cash_deposit": {
+            "name": "Kassadan banka verdik",
+            "text": "Kassadan məxaric ilə birlikdə"
+          },
+          "other_settlement": {
+            "name": "Başqa hesablaşma",
+            "text": "«Digər» müqavilə üzrə"
+          },
+          "other_in": {
+            "name": "Başqa mədaxil",
+            "text": "Hesabı özünüz seçirsiniz"
+          }
+        },
+        "cash_in": {
+          "customer_payment": {
+            "name": "Alıcı ödədi",
+            "text": "Borc bağlanır, artığı avansdır"
+          },
+          "from_bank": {
+            "name": "Bankdan çıxardıq",
+            "text": "Pul hesabdan kassaya keçir"
+          }
+        },
+        "cash_out": {
+          "supplier_payment": {
+            "name": "Təchizatçıya",
+            "text": "Mala görə borc və ya avans"
+          },
+          "to_bank": {
+            "name": "Banka verdik",
+            "text": "Pul kassadan hesaba keçir"
+          },
+          "customer_refund": {
+            "name": "Alıcıya qaytardıq",
+            "text": "Avans və ya mal qaytarılıb"
+          },
+          "other_out": {
+            "name": "Başqa xərc",
+            "text": "Hesabı özünüz seçirsiniz"
+          }
+        }
+      },
+      "titles": {
+        "bank_out": {
+          "supplier_payment": "Təchizatçıya ödəniş",
+          "tax": "Vergi ödənişi",
+          "own_transfer": "Öz hesablarımız arasında köçürmə",
+          "cash_withdrawal": "Nağd pulun çıxarılması",
+          "bank_fee": "Bankın komissiyası",
+          "customer_refund": "Alıcıya geri qaytarma",
+          "other_settlement": "Digər hesablaşma",
+          "other_out": "Digər silinmə"
+        },
+        "bank_in": {
+          "customer_payment": "Alıcı ödədi",
+          "supplier_refund": "Təchizatçıdan qaytarılan pul",
+          "from_own_account": "Digər hesabdan köçürmə",
+          "cash_deposit": "Kassadan nağd ödəmə",
+          "other_settlement": "Digər hesablaşma",
+          "other_in": "Digər mədaxil"
+        },
+        "cash_in": {
+          "customer_payment": "Alıcı nağd ödədi",
+          "from_bank": "Bankdan nağd pul alındı"
+        },
+        "cash_out": {
+          "supplier_payment": "Təchizatçıya nağd ödəniş",
+          "to_bank": "Banka nağd pul verildi",
+          "customer_refund": "Alıcıya geri qaytarma",
+          "other_out": "Digər xərc"
+        }
+      },
+      "twins": {
+        "from_own_account": "Bu sənəd pulu hərəkət etdirmir: onu göndərən hesabın sənədi edir.",
+        "cash_deposit": "Bu sənəd pulu hərəkət etdirmir: onu «Nağd pulların verilməsi» edir.",
+        "cash_withdrawal": "Bu sənəd pulu hərəkət etdirmir: onu «Nağd pulların daxil olması» edir."
+      },
+      "cashDesk": "Kassa",
+      "vatAccount": "ƏDV depozit hesabı",
+      "account": "Hesab",
+      "desk": "Pul",
+      "way": "Haradan hara",
+      "change": "Dəyiş",
+      "ofWhom": "Hansı təşkilat?",
+      "day": "Tarix",
+      "fromWhich": "Hansı hesabdan?",
+      "toWhich": "Hansı hesaba?",
+      "fromWhichBank": "Hansı hesabdan çıxarıldı?",
+      "toWhichBank": "Hansı hesaba verildi?",
+      "noAccount": "Bank hesabı hələ yazılmayıb",
+      "addAccount": "Hesab əlavə et",
+      "whom": "Kimə?",
+      "whoPaid": "Kim ödədi?",
+      "whoReturned": "Kim qaytardı?",
+      "whomReturn": "Kimə qaytardıq?",
+      "whichBank": "Hansı bank?",
+      "payer": "Ödəyən",
+      "payee": "Alan",
+      "changeParty": "Dəyiş",
+      "owesUs": "Bizə borcu {sum}",
+      "weOweThem": "Ona borcumuz {sum}",
+      "advanceAtUs": "Bizdə avansı {sum}",
+      "advanceAtThem": "Onda avansımız {sum}",
+      "until": "{day} qədər",
+      "late": "{day} keçib",
+      "nothingOwed": "Açıq borc yoxdur",
+      "nobodyOwes": "Hazırda bizə borclu olan yoxdur.",
+      "oweNobody": "Hazırda heç kimə borcumuz yoxdur.",
+      "whichContract": "Hansı müqavilə üzrə?",
+      "contractOther": "Bu hesablaşma üçün «Digər» növündə müqavilə lazımdır.",
+      "contractWhich": "Müqavilələr bir neçədir: birini seçin.",
+      "contractOnce": "Bir dəfə soruşuruq. Növbəti dəfə müqavilə özü qoyulacaq.",
+      "saveContract": "Müqaviləni yaz",
+      "whatFor": "Nəyə görə?",
+      "whatFrom": "Nəyin pulu?",
+      "whatCloses": "Bu pul nəyi bağlayır",
+      "counterText": "Uçot hesabını seçin: pul ona yazılacaq.",
+      "howMuch": "Neçə?",
+      "howMuchCame": "Neçə gəldi?",
+      "howMuchBack": "Neçə qayıtdı?",
+      "isVatInside": "Bu məbləğdə ƏDV var?",
+      "vatKinds": {
+        "vat18": "18% ƏDV-li",
+        "vat0": "0% ƏDV-li",
+        "exempt": "ƏDV-siz"
+      },
+      "vatIs": "O cümlədən ƏDV: {sum}",
+      "vatInInvoices": "Seçdiyiniz qaimələrdə ƏDV var.",
+      "vatWhy": "Qaiməyə baxın: ƏDV orada yazılıb.",
+      "vatInside": "O cümlədən ƏDV",
+      "vatOf": "ƏDV {sum}",
+      "vat": "ƏDV",
+      "vatDue": "ƏDV-ni bu gün büdcəyə hesabla: {sum}",
+      "vatDueOn": "Bu ödənişin ƏDV-si vergi borcuna keçəcək.",
+      "vatDueOff": "Söndürülüb: ƏDV gözləmədə qalır, büdcəyə yazılmır. Bunu mühasib qərar verir.",
+      "noDebtsOut": "Ödənilməmiş qaimə yoxdur: bu pul avans olacaq.",
+      "noDebtsIn": "Açıq borcu yoxdur: bu pul onun avansı olacaq.",
+      "partCloses": "Borcdan {part} bağlanır",
+      "closesWhole": "Borc tam bağlanır",
+      "restAdvance": "Qalanı avansdır",
+      "isAdvance": "Avans",
+      "restAdvanceIn": "Növbəti satış onu özü götürəcək",
+      "restAdvanceOut": "Növbəti gəliş onu özü götürəcək",
+      "fromOldest": "Köhnə borcdan başla, proqram özü bölsün",
+      "asAdvance": "Qaimə yoxdur — bu, avansdır",
+      "asAdvanceIn": "Borcu bağlama — bu, avansdır",
+      "allInvoices": "Bütün qaimələr: {count}",
+      "dividedInSheet": "Ödəniş «Cədvəl» görünüşündə bölünüb. Orada da dəyişin.",
+      "whatReturns": "Nə qayıdır",
+      "noDocument": "Sənədsiz",
+      "advanceTaken": "Avans azalır",
+      "debtOpens": "Borc yenidən açılır",
+      "paidPart": "Borcdan bağlanan",
+      "advance": "Avans",
+      "openDebt": "Borc",
+      "whichTax": "Hansı vergi?",
+      "taxes": {
+        "521_02": "ƏDV",
+        "521_04_1": "Mənfəət vergisi",
+        "521_12": "Sadələşdirilmiş vergi",
+        "521_10": "Digər vergi və rüsumlar"
+      },
+      "otherTax": "Başqa vergi",
+      "sum": "Məbləğ",
+      "purposeName": "Ödənişin teyinatı",
+      "forAccountant": "Mühasib üçün: bankın sənədi, maddə, şərh",
+      "paperNumber": "Bankın sənədinin nömrəsi",
+      "paperDate": "Bankın sənədinin tarixi",
+      "bankPaper": "Bankın sənədi",
+      "article": "Pul nəyə gedib",
+      "articleByKind": "Ödənişin növünə görə",
+      "articleNone": "Maddəsiz",
+      "comment": "Şərh",
+      "inSheet": "Uçot hesabları və ödənişin bölünməsi «Cədvəl» görünüşündədir.",
+      "noPartyText": "Alan göstərilməyib: ödəniş onsuz da keçir.",
+      "missing": "Bir şey çatmır: qırmızı ilə göstərilən yerə baxın.",
+      "postMeans": "«Keçir» ödənişi uçota yazır. Proqram bankda pul köçürmür, səhvi sonra düzəltmək olar.",
+      "postAgainMeans": "Borclar və hesabdakı pul yeni rəqəmlərlə özü hesablanacaq.",
+      "comes": "Daxil olur",
+      "leaves": "Ödənilir",
+      "changes": "Nə dəyişəcək",
+      "changed": "Nə dəyişdi",
+      "weOwe": "Bizim borcumuz: {party}",
+      "theyOwe": "Bizə borcu: {party}",
+      "ourAdvance": "Bizim avansımız: {party}",
+      "theirAdvance": "Onun avansı bizdə: {party}",
+      "moneyAt": "Hesabdakı pul: {place}",
+      "moneyInCash": "Kassadakı pul",
+      "belowZero": "Uçotda pul çatmır, amma sənəd keçir. Yəqin ki, gələn ödənişlər hələ yazılmayıb.",
+      "glance": {
+        "receipt": "Gəliş {number}, {day}",
+        "sale": "Satış {number}, {day}",
+        "payment": "Ödəniş {number}, {day}",
+        "operation": "Əl ilə yazı {number}, {day}"
+      },
+      "purpose": {
+        "went": "Mala görə ödəniş",
+        "wentOf": "Müqavilə {contract} üzrə mala görə",
+        "came": "Mala görə ödəniş",
+        "cameOf": "Müqavilə {contract} üzrə mala görə",
+        "back": "Pulun qaytarılması",
+        "backOf": "Müqavilə {contract} üzrə pulun qaytarılması",
+        "contract": "Müqavilə üzrə ödəniş",
+        "contractOf": "Müqavilə {contract} üzrə ödəniş",
+        "fee": "Bankın komissiyası",
+        "tax": "Vergi ödənişi",
+        "own": "Öz hesablarımız arasında köçürmə",
+        "vat": "ƏDV {vat}"
+      },
+      "doneOut": "Ödəniş yazıldı",
+      "doneIn": "Pulun gəlişi yazıldı",
+      "another": "Daha birini yaz",
+      "continue": "Davam et və keçir",
+      "unpostText": "Ləğv etsəniz, borc və hesabdakı pul əvvəlki kimi olacaq, sənəd isə qaralama qalacaq.",
+      "noPage": "Belə səhifə yoxdur.",
+      "loading": "Ödəniş açılır",
+      "problems": {
+        "operation": "Əməliyyatın növünü seçin",
+        "counterpartyId": "Kim olduğunu seçin",
+        "contractId": "Müqaviləni seçin",
+        "contractNumber": "Müqavilənin nömrəsini yazın",
+        "amount": "Məbləği yazın",
+        "number": "Bu, rəqəm deyil. Belə yazın: 1200,50",
+        "vatKind": "Məbləğdə ƏDV olub-olmadığını seçin: bunsuz ödəniş keçirilmir",
+        "vatAmount": "ƏDV məbləğdən çox ola bilməz",
+        "settlementDocumentId": "Hansı qaimənin ödənildiyini seçin",
+        "bankAccountId": "Bank hesabını seçin",
+        "otherBankAccountId": "İkinci hesabı seçin",
+        "sameAccount": "Bu, həmin hesabdır: başqasını seçin",
+        "costAccount": "Uçot hesabını seçin"
+      },
+      "sheet": {
+        "creating": "{document} (yaradılır)",
+        "details": "Ödənişin rekvizitləri",
+        "accounts": "Uçot hesabları",
+        "number": "Nömrə",
+        "date": "Tarix",
+        "operation": "Əməliyyatın növü",
+        "chooseOperation": "Əməliyyatı seçin",
+        "paperNumber": "Sənəd üzrə №",
+        "paperDate": "Sənədin tarixi",
+        "payer": "Ödəyən",
+        "payee": "Alan",
+        "party": "Kontragent",
+        "accountTo": "Alanın hesabı",
+        "bankAccount": "Bank hesabı",
+        "chooseAccount": "Hesabı seçin",
+        "sum": "Məbləğ",
+        "divide": "Ödənişi böl",
+        "debit": "Debet hesabı",
+        "credit": "Kredit hesabı",
+        "costItem": "Xərc maddəsi",
+        "articleOut": "Xərclər maddəsi",
+        "articleIn": "Gəlirlər maddəsi",
+        "purpose": "Ödənişin teyinatı",
+        "printed": "Çap formasının rekvizitləri",
+        "from": "Kimdən alınıb",
+        "to": "Kimə verilib",
+        "basis": "Əsas",
+        "attached": "Əlavə",
+        "comment": "Şərh",
+        "moneyAccount": "Uçot hesabı",
+        "organization": "Təşkilat",
+        "vatFromDeposit": "Depozit hesabından ƏDV-ni sil",
+        "vatPayment": "Bu, ƏDV ödənişidir",
+        "vatDue": "Hesablanmalı ƏDV",
+        "bankConfirmed": "Bank çıxarışı ilə təsdiqlənib",
+        "contract": "Müqavilə",
+        "chooseContract": "Müqaviləni seçin",
+        "invoice": "Ödəniş üçün hesab",
+        "invoiceLater": "Tezliklə",
+        "vatRate": "ƏDV-nin tarifi",
+        "noVat": "ƏDV-siz",
+        "vatKind": "Ödəniş növü",
+        "vatKinds": {
+          "vat18": "Məbləğ 18% ƏDV-li",
+          "vat0": "Məbləğ 0% ƏDV-li",
+          "exempt": "ƏDV-dən azad olunan"
+        },
+        "vatAmount": "ƏDV-nin məbləği",
+        "debtAccount": "Hesablaşma hesabı",
+        "advanceAccount": "Avans hesabı",
+        "repay": "Borcun ödənilməsi",
+        "repays": {
+          "auto": "Avtomatik",
+          "document": "Sənəd üzrə",
+          "none": "Ödəmə etmə"
+        },
+        "document": "Sənəd",
+        "chooseDocument": "Sənədi seçin"
+      },
+      "contractNamed": "Müqavilə {name}"
     }
   },
   "erpSettings": {
@@ -46267,7 +46978,9 @@
       "vatAccount": "Ayrı-ayrı hesablama üçün ƏDV hesabı",
       "empty": "Seçilməyib",
       "findAccount": "Hesabın kodu və ya adı",
-      "noAccount": "Belə hesab yoxdur"
+      "noAccount": "Belə hesab yoxdur",
+      "transit": "Öz hesablarımız arasında köçürmə",
+      "transitText": "Pul köçürülməsi zamanı «Yolda köçürmələr» hesabından istifadə olunur"
     },
     "repost": {
       "title": "Uçot siyasəti dəyişdirilib",
@@ -46481,6 +47194,10 @@
       "accountRules": {
         "name": "Nə hansı hesaba düşür",
         "text": "Mallar, borclar və pul üçün uçot hesabları"
+      },
+      "money": {
+        "name": "Pulun ayarları",
+        "text": "Bank hesabları, ödəniş müddəti və pulun nəyə getdiyi"
       }
     },
     "functionality": {
@@ -46665,7 +47382,6 @@
       "RULE_SAME": "Bu gündən elə bu hesab durur.",
       "RULE_NOT_FOUND": "Bu dəyişiklik artıq geri qaytarılıb. Səhifəni yeniləyin.",
       "RULE_KIND_UNKNOWN": "Belə növ yoxdur. Səhifəni yeniləyin.",
-      "RULE_TABLE_EMPTY": "Kassa və bank hesabları pul sənədləri ilə birlikdə gələcək.",
       "CONTRACT_NOT_FOUND": "Bu müqavilə tapılmadı. Səhifəni yeniləyin.",
       "CONTRACT_STALE": "Siz yazarkən müqaviləni başqası dəyişib. Yenidən açın.",
       "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın.",
@@ -46675,7 +47391,21 @@
       "REVERSED_NOT_POSTED": "Bu sənəd keçirilməyib: ləğv edəcək bir şey yoxdur.",
       "REVERSED_OTHER_ORGANIZATION": "Bu sənəd başqa təşkilatındır.",
       "NOTHING_TO_REVERSE": "Bu sənəd uçota heç nə yazmayıb: ləğv edəcək bir şey yoxdur.",
-      "DOCUMENT_NOT_POSTED": "Bu sənəd keçirilməyib və ya silinmə üçün işarələnib."
+      "DOCUMENT_NOT_POSTED": "Bu sənəd keçirilməyib və ya silinmə üçün işarələnib.",
+      "BANK_ACCOUNT_EXISTS": "Bu nömrə ilə hesab siyahıda artıq var.",
+      "BANK_ACCOUNT_NOT_FOUND": "Bu hesab tapılmadı. Səhifəni yeniləyin.",
+      "BANK_ACCOUNT_STALE": "Siz yazarkən hesabı başqası dəyişib. Səhifəni yeniləyin.",
+      "BANK_ACCOUNT_USED": "Bu hesabda artıq ödənişlər var: onun təşkilatı dəyişmir.",
+      "BANK_ACCOUNT_FIELD": "İşarələnmiş xanaları yoxlayın.",
+      "CASH_ITEM_EXISTS": "Bu adla maddə artıq var.",
+      "CASH_ITEM_NOT_FOUND": "Bu maddə tapılmadı. Səhifəni yeniləyin.",
+      "CASH_ITEM_STALE": "Siz yazarkən maddəni başqası dəyişib. Səhifəni yeniləyin.",
+      "CASH_ITEM_SUPPLIED": "Proqramla gələn maddə silinmir. Adını dəyişmək olar.",
+      "CASH_ITEM_USED": "Bu maddə ödənişlərdə yazılıb, ona görə silinmir.",
+      "PAYMENT_FIELD": "İşarələnmiş xanaları yoxlayın.",
+      "SETTLEMENT_DOCUMENT_NOT_FOUND": "Bu qaimə tapılmadı. Səhifəni yeniləyin.",
+      "BANK_ACCOUNT_CURRENCY": "Uçot manatladır: bu hesab başqa valyutadadır.",
+      "COST_ITEM_NOT_FOUND": "Bu xərc maddəsi tapılmadı. Səhifəni yeniləyin."
     }
   },
   "dealFiles": {
@@ -50151,7 +50881,7 @@
     },
     "load": {
       "title": "Verilənlərin fayldan yüklənməsi",
-      "subtitle": "Məlumat kitabçaları cədvəldən yüklənir: nomenklatura, nomenklatura qrupları, ölçü vahidləri, anbarlar.",
+      "subtitle": "Məlumat kitabçaları cədvəldən yüklənir: nomenklatura, nomenklatura qrupları, ölçü vahidləri, anbarlar, bank hesabları.",
       "steps": "Addımlar",
       "step1": "Məlumat kitabçasını seçin",
       "step2": "Blank və cədvəl",
@@ -50206,7 +50936,15 @@
         "badCode": "Kod üç rəqəmdir",
         "exists": "Məlumat kitabçasında artıq var",
         "duplicate": "Faylda iki dəfə",
-        "ambiguous": "Bu ad bir neçə dəfə var"
+        "ambiguous": "Bu ad bir neçə dəfə var",
+        "unknownAccountKind": "Belə hesab növü yoxdur",
+        "unknownOrganization": "Belə təşkilat yoxdur",
+        "whichOrganization": "Təşkilatınız bir neçədir: hansının hesabı olduğunu yazın",
+        "badAccount": "Hesabın nömrəsi düz deyil",
+        "badBankCode": "Bankın kodu düz deyil",
+        "badSwift": "SWIFT kodu düz deyil",
+        "badDate": "Tarix düz deyil: 25.12.2026 kimi yazın",
+        "onlyManats": "Hələlik yalnız manat hesabları"
       },
       "missingColumns": "Cədvəldə məcburi sütunlar yoxdur: {columns}"
     },

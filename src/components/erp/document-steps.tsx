@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Minus, Plus, Search, X } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { OwnAccount } from "@/components/erp/document-accounts"
+import { DueFact } from "@/components/erp/document-due"
 import { HeadFields } from "@/components/erp/document-head"
 import { asksContract, ContractQuestion, useDocumentContract, WhyContract } from "@/components/erp/document-contract"
 import { DocumentPaper, StockChange } from "@/components/erp/document-paper"
@@ -585,6 +586,7 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
         {has("incoming") && (numberOpen || problem ? (
           <div className="py-3" data-testid="fact-eqaime"><div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} plain /></div></div>
         ) : fact(t("eqaime"), form.incomingNumber || <Missing text={t("later")} />, () => setNumberOpen(true), "fact-eqaime"))}
+        <DueFact work={work} />
         {lineForm === "vat" && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
             <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{words("lines.vat")}</dt>
