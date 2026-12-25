@@ -196,7 +196,7 @@ function ActOpened({ start, saved, mayWrite, asked, look, setLook, take }: { sta
   const contractPick = <select id="act-contract" aria-label={t("contract")} value={form.contractId ?? (form.side ? `side:${form.side}` : "")} disabled={!editable} onChange={(event) => { const next = event.target.value; change(next.startsWith("side:") ? { contractId: null, side: next.slice(5) as ActSide } : { contractId: next || null, side: null }) }} className={cn(SELECT, "mt-0 h-11")} data-testid="act-contract">
     <option value="">{t("allContracts")}</option><option value="side:customer">{t("sides.customer")}</option><option value="side:supplier">{t("sides.supplier")}</option>{contracts.map((one) => <option key={one.id} value={one.id}>{contractText(one)}</option>)}
   </select>
-  const agreed = <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-muted/60 p-3.5"><input type="checkbox" checked={form.agreed} disabled={!editable} onChange={(event) => change({ agreed: event.target.checked })} className="size-5 shrink-0" data-testid="act-agreed" /><span><b className="block leading-snug">{t("agreed")}</b><span className="text-sm text-muted-foreground">{t("agreedText")}</span></span></label>
+  const agreed = <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-muted/60 p-3.5"><input type="checkbox" checked={form.agreed} disabled={!editable} onChange={(event) => change({ agreed: event.target.checked })} className="accent-orange-600 size-5 shrink-0" data-testid="act-agreed" /><span><b className="block leading-snug">{t("agreed")}</b><span className="text-sm text-muted-foreground">{t("agreedText")}</span></span></label>
 
   if (look === "sheet") {
     const field = (name: string, id: string, content: ReactNode) => <div><Label htmlFor={id}>{name}</Label>{content}</div>
@@ -218,7 +218,7 @@ function ActOpened({ start, saved, mayWrite, asked, look, setLook, take }: { sta
             {field(s("from"), "act-from", <Input id="act-from" type="date" value={form.dateFrom} disabled={!editable} onChange={(event) => event.target.value && event.target.value <= form.dateTo && change({ dateFrom: event.target.value })} className="mt-1.5 tabular-nums" data-testid="sheet-from" />)}
             {field(s("to"), "act-to", <Input id="act-to" type="date" value={form.dateTo} disabled={!editable} onChange={(event) => event.target.value && event.target.value >= form.dateFrom && change({ dateTo: event.target.value })} className="mt-1.5 tabular-nums" data-testid="sheet-to" />)}
             {field(s("currency"), "act-currency", <Input id="act-currency" value={BOOKS_CURRENCY} readOnly className="mt-1.5 bg-muted/40" />)}
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.agreed} disabled={!editable} onChange={(event) => change({ agreed: event.target.checked })} className="size-4" data-testid="act-agreed" />{s("agreed")}</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.agreed} disabled={!editable} onChange={(event) => change({ agreed: event.target.checked })} className="accent-orange-600 size-4" data-testid="act-agreed" />{s("agreed")}</label>
             {field(s("comment"), "act-comment", <Input id="act-comment" value={form.comment} disabled={!editable} maxLength={1000} onChange={(event) => change({ comment: event.target.value })} className="mt-1.5" autoComplete="off" />)}
           </section>
           <section className="rounded-xl border bg-card">

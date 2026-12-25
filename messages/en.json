@@ -52506,7 +52506,8 @@
       "reconciliation": "Reconciliation act"
     },
     "operations": {
-      "goods": "Goods (invoice)"
+      "goods": "Goods (invoice)",
+      "services": "Services (act)"
     },
     "pick": {
       "open": "Pick",

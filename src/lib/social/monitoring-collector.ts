@@ -196,6 +196,8 @@ export interface MonitoringSourceForRun {
     previousSupplier?: boolean
     /** Phrases the cheap supplier handed back empty, asked again. */
     supplierRetry?: { phrases: string[]; attempt: number; mainPhrase: string; phraseCount: number; authorizedUsd: number }
+    /** Which retry this is of a Facebook search the supplier could not make. */
+    outageAttempt?: number
     providerRunMaxItemsOverride?: number
     providerRunMaxTotalChargeUsdOverride?: number
     providerWindowOverride?: {

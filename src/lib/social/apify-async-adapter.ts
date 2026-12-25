@@ -104,6 +104,10 @@ const DEPENDENT_PENDING_MARKERS = [
   DEPENDENT_FACEBOOK_FAN_OUT_PENDING_MARKER,
   DEPENDENT_SUPPLIER_PENDING_MARKER,
 ]
+// The Facebook search now and then ends «successfully» with no rows and «temporarily unavailable, try again in a few
+// minutes», unpaid. On 2026-12-25 that was the search by a ministry's full name: taken for an empty answer, it waited a day.
+const FACEBOOK_OUTAGE_RETRIES = 2
+const FACEBOOK_OUTAGE_PAUSE_MS = 5 * 60_000
 // A brand that had rows in these days and now has none for any phrase has not gone quiet: the search reads a week back.
 const SUPPLIER_SILENCE_LOOKBACK_MS = 3 * 24 * 3_600_000
 const APIFY_GOOGLE_SEARCH_ACTOR = "apify/google-search-scraper"
@@ -1923,7 +1927,8 @@ async function queueDependentFacebookFanOutRuns(run: {
 
 /**
  * What a pass of the cheap supplier left to do: tell the administrators, ask its empty phrases again, or search with
- * the previous supplier when the answer cannot be used. All of it keeps the pass's own window.
+ * the previous supplier when the answer cannot be used. The same for a Facebook search the supplier could not make.
+ * All of it keeps the pass's own window.
  */
 async function queueDependentSupplierRun(run: {
   id: string
@@ -1951,6 +1956,8 @@ async function queueDependentSupplierRun(run: {
   }
   const window = record(snapshot.leadDriveProviderWindow)
   if ((!usePrevious && phrases.length === 0) || !providerWindowFromSnapshot(snapshot)) return "complete"
+  const outageAttempt = numberValue(followUp.outageAttempt)
+  if (outageAttempt !== null && Date.now() < Date.parse(stringValue(followUp.notBefore) ?? "")) return "retry"
 
   const manualSourceRun = snapshot.leadDriveManualSourceRun === true
   const eligible = {
@@ -1975,7 +1982,7 @@ async function queueDependentSupplierRun(run: {
     return await prisma.monitoringSource.findFirst({ where: eligible, select: { id: true } }) ? "retry" : "complete"
   }
   try {
-    const family: Array<{ actorId: string | null; parentRunId: string | null; maxTotalChargeUsd: unknown }> =
+    const family: Array<{ actorId: string | null; parentRunId: string | null; maxTotalChargeUsd: unknown; inputSnapshot: unknown }> =
       await prisma.socialProviderRun.findMany({
         where: {
           organizationId: run.organizationId,
@@ -1983,12 +1990,14 @@ async function queueDependentSupplierRun(run: {
           collectorRunId: run.collectorRunId,
           phase: "DISCOVER_CANDIDATE_POSTS",
         },
-        select: { actorId: true, parentRunId: true, maxTotalChargeUsd: true },
+        select: { actorId: true, parentRunId: true, maxTotalChargeUsd: true, inputSnapshot: true },
       })
     // One spare search a pass; one retry of each run.
-    if (family.some(member => usePrevious
-      ? !isApidojoActor(member.actorId)
-      : member.parentRunId === run.id && isApidojoActor(member.actorId))) return "complete"
+    if (family.some(member => outageAttempt !== null
+      ? member.parentRunId === run.id && numberValue(record(member.inputSnapshot).leadDriveOutageAttempt) !== null
+      : usePrevious
+        ? !isApidojoActor(member.actorId)
+        : member.parentRunId === run.id && isApidojoActor(member.actorId))) return "complete"
     const plan = await prisma.sourceRoutePlan.findFirst({
       where: {
         id: run.routePlanId,
@@ -2004,10 +2013,16 @@ async function queueDependentSupplierRun(run: {
 
     const manualPaidRun = snapshot.leadDriveManualPaidRun === true
     const authorizedUsd = numberValue(supplier.authorizedMaxTotalChargeUsd)
-    const leftUsd = (authorizedUsd ?? 0)
-      - family.reduce((sum, member) => sum + (databaseMoneyValue(member.maxTotalChargeUsd) ?? 0), 0)
+    // A search that did not happen was not paid for: its retry gets the same share of the pass.
+    const outageUsd = databaseMoneyValue(followUp.maxTotalChargeUsd) ?? 0
+    const leftUsd = outageAttempt !== null
+      ? outageUsd
+      : (authorizedUsd ?? 0)
+        - family.reduce((sum, member) => sum + (databaseMoneyValue(member.maxTotalChargeUsd) ?? 0), 0)
     // What a person allowed for this pass covers the whole family of runs.
-    if (manualPaidRun && leftUsd < 0.02) return "complete"
+    if (manualPaidRun && leftUsd < (outageAttempt !== null ? 0.001 : 0.02)) return "complete"
+    const fanOutTerm = stringValue(snapshot.leadDriveFacebookFanOutTerm)
+    const outageMaxItems = numberValue(followUp.maxItems) ?? undefined
     const cursorScope = providerCursorScopeFromSnapshot(snapshot, { routePlanId: plan.id, adapterKey: "APIFY_ASYNC" })
     const archiveStartAt = cursorScope.archiveStartAt instanceof Date
       ? cursorScope.archiveStartAt.toISOString()
@@ -2037,7 +2052,17 @@ async function queueDependentSupplierRun(run: {
         ...(numberValue(supplier.authorizedMaxItems) !== null
           ? { maxItems: numberValue(supplier.authorizedMaxItems)! }
           : {}),
-        ...(usePrevious
+        ...(outageAttempt !== null
+          ? {
+              dependentProviderRun: true,
+              suppressDependentPaidRuns: true,
+              outageAttempt,
+              maxItems: outageMaxItems,
+              providerRunMaxItemsOverride: outageMaxItems,
+              providerRunMaxTotalChargeUsdOverride: outageUsd,
+              ...(fanOutTerm ? { providerSearchTermOverride: fanOutTerm } : {}),
+            }
+          : usePrevious
           ? {
               previousSupplier: true,
               suppressDependentPaidRuns: snapshot.leadDriveSuppressDependentPaidRuns === true,
@@ -2910,6 +2935,9 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
                 maxTotalChargeUsd: facebookFanOutChildMaxTotalChargeUsd,
               },
             }
+          : {}),
+        ...(source.routeExecution?.outageAttempt
+          ? { leadDriveOutageAttempt: source.routeExecution.outageAttempt }
           : {}),
         ...(source.routeExecution?.providerSearchTermOverride
           ? { leadDriveFacebookFanOutTerm: source.routeExecution.providerSearchTermOverride }
@@ -5132,7 +5160,20 @@ export async function importApifyProviderRun(providerRunId: string): Promise<{ s
           ? "silent"
           : supplierAnswer.missingFigures.length > 0 ? "figures" : null
   const supplierBroken = supplierTrouble !== null && supplierTrouble !== "figures"
-  const supplierFollowUp = supplierTrouble || retryPhrases.length > 0
+  const outageAttempts = numberValue(record(run.inputSnapshot).leadDriveOutageAttempt) ?? 0
+  const facebookOutage = run.actorId === APIFY_FACEBOOK_SEARCH_ACTOR
+    && emptyDiscoveryDataset
+    && outageAttempts < FACEBOOK_OUTAGE_RETRIES
+    && /temporarily unavailable/i.test(stringValue(remote.statusMessage) ?? "")
+  const supplierFollowUp = facebookOutage
+    ? {
+        retryPhrases: [stringValue(record(run.inputSnapshot).query)],
+        outageAttempt: outageAttempts + 1,
+        notBefore: new Date(Date.now() + FACEBOOK_OUTAGE_PAUSE_MS).toISOString(),
+        maxItems: run.maxItems,
+        maxTotalChargeUsd: databaseMoneyValue(run.maxTotalChargeUsd),
+      }
+    : supplierTrouble || retryPhrases.length > 0
     ? {
         retryPhrases,
         previousSupplier: supplierBroken,
