@@ -1,0 +1,15 @@
+{
+ "key": "030",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/030-crm-payment-effects-function",
+  "taken_at": "2026-12-25",
+  "history": [
+   {
+    "date": "2026-12-25",
+    "what": "take",
+    "branch": "erp/030-crm-payment-effects-function"
+   }
+  ]
+ }
+}
