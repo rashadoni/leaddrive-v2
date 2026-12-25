@@ -620,7 +620,8 @@
     "socialMonitoringReports": "Müştəriyə göndərmək üçün",
     "socialMonitoringAgent": "Cavabı AI hazırlayır",
     "socialMonitoringLegal": "Hüquqşünasa verilənlər",
-    "socialMonitoringSettings": "Monitorinq ayarları",
+    "socialMonitoringSettings": "Kimə xəbər getsin, cavabların tonu",
+    "socialMonitoringAdvanced": "YouTube, TikTok, Google Alerts",
     "accountEngagement": "Hesab fəallığı",
     "attributionModels": "Atribusiya modelləri",
     "kpiArena": "Oyunlaşdırılmış KPI lider lövhəsi",
@@ -766,6 +767,7 @@
     "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb",
     "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et",
     "accountingCost": "Malın maya dəyəri hansı aydan hesablanır",
+    "personnelCompany": "Əmrlərdə və müqavilələrdə yazılan ad, VÖEN, direktor, imza və möhür",
     "personnelProperty": "Noutbuk, telefon və açarlar: kimdə nə var",
     "accountingEntries": "Keçirilmiş sənədin yazılışları",
     "accountingOperations": "Uçota əl ilə yazılar və sənədlərin ləğvi",
@@ -1223,7 +1225,9 @@
     "socialMonitoringAgent": "AI agent",
     "socialMonitoringAgentFormer": "AI agent",
     "socialMonitoringLegal": "Hüquqi işlər",
-    "socialMonitoringSettings": "Monitorinq ayarları",
+    "socialMonitoringSettings": "Parametrlər",
+    "socialMonitoringSettingsFormer": "Monitorinq ayarları",
+    "socialMonitoringAdvanced": "Qoşulmalar və göndərmə",
     "snippets": "Hazır cavablar",
     "fieldPermissions": "Sahə icazələri",
     "voip": "VoIP",
@@ -1412,6 +1416,7 @@
     "accountingNotReflected": "Uçot üçün nə çatmır",
     "warehouseEqaime": "Qaimə ilə mal qəbulu",
     "accountingCost": "Maya dəyəri",
+    "personnelCompany": "Şirkət məlumatları",
     "personnelProperty": "Əmlak",
     "accountingEntries": "Sənəd uçotda nə yazıb",
     "accountingOperations": "Əl ilə yazılanlar",
@@ -1428,6 +1433,7 @@
     "accountingCash": "Kassa"
   },
   "auth": {
+    "resetNoSeat": "Proqrama giriş üçün boş yer yoxdur. Şirkətinizin administratoruna müraciət edin.",
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
     "crossTenantBody": "Bu tab {host} ünvanında açıqdır, brauzer isə {session} təşkilatına daxil olub. Bir brauzer eyni vaxtda bir təşkilatla işləyir, ona görə bu səhifədə heç nə yüklənməyəcək.",
     "crossTenantBodyUnknown": "Bu tab brauzerin daxil olduğundan başqa təşkilatda açıqdır. Bir brauzer eyni vaxtda bir təşkilatla işləyir, ona görə bu səhifədə heç nə yüklənməyəcək.",
@@ -25754,6 +25760,78 @@
     },
     "not": "Bunlar sizin haqda deyil"
   },
+  "socialSettings": {
+    "title": "Parametrlər",
+    "saving": "Yadda saxlanılır",
+    "saved": "Yadda saxlandı.",
+    "notSaved": "Yadda saxlanmadı. Bir az sonra yenidən yoxlayın.",
+    "notRead": "Parametrlər oxunmadı.",
+    "readOnly": "Burada nəyin necə qurulduğunu görürsünüz. Dəyişmək üçün administratora və ya menecerə deyin.",
+    "notice": {
+      "title": "Narazı yazı çıxanda kimə deyək",
+      "off": "İndi heç kimə xəbər getmir",
+      "nobody": "Xəbər alacaq adam yoxdur",
+      "nowSoon": "{names}: {how}, tapılan kimi",
+      "nowMorning": "{names}: {how}, hər səhər",
+      "bellOnly": "CRM bildirişi",
+      "bellAndMail": "CRM bildirişi və e-poçt",
+      "switch": "Narazı yazı çıxanda xəbər ver",
+      "who": "Kimə",
+      "when": "Nə vaxt",
+      "times": {
+        "now": "Tapılan kimi",
+        "morning": "Hər səhər 09:00-da"
+      },
+      "mail": "E-poçtla da göndər",
+      "about": "«Tapılan kimi» 10 dəqiqəyə qədər deməkdir. Bir neçə yazı birlikdə tapılanda bir bildiriş gəlir. Yalnız yandırandan sonra tapılan yazılar barədə xəbər gedir. Bir saatda narazı yazılar kəskin çoxalanda administrator və menecerlər bundan asılı olmadan xəbər alır."
+    },
+    "where": {
+      "title": "Harada axtarırıq",
+      "all": "Hər yerdə axtarılır",
+      "silent": "{n} yerdə axtarılmır",
+      "missing": "Bu brendlər axtarılmır: {brands}.",
+      "works": "İşləyir",
+      "about": "Harada axtarılacağını hər brendin öz səhifəsində seçirsiniz.",
+      "toBrands": "Brendlərə keç"
+    },
+    "tone": {
+      "title": "Cavabların tonu",
+      "names": {
+        "own": "AI yazıya görə özü seçir",
+        "warm": "Mehriban",
+        "formal": "Rəsmi",
+        "short": "Qısa"
+      },
+      "sample": "AI qaralamanı təxminən belə yazacaq:",
+      "samples": {
+        "warm": "Salam! Belə olduğuna görə çox təəssüf edirik. Bizə mesaj yazın, nə baş verdiyini birlikdə aydınlaşdıraq.",
+        "formal": "Salam. Yaranmış vəziyyətə görə üzr istəyirik. Zəhmət olmasa, müraciətinizin təfərrüatlarını bizə şəxsi mesajla göndərin.",
+        "short": "Üzr istəyirik. Təfərrüatı mesajla yazın, baxaq."
+      },
+      "ownAbout": "Şikayətə üzrxahlıqla, suala məlumatla, tərifə təşəkkürlə cavab hazırlanır.",
+      "about": "Seçim yeni qaralamalara aiddir. Cavab öz-özünə göndərilmir, son sözü siz deyirsiniz."
+    },
+    "legal": {
+      "title": "Hüquqi işlər",
+      "on": "Yeni yazılar siyahıya özü düşür",
+      "off": "Yeni yazılar siyahıya özü düşmür",
+      "switch": "Təhqir, böhtan və hədəni ayrıca siyahıya yığ",
+      "about": "Belə yazılar ayrıca siyahıda yoxlamanızı gözləyir, onlardan müraciətin qaralaması hazırlanır. Göndərməzdən əvvəl onu hüquqşünas oxumalıdır. Söndürəndə artıq yığılanlar qalır. Bu bölmə yalnız hüquqi işlərə icazəsi olanlara görünür.",
+      "open": "Hüquqi işləri aç"
+    },
+    "expert": {
+      "title": "Mütəxəssis üçün",
+      "about": "Gündəlik işdə bunlara ehtiyac yoxdur.",
+      "sources": "Axtarış mənbələri",
+      "sourcesAbout": "Hər axtarışın vəziyyəti, qoşulmuş səhifələr, əl ilə axtarış",
+      "media": "Şəkil və videolar",
+      "mediaAbout": "Şəkil və videoda brendin tanınması",
+      "agent": "AI agent",
+      "agentAbout": "Cavab üçün öz göstərişləriniz və cavab yazan hesablar",
+      "advanced": "Qoşulmalar və göndərmə",
+      "advancedAbout": "YouTube və TikTok hesabı, Google Alerts, AI qaralamalarının avtomatik hazırlanması"
+    }
+  },
   "socialReport": {
     "title": "Hesabat",
     "notRead": "Hesabatı yükləmək alınmadı.",
@@ -32439,6 +32517,7 @@
     "noServiceCalls": "Xidmət müraciəti tapılmadı"
   },
   "settingsUsers": {
+    "error_USER_LIMIT": "Tarif üzrə istifadəçi yerləri dolub. Bu əməkdaşa CRM parolu versəniz, o, bir yer tutacaq: yer boşaldın və ya tarifi genişləndirin. Time tətbiqinə girişi parolsuz da işləyir.",
     "error_MANAGER_INVALID": "Rəhbər kimi işləyən başqa əməkdaşı seçin",
     "managerHint": "Bu əməkdaşın sorğularına ilk o baxır. Boşdursa — administrator.",
     "managerGone": "Artıq işləmir — başqasını seçin",
@@ -35508,6 +35587,7 @@
       "Settings": "Sistem konfiqurasiya hadisələri"
     },
     "kinds": {
+      "social_complaint": "Brend haqqında yeni narazı yazı tapıldı",
       "social_weekly_report": "Brendlər haqqında həftəlik hesabat hazırdır",
       "call_quality_weekly_report": "Zənglərin həftəlik hesabatı hazırdır",
       "call_quality_complaint": "Müştəri zəngdə şikayət etmək istədiyini dedi",
@@ -39853,6 +39933,10 @@
     }
   },
   "personnel": {
+    "seatEmployees": "əməkdaş",
+    "seatEmployeesHint": "Telefonda qeyd edir, öz səhifəsini görür. İstifadəçi yeri tutmur.",
+    "seatUsers": "proqram istifadəçisi",
+    "seatUsersHint": "Proqramı açan şəxslər: rəhbər, kadrlar və digərləri. Tarif yalnız onları sayır.",
     "explainAsk": "İzahat istə ({count})",
     "noGrantTitle": "Kadr uçotu sizə hələ açılmayıb",
     "noGrantBody": "HR girişi və ya rəhbər kartı lazımdır. Administrator «Parametrlər → İstifadəçilər» bölməsində kartınızda «HR girişi» seçimini aktiv edir.",
@@ -39901,6 +39985,7 @@
       "personnelExplanations": "Ayın bütün izahatları: istənilən və əməkdaşın özü yazdığı, qərarla birlikdə.",
       "personnelReports": "Bütün hesabatlar: gecikmələr, gəlməyənlər, mühasibatlıq üçün tabel və başqaları.",
       "personnelSettings": "İş saatları, bayramlar, gün növləri, müraciətlər və yoxlamalar.",
+      "personnelCompany": "Şirkət məlumatları: sənədlərdə yazılan ad, VÖEN, direktor, imza və möhür.",
       "personnelProperty": "Əmlak: şirkət kimə nə verib və nə qaytarılıb."
     },
     "settingsTabs": "Parametr bölmələri",
@@ -49602,7 +49687,7 @@
     "contractEmas": "Müqaviləni ƏMAS-da şirkət özü qeyd edir: CRM bunu etmir.",
     "contractGaps": "Müqavilədə bunlar boş qalacaq:",
     "gapsPerson": "Kartda yazın",
-    "gapsCompany": "«Bizim rekvizitlər»də yazılır",
+    "gapsCompany": "«Şirkət məlumatları»nda yazılır",
     "gaps": {
       "voen": "şirkətin VÖEN-i",
       "companyAddress": "şirkətin ünvanı",
@@ -50059,11 +50144,6 @@
         "places": "Müştərilər və məhsullar",
         "team": "Komanda",
         "results": "Nəticələr"
-      },
-      "social": {
-        "read": "Oxumaq və cavab vermək",
-        "watch": "Nəyi izləyirik",
-        "tools": "Hesabat və AI"
       },
       "omni": {
         "chat": "Yazışmaq",
@@ -54285,6 +54365,31 @@
       "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşı yalnız administrator görür.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "Arayışın tarixində əməkdaş hələ işə başlamayıb."
     }
+  },
+  "personnelCompany": {
+    "pageTitle": "Şirkət məlumatları",
+    "managersOnly": "Şirkət məlumatlarını kadr işini aparan şəxs və administrator görür.",
+    "intro": "Əmrlərdə, arayışlarda və əmək müqavilələrində bu məlumatlar yazılır.",
+    "loading": "Yüklənir…",
+    "missing": "Hələ yazılmayıb: {fields}. Sənədlərdə bu yerlər boş qalacaq.",
+    "fields": {
+      "companyVoen": "VÖEN",
+      "companyName": "Şirkətin adı",
+      "companyAddress": "Hüquqi ünvan",
+      "signerName": "Direktor (sənədləri imzalayan)",
+      "signerTitle": "Vəzifəsi"
+    },
+    "find": "Vergidən doldur",
+    "finding": "Axtarılır…",
+    "found": "Vergi orqanından götürüldü. Yoxlayın və «Yadda saxla» basın.",
+    "marks": "İmza və möhür",
+    "marksHint": "Fayl kimi verilən arayışlara qoyulur. Şəkli ağ kağızda çəkin.",
+    "save": "Yadda saxla",
+    "saving": "Saxlanılır…",
+    "saved": "Yadda saxlanıldı.",
+    "unsaved": "Dəyişikliklər hələ saxlanmayıb.",
+    "saveFailed": "Yadda saxlamaq alınmadı. Yenə cəhd edin.",
+    "sameEverywhere": "Bu, şirkətin yeganə məlumatlarıdır: hesab-fakturalar və müqavilələr də buradan götürür. Göndərilmiş sənədlər dəyişmir."
   },
   "personnelProperty": {
     "pageTitle": "Əmlak",

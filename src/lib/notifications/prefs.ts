@@ -120,6 +120,8 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   "call_quality.weekly_report",
   // The same of social monitoring (src/lib/social/report/mail.ts).
   "social.weekly_report",
+  // «Narazı yazı çıxanda kimə deyək»: these very people were named to be told (src/lib/social/complaints.ts).
+  "social.complaint",
   // A customer said they will complain (owner 2026-12-23): the people who lead must hear of it, and the VoIP section is
   // off by default (src/lib/call-quality/complaint-notice.ts).
   "call_quality.complaint",

@@ -19629,6 +19629,8 @@ model SocialMention {
   whatsappGroupDeliveredAt DateTime?
   handledBy                String? // userId
   handledAt                DateTime?
+  /// The people chosen in «Parametrlər» were told of it: once, claimed before anything is sent.
+  complaintToldAt          DateTime?
   publishedAt              DateTime?
   createdAt                DateTime        @default(now())
   updatedAt                DateTime        @updatedAt

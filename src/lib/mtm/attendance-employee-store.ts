@@ -1,3 +1,4 @@
+import { identityCrmSeatUserWhere } from "@/lib/identity/crm-seat-policy"
 import { hrMayChangeLogin, isCrmAdminRole, isOfficeLogin, isPersonnelManager } from "@/lib/mtm/attendance-manager"
 import { identityDirectoryPhone } from "@/lib/identity/directory-contact"
 import { createHash, randomUUID } from "node:crypto"
@@ -204,7 +205,9 @@ export async function readAttendanceEmployees(actor: AttendanceReviewer): Promis
     const managers = cards.filter(card => card.status === "ACTIVE" && (ATTENDANCE_MANAGER_ROLES as readonly string[]).includes(card.role))
       .map(card => ({ id: card.id, name: card.name, position: card.position ?? null }))
     const company = await tx.organization.findUnique({ where: { id: organizationId }, select: { slug: true } })
-    return { timezone, companySlug: company?.slug ?? null, teams, departments, managers, users: users.map(user => {
+    // Who can open the program on a computer: the seats of the plan. Employees are not among them (crm-seat-policy.ts).
+    const programUsers = await tx.user.count({ where: { ...identityCrmSeatUserWhere(organizationId), isActive: true, anonymizedAt: null, role: { not: "reviewer" } } })
+    return { timezone, companySlug: company?.slug ?? null, programUsers, teams, departments, managers, users: users.map(user => {
       const linked = cards.filter(card => card.userId === user.id), card = linked[0]
       return { id: user.id, name: user.name, existingRole: card?.role ?? null, existingTeamId: card?.teamId ?? null,
         eligible: false }

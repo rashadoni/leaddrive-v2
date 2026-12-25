@@ -24,7 +24,9 @@ const scratch = vi.hoisted(() => {
 })
 const identity = vi.hoisted(() => ({ orgId: "employee-pg-a", agentId: "", role: "EMPLOYEE" }))
 // The plan's seat limit is billing, not under test here.
-vi.mock("@/lib/plan-limits", () => ({ checkUserLimit: async () => ({ allowed: true }) }))
+/** The plan's seats: free, unless a case takes them all. */
+const seats = vi.hoisted(() => ({ free: true }))
+vi.mock("@/lib/plan-limits", () => ({ checkUserLimit: async () => ({ allowed: seats.free }), firstCrmPasswordRefusal: async () => null }))
 // «Настройки → Пользователи» runs as a browser admin; every other case keeps the real resolver.
 const web = vi.hoisted(() => ({ current: null as null | { orgId: string; userId: string; role: "admin"; email: string; name: string; principalType: "session" } }))
 vi.mock("@/lib/api-auth", async (importOriginal) => {
@@ -668,6 +670,22 @@ pgDescribe("MTM office employees on real PostgreSQL", () => {
     await expect(tenant(automaticOrg, () => create.createAttendanceEmployee({ ...automaticAdmin, userId: "automatic-user-001" }, { ...input, email: "by-sales@example.invalid" })))
       .rejects.toMatchObject({ status: 403 })
     expect(await tenant(automaticOrg, () => prisma.user.count())).toBe(users)
+  })
+
+  // Owner, 2026-12-25: employees take no seat of the plan — only somebody who can open the CRM does.
+  it("adds an employee with every seat taken, counts them apart from the program's users, and asks for a seat only with a CRM password", async () => {
+    const create = await import("@/lib/mtm/attendance-employee-create")
+    const usersBefore = (await tenant(automaticOrg, () => store.readAttendanceEmployees(automaticAdmin))).programUsers
+    expect(usersBefore).toBeGreaterThan(0)
+    seats.free = false
+    try {
+      const created = await tenant(automaticOrg, () => create.createAttendanceEmployee(automaticAdmin, { name: "Fictional seatless hire", phone: "+994557654399" }))
+      const after = await tenant(automaticOrg, () => store.readAttendanceEmployees(automaticAdmin))
+      expect(after.employees.some(row => row.id === created.agentId)).toBe(true)
+      expect(after.programUsers).toBe(usersBefore)
+      await expect(tenant(automaticOrg, () => create.createAttendanceEmployee(automaticAdmin, { name: "Fictional hire with a password", phone: "+994557654398", password: "Fixture-Pass-2026!" })))
+        .rejects.toMatchObject({ code: "MTM_ATTENDANCE_EMPLOYEE_USER_LIMIT", status: 403 })
+    } finally { seats.free = true }
   })
 
   // Owner, 2026-10-15: «через WhatsApp приходил OTP-пароль, чтоб сами назначали,

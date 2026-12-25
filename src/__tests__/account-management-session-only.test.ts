@@ -86,6 +86,7 @@ vi.mock("@/lib/deal-stage-vocabulary", () => ({
 
 vi.mock("@/lib/plan-limits", () => ({
   checkUserLimit: vi.fn(async () => ({ allowed: true })),
+  firstCrmPasswordRefusal: vi.fn(async () => null),
 }))
 
 vi.mock("bcryptjs", () => ({
