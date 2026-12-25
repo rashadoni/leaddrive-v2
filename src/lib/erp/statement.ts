@@ -6,8 +6,7 @@
 import { SCALE, toUnits } from "@/lib/erp/document-math"
 import type { MoneyKind, MoneyOperation } from "@/lib/erp/money-documents"
 import { linesFor, type OpenSum, type PayForLine } from "@/lib/erp/payments"
-import { mentionsNumber, partyWords } from "@/lib/finance/bank-statement/match"
-import { compactAccount, foldText } from "@/lib/finance/bank-statement/model"
+import { compactAccount, foldText, mentionsNumber, partyWords } from "@/lib/erp/bank-accounts"
 
 export interface BankLine {
   id: string; bankAccountId: string; /** YYYY-MM-DD, the day the bank wrote it. */ day: string; direction: "in" | "out"; amount: string

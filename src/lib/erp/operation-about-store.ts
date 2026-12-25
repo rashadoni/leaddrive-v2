@@ -3,6 +3,7 @@
  * or the words written there before — and the names of what already stands. Nothing is written here.
  */
 import { prisma } from "@/lib/prisma"
+import { bankAccountNames } from "@/lib/erp/bank-accounts-store"
 import { readContracts } from "@/lib/erp/contracts-store"
 import type { BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
@@ -29,10 +30,7 @@ const isOwnList = (kind: string): kind is OwnList => (OWN_LISTS as readonly stri
 async function ownListOf(orgId: string, kind: OwnList, ids?: readonly string[], legalEntityId?: string): Promise<AboutChoice[]> {
   const where = { organizationId: orgId, ...(ids ? { id: { in: [...ids] } } : {}) }
   if (kind === "cashFlowItems") return ((await prisma.erpCashFlowItem.findMany({ where, ...byName })) as Named[]).map(({ id, name }) => ({ id, text: name }))
-  const rows: { id: string; accountName: string; bankName: string; accountNumber: string }[] = await prisma.bankAccount.findMany({
-    where: { ...where, ...(ids ? {} : { isActive: true, ...(legalEntityId ? { legalEntityId } : {}) }) }, select: { id: true, accountName: true, bankName: true, accountNumber: true }, orderBy: { accountName: "asc" }, take: MOST,
-  })
-  return rows.map((row) => ({ id: row.id, text: [row.accountNumber, row.bankName].filter(Boolean).join(", ") || row.accountName }))
+  return bankAccountNames(orgId, { ids, legalEntityId, most: MOST })
 }
 const SHOWN = 30
 const MOST = 20_000
