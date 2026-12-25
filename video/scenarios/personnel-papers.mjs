@@ -243,7 +243,7 @@ export default {
       { voice: v(
         "Günel məzuniyyətdədir. Məzuniyyət pulu əvvəlcədən verilibsə, «Bəli» basırıq: CRM vergilərdən sonra nə qədər olduğunu özü yazır. Bu məbləğ indiki ödənişdən çıxılacaq. Nigara isə maaşla birlikdə verilir.",
         "Гюнель в отпуске. Если отпускные выплачены заранее, нажимаем «Да»: CRM сама пишет, сколько это после налогов. Эта сумма вычтется из нынешней выплаты. А Нигяр получит их вместе с зарплатой.",
-        "Gunel is on leave. If the leave was paid before it began, we press «Yes»: the CRM itself writes how much that is after taxes. That sum comes off this payment. Nigar will get hers with the salary."),
+        "Gunel is on leave. If the leave was paid before it began, we press «Yes»: the CRM itself writes how much that is after taxes. That sum comes off this payment. The next colleague gets hers with the salary."),
         do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, tid("payroll-answer-yes")); await waitFor(p, tid("payroll-answer-given")); await show(p, h, tid("payroll-field-given")); await h.holdUntil(0.64); await press(p, h, tid("payroll-answer-given")); await p.waitForTimeout(1200); await h.holdUntil(0.88); await press(p, h, tid("payroll-answer-no")); await p.waitForTimeout(1200); } },
       { voice: v(
         "Elçin xəstə olub, vərəqəsi gəlib. Keçən ilin qazancı CRM-də yoxdur, ona görə soruşur: dörd rübdə nə qədər qazanıb. Yazırıq, və bir günün məbləği də, cəmi də dərhal görünür. İlk on dörd günü şirkət ödəyir.",
