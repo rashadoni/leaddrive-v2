@@ -11,8 +11,8 @@ const MAX_BYTES = 5 * 1024 * 1024
 const catalogOf = (value: unknown): FileCatalog | null => (LOADABLE_NOW as readonly unknown[]).includes(value) ? (value as FileCatalog) : null
 
 /** «Загрузка данных из файла», step 2: the blank of a directory to fill in. */
-export const GET = withRlsAuth("warehouse", "write", (req, { orgId, role }) => answer(async () => {
-  if (!rights(orgId, role).mayLoad) return refuse("SETTINGS_RIGHT", 403)
+export const GET = withRlsAuth("warehouse", "write", (req, { orgId, role, erpProfile }) => answer(async () => {
+  if (!rights({ orgId, role, erpProfile }).mayLoad) return refuse("SETTINGS_RIGHT", 403)
   const catalog = catalogOf(req.nextUrl.searchParams.get("catalog"))
   if (!catalog) return refuse("INVALID", 400)
   return new NextResponse(new Uint8Array(await blankWorkbook(catalog)), {
@@ -28,8 +28,8 @@ export const GET = withRlsAuth("warehouse", "write", (req, { orgId, role }) => a
  * Steps 2 and 3: the table read and checked row by row (`apply` empty — nothing is written), then written: the good
  * rows go in, each bad one is named with its row number. The file is read again on writing, not taken from the screen.
  */
-export const POST = withRlsAuth("warehouse", "write", (req, { orgId, userId, role }) => answer(async () => {
-  if (!rights(orgId, role).mayLoad) return refuse("SETTINGS_RIGHT", 403)
+export const POST = withRlsAuth("warehouse", "write", (req, { orgId, userId, role, erpProfile }) => answer(async () => {
+  if (!rights({ orgId, role, erpProfile }).mayLoad) return refuse("SETTINGS_RIGHT", 403)
   const form = await req.formData().catch(() => null)
   const file = form?.get("file")
   const catalog = catalogOf(form?.get("catalog"))

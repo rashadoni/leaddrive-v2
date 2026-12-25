@@ -40,7 +40,9 @@ const CARD = {
   incomingNumber: "", incomingDate: null, lines: [LINE], commands: commandsOf("draft"), basedOn: ["transfer", "sale"], updatedAt: "2026-12-22T10:00:00.000Z",
 }
 /** The answers every page asks besides its own: the warehouses for the head. */
-const common = (call: Call) => (call.url === "/api/v1/warehouse/warehouses" ? ok({ warehouses: WAREHOUSES, mainId: "main", mayWrite: true }) : null)
+/** «Без договора» stands by itself in every document: the question of contracts has its own tests (erp-contracts-debt-ui.test.ts). */
+const CONTRACTS = [{ id: "none", kind: "supplier", legalEntityId: "ld", legalEntityName: "LD TEST MMC", counterpartyId: "supplier", counterpartyName: "", number: "", date: null, name: "Müqaviləsiz", validTo: null, closed: false, signed: false, without: true, updatedAt: "2026-12-22T10:00:00.000Z" }]
+const common = (call: Call) => (call.url === "/api/v1/warehouse/warehouses" ? ok({ warehouses: WAREHOUSES, mainId: "main", mayWrite: true }) : call.url.startsWith("/api/v1/warehouse/contracts?") ? ok({ contracts: CONTRACTS, mayWrite: true }) : null)
 
 beforeEach(() => {
   // The accountant's sheet: every field and column of the program at once. The steps are in erp-steps-ui.test.ts.
@@ -138,8 +140,8 @@ describe("the form of «Daxil olma»", () => {
     expect(labels()).toEqual(["Əməliyyat növü", "Qaimə N:", "Tarix:", "Nömrə", "Tarix", "Təşkilat", "Kontragent", "Müqavilə", "Anbar"])
     expect(at<HTMLInputElement>('[data-testid="document-counterparty"]').value).toBe("Təchizatçı MMC")
     expect(at<HTMLSelectElement>('[data-testid="document-warehouse"]').value).toBe("second")
-    // «Договор» is not yet a directory: the field is there and empty, it keeps nobody from posting.
-    expect(at<HTMLInputElement>('[data-testid="document-contract"]').readOnly).toBe(true)
+    // The only contract of this counterparty stands there by itself (card 024).
+    expect(at<HTMLSelectElement>('[data-testid="document-contract"]').selectedOptions[0].textContent).toBe("Müqaviləsiz")
     expect(at('[data-testid="document-prices"]')).toBeTruthy()
     await show(page("r1"), "ru")
     expect(labels()).toEqual(["Вид операции", "Накладная №", "от", "Номер", "Дата", "Организация", "Контрагент", "Договор", "Склад"])
@@ -216,7 +218,7 @@ describe("the form of «Daxil olma»", () => {
     const choose = async (name: string) => { await type(at<HTMLInputElement>('tr[data-line="1"] input'), name); await settle(300); await press(at('[data-testid="item-results"] button')) }
     const price = (no: number) => at<HTMLInputElement>(`[data-testid="line-price-${no}"]`).value
     await choose("Un")
-    expect(calls.at(-1)!.url).toContain("document=receipt")
+    expect(calls.filter((one) => one.url.includes("/nomenclature?")).at(-1)!.url).toContain("document=receipt")
     expect(price(1)).toBe("0,86")
     await choose("Şəkər")
     expect(price(1)).toBe("")

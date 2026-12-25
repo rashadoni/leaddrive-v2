@@ -103,9 +103,9 @@ describe("«Настройки» of the books", () => {
     await show(createElement(SettingsPage), locale)
     const w = words(locale).accountingSettings
     const names = (group: string) => [...at(`[data-testid="erp-settings-${group}"]`).querySelectorAll("li")].map((li) => li.getAttribute("data-testid")!.replace("erp-settings-item-", ""))
-    expect(names("settings").sort()).toEqual(["chart", "functionality", "organizations", "policy", "taxes"])
+    expect(names("settings").sort()).toEqual(["accountRules", "chart", "functionality", "organizations", "policy", "taxes"])
     expect(names("start")).toEqual(["opening"])
-    expect(names("administration")).toEqual(["parameters", "posting"])
+    expect(names("administration")).toEqual(["parameters", "posting", "access"])
     for (const id of [...names("settings"), ...names("start"), ...names("administration")]) {
       const item = at(`[data-testid="erp-settings-item-${id}"]`)
       expect(item.textContent).toContain(w.items[id].name)
@@ -175,6 +175,9 @@ describe("the chart of accounts", () => {
     button(create); button(print)
     const links = at('[data-testid="erp-chart-links"]')
     expect(links.querySelector('a[href="/accounting/settings/parameters/chart"]')).toBeTruthy()
+    // The tables of the rules of accounts open from here (rule A-39).
+    expect(links.querySelector('a[href="/accounting/settings/accounts"]')).toBeTruthy()
+    expect(links.querySelector('a[href="/accounting/settings/accounts?table=settlements"]')).toBeTruthy()
     const w = words(locale).erpChart.links
     for (const name of [w.setup, w.items, w.counterparties, `${w.inDocuments} ${w.show}`]) expect(links.textContent).toContain(name)
 
@@ -364,12 +367,12 @@ describe("«Учётная политика»", () => {
     expect(bar()!.textContent).toContain("Дальше действует запись «Февраль 2026 г.»")
   })
 
-  it("u1-A-19#010: both ways to value stock are seen, «Average» stands and the other cannot be chosen", async () => {
+  it("u1-A-19#010: both ways to value stock are seen, «FIFO» stands and the other cannot be chosen", async () => {
     respond = server()
     await show(createElement(PolicyPage))
     const ways = [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
     expect(ways.map((way) => [way.closest("label")!.textContent, way.checked, way.disabled])).toEqual([
-      ["Orta üzrə", true, false], ["FİFO üzrə— birinci versiyada mümkün deyil", false, true],
+      ["Orta üzrə— birinci versiyada mümkün deyil", false, true], ["FİFO üzrə", true, false],
     ])
   })
 
@@ -597,10 +600,25 @@ describe("the «Organization» filter", () => {
     /** Pages without documents, balances or reports. A new list or report does not belong here: it shows the filter. */
     const SHARED: Record<string, string> = {
       "accounting/settings": "the menu of the settings",
+      "accounting/not-reflected": "a rule of accounts is missing for the whole company or for one organization: the list names every document that waits",
+      "accounting/cost": "the month the cost is kept from is one for the whole company",
+      "accounting/entries": "the entries of one document, opened from the document itself",
+      "accounting/reports": "the questions; each report asks for the organization itself",
+      "accounting/reports/balance": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
+      "accounting/reports/account": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
+      "accounting/reports/card": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
+      "accounting/reports/analysis": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
+      "accounting/reports/subkonto": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",
+      "accounting/reports/journal": "the program's journal has no choice of an organization: every row names its own",
+      "accounting/operations/new": "one new entry: its organization is a field of it",
+      "accounting/operations/reversal": "one storno: its organization is the one of the document taken back",
+      "accounting/operations/[id]": "one written operation",
       "accounting/settings/functionality": "one for the whole company",
       "accounting/settings/parameters": "one for the whole company",
       "accounting/settings/parameters/chart": "one for the whole company",
       "accounting/settings/parameters/vat": "one for the whole company",
+      "accounting/settings/access": "the people of the whole company",
+      "accounting/settings/accounts": "a rule is for all organizations or for one, chosen on the page itself",
       "accounting/settings/chart": "one chart for every organization",
       "accounting/settings/policy": "a form of one organization, chosen over it (OneLegalEntity)",
       "accounting/settings/taxes": "a form of one organization, chosen over it (OneLegalEntity)",
@@ -620,6 +638,7 @@ describe("the «Organization» filter", () => {
       "warehouse/cost-items": "one list for the whole company",
       "warehouse/posting": "one for the whole company",
       // A document names its organization in its own head; the list of documents shows the filter.
+      "warehouse/eqaime/[id]": "an incoming invoice: its organization is the one it was written to",
       "warehouse/receipts/[id]": "a document: its organization is a field of its head",
       "warehouse/sales/[id]": "a document: its organization is a field of its head",
       "warehouse/transfers/[id]": "a document: its organization is a field of its head",

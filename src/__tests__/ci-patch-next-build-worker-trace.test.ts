@@ -12,11 +12,16 @@
  * without --allow-local (the copies pass that flag). The last case checks behaviour,
  * not text: with the value the patched launcher passes, the installed Next
  * trace module keeps no spans for the worker to send back.
+ *
+ * The script also takes several GiB off what the server compiler holds at its
+ * end (2026-12-24: a release died on the 12 GiB heap). Those two changes are
+ * checked by what they return — the same lists, the same names — and by what
+ * they keep.
  */
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { createRequire } from "node:module"
+import Module, { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -29,7 +34,9 @@ const INSTALLED_VERSION: string = JSON.parse(readFileSync(path.join(NEXT_DIR, "p
 const LAUNCHER = "dist/build/webpack-build/index.js"
 const WORKER = "dist/build/webpack-build/impl.js"
 const TRACE = "dist/trace/trace.js"
-const COPIED = [LAUNCHER, WORKER, TRACE]
+const PLUGIN = "dist/build/webpack/plugins/next-trace-entrypoints-plugin.js"
+const BUNDLE = "dist/compiled/webpack/bundle5.js"
+const COPIED = [LAUNCHER, WORKER, TRACE, PLUGIN, BUNDLE]
 
 const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex")
 const installedBefore = Object.fromEntries(COPIED.map((file) => [file, sha256(path.join(NEXT_DIR, file))]))
@@ -239,5 +246,99 @@ describe("patch-next-build-worker-trace", () => {
       trace.clearTraceEvents()
       trace.initializeTraceState({ lastId: 0, defaultParentSpanId: undefined, shouldSaveTraceEvents: undefined })
     }
+  })
+})
+
+// A module of the copy, loaded as if it stood in the installed Next: its own requires resolve there.
+function load(copy: { read: (file: string) => string }, file: string) {
+  const filename = path.join(NEXT_DIR, file)
+  const loaded = new Module(filename) as Module & { _compile: (source: string, filename: string) => void; paths: string[] }
+  loaded.filename = filename
+  loaded.paths = (Module as unknown as { _nodeModulePaths: (from: string) => string[] })._nodeModulePaths(path.dirname(filename))
+  loaded._compile(copy.read(file), filename)
+  return loaded.exports
+}
+type Reasons = Map<string, { type: string[]; parents: Set<string> }>
+type FilesMap = Map<string, Map<string, { ignored: boolean }>>
+const plain = (map: FilesMap) => Object.fromEntries([...map].map(([parent, files]) => [parent, [...files].map(([file, mark]) => [file, mark.ignored])]))
+
+describe("the lists of files each route reaches", () => {
+  // Three hundred modules that import one another at random, cycles included; every tenth is a route.
+  let seed = 7
+  const random = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
+  const files = new Set(Array.from({ length: 300 }, (_, i) => `src/m${i}.ts`))
+  const reasons: Reasons = new Map([...files].map((file, i) => [file, i % 10 === 0 && i % 20 === 0 ? { type: ["initial"], parents: new Set() } : { type: i % 7 ? ["dependency"] : ["dependency", "asset"], parents: new Set(Array.from({ length: 1 + random(4) }, () => `src/m${random(300)}.ts`)) }]))
+  const routes = new Set([...files].filter((_, i) => i % 10 === 0))
+  const ignore = (file: string) => Number(file.replace(/\D/g, "")) % 3 === 0
+
+  it("are the same for the routes, and are not collected for anybody else", () => {
+    const copy = project()
+    const before = load(copy, PLUGIN).getFilesMapFromReasons(files, reasons, ignore) as FilesMap
+    expect(patch(copy.root).status).toBe(0)
+    const patched = load(copy, PLUGIN).getFilesMapFromReasons
+    const after = patched(files, reasons, ignore, routes) as FilesMap
+    expect(before.size).toBeGreaterThan(after.size)
+    expect([...after.keys()].every((parent) => routes.has(parent))).toBe(true)
+    expect(plain(after)).toEqual(Object.fromEntries(Object.entries(plain(before)).filter(([parent]) => routes.has(parent))))
+    // collect-build-traces.js calls without the last argument: it gets what it always got.
+    expect(plain(patched(files, reasons, ignore))).toEqual(plain(before))
+    expect(plain(patched(files, reasons))).toEqual(plain(load(project(), PLUGIN).getFilesMapFromReasons(files, reasons)))
+  })
+
+  it("share one mark instead of writing it for every route", () => {
+    const copy = project()
+    expect(patch(copy.root).status).toBe(0)
+    const lists = load(copy, PLUGIN).getFilesMapFromReasons(files, reasons, ignore, routes) as FilesMap
+    expect(new Set([...lists.values()].flatMap((list) => [...list.values()])).size).toBe(2)
+  })
+})
+
+describe("the name of a variable in a joined module", () => {
+  // findNewName as it stands in the bundle, with the two constants and the helper it closes over.
+  const findNewName = (bundle: string) => {
+    const from = bundle.indexOf("function findNewName(v,I,P,q){"), to = bundle.indexOf("const addScopeSymbols=", from)
+    expect(from).toBeGreaterThan(0)
+    return new Function(`const $="DEFAULT",L="NAMESPACE",R={toIdentifier:(v)=>v.replace(/^([^a-zA-Z$_])/,"_$1").replace(/[^a-zA-Z0-9$]+/g,"_")};${bundle.slice(from, to)};return findNewName`)() as (name: string, used: Set<string>, alsoUsed: Set<string> | null, request: string) => string
+  }
+  const LOADER = "./node_modules/next/dist/build/webpack/loaders/next-app-loader/index.js"
+  const route = (length: number) => `${LOADER}?page=%2Fapi%2Fa%2Froute&${"allNormalizedAppPaths=%2Fapi%2Fa&".repeat(length / 33)}isGlobalNotFoundEnabled=!`
+
+  it("is not the route's whole query, and is still unlike every name in use", () => {
+    const copy = project()
+    const before = findNewName(copy.read(BUNDLE))
+    expect(patch(copy.root).status).toBe(0)
+    const after = findNewName(copy.read(BUNDLE))
+    // What the installed webpack does with the request of a route among a few thousand.
+    expect(before("namespaceObject", new Set(), null, route(100_000)).length).toBeGreaterThan(90_000)
+    expect(after("namespaceObject", new Set(), null, route(100_000))).toBe("next_app_loader_namespaceObject")
+    expect(after("namespaceObject", new Set(["next_app_loader_namespaceObject"]), new Set(["loaders_next_app_loader_namespaceObject"]), route(100_000))).toBe("webpack_loaders_next_app_loader_namespaceObject")
+  })
+
+  it("is what it was for every request of an ordinary length", () => {
+    const copy = project()
+    const before = findNewName(copy.read(BUNDLE))
+    expect(patch(copy.root).status).toBe(0)
+    const after = findNewName(copy.read(BUNDLE))
+    for (const request of ["./src/lib/x.ts", "./src/lib/deals/index.ts + 12 modules", "./src/app/api/a/route.ts?x=1", route(700), `./${"a/".repeat(700)}b.ts`]) {
+      for (const [name, used] of [["DEFAULT", new Set<string>()], ["NAMESPACE", new Set(["x_namespaceObject"])], ["handler", new Set(["x_handler", "lib_x_handler", "src_lib_x_handler"])]] as const) {
+        expect(after(name, used, null, request), `${name} of ${request.slice(0, 60)}`).toBe(before(name, used, null, request))
+      }
+    }
+  })
+})
+
+describe("a Next whose compiler does not look as expected", () => {
+  it.each([
+    [PLUGIN, (source: string) => source.replace("const ignored = Boolean(", "const ignored = !!("), "next-trace-entrypoints-plugin.js is left as it is"],
+    [BUNDLE, (source: string) => source.replace("function findNewName(v,I,P,q){let K=v;", "function findNewName(v,I,P,q){var K=v;"), "bundle5.js is left as it is"],
+  ])("keeps %s untouched with a warning, and the rest of the patch still applies", (file, edit, message) => {
+    const copy = project({ edit: { [file]: edit } })
+    const before = sha256(copy.file(file))
+    const run = patch(copy.root)
+    expect(run.status, run.out).toBe(0)
+    expect(run.out).toContain("::warning::")
+    expect(run.out).toContain(message)
+    expect(sha256(copy.file(file))).toBe(before)
+    expect(copy.read(LAUNCHER)).toContain("shouldSaveTraceEvents: false")
   })
 })

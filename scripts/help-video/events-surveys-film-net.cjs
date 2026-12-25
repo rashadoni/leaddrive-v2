@@ -28,6 +28,12 @@ if (DIR && process.env.DATABASE_URL) {
       fs.writeFileSync(path.join(DIR, "letters", `${address}.subject`), subject)
       return json({ id: `film-${Date.now()}` })
     }
+    // A WhatsApp message — an answer written from a client's card (person-cards-film-seed.ts), a link to sign and its
+    // code (personnel-film-seed.mjs) — is «taken», goes nowhere and is kept in <FILM_DIR>/whatsapp.jsonl.
+    if (url.startsWith("https://graph.facebook.com/")) {
+      if (typeof init?.body === "string") { fs.mkdirSync(DIR, { recursive: true }); fs.appendFileSync(path.join(DIR, "whatsapp.jsonl"), init.body + "\n") }
+      return json({ messaging_product: "whatsapp", id: `film-media-${Date.now()}`, messages: [{ id: `wamid.film.${Date.now()}` }], success: true })
+    }
     let host = ""
     try { host = new URL(url).hostname } catch { /* a relative address stays inside */ }
     if (host && !LOCAL.includes(host)) return json({ error: "the film's stand has no outside" }, 503)

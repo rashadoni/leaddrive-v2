@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { PiiMasker } from "@/lib/ai/pii-masker"
+import { describeCompanyBusiness } from "@/lib/ai/company-business"
 import { aiUnavailableText, anthropicOrRefusal, isAiUnavailable } from "@/lib/ai/gateway"
 import { canonicalDealStage } from "@/lib/deal-stage-normalization"
 import { wonStageNames, lostStageNames } from "@/lib/marketing-attribution/won-stages"
@@ -99,7 +100,7 @@ export const POST = withRls(async (req, { orgId }) => {
     .map((d: any) => `  - "${d.name}" (${d.company?.name || "no company"}) — ${(decimalToNumber(d.valueAmount)).toLocaleString()} ${d.currency || DEFAULT_CURRENCY}`)
     .join("\n")
 
-  const prompt = `You are Da Vinci, an AI sales pipeline analyst for an IT outsourcing company CRM.
+  const prompt = `You are Da Vinci, the sales pipeline analyst of a CRM. ${await describeCompanyBusiness(orgId)}
 
 ${langCfg.instruction}
 

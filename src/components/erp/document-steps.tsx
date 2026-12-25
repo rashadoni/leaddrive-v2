@@ -12,7 +12,9 @@ import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Minus, Plus, Search, X } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { OwnAccount } from "@/components/erp/document-accounts"
 import { HeadFields } from "@/components/erp/document-head"
+import { asksContract, ContractQuestion, useDocumentContract, WhyContract } from "@/components/erp/document-contract"
 import { DocumentPaper, StockChange } from "@/components/erp/document-paper"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { shown, type DocumentWork, type FormLine } from "@/components/erp/document-state"
@@ -43,8 +45,8 @@ type ReasonKind = "requisition" | "writeoff" | "surplus"
 const asksReason = (kind: DocumentKind): kind is ReasonKind => kind === "requisition" || kind === "writeoff" || kind === "surplus"
 const REASON_FIELD: Record<ReasonKind, "comment" | "basis"> = { requisition: "comment", writeoff: "basis", surplus: "basis" }
 
-const CHOICE = "flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border-2 border-transparent bg-muted/60 p-2.5 text-left transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-const chosen = (on: boolean) => cn(CHOICE, on && "border-primary bg-primary/8 hover:border-primary")
+export const CHOICE = "flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border-2 border-transparent bg-muted/60 p-2.5 text-left transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+export const chosen = (on: boolean) => cn(CHOICE, on && "border-primary bg-primary/8 hover:border-primary")
 const MAIN = "min-h-12 px-7 text-base font-semibold max-sm:grow max-sm:px-4"
 const SIDE = "min-h-12 px-5 text-base max-sm:px-3"
 
@@ -52,7 +54,7 @@ const SIDE = "min-h-12 px-5 text-base max-sm:px-3"
 const stepOf = (problem: { field: string; line: number }): Step => (problem.line > 0 ? "goods" : problem.field === "incomingNumber" ? "check" : "who")
 
 /** The stock of the document's warehouse, with what this posted document itself has already moved put back. */
-function useStepItems(work: DocumentWork, search: string, all: boolean, first: string) {
+export function useStepItems(work: DocumentWork, search: string, all: boolean, first: string) {
   const { base, kind, card, form, posted } = work
   const [data, setData] = useState<StepItems | null>(null)
   const [failed, setFailed] = useState(false)
@@ -138,8 +140,10 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
     setReached((before) => Math.max(before, STEPS.indexOf(next)))
     if ((top.current?.getBoundingClientRect().top ?? 0) < 0) top.current?.scrollIntoView({ block: "start" })
   }
-  const forward = () => {
+  const forward = async () => {
     if (!complete(step) || (step === "goods" && short)) { setAsked(step); return }
+    // A contract typed in the first step is written now: the next document finds it.
+    if (step === "who" && (await work.settleContract()) === null) return
     go(STEPS[STEPS.indexOf(step) + 1])
   }
   const post = () => {
@@ -174,14 +178,14 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
           {step === "who" && (
             <>
               <WhoStep work={work} asked={asked === "who"} />
-              {buttons(<Button className={MAIN} onClick={forward} disabled={!entities.length} data-testid="step-next">{t("next")}</Button>)}
+              {buttons(<Button className={MAIN} onClick={() => void forward()} disabled={!entities.length} data-testid="step-next">{t("next")}</Button>)}
             </>
           )}
           {step === "goods" && (
             <>
               <GoodsStep work={work} goods={goods} search={search} onSearch={setSearch} all={all} onAll={() => setAll(true)} asked={asked === "goods"} missingOf={missingOf} />
               {invoice && <div className="mt-4"><InvoiceDifference invoice={invoice} total={totals.total} left={left} /></div>}
-              {buttons(<Button className={MAIN} onClick={forward} data-testid="step-next">{t("toCheck")}</Button>)}
+              {buttons(<Button className={MAIN} onClick={() => void forward()} data-testid="step-next">{t("toCheck")}</Button>)}
               {asked === "goods" && form.lines.length === 0 && <FieldProblem text={t("noGoods")} testId="problem-goods" />}
             </>
           )}
@@ -202,6 +206,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
         </section>
         <aside className="min-w-0">
           <DocumentPaper work={work} />
+          {step === "who" && asksContract(work) && <WhyContract />}
           <StockChange work={work} held={goods.held} />
         </aside>
       </div>
@@ -232,7 +237,9 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
           <Button asChild variant="outline"><Link href="/accounting/settings/organizations">{t("writeOrganization")}</Link></Button>
         </div>
       )}
+      {kind === "receipt" && !work.card && <LoadedInvoices />}
       {has("counterparty") && <Party work={work} asked={asked} />}
+      {has("contract") && <ContractQuestion work={work} asked={asked} />}
       <Question second={has("counterparty")}>{kindWords("where")}</Question>
       {/* The goods do not go to the warehouse they leave: chosen as the first, it stops being the second. */}
       <WarehouseCards work={work} field="warehouseId" asked={asked} onChoose={(id) => { chooseWarehouse(id); if (parting && form.toWarehouseId === id) change({ toWarehouseId: "" }) }} />
@@ -251,6 +258,25 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
         </>
       )}
     </>
+  )
+}
+
+/** The supplier's e-qaimə is loaded already: the goods are received by it, nothing is typed (card 024a). */
+function LoadedInvoices() {
+  const t = useTranslations("erpWork.incoming")
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    let live = true
+    warehouseRequest<{ counts?: { waiting: number } }>("/eqaime").then((answer) => { if (live) setCount(answer?.counts?.waiting ?? 0) }).catch(() => {})
+    return () => { live = false }
+  }, [])
+  if (!count) return null
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-3.5 rounded-2xl bg-primary/8 p-3.5" data-testid="loaded-invoices">
+      <Picture name="eqaime" size="sm" />
+      <div className="min-w-0 flex-1 basis-56"><p className="font-bold leading-snug">{t("typeLess")}</p><p className="text-sm text-muted-foreground">{t("typeLessText", { count })}</p></div>
+      <Button asChild variant="outline" className="min-h-11"><Link href="/warehouse/eqaime">{t("fromEqaime")}</Link></Button>
+    </div>
   )
 }
 
@@ -294,7 +320,7 @@ function Party({ work, asked }: { work: DocumentWork; asked: boolean }) {
       {!parties ? <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={words("loading")} /> : (
         <div className="grid gap-2.5 @[34rem]:grid-cols-2" data-testid="usual-parties">
           {other && party({ id: form.counterpartyId, name: form.counterpartyName }, "")}
-          {known.map((one) => party(one, kindWords("last", { day: day(one.last.date), count: one.last.count, total: shown(one.last.total, SCALE.money) })))}
+          {known.map((one) => party(one, one.last.total === null ? t("lastNoSum", { day: day(one.last.date), count: one.last.count }) : kindWords("last", { day: day(one.last.date), count: one.last.count, total: shown(one.last.total, SCALE.money) })))}
         </div>
       )}
       <div className="mt-3 grid items-end gap-3 @[34rem]:grid-cols-[minmax(0,1fr)_auto]">
@@ -431,7 +457,8 @@ function GoodsStep({ work, goods, search, onSearch, all, onAll, asked, missingOf
       {form.lines.length > 0 && (
         <div ref={list} className="mt-6" data-testid="goods-lines">
           <h3 className="mb-1 font-bold">{t("inDocument", { count: form.lines.length })}</h3>
-          {form.lines.map((line, index) => <GoodsLine key={line.key} work={work} line={line} no={index + 1} asked={asked} held={goods.held(line.itemId)} missing={missingOf(line)} />)}
+          {work.needsPrice && <p className="mb-2 text-sm leading-snug text-muted-foreground" data-testid="why-price">{t("whyPrice")}</p>}
+          {form.lines.map((line, index) => <GoodsLine key={line.key} work={work} line={line} no={index + 1} asked={asked} held={goods.held(line.itemId)} missing={missingOf(line)} last={goods.data?.lastPrices?.[line.itemId]} />)}
         </div>
       )}
     </>
@@ -469,7 +496,7 @@ export function Quantity({ value, label, invalid, onChange, testId, from = "0", 
   )
 }
 
-function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWork; line: FormLine; no: number; asked: boolean; held: string | undefined; missing: bigint }) {
+function GoodsLine({ work, line, no, asked, held, missing, last }: { work: DocumentWork; line: FormLine; no: number; asked: boolean; held: string | undefined; missing: bigint; /** The price of the last purchase of what was found. */ last?: string }) {
   const t = useTranslations("erpWork.steps")
   const words = useTranslations("erpDocuments")
   const { lineForm, figures, changeLine, removeLine, shownProblem } = work
@@ -479,6 +506,7 @@ function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWor
   const ok = one && !("problem" in one) ? one : null
   const problem = one && "problem" in one ? one.problem : null
   const say = asked || shownProblem?.line === no
+  const needsPrice = work.withoutPrice(line)
   return (
     <div className={cn("grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2 border-t py-3 first-of-type:border-t-0", priced ? "@[40rem]:grid-cols-[2.5rem_minmax(0,1fr)_auto_auto_7rem_2.5rem]" : "@[40rem]:grid-cols-[2.5rem_minmax(0,1fr)_auto_2.5rem]", missing > 0n && "rounded-2xl border-t-0 bg-destructive/8 px-3")} data-item={line.itemId} data-line={no}>
       <Badge name={line.itemName || "?"} size="sm" />
@@ -493,12 +521,12 @@ function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWor
         <>
           <label className="col-start-2 flex items-center gap-2 text-sm text-muted-foreground @[40rem]:col-start-4">
             <span className="@[40rem]:sr-only">{t("price")}</span>
-            <span className="text-foreground/60 max-@[40rem]:hidden" aria-hidden>×</span>
+            <span className="text-foreground/60 @max-[40rem]:hidden" aria-hidden>×</span>
             <Input value={line.price} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })} onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
-              aria-label={`${t("price")}: ${line.itemName}`} placeholder={t("price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && problem === "price" && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
+              aria-label={`${t("price")}: ${line.itemName}`} placeholder={t("price")} className={cn("h-11 w-24 rounded-xl text-right text-base tabular-nums text-foreground", say && (problem === "price" || needsPrice) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} autoComplete="off" />
             <span>₼</span>
           </label>
-          <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "max-@[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
+          <p className={cn("col-start-2 font-bold tabular-nums @[40rem]:col-start-5 @[40rem]:text-right", !vat && !line.price.trim() && "@max-[40rem]:hidden")} data-testid={`line-total-${no}`}>{ok && (vat || /[1-9]/.test(ok.amount)) ? `${shown(ok.amount, SCALE.money)} ₼` : "—"}</p>
         </>
       )}
       <Button size="icon" variant="ghost" className={cn("col-start-3 row-start-1 size-10 text-muted-foreground", priced ? "@[40rem]:col-start-6" : "@[40rem]:col-start-4")} onClick={() => removeLine(line.key)} title={words("lines.remove")} data-testid={`line-remove-${no}`}><X className="size-5" aria-hidden /><span className="sr-only">{words("lines.remove")}</span></Button>
@@ -507,6 +535,13 @@ function GoodsLine({ work, line, no, asked, held, missing }: { work: DocumentWor
           {t("short", { there: plainQuantity(held.startsWith("-") ? "0" : held), missing: plainQuantity(fromUnits(missing, SCALE.quantity)), unit: line.unit })}
           {/[1-9]/.test(held) && !held.startsWith("-") && <Button size="sm" variant="outline" onClick={() => changeLine(line.key, { quantity: plainQuantity(held) })} data-testid={`line-take-there-${no}`}>{t("takeThere", { there: plainQuantity(held) })}</Button>}
         </p>
+      )}
+      {lineForm === "price" && (last || (needsPrice && say)) && (
+        <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm @[40rem]:col-start-2" data-testid={`line-last-price-${no}`}>
+          {needsPrice && say && <FieldProblem text={words("problems.priceNeeded")} testId={`problem-priceNeeded-${no}`} />}
+          {last && <span className="text-muted-foreground">{t("lastPrice", { price: shown(last, SCALE.price) })}</span>}
+          {last && !line.price.trim() && <Button size="sm" variant="outline" className="min-h-9 border-primary/60 text-orange-800 dark:text-orange-300" onClick={() => changeLine(line.key, { price: shown(last, SCALE.price) })} data-testid={`line-take-last-${no}`}>{t("takeLast", { price: shown(last, SCALE.price) })}</Button>}
+        </div>
       )}
       {say && (problem || !line.itemId) && <div className="col-span-full"><FieldProblem text={words(`problems.${line.itemId ? problem! : "itemId"}`)} testId={`problem-${line.itemId ? problem : "itemId"}-${no}`} /></div>}
     </div>
@@ -521,6 +556,7 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
   const { kind, card, form, entities, warehouses, change, has, isProblem, lineForm } = work
   const [numberOpen, setNumberOpen] = useState(false)
   const [more, setMore] = useState(false)
+  const contract = useDocumentContract(work)
   const problem = isProblem("incomingNumber")
   if (!form) return null
   const fact = (name: string, value: React.ReactNode, onChange?: () => void, testId?: string) => (
@@ -539,6 +575,7 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
       <Question>{t("right")}</Question>
       <dl className="divide-y" data-testid="document-facts">
         {has("counterparty") && fact(kindWords("step.who"), form.counterpartyName || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-counterparty")}
+        {has("contract") && fact(words("head.contract"), contract || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-contract")}
         {has("toWarehouse") ? fact(kindWords("step.who"), `${warehouse} → ${toWarehouse}`, () => onGo("who"), "fact-way") : fact(words("head.warehouse"), warehouse, () => onGo("who"), "fact-warehouse")}
         {asksReason(kind) && (reason || !card?.stocktaking) && fact(t("reason"), reason || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-reason")}
         {has("inventory") && card?.stocktaking && fact(words("head.inventory"), words("numberOfDate", { number: card.stocktaking.number, date: documentDateText(card.stocktaking.date) }))}
@@ -556,13 +593,14 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
           </div>
         )}
       </dl>
-      <div className="mt-3 rounded-2xl border">
+      <OwnAccount work={work} />
+      <div className="mt-5 rounded-2xl border">
         <button type="button" aria-expanded={more} onClick={() => setMore((open) => !open)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="for-accountant">
           {t("forAccountant")} <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", more && "rotate-180")} aria-hidden />
         </button>
         {more && (
           <div className="space-y-4 px-4 pb-4 pt-1" data-testid="accountant-fields">
-            <div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["number", "date", "organization", "contract", "bank", "settlement", "inventory", "costAccounts"]} /></div>
+            <div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["number", "date", "organization", "bank", "settlement", "inventory", "costAccounts"]} /></div>
             {(has("signed") || has("original")) && (
               <label className="flex w-fit items-center gap-2 text-sm">
                 <input type="checkbox" checked={has("signed") ? form.signed : form.originalReceived} className="size-4" data-testid={has("signed") ? "document-signed" : "document-original"}

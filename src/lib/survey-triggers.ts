@@ -33,6 +33,8 @@ interface SendInviteInput {
   webChatSessionId?: string | null
   /** A survey sent to many people is a mailing: only from the company's own mail, like a campaign. */
   companyMailOnly?: boolean
+  /** The second letter to somebody who has not answered: it says so. */
+  reminder?: boolean
   baseUrl?: string
 }
 
@@ -94,6 +96,7 @@ export async function sendSurveyInvite({
   channel = "email",
   webChatSessionId,
   companyMailOnly,
+  reminder,
   baseUrl,
 }: SendInviteInput): Promise<{ ok: boolean; error?: string }> {
   const survey = await prisma.survey.findFirst({
@@ -197,14 +200,14 @@ export async function sendSurveyInvite({
   if (!email) return { ok: false, error: "no email" }
   try {
     const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } })
-    const words = surveyLetterWords(locale)
+    const words = surveyLetterWords(locale, reminder)
     // The company's own letter, with the way out of the list in it and in its headers.
     const letter = buildCampaignEmail({
       orgId: organizationId,
       to: email,
       subject: survey.name,
       html: renderWizardLetterHtml(
-        { kind: "thanks", heading: survey.name, body: survey.description?.trim() || words.text, buttonText: words.button, buttonUrl: link, preheader: words.text },
+        { kind: "thanks", heading: survey.name, body: (reminder ? null : survey.description?.trim()) || words.text, buttonText: words.button, buttonUrl: link, preheader: words.text },
         await letterFooter(organizationId),
       ),
       recipient: { fullName: name ?? "", email },

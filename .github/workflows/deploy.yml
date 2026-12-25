@@ -513,7 +513,7 @@ jobs:
           MTM_WORKDAY_RETURN_DB_GATE: required
 
       - name: MTM attendance database gate
-        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts src/__tests__/mtm-positions-postgres.test.ts src/__tests__/personnel-demo-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts src/__tests__/mtm-positions-postgres.test.ts src/__tests__/mtm-exits-postgres.test.ts src/__tests__/mtm-personnel-papers-postgres.test.ts src/__tests__/personnel-demo-postgres.test.ts
         env:
           MTM_ATTENDANCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_ATTENDANCE_DB_GATE: required
@@ -567,6 +567,16 @@ jobs:
         env:
           MARKETING_EVENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MARKETING_EVENTS_DB_GATE: required
+
+      - name: Person card database gate
+        # The contact's card on a real Postgres under the tenant policy: what it
+        # asks for first and when it stops, every block with its own section's
+        # rights, one history paged without a skipped row, and the lead's time
+        # in it — for leads converted before the migration too.
+        run: npx vitest run src/__tests__/person-card-postgres.test.ts
+        env:
+          PERSON_CARD_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PERSON_CARD_DB_GATE: required
 
       - name: Campaign attribution database gate
         # Same gate as in pr-checks: attribution counts itself — the default
@@ -1120,6 +1130,15 @@ jobs:
           DEPLOY_MIGRATION_WINDOW_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           DEPLOY_MIGRATION_WINDOW_DB_GATE: required
 
+      - name: Social route provider cursor database gate
+        # Same gate as in pr-checks: a route/provider cursor without a target
+        # scenario or an archive start is stored, and an untargeted Apify
+        # discovery run ends IMPORTED (see the test's header).
+        run: npx vitest run src/__tests__/social-route-provider-cursor-postgres.test.ts
+        env:
+          SOCIAL_ROUTE_CURSOR_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          SOCIAL_ROUTE_CURSOR_DB_GATE: required
+
       - name: MTM break coordinates database gate
         # Same gate as in pr-checks: no GPS entry — the phone's two routes, the
         # web/API-key one — stores a point taken during the employee's break
@@ -1314,6 +1333,17 @@ jobs:
         env:
           INBOX_FOLLOW_UPS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           INBOX_FOLLOW_UPS_DB_GATE: required
+
+      - name: Social findings database gate
+        # «Tapıntılar» (src/lib/social/findings): what others wrote about the brands, on shelves by what
+        # is still to be decided. The brand's own posts lie apart; hidden noise, private letters, old and
+        # purged rows and another organization's are nowhere. Every figure is the number of rows it opens;
+        # a colleague's decision is not written over; «all seen» never closes an unhappy one or one that
+        # came later; two presses make one task. Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/social-findings-postgres.test.ts
+        env:
+          SOCIAL_FINDINGS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          SOCIAL_FINDINGS_DB_GATE: required
 
       - name: Inbox materials database gate
         # «Materiallar» (src/lib/inbox/materials): the files and links a company sends to customers.

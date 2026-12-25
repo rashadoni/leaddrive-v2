@@ -401,7 +401,6 @@
     "socialMonitoringOverview": "All brands on one screen",
     "socialMonitoringClients": "Whom we watch for",
     "socialMonitoringFindings": "Posts and comments about you",
-    "socialMonitoringReplies": "What is waiting for a reply",
     "socialMonitoringSources": "Where we look",
     "socialMonitoringScenarios": "What happens when something is found",
     "socialMonitoringSubjects": "Which words we look for",
@@ -546,7 +545,25 @@
     "personnelAnnouncements": "HR's announcements and the coming birthdays",
     "personnelExplanations": "Why someone was late or absent — employees' answers",
     "personnelReports": "N-1t timesheet, summaries, lateness, leave, Excel/PDF",
-    "personnelSettings": "Work hours, schedules, leave and checks"
+    "personnelSettings": "Work hours, schedules, leave and checks",
+    "accountingAccess": "Who has which rights in the warehouse and the books",
+    "accountingAccountRules": "Which account takes goods, debts and money",
+    "accountingContracts": "Whom we owe and by which contract",
+    "accountingNotReflected": "Not in the books: no account is set",
+    "warehouseEqaime": "Take goods in by a loaded e-qaimə without typing",
+    "accountingCost": "From which month the cost of goods is counted",
+    "personnelProperty": "Laptops, phones and keys: who has what",
+    "accountingEntries": "The entries of a posted document",
+    "accountingOperations": "Entries made by hand and documents reversed",
+    "accountingReports": "What is on the accounts, who owes whom, where it came from and went",
+    "accountingBalanceSheet": "What is on the accounts now: money, goods, debts",
+    "accountingAccountSheet": "What one account is made of",
+    "accountingAccountCard": "An account day by day, like a bank statement",
+    "accountingAccountAnalysis": "Where it came to the account from and went",
+    "accountingSubkonto": "Everything about one counterparty, contract or item",
+    "accountingJournal": "Entries of all documents in one list",
+    "warehouseMovementReport": "How much came in and went out, in money",
+    "warehouseCheckReport": "Whether the pieces in stock match the books"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1167,7 +1184,25 @@
     "personnelAnnouncements": "Announcements",
     "personnelExplanations": "Explanations",
     "personnelReports": "Reports",
-    "personnelSettings": "Settings"
+    "personnelSettings": "Settings",
+    "accountingAccess": "Who does what",
+    "accountingAccountRules": "What goes to which account",
+    "accountingContracts": "Contracts and debts",
+    "accountingNotReflected": "What the books are missing",
+    "warehouseEqaime": "Receive by invoice",
+    "accountingCost": "Cost of goods",
+    "personnelProperty": "Property",
+    "accountingEntries": "What a document wrote into the books",
+    "accountingOperations": "Entered by hand",
+    "accountingReports": "Reports",
+    "accountingBalanceSheet": "Trial balance",
+    "accountingAccountSheet": "Trial balance by account",
+    "accountingAccountCard": "Account card",
+    "accountingAccountAnalysis": "Account analysis",
+    "accountingSubkonto": "Analytics analysis",
+    "accountingJournal": "Journal of entries",
+    "warehouseMovementReport": "Movement of goods",
+    "warehouseCheckReport": "Warehouse against books"
   },
   "auth": {
     "crossTenantTitle": "You are signed in to another organization",
@@ -1772,6 +1807,12 @@
       "history": {
         "block": "Sales calls blocked",
         "allow": "Sales calls allowed"
+      },
+      "short": {
+        "allow": "Confirm",
+        "block": "Forbid",
+        "restore": "Lift the ban",
+        "title": "Permission to call"
       }
     },
     "customerStage_sales_contacted": "Sales contacted",
@@ -1887,6 +1928,7 @@
     "modalSending": "Sending...",
     "modalAiAnalysis": "Da Vinci Analysis",
     "modalRecalculate": "Recalculate with Da Vinci",
+    "modalRecalculateSilent": "Da Vinci did not answer. This score follows the CRM’s own rules. Try again a little later.",
     "modalRecalculating": "Analyzing...",
     "modalGrade": "Grade",
     "modalScore": "Score",
@@ -8097,10 +8139,34 @@
       "newDesc": "Link to company, add phone + email. More contact data = better AI scoring and campaign targeting."
     },
     "contactDetail": {
-      "kpiTitle": "Engagement Profile",
-      "kpiDesc": "Activity count, last contact date, engagement score. Score decays if no interaction for 30+ days.",
-      "commTitle": "Reach Out",
-      "commDesc": "Call, email, or WhatsApp directly from here. Every interaction logs to timeline and boosts engagement score."
+      "stepTitle": "Look here first",
+      "stepDesc": "The card picks the most important thing to do and says why. The rest wait under it in order.",
+      "moodTitle": "How things stand",
+      "moodDesc": "A number from 0 to 100 with its reasons. When a reason is gone, the number rises.",
+      "widgetsTitle": "Do it right here",
+      "widgetsDesc": "Answer, close a task, change a stage, record a payment. No need to go to another page.",
+      "feedTitle": "One history",
+      "feedDesc": "Calls, messages, sales, payments and reviews together, the time as a lead included. Press a row to open it."
+    },
+    "leadDetail": {
+      "stepTitle": "Look here first",
+      "stepDesc": "The card picks the most important thing itself: how long the lead waits, what they wrote and what to press.",
+      "moodTitle": "The lead's score",
+      "moodDesc": "The higher the score, the closer the sale. «Why?» under the dial opens the reasons.",
+      "widgetsTitle": "Do it right here",
+      "widgetsDesc": "Write the amount, close a task, answer, book a meeting. No need to go to another page.",
+      "feedTitle": "One history",
+      "feedDesc": "The request, calls, messages, notes and tasks together. When the lead becomes a deal, the history moves to the contact."
+    },
+    "surveyDetail": {
+      "stepTitle": "The unhappy come first",
+      "stepDesc": "Those who gave a low score and have not been called yet stand here. Press the button to start with the first.",
+      "moodTitle": "How they feel overall",
+      "moodDesc": "Every score in one number. Under it is how many are happy and how many are not.",
+      "scoresTitle": "Press a column or a word",
+      "scoresDesc": "Choose a score or a word and only its answers stay below.",
+      "answersTitle": "Every answer has something to do",
+      "answersDesc": "Call the unhappy, thank the happy, or open the customer's card."
     },
     "tasks": {
       "statsTitle": "Workload Dashboard",
@@ -8347,8 +8413,6 @@
     "socialMonitoring": {
       "accountsTitle": "Connected accounts",
       "accountsDesc": "X, Instagram, Facebook, Telegram, VK, YouTube, TikTok. Add a handle + keywords — we poll every 60 min.",
-      "feedTitle": "Mentions feed",
-      "feedDesc": "All mentions in one place with sentiment tags. Click to convert to ticket/lead/task, change status, reply via the platform.",
       "aiTitle": "AI automation for SMM",
       "aiDesc": "2 new scenarios: AI drafts replies (💬 Reply) and alerts on viral mentions (🚨 Viral). Enable in Settings → AI."
     },
@@ -9555,8 +9619,11 @@
     "dealCategoryPipeline": "Deal category",
     "dealCategoryPipelineHelp": "Choose the deal area. Stages and probability will update automatically.",
     "defaultPipeline": "Default category",
+    "leadName": "Name",
     "leadPipeline": "Lead category / sales pipeline",
-    "leadPipelineHelp": "New salesperson leads default to Sales. Choose Events, Architects, Craftspeople, SMM, or another pipeline when appropriate.",
+    "leadPipelineHelp": "Goes to “{name}” by default. Choose another if you need: {others}{more, plural, =0 {} other { and # more}}.",
+    "leadPipelineOnly": "The lead goes to the “{name}” pipeline.",
+    "phoneUseHint": "(SMS and calls)",
     "omnichannelDealPipelineHelp": "Deals converted from Inbox leads are automatically routed to the SMM pipeline.",
     "dealOfferStatus": "Commercial offer",
     "dealHasOffers": "{count} offer(s) added",
@@ -10926,9 +10993,9 @@
     "hintTotalRevenue": "Value of won deals linked to campaigns. Each currency is shown separately — amounts in different currencies are never added together.",
     "hintTotalCost": "Budgets of the campaigns that have gone out. The product does not record actual spend, so the entered budget stands in for it; drafts, scheduled and cancelled campaigns are not counted.",
     "hintRoi": "Return on Investment = (Revenue − Cost) / Cost × 100%. Computed only when revenue and cost are in the same currency — there are no exchange rates to convert between them.",
-    "hintSendRate": "Percentage of messages successfully delivered to recipients",
-    "hintOpenRate": "Percentage of delivered messages that were opened",
-    "hintClickRate": "Percentage of opened messages where a link was clicked",
+    "hintSendRate": "Share of recipients the campaigns were sent to",
+    "hintOpenRate": "Share of sent emails that were opened. Only email records opens — SMS, WhatsApp and Telegram campaigns are left out",
+    "hintClickRate": "Share of sent emails in which a link was clicked. Only email records clicks — SMS, WhatsApp and Telegram campaigns are left out",
     "noCampaigns": "No campaigns to analyze",
     "deals": "Deals",
     "wonDeals": "Won",
@@ -14967,6 +15034,7 @@
       "quickAll": "Every client matching the filter fields.",
       "saveView": "Save the current filters as a view to open them later in one choice.",
       "deleteView": "Delete the chosen view. The clients themselves are not deleted.",
+      "importExcel": "Load doctors as a list: the doctor, their agent and clinic. The file is checked first; nothing changes until you press “Apply”.",
       "createClient": "Add a new client to the base.",
       "refresh": "Read the list from the server again.",
       "owner": "Show the clients of one responsible employee.",
@@ -15051,6 +15119,7 @@
     },
     "title": "Clients",
     "subtitle": "Personal list, professional profile, workplace, and accountable assignment",
+    "importFromExcel": "Load from Excel",
     "createClient": "Add client",
     "clarityGuide": {
       "title": "What is this section for?",
@@ -17602,7 +17671,7 @@
   },
   "mtmExcel": {
     "hint": {
-      "excelImportCustomers": "Clients are matched by external code: found ones are updated from the file, new ones created. An empty cell replaces the old value. Import never deletes a client.",
+      "excelImportCustomers": "Institutions are matched by external code: found ones are updated from the file, new ones created. An empty cell replaces the old value. Import never deletes an institution.",
       "excelImportRoutes": "A route is the rows sharing one route code, one row per stop. New routes are created as drafts; a draft with the same code is replaced whole, a published one cannot be changed.",
       "excelImportSales": "Each row is one line of a sales document, matched by document number, date and line number: an existing line is updated, a new one added.",
       "excelImportPlan": "Each row is a plan for a period by client, employee, territory or product. A row with the same period and breakdown is updated, a new one added.",
@@ -17621,7 +17690,7 @@
       "excelApplyConflicts": "First tick the box above to confirm you have reviewed the route conflicts.",
       "excelApply": "Write everything the check showed into the data. A file over 5,000 rows is applied in the background — the result appears in the import history.",
       "excelApplyRoutes": "Create and update the routes from the file. They stay drafts — employees will not see them until the routes are published.",
-      "excelExportCustomers": "All clients within your access, in the same columns as the template: you can edit the file and upload it back.",
+      "excelExportCustomers": "All institutions within your access, in the same columns as the template: you can edit the file and upload it back.",
       "excelExportRoutes": "All routes within your access for all time, one row per stop: status, client, time and when visited. It cannot be uploaded back — import needs the template.",
       "excelExportSales": "All uploaded sales documents within your access, one row per line: client, employee, product, quantity, amount.",
       "excelExportVisits": "All visits within your access: check-in, check-out, outcome, notes and how required actions were done — one row per action.",
@@ -17656,7 +17725,7 @@
     "close": "Close",
     "historyFailed": "Could not load import history.",
     "validationFailed": "Workbook validation failed.",
-    "sameFile": "This exact file was already uploaded; the existing job was opened.",
+    "sameFile": "This file is already loaded; its result is open.",
     "applyFailed": "Could not apply the import.",
     "queued": "Large import queued for background processing.",
     "applied": "Import applied successfully.",
@@ -17674,7 +17743,7 @@
       "OTHER_PRIMARY_AGENT": "{name}: already has a primary agent — this agent is added as a second one"
     },
     "types": {
-      "CUSTOMERS": "Customers",
+      "CUSTOMERS": "Institutions (pharmacies, clinics)",
       "ROUTES": "Route plans",
       "SALES_FACTS": "External orders and sales",
       "VISIT_RESULTS": "Visit results and actions",
@@ -22212,6 +22281,35 @@
     "optCustomerEtaAgentsAllWhat": "Any agent's customer gets the link.",
     "routeTargetNow": "<b>Now:</b> adding a client to a route, the agent sees <b>{count, plural, one {# button} other {# buttons}}</b>: {list}.",
     "evalQuestionsNow": "<b>Now:</b> on a joint visit the manager rates the agent on <b>{count, plural, one {# question} other {# questions}}</b> from 1 to 5. The agent does not see the rating.",
+    "orderRules": {
+      "atClient": {
+        "name": "Order at the client",
+        "what": "The order is written from a visit begun inside the client's zone — the zone «I've arrived» checks. Where the phone stood when sending is kept too.",
+        "off": "Now: an order may be written anywhere, without a visit too.",
+        "ask": "Now: the phone reminds, the order goes anyway; the manager sees «not at the client» on it.",
+        "required": "Now: an order outside a visit or away from the zone does not go — it stays on the phone with the reason."
+      },
+      "routeDay": {
+        "name": "On the route day only",
+        "what": "The visit's client must be on the agent's route for that day. A visit off the route is allowed as before — the rule is about the order only.",
+        "off": "Now: an order may be written on any day.",
+        "ask": "Now: an order off the route goes, and the manager sees it on the order.",
+        "required": "Now: if the client is not on that day's route, the order does not go."
+      },
+      "shelfPhoto": {
+        "name": "Shelf photo",
+        "what": "Before sending, the agent takes at least one shelf photo on this visit. The photos show inside the order.",
+        "off": "Now: no photo is asked for.",
+        "ask": "Now: the phone offers to take a photo, it can be sent without one; the manager sees that.",
+        "required": "Now: if the visit has no photo, the order does not go."
+      },
+      "levels": {
+        "off": "None",
+        "ask": "Ask",
+        "required": "Required"
+      },
+      "note": "The rules apply to every agent, and each company has its own. Who may write orders is as before — «Order» on the agent's card. «Required» is checked by the server: an old version of the app cannot get round it either."
+    },
     "wall": {
       "hero": "The rules of field work. Press a tile — its settings open under it. Every tile shows how it is set now.",
       "searchLabel": "Find a setting",
@@ -22247,6 +22345,7 @@
         "photos": "Photos per visit",
         "watermark": "Text on the photo",
         "evaluation": "Rating on a joint visit",
+        "orderRules": "Order rules",
         "longVisit": "Visit takes too long",
         "wrongPlace": "Not where they should be",
         "requestRoles": "Who gets agents' requests",
@@ -22282,6 +22381,7 @@
         "photos": "The most pictures a visit can take.",
         "watermark": "Print the time, agent, client and place on the picture?",
         "evaluation": "What a manager rates an agent on during a joint visit.",
+        "orderRules": "When and where an agent may write an order.",
         "longVisit": "The agent checked in and forgot to check out.",
         "wrongPlace": "A check-in far from the client, or the agent left the route.",
         "requestRoles": "New doctor, new place, a change to a doctor — who is told.",
@@ -22315,6 +22415,7 @@
         "geofence": "{meters} m",
         "photos": "{count} photos",
         "evaluation": "{count, plural, one {# question} other {# questions}}",
+        "orderRules": "{count, plural, one {# rule} other {# rules}}",
         "longVisit": "after {minutes} min",
         "wrongPlace": "2 cases · {meters} m",
         "late": "{time}",
@@ -25060,6 +25161,165 @@
     "showField": "Show field",
     "requiredField": "Required",
     "preChatContactHint": "When the visitor provides an email or phone, a CRM contact is linked or created at chat start."
+  },
+  "socialFindings": {
+    "title": "Findings",
+    "webPlace": "News sites",
+    "brand": "Brand",
+    "allBrands": "All",
+    "shelves": "Shelves",
+    "shelf": {
+      "new": "To review",
+      "doubt": "Not sure",
+      "work": "In progress",
+      "legal": "Legal",
+      "done": "Reviewed",
+      "any": "All",
+      "own": "Your own posts"
+    },
+    "tone": {
+      "bad": "Unhappy",
+      "neu": "Neutral",
+      "good": "Happy"
+    },
+    "tones": {
+      "bad": "Unhappy",
+      "neu": "Neutral",
+      "good": "Happy"
+    },
+    "findAndChoose": "Search and filter",
+    "search": "Search",
+    "searchHint": "A word or an author",
+    "where": "Where",
+    "anywhere": "Anywhere",
+    "mood": "Mood",
+    "anyMood": "Any",
+    "shown": "Shown:",
+    "showAll": "Show all",
+    "lastDays": "last {n, plural, one {day} other {# days}}",
+    "reading": "Loading",
+    "notRead": "Could not load the findings.",
+    "again": "Try again",
+    "notRefreshed": "The list was not refreshed. What you see may be out of date.",
+    "capped": "There are very many posts: the newest are counted.",
+    "ownAbout": "Written by your own pages. Not counted anywhere else.",
+    "legalAbout": "You can draft a letter at the legal desk. A lawyer must read it before it is sent.",
+    "legalLetter": "Open the legal desk",
+    "unhappyFirst": "The unhappy first",
+    "oneByOne": "Go one by one",
+    "allCalmSeen": "All the others are seen ({n})",
+    "allSeenDone": "{n, plural, one {# post moved} other {# posts moved}} to “Reviewed”",
+    "moreRows": "Show {n} more",
+    "shownOf": "{shown} of {total} shown",
+    "noAuthor": "No author given",
+    "ownPost": "Your post",
+    "wantsToBuy": "Wants to buy",
+    "comment": "comment",
+    "views": "{n, plural, one {# view} other {# views}}",
+    "picture": "Picture of the post",
+    "openPost": "Open the post",
+    "openNews": "Open the article",
+    "openParent": "The post it was written under",
+    "openRecord": "Open",
+    "decide": "Decide",
+    "fold": "Close",
+    "seen": "Seen",
+    "undo": "Undo",
+    "undone": "Taken back",
+    "did": {
+      "replied": "Replied",
+      "ticket": "Passed to support",
+      "task": "Given as a task",
+      "lead": "Lead created",
+      "legal": "Passed to legal",
+      "seen": "Seen",
+      "not_ours": "Not about us"
+    },
+    "whatNow": "What do we do?",
+    "act": {
+      "reply": "Prepare a reply",
+      "replyAbout": "AI writes it, you correct it",
+      "task": "Give to a colleague",
+      "taskAbout": "Who will look into it?",
+      "ticket": "Pass to support",
+      "ticketAbout": "A ticket is opened",
+      "lead": "Create a lead",
+      "leadAbout": "Hand over to sales",
+      "legal": "To legal",
+      "legalAbout": "Insult, defamation, threat",
+      "notOurs": "Not about us",
+      "notOursAbout": "Leaves the figures"
+    },
+    "reply": {
+      "label": "Reply text",
+      "writing": "AI is writing a reply…",
+      "placeholder": "Write the reply here",
+      "write": "Let AI write it",
+      "too_long": "Shorter",
+      "softer": "Softer",
+      "too_formal": "Less formal",
+      "copy": "Copy",
+      "copyOpen": "Copy and open the post",
+      "copied": "Reply copied",
+      "notCopied": "Could not copy, select the text yourself",
+      "done": "I have replied",
+      "note": "The CRM sends nothing itself: you post the reply under the post.",
+      "noDraft": "AI did not prepare a reply to this post. Please write it yourself."
+    },
+    "lead": {
+      "name": "Name",
+      "phone": "Phone",
+      "create": "Create a lead",
+      "note": "A lead needs a phone number. If the post has none, ask its author."
+    },
+    "leadPhone": "Enter the full phone number",
+    "seenNothing": "Seen, nothing to do",
+    "more": "More",
+    "less": "Hide",
+    "wrongTone": "Is the mood wrong?",
+    "toneKept": "Saved",
+    "moved": "This post has already been decided. The list is refreshed.",
+    "failed": "It did not work. Try again in a moment.",
+    "allFindings": "All findings",
+    "oneTitle": "The unhappy, one by one",
+    "later": "Later, show the next",
+    "oneDone": "You have gone through them all",
+    "oneDoneAbout": "{n, plural, one {# unhappy post decided.} other {# unhappy posts decided.}}",
+    "doubt": {
+      "about": "The search does not know whether these are about your brand. You tell it.",
+      "ask": "Is this about your brand?",
+      "yes": "Yes, about us",
+      "yesBrand": "Yes: {name}",
+      "no": "No, something else",
+      "accepted": "Added to the findings",
+      "rejected": "Removed from the list",
+      "later": "Accepted, it will show after a check",
+      "failed": "It did not work: the post has changed. Refresh the list.",
+      "noText": "No text, open the post."
+    },
+    "empty": {
+      "filter": "No such posts",
+      "filterAbout": "Change the filter or show all.",
+      "new": "All reviewed",
+      "newAbout": "New posts will appear here.",
+      "doubt": "No questions",
+      "doubtAbout": "The search will ask here about posts it is not sure of.",
+      "work": "Nothing in progress",
+      "workAbout": "Posts with a task, a ticket or a lead stay here until the work is finished.",
+      "legal": "No legal cases",
+      "legalAbout": "If you see an insult or defamation, choose “More”, then “To legal” on the post.",
+      "done": "Nothing decided yet",
+      "doneAbout": "Posts you have seen or replied to gather here.",
+      "any": "No posts yet",
+      "anyAbout": "Posts about your brand will appear here as soon as they are found.",
+      "own": "None of your own posts",
+      "ownAbout": "What your own pages publish is kept apart here."
+    },
+    "task": {
+      "who": "Who gets it?",
+      "given": "Given to {name}",
+      "note": "The task carries the link to the post and is due tomorrow."
+    }
   },
   "socialMonitoring": {
     "incrementalReport": {
@@ -31581,6 +31841,8 @@
     "smsNotSetTooltip": "SMS 2FA not configured",
     "smsResetConfirm": "Reset SMS 2FA for this user? They will be able to log in without an SMS code until they re-enable it.",
     "require2faTooltip": "Require 2FA on login (any method)",
+    "twoFactorConfigured": "configured",
+    "twoFactorSetupPending": "set up at next login",
     "statTotal": "Total",
     "statActive": "Active",
     "statInactive": "Inactive",
@@ -34610,7 +34872,9 @@
       "signature_undelivered": "A signing code did not arrive",
       "contract_approval_overdue": "Contract approval is taking too long",
       "contract_milestone_reminder": "Contract deadline reminder",
-      "contract_monthly_invoice": "Monthly contract invoice drafted"
+      "contract_monthly_invoice": "Monthly contract invoice drafted",
+      "mtm_attendanceCertificate_asked": "Personnel: an employee asks for a certificate",
+      "mtm_attendanceDeadline_near": "Personnel: a deadline is near"
     },
     "saveError": "Failed to save — try again",
     "emailTitle": "Emails",
@@ -38905,7 +39169,8 @@
       "personnelAnnouncements": "Announcements: what HR writes to employees, the pinned ones and the coming birthdays.",
       "personnelExplanations": "Every explanation of the month: asked for or written unasked, with the decision.",
       "personnelReports": "Every report: late arrivals, absences, the timesheet for accounting and more.",
-      "personnelSettings": "Working hours, holidays, day kinds, requests and checks."
+      "personnelSettings": "Working hours, holidays, day kinds, requests and checks.",
+      "personnelProperty": "Property: what the company gave out and what came back."
     },
     "settingsTabs": "Settings sections",
     "tabs": {
@@ -39290,23 +39555,16 @@
     "timeUnitCount": "{signed} of {total}",
     "timeUnitMissing": "{count} not yet",
     "removeTitle": "Remove employee",
-    "removeHint": "If the employee was added by mistake and has no marks yet, they can be deleted completely. Otherwise they are dismissed: their marks stay in the timesheet.",
+    "removeHint": "If the employee was added by mistake and has no marks yet, they can be deleted completely. If they are leaving, do not delete them: write the order in “Leaving”.",
     "removeButton": "Remove employee",
+    "removeHasHistory": "{name} already has marks and history and can't be deleted: the timesheet needs them. If they are leaving, write the order and the sign-in closes by itself.",
+    "removeToExit": "Write the order of leaving",
     "removeConfirm": "Delete {name} for good? Their app sign-in will close.",
     "removeConfirmButton": "Delete for good",
     "removeBusy": "Please wait…",
     "removeCrmUser": "This is a CRM user and is not removed from Personnel. To stop their marks, turn off «Track working day» in “More” → “Check-in and the app”; the account is changed in Settings → Users.",
     "removeDismissedAlready": "The employee is dismissed: app sign-in is closed, marks are kept in the timesheet.",
-    "removeHireRequired": "First record the hire date in the employment history, then the dismissal.",
-    "removeDateInvalid": "The last working day is today or earlier. Record a future dismissal in the employment history.",
     "removeFailed": "Couldn't do it. Refresh the page and try again.",
-    "removeReasonShort": "Give a reason (at least 3 characters).",
-    "removeDismissed": "Employee dismissed",
-    "dismissTitle": "Dismiss employee",
-    "dismissHint": "{name} already has marks and history — they can't be deleted, the timesheet needs them. You can dismiss them: app sign-in closes, they leave the list, the history stays.",
-    "dismissLastDay": "Last working day",
-    "dismissReason": "Reason",
-    "dismissButton": "Dismiss",
     "employeesFilterDismissed": "Dismissed",
     "employeesSearchPlaceholder": "Name, position, department or phone",
     "employeesSearchLabel": "Find an employee",
@@ -39611,7 +39869,8 @@
     "employeeCardWorkPhone": "Work phone",
     "employeeCardWorkPhoneHint": "Colleagues see it in «Kabinetim». The sign-in number is not shown.",
     "employeeCardWorkPhonePlaceholder": "+994 12 555 12 34, ext. 105",
-    "employeeWorkPhoneInvalid": "Check the work phone: it needs digits and no more than 40 characters."
+    "employeeWorkPhoneInvalid": "Check the work phone: it needs digits and no more than 40 characters.",
+    "explanationsOrder": "Write a reprimand order"
   },
   "fieldAppDownload": {
     "pageTitle": "LeadDrive Route Field for Android",
@@ -40607,6 +40866,21 @@
     "ga4MissingSecret": "Paste the API secret first."
   },
   "pharmacyPhoneOrders": {
+    "field": {
+      "title": "Where it was written",
+      "atClient": "In the client's zone · the agent was {distance} m away (zone {radius} m)",
+      "outside": "Outside the zone · the agent was {distance} m away (zone {radius} m)",
+      "placeUnknown": "Place unknown — there was no GPS",
+      "noVisit": "Written outside a visit",
+      "onRoute": "Route day — the client was on that day's route",
+      "offRoute": "The client was not on that day's route",
+      "visitTime": "Visit began at {start} · order written at {order}",
+      "photos": "Shelf photos on the visit: {count}",
+      "photosLater": "Shelf photos on the visit: {count} ({atOrder} when the order arrived)",
+      "ruleMissed": "The company's rule was not met",
+      "openPhoto": "Open photo {index}",
+      "photoTitle": "Photo {index}"
+    },
     "sourceAgent": "Agent",
     "metaAgent": "{date} · taken by {name}",
     "kpiTaken": "Taken",
@@ -42799,6 +43073,261 @@
           "text": "It stands on the e-qaimə the supplier sent you."
         },
         "trouble": "No number yet? Press “No number yet” and come back to it later."
+      },
+      "access": {
+        "one": {
+          "name": "One job for each person",
+          "text": "Choose a person and press the tile of their job. The rights follow."
+        },
+        "two": {
+          "name": "You see at once what opens",
+          "text": "Under the tiles: what they can do, what stays closed, how their screen looks."
+        },
+        "three": {
+          "name": "The organization's administrator",
+          "text": "Their rights come with the role in the CRM and do not change here."
+        },
+        "trouble": "Gave the wrong job? Press another tile and save: it changes at once."
+      },
+      "accounts": {
+        "one": {
+          "name": "The program puts the account",
+          "text": "When a document is written, the accounts it needs come by themselves. Nobody looks for numbers."
+        },
+        "two": {
+          "name": "Which one, you see here",
+          "text": "Choose a kind: goods in stock, a sale, VAT — each has its own account."
+        },
+        "three": {
+          "name": "Changing it — from which day?",
+          "text": "The new account works from the day you choose. Earlier documents stay on the old one."
+        },
+        "trouble": "Put the wrong account? In «Who changed it and when» press «Put it back»."
+      },
+      "contracts": {
+        "one": {
+          "name": "A contract is written once",
+          "text": "The first time you receive goods the program asks: is there a contract? After that it stands there by itself."
+        },
+        "two": {
+          "name": "The goods came, the debt is here",
+          "text": "Post the receipt and the debt is here at once: with VAT, by invoice."
+        },
+        "three": {
+          "name": "Each contract apart",
+          "text": "Press a company: you see by which contract and for which invoices you owe."
+        },
+        "trouble": "Is the debt wrong? Correct the receipt itself, the debt follows."
+      },
+      "missing": {
+        "one": {
+          "name": "The warehouse does not wait",
+          "text": "A document is posted without the account too: goods and debt are counted right."
+        },
+        "two": {
+          "name": "You set the account",
+          "text": "Press “Set the account”: the right place opens by itself."
+        },
+        "three": {
+          "name": "The documents follow",
+          "text": "Once the account is set, earlier documents are in the books too. Nothing is posted again."
+        },
+        "trouble": "Not sure which account to set? Ask your accountant: there is no hurry, the warehouse works."
+      },
+      "incoming": {
+        "one": {
+          "name": "The invoice is here already",
+          "text": "The supplier's e-qaimə is loaded in Finance. The number, the goods and the prices need no typing."
+        },
+        "two": {
+          "name": "Count what is in the van",
+          "text": "The quantities come from the invoice. If less or more came, correct them: what came goes on the shelf."
+        },
+        "three": {
+          "name": "Name an item once",
+          "text": "A supplier has its own words for goods. Say once which item of yours it is, and the program knows it from then on."
+        },
+        "trouble": "Received by mistake? Open the document, correct it and post it again. Mark it for deletion and the invoice goes back to those that wait."
+      },
+      "cost": {
+        "one": {
+          "name": "Sums of the opening stock",
+          "text": "Every item of the opening stock needs a quantity and a sum."
+        },
+        "two": {
+          "name": "Each receipt is remembered apart",
+          "text": "The program knows which goods were bought at which price."
+        },
+        "three": {
+          "name": "A sale shows what it earned",
+          "text": "Once a sale is posted, it says what the goods cost and what was earned."
+        },
+        "trouble": "Added a document with an earlier date? Press “Count again”: later sales will be corrected."
+      },
+      "entries": {
+        "one": {
+          "name": "Each sum apart",
+          "text": "Money for the goods, VAT and cost: press a sum to see only its entries."
+        },
+        "two": {
+          "name": "From where to where",
+          "text": "The arrow shows which account the sum left and which one it came to."
+        },
+        "three": {
+          "name": "The accountant's view",
+          "text": "“Sheet” shows the same with tabs, debit and credit."
+        },
+        "trouble": "A sum is wrong? Correct the document itself: its entries change with it."
+      },
+      "operations": {
+        "one": {
+          "name": "Enter by hand",
+          "text": "For what the program does not know itself: bank fees, wages, interest. Only the accounts change."
+        },
+        "two": {
+          "name": "Reverse a document",
+          "text": "When the month is already reported and has a mistake in it. The document stays on its day and is taken out on another."
+        },
+        "three": {
+          "name": "The note",
+          "text": "Every entry has an accounting note with a place for the signature: it goes into the folder."
+        },
+        "trouble": "Wrote the wrong thing? Open the entry, press «Change» and correct it: only the new one stays in the books."
+      },
+      "ledger": {
+        "one": {
+          "name": "Press a question",
+          "text": "Under each question is the name an accountant uses for the report."
+        },
+        "two": {
+          "name": "Choose the period",
+          "text": "Inside press “This month”, “Last month” or “Another period”."
+        },
+        "three": {
+          "name": "Save the one you need",
+          "text": "Put a report you often use into “My reports”: it will open with one press."
+        },
+        "trouble": "A figure looks wrong? Press it in the report to see which documents it is made of."
+      },
+      "ledgerBalance": {
+        "one": {
+          "name": "Four main amounts",
+          "text": "Money, goods, who owes us and whom we owe. The arrow shows how they changed."
+        },
+        "two": {
+          "name": "All accounts by group",
+          "text": "Press a group to open its accounts: before, added, taken off, now."
+        },
+        "three": {
+          "name": "Press an amount",
+          "text": "See what it is made of, what happened day by day, where it came from and went."
+        },
+        "trouble": "Debit and credit differ? Open “What the books are missing”: it lists the documents that found no account."
+      },
+      "ledgerAccount": {
+        "one": {
+          "name": "Choose an account",
+          "text": "Start typing a number or a name: goods, bank, 531."
+        },
+        "two": {
+          "name": "What it is made of",
+          "text": "Goods are split by name, debt by counterparty. The largest come first."
+        },
+        "three": {
+          "name": "Press a row",
+          "text": "Every entry for that very item or counterparty will open."
+        },
+        "trouble": "A row is below zero? More went out than there was: see it “Day by day”."
+      },
+      "ledgerCard": {
+        "one": {
+          "name": "The balance line",
+          "text": "Shows how much was on the account each day."
+        },
+        "two": {
+          "name": "Every entry",
+          "text": "Plus added, minus took off. What was left is on the right."
+        },
+        "three": {
+          "name": "Open the document",
+          "text": "Press the name of an entry to open the document that made it."
+        },
+        "trouble": "Looking for one payment? Type a name, number or amount into “Who or a number”."
+      },
+      "ledgerAnalysis": {
+        "one": {
+          "name": "Came in on the left",
+          "text": "Which accounts it came from. The longer the bar, the larger the amount."
+        },
+        "two": {
+          "name": "The account in the middle",
+          "text": "How much there was at the start and at the end."
+        },
+        "three": {
+          "name": "Went out on the right",
+          "text": "Which accounts it went to from this one."
+        },
+        "trouble": "Not clear where an amount is from? Press “Day by day”: every entry and its document is there."
+      },
+      "ledgerOne": {
+        "one": {
+          "name": "Whom to look at",
+          "text": "Choose counterparties, contracts or items at the top and press the row you need."
+        },
+        "two": {
+          "name": "The main amount",
+          "text": "For a counterparty it is the debt, for an item what it is worth in stock."
+        },
+        "three": {
+          "name": "Each account below",
+          "text": "Before, added, taken off and now for each account."
+        },
+        "trouble": "The debt is not what the counterparty has? Open “Day by day” and compare the documents one by one."
+      },
+      "ledgerJournal": {
+        "one": {
+          "name": "The newest first",
+          "text": "Entries are grouped by document: what happened, when and for how much."
+        },
+        "two": {
+          "name": "The arrow",
+          "text": "Shows which account the amount left and which it came to."
+        },
+        "three": {
+          "name": "Search",
+          "text": "Looks by name, item, document number and amount."
+        },
+        "trouble": "An entry is wrong? Press “Open the document” and correct it: the entries will change with it."
+      },
+      "goodsMovement": {
+        "one": {
+          "name": "Choose a warehouse",
+          "text": "The first card shows all warehouses together, then each one."
+        },
+        "two": {
+          "name": "The bar of an item",
+          "text": "Blue is what is left, striped is what went out over the period."
+        },
+        "three": {
+          "name": "All at cost",
+          "text": "The amounts are what the goods were bought for, not sold for."
+        },
+        "trouble": "No amount for an item? Check “Cost of goods”: from which month it is kept."
+      },
+      "stockCheck": {
+        "one": {
+          "name": "Two counts of one item",
+          "text": "The warehouse remembers pieces, the books what each was bought for. The pieces must match."
+        },
+        "two": {
+          "name": "Green agrees",
+          "text": "Nothing to do for these items."
+        },
+        "three": {
+          "name": "Look at the orange",
+          "text": "Press “Moves of the item” to see which document passed the warehouse but not the books."
+        },
+        "trouble": "The difference is in older documents? Open “Cost of goods” and press “Count again”."
       }
     },
     "start": {
@@ -43019,7 +43548,8 @@
       "begun": "Document {number} is begun, not posted",
       "closed": "Closed by document {number}",
       "continue": "Continue",
-      "look": "Look"
+      "look": "Look",
+      "account": "account {code}"
     },
     "stock": {
       "panel": "Warehouse",
@@ -43057,7 +43587,8 @@
         "writeoff": "Written off",
         "surplus": "Found extra",
         "opening": "Opening stock",
-        "stocktaking": "Counted"
+        "stocktaking": "Counted",
+        "operation": "Reversed: {party}"
       },
       "movesPlain": {
         "receipt": "Came",
@@ -43067,7 +43598,8 @@
         "writeoff": "Written off",
         "surplus": "Found extra",
         "opening": "Opening stock",
-        "stocktaking": "Counted"
+        "stocktaking": "Counted",
+        "operation": "Reversed"
       }
     },
     "steps": {
@@ -43127,7 +43659,11 @@
         "in_sum": "Inside the price"
       },
       "forAccountant": "For the accountant: number, date, accounts",
-      "inSheet": "The VAT rate and the accounts of each line are in the “Sheet” view."
+      "inSheet": "The VAT rate and the accounts of each line are in the “Sheet” view.",
+      "lastNoSum": "Last time: {day}, {count, plural, one {# item} other {# items}}",
+      "lastPrice": "last purchase: {price} ₼",
+      "takeLast": "Take {price} ₼",
+      "whyPrice": "Found goods have no papers, so you name the price. Without one the program would show extra profit when they are sold."
     },
     "paper": {
       "buyer": "Buyer:",
@@ -43139,7 +43675,8 @@
       "vat": "VAT",
       "vatInside": "Including VAT",
       "total": "Total",
-      "change": "What changes in stock"
+      "change": "What changes in stock",
+      "contract": "Contract:"
     },
     "text": {
       "editMeans": "Made a mistake? Press “Change” and correct it: the stock is counted again by itself.",
@@ -43197,7 +43734,8 @@
         "warehouseFileLoad": "Load a list from Excel",
         "warehouseOtherIncomeExpenses": "Income and expense other than sales",
         "warehouseCostItems": "What it was spent on: office, repairs",
-        "warehousePosting": "Whether stock may go below zero, and other rules"
+        "warehousePosting": "Whether stock may go below zero, and other rules",
+        "warehouseCounterparties": "Whom we buy from and sell to"
       },
       "title": "Warehouse",
       "hint": "What shall we do in the warehouse today?",
@@ -43233,7 +43771,10 @@
         "eqaimeFine": "Every document has its e-qaimə number",
         "negativeFine": "Nothing is below zero",
         "draftsFine": "There are no unfinished documents",
-        "allDrafts": "All drafts · {count}"
+        "allDrafts": "All drafts · {count}",
+        "incoming": "{count, plural, one {# invoice waits for its goods} other {# invoices wait for their goods}}",
+        "incomingText": "The invoice is loaded: compare the goods, no typing",
+        "receive": "Receive"
       },
       "week": {
         "title": "The week's movement",
@@ -43286,10 +43827,6 @@
           "name": "Write off",
           "text": "Spoiled or lost"
         },
-        "party": {
-          "name": "Counterparties",
-          "text": "Whom we buy from and sell to"
-        },
         "surplus": {
           "name": "Enter a surplus",
           "text": "Found over in a count"
@@ -43305,6 +43842,18 @@
         "negative": {
           "name": "Below zero",
           "text": "Where stock is negative"
+        },
+        "eqaime": {
+          "name": "Receive by invoice",
+          "text": "From a loaded e-qaimə"
+        },
+        "cost": {
+          "name": "Movement in money",
+          "text": "How much came in and went out in money"
+        },
+        "chart": {
+          "name": "Do the warehouse and the books agree",
+          "text": "Whether the pieces are the same"
         }
       }
     },
@@ -43411,8 +43960,11 @@
           "averageText": "Each at one price: 14 manats.",
           "fifoText": "The one bought at 12 goes first, then 14, then 16.",
           "ours": "this is yours",
-          "later": "not working yet",
-          "form": "Open the accounting policy"
+          "later": "coming later",
+          "form": "Open the cost",
+          "from": "Counted from {month}",
+          "waits": "Not counted yet",
+          "begin": "From which month do we start?"
         },
         "vat": {
           "name": "VAT",
@@ -43438,6 +43990,24 @@
           "text": "The goods on your shelves on the first day: which warehouse, how many and at what cost. Without them the first sale takes the balance below zero. Loaded once from a table.",
           "form": "Write the opening stock"
         }
+      },
+      "debts": {
+        "title": "Debts and accounts",
+        "owe": "We owe our suppliers",
+        "oweText": "{sum}, {count, plural, one {# invoice} other {# invoices}}",
+        "oweNone": "no debt",
+        "missing": "What the books are missing",
+        "missingText": "{count, plural, one {# document waits for an account} other {# documents wait for an account}}",
+        "missingNone": "everything is in the books",
+        "byHand": "Entered by hand",
+        "byHandText": "wages, bank, corrections"
+      },
+      "reports": {
+        "balance": "Money, goods and debts as of today",
+        "card": "Bank, cash or any account, like a statement",
+        "subkonto": "A supplier, a customer, a contract or an item",
+        "all": "All reports",
+        "allText": "And the ones you saved"
       }
     },
     "eqaime": {
@@ -43470,6 +44040,1549 @@
       "writeLast": "Save",
       "later": "No number yet",
       "open": "Open the document"
+    },
+    "access": {
+      "back": "Accounting: settings",
+      "title": "Who does what",
+      "text": "Choose a person and their job. The rights follow.",
+      "loading": "Opening",
+      "people": "People",
+      "waiting": "{count} without rights",
+      "search": "Find by name",
+      "reads": "Only looks, by the role",
+      "none": "No rights yet",
+      "notFound": "Nobody like that",
+      "all": "Show everyone: {count}",
+      "missing": "Someone is not listed?",
+      "missingText": "Add them to the CRM first.",
+      "addPerson": "Add an employee",
+      "what": "What does {name} do?",
+      "press": "Press one tile",
+      "fixed": {
+        "byRole": "The organization's administrator can do everything. The rights come with the role in the CRM.",
+        "own": "Your own rights are changed by another administrator."
+      },
+      "can": "Can",
+      "cannot": "Closed",
+      "sees": "Their screen will be",
+      "section": "Warehouse",
+      "save": "Save the rights",
+      "take": "Take the rights away",
+      "now": "Now: {job}",
+      "nowReads": "Now only looks",
+      "nowNone": "No rights now",
+      "saved": "{name}: {job}",
+      "taken": "{name}: rights taken away",
+      "jobs": {
+        "storekeeper": {
+          "name": "Storekeeper",
+          "text": "Receives, hands out and counts the goods"
+        },
+        "accountant": {
+          "name": "Accountant",
+          "text": "Warehouse documents, prices and e-qaimə"
+        },
+        "chief": {
+          "name": "Chief accountant",
+          "text": "Also the accounts and the rules of the books"
+        },
+        "sales": {
+          "name": "Sales manager",
+          "text": "Sells and sees the stock"
+        },
+        "viewer": {
+          "name": "View only",
+          "text": "Sees everything, changes nothing"
+        },
+        "administrator": {
+          "name": "Administrator",
+          "text": "Does everything and gives rights"
+        }
+      },
+      "deeds": {
+        "receive": "Receive goods from a supplier",
+        "sell": "Sell goods",
+        "move": "Move, write off, count",
+        "stock": "See the stock by warehouse",
+        "eqaime": "Write e-qaimə numbers",
+        "seeBooks": "See the accounting",
+        "accounts": "Change the accounts",
+        "settings": "Organization, taxes and accounting rules",
+        "people": "Give rights to others"
+      },
+      "closed": {
+        "documents": "Writing documents",
+        "otherDocuments": "Receiving, moving and counting",
+        "prices": "Prices and cost",
+        "cost": "Purchase price and cost",
+        "money": "The Accounting section",
+        "accounts": "The accounts",
+        "settings": "Organization, taxes and accounting rules",
+        "people": "Giving rights"
+      },
+      "tiles": {
+        "receive": "Receive",
+        "sale": "Sell",
+        "eqaime": "E-qaimə",
+        "transfer": "Move",
+        "count": "Count",
+        "stock": "Stock",
+        "party": "Companies",
+        "turnover": "Turnover"
+      }
+    },
+    "accounts": {
+      "none": "no account",
+      "costAccount": "Cost account",
+      "costItem": "Cost item",
+      "noItem": "No item",
+      "find": "Account number or name",
+      "notInList": "No such account in the list",
+      "inDocument": "Accounts in the document",
+      "forBooks": "for the accountant",
+      "from": "Where do these accounts come from?",
+      "andMore": "{count, plural, one {# more line} other {# more lines}}",
+      "hide": "Hide accounts",
+      "show": "Show accounts",
+      "settlements": "Settlements",
+      "saleVat": "VAT on the sale",
+      "inputVat": "VAT paid to the supplier",
+      "settlement": {
+        "supplier": "Owed to the supplier",
+        "advanceOut": "Advance to the supplier",
+        "customer": "Owed by the customer",
+        "advanceIn": "Advance from the customer"
+      },
+      "short": {
+        "stock": "warehouse",
+        "income": "revenue",
+        "expense": "cost of goods",
+        "cost": "expense"
+      }
+    },
+    "rules": {
+      "back": "Accounting: settings",
+      "title": "What goes to which account",
+      "text": "The program puts the accounts into the documents. Here you see which ones and can change them.",
+      "loading": "Opening",
+      "organization": "Organization",
+      "everyOrganization": "All organizations",
+      "everyKind": "All kinds",
+      "whatIsIt": "What is it?",
+      "moreKinds": "{count, plural, one {# more kind} other {# more kinds}}",
+      "byProgram": "accounts put by the program",
+      "changed": "changed by you",
+      "example": "Example: we bought 10 packs of coffee at 12 ₼ and sold them at 20 ₼. Where it goes:",
+      "kindReady": "The item card does not offer this kind yet. Its accounts stand ready.",
+      "noAccount": "no account",
+      "ahead": "{day}: {code}",
+      "change": "Change",
+      "put": "Put an account",
+      "look": "Look",
+      "moneyEmpty": "Bank accounts and cash desks will appear here together with money documents, each with its own account. The table is empty for now.",
+      "which": "Which account to put?",
+      "find": "Account number or name",
+      "notInList": "Account «{code}» does not fit here. These do:",
+      "nowIs": "now",
+      "all": "Show all: {count}",
+      "since": "From which day?",
+      "fromDay": "{day}",
+      "fromToday": "From today",
+      "fromBeginning": "From the very beginning",
+      "fromBeginningInside": "from the very beginning",
+      "earlierStay": "Documents before this day stay on the old account.",
+      "everyDocument": "Every document, old ones too, will show this account.",
+      "save": "Change the account",
+      "cancel": "Back",
+      "choose": "Choose an account first",
+      "onlyChief": "The accounts are changed by the chief accountant or an administrator.",
+      "saved": "Account {code}: {day}",
+      "undone": "Put back",
+      "history": "Who changed it and when",
+      "putByProgram": "Put by the program",
+      "someone": "A person who no longer works here",
+      "takenBack": "taken back",
+      "since_": "in force from: {day}",
+      "undo": "Put it back",
+      "tables": {
+        "items": {
+          "name": "Goods and services",
+          "text": "stock, revenue, cost"
+        },
+        "settlements": {
+          "name": "Customers and suppliers",
+          "text": "debts and advances"
+        },
+        "money": {
+          "name": "Cash and bank",
+          "text": "which account each cash desk has"
+        }
+      },
+      "roles": {
+        "stock": {
+          "name": "Goods lie in the warehouse",
+          "text": "at the purchase price",
+          "example": "bought for {sum} ₼"
+        },
+        "inputVat": {
+          "name": "VAT paid to the supplier",
+          "text": "on a purchase",
+          "example": "{sum} ₼"
+        },
+        "income": {
+          "name": "Revenue from the sale",
+          "text": "when sold to a customer",
+          "example": "sold for {sum} ₼"
+        },
+        "expense": {
+          "name": "What the sold goods cost us",
+          "text": "when the goods leave the warehouse",
+          "example": "{sum} ₼",
+          "service": "What the service cost us",
+          "serviceText": "when the service is sold"
+        },
+        "saleVat": {
+          "name": "VAT on the sale",
+          "text": "when sold to a customer",
+          "example": "{sum} ₼"
+        },
+        "supplier": {
+          "name": "We owe the supplier",
+          "text": "the goods came, the money is not paid yet"
+        },
+        "advanceOut": {
+          "name": "Advance to the supplier",
+          "text": "the money is paid, the goods have not come"
+        },
+        "customer": {
+          "name": "The customer owes us",
+          "text": "the goods left, the money has not come"
+        },
+        "advanceIn": {
+          "name": "Advance from the customer",
+          "text": "the money came, the goods have not left"
+        },
+        "money": {
+          "name": "Money",
+          "text": "a cash desk or a bank account"
+        }
+      },
+      "columns": {
+        "stock": "Stock account",
+        "income": "Income account",
+        "expense": "Expense account",
+        "inputVat": "Input VAT",
+        "saleVat": "VAT on sales",
+        "supplier": "Supplier settlements",
+        "advanceOut": "Advances paid",
+        "customer": "Customer settlements",
+        "advanceIn": "Advances received",
+        "money": "Account"
+      },
+      "kinds": {
+        "goods": {
+          "name": "Goods",
+          "text": "coffee, tea, honey"
+        },
+        "materials": {
+          "name": "Materials",
+          "text": "for our own use"
+        },
+        "services": {
+          "name": "Services",
+          "text": "delivery"
+        },
+        "product": {
+          "name": "Finished products",
+          "text": "made by us"
+        },
+        "inventory": {
+          "name": "Inventory and supplies",
+          "text": "tables, dishes"
+        },
+        "semifinished": {
+          "name": "Semi-finished products",
+          "text": "not ready yet"
+        },
+        "equipment": {
+          "name": "Equipment",
+          "text": "a machine, a car"
+        },
+        "mounting": {
+          "name": "Equipment to be installed",
+          "text": "not installed yet"
+        },
+        "workwear": {
+          "name": "Workwear",
+          "text": "uniform, shoes"
+        },
+        "tools": {
+          "name": "Special tools",
+          "text": "tools"
+        },
+        "customerProduct": {
+          "name": "Products from the customer's materials",
+          "text": "from their raw materials"
+        },
+        "commission": {
+          "name": "Goods on commission",
+          "text": "we sell someone else's"
+        },
+        "safekeeping": {
+          "name": "Goods in safekeeping",
+          "text": "we keep someone else's"
+        },
+        "tare": {
+          "name": "Returnable packaging",
+          "text": "crates, bottles"
+        }
+      },
+      "sheet": {
+        "items": "Item accounts",
+        "settlements": "Settlement accounts",
+        "add": "Add a row",
+        "organization": "Organization",
+        "kind": "Kind of item",
+        "which": "Which account:",
+        "validFrom": "In force from",
+        "empty": "An empty cell is for all",
+        "none": "The table is empty: the program puts the accounts itself.",
+        "program": "When no row fits, the program puts the account itself:"
+      }
+    },
+    "contract": {
+      "none": "No contract",
+      "ofDate": "No. {number} of {date}",
+      "ofNumber": "No. {number}",
+      "question": "Is there a contract with them?",
+      "once": "We ask once. Next time the contract stands there by itself.",
+      "stands": "By which contract?",
+      "standsText": "The contract stands there by itself. Change it if another is needed.",
+      "which": "By which contract?",
+      "whichText": "There are several contracts: choose one.",
+      "yes": "Yes, there is one",
+      "yesText": "we write its number and date",
+      "another": "Another contract",
+      "noneText": "just an invoice",
+      "add": "Write another contract",
+      "validUntil": "valid until {date}",
+      "number": "Contract number",
+      "date": "From which day",
+      "validTo": "Valid until",
+      "noEnd": "Empty means no end",
+      "newOne": "New contract…",
+      "why": "Why do we ask about the contract?",
+      "whyText": "The program counts what we owe by it. With two contracts each has its own debt."
+    },
+    "contracts": {
+      "title": "Contracts and debts",
+      "text": "Whom we owe for goods and by which contract.",
+      "new": "New contract",
+      "whom": "Whom",
+      "customers": "With whom",
+      "sides": {
+        "supplier": "Suppliers",
+        "customer": "Customers"
+      },
+      "find": "Company name",
+      "without": "no contract",
+      "count": "{count, plural, one {# contract} other {# contracts}}",
+      "invoices": "{count, plural, one {# invoice} other {# invoices}}",
+      "noDebt": "no debt",
+      "all": "Show all: {count}",
+      "notFound": "“{search}” was not found.",
+      "nobody": {
+        "supplier": "There are no contracts with suppliers yet.",
+        "customer": "There are no contracts with customers yet."
+      },
+      "customersLater": "The program does not count the customers’ debts yet. Only the contracts with them are here.",
+      "uncounted": "{count, plural, one {# receipt was written} other {# receipts were written}} before the program began to count debts",
+      "uncountedText": "Their debt is not in this list yet. Nothing changes in the documents themselves.",
+      "recount": "Count the debt",
+      "weOwe": "we owe our suppliers",
+      "notPaid": "not paid for yet",
+      "ending": "ending within a month",
+      "withCustomers": "with customers",
+      "start": {
+        "title": "Where does a contract come from?",
+        "supplier": "When you receive goods, the program asks about the contract once. You can also add it here: “New contract”.",
+        "customer": "When you sell goods, the program asks about the contract once. You can also add it here: “New contract”.",
+        "supplierButton": "Receive goods",
+        "customerButton": "Sell goods"
+      },
+      "isClosed": "closed",
+      "endless": "no end date",
+      "over": "ended on {day}",
+      "ends": "ends {day}",
+      "until": "valid until {day}",
+      "owed": "We owe {sum}",
+      "contract": "Contract {name}",
+      "open": "Open",
+      "noDebtByIt": "There is no debt by this contract.",
+      "add": "Add another contract",
+      "invoice": "Invoice {number}",
+      "receipt": "Receipt {number}",
+      "numbers": {
+        "charged": "Amount without VAT",
+        "chargedVat": "VAT",
+        "paid": "Paid without VAT",
+        "paidVat": "VAT paid"
+      },
+      "openReceipt": "Open the receipt",
+      "directory": "Contracts",
+      "yes": "yes",
+      "columns": {
+        "name": "Name",
+        "kind": "Kind of contract",
+        "number": "Number",
+        "date": "Date",
+        "validTo": "Valid until",
+        "party": "Counterparty",
+        "organization": "Organization",
+        "signed": "Signed",
+        "closed": "Closed",
+        "debt": "We owe"
+      },
+      "kinds": {
+        "supplier": "With a supplier",
+        "customer": "With a customer"
+      },
+      "saved": "The contract is written",
+      "edit": "Contract",
+      "newText": "The number is enough, the rest can be added later.",
+      "withoutText": "We work with this company without a contract.",
+      "withWhom": "Whom is it with?",
+      "company": "Company: name or VÖEN",
+      "changeParty": "Change",
+      "ofWhom": "Which organization of ours?",
+      "name": "Name",
+      "nameText": "Left empty, the name is made of the number and the date.",
+      "signed": {
+        "name": "The contract is signed",
+        "text": "Tick it when you have the signed copy."
+      },
+      "closed": {
+        "name": "The contract is closed",
+        "text": "New documents will not offer it. The debt stays where it is."
+      },
+      "save": "Save",
+      "cancel": "Back"
+    },
+    "change": {
+      "none": "no account",
+      "since": "from {day}",
+      "sinceToday": "from today",
+      "count": "{count, plural, one {# document will change} other {# documents will change}}",
+      "days": "Documents from {from} to {to}.",
+      "oneDay": "Day of the receipt: {day}.",
+      "stays": "They get the new account in the books. Amounts, stock and debts stay as they are.",
+      "per": {
+        "day": "documents a day",
+        "month": "documents a month"
+      },
+      "yes": "Yes, change the account",
+      "no": "Do not change",
+      "which": "Which documents these are",
+      "receipts": "{count, plural, one {# receipt} other {# receipts}}",
+      "more": "Show {count} more",
+      "rest": "and {count} more",
+      "will": "The account changes for {count, plural, one {# document} other {# documents}}: we show which ones before the change.",
+      "nothing": "No document gets another account."
+    },
+    "missing": {
+      "back": "Accounting",
+      "title": "What the books are missing",
+      "text": "The goods are counted right on the warehouse. But the program does not know which account to put these documents on.",
+      "fine": "Everything is in the books",
+      "fineText": "Every document has its accounts. If one is missing, it shows up here.",
+      "look": "Look at the accounts",
+      "set": "Set {count, plural, one {# account} other {# accounts}}",
+      "wait": "{count, plural, one {# document waits} other {# documents wait}}",
+      "documents": "{count, plural, one {# document} other {# documents}}",
+      "put": "Set the account",
+      "itself": "Set the account, and the documents enter the books by themselves.",
+      "onlyChief": "Accounts are set by the chief accountant or an administrator. Then the documents enter the books by themselves.",
+      "which": "Which documents wait",
+      "receiptOf": "{kind} · {day}",
+      "rest": "and {count} more",
+      "roles": {
+        "stock": "account of the goods",
+        "inputVat": "VAT account",
+        "supplier": "account of the debt to the supplier",
+        "other": "account",
+        "expense": "cost of sales account",
+        "income": "income account",
+        "customer": "account of the customer's debt",
+        "ownIncome": "income account in the document itself",
+        "ownCost": "expense account in the document itself",
+        "splitVat": "account of the VAT on sales in the accounting policy"
+      },
+      "ofKind": "{kind}: {account}",
+      "ofAll": "All documents: {account}",
+      "kinds": {
+        "receipt": "receipt",
+        "sale": "sale",
+        "transfer": "transfer",
+        "surplus": "goods found",
+        "writeoff": "write-off",
+        "requisition": "own use",
+        "opening": "opening stock",
+        "stocktaking": "count",
+        "operation": "reversal of a document"
+      },
+      "toDocument": "Open the document",
+      "toPolicy": "Open the policy",
+      "inDocument": "Choose the account in the document itself and save it: it enters the books at once."
+    },
+    "incoming": {
+      "title": "Receive goods by invoice",
+      "text": "The invoice is loaded in Finance. Nothing to type: compare the goods and accept.",
+      "back": "Warehouse",
+      "list": "Invoices",
+      "views": {
+        "waiting": "Waiting",
+        "accepted": "Received",
+        "outside": "Not for the warehouse"
+      },
+      "heads": {
+        "waiting": "Goods arrived? Find their invoice",
+        "accepted": "Received into the warehouse",
+        "outside": "Invoices without goods"
+      },
+      "empty": {
+        "waiting": "No invoice is waiting for its goods.",
+        "accepted": "Nothing has been received by an invoice yet.",
+        "outside": "There are no such invoices."
+      },
+      "count": "{count, plural, one {# invoice} other {# invoices}}",
+      "showAll": "Show {count} more",
+      "older": "Show old invoices too",
+      "goodsMore": "{goods} and {count} more",
+      "asks": "{count, plural, one {# item to name} other {# items to name}}",
+      "known": "goods are known",
+      "received": "received, {number}",
+      "draft": "{number} is not posted yet",
+      "cancelledAfter": "The supplier cancelled the invoice",
+      "openDocument": "Open the document",
+      "receive": "Receive",
+      "look": "Look",
+      "notLoaded": "No invoices have been loaded yet",
+      "notLoadedText": "E-qaimə are loaded in Finance. Once loaded, they show up here. For now goods can be entered by hand.",
+      "byHand": "Enter by hand",
+      "refused": "These cannot be received",
+      "reasons": {
+        "cancelled": "The supplier cancelled the invoice. If the goods came, ask for a new one.",
+        "advance": "This is an advance invoice: it is for money, the goods will have their own.",
+        "return": "This is a return invoice. Goods are not received by it.",
+        "commission": "The goods were handed over on commission. They are not received this way.",
+        "outgoing": "This is your own invoice: the goods left you.",
+        "other": "This invoice is not for buying goods.",
+        "cancelledAfter": "The goods are in the warehouse, but the invoice is no longer valid. Ask the supplier for a new one."
+      },
+      "marks": {
+        "cancelled": "cancelled",
+        "advance": "advance",
+        "return": "return",
+        "commission": "commission",
+        "outgoing": "yours",
+        "other": "not a purchase"
+      },
+      "steps": {
+        "what": "Which item?",
+        "came": "What came?",
+        "done": "Done"
+      },
+      "receiving": "{supplier}: receiving goods",
+      "once": "Say it once, we will know it in the next invoice",
+      "question": "Question {at} of {count}",
+      "knownOne": "{item}: known",
+      "knownMany": "{count} items known",
+      "supplierWrote": "The supplier wrote",
+      "bringsFor": "{quantity} {unit}, {price} ₼ each",
+      "which": "Which item of yours is it?",
+      "there": "{amount} {unit} in stock",
+      "nothingLikely": "We found nothing similar. Find it yourself or add it as new.",
+      "findOther": "Find another item",
+      "addNew": "Add as new",
+      "notGoods": "This is not goods",
+      "chooseItem": "Choose the item",
+      "howMany": "1 {from} is how many {to}?",
+      "oneUnit": "unit",
+      "typeHowMany": "Type the number",
+      "factorNeeded": "Type a number above zero",
+      "sameUnit": "The unit is the same: {unit}.",
+      "unitDiffers": "No, it differs",
+      "laterText": "This answer is for the next invoices. The received document does not change.",
+      "saveNext": "Remember and go on",
+      "saveOnly": "Remember",
+      "backStep": "Back",
+      "findPlaceholder": "Item name",
+      "findNothing": "No such item.",
+      "newName": "Item name",
+      "newUnit": "Unit",
+      "make": "Add",
+      "nameNeeded": "Type the item name",
+      "nameTooLong": "The name is too long: up to 100 characters",
+      "unitNeeded": "Choose a unit",
+      "newText": "Name it the way that suits you: we remember the supplier's words too.",
+      "countTitle": "What is in the van? Count it",
+      "countText": "The quantities are from the invoice. If less or more came, correct them",
+      "noSupplier": "{supplier} is not in your list yet",
+      "noSupplierText": "We will make the card with the name and VÖEN.",
+      "noSupplierAsk": "An administrator makes the card. Tell them.",
+      "makeSupplier": "Make the card",
+      "whichWarehouse": "Which warehouse?",
+      "whichOrganization": "For which organization?",
+      "howMuch": "How much came?",
+      "inInvoice": "{amount} {unit} in the invoice",
+      "inInvoiceBy": "{theirs} {theirUnit} in the invoice = {amount} {unit}",
+      "matches": "matches",
+      "missing": "{amount} {unit} missing",
+      "over": "{amount} {unit} too many",
+      "nothingCame": "If nothing came, there is nothing to receive",
+      "outsideText": "Not goods, not put on a shelf",
+      "differenceTitle": "The accountant sees the difference too",
+      "differenceText": "What came goes into the stock and the debt. You can ask the supplier for a corrected invoice.",
+      "acceptCame": "Receive what came",
+      "acceptAll": "All correct, receive",
+      "keepDraft": "Keep as a draft",
+      "doneTitle": "The goods are in the warehouse",
+      "doneText": "{supplier}: {count, plural, one {# item} other {# items}} received, document {number}",
+      "next": "Next invoice",
+      "shelf": "Put on the shelf",
+      "wasIs": "was {was}, now {now}",
+      "seeDocument": "See the document",
+      "sendOn": "Send to another warehouse",
+      "oneDebt": "One invoice, one debt",
+      "numberInDocument": "The number and the date are in the document",
+      "tied": "tied",
+      "receiptNumber": "Receipt {number}",
+      "notTwice": "This invoice cannot be received a second time",
+      "posted": "posted",
+      "notPosted": "not posted",
+      "debtTo": "{supplier}: debt",
+      "debtText": "For the goods that came, with VAT",
+      "debtBilled": "Tied to the bill in Finance, not written twice",
+      "debtLess": "{sum} ₼ for what did not come is not in the debt",
+      "remembered": "Remembered: {supplier} writes it so",
+      "change": "Change",
+      "notGoodsMark": "not goods",
+      "alreadyThere": "This invoice is in the warehouse already",
+      "alreadyDraft": "There is a draft by this invoice",
+      "alreadyText": "{day}, {person}, document {number}",
+      "similarTitle": "A receipt with this number is already there",
+      "similarText": "{number}, {day}: the invoice number {serial} was typed by hand. A second receipt is not needed, tie this one to the invoice.",
+      "tie": "Tie to the invoice",
+      "onlyLook": "You can only look",
+      "onlyLookText": "A storekeeper or an accountant receives goods.",
+      "noGoods": "This invoice has no goods for the warehouse",
+      "noGoodsText": "All its lines are services or were said not to be goods.",
+      "changeAnswers": "Change the answer",
+      "paper": {
+        "title": "E-qaimə {serial}",
+        "notOnShelf": "not put on a shelf",
+        "net": "Without VAT",
+        "vat": "VAT",
+        "total": "Total",
+        "extra": {
+          "excise": "Excise",
+          "roadTax": "Road tax",
+          "rest": "Rounding"
+        }
+      },
+      "glance": {
+        "title": "E-qaimə {serial}",
+        "text": "Received by the invoice of {day}",
+        "open": "Open the invoice",
+        "matches": "Everything in the invoice came",
+        "short": "{item}: {expected} in the invoice, {came} {unit} came",
+        "less": "{sum} ₼ less came than the invoice says. The debt is for what came.",
+        "more": "{sum} ₼ more came than the invoice says.",
+        "ask": "Ask the supplier for a corrected invoice.",
+        "outside": "Lines not put on a shelf",
+        "cancelled": "The supplier cancelled this invoice. The document has not changed: ask the supplier for a new one.",
+        "billed": "The bill in Finance is by the same invoice: the debt is one.",
+        "cancelledMark": "cancelled",
+        "differs": "differs",
+        "matchesMark": "matches"
+      },
+      "typeLess": "Is the invoice loaded?",
+      "typeLessText": "{count, plural, one {# invoice waits for its goods} other {# invoices wait for their goods}}. Choose it: we fill in the number, the goods and the prices.",
+      "fromEqaime": "Choose the invoice",
+      "cancelledTitle": "{count, plural, one {# invoice was} other {# invoices were}} cancelled while the goods are in the warehouse",
+      "cancelledText": "Ask the suppliers for new ones: VAT cannot be offset by these.",
+      "financeReceive": "Receive",
+      "financeReceived": "In the warehouse: {number}",
+      "refusedTitle": "This invoice cannot be received",
+      "toList": "Choose another invoice"
+    },
+    "cost": {
+      "saleTitle": "What did we earn on this sale?",
+      "title": "What did these goods cost us?",
+      "how": "The program finds the purchase price itself: first in, first out.",
+      "sold": "Sold for (without VAT)",
+      "cost": "Cost",
+      "earned": "Earned",
+      "lost": "Lost",
+      "from": "From which purchase and at what price?",
+      "part": "{amount} from the purchase of {day}",
+      "partOpening": "{amount} from the opening stock, {day}",
+      "partSurplus": "{amount} found on {day}",
+      "each": "1 {unit}: {price} ₼",
+      "best": "Which goods earned more?",
+      "soldFor": "sold for {sold}, cost {cost}",
+      "unknown": "The cost is not known: {goods}",
+      "unknownText": "No such goods had come by this date. Check the date of the receipt and post this document again.",
+      "whoTitle": "Who sees this?",
+      "whoSale": "The purchase price and the profit are seen only by those allowed to see prices. The storekeeper does not see this block.",
+      "who": "The purchase price is seen only by those allowed to see prices. The storekeeper does not see this block.",
+      "notYet": "not known yet"
+    },
+    "costStart": {
+      "back": "Accounting",
+      "title": "From which month should we count what goods cost?",
+      "text": "Before this month documents hold quantities only, after it — quantities and money.",
+      "running": "The cost is counted from {month}",
+      "runningText": "Every sale shows what the goods cost and what was earned.",
+      "fromBeginning": "month of the first documents",
+      "thisMonth": "this month",
+      "nextMonth": "next month",
+      "other": "Choose another month",
+      "after": "What happens then",
+      "now": "How it is now",
+      "will": "The program will count {count, plural, one {# document} other {# documents}}",
+      "have": "{count, plural, one {# document} other {# documents}} counted",
+      "noDocuments": "Nothing to count yet",
+      "noDocumentsText": "New documents get their cost by themselves when they are posted.",
+      "unknown": "The cost of {count, plural, one {# item} other {# items}} will not be known",
+      "unknownText": "They were in the warehouse before this month. Choose {month} and everything is counted.",
+      "unpriced": "{count, plural, one {# item} other {# items}} in the opening stock have no sum",
+      "unpricedText": "Until it is written, the price of the last purchase is taken.",
+      "writeSums": "Write the sum",
+      "begin": "Count from {month}",
+      "later": "Later",
+      "cancel": "Cancel",
+      "changeMonth": "Change the month",
+      "recount": "Count again",
+      "recountText": "Press it if you added a document with an earlier date: the cost of later sales will be corrected.",
+      "counting": "Counting the documents",
+      "counted": "{done} of {all}",
+      "done": "Done: the cost is counted from {month}",
+      "toPanel": "Back to accounting",
+      "refused": "{count, plural, one {# document was} other {# documents were}} not counted",
+      "refusedText": "Open the document and post it again: it will say what is missing.",
+      "readOnly": "The chief accountant chooses the month.",
+      "howTitle": "How we count",
+      "howText": "The same coffee was bought three times. What came first is sold first.",
+      "first": "being sold now",
+      "second": "then this one",
+      "third": "the last",
+      "average": "Average price",
+      "averageLater": "coming later",
+      "averageText": "Shown, but cannot be chosen yet.",
+      "kinds": {
+        "receipt": "{count, plural, one {# receipt} other {# receipts}}",
+        "sale": "{count, plural, one {# sale} other {# sales}}",
+        "transfer": "{count, plural, one {# transfer} other {# transfers}}",
+        "surplus": "{count, plural, one {# found-goods document} other {# found-goods documents}}",
+        "writeoff": "{count, plural, one {# write-off} other {# write-offs}}",
+        "requisition": "{count, plural, one {# own-use issue} other {# own-use issues}}",
+        "opening": "{count, plural, one {# opening stock} other {# opening stocks}}",
+        "stocktaking": "{count, plural, one {# stocktaking} other {# stocktakings}}"
+      }
+    },
+    "openingSums": {
+      "goods": "Items",
+      "sum": "Total sum",
+      "without": "Without a sum",
+      "text": "Write the sum from the earlier program’s table, without VAT. Until then the price of the last purchase is taken.",
+      "each": "1 {unit}: {price} ₼",
+      "lastPrice": "no sum: for now the last purchase price"
+    },
+    "entries": {
+      "back": "Accounting",
+      "dt": "Dr",
+      "ct": "Cr",
+      "from": "from",
+      "noAccount": "no account",
+      "rate": "VAT: {rate}",
+      "open": "Open",
+      "inDocument": "What went into the books",
+      "forBooks": "for the accountant",
+      "nothing": "this document wrote nothing",
+      "readOnly": "read only",
+      "title": "Movements of the document: {document}",
+      "waits": "waits for an account",
+      "waitTitle": "Not all of it is written: an account is missing.",
+      "waitText": "Once the account is set, the entry appears by itself.",
+      "toMissing": "See what is missing",
+      "empty": "This document wrote nothing into the books. That happens when it has no sums, or when the cost is not counted yet for its day.",
+      "emptyCount": "A count only remembers how much is on the shelf. The write-off and the goods found made from it go into the books.",
+      "noDocument": "Open a document",
+      "noDocumentText": "In a posted document press “What went into the books”.",
+      "toDocuments": "All documents",
+      "asks": {
+        "sale": "What did this sale write into the books?",
+        "receipt": "What did this receipt write into the books?",
+        "transfer": "What did this transfer write into the books?",
+        "surplus": "What did the goods found write into the books?",
+        "writeoff": "What did this write-off write into the books?",
+        "requisition": "What did the goods for own use write into the books?",
+        "opening": "What did the opening stock write into the books?",
+        "stocktaking": "What did this count write into the books?",
+        "operation": "What was entered by hand?",
+        "reversal": "What did this reversal take out of the books?"
+      },
+      "papers": {
+        "sale": "Sale",
+        "receipt": "Receipt",
+        "transfer": "Transfer",
+        "surplus": "Goods found",
+        "writeoff": "Write-off",
+        "requisition": "Own use",
+        "opening": "Opening stock",
+        "stocktaking": "Count",
+        "operation": "Manual entry"
+      },
+      "groups": {
+        "sale_revenue": {
+          "name": "Money for the goods",
+          "short": "income",
+          "means": "the customer owes us, we have an income"
+        },
+        "sale_vat": {
+          "name": "VAT on the sale",
+          "short": "VAT",
+          "means": "goes to the budget when they pay"
+        },
+        "sale_cost": {
+          "name": "Cost of the goods",
+          "short": "cost",
+          "means": "the goods left the warehouse"
+        },
+        "purchase_goods": {
+          "name": "Goods",
+          "short": "goods",
+          "means": "on the warehouse, we owe the supplier"
+        },
+        "purchase_vat": {
+          "name": "Supplier's VAT",
+          "short": "VAT",
+          "means": "offset when we pay"
+        },
+        "transfer_goods": {
+          "name": "The goods moved",
+          "short": "moved",
+          "means": "the sum is the same, only the place changed"
+        },
+        "surplus_goods": {
+          "name": "Goods found",
+          "short": "income",
+          "means": "the stock went up, this is an income"
+        },
+        "opening_goods": {
+          "name": "Opening stock",
+          "short": "stock",
+          "means": "the books start from it"
+        },
+        "writeoff_cost": {
+          "name": "Loss",
+          "short": "expense",
+          "means": "the goods left the warehouse, this is an expense"
+        },
+        "requisition_cost": {
+          "name": "Taken for ourselves",
+          "short": "expense",
+          "means": "the goods left the warehouse, this is an expense"
+        },
+        "manual": {
+          "name": "Entered by hand",
+          "short": "entry",
+          "means": "only the accounts changed"
+        }
+      },
+      "budget": {
+        "sale_revenue": "the customer owes us, the sum includes VAT",
+        "sale_vat": "written to the budget at once"
+      },
+      "plain": {
+        "goods": "Goods on the warehouse",
+        "materials": "Materials on the warehouse",
+        "customer": "Owed by customers",
+        "supplier": "Owed to suppliers",
+        "income": "Income from sales",
+        "expense": "Cost of goods sold",
+        "vatWaits": "VAT: waits for the payment",
+        "vatBudget": "VAT to the budget",
+        "inputVat": "Suppliers' VAT",
+        "lost": "Given away and lost",
+        "otherIncome": "Other income",
+        "ownNeeds": "Own expenses",
+        "opening": "Opening balances",
+        "cash": "Cash in the till",
+        "bank": "Money in the bank",
+        "accountable": "Advanced to employees",
+        "wages": "Wages owed",
+        "wageTaxes": "Contributions on wages",
+        "staff": "Wage costs",
+        "fines": "Fines",
+        "otherExpense": "Other expenses",
+        "interest": "Interest from the bank",
+        "interestPaid": "Interest on loans"
+      },
+      "roles": {
+        "stock": "account of the goods",
+        "inputVat": "VAT account",
+        "income": "income account",
+        "expense": "cost of sales account",
+        "supplier": "account of the debt to the supplier",
+        "customer": "account of the customer's debt",
+        "ownIncome": "income account: choose it in the document",
+        "ownCost": "expense account: choose it in the document",
+        "splitVat": "VAT account: set it in the accounting policy",
+        "opening": "account of the opening balances"
+      },
+      "content": {
+        "sale_revenue": "Sale of goods",
+        "sale_vat": "Sale of goods",
+        "sale_cost": "Sale of goods",
+        "purchase_goods": "Receipt of goods",
+        "purchase_vat": "Receipt of goods",
+        "transfer_goods": "Transfer of goods",
+        "surplus_goods": "Surplus materials taken in",
+        "opening_goods": "Balances of the section: Goods",
+        "writeoff_cost": "Materials written off",
+        "requisition_cost": "Materials written off to production"
+      },
+      "tab": "{name} ({count})",
+      "comes": "In",
+      "sold": "Sale",
+      "no": "No",
+      "allColumns": "Show all columns: {count} more",
+      "fewColumns": "Hide empty columns",
+      "tabs": {
+        "entries": "Accounting",
+        "owed": "Owed to creditors",
+        "due": "Owed by debtors",
+        "vatOffsets": "VAT offsets",
+        "saleVat": "VAT Sales",
+        "saleSettlements": "VAT Separate settlements with customers"
+      },
+      "columns": {
+        "n": "N",
+        "move": "Kind of movement",
+        "date": "Date",
+        "debit": "Debit",
+        "credit": "Credit",
+        "quantity": "Qty",
+        "amount": "Amount",
+        "content": "Content",
+        "supplier": "Supplier",
+        "buyer": "Customer",
+        "contract": "Contract",
+        "document": "Settlement document",
+        "net": "Sum without VAT",
+        "vat": "VAT sum",
+        "netNone": "Sum at the rate “Without VAT”",
+        "net0": "Sum with VAT 0%",
+        "net18": "Sum with VAT 18%",
+        "net20": "Sum with VAT 20%",
+        "simplified": "Simplified",
+        "charged": "Charged, sum",
+        "chargedVat": "Charged, VAT",
+        "paid": "Paid, sum",
+        "paidVat": "Paid, VAT",
+        "invoice": "Tax invoice",
+        "valueKind": "Kind of value",
+        "rate": "VAT rate",
+        "payDay": "Day of payment",
+        "payDocument": "Payment document",
+        "event": "Event",
+        "eventDay": "Day of the event",
+        "extraSheet": "Record of an additional sheet",
+        "corrected": "Corrected period",
+        "reversal": "Reversing record of an additional sheet",
+        "correctedInvoice": "Corrected tax invoice",
+        "vatOnly": "VAT",
+        "payNumber": "Number of the payment document",
+        "payDate": "Date of the payment document",
+        "operationCode": "Code of the operation"
+      },
+      "contractOf": "Contract {name}",
+      "withoutContract": "No contract",
+      "takenBack": "taken out of the books",
+      "emptySide": "no second account"
+    },
+    "own": {
+      "ask": {
+        "writeoff": "Where should this loss go?",
+        "requisition": "Which expense is it?",
+        "surplus": "Which income are the goods found?"
+      },
+      "itself": "The program has already set the usual account",
+      "person": "The accountant chooses the account, the program does not set it",
+      "usual": "As usual",
+      "offered": "Other income",
+      "account": "account {code}: {name}",
+      "other": "Choose another account",
+      "otherText": "from the chart of accounts",
+      "preview": "In the books it will be",
+      "byCost": "at cost",
+      "noneTitle": "No account is chosen yet",
+      "noneText": "You can post the goods now: they are counted on the warehouse, and in the books they wait for the account.",
+      "forBooks": "The accountant sees this question. The storekeeper writes only the goods and the quantity.",
+      "more": "and {count} more",
+      "tab": {
+        "surplus": "Income account",
+        "writeoff": "Expense account",
+        "requisition": "Cost account"
+      },
+      "incomeAccount": "Income account",
+      "incomeItem": "Other income and expenses",
+      "expenseAccount": "Expense account"
+    },
+    "operations": {
+      "note": {
+        "title": "Accounting note No. {number} of {date}",
+        "organization": "Organization",
+        "phone": "tel. {phone}",
+        "bankAccount": "acc. {account}",
+        "content": "What the operation is",
+        "reversal": "Reversal of a document: {document}",
+        "paper": "{name} {number} of {date}",
+        "debit": "Debit",
+        "credit": "Credit",
+        "account": "Account",
+        "about": "Analytics",
+        "quantity": "Quantity",
+        "amount": "Amount",
+        "entryContent": "What the entry is",
+        "total": "Total",
+        "performer": "Made by",
+        "signature": "signature",
+        "name": "name"
+      },
+      "noteButton": "Note",
+      "title": "Entered into the books by hand",
+      "text": "Sales, receipts and write-offs are entered by the program itself. Everything else is here: bank fees, wages, interest, the correction of a mistake.",
+      "jobs": {
+        "manual": "Enter by hand",
+        "manualText": "Move a sum from one account to another. Only the books change: the stock and the debts stay where they are.",
+        "reversal": "Reverse a document",
+        "reversalText": "The document stays on its day, and all it wrote is taken out on another: from the books, the stock and the debt."
+      },
+      "empty": "Nothing has been entered by hand yet",
+      "emptyText": "What you enter or reverse will stand here month by month.",
+      "inMonth": "{month}: {count, plural, one {# entry} other {# entries}}",
+      "show": "What to show",
+      "all": "All",
+      "byHand": "By hand",
+      "reversals": "Reversals",
+      "documentOf": "document of {day}",
+      "marked": "Marked for deletion",
+      "whatWritten": "What was written",
+      "showMore": "Show {count} more",
+      "onlyNewest": "The last {count} are shown, back to {day}. Choose an organization to see older ones.",
+      "change": "Change",
+      "whatManual": "What are we entering?",
+      "whatReversal": "Which document are we reversing?",
+      "stays": "The document itself is neither deleted nor changed",
+      "noContent": "No description",
+      "organization": "Organization",
+      "pickOrganization": "Choose the organization",
+      "day": "Day",
+      "phrase": "In one phrase, so that you understand it later",
+      "phraseSample": "For example: bank fee for December",
+      "another": "One more sum",
+      "total": "Total",
+      "print": "Print the note",
+      "write": "Write into the books",
+      "more": "More",
+      "comment": "Comment",
+      "markedText": "The entry is marked for deletion: it is not in the books now. Unmark it and it comes back.",
+      "mark": "Mark for deletion",
+      "unmark": "Unmark",
+      "done": "Written, {number}",
+      "doneManual": "The accounts have already changed. The note can be printed now or later.",
+      "doneReversal": "All the document wrote is taken out. The document itself stays on its day.",
+      "toList": "To the list",
+      "changes": "How the accounts will change",
+      "changesDone": "How the accounts changed",
+      "changesNone": "Choose the accounts, and what stood on them and what will stand appears here.",
+      "becomes": "becomes",
+      "keepsTitle": "What will not change",
+      "keptTitle": "What did not change",
+      "keepsStock": "The goods on the warehouse. A receipt, a sale and a write-off change them.",
+      "keepsDebts": "The list of what customers and suppliers owe.",
+      "where": "Where to",
+      "from": "Where from",
+      "pickAccount": "Choose an account",
+      "findAccount": "Number or name of the account",
+      "alone": "This account needs no second one.",
+      "quantity": "Quantity",
+      "pieces": "quantity: {count}",
+      "amount": "Sum, ₼",
+      "lineContent": "What it is (optional)",
+      "remove": "Remove",
+      "notChosen": "not chosen",
+      "find": "Find",
+      "findOrType": "Find or type",
+      "noAccount": "no account",
+      "choice": {
+        "clear": "Clear the choice",
+        "words": "Write «{text}»",
+        "loading": "Searching…",
+        "nothing": "Nothing found: {text}",
+        "typeIt": "Type it in words",
+        "none": "Nothing here yet",
+        "more": "There are more. Type more exactly"
+      },
+      "wrong": {
+        "debit": {
+          "required": "Choose where to write it",
+          "unknown": "There is no such account any more",
+          "group": "This is a group of accounts. Choose one inside it",
+          "offBalance": "An off-balance account does not stand with an ordinary one"
+        },
+        "credit": {
+          "required": "Choose where to take it from",
+          "unknown": "There is no such account any more",
+          "group": "This is a group of accounts. Choose one inside it",
+          "offBalance": "An off-balance account does not stand with an ordinary one"
+        },
+        "amount": {
+          "required": "Type the sum",
+          "number": "This is not a sum. Example: 1 200,50",
+          "tooBig": "The sum is too big"
+        },
+        "debitQuantity": {
+          "number": "This is not a quantity",
+          "tooBig": "The quantity is too big"
+        },
+        "creditQuantity": {
+          "number": "This is not a quantity",
+          "tooBig": "The quantity is too big"
+        },
+        "about": {
+          "unknown": "Choose it from the list"
+        }
+      },
+      "kinds": {
+        "fixedAssets": "Fixed asset",
+        "counterparties": "Counterparty",
+        "assetKinds": "Kind of asset or liability",
+        "securities": "Security",
+        "estimatedLiabilities": "Reserve",
+        "profitUse": "Use of the profit",
+        "contracts": "Contract",
+        "itemGroups": "Item group",
+        "otherIncomeExpenses": "Item of income and expenses",
+        "costItems": "Cost item",
+        "profitLoss": "Profit or loss",
+        "items": "Item",
+        "batches": "Document the goods came with",
+        "strictForms": "Controlled form",
+        "warehouses": "Warehouse",
+        "intangibles": "Intangible asset",
+        "research": "Research or development",
+        "constructionObjects": "Construction object",
+        "constructionMethods": "Construction method",
+        "divisions": "Division",
+        "employees": "Employee",
+        "settlementDocuments": "By which document",
+        "deferredExpenses": "Deferred expense",
+        "inUseBatches": "Batch of material",
+        "issuedInvoices": "Issued e-qaimə",
+        "cashFlowItems": "Cash flow item",
+        "bankAccounts": "Bank account",
+        "cashDocuments": "Cash document",
+        "receivedInvoices": "Received e-qaimə",
+        "salesDocuments": "Sales document",
+        "founders": "Founder",
+        "deferredIncome": "Deferred income",
+        "targetFunds": "Purpose of the funds",
+        "targetFundMoves": "Movement of the funds",
+        "budgetPaymentKinds": "Kind of payment to the budget",
+        "budgetLevels": "Budget level",
+        "vatRates": "VAT rate",
+        "soldAssets": "What is sold",
+        "customsDeclarations": "Customs declaration",
+        "countries": "Country of origin",
+        "depreciationDocuments": "Depreciation document"
+      },
+      "taken": {
+        "receipt": "Receipt reversed",
+        "sale": "Sale reversed",
+        "transfer": "Transfer reversed",
+        "surplus": "Goods found reversed",
+        "writeoff": "Write-off reversed",
+        "requisition": "Own use reversed",
+        "opening": "Opening stock reversed",
+        "operation": "Manual entry reversed"
+      },
+      "takenOf": {
+        "receipt": "Receipt from {party} reversed",
+        "sale": "Sale to {party} reversed",
+        "transfer": "Transfer reversed",
+        "surplus": "Goods found reversed",
+        "writeoff": "Write-off reversed",
+        "requisition": "Own use reversed",
+        "opening": "Opening stock reversed",
+        "operation": "Manual entry reversed"
+      },
+      "pickAnother": "Choose another",
+      "already": "It was already reversed on {day}.",
+      "alreadyText": "A second reversal takes the same out once more.",
+      "openIt": "Open that reversal",
+      "whichDay": "On which day to take it out?",
+      "monthStays": "{month} stays as it was",
+      "dayStays": "the document stays on its day",
+      "otherDay": "Another day",
+      "inCalendar": "choose in the calendar",
+      "early": "This is before the document itself: it is of {day}. Usually it is reversed on that day or later.",
+      "whatTake": "What will change",
+      "whatTaken": "What changed",
+      "whatMinus": "What will be taken out",
+      "whatMinusDone": "What was taken out",
+      "onAccounts": "On the accounts",
+      "allEntries": "Show all {count}",
+      "why": "Why it is reversed (optional)",
+      "whySample": "For example: the receipt was entered twice",
+      "writeReversal": "Write the reversal",
+      "close": "Close",
+      "effect": {
+        "goodsOut": "From the warehouse",
+        "goodsBack": "Back to the warehouse",
+        "goodsBackDone": "Came back to the warehouse",
+        "goodsCount": "{count, plural, one {# item} other {# items}}",
+        "moved": "Warehouses",
+        "movedBack": "Back",
+        "movedText": "the goods return to where they left",
+        "movedTextDone": "the goods are back where they came from",
+        "debt": {
+          "supplier": "From the debt to the supplier",
+          "customer": "From the customer's debt"
+        },
+        "vat": {
+          "purchase": "From the supplier's VAT",
+          "sale": "From the VAT of the sale"
+        },
+        "vatText": {
+          "purchase": "will not be offset",
+          "sale": "will not go to the budget"
+        },
+        "none": "Only the accounts change: this document touched neither the stock nor the debts."
+      },
+      "looks": {
+        "title": "How it looks",
+        "stands": "{when}: {paper} in its place",
+        "taken": "{when}: reversal",
+        "together": "Together"
+      },
+      "easier": {
+        "title": "Is the month not reported yet?",
+        "text": "Then there is a shorter way: press «Cancel posting» in the document itself, and what it wrote that day leaves the books. Reverse it from here when the month is already reported.",
+        "manual": "Then there is a shorter way: open the entry itself and correct it. Reverse it from here when the month is already reported.",
+        "itself": "The document itself",
+        "itselfText": "It stays on its day as it was.",
+        "open": "Open the document"
+      },
+      "findDocument": "Number of the document or the counterparty",
+      "foundNothing": "Nothing found: {search}",
+      "nothingPosted": "There are no posted documents yet.",
+      "foundMore": "The latest are shown. Type the number or the counterparty to find another.",
+      "sheet": {
+        "journal": "Operations entered by hand",
+        "title": "Operation",
+        "creating": "Operation (new)",
+        "writeAndClose": "Write and close",
+        "note": "Accounting note",
+        "content": "Content",
+        "sum": "Sum of the operation",
+        "debit": "Debit",
+        "credit": "Credit",
+        "amount": "Amount",
+        "lineContent": "Content of the entry",
+        "reversed": "Document reversed",
+        "pickDocument": "Choose the document",
+        "already": "This document is already reversed: operation {number} of {date}.",
+        "noEntries": "Choose the document to reverse, and its entries stand here with a minus.",
+        "types": {
+          "manual": "Operation",
+          "reversal": "Reversal of a document"
+        },
+        "empty": "There are no operations yet.",
+        "showMore": "Show more",
+        "reversalOf": "Reversal of a document: {document}"
+      }
+    },
+    "ledger": {
+      "back": "Reports",
+      "warehouse": "Warehouse",
+      "books": "Accounting",
+      "organization": "Organization",
+      "allOrganizations": "All organizations",
+      "account": "Account",
+      "pickAccount": "Choose an account",
+      "findAccount": "Account number or name",
+      "accountColumn": "Account",
+      "allAccounts": "All accounts",
+      "even": "Debit and credit agree",
+      "uneven": "Debit and credit differ: some entries have no account",
+      "flow": {
+        "open": "Before",
+        "up": "Added",
+        "down": "Taken off",
+        "close": "Now"
+      },
+      "goods": {
+        "open": "Before",
+        "up": "Came in",
+        "down": "Went out",
+        "close": "Now"
+      },
+      "moved": {
+        "open": "before",
+        "up": "came in",
+        "down": "went out"
+      },
+      "came": {
+        "in": "Came in",
+        "out": "Went out",
+        "noIn": "Nothing came in.",
+        "noOut": "Nothing went out.",
+        "same": "as much came in as went out",
+        "more": "more came in than went out",
+        "less": "more went out than came in"
+      },
+      "grew": {
+        "in": "Added",
+        "out": "Taken off",
+        "noIn": "Nothing was added.",
+        "noOut": "Nothing was taken off.",
+        "same": "as much was added as taken off",
+        "more": "more was added than taken off",
+        "less": "more was taken off than added"
+      },
+      "widgets": {
+        "cash": "Money",
+        "goods": "Goods in stock",
+        "owed": "Owed to us",
+        "owe": "We owe"
+      },
+      "wentUp": "up",
+      "wentDown": "down",
+      "changed": {
+        "month": "{sum} over the month",
+        "period": "{sum} over the period"
+      },
+      "same": {
+        "month": "no change over the month",
+        "period": "no change over the period"
+      },
+      "was": "before {sum}",
+      "nothing": "There are no entries for this period.",
+      "stands": {
+        "goods": "In stock",
+        "money": "Money left",
+        "owed": "Owed to us",
+        "owe": "We owe",
+        "other": "On the account"
+      },
+      "over": {
+        "month": "Over the month",
+        "period": "Over the period"
+      },
+      "mostMoney": "Where most of the money is",
+      "largest": "The largest",
+      "by": {
+        "accounts": "By account",
+        "items": "By item",
+        "batches": "By receipt",
+        "counterparties": "By counterparty",
+        "contracts": "By contract"
+      },
+      "noParts": "What it is made of",
+      "notParted": "This account has no parts. See it",
+      "dayByDay": "Day by day",
+      "total": "Total",
+      "noAccount": "no account",
+      "emptySide": "no second account",
+      "wasOn": "Before, {day}",
+      "isOn": "Now, {day}",
+      "leftToday": "Left today, {day}",
+      "leftOn": "Left on {day}",
+      "left": "left {sum}",
+      "todayIs": "Today, {day}",
+      "showOnly": "Show only",
+      "everything": "Everything",
+      "whoOrNumber": "Who or a number",
+      "notFound": "Nothing found.",
+      "inside": "within the account",
+      "fromAccount": "from {account}",
+      "toAccount": "to {account}",
+      "arrow": "from",
+      "takenBack": "Reversal",
+      "line": "Balance by day",
+      "thousands": "{n}k",
+      "millions": "{n}m",
+      "aboutWhat": "About whom or what",
+      "ones": {
+        "counterparties": "Counterparties",
+        "contracts": "Contracts",
+        "items": "Items"
+      },
+      "find": "Find",
+      "debt": {
+        "none": "no debt",
+        "owe": "we owe",
+        "owed": "owed to us",
+        "goods": "in stock",
+        "other": "on the accounts"
+      },
+      "onAccounts": "{count, plural, one {On # account} other {On # accounts}}",
+      "vatOfOne": "VAT from its invoices that can be offset.",
+      "titles": {
+        "home": "What would you like to know?",
+        "balance": "What is on the accounts now",
+        "account": "What an account is made of",
+        "card": "An account day by day",
+        "analysis": "Where it came from and went",
+        "subkonto": "Everything about one",
+        "journal": "All entries in a row",
+        "movement": "Goods movement in money",
+        "check": "Do the warehouse and the books agree"
+      },
+      "periods": {
+        "label": "Period",
+        "month": "This month",
+        "before": "Last month",
+        "quarter": "Quarter",
+        "year": "Year",
+        "other": "Another period",
+        "from": "From",
+        "to": "To",
+        "show": "Show"
+      },
+      "told": "Shown only:",
+      "tellAll": "Show everything",
+      "print": "Print",
+      "keep": "Save to “My reports”",
+      "drill": {
+        "account": {
+          "name": "What it is made of",
+          "items": "by each item",
+          "counterparties": "by each counterparty",
+          "parts": "by its parts"
+        },
+        "card": {
+          "name": "Day by day",
+          "text": "every entry on the account"
+        },
+        "analysis": {
+          "name": "From where and to where",
+          "text": "which accounts it is linked to"
+        }
+      },
+      "more": "Show more ({left})",
+      "sections": {
+        "1": "What we own for long",
+        "2": "Money, goods and who owes us",
+        "3": "Capital",
+        "4": "Long-term debts",
+        "5": "Our debts",
+        "6": "Income",
+        "7": "Expenses",
+        "8": "Profit and loss",
+        "9": "Profit tax"
+      },
+      "did": {
+        "receipt": "goods came in",
+        "sale": "goods sold",
+        "transfer": "goods moved to another warehouse",
+        "surplus": "extra goods found",
+        "writeoff": "goods written off",
+        "requisition": "goods taken for own use",
+        "opening": "opening stock entered",
+        "reversal": "document reversed"
+      },
+      "openDocument": "Open the document",
+      "dt": "Dr",
+      "ct": "Cr",
+      "journalText": "Entries of all documents, the newest first",
+      "journalFind": "Who, item, number or amount",
+      "journalLook": "Find",
+      "journalFound": "{documents, plural, one {# document} other {# documents}} and {entries, plural, one {# entry} other {# entries}} found",
+      "chooseMonth": "Choose the month",
+      "allWarehouses": "All warehouses",
+      "goodsAll": "By item, all warehouses",
+      "goodsAt": "By item, {name}",
+      "noItem": "No item given",
+      "barLeft": "left",
+      "barGone": "went out over the period",
+      "checkText": "The warehouse counts pieces, the books count money for the same pieces. The pieces must be equal.",
+      "forToday": "As of today",
+      "forDay": "As of another day",
+      "onlyDiffering": "Only differences",
+      "agree": "{count, plural, one {# item agrees} other {# items agree}}",
+      "agreeText": "the quantity is the same",
+      "differ": "{count, plural, one {# item differs} other {# items differ}}",
+      "gap": "the difference is {amount}",
+      "seeBelow": "they are first in the list",
+      "noDiffer": "No differences",
+      "noDifferText": "The warehouse and the books show the same.",
+      "totalsHold": "Totals equal the entries",
+      "totalsHoldText": "all amounts were checked just now",
+      "totalsBroken": "Totals do not equal the entries",
+      "totalsBrokenText": "totals that do not agree: {count}",
+      "accountsDiffer": "The goods cost {book} ₼, the goods accounts hold {accounts} ₼",
+      "accountsDifferText": "Usually these are older documents that have not reached the accounts yet. Open “Contracts and debts” and press “Count the debt”.",
+      "recount": "Open",
+      "onStock": "In warehouses",
+      "inBooks": "In the books",
+      "itemMoves": "Moves of the item",
+      "agrees": "agrees",
+      "homeText": "Reports are made of posted documents and manual entries. Press a question: the period and the organization can be changed inside.",
+      "asks": {
+        "balance": {
+          "name": "What is on the accounts now?",
+          "text": "How much money, goods and debt: before, added, taken off, now."
+        },
+        "account": {
+          "name": "What is one account made of?",
+          "text": "Goods by name, debt by each supplier or customer."
+        },
+        "card": {
+          "name": "What happened day by day?",
+          "text": "Every entry and what was left after it. Like a bank statement."
+        },
+        "analysis": {
+          "name": "Where did it come from and go?",
+          "text": "Which accounts the amount came from and which it went to."
+        },
+        "subkonto": {
+          "name": "Everything about one counterparty",
+          "text": "Or about one item, one contract: which accounts it stands on."
+        },
+        "journal": {
+          "name": "All entries in a row",
+          "text": "Entries of all documents in one list, with search."
+        }
+      },
+      "mine": "My reports",
+      "mineNone": "The reports you save will be here. Set up any report and save it with the button at the bottom.",
+      "agreement": "Do the books agree",
+      "sides": "Debit and credit",
+      "sidesText": "{sum} ₼ on each side",
+      "sidesDiffer": "debit {debit}, credit {credit}",
+      "totals": "Totals and entries",
+      "stockAndBooks": "Warehouse and books",
+      "stockDiffer": "{count, plural, one {# item differs} other {# items differ}}",
+      "stockAgrees": "{count, plural, one {# item compared} other {# items compared}}",
+      "look": "See",
+      "comparing": "Comparing",
+      "notCompared": "Could not compare. Refresh the page.",
+      "costNotKept": "Costs are not kept yet, so the warehouse is not compared with the books."
     }
   },
   "erpSettings": {
@@ -43544,7 +45657,8 @@
       "items": "Accounts of items",
       "counterparties": "Accounts of settlements with counterparties",
       "inDocuments": "Accounts in documents:",
-      "show": "Shown"
+      "show": "Shown",
+      "journal": "Journal of entries"
     },
     "retry": "Try again",
     "loading": "Loading",
@@ -43712,6 +45826,14 @@
       "opening": {
         "name": "Opening balances assistant",
         "text": "What an organization starts its books with"
+      },
+      "access": {
+        "name": "Who does what",
+        "text": "Storekeeper, accountant, chief accountant: who has which rights"
+      },
+      "accountRules": {
+        "name": "What goes to which account",
+        "text": "The accounts for goods, debts and money"
       }
     },
     "functionality": {
@@ -43875,7 +45997,7 @@
       "MONTH_CLOSED": "This month is closed. Choose a later month",
       "MONTH_HAS_DOCUMENTS": "This month already has posted documents. Choose a later month",
       "NOT_IN_FIRST_VERSION": "This is not available in the first version",
-      "ACCOUNT_IN_USE": "The accounting policy names this account",
+      "ACCOUNT_IN_USE": "This account is named in the accounting policy, in a rule of accounts or in a document",
       "ACCOUNT_NOT_FOUND": "There is no such account any more",
       "PARENT_NOT_ALLOWED": "A subaccount cannot stand under this account",
       "CODE_TAKEN": "An account with this code already exists",
@@ -43885,7 +46007,28 @@
       "FORBIDDEN": "You do not have access to this",
       "INVALID": "Check the fields you filled in",
       "NOT_FOUND": "Organization not found",
-      "STALE": "Someone else has already changed this card"
+      "STALE": "Someone else has already changed this card",
+      "RIGHTS": "Only an administrator opens this page.",
+      "PERSON_NOT_FOUND": "This person no longer works in the CRM. Refresh the page.",
+      "PERSON_IS_ADMIN": "The rights of the organization's administrator come with the role.",
+      "OWN_PROFILE": "Your own rights are changed by another administrator.",
+      "PROFILE_UNKNOWN": "There is no such job. Refresh the page.",
+      "CHANGED": "Someone has just changed this person's rights. Refresh the page.",
+      "ACCOUNT_NOT_IN_LIST": "This account does not fit here. Choose from the list.",
+      "RULE_SAME": "This account already stands from this day.",
+      "RULE_NOT_FOUND": "This change has already been taken back. Refresh the page.",
+      "RULE_KIND_UNKNOWN": "There is no such kind. Refresh the page.",
+      "RULE_TABLE_EMPTY": "The accounts of cash desks and banks come with money documents.",
+      "CONTRACT_NOT_FOUND": "This contract was not found. Refresh the page.",
+      "CONTRACT_STALE": "Somebody else changed the contract while you were writing. Open it again.",
+      "CONTRACT_FIELD": "Check the marked fields.",
+      "PRICE_REQUIRED": "The price of the found goods is not known. Save a draft: the accountant will write the price.",
+      "COST_NOT_STARTED": "Choose a month first.",
+      "REVERSED_NOT_FOUND": "There is no such document, or it cannot be reversed from here.",
+      "REVERSED_NOT_POSTED": "This document is not posted: there is nothing to reverse.",
+      "REVERSED_OTHER_ORGANIZATION": "This document belongs to another organization.",
+      "NOTHING_TO_REVERSE": "This document wrote nothing into the books: there is nothing to reverse.",
+      "DOCUMENT_NOT_POSTED": "This document is not posted or is marked for deletion."
     }
   },
   "dealFiles": {
@@ -45617,7 +47760,9 @@
       "personMissing": "The employee was not found — they may no longer be tracked.",
       "pickPeople": "Choose at least one employee.",
       "tooManyPeople": "No more than {max} people at a time.",
-      "someUnreachable": "Some of the people chosen have neither a number nor an e-mail — they are marked in the list. Remove them and send again."
+      "someUnreachable": "Some of the people chosen have neither a number nor an e-mail — they are marked in the list. Remove them and send again.",
+      "signerRequired": "Who signs the contract for the company? Choose somebody.",
+      "payHidden": "This paper names a salary, and you do not see salaries. An administrator sends it."
     },
     "allTeams": "All teams",
     "ownCardShort": "your own card",
@@ -45642,6 +47787,22 @@
       "acquaintance": {
         "name": "Acknowledgement sheet",
         "detail": "“I have read this”"
+      },
+      "contract": {
+        "name": "Labour contract",
+        "detail": "Written from the card, no Word needed"
+      },
+      "bonus": {
+        "name": "Bonus order",
+        "detail": "How much, for what, which month"
+      },
+      "thanks": {
+        "name": "Order of thanks",
+        "detail": "What we are thankful for"
+      },
+      "reprimand": {
+        "name": "Reprimand order",
+        "detail": "What happened, and the explanation"
       }
     },
     "templateFields": {
@@ -45657,7 +47818,21 @@
       "from": "From",
       "to": "To",
       "purpose": "Purpose",
-      "document": "Which document they read"
+      "document": "Which document they read",
+      "pay": "Monthly salary",
+      "term": "Term of the contract",
+      "endsOn": "Last day",
+      "weeklyHours": "Working hours a week",
+      "leaveDays": "Leave a year",
+      "workplace": "Place of work",
+      "extra": "Extra terms",
+      "amount": "Bonus",
+      "month": "Paid with the salary for",
+      "bonusReason": "For what",
+      "thanksReason": "For what",
+      "reprimandReason": "What happened",
+      "happenedOn": "When it happened",
+      "explainedOn": "Date of the explanation"
     },
     "optional": "optional",
     "noProbation": "No probation",
@@ -45665,10 +47840,11 @@
     "fieldProblem": {
       "required": "Fill this in.",
       "date": "Not a valid date.",
-      "order": "The last day cannot be before the first.",
+      "order": "Check the order of the dates.",
       "range": "Too far away — check it.",
       "long": "Too long.",
-      "taken": "This number was already given this year — use another."
+      "taken": "This number was already given this year — use another.",
+      "number": "Write the sum in digits: 1 200 or 1 200,50."
     },
     "preview": "See the PDF",
     "templateSample": "The text is a sample: no lawyer or accountant has read it.",
@@ -45691,7 +47867,11 @@
       "pdfOne": "Any PDF, with a signature page",
       "pdfMany": "To one person or to everyone",
       "add": "A PDF you send often",
-      "allTemplates": "All templates ({count})"
+      "allTemplates": "All templates ({count})",
+      "certificateWork": "Certificate of employment",
+      "certificateWorkFor": "Where, as what and since when",
+      "certificatePay": "Salary certificate",
+      "certificatePayFor": "For a bank: with the monthly salary"
     },
     "less": "Show less",
     "steps": {
@@ -45722,7 +47902,11 @@
     "placeholders": {
       "destination": "For example, Ganja",
       "purpose": "For example, a meeting with a customer",
-      "document": "For example, Fire safety rules"
+      "document": "For example, Fire safety rules",
+      "extra": "For example, Works from home one day a week",
+      "bonusReason": "For example, exceeded the yearly sales plan",
+      "thanksReason": "For example, patiently trains new colleagues",
+      "reprimandReason": "For example, came 3 hours late without a word"
     },
     "notWritten": "not filled in",
     "change": "Change",
@@ -45785,7 +47969,39 @@
     "sendAgain": "Send again",
     "look": "View",
     "showPeople": "People",
-    "hidePeople": "Hide"
+    "hidePeople": "Hide",
+    "occasions": {
+      "hiring": "Hiring",
+      "work": "At work",
+      "certificates": "Certificates",
+      "own": "Your files"
+    },
+    "terms": {
+      "indefinite": "Open-ended",
+      "fixed": "Fixed-term"
+    },
+    "hoursCount": "{count, plural, one {# hour} other {# hours}}",
+    "daysCount": "{count, plural, one {# calendar day} other {# calendar days}}",
+    "extraHint": "Each line becomes a clause of its own.",
+    "askBonus": "How much, for what and with which month’s salary?",
+    "askThanks": "What are we thanking for?",
+    "askReprimand": "What happened?",
+    "contractCaption": "This is how it will look. Scroll to read it all.",
+    "contractEmas": "The company enters the contract into ƏMAS itself: the CRM does not.",
+    "contractGaps": "The contract would leave blank:",
+    "gapsPerson": "Fill in on the card",
+    "gapsCompany": "written in “Our details”",
+    "gaps": {
+      "voen": "the company’s VÖEN",
+      "companyAddress": "the company’s address",
+      "director": "the director’s name",
+      "fin": "FİN",
+      "docNumber": "document number",
+      "address": "the employee’s address"
+    },
+    "payHidden": "It names a salary — an administrator opens it",
+    "certificatesAsked": "Asking for a certificate",
+    "certificatesTitle": "Certificates"
   },
   "personnelDossier": {
     "tabs": {
@@ -45800,7 +48016,9 @@
       "documents": "Documents",
       "setup": "Check-in and the app",
       "history": "Employment history",
-      "remove": "Delete employee"
+      "exit": "Leaving",
+      "remove": "Delete employee",
+      "property": "Property"
     },
     "complete": "The personal file is complete",
     "gap": {
@@ -45977,7 +48195,8 @@
       "pay": "Raise, another position, standing in, history",
       "contract": "Number, date, term",
       "leave": "Balance, history, orders",
-      "documents": "Send for signature, keep files"
+      "documents": "Send for signature, keep files",
+      "property": "Laptop, phone, keys"
     },
     "tileLeave": "{count, plural, one {{days} day left} other {{days} days left}}",
     "tileWaiting": "{count, plural, one {# document awaits a signature} other {# documents await a signature}}",
@@ -45991,12 +48210,16 @@
     "writeLeave": "Record leave",
     "rare": {
       "setup": "Workday tracking, sign-in to the app, schedule",
-      "history": "Hiring, dismissal, reinstatement",
-      "remove": "Added by mistake, or the person has left"
+      "history": "Hiring and reinstatement",
+      "exit": "Order, final settlement, handover list",
+      "remove": "Added by mistake"
     },
     "showNumbers": "Show the numbers",
     "hideNumbers": "Hide the numbers",
-    "revealShort": "Who looked is written to the journal."
+    "revealShort": "Who looked is written to the journal.",
+    "docExpiresOn": "Valid until",
+    "docExpiresHint": "We will remind you a month before.",
+    "tileThings": "{count, plural, one {Has # thing} other {Has # things}}"
   },
   "personnelLeave": {
     "title": "Leave",
@@ -46199,6 +48422,10 @@
         "stocktaking": "Stocktaking and stock",
         "documents": "Documents",
         "directories": "Directories"
+      },
+      "accounting": {
+        "books": "Books",
+        "reports": "Reports"
       },
       "sales": {
         "find": "Find a customer",
@@ -46751,7 +48978,11 @@
       "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "You cannot decide your own request.",
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "The request was not found — it may have been withdrawn.",
       "MTM_ATTENDANCE_SCOPE_DENIED": "This employee is not in your team.",
-      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "HR have not written your birthday yet."
+      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "HR have not written your birthday yet.",
+      "MTM_ATTENDANCE_CERTIFICATE_ASKED": "You asked for this one already — it is being made.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "HR have answered already. Refresh the page.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "The certificate was not found.",
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Check the fields."
     },
     "bar": {
       "signOut": "Sign out"
@@ -46803,7 +49034,7 @@
       "sign": "Documents to sign",
       "signDesc": "Waiting for your signature",
       "docs": "My documents",
-      "docsDesc": "Orders, contract, certificates",
+      "docsDesc": "Orders and contracts",
       "me": "My details",
       "meDesc": "Personal, family, education",
       "waiting": "waiting",
@@ -46823,7 +49054,10 @@
       "tabelDays": "{count, plural, one {# day} other {# days}}",
       "people": "{count, plural, one {# person} other {# people}}",
       "requests": "requests",
-      "noRequests": "empty"
+      "noRequests": "empty",
+      "certificates": "Certificates",
+      "certificatesDesc": "Of employment, of the salary",
+      "certificatesReady": "{count} ready"
     },
     "account": {
       "title": "My account",
@@ -47048,6 +49282,34 @@
       "ownHidden": "Your birthday is hidden from colleagues.",
       "hideMine": "Hide",
       "showMine": "Show"
+    },
+    "certificates": {
+      "about": "Ask for a certificate of employment or of your salary. Time will tell you when it is ready.",
+      "mine": "My certificates",
+      "none": "You have not asked for any yet.",
+      "new": "Ask for a certificate",
+      "which": "Which one",
+      "kinds": {
+        "work": "Certificate of employment",
+        "pay": "Salary certificate"
+      },
+      "where": "Where it is for (optional)",
+      "whereExample": "For example, a bank, an embassy, a kindergarten",
+      "note": "A note to HR (optional)",
+      "ask": "Ask",
+      "sent": "The request went to HR.",
+      "withdrawn": "The request was taken back.",
+      "askedOn": "You asked on {date}",
+      "readyOn": "No. {number}, {date}",
+      "readyPaper": "No. {number}, {date}. Ready on paper, pick it up from HR",
+      "declinedWhy": "Declined: {reason}",
+      "download": "Download",
+      "state": {
+        "asked": "being made",
+        "ready": "ready",
+        "declined": "declined",
+        "withdrawn": "taken back"
+      }
     }
   },
   "firstLook": {
@@ -47365,7 +49627,22 @@
       "COMPANY_WRITE_DENIED": "You have no right to change companies.",
       "FIELD_LOCKED": "Some fields are closed to you: they are marked.",
       "SOURCE_MANAGED": "The name, address and phone of this company come from 1C and are changed there.",
-      "INVALID_VOEN": "VÖEN is ten digits."
+      "INVALID_VOEN": "VÖEN is ten digits.",
+      "CONTRACT_NOT_FOUND": "This contract was not found. Refresh the page.",
+      "CONTRACT_STALE": "Somebody else changed the contract while you were writing. Open it again.",
+      "CONTRACT_FIELD": "Check the marked fields.",
+      "EQAIME_NOT_FOUND": "This invoice was not found. Refresh the page.",
+      "EQAIME_LINE_UNKNOWN": "The invoice has no such line. Refresh the page.",
+      "EQAIME_LINES": "The invoice has goods you have not named yet. Say what they are first.",
+      "EQAIME_REFUSED": "Goods are not received by this invoice.",
+      "EQAIME_TAKEN": "This invoice is in the warehouse already. Refresh the page to see its document.",
+      "EQAIME_SIMILAR": "A receipt with this number is already there. A second one is not written.",
+      "EQAIME_FACTOR": "Write in figures how many pieces one unit holds.",
+      "REPORT_ACCOUNT": "Choose an account.",
+      "REPORT_SUBKONTO": "Choose a kind of analytics.",
+      "SUMS_CLOSED": "This report is in amounts, and your profile does not show them.",
+      "COST_NOT_KEPT": "Costs are not kept yet. Choose the month in “Cost of goods”.",
+      "SETTINGS_NOT_FOUND": "These settings are gone."
     }
   },
   "erpReports": {
@@ -47390,18 +49667,36 @@
       "stock": "Stock on hand",
       "turnover": "Stock movement by warehouse",
       "negative": "Negative stock control",
-      "eqaime": "Missing e-qaimə"
+      "eqaime": "Missing e-qaimə",
+      "balance": "Trial balance",
+      "account": "Trial balance by account",
+      "card": "Account card",
+      "analysis": "Account analysis",
+      "subkonto": "Analytics analysis",
+      "journal": "Journal of entries",
+      "movement": "Movement of goods",
+      "check": "Stock against cost check"
     },
     "titles": {
       "stock": "Stock on hand as of {period}",
       "turnover": "Stock movement by warehouse, {period}",
       "negative": "Контроль отрицательных остатков {period}",
-      "eqaime": "Missing e-qaimə, {period}"
+      "eqaime": "Missing e-qaimə, {period}",
+      "balance": "Trial balance, {period}",
+      "account": "Trial balance by account {account}, {period}",
+      "card": "Card of account {account}, {period}",
+      "analysis": "Analysis of account {account}, {period}",
+      "subkonto": "Analytics analysis: {about}, {period}",
+      "journal": "Journal of entries",
+      "movement": "Movement of goods, {period}",
+      "check": "Stock against cost check as of {period}"
     },
     "chosen": {
       "organization": "Organization: {name}",
       "warehouse": "Warehouse: {name}",
-      "item": "Item: {name}"
+      "item": "Item: {name}",
+      "account": "Account: {name}",
+      "filter": "Filter: {field} {op} {value}"
     },
     "settings": {
       "warehouse": "Warehouse",
@@ -47410,7 +49705,16 @@
       "allItems": "All items",
       "clearItem": "Clear the choice",
       "nothingFound": "Nothing found",
-      "detail": "Down to documents"
+      "detail": "Down to documents",
+      "account": "Account",
+      "pickAccount": "Choose an account",
+      "findAccount": "Number or name",
+      "about": "Kind of analytics",
+      "pickAbout": "Choose a kind",
+      "organization": "Organization",
+      "allOrganizations": "All organizations",
+      "allAccounts": "All goods accounts",
+      "differing": "Show only differences"
     },
     "columns": {
       "item": "Item",
@@ -47426,7 +49730,33 @@
       "counterparty": "Counterparty",
       "organization": "Organization",
       "total": "Amount",
-      "due": "Due"
+      "due": "Due",
+      "account": "Account",
+      "accountAbout": "Account / Analytics",
+      "corr": "Offsetting account",
+      "measures": "Figures",
+      "debit": "Debit",
+      "credit": "Credit",
+      "openingOver": "Opening balance",
+      "turnoverOver": "Turnover of the period",
+      "closingOver": "Closing balance",
+      "sum": "Total",
+      "openingBalance": "Opening balance",
+      "turnover": "Turnover",
+      "closingBalance": "Closing balance",
+      "date": "Period",
+      "debitAbout": "Analytics Dr",
+      "creditAbout": "Analytics Cr",
+      "currentBalance": "Running balance",
+      "openingCard": "Opening balance",
+      "closingCard": "Turnover and closing balance",
+      "n": "No.",
+      "content": "Content",
+      "itemUnit": "Item, unit",
+      "allWarehouses": "All warehouses",
+      "organizationItem": "Organization / Item",
+      "stock": "Balance (warehouse)",
+      "cost": "Balance (cost records)"
     },
     "kinds": {
       "receipt": "Receipt",
@@ -47436,13 +49766,127 @@
       "writeoff": "Write-off",
       "requisition": "Requisition note",
       "opening": "Opening stock",
-      "stocktaking": "Stocktaking"
+      "stocktaking": "Stocktaking",
+      "operation": "Reversal of a document",
+      "manual": "Manual entry"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
       "late": "{date}, late",
       "lateCount": "Late e-qaimə: {count}",
       "more": "The list holds the first {shown} documents of {all}. Narrow the period."
+    },
+    "ops": {
+      "equal": "equals",
+      "notEqual": "does not equal",
+      "inList": "is in the list",
+      "notInList": "is not in the list",
+      "filled": "is filled in",
+      "empty": "is empty"
+    },
+    "measures": {
+      "amount": "Amount",
+      "quantity": "Qty"
+    },
+    "sides": {
+      "debit": "Dr",
+      "credit": "Cr"
+    },
+    "rates": {
+      "18": "18%",
+      "0": "0%",
+      "none": "No VAT"
+    },
+    "contents": {
+      "purchase_goods": "Goods received",
+      "purchase_vat": "Supplier VAT",
+      "sale_cost": "Cost of goods",
+      "sale_revenue": "Goods sold",
+      "sale_vat": "VAT on the sale",
+      "transfer_goods": "Goods moved",
+      "surplus_goods": "Goods found",
+      "opening_goods": "Opening stock",
+      "writeoff_cost": "Goods written off",
+      "requisition_cost": "Goods used"
+    },
+    "shown": {
+      "sums": "Shown: amounts"
+    },
+    "check": {
+      "compared": "Items compared: {count}, different: {differ}",
+      "quantityHolds": "Quantity totals agree with the movements",
+      "quantityBroken": "Quantity totals that do not agree with the movements: {count}",
+      "valueHolds": "Cost totals agree with the movements",
+      "valueBroken": "Cost totals that do not agree with the movements: {count}",
+      "accountsHold": "The cost of goods equals the balance of the goods accounts: {book}",
+      "accountsDiffer": "Cost of goods {book}, balance of the goods accounts {accounts}"
+    },
+    "noValue": "not given",
+    "noAccount": "no account",
+    "noWarehouse": "No warehouse",
+    "pieces": "{quantity} {unit}",
+    "allReports": "Reports",
+    "quick": {
+      "label": "Choose a period",
+      "quarter": "Q{part} {year}",
+      "year": "{year}"
+    },
+    "options": {
+      "group": "Grouping",
+      "filter": "Filter",
+      "measures": "Figures",
+      "bySubaccounts": "By subaccounts",
+      "corrBySubaccounts": "Offsetting accounts by subaccounts",
+      "up": "Up",
+      "down": "Down",
+      "remove": "Remove",
+      "order": "Order of rows",
+      "orderName": "By name",
+      "orderSum": "Largest amounts first",
+      "offBalance": "Show off-balance accounts",
+      "amount": "Amount",
+      "quantity": "Quantity",
+      "noQuantity": "This account keeps no quantities.",
+      "detail": "Show what these accounts are made of",
+      "field": "Field",
+      "op": "Comparison",
+      "value": "Value",
+      "add": "Add",
+      "noFields": "Choose an account first.",
+      "pickValue": "Choose a value",
+      "findValue": "Find",
+      "byAbout": "By analytics"
+    },
+    "drill": {
+      "account": "Trial balance by account {account}",
+      "card": "Card of account {account}",
+      "analysis": "Analysis of account {account}"
+    },
+    "saved": {
+      "choose": "Choose settings…",
+      "save": "Save settings…",
+      "chooseTitle": "Saved settings",
+      "saveTitle": "Save the report settings",
+      "none": "No settings are saved for this report yet.",
+      "mine": "Saved by you",
+      "remove": "Remove these settings",
+      "close": "Close",
+      "cancel": "Cancel",
+      "name": "Name",
+      "seen": "Your colleagues will see these settings too. The period is not saved.",
+      "replaces": "This name is taken: the new settings will replace the old ones.",
+      "keep": "Save",
+      "kept": "Settings “{name}” are saved"
+    },
+    "journal": {
+      "find": "Find…",
+      "cancel": "Cancel the search",
+      "more": "Show earlier",
+      "further": "Search further",
+      "sought": "Looked back to {day}.",
+      "nothing": "Nothing found.",
+      "empty": "There are no entries yet.",
+      "loading": "Reading the entries"
     }
   },
   "erpDocuments": {
@@ -47498,7 +49942,8 @@
       "no": "Cancel"
     },
     "linked": {
-      "named": "{kind} {number} of {date}"
+      "named": "{kind} {number} of {date}",
+      "reversal": "Reversal of a document"
     },
     "loading": "Loading",
     "numberOfDate": "{number} of {date}",
@@ -47525,7 +49970,8 @@
       "create": "Create",
       "write": "Write",
       "mark": "Mark for deletion",
-      "unmark": "Unmark"
+      "unmark": "Unmark",
+      "entries": "DrCr"
     },
     "kinds": {
       "stocktaking": "Stocktakings",
@@ -47536,7 +49982,8 @@
       "invoice": "Customer invoice",
       "receipt": "Receipt (acts, invoices)",
       "sale": "Sale (act, invoice)",
-      "transfer": "Goods transfer"
+      "transfer": "Goods transfer",
+      "operation": "Manual operation"
     },
     "operations": {
       "goods": "Goods (invoice)"
@@ -47568,14 +50015,13 @@
       "invoice": "Invoice for payment",
       "bank": "Bank account",
       "settlement": "Settlements",
-      "settlementText": "Due {date}, 211.01, 543.01, the advance is taken automatically",
+      "settlementText": "Due {date}, {customer}, {advance}, the advance is taken automatically",
       "operation": "Kind of operation",
       "incomingNumber": "Invoice No.",
       "incomingDate": "of",
       "counterparty": "Counterparty",
       "pickCounterparty": "Find by name or VÖEN",
       "contract": "Contract",
-      "noContract": "No contract yet",
       "warehouse": "Warehouse",
       "chooseWarehouse": "Choose a warehouse",
       "number": "Number",
@@ -47583,7 +50029,9 @@
       "date": "Date",
       "organization": "Organization",
       "chooseOrganization": "Choose an organization",
-      "comment": "Comment"
+      "comment": "Comment",
+      "chooseContract": "Choose the contract",
+      "contractLater": "Choose the counterparty first"
     },
     "prices": {
       "title": "Prices and currency (Qiymətlər və valyuta)",
@@ -47652,7 +50100,11 @@
       "itemId": "Choose the item",
       "quantity": "Enter the quantity: a number not below zero",
       "price": "Enter the price: a number not below zero",
-      "tooBig": "The amount is too large"
+      "tooBig": "The amount is too large",
+      "contractId": "Choose the contract: write its number or press “No contract”",
+      "contractNumber": "Write the number of the contract",
+      "contractTo": "The last day cannot be before the date of the contract",
+      "priceNeeded": "A price is needed"
     },
     "list": {
       "sender": "From",
@@ -48272,6 +50724,207 @@
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "The job description’s file could not be opened."
     }
   },
+  "personnelExit": {
+    "loading": "Loading…",
+    "loadFailed": "Leaving could not be opened.",
+    "retry": "Try again",
+    "back": "Back",
+    "own": "Your own leaving is written by an administrator, not by you.",
+    "hireMissing": "The hire date is not written. The order and the settlement start from it.",
+    "writeHire": "Write the date",
+    "leftByHand": "The last working day was {date}. No order was written in the CRM.",
+    "leftUnknown": "The employee's sign-in is closed.",
+    "why": "Why do they leave?",
+    "reasons": {
+      "own": {
+        "name": "Their own wish",
+        "hint": "Keep the written request. It is usually given a month ahead; to leave sooner, agree on it."
+      },
+      "agreed": {
+        "name": "We agreed",
+        "hint": "Both sides agree and choose the last day together."
+      },
+      "term": {
+        "name": "Contract has ended",
+        "hint": "Check the last day against the labour contract."
+      },
+      "probation": {
+        "name": "Probation not passed",
+        "hint": "The probation has to be written in the contract and not be over yet."
+      },
+      "cut": {
+        "name": "Position cut",
+        "hint": "The employee is warned in writing beforehand. Your accountant or lawyer names the term and the payment."
+      },
+      "breach": {
+        "name": "Serious breach",
+        "hint": "First take a written explanation and keep the evidence."
+      },
+      "other": {
+        "name": "Another reason",
+        "hint": "Write the ground in your own words; it goes into the order."
+      }
+    },
+    "openExplanations": "Open explanations",
+    "lastDay": "Last working day",
+    "lastDayHint": "The person still works on this day. The sign-in closes by itself the day after.",
+    "contractEnds": "The contract ends on {date}.",
+    "requestDay": "Date of the request",
+    "warningDay": "When they were warned",
+    "ground": "Ground",
+    "groundOptional": "Ground (optional)",
+    "groundExample": "For example, the explanation of 22.12.2026",
+    "article": "Article of the law (optional)",
+    "articleHint": "Write it if your lawyer names one. The CRM does not choose an article.",
+    "list": "What do they hand over?",
+    "listHint": "One thing to a line. The list is kept for the next time.",
+    "orderNumber": "Order number",
+    "orderDate": "Order date",
+    "companySigner": "Who signs for the company",
+    "choose": "Choose",
+    "warnings": {
+      "ill": "The employee is on sick leave. The company cannot dismiss them on these days: talk to your lawyer.",
+      "away": "The employee is on leave. The company cannot dismiss them on these days: talk to your lawyer.",
+      "leaveAfter": "There is approved leave after the last working day. Withdraw it in “Leave”."
+    },
+    "contractMissing": "The personal file has no contract number, so the order will have an empty line.",
+    "openContract": "Write the contract",
+    "unreachable": "The card has neither a mobile number nor an e-mail, so there is nowhere to send the link. The order can be signed by hand.",
+    "crmBefore": "This person signs in to the CRM as well. An administrator closes that account in “Settings → Users”.",
+    "paperCaption": "This is how the order will look",
+    "preview": "See the order as a PDF",
+    "sample": "The text is a sample: have your lawyer read it.",
+    "papersTitle": "Ready together with the order",
+    "papersList": {
+      "order": "Order of dismissal",
+      "settlement": "Final settlement sheet for the accountant",
+      "handover": "Handover list"
+    },
+    "submit": "Send the order to sign",
+    "sending": "Sending…",
+    "submitPaper": "We will sign on paper",
+    "emas": "Record the end of the contract in ƏMAS as well: the CRM writes nothing there.",
+    "sent": "The order is written, and the link to sign went to {name} first.",
+    "sentNoDelivery": "The order is written, but the link did not reach {name}. Press “Remind” in “Documents”.",
+    "written": "The order is written. Print it, and once signed press “Signed on paper”.",
+    "headAhead": "Leaves on {date}",
+    "headLeft": "Left on {date}",
+    "worked": "Time in the company",
+    "years": "{count, plural, one {# year} other {# years}}",
+    "months": "{count, plural, one {# month} other {# months}}",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "reason": "Reason",
+    "leaveLeft": "Unused leave",
+    "leaveUnknown": "not written",
+    "closesOn": "On {date} the employee leaves the list and the app sign-in closes by itself.",
+    "closed": "The employee is off the list and the app sign-in is closed. Their marks stay in the timesheet.",
+    "crmAfter": "The CRM sign-in is still open: an administrator closes it in “Settings → Users”.",
+    "closeNow": "Close the sign-in now",
+    "closeNowAsk": "Has {name} finished work today? The sign-in closes at once.",
+    "closeNowDone": "The sign-in is closed.",
+    "stays": "They stay, cancel the order",
+    "whyCancel": "Why it is cancelled",
+    "cancelOrder": "Cancel the order",
+    "cancelled": "The order is cancelled, the employee goes on working.",
+    "order": {
+      "title": "Order of dismissal",
+      "number": "Order No. {number}, {date}",
+      "signedCode": "Both sides signed, {date}",
+      "signedPaper": "Signed on paper, {date}",
+      "unsigned": "Not signed",
+      "waitingFor": "Waits for {name} to sign",
+      "declined": "Signing was declined",
+      "recalled": "Taken back",
+      "expired": "The link has run out",
+      "draft": "Not sent"
+    },
+    "settlement": {
+      "title": "Final settlement",
+      "detail": "One sheet for the accountant: days worked, the salary of a year, unused leave. The accountant writes the sums."
+    },
+    "handover": {
+      "title": "Handover list",
+      "count": "{done} of {total} handed over",
+      "empty": "The list is empty.",
+      "doneBy": "{name}, {date}",
+      "add": "Add",
+      "addPlaceholder": "What else is handed over?",
+      "remove": "Remove the line “{item}”"
+    },
+    "open": "See",
+    "print": "See and print",
+    "send": "Send to sign",
+    "signedOnPaper": "Signed on paper",
+    "whenSigned": "When it was signed",
+    "signedDone": "The signature is recorded.",
+    "sentAgain": "The order was sent to sign.",
+    "earlier": "Cancelled orders",
+    "earlierLine": "Order No. {number}, last day {date}: {reason}",
+    "bandAhead": "Last working day: {date}",
+    "bandLeft": "Left on {date}",
+    "bandUnsigned": "order not signed",
+    "bandHandover": "{done} of {total} handed over",
+    "bandOpen": "Open",
+    "problems": {
+      "any": {
+        "required": "Fill this in.",
+        "date": "Write the date correctly.",
+        "range": "This day is too far.",
+        "long": "Too long, shorten it.",
+        "order": "The dates are not in order."
+      },
+      "reason": {
+        "required": "Choose the reason."
+      },
+      "lastDay": {
+        "required": "Choose the last working day.",
+        "order": "This day is before the hire date.",
+        "range": "The day can be at most a year from today."
+      },
+      "noticeOn": {
+        "required": "Write this date.",
+        "order": "This date cannot be later than today or the last working day.",
+        "range": "This date is before the hiring."
+      },
+      "ground": {
+        "required": "Write the ground; it goes into the order."
+      },
+      "items": {
+        "many": "The list cannot have more than 30 lines.",
+        "long": "A line cannot be longer than 120 characters.",
+        "required": "This is in the list already."
+      },
+      "number": {
+        "required": "Write the order number.",
+        "taken": "This number is already taken this year."
+      },
+      "issuedOn": {
+        "range": "The date cannot be later than today."
+      },
+      "companySignerId": {
+        "required": "Choose who signs."
+      }
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "MTM_ATTENDANCE_EXIT_OWN": "Your own leaving is written by an administrator.",
+      "MTM_ATTENDANCE_EXIT_OPEN": "There is an order for this employee already. Open the section again.",
+      "MTM_ATTENDANCE_EXIT_LEFT": "The employee has left already. If they come back, reinstate them in “Employment history”.",
+      "MTM_ATTENDANCE_EXIT_STALE": "The card changed meanwhile. Look at the order again and send it.",
+      "MTM_ATTENDANCE_EXIT_SIGNED": "The order is signed already.",
+      "MTM_ATTENDANCE_EXIT_CANCELLED": "This order is cancelled.",
+      "MTM_ATTENDANCE_EXIT_ADMIN_ONLY": "Only an administrator cancels a signed order.",
+      "MTM_ATTENDANCE_EXIT_TOO_EARLY": "The last working day has not come yet.",
+      "MTM_ATTENDANCE_EXIT_NOT_FOUND": "The order was not found.",
+      "MTM_ATTENDANCE_EXIT_ITEM_GONE": "This line is gone.",
+      "MTM_ATTENDANCE_EXIT_ITEM_DONE": "What is handed over cannot be removed.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Write the hire date first.",
+      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "This is an issued thing: return or delete it in “Property”.",
+      "MTM_ATTENDANCE_EXIT_ITEM_TAKEN": "The thing with this number is already with somebody else. See “Property”."
+    },
+    "property": "What the employee still has joins the list by itself:",
+    "propertyHint": "Ticked in the list, it is returned in “Property” too."
+  },
   "personnelPositions": {
     "pageTitle": "Positions",
     "pageHint": "Which positions the company has, who holds them, the salary, and who has signed the job description.",
@@ -48531,5 +51184,857 @@
     "ruleMax": "At most {max} files. Each goes as its own message after the text.",
     "ruleNotHere": "{channels}: will not go, only the text",
     "ruleWithFiles": "{count, plural, one {+ # file} other {+ # files}}"
+  },
+  "personCard": {
+    "head": {
+      "how": "How does it work?",
+      "howHint": "We show the parts of the card one by one, four steps.",
+      "back": "Contacts",
+      "at": "Last contact: {what}",
+      "never": "No contact yet",
+      "atHint": "A call, a message, a letter, a meeting or a survey answer: whichever came last.",
+      "pathLabel": "The customer's path",
+      "copy": "Copy the number",
+      "copied": "Copied",
+      "copyEmail": "Copy the email"
+    },
+    "when": {
+      "today": "today {time}",
+      "yesterday": "yesterday {time}",
+      "tomorrow": "tomorrow {time}",
+      "todayOnly": "today",
+      "yesterdayOnly": "yesterday",
+      "tomorrowOnly": "tomorrow"
+    },
+    "touch": {
+      "call": "{when}, call",
+      "messageIn": "{when}, wrote on {channel}",
+      "messageOut": "{when}, we wrote on {channel}",
+      "email": "{when}, letter",
+      "meeting": "{when}, meeting",
+      "review": "{when}, answered a survey",
+      "event": "{when}, event",
+      "note": "{when}, note"
+    },
+    "path": {
+      "came": "Contact created",
+      "lead": "Sent a request",
+      "event": "Came to an event",
+      "met": "Met",
+      "spoke": "Talked",
+      "quote": "Quote sent",
+      "agreed": "Accepted the quote",
+      "deal": "Deal opened",
+      "won": "Sale made",
+      "lost": "Sale lost",
+      "review": "Scored {score}",
+      "nextTalk": "First talk",
+      "nextDeal": "Deal"
+    },
+    "step": {
+      "review_call": {
+        "title": "Gave {score} of {max} in the survey",
+        "why": "Call and ask what happened: this talk is what usually settles it.",
+        "whyFell": "It was {previous} before. Call and ask what happened.",
+        "go": "Call",
+        "short": "Unhappy"
+      },
+      "reply": {
+        "title": "No answer to the question for {time}",
+        "why": "{channel}. The answer goes straight from here.",
+        "go": "Answer",
+        "short": "Answer"
+      },
+      "pay": {
+        "title": "Owes {amount}, {days, plural, one {# day} other {# days}} late",
+        "why": "Invoice {number}. Send a reminder or record the payment.",
+        "go": "Go to the payment",
+        "short": "Owes {amount}"
+      },
+      "quote_ask": {
+        "titleSeen": "Opened the quote {count, plural, one {once} other {# times}}, no answer",
+        "titleUnseen": "Has not opened the quote yet",
+        "why": "{number}, {amount}. Sent: {date}.",
+        "go": "Call and ask for a decision",
+        "short": "Ask about the quote"
+      },
+      "ticket": {
+        "title": "The ticket is overdue",
+        "why": "{number}. The answer is late and the customer is waiting.",
+        "go": "Open the ticket",
+        "short": "Ticket overdue"
+      },
+      "task": {
+        "titleLate": "A task is overdue",
+        "titleToday": "There is a task for today",
+        "why": "If it is done, close it right here.",
+        "go": "Done",
+        "short": "Task"
+      },
+      "birthday": {
+        "title0": "It is the birthday today",
+        "title1": "The birthday is tomorrow",
+        "why": "The greeting is ready, read it before sending.",
+        "go": "Write a greeting",
+        "short": "Greet"
+      },
+      "first_call": {
+        "title": "Get acquainted: nobody has called yet",
+        "why": "There is a number. Write down how it went, the card will show the rest.",
+        "go": "Make the first call",
+        "short": "First call"
+      },
+      "first_deal": {
+        "title": "You have talked. If there is a sale, open a deal",
+        "why": "The customer is filled in, only the name and the amount are left.",
+        "go": "Create a deal",
+        "short": "Deal"
+      },
+      "kicker": "Do this now",
+      "then": "Then:",
+      "thenHint": "You can do it now, without waiting for its turn.",
+      "doneTitle": "All done",
+      "doneMeeting": "Next meeting: {when}",
+      "doneWhy": "The next thing to do will appear here.",
+      "lead_call": {
+        "title": "Waiting for a call for {time}",
+        "why": "The sooner a new request is called, the likelier the sale.",
+        "go": "Call",
+        "short": "Call"
+      },
+      "add_phone": {
+        "title": "A number is needed to call",
+        "why": "The lead has neither a number nor a conversation. Add a number and the card will offer the call.",
+        "go": "Add a number",
+        "short": "Add a number"
+      },
+      "meet": {
+        "title": "You have talked. Set a meeting",
+        "why": "Choose a day to see the free times. If no meeting is needed, turn it into a deal now.",
+        "go": "Set a meeting",
+        "short": "Meeting"
+      },
+      "convert": {
+        "titleQualified": "Ready: turn it into a deal",
+        "titleMet": "You have met. Turn it into a deal",
+        "titleSpoken": "You have talked. If there is a sale, turn it into a deal",
+        "why": "The contact, the company and the deal are made at once. The history stays with the contact.",
+        "go": "Turn into a deal",
+        "short": "Turn into a deal"
+      },
+      "open_deal": {
+        "title": "The lead became a deal",
+        "why": "{name}. The work goes on in the deal.",
+        "go": "Open the deal",
+        "short": "Deal"
+      }
+    },
+    "span": {
+      "minutes": "{n} min",
+      "hours": "{n, plural, one {# hour} other {# hours}}",
+      "days": "{n, plural, one {# day} other {# days}}"
+    },
+    "call": {
+      "kicker": "Call",
+      "how": "How will you call?",
+      "phone": "From the phone",
+      "byStation": "Let the CRM dial",
+      "after": "When the talk is over, press:",
+      "talked": "We talked",
+      "missed": "No answer",
+      "back": "Back",
+      "whatTitle": "What did you agree on?",
+      "whatHint": "Choose one or more, add a note if you like.",
+      "note": "A note, if you like",
+      "save": "Save",
+      "saved": "The talk is in the history",
+      "subject": "Call, we talked",
+      "missedTitle": "When to call again?",
+      "missedHint": "A task is made and you are reminded in time.",
+      "missedSubject": "Called, no answer",
+      "missedTask": "Call again: {name}",
+      "missedSaved": "Written down. Reminder: {when}",
+      "missedOnly": "No reminder",
+      "inHour": "In an hour",
+      "evening": "Today at 18:00",
+      "tomorrow": "Tomorrow at 10:00",
+      "noPhone": "There is no number. Add one first."
+    },
+    "out": {
+      "sorry": "Apologised",
+      "willFix": "We will fix it",
+      "unhappy": "Still unhappy",
+      "refund": "Wants a refund",
+      "agrees": "Agrees",
+      "discount": "Asks for a discount",
+      "boss": "The boss must approve",
+      "later": "Put it off",
+      "willPay": "Will pay",
+      "needsTime": "Needs time",
+      "disputes": "Disputes the invoice",
+      "interested": "Interested",
+      "askedPrice": "Asked the price",
+      "callLater": "Call later",
+      "notInterested": "Not interested",
+      "potential": "May buy",
+      "sold": "Sold",
+      "notSold": "Will not buy",
+      "noResult": "No result"
+    },
+    "mood": {
+      "unknown": "Not acquainted yet",
+      "unknownWhy": "After the first talk you will see how things stand.",
+      "bad": "May leave",
+      "watch": "Needs attention",
+      "good": "Things are good",
+      "hint": "0 is bad, 100 is great. Built from reviews, unanswered questions, debt, tickets and the last contact. The reasons stand beside it.",
+      "review_low": "Last score {value}",
+      "review_talked": "Was unhappy, you talked",
+      "review_high": "Last score {value}",
+      "waiting": "Waiting for an answer for {value} h",
+      "overdue": "Payment is {value} d late",
+      "ticket": "Open tickets: {value}",
+      "silent": "No contact for {value} d",
+      "recent": "In touch lately",
+      "meeting": "A meeting is set"
+    },
+    "act": {
+      "call": "Call",
+      "callHint": "Call, then write down the result in one press.",
+      "write": "Write",
+      "writeHint": "In the channel you already talk in, WhatsApp or e-mail.",
+      "meet": "Meeting",
+      "meetHint": "Choose a day, the free times appear.",
+      "deal": "Deal",
+      "dealHint": "A new deal: the customer is filled in.",
+      "task": "Task",
+      "taskHint": "A task for yourself, with a reminder.",
+      "whatsapp": "Write on WhatsApp"
+    },
+    "more": {
+      "quote": "Create a quote",
+      "quoteSub": "Prices, PDF and a link",
+      "contract": "Prepare a contract",
+      "contractSub": "The party is filled in",
+      "sequence": "Add to a sequence",
+      "sequenceSub": "Calls and letters by day",
+      "task": "Give a task",
+      "taskSub": "For yourself, with a date",
+      "lost": "Mark as lost",
+      "lostSub": "Stays in the list, asks for nothing",
+      "convert": "Turn into a deal",
+      "convertSub": "Makes the contact and the company",
+      "delete": "Delete the lead",
+      "deleteSub": "Asks first"
+    },
+    "write": {
+      "title": "Where to write?",
+      "hint": "There is no conversation yet. WhatsApp opens on your device.",
+      "whatsapp": "Open WhatsApp",
+      "email": "Write a letter",
+      "none": "Neither a number nor an e-mail. Add one with «Edit»."
+    },
+    "w": {
+      "title": "About this customer",
+      "here": "Everything can be done right here",
+      "none": "Not yet, you can add:",
+      "what": "What is this?",
+      "open": "Open",
+      "cancel": "Cancel",
+      "failed": "It did not work. Try again.",
+      "close": "Close"
+    },
+    "chat": {
+      "title": "Conversation",
+      "hint": "The customer's latest conversation. An answer from here goes to the same channel.",
+      "waiting": "no answer for {time}",
+      "auto": "automatic",
+      "fastHint": "The text goes into the field below, you can change it before sending.",
+      "fast": {
+        "checking": "Hello! We will check and write back.",
+        "callYou": "Hello! When may we call you?",
+        "quote": "Hello! Have you had a chance to see our quote?",
+        "pay": "Hello! The invoice is past due, when may we expect the payment?",
+        "greeting": "Hello! Happy birthday! We wish you health and good days."
+      },
+      "placeholder": "Write your answer",
+      "send": "Send",
+      "sent": "Sent",
+      "inbox": "Whole conversation",
+      "refusedWindow": "The customer has not written for over 24 hours, and the channel refuses a plain message. A template can be sent from the whole conversation.",
+      "refused": "The channel did not take the message. The text is still here, check in the whole conversation.",
+      "elsewhere": "This channel is answered from the inbox.",
+      "firstHint": "The text opens in your own WhatsApp or mail; you press Send yourself.",
+      "first": "No messages yet. Choose a ready text; you can change it before sending.",
+      "ownWords": "Write in my own words",
+      "otherText": "Choose another text",
+      "ready": {
+        "meetName": "Say hello",
+        "meet": "Hello! We have received your request. When is a good time to call you?",
+        "visitName": "Offer a meeting",
+        "visit": "Hello! We could meet and talk this week. Which day suits you?",
+        "needName": "Ask what is needed",
+        "need": "Hello! We have received your request. What exactly do you need, and by when?"
+      }
+    },
+    "rev": {
+      "title": "Reviews",
+      "hint": "Scores given in surveys, the latest on the right.",
+      "fell": "down {n}",
+      "rose": "up {n}",
+      "all": "All answers",
+      "noWords": "No words, only the score."
+    },
+    "money": {
+      "title": "Money",
+      "hint": "Invoices and payments come from Finance. The green part of the ring is paid.",
+      "debt": "owes",
+      "paidUp": "nothing owed",
+      "late": "{n} d late",
+      "total": "Total",
+      "paid": "Paid",
+      "alsoDue": "Also owes: {amounts}",
+      "list": "Invoices: {n}",
+      "less": "Hide",
+      "record": "Record a payment",
+      "recordFor": "Payment for {number}",
+      "amount": "Amount",
+      "date": "Date",
+      "recorded": "Payment recorded: {amount}",
+      "remind": "Remind",
+      "remindFor": "Send {number} again?",
+      "email": "Customer's e-mail",
+      "reminded": "Invoice sent: {email}",
+      "dueOn": "due {date}",
+      "paidRow": "paid"
+    },
+    "quote": {
+      "title": "Quote",
+      "hint": "Shows how many times and when the customer opened the link.",
+      "draft": "draft",
+      "waiting": "no answer",
+      "accepted": "accepted",
+      "rejected": "declined",
+      "expired": "expired",
+      "seen": "Opened {n, plural, one {once} other {# times}}, last {when}",
+      "unseen": "Not opened yet",
+      "notSent": "Not sent yet",
+      "send": "Send to the customer",
+      "again": "Send again"
+    },
+    "deals": {
+      "title": "Deals",
+      "hint": "Press a bar to change the stage.",
+      "days": "{stage}, {n} d",
+      "to": "Stage: {stage}",
+      "moved": "Stage changed: {stage}",
+      "sure": "Did the customer agree? The deal will close.",
+      "sureYes": "Yes, it is sold",
+      "sureNo": "No",
+      "guard": "To move to this stage:",
+      "new": "New deal"
+    },
+    "task": {
+      "title": "Tasks",
+      "hint": "Things to do for this customer. Press the circle to close one.",
+      "done": "Done: {title}",
+      "undone": "Put back: {title}",
+      "new": "New task",
+      "add": "Add",
+      "late": "{date}, overdue",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "week": "In a week",
+      "when": "By when?",
+      "noDate": "no date",
+      "ready": {
+        "price": "Send a price",
+        "offer": "Send a presentation",
+        "invite": "Invite to a meeting"
+      }
+    },
+    "meet": {
+      "title": "Meeting",
+      "hint": "Choose a day to see the free times. The customer is reminded as set in Meetings.",
+      "pick": "Which day?",
+      "on": "Book a meeting for {date}",
+      "hintHere": "Choose a day and an hour, the meeting is booked for this lead. The reminder follows the settings of Meetings.",
+      "set": "booked",
+      "open": "Open the meeting",
+      "another": "Need one more meeting? Choose a day:",
+      "what": "Kind of meeting",
+      "first": "Choose a day, the free hours will appear here.",
+      "noHours": "No free hours on this day. Choose another one.",
+      "book": "Book {date}, {time}",
+      "pickBoth": "Choose a day and an hour",
+      "allHours": "All hours: {n}",
+      "full": "More options"
+    },
+    "doc": {
+      "title": "Contract",
+      "hint": "The bar shows how much of the term has passed.",
+      "left": "until {date}, {n} d left",
+      "over": "ended {date}",
+      "open": "open-ended",
+      "active": "in force",
+      "draft": "in progress"
+    },
+    "pts": {
+      "title": "Loyalty",
+      "hint": "Shows how far the next reward is.",
+      "points": "{n} points",
+      "left": "{n} left to «{name}»",
+      "enough": "Enough points for any reward"
+    },
+    "bday": {
+      "title": "Birthday",
+      "in": "{n, plural, =0 {today} =1 {tomorrow} other {in # days}}",
+      "hint": "You send the greeting: read it and change it if you like."
+    },
+    "tic": {
+      "title": "Tickets",
+      "hint": "Tickets that are still open.",
+      "late": "overdue",
+      "open": "{n} open"
+    },
+    "feed": {
+      "title": "History",
+      "hint": "Calls, messages, deals, payments, meetings and reviews in one list. Press a row to open it.",
+      "note": "Write down what happened and what you agreed",
+      "write": "Save",
+      "noted": "Note saved",
+      "all": "All",
+      "talk": "Talks and calls",
+      "sale": "Sales",
+      "money": "Money",
+      "meet": "Meetings and events",
+      "review": "Reviews",
+      "notes": "Notes and tasks",
+      "more": "Show earlier",
+      "empty": "Nothing here yet.",
+      "failed": "The history did not open.",
+      "retry": "Try again",
+      "lead": "Below is the time as a lead",
+      "planned": "Planned: {when}",
+      "full": "Open in full",
+      "kind": {
+        "callTalked": "{minutes, select, 0 {Call, talked} other {Call, {minutes} min}}",
+        "callMissedOut": "Called, no answer",
+        "callMissedIn": "Called, nobody answered",
+        "messageIn": "{channel}: wrote",
+        "messageOut": "{channel}: we wrote",
+        "messages": "{channel}: conversation, {n} messages",
+        "emailIn": "Letter received",
+        "emailOut": "Letter sent",
+        "emailCampaign": "Campaign letter sent",
+        "note": "Note",
+        "task": "Task: {title}",
+        "ticket": "Ticket {number}",
+        "deal": "Deal created: {title}",
+        "dealStage": "Deal stage: {stage}",
+        "dealValue": "The deal's amount changed: {value}",
+        "dealOwner": "The deal has a new owner",
+        "quote_sent": "Quote {number} sent",
+        "quote_viewed": "Opened quote {number}",
+        "quote_accepted": "Accepted quote {number}",
+        "quote_rejected": "Declined quote {number}",
+        "quote_question": "Asked about quote {number}",
+        "contract": "Contract {number} prepared",
+        "invoice": "Invoice {number} issued",
+        "payment": "Paid {amount}",
+        "meeting": "Meeting: {title}",
+        "meeting_no_show": "Did not come: {title}",
+        "meeting_cancelled": "Meeting cancelled: {title}",
+        "event": "Event: {title}",
+        "event_attended": "Came to: {title}",
+        "review": "Scored {score} of {max}",
+        "reviewNoScore": "Answered a survey",
+        "form": "Filled in a form",
+        "converted": "The lead became a contact"
+      }
+    },
+    "lead": {
+      "report": "Seller's report",
+      "back": "Leads",
+      "pathLabel": "The lead's stage",
+      "here": "now here",
+      "moveTo": "Change the stage: {stage}",
+      "moved": "Stage changed: {stage}",
+      "stage": {
+        "new": "New",
+        "contacted": "Talked",
+        "qualified": "Fits",
+        "converted": "Deal",
+        "lost": "Lost"
+      },
+      "lost": "To talk again, change the stage.",
+      "closedDeal": "The lead has already become a deal.",
+      "strong": "Strong lead",
+      "middle": "Promising lead",
+      "weak": "Weak lead so far",
+      "noScore": "No score yet",
+      "noScoreWhy": "It is usually counted within minutes.",
+      "scoreHint": "The higher the score, the closer the sale. It updates after calls, messages and filled details.",
+      "widgets": "About this lead",
+      "want": "What they want",
+      "wantHint": "What the request says and your note. The note can be changed right here.",
+      "interest": "Interest",
+      "value": "Amount",
+      "product": "Line",
+      "priority": "Priority",
+      "note": "Note: what is needed, when, for how much",
+      "noteSave": "Save",
+      "noteSaved": "Note saved",
+      "owner": "Responsible",
+      "nobody": "Nobody",
+      "taskMade": "Made",
+      "fillIn": "Let Da Vinci fill it in",
+      "historyMoves": "The history moves to the contact too: calls, messages, notes and tasks are not lost.",
+      "outcomeKept": "The call is saved, but the result is set only by the responsible seller or a manager.",
+      "take": "I will take it",
+      "chance": "{n}% likely to buy",
+      "outOf": "out of 100",
+      "whyShort": "Why {n}?",
+      "why": "Why {n} points?",
+      "scoreTitle": "The lead's score",
+      "thinking": "Da Vinci is looking…",
+      "byRules": "The CRM counted this score by its own rules. Da Vinci can read the request itself and refine it.",
+      "factor": {
+        "recency": "How fresh it is",
+        "dealPotential": "Money and interest",
+        "sourceQuality": "Where it came from",
+        "engagementLevel": "Any contact yet?",
+        "contactCompleteness": "Phone and email"
+      },
+      "wantEmpty": "What is needed is not written down yet. Add a note below after the call.",
+      "valueAsk": "Not set yet",
+      "valueWrong": "Write a number, for example 3600",
+      "valueSaved": "Amount saved",
+      "prioritySaved": "Priority changed",
+      "request": {
+        "position": "Position",
+        "phone": "Phone, not checked",
+        "consent": "Consent given",
+        "emailVerified": "Email confirmed"
+      },
+      "source": {
+        "demo": "Demo request on the site",
+        "booking": "Online booking"
+      },
+      "from": "Came from",
+      "davinci": "Let Da Vinci help",
+      "davinciHint": "Choose one, it opens below. Nothing is sent or created until you do it yourself.",
+      "tool": {
+        "text": "Write a letter",
+        "tasks": "Suggest tasks",
+        "calls": "Go through the calls",
+        "mood": "Check the mood",
+        "risk": "Say its opinion"
+      },
+      "lostTitle": "The lead is lost"
+    },
+    "facts": {
+      "title": "Details",
+      "position": "Position",
+      "department": "Department",
+      "source": "Source",
+      "birthday": "Birthday",
+      "brand": "Brand",
+      "category": "Category",
+      "tags": "Tags",
+      "since": "In the base since",
+      "inactive": "Inactive",
+      "addSource": "Say where they came from",
+      "addEmail": "Add an e-mail",
+      "addPhone": "Add a number",
+      "addBirthday": "Add the birthday",
+      "email": "E-mail",
+      "phones": "Other numbers",
+      "missing": "not set",
+      "write": "Add"
+    },
+    "extra": {
+      "title": "More about them",
+      "contracts": "Contracts",
+      "web": "On the website",
+      "engagement": "Activity in 3 months",
+      "products": "What to offer",
+      "document": "Identity document",
+      "signatures": "Signatures",
+      "risk": "Da Vinci's view",
+      "calls": "Call analysis",
+      "score": "What makes the score",
+      "text": "A text by Da Vinci",
+      "aiTasks": "Tasks by Da Vinci",
+      "mood": "Mood",
+      "details": "Where the lead came from"
+    },
+    "failed": {
+      "title": "Part of the card did not open",
+      "why": "Nothing is lost, it just could not be read now."
+    }
+  },
+  "surveyResults": {
+    "back": "Surveys",
+    "send": "Send invitations",
+    "download": "Download the answers",
+    "downloadHint": "Every answer in a CSV file that opens in Excel",
+    "step": {
+      "title": "{n, plural, one {# unhappy customer has not been called yet} other {# unhappy customers have not been called yet}}",
+      "why": "{name}, score {score}. The sooner the call, the easier it is to keep an unhappy customer.",
+      "go": "Start with the first",
+      "doneTitle": "Every unhappy customer has been talked to",
+      "doneWhy": "A new unhappy answer will show up here at once.",
+      "emptyTitle": "Nobody has answered yet",
+      "emptyWhy": "Send the survey to your customers. The answers will appear here at once.",
+      "emptyWait": "The survey went to {n}. The answers will appear here at once."
+    },
+    "figure": {
+      "title": "How customers feel",
+      "npsHint": "The share of the happy minus the share of the unhappy (NPS). Above 0 is good, above 50 is excellent.",
+      "averageHint": "The average of all the scores.",
+      "of": "out of {max}",
+      "split": "{good} happy, {mid} neutral, {bad} unhappy",
+      "change": "{n} in 30 days"
+    },
+    "scores": {
+      "title": "Who gave which score",
+      "hint": "Press a column: only the answers with that score stay below.",
+      "bar": "Score {score}, answers: {n}"
+    },
+    "topics": {
+      "title": "What they speak about",
+      "hint": "The words met most often in the comments. Green are the happy, red the unhappy. Press a word to keep its answers.",
+      "empty": "No word repeats in the comments yet.",
+      "row": "{word}: happy {good}, unhappy {bad}"
+    },
+    "sent": {
+      "title": "How many answered",
+      "hint": "How many were asked and how many answered. Those who have not can be reminded once by e-mail.",
+      "invited": "Sent",
+      "answered": "Answered",
+      "byLink": "By the common link",
+      "remind": "Remind {n}",
+      "ask": "The same link will go by e-mail once more, to {n}. Send it?",
+      "yes": "Send",
+      "no": "Back",
+      "done": "Reminded: {n}",
+      "some": "Reminded: {n}. Not delivered: {failed}",
+      "noMail": "Connect the company's mail first: Settings → Company mail.",
+      "closed": "The survey is closed. Start it to send reminders."
+    },
+    "list": {
+      "title": "Answers, those waiting for a call first",
+      "score": "Gave {score}: {n}",
+      "topic": "Wrote «{word}»: {n}",
+      "all": "Show all",
+      "more": "{n} more",
+      "last": "The latest {n} are shown. All of them are in the downloaded file.",
+      "none": "There are no such answers."
+    },
+    "answer": {
+      "waiting": "waiting for a call",
+      "talked": "talked to",
+      "talkedHint": "{when}, {by}",
+      "call": "Call",
+      "thank": "Say thank you",
+      "thankHint": "Your WhatsApp opens with the text ready; you send it yourself.",
+      "thankText": "Hello! Thank you very much for your feedback, it means a lot to us.",
+      "open": "Open the card",
+      "nobody": "No name given",
+      "noScore": "No score",
+      "ticket": "Ticket {number}",
+      "others": "Other answers: {n}",
+      "removed": "A removed question"
+    },
+    "extra": {
+      "title": "The survey's settings",
+      "triggers": "When it sends itself",
+      "questions": "Questions",
+      "stats": "Statistics over time",
+      "refused": "Opted out"
+    },
+    "questionsSaved": "Questions saved"
+  },
+  "personnelCertificates": {
+    "kinds": {
+      "work": "Certificate of employment",
+      "pay": "Salary certificate"
+    },
+    "forWhom": "Who is the certificate for?",
+    "search": "Type a name",
+    "nobody": "No such employee.",
+    "loading": "Loading…",
+    "cancel": "Cancel",
+    "openCard": "Open the card",
+    "optional": "optional",
+    "own": "An administrator issues your own",
+    "payHidden": "An administrator sees salaries",
+    "addressee": "Where it is for",
+    "addresseeExample": "For example, a bank or an embassy",
+    "how": "How do we give it?",
+    "file": "As a file",
+    "fileHint": "Signed and stamped. {name} downloads it in the kabinet",
+    "fileShut": "The company’s signature image is not added",
+    "paper": "On paper",
+    "paperHint": "You print it and sign by hand",
+    "marksWhere": "An administrator adds the signature and the stamp in “Settings → Invoices”.",
+    "number": "Number",
+    "date": "Date",
+    "numberLine": "No. {number}, {date}",
+    "change": "Change",
+    "issue": "Make the certificate",
+    "issueFile": "Make and send",
+    "issuePaper": "Make and print",
+    "making": "Making…",
+    "withoutPay": "Issue one without the salary",
+    "sheetCaption": "This is how it will look. All of it comes from the card.",
+    "sheetSignature": "signature",
+    "sheetStamp": "stamp",
+    "sheetByHand": "signed by hand",
+    "done": "The certificate for {name} is ready, No. {number}. It can be downloaded in the kabinet too.",
+    "doneSent": "{name}: certificate No. {number} is sent, Time has been notified.",
+    "donePaper": "Certificate No. {number} is ready. Print and sign it.",
+    "open": "Open",
+    "print": "Print",
+    "make": "Make it",
+    "decline": "Decline",
+    "declineWhy": "Why not? The employee will read this",
+    "declineSend": "Decline",
+    "before": "Issued before",
+    "numbered": "No. {number}, {date}",
+    "declined": "Declined: {reason}",
+    "withdrawn": "The employee took the request back",
+    "showAll": "All ({count})",
+    "problems": {
+      "any": {
+        "required": "Fill this in.",
+        "long": "Too long.",
+        "date": "This is not a date.",
+        "range": "A certificate is dated a month ago at the earliest.",
+        "taken": "This number was given this year already."
+      },
+      "delivery": {
+        "marks": "A file needs the company’s signature image. Issue it on paper."
+      }
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "MTM_ATTENDANCE_CERTIFICATE_NO_POSITION": "The employee’s position is not written.",
+      "MTM_ATTENDANCE_CERTIFICATE_NO_PAY": "The employee’s salary is not written.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "The employee’s hire date is not written.",
+      "MTM_ATTENDANCE_CERTIFICATE_LEFT": "The employee no longer works here.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "This request was answered already. Refresh the page.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "The certificate was not found.",
+      "MTM_ATTENDANCE_DOCUMENTS_OWN": "An administrator issues your own certificate.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Only an administrator sees salaries.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "On the certificate’s date the employee has not started yet."
+    }
+  },
+  "personnelProperty": {
+    "pageTitle": "Property",
+    "managersOnly": "HR and administrators keep the company’s property.",
+    "loading": "Loading…",
+    "loadFailed": "It did not open.",
+    "retry": "Try again",
+    "own": "This is your own card: an administrator writes property here.",
+    "none": "{name} has nothing from the company yet.",
+    "noneNow": "{name} has returned everything.",
+    "since": "since {date}",
+    "span": "{from} – {to}",
+    "returned": "Returned",
+    "mistake": "Written by mistake, delete",
+    "removeAsk": "Delete “{thing}”? Only if it was written by mistake.",
+    "undo": "Not returned after all",
+    "add": "Give a thing",
+    "whatGiven": "What are we giving?",
+    "name": "Name",
+    "nameExample": "For example, a Dell Latitude laptop",
+    "number": "Number",
+    "numberExample": "Serial or inventory number",
+    "day": "Given on",
+    "note": "Note",
+    "noteExample": "For example, with a bag and a charger",
+    "optional": "optional",
+    "give": "Give",
+    "saving": "Saving…",
+    "done": "Done",
+    "usual": {
+      "laptop": "Laptop",
+      "phone": "Phone",
+      "sim": "SIM card",
+      "monitor": "Monitor",
+      "keys": "Keys",
+      "badge": "Access card",
+      "car": "Car",
+      "uniform": "Work clothes"
+    },
+    "given": "Written: {thing}. You can give something more.",
+    "cameBack": "Returned: {thing}.",
+    "kept": "{thing} is with the employee again.",
+    "removed": "Deleted: {thing}.",
+    "actOpen": "Send the act to sign",
+    "actLook": "Look at the act",
+    "actTitle": "Act of issued property",
+    "actHow": "The act will list {count, plural, one {# thing} other {# things}} held by {name}. The signing link goes to WhatsApp.",
+    "actSigner": "Who signs for the company",
+    "actAlone": "Only the employee signs",
+    "actSend": "Send",
+    "cancel": "Cancel",
+    "pastShow": "Returned ({count})",
+    "pastHide": "Hide what was returned",
+    "toWhom": "Who gets it?",
+    "searchPerson": "Type a name",
+    "search": "A thing, a number or an employee",
+    "count": "{things, plural, one {# thing} other {# things}} with {people, plural, one {# employee} other {# employees}}",
+    "leftKept": "{count, plural, one {# thing is} other {# things are}} still with people who have left.",
+    "left": "has left",
+    "notFound": "Nothing found.",
+    "morePeople": "{count} more — type in the search.",
+    "emptyTitle": "Here you will see who has what",
+    "emptyHow": "Write it down when you give a laptop, a phone or keys. When somebody leaves, what they have not returned stands in the handover list by itself.",
+    "problems": {
+      "any": {
+        "required": "Fill this in.",
+        "long": "Too long.",
+        "date": "This is not a date.",
+        "range": "The date cannot be in the future.",
+        "many": "One employee may have at most 60 things."
+      },
+      "numberTaken": "Somebody else has a thing with this number.",
+      "numberTakenBy": "{name} has the thing with this number."
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "MTM_ATTENDANCE_PROPERTY_NOT_FOUND": "This thing is no longer in the list. Refresh the page.",
+      "MTM_ATTENDANCE_PROPERTY_RETURNED": "It was returned already.",
+      "MTM_ATTENDANCE_PROPERTY_EMPTY": "The employee has nothing: there is nothing to write in the act."
+    }
+  },
+  "personnelDeadlines": {
+    "title": "Deadlines ahead",
+    "kinds": {
+      "probation": "The trial period ends",
+      "contract": "The labour contract ends",
+      "document": "The identity document expires"
+    },
+    "left": "{count, plural, one {# day left} other {# days left}}",
+    "today": "today",
+    "passed": "{count, plural, one {# day ago} other {# days ago}}",
+    "act": {
+      "probation": "Leaving",
+      "contract": "See the contract",
+      "document": "Write the new one"
+    },
+    "openCard": "Open the card",
+    "close": {
+      "probation": "Passed the trial",
+      "contract": "Dealt with",
+      "document": "Dealt with"
+    },
+    "closed": "{name}: marked, no more reminders.",
+    "undo": "Undo",
+    "showAll": "All ({count})",
+    "failed": "That did not work. Refresh the page."
   }
 }

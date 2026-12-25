@@ -12,6 +12,7 @@ import { hasModule, moduleRecordFromOrgFields, type ModuleId, MODULE_REGISTRY } 
 import { customerPhonePrivacyEnabled } from "./customer-phone-privacy"
 import { effectiveHiddenChannels, effectiveHiddenModules, hideableIdForGateModule } from "./user-module-access"
 import { effectiveSettingsSections, settingsGrantAllows } from "./settings-sections"
+import { profileAnswer, sessionProfile } from "./erp/access"
 import { getMobileAuth, resolveMobileAuth } from "./mobile-auth"
 import crypto from "crypto"
 import { recordReviewerRead } from "./audit/reviewer-read-log"
@@ -216,6 +217,11 @@ export interface AuthResult {
    * as `hiddenModules`; absent for an admin, a reviewer, an API key or anyone with no tick.
    */
   settingsSections?: string[]
+  /**
+   * The profile of «Склад» and «Бухгалтерия» an administrator gave this person (lib/erp/access). Same provenance as
+   * `hiddenModules`; absent for an API key and for whoever has none.
+   */
+  erpProfile?: string
   /** Fresh server-side organization policy. Never copied from JWT/client claims.
    * Absent means the default, unrestricted policy for legacy internal fixtures. */
   hideCustomerPhoneForOperators?: boolean
@@ -229,6 +235,11 @@ function sessionHiddenModules(role: Role, stored: unknown): { hiddenModules?: st
 function sessionSettingsSections(role: Role, stored: unknown): { settingsSections?: string[] } {
   const settingsSections = effectiveSettingsSections(role, stored)
   return settingsSections.length > 0 ? { settingsSections } : {}
+}
+
+function sessionErpProfile(role: Role, stored: unknown): { erpProfile?: string } {
+  const erpProfile = sessionProfile(role, stored)
+  return erpProfile ? { erpProfile } : {}
 }
 
 function sessionHiddenChannels(role: Role, stored: unknown): { hiddenChannelConfigIds?: string[] } {
@@ -286,6 +297,7 @@ async function resolveCookieSession(): Promise<CookieSessionResolution> {
       ...sessionHiddenModules(sessionRole, rawSession.user.hiddenModules),
       ...sessionHiddenChannels(sessionRole, rawSession.user.hiddenChannelConfigIds),
     ...sessionSettingsSections(sessionRole, rawSession.user.settingsSections),
+    ...sessionErpProfile(sessionRole, rawSession.user.erpProfile),
     }
     if (!session.orgId || !session.userId) {
       return { denial: "unauthenticated" }
@@ -486,7 +498,7 @@ export async function getOrgId(req: NextRequest): Promise<string | null> {
  * stream) asks this once per module instead of re-running requireAuth.
  */
 export function moduleAccessDenial(
-  session: Pick<AuthResult, "role" | "hiddenModules" | "settingsSections"> & { orgId?: string },
+  session: Pick<AuthResult, "role" | "hiddenModules" | "settingsSections" | "erpProfile"> & { orgId?: string },
   orgContext: { plan: string; addons: string[]; modules: Record<string, boolean> } | null,
   module: Module | string,
   action: Action,
@@ -497,7 +509,9 @@ export function moduleAccessDenial(
   // own routes, and nothing else (lib/settings-sections.ts).
   const bySection = pathname !== undefined && settingsGrantAllows(session, pathname, module, action)
   // The organization's own level for this role, if it set one (role-access.ts).
-  const allowed = checkPermission(session.role, module, action, orgRoleAccess(session.orgId)) || bySection
+  // In «Склад» and «Бухгалтерия» a person's profile decides instead of the role (lib/erp/access.ts).
+  const byProfile = profileAnswer(session, module, action, pathname)
+  const allowed = (byProfile ?? checkPermission(session.role, module, action, orgRoleAccess(session.orgId))) || bySection
   if (!allowed) {
     return NextResponse.json(
       {
@@ -630,6 +644,7 @@ export async function requireAuth(
     ...sessionHiddenModules(sessionRole, rawSession.user.hiddenModules),
     ...sessionHiddenChannels(sessionRole, rawSession.user.hiddenChannelConfigIds),
     ...sessionSettingsSections(sessionRole, rawSession.user.settingsSections),
+    ...sessionErpProfile(sessionRole, rawSession.user.erpProfile),
   }
 
   // SECURITY: Cross-tenant binding check (defense-in-depth; middleware enforces

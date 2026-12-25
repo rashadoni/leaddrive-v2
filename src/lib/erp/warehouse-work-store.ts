@@ -2,12 +2,17 @@
  * What the panel of «Склад», the shelves of documents and the steps of a document read from the database (the owner's
  * mock-up docs/mockups/erp-ux). Nothing is written here: a document goes through `documents-store.ts`.
  */
+import { lastPrices } from "@/lib/erp/cost-store"
+import type { ErpRights } from "@/lib/erp/access"
+import { seesSums } from "@/lib/erp/warehouse-rights"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
-import { hasSums, STOCK_DIRECTION, WITH_COUNTERPARTY, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
-import { organizationNow, ratesOn } from "@/lib/erp/documents-store"
+import { hasSums, STOCK_DIRECTION, WAREHOUSE_DOCUMENT_KINDS, WITH_COUNTERPARTY, type BookKind, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
+import { ratesOn } from "@/lib/erp/documents-store"
+import { organizationNow } from "@/lib/erp/organization-clock"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
+import { countIncoming } from "@/lib/erp/eqaime-receipt-store"
 import { linePrices } from "@/lib/erp/nomenclature-store"
 import { stockOfWarehouse } from "@/lib/erp/posting-store"
 import { readWarehouses } from "@/lib/erp/warehouses-store"
@@ -21,6 +26,8 @@ const money = (value: unknown) => fromUnits(toUnits(String(value ?? 0), SCALE.mo
 const startOf = (day: string) => new Date(`${day}T00:00:00.000Z`)
 const endOf = (day: string) => new Date(`${day}T23:59:59.000Z`)
 const daysBefore = (day: string, days: number) => new Date(startOf(day).getTime() - days * 86_400_000).toISOString().slice(0, 10)
+/** The documents of the warehouse: «Операция» of «Бухгалтерия» is not one of them, though the storno of a document moves its goods. */
+const OWN = { kind: { in: [...WAREHOUSE_DOCUMENT_KINDS] } }
 /** The kinds that hold an e-qaimə (rule E-03). */
 const WITH_EQAIME: DocumentKind[] = ["receipt", "sale"]
 /** Names of goods a line of a feed says; the rest is a number. */
@@ -32,7 +39,7 @@ interface GlanceRow {
 }
 const GLANCE = { id: true, kind: true, number: true, date: true, state: true, counterpartyId: true, warehouseId: true, toWarehouseId: true, incomingNumber: true }
 
-async function glances(orgId: string, rows: readonly GlanceRow[]): Promise<DocumentGlance[]> {
+async function glances(orgId: string, rows: readonly GlanceRow[], may: ErpRights): Promise<DocumentGlance[]> {
   if (!rows.length) return []
   const ids = rows.map((row) => row.id)
   const known = (values: (string | null)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))]
@@ -54,7 +61,7 @@ async function glances(orgId: string, rows: readonly GlanceRow[]): Promise<Docum
     counterpartyName: row.counterpartyId ? partyName.get(row.counterpartyId) ?? "" : "",
     warehouseName: row.warehouseId ? warehouseName.get(row.warehouseId) ?? "" : "", toWarehouseName: row.toWarehouseId ? warehouseName.get(row.toWarehouseId) ?? "" : "",
     items: (named.get(row.id) ?? []).filter(Boolean), count: sumOf.get(row.id)?._count._all ?? 0,
-    total: hasSums(row.kind) ? money(sumOf.get(row.id)?._sum.total) : null,
+    total: hasSums(row.kind) && seesSums(may, row.kind) ? money(sumOf.get(row.id)?._sum.total) : null,
     needsEqaime: row.state === "posted" && WITH_EQAIME.includes(row.kind) && !row.incomingNumber,
   }))
 }
@@ -74,38 +81,38 @@ function shelfWhere(orgId: string, shelf: Shelf, warehouseId: string | null, day
     eqaime: { AND: [here, { state: "posted", kind: { in: WITH_EQAIME }, incomingNumber: "" }] },
     draft: { AND: [here, { state: "draft" }] },
   }[shelf]
-  return { AND: [{ organizationId: orgId, ...(legalEntityId ? { legalEntityId } : {}) }, own, ...(day ? [{ state: "posted", date: { gte: startOf(day), lte: endOf(day) } }] : [])] }
+  return { AND: [{ organizationId: orgId, ...OWN, ...(legalEntityId ? { legalEntityId } : {}) }, own, ...(day ? [{ state: "posted", date: { gte: startOf(day), lte: endOf(day) } }] : [])] }
 }
 
 /** So many documents a shelf gives at a time. */
 export const SHELF_PAGE = 30
 
-export async function readShelf(orgId: string, shelf: Shelf, { warehouseId = null, day = null, skip = 0, legalEntityId }: { warehouseId?: string | null; day?: string | null; skip?: number; /** «Организация:» over the feed (rule A-04). */ legalEntityId?: string }): Promise<{ documents: DocumentGlance[]; counts: Record<Shelf, number>; more: boolean }> {
+export async function readShelf(orgId: string, shelf: Shelf, { warehouseId = null, day = null, skip = 0, legalEntityId, may }: { may: ErpRights;  warehouseId?: string | null; day?: string | null; skip?: number; /** «Организация:» over the feed (rule A-04). */ legalEntityId?: string }): Promise<{ documents: DocumentGlance[]; counts: Record<Shelf, number>; more: boolean }> {
   const count = (one: Shelf) => prisma.erpDocument.count({ where: shelfWhere(orgId, one, warehouseId, null, legalEntityId) }) as Promise<number>
   const [rows, all, came, went, eqaime, draft] = await Promise.all([
     prisma.erpDocument.findMany({ where: shelfWhere(orgId, shelf, warehouseId, day, legalEntityId), orderBy: [{ date: "desc" }, { number: "desc" }], skip, take: SHELF_PAGE + 1, select: GLANCE }) as Promise<GlanceRow[]>,
     count("all"), count("in"), count("out"), count("eqaime"), count("draft"),
   ])
-  return { documents: await glances(orgId, rows.slice(0, SHELF_PAGE)), counts: { all, in: came, out: went, eqaime, draft }, more: rows.length > SHELF_PAGE }
+  return { documents: await glances(orgId, rows.slice(0, SHELF_PAGE), may), counts: { all, in: came, out: went, eqaime, draft }, more: rows.length > SHELF_PAGE }
 }
 
 /** «Haradan başlayaq?»: only while nothing but the opening stock has been posted. */
 async function startOfWork(orgId: string, posted: readonly GlanceRow[]): Promise<WarehouseStart | null> {
   if (posted.some((one) => one.kind !== "opening")) return null
   const [moved, organizations, goodsCount] = await Promise.all([
-    prisma.erpDocument.count({ where: { organizationId: orgId, state: "posted", kind: { not: "opening" } } }) as Promise<number>,
+    prisma.erpDocument.count({ where: { organizationId: orgId, state: "posted", kind: { in: OWN.kind.in.filter((kind) => kind !== "opening") } } }) as Promise<number>,
     prisma.erpLegalEntity.count({ where: { organizationId: orgId } }) as Promise<number>,
     prisma.product.count({ where: { organizationId: orgId, isActive: true, OR: [{ erpKind: null }, { erpKind: { not: "services" } }] } }) as Promise<number>,
   ])
   return moved ? null : { organization: organizations > 0, goods: goodsCount, opening: posted.length > 0 }
 }
 
-export async function readWarehouseSummary(orgId: string, userId: string, mayWrite: boolean): Promise<WarehouseSummary> {
+export async function readWarehouseSummary(orgId: string, userId: string, may: ErpRights): Promise<WarehouseSummary> {
   const today = (await organizationNow(orgId)).slice(0, 10)
   const week = weekOf(today)
   const monthAgo = startOf(daysBefore(today, 30))
   const withEqaime = { organizationId: orgId, kind: { in: WITH_EQAIME }, state: "posted" }
-  const [{ warehouses }, stock, [there], days, missing, withNumber, late, lateRows, draftCount, draftRows, recentRows] = await Promise.all([
+  const [{ warehouses }, stock, [there], days, missing, withNumber, late, lateRows, draftCount, draftRows, recentRows, incoming] = await Promise.all([
     readWarehouses(orgId, userId),
     prisma.$queryRaw`
       SELECT s."warehouseId", COUNT(*) FILTER (WHERE s."sum" <> 0)::int AS "items", COUNT(*) FILTER (WHERE s."sum" < 0)::int AS "negative"
@@ -124,12 +131,13 @@ export async function readWarehouseSummary(orgId: string, userId: string, mayWri
     }) as Promise<{ counterpartyId: string | null }[]>,
     prisma.erpDocument.count({ where: { organizationId: orgId, state: "draft" } }) as Promise<number>,
     prisma.erpDocument.findMany({ where: { organizationId: orgId, state: "draft" }, orderBy: { updatedAt: "desc" }, take: 3, select: GLANCE }) as Promise<GlanceRow[]>,
-    prisma.erpDocument.findMany({ where: { organizationId: orgId, state: "posted" }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 6, select: GLANCE }) as Promise<GlanceRow[]>,
+    prisma.erpDocument.findMany({ where: { organizationId: orgId, ...OWN, state: "posted" }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 6, select: GLANCE }) as Promise<GlanceRow[]>,
+    countIncoming(orgId),
   ])
   const lateParties = [...new Set(lateRows.map((row) => row.counterpartyId).filter((id): id is string => Boolean(id)))]
   const [start, first, recent, names] = await Promise.all([
     startOfWork(orgId, recentRows),
-    glances(orgId, draftRows), glances(orgId, recentRows),
+    glances(orgId, draftRows, may), glances(orgId, recentRows, may),
     prisma.company.findMany({ where: { organizationId: orgId, id: { in: lateParties } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
   ])
   const nameOf = new Map<string, string>(names.map((one) => [one.id, one.name]))
@@ -139,8 +147,8 @@ export async function readWarehouseSummary(orgId: string, userId: string, mayWri
     warehouses: warehouses.map(({ id, name }) => ({ id, name, items: held.get(id)?.items ?? 0, negative: held.get(id)?.negative ?? 0 })),
     items: there?.items ?? 0, negative: stock.reduce((sum, one) => sum + one.negative, 0), days,
     eqaime: { missing, withNumber, late, lateNames: lateParties.map((id) => nameOf.get(id) ?? "").filter(Boolean) },
-    start,
-    drafts: { count: draftCount, first }, recent, mayWrite,
+    start, incoming,
+    drafts: { count: draftCount, first }, recent, mayWrite: may.stock || may.sell,
   }
 }
 
@@ -214,7 +222,7 @@ export async function readStock(orgId: string, asked: PlaceFilter & { view: Stoc
 }
 
 /** The story of an item: where it lies, its prices, and the posted documents that moved it, the latest first. A document cancelled or posted again counts as it is in force. */
-export async function readItemStory(orgId: string, itemId: string, asked: PlaceFilter & { skip?: number }, seesCost: boolean): Promise<ItemStory | null> {
+export async function readItemStory(orgId: string, itemId: string, asked: PlaceFilter & { skip?: number }, sees: { sale: boolean; cost: boolean }): Promise<ItemStory | null> {
   const item = (await prisma.product.findFirst({ where: { organizationId: orgId, id: itemId }, select: { id: true, name: true, unit: true, sku: true } })) as { id: string; name: string; unit: string | null; sku: string | null } | null
   if (!item) return null
   const skip = asked.skip ?? 0
@@ -232,12 +240,13 @@ export async function readItemStory(orgId: string, itemId: string, asked: PlaceF
            GROUP BY m."documentId"
         ) s
         JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = s."documentId"
-        LEFT JOIN "companies" c ON c."organizationId" = ${orgId} AND c."id" = d."counterpartyId"
+        LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = ${orgId} AND o."id" = d."basedOnId"
+        LEFT JOIN "companies" c ON c."organizationId" = ${orgId} AND c."id" = COALESCE(d."counterpartyId", o."counterpartyId")
         LEFT JOIN "erp_warehouses" w ON w."organizationId" = ${orgId} AND w."id" = d."warehouseId"
         LEFT JOIN "erp_warehouses" t ON t."organizationId" = ${orgId} AND t."id" = d."toWarehouseId"
        WHERE s."income" <> 0 OR s."expense" <> 0
-       ORDER BY d."date" DESC, d."number" DESC, d."id" LIMIT ${STORY_PAGE + 1} OFFSET ${skip}` as Promise<{ documentId: string; kind: DocumentKind; number: string; date: string; income: string; expense: string; counterpartyName: string; warehouseName: string; toWarehouseName: string }[]>,
-    linePrices(orgId, "sale", [itemId], seesCost), linePrices(orgId, "receipt", [itemId], seesCost),
+       ORDER BY d."date" DESC, d."number" DESC, d."id" LIMIT ${STORY_PAGE + 1} OFFSET ${skip}` as Promise<{ documentId: string; kind: BookKind; number: string; date: string; income: string; expense: string; counterpartyName: string; warehouseName: string; toWarehouseName: string }[]>,
+    linePrices(orgId, "sale", [itemId], sees.sale), linePrices(orgId, "receipt", [itemId], sees.cost),
   ])
   return {
     id: item.id, name: item.name, unit: item.unit ?? "", article: item.sku ?? "", salePrice: sale.get(itemId) ?? "", purchasePrice: purchase.get(itemId) ?? "",
@@ -251,7 +260,7 @@ export async function readItemStory(orgId: string, itemId: string, asked: PlaceF
 }
 
 /** Whom this kind of document was last made with, each once, the latest first. */
-export async function usualParties(orgId: string, kind: DocumentKind): Promise<UsualParty[]> {
+export async function usualParties(orgId: string, kind: DocumentKind, seesTotals: boolean): Promise<UsualParty[]> {
   if (!WITH_COUNTERPARTY.includes(kind)) return []
   const lately: { id: string; date: Date; counterpartyId: string }[] = await prisma.erpDocument.findMany({
     where: { organizationId: orgId, kind, state: { not: "marked" }, counterpartyId: { not: null } },
@@ -267,7 +276,7 @@ export async function usualParties(orgId: string, kind: DocumentKind): Promise<U
   const sumOf = new Map(sums.map((one) => [one.documentId, one]))
   return rows.flatMap((row) => {
     const name = nameOf.get(row.counterpartyId)
-    return name ? [{ id: row.counterpartyId, name, last: { date: row.date.toISOString().slice(0, 19), count: sumOf.get(row.id)?._count._all ?? 0, total: money(sumOf.get(row.id)?._sum.total) } }] : []
+    return name ? [{ id: row.counterpartyId, name, last: { date: row.date.toISOString().slice(0, 19), count: sumOf.get(row.id)?._count._all ?? 0, total: seesTotals ? money(sumOf.get(row.id)?._sum.total) : null } }] : []
   })
 }
 
@@ -304,5 +313,6 @@ export async function stepItems(orgId: string, kind: DocumentKind, place: { lega
   const items: StepItem[] = shown.map((row) => ({
     id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, price: prices.get(row.id) ?? "", stock: stock.get(row.id) ?? "0.000", usual: times.has(row.id),
   }))
-  return { items, total: rows.length, held: Object.fromEntries((asked.own ?? []).map((id) => [id, stock.get(id) ?? "0.000"])), guarded: taking && settings?.allowed !== true }
+  const last = kind === "surplus" && seesCost ? await lastPrices(prisma, orgId, place.legalEntityId, [...new Set([...ids, ...(asked.own ?? [])])]) : new Map<string, string>()
+  return { items, total: rows.length, lastPrices: Object.fromEntries(last), held: Object.fromEntries((asked.own ?? []).map((id) => [id, stock.get(id) ?? "0.000"])), guarded: taking && settings?.allowed !== true }
 }

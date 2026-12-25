@@ -1,3 +1,4 @@
+import { DEMO_REQUEST_TITLE } from "@/lib/leads/request-notes"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { matchInboundLeadId } from "@/lib/inbound-lead-match"
@@ -60,7 +61,7 @@ export function demoLeadNotes(request: {
   // A phone the lead card would refuse still belongs in front of the seller.
   const unusablePhone = request.phone?.trim() && !isPlausibleLeadPhone(request.phone) ? request.phone.trim() : null
   const lines = [
-    "LeadDrive demo sorğusu",
+    DEMO_REQUEST_TITLE,
     `Kanal: ${request.source}`,
     request.jobTitle ? `Vəzifə: ${request.jobTitle}` : null,
     unusablePhone ? `Telefon (yoxlanılmayıb): ${unusablePhone}` : null,

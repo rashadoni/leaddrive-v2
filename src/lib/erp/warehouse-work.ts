@@ -4,7 +4,7 @@
  * `documents.ts` and its store.
  */
 import { formatFigure, readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
-import { STOCK_DIRECTION, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
+import { STOCK_DIRECTION, type BookKind, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
 
 /** A document in a line of a feed: who, what, how many. */
 export interface DocumentGlance {
@@ -69,6 +69,8 @@ export interface WarehouseSummary {
   eqaime: { missing: number; late: number; lateNames: string[]; withNumber: number }
   /** null — something has moved here already. */
   start: WarehouseStart | null
+  /** Incoming e-qaimə of the last month whose goods are not received (card 024a). */
+  incoming: number
   drafts: { count: number; first: DocumentGlance[] }
   recent: DocumentGlance[]
   mayWrite: boolean
@@ -88,17 +90,19 @@ export interface StockShelf {
   mayWrite: boolean
 }
 /** A document that moved the item: `change` — with its sign; a transfer seen over all warehouses only changes the place. */
-export interface ItemMove { documentId: string; kind: DocumentKind; number: string; date: string; counterpartyName: string; warehouseName: string; toWarehouseName: string; change: string; moved: string }
+export interface ItemMove { documentId: string; kind: BookKind; number: string; date: string; counterpartyName: string; warehouseName: string; toWarehouseName: string; change: string; moved: string }
 export interface ItemStory { id: string; name: string; unit: string; article: string; places: { warehouseId: string; quantity: string }[]; salePrice: string; purchasePrice: string; moves: ItemMove[]; more: boolean }
 
 /** A counterparty this kind of document was last made with. */
-export interface UsualParty { id: string; name: string; last: { date: string; count: number; total: string } }
+export interface UsualParty { id: string; name: string; last: { date: string; count: number; /** null — the person sees no sums. */ total: string | null } }
 /** An item of the second step: its price for this document and what the document's warehouse holds. */
 export interface StepItem { id: string; name: string; unit: string; vatRate: "18" | "0" | "none" | null; price: string; stock: string; usual: boolean }
 export interface StepItems {
   items: StepItem[]; total: number
   /** What the warehouse holds of the document's own goods. */
   held: Record<string, string>
+  /** «Оприходование»: the price of the last purchase, by item — of the document's own goods and of the ones shown. */
+  lastPrices: Record<string, string>
   /** Posting refuses to take more than there is («Проведение документов», rule B-312). */
   guarded: boolean
 }

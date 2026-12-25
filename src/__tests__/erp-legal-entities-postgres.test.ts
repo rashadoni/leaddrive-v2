@@ -230,9 +230,9 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
   it("u1-A-04: every table of the books belongs to one organization or is named as shared by all", async () => {
     const { ERP_LEDGER_TABLES } = await import("@/lib/tenant-provisioning")
     /** Goods, counterparties, warehouses and the chart of accounts are one for the company; so are the organizations themselves. */
-    const SHARED = new Set(["erp_legal_entities", "erp_accounts", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters"])
+    const SHARED = new Set(["erp_legal_entities", "erp_supplier_items", "erp_accounts", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings", "erp_accounting_parameters", "erp_report_settings"])
     // A line of a document, a posting and the answer to a press belong to their document, which names the organization.
-    const PART_OF: Record<string, string> = { erp_document_lines: "erp_documents", erp_postings: "erp_documents", erp_posting_receipts: "erp_documents", erp_eqaime_entries: "erp_documents" }
+    const PART_OF: Record<string, string> = { erp_document_lines: "erp_documents", erp_operation_lines: "erp_documents", erp_postings: "erp_documents", erp_posting_receipts: "erp_documents", erp_eqaime_entries: "erp_documents" }
     const rows = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(
       `SELECT table_name::text, array_agg(column_name::text) AS columns FROM information_schema.columns WHERE table_schema = 'public' AND table_name::text = ANY($1::text[]) GROUP BY table_name`, [...ERP_LEDGER_TABLES],
     )) as { table_name: string; columns: string[] }[]
@@ -310,7 +310,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
   const readTaxes = async (id: string) => (await call(taxes.GET(req(`/${id}/taxes`), ctx({ id })))).body.data as { taxSystem: History; vat: History; mayWrite: boolean }
   const postPolicy = (id: string, body: unknown) => call(policy.POST(req(`/${id}/policy`, "POST", body), ctx({ id })))
   const postTaxes = (id: string, body: unknown) => call(taxes.POST(req(`/${id}/taxes`, "POST", body), ctx({ id })))
-  const NEW = { stockValuation: "average", costAccount: "721", vatWholesale: false, vatRetail: false, vatAccount: "" }
+  const NEW = { stockValuation: "fifo", costAccount: "721", vatWholesale: false, vatRetail: false, vatAccount: "" }
   /** An organization entered in October 2026, as the ones the program was watched on. */
   const entered = async (shortName: string) => {
     books.posted = null
@@ -418,11 +418,11 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
 
   it("u1-A-19#010, u1-A-21, u1-A-22#010: the valuation, the cost account and the VAT fields live in the history", async () => {
     const id = await entered("Sahələr MMC")
-    expect(await writePolicy(id, "2026-02", { stockValuation: "fifo" })).toMatchObject({ status: 409, body: { code: "NOT_IN_FIRST_VERSION" } })
+    expect(await writePolicy(id, "2026-02", { stockValuation: "average" })).toMatchObject({ status: 409, body: { code: "NOT_IN_FIRST_VERSION" } })
     expect((await writePolicy(id, "2026-02", { costAccount: "721.05" })).status).toBe(200)
     expect((await writePolicy(id, "2026-03", { vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" })).status).toBe(200)
     expect((await readPolicy(id)).policy.records.map(({ id: _id, ...record }) => record)).toEqual([
-      { validFrom: "2026-03", stockValuation: "average", costAccount: "721.05", vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" },
+      { validFrom: "2026-03", stockValuation: "fifo", costAccount: "721.05", vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" },
       { validFrom: "2026-02", ...NEW, costAccount: "721.05" },
       { validFrom: "2025-01", ...NEW },
     ])

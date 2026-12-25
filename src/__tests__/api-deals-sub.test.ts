@@ -16,6 +16,10 @@ vi.mock("@/lib/prisma", () => ({
     offer: { findMany: vi.fn(), count: vi.fn(), create: vi.fn() },
     activity: { findMany: vi.fn() },
     emailLog: { findMany: vi.fn() },
+    // Whose CRM it is: the prompt names the company and what it sells (src/lib/ai/company-business.ts).
+    organization: { findFirst: vi.fn().mockResolvedValue({ name: "Demo Mebel" }), findUnique: vi.fn().mockResolvedValue({ settings: {} }) },
+    product: { findMany: vi.fn().mockResolvedValue([]) },
+    bookingPage: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 

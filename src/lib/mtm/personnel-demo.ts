@@ -14,14 +14,18 @@ import { readAttendanceRules } from "@/lib/mtm/attendance-rule-store"
 import { attendanceRuleForDate, type MtmAttendanceRule } from "@/lib/mtm/attendance-rules"
 import { saveAnnouncement } from "@/lib/mtm/announcements-store"
 import { createEmploymentChange, readEmploymentTerms, signChangeOnPaper, writeFirstPay } from "@/lib/mtm/employment-changes-store"
+import { changeHandover, createEmploymentExit, readExitPage, signExitOnPaper } from "@/lib/mtm/employment-exits-store"
 import { saveInstruction, savePosition } from "@/lib/mtm/positions-store"
-import { saveEmployeeDossier } from "@/lib/mtm/employee-dossier-store"
+import { issueCertificate, readCertificatesPage } from "@/lib/mtm/certificates-store"
+import { dossierBody, type EmployeeDossier } from "@/lib/mtm/employee-dossier"
+import { readEmployeeDossierView, saveEmployeeDossier } from "@/lib/mtm/employee-dossier-store"
+import { changeProperty, issueProperty } from "@/lib/mtm/employee-property-store"
 import { issueLeaveOrder, readLeaveOrders } from "@/lib/mtm/leave-orders"
 import { leaveTimezone, readLeaveFacts, readLeaveHolidays, saveLeaveEntitlement } from "@/lib/mtm/leave-store"
 import { leaveBalance, leaveChargedDates } from "@/lib/mtm/leave-year"
 import {
   demoDossier, demoFirstDay, demoLeaveOpening, demoSomebodyAway, demoWaitingRequest, demoYear, isPersonnelDemoCode, personnelDemoCode, planDemoDay,
-  PERSONNEL_DEMO_ANNOUNCEMENTS, PERSONNEL_DEMO_CHANGES, PERSONNEL_DEMO_INSTRUCTIONS, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_POSITIONS, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_START, type DemoAbsence, type DemoDay, type DemoPerson,
+  PERSONNEL_DEMO_ANNOUNCEMENTS, PERSONNEL_DEMO_CERTIFICATES, PERSONNEL_DEMO_CHANGES, PERSONNEL_DEMO_DEADLINES, PERSONNEL_DEMO_EXIT, PERSONNEL_DEMO_INSTRUCTIONS, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_POSITIONS, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_PROPERTY, PERSONNEL_DEMO_START, type DemoAbsence, type DemoDay, type DemoPerson,
 } from "@/lib/mtm/personnel-demo-plan"
 import { applyMtmWorkdayEvent, WORKFORCE_ATTENDANCE_REVIEW_POLICY_VERSION } from "@/lib/mtm/workday"
 
@@ -53,9 +57,9 @@ const AHEAD_DAYS = 35
 const WAITING_REQUESTS = 3
 
 type Tx = Prisma.TransactionClient
-type State = { people: string[]; extras: boolean; positions: boolean }
+type State = { people: string[]; extras: boolean; positions: boolean; exits: boolean; papers: boolean }
 type Card = { id: string; person: DemoPerson }
-export type PersonnelDemoResult = { state: "off" | "no_admin" | "ready"; created: number; days: number; marks: number; absences: number; waiting: number; orders: number; positions: number }
+export type PersonnelDemoResult = { state: "off" | "no_admin" | "ready"; created: number; days: number; marks: number; absences: number; waiting: number; orders: number; positions: number; exits: number; papers: number }
 
 const dayDate = (key: string) => new Date(`${key}T00:00:00.000Z`)
 const keyOf = (value: Date) => value.toISOString().slice(0, 10)
@@ -70,10 +74,10 @@ const workdayIdOf = (person: DemoPerson, date: string) => `${PERSONNEL_DEMO_PREF
 async function readState(organizationId: string): Promise<State> {
   const row = await prisma.mtmSetting.findUnique({ where: { organizationId_key: { organizationId, key: PERSONNEL_DEMO_STATE_KEY } }, select: { value: true } })
   const value = (row?.value ?? {}) as Partial<State>
-  return { people: Array.isArray(value.people) ? value.people.filter((one) => typeof one === "string") : [], extras: value.extras === true, positions: value.positions === true }
+  return { people: Array.isArray(value.people) ? value.people.filter((one) => typeof one === "string") : [], extras: value.extras === true, positions: value.positions === true, exits: value.exits === true, papers: value.papers === true }
 }
 async function writeState(organizationId: string, state: State) {
-  const value = { people: state.people, extras: state.extras, positions: state.positions }
+  const value = { people: state.people, extras: state.extras, positions: state.positions, exits: state.exits, papers: state.papers }
   await prisma.mtmSetting.upsert({ where: { organizationId_key: { organizationId, key: PERSONNEL_DEMO_STATE_KEY } }, create: { organizationId, key: PERSONNEL_DEMO_STATE_KEY, value }, update: { value } })
 }
 
@@ -343,8 +347,57 @@ async function ensurePositions(actor: AttendanceReviewer, clock: Clock, cards: r
   return made
 }
 
+/** Once: one person's order of leaving, with half of the handover list ticked. Whoever left or was taken out by the company meanwhile is not touched. */
+async function ensureExit(actor: AttendanceReviewer, clock: Clock, cards: readonly Card[]): Promise<number> {
+  const plan = PERSONNEL_DEMO_EXIT, card = cards.find((one) => one.person.key === plan.person)
+  if (!card) return 0
+  const page = await readExitPage(actor, card.id, clock.now)
+  if (page.exit || !page.hiredOn) return 0
+  const deps = { baseUrl: "", actor: { userId: actor.userId, ip: null, ua: null }, now: clock.now }, noticeOn = addDateKeyDays(clock.today, plan.noticeOn), issuedOn = addDateKeyDays(clock.today, -1)
+  const { id } = await createEmploymentExit(actor, card.id, { how: "paper", reason: plan.reason, lastDay: addDateKeyDays(clock.today, plan.lastDay), noticeOn, number: page.nextNumber, issuedOn, items: page.items }, deps)
+  await signExitOnPaper(actor, card.id, id, { signedOn: issuedOn }, deps)
+  const { exit } = await readExitPage(actor, card.id, clock.now)
+  for (const item of exit?.items.slice(0, plan.handedOver) ?? []) await changeHandover(actor, card.id, id, { itemId: item.id, done: true }, clock.now)
+  return 1
+}
+
+/** Once: what the company gave to whom, three certificates — one of them asked for and waiting — and two days that are near. Nobody is told of any of it. */
+async function ensurePapers(actor: AttendanceReviewer, clock: Clock, cards: readonly Card[]): Promise<number> {
+  const { organizationId } = actor, ago = (days: number) => addDateKeyDays(clock.today, -days), cardOf = (key: string) => cards.find((one) => one.person.key === key)
+  let made = 0
+  for (const plan of PERSONNEL_DEMO_PROPERTY) {
+    const card = cardOf(plan.person)
+    if (!card) continue
+    const issuedOn = ago(plan.days) < demoFirstDay(card.person) ? demoFirstDay(card.person) : ago(plan.days)
+    await issueProperty(actor, card.id, { items: [{ name: plan.name, number: plan.number ?? "", note: plan.note ?? "", issuedOn }] }, clock.now)
+    made += 1
+    if (plan.returned === undefined) continue
+    const row = await prisma.mtmEmployeeProperty.findFirst({ where: { organizationId, agentId: card.id, name: plan.name, returnedOn: null }, select: { id: true } })
+    if (row) await changeProperty(actor, card.id, row.id, { action: "return", returnedOn: ago(plan.returned) < issuedOn ? issuedOn : ago(plan.returned) }, clock.now)
+  }
+  for (const plan of PERSONNEL_DEMO_CERTIFICATES) {
+    const card = cardOf(plan.person)
+    if (!card) continue
+    // Written as the person's own request; HR of a real company would be told, here nobody is.
+    const { id } = await prisma.mtmCertificate.create({ data: { organizationId, agentId: card.id, kind: plan.kind, addressee: plan.addressee, note: plan.note ?? null, asked: true, createdAt: new Date(clock.now.getTime() - (plan.days * 24 + 2) * 3_600_000) }, select: { id: true } })
+    if (plan.given) await issueCertificate(actor, id, { addressee: plan.addressee, number: (await readCertificatesPage(actor, {}, clock.now)).nextNumber, issuedOn: ago(plan.days), delivery: "paper" }, clock.now, { notify: async () => ({ sent: 0, failed: 0 }) as never })
+    made += 1
+  }
+  const change = async (key: string, write: (file: EmployeeDossier) => void) => {
+    const card = cardOf(key)
+    if (!card) return
+    const view = await readEmployeeDossierView(actor, card.id, clock.now), file = JSON.parse(JSON.stringify(view.dossier)) as EmployeeDossier
+    write(file)
+    await saveEmployeeDossier(actor, card.id, dossierBody(file, {}, view.version))
+    made += 1
+  }
+  await change(PERSONNEL_DEMO_DEADLINES.contract.person, (file) => { file.contract.term = "fixed"; file.contract.endsOn = addDateKeyDays(clock.today, PERSONNEL_DEMO_DEADLINES.contract.inDays) })
+  await change(PERSONNEL_DEMO_DEADLINES.document.person, (file) => { file.person.docExpiresOn = addDateKeyDays(clock.today, PERSONNEL_DEMO_DEADLINES.document.inDays) })
+  return made
+}
+
 export async function fillPersonnelDemo(organizationId: string, now: Date = new Date()): Promise<PersonnelDemoResult> {
-  const result: PersonnelDemoResult = { state: "ready", created: 0, days: 0, marks: 0, absences: 0, waiting: 0, orders: 0, positions: 0 }
+  const result: PersonnelDemoResult = { state: "ready", created: 0, days: 0, marks: 0, absences: 0, waiting: 0, orders: 0, positions: 0, exits: 0, papers: 0 }
   if (!(await readAttendanceFeature(prisma, organizationId))) return { ...result, state: "off" }
   // What HR would have written is written in an administrator's name: the tables ask for a user of the company.
   const admin = await prisma.user.findFirst({ where: { organizationId, isActive: true, anonymizedAt: null, platformSupport: false, role: { in: ["admin", "superadmin"] } }, select: { id: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })
@@ -375,6 +428,16 @@ export async function fillPersonnelDemo(organizationId: string, now: Date = new 
     state.positions = true
     await writeState(organizationId, state)
     result.positions = await ensurePositions(actor, clock, cards)
+  }
+  if (!state.exits && cards.length) {
+    state.exits = true
+    await writeState(organizationId, state)
+    result.exits = await ensureExit(actor, clock, cards)
+  }
+  if (!state.papers && cards.length) {
+    state.papers = true
+    await writeState(organizationId, state)
+    result.papers = await ensurePapers(actor, clock, cards)
   }
   result.waiting = await ensureWaiting(actor, clock, cards)
   return result

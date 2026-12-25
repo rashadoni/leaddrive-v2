@@ -1,8 +1,13 @@
 /** The database side of `directory-cards.ts`: the cards of warehouses and companies, and the accountant's panel. Nothing is written. */
+import { WORKING_VALUATION } from "@/lib/erp/accounting-settings"
+import { readCostFrom } from "@/lib/erp/cost-store"
+import { owedToSuppliers } from "@/lib/erp/debts-store"
+import { cancelledAfter } from "@/lib/erp/eqaime-receipt-store"
+import { countNotReflected } from "@/lib/erp/reflection-store"
 import { prisma } from "@/lib/prisma"
 import { hiddenFields } from "@/lib/erp/counterparties-store"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { organizationNow } from "@/lib/erp/documents-store"
+import { organizationNow } from "@/lib/erp/organization-clock"
 import type { AccountingSummary, PartnerCard, PartnerCards, PartnerView, PlaceCards } from "@/lib/erp/directory-cards"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
 import { readWarehouses } from "@/lib/erp/warehouses-store"
@@ -104,7 +109,9 @@ export async function readAccountingSummary(orgId: string, { legalEntityId }: { 
   const monthAgo = new Date(new Date(`${today}T00:00:00.000Z`).getTime() - 30 * 86_400_000)
   const ofOne = legalEntityId ? { legalEntityId } : {}
   const withEqaime = { organizationId: orgId, ...ofOne, kind: { in: ["receipt", "sale"] }, state: "posted" }
-  const [missing, late, withNumber, sums, entities, policies, taxes, accounts, opening] = await Promise.all([
+  // First and alone: the first reading puts the supplied chart and rules in, and the chart is counted below.
+  const waiting = await countNotReflected(orgId)
+  const [missing, late, withNumber, sums, entities, policies, taxes, accounts, opening, debt, cancelled, costFrom] = await Promise.all([
     prisma.erpDocument.count({ where: { ...withEqaime, incomingNumber: "" } }) as Promise<number>,
     countLateEqaime(orgId, ofOne),
     prisma.erpDocument.count({ where: { ...withEqaime, incomingNumber: { not: "" }, date: { gte: monthAgo } } }) as Promise<number>,
@@ -118,14 +125,15 @@ export async function readAccountingSummary(orgId: string, { legalEntityId }: { 
     prisma.erpTaxSetting.findMany({ where: { organizationId: orgId, ...ofOne, page: "vat" }, select: { vatExempt: true }, orderBy: { validFrom: "desc" }, take: 1 }) as Promise<{ vatExempt: boolean | null }[]>,
     prisma.erpAccount.count({ where: { organizationId: orgId } }) as Promise<number>,
     prisma.erpDocument.count({ where: { organizationId: orgId, ...ofOne, kind: "opening", state: "posted" } }) as Promise<number>,
+    owedToSuppliers(orgId, legalEntityId), cancelledAfter(orgId, legalEntityId), readCostFrom(prisma, orgId),
   ])
   const of = (kind: string) => sums.find((one) => one.kind === kind)
   return {
-    today, eqaime: { missing, late, withNumber },
+    today, eqaime: { missing, late, withNumber }, debt, waiting, cancelled,
     month: { bought: money(of("receipt")?.total), sold: money(of("sale")?.total), vat: money(of("sale")?.vat), documents: sums.reduce((sum, one) => sum + one.documents, 0) },
     rules: {
       organization: { count: entities.length, name: entities[0]?.shortName || entities[0]?.name || "", ready: entities.length > 0 && entities.every((one) => Boolean(one.voen)) },
-      valuation: policies[0]?.stockValuation ?? "average", vatPayer: taxes[0]?.vatExempt !== true, accounts, opening: opening > 0,
+      valuation: policies[0]?.stockValuation ?? WORKING_VALUATION, vatPayer: taxes[0]?.vatExempt !== true, accounts, opening: opening > 0, costFrom,
     },
   }
 }

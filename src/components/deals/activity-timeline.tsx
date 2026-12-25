@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
+import { useDealChangeWords } from "@/components/deals/deal-change-words"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -41,8 +42,9 @@ const TYPE_CONFIG: Record<string, { icon: any; bg: string; text: string; labelKe
  */
 const ACTIVITY_TYPES = ["call", "email", "meeting", "note"] as const
 
-export function ActivityTimeline({ dealId, orgId }: { dealId: string; orgId?: string }) {
+export function ActivityTimeline({ dealId, orgId, stageLabels }: { dealId: string; orgId?: string; /** The stages of this deal's pipeline as the page names them. */ stageLabels?: Record<string, string> }) {
   const tc = useTranslations("common")
+  const changeWords = useDealChangeWords(stageLabels)
   const [items, setItems] = useState<TimelineItem[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState("all")
@@ -215,6 +217,8 @@ export function ActivityTimeline({ dealId, orgId }: { dealId: string; orgId?: st
               const config = TYPE_CONFIG[item.type] || TYPE_CONFIG.note
               const Icon = config.icon
               const isFirst = i === 0
+              // The list is this deal's own: every row of it is about the deal.
+              const changed = changeWords({ type: item.type, relatedType: "deal", subject: item.subject })
 
               return (
                 <div key={item.id} className="flex gap-3 relative group">
@@ -238,8 +242,8 @@ export function ActivityTimeline({ dealId, orgId }: { dealId: string; orgId?: st
                           → {item.contactName}
                         </p>
                       )}
-                      <p className="text-sm font-medium">{item.subject}</p>
-                      {item.description && (
+                      <p className="text-sm font-medium">{changed ?? item.subject}</p>
+                      {item.description && !changed && (
                         <p className="text-xs text-muted-foreground mt-1 line-clamp-3 whitespace-pre-line">{item.description}</p>
                       )}
                     </div>

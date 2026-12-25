@@ -24,6 +24,23 @@ export const GUIDES = {
   partners: ["party", "receive", "sale"],
   books: ["documents", "eqaime", "cost"],
   eqaime: ["eqaime", "sale", "receive"],
+  incoming: ["eqaime", "count", "receive"],
+  access: ["own", "stock", "organization"],
+  accounts: ["documents", "chart", "cost"],
+  contracts: ["party", "receive", "cost"],
+  missing: ["receive", "chart", "documents"],
+  cost: ["opening", "receive", "sale"],
+  entries: ["sale", "transfer", "documents"],
+  operations: ["manual", "reversal", "draft"],
+  ledger: ["turnover", "documents", "draft"],
+  ledgerBalance: ["cost", "chart", "transfer"],
+  ledgerAccount: ["chart", "stock", "documents"],
+  ledgerCard: ["turnover", "eqaime", "documents"],
+  ledgerAnalysis: ["receive", "cost", "sale"],
+  ledgerOne: ["party", "cost", "chart"],
+  ledgerJournal: ["documents", "transfer", "manual"],
+  goodsMovement: ["stock", "turnover", "cost"],
+  stockCheck: ["count", "stock", "negative"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */

@@ -16,7 +16,6 @@ const SOCIAL_KEYS = [
   "social_monitoring_overview",
   "social_monitoring_monitors",
   "social_monitoring_mentions",
-  "social_monitoring_replies",
   "social_monitoring_sources",
   "social_monitoring_scenarios",
   "social_monitoring_subjects",

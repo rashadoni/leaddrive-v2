@@ -7,6 +7,9 @@ import { prisma } from "@/lib/prisma"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { decimalToFixed } from "@/lib/prisma-decimal"
 import { checkPermission, type Role } from "@/lib/permissions"
+import type { DocumentCard } from "@/lib/erp/documents-store"
+import { accountsSeenBy, cardWithoutSums } from "@/lib/erp/hidden-sums"
+import { rightsOf, seesSums } from "@/lib/erp/warehouse-rights"
 import { orgRoleAccess } from "@/lib/role-access-server"
 import { readerHasModule } from "@/lib/org-module-check"
 import { fromUnits, SCALE, toUnits, type PriceMode } from "@/lib/erp/document-math"
@@ -14,13 +17,18 @@ import { BOOK_CURRENCY, saleFromInvoice, type FilledLine, type InvoiceGlance, ty
 import type { DocumentState } from "@/lib/erp/documents"
 
 /** Whether this person may see the CRM's invoices: the «Финансы» module and the invoices' own right. */
-export async function invoicesOpen(auth: { orgId: string; role: string; hiddenModules?: string[] }): Promise<boolean> {
-  return checkPermission(auth.role as Role, "invoices", "read", orgRoleAccess(auth.orgId)) && (await readerHasModule(auth, "finance"))
+export async function invoicesOpen(auth: { orgId: string; role: string; hiddenModules?: string[]; erpProfile?: string | null }): Promise<boolean> {
+  // An invoice is money: a profile that sees no sums has none of it (ERP card 023).
+  return rightsOf(auth).salePrices && checkPermission(auth.role as Role, "invoices", "read", orgRoleAccess(auth.orgId)) && (await readerHasModule(auth, "finance"))
 }
 
 /** A document as this person sees it: who does not see the CRM's invoices sees that a sale has one, not what it says. */
-export async function seenBy<T extends { invoice: InvoiceGlance | null }>(auth: { orgId: string; role: string; hiddenModules?: string[] }, document: T): Promise<T> {
-  return document.invoice && !(await invoicesOpen(auth)) ? { ...document, invoice: null } : document
+export async function seenBy(auth: { orgId: string; role: string; hiddenModules?: string[]; erpProfile?: string }, document: DocumentCard): Promise<DocumentCard> {
+  const may = rightsOf(auth)
+  // What the goods cost is for whoever sees what they were bought for: a seller sees the sale and not its cost.
+  const seen = accountsSeenBy(may.reads.accounting, may.cost ? document : { ...document, cost: null })
+  if (!seesSums(may, document.kind)) return cardWithoutSums(seen)
+  return seen.invoice && !(await invoicesOpen(auth)) ? { ...seen, invoice: null } : seen
 }
 
 interface InvoiceRow {

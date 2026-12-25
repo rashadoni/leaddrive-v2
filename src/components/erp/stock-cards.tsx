@@ -18,21 +18,23 @@ import { Badge, BLOCK, LookSwitch, Pill, PlacesBar, PlacesLegend, Tag, useDays, 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { BOOK_PAGES, DOCUMENT_PAGES } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { plainQuantity, type ItemStory, type StockShelf, type StockView } from "@/lib/erp/warehouse-work"
+import { useMayWriteKind } from "@/components/erp/use-may-write"
 import { cn } from "@/lib/utils"
 
 export function StockPage({ filter }: { /** «Организация:» (rule A-04), in both looks. */ filter?: ReactNode }) {
   const [look, setLook] = useLook()
   const looks = look && <LookSwitch look={look} onChange={setLook} />
-  if (look === "sheet") return <><div className="flex justify-end px-4 pt-4 md:px-6">{looks}</div><StockReportPage report="stock" filter={filter} /></>
+  if (look === "sheet") return <StockReportPage report="stock" filter={filter} looks={looks} />
   return <StockCards filter={filter} looks={looks} onSheet={() => setLook("sheet")} ready={look !== null} />
 }
 
 const below = (quantity: string) => quantity.startsWith("-")
 
 function StockCards({ filter, looks, onSheet, ready }: { filter?: ReactNode; looks: ReactNode; onSheet: () => void; ready: boolean }) {
+  const mayWriteKind = useMayWriteKind()
   const t = useTranslations("erpWork.stock")
   const problemText = useErpProblem()
   const [organization] = useLegalEntityFilter()
@@ -131,7 +133,7 @@ function StockCards({ filter, looks, onSheet, ready }: { filter?: ReactNode; loo
             {!data.items.length && (
               <div className="rounded-2xl bg-card p-8 text-center" data-testid="stock-empty">
                 <p className="font-semibold">{t(search.trim() ? "notFound" : view === "there" ? "empty" : "emptyView")}</p>
-                {!search.trim() && view === "there" && data.mayWrite && <Button asChild className="mt-4 min-h-11"><Link href="/warehouse/receipts/new">{t("receive")}</Link></Button>}
+                {!search.trim() && view === "there" && data.mayWrite && mayWriteKind("receipt") && <Button asChild className="mt-4 min-h-11"><Link href="/warehouse/receipts/new">{t("receive")}</Link></Button>}
               </div>
             )}
             {data.more && <Button variant="outline" className="min-h-11 w-full bg-card" onClick={() => void more()} disabled={busy} data-testid="stock-more">{t("more")}</Button>}
@@ -167,6 +169,7 @@ function Story({ story, mayWrite, place, placesOf, nameOf, organization }: {
   story: ItemStory; mayWrite: boolean; place: string; organization: string
   placesOf: (places: ItemStory["places"]) => { id: string; name: string; quantity: string }[]; nameOf: (id: string) => string
 }) {
+  const mayWriteKind = useMayWriteKind()
   const t = useTranslations("erpWork.stock")
   const { moment } = useDays()
   const problemText = useErpProblem()
@@ -196,7 +199,7 @@ function Story({ story, mayWrite, place, placesOf, nameOf, organization }: {
       <div className="space-y-1.5"><PlacesBar places={held.map((one) => ({ id: one.id, amount: Number(one.quantity) }))} /><PlacesLegend places={held.map((one) => ({ id: one.id, name: one.name, text: `${plainQuantity(one.quantity)} ${story.unit}` }))} /></div>
       {mayWrite && (
         <div className="flex flex-wrap gap-2" data-testid="story-jobs">
-          {(["receipt", "sale", "transfer"] as const).map((kind, index) => <Button key={kind} asChild variant={index ? "outline" : "default"} className="min-h-10 max-sm:px-3.5"><Link href={`${DOCUMENT_PAGES[kind]}/new?item=${encodeURIComponent(story.id)}`}>{t(`do.${kind}`)}</Link></Button>)}
+          {(["receipt", "sale", "transfer"] as const).filter(mayWriteKind).map((kind, index) => <Button key={kind} asChild variant={index ? "outline" : "default"} className="min-h-10 max-sm:px-3.5"><Link href={`${DOCUMENT_PAGES[kind]}/new?item=${encodeURIComponent(story.id)}`}>{t(`do.${kind}`)}</Link></Button>)}
         </div>
       )}
       <div>
@@ -209,7 +212,7 @@ function Story({ story, mayWrite, place, placesOf, nameOf, organization }: {
             return (
               <li key={one.documentId} className="grid grid-cols-[1rem_minmax(0,1fr)_auto] gap-x-3" data-move={one.documentId}>
                 <span className="flex flex-col items-center" aria-hidden><span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", stays ? "bg-[#3f9fe0]" : went ? "bg-primary" : "bg-emerald-600")} />{index < moves.length - 1 && <span className="w-px flex-1 bg-border" />}</span>
-                <Link href={`${DOCUMENT_PAGES[one.kind]}/${one.documentId}`} className="group min-w-0 pb-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Link href={`${BOOK_PAGES[one.kind]}/${one.documentId}`} className="group min-w-0 pb-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <span className="block break-words font-semibold leading-snug group-hover:text-orange-800 dark:group-hover:text-orange-300">{one.counterpartyName ? t(`moves.${one.kind}`, { party: one.counterpartyName }) : t(`movesPlain.${one.kind}`)}</span>
                   <span className="block text-sm text-muted-foreground">{moment(one.date)}{one.kind === "transfer" ? ` · ${one.warehouseName} → ${one.toWarehouseName}` : one.warehouseName && !place ? ` · ${one.warehouseName}` : ""}</span>
                 </Link>

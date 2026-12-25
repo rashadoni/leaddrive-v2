@@ -11,7 +11,7 @@
  */
 import { z } from "zod"
 import type { SignPlace } from "@/lib/sign-docs/places"
-import { EMPLOYEE_BATCH_MAX, EMPLOYEE_TEMPLATE_KEYS, type EmployeeTemplateKey } from "@/lib/mtm/employee-templates"
+import { EMPLOYEE_BATCH_MAX, EMPLOYEE_TEMPLATE_KEYS, type EmployeePaperKey } from "@/lib/mtm/employee-templates"
 
 export const EMPLOYEE_FILE_MAX_BYTES = 10 * 1024 * 1024
 export const EMPLOYEE_FILES_PER_CARD = 50
@@ -62,8 +62,8 @@ export function employeeFileDownloadName(fileName: string, ext: string): string 
 }
 
 export const EMPLOYEE_DOCUMENT_SOURCES = ["leave_order", "file", "template"] as const
-/** What the send panel offers, and two papers sent from their own places: a change of position or pay, a job description. */
-export type EmployeeDocumentSource = (typeof EMPLOYEE_DOCUMENT_SOURCES)[number] | "change" | "instruction"
+/** What the send panel offers, and three papers sent from their own places: a change of position or pay, a job description, an order of leaving. */
+export type EmployeeDocumentSource = (typeof EMPLOYEE_DOCUMENT_SOURCES)[number] | "change" | "instruction" | "exit"
 
 const linkDays = z.number().int().refine((days) => (EMPLOYEE_DOCUMENT_LINK_DAYS as readonly number[]).includes(days))
 const id = z.string().min(1).max(191)
@@ -125,7 +125,7 @@ export interface EmployeeDocumentRow {
   source: EmployeeDocumentSource
   leaveOrderNumber: string | null
   /** The ready template it was made from, and an order's number. */
-  templateKey: EmployeeTemplateKey | null
+  templateKey: EmployeePaperKey | null
   orderNumber: string | null
   /** The change of position or pay it is the paper of (employment-changes.ts): sent again from there. */
   changeId?: string | null
@@ -139,6 +139,8 @@ export interface EmployeeDocumentRow {
   signedAt: string | null
   /** May the reader remind, take back or send again: HR do not act on their own card. */
   manageable: boolean
+  /** The paper names a salary and the reader does not see salaries: it is listed, it does not open. */
+  payHidden?: boolean
 }
 
 /** One sending «Hamıya göndər» as the page lists it: how many people, how many signed, how many still to. */

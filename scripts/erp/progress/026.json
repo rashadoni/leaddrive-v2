@@ -1,0 +1,214 @@
+{
+ "key": "026",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/026-dtkt-window-and-sale-postings",
+  "taken_at": "2026-12-24",
+  "history": [
+   {
+    "date": "2026-12-24",
+    "what": "take",
+    "branch": "erp/026-dtkt-window-and-sale-postings"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u4-D-2.1"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u4-D-2.2"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "part",
+    "rule": "u4-D-2.3"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u4-D-2.4"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "part",
+    "rule": "u3-S-01"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "part",
+    "rule": "u3-S-01a"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u3-S-02"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u3-S-02a"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "part",
+    "rule": "u3-S-03"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-443"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-444"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-453"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-454"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u2-B-463"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "done",
+    "rule": "u1-A-16"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "part",
+    "rule": "u1-A-22"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "part",
+    "rule": "u1-A-22b"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "part",
+    "rule": "u1-A-86"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "part",
+    "rule": "u4-D-1.1"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-24",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-24",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-24",
+    "what": "close",
+    "branch": "erp/026-dtkt-window-and-sale-postings"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-24",
+   "branch": "erp/026-dtkt-window-and-sale-postings",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u4-D-2.1",
+    "u4-D-2.2",
+    "u4-D-2.3",
+    "u4-D-2.4",
+    "u3-S-01",
+    "u3-S-01a",
+    "u3-S-02",
+    "u3-S-02a",
+    "u3-S-03",
+    "u2-B-443",
+    "u2-B-444",
+    "u2-B-453",
+    "u2-B-454",
+    "u2-B-463",
+    "u1-A-16",
+    "u1-A-22",
+    "u1-A-22b",
+    "u1-A-86",
+    "u4-D-1.1"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-24",
+   "branch": "erp/026-dtkt-window-and-sale-postings"
+  }
+ }
+}

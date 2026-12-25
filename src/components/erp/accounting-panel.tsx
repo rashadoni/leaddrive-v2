@@ -11,19 +11,20 @@ import { Check, Loader2, TriangleAlert } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
-import { Block, BLOCK, Picture, Tag } from "@/components/erp/work-parts"
+import { Block, BLOCK, Picture, Tag, Tile } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import type { AccountingSummary } from "@/lib/erp/directory-cards"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
-import { useMonthName } from "@/components/erp/month-field"
+import { useMonthInside, useMonthName } from "@/components/erp/month-field"
+import { DOCUMENT_PAGES } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
 const RULES = ["organization", "cost", "vat", "chart", "opening"] as const
 type Rule = (typeof RULES)[number]
 const RULE_PAGE: Record<Rule, string> = {
-  organization: "/accounting/settings/organizations", cost: "/accounting/settings/policy", vat: "/accounting/settings/taxes", chart: "/accounting/settings/chart", opening: "/warehouse/opening-stock",
+  organization: "/accounting/settings/organizations", cost: "/accounting/cost", vat: "/accounting/settings/taxes", chart: "/accounting/settings/chart", opening: "/warehouse/opening-stock",
 }
 const RULE_PICTURE: Record<Rule, string> = { organization: "organization", cost: "cost", vat: "vat", chart: "chart", opening: "opening" }
 
@@ -53,6 +54,9 @@ export function AccountingPanel({ filter }: { /** «Организация:» (r
       {!data ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("title")} /></div> : (
         <>
           <div className="grid gap-4 @[56rem]:grid-cols-2"><Eqaime data={data} href={`/accounting/eqaime${query}`} /><Month data={data} /></div>
+          <Cancelled data={data} />
+          <Debts data={data} query={query} />
+          <Reports query={query} />
           <Rules data={data} />
         </>
       )}
@@ -73,11 +77,11 @@ function Eqaime({ data, href }: { data: AccountingSummary; href: string }) {
         <Picture name="eqaime" />
         <div className="min-w-0"><h2 className="text-xl font-extrabold leading-tight sm:text-2xl">{late ? <Link href={href} className="hover:underline" data-testid="panel-late-eqaime">{t("lateCount", { count: late })}</Link> : t(missing ? "waits" : "fine", { count: missing })}</h2><p className="text-sm text-muted-foreground">{t(late ? "lateText" : missing ? "waitsText" : "fineText")}</p></div>
       </div>
-      <div className="mt-auto space-y-2">
+      <div className="space-y-3">
         <span className="flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>{total > 0 && parts.map(([key, count, colour]) => (count > 0 ? <span key={key} className={cn("block h-full", colour)} style={{ width: `${(count / total) * 100}%` }} /> : null))}</span>
-        <p className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-muted-foreground">{parts.map(([key, count, colour]) => <span key={key} className="inline-flex items-center gap-1.5"><span className={cn("size-2.5 rounded-[3px]", colour)} aria-hidden />{t(`parts.${key}`)} <b className="font-semibold tabular-nums text-foreground">{count}</b></span>)}</p>
+        <ul className="grid grid-cols-3 gap-2">{parts.map(([key, count, colour]) => <li key={key} className="flex flex-col-reverse justify-end rounded-2xl bg-muted/60 p-3"><span className="text-sm leading-snug text-muted-foreground"><span className={cn("mr-1.5 inline-block size-2.5 rounded-[3px]", colour)} aria-hidden />{t(`parts.${key}`)} </span><b className="text-xl font-extrabold tabular-nums">{count}</b></li>)}</ul>
       </div>
-      <Button asChild variant={missing ? "default" : "outline"} className="min-h-12 w-fit px-6 text-base font-semibold"><Link href={href} data-testid="panel-write-numbers">{t(missing ? "write" : "open")}</Link></Button>
+      <Button asChild variant={missing ? "default" : "outline"} className="mt-auto min-h-12 w-fit px-6 text-base font-semibold"><Link href={href} data-testid="panel-write-numbers">{t(missing ? "write" : "open")}</Link></Button>
     </section>
   )
 }
@@ -95,15 +99,64 @@ function Month({ data }: { data: AccountingSummary }) {
   )
 }
 
+/** What we owe, and whether every document found its accounts (card 024). */
+/** The supplier took the invoice back after the goods had come: what to ask of whom (rule E-12v). */
+function Cancelled({ data }: { data: AccountingSummary }) {
+  const t = useTranslations("erpWork.incoming")
+  if (!data.cancelled?.count) return null
+  return (
+    <section className={cn(BLOCK, "flex flex-wrap items-center gap-4 border-destructive/30")} role="alert" data-testid="panel-cancelled">
+      <Picture name="negative" />
+      <div className="min-w-0 flex-1 basis-64">
+        <h2 className="text-lg font-bold leading-tight">{t("cancelledTitle", { count: data.cancelled.count })}</h2>
+        <p className="text-muted-foreground">{t("cancelledText")}</p>
+        <ul className="mt-1.5 space-y-0.5">{data.cancelled.first.map((one) => <li key={one.documentId}><Link href={`${DOCUMENT_PAGES.receipt}/${one.documentId}`} className="inline-flex min-h-6 flex-wrap items-center gap-x-2 font-semibold text-orange-800 hover:underline dark:text-orange-300">{one.supplier} · {one.serial}</Link></li>)}</ul>
+      </div>
+      <Button asChild variant="outline" className="min-h-11"><Link href="/warehouse/eqaime">{t("list")}</Link></Button>
+    </section>
+  )
+}
+
+/** The questions asked most (ERP card 028), and the way to all of them. */
+const REPORTS = [["balance", "cost"], ["card", "eqaime"], ["subkonto", "party"]] as const
+function Reports({ query }: { query: string }) {
+  const t = useTranslations("erpWork.ledger")
+  const panel = useTranslations("erpWork.accounting.reports")
+  return (
+    <Block title={t("back")} testId="panel-reports" className="@container">
+      <div className="grid gap-2.5 @[34rem]:grid-cols-2 @[70rem]:grid-cols-4">
+        {REPORTS.map(([one, picture]) => <Tile key={one} picture={picture} name={t(`asks.${one}.name`)} text={panel(one)} href={`/accounting/reports/${one}${query}`} testId={`panel-report-${one}`} />)}
+        <Tile picture="turnover" name={panel("all")} text={panel("allText")} href="/accounting/reports" testId="panel-report-all" />
+      </div>
+    </Block>
+  )
+}
+
+function Debts({ data, query }: { data: AccountingSummary; query: string }) {
+  const t = useTranslations("erpWork.accounting.debts")
+  if (!data.debt) return null
+  return (
+    <Block title={t("title")} testId="panel-debts" className="@container">
+      <div className="grid gap-2.5 @[56rem]:grid-cols-3">
+        <Tile picture="contracts" from="modules" name={t("owe")} text={data.debt.invoices ? t("oweText", { sum: `${formatFigure(data.debt.total, SCALE.money)} ₼`, count: data.debt.invoices }) : t("oweNone")} href={`/accounting/contracts${query}`} testId="panel-owe" />
+        <Tile picture={data.waiting ? "negative" : "chart"} name={t("missing")} text={data.waiting ? t("missingText", { count: data.waiting }) : t("missingNone")} href="/accounting/not-reflected" testId="panel-missing" />
+        <Tile picture="manual" name={t("byHand")} text={t("byHandText")} href={`/accounting/operations${query}`} testId="panel-by-hand" />
+      </div>
+    </Block>
+  )
+}
+
 /** «Uçotun qaydaları»: how each rule is said now; a press tells what it means and leads to its form. */
 function Rules({ data }: { data: AccountingSummary }) {
   const t = useTranslations("erpWork.accounting.rules")
   const modules = useOrgModules()
   const [open, setOpen] = useState<Rule | null>(null)
-  const { organization, valuation, vatPayer, accounts, opening } = data.rules
+  const monthInside = useMonthInside()
+  const { organization, valuation, vatPayer, accounts, opening, costFrom } = data.rules
   const said: Record<Rule, { ready: boolean; text: string }> = {
     organization: { ready: organization.ready, text: organization.count > 1 ? t("organization.several", { count: organization.count }) : organization.name ? (organization.ready ? organization.name : t("organization.noVoen", { name: organization.name })) : t("organization.none") },
-    cost: { ready: true, text: t(`cost.${valuation}`) },
+    // The way it is counted is one; what waits is the day it is counted from (rule B-112).
+    cost: { ready: Boolean(costFrom), text: costFrom ? t("cost.from", { month: monthInside(costFrom.slice(0, 7)) }) : t("cost.waits") },
     vat: { ready: true, text: t(vatPayer ? "vat.payer" : "vat.exempt") },
     chart: { ready: true, text: accounts ? t("chart.accounts", { count: accounts }) : t("chart.supplied") },
     opening: { ready: opening, text: t(opening ? "opening.done" : "opening.waits") },
@@ -128,7 +181,7 @@ function Rules({ data }: { data: AccountingSummary }) {
           <h3 className="text-xl font-extrabold leading-snug">{t(`${open}.question`)}</h3>
           <p className="mt-1 max-w-3xl text-muted-foreground">{t(`${open}.text`)}</p>
           {open === "cost" && <Cost chosen={valuation} />}
-          {reachable(open) && <Button asChild variant="outline" className="mt-4 min-h-11 bg-card"><Link href={RULE_PAGE[open]} data-testid="rule-form">{t(`${open}.form`)}</Link></Button>}
+          {reachable(open) && <Button asChild variant="outline" className="mt-4 min-h-11 bg-card"><Link href={RULE_PAGE[open]} data-testid="rule-form">{t(open === "cost" && !costFrom ? "cost.begin" : `${open}.form`)}</Link></Button>}
         </div>
       )}
     </Block>

@@ -18,6 +18,7 @@ import {
   Info,
   ChevronLeft,
   ChevronRight,
+  FileSpreadsheet,
   Mail,
   Phone,
   RefreshCw,
@@ -54,6 +55,7 @@ import {
 import { MtmContactClassTag } from "@/components/mtm/contact-class-tag"
 import { ContactAssignmentDialog } from "@/components/mtm/contact-assignment-dialog"
 import { MtmContactCreateDialog } from "@/components/mtm/contact-create-dialog"
+import { MtmExcelExchangePanel } from "@/components/mtm/excel-exchange-panel"
 import {
   applyContactTransferReconciliation,
   loadContactTransferReceipt,
@@ -424,6 +426,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
   const [assignmentOpen, setAssignmentOpen] = useState(false)
   const [assignmentMode, setAssignmentMode] = useState<"ASSIGN" | "UNASSIGN">("ASSIGN")
   const [createOpen, setCreateOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [advancedOpen, setAdvancedOpen] = useState(
     !agentScope && FIELD_KEYS_BEHIND_MORE.some((key) => contactFilterIsActive(initial.filters, key)),
@@ -947,6 +950,14 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
               {t("createClient")}
             </Button>
           </Hint>
+          {payload?.capabilities.canManage ? (
+            <Hint text={t("hint.importExcel")}>
+              <Button data-testid="mtm-contacts-excel-import" type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setImportOpen(true)}>
+                <FileSpreadsheet className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                {t("importFromExcel")}
+              </Button>
+            </Hint>
+          ) : null}
           <Hint wrap text={t("hint.refresh")}>
             <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={refresh} disabled={loading}>
               <RefreshCw className={`mr-1 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -1481,6 +1492,15 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
             toast.success(t("routeFlowReturningToRoute", { count: result.summary.changed }))
             router.push(routeAssignmentHandoff.returnTo)
           }
+        }}
+      />
+      <MtmExcelExchangePanel
+        open={importOpen}
+        initialType="DOCTORS"
+        onClose={() => setImportOpen(false)}
+        onApplied={() => {
+          setPage(1)
+          refresh()
         }}
       />
       <MtmContactCreateDialog

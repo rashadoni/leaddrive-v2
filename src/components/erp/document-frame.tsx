@@ -13,11 +13,13 @@
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Check, CheckCheck, ChevronDown, CircleDashed, FileCheck, ListPlus, Network, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
+import { Check, CheckCheck, ChevronDown, CircleDashed, FileCheck, ListPlus, Network, NotebookText, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
 import { PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { HeadFields } from "@/components/erp/document-head"
 import { ItemPicker, PickWindow } from "@/components/erp/document-pickers"
-import { ACCOUNT_CELL, shown, useDocument, type DocumentSource, type DocumentWork } from "@/components/erp/document-state"
+import { AccountCode, CostFields } from "@/components/erp/document-accounts"
+import { entriesAddress } from "@/components/erp/document-entries"
+import { ACCOUNT_CELL, shown, useDocument, type AccountColumn, type DocumentSource, type DocumentWork, type FormLine } from "@/components/erp/document-state"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { InvoiceDifference } from "@/components/erp/sale-invoice-field"
@@ -29,7 +31,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { fromUnits, PRICE_MODES, SCALE, toUnits, VAT_RATES, type VatRate } from "@/lib/erp/document-math"
+import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits, VAT_RATES, type VatRate } from "@/lib/erp/document-math"
 import { deviationOf, DOCUMENT_LIMITS, documentDateText, hasSums, type DocumentKind } from "@/lib/erp/documents"
 import type { DocumentHead } from "@/lib/erp/documents-store"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
@@ -37,10 +39,30 @@ import { cn } from "@/lib/utils"
 
 export type { AccountColumn, HeadField } from "@/components/erp/document-state"
 
-/** The kinds whose lines stand on a tab of their own name (rules B-444, B-454, B-461); its neighbour, the accounts, comes with card 026. */
+/** The kinds whose lines stand on a tab of their own name, beside the one of the account the document names (rules B-444, B-454, B-461, B-463). */
 const TABS: readonly DocumentKind[] = ["surplus", "writeoff", "requisition"]
 /** A long opening stock is drawn by parts: thousands of rows of fields at once would hold the page. */
 const LINES_AT_ONCE = 100
+
+const hasSum = (line: FormLine) => /[1-9]/.test(readNumber(line.cost) ?? "")
+/** What one of them costs, for the eye: the books keep the sum. */
+const oneCosts = (amount: string, quantity: string) => { const whole = toUnits(quantity, SCALE.quantity); return shown(fromUnits((2n * toUnits(amount, SCALE.money) * 1000n + whole) / (2n * whole), SCALE.money), SCALE.money) }
+
+/** The opening stock at a glance (rule A-81): how many goods, for how much, and how many still have no sum (rule B-485). */
+function OpeningSums({ work }: { work: DocumentWork }) {
+  const t = useTranslations("erpWork.openingSums")
+  const lines = (work.form?.lines ?? []).filter((line) => line.itemId)
+  const without = lines.filter((line) => !hasSum(line)).length
+  const figure = (key: "goods" | "sum" | "without", value: string, hot = false) => (
+    <div className={cn("rounded-2xl p-3.5", hot ? "bg-primary/10 text-orange-800 dark:text-orange-300" : "bg-muted/60")} data-testid={`opening-${key}`}><p className={cn("text-sm leading-snug", !hot && "text-muted-foreground")}>{t(key)}</p><p className="mt-1 text-2xl font-extrabold tabular-nums">{value}</p></div>
+  )
+  return (
+    <section className="@container rounded-xl border bg-card p-4" data-testid="opening-sums">
+      <div className="grid grid-cols-2 gap-2.5 @[34rem]:grid-cols-3">{figure("goods", String(lines.length))}{figure("sum", `${shown(work.totals.total, SCALE.money)} ₼`)}{without > 0 && figure("without", String(without), true)}</div>
+      {without > 0 && <p className="mt-3 text-sm leading-snug text-muted-foreground">{t("text")}</p>}
+    </section>
+  )
+}
 
 /** The accountant's sheet: every field of the head and every column of the lines at once, as the program shows them. */
 export function DocumentSheet({ work, title, extra, looks }: {
@@ -51,17 +73,35 @@ export function DocumentSheet({ work, title, extra, looks }: {
   looks?: ReactNode
 }) {
   const t = useTranslations("erpDocuments")
+  const words = useTranslations("erpWork.accounts")
+  const opening = useTranslations("erpWork.openingSums")
+  const own = useTranslations("erpWork.own")
   const {
-    kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals,
+    kind, back, card, form, commands, failed, busy, marked, posted, editable, has, lineForm, byWarehouse, counting, accountColumns, figures, totals, sums, accountsOpen, accountsShown, showAccounts, taken,
     isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
   } = work
   const [picking, setPicking] = useState(false)
   const [basedOpen, setBasedOpen] = useState(false)
   const [linkedOpen, setLinkedOpen] = useState(false)
   const [linesShown, setLinesShown] = useState(LINES_AT_ONCE)
+  const [onAccounts, setOnAccounts] = useState(false)
   /** The lines drawn: the first parts, and always as far as the line that has a problem. */
   const drawn = Math.max(linesShown, shownProblem?.line ?? 0)
   const primaryIs = commands.includes("postAndClose") ? "postAndClose" : "write"
+  /** An account of a line: read, from the rules of the day; «Счёт затрат» alone is chosen here (rules A-46, A-46a). */
+  const accountCell = (line: FormLine, column: AccountColumn, no: number) => {
+    const code = taken.of(line, column)
+    return (
+      <td key={column} className="px-3 pb-2 pt-2.5 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`}>
+        {column === "costAccount" ? <CostFields narrow work={work} value={line} idPrefix={`line-cost-${no}`} onChange={(next) => changeLine(line.key, next)} /> : code !== null && <AccountCode code={code} name={taken.names[code]} />}
+      </td>
+    )
+  }
+  /** «Реализация» says them in its own line «Расчеты» (rule B-412). */
+  const party = kind === "receipt" ? (["supplier", "advanceOut"] as const) : null
+  /** «Gəlirlər hesabı», «Xərclər hesabı»: with the tick of «Требование-накладная» the accounts stand in the lines instead. */
+  const ownTab = TABS.includes(kind) && accountsOpen && Boolean(form) && !form?.costAccountsInLines
+  const accountsTab = ownTab && onAccounts
 
   return (
     <SettingsPage title={<span className={cn(marked && "text-muted-foreground line-through")}>{title}{card && <> <span className="sm:whitespace-nowrap">{t("numberOfDate", { number: card.number, date: documentDateText(card.date) })}</span></>}</span>} back={back}
@@ -110,6 +150,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
               <Network className="size-4" aria-hidden /> {t("commands.linked")}
             </Button>
           )}
+          {/* «ДтКт» (rule D-1.1): of a posted document, for whoever reads the books. */}
+          {card && posted && accountsOpen && <Button asChild variant="outline" data-testid="command-entries"><Link href={entriesAddress(card.id)}><NotebookText className="size-4" aria-hidden /> {t("commands.entries")}</Link></Button>}
           {commands.includes("mark") && (
             <Button variant="outline" onClick={() => void pressOn("mark")} disabled={busy} data-testid="command-mark">
               <Trash2 className="size-4" aria-hidden /> {t("commands.mark")}
@@ -132,6 +174,15 @@ export function DocumentSheet({ work, title, extra, looks }: {
           <div className="grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-3 md:p-5" data-testid="document-head">
             <HeadFields work={work} />
             {extra}
+            {/* The block «Расчеты» of the head (rule A-46). */}
+            {party && accountsOpen && accountsShown && taken.settlement && (
+              <div className="md:col-span-3" data-testid="document-settlement-accounts">
+                <span className="text-sm font-medium">{words("settlements")}</span>
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                  {party.map((role) => <span key={role} className="inline-flex items-center gap-2">{words(`settlement.${role}`)} <AccountCode code={taken.settlement?.[role] ?? ""} name={taken.names[taken.settlement?.[role] ?? ""]} testId={`settlement-${role}`} /></span>)}
+                </p>
+              </div>
+            )}
           </div>
 
           {lineForm === "vat" && (
@@ -149,10 +200,25 @@ export function DocumentSheet({ work, title, extra, looks }: {
           )}
 
           {byWarehouse && editable && <OpeningFile replaces={form.lines.length > 0} onTake={takeOpening} />}
+          {byWarehouse && sums && form.lines.length > 0 && <OpeningSums work={work} />}
 
           <div className="rounded-xl border bg-card">
-            {TABS.includes(kind) && <h2 className="border-b px-4 py-2.5 text-sm font-semibold" data-testid="document-tab">{t(`tabs.${kind}` as never)}</h2>}
-            <div className="overflow-x-auto">
+            {(TABS.includes(kind) || accountsOpen) && (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-2.5">
+                {!TABS.includes(kind) ? <span /> : !ownTab ? <h2 className="text-sm font-semibold" data-testid="document-tab">{t(`tabs.${kind}` as never)}</h2> : (
+                  <div className="flex gap-1" role="tablist">
+                    {([[false, t(`tabs.${kind}` as never), "document-tab"], [true, own(`tab.${kind}` as never), "document-tab-accounts"]] as const).map(([open, name, testId]) => (
+                      <button key={testId} type="button" role="tab" aria-selected={accountsTab === open} onClick={() => setOnAccounts(open)} data-testid={testId}
+                        className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold", accountsTab === open ? "bg-primary/10 text-orange-800 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}>{name}</button>
+                    ))}
+                  </div>
+                )}
+                {/* «Счета учёта в документах: Показывать» (rule A-46). */}
+                {accountsOpen && !accountsTab && <button type="button" className="text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" aria-pressed={accountsShown} onClick={() => showAccounts(!accountsShown)} data-testid="accounts-toggle">{words(accountsShown ? "hide" : "show")}</button>}
+              </div>
+            )}
+            {accountsTab && <div className="p-4 md:p-5" data-testid="document-own-account"><CostFields work={work} value={form} idPrefix="document-cost" onChange={(next) => change(next)} /></div>}
+            <div className={cn("relative overflow-x-auto", accountsTab && "hidden")}>
               <table className="w-full text-sm" data-testid="document-lines">
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -180,7 +246,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                         <th className="px-3 py-2.5 text-right">{t("lines.total")}</th>
                       </>
                     )}
-                    {byWarehouse && <th className="px-3 py-2.5 text-right">{t("lines.cost")}</th>}
+                    {byWarehouse && sums && <th className="px-3 py-2.5 text-right">{t("lines.cost")}</th>}
                     {!byWarehouse && accountColumns.map((column) => <th key={column} className="px-3 py-2.5" data-account={column}>{t(`lines.${column}`)}</th>)}
                     <th className="w-10 px-2 py-2.5"><span className="sr-only">{t("lines.remove")}</span></th>
                   </tr>
@@ -194,12 +260,12 @@ export function DocumentSheet({ work, title, extra, looks }: {
                     const ok = one && !("problem" in one) ? one : null
                     const no = index + 1
                     return (
-                      <tr key={line.key} className="border-b align-top last:border-b-0" data-line={no}>
+                      <tr key={line.key} className={cn("border-b align-top last:border-b-0", byWarehouse && sums && line.itemId && !hasSum(line) && "bg-primary/8")} data-line={no}>
                         <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
-                        {byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 pb-2 pt-3 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
+                        {byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}
                         <td className="px-3 py-1.5">
                           <ItemPicker kind={kind} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
-                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", price: priceAfter(line, item), accounted: "" })} />
+                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", price: priceAfter(line, item), accounted: "", account: "" })} />
                           {problemLine("itemId", no)}
                         </td>
                         {byWarehouse && (
@@ -230,8 +296,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
                             <td className="px-3 py-1.5">
                               <Input value={line.price} disabled={!editable} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })}
                                 onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
-                                aria-label={t("lines.price")} className={cn("ml-auto h-8 w-28 text-right tabular-nums", isProblem("price", no) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} />
-                              {problemLine("price", no)}
+                                aria-label={t("lines.price")} className={cn("ml-auto h-8 w-28 text-right tabular-nums", (isProblem("price", no) || isProblem("priceNeeded", no)) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} />
+                              {problemLine("price", no)}{problemLine("priceNeeded", no)}
                             </td>
                             <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right tabular-nums" data-testid={`line-amount-${no}`}>{ok ? shown(ok.amount, SCALE.money) : "—"}</td>
                           </>
@@ -248,16 +314,16 @@ export function DocumentSheet({ work, title, extra, looks }: {
                             <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right font-medium tabular-nums" data-testid={`line-total-${no}`}>{ok ? shown(ok.total, SCALE.money) : "—"}</td>
                           </>
                         )}
-                        {byWarehouse && (
+                        {byWarehouse && sums && (
                           <td className="px-3 py-1.5">
                             <Input value={line.cost} disabled={!editable} inputMode="decimal" onChange={(event) => changeLine(line.key, { cost: event.target.value })}
                               onBlur={() => ok && line.cost.trim() && changeLine(line.key, { cost: shown(ok.amount, SCALE.money) })}
                               aria-label={t("lines.cost")} className={cn("ml-auto h-8 w-32 text-right tabular-nums", isProblem("cost", no) && PROBLEM_FIELD)} data-testid={`line-cost-${no}`} />
                             {problemLine("cost", no)}
+                            {line.itemId && ok && !isProblem("cost", no) && <p className="mt-1 text-right text-xs leading-snug text-muted-foreground" data-testid={`line-one-costs-${no}`}>{hasSum(line) ? /[1-9]/.test(ok.quantity) ? opening("each", { price: oneCosts(ok.amount, ok.quantity), unit: line.unit }) : "" : opening("lastPrice")}</p>}
                           </td>
                         )}
-                        {/* The accounts come with the slice of value (cards 023–026): empty, not made up. */}
-                        {!byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 pb-2 pt-3 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
+                        {!byWarehouse && accountColumns.map((column) => accountCell(line, column, no))}
                         <td className="px-2 py-1.5 text-right">
                           {editable && (
                             <Button size="icon" variant="ghost" className="size-8" onClick={() => removeLine(line.key)} title={t("lines.remove")} data-testid={`line-remove-${no}`}>
@@ -271,12 +337,12 @@ export function DocumentSheet({ work, title, extra, looks }: {
                 </tbody>
               </table>
             </div>
-            {form.lines.length > drawn && (
+            {!accountsTab && form.lines.length > drawn && (
               <div className="border-t p-3 text-center">
                 <Button variant="outline" size="sm" onClick={() => setLinesShown(drawn + LINES_AT_ONCE)} data-testid="lines-more">{t("lines.more", { shown: drawn, all: form.lines.length })}</Button>
               </div>
             )}
-            <div className="flex flex-wrap items-start justify-between gap-4 border-t p-3 md:p-4">
+            <div className={cn("flex flex-wrap items-start justify-between gap-4 border-t p-3 md:p-4", accountsTab && "hidden")}>
               {editable ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" onClick={addLine} data-testid="line-add"><Plus className="size-4" aria-hidden /> {t("lines.add")}</Button>
@@ -359,7 +425,7 @@ const NARROW_HIDDEN: Partial<Record<ListColumn, string>> = {
 const netOf = (totals: DocumentHead["totals"]) => fromUnits(toUnits(totals.total, SCALE.money) - toUnits(totals.vat, SCALE.money), SCALE.money)
 
 /** A kind's list of documents: the newest first; a marked one struck through. */
-export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMNS, filter }: {
+export function DocumentList({ kind, title, back, pathOf, columns: named = FRAME_COLUMNS, filter }: {
   kind: DocumentKind; title: ReactNode; back: { href: string; label: string }; pathOf: (id: string) => string; columns?: readonly ListColumn[]
   /** «Организация:» over the list (rule A-04): the page puts `LegalEntityFilter` here; the list reads what it chose. */
   filter?: ReactNode
@@ -367,15 +433,19 @@ export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMN
   const t = useTranslations("erpDocuments")
   const problemText = useErpProblem()
   const [chosen] = useLegalEntityFilter()
-  const [data, setData] = useState<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean } | null>(null)
+  const [data, setData] = useState<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean; sums?: boolean; accountsOpen?: boolean } | null>(null)
   const [failed, setFailed] = useState("")
   useEffect(() => {
     let live = true
-    warehouseRequest<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean }>(`/documents/${kind}${chosen ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(chosen)}` : ""}`)
+    warehouseRequest<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean; sums?: boolean; accountsOpen?: boolean }>(`/documents/${kind}${chosen ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(chosen)}` : ""}`)
       .then((answer) => { if (live) setData(answer) })
       .catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [chosen, kind, problemText])
+  // Someone whose profile shows no sums gets none: their columns do not stand empty.
+  const columns = data?.sums === false ? named.filter((column) => !RIGHT.includes(column)) : named
+  /** «ДтКт» in the list (rule D-1.1); a count writes nothing. */
+  const entries = data?.accountsOpen === true && kind !== "stocktaking"
   const cell = (row: DocumentHead, column: ListColumn): ReactNode => {
     switch (column) {
       case "date": return <Link href={pathOf(row.id)} className="hover:underline">{documentDateText(row.date)}</Link>
@@ -408,7 +478,7 @@ export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMN
       {filter && <div className="flex flex-wrap items-center gap-3" data-testid="documents-filter">{filter}</div>}
       {failed && <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{failed}</p>}
       {!data ? <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div> : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="relative overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm" data-testid="documents-table">
             <thead>
               <tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -416,10 +486,11 @@ export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMN
                 {columns.map((column) => (
                   <th key={column} className={cn("px-3 py-2.5", RIGHT.includes(column) && "text-right", NARROW_HIDDEN[column])} data-column={column}>{t(`list.${column}`)}</th>
                 ))}
+                {entries && <th className="px-3 py-2.5"><span className="sr-only">{t("commands.entries")}</span></th>}
               </tr>
             </thead>
             <tbody>
-              {data.documents.length === 0 && <tr><td colSpan={columns.length + 1} className="px-3 py-8 text-center text-muted-foreground" data-testid="documents-empty">{t("list.empty")}</td></tr>}
+              {data.documents.length === 0 && <tr><td colSpan={columns.length + (entries ? 2 : 1)} className="px-3 py-8 text-center text-muted-foreground" data-testid="documents-empty">{t("list.empty")}</td></tr>}
               {data.documents.map((row) => {
                 const Icon = STATE_ICON[row.state]
                 const marked = row.state === "marked"
@@ -430,6 +501,7 @@ export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMN
                       <td key={column} className={cn("px-3 py-2.5", RIGHT.includes(column) && "whitespace-nowrap text-right tabular-nums", (column === "date" || column === "number" || column === "incomingDate") && "whitespace-nowrap tabular-nums", NARROW_HIDDEN[column])}
                         data-cell={column}>{cell(row, column)}</td>
                     ))}
+                    {entries && <td className="whitespace-nowrap px-3 py-2.5 text-right">{row.state === "posted" && <Link href={entriesAddress(row.id)} className="font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid={`entries-of-${row.number}`}>{t("commands.entries")}</Link>}</td>}
                   </tr>
                 )
               })}

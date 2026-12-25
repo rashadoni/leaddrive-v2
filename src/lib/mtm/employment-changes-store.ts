@@ -211,6 +211,22 @@ function documentOf(row: ChangeRecord, now: Date): ChangeView["document"] {
   return { id: link.signDocumentId, status, waitingFor: status === "waiting" ? envelope?.signers.find((signer) => signer.status !== "signed")?.fullName ?? null : null }
 }
 
+/** The salaries that came into force one after another and the additions for standing in: what the accountant's sheet of a leaving reads. */
+export async function payHistoryOf(tx: Tx, organizationId: string, agentId: string): Promise<{ salaries: Array<{ from: string; pay: Pay }>; additions: Array<{ from: string; to: string; pay: Pay }> }> {
+  const rows = (await readChanges(tx, organizationId, agentId)).map((row) => termsRow(organizationId, row)).filter((row) => !row.cancelled && (row.kind === "start" || row.signed))
+    .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.createdAt.localeCompare(b.createdAt))
+  const salaries: Array<{ from: string; pay: Pay }> = [], additions: Array<{ from: string; to: string; pay: Pay }> = []
+  for (const { kind, effectiveFrom, effectiveTo, details } of rows) {
+    if (kind === "acting") { if (effectiveTo && details.allowance?.cents) additions.push({ from: effectiveFrom, to: effectiveTo, pay: details.allowance }) }
+    else if (details.after.pay) {
+      // Two on one day: the later written one is what is paid.
+      if (salaries.at(-1)?.from === effectiveFrom) salaries.pop()
+      if (salaries.at(-1)?.pay.cents !== details.after.pay.cents) salaries.push({ from: effectiveFrom, pay: details.after.pay })
+    }
+  }
+  return { salaries, additions }
+}
+
 export async function readEmploymentTerms(actor: AttendanceReviewer, agentId: string, now = new Date()): Promise<EmploymentTerms> {
   const organizationId = actor.organizationId, currency = await resolveOrgDefaultCurrency(organizationId)
   return prisma.$transaction(async (tx: Tx) => {
@@ -312,6 +328,22 @@ export async function writeFirstPay(actor: AttendanceReviewer, raw: unknown, now
     }
     return { written }
   }, { timeout: 30_000 })
+}
+
+/**
+ * The salary of a labour contract both have signed (labour-contract-store.ts), when none was ever written: it is the first
+ * one, from the contract's first day. Somebody whose salary is written already keeps it — a change has an order of its own.
+ */
+export async function writePayOfContract(tx: Tx, input: { organizationId: string; agentId: string; pay: Pay; from: string; createdBy: string | null; now: Date }): Promise<boolean> {
+  const { organizationId, agentId, pay, from, createdBy, now } = input
+  await tx.$queryRaw`SELECT id FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId} FOR UPDATE`
+  if (await tx.mtmEmploymentChange.count({ where: { organizationId, agentId, cancelledAt: null, kind: { not: "acting" } } })) return false
+  const card = await payCard(tx, organizationId, agentId), details: ChangeDetails = {
+    employee: card.name.trim(), company: await companyFacts(tx, organizationId), contract: await contractOf(tx, organizationId, agentId), before: termsOf(card, null), after: termsOf(card, pay), allowance: null, actingFor: null, positionId: null, instruction: null, reason: "",
+  }
+  const row = await tx.mtmEmploymentChange.create({ data: { organizationId, agentId, kind: "start", effectiveFrom: dateOf(from), details: seal(organizationId, details), appliedAt: now, createdBy }, select: { id: true } })
+  await audit(tx, organizationId, createdBy, agentId, "MTM_ATTENDANCE_PAY_WRITTEN", row.id, { effectiveFrom: from, from: "signed_contract" })
+  return true
 }
 
 export interface PayRosterRow { id: string; name: string; position: string | null; unit: string; pay: Pay | null; since: string | null; suggested: Pay | null; /** The first salary may still be written or corrected here. */ open: boolean; own: boolean; waiting: ChangeState | null }

@@ -74,6 +74,7 @@ vi.mock("@/lib/mtm/push-notify", async (importOriginal) => ({
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = readFileSync(path.join(ROOT, "prisma/migrations/20270218090000_agent_orders/migration.sql"), "utf8")
+const RULES_MIGRATION = readFileSync(path.join(ROOT, "prisma/migrations/20270324090000_agent_order_rules/migration.sql"), "utf8")
 const FEED = "org-1c-source"
 const SCOPE = "a".repeat(64)
 const ORG = "org-agent-orders"
@@ -101,7 +102,8 @@ function schemaWithoutEmbeddings(): string {
 const tenantPolicy = (table: string) => `ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY; ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "${table}" USING ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on')
 WITH CHECK ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on');`
-const TENANT_TABLES = ["pharmacy_phone_orders", "pharmacy_phone_order_lines", "companies", "products", "mtm_agents", "mtm_visits", "mtm_customers", "mtm_notifications", "notifications"]
+const TENANT_TABLES = ["pharmacy_phone_orders", "pharmacy_phone_order_lines", "companies", "products", "mtm_agents", "mtm_visits", "mtm_customers", "mtm_notifications", "notifications",
+  "mtm_settings", "mtm_routes", "mtm_route_points", "mtm_photos"]
 
 type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any -- a handler's answer, read field by field
 const pgDescribe = scratch ? describe : describe.skip
@@ -117,6 +119,7 @@ pgDescribe("an agent's order on a real Postgres, under the tenant policy", () =>
     card: () => import("@/app/api/v1/pharmacy-orders/[id]/route"),
     picker: () => import("@/app/api/v1/pharmacy-orders/[id]/catalog/route"),
     agent: () => import("@/app/api/v1/mtm/agents/[id]/route"),
+    settings: () => import("@/app/api/v1/mtm/settings/route"),
     bell: () => import("@/app/api/v1/notifications/route"),
   }
 
@@ -140,7 +143,7 @@ pgDescribe("an agent's order on a real Postgres, under the tenant policy", () =>
     sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     // The migration's own CHECKs; its columns the push has made.
-    sql(scratch!.adminDb, [...MIGRATION.matchAll(/ADD CONSTRAINT ("\w+_check")\s+(CHECK \([\s\S]*?\));\n/g)]
+    sql(scratch!.adminDb, [...`${MIGRATION}\n${RULES_MIGRATION}`.matchAll(/ADD CONSTRAINT ("\w+_check")\s+(CHECK \([\s\S]*?\));\n/g)]
       .map(([, name, check]) => `ALTER TABLE "pharmacy_phone_orders" ADD CONSTRAINT ${name} ${check};`).join("\n"))
     sql(scratch!.adminDb, TENANT_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
@@ -324,5 +327,112 @@ pgDescribe("an agent's order on a real Postgres, under the tenant policy", () =>
     expect((await call(route.picker, "GET", `/pharmacy-orders/${order.id}/catalog?q=krem`, undefined, { id: order.id })).body.data.items).toHaveLength(1)
     // Another organization's order is not there.
     expect((await call(route.card, "GET", `/pharmacy-orders/${orderId}`, undefined, { id: orderId })).status).toBe(404)
+  })
+  describe("«Sifariş qaydaları»: what an order needs, set by the company to «Yoxdur / Var / Məcburi»", () => {
+    // The pin of a shop, a check-in 14 m from it, and one 1.2 km away.
+    const PIN = { latitude: 40.4093, longitude: 49.8671 }
+    const NEAR = { latitude: 40.4094, longitude: 49.8672 }
+    const FAR = { latitude: 40.4203, longitude: 49.8671 }
+    const rules = async (body: Record<string, string>) => {
+      asUser(`admin-${ORG}`, "admin")
+      const saved = await call(route.settings, "PUT", "/mtm/settings", body)
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+      asPhone(ELVIN)
+    }
+    const orders = () => bypass(() => prisma.pharmacyPhoneOrder.count({ where: { organizationId: ORG } }))
+
+    beforeAll(async () => {
+      const { dateInputValueInTimezone } = await import("@/lib/timezone")
+      const today = new Date(`${dateInputValueInTimezone(new Date(), "Asia/Baku")}T00:00:00.000Z`)
+      const checkIn = (id: string, customerId: string, at: { latitude: number; longitude: number }) => prisma.mtmVisit.create({ data: {
+        id, organizationId: ORG, agentId: ELVIN, customerId, checkInAt: new Date(Date.now() - 10 * 60_000), checkInLat: at.latitude, checkInLng: at.longitude,
+        checkInCustomerLat: PIN.latitude, checkInCustomerLng: PIN.longitude, checkInGeofenceRadius: 100 } })
+      await bypass(async () => {
+        await prisma.mtmCustomer.create({ data: { id: "store-pin", organizationId: ORG, name: "Aptek «Nümunə»", objectType: "PHARMACY", latitude: PIN.latitude, longitude: PIN.longitude, geofenceRadius: 100 } })
+        await prisma.mtmCustomer.create({ data: { id: "store-off-route", organizationId: ORG, name: "Market «Örnək»", objectType: "STORE", latitude: PIN.latitude, longitude: PIN.longitude } })
+        await checkIn("visit-at", "store-pin", NEAR)
+        await checkIn("visit-far", "store-pin", FAR)
+        await checkIn("visit-off-route", "store-off-route", NEAR)
+        await prisma.mtmPhoto.create({ data: { organizationId: ORG, agentId: ELVIN, visitId: "visit-at", url: "/uploads/mtm/shelf-1.jpg", category: "shelf" } })
+        // Today's route has the pharmacy; a cancelled one of today has the market, which does not count.
+        const route = await prisma.mtmRoute.create({ data: { organizationId: ORG, agentId: ELVIN, date: today, status: "PLANNED" } })
+        await prisma.mtmRoutePoint.create({ data: { organizationId: ORG, routeId: route.id, customerId: "store-pin" } })
+        const cancelled = await prisma.mtmRoute.create({ data: { organizationId: ORG, agentId: ELVIN, date: today, status: "CANCELLED" } })
+        await prisma.mtmRoutePoint.create({ data: { organizationId: ORG, routeId: cancelled.id, customerId: "store-off-route" } })
+      })
+    })
+
+    it("are «Yoxdur» for a company that never chose, and the phone is told them", async () => {
+      asPhone(ELVIN)
+      expect((await page()).body.data.rules).toEqual({ atClient: "off", routeDay: "off", shelfPhoto: "off" })
+      const order = await send()
+      expect(order.status).toBe(201)
+      expect(await bypass(() => prisma.pharmacyPhoneOrder.findUnique({ where: { id: order.body.data.order.id }, select: { fieldCheck: true } }))).toEqual({ fieldCheck: null })
+    })
+
+    it("«Məcburi» at the client: no order outside a visit, from a visit begun far away, or from a phone that stood far away", async () => {
+      await rules({ agentOrderAtClient: "required" })
+      expect((await page()).body.data.rules.atClient).toBe("required")
+      const before = await orders()
+      for (const over of [{}, { visitId: "visit-far" }, { visitId: "visit-at", point: { ...FAR, accuracyMeters: 8 } }]) {
+        const refused = await send(over)
+        expect([refused.status, refused.body.code], JSON.stringify(over)).toEqual([422, "MTM_ORDER_NOT_AT_CLIENT"])
+      }
+      // An order written an hour before the visit began is not the visit's.
+      const early = await send({ visitId: "visit-at", takenAt: new Date(Date.now() - 70 * 60_000).toISOString() })
+      expect(early.body.code).toBe("MTM_ORDER_NOT_AT_CLIENT")
+      expect(await orders()).toBe(before)
+
+      const taken = await send({ visitId: "visit-at", point: { ...NEAR, accuracyMeters: 6 } })
+      expect(taken.status, JSON.stringify(taken.body)).toBe(201)
+      const row = await bypass(() => prisma.pharmacyPhoneOrder.findUnique({ where: { id: taken.body.data.order.id } }))
+      expect(row).toMatchObject({ agentLatitude: NEAR.latitude, agentLongitude: NEAR.longitude, agentAccuracyMeters: 6, visitId: "visit-at" })
+      expect(row?.fieldCheck).toMatchObject({ place: "at_client", radiusMeters: 100, onRoute: true, photos: 1, missed: [],
+        rules: { atClient: "required", routeDay: "off", shelfPhoto: "off" } })
+      expect((row?.fieldCheck as Json).distanceMeters).toBeLessThan(20)
+    })
+
+    it("«Məcburi» on the route day: a visit whose client is not on today's route gives no order", async () => {
+      await rules({ agentOrderAtClient: "off", agentOrderRouteDay: "required" })
+      const refused = await send({ visitId: "visit-off-route" })
+      expect([refused.status, refused.body.code]).toEqual([422, "MTM_ORDER_NOT_ON_ROUTE"])
+      expect((await send({ visitId: "visit-at" })).status).toBe(201)
+    })
+
+    it("«Məcburi» shelf photo: a visit with no photo gives no order", async () => {
+      await rules({ agentOrderRouteDay: "off", agentOrderShelfPhoto: "required" })
+      const refused = await send({ visitId: "visit-far" })
+      expect([refused.status, refused.body.code]).toEqual([422, "MTM_ORDER_SHELF_PHOTO_REQUIRED"])
+      expect((await send({ visitId: "visit-at" })).status).toBe(201)
+    })
+
+    it("«Var»: the order goes, and the manager sees on it what was not done, with the visit's photos", async () => {
+      await rules({ agentOrderAtClient: "ask", agentOrderRouteDay: "ask", agentOrderShelfPhoto: "ask" })
+      const far = await send({ visitId: "visit-far" })
+      expect(far.status).toBe(201)
+      const near = await send({ visitId: "visit-at" })
+      asUser("user-lead", "manager")
+      const card = (id: string) => call(route.card, "GET", `/pharmacy-orders/${id}`, undefined, { id }).then((answer) => answer.body.data)
+      const farCard = await card(far.body.data.order.id)
+      expect(farCard.field.check).toMatchObject({ place: "outside", onRoute: true, photos: 0, missed: ["atClient", "shelfPhoto"] })
+      expect(farCard.field.check.distanceMeters).toBeGreaterThan(1_000)
+      expect(farCard.field).toMatchObject({ visit: { id: "visit-far" }, photos: [], point: null })
+      const nearCard = await card(near.body.data.order.id)
+      expect(nearCard.field.check).toMatchObject({ place: "at_client", missed: [] })
+      expect(nearCard.field.photos).toMatchObject([{ url: "/uploads/mtm/shelf-1.jpg" }])
+      // Nobody's GPS reaches the bigger list.
+      expect(JSON.stringify((await call(route.office, "GET", "/pharmacy-orders?source=agent")).body.data)).not.toContain("40.42")
+      await rules({ agentOrderAtClient: "off", agentOrderRouteDay: "off", agentOrderShelfPhoto: "off" })
+    })
+
+    it("refuses a level that is none of the three, and a position off the globe", async () => {
+      asUser(`admin-${ORG}`, "admin")
+      const wrong = await call(route.settings, "PUT", "/mtm/settings", { agentOrderShelfPhoto: "always" })
+      expect([wrong.status, wrong.body.key]).toEqual([400, "agentOrderShelfPhoto"])
+      asPhone(ELVIN)
+      expect((await send({ point: { latitude: 95, longitude: 49.8 } })).status).toBe(400)
+      // A latitude without its longitude is not a position: the migration's CHECK refuses it.
+      await expect(bypass(() => prisma.pharmacyPhoneOrder.updateMany({ where: { organizationId: ORG, agentLatitude: null }, data: { agentLatitude: 40.4 } }))).rejects.toThrow()
+    })
   })
 })

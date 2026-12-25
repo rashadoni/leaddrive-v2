@@ -315,6 +315,10 @@ export async function convertLeadToDealCommand(
       })
     }
 
+    // The person's history goes with him: the contact's card reads what was written while he was a lead
+    // (src/lib/person-card/feed.ts). After the claim above, so a lead converted twice cannot be re-tied.
+    await tx.lead.update({ where: { id: lead.id }, data: { contactId: contact.id } })
+
     const deal = await withDealEvents(tx, orgId, [], async (t) => {
       const created = await t.deal.create({
         // The code and the organisation's name rule, as for any new deal (src/lib/deals/deal-naming.ts).

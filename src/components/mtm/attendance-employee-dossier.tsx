@@ -317,7 +317,7 @@ function DossierFacts({ state, tab, onEdit }: { state: DossierState; tab: Dossie
       { field: "person.legalName", label: t("legalName"), value: person.legalName, gap: "legalName" }, { field: "person.birthDate", label: t("birthDate"), value: day(person.birthDate), gap: "birthDate" },
       { field: "person.gender", label: t("gender"), value: person.gender && t(`genders.${person.gender}`) }, { field: "person.citizenship", label: t("citizenship"), value: person.citizenship },
       { field: "person.docKind", label: t("docKind"), value: person.docKind && t(`docKinds.${person.docKind}`) }, { field: "person.fin", label: t("fin"), value: secret("fin"), gap: "fin" },
-      { field: "person.docNumber", label: t("docNumber"), value: secret("docNumber"), gap: "docNumber" }, { field: "person.docIssuedOn", label: t("docIssuedOn"), value: day(person.docIssuedOn) }, { field: "person.docIssuedBy", label: t("docIssuedBy"), value: person.docIssuedBy },
+      { field: "person.docNumber", label: t("docNumber"), value: secret("docNumber"), gap: "docNumber" }, { field: "person.docIssuedOn", label: t("docIssuedOn"), value: day(person.docIssuedOn) }, { field: "person.docIssuedBy", label: t("docIssuedBy"), value: person.docIssuedBy }, { field: "person.docExpiresOn", label: t("docExpiresOn"), value: day(person.docExpiresOn) },
     ]) : tab === "address" ? <><Part testId="dossier-facts-address">{facts([
       { field: "person.registeredAddress", label: t("registeredAddress"), value: person.registeredAddress, gap: "registeredAddress" }, { field: "person.livingAddress", label: t("livingAddress"), value: person.livingAddress }])}</Part>
       <Part title={t("emergencyTitle")} testId="dossier-facts-emergency">{facts([{ field: "person.emergencyName", label: t("emergencyName"), value: person.emergencyName }, { field: "person.emergencyRelation", label: t("emergencyRelation"), value: person.emergencyRelation },
@@ -366,6 +366,7 @@ export function DossierPanel({ state, tab, editing, onEdit }: { state: DossierSt
           <Secret field="person.docNumber" secret="docNumber" text={t("docNumber")} />
           <Text field="person.docIssuedOn" text={t("docIssuedOn")} type="date" value={person.docIssuedOn} onChange={(docIssuedOn) => patch("person", { docIssuedOn })} />
           <Text field="person.docIssuedBy" text={t("docIssuedBy")} value={person.docIssuedBy} onChange={(docIssuedBy) => patch("person", { docIssuedBy })} />
+          <Text field="person.docExpiresOn" text={t("docExpiresOn")} hint={t("docExpiresHint")} type="date" value={person.docExpiresOn} onChange={(docExpiresOn) => patch("person", { docExpiresOn })} />
         </div>
         <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t("revealNote")}</p>
       </Part> : null}

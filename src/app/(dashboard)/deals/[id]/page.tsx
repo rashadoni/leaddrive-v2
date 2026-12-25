@@ -986,7 +986,7 @@ export default function DealDetailPage() {
               }}
             />
             <div data-tour-id="deal-timeline">
-              <ActivityTimeline key={timelineKey} dealId={id} orgId={orgId} />
+              <ActivityTimeline key={timelineKey} dealId={id} orgId={orgId} stageLabels={stageLabels} />
             </div>
           </div>
         ) : tab.id === "stages" ? (

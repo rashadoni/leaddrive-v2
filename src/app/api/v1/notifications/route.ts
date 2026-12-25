@@ -1,4 +1,5 @@
 import { ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_URL } from "@/lib/mtm/attendance-explanation-notification"
+import { PERSONNEL_CERTIFICATE_NOTIFICATION_ENTITY, PERSONNEL_CERTIFICATE_NOTIFICATION_URL, PERSONNEL_DEADLINE_NOTIFICATION_ENTITY, PERSONNEL_DEADLINE_NOTIFICATION_URL } from "@/lib/mtm/personnel-notices"
 import { attendanceReminderWebFilter } from "@/lib/mtm/attendance-reminder-notification"
 import { ATTENDANCE_REMINDER_ENTITY, ATTENDANCE_REMINDER_URL } from "@/lib/mtm/attendance-reminder-contract"
 import { MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_URL } from "@/lib/mtm/attendance-risk-notification"
@@ -47,7 +48,7 @@ async function computeEntityTypeFilter(orgId: string, role: Role, hiddenModules:
     const ctx = { role, ...orgCtx }
     // A module an admin hid from this person brings them no notices either (2026-11-20).
     allowed = Object.keys(ENTITY_TO_MODULE).filter((et) => canNotifyEntityType(ctx, et) && !entityTypeHiddenFromUser(et, hiddenModules))
-    const attendanceOnly = [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY]
+    const attendanceOnly = [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY, PERSONNEL_CERTIFICATE_NOTIFICATION_ENTITY, PERSONNEL_DEADLINE_NOTIFICATION_ENTITY]
     if (allowed.some((entity) => attendanceOnly.includes(entity))) {
       if (!await readAttendanceFeature(prisma, orgId)) allowed = allowed.filter((entity) => !attendanceOnly.includes(entity))
     }
@@ -101,6 +102,8 @@ const notificationListUrls: Record<string, string> = {
   [MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_RISK_NOTIFICATION_URL,
   [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL,
   [ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY]: ATTENDANCE_EXPLANATION_NOTIFICATION_URL,
+  [PERSONNEL_CERTIFICATE_NOTIFICATION_ENTITY]: PERSONNEL_CERTIFICATE_NOTIFICATION_URL,
+  [PERSONNEL_DEADLINE_NOTIFICATION_ENTITY]: PERSONNEL_DEADLINE_NOTIFICATION_URL,
   [SEQUENCE_DIGEST_ENTITY]: SEQUENCE_DIGEST_URL,
   ...FINANCE_NOTICE_PATHS,
 }

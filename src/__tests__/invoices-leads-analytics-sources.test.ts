@@ -17,9 +17,14 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     invoice: { findMany: vi.fn(), count: vi.fn() },
     invoicePayment: { findMany: vi.fn() },
-    lead: { findMany: vi.fn(), update: vi.fn() },
+    lead: { findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     activity: { findMany: vi.fn().mockResolvedValue([]) },
     deal: { findMany: vi.fn().mockResolvedValue([]) },
+    currency: { findFirst: vi.fn().mockResolvedValue(null) },
+    // Whose CRM it is: the prompt names the company and what it sells (src/lib/ai/company-business.ts).
+    organization: { findFirst: vi.fn().mockResolvedValue({ name: "Demo Mebel" }), findUnique: vi.fn().mockResolvedValue({ settings: {} }) },
+    product: { findMany: vi.fn().mockResolvedValue([]) },
+    bookingPage: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 vi.mock("@/lib/api-auth", () => ({ getOrgId: vi.fn(), getSession: vi.fn() }))
@@ -110,6 +115,8 @@ describe("POST /api/v1/lead-scoring stores a probability only when the model pro
     status: "qualified",
     estimatedValue: 8740,
     notes: "Büdcə təsdiqlənib, təklif bu həftə gözlənilir.",
+    // The column is a list and is never null: a lead nobody called has an empty one.
+    salesCallOutcomes: [],
     createdAt: new Date("2026-09-12T08:00:00.000Z"),
   }
 
@@ -119,12 +126,12 @@ describe("POST /api/v1/lead-scoring stores a probability only when the model pro
     else delete process.env.ANTHROPIC_API_KEY
     try {
       vi.mocked(prisma.lead.findMany).mockResolvedValue([lead] as never)
-      vi.mocked(prisma.lead.update).mockResolvedValue({} as never)
+      vi.mocked(prisma.lead.updateMany).mockResolvedValue({ count: 1 } as never)
       const res = await SCORE_LEADS(
         new Request("http://localhost/api/v1/lead-scoring", { method: "POST", body: JSON.stringify({ locale: "az" }) }) as never,
       )
       expect(res.status).toBe(200)
-      return vi.mocked(prisma.lead.update).mock.calls[0][0]!.data as { score: number; scoreDetails: Record<string, unknown> }
+      return vi.mocked(prisma.lead.updateMany).mock.calls[0][0]!.data as { score: number; scoreDetails: Record<string, unknown> }
     } finally {
       if (original === undefined) delete process.env.ANTHROPIC_API_KEY
       else process.env.ANTHROPIC_API_KEY = original

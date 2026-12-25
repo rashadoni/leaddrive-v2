@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { HelpButton } from "@/components/help/help-button"
@@ -12,6 +12,7 @@ import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { PageDescription } from "@/components/page-description"
 import { Badge } from "@/components/ui/badge"
+import { rateOf, recordedCount, type CampaignAnalyticsRecord } from "@/lib/campaigns/analytics"
 import Link from "next/link"
 import { formatAmount, formatBucket, formatExtras, leadBucket, type MoneyBucket } from "@/lib/deal-money"
 import { CAMPAIGN_BUDGET_CURRENCY, type RoiVerdict } from "@/lib/campaigns/roi"
@@ -115,20 +116,82 @@ function roiParts(verdict: RoiVerdict, tr: Translate): { value: string; note?: s
   }
 }
 
+// Opens and clicks are written onto the Campaign row for email only
+// (src/lib/campaigns/analytics.ts). On SMS, WhatsApp and Telegram their zero
+// means «not measured», so this page prints «—» for them and leaves those
+// campaigns out of the averages. Until 2026-09-21 an SMS card read
+// «Open Rate 0.0%» and pulled the «average» down with sends nobody could open.
+function analyticsRecord(c: CampaignROI): CampaignAnalyticsRecord {
+  return {
+    id: c.id,
+    name: c.name,
+    type: c.type,
+    status: c.status,
+    totalRecipients: c.totalRecipients,
+    totalSent: c.totalSent,
+    totalOpened: c.totalOpened,
+    totalClicked: c.totalClicked,
+    createdAt: c.createdAt,
+  }
+}
+
+type EngagementCounter = "totalOpened" | "totalClicked"
+
+/** The campaigns' rate for `counter`, over the sends of those that record it; null when none does. */
+function percentOf(campaigns: readonly CampaignAnalyticsRecord[], counter: EngagementCounter): number | null {
+  return rateOf(campaigns, counter)?.percent ?? null
+}
+
+const percentText = (pct: number | null) => (pct === null ? "—" : `${pct.toFixed(1)}%`)
+
 // ─── Funnel Step Component ─────────────────────────────────────
-function FunnelStep({ label, value, total, color }: { label: string; value: number; total: number; color: string }) {
-  const pct = total > 0 ? (value / total) * 100 : 0
+function FunnelStep({ label, value, total, color, testId }: { label: string; value: number | null; total: number; color: string; testId: string }) {
+  const pct = value !== null && total > 0 ? (value / total) * 100 : null
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3" data-testid={testId}>
       <span className="text-xs text-muted-foreground w-24 text-right shrink-0">{label}</span>
       <div className="flex-1 h-6 bg-muted/50 rounded-full overflow-hidden relative">
-        <div
-          className={cn("h-full rounded-full transition-all duration-500", color)}
-          style={{ width: `${Math.max(pct, 1)}%` }}
-        />
+        {pct !== null && (
+          <div
+            className={cn("h-full rounded-full transition-all duration-500", color)}
+            style={{ width: `${Math.min(Math.max(pct, 1), 100)}%` }}
+          />
+        )}
         <span className="absolute inset-0 flex items-center justify-center text-[11px] font-semibold">
-          {value.toLocaleString()} ({pct.toFixed(1)}%)
+          {value === null ? "—" : `${value.toLocaleString()} (${percentText(pct)})`}
         </span>
+      </div>
+    </div>
+  )
+}
+
+// ─── Rate vs average ───────────────────────────────────────────
+function RateComparison({ testId, icon, label, avgLabel, rate, avg, color }: {
+  testId: string
+  icon: ReactNode
+  label: string
+  avgLabel: string
+  rate: number | null
+  avg: number | null
+  color: string
+}) {
+  return (
+    <div className="rounded-lg border border-border p-3" data-testid={testId}>
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+          {icon} {label}
+        </span>
+        <span className="text-sm font-bold" data-testid={`${testId}-value`}>{percentText(rate)}</span>
+      </div>
+      <div className="h-2 bg-muted rounded-full overflow-hidden mb-1.5">
+        {rate !== null && <div className={cn("h-full rounded-full", color)} style={{ width: `${Math.min(rate, 100)}%` }} />}
+      </div>
+      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+        <span>{avgLabel}</span>
+        <span data-testid={`${testId}-avg`}>{percentText(avg)}</span>
+      </div>
+      <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+        {avg !== null && <div className="h-full bg-muted-foreground/30 rounded-full" style={{ width: `${Math.min(avg, 100)}%` }} />}
       </div>
     </div>
   )
@@ -142,15 +205,15 @@ function CampaignCard({
   attributionModelName,
 }: {
   campaign: CampaignROI
-  avgOpenRate: number
-  avgClickRate: number
+  avgOpenRate: number | null
+  avgClickRate: number | null
   attributionModelName: string | null
 }) {
   const t = useTranslations("campaigns")
   const tr = useTranslations("campaignRoi")
   const tc = useTranslations("common")
   const statusLabel = useEnumLabel("campaigns", "status", ["draft", "scheduled", "sending", "sent", "cancelled", "ab_testing"])
-  const typeLabel = useEnumLabel("campaigns", "type", ["email", "sms"])
+  const typeLabel = useEnumLabel("campaigns", "type", ["email", "sms", "whatsapp", "telegram"])
   const stageLabel = useStageLabel()
   const locale = useLocale()
   const [expanded, setExpanded] = useState(false)
@@ -162,8 +225,12 @@ function CampaignCard({
   const hasRevenue = campaign.revenue.some((b) => b.value > 0)
   const hasAttributed = campaign.attributedRevenue.some((b) => b.value > 0)
 
-  const openRate = campaign.totalSent > 0 ? (campaign.totalOpened / campaign.totalSent) * 100 : 0
-  const clickRate = campaign.totalSent > 0 ? (campaign.totalClicked / campaign.totalSent) * 100 : 0
+  const record = analyticsRecord(campaign)
+  const opened = recordedCount(record, "totalOpened")
+  const clicked = recordedCount(record, "totalClicked")
+  const openRate = percentOf([record], "totalOpened")
+  const clickRate = percentOf([record], "totalClicked")
+  const engagementNotRecorded = campaign.totalSent > 0 && (opened === null || clicked === null)
 
   const stageColors: Record<string, string> = {
     WON: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
@@ -248,54 +315,39 @@ function CampaignCard({
               {tr("conversionFunnel")}
             </h4>
             <div className="space-y-2">
-              <FunnelStep label={tr("recipients")} value={campaign.totalRecipients} total={campaign.totalRecipients} color="bg-slate-400" />
-              <FunnelStep label={t("sent")} value={campaign.totalSent} total={campaign.totalRecipients} color="bg-blue-500" />
-              <FunnelStep label={tr("opened")} value={campaign.totalOpened} total={campaign.totalRecipients} color="bg-indigo-500" />
-              <FunnelStep label={tr("clicked")} value={campaign.totalClicked} total={campaign.totalRecipients} color="bg-violet-500" />
-              <FunnelStep label={tr("deals")} value={campaign.totalDeals} total={campaign.totalRecipients} color="bg-amber-500" />
-              <FunnelStep label={tr("wonDeals")} value={campaign.wonDeals} total={campaign.totalRecipients} color="bg-green-500" />
+              <FunnelStep testId="funnel-recipients" label={tr("recipients")} value={campaign.totalRecipients} total={campaign.totalRecipients} color="bg-slate-400" />
+              <FunnelStep testId="funnel-sent" label={t("sent")} value={campaign.totalSent} total={campaign.totalRecipients} color="bg-blue-500" />
+              <FunnelStep testId="funnel-opened" label={tr("opened")} value={opened} total={campaign.totalRecipients} color="bg-indigo-500" />
+              <FunnelStep testId="funnel-clicked" label={tr("clicked")} value={clicked} total={campaign.totalRecipients} color="bg-violet-500" />
+              <FunnelStep testId="funnel-deals" label={tr("deals")} value={campaign.totalDeals} total={campaign.totalRecipients} color="bg-amber-500" />
+              <FunnelStep testId="funnel-won" label={tr("wonDeals")} value={campaign.wonDeals} total={campaign.totalRecipients} color="bg-green-500" />
             </div>
           </div>
 
           {/* Rate comparison */}
           <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-lg border border-border p-3">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                  <Eye className="h-3 w-3" /> {t("openRate")}
-                </span>
-                <span className="text-sm font-bold">{openRate.toFixed(1)}%</span>
-              </div>
-              <div className="h-2 bg-muted rounded-full overflow-hidden mb-1.5">
-                <div className="h-full bg-blue-500 rounded-full" style={{ width: `${Math.min(openRate, 100)}%` }} />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>{tr("avgAllCampaigns")}</span>
-                <span>{avgOpenRate.toFixed(1)}%</span>
-              </div>
-              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                <div className="h-full bg-muted-foreground/30 rounded-full" style={{ width: `${Math.min(avgOpenRate, 100)}%` }} />
-              </div>
-            </div>
-            <div className="rounded-lg border border-border p-3">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                  <MousePointer className="h-3 w-3" /> {t("clickRate")}
-                </span>
-                <span className="text-sm font-bold">{clickRate.toFixed(1)}%</span>
-              </div>
-              <div className="h-2 bg-muted rounded-full overflow-hidden mb-1.5">
-                <div className="h-full bg-violet-500 rounded-full" style={{ width: `${Math.min(clickRate, 100)}%` }} />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>{tr("avgAllCampaigns")}</span>
-                <span>{avgClickRate.toFixed(1)}%</span>
-              </div>
-              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                <div className="h-full bg-muted-foreground/30 rounded-full" style={{ width: `${Math.min(avgClickRate, 100)}%` }} />
-              </div>
-            </div>
+            <RateComparison
+              testId="rate-open"
+              icon={<Eye className="h-3 w-3" />}
+              label={t("openRate")}
+              avgLabel={tr("avgAllCampaigns")}
+              rate={openRate}
+              avg={avgOpenRate}
+              color="bg-blue-500"
+            />
+            <RateComparison
+              testId="rate-click"
+              icon={<MousePointer className="h-3 w-3" />}
+              label={t("clickRate")}
+              avgLabel={tr("avgAllCampaigns")}
+              rate={clickRate}
+              avg={avgClickRate}
+              color="bg-violet-500"
+            />
           </div>
+          {engagementNotRecorded && (
+            <p className="text-xs text-muted-foreground -mt-3">{t("detailEngagementEmailOnly")}</p>
+          )}
 
           {/* Timeline */}
           <div className="flex items-center gap-6 text-sm">
@@ -391,10 +443,11 @@ export default function CampaignROIPage() {
   }, [session?.user?.id, session?.user?.organizationId])
 
   const totalSent = campaigns.reduce((s, c) => s + c.totalSent, 0)
-  const totalOpened = campaigns.reduce((s, c) => s + c.totalOpened, 0)
-  const totalClicked = campaigns.reduce((s, c) => s + c.totalClicked, 0)
-  const avgOpenRate = totalSent > 0 ? (totalOpened / totalSent) * 100 : 0
-  const avgClickRate = totalSent > 0 ? (totalClicked / totalSent) * 100 : 0
+  const records = campaigns.map(analyticsRecord)
+  // Averaged only over the campaigns that record the step — an SMS send is
+  // not an unopened email.
+  const avgOpenRate = percentOf(records, "totalOpened")
+  const avgClickRate = percentOf(records, "totalClicked")
 
   const totalRevenue = moneyParts(summary.revenue)
   const totalRoi = roiParts(summary.roi, tr)
@@ -472,13 +525,13 @@ export default function CampaignROIPage() {
         <div className="flex items-center gap-1.5">
           <Eye className="h-4 w-4 text-muted-foreground" />
           <span className="text-muted-foreground">{t("openRate")}:</span>
-          <span className="font-bold text-primary">{avgOpenRate.toFixed(1)}%</span>
+          <span className="font-bold text-primary" data-testid="summary-open-rate">{percentText(avgOpenRate)}</span>
           <InfoHint text={tr("hintOpenRate")} size={12} />
         </div>
         <div className="flex items-center gap-1.5">
           <MousePointer className="h-4 w-4 text-muted-foreground" />
           <span className="text-muted-foreground">{t("clickRate")}:</span>
-          <span className="font-bold text-primary">{avgClickRate.toFixed(1)}%</span>
+          <span className="font-bold text-primary" data-testid="summary-click-rate">{percentText(avgClickRate)}</span>
           <InfoHint text={tr("hintClickRate")} size={12} />
         </div>
       </div>

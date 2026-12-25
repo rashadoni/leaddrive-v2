@@ -7,17 +7,18 @@ import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { decimalToFixed } from "@/lib/prisma-decimal"
 import { BOOK_CURRENCY } from "@/lib/erp/sale-invoice"
 import { readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
-import type { DocumentKind, DocumentState } from "@/lib/erp/documents"
+import { OPERATION_KIND, type BookKind, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
 
 export interface LinkedDocument {
   /** "invoice" — the CRM invoice. */
-  kind: DocumentKind | "invoice"
+  kind: BookKind | "invoice"
   id: string
   number: string
   /** The moment of a document; the day of an invoice. */
   date: string
   state: DocumentState | null
-  total: string
+  /** null — the person sees no sums of this kind. */
+  total: string | null
   currency: string
   /** How deep it stands under the first document: 0 — the first. */
   depth: number
@@ -30,9 +31,10 @@ const FIELDS = { id: true, kind: true, number: true, date: true, state: true, ba
 /** A chain of documents longer than this is cut: nothing makes one. */
 const MOST = 200
 
-export async function linkedDocuments(orgId: string, kind: DocumentKind, id: string, options: { invoices: boolean }): Promise<LinkedDocument[]> {
+export async function linkedDocuments(orgId: string, kind: DocumentKind, id: string, options: { invoices: boolean; sees?: (kind: BookKind) => boolean }): Promise<LinkedDocument[]> {
   const opened: Row | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind, id }, select: FIELDS })
   if (!opened) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
+  const sees = options.sees ?? (() => true)
 
   // Up: what the document was made from, to the first one. The invoice — of the document itself, or of the first.
   let first = opened
@@ -67,8 +69,9 @@ export async function linkedDocuments(orgId: string, kind: DocumentKind, id: str
   const totals = new Map(sums.map((one) => [one.documentId, decimalToFixed(one._sum.total ?? 0, 2)]))
   // Read as a tree: each document right under the one it was made from.
   const tree = (row: Row, depth: number): LinkedDocument[] => [{
-    kind: row.kind as DocumentKind, id: row.id, number: row.number, date: row.date.toISOString().slice(0, 19), state: row.state as DocumentState,
-    total: totals.get(row.id) ?? "0.00", currency: BOOK_CURRENCY, depth, current: row.id === id,
+    kind: row.kind as BookKind, id: row.id, number: row.number, date: row.date.toISOString().slice(0, 19), state: row.state as DocumentState,
+    // The storno of a document has no goods of its own to add up: it is said by its name (rule D-4.4).
+    total: row.kind !== OPERATION_KIND && sees(row.kind as BookKind) ? totals.get(row.id) ?? "0.00" : null, currency: BOOK_CURRENCY, depth, current: row.id === id,
   }, ...(madeFrom.get(row.id) ?? []).flatMap((one) => tree(one, depth + 1))]
   return [
     ...(invoice ? [{ kind: "invoice" as const, id: invoice.id, number: invoice.number, date: invoice.date, state: null, total: invoice.total, currency: invoice.currency, depth: 0, current: false }] : []),

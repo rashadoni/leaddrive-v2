@@ -20,6 +20,15 @@ import {
   type MentionSurface,
 } from "@/lib/social/mention-surface"
 import { riskRelevantMentionWhere } from "@/lib/social/risk-mention-visibility"
+import {
+  COMMENT_LIKE_WHERE,
+  CONTEXT_ACCEPTED_REASONS,
+  mentionStreamWhere,
+  NO_INHERITED_MATCH_WHERE,
+  VISIBLE_ARCHIVE_WHERE,
+  visibleNoiseWhere,
+  WEB_NEWS_ONLY_WHERE,
+} from "@/lib/social/mention-list-where"
 import { withOperatorSentimentStamp } from "@/lib/social/operator-sentiment"
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -78,15 +87,6 @@ function sentimentFilterWhere(sentiments: string[]): Prisma.SocialMentionWhereIn
       ...(includeUnknown ? [{ sentiment: null }, { sentiment: "unknown" }] : []),
     ],
   }
-}
-
-// Комментарий и ответ: определение одно на файл, чтобы языковой фильтр и
-// поиск прямых внешних совпадений не разъезжались.
-const COMMENT_LIKE_WHERE: Prisma.SocialMentionWhereInput = {
-  OR: [
-    { contentKind: { in: ["COMMENT", "REPLY"] } },
-    { sourceType: { in: ["comment", "reply"] } },
-  ],
 }
 
 // Комментарии языковой фильтр НЕ отсекает.
@@ -197,89 +197,6 @@ function mentionSearchWhere(rawQuery: string | undefined): Prisma.SocialMentionW
   return { OR: or }
 }
 
-function visibleNoiseWhere(
-  showNoise: boolean,
-  stream: string | undefined,
-  organizationId: string,
-  subjectId?: string,
-): Prisma.SocialMentionWhereInput {
-  if (showNoise) return {}
-
-  const normalVisibleWhere: Prisma.SocialMentionWhereInput = {
-    OR: [
-      { sourceMetadata: { path: ["socialTriage", "hiddenNoise"], not: true } },
-      { sourceMetadata: { path: ["socialTriage", "hiddenNoise"], equals: Prisma.DbNull } },
-    ],
-  }
-
-  if (stream !== "search") return normalVisibleWhere
-
-  const contextAcceptedWhere: Prisma.SocialMentionWhereInput = {
-    subjectMatches: {
-      some: {
-        organizationId,
-        ...(subjectId ? { subjectId } : {}),
-        status: "MATCHED",
-        reason: {
-          in: [
-            "operator_review_accept",
-            "negative_parent_post_inheritance",
-            "comment_negative_in_brand_context",
-          ],
-        },
-      },
-    },
-  }
-
-  return {
-    OR: [
-      contextAcceptedWhere,
-      {
-        AND: [
-          normalVisibleWhere,
-          { matchedTerm: { not: null } },
-        ],
-      },
-    ],
-  }
-}
-
-function mentionStreamWhere(stream: string | undefined): Prisma.SocialMentionWhereInput {
-  switch (stream) {
-    case "owned":
-      return { sourceProvider: "native" }
-    case "search":
-      return {
-        OR: [
-          {
-            sourceProvider: {
-              in: ["search_index", "provider_api", "browser_capture", "notification_inbox", "official_discovery"],
-            },
-          },
-          {
-            AND: [
-              { platform: "youtube" },
-              { sourceProvider: "native" },
-              {
-                OR: [
-                  { sourceMetadata: { path: ["officialDiscovery"], equals: true } },
-                  {
-                    AND: [
-                      { sourceMetadata: { path: ["officialCollector"], equals: true } },
-                      { sourceMetadata: { path: ["ownership"], equals: "external" } },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }
-    default:
-      return {}
-  }
-}
-
 /**
  * Existing provider rows may carry a parent post's matchedTerm. In a focused
  * external-search view, comments therefore need explicit evidence that the
@@ -320,12 +237,6 @@ function directExternalCommentMatchWhere(
       { sourceType: { notIn: ["comment", "reply"] } },
     ],
   }
-  const noInheritedStamp: Prisma.SocialMentionWhereInput = {
-    OR: [
-      { sourceMetadata: { path: ["inheritedParentMatch"], not: true } },
-      { sourceMetadata: { path: ["inheritedParentMatch"], equals: Prisma.DbNull } },
-    ],
-  }
   return {
     OR: [
       notCommentLike,
@@ -334,7 +245,7 @@ function directExternalCommentMatchWhere(
           commentLike,
           { matchedTerm: { not: null } },
           directSubjectTextWhere(subject),
-          noInheritedStamp,
+          NO_INHERITED_MATCH_WHERE,
         ],
       },
       {
@@ -347,11 +258,7 @@ function directExternalCommentMatchWhere(
                 subjectId,
                 status: "MATCHED",
                 reason: {
-                  in: [
-                    "operator_review_accept",
-                    "negative_parent_post_inheritance",
-                    "comment_negative_in_brand_context",
-                  ],
+                  in: CONTEXT_ACCEPTED_REASONS,
                 },
               },
             },
@@ -434,30 +341,10 @@ export const GET = withRlsAuth("social", "read", async (req: NextRequest, auth) 
     surfaces.length === 0 && sourceType ? { sourceType } : {}
   const contentKindWhere: Prisma.SocialMentionWhereInput =
     contentKind ? { contentKind } : {}
-  // Product rule: WEB monitoring is a news feed, not a generic search-results
-  // catalogue. This also keeps legacy Cloudflare/catalog/search-snippet rows
-  // out of every feed without destructively deleting audit data.
-  const webNewsOnlyWhere: Prisma.SocialMentionWhereInput = {
-    OR: [
-      { platform: { not: "web" } },
-      { contentKind: "ARTICLE" },
-    ],
-  }
-  // `NOT json_path = true` also rejects rows where the JSON key is absent on
-  // PostgreSQL (the comparison is NULL/unknown). Live provider rows created
-  // before archive stamping therefore disappeared from the feed. Mirror the
-  // proven hidden-noise shape so missing `archiveOnly` means live/visible,
-  // while explicit archive rows remain hidden until they are activated.
-  const visibleArchiveWhere: Prisma.SocialMentionWhereInput = {
-    OR: [
-      { sourceMetadata: { path: ["archiveOnly"], not: true } },
-      { sourceMetadata: { path: ["archiveOnly"], equals: Prisma.DbNull } },
-    ],
-  }
   const visibilityClauses: Prisma.SocialMentionWhereInput[] = [
     contentKindWhere,
-    webNewsOnlyWhere,
-    visibleArchiveWhere,
+    WEB_NEWS_ONLY_WHERE,
+    VISIBLE_ARCHIVE_WHERE,
     visibleNoiseWhere(showNoise, stream, orgId, subjectId),
     riskRelevantMentionWhere(),
   ].filter(clause => Object.keys(clause).length > 0)

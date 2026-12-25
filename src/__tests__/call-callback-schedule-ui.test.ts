@@ -6,7 +6,8 @@ const leadCallAction = readFileSync(
   "utf8",
 )
 const ordinaryCallWidget = readFileSync("src/components/call-widget.tsx", "utf8")
-const leadDetailPage = readFileSync("src/app/(dashboard)/leads/[id]/page.tsx", "utf8")
+const history = readFileSync("src/components/person-card/history.tsx", "utf8")
+const feed = readFileSync("src/lib/person-card/feed.ts", "utf8")
 
 describe("exact callback promise time", () => {
   it("asks for a date and time before a lead callback outcome can be saved", () => {
@@ -35,9 +36,8 @@ describe("exact callback promise time", () => {
     expect(ordinaryCallWidget).toContain("toISOString()")
   })
 
-  it("surfaces the exact scheduled hour in the lead activity timeline", () => {
-    expect(leadDetailPage).toContain("formatDateTime")
-    expect(leadDetailPage).toContain("activity.scheduledAt")
-    expect(leadDetailPage).toMatch(/formatDateTime\(activity\.scheduledAt, locale\)/)
+  it("keeps the exact promised hour in the history of the card", () => {
+    expect(feed).toContain("scheduledAt: row.scheduledAt ? row.scheduledAt.toISOString() : null")
+    expect(history).toContain('t("feed.planned", { when: moment(meta.scheduledAt) })')
   })
 })

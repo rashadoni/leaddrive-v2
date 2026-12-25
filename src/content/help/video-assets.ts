@@ -19,10 +19,12 @@ export interface HelpVideoEntry {
    * its own screen's list: opened anywhere else, it shows that one.
    */
   tour?: true
+  /** The screen draws `HelpVideoButton` in its own top row; the strip above the page is not drawn there. */
+  ownButton?: true
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261224-warehouse-accounting"
+const HELP_VIDEO_ASSET_VERSION = "20261225-personnel-papers"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -35,7 +37,9 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "deal-detail", routes: ["/deals/*"], more: ["record-discussion"] },
   { slug: "record-discussion", routes: [] },
   { slug: "companies", routes: ["/companies"] },
-  { slug: "contacts", routes: ["/contacts", "/contacts/segments"], helpSlugs: ["contacts-list", "contacts"] },
+  // The lists and the cards of a client and of a lead, filmed 2026-12-24 — the day both cards were rebuilt.
+  { slug: "contacts", routes: ["/contacts", "/contacts/segments"], helpSlugs: ["contacts-list", "contacts"], more: ["contact-card"] },
+  { slug: "contact-card", routes: ["/contacts/*"], helpSlugs: ["contact-detail"], more: ["contacts"] },
   // Boards (re-filmed 2026-12-03 after the teams, task types and «Mənim işlərim» changes): the list and
   // a board's configuration, one board, the teams page with a team's own page, and «Mənim işlərim».
   { slug: "boards", routes: ["/boards"], helpSlugs: ["board-settings"] },
@@ -49,7 +53,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "notifications", routes: ["/notifications"] },
   { slug: "projects", routes: ["/projects"] },
   { slug: "task-templates", routes: ["/settings/task-templates"] },
-  { slug: "leads", routes: ["/leads"] },
+  { slug: "leads", routes: ["/leads"], more: ["lead-card"] },
+  { slug: "lead-card", routes: ["/leads/*"], helpSlugs: ["lead-detail"], more: ["leads"], ownButton: true },
   { slug: "web-to-lead", routes: ["/settings/web-to-lead"], helpSlugs: ["web-to-lead"] },
   { slug: "lead-rules", routes: ["/settings/lead-rules"], helpSlugs: ["lead-rules"] },
   // Quotes (re-filmed 2026-12-06 after the quote in blocks, #1928/#1931/#1935): one film from the list through a quote's
@@ -334,22 +339,27 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // Personnel → Leave (filmed 2026-12-20): a request from Time approved, the calendar, balances from the hire date, an order.
   { slug: "personnel-leave", routes: ["/mtm/attendance/leave"] },
   // Personnel (filmed 2026-12-22 in `demo`): the personal file, documents for signature, «Kabinetim», announcements.
-  { slug: "personnel-dossier", routes: ["/mtm/attendance/people/*"] },
+  { slug: "personnel-dossier", routes: ["/mtm/attendance/people/*"], more: ["personnel-property", "personnel-leaving"] },
   { slug: "personnel-kabinet", routes: [] },
-  { slug: "personnel-documents", routes: ["/mtm/attendance/documents"] },
+  { slug: "personnel-documents", routes: ["/mtm/attendance/documents"], more: ["personnel-certificates"] },
   { slug: "personnel-announcements", routes: ["/mtm/attendance/announcements"] },
   // Personnel, the other sections (filmed 2026-12-22 on a stand with an invented company). The first menu entry plays them all.
   {
     slug: "personnel-today",
     routes: ["/mtm/attendance"],
     tour: true,
-    more: ["personnel-timesheet", "personnel-leave", "personnel-people", "personnel-dossier", "personnel-documents", "personnel-announcements", "personnel-explanations", "personnel-reports", "personnel-settings", "personnel-kabinet"],
+    more: ["personnel-timesheet", "personnel-leave", "personnel-people", "personnel-positions", "personnel-dossier", "personnel-documents", "personnel-certificates", "personnel-property", "personnel-leaving", "personnel-announcements", "personnel-explanations", "personnel-reports", "personnel-settings", "personnel-kabinet"],
   },
   { slug: "personnel-timesheet", routes: ["/mtm/attendance/timesheet"] },
-  { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-dossier", "personnel-kabinet"] },
+  { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-dossier", "personnel-leaving", "personnel-kabinet"] },
+  { slug: "personnel-positions", routes: ["/mtm/attendance/positions"] },
   { slug: "personnel-explanations", routes: ["/mtm/attendance/explanations"] },
   { slug: "personnel-reports", routes: ["/mtm/attendance/reports"] },
   { slug: "personnel-settings", routes: ["/mtm/attendance/settings"] },
+  // Personnel, the papers around a person's work (filmed 2026-12-25 on the same invented company): certificates, issued things, leaving.
+  { slug: "personnel-certificates", routes: [] },
+  { slug: "personnel-property", routes: ["/mtm/attendance/property"] },
+  { slug: "personnel-leaving", routes: [] },
   { slug: "mtm-reports", routes: ["/mtm/reports"], helpSlugs: ["mtm-reports"] },
   { slug: "mtm-settings", routes: ["/mtm/settings"], helpSlugs: ["mtm-settings"] },
   // The guided demo's intro clips (src/lib/demo-center/journey). Filmed on the
@@ -448,9 +458,13 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   events: "Create an Event and Invite Guests",
   "events-registration": "How a Guest Signs Up",
   "events-report": "Who Came and What It Brought",
+  contacts: "The List of Your Contacts",
+  "contact-card": "The Client's Card",
+  leads: "The Leads Board",
+  "lead-card": "The Lead's Card: from a Call to a Deal",
   surveys: "Create a Survey",
   "surveys-send": "Send a Survey to Clients",
-  "survey-answers": "Read the Answers",
+  "survey-answers": "Read the Answers and Call the Unhappy",
   "inbox-materials": "Materials",
   "inbox-automation": "Inbox Automation",
   "lead-rules": "Lead Rules",
@@ -504,9 +518,13 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "personnel-today": "Personnel · Today",
   "personnel-timesheet": "Personnel · Timesheet",
   "personnel-people": "Personnel · Employees",
+  "personnel-positions": "Personnel · Positions and Pay",
   "personnel-explanations": "Personnel · Explanations",
   "personnel-reports": "Personnel · Reports",
   "personnel-settings": "Personnel · Settings",
+  "personnel-certificates": "Personnel · Certificates",
+  "personnel-property": "Personnel · Company Property",
+  "personnel-leaving": "Personnel · Leaving",
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
   "voip-insights": "Conversation Intelligence",
@@ -572,9 +590,10 @@ export function resolveHelpVideoRouteEntry(
   const deepest = mostSpecificMatch(matches, cleanPath)
   if (deepest && !deepest.route.endsWith("/*")) return isEligible(deepest.entry) ? deepest.entry : null
 
-  return (
-    matches.find(isEligible) ?? null
-  )
+  // The route that matched decides, not the longest one the entry has: «contacts» also owns /contacts/segments, and by that
+  // length it stood before the card's own «/contacts/*».
+  const matched = (entry: HelpVideoEntry) => Math.max(...entry.routes.filter((route) => routeMatches(route, cleanPath)).map((route) => route.length))
+  return [...matches].sort((a, b) => matched(b) - matched(a)).find(isEligible) ?? null
 }
 
 function routeMatches(route: string, path: string): boolean {
@@ -721,9 +740,13 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   events: { az: "Tədbir qurmaq və qonaq çağırmaq", ru: "Создать мероприятие и позвать гостей" },
   "events-registration": { az: "Qonaq necə yazılır", ru: "Как записывается гость" },
   "events-report": { az: "Kim gəldi və nə qazandıq", ru: "Кто пришёл и что это принесло" },
+  contacts: { az: "Müştərilərin siyahısı", ru: "Список клиентов" },
+  "contact-card": { az: "Müştərinin kartı", ru: "Карточка клиента" },
+  leads: { az: "Lidlər lövhəsi", ru: "Доска лидов" },
+  "lead-card": { az: "Lidin kartı: zəngdən sövdələşməyə", ru: "Карточка лида: от звонка до сделки" },
   surveys: { az: "Sorğu yaratmaq", ru: "Создать опрос" },
   "surveys-send": { az: "Sorğunu müştərilərə göndərmək", ru: "Отправить опрос клиентам" },
-  "survey-answers": { az: "Cavabları oxumaq", ru: "Читать ответы" },
+  "survey-answers": { az: "Cavabları oxumaq və zəng etmək", ru: "Читать ответы и звонить недовольным" },
   "inbox-materials": { az: "Materiallar", ru: "Материалы" },
   "voip-insights-call": { az: "Zəngin kartı", ru: "Карточка звонка" },
   "voip-insights-people": { az: "Operatorlar və keyfiyyət siyahısı", ru: "Операторы и чек-лист" },
@@ -735,9 +758,13 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "personnel-today": { az: "Bu gün", ru: "Сегодня" },
   "personnel-timesheet": { az: "Tabel", ru: "Табель" },
   "personnel-people": { az: "Əməkdaşlar", ru: "Сотрудники" },
+  "personnel-positions": { az: "Vəzifələr və maaş", ru: "Должности и оклад" },
   "personnel-explanations": { az: "İzahatlar", ru: "Объяснительные" },
   "personnel-reports": { az: "Hesabatlar", ru: "Отчёты" },
   "personnel-settings": { az: "Parametrlər", ru: "Настройки" },
+  "personnel-certificates": { az: "Arayışlar", ru: "Справки" },
+  "personnel-property": { az: "Əmlak", ru: "Имущество" },
+  "personnel-leaving": { az: "İşdən çıxma", ru: "Увольнение" },
   "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
   "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },
   "loyalty-tiers": { az: "Loyallıq səviyyələri", ru: "Уровни лояльности" },

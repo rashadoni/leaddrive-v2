@@ -27,6 +27,7 @@ import type { AttendanceReviewer } from "@/lib/mtm/attendance-request-decision"
 import { attendanceEmployeeManager, personnelStaffWhere, resolveAttendanceUnit } from "@/lib/mtm/attendance-employee-store"
 import { currentDateKey } from "@/lib/mtm/mobile-week"
 import { companyFacts } from "@/lib/mtm/leave-orders"
+import { payAccess, PAY_ADMIN_ONLY_SETTING_KEY } from "@/lib/mtm/pay-store"
 import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-errors"
 import { EMPLOYEE_BATCH_MAX } from "@/lib/mtm/employee-templates"
 import { OPEN_ENVELOPE_STATUSES } from "@/lib/sign-docs/envelope"
@@ -38,9 +39,9 @@ import {
   type InstructionBody, type Pay, type StaffingLine, type UnlistedPosition,
 } from "@/lib/mtm/positions"
 
+export { payAccess, PAY_ADMIN_ONLY_SETTING_KEY }
 type Tx = Prisma.TransactionClient
 export const POSITIONS_TABLE = "mtm_positions"
-export const PAY_ADMIN_ONLY_SETTING_KEY = "personnelPayAdminOnly"
 export const POSITION_INSTRUCTIONS_DIRECTORY = "position-instructions"
 const AUDIT_KIND = "mtm_attendance_positions"
 const STORED_NAME = /^[0-9a-f]{32}\.pdf$/
@@ -57,13 +58,6 @@ export function openPay(organizationId: string, sealed: string | null): Pay | nu
   if (!sealed) return null
   const pay = JSON.parse(decryptForTenantBound(organizationId, POSITIONS_TABLE, "pay", sealed)) as Pay
   return Number.isInteger(pay.cents) && typeof pay.currency === "string" ? pay : null
-}
-
-/** Whether the reader sees salaries: an administrator always, HR unless the company keeps them to administrators. */
-export async function payAccess(tx: Tx, organizationId: string, access: { isAdmin: boolean }): Promise<{ seesPay: boolean; adminOnly: boolean }> {
-  const row = await tx.mtmSetting.findUnique({ where: { organizationId_key: { organizationId, key: PAY_ADMIN_ONLY_SETTING_KEY } }, select: { value: true } })
-  const adminOnly = row?.value === true
-  return { seesPay: access.isAdmin || !adminOnly, adminOnly }
 }
 
 const POSITION_SELECT = {

@@ -1,7 +1,7 @@
 import { withRlsAuth } from "@/lib/with-rls"
 import { fillFromInvoice, invoicesOpen, salesOfInvoice } from "@/lib/erp/sale-invoice-store"
 import { answer, ok, refuse } from "@/lib/erp/http"
-import { rights } from "@/lib/erp/warehouse-rights"
+import { mayWriteKind, rightsOf } from "@/lib/erp/warehouse-rights"
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -14,5 +14,5 @@ export const GET = withRlsAuth<Ctx>("warehouse", "read", (req, auth, { params })
   const { id } = await params
   if (req.nextUrl.searchParams.get("fill") === "1") return ok({ fill: await fillFromInvoice(auth.orgId, id) })
   const sales = await salesOfInvoice(auth.orgId, id)
-  return ok({ sales, shipped: sales.some((sale) => sale.state === "posted"), mayCreate: rights(auth.orgId, auth.role).mayWrite })
+  return ok({ sales, shipped: sales.some((sale) => sale.state === "posted"), mayCreate: mayWriteKind(rightsOf(auth), "sale") })
 }))

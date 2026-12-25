@@ -12,6 +12,7 @@ import type { LeaveBalance } from "@/lib/mtm/leave-year"
 import { readOwnDossierView } from "@/lib/mtm/employee-dossier-store"
 import type { EmployeeDossierView } from "@/lib/mtm/employee-dossier"
 import { mtmAppLanguage } from "@/lib/mtm/agent-language"
+import { countOwnCertificates } from "@/lib/mtm/certificates-store"
 import { countOwnDocuments } from "@/lib/mtm/kabinet/documents"
 import { ATTENDANCE_REQUEST_KINDS } from "@/lib/mtm/attendance-request-contract"
 import { readAttendanceDayKinds } from "@/lib/mtm/attendance-day-kind-store"
@@ -40,6 +41,8 @@ export interface KabinetPanel {
   leave: LeaveBalance | null
   documents: { turn: number; signed: number; first: { id: string; title: string } | null }
   requests: { pending: number }
+  /** «Arayışlar»: how many HR have not answered, how many became ready this month. */
+  certificates: { waiting: number; ready: number }
   file: { percent: number; missing: number } | null
   /** «Tabelim»: days worked and late arrivals this month, as the timesheet counts them. */
   month: { workedDays: number; lateCount: number } | null
@@ -84,6 +87,7 @@ export async function readKabinetPanel(self: AttendanceSelf, now = new Date()): 
     const day = await tx.mtmAgentWorkday.findFirst({ where: { organizationId: self.organizationId, agentId: self.agentId, workDate: dateOf(today) }, select: DAY_SELECT })
     const pending = await tx.mtmHrmRequest.count({ where: { organizationId: self.organizationId, agentId: self.agentId, status: "PENDING" } })
     const colleagues = await countColleagues(tx, self)
+    const certificates = await countOwnCertificates(tx, self, now)
     const documents = await countOwnDocuments(tx, self, now)
     let file: KabinetPanel["file"] = null
     try {
@@ -110,6 +114,7 @@ export async function readKabinetPanel(self: AttendanceSelf, now = new Date()): 
       today: dayOf(day, today, now),
       documents,
       requests: { pending },
+      certificates,
       colleagues,
       file,
     }

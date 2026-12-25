@@ -45,10 +45,12 @@
 // «Kadr uçotu» films (2026-12-21) live in their own file; see its header for what is needed before a take.
 import personnel from "./personnel.mjs";
 import personnelSections from "./personnel-sections.mjs";
+import personnelPapers from "./personnel-papers.mjs";
 import loyaltyProgram from "./loyalty-program.mjs";
 import inboxSections from "./inbox-sections.mjs";
 import warehouseAccounting from "./warehouse-accounting.mjs";
 import eventsSurveys from "./events-surveys.mjs";
+import personCards from "./person-cards.mjs";
 import inboxMaterials from "./inbox-materials.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -549,47 +551,6 @@ const AG_GROUP = ["main :text('Farid Aliyev')", "main h3", "main"];
 // The form is a Radix Dialog — MODAL_CANCEL (or Escape) closes it.
 const AG_ADD = ["main button:has(svg.lucide-plus)", "main button:has-text('Добавить агента')", "main button:has-text('Add Agent')", "main button:has-text('Agent əlavə et')"];
 const AG_EDIT = ["main button:has(svg.lucide-pencil)", "main button:has(svg.lucide-square-pen)"];
-
-// ── leads (Lead management) ─────────────────────────────────────────────────
-// Verified LIVE against prod-demo 2026-07-28 (probe + source read):
-//  - Anchors: leads-list (title + counter), leads-score (avg score / hot leads),
-//    leads-status-filter (the status chips), leads-convert (the kanban board in
-//    card view, the <tbody> in table view).
-//  - Views: «Analitika» and «Siyahı» stay on /leads. «Anlayışlar» NAVIGATES
-//    AWAY to /contacts?entity=leads — never click it inside this guide.
-//  - Kanban card: the card itself routes to /leads/<id>; its footer icon
-//    buttons are convert (the only one carrying a title attribute), edit and
-//    delete. Cards drag between status columns — narrated, not performed, since
-//    the recorder has no drag helper.
-//  - Convert opens LeadConvertDialog (deal title · stage with probability ·
-//    value). We open it and press Cancel — nothing is ever converted.
-//  - The new-lead modal is NOT role=dialog; close it with the Cancel button.
-//  - Live demo data: 43 leads · avg 34/100 · 3 converted · pipeline ₼384K ·
-//    TikTok = 81% of sources; qualified holds "Vahid Kasımoğlu / Memarlıq
-//    şirkəti" at $350,000; search "Rauf" → "Rauf Cold Advisor / ADV-DEMO
-//    Dormant Prospect" 37/100, $9,000. Counters drift with the demo tenant, so
-//    the narration leans on structure rather than exact totals.
-const btn = (az, en, ru) => [
-  `main button:has-text('${az}')`, `main button:has-text('${en}')`, `main button:has-text('${ru}')`,
-];
-const LEADS_HEAD = ["[data-tour-id='leads-list']", "main"];
-const LEADS_SCORE = ["[data-tour-id='leads-score']", "main"];
-const LEADS_FILTER = ["[data-tour-id='leads-status-filter']", "main"];
-const LEADS_BOARD = ["[data-tour-id='leads-convert']", "main"];
-const LEADS_CHIP_QUALIFIED = btn("Kvalifikasiya edildi", "Qualified", "Квалифицирован");
-const LEADS_CHIP_ALL = btn("Hamısı", "All", "Все");
-const LEADS_NEW = btn("Yeni lid", "New Lead", "Новый лид");
-const LEADS_ANALYTICS = btn("Analitika", "Analytics", "Аналитика");
-const LEADS_SEARCH = [
-  "main input[placeholder*='axtarış']", "main input[placeholder*='Search leads']",
-  "main input[placeholder*='Поиск лидов']", "main input >> nth=1",
-];
-// The three filter dropdowns, left to right: category · source · sort.
-const leadsSelect = (n) => [`main select >> nth=${n}`, "[data-tour-id='leads-status-filter']", "main"];
-// Only the convert control carries a title attribute inside a card.
-const LEADS_CONVERT_BTN = [
-  "[data-tour-id='leads-convert'] button[title]", "[data-tour-id='leads-convert'] button", "main",
-];
 
 // ── lead-rules (automatic lead assignment) ──────────────────────────────────
 // Verified LIVE against prod-demo 2026-07-29 (probe + source read):
@@ -1100,9 +1061,11 @@ export default {
   ...loyaltyProgram,
   ...personnel,
   ...personnelSections,
+  ...personnelPapers,
   ...inboxSections,
   ...warehouseAccounting,
   ...eventsSurveys,
+  ...personCards,
   ...inboxMaterials,
   boards: {
     route: "/boards",
@@ -2423,163 +2386,6 @@ export default {
     ],
   },
 
-  leads: {
-    route: "/leads",
-    title: { az: "Lidlər", en: "Leads", ru: "Лиды" },
-    scenes: [
-      // 1 — What the section is + the live counters.
-      {
-        voice: {
-          az: "Bu, «Lidlər» bölməsidir — satışın ilk mərhələsi. Maraq göstərən hər adam, gələn hər müraciət burada bir kartda toplanır və heç biri itmir. Yuxarıda bölmənin nəbzi görünür: neçə lid var, orta bal nədir, neçəsi artıq sövdələşməyə çevrilib. Yəni siz sadəcə siyahıya yox, işin real vəziyyətinə baxırsınız.",
-          en: "This is the Leads section — the first stage of sales. Every person who shows interest, every incoming request lands here as a card, and none of them gets lost. At the top you see the pulse of the section: how many leads there are, what the average score is, how many have already been converted into deals. So you're not looking at a list — you're looking at the real state of the work.",
-          ru: "Это раздел «Лиды» — первая стадия продаж. Каждый проявивший интерес человек, каждое входящее обращение попадает сюда карточкой, и ни один не теряется. Сверху виден пульс раздела: сколько лидов, какой средний балл, сколько уже превратилось в сделки. То есть вы смотрите не на список, а на реальное состояние работы.",
-        },
-        do: async (p, l, h) => {
-          await h.hover(LEADS_HEAD);
-          await h.holdUntil(0.38);
-          await h.moveTo(LEADS_SCORE);
-          await h.holdUntil(0.72);
-          await h.hover(LEADS_SCORE);
-        },
-      },
-      // 2 — Da Vinci scoring: why a lead gets its grade.
-      {
-        voice: {
-          az: "Hər lidin öz balı və hərfi var — bunu Da Vinci özü hesablayır. Səkkiz amilə baxır: korporativ email üstünə on bal, C-səviyyəli vəzifə iyirmi bal, qeydlərdə «büdcə» sözü daha on bal, köhnəlmiş lid isə on beş bal itirir. Buna görə A hərfli lid təsadüfi deyil — o, dəlillə seçilib. Siz isə kimə birinci zəng edəcəyinizi təxminlə yox, balla qərar verirsiniz.",
-          en: "Every lead carries a score and a grade — Da Vinci calculates it by itself. It looks at eight factors: a corporate email adds ten points, a C-level title adds twenty, the word “budget” in the notes adds another ten, while a stale lead loses fifteen. So an A-grade lead isn't an accident — it was picked with evidence. And you decide who to call first by score, not by gut feeling.",
-          ru: "У каждого лида есть балл и буква — их считает сам Da Vinci. Он смотрит на восемь факторов: корпоративная почта плюс десять баллов, должность C-уровня плюс двадцать, слово «бюджет» в заметках ещё плюс десять, а устаревший лид теряет пятнадцать. Поэтому лид с буквой A — не случайность, он выбран по доказательствам. А вы решаете, кому звонить первым, по баллу, а не на глаз.",
-        },
-        do: async (p, l, h) => {
-          await h.hover(LEADS_SCORE);
-          await h.holdUntil(0.4);
-          await h.moveTo(LEADS_BOARD);
-          await h.holdUntil(0.75);
-          await h.hover(LEADS_BOARD);
-        },
-      },
-      // 3 — The status board: the lead's path, and drag to move it.
-      {
-        voice: {
-          az: "Aşağıda lidin yolu var: yeni, əlaqə quruldu, kvalifikasiya edildi, çevrildi, itirildi. Hər sütun bir mərhələdir və hər kartda ad, şirkət, bal və gözlənilən məbləğ görünür. Kartı qonşu sütuna sürüklədikdə mərhələ dərhal dəyişir — vəziyyəti yeniləmək üçün heç bir forma açmağa ehtiyac yoxdur.",
-          en: "Below is the lead's journey: new, contacted, qualified, converted, lost. Each column is a stage, and each card shows the name, the company, the score and the expected amount. Drag a card into the next column and the stage changes immediately — you don't have to open a single form to update the state.",
-          ru: "Ниже — путь лида: новый, связались, квалифицирован, конвертирован, потерян. Каждая колонка — это стадия, а на карточке видно имя, компанию, балл и ожидаемую сумму. Перетащите карточку в соседнюю колонку — стадия изменится сразу, и открывать какую-либо форму для этого не нужно.",
-        },
-        do: async (p, l, h) => {
-          await showBlock(p, "leads-convert");
-          await h.hover(LEADS_BOARD);
-          await h.holdUntil(0.45);
-          await h.moveTo(LEADS_FILTER);
-          await h.holdUntil(0.78);
-          await h.hover(LEADS_BOARD);
-        },
-      },
-      // 4 — Status chips: focus on the qualified ones.
-      {
-        voice: {
-          az: "Statuslara görə süzgəcləmək bir kliklə olur. «Kvalifikasiya edildi» filtrinə basırıq — və ekranda yalnız artıq yoxlanmış, pula ən yaxın lidlər qalır. Bax burada üç yüz əlli min dollarlıq bir lid var. Gündəlik işin mənası budur: siz bütün siyahını yox, məhz vacib olanı görürsünüz.",
-          en: "Filtering by status takes one click. We press the “Qualified” filter — and only the leads that are already vetted, the ones closest to money, stay on screen. Look, here is a lead worth three hundred and fifty thousand dollars. That's the point of the daily work: you see what matters, not the whole list.",
-          ru: "Фильтр по статусу — в один клик. Нажимаем «Квалифицирован» — и на экране остаются только уже проверенные лиды, самые близкие к деньгам. Вот здесь лид на триста пятьдесят тысяч долларов. В этом и смысл ежедневной работы: вы видите не весь список, а именно то, что важно.",
-        },
-        do: async (p, l, h) => {
-          await h.click(LEADS_CHIP_QUALIFIED);
-          await h.sleep(900);
-          await showBlock(p, "leads-convert");
-          await h.holdUntil(0.55);
-          await h.hover(LEADS_BOARD);
-        },
-      },
-      // 5 — Category / source / sort: where the leads come from.
-      {
-        voice: {
-          az: "Filtri geri açırıq və digər kəsiklərə baxırıq: kateqoriya — VIP, tərəfdaş, potensial; mənbə — sayt, LinkedIn, tövsiyə, soyuq zəng, sosial şəbəkə. Bu demo bazada lidlərin böyük hissəsi TikTok-dan gəlir. Belə bir kəsik marketinq büdcəsi barədə qərarı dəyişir: hansı kanal işləyir, hansı yox — bu, artıq rəqəmlə görünür. Yanda isə sıralama var: Da Vinci balına görə ən güclü lidləri yuxarı qaldırırsınız.",
-          en: "We open the filter back up and look at the other cuts: category — VIP, partner, prospect; source — website, LinkedIn, referral, cold call, social. In this demo base most of the leads come from TikTok. A cut like that changes the marketing budget decision: which channel works and which doesn't is now visible as a number. And next to it is sorting — by Da Vinci score you lift the strongest leads to the top.",
-          ru: "Возвращаем фильтр и смотрим другие срезы: категория — VIP, партнёр, потенциальный; источник — сайт, LinkedIn, рекомендация, холодный звонок, соцсети. В этой демо-базе большая часть лидов приходит из TikTok. Такой срез меняет решение по маркетинговому бюджету: какой канал работает, а какой нет — теперь видно цифрой. А рядом сортировка — по баллу Da Vinci вы поднимаете наверх самые сильные лиды.",
-        },
-        do: async (p, l, h) => {
-          await h.click(LEADS_CHIP_ALL);
-          await h.sleep(700);
-          await h.holdUntil(0.32);
-          await h.moveTo(leadsSelect(0));
-          await h.holdUntil(0.55);
-          await h.moveTo(leadsSelect(1));
-          await h.holdUntil(0.82);
-          await h.moveTo(leadsSelect(2));
-        },
-      },
-      // 6 — Search: find one lead among dozens.
-      {
-        voice: {
-          az: "Konkret adam lazımdırsa — axtarış var. Ad, şirkət, email və ya telefon üzrə yazırsınız və lid dərhal tapılır. Bax, bu lid otuz yeddi bal toplayıb və doqquz min dollar gözlənilən məbləği var. Yəni yüzlərlə qeyd arasında axtarmağa vaxt sərf etmirsiniz.",
-          en: "If you need one specific person — there's search. You type a name, a company, an email or a phone number, and the lead is found instantly. This one has scored thirty-seven points with nine thousand dollars of expected value. So you don't burn time digging through hundreds of records.",
-          ru: "Если нужен конкретный человек — есть поиск. Вы вводите имя, компанию, email или телефон, и лид находится сразу. Вот у этого лида тридцать семь баллов и девять тысяч долларов ожидаемой суммы. То есть вы не тратите время на раскопки среди сотен записей.",
-        },
-        do: async (p, l, h) => {
-          await h.fill(LEADS_SEARCH, "Rauf");
-          await h.holdUntil(0.5);
-          await showBlock(p, "leads-convert");
-          await h.hover(LEADS_BOARD);
-        },
-      },
-      // 7 — Add a lead by hand: the full capture form (opened, then cancelled).
-      {
-        voice: {
-          az: "Yeni lidi əl ilə də əlavə edə bilərsiniz — «Yeni lid» düyməsi. Formada təkcə ad və telefon yoxdur: email, WhatsApp, Telegram, mənbə, prioritet, gözlənilən məbləğ, satış hunisi və məsul satıcı da var. Yəni lid ilk andan tam kontekstlə yaranır və kimin üzərində olduğu bəllidir. Biz burada heç nə saxlamırıq — formanı göstərib bağlayırıq.",
-          en: "You can also add a lead by hand — the “New Lead” button. The form isn't just a name and a phone: there's email, WhatsApp, Telegram, source, priority, expected amount, the sales funnel and the responsible salesperson. So the lead is created with full context from the first moment, and it's clear whose it is. We're not saving anything here — we just show the form and close it.",
-          ru: "Лид можно добавить и вручную — кнопка «Новый лид». В форме не только имя и телефон: есть email, WhatsApp, Telegram, источник, приоритет, ожидаемая сумма, воронка продаж и ответственный продавец. То есть лид создаётся с полным контекстом с первой секунды, и сразу понятно, чей он. Мы здесь ничего не сохраняем — просто показываем форму и закрываем.",
-        },
-        do: async (p, l, h) => {
-          await h.click(LEADS_NEW);
-          await h.holdUntil(0.75);
-          await h.click(MODAL_CANCEL);
-        },
-      },
-      // 8 — Convert to deal: the moment a lead becomes money.
-      {
-        voice: {
-          az: "Ən vacib addım — lidi sövdələşməyə çevirmək. Kartdakı ox düyməsi pəncərəni açır və sistem hər şeyi özü hazırlayır: kontakt yaradılır, sövdələşmənin adı, satış hunisi, mərhələsi — ehtimalı ilə birlikdə — və məbləğ artıq doldurulub. Bir təsdiq, və lid satış boru xəttində olur; heç nəyi yenidən yazmırsınız. Biz nümunə üçün pəncərəni açıb bağlayırıq.",
-          en: "The most important step — turning a lead into a deal. The arrow button on the card opens the window, and the system prepares everything itself: a contact is created, the deal name, the sales funnel, the stage — with its probability — and the amount are already filled in. One confirmation, and the lead is in the sales pipeline; you retype nothing. For the demo we just open the window and close it.",
-          ru: "Самый важный шаг — превратить лид в сделку. Кнопка со стрелкой на карточке открывает окно, и система готовит всё сама: создаётся контакт, название сделки, воронка продаж, стадия — вместе с вероятностью — и сумма уже подставлены. Одно подтверждение, и лид в воронке продаж; перенабирать ничего не нужно. Для примера мы просто откроем окно и закроем.",
-        },
-        do: async (p, l, h) => {
-          await showBlock(p, "leads-convert");
-          await h.click(LEADS_CONVERT_BTN);
-          await h.holdUntil(0.72);
-          await h.click(MODAL_CANCEL);
-        },
-      },
-      // 9 — Analytics view: the section answers management questions.
-      {
-        voice: {
-          az: "Və nəhayət — «Analitika» görünüşü. Burada bölmə rəhbərin suallarına cavab verir: konversiya faizi nədir, boru kəmərində nə qədər pul var, lidlər hansı statuslarda ilişib, hansı mənbə real nəticə gətirir, hansı lidlər ən yüksək baldadır. Aşağıda konversiya hunisi var — yenidən çevrilməyə qədər hər mərhələdə nə qədər itki olduğunu göstərir.",
-          en: "And finally — the “Analytics” view. Here the section answers the manager's questions: what the conversion rate is, how much money sits in the pipeline, which statuses the leads are stuck in, which source brings real results, which leads score highest. At the bottom is the conversion funnel — it shows how much is lost at every stage on the way from new to converted.",
-          ru: "И наконец — представление «Аналитика». Здесь раздел отвечает на вопросы руководителя: какова конверсия, сколько денег в воронке, в каких статусах застряли лиды, какой источник даёт реальный результат, какие лиды с самым высоким баллом. Внизу — воронка конверсии: она показывает, сколько теряется на каждом этапе от нового до конвертированного.",
-        },
-        do: async (p, l, h) => {
-          await h.click(LEADS_ANALYTICS);
-          await h.sleep(1200);
-          await h.holdUntil(0.4);
-          await h.hover(LEADS_HEAD);
-          await h.holdUntil(0.62);
-          await p.evaluate(() => window.scrollBy(0, 520)).catch(() => {});
-          await h.holdUntil(0.85);
-          await p.evaluate(() => window.scrollBy(0, 520)).catch(() => {});
-        },
-      },
-      // 10 — Closing value.
-      {
-        voice: {
-          az: "Beləliklə, «Lidlər» bölməsi hər şeyi bir yerdə saxlayır: gələn marağı itirmir, Da Vinci balı ilə prioritet verir, mərhələ üzrə aparır və bir kliklə sövdələşməyə çevirir. Satışın başlanğıcı təsadüf olmaqdan çıxır — idarə olunan prosesə çevrilir.",
-          en: "So the Leads section holds it all together: it never loses an incoming interest, it prioritizes with the Da Vinci score, it moves the lead through the stages and converts it into a deal in one click. The start of your sales stops being a matter of chance — it becomes a managed process.",
-          ru: "Итак, раздел «Лиды» держит всё вместе: не теряет входящий интерес, расставляет приоритеты по баллу Da Vinci, ведёт по стадиям и одним кликом превращает лид в сделку. Начало продаж перестаёт быть делом случая и становится управляемым процессом.",
-        },
-        do: async (p, l, h) => {
-          await h.hover(LEADS_HEAD);
-          await h.holdUntil(0.5);
-          await h.moveTo(LEADS_SCORE);
-        },
-      },
-    ],
-  },
 
   "ai-actions": {
     route: "/ai/actions",

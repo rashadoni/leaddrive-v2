@@ -6,12 +6,14 @@
  */
 import { useTranslations } from "next-intl"
 import { PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { ContractField } from "@/components/erp/document-contract"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import type { DocumentWork, HeadField } from "@/components/erp/document-state"
 import { InvoiceField } from "@/components/erp/sale-invoice-field"
 import { StocktakingField } from "@/components/erp/stocktaking-field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { PROGRAM_SETTLEMENT_ACCOUNTS } from "@/lib/erp/account-rules"
 import { DOCUMENT_LIMITS, documentDateText, incomingNumberOf } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
@@ -86,12 +88,7 @@ export function HeadFields({ work, only, plain = false }: { work: DocumentWork; 
           {problemLine("counterpartyId")}
         </div>
       )}
-      {on("contract") && (
-        <div>
-          <Label htmlFor="document-contract">{t("head.contract")}</Label>
-          <Input id="document-contract" value="" readOnly placeholder={t("head.noContract")} className="mt-1.5 bg-muted/40" data-testid="document-contract" />
-        </div>
-      )}
+      {on("contract") && <ContractField work={work} />}
       {/* The CRM's invoice: for who sees invoices; the one that stands stays with everyone's change. */}
       {on("invoice") && invoicesOpen && (
         <InvoiceField chosen={invoice} counterpartyId={form.counterpartyId} disabled={!editable}
@@ -151,10 +148,10 @@ export function HeadFields({ work, only, plain = false }: { work: DocumentWork; 
           <Input id="document-bank" value={bankAccount} readOnly className="mt-1.5 bg-muted/40 tabular-nums" data-testid="document-bank" />
         </div>
       )}
-      {on("settlement") && (
+      {on("settlement") && work.accountsOpen && (
         <div className="md:col-span-2">
           <span className="text-sm font-medium">{t("head.settlement")}</span>
-          <p className="mt-2.5 text-sm text-muted-foreground" data-testid="document-settlement">{t("head.settlementText", { date: documentDateText(form.date).slice(0, 10) })}</p>
+          <p className="mt-2.5 text-sm text-muted-foreground" data-testid="document-settlement">{t("head.settlementText", { date: documentDateText(form.date).slice(0, 10), customer: work.taken.settlement?.customer ?? PROGRAM_SETTLEMENT_ACCOUNTS.customer ?? "", advance: work.taken.settlement?.advanceIn ?? PROGRAM_SETTLEMENT_ACCOUNTS.advanceIn ?? "" })}</p>
         </div>
       )}
     </>

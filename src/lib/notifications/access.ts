@@ -11,6 +11,7 @@ import { BOOKING_MODULE_ID, hasModule, LEGACY_MODULE_MAP } from "@/lib/modules"
 import { isNavItemEnabled, navItems, NAV_GROUP_ORDER } from "@/lib/nav-items"
 import type { Module } from "@/lib/permissions"
 import { ENTITY_TO_MODULE } from "@/lib/notifications/taxonomy"
+import { isTenantCapabilityEnabled } from "@/lib/tenant-capabilities"
 import { hideableIdForGateModule, PERSONNEL_HIDEABLE_ID } from "@/lib/user-module-access"
 
 // ---------------------------------------------------------------------------
@@ -180,12 +181,18 @@ export function canNotifyEntityType(ctx: NotificationAccessCtx, entityType: stri
   // superadmin bypasses the org-feature gate — mirrors accessibleNavItems' `showAll`
   // in nav-items.ts (superadmin manages the whole platform, sees every module).
   // Non-superadmin must have the org module enabled.
+  // Route & Field and Personnel are sold apart since 2026-10-14 and a new grant writes only its own key, not the old
+  // `mtm` bundle: until 2026-12-24 a company with Personnel alone saw no request, no explanation in its bell. The menu asks
+  // the same question (isNavItemEnabled).
+  const field = moduleId === "mtm" ? (entityType.startsWith("mtm_attendance_") ? "personnel" : "route-field") : null
   const orgAccess =
     ctx.role === "superadmin" ||
-    hasModule(
-      { plan: ctx.plan ?? "", addons: ctx.addons, modules: ctx.modules },
-      orgModuleId
-    )
+    (field
+      ? isTenantCapabilityEnabled(field, { plan: ctx.plan, addons: ctx.addons, modules: ctx.modules })
+      : hasModule(
+          { plan: ctx.plan ?? "", addons: ctx.addons, modules: ctx.modules },
+          orgModuleId
+        ))
   // ROLE gate stays on the FINE legacy id — per-entity granularity preserved
   // (e.g. support: events:read but campaigns:[] → campaign delivery still denied).
   return orgAccess && roleCanRead(ctx.role, moduleId)

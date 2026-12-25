@@ -123,19 +123,19 @@ export function LeadCompanyLink({ leadId, orgId, companyName, company, editable,
             {company.name}
           </Link>
         ) : (
-          <span className="font-medium">{companyName || "---"}</span>
+          companyName ? <span className="font-medium">{companyName}</span> : null
         )}
         {editable && !company && (
-          <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={begin} data-testid="lead-company-begin">
+          <Button type="button" size="sm" variant="outline" className="h-9 gap-1.5 px-3 text-sm" onClick={begin} data-testid="lead-company-begin">
             <Link2 className="h-3.5 w-3.5" /> {t("link")}
           </Button>
         )}
         {editable && company && (
           <>
-            <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={begin}>
+            <button type="button" className="text-[13px] font-normal text-muted-foreground hover:text-foreground hover:underline" onClick={begin}>
               {t("change")}
             </button>
-            <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={unlink} disabled={busy} data-testid="lead-company-unlink">
+            <button type="button" className="text-[13px] font-normal text-muted-foreground hover:text-foreground hover:underline" onClick={unlink} disabled={busy} data-testid="lead-company-unlink">
               {t("unlink")}
             </button>
           </>

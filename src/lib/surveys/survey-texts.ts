@@ -89,14 +89,14 @@ export function scoreRange(type: string): { min: number; max: number } {
   return { min: 0, max: 10 }
 }
 
-const LETTER: Record<Locale, { text: string; button: string; stop: string }> = {
-  az: { text: "Fikriniz bizim üçün vacibdir. Cavab bir dəqiqədən az vaxt aparır.", button: "Cavab vermək", stop: "Sorğu almamaq üçün STOP yazın." },
-  ru: { text: "Нам важно ваше мнение. Ответ займёт меньше минуты.", button: "Ответить", stop: "Чтобы не получать опросы, ответьте STOP." },
-  en: { text: "Your opinion matters to us. Answering takes less than a minute.", button: "Answer", stop: "Reply STOP to get no more surveys." },
+const LETTER: Record<Locale, { text: string; again: string; button: string; stop: string }> = {
+  az: { text: "Fikriniz bizim üçün vacibdir. Cavab bir dəqiqədən az vaxt aparır.", again: "Sizə göndərdiyimiz sorğu hələ açıqdır. Bir dəqiqəniz varsa, cavab verin: fikriniz bizim üçün vacibdir.", button: "Cavab vermək", stop: "Sorğu almamaq üçün STOP yazın." },
+  ru: { text: "Нам важно ваше мнение. Ответ займёт меньше минуты.", again: "Опрос, который мы вам прислали, ещё открыт. Если найдётся минута, ответьте: нам важно ваше мнение.", button: "Ответить", stop: "Чтобы не получать опросы, ответьте STOP." },
+  en: { text: "Your opinion matters to us. Answering takes less than a minute.", again: "The survey we sent you is still open. If you have a minute, please answer: your opinion matters to us.", button: "Answer", stop: "Reply STOP to get no more surveys." },
 }
 
-export function surveyLetterWords(locale: Locale): { text: string; button: string } {
-  return LETTER[locale]
+export function surveyLetterWords(locale: Locale, reminder = false): { text: string; button: string } {
+  return { text: reminder ? LETTER[locale].again : LETTER[locale].text, button: LETTER[locale].button }
 }
 
 /**

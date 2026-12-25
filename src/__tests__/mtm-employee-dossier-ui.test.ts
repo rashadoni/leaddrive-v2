@@ -89,7 +89,7 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 describe("Personnel → an employee's card in tiles, with the personal file", () => {
   it("stands as tiles that say what is inside or what is missing, and opens one section at a time as text", async () => {
     await render()
-    expect([...container.querySelectorAll('[data-testid^="employee-tile-"][aria-expanded] b')].map(item => item.textContent)).toEqual(["Şəxsiyyət sənədi", "Ünvan və yaxın adam", "Ailə", "Təhsil və hərbi uçot", "Vəzifə və əlaqə", "Maaş və keçirilmə", "Əmək müqaviləsi", "Məzuniyyət", "Sənədlər"])
+    expect([...container.querySelectorAll('[data-testid^="employee-tile-"][aria-expanded] b')].map(item => item.textContent)).toEqual(["Şəxsiyyət sənədi", "Ünvan və yaxın adam", "Ailə", "Təhsil və hərbi uçot", "Vəzifə və əlaqə", "Maaş və keçirilmə", "Əmək müqaviləsi", "Məzuniyyət", "Sənədlər", "Əmlak"])
     // Nothing is open and there is not one field on the page.
     expect(container.querySelector("#employee-panel")).toBeNull(); expect(container.querySelectorAll("input, select")).toHaveLength(0)
     expect(tile("person").textContent).toContain("••••567"); expect(tile("address").textContent).toContain("Nümunə küç. 12"); expect(tile("contract").textContent).toContain("№ ƏM-2023/014")

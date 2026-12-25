@@ -401,7 +401,6 @@
     "socialMonitoringOverview": "Bütün brendlər bir ekranda",
     "socialMonitoringClients": "Kim üçün izləyirik",
     "socialMonitoringFindings": "Haqqınızda post və şərhlər",
-    "socialMonitoringReplies": "Cavab gözləyənlər",
     "socialMonitoringSources": "Harada axtarırıq",
     "socialMonitoringScenarios": "Tapılanda nə baş verir",
     "socialMonitoringSubjects": "Hansı sözləri axtarırıq",
@@ -546,7 +545,25 @@
     "personnelAnnouncements": "Kadrlar şöbəsinin elanları və yaxın ad günləri",
     "personnelExplanations": "Niyə gecikib və ya gəlməyib — əməkdaşların cavabları",
     "personnelReports": "N-1t tabeli, xülasələr, gecikmələr, məzuniyyətlər, Excel/PDF",
-    "personnelSettings": "İş vaxtı, qrafiklər, məzuniyyətlər və yoxlamalar"
+    "personnelSettings": "İş vaxtı, qrafiklər, məzuniyyətlər və yoxlamalar",
+    "accountingAccess": "Anbarda və mühasibatda kimin hansı hüququ var",
+    "accountingAccountRules": "Mal, borc və pul hansı uçot hesabına yazılır",
+    "accountingContracts": "Kimə, hansı müqavilə ilə nə qədər borcumuz var",
+    "accountingNotReflected": "Uçota düşməyən sənədlər: hesabı qoyulmayıb",
+    "warehouseEqaime": "Yüklənmiş e-qaimə ilə malı yazmadan qəbul et",
+    "accountingCost": "Malın maya dəyəri hansı aydan hesablanır",
+    "personnelProperty": "Noutbuk, telefon və açarlar: kimdə nə var",
+    "accountingEntries": "Keçirilmiş sənədin yazılışları",
+    "accountingOperations": "Uçota əl ilə yazılar və sənədlərin ləğvi",
+    "accountingReports": "Hesablarda nə var, kim kimə borcludur, haradan gəlib, haraya gedib",
+    "accountingBalanceSheet": "Hesablarda indi nə var: pul, mal, borc",
+    "accountingAccountSheet": "Bir hesab nədən ibarətdir",
+    "accountingAccountCard": "Hesab günbəgün, bank çıxarışı kimi",
+    "accountingAccountAnalysis": "Hesaba haradan gəlib, haraya gedib",
+    "accountingSubkonto": "Bir tərəfdaş, müqavilə və ya mal haqqında hər şey",
+    "accountingJournal": "Bütün sənədlərin yazılışları bir siyahıda",
+    "warehouseMovementReport": "Mal hansı məbləğdə gəlib və gedib",
+    "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1167,7 +1184,25 @@
     "personnelAnnouncements": "Elanlar",
     "personnelExplanations": "İzahatlar",
     "personnelReports": "Hesabatlar",
-    "personnelSettings": "Parametrlər"
+    "personnelSettings": "Parametrlər",
+    "accountingAccess": "Kim nə edir",
+    "accountingAccountRules": "Nə hansı hesaba düşür",
+    "accountingContracts": "Müqavilələr və borclar",
+    "accountingNotReflected": "Uçot üçün nə çatmır",
+    "warehouseEqaime": "Qaimə ilə mal qəbulu",
+    "accountingCost": "Maya dəyəri",
+    "personnelProperty": "Əmlak",
+    "accountingEntries": "Sənəd uçotda nə yazıb",
+    "accountingOperations": "Əl ilə yazılanlar",
+    "accountingReports": "Hesabatlar",
+    "accountingBalanceSheet": "Dövriyyə-saldo cədvəli",
+    "accountingAccountSheet": "Hesab üzrə dövriyyə-saldo cədvəli",
+    "accountingAccountCard": "Hesab kartı",
+    "accountingAccountAnalysis": "Hesabın analizi",
+    "accountingSubkonto": "Subkontonun analizi",
+    "accountingJournal": "Müxabirləşmələr jurnalı",
+    "warehouseMovementReport": "Malların hərəkəti",
+    "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi"
   },
   "auth": {
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
@@ -1770,6 +1805,12 @@
       "history": {
         "block": "Satış zəngləri qadağan edildi",
         "allow": "Satış zənglərinə icazə verildi"
+      },
+      "short": {
+        "allow": "Təsdiqlə",
+        "block": "Qadağan et",
+        "restore": "Qadağanı götür",
+        "title": "Satış zəngi icazəsi"
       }
     },
     "customerStage_sales_contacted": "Satış əlaqə saxladı",
@@ -1885,6 +1926,7 @@
     "modalSending": "Göndərilir...",
     "modalAiAnalysis": "Da Vinci Təhlil",
     "modalRecalculate": "Da Vinci ilə yenidən hesabla",
+    "modalRecalculateSilent": "Da Vinci cavab vermədi. Bu bal CRM-in öz qaydaları ilə hesablanıb. Bir azdan yenidən yoxlayın.",
     "modalRecalculating": "Təhlil...",
     "modalGrade": "Dərəcə",
     "modalScore": "Bal",
@@ -8097,10 +8139,34 @@
       "newDesc": "Şirkətə bağlayın, telefon + email əlavə edin. Daha çox məlumat = daha dəqiq AI qiymətləndirmə."
     },
     "contactDetail": {
-      "kpiTitle": "Aktivlik profili",
-      "kpiDesc": "Fəaliyyət sayı, son əlaqə tarixi, aktivlik balı. 30+ gün əlaqə olmasa bal düşür.",
-      "commTitle": "Əlaqə saxlayın",
-      "commDesc": "Zəng, email və ya WhatsApp buradan birbaşa. Hər əlaqə qeydə alınır və aktivlik balını artırır."
+      "stepTitle": "Əvvəlcə bura baxın",
+      "stepDesc": "Kart ən vacib işi özü seçir və səbəbini yazır. Qalan işlər altında növbə ilə durur.",
+      "moodTitle": "Münasibət necədir",
+      "moodDesc": "0-dan 100-ə bal və yanında səbəbləri. Səbəb aradan qalxanda bal da qalxır.",
+      "widgetsTitle": "İşi elə burada görün",
+      "widgetsDesc": "Cavab yazın, tapşırığı bağlayın, mərhələni dəyişin, ödənişi yazın. Başqa səhifəyə keçmək lazım deyil.",
+      "feedTitle": "Bir tarixçə",
+      "feedDesc": "Zəng, mesaj, satış, ödəniş və rəylər bir yerdə, lid olduğu vaxt da daxil. Sətrə basın, təfərrüatı açılacaq."
+    },
+    "leadDetail": {
+      "stepTitle": "Əvvəlcə bura baxın",
+      "stepDesc": "Kart ən vacib işi özü seçir: nə qədər gözləyir, müştəri nə yazıb və nəyi basmaq lazımdır.",
+      "moodTitle": "Lidin balı",
+      "moodDesc": "Bal nə qədər yüksəkdirsə, almağa o qədər yaxındır. Səbəblərini görmək üçün altındakı «Niyə?»-yə basın.",
+      "widgetsTitle": "İşi elə burada görün",
+      "widgetsDesc": "Məbləği yazın, tapşırığı bağlayın, cavab yazın, görüş təyin edin. Başqa səhifəyə keçmək lazım deyil.",
+      "feedTitle": "Bir tarixçə",
+      "feedDesc": "Müraciət, zəng, mesaj, qeyd və tapşırıqlar bir yerdə. Lid sövdələşməyə çevriləndə tarixçə kontakta keçir."
+    },
+    "surveyDetail": {
+      "stepTitle": "Əvvəlcə narazılar",
+      "stepDesc": "Aşağı bal verib hələ zəng almayanlar burada çıxır. Düyməyə basın, birincidən başlayacaqsınız.",
+      "moodTitle": "Ümumi əhval",
+      "moodDesc": "Bütün ballar bir rəqəmdə. Altında neçə nəfərin razı, neçəsinin narazı olduğu yazılıb.",
+      "scoresTitle": "Sütun və sözə basın",
+      "scoresDesc": "Bal sütunu və ya söz seçiləndə aşağıda yalnız onun cavabları qalır.",
+      "answersTitle": "Hər cavabın altında iş var",
+      "answersDesc": "Narazıya zəng edin, razıya təşəkkür yazın və ya müştərinin kartını açın."
     },
     "tasks": {
       "statsTitle": "İş yükü paneli",
@@ -8347,8 +8413,6 @@
     "socialMonitoring": {
       "accountsTitle": "Qoşulu hesablar",
       "accountsDesc": "X, Instagram, Facebook, Telegram, VK, YouTube, TikTok. Hesab adı + açar sözlər əlavə edin — biz hər 60 dəq sorğulayırıq.",
-      "feedTitle": "Xatırlatma lenti",
-      "feedDesc": "Bütün xatırlatmalar bir yerdə, əhval teqləri ilə. Klik — bilet/lid/tapşırıq konvertasiyası, statusu dəyişmə, platforma üzrə cavab.",
       "aiTitle": "SMM üçün AI avtomatlaşdırma",
       "aiDesc": "2 yeni ssenari: AI cavablar yazır (💬 Cavab) və viral xatırlatmalarda xəbərdarlıq edir (🚨 Viral). Parametrlər → AI-dən aktiv et."
     },
@@ -9551,8 +9615,11 @@
     "dealCategoryPipeline": "Sövdələşmənin kateqoriyası",
     "dealCategoryPipelineHelp": "Sövdələşmənin istiqamətini seçin. Mərhələlər və ehtimal avtomatik yenilənəcək.",
     "defaultPipeline": "Standart kateqoriya",
+    "leadName": "Ad",
     "leadPipeline": "Lid kateqoriyası / satış hunisi",
-    "leadPipelineHelp": "Satıcının yaratdığı yeni lid standart olaraq Satış hunisinə düşür. Lazım olduqda Tədbir, Memarlar, Ustalar, SMM və ya başqa huni seçin.",
+    "leadPipelineHelp": "Standart huni: «{name}». Lazım olsa, başqasını seçin: {others}{more, plural, =0 {} other { və daha #}}.",
+    "leadPipelineOnly": "Lid «{name}» hunisinə düşəcək.",
+    "phoneUseHint": "(SMS və zəng)",
     "omnichannelDealPipelineHelp": "Inbox-dan yaradılmış lidlərin sövdələşmələri avtomatik olaraq SMM hunisinə yönləndirilir.",
     "dealOfferStatus": "Kommersiya təklifi",
     "dealHasOffers": "{count} təklif əlavə edilib",
@@ -10922,9 +10989,9 @@
     "hintTotalRevenue": "Kampaniyalara bağlı udulmuş sövdələşmələrin dəyəri. Hər valyuta ayrıca göstərilir — müxtəlif valyutalarda məbləğlər toplanmır.",
     "hintTotalCost": "Göndərilmiş kampaniyaların büdcələri. Faktiki xərc məhsulda qeydə alınmır, ona görə daxil edilmiş büdcə götürülür; qaralamalar, planlaşdırılmış və ləğv edilmiş kampaniyalar sayılmır.",
     "hintRoi": "İnvestisiya gəliri = (Gəlir − Xərc) / Xərc × 100%. Yalnız gəlir və xərc eyni valyutada olanda hesablanır — çevirmək üçün məzənnə yoxdur.",
-    "hintSendRate": "Alıcılara uğurla çatdırılmış mesajların faizi",
-    "hintOpenRate": "Çatdırılmış mesajların açılma faizi",
-    "hintClickRate": "Açılmış mesajlarda linkə klik faizi",
+    "hintSendRate": "Kampaniyaların göndərildiyi alıcıların payı",
+    "hintOpenRate": "Göndərilmiş məktublardan açılanların payı. Açılmaları yalnız e-poçt qeydə alır — SMS, WhatsApp və Telegram bura daxil deyil",
+    "hintClickRate": "Göndərilmiş məktublardan linkə keçilənlərin payı. Klikləri yalnız e-poçt qeydə alır — SMS, WhatsApp və Telegram bura daxil deyil",
     "noCampaigns": "Təhlil üçün kampaniya yoxdur",
     "deals": "Sövdələşmələr",
     "wonDeals": "Qazanılmış",
@@ -14963,6 +15030,7 @@
       "quickAll": "Seçilmiş filtr sahələrinə uyğun bütün müştərilər.",
       "saveView": "Cari filtrləri görünüş kimi saxla ki, sonra bir seçimlə açasan.",
       "deleteView": "Seçilmiş görünüşü sil. Müştərilər özləri silinmir.",
+      "importExcel": "Həkimləri siyahı ilə yüklə: həkim, agenti və klinikası. Əvvəlcə fayl yoxlanılır, «Tətbiq et» basılmayınca bazada heç nə dəyişmir.",
       "createClient": "Bazaya yeni müştəri əlavə et.",
       "refresh": "Siyahını serverdən yenidən oxu.",
       "owner": "Bir məsul əməkdaşın müştərilərini göstər.",
@@ -15047,6 +15115,7 @@
     },
     "title": "Müştərilər",
     "subtitle": "Şəxsi siyahı, peşəkar profil, iş yeri və məsul təyinat",
+    "importFromExcel": "Excel-dən yüklə",
     "createClient": "Müştəri əlavə et",
     "clarityGuide": {
       "title": "Bu bölmə nə üçündür?",
@@ -17598,7 +17667,7 @@
   },
   "mtmExcel": {
     "hint": {
-      "excelImportCustomers": "Müştəri xarici koda görə axtarılır: tapılsa fayla görə yenilənir, yoxsa yaradılır. Boş xana əvvəlki dəyəri əvəz edir. İdxalla müştəri silinmir.",
+      "excelImportCustomers": "Müəssisə xarici koda görə axtarılır: tapılsa fayla görə yenilənir, yoxsa yaradılır. Boş xana əvvəlki dəyəri əvəz edir. İdxalla müəssisə silinmir.",
       "excelImportRoutes": "Marşrut — eyni marşrut kodlu sətirlərdir, hər nöqtəyə bir sətir. Yenilər qaralama kimi yaradılır; eyni kodlu qaralama tam əvəzlənir, dərc olunmuşu dəyişmək olmaz.",
       "excelImportSales": "Sətir — satış sənədinin bir mövqeyidir. Sənədin nömrəsi, tarixi və sətir nömrəsinə görə axtarılır: varsa yenilənir, yoxsa əlavə olunur.",
       "excelImportPlan": "Sətir — müştəri, əməkdaş, ərazi və ya məhsul üzrə dövr planıdır. Eyni dövr və kəsikli sətir yenilənir, yenisi əlavə olunur.",
@@ -17617,7 +17686,7 @@
       "excelApplyConflicts": "Əvvəlcə yuxarıdakı qutunu işarələyin — marşrut konfliktlərini yoxladığınızı təsdiqləyin.",
       "excelApply": "Yoxlamanın göstərdiyi hər şeyi bazaya yaz. 5000 sətirdən böyük fayl fonda tətbiq olunur — nəticə idxal tarixçəsində görünəcək.",
       "excelApplyRoutes": "Fayldakı marşrutları yarat və yenilə. Onlar qaralama olaraq qalır — dərc olunmayınca əməkdaşlar onları görmür.",
-      "excelExportCustomers": "Giriş zonanızdakı bütün müştərilər şablondakı sütunlarla: faylı düzəldib geri yükləmək olar.",
+      "excelExportCustomers": "Giriş zonanızdakı bütün müəssisələr şablondakı sütunlarla: faylı düzəldib geri yükləmək olar.",
       "excelExportRoutes": "Giriş zonanızdakı bütün marşrutlar bütün dövr üzrə, hər nöqtəyə bir sətir: status, müştəri, vaxt və ziyarət anı. Geri yüklənmir — idxal üçün şablon lazımdır.",
       "excelExportSales": "Giriş zonanızdakı bütün yüklənmiş satış sənədləri, hər mövqeyə bir sətir: müştəri, əməkdaş, məhsul, miqdar, məbləğ.",
       "excelExportVisits": "Giriş zonanızdakı bütün ziyarətlər: giriş, çıxış, nəticə, qeydlər və məcburi hərəkətlərin icrası — hər hərəkətə bir sətir.",
@@ -17652,7 +17721,7 @@
     "close": "Bağla",
     "historyFailed": "İdxal tarixçəsi yüklənmədi.",
     "validationFailed": "Excel kitabı yoxlanmadı.",
-    "sameFile": "Bu fayl artıq yüklənib; mövcud idxal açıldı.",
+    "sameFile": "Bu fayl artıq yüklənib; onun nəticəsi açıldı.",
     "applyFailed": "İdxal tətbiq edilmədi.",
     "queued": "Böyük idxal fon növbəsinə əlavə edildi.",
     "applied": "İdxal uğurla tətbiq edildi.",
@@ -17670,7 +17739,7 @@
       "OTHER_PRIMARY_AGENT": "{name}: həkimin artıq əsas agenti var — bu agent ikinci kimi əlavə olunacaq"
     },
     "types": {
-      "CUSTOMERS": "Müştərilər",
+      "CUSTOMERS": "Müəssisələr (aptek, klinika)",
       "ROUTES": "Marşrut planları",
       "SALES_FACTS": "Xarici sifarişlər və satışlar",
       "VISIT_RESULTS": "Ziyarət nəticələri və hərəkətlər",
@@ -22208,6 +22277,35 @@
     "optCustomerEtaAgentsAllWhat": "Hər agentin müştərisi link alır.",
     "routeTargetNow": "<b>İndi:</b> agent marşruta müştəri əlavə edəndə <b>{count} düymə</b> görür: {list}.",
     "evalQuestionsNow": "<b>İndi:</b> rəhbər birgə ziyarətdə agenti <b>{count} sual</b> üzrə 1-dən 5-ə qiymətləndirir. Agent qiyməti görmür.",
+    "orderRules": {
+      "atClient": {
+        "name": "Sifariş müştərinin yanında",
+        "what": "Sifariş vizitdən yazılır, vizit də müştərinin zonasında başlayır — «Gəldim»in yoxladığı zona. Göndərəndə telefonun yeri də saxlanılır.",
+        "off": "İndi: sifariş istənilən yerdən, vizitsiz də yazılır.",
+        "ask": "İndi: telefon xatırladır, sifariş yenə gedir; menecer sifarişdə «müştərinin yanında deyil» görür.",
+        "required": "İndi: vizitdən kənar və ya zonadan uzaqda yazılan sifariş getmir — telefonda səbəbi ilə qalır."
+      },
+      "routeDay": {
+        "name": "Yalnız marşrut günündə",
+        "what": "Vizitin müştərisi agentin həmin günkü marşrutunda olmalıdır. Marşrutdan kənar vizit əvvəlki kimi olur — qayda yalnız sifarişə aiddir.",
+        "off": "İndi: sifariş istənilən gün yazılır.",
+        "ask": "İndi: marşrutdan kənar sifariş gedir, menecer bunu sifarişdə görür.",
+        "required": "İndi: müştəri həmin günkü marşrutda deyilsə, sifariş getmir."
+      },
+      "shelfPhoto": {
+        "name": "Rəf şəkli",
+        "what": "Göndərmədən əvvəl agent bu vizitdə rəfin ən azı bir şəklini çəkir. Şəkillər sifarişin içində görünür.",
+        "off": "İndi: şəkil istənmir.",
+        "ask": "İndi: telefon şəkil çəkməyi təklif edir, şəkilsiz də göndərmək olar; menecer bunu görür.",
+        "required": "İndi: vizitdə şəkil yoxdursa, sifariş getmir."
+      },
+      "levels": {
+        "off": "Yoxdur",
+        "ask": "Var",
+        "required": "Məcburi"
+      },
+      "note": "Qaydalar bütün agentlərə aiddir və hər şirkətin özünündür. Kim sifariş yaza bilər — əvvəlki kimi agentin kartında «Sifariş». «Məcburi» qaydanı server yoxlayır: tətbiqin köhnə versiyası da onu keçə bilmir."
+    },
     "wall": {
       "hero": "Sahə işinin qaydaları. Plitəyə basın — altında açılır. Hər plitədə indiki vəziyyət görünür.",
       "searchLabel": "Parametr axtar",
@@ -22243,6 +22341,7 @@
         "photos": "Bir ziyarətdə foto",
         "watermark": "Fotonun üstündə yazı",
         "evaluation": "Birgə ziyarətdə qiymət",
+        "orderRules": "Sifariş qaydaları",
         "longVisit": "Ziyarət çox uzun çəkir",
         "wrongPlace": "Olmalı olduğu yerdə deyil",
         "requestRoles": "Agentlərin sorğuları kimə",
@@ -22278,6 +22377,7 @@
         "photos": "Ən çox neçə şəkil çəkmək olar.",
         "watermark": "Şəklin üstünə vaxt, agent, müştəri və yer yazılsın?",
         "evaluation": "Rəhbər agentlə birgə ziyarətdə onu hansı suallar üzrə qiymətləndirir.",
+        "orderRules": "Agent sifarişi nə vaxt və harada yaza bilər.",
         "longVisit": "Agent gəlişi qeyd edib, çıxışı unudubsa.",
         "wrongPlace": "Gəliş müştəridən uzaqda qeyd olunanda və ya agent marşrutdan çıxanda.",
         "requestRoles": "Yeni həkim, yeni yer, həkim üzrə dəyişiklik — bildiriş kimə gəlsin.",
@@ -22311,6 +22411,7 @@
         "geofence": "{meters} m",
         "photos": "{count} foto",
         "evaluation": "{count} sual",
+        "orderRules": "{count} qayda",
         "longVisit": "{minutes} dəq sonra",
         "wrongPlace": "2 hal · {meters} m",
         "late": "{time}",
@@ -25056,6 +25157,165 @@
     "showField": "Xananı göstər",
     "requiredField": "Vacibdir",
     "preChatContactHint": "Ziyarətçi email və ya telefon göstərəndə CRM kontaktı çat başlayan kimi bağlanır və ya yaradılır."
+  },
+  "socialFindings": {
+    "title": "Tapıntılar",
+    "webPlace": "Xəbər saytları",
+    "brand": "Brend",
+    "allBrands": "Hamısı",
+    "shelves": "Bölmələr",
+    "shelf": {
+      "new": "Baxılmamış",
+      "doubt": "Əmin deyilik",
+      "work": "İşdədir",
+      "legal": "Hüquqi işlər",
+      "done": "Baxılıb",
+      "any": "Hamısı",
+      "own": "Öz paylaşımlarınız"
+    },
+    "tone": {
+      "bad": "Narazı",
+      "neu": "Neytral",
+      "good": "Razı"
+    },
+    "tones": {
+      "bad": "Narazılar",
+      "neu": "Neytral yazılar",
+      "good": "Razı qalanlar"
+    },
+    "findAndChoose": "Axtar və seç",
+    "search": "Axtar",
+    "searchHint": "Söz və ya müəllif",
+    "where": "Harada",
+    "anywhere": "Hər yerdə",
+    "mood": "Rəy",
+    "anyMood": "Hamısı",
+    "shown": "Göstərilir:",
+    "showAll": "Hamısını göstər",
+    "lastDays": "son {n} gün",
+    "reading": "Yüklənir",
+    "notRead": "Tapıntıları yükləmək alınmadı.",
+    "again": "Yenidən cəhd et",
+    "notRefreshed": "Siyahı yenilənmədi. Səhifədəki məlumat köhnə ola bilər.",
+    "capped": "Yazı çoxdur: ən yeniləri sayılıb.",
+    "ownAbout": "Bunları öz səhifələriniz yazıb. Qalan bölmələrə daxil deyil.",
+    "legalAbout": "Müraciət məktubunun qaralamasını hüquqi iş masasında hazırlaya bilərsiniz. Göndərməzdən əvvəl hüquqşünas oxumalıdır.",
+    "legalLetter": "Hüquqi iş masasını aç",
+    "unhappyFirst": "Əvvəlcə narazılar",
+    "oneByOne": "Bir-bir bax",
+    "allCalmSeen": "Narazı olmayanların hamısına baxdım ({n})",
+    "allSeenDone": "{n} yazı «Baxılıb» bölməsinə keçdi",
+    "moreRows": "Daha {n} yazı göstər",
+    "shownOf": "Göstərilib: {shown} / {total}",
+    "noAuthor": "Müəllif göstərilməyib",
+    "ownPost": "Sizin paylaşım",
+    "wantsToBuy": "Almaq istəyir",
+    "comment": "şərh",
+    "views": "{n, number} baxış",
+    "picture": "Paylaşımın şəkli",
+    "openPost": "Paylaşımı aç",
+    "openNews": "Xəbəri aç",
+    "openParent": "Şərhin yazıldığı paylaşım",
+    "openRecord": "Aç",
+    "decide": "Qərar ver",
+    "fold": "Bağla",
+    "seen": "Baxdım",
+    "undo": "Geri qaytar",
+    "undone": "Geri qaytarıldı",
+    "did": {
+      "replied": "Cavab verildi",
+      "ticket": "Dəstəyə ötürüldü",
+      "task": "Tapşırıq verildi",
+      "lead": "Lid yaradıldı",
+      "legal": "Hüquqi işə keçdi",
+      "seen": "Baxıldı",
+      "not_ours": "Bizim haqda deyil"
+    },
+    "whatNow": "Nə edək?",
+    "act": {
+      "reply": "Cavab hazırla",
+      "replyAbout": "Mətni AI yazır, siz düzəldirsiniz",
+      "task": "Tapşırıq ver",
+      "taskAbout": "Kim baxsın?",
+      "ticket": "Dəstəyə ötür",
+      "ticketAbout": "Müraciət açılır",
+      "lead": "Lid yarat",
+      "leadAbout": "Satış şöbəsinə keçsin",
+      "legal": "Hüquqi iş",
+      "legalAbout": "Təhqir, böhtan, hədə",
+      "notOurs": "Bizim haqda deyil",
+      "notOursAbout": "Rəqəmlərdən çıxarılır"
+    },
+    "reply": {
+      "label": "Cavab mətni",
+      "writing": "AI cavab yazır…",
+      "placeholder": "Cavabı buraya yazın",
+      "write": "AI yazsın",
+      "too_long": "Daha qısa",
+      "softer": "Daha yumşaq",
+      "too_formal": "Daha sadə",
+      "copy": "Kopyala",
+      "copyOpen": "Kopyala və paylaşımı aç",
+      "copied": "Cavab kopyalandı",
+      "notCopied": "Kopyalamaq alınmadı, mətni özünüz seçin",
+      "done": "Cavab yazdım",
+      "note": "CRM özü heç nə göndərmir: cavabı paylaşımın altında siz yazırsınız.",
+      "noDraft": "AI bu yazıya cavab hazırlamadı. Cavabı özünüz yazın."
+    },
+    "lead": {
+      "name": "Ad",
+      "phone": "Telefon",
+      "create": "Lid yarat",
+      "note": "Lid üçün telefon nömrəsi lazımdır. Paylaşımda yoxdursa, müəllifdən soruşun."
+    },
+    "leadPhone": "Telefon nömrəsini tam yazın",
+    "seenNothing": "Baxdım, heç nə lazım deyil",
+    "more": "Daha çox",
+    "less": "Gizlət",
+    "wrongTone": "Rəy səhv təyin olunub?",
+    "toneKept": "Yadda saxlandı",
+    "moved": "Bu yazı üzrə artıq qərar verilib. Siyahı yeniləndi.",
+    "failed": "Alınmadı. Bir az sonra yenidən cəhd edin.",
+    "allFindings": "Bütün tapıntılar",
+    "oneTitle": "Narazı yazılar, bir-bir",
+    "later": "Sonra baxacağam, növbəti",
+    "oneDone": "Hamısına baxdınız",
+    "oneDoneAbout": "{n} narazı yazı üzrə qərar verildi.",
+    "doubt": {
+      "about": "Axtarış bu yazıların brendiniz haqqında olub-olmadığını bilmir. Siz deyin.",
+      "ask": "Bu yazı sizin brend haqqındadır?",
+      "yes": "Bəli, bizim haqdadır",
+      "yesBrand": "Bəli: {name}",
+      "no": "Xeyr, başqa şeydir",
+      "accepted": "Tapıntılara əlavə olundu",
+      "rejected": "Siyahıdan çıxarıldı",
+      "later": "Qəbul edildi, yoxlamadan sonra görünəcək",
+      "failed": "Alınmadı: yazı artıq dəyişib. Siyahını yeniləyin.",
+      "noText": "Mətn yoxdur, paylaşımı açın."
+    },
+    "empty": {
+      "filter": "Belə yazı yoxdur",
+      "filterAbout": "Seçimi dəyişin və ya hamısını göstərin.",
+      "new": "Hamısına baxmısınız",
+      "newAbout": "Yeni yazı çıxanda burada görünəcək.",
+      "doubt": "Sual yoxdur",
+      "doubtAbout": "Axtarış əmin olmadığı yazını burada soruşacaq.",
+      "work": "İşdə heç nə yoxdur",
+      "workAbout": "Tapşırıq, müraciət və ya lid yaratdığınız yazılar burada durur, iş bitənə qədər.",
+      "legal": "Hüquqi iş yoxdur",
+      "legalAbout": "Təhqir və ya böhtan görsəniz, yazıda «Daha çox», sonra «Hüquqi iş» seçin.",
+      "done": "Hələ qərar verilməyib",
+      "doneAbout": "Baxdığınız və cavab verdiyiniz yazılar burada toplanır.",
+      "any": "Hələ yazı yoxdur",
+      "anyAbout": "Brendiniz haqqında yazılanlar tapılan kimi burada görünəcək.",
+      "own": "Öz paylaşımlarınız yoxdur",
+      "ownAbout": "Öz səhifələrinizin yazdıqları burada ayrıca durur."
+    },
+    "task": {
+      "who": "Kimə tapşıraq?",
+      "given": "Tapşırıq verildi: {name}",
+      "note": "Tapşırıq yazının linki ilə gedir, son tarix sabahdır."
+    }
   },
   "socialMonitoring": {
     "incrementalReport": {
@@ -31577,6 +31837,8 @@
     "smsNotSetTooltip": "SMS 2FA qurulmayıb",
     "smsResetConfirm": "Bu istifadəçi üçün SMS 2FA sıfırlansın? Yenidən aktivləşdirənə qədər SMS kodsuz daxil ola bilər.",
     "require2faTooltip": "Girişdə 2FA tələb et (istənilən üsul)",
+    "twoFactorConfigured": "qurulub",
+    "twoFactorSetupPending": "növbəti girişdə qurulacaq",
     "statTotal": "Cəmi",
     "statActive": "Aktiv",
     "statInactive": "Qeyri-aktiv",
@@ -34606,7 +34868,9 @@
       "signature_undelivered": "İmza kodu çatmadı",
       "contract_approval_overdue": "Müqavilənin razılaşdırılması çox gecikir",
       "contract_milestone_reminder": "Müqavilə üzrə müddət xatırlatması",
-      "contract_monthly_invoice": "Müqavilə üzrə aylıq hesab-faktura yaradıldı"
+      "contract_monthly_invoice": "Müqavilə üzrə aylıq hesab-faktura yaradıldı",
+      "mtm_attendanceCertificate_asked": "Kadr uçotu: əməkdaş arayış istəyir",
+      "mtm_attendanceDeadline_near": "Kadr uçotu: müddət yaxınlaşır"
     },
     "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
     "emailTitle": "E-poçt məktubları",
@@ -38901,7 +39165,8 @@
       "personnelAnnouncements": "Elanlar: əməkdaşlara yazılan elanlar, sabitlənənlər və yaxın ad günləri.",
       "personnelExplanations": "Ayın bütün izahatları: istənilən və əməkdaşın özü yazdığı, qərarla birlikdə.",
       "personnelReports": "Bütün hesabatlar: gecikmələr, gəlməyənlər, mühasibatlıq üçün tabel və başqaları.",
-      "personnelSettings": "İş saatları, bayramlar, gün növləri, müraciətlər və yoxlamalar."
+      "personnelSettings": "İş saatları, bayramlar, gün növləri, müraciətlər və yoxlamalar.",
+      "personnelProperty": "Əmlak: şirkət kimə nə verib və nə qaytarılıb."
     },
     "settingsTabs": "Parametr bölmələri",
     "tabs": {
@@ -39286,23 +39551,16 @@
     "timeUnitCount": "{total}-dən {signed}",
     "timeUnitMissing": "{count} daxil olmayıb",
     "removeTitle": "Əməkdaşı sil",
-    "removeHint": "Əməkdaş səhvən əlavə edilibsə və hələ qeydi yoxdursa, onu tamamilə silmək olar. Əks halda işdən azad edilir: qeydlər tabeldə qalır.",
+    "removeHint": "Əməkdaş səhvən əlavə edilibsə və hələ qeydi yoxdursa, onu tamamilə silmək olar. İşdən çıxırsa, silməyin: «İşdən çıxma»da əmr yazın.",
     "removeButton": "Əməkdaşı sil",
+    "removeHasHistory": "{name} artıq qeydlərə və tarixçəyə malikdir, onu silmək olmaz: qeydlər tabel üçün lazımdır. İşdən çıxırsa, əmr yazın, girişi özü bağlanacaq.",
+    "removeToExit": "İşdən çıxmanı rəsmiləşdir",
     "removeConfirm": "{name} həmişəlik silinsin? Tətbiqə giriş bağlanacaq.",
     "removeConfirmButton": "Həmişəlik sil",
     "removeBusy": "Gözləyin…",
     "removeCrmUser": "Bu CRM istifadəçisidir, «Kadr uçotu»ndan silinmir. Qeyd etməməsi üçün «Daha çox» → «Qeyd və tətbiq» bölməsində «İş gününü uçota al» söndürün; hesab Parametrlər → İstifadəçilər bölməsində dəyişdirilir.",
     "removeDismissedAlready": "Əməkdaş işdən azad edilib: tətbiqə giriş bağlıdır, qeydlər tabeldə saxlanılır.",
-    "removeHireRequired": "Əvvəlcə əmək tarixçəsində işə qəbul tarixini, sonra işdən azadı qeyd edin.",
-    "removeDateInvalid": "Son iş günü — bu gün və ya daha əvvəl. Gələcək azadı əmək tarixçəsində qeyd edin.",
     "removeFailed": "Alınmadı. Səhifəni yeniləyin və yenidən cəhd edin.",
-    "removeReasonShort": "Səbəbi göstərin (ən azı 3 simvol).",
-    "removeDismissed": "Əməkdaş işdən azad edildi",
-    "dismissTitle": "Əməkdaşı işdən azad et",
-    "dismissHint": "{name} artıq qeydlərə və tarixçəyə malikdir — silmək olmaz, onlar tabel üçün lazımdır. İşdən azad etmək olar: tətbiqə giriş bağlanacaq, əməkdaş siyahıdan çıxacaq, tarixçə qalacaq.",
-    "dismissLastDay": "Son iş günü",
-    "dismissReason": "Səbəb",
-    "dismissButton": "İşdən azad et",
     "employeesFilterDismissed": "İşdən azad edilənlər",
     "employeesSearchPlaceholder": "Ad, vəzifə, şöbə və ya telefon",
     "employeesSearchLabel": "Əməkdaşı tap",
@@ -39607,7 +39865,8 @@
     "employeeCardWorkPhone": "İş telefonu",
     "employeeCardWorkPhoneHint": "İş yoldaşları «Kabinetim»də görür. Daxil olmaq üçün olan nömrə göstərilmir.",
     "employeeCardWorkPhonePlaceholder": "+994 12 555 12 34, daxili 105",
-    "employeeWorkPhoneInvalid": "İş telefonunu yoxlayın: rəqəmlər olmalıdır, 40 simvoldan çox olmamalıdır."
+    "employeeWorkPhoneInvalid": "İş telefonunu yoxlayın: rəqəmlər olmalıdır, 40 simvoldan çox olmamalıdır.",
+    "explanationsOrder": "Töhmət əmri yaz"
   },
   "fieldAppDownload": {
     "pageTitle": "LeadDrive Route Field — Android üçün",
@@ -40603,6 +40862,21 @@
     "ga4MissingSecret": "Əvvəlcə API sirrini yapışdırın."
   },
   "pharmacyPhoneOrders": {
+    "field": {
+      "title": "Harada yazılıb",
+      "atClient": "Müştərinin zonasında · agent {distance} m məsafədə idi (zona {radius} m)",
+      "outside": "Zonadan kənar · agent {distance} m məsafədə idi (zona {radius} m)",
+      "placeUnknown": "Yeri bilinmir — GPS yox idi",
+      "noVisit": "Vizitdən kənar yazılıb",
+      "onRoute": "Marşrut günü — müştəri həmin günkü marşrutda idi",
+      "offRoute": "Müştəri həmin günkü marşrutda deyildi",
+      "visitTime": "Vizit başladı: {start} · sifariş yazıldı: {order}",
+      "photos": "Vizitdə rəf şəkli: {count}",
+      "photosLater": "Vizitdə rəf şəkli: {count} (sifariş gələndə {atOrder} idi)",
+      "ruleMissed": "Şirkətin qaydası yerinə yetirilməyib",
+      "openPhoto": "Şəkli aç: {index}",
+      "photoTitle": "Şəkil {index}"
+    },
     "sourceAgent": "Agent",
     "metaAgent": "{date} · qəbul edib: {name}",
     "kpiTaken": "Qəbul edilib",
@@ -42795,6 +43069,261 @@
           "text": "Nömrə onun sizə göndərdiyi e-qaimədədir."
         },
         "trouble": "Nömrə hələ yoxdur? «Hələ yoxdur» basın, sonra qayıdarsınız."
+      },
+      "access": {
+        "one": {
+          "name": "Hər kəsə bir iş",
+          "text": "Adamı seçin, işinin kartına basın. Hüquqlar özü yazılır."
+        },
+        "two": {
+          "name": "Nə görəcəyi dərhal bəllidir",
+          "text": "Kartın altında: nə edə bilər, nə bağlıdır, ekranı necə olacaq."
+        },
+        "three": {
+          "name": "Təşkilatın admini",
+          "text": "Onun hüququ CRM-dəki rolundan gəlir, burada dəyişmir."
+        },
+        "trouble": "Səhv iş vermisiniz? Başqa karta basın və yadda saxlayın: dərhal dəyişir."
+      },
+      "accounts": {
+        "one": {
+          "name": "Hesabı proqram yazır",
+          "text": "Sənəd yazılanda lazım olan hesabları proqram özü qoyur. Heç kim nömrə axtarmır."
+        },
+        "two": {
+          "name": "Hansı hesab, burada görünür",
+          "text": "Növü seçin: mal anbarda, satış, ƏDV — hər birinin öz hesabı var."
+        },
+        "three": {
+          "name": "Dəyişmək — hansı gündən?",
+          "text": "Yeni hesab seçdiyiniz gündən işləyir. Ondan əvvəlki sənədlər köhnə hesabda qalır."
+        },
+        "trouble": "Səhv hesab qoymusunuz? «Kim və nə vaxt dəyişib» bölməsində «Əvvəlki kimi qaytar» basın."
+      },
+      "contracts": {
+        "one": {
+          "name": "Müqavilə bir dəfə yazılır",
+          "text": "İlk dəfə mal qəbul edəndə proqram soruşur: müqavilə var? Sonra özü yazır."
+        },
+        "two": {
+          "name": "Mal gəldi, borc yarandı",
+          "text": "Qəbul keçirilən kimi borc burada görünür: ƏDV ilə birlikdə, qaimə üzrə."
+        },
+        "three": {
+          "name": "Hər müqavilə ayrıca",
+          "text": "Şirkəti basın: hansı müqavilə ilə hansı qaimələrə borclu olduğunuzu görəcəksiniz."
+        },
+        "trouble": "Borc yanlışdır? Mal qəbulunun özünü düzəldin, borc özü dəyişəcək."
+      },
+      "missing": {
+        "one": {
+          "name": "Anbar gözləmir",
+          "text": "Hesab olmasa da, sənəd keçirilir: mal və borc düzgün sayılır."
+        },
+        "two": {
+          "name": "Hesabı qoyursunuz",
+          "text": "«Hesab qoy» basın: lazım olan xana özü açılır."
+        },
+        "three": {
+          "name": "Sənədlər özü düşür",
+          "text": "Hesab qoyulan kimi köhnə sənədlər də uçota düşür. Heç nəyi yenidən keçirmək lazım deyil."
+        },
+        "trouble": "Hansı hesabı qoymağı bilmirsiniz? Mühasibinizdən soruşun: tələsmək lazım deyil, anbar işləyir."
+      },
+      "incoming": {
+        "one": {
+          "name": "Qaimə artıq buradadır",
+          "text": "Təchizatçının e-qaiməsi maliyyə bölməsində yüklənib. Nömrəni, malları və qiymətləri yazmağa ehtiyac yoxdur."
+        },
+        "two": {
+          "name": "Maşındakını sayın",
+          "text": "Say qaimədən gəlir. Az və ya çox gəlibsə, düzəldin: anbara gələn qədər yazılacaq."
+        },
+        "three": {
+          "name": "Malı bir dəfə tanıdın",
+          "text": "Təchizatçı malı öz sözü ilə yazır. Bir dəfə deyirsiniz ki, bu hansı maldır, sonra proqram özü tanıyır."
+        },
+        "trouble": "Səhv qəbul etdiniz? Sənədi açın, düzəldin və yenidən «Keçir» basın. Sənədi silinmə üçün işarələsəniz, qaimə yenə gözləyənlərə qayıdır."
+      },
+      "cost": {
+        "one": {
+          "name": "Qalıqların məbləği",
+          "text": "Başlanğıc qalıqda hər malın sayı və məbləği olmalıdır."
+        },
+        "two": {
+          "name": "Hər gəliş ayrıca partiyadır",
+          "text": "Proqram hansı malın neçəyə alındığını yadda saxlayır."
+        },
+        "three": {
+          "name": "Satışda qazanc görünür",
+          "text": "Satış keçirilən kimi malın dəyəri və qazanc sənəddə yazılır."
+        },
+        "trouble": "Köhnə tarixlə sənəd əlavə etmisiniz? «Yenidən hesabla» basın: sonrakı satışlar düzələcək."
+      },
+      "entries": {
+        "one": {
+          "name": "Hər məbləğ ayrıca",
+          "text": "Satışın pulu, ƏDV və maya dəyəri: məbləğə basın, yalnız onun yazılışları qalacaq."
+        },
+        "two": {
+          "name": "Haradan haraya",
+          "text": "Ox məbləğin hansı hesabdan çıxıb hansına düşdüyünü göstərir."
+        },
+        "three": {
+          "name": "Mühasibə tanış görünüş",
+          "text": "«Cədvəl» eyni yazılışları əlfəcinlərlə, debet və kreditlə göstərir."
+        },
+        "trouble": "Məbləğ səhvdir? Sənədin özünü düzəldin: uçotdakı yazılışlar onunla birlikdə dəyişəcək."
+      },
+      "operations": {
+        "one": {
+          "name": "Əl ilə yaz",
+          "text": "Proqramın özü bilmədiyi şeylər üçün: bank haqqı, maaş, faiz. Yalnız hesablar dəyişir."
+        },
+        "two": {
+          "name": "Sənədi ləğv et",
+          "text": "Ay artıq təhvil verilib, amma orada səhv var. Sənəd öz günündə qalır, başqa günlə çıxılır."
+        },
+        "three": {
+          "name": "Arayış",
+          "text": "Hər yazıya imza üçün yeri olan mühasibat arayışı çap olunur: qovluğa tikilir."
+        },
+        "trouble": "Səhv yazmısınız? Yazını açın, «Dəyiş» basın və düzəldin: uçotda yalnız yenisi qalacaq."
+      },
+      "ledger": {
+        "one": {
+          "name": "Suala basın",
+          "text": "Hər sualın altında mühasibin bu hesabata verdiyi ad yazılıb."
+        },
+        "two": {
+          "name": "Dövrü seçin",
+          "text": "İçəridə «Bu ay», «Keçən ay» və ya «Başqa dövr» basın."
+        },
+        "three": {
+          "name": "Lazım olanı saxlayın",
+          "text": "Tez-tez baxdığınız hesabatı «Mənim hesabatlarım» siyahısına salın: bir basışla açılacaq."
+        },
+        "trouble": "Rəqəm səhv görünür? Hesabatda ona basın: hansı sənədlərdən yığıldığı açılacaq."
+      },
+      "ledgerBalance": {
+        "one": {
+          "name": "Dörd əsas məbləğ",
+          "text": "Pul, mal, bizə borclu olanlar və bizim borclar. Ox necə dəyişdiklərini göstərir."
+        },
+        "two": {
+          "name": "Bütün hesablar qruplarla",
+          "text": "Qrupa basın, hesabları açılacaq: əvvəl, artıb, azalıb, qalıb."
+        },
+        "three": {
+          "name": "Məbləğə basın",
+          "text": "Nədən ibarət olduğuna, günbəgün nə olduğuna, haradan gəlib haraya getdiyinə baxmaq olar."
+        },
+        "trouble": "Debet və kredit bərabər deyil? «Uçot üçün nə çatmır» səhifəsini açın: hesabı tapılmayan sənədlər oradadır."
+      },
+      "ledgerAccount": {
+        "one": {
+          "name": "Hesabı seçin",
+          "text": "Nömrəni və ya adı yazmağa başlayın: mal, bank, 531."
+        },
+        "two": {
+          "name": "Nədən ibarətdir",
+          "text": "Mal adlara, borc tərəfdaşlara bölünüb. Böyüklər birinci durur."
+        },
+        "three": {
+          "name": "Sətrə basın",
+          "text": "Məhz bu mal və ya tərəfdaş üzrə hər yazılış açılacaq."
+        },
+        "trouble": "Sətir mənfidir? Deməli, olduğundan çox gedib: ona «Günbəgün» baxın."
+      },
+      "ledgerCard": {
+        "one": {
+          "name": "Qalıq xətti",
+          "text": "Hesabda hər gün nə qədər olduğunu göstərir."
+        },
+        "two": {
+          "name": "Hər yazılış",
+          "text": "Müsbət artırıb, mənfi azaldıb. Sağda nə qədər qaldığı yazılıb."
+        },
+        "three": {
+          "name": "Sənədi açın",
+          "text": "Yazılışın adına basın: onu yaradan sənəd açılacaq."
+        },
+        "trouble": "Bir ödəniş axtarırsınız? «Kimə, kimdən, nömrə» sahəsinə ad, nömrə və ya məbləğ yazın."
+      },
+      "ledgerAnalysis": {
+        "one": {
+          "name": "Solda gələn",
+          "text": "Məbləğ bu hesaba hansı hesablardan gəlib. Zolaq nə qədər uzundursa, məbləğ o qədər çoxdur."
+        },
+        "two": {
+          "name": "Ortada hesabın özü",
+          "text": "Əvvəldə nə qədər olub, sonda nə qədər qalıb."
+        },
+        "three": {
+          "name": "Sağda gedən",
+          "text": "Məbləğ bu hesabdan hansı hesablara gedib."
+        },
+        "trouble": "Məbləğin haradan gəldiyi aydın deyil? «Günbəgün» basın: orada hər yazılış və onun sənədi var."
+      },
+      "ledgerOne": {
+        "one": {
+          "name": "Kimə baxırıq",
+          "text": "Yuxarıda tərəfdaşları, müqavilələri və ya malları seçin və lazımi sətrə basın."
+        },
+        "two": {
+          "name": "Əsas məbləğ",
+          "text": "Tərəfdaşda bu borcdur, malda isə anbardakı dəyəridir."
+        },
+        "three": {
+          "name": "Aşağıda hər hesab",
+          "text": "Hər hesab üzrə ayrıca: əvvəl, artıb, azalıb, qalıb."
+        },
+        "trouble": "Borc tərəfdaşda olduğu kimi deyil? «Günbəgün» açın və sənədləri onunla bir-bir tutuşdurun."
+      },
+      "ledgerJournal": {
+        "one": {
+          "name": "Yenilər yuxarıda",
+          "text": "Yazılışlar sənədlər üzrə yığılıb: nə olub, nə vaxt və hansı məbləğə."
+        },
+        "two": {
+          "name": "Ox",
+          "text": "Məbləğin hansı hesabdan çıxıb hansına düşdüyünü göstərir."
+        },
+        "three": {
+          "name": "Axtarış",
+          "text": "Ad, mal, sənəd nömrəsi və məbləğ üzrə axtarır."
+        },
+        "trouble": "Yazılış səhvdir? «Sənədi aç» basın və onu düzəldin: yazılışlar onunla birlikdə dəyişəcək."
+      },
+      "goodsMovement": {
+        "one": {
+          "name": "Anbarı seçin",
+          "text": "Birinci kart bütün anbarları birlikdə, sonrakılar hər birini ayrıca göstərir."
+        },
+        "two": {
+          "name": "Malın zolağı",
+          "text": "Mavi qalıb, zolaqlı hissə dövr ərzində gedib."
+        },
+        "three": {
+          "name": "Hamısı maya dəyəri ilə",
+          "text": "Buradakı məbləğlər malın neçəyə satıldığını yox, neçəyə alındığını göstərir."
+        },
+        "trouble": "Malın məbləği yoxdur? «Maya dəyəri» səhifəsinə baxın: hansı aydan hesablandığı oradadır."
+      },
+      "stockCheck": {
+        "one": {
+          "name": "Bir malın iki sayı",
+          "text": "Anbar sayı, uçot isə hər birinin neçəyə alındığını yadda saxlayır. Say eyni olmalıdır."
+        },
+        "two": {
+          "name": "Yaşıl uyğundur",
+          "text": "Bu mallar üzrə heç nə etmək lazım deyil."
+        },
+        "three": {
+          "name": "Narıncıya baxın",
+          "text": "«Malın hərəkəti» basın: hansı sənədin anbardan keçib uçota düşmədiyi görünür."
+        },
+        "trouble": "Fərq köhnə sənədlərdədir? «Maya dəyəri»ni açın və «Yenidən hesabla» basın."
       }
     },
     "start": {
@@ -43015,7 +43544,8 @@
       "begun": "{number} nömrəli sənəd başlanıb, keçirilməyib",
       "closed": "{number} nömrəli sənədlə bağlanıb",
       "continue": "Davam et",
-      "look": "Bax"
+      "look": "Bax",
+      "account": "hesab {code}"
     },
     "stock": {
       "panel": "Anbar",
@@ -43053,7 +43583,8 @@
         "writeoff": "Silindi",
         "surplus": "Artıq çıxdı",
         "opening": "İlk qalıq",
-        "stocktaking": "Sayıldı"
+        "stocktaking": "Sayıldı",
+        "operation": "Ləğv olundu: {party}"
       },
       "movesPlain": {
         "receipt": "Gəldi",
@@ -43063,7 +43594,8 @@
         "writeoff": "Silindi",
         "surplus": "Artıq çıxdı",
         "opening": "İlk qalıq",
-        "stocktaking": "Sayıldı"
+        "stocktaking": "Sayıldı",
+        "operation": "Ləğv olundu"
       }
     },
     "steps": {
@@ -43123,7 +43655,11 @@
         "in_sum": "Qiymətin içində"
       },
       "forAccountant": "Mühasib üçün: nömrə, tarix, hesablar",
-      "inSheet": "Sətirlərin ƏDV faizi və hesabları «Cədvəl» görünüşündədir."
+      "inSheet": "Sətirlərin ƏDV faizi və hesabları «Cədvəl» görünüşündədir.",
+      "lastNoSum": "Son dəfə: {day}, {count} mal",
+      "lastPrice": "son alış: {price} ₼",
+      "takeLast": "{price} ₼ götür",
+      "whyPrice": "Tapılan malın sənədi yoxdur, ona görə qiyməti siz deyirsiniz. Qiymətsiz satılsa, proqram artıq qazanc göstərər."
     },
     "paper": {
       "buyer": "Alıcı:",
@@ -43135,7 +43671,8 @@
       "vat": "ƏDV",
       "vatInside": "O cümlədən ƏDV",
       "total": "Cəmi",
-      "change": "Anbarda nə dəyişəcək"
+      "change": "Anbarda nə dəyişəcək",
+      "contract": "Müqavilə:"
     },
     "text": {
       "editMeans": "Səhv var? «Dəyiş» basın, düzəldin: qalıq özü yenidən hesablanacaq.",
@@ -43193,7 +43730,8 @@
         "warehouseFileLoad": "Siyahını Excel-dən yükləmək",
         "warehouseOtherIncomeExpenses": "Satışdan kənar gəlir və xərc",
         "warehouseCostItems": "Xərc nəyə gedib: ofis, təmir",
-        "warehousePosting": "Mənfi qalığa icazə və başqa qaydalar"
+        "warehousePosting": "Mənfi qalığa icazə və başqa qaydalar",
+        "warehouseCounterparties": "Kimdən alırıq, kimə satırıq"
       },
       "title": "Anbar",
       "hint": "Bu gün anbarda nə edək?",
@@ -43229,7 +43767,10 @@
         "eqaimeFine": "Bütün sənədlərin e-qaimə nömrəsi var",
         "negativeFine": "Mənfi qalıq yoxdur",
         "draftsFine": "Yarımçıq sənəd yoxdur",
-        "allDrafts": "Bütün qaralamalar · {count}"
+        "allDrafts": "Bütün qaralamalar · {count}",
+        "incoming": "{count} qaimə malını gözləyir",
+        "incomingText": "Qaimə yüklənib: yazmayın, malı tutuşdurun",
+        "receive": "Qəbul et"
       },
       "week": {
         "title": "Həftənin hərəkəti",
@@ -43282,10 +43823,6 @@
           "name": "Malı sil",
           "text": "Xarab olub, itib"
         },
-        "party": {
-          "name": "Kontragentlər",
-          "text": "Kimdən alırıq, kimə satırıq"
-        },
         "surplus": {
           "name": "Artığı yaz",
           "text": "Sayımda artıq çıxan mal"
@@ -43301,6 +43838,18 @@
         "negative": {
           "name": "Mənfi qalıqlar",
           "text": "Harada mal sıfırdan aşağıdır"
+        },
+        "eqaime": {
+          "name": "Qaimə ilə qəbul et",
+          "text": "Yüklənmiş e-qaimədən"
+        },
+        "cost": {
+          "name": "Pulla hərəkət",
+          "text": "Hansı məbləğdə gəlib və gedib"
+        },
+        "chart": {
+          "name": "Anbar və uçot uyğundurmu",
+          "text": "Say hər iki yerdə eynidirmi"
         }
       }
     },
@@ -43407,8 +43956,11 @@
           "averageText": "Hamısı bir qiymətlə: 14 manat.",
           "fifoText": "Əvvəl 12 manata alınan gedir, sonra 14, sonra 16.",
           "ours": "sizdə belədir",
-          "later": "hələ işləmir",
-          "form": "Uçot siyasətini aç"
+          "later": "sonra olacaq",
+          "form": "Maya dəyərini aç",
+          "from": "Hesablanır: {month} ayından",
+          "waits": "Hələ hesablanmır",
+          "begin": "Hansı aydan başlayaq?"
         },
         "vat": {
           "name": "ƏDV",
@@ -43434,6 +43986,24 @@
           "text": "Birinci gün rəflərdə olan mal: hansı anbarda, neçə ədəd və neçəyə. Onsuz ilk satışda qalıq mənfiyə düşər. Cədvəldən bir dəfə yüklənir.",
           "form": "İlk qalıqları yaz"
         }
+      },
+      "debts": {
+        "title": "Borclar və hesablar",
+        "owe": "Təchizatçılara borcumuz",
+        "oweText": "{sum}, {count} qaimə üzrə",
+        "oweNone": "borc yoxdur",
+        "missing": "Uçot üçün nə çatmır",
+        "missingText": "{count} sənəd hesab gözləyir",
+        "missingNone": "hər şey uçota düşüb",
+        "byHand": "Əl ilə yazılanlar",
+        "byHandText": "maaş, bank, düzəlişlər"
+      },
+      "reports": {
+        "balance": "Bu günə pul, mal və borclar",
+        "card": "Bank, kassa və ya istənilən hesab, çıxarış kimi",
+        "subkonto": "Təchizatçı, alıcı, müqavilə və ya mal",
+        "all": "Bütün hesabatlar",
+        "allText": "Saxladıqlarınız da burada"
       }
     },
     "eqaime": {
@@ -43466,6 +44036,1549 @@
       "writeLast": "Yaz",
       "later": "Hələ yoxdur",
       "open": "Sənədi aç"
+    },
+    "access": {
+      "back": "Mühasibat: sazlamalar",
+      "title": "Kim nə edir",
+      "text": "Adamı və işini seçin. Hüquqlar özü yazılacaq.",
+      "loading": "Açılır",
+      "people": "Adamlar",
+      "waiting": "{count} nəfər hüquqsuz",
+      "search": "Adı ilə tapın",
+      "reads": "Rolu ilə yalnız baxır",
+      "none": "Hələ hüququ yoxdur",
+      "notFound": "Belə adam yoxdur",
+      "all": "Hamısını göstər: {count}",
+      "missing": "Adam siyahıda yoxdur?",
+      "missingText": "Əvvəlcə onu CRM-ə əlavə edin.",
+      "addPerson": "Əməkdaş əlavə et",
+      "what": "{name} nə iş görür?",
+      "press": "Bir karta basın",
+      "fixed": {
+        "byRole": "Təşkilatın admini hər şeyi edə bilər. Hüququ CRM-dəki rolundan gəlir.",
+        "own": "Öz hüququnuzu burada dəyişə bilməzsiniz: bunu başqa admin edir."
+      },
+      "can": "Edə bilər",
+      "cannot": "Bağlıdır",
+      "sees": "Ekranı belə olacaq",
+      "section": "Anbar",
+      "save": "Hüquqları yadda saxla",
+      "take": "Hüququ götür",
+      "now": "İndi: {job}",
+      "nowReads": "İndi yalnız baxır",
+      "nowNone": "İndi hüququ yoxdur",
+      "saved": "{name}: {job}",
+      "taken": "{name}: hüquq götürüldü",
+      "jobs": {
+        "storekeeper": {
+          "name": "Anbardar",
+          "text": "Malı qəbul edir, buraxır və sayır"
+        },
+        "accountant": {
+          "name": "Mühasib",
+          "text": "Anbar sənədləri, qiymətlər və e-qaimə"
+        },
+        "chief": {
+          "name": "Baş mühasib",
+          "text": "Üstəlik uçot hesabları və uçot qaydaları"
+        },
+        "sales": {
+          "name": "Satış meneceri",
+          "text": "Satır və qalıqları görür"
+        },
+        "viewer": {
+          "name": "Yalnız baxış",
+          "text": "Hər şeyi görür, heç nə dəyişmir"
+        },
+        "administrator": {
+          "name": "Administrator",
+          "text": "Hər şeyi edir və hüquq verir"
+        }
+      },
+      "deeds": {
+        "receive": "Təchizatçıdan mal qəbul etmək",
+        "sell": "Mal satmaq",
+        "move": "Yerini dəyişmək, silmək, saymaq",
+        "stock": "Anbarlardakı qalıqlara baxmaq",
+        "eqaime": "E-qaimə nömrələrini yazmaq",
+        "seeBooks": "Mühasibata baxmaq",
+        "accounts": "Uçot hesablarını dəyişmək",
+        "settings": "Təşkilat, vergi və uçot qaydaları",
+        "people": "Başqalarına hüquq vermək"
+      },
+      "closed": {
+        "documents": "Sənəd yazmaq",
+        "otherDocuments": "Mal qəbulu, yerdəyişmə və sayım",
+        "prices": "Qiymətlər və maya dəyəri",
+        "cost": "Alış qiyməti və maya dəyəri",
+        "money": "Mühasibat bölməsi",
+        "accounts": "Uçot hesabları",
+        "settings": "Təşkilat, vergi və uçot qaydaları",
+        "people": "Hüquq vermək"
+      },
+      "tiles": {
+        "receive": "Qəbul et",
+        "sale": "Sat",
+        "eqaime": "E-qaimə",
+        "transfer": "Yerini dəyiş",
+        "count": "Say",
+        "stock": "Qalıqlar",
+        "party": "Şirkətlər",
+        "turnover": "Dövriyyə"
+      }
+    },
+    "accounts": {
+      "none": "hesab yoxdur",
+      "costAccount": "Xərclər hesabı",
+      "costItem": "Xərc maddəsi",
+      "noItem": "Maddəsiz",
+      "find": "Hesabın nömrəsi və ya adı",
+      "notInList": "Belə hesab siyahıda yoxdur",
+      "inDocument": "Sənəddəki hesablar",
+      "forBooks": "mühasib üçün",
+      "from": "Bu hesablar haradandır?",
+      "andMore": "daha {count} sətir",
+      "hide": "Hesabları gizlət",
+      "show": "Hesabları göstər",
+      "settlements": "Hesablaşmalar",
+      "saleVat": "Satışdan ƏDV",
+      "inputVat": "Təchizatçıya ödənən ƏDV",
+      "settlement": {
+        "supplier": "Təchizatçıya borc",
+        "advanceOut": "Təchizatçıya avans",
+        "customer": "Müştərinin borcu",
+        "advanceIn": "Müştəridən avans"
+      },
+      "short": {
+        "stock": "anbar",
+        "income": "gəlir",
+        "expense": "maya dəyəri",
+        "cost": "xərc"
+      }
+    },
+    "rules": {
+      "back": "Mühasibat: sazlamalar",
+      "title": "Nə hansı hesaba düşür",
+      "text": "Hesabları sənədlərə proqram özü yazır. Burada hansı olduğunu görmək və dəyişmək olar.",
+      "loading": "Açılır",
+      "organization": "Təşkilat",
+      "everyOrganization": "Bütün təşkilatlar",
+      "everyKind": "Bütün növlər",
+      "whatIsIt": "Bu nədir?",
+      "moreKinds": "Daha {count} növ",
+      "byProgram": "hesabları proqram qoyub",
+      "changed": "siz dəyişmisiniz",
+      "example": "Misal: 10 paçka kofe aldıq, biri 12 ₼. 20 ₼-dan satdıq. Pul hara düşür:",
+      "kindReady": "Mal kartında belə növ hələ seçilmir. Hesabları hazır durur.",
+      "noAccount": "hesab qoyulmayıb",
+      "ahead": "{day}: {code}",
+      "change": "Dəyiş",
+      "put": "Hesab qoy",
+      "look": "Bax",
+      "moneyEmpty": "Bank hesablarınız və kassalarınız pul sənədləri ilə birlikdə burada görünəcək: hərəsinin öz uçot hesabı olacaq. Hələlik cədvəl boşdur.",
+      "which": "Hansı hesabı qoyaq?",
+      "find": "Hesabın nömrəsi və ya adı",
+      "notInList": "«{code}» hesabı bura uyğun deyil. Uyğun olanlar:",
+      "nowIs": "indi",
+      "all": "Hamısını göstər: {count}",
+      "since": "Hansı gündən?",
+      "fromDay": "{day}",
+      "fromToday": "Bu gündən",
+      "fromBeginning": "Lap əvvəldən",
+      "fromBeginningInside": "lap əvvəldən",
+      "earlierStay": "Bu günə qədərki sənədlər əvvəlki hesabda qalır.",
+      "everyDocument": "Bütün sənədlər, köhnələr də, bu hesabla görünəcək.",
+      "save": "Hesabı dəyiş",
+      "cancel": "Geri",
+      "choose": "Əvvəlcə hesabı seçin",
+      "onlyChief": "Hesabları baş mühasib və ya administrator dəyişir.",
+      "saved": "Hesab {code}: {day}",
+      "undone": "Əvvəlki kimi qaytarıldı",
+      "history": "Kim və nə vaxt dəyişib",
+      "putByProgram": "Proqram özü qoyub",
+      "someone": "Artıq işləməyən əməkdaş",
+      "takenBack": "geri qaytarılıb",
+      "since_": "başlayır: {day}",
+      "undo": "Əvvəlki kimi qaytar",
+      "tables": {
+        "items": {
+          "name": "Mallar və xidmətlər",
+          "text": "anbar, satış, maya dəyəri"
+        },
+        "settlements": {
+          "name": "Müştərilər və təchizatçılar",
+          "text": "borclar və avanslar"
+        },
+        "money": {
+          "name": "Kassa və bank",
+          "text": "hər kassanın öz hesabı"
+        }
+      },
+      "roles": {
+        "stock": {
+          "name": "Mal anbarda durur",
+          "text": "alış qiyməti ilə",
+          "example": "alış: {sum} ₼"
+        },
+        "inputVat": {
+          "name": "Təchizatçıya ödənən ƏDV",
+          "text": "alış zamanı",
+          "example": "{sum} ₼"
+        },
+        "income": {
+          "name": "Satışdan gəlir",
+          "text": "müştəriyə satılanda",
+          "example": "satış: {sum} ₼"
+        },
+        "expense": {
+          "name": "Satılan malın maya dəyəri",
+          "text": "mal anbardan çıxanda",
+          "example": "{sum} ₼",
+          "service": "Göstərilən xidmətin maya dəyəri",
+          "serviceText": "xidmət satılanda"
+        },
+        "saleVat": {
+          "name": "Satışdan ƏDV",
+          "text": "müştəriyə satılanda",
+          "example": "{sum} ₼"
+        },
+        "supplier": {
+          "name": "Təchizatçıya borcumuz",
+          "text": "mal gəlib, pulu hələ verilməyib"
+        },
+        "advanceOut": {
+          "name": "Təchizatçıya avans",
+          "text": "pul verilib, mal hələ gəlməyib"
+        },
+        "customer": {
+          "name": "Müştərinin bizə borcu",
+          "text": "mal gedib, pul hələ gəlməyib"
+        },
+        "advanceIn": {
+          "name": "Müştəridən avans",
+          "text": "pul gəlib, mal hələ getməyib"
+        },
+        "money": {
+          "name": "Pul",
+          "text": "kassa və ya bank hesabı"
+        }
+      },
+      "columns": {
+        "stock": "Uçot hesabı",
+        "income": "Gəlirlərin hesabı",
+        "expense": "Xərclərin hesabı",
+        "inputVat": "Əldə edilmiş dəyərlər üzrə ƏDV",
+        "saleVat": "Realizasiya üzrə ƏDV",
+        "supplier": "Təchizatçı ilə hesablaşma",
+        "advanceOut": "Verilmiş avanslar",
+        "customer": "Alıcı ilə hesablaşma",
+        "advanceIn": "Alınmış avanslar",
+        "money": "Uçot hesabı"
+      },
+      "kinds": {
+        "goods": {
+          "name": "Mallar",
+          "text": "kofe, çay, bal"
+        },
+        "materials": {
+          "name": "Materiallar",
+          "text": "özümüz üçün"
+        },
+        "services": {
+          "name": "Xidmətlər",
+          "text": "çatdırılma"
+        },
+        "product": {
+          "name": "Məhsul",
+          "text": "özümüz düzəltmişik"
+        },
+        "inventory": {
+          "name": "İnventar və təsərrüfat ləvazimatları",
+          "text": "masa, qab-qacaq"
+        },
+        "semifinished": {
+          "name": "Yarımfabrikatlar",
+          "text": "yarımçıq məhsul"
+        },
+        "equipment": {
+          "name": "Avadanlıq (əsas vəsait obyektləri)",
+          "text": "dəzgah, maşın"
+        },
+        "mounting": {
+          "name": "Quraşdırılacaq avadanlıq",
+          "text": "hələ quraşdırılmayıb"
+        },
+        "workwear": {
+          "name": "İş geyimi",
+          "text": "forma, ayaqqabı"
+        },
+        "tools": {
+          "name": "İş ləvazimatları",
+          "text": "alətlər"
+        },
+        "customerProduct": {
+          "name": "Müştəri materiallarından məhsul",
+          "text": "sifarişçinin malından"
+        },
+        "commission": {
+          "name": "Komissiyada olan mallar",
+          "text": "başqasının malını satırıq"
+        },
+        "safekeeping": {
+          "name": "Məsuliyyətli saxlamada olan mallar",
+          "text": "başqasının malını saxlayırıq"
+        },
+        "tare": {
+          "name": "Qaytarılan tara",
+          "text": "yeşik, butulka"
+        }
+      },
+      "sheet": {
+        "items": "Nomenklaturanın uçotu hesabları",
+        "settlements": "Kontragentlərlə hesablaşma hesabları",
+        "add": "Sətir əlavə et",
+        "organization": "Təşkilat",
+        "kind": "Nomenklaturanın növü",
+        "which": "Hansı hesab:",
+        "validFrom": "Nə vaxtdan",
+        "empty": "Boş xana hamısı üçündür",
+        "none": "Cədvəl boşdur: hesabları proqram özü qoyur.",
+        "program": "Uyğun sətir yoxdursa, hesabı proqram özü qoyur:"
+      }
+    },
+    "contract": {
+      "none": "Müqaviləsiz",
+      "ofDate": "№ {number}, {date}",
+      "ofNumber": "№ {number}",
+      "question": "Onlarla müqavilə var?",
+      "once": "Bir dəfə soruşuruq. Növbəti dəfə müqavilə özü yazılacaq.",
+      "stands": "Hansı müqavilə ilə?",
+      "standsText": "Müqavilə özü yazılıb. Başqadırsa, dəyişin.",
+      "which": "Hansı müqavilə ilə?",
+      "whichText": "Müqavilə bir neçədir: birini seçin.",
+      "yes": "Bəli, müqavilə var",
+      "yesText": "nömrəsini və tarixini yazaq",
+      "another": "Başqa müqavilə",
+      "noneText": "sadəcə qaimə",
+      "add": "Başqa müqavilə yaz",
+      "validUntil": "{date} tarixinə qədər",
+      "number": "Müqavilənin nömrəsi",
+      "date": "Hansı gündən",
+      "validTo": "Hansı günə qədər",
+      "noEnd": "Boş qalsa, müddətsizdir",
+      "newOne": "Yeni müqavilə…",
+      "why": "Müqaviləni niyə soruşuruq?",
+      "whyText": "Nə qədər borcumuz olduğunu proqram müqavilə üzrə sayır. Müqavilə ikidirsə, hər birinin borcu ayrıca görünür."
+    },
+    "contracts": {
+      "title": "Müqavilələr və borclar",
+      "text": "Mal üçün kimə və hansı müqavilə ilə borcluyuq.",
+      "new": "Yeni müqavilə",
+      "whom": "Kimə",
+      "customers": "Kimlə",
+      "sides": {
+        "supplier": "Təchizatçılar",
+        "customer": "Alıcılar"
+      },
+      "find": "Şirkətin adı",
+      "without": "müqaviləsiz",
+      "count": "{count} müqavilə",
+      "invoices": "{count} qaimə",
+      "noDebt": "borc yoxdur",
+      "all": "Hamısını göstər: {count}",
+      "notFound": "«{search}» tapılmadı.",
+      "nobody": {
+        "supplier": "Təchizatçılarla hələ müqavilə yoxdur.",
+        "customer": "Alıcılarla hələ müqavilə yoxdur."
+      },
+      "customersLater": "Alıcıların borcunu proqram hələ saymır. Burada yalnız onlarla müqavilələrdir.",
+      "uncounted": "{count} mal qəbulu borclar sayılmağa başlamazdan əvvəl yazılıb",
+      "uncountedText": "Onların borcu bu siyahıda hələ yoxdur. Sənədlərin özündə heç nə dəyişməyəcək.",
+      "recount": "Borcu hesabla",
+      "weOwe": "təchizatçılara borcumuz",
+      "notPaid": "hələ ödənilməyib",
+      "ending": "bir ay ərzində bitir",
+      "withCustomers": "alıcılarla",
+      "start": {
+        "title": "Müqavilə harada yaranır?",
+        "supplier": "Mal qəbul edəndə proqram müqaviləni bir dəfə soruşur. Buradan da əlavə edə bilərsiniz: «Yeni müqavilə».",
+        "customer": "Mal satanda proqram müqaviləni bir dəfə soruşur. Buradan da əlavə edə bilərsiniz: «Yeni müqavilə».",
+        "supplierButton": "Mal qəbul et",
+        "customerButton": "Mal sat"
+      },
+      "isClosed": "bağlanıb",
+      "endless": "müddətsiz",
+      "over": "{day} bitib",
+      "ends": "{day} bitir",
+      "until": "{day} tarixinə qədər",
+      "owed": "Borcumuz {sum}",
+      "contract": "Müqavilə {name}",
+      "open": "Aç",
+      "noDebtByIt": "Bu müqavilə üzrə borc yoxdur.",
+      "add": "Bir müqavilə də əlavə et",
+      "invoice": "Qaimə {number}",
+      "receipt": "Mal qəbulu {number}",
+      "numbers": {
+        "charged": "ƏDV-siz məbləğ",
+        "chargedVat": "ƏDV",
+        "paid": "Ödənilib, ƏDV-siz",
+        "paidVat": "Ödənilən ƏDV"
+      },
+      "openReceipt": "Mal qəbulunu aç",
+      "directory": "Müqavilələr",
+      "yes": "bəli",
+      "columns": {
+        "name": "Ad",
+        "kind": "Müqavilənin növü",
+        "number": "Nömrə",
+        "date": "Tarix",
+        "validTo": "Qüvvədə olma müddəti",
+        "party": "Kontragent",
+        "organization": "Təşkilat",
+        "signed": "İmzalanıb",
+        "closed": "Bağlanıb",
+        "debt": "Borcumuz"
+      },
+      "kinds": {
+        "supplier": "Təchizatçı ilə",
+        "customer": "Alıcı ilə"
+      },
+      "saved": "Müqavilə yazıldı",
+      "edit": "Müqavilə",
+      "newText": "Nömrəsi kifayətdir, qalanını sonra yazmaq olar.",
+      "withoutText": "Bu şirkətlə müqaviləsiz işləyirik.",
+      "withWhom": "Kimlə müqavilədir?",
+      "company": "Şirkət: adı və ya VÖEN",
+      "changeParty": "Dəyiş",
+      "ofWhom": "Hansı təşkilatımız?",
+      "name": "Ad",
+      "nameText": "Boş qalsa, ad nömrə və tarixdən yaranır.",
+      "signed": {
+        "name": "Müqavilə imzalanıb",
+        "text": "İmzalı nüsxə əlinizdədirsə, işarələyin."
+      },
+      "closed": {
+        "name": "Müqavilə bağlanıb",
+        "text": "Yeni sənədlərdə daha təklif olunmayacaq. Borc yerində qalır."
+      },
+      "save": "Yadda saxla",
+      "cancel": "Geri"
+    },
+    "change": {
+      "none": "hesab yoxdur",
+      "since": "{day} tarixindən",
+      "sinceToday": "bu gündən",
+      "count": "{count} sənəd dəyişəcək",
+      "days": "{from} – {to} arasındakı sənədlər.",
+      "oneDay": "Qəbul günü: {day}.",
+      "stays": "Uçotda yeni hesab yazılacaq. Məbləğlər, qalıqlar və borclar olduğu kimi qalır.",
+      "per": {
+        "day": "gündə neçə sənəd",
+        "month": "ayda neçə sənəd"
+      },
+      "yes": "Bəli, hesabı dəyiş",
+      "no": "Dəyişmə",
+      "which": "Hansı sənədlərdir",
+      "receipts": "{count} qəbul",
+      "more": "Daha {count} sənəd",
+      "rest": "və daha {count} sənəd",
+      "will": "{count} sənədin hesabı dəyişəcək: basanda hansılar olduğunu göstərəcəyik.",
+      "nothing": "Heç bir sənədin hesabı dəyişmir."
+    },
+    "missing": {
+      "back": "Mühasibat uçotu",
+      "title": "Uçot üçün nə çatmır",
+      "text": "Mal anbarda düzgün sayılıb. Amma proqram bilmir ki, bu sənədləri mühasibatda hansı hesaba yazsın.",
+      "fine": "Hər şey uçota düşüb",
+      "fineText": "Bütün sənədlərin hesabı var. Biri çatmasa, burada görünəcək.",
+      "look": "Hesablara bax",
+      "set": "{count} hesab qoyun",
+      "wait": "{count} sənəd gözləyir",
+      "documents": "{count} sənəd",
+      "put": "Hesab qoy",
+      "itself": "Hesabı qoyun, sənədlər uçota özü düşəcək.",
+      "onlyChief": "Hesabları baş mühasib və ya administrator qoyur. Sonra sənədlər uçota özü düşəcək.",
+      "which": "Hansı sənədlər gözləyir",
+      "receiptOf": "{kind} · {day}",
+      "rest": "və daha {count}",
+      "roles": {
+        "stock": "malın hesabı",
+        "inputVat": "ƏDV hesabı",
+        "supplier": "təchizatçıya borc hesabı",
+        "other": "uçot hesabı",
+        "expense": "maya dəyəri hesabı",
+        "income": "gəlir hesabı",
+        "customer": "alıcının borc hesabı",
+        "ownIncome": "sənədin özündəki gəlir hesabı",
+        "ownCost": "sənədin özündəki xərc hesabı",
+        "splitVat": "uçot siyasətindəki satış ƏDV-si hesabı"
+      },
+      "ofKind": "{kind}: {account}",
+      "ofAll": "Bütün sənədlər: {account}",
+      "kinds": {
+        "receipt": "mal qəbulu",
+        "sale": "satış",
+        "transfer": "yerdəyişmə",
+        "surplus": "tapılan mal",
+        "writeoff": "silinmə",
+        "requisition": "özümüz üçün",
+        "opening": "ilkin qalıq",
+        "stocktaking": "sayım",
+        "operation": "sənədin ləğvi"
+      },
+      "toDocument": "Sənədi aç",
+      "toPolicy": "Siyasəti aç",
+      "inDocument": "Hesabı sənədin özündə seçin və yadda saxlayın: sənəd dərhal uçota düşəcək."
+    },
+    "incoming": {
+      "title": "Qaimə ilə mal qəbulu",
+      "text": "Qaimə «Maliyyə»yə yüklənib. Yazmağa ehtiyac yoxdur: malı tutuşdurun, qəbul edin.",
+      "back": "Anbar",
+      "list": "Qaimələr",
+      "views": {
+        "waiting": "Gözləyir",
+        "accepted": "Qəbul edilib",
+        "outside": "Anbara aid deyil"
+      },
+      "heads": {
+        "waiting": "Mal gəlib? Qaiməsini tapın",
+        "accepted": "Anbara qəbul edilənlər",
+        "outside": "Malsız qaimələr"
+      },
+      "empty": {
+        "waiting": "Mal gözləyən qaimə yoxdur.",
+        "accepted": "Qaimə ilə hələ mal qəbul edilməyib.",
+        "outside": "Belə qaimə yoxdur."
+      },
+      "count": "{count} qaimə",
+      "showAll": "Daha {count} qaiməni göstər",
+      "older": "Köhnə qaimələri də göstər",
+      "goodsMore": "{goods} və daha {count} mal",
+      "asks": "{count} malı tanıtmaq lazımdır",
+      "known": "mallar tanışdır",
+      "received": "{number} ilə qəbul edilib",
+      "draft": "{number} hələ keçirilməyib",
+      "cancelledAfter": "Təchizatçı qaiməni ləğv edib",
+      "openDocument": "Sənədi aç",
+      "receive": "Anbara qəbul et",
+      "look": "Bax",
+      "notLoaded": "Hələ heç bir qaimə yüklənməyib",
+      "notLoadedText": "E-qaimələri «Maliyyə» bölməsində yükləyirlər. Yüklənən kimi burada görünəcək. Malı indi əl ilə də yazmaq olar.",
+      "byHand": "Əl ilə yaz",
+      "refused": "Bunları qəbul etmək olmaz",
+      "reasons": {
+        "cancelled": "Təchizatçı qaiməni ləğv edib. Mal gəlibsə, yeni qaimə istəyin.",
+        "advance": "Bu, avans qaiməsidir: pul üçündür, mal üçün ayrıca qaimə gələcək.",
+        "return": "Bu, qaytarma qaiməsidir. Onunla anbara mal qəbul edilmir.",
+        "commission": "Mal komissiyaya verilib. Onu bu yolla qəbul etmək olmur.",
+        "outgoing": "Bu, sizin öz qaimənizdir: mal sizdən gedib.",
+        "other": "Bu qaimə mal alışı deyil.",
+        "cancelledAfter": "Mal anbardadır, amma qaimə artıq etibarsızdır. Təchizatçıdan yeni qaimə istəyin."
+      },
+      "marks": {
+        "cancelled": "ləğv edilib",
+        "advance": "avans",
+        "return": "qaytarma",
+        "commission": "komissiya",
+        "outgoing": "sizin qaimə",
+        "other": "alış deyil"
+      },
+      "steps": {
+        "what": "Hansı maldır?",
+        "came": "Nə gəldi?",
+        "done": "Hazırdır"
+      },
+      "receiving": "{supplier}: mal qəbul edirik",
+      "once": "Bir dəfə deyin, növbəti qaimədə özümüz tanıyacağıq",
+      "question": "Sual {at} / {count}",
+      "knownOne": "{item}: tanışdır",
+      "knownMany": "{count} mal tanışdır",
+      "supplierWrote": "Təchizatçı belə yazıb",
+      "bringsFor": "{quantity} {unit}, {price} ₼ bir vahid",
+      "which": "Bu, sizdə hansı maldır?",
+      "there": "anbarda {amount} {unit}",
+      "nothingLikely": "Oxşar mal tapmadıq. Özünüz tapın və ya yeni mal kimi əlavə edin.",
+      "findOther": "Başqa malı tap",
+      "addNew": "Yeni mal kimi əlavə et",
+      "notGoods": "Bu, mal deyil",
+      "chooseItem": "Malı seçin",
+      "howMany": "1 {from} neçə {to} edir?",
+      "oneUnit": "vahid",
+      "typeHowMany": "Rəqəmi yazın",
+      "factorNeeded": "Sıfırdan böyük rəqəm yazın",
+      "sameUnit": "Ölçü eynidir: {unit}.",
+      "unitDiffers": "Fərqlidir",
+      "laterText": "Bu cavab növbəti qaimələr üçündür. Qəbul edilmiş sənəd dəyişmir.",
+      "saveNext": "Yadda saxla, davam et",
+      "saveOnly": "Yadda saxla",
+      "backStep": "Geri",
+      "findPlaceholder": "Malın adı",
+      "findNothing": "Belə mal tapılmadı.",
+      "newName": "Malın adı",
+      "newUnit": "Ölçü vahidi",
+      "make": "Əlavə et",
+      "nameNeeded": "Malın adını yazın",
+      "nameTooLong": "Ad çox uzundur: 100 işarəyə qədər yazın",
+      "unitNeeded": "Ölçü vahidini seçin",
+      "newText": "Adı özünüzə rahat yazın: təchizatçının sözünü də yadda saxlayacağıq.",
+      "countTitle": "Maşında nə var? Sayın",
+      "countText": "Rəqəmlər qaimədəndir. Az və ya çox gəlibsə, düzəldin",
+      "noSupplier": "{supplier} sizin siyahıda yoxdur",
+      "noSupplierText": "Kartını adı və VÖEN ilə biz yaradaq.",
+      "noSupplierAsk": "Kartını administrator yaradır. Ona deyin.",
+      "makeSupplier": "Kartını yarat",
+      "whichWarehouse": "Hansı anbara qoyuruq?",
+      "whichOrganization": "Hansı təşkilat üçün?",
+      "howMuch": "Nə qədər gəldi?",
+      "inInvoice": "qaimədə {amount} {unit}",
+      "inInvoiceBy": "qaimədə {theirs} {theirUnit} = {amount} {unit}",
+      "matches": "düz gəlir",
+      "missing": "{amount} {unit} çatmır",
+      "over": "{amount} {unit} artıqdır",
+      "nothingCame": "Heç nə gəlməyibsə, qəbul etməyə ehtiyac yoxdur",
+      "outsideText": "Mal deyil, rəfə qoyulmur",
+      "differenceTitle": "Fərqi mühasib də görəcək",
+      "differenceText": "Anbara və borca gələn qədər yazılacaq. Təchizatçıdan düzəliş qaiməsi istəmək olar.",
+      "acceptCame": "Gələn qədər qəbul et",
+      "acceptAll": "Hamısı düzdür, qəbul et",
+      "keepDraft": "Qaralama saxla",
+      "doneTitle": "Mal anbardadır",
+      "doneText": "{supplier}: {count} mal qəbul edildi, sənəd {number}",
+      "next": "Növbəti qaimə",
+      "shelf": "Rəfə qoyun",
+      "wasIs": "{was} idi, {now} oldu",
+      "seeDocument": "Sənədə bax",
+      "sendOn": "Başqa anbara göndər",
+      "oneDebt": "Bir qaimə, bir borc",
+      "numberInDocument": "Nömrə və tarix sənəddədir",
+      "tied": "bağlıdır",
+      "receiptNumber": "Daxil olma {number}",
+      "notTwice": "Bu qaiməni ikinci dəfə qəbul etmək olmayacaq",
+      "posted": "keçirilib",
+      "notPosted": "keçirilməyib",
+      "debtTo": "{supplier}: borc",
+      "debtText": "Anbara gələn mal üçün, ƏDV ilə",
+      "debtBilled": "«Maliyyə»dəki hesabla bağlıdır, iki dəfə yazılmır",
+      "debtLess": "Gəlməyən mal üçün {sum} ₼ borca yazılmayıb",
+      "remembered": "Yadda saxladıq: {supplier} belə yazır",
+      "change": "Dəyiş",
+      "notGoodsMark": "mal deyil",
+      "alreadyThere": "Bu qaimə artıq anbardadır",
+      "alreadyDraft": "Bu qaimə ilə qaralama var",
+      "alreadyText": "{day}, {person}, sənəd {number}",
+      "similarTitle": "Bu nömrə ilə mal qəbulu artıq var",
+      "similarText": "{number}, {day}: qaimənin nömrəsi {serial} əl ilə yazılıb. İkincisini yazmayın, onu bu qaiməyə bağlayın.",
+      "tie": "Bu qaiməyə bağla",
+      "onlyLook": "Siz yalnız baxa bilərsiniz",
+      "onlyLookText": "Malı anbardar və ya mühasib qəbul edir.",
+      "noGoods": "Bu qaimədə anbar üçün mal yoxdur",
+      "noGoodsText": "Bütün sətirlər xidmətdir və ya mal olmadığı deyilib.",
+      "changeAnswers": "Cavabı dəyiş",
+      "paper": {
+        "title": "E-qaimə {serial}",
+        "notOnShelf": "anbara qoyulmur",
+        "net": "ƏDV-siz",
+        "vat": "ƏDV",
+        "total": "Cəmi",
+        "extra": {
+          "excise": "Aksiz",
+          "roadTax": "Yol vergisi",
+          "rest": "Yuvarlaqlaşdırma"
+        }
+      },
+      "glance": {
+        "title": "E-qaimə {serial}",
+        "text": "{day} tarixli qaimə ilə qəbul edilib",
+        "open": "Qaiməyə bax",
+        "matches": "Qaimədə nə varsa, hamısı gəlib",
+        "short": "{item}: qaimədə {expected}, gəldi {came} {unit}",
+        "less": "Qaimədən {sum} ₼ az gəlib. Borc gələn mal üçündür.",
+        "more": "Qaimədən {sum} ₼ çox gəlib.",
+        "ask": "Təchizatçıdan düzəliş qaiməsi istəyin.",
+        "outside": "Rəfə qoyulmayan sətirlər",
+        "cancelled": "Təchizatçı bu qaiməni ləğv edib. Sənəd dəyişməyib: təchizatçıdan yeni qaimə istəyin.",
+        "billed": "«Maliyyə»dəki hesab da bu qaimədəndir: borc birdir.",
+        "cancelledMark": "ləğv edilib",
+        "differs": "fərq var",
+        "matchesMark": "düz gəlir"
+      },
+      "typeLess": "Qaimə yüklənib?",
+      "typeLessText": "{count} qaimə malını gözləyir. Seçin: nömrəni, malları və qiymətləri biz yazaq.",
+      "fromEqaime": "Qaiməni seç",
+      "cancelledTitle": "{count} qaimə ləğv edilib, malı isə anbardadır",
+      "cancelledText": "Təchizatçılardan yeni qaimə istəyin: bu qaimələrlə ƏDV əvəzləşdirmək olmaz.",
+      "financeReceive": "Anbara qəbul et",
+      "financeReceived": "Anbarda: {number}",
+      "refusedTitle": "Bu qaiməni qəbul etmək olmaz",
+      "toList": "Başqa qaiməni seç"
+    },
+    "cost": {
+      "saleTitle": "Bu satışdan nə qazandıq?",
+      "title": "Bu mal bizə neçəyə başa gəlib?",
+      "how": "Proqram alış qiymətini özü tapır: əvvəl gələn əvvəl gedir.",
+      "sold": "Satdıq (ƏDV-siz)",
+      "cost": "Maya dəyəri",
+      "earned": "Qazandıq",
+      "lost": "İtirdik",
+      "from": "Hansı alışdan, neçəyə?",
+      "part": "{amount}: {day} gələn mal",
+      "partOpening": "{amount}: başlanğıc qalıqdan ({day})",
+      "partSurplus": "{amount}: {day} tapılan mal",
+      "each": "1 {unit}: {price} ₼",
+      "best": "Nədən çox qazandıq?",
+      "soldFor": "{sold} satdıq, {cost} başa gəlib",
+      "unknown": "Dəyəri bilinmir: {goods}",
+      "unknownText": "Bu tarixdə belə mal gəlməmişdi. Gəlişin tarixini yoxlayın, sonra bu sənədi yenidən keçirin.",
+      "whoTitle": "Bunu kim görür?",
+      "whoSale": "Alış qiymətini və qazancı yalnız qiymətləri görən adam görür. Anbardar bu bloku görmür.",
+      "who": "Alış qiymətini yalnız qiymətləri görən adam görür. Anbardar bu bloku görmür.",
+      "notYet": "hələ bilinmir"
+    },
+    "costStart": {
+      "back": "Mühasibat",
+      "title": "Hansı aydan malın maya dəyərini hesablayaq?",
+      "text": "Bu aya qədər sənədlərdə yalnız say olur, sonra həm say, həm pul.",
+      "running": "Maya dəyəri {month} ayından hesablanır",
+      "runningText": "Hər satışda malın neçəyə başa gəldiyi və qazanc görünür.",
+      "fromBeginning": "ilk sənədlərin ayı",
+      "thisMonth": "bu ay",
+      "nextMonth": "gələn ay",
+      "other": "Başqa ay seç",
+      "after": "Bundan sonra nə olacaq",
+      "now": "İndi necədir",
+      "will": "{count, plural, one {# sənəd} other {# sənəd}} hesablanacaq",
+      "have": "{count, plural, one {# sənəd} other {# sənəd}} hesablanıb",
+      "noDocuments": "Hesablanası sənəd yoxdur",
+      "noDocumentsText": "Yeni sənədlər keçiriləndə dəyəri özü yazılacaq.",
+      "unknown": "{count, plural, one {# malın} other {# malın}} dəyəri bilinməyəcək",
+      "unknownText": "Onlar bu aydan əvvəl anbarda idi. Hesabı {month} ayından başlasanız, hamısının dəyəri bilinər.",
+      "unpriced": "Qalıqda {count, plural, one {# malın} other {# malın}} məbləği yoxdur",
+      "unpricedText": "Məbləğ yazılana qədər son alış qiyməti götürülür.",
+      "writeSums": "Məbləği yaz",
+      "begin": "Hesabla: {month} ayından",
+      "later": "Sonra",
+      "cancel": "Ləğv et",
+      "changeMonth": "Ayı dəyiş",
+      "recount": "Yenidən hesabla",
+      "recountText": "Köhnə tarixlə sənəd əlavə etmisinizsə, basın: sonrakı satışların dəyəri düzələcək.",
+      "counting": "Sənədləri hesablayırıq",
+      "counted": "{done} / {all} sənəd",
+      "done": "Hazırdır: maya dəyəri {month} ayından hesablanır",
+      "toPanel": "Mühasibata qayıt",
+      "refused": "{count, plural, one {# sənəd} other {# sənəd}} hesablanmadı",
+      "refusedText": "Sənədi açın və yenidən keçirin: orada nəyin çatmadığı yazılacaq.",
+      "readOnly": "Ayı baş mühasib seçir.",
+      "howTitle": "Necə hesablayırıq",
+      "howText": "Eyni qəhvə üç dəfə alınıb. Əvvəl gələn əvvəl satılır.",
+      "first": "indi bu satılır",
+      "second": "sonra bu",
+      "third": "ən sonda",
+      "average": "Orta qiymətlə",
+      "averageLater": "sonra olacaq",
+      "averageText": "Görünür, amma hələ seçilmir.",
+      "kinds": {
+        "receipt": "{count, plural, one {# daxil olma} other {# daxil olma}}",
+        "sale": "{count, plural, one {# satış} other {# satış}}",
+        "transfer": "{count, plural, one {# yerdəyişmə} other {# yerdəyişmə}}",
+        "surplus": "{count, plural, one {# mədaxil} other {# mədaxil}}",
+        "writeoff": "{count, plural, one {# silinmə} other {# silinmə}}",
+        "requisition": "{count, plural, one {# öz ehtiyacımıza} other {# öz ehtiyacımıza}}",
+        "opening": "{count, plural, one {# başlanğıc qalıq} other {# başlanğıc qalıq}}",
+        "stocktaking": "{count, plural, one {# sayım} other {# sayım}}"
+      }
+    },
+    "openingSums": {
+      "goods": "Mal",
+      "sum": "Ümumi məbləğ",
+      "without": "Məbləği yoxdur",
+      "text": "Məbləği köhnə proqramın cədvəlindən yazın, ƏDV-siz. Yazılana qədər son alış qiyməti götürülür.",
+      "each": "1 {unit}: {price} ₼",
+      "lastPrice": "məbləğ yoxdur: hələlik son alış qiyməti"
+    },
+    "entries": {
+      "back": "Mühasibat uçotu",
+      "dt": "Dt",
+      "ct": "Kt",
+      "from": "haradan",
+      "noAccount": "hesab yoxdur",
+      "rate": "ƏDV: {rate}",
+      "open": "Aç",
+      "inDocument": "Uçotda nə yazılıb",
+      "forBooks": "mühasib üçün",
+      "nothing": "bu sənəd heç nə yazmayıb",
+      "readOnly": "yalnız baxmaq üçün",
+      "title": "{document} sənədinin hərəkətləri",
+      "waits": "hesab gözləyir",
+      "waitTitle": "Hamısı yazılmayıb: hesab çatmır.",
+      "waitText": "Hesab qoyulan kimi yazılış özü yaranacaq.",
+      "toMissing": "Nə çatmadığına bax",
+      "empty": "Bu sənəd uçotda heç nə yazmayıb. Sənəddə məbləğ yoxdursa və ya həmin gün üçün maya dəyəri hələ hesablanmırsa, belə olur.",
+      "emptyCount": "Sayım yalnız rəfdə nə qədər mal olduğunu yadda saxlayır. Uçota ondan yaranan silinmə və tapılan mal yazılır.",
+      "noDocument": "Sənədi açın",
+      "noDocumentText": "Keçirilmiş sənəddə «Uçotda nə yazılıb» sətrinə basın.",
+      "toDocuments": "Bütün sənədlər",
+      "asks": {
+        "sale": "Bu satış uçotda nə yazdı?",
+        "receipt": "Bu mal qəbulu uçotda nə yazdı?",
+        "transfer": "Bu yerdəyişmə uçotda nə yazdı?",
+        "surplus": "Tapılan mal uçotda nə yazdı?",
+        "writeoff": "Bu silinmə uçotda nə yazdı?",
+        "requisition": "Özümüz üçün götürülən mal uçotda nə yazdı?",
+        "opening": "Başlanğıc qalıqlar uçotda nə yazdı?",
+        "stocktaking": "Bu sayım uçotda nə yazdı?",
+        "operation": "Əl ilə nə yazılıb?",
+        "reversal": "Bu ləğv uçotdan nəyi çıxdı?"
+      },
+      "papers": {
+        "sale": "Satış",
+        "receipt": "Mal qəbulu",
+        "transfer": "Yerdəyişmə",
+        "surplus": "Tapılan mal",
+        "writeoff": "Silinmə",
+        "requisition": "Özümüz üçün",
+        "opening": "Başlanğıc qalıqlar",
+        "stocktaking": "Sayım",
+        "operation": "Əl ilə yazı"
+      },
+      "groups": {
+        "sale_revenue": {
+          "name": "Satışın pulu",
+          "short": "gəlir",
+          "means": "alıcı borcludur, biz gəlir əldə etdik"
+        },
+        "sale_vat": {
+          "name": "Satışın ƏDV-si",
+          "short": "ƏDV",
+          "means": "ödəniş gələndə büdcəyə keçəcək"
+        },
+        "sale_cost": {
+          "name": "Malın maya dəyəri",
+          "short": "maya dəyəri",
+          "means": "mal anbardan çıxdı"
+        },
+        "purchase_goods": {
+          "name": "Mal",
+          "short": "mal",
+          "means": "anbardadır, təchizatçıya borcluyuq"
+        },
+        "purchase_vat": {
+          "name": "Təchizatçının ƏDV-si",
+          "short": "ƏDV",
+          "means": "ödəyəndə əvəzləşdirəcəyik"
+        },
+        "transfer_goods": {
+          "name": "Malın yeri dəyişdi",
+          "short": "yeri dəyişdi",
+          "means": "məbləğ eynidir, yalnız yeri dəyişib"
+        },
+        "surplus_goods": {
+          "name": "Tapılan mal",
+          "short": "gəlir",
+          "means": "anbarda artdı, bu gəlirdir"
+        },
+        "opening_goods": {
+          "name": "Başlanğıc qalıq",
+          "short": "qalıq",
+          "means": "uçot bundan başlayır"
+        },
+        "writeoff_cost": {
+          "name": "İtki",
+          "short": "xərc",
+          "means": "mal anbardan çıxdı, bu xərcdir"
+        },
+        "requisition_cost": {
+          "name": "Özümüz üçün götürdük",
+          "short": "xərc",
+          "means": "mal anbardan çıxdı, bu xərcdir"
+        },
+        "manual": {
+          "name": "Əl ilə yazılıb",
+          "short": "yazı",
+          "means": "yalnız hesablar dəyişib"
+        }
+      },
+      "budget": {
+        "sale_revenue": "alıcı borcludur, məbləğ ƏDV ilə birlikdədir",
+        "sale_vat": "dərhal büdcəyə yazılıb"
+      },
+      "plain": {
+        "goods": "Anbardakı mallar",
+        "materials": "Anbardakı materiallar",
+        "customer": "Alıcıların borcu",
+        "supplier": "Təchizatçılara borc",
+        "income": "Satışdan gəlir",
+        "expense": "Satılan malın maya dəyəri",
+        "vatWaits": "ƏDV: ödəniş gözləyir",
+        "vatBudget": "Büdcəyə ƏDV",
+        "inputVat": "Təchizatçıların ƏDV-si",
+        "lost": "Əvəzsiz verilən və itən mallar",
+        "otherIncome": "Digər gəlirlər",
+        "ownNeeds": "Öz ehtiyaclarımıza xərc",
+        "opening": "Başlanğıc qalıqlar",
+        "cash": "Kassadakı pul",
+        "bank": "Bankdakı pul",
+        "accountable": "Təhtəlhesab verilən pul",
+        "wages": "Maaş borcu",
+        "wageTaxes": "Maaşdan ayırmalar",
+        "staff": "Maaş xərcləri",
+        "fines": "Cərimələr",
+        "otherExpense": "Digər xərclər",
+        "interest": "Bankın faiz gəliri",
+        "interestPaid": "Kredit faizləri"
+      },
+      "roles": {
+        "stock": "malın hesabı",
+        "inputVat": "ƏDV hesabı",
+        "income": "gəlir hesabı",
+        "expense": "maya dəyəri hesabı",
+        "supplier": "təchizatçıya borc hesabı",
+        "customer": "alıcının borc hesabı",
+        "ownIncome": "gəlir hesabı: onu sənəddə seçin",
+        "ownCost": "xərc hesabı: onu sənəddə seçin",
+        "splitVat": "ƏDV hesabı: onu uçot siyasətində qoyun",
+        "opening": "qalıqlar hesabı"
+      },
+      "content": {
+        "sale_revenue": "Malların satışı",
+        "sale_vat": "Malların satışı",
+        "sale_cost": "Malların satışı",
+        "purchase_goods": "Malların daxil olması",
+        "purchase_vat": "Malların daxil olması",
+        "transfer_goods": "Malların yerdəyişməsi",
+        "surplus_goods": "Artıq materialların mədaxilə yazılması",
+        "opening_goods": "Bölmə üzrə qalıqlar: Mallar",
+        "writeoff_cost": "Materialların silinməsi",
+        "requisition_cost": "Materialların istehsalata silinməsi"
+      },
+      "tab": "{name} ({count})",
+      "comes": "Gəlir",
+      "sold": "Realizasiya",
+      "no": "Xeyr",
+      "allColumns": "Bütün sütunları göstər: daha {count}",
+      "fewColumns": "Boş sütunları gizlət",
+      "tabs": {
+        "entries": "Mühasibat uçotu",
+        "owed": "Kreditor borcları",
+        "due": "Debitor borcları",
+        "vatOffsets": "ƏDV əvəzləşdirilmələri",
+        "saleVat": "ƏDV Satışlar",
+        "saleSettlements": "ƏDV Alıcılarla bölünmüş qarşılıqlı hesablamalar"
+      },
+      "columns": {
+        "n": "N",
+        "move": "Hərəkətin növü",
+        "date": "Tarix",
+        "debit": "Debet",
+        "credit": "Kredit",
+        "quantity": "Miqdar",
+        "amount": "Məbləğ",
+        "content": "Məzmun",
+        "supplier": "Təchizatçı",
+        "buyer": "Alıcı",
+        "contract": "Kontragentin müqaviləsi",
+        "document": "Hesablaşma sənədi",
+        "net": "ƏDV-siz məbləğ",
+        "vat": "ƏDV məbləği",
+        "netNone": "ƏDV-siz dərəcə ilə məbləğ",
+        "net0": "ƏDV 0% ilə məbləğ",
+        "net18": "ƏDV 18% ilə məbləğ",
+        "net20": "ƏDV 20% ilə məbləğ",
+        "simplified": "Sadələşdirilmiş",
+        "charged": "Hesablanmış məbləğ",
+        "chargedVat": "Hesablanmış ƏDV",
+        "paid": "Ödənilmiş məbləğ",
+        "paidVat": "Ödənilmiş ƏDV",
+        "invoice": "Hesab-faktura",
+        "valueKind": "Dəyərin növü",
+        "rate": "ƏDV dərəcəsi",
+        "payDay": "Ödəniş tarixi",
+        "payDocument": "Ödəniş sənədi",
+        "event": "Hadisə",
+        "eventDay": "Hadisənin tarixi",
+        "extraSheet": "Əlavə vərəqin yazılışı",
+        "corrected": "Düzəliş edilən dövr",
+        "reversal": "Əlavə vərəqin storno yazılışı",
+        "correctedInvoice": "Düzəldilmiş hesab-faktura",
+        "vatOnly": "ƏDV",
+        "payNumber": "Ödəniş sənədinin nömrəsi",
+        "payDate": "Ödəniş sənədinin tarixi",
+        "operationCode": "Əməliyyat növünün kodu"
+      },
+      "contractOf": "Müqavilə {name}",
+      "withoutContract": "Müqaviləsiz",
+      "takenBack": "uçotdan çıxılıb",
+      "emptySide": "ikinci hesab yoxdur"
+    },
+    "own": {
+      "ask": {
+        "writeoff": "Bu itkini hara yazaq?",
+        "requisition": "Hansı xərcə yazaq?",
+        "surplus": "Tapılan malı hansı gəlirə yazaq?"
+      },
+      "itself": "Adi hesabı proqram artıq özü qoyub",
+      "person": "Hesabı mühasib seçir, proqram özü qoymur",
+      "usual": "Adi qaydada",
+      "offered": "Digər gəlirlər",
+      "account": "hesab {code}: {name}",
+      "other": "Başqa hesab seç",
+      "otherText": "hesablar planından",
+      "preview": "Uçotda belə yazılacaq",
+      "byCost": "maya dəyəri ilə",
+      "noneTitle": "Hesab hələ seçilməyib",
+      "noneText": "Malı indi də keçirmək olar: anbarda sayılacaq, uçotda isə hesabı gözləyəcək.",
+      "forBooks": "Bu sualı mühasib görür. Anbardar yalnız malı və sayı yazır.",
+      "more": "və daha {count}",
+      "tab": {
+        "surplus": "Gəlirlər hesabı",
+        "writeoff": "Xərclər hesabı",
+        "requisition": "Xərclər hesabı"
+      },
+      "incomeAccount": "Gəlirlər hesabı",
+      "incomeItem": "Sair gəlir və xərclər",
+      "expenseAccount": "Xərclər hesabı"
+    },
+    "operations": {
+      "note": {
+        "title": "Mühasibat arayışı № {number}, {date}",
+        "organization": "Təşkilat",
+        "phone": "tel. {phone}",
+        "bankAccount": "h/h {account}",
+        "content": "Əməliyyatın məzmunu",
+        "reversal": "Sənədin ləğvi: {document}",
+        "paper": "{name} {number}, {date}",
+        "debit": "Debet",
+        "credit": "Kredit",
+        "account": "Hesab",
+        "about": "Analitika",
+        "quantity": "Miqdar",
+        "amount": "Məbləğ",
+        "entryContent": "Yazılışın məzmunu",
+        "total": "Cəmi",
+        "performer": "İcraçı",
+        "signature": "imza",
+        "name": "ad, soyad"
+      },
+      "noteButton": "Arayış",
+      "title": "Uçota əl ilə yazılanlar",
+      "text": "Satışı, gəlişi, silinməni proqram özü yazır. Buraya qalan hər şey: bank haqqı, maaş, faiz, səhvin düzəlişi.",
+      "jobs": {
+        "manual": "Əl ilə yaz",
+        "manualText": "Məbləği bir hesabdan başqasına keçirin. Yalnız uçot dəyişir: anbar və borclar yerində qalır.",
+        "reversal": "Sənədi ləğv et",
+        "reversalText": "Sənəd öz günündə qalır, yazdıqları isə başqa gün çıxılır: uçotdan, anbardan, borcdan."
+      },
+      "empty": "Hələ əl ilə heç nə yazılmayıb",
+      "emptyText": "Yazdıqlarınız və ləğv etdikləriniz burada aylar üzrə görünəcək.",
+      "inMonth": "{month}: {count} yazı",
+      "show": "Nəyi göstərək",
+      "all": "Hamısı",
+      "byHand": "Əl ilə",
+      "reversals": "Ləğvlər",
+      "documentOf": "{day} tarixli sənəd",
+      "marked": "Silinmə üçün işarələnib",
+      "whatWritten": "Nə yazılıb",
+      "showMore": "Daha {count} göstər",
+      "onlyNewest": "Son {count} yazı göstərilir, {day} tarixinədək. Daha köhnələrini görmək üçün təşkilat seçin.",
+      "change": "Dəyiş",
+      "whatManual": "Nəyi yazırıq?",
+      "whatReversal": "Hansı sənədi ləğv edirik?",
+      "stays": "Sənədin özü silinmir və dəyişmir",
+      "noContent": "İzahsız",
+      "organization": "Təşkilat",
+      "pickOrganization": "Təşkilatı seçin",
+      "day": "Gün",
+      "phrase": "Bir cümlə ilə, sonra özünüz də anlayasınız",
+      "phraseSample": "Məsələn: dekabr üçün bank haqqı",
+      "another": "Daha bir məbləğ",
+      "total": "Cəmi",
+      "print": "Arayışı çap et",
+      "write": "Uçota yaz",
+      "more": "Daha çox",
+      "comment": "Şərh",
+      "markedText": "Yazı silinmə üçün işarələnib: indi uçotda yoxdur. İşarəni götürün, geri qayıdacaq.",
+      "mark": "Silinmə üçün işarələ",
+      "unmark": "İşarəni götür",
+      "done": "Yazıldı, {number}",
+      "doneManual": "Hesablar artıq dəyişib. Arayışı indi də, sonra da çap etmək olar.",
+      "doneReversal": "Sənədin yazdığı hər şey çıxıldı. Özü isə öz günündə qaldı.",
+      "toList": "Siyahıya",
+      "changes": "Hesablar necə dəyişəcək",
+      "changesDone": "Hesablar necə dəyişib",
+      "changesNone": "Hesabları seçin: nə qədər idi və nə qədər olacaq, burada görünəcək.",
+      "becomes": "olacaq",
+      "keepsTitle": "Nə dəyişmir",
+      "keptTitle": "Nə dəyişməyib",
+      "keepsStock": "Anbardakı mal. Onu gəliş, satış və silinmə dəyişir.",
+      "keepsDebts": "Alıcıların və təchizatçıların borc siyahısı.",
+      "where": "Hara yazılır",
+      "from": "Haradan götürülür",
+      "pickAccount": "Hesabı seçin",
+      "findAccount": "Hesabın nömrəsi və ya adı",
+      "alone": "Bu hesaba ikincisi lazım deyil.",
+      "quantity": "Miqdar",
+      "pieces": "miqdar: {count}",
+      "amount": "Məbləğ, ₼",
+      "lineContent": "Bu nədir (vacib deyil)",
+      "remove": "Sil",
+      "notChosen": "seçilməyib",
+      "find": "Axtar",
+      "findOrType": "Axtarın və ya yazın",
+      "noAccount": "hesab yoxdur",
+      "choice": {
+        "clear": "Seçiləni sil",
+        "words": "«{text}» yaz",
+        "loading": "Axtarılır…",
+        "nothing": "Tapılmadı: {text}",
+        "typeIt": "Sözlə yazın",
+        "none": "Burada hələ boşdur",
+        "more": "Daha var. Dəqiq yazın"
+      },
+      "wrong": {
+        "debit": {
+          "required": "Hara yazılacağını seçin",
+          "unknown": "Belə hesab artıq yoxdur",
+          "group": "Bu, hesablar qrupudur. İçindəki hesabı seçin",
+          "offBalance": "Balansdankənar hesab adi hesabla birlikdə yazılmır"
+        },
+        "credit": {
+          "required": "Haradan götürüləcəyini seçin",
+          "unknown": "Belə hesab artıq yoxdur",
+          "group": "Bu, hesablar qrupudur. İçindəki hesabı seçin",
+          "offBalance": "Balansdankənar hesab adi hesabla birlikdə yazılmır"
+        },
+        "amount": {
+          "required": "Məbləği yazın",
+          "number": "Bu, məbləğ deyil. Nümunə: 1 200,50",
+          "tooBig": "Məbləğ həddən böyükdür"
+        },
+        "debitQuantity": {
+          "number": "Bu, miqdar deyil",
+          "tooBig": "Miqdar həddən böyükdür"
+        },
+        "creditQuantity": {
+          "number": "Bu, miqdar deyil",
+          "tooBig": "Miqdar həddən böyükdür"
+        },
+        "about": {
+          "unknown": "Siyahıdan seçin"
+        }
+      },
+      "kinds": {
+        "fixedAssets": "Əsas vəsait",
+        "counterparties": "Kontragent",
+        "assetKinds": "Aktivin və ya öhdəliyin növü",
+        "securities": "Qiymətli kağız",
+        "estimatedLiabilities": "Rezerv",
+        "profitUse": "Mənfəət nəyə gedir",
+        "contracts": "Müqavilə",
+        "itemGroups": "Mal qrupu",
+        "otherIncomeExpenses": "Gəlir və xərc maddəsi",
+        "costItems": "Xərc maddəsi",
+        "profitLoss": "Mənfəət və ya zərər",
+        "items": "Mal",
+        "batches": "Mal hansı sənəddəndir",
+        "strictForms": "Ciddi hesabat blankı",
+        "warehouses": "Anbar",
+        "intangibles": "Qeyri-maddi aktiv",
+        "research": "Tədqiqat və ya layihə",
+        "constructionObjects": "Tikinti obyekti",
+        "constructionMethods": "Tikinti üsulu",
+        "divisions": "Bölmə",
+        "employees": "İşçi",
+        "settlementDocuments": "Hansı sənəd üzrə",
+        "deferredExpenses": "Gələcək dövrün xərci",
+        "inUseBatches": "Material partiyası",
+        "issuedInvoices": "Verilmiş e-qaimə",
+        "cashFlowItems": "Pul hərəkətinin maddəsi",
+        "bankAccounts": "Bank hesabı",
+        "cashDocuments": "Pul sənədi",
+        "receivedInvoices": "Alınmış e-qaimə",
+        "salesDocuments": "Satış sənədi",
+        "founders": "Təsisçi",
+        "deferredIncome": "Gələcək dövrün gəliri",
+        "targetFunds": "Vəsaitin təyinatı",
+        "targetFundMoves": "Vəsaitin hərəkəti",
+        "budgetPaymentKinds": "Büdcəyə ödənişin növü",
+        "budgetLevels": "Büdcə səviyyəsi",
+        "vatRates": "ƏDV dərəcəsi",
+        "soldAssets": "Nə satılır",
+        "customsDeclarations": "Gömrük bəyannaməsi",
+        "countries": "Mənşə ölkəsi",
+        "depreciationDocuments": "Amortizasiya sənədi"
+      },
+      "taken": {
+        "receipt": "Mal qəbulu ləğv olunub",
+        "sale": "Satış ləğv olunub",
+        "transfer": "Yerdəyişmə ləğv olunub",
+        "surplus": "Tapılan mal ləğv olunub",
+        "writeoff": "Silinmə ləğv olunub",
+        "requisition": "Özümüz üçün verilən ləğv olunub",
+        "opening": "Başlanğıc qalıqlar ləğv olunub",
+        "operation": "Əl ilə yazı ləğv olunub"
+      },
+      "takenOf": {
+        "receipt": "{party}: mal qəbulu ləğv olunub",
+        "sale": "{party}: satış ləğv olunub",
+        "transfer": "Yerdəyişmə ləğv olunub",
+        "surplus": "Tapılan mal ləğv olunub",
+        "writeoff": "Silinmə ləğv olunub",
+        "requisition": "Özümüz üçün verilən ləğv olunub",
+        "opening": "Başlanğıc qalıqlar ləğv olunub",
+        "operation": "Əl ilə yazı ləğv olunub"
+      },
+      "pickAnother": "Başqasını seç",
+      "already": "Artıq ləğv olunub: {day}.",
+      "alreadyText": "İkinci ləğv eyni şeyi bir də çıxacaq.",
+      "openIt": "Həmin ləğvi aç",
+      "whichDay": "Hansı günlə çıxaq?",
+      "monthStays": "{month} olduğu kimi qalır",
+      "dayStays": "sənəd öz günündə qalır",
+      "otherDay": "Başqa gün",
+      "inCalendar": "təqvimdən seçin",
+      "early": "Bu gün sənədin özündən əvvəldir: sənəd {day} tarixlidir. Adətən həmin gün və ya sonra ləğv edirlər.",
+      "whatTake": "Nə dəyişəcək",
+      "whatTaken": "Nə dəyişib",
+      "onAccounts": "Hesablarda",
+      "allEntries": "Hamısını göstər: {count}",
+      "why": "Niyə ləğv edirik (vacib deyil)",
+      "whySample": "Məsələn: gəliş iki dəfə yazılıb",
+      "writeReversal": "Ləğvi uçota yaz",
+      "close": "Bağla",
+      "effect": {
+        "goodsOut": "Anbardan",
+        "goodsBack": "Anbara qayıdır",
+        "goodsBackDone": "Anbara qayıtdı",
+        "goodsCount": "{count} mal",
+        "moved": "Anbarlar",
+        "movedBack": "Geri",
+        "movedText": "mal getdiyi yerə qayıdır",
+        "movedTextDone": "mal gəldiyi anbara qayıtdı",
+        "debt": {
+          "supplier": "Təchizatçıya borcdan",
+          "customer": "Alıcının borcundan"
+        },
+        "vat": {
+          "purchase": "Təchizatçı ƏDV-sindən",
+          "sale": "Satış ƏDV-sindən"
+        },
+        "vatText": {
+          "purchase": "əvəzləşməyə getməyəcək",
+          "sale": "büdcəyə getməyəcək"
+        },
+        "none": "Yalnız hesablar dəyişir: bu sənəd anbara və borclara toxunmayıb."
+      },
+      "looks": {
+        "title": "Necə görünür",
+        "stands": "{when}: {paper} yerindədir",
+        "taken": "{when}: ləğv",
+        "together": "Birlikdə"
+      },
+      "easier": {
+        "title": "Ay hələ təhvil verilməyib?",
+        "text": "Onda daha sadə yol var: sənədin özündə «Keçirilməni ləğv et» basın, o günün yazısı uçotdan çıxır. Buradan ay artıq təhvil veriləndə ləğv edirlər.",
+        "manual": "Onda daha sadə yol var: yazının özünü açın və düzəldin. Buradan ay artıq təhvil veriləndə ləğv edirlər.",
+        "itself": "Sənədin özü",
+        "itselfText": "Öz günündə olduğu kimi qalıb.",
+        "open": "Sənədi aç"
+      },
+      "findDocument": "Sənədin nömrəsi və ya kontragent",
+      "foundNothing": "Tapılmadı: {search}",
+      "nothingPosted": "Hələ keçirilmiş sənəd yoxdur.",
+      "foundMore": "Son sənədlər göstərilir. Başqasını tapmaq üçün nömrəni və ya kontragenti yazın.",
+      "sheet": {
+        "journal": "Əl ilə daxil edilmiş əməliyyatlar",
+        "title": "Əməliyyat",
+        "creating": "Əməliyyat (yaradılması)",
+        "writeAndClose": "Yaz və bağla",
+        "note": "Mühasibat arayışı",
+        "content": "Məzmun",
+        "sum": "Əməliyyatın məbləği",
+        "debit": "Debet",
+        "credit": "Kredit",
+        "amount": "Məbləğ",
+        "lineContent": "Yazılışın məzmunu",
+        "reversed": "Storno olunan sənəd",
+        "pickDocument": "Sənədi seçin",
+        "already": "Bu sənəd artıq storno olunub: əməliyyat {number}, {date}.",
+        "noEntries": "Storno olunan sənədi seçin: yazılışları burada mənfi ilə görünəcək.",
+        "types": {
+          "manual": "Əməliyyat",
+          "reversal": "Sənədin stornosu"
+        },
+        "empty": "Hələ əməliyyat yoxdur.",
+        "showMore": "Daha çox göstər",
+        "reversalOf": "Sənədin stornosu: {document}"
+      },
+      "whatMinus": "Nə çıxılacaq",
+      "whatMinusDone": "Nə çıxılıb"
+    },
+    "ledger": {
+      "back": "Hesabatlar",
+      "warehouse": "Anbar",
+      "books": "Mühasibat",
+      "organization": "Təşkilat",
+      "allOrganizations": "Bütün təşkilatlar",
+      "account": "Hesab",
+      "pickAccount": "Hesabı seçin",
+      "findAccount": "Hesabın nömrəsi və ya adı",
+      "accountColumn": "Hesab",
+      "allAccounts": "Bütün hesablar",
+      "even": "Debet və kredit bərabərdir",
+      "uneven": "Debet və kredit bərabər deyil: hesabsız yazılışlar var",
+      "flow": {
+        "open": "Əvvəl",
+        "up": "Artıb",
+        "down": "Azalıb",
+        "close": "Qalıb"
+      },
+      "goods": {
+        "open": "Əvvəl",
+        "up": "Gəlib",
+        "down": "Gedib",
+        "close": "Qalıb"
+      },
+      "moved": {
+        "open": "əvvəl",
+        "up": "gəlib",
+        "down": "gedib"
+      },
+      "came": {
+        "in": "Gəlib",
+        "out": "Gedib",
+        "noIn": "Heç nə gəlməyib.",
+        "noOut": "Heç nə getməyib.",
+        "same": "nə qədər gəlib, o qədər gedib",
+        "more": "gələn gedəndən çoxdur",
+        "less": "gedən gələndən çoxdur"
+      },
+      "grew": {
+        "in": "Artıb",
+        "out": "Azalıb",
+        "noIn": "Heç nə artmayıb.",
+        "noOut": "Heç nə azalmayıb.",
+        "same": "nə qədər artıb, o qədər azalıb",
+        "more": "artan azalandan çoxdur",
+        "less": "azalan artandan çoxdur"
+      },
+      "widgets": {
+        "cash": "Pul",
+        "goods": "Anbardakı mal",
+        "owed": "Bizə borcludurlar",
+        "owe": "Biz borcluyuq"
+      },
+      "wentUp": "artıb",
+      "wentDown": "azalıb",
+      "changed": {
+        "month": "ay ərzində {sum}",
+        "period": "dövr ərzində {sum}"
+      },
+      "same": {
+        "month": "ay ərzində dəyişməyib",
+        "period": "dövr ərzində dəyişməyib"
+      },
+      "was": "əvvəl {sum}",
+      "nothing": "Bu dövrdə yazılış yoxdur.",
+      "stands": {
+        "goods": "Anbarda var",
+        "money": "Qalan pul",
+        "owed": "Bizə borcludurlar",
+        "owe": "Biz borcluyuq",
+        "other": "Hesabda durur"
+      },
+      "over": {
+        "month": "Ay ərzində",
+        "period": "Dövr ərzində"
+      },
+      "mostMoney": "Pulun çoxu haradadır",
+      "largest": "Ən böyükləri",
+      "by": {
+        "accounts": "Hesablar üzrə",
+        "items": "Mallar üzrə",
+        "batches": "Mədaxillər üzrə",
+        "counterparties": "Tərəfdaşlar üzrə",
+        "contracts": "Müqavilələr üzrə"
+      },
+      "noParts": "Nədən ibarətdir",
+      "notParted": "Bu hesab hissələrə bölünmür. Ona baxın:",
+      "dayByDay": "Günbəgün",
+      "total": "Cəmi",
+      "noAccount": "hesab yoxdur",
+      "emptySide": "ikinci hesab yoxdur",
+      "wasOn": "Əvvəl, {day}",
+      "isOn": "Qalıb, {day}",
+      "leftToday": "Bu gün qalıb, {day}",
+      "leftOn": "Qalıb, {day}",
+      "left": "qalıb {sum}",
+      "todayIs": "Bu gün, {day}",
+      "showOnly": "Yalnız bunları göstər",
+      "everything": "Hamısı",
+      "whoOrNumber": "Kimə, kimdən, nömrə",
+      "notFound": "Heç nə tapılmadı.",
+      "inside": "hesabın daxilində",
+      "fromAccount": "{account} hesabından",
+      "toAccount": "{account} hesabına",
+      "arrow": "haradan",
+      "takenBack": "Ləğv",
+      "line": "Günlər üzrə qalıq",
+      "thousands": "{n} min",
+      "millions": "{n} mln",
+      "aboutWhat": "Kim və ya nə haqqında",
+      "ones": {
+        "counterparties": "Tərəfdaşlar",
+        "contracts": "Müqavilələr",
+        "items": "Mallar"
+      },
+      "find": "Tap",
+      "debt": {
+        "none": "borc yoxdur",
+        "owe": "biz borcluyuq",
+        "owed": "bizə borcludur",
+        "goods": "anbarda",
+        "other": "hesablarda"
+      },
+      "onAccounts": "{count} hesabda durur",
+      "vatOfOne": "Onun qaimələrindən əvəzləşdirilə bilən ƏDV.",
+      "titles": {
+        "home": "Nəyi bilmək istəyirsiniz?",
+        "balance": "Hesablarda indi nə var",
+        "account": "Hesab nədən ibarətdir",
+        "card": "Hesab günbəgün",
+        "analysis": "Haradan gəlib, haraya gedib",
+        "subkonto": "Biri haqqında hər şey",
+        "journal": "Bütün yazılışlar ardıcıl",
+        "movement": "Malların pulla hərəkəti",
+        "check": "Anbar və uçot uyğundurmu"
+      },
+      "periods": {
+        "label": "Dövr",
+        "month": "Bu ay",
+        "before": "Keçən ay",
+        "quarter": "Rüb",
+        "year": "İl",
+        "other": "Başqa dövr",
+        "from": "Hansı gündən",
+        "to": "Hansı günə qədər",
+        "show": "Göstər"
+      },
+      "told": "Yalnız bu göstərilir:",
+      "tellAll": "Hamısını göstər",
+      "print": "Çap et",
+      "keep": "«Mənim hesabatlarım»a əlavə et",
+      "drill": {
+        "account": {
+          "name": "Nədən ibarətdir",
+          "items": "hər mal üzrə",
+          "counterparties": "hər tərəfdaş üzrə",
+          "parts": "hissələr üzrə"
+        },
+        "card": {
+          "name": "Günbəgün",
+          "text": "hesab üzrə hər yazılış"
+        },
+        "analysis": {
+          "name": "Haradan və haraya",
+          "text": "hansı hesablarla bağlıdır"
+        }
+      },
+      "more": "Daha çox göstər ({left})",
+      "sections": {
+        "1": "Uzun müddətə sahib olduqlarımız",
+        "2": "Pul, mal və bizə borclu olanlar",
+        "3": "Kapital",
+        "4": "Uzunmüddətli borclar",
+        "5": "Bizim borclarımız",
+        "6": "Gəlirlər",
+        "7": "Xərclər",
+        "8": "Mənfəət və zərər",
+        "9": "Mənfəət vergisi"
+      },
+      "did": {
+        "receipt": "mal gəlib",
+        "sale": "mal satılıb",
+        "transfer": "mal başqa anbara köçürülüb",
+        "surplus": "artıq mal tapılıb",
+        "writeoff": "mal silinib",
+        "requisition": "mal özümüz üçün götürülüb",
+        "opening": "başlanğıc qalıqlar yazılıb",
+        "reversal": "sənəd ləğv edilib"
+      },
+      "openDocument": "Sənədi aç",
+      "dt": "Dt",
+      "ct": "Kt",
+      "journalText": "Bütün sənədlərin müxabirləşmələri, yeniləri yuxarıda",
+      "journalFind": "Kim, mal, nömrə və ya məbləğ",
+      "journalLook": "Tap",
+      "journalFound": "{documents} sənəd, {entries} yazılış tapıldı",
+      "chooseMonth": "Ayı seç",
+      "allWarehouses": "Bütün anbarlar üzrə",
+      "goodsAll": "Mallar üzrə, bütün anbarlar",
+      "goodsAt": "Mallar üzrə, {name}",
+      "noItem": "Mal göstərilməyib",
+      "barLeft": "qalıb",
+      "barGone": "dövr ərzində gedib",
+      "checkText": "Anbarda malın sayı, uçotda isə həmin sayın pulu hesablanır. Say hər iki yerdə eyni olmalıdır.",
+      "forToday": "Bu günə",
+      "forDay": "Başqa günə",
+      "onlyDiffering": "Yalnız fərqlər",
+      "agree": "{count} mal uyğundur",
+      "agreeText": "say eynidir",
+      "differ": "{count} mal fərqlənir",
+      "gap": "fərq {amount}",
+      "seeBelow": "siyahının əvvəlindədir",
+      "noDiffer": "Fərq yoxdur",
+      "noDifferText": "Anbar və uçot eyni şeyi göstərir.",
+      "totalsHold": "Yekunlar yazılışlara bərabərdir",
+      "totalsHoldText": "bütün məbləğlər indi yoxlanıldı",
+      "totalsBroken": "Yekunlar yazılışlara bərabər deyil",
+      "totalsBrokenText": "uyğun olmayan yekunlar: {count}",
+      "accountsDiffer": "Malın dəyəri {book} ₼, mal hesablarında isə {accounts} ₼",
+      "accountsDifferText": "Adətən bunlar hələ hesablara düşməyən köhnə sənədlərdir. «Müqavilələr və borclar»ı açın və «Borcu hesabla» basın.",
+      "recount": "Aç",
+      "onStock": "Anbarlarda",
+      "inBooks": "Uçotda",
+      "itemMoves": "Malın hərəkəti",
+      "agrees": "uyğundur",
+      "homeText": "Hesabatlar keçirilmiş sənədlərdən və əl ilə yazılanlardan yığılır. Suala basın: dövrü və təşkilatı içəridə dəyişmək olar.",
+      "asks": {
+        "balance": {
+          "name": "Hesablarda indi nə var?",
+          "text": "Nə qədər pul, mal və borc var: əvvəl, artıb, azalıb, qalıb."
+        },
+        "account": {
+          "name": "Bir hesab nədən ibarətdir?",
+          "text": "Mal adları üzrə, borc hər təchizatçı və ya alıcı üzrə."
+        },
+        "card": {
+          "name": "Hesabda günbəgün nə olub?",
+          "text": "Hər yazılış və ondan sonra nə qalıb. Bank çıxarışı kimi."
+        },
+        "analysis": {
+          "name": "Haradan gəlib, haraya gedib?",
+          "text": "Məbləğ hansı hesablardan gəlib, hansılara gedib."
+        },
+        "subkonto": {
+          "name": "Bir tərəfdaş haqqında hər şey",
+          "text": "Və ya bir mal, bir müqavilə haqqında: hansı hesablarda durur."
+        },
+        "journal": {
+          "name": "Bütün yazılışlar ardıcıl",
+          "text": "Bütün sənədlərin müxabirləşmələri bir siyahıda, axtarışla."
+        }
+      },
+      "mine": "Mənim hesabatlarım",
+      "mineNone": "Yadda saxladığınız hesabatlar burada olacaq. İstənilən hesabatı qurun və aşağıda «Mənim hesabatlarım»a əlavə edin.",
+      "agreement": "Uçot uyğundurmu",
+      "sides": "Debet və kredit",
+      "sidesText": "hər tərəfdə {sum} ₼",
+      "sidesDiffer": "debet {debit}, kredit {credit}",
+      "totals": "Yekunlar və yazılışlar",
+      "stockAndBooks": "Anbar və uçot",
+      "stockDiffer": "{count} mal fərqlənir",
+      "stockAgrees": "{count} mal yoxlanıldı",
+      "look": "Bax",
+      "comparing": "Yoxlanılır",
+      "notCompared": "Yoxlamaq alınmadı. Səhifəni yeniləyin.",
+      "costNotKept": "Maya dəyəri hələ hesablanmır, ona görə anbar uçotla yoxlanılmır."
     }
   },
   "erpSettings": {
@@ -43540,7 +45653,8 @@
       "items": "Nomenklaturanın uçotu hesabları",
       "counterparties": "Kontragentlərlə hesablaşma hesabları",
       "inDocuments": "Sənədlərdə uçot hesabları:",
-      "show": "Göstərilir"
+      "show": "Göstərilir",
+      "journal": "Müxabirləşmələr jurnalı"
     },
     "retry": "Təkrar et",
     "loading": "Yüklənir",
@@ -43708,6 +45822,14 @@
       "opening": {
         "name": "Qalıqların daxil edilməsi köməkçisi",
         "text": "Təşkilat uçota nə ilə başlayır"
+      },
+      "access": {
+        "name": "Kim nə edir",
+        "text": "Anbardar, mühasib, baş mühasib: kimin hansı hüququ var"
+      },
+      "accountRules": {
+        "name": "Nə hansı hesaba düşür",
+        "text": "Mallar, borclar və pul üçün uçot hesabları"
       }
     },
     "functionality": {
@@ -43871,7 +45993,7 @@
       "MONTH_CLOSED": "Bu ay bağlanıb. Daha sonrakı ayı seçin",
       "MONTH_HAS_DOCUMENTS": "Bu ayda artıq keçirilmiş sənədlər var. Daha sonrakı ayı seçin",
       "NOT_IN_FIRST_VERSION": "Birinci versiyada bu mümkün deyil",
-      "ACCOUNT_IN_USE": "Bu hesab uçot siyasətində göstərilib",
+      "ACCOUNT_IN_USE": "Bu hesab uçot siyasətində, hesab qaydasında və ya sənəddə göstərilib",
       "ACCOUNT_NOT_FOUND": "Belə hesab artıq yoxdur",
       "PARENT_NOT_ALLOWED": "Bu hesaba subhesab əlavə olunmur",
       "CODE_TAKEN": "Bu kodla hesab artıq var",
@@ -43881,7 +46003,28 @@
       "FORBIDDEN": "Buna icazəniz yoxdur",
       "INVALID": "Doldurduğunuz sahələri yoxlayın",
       "NOT_FOUND": "Təşkilat tapılmadı",
-      "STALE": "Kartı artıq başqası dəyişib"
+      "STALE": "Kartı artıq başqası dəyişib",
+      "RIGHTS": "Bu səhifəni yalnız administrator açır.",
+      "PERSON_NOT_FOUND": "Bu adam artıq CRM-də işləmir. Səhifəni yeniləyin.",
+      "PERSON_IS_ADMIN": "Təşkilatın admininin hüququ rolundan gəlir.",
+      "OWN_PROFILE": "Öz hüququnuzu dəyişə bilməzsiniz: bunu başqa admin edir.",
+      "PROFILE_UNKNOWN": "Belə iş yoxdur. Səhifəni yeniləyin.",
+      "CHANGED": "Bu adamın hüququnu indicə başqası dəyişib. Səhifəni yeniləyin.",
+      "ACCOUNT_NOT_IN_LIST": "Bu hesab bura uyğun deyil. Siyahıdan seçin.",
+      "RULE_SAME": "Bu gündən elə bu hesab durur.",
+      "RULE_NOT_FOUND": "Bu dəyişiklik artıq geri qaytarılıb. Səhifəni yeniləyin.",
+      "RULE_KIND_UNKNOWN": "Belə növ yoxdur. Səhifəni yeniləyin.",
+      "RULE_TABLE_EMPTY": "Kassa və bank hesabları pul sənədləri ilə birlikdə gələcək.",
+      "CONTRACT_NOT_FOUND": "Bu müqavilə tapılmadı. Səhifəni yeniləyin.",
+      "CONTRACT_STALE": "Siz yazarkən müqaviləni başqası dəyişib. Yenidən açın.",
+      "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın.",
+      "PRICE_REQUIRED": "Tapılan malın qiyməti bilinmir. Qaralama saxlayın: qiyməti mühasib yazacaq.",
+      "COST_NOT_STARTED": "Əvvəlcə ayı seçin.",
+      "REVERSED_NOT_FOUND": "Belə sənəd yoxdur və ya onu buradan ləğv etmək olmur.",
+      "REVERSED_NOT_POSTED": "Bu sənəd keçirilməyib: ləğv edəcək bir şey yoxdur.",
+      "REVERSED_OTHER_ORGANIZATION": "Bu sənəd başqa təşkilatındır.",
+      "NOTHING_TO_REVERSE": "Bu sənəd uçota heç nə yazmayıb: ləğv edəcək bir şey yoxdur.",
+      "DOCUMENT_NOT_POSTED": "Bu sənəd keçirilməyib və ya silinmə üçün işarələnib."
     }
   },
   "dealFiles": {
@@ -45613,7 +47756,9 @@
       "personMissing": "Əməkdaş tapılmadı — bəlkə artıq uçotda deyil.",
       "pickPeople": "Ən azı bir əməkdaş seçin.",
       "tooManyPeople": "Bir dəfəyə {max} nəfərdən çox seçmək olmur.",
-      "someUnreachable": "Seçilənlərdən bəzilərinin nə nömrəsi, nə e-poçtu var — onlar siyahıda qeyd olunub. Onları çıxarın və yenidən göndərin."
+      "someUnreachable": "Seçilənlərdən bəzilərinin nə nömrəsi, nə e-poçtu var — onlar siyahıda qeyd olunub. Onları çıxarın və yenidən göndərin.",
+      "signerRequired": "Müqaviləni şirkətdən kim imzalayır? Seçin.",
+      "payHidden": "Bu sənəddə maaş yazılır, siz isə maaşları görmürsünüz. Onu administrator göndərir."
     },
     "allTeams": "Bütün komandalar",
     "ownCardShort": "öz kartınız",
@@ -45638,6 +47783,22 @@
       "acquaintance": {
         "name": "Tanışlıq vərəqi",
         "detail": "«Oxudum, tanış oldum»"
+      },
+      "contract": {
+        "name": "Əmək müqaviləsi",
+        "detail": "Mətn kartdan yığılır, Word lazım deyil"
+      },
+      "bonus": {
+        "name": "Mükafat əmri",
+        "detail": "Məbləğ, nəyə görə, hansı ayda"
+      },
+      "thanks": {
+        "name": "Təşəkkür əmri",
+        "detail": "Nəyə görə təşəkkür edirik"
+      },
+      "reprimand": {
+        "name": "Töhmət əmri",
+        "detail": "Nə baş verib, izahat var, ya yox"
       }
     },
     "templateFields": {
@@ -45653,7 +47814,21 @@
       "from": "Başlayır",
       "to": "Bitir",
       "purpose": "Məqsəd",
-      "document": "Hansı sənədlə tanış olur"
+      "document": "Hansı sənədlə tanış olur",
+      "pay": "Aylıq maaş",
+      "term": "Müqavilənin müddəti",
+      "endsOn": "Son günü",
+      "weeklyHours": "Həftəlik iş vaxtı",
+      "leaveDays": "İllik məzuniyyət",
+      "workplace": "İş yeri",
+      "extra": "Əlavə şərtlər",
+      "amount": "Mükafatın məbləği",
+      "month": "Hansı ayın maaşı ilə",
+      "bonusReason": "Nəyə görə",
+      "thanksReason": "Nəyə görə",
+      "reprimandReason": "Nə baş verib",
+      "happenedOn": "Nə vaxt baş verib",
+      "explainedOn": "Yazılı izahatın tarixi"
     },
     "optional": "istəyə görə",
     "noProbation": "Sınaq müddəti yoxdur",
@@ -45661,10 +47836,11 @@
     "fieldProblem": {
       "required": "Doldurun.",
       "date": "Tarix düz deyil.",
-      "order": "Bitmə tarixi başlanğıcdan əvvəl ola bilməz.",
+      "order": "Tarixlərin ardıcıllığını yoxlayın.",
       "range": "Bu dəyər çox uzaqdır — yoxlayın.",
       "long": "Çox uzundur.",
-      "taken": "Bu nömrə bu il artıq verilib — başqasını yazın."
+      "taken": "Bu nömrə bu il artıq verilib — başqasını yazın.",
+      "number": "Məbləği rəqəmlə yazın: 1 200 və ya 1 200,50."
     },
     "preview": "PDF-ə bax",
     "templateSample": "Mətn nümunədir: hüquqşünas və mühasib onu oxumayıb.",
@@ -45687,7 +47863,11 @@
       "pdfOne": "İstənilən PDF, imza səhifəsi ilə",
       "pdfMany": "Bir nəfərə və ya hamıya",
       "add": "Tez-tez göndərdiyiniz PDF",
-      "allTemplates": "Bütün şablonlar ({count})"
+      "allTemplates": "Bütün şablonlar ({count})",
+      "certificateWork": "İş yerindən arayış",
+      "certificateWorkFor": "Harada, kim və nə vaxtdan işləyir",
+      "certificatePay": "Maaş barədə arayış",
+      "certificatePayFor": "Bank üçün: aylıq maaşla"
     },
     "less": "Yığ",
     "steps": {
@@ -45718,7 +47898,11 @@
     "placeholders": {
       "destination": "Məsələn, Gəncə",
       "purpose": "Məsələn, müştəri ilə görüş",
-      "document": "Məsələn, Yanğın təhlükəsizliyi qaydaları"
+      "document": "Məsələn, Yanğın təhlükəsizliyi qaydaları",
+      "extra": "Məsələn, Həftədə bir gün evdən işləyir",
+      "bonusReason": "Məsələn, illik satış planını artıqlaması ilə yerinə yetirib",
+      "thanksReason": "Məsələn, yeni əməkdaşları vicdanla öyrədib",
+      "reprimandReason": "Məsələn, xəbərdarlıq etmədən işə 3 saat gecikib"
     },
     "notWritten": "yazılmayıb",
     "change": "Dəyiş",
@@ -45781,7 +47965,39 @@
     "sendAgain": "Yenidən göndər",
     "look": "Bax",
     "showPeople": "Kimlər",
-    "hidePeople": "Yığ"
+    "hidePeople": "Yığ",
+    "occasions": {
+      "hiring": "İşə qəbul",
+      "work": "İş zamanı",
+      "certificates": "Arayış",
+      "own": "Sizin fayllar"
+    },
+    "terms": {
+      "indefinite": "Müddətsiz",
+      "fixed": "Müddətli"
+    },
+    "hoursCount": "{count} saat",
+    "daysCount": "{count} təqvim günü",
+    "extraHint": "Hər sətir müqavilənin ayrıca bəndi olacaq.",
+    "askBonus": "Nə qədər, nəyə görə və hansı ayın maaşı ilə?",
+    "askThanks": "Nəyə görə təşəkkür edirik?",
+    "askReprimand": "Nə baş verib?",
+    "contractCaption": "Belə görünəcək. Hamısını oxumaq üçün aşağı çəkin.",
+    "contractEmas": "Müqaviləni ƏMAS-da şirkət özü qeyd edir: CRM bunu etmir.",
+    "contractGaps": "Müqavilədə bunlar boş qalacaq:",
+    "gapsPerson": "Kartda yazın",
+    "gapsCompany": "«Bizim rekvizitlər»də yazılır",
+    "gaps": {
+      "voen": "şirkətin VÖEN-i",
+      "companyAddress": "şirkətin ünvanı",
+      "director": "direktorun adı",
+      "fin": "FİN",
+      "docNumber": "vəsiqənin nömrəsi",
+      "address": "əməkdaşın ünvanı"
+    },
+    "payHidden": "Maaş göstərilir — yalnız administrator açır",
+    "certificatesAsked": "Arayış istəyirlər",
+    "certificatesTitle": "Arayışlar"
   },
   "personnelDossier": {
     "tabs": {
@@ -45796,7 +48012,9 @@
       "documents": "Sənədlər",
       "setup": "Qeyd və tətbiq",
       "history": "Əmək tarixçəsi",
-      "remove": "Əməkdaşı sil"
+      "exit": "İşdən çıxma",
+      "remove": "Əməkdaşı sil",
+      "property": "Əmlak"
     },
     "complete": "Şəxsi iş tam doludur",
     "gap": {
@@ -45973,7 +48191,8 @@
       "pay": "Artım, başqa vəzifə, əvəzetmə, tarixçə",
       "contract": "Nömrə, tarix, müddət",
       "leave": "Qalıq, tarixçə, əmrlər",
-      "documents": "İmzaya göndər, faylları saxla"
+      "documents": "İmzaya göndər, faylları saxla",
+      "property": "Noutbuk, telefon, açarlar"
     },
     "tileLeave": "{days} gün qalıb",
     "tileWaiting": "{count} sənəd imza gözləyir",
@@ -45987,12 +48206,16 @@
     "writeLeave": "Məzuniyyət yaz",
     "rare": {
       "setup": "İş gününün uçota alınması, tətbiqə giriş, qrafik",
-      "history": "İşə qəbul, işdən azad, bərpa",
-      "remove": "Səhvən əlavə edilibsə və ya işdən çıxıbsa"
+      "history": "İşə qəbul və bərpa",
+      "exit": "Əmr, son haqq-hesab, təhvil siyahısı",
+      "remove": "Səhvən əlavə edilibsə"
     },
     "showNumbers": "Nömrələri göstər",
     "hideNumbers": "Nömrələri gizlət",
-    "revealShort": "Kim baxdığı jurnala yazılır."
+    "revealShort": "Kim baxdığı jurnala yazılır.",
+    "docExpiresOn": "Etibarlıdır",
+    "docExpiresHint": "Bitməsinə bir ay qalmış xatırladacağıq.",
+    "tileThings": "{count} əşya onda"
   },
   "personnelLeave": {
     "title": "Məzuniyyətlər",
@@ -46195,6 +48418,10 @@
         "stocktaking": "İnventarlaşdırma və qalıqlar",
         "documents": "Sənədlər",
         "directories": "Məlumat kitabçaları"
+      },
+      "accounting": {
+        "books": "Uçot",
+        "reports": "Hesabatlar"
       },
       "sales": {
         "find": "Yeni müştəri tapmaq",
@@ -46747,7 +48974,11 @@
       "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "Öz müraciətiniz barədə qərar verə bilməzsiniz.",
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "Müraciət tapılmadı — geri götürülmüş ola bilər.",
       "MTM_ATTENDANCE_SCOPE_DENIED": "Bu əməkdaş sizin komandanızda deyil.",
-      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "Ad gününüz kadrlar şöbəsində hələ yazılmayıb."
+      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "Ad gününüz kadrlar şöbəsində hələ yazılmayıb.",
+      "MTM_ATTENDANCE_CERTIFICATE_ASKED": "Bu arayışı artıq istəmisiniz — hazırlanır.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "Kadrlar artıq cavab verib. Səhifəni yeniləyin.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "Arayış tapılmadı.",
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Xanaları yoxlayın."
     },
     "bar": {
       "signOut": "Çıxış"
@@ -46799,7 +49030,7 @@
       "sign": "İmzalanacaq sənədlər",
       "signDesc": "Sizdən imza gözləyənlər",
       "docs": "Sənədlərim",
-      "docsDesc": "Əmrlər, müqavilə, arayışlar",
+      "docsDesc": "Əmrlər və müqavilələr",
       "me": "Mənim məlumatlarım",
       "meDesc": "Şəxsi, ailə, təhsil",
       "waiting": "gözləyir",
@@ -46819,7 +49050,10 @@
       "tabelDays": "{count, plural, one {# gün} other {# gün}}",
       "people": "{count, plural, one {# nəfər} other {# nəfər}}",
       "requests": "müraciət",
-      "noRequests": "boşdur"
+      "noRequests": "boşdur",
+      "certificates": "Arayışlar",
+      "certificatesDesc": "İş yerindən, maaş barədə",
+      "certificatesReady": "{count} hazırdır"
     },
     "account": {
       "title": "Hesabım",
@@ -47044,6 +49278,34 @@
       "ownHidden": "Sizin ad gününüz həmkarlardan gizlədilib.",
       "hideMine": "Gizlət",
       "showMine": "Göstər"
+    },
+    "certificates": {
+      "about": "İş yerindən və ya maaşınız barədə arayış istəyin. Hazır olanda Time-a bildiriş gələcək.",
+      "mine": "Arayışlarım",
+      "none": "Hələ arayış istəməmisiniz.",
+      "new": "Arayış istə",
+      "which": "Hansı arayış",
+      "kinds": {
+        "work": "İş yerindən arayış",
+        "pay": "Maaş barədə arayış"
+      },
+      "where": "Hara təqdim edəcəksiniz (istəyə görə)",
+      "whereExample": "Məsələn, bank, səfirlik, bağça",
+      "note": "Kadrlara qeyd (istəyə görə)",
+      "ask": "İstə",
+      "sent": "Müraciət kadrlar şöbəsinə getdi.",
+      "withdrawn": "Müraciət geri götürüldü.",
+      "askedOn": "{date} istəmisiniz",
+      "readyOn": "№ {number}, {date}",
+      "readyPaper": "№ {number}, {date}. Kağızda hazırdır, kadrlar şöbəsindən götürün",
+      "declinedWhy": "Verilməyib: {reason}",
+      "download": "Yüklə",
+      "state": {
+        "asked": "hazırlanır",
+        "ready": "hazırdır",
+        "declined": "verilməyib",
+        "withdrawn": "geri götürülüb"
+      }
     }
   },
   "firstLook": {
@@ -47361,7 +49623,22 @@
       "COMPANY_WRITE_DENIED": "Şirkətləri dəyişmək hüququnuz yoxdur.",
       "FIELD_LOCKED": "Bəzi sahələr sizə bağlıdır — onlar qeyd olunub.",
       "SOURCE_MANAGED": "Bu şirkətin adı, ünvanı və telefonu 1C-dən gəlir və orada dəyişir.",
-      "INVALID_VOEN": "VÖEN on rəqəmdir."
+      "INVALID_VOEN": "VÖEN on rəqəmdir.",
+      "CONTRACT_NOT_FOUND": "Bu müqavilə tapılmadı. Səhifəni yeniləyin.",
+      "CONTRACT_STALE": "Siz yazarkən müqaviləni başqası dəyişib. Yenidən açın.",
+      "CONTRACT_FIELD": "İşarələnmiş xanaları yoxlayın.",
+      "EQAIME_NOT_FOUND": "Bu qaimə tapılmadı. Səhifəni yeniləyin.",
+      "EQAIME_LINE_UNKNOWN": "Qaimədə belə sətir yoxdur. Səhifəni yeniləyin.",
+      "EQAIME_LINES": "Qaimədə hələ tanıtmadığınız mal var. Əvvəlcə onun hansı mal olduğunu deyin.",
+      "EQAIME_REFUSED": "Bu qaimə ilə mal qəbul etmək olmaz.",
+      "EQAIME_TAKEN": "Bu qaimə artıq anbardadır. Səhifəni yeniləyin: sənədi görəcəksiniz.",
+      "EQAIME_SIMILAR": "Bu nömrə ilə mal qəbulu artıq var. İkincisini yazmayın.",
+      "EQAIME_FACTOR": "Bir vahiddə neçə ədəd olduğunu rəqəmlə yazın.",
+      "REPORT_ACCOUNT": "Hesabı seçin.",
+      "REPORT_SUBKONTO": "Subkonto növünü seçin.",
+      "SUMS_CLOSED": "Bu hesabat məbləğdədir. Profiliniz məbləğləri göstərmir.",
+      "COST_NOT_KEPT": "Maya dəyəri hələ hesablanmır. «Maya dəyəri» bölməsində ayı seçin.",
+      "SETTINGS_NOT_FOUND": "Bu tənzimləmələr artıq yoxdur."
     }
   },
   "erpReports": {
@@ -47386,18 +49663,36 @@
       "stock": "Malların qalıqları",
       "turnover": "Anbarlarda mallar üzrə cədvəl",
       "negative": "Mənfi qalıqların nəzarəti",
-      "eqaime": "E-qaimələrin mövcudluğu"
+      "eqaime": "E-qaimələrin mövcudluğu",
+      "balance": "Dövriyyə-saldo cədvəli",
+      "account": "Hesab üzrə dövriyyə-saldo cədvəli",
+      "card": "Hesab kartı",
+      "analysis": "Hesabın analizi",
+      "subkonto": "Subkontonun analizi",
+      "journal": "Müxabirləşmələr jurnalı",
+      "movement": "Malların hərəkəti",
+      "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi"
     },
     "titles": {
       "stock": "Malların qalıqları, {period} tarixinə",
       "turnover": "Anbarlarda mallar üzrə cədvəl, {period}",
       "negative": "Контроль отрицательных остатков {period}",
-      "eqaime": "E-qaimələrin mövcudluğu, {period}"
+      "eqaime": "E-qaimələrin mövcudluğu, {period}",
+      "balance": "Dövriyyə-saldo cədvəli, {period}",
+      "account": "{account} hesabı üzrə dövriyyə-saldo cədvəli, {period}",
+      "card": "{account} hesabının kartı, {period}",
+      "analysis": "{account} hesabının analizi, {period}",
+      "subkonto": "Subkontonun analizi: {about}, {period}",
+      "journal": "Müxabirləşmələr jurnalı",
+      "movement": "Malların hərəkəti, {period}",
+      "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi, {period} tarixinə"
     },
     "chosen": {
       "organization": "Təşkilat: {name}",
       "warehouse": "Anbar: {name}",
-      "item": "Nomenklatura: {name}"
+      "item": "Nomenklatura: {name}",
+      "account": "Hesab: {name}",
+      "filter": "Seçim: {field} {op} {value}"
     },
     "settings": {
       "warehouse": "Anbar",
@@ -47406,7 +49701,16 @@
       "allItems": "Bütün mallar",
       "clearItem": "Seçimi götür",
       "nothingFound": "Heç nə tapılmadı",
-      "detail": "Sənədə qədər detallaşdırma"
+      "detail": "Sənədə qədər detallaşdırma",
+      "account": "Hesab",
+      "pickAccount": "Hesabı seçin",
+      "findAccount": "Nömrə və ya ad",
+      "about": "Subkonto növü",
+      "pickAbout": "Növü seçin",
+      "organization": "Təşkilat",
+      "allOrganizations": "Bütün təşkilatlar",
+      "allAccounts": "Bütün mal hesabları",
+      "differing": "Yalnız fərqləri göstər"
     },
     "columns": {
       "item": "Nomenklatura",
@@ -47422,7 +49726,33 @@
       "counterparty": "Kontragent",
       "organization": "Təşkilat",
       "total": "Məbləğ",
-      "due": "Müddət"
+      "due": "Müddət",
+      "account": "Hesab",
+      "accountAbout": "Hesab / Analitika",
+      "corr": "Müxabir hesab",
+      "measures": "Göstəricilər",
+      "debit": "Debet",
+      "credit": "Kredit",
+      "openingOver": "Dövrün əvvəlinə saldo",
+      "turnoverOver": "Dövr üzrə dövriyyələr",
+      "closingOver": "Dövrün sonuna saldo",
+      "sum": "Cəmi",
+      "openingBalance": "İlkin saldo",
+      "turnover": "Dövriyyə",
+      "closingBalance": "Son saldo",
+      "date": "Dövr",
+      "debitAbout": "Analitika Dt",
+      "creditAbout": "Analitika Kt",
+      "currentBalance": "Cari saldo",
+      "openingCard": "Əvvələ saldo",
+      "closingCard": "Dövriyyələr və sona saldo",
+      "n": "N",
+      "content": "Məzmun",
+      "itemUnit": "Nomenklatura, Vahid",
+      "allWarehouses": "Bütün anbarlar üzrə",
+      "organizationItem": "Təşkilat / Nomenklatura",
+      "stock": "Qalıq (operativ uçot)",
+      "cost": "Qalıq (maya dəyəri uçotu)"
     },
     "kinds": {
       "receipt": "Daxil olma",
@@ -47432,13 +49762,127 @@
       "writeoff": "Silinmə",
       "requisition": "Tələbnamə qaiməsi",
       "opening": "Qalıqların daxil edilməsi",
-      "stocktaking": "İnventarizasiya"
+      "stocktaking": "İnventarizasiya",
+      "operation": "Sənədin stornosu",
+      "manual": "Əməliyyat"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
       "late": "{date}, gecikib",
       "lateCount": "Gecikmiş e-qaimə: {count}",
       "more": "Siyahıda ilk {shown} sənəd var, cəmi {all}. Dövrü daraldın."
+    },
+    "ops": {
+      "equal": "bərabərdir",
+      "notEqual": "bərabər deyil",
+      "inList": "siyahıdadır",
+      "notInList": "siyahıda deyil",
+      "filled": "doldurulub",
+      "empty": "doldurulmayıb"
+    },
+    "measures": {
+      "amount": "Məbləğ",
+      "quantity": "Miqdar"
+    },
+    "sides": {
+      "debit": "D",
+      "credit": "K"
+    },
+    "rates": {
+      "18": "18 %",
+      "0": "0 %",
+      "none": "ƏDV-siz"
+    },
+    "contents": {
+      "purchase_goods": "Malların daxil olması",
+      "purchase_vat": "Tədarükçünün ƏDV-si",
+      "sale_cost": "Malların maya dəyəri",
+      "sale_revenue": "Malların satışı",
+      "sale_vat": "Satışdan ƏDV",
+      "transfer_goods": "Malların yerdəyişməsi",
+      "surplus_goods": "Malların mədaxili",
+      "opening_goods": "Qalıqların daxil edilməsi",
+      "writeoff_cost": "Malların silinməsi",
+      "requisition_cost": "Xərclərə silinmə"
+    },
+    "shown": {
+      "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
+    },
+    "check": {
+      "compared": "Üzləşdirilən mallar: {count}, fərqlənən: {differ}",
+      "quantityHolds": "Miqdar yekunları hərəkətlərlə uyğundur",
+      "quantityBroken": "Miqdar yekunları hərəkətlərlə uyğun deyil: {count}",
+      "valueHolds": "Maya dəyəri yekunları hərəkətlərlə uyğundur",
+      "valueBroken": "Maya dəyəri yekunları hərəkətlərlə uyğun deyil: {count}",
+      "accountsHold": "Malların maya dəyəri mal hesablarının saldosuna bərabərdir: {book}",
+      "accountsDiffer": "Malların maya dəyəri {book}, mal hesablarının saldosu {accounts}"
+    },
+    "noValue": "göstərilməyib",
+    "noAccount": "hesabsız",
+    "noWarehouse": "Anbarsız",
+    "pieces": "{quantity} {unit}",
+    "allReports": "Hesabatlar",
+    "quick": {
+      "label": "Dövrü seç",
+      "quarter": "{year}, {part}-cü rüb",
+      "year": "{year}-ci il"
+    },
+    "options": {
+      "group": "Qruplaşdırma",
+      "filter": "Seçmə",
+      "measures": "Göstəricilər",
+      "bySubaccounts": "Subhesablar üzrə",
+      "corrBySubaccounts": "Müxabir hesabların subhesabları üzrə",
+      "up": "Yuxarı",
+      "down": "Aşağı",
+      "remove": "Sil",
+      "order": "Sətirlərin sırası",
+      "orderName": "Ada görə",
+      "orderSum": "Əvvəlcə böyük məbləğlər",
+      "offBalance": "Balansarxası hesabları göstər",
+      "amount": "Məbləğ",
+      "quantity": "Miqdar",
+      "noQuantity": "Bu hesabda miqdar uçotu yoxdur.",
+      "detail": "Hesabların nədən ibarət olduğunu göstər",
+      "field": "Sahə",
+      "op": "Müqayisə növü",
+      "value": "Dəyər",
+      "add": "Əlavə et",
+      "noFields": "Əvvəlcə hesabı seçin.",
+      "pickValue": "Dəyəri seçin",
+      "findValue": "Tap",
+      "byAbout": "Subkonto üzrə"
+    },
+    "drill": {
+      "account": "{account} hesabı üzrə dövriyyə-saldo cədvəli",
+      "card": "{account} hesabının kartı",
+      "analysis": "{account} hesabının analizi"
+    },
+    "saved": {
+      "choose": "Tənzimləmələri seç…",
+      "save": "Tənzimləmələri yadda saxla…",
+      "chooseTitle": "Yadda saxlanmış tənzimləmələr",
+      "saveTitle": "Hesabatın tənzimləmələrini yadda saxla",
+      "none": "Bu hesabat üçün hələ tənzimləmə yoxdur.",
+      "mine": "Siz saxlamısınız",
+      "remove": "Tənzimləmələri sil",
+      "close": "Bağla",
+      "cancel": "Ləğv et",
+      "name": "Ad",
+      "seen": "Həmkarlarınız da bu tənzimləmələri görəcək. Dövr saxlanmır.",
+      "replaces": "Bu ad artıq var: yeni tənzimləmələr əvvəlkiləri əvəz edəcək.",
+      "keep": "Yadda saxla",
+      "kept": "«{name}» tənzimləmələri yadda saxlandı"
+    },
+    "journal": {
+      "find": "Tap…",
+      "cancel": "Axtarışı ləğv et",
+      "more": "Əvvəlkiləri göstər",
+      "further": "Axtarışı davam etdir",
+      "sought": "{day} tarixinədək baxılıb.",
+      "nothing": "Heç nə tapılmadı.",
+      "empty": "Hələ müxabirləşmə yoxdur.",
+      "loading": "Müxabirləşmələr oxunur"
     }
   },
   "erpDocuments": {
@@ -47494,7 +49938,8 @@
       "no": "İmtina"
     },
     "linked": {
-      "named": "{kind} {number}, {date}"
+      "named": "{kind} {number}, {date}",
+      "reversal": "Sənədin stornosu"
     },
     "loading": "Yüklənir",
     "numberOfDate": "{number}, {date}",
@@ -47521,7 +49966,8 @@
       "create": "Yarat",
       "write": "Yaz",
       "mark": "Silinmə üçün işarələ",
-      "unmark": "İşarəni götür"
+      "unmark": "İşarəni götür",
+      "entries": "DtKt"
     },
     "kinds": {
       "stocktaking": "Malların inventarizasiyası",
@@ -47532,7 +49978,8 @@
       "invoice": "Alıcıya hesab",
       "receipt": "Daxil olma (aktlar, qaimələr)",
       "sale": "Realizasiya (akt, qaimə)",
-      "transfer": "Malların yerdəyişməsi"
+      "transfer": "Malların yerdəyişməsi",
+      "operation": "Əməliyyat"
     },
     "operations": {
       "goods": "Mallar (qaimə)"
@@ -47564,14 +50011,13 @@
       "invoice": "Hesab-faktura",
       "bank": "Bank hesabı",
       "settlement": "Hesablaşmalar",
-      "settlementText": "Müddət {date}, 211.01, 543.01, avansı avtomatik hesaba al",
+      "settlementText": "Müddət {date}, {customer}, {advance}, avansı avtomatik hesaba al",
       "operation": "Əməliyyat növü",
       "incomingNumber": "Qaimə N:",
       "incomingDate": "Tarix:",
       "counterparty": "Kontragent",
       "pickCounterparty": "Adı və ya VÖEN ilə tapın",
       "contract": "Müqavilə",
-      "noContract": "Hələ müqaviləsiz",
       "warehouse": "Anbar",
       "chooseWarehouse": "Anbarı seçin",
       "number": "Nömrə",
@@ -47579,7 +50025,9 @@
       "date": "Tarix",
       "organization": "Təşkilat",
       "chooseOrganization": "Təşkilatı seçin",
-      "comment": "Şərh"
+      "comment": "Şərh",
+      "chooseContract": "Müqaviləni seçin",
+      "contractLater": "Əvvəlcə kontragenti seçin"
     },
     "prices": {
       "title": "Qiymətlər və valyuta",
@@ -47648,7 +50096,11 @@
       "itemId": "Nomenklaturanı seçin",
       "quantity": "Miqdarı yazın: sıfırdan az olmayan rəqəm",
       "price": "Qiyməti yazın: sıfırdan az olmayan rəqəm",
-      "tooBig": "Məbləğ çox böyükdür"
+      "tooBig": "Məbləğ çox böyükdür",
+      "contractId": "Müqaviləni seçin: ya nömrəsini yazın, ya da «Müqaviləsiz» basın",
+      "contractNumber": "Müqavilənin nömrəsini yazın",
+      "contractTo": "Son gün müqavilənin tarixindən əvvəl ola bilməz",
+      "priceNeeded": "Qiymət lazımdır"
     },
     "list": {
       "sender": "Göndərən",
@@ -48268,6 +50720,207 @@
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "Vəzifə təlimatının faylını açmaq alınmadı."
     }
   },
+  "personnelExit": {
+    "loading": "Yüklənir…",
+    "loadFailed": "İşdən çıxma bölməsini açmaq alınmadı.",
+    "retry": "Yenidən cəhd et",
+    "back": "Geri",
+    "own": "Öz işdən çıxmanızı siz yox, administrator yazır.",
+    "hireMissing": "İşə qəbul tarixi yazılmayıb. Əmr və hesablama ondan başlayır.",
+    "writeHire": "Tarixi yaz",
+    "leftByHand": "{date} tarixində işdən çıxıb. Əmr CRM-də yazılmayıb.",
+    "leftUnknown": "Əməkdaşın girişi bağlıdır.",
+    "why": "Niyə çıxır?",
+    "reasons": {
+      "own": {
+        "name": "Özü istəyir",
+        "hint": "Yazılı ərizəsini saxlayın. Adətən ərizə bir ay əvvəl verilir, daha tez çıxmaq üçün razılaşın."
+      },
+      "agreed": {
+        "name": "Razılaşdıq",
+        "hint": "Hər iki tərəf razıdır, son günü birlikdə seçirsiniz."
+      },
+      "term": {
+        "name": "Müqavilənin vaxtı bitir",
+        "hint": "Son günü əmək müqaviləsi ilə tutuşdurun."
+      },
+      "probation": {
+        "name": "Sınaqdan keçmədi",
+        "hint": "Sınaq müddəti müqavilədə yazılmalı və hələ bitməməlidir."
+      },
+      "cut": {
+        "name": "İxtisar",
+        "hint": "Əməkdaşa əvvəlcədən yazılı xəbərdarlıq edilir. Müddəti və müavinəti mühasib və ya hüquqşünas deyir."
+      },
+      "breach": {
+        "name": "Kobud pozuntu",
+        "hint": "Əvvəlcə yazılı izahat alın və sübutları saxlayın."
+      },
+      "other": {
+        "name": "Başqa səbəb",
+        "hint": "Əsası öz sözlərinizlə yazın, o, əmrə düşəcək."
+      }
+    },
+    "openExplanations": "İzahatlara bax",
+    "lastDay": "Son iş günü",
+    "lastDayHint": "Bu gün hələ işləyir. Səhəri gün girişi özü bağlanır.",
+    "contractEnds": "Müqavilə {date} tarixində bitir.",
+    "requestDay": "Ərizənin tarixi",
+    "warningDay": "Nə vaxt xəbərdarlıq edilib",
+    "ground": "Əsas",
+    "groundOptional": "Əsas (istəyə görə)",
+    "groundExample": "Məsələn, 22.12.2026 tarixli izahat vərəqi",
+    "article": "Qanunun maddəsi (istəyə görə)",
+    "articleHint": "Hüquqşünasınız deyirsə, yazın. CRM maddəni özü seçmir.",
+    "list": "Nəyi təhvil verir?",
+    "listHint": "Hər sətirdə bir şey. Siyahı növbəti dəfə üçün yadda qalacaq.",
+    "orderNumber": "Əmrin nömrəsi",
+    "orderDate": "Əmrin tarixi",
+    "companySigner": "Şirkət adından kim imzalayır",
+    "choose": "Seçin",
+    "warnings": {
+      "ill": "Əməkdaş xəstəlik vərəqindədir. Şirkət onu bu günlərdə özü işdən çıxara bilmir: hüquqşünasla danışın.",
+      "away": "Əməkdaş məzuniyyətdədir. Şirkət onu bu günlərdə özü işdən çıxara bilmir: hüquqşünasla danışın.",
+      "leaveAfter": "Son iş günündən sonraya təsdiqlənmiş məzuniyyəti var. Onu «Məzuniyyətlər»də geri çağırın."
+    },
+    "contractMissing": "Şəxsi işdə müqavilənin nömrəsi yoxdur, əmrdə boş xətt qalacaq.",
+    "openContract": "Müqaviləni yaz",
+    "unreachable": "Kartda nə mobil nömrə, nə e-poçt var: keçidi göndərmək olmur. Əmri kağızda imzalada bilərsiniz.",
+    "crmBefore": "Bu şəxs CRM-ə də daxil olur. Həmin girişi administrator «Parametrlər → İstifadəçilər»də bağlayır.",
+    "paperCaption": "Əmr belə görünəcək",
+    "preview": "Əmrə PDF kimi bax",
+    "sample": "Mətn nümunədir: hüquqşünasınız oxusun.",
+    "papersTitle": "Əmrlə birlikdə hazır olacaq",
+    "papersList": {
+      "order": "İşdən azad etmə əmri",
+      "settlement": "Mühasib üçün son haqq-hesab vərəqi",
+      "handover": "Təhvil siyahısı"
+    },
+    "submit": "Əmri imzaya göndər",
+    "sending": "Göndərilir…",
+    "submitPaper": "Kağızda imzalanacaq",
+    "emas": "Müqavilənin ləğvini ƏMAS-da da qeyd edin: CRM ora heç nə yazmır.",
+    "sent": "Əmr yazıldı, imza üçün keçidi ilk {name} aldı.",
+    "sentNoDelivery": "Əmr yazıldı, amma keçid {name} adlı şəxsə çatmadı. «Sənədlər»də «Xatırlat» basın.",
+    "written": "Əmr yazıldı. Çap edin, imzalananda «Kağızda imzalanıb» basın.",
+    "headAhead": "İşdən çıxır: {date}",
+    "headLeft": "İşdən çıxıb: {date}",
+    "worked": "Şirkətdə işləyib",
+    "years": "{count, plural, one {# il} other {# il}}",
+    "months": "{count, plural, one {# ay} other {# ay}}",
+    "days": "{count, plural, one {# gün} other {# gün}}",
+    "reason": "Səbəb",
+    "leaveLeft": "Məzuniyyət qalığı",
+    "leaveUnknown": "yazılmayıb",
+    "closesOn": "{date} tarixində əməkdaş siyahıdan çıxacaq və tətbiqə girişi özü bağlanacaq.",
+    "closed": "Əməkdaş siyahıdan çıxarılıb, tətbiqə girişi bağlıdır. Qeydləri tabeldə qalır.",
+    "crmAfter": "CRM-ə girişi hələ açıqdır: administrator onu «Parametrlər → İstifadəçilər»də bağlasın.",
+    "closeNow": "Girişi indi bağla",
+    "closeNowAsk": "{name} bu gün işini bitirib? Girişi dərhal bağlanacaq.",
+    "closeNowDone": "Giriş bağlandı.",
+    "stays": "Çıxmır, əmri ləğv et",
+    "whyCancel": "Niyə ləğv edilir",
+    "cancelOrder": "Əmri ləğv et",
+    "cancelled": "Əmr ləğv edildi, əməkdaş işləməyə davam edir.",
+    "order": {
+      "title": "İşdən azad etmə əmri",
+      "number": "Əmr № {number}, {date}",
+      "signedCode": "Hər iki tərəf imzalayıb, {date}",
+      "signedPaper": "Kağızda imzalanıb, {date}",
+      "unsigned": "İmzalanmayıb",
+      "waitingFor": "İmza gözləyir: {name}",
+      "declined": "İmzadan imtina edilib",
+      "recalled": "İmzadan geri götürülüb",
+      "expired": "Keçidin müddəti bitib",
+      "draft": "Göndərilməyib"
+    },
+    "settlement": {
+      "title": "Son haqq-hesab",
+      "detail": "Mühasib üçün bir vərəq: işlədiyi günlər, son bir ilin maaşı, məzuniyyət qalığı. Məbləğləri mühasib yazır."
+    },
+    "handover": {
+      "title": "Təhvil siyahısı",
+      "count": "{done} / {total} təhvil alınıb",
+      "empty": "Siyahı boşdur.",
+      "doneBy": "{name}, {date}",
+      "add": "Əlavə et",
+      "addPlaceholder": "Daha nə təhvil verilir?",
+      "remove": "«{item}» sətrini sil"
+    },
+    "open": "Bax",
+    "print": "Bax və çap et",
+    "send": "İmzaya göndər",
+    "signedOnPaper": "Kağızda imzalanıb",
+    "whenSigned": "Nə vaxt imzalanıb",
+    "signedDone": "İmza qeyd olundu.",
+    "sentAgain": "Əmr imzaya göndərildi.",
+    "earlier": "Ləğv edilmiş əmrlər",
+    "earlierLine": "Əmr № {number}, son gün {date}: {reason}",
+    "bandAhead": "Son iş günü: {date}",
+    "bandLeft": "İşdən çıxıb: {date}",
+    "bandUnsigned": "əmr imzalanmayıb",
+    "bandHandover": "təhvil {done} / {total}",
+    "bandOpen": "Aç",
+    "problems": {
+      "any": {
+        "required": "Bunu doldurun.",
+        "date": "Tarixi düz yazın.",
+        "range": "Bu gün həddən kənardır.",
+        "long": "Çox uzundur, qısaldın.",
+        "order": "Tarixlərin ardıcıllığı düz deyil."
+      },
+      "reason": {
+        "required": "Səbəbi seçin."
+      },
+      "lastDay": {
+        "required": "Son iş gününü seçin.",
+        "order": "Bu gün işə qəbul tarixindən əvvəldir.",
+        "range": "Gün bu gündən ən çox bir il aralı ola bilər."
+      },
+      "noticeOn": {
+        "required": "Bu tarixi yazın.",
+        "order": "Bu tarix bu gündən və son iş günündən sonra ola bilməz.",
+        "range": "Bu tarix işə qəbuldan əvvəldir."
+      },
+      "ground": {
+        "required": "Əsası yazın, o, əmrə düşür."
+      },
+      "items": {
+        "many": "Siyahıda 30 sətirdən çox ola bilməz.",
+        "long": "Bir sətir 120 işarədən uzun ola bilməz.",
+        "required": "Bu artıq siyahıdadır."
+      },
+      "number": {
+        "required": "Əmrin nömrəsini yazın.",
+        "taken": "Bu nömrə bu il artıq verilib."
+      },
+      "issuedOn": {
+        "range": "Bu gündən sonrakı tarix olmaz."
+      },
+      "companySignerId": {
+        "required": "Kimin imzalayacağını seçin."
+      }
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "MTM_ATTENDANCE_EXIT_OWN": "Öz işdən çıxmanızı administrator yazır.",
+      "MTM_ATTENDANCE_EXIT_OPEN": "Bu əməkdaş üçün əmr artıq var. Bölməni yenidən açın.",
+      "MTM_ATTENDANCE_EXIT_LEFT": "Əməkdaş artıq işdən çıxıb. Qayıdırsa, «Əmək tarixçəsi»ndə bərpa edin.",
+      "MTM_ATTENDANCE_EXIT_STALE": "Kart bu vaxt dəyişib. Əmrə yenidən baxın və göndərin.",
+      "MTM_ATTENDANCE_EXIT_SIGNED": "Əmr artıq imzalanıb.",
+      "MTM_ATTENDANCE_EXIT_CANCELLED": "Bu əmr ləğv edilib.",
+      "MTM_ATTENDANCE_EXIT_ADMIN_ONLY": "İmzalanmış əmri yalnız administrator ləğv edir.",
+      "MTM_ATTENDANCE_EXIT_TOO_EARLY": "Son iş günü hələ gəlməyib.",
+      "MTM_ATTENDANCE_EXIT_NOT_FOUND": "Əmr tapılmadı.",
+      "MTM_ATTENDANCE_EXIT_ITEM_GONE": "Bu sətir artıq yoxdur.",
+      "MTM_ATTENDANCE_EXIT_ITEM_DONE": "Təhvil alınmış sətri silmək olmur.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Əvvəlcə işə qəbul tarixini yazın.",
+      "MTM_ATTENDANCE_EXIT_ITEM_PROPERTY": "Bu, verilmiş əşyadır: «Əmlak» bölməsində qaytarın və ya silin.",
+      "MTM_ATTENDANCE_EXIT_ITEM_TAKEN": "Bu nömrəli əşya artıq başqa əməkdaşdadır. «Əmlak» bölməsinə baxın."
+    },
+    "property": "Əməkdaşda olan əmlak siyahıya özü düşür:",
+    "propertyHint": "Siyahıda qeyd edəndə «Əmlak»da da qaytarılmış olacaq."
+  },
   "personnelPositions": {
     "pageTitle": "Vəzifələr",
     "pageHint": "Şirkətdə hansı vəzifələr var, kim tutur, maaş nə qədərdir və vəzifə təlimatını kim imzalayıb.",
@@ -48527,5 +51180,857 @@
     "ruleMax": "Ən çox {max} fayl. Hər biri mətndən sonra ayrıca mesaj kimi gedir.",
     "ruleNotHere": "{channels}: getməyəcək, yalnız mətn gedir",
     "ruleWithFiles": "{count, plural, other {+ # fayl}}"
+  },
+  "personCard": {
+    "head": {
+      "how": "Necə işləyir?",
+      "howHint": "Kartın hissələrini bir-bir göstərəcəyik, dörd addım.",
+      "back": "Kontaktlar",
+      "at": "Son əlaqə: {what}",
+      "never": "Hələ əlaqə olmayıb",
+      "atHint": "Zəng, mesaj, məktub, görüş və ya sorğu cavabı: hansı sonuncudursa, o yazılır.",
+      "pathLabel": "Müştərinin yolu",
+      "copy": "Nömrəni kopyala",
+      "copied": "Kopyalandı",
+      "copyEmail": "E-poçtu kopyala"
+    },
+    "when": {
+      "today": "bu gün {time}",
+      "yesterday": "dünən {time}",
+      "tomorrow": "sabah {time}",
+      "todayOnly": "bu gün",
+      "yesterdayOnly": "dünən",
+      "tomorrowOnly": "sabah"
+    },
+    "touch": {
+      "call": "{when}, zəng",
+      "messageIn": "{when}, {channel} mesajı",
+      "messageOut": "{when}, {channel} ilə yazdıq",
+      "email": "{when}, e-poçt",
+      "meeting": "{when}, görüş",
+      "review": "{when}, sorğuya cavab verib",
+      "event": "{when}, tədbir",
+      "note": "{when}, qeyd"
+    },
+    "path": {
+      "came": "Kontakt yaradıldı",
+      "lead": "Müraciət etdi",
+      "event": "Tədbirə gəldi",
+      "met": "Görüşdük",
+      "spoke": "Danışdıq",
+      "quote": "Təklif göndərildi",
+      "agreed": "Təklifi qəbul etdi",
+      "deal": "Sövdələşmə açıldı",
+      "won": "Satış oldu",
+      "lost": "Satış alınmadı",
+      "review": "{score} bal verdi",
+      "nextTalk": "İlk söhbət",
+      "nextDeal": "Sövdələşmə"
+    },
+    "step": {
+      "review_call": {
+        "title": "Sorğuda {max} baldan {score} verib",
+        "why": "Zəng edib səbəbini soruşun: çox vaxt narazılığı elə bu söhbət bağlayır.",
+        "whyFell": "Əvvəl {previous} vermişdi. Zəng edib nə baş verdiyini soruşun.",
+        "go": "Zəng et",
+        "short": "Narazıdır"
+      },
+      "reply": {
+        "title": "Sualına {time} cavab yoxdur",
+        "why": "{channel}. Cavab elə buradan gedəcək.",
+        "go": "Cavab yaz",
+        "short": "Cavab yaz"
+      },
+      "pay": {
+        "title": "{amount} borcu var, {days} gün gecikib",
+        "why": "Hesab {number}. Xatırlatmaq və ya ödənişi yazmaq olar.",
+        "go": "Ödənişə keç",
+        "short": "Borc: {amount}"
+      },
+      "quote_ask": {
+        "titleSeen": "Təklifi {count} dəfə açıb, cavab verməyib",
+        "titleUnseen": "Təklifi hələ açmayıb",
+        "why": "{number}, {amount}. Göndərilib: {date}.",
+        "go": "Zəng edib qərarını soruş",
+        "short": "Təklifi soruş"
+      },
+      "ticket": {
+        "title": "Müraciətinin vaxtı keçib",
+        "why": "{number}. Cavab vaxtı bitib, müştəri gözləyir.",
+        "go": "Müraciəti aç",
+        "short": "Müraciət gecikir"
+      },
+      "task": {
+        "titleLate": "Tapşırığın vaxtı keçib",
+        "titleToday": "Bu günə tapşırıq var",
+        "why": "Edibsinizsə, elə buradan bağlayın.",
+        "go": "Edildi",
+        "short": "Tapşırıq"
+      },
+      "birthday": {
+        "title0": "Bu gün doğum günüdür",
+        "title1": "Sabah doğum günüdür",
+        "why": "Təbrik mətni hazırdır, göndərməzdən əvvəl oxuyun.",
+        "go": "Təbrik yaz",
+        "short": "Təbrik et"
+      },
+      "first_call": {
+        "title": "Tanış olun: hələ heç kim zəng etməyib",
+        "why": "Nömrəsi var. Söhbətin nəticəsini yazın, qalanı kartda özü görünəcək.",
+        "go": "İlk zəngi et",
+        "short": "İlk zəng"
+      },
+      "first_deal": {
+        "title": "Danışmısınız. Satış varsa, sövdələşmə açın",
+        "why": "Müştəri özü yazılacaq, sizə ad və məbləğ qalır.",
+        "go": "Sövdələşmə yarat",
+        "short": "Sövdələşmə"
+      },
+      "kicker": "Əsas addım",
+      "then": "Sonra:",
+      "thenHint": "Növbəni gözləmədən indi də edə bilərsiniz.",
+      "doneTitle": "Hər şey edilib",
+      "doneMeeting": "Növbəti görüş: {when}",
+      "doneWhy": "Yeni iş çıxanda burada görünəcək.",
+      "lead_call": {
+        "title": "{time} zəng gözləyir",
+        "why": "Yeni müraciətə nə qədər tez zəng edilsə, satış ehtimalı o qədər yüksəkdir.",
+        "go": "Zəng et",
+        "short": "Zəng et"
+      },
+      "add_phone": {
+        "title": "Zəng etmək üçün nömrə lazımdır",
+        "why": "Lidin nə nömrəsi, nə də yazışması var. Nömrəni yazın, kart zəngi təklif edəcək.",
+        "go": "Nömrə yaz",
+        "short": "Nömrə yaz"
+      },
+      "meet": {
+        "title": "Danışmısınız. Görüş təyin edin",
+        "why": "Günü seçin, boş vaxtlar özü çıxacaq. Görüş lazım deyilsə, elə indi sövdələşməyə çevirin.",
+        "go": "Görüş təyin et",
+        "short": "Görüş"
+      },
+      "convert": {
+        "titleQualified": "Hazırdır: sövdələşməyə çevirin",
+        "titleMet": "Görüşdünüz. Sövdələşməyə çevirin",
+        "titleSpoken": "Danışmısınız. Satış varsa, sövdələşməyə çevirin",
+        "why": "Kontakt, şirkət və sövdələşmə bir dəfəyə yaranacaq. Tarixçə kontaktda qalacaq.",
+        "go": "Sövdələşməyə çevir",
+        "short": "Sövdələşməyə çevir"
+      },
+      "open_deal": {
+        "title": "Lid sövdələşməyə çevrilib",
+        "why": "{name}. Davamı sövdələşmədədir.",
+        "go": "Sövdələşməni aç",
+        "short": "Sövdələşmə"
+      }
+    },
+    "span": {
+      "minutes": "{n} dəqiqədir",
+      "hours": "{n} saatdır",
+      "days": "{n} gündür"
+    },
+    "call": {
+      "kicker": "Zəng",
+      "how": "Necə zəng edirsiniz?",
+      "phone": "Telefondan",
+      "byStation": "CRM zəng etsin",
+      "after": "Söhbət bitəndə basın:",
+      "talked": "Danışdıq",
+      "missed": "Götürmədi",
+      "back": "Geri",
+      "whatTitle": "Nə danışdınız?",
+      "whatHint": "Bir və ya bir neçəsini seçin, istəsəniz qeyd yazın.",
+      "note": "Qeyd, istəsəniz",
+      "save": "Yadda saxla",
+      "saved": "Söhbət tarixçəyə yazıldı",
+      "subject": "Zəng, danışdıq",
+      "missedTitle": "Nə vaxt yenidən zəng edək?",
+      "missedHint": "Sizə tapşırıq yaranacaq və vaxtı çatanda xatırladılacaq.",
+      "missedSubject": "Zəng etdik, götürmədi",
+      "missedTask": "Yenidən zəng et: {name}",
+      "missedSaved": "Yazıldı. {when} xatırladacağıq",
+      "missedOnly": "Xatırlatma lazım deyil",
+      "inHour": "1 saat sonra",
+      "evening": "Bu axşam 18:00",
+      "tomorrow": "Sabah 10:00",
+      "noPhone": "Nömrə yoxdur. Əvvəlcə nömrəni yazın."
+    },
+    "out": {
+      "sorry": "Üzr istədik",
+      "willFix": "Düzəldəcəyik",
+      "unhappy": "Hələ də narazıdır",
+      "refund": "Pulu geri istəyir",
+      "agrees": "Razıdır",
+      "discount": "Endirim istəyir",
+      "boss": "Rəhbəri təsdiqləməlidir",
+      "later": "Sonraya saxladı",
+      "willPay": "Ödəyəcək",
+      "needsTime": "Vaxt istəyir",
+      "disputes": "Hesabla razı deyil",
+      "interested": "Maraqlanır",
+      "askedPrice": "Qiyməti soruşdu",
+      "callLater": "Sonra zəng et",
+      "notInterested": "Maraqlı deyil",
+      "potential": "Ala bilər",
+      "sold": "Satış oldu",
+      "notSold": "Almayacaq",
+      "noResult": "Nəticə olmadı"
+    },
+    "mood": {
+      "unknown": "Hələ tanış deyilik",
+      "unknownWhy": "İlk söhbətdən sonra münasibət burada görünəcək.",
+      "bad": "Gedə bilər",
+      "watch": "Diqqət istəyir",
+      "good": "Münasibət yaxşıdır",
+      "hint": "0 pis, 100 əla deməkdir. Rəy, cavabsız sual, borc, müraciət və son əlaqədən yığılır. Səbəblər yanında yazılıb.",
+      "review_low": "Son balı {value}",
+      "review_talked": "Narazı idi, danışmısınız",
+      "review_high": "Son balı {value}",
+      "waiting": "{value} saatdır cavab gözləyir",
+      "overdue": "Ödəniş {value} gün gecikir",
+      "ticket": "Açıq müraciət: {value}",
+      "silent": "{value} gündür əlaqə yoxdur",
+      "recent": "Bu yaxınlarda əlaqə olub",
+      "meeting": "Görüş təyin olunub"
+    },
+    "act": {
+      "call": "Zəng et",
+      "callHint": "Zəng edin, sonra nəticəni bir toxunuşla yazın.",
+      "write": "Mesaj yaz",
+      "writeHint": "Yazışması olan kanalda, WhatsApp və ya e-poçtla.",
+      "meet": "Görüş",
+      "meetHint": "Günü seçin, boş vaxtlar özü çıxacaq.",
+      "deal": "Sövdələşmə",
+      "dealHint": "Yeni sövdələşmə: müştəri özü yazılacaq.",
+      "task": "Tapşırıq",
+      "taskHint": "Özünüzə tapşırıq yazın, vaxtında xatırladacağıq.",
+      "whatsapp": "WhatsApp-da yaz"
+    },
+    "more": {
+      "quote": "Kommersiya təklifi yarat",
+      "quoteSub": "Qiymətlər, PDF və müştəriyə link",
+      "contract": "Müqavilə hazırla",
+      "contractSub": "Tərəf özü yazılacaq",
+      "sequence": "Ssenariyə əlavə et",
+      "sequenceSub": "Zəng və mesajlar günlərə bölünür",
+      "task": "Tapşırıq ver",
+      "taskSub": "Özünüzə, vaxtı ilə",
+      "lost": "İtirilmiş kimi işarələ",
+      "lostSub": "Lid siyahıda qalır, iş təklif olunmur",
+      "convert": "Sövdələşməyə çevir",
+      "convertSub": "Kontakt və şirkət də yaranır",
+      "delete": "Lidi sil",
+      "deleteSub": "Əvvəlcə soruşacaq"
+    },
+    "write": {
+      "title": "Haradan yazaq?",
+      "hint": "Hələ yazışma yoxdur. WhatsApp-ı seçsəniz, mesaj telefonunuzdakı WhatsApp-da açılacaq.",
+      "whatsapp": "WhatsApp-da aç",
+      "email": "E-poçt yaz",
+      "none": "Nə nömrə, nə də e-poçt var. «Redaktə et» ilə yazın."
+    },
+    "w": {
+      "title": "Bu müştəri üzrə",
+      "here": "Hər şeyi elə burada edə bilərsiniz",
+      "none": "Hələ yoxdur, əlavə edin:",
+      "what": "Bu nədir?",
+      "open": "Aç",
+      "cancel": "Ləğv et",
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "close": "Bağla"
+    },
+    "chat": {
+      "title": "Yazışma",
+      "hint": "Müştərinin sonuncu yazışması. Buradan yazılan cavab həmin kanala gedir.",
+      "waiting": "{time} cavabsız",
+      "auto": "avtomatik",
+      "fastHint": "Mətn aşağıdakı xanaya düşəcək, göndərməzdən əvvəl dəyişə bilərsiniz.",
+      "fast": {
+        "checking": "Salam! Dəqiqləşdirib sizə yazacağıq.",
+        "callYou": "Salam! Sizə nə vaxt zəng edə bilərik?",
+        "quote": "Salam! Təklifimizə baxa bildinizmi?",
+        "pay": "Salam! Hesabın vaxtı keçib, ödənişi nə vaxt gözləyək?",
+        "greeting": "Salam! Ad gününüz mübarək! Sizə sağlamlıq və xoş günlər arzulayırıq."
+      },
+      "placeholder": "Cavabınızı yazın",
+      "send": "Göndər",
+      "sent": "Göndərildi",
+      "inbox": "Bütün yazışma",
+      "refusedWindow": "Müştəri 24 saatdan çoxdur yazmayıb, kanal adi mesajı qəbul etmir. «Bütün yazışma»da şablon göndərmək olar.",
+      "refused": "Kanal mesajı qəbul etmədi. Mətn yerindədir, «Bütün yazışma»dan yoxlayın.",
+      "elsewhere": "Bu kanala cavab «Gələn qutusu»ndan yazılır.",
+      "firstHint": "Mətn sizin WhatsApp-da və ya poçtunuzda açılacaq, göndər düyməsini özünüz basacaqsınız.",
+      "first": "Hələ yazışma yoxdur. Hazır mətni seçin, göndərməzdən əvvəl dəyişə bilərsiniz.",
+      "ownWords": "Öz sözlərimlə yazım",
+      "otherText": "Başqa mətn seç",
+      "ready": {
+        "meetName": "Tanış olaq",
+        "meet": "Salam! Müraciətinizi aldıq. Sizə nə vaxt zəng etmək rahatdır?",
+        "visitName": "Görüş təklif et",
+        "visit": "Salam! Bu həftə görüşüb danışa bilərik. Sizə hansı gün uyğundur?",
+        "needName": "Nə lazım olduğunu soruş",
+        "need": "Salam! Müraciətinizi aldıq. Sizə dəqiq nə lazımdır və nə vaxta?"
+      }
+    },
+    "rev": {
+      "title": "Rəyi",
+      "hint": "Sorğulara verdiyi ballar, sonuncusu sağda.",
+      "fell": "{n} bal düşüb",
+      "rose": "{n} bal qalxıb",
+      "all": "Bütün cavablar",
+      "noWords": "Söz yazmayıb, ancaq bal verib."
+    },
+    "money": {
+      "title": "Pul",
+      "hint": "Hesablar və ödənişlər «Maliyyə»dən gəlir. Dairənin yaşıl hissəsi ödənilib.",
+      "debt": "borc",
+      "paidUp": "borc yoxdur",
+      "late": "{n} gün gecikib",
+      "total": "Cəmi",
+      "paid": "Ödənilib",
+      "alsoDue": "Həmçinin: {amounts}",
+      "list": "Hesablar: {n}",
+      "less": "Yığ",
+      "record": "Ödəniş yaz",
+      "recordFor": "{number} üzrə ödəniş",
+      "amount": "Məbləğ",
+      "date": "Tarix",
+      "recorded": "Ödəniş yazıldı: {amount}",
+      "remind": "Xatırlat",
+      "remindFor": "{number} yenidən göndərilsin?",
+      "email": "Müştərinin e-poçtu",
+      "reminded": "Hesab göndərildi: {email}",
+      "dueOn": "son gün {date}",
+      "paidRow": "ödənilib"
+    },
+    "quote": {
+      "title": "Kommersiya təklifi",
+      "hint": "Müştəri linki açanda burada görünür: neçə dəfə və nə vaxt.",
+      "draft": "qaralama",
+      "waiting": "cavab yoxdur",
+      "accepted": "razılaşdı",
+      "rejected": "imtina etdi",
+      "expired": "vaxtı bitib",
+      "seen": "{n} dəfə açılıb, son dəfə {when}",
+      "unseen": "Hələ açılmayıb",
+      "notSent": "Hələ göndərilməyib",
+      "send": "Müştəriyə göndər",
+      "again": "Yenidən göndər"
+    },
+    "deals": {
+      "title": "Sövdələşmələr",
+      "hint": "Mərhələni dəyişmək üçün zolağa basın.",
+      "days": "{stage}, {n} gündür",
+      "to": "Mərhələ: {stage}",
+      "moved": "Mərhələ dəyişdi: {stage}",
+      "sure": "Müştəri razılaşdı? Sövdələşmə bağlanacaq.",
+      "sureYes": "Bəli, satış oldu",
+      "sureNo": "Xeyr",
+      "guard": "Bu mərhələyə keçmək üçün:",
+      "new": "Yeni sövdələşmə"
+    },
+    "task": {
+      "title": "Tapşırıqlar",
+      "hint": "Bu müştəri üzrə işlər. Dairəyə basın, edilmiş sayılacaq.",
+      "done": "Edildi: {title}",
+      "undone": "Geri qaytar: {title}",
+      "new": "Yeni tapşırıq",
+      "add": "Əlavə et",
+      "late": "{date}, vaxtı keçib",
+      "today": "Bu gün",
+      "tomorrow": "Sabah",
+      "week": "1 həftəyə",
+      "when": "Nə vaxta?",
+      "noDate": "tarixsiz",
+      "ready": {
+        "price": "Qiymət göndər",
+        "offer": "Təqdimat göndər",
+        "invite": "Görüşə dəvət et"
+      }
+    },
+    "meet": {
+      "title": "Görüş",
+      "hint": "Günü seçin, boş vaxtlar açılacaq. Müştəriyə xatırlatma «Görüşlər»in ayarı ilə gedir.",
+      "pick": "Hansı günə yazaq?",
+      "on": "{date} üçün görüş yaz",
+      "hintHere": "Günü və saatı seçin, görüş lidin adına yazılacaq. Xatırlatma «Görüşlər»in ayarı ilə gedir.",
+      "set": "təyin olunub",
+      "open": "Görüşü aç",
+      "another": "Daha bir görüş lazımdırsa, günü seçin:",
+      "what": "Görüşün növü",
+      "first": "Günü seçin, boş saatlar burada çıxacaq.",
+      "noHours": "Bu gün boş saat yoxdur. Başqa günü seçin.",
+      "book": "{date}, {time}: təyin et",
+      "pickBoth": "Gün və saat seçin",
+      "allHours": "Bütün saatlar: {n}",
+      "full": "Ətraflı seçim"
+    },
+    "doc": {
+      "title": "Müqavilə",
+      "hint": "Zolaq müqavilə müddətinin nə qədər keçdiyini göstərir.",
+      "left": "{date} tarixinədək, {n} gün qalıb",
+      "over": "{date} tarixində bitib",
+      "open": "müddətsiz",
+      "active": "qüvvədədir",
+      "draft": "hazırlanır"
+    },
+    "pts": {
+      "title": "Loyallıq",
+      "hint": "Növbəti hədiyyəyə nə qədər qaldığını göstərir.",
+      "points": "{n} bal",
+      "left": "«{name}» üçün {n} bal qalıb",
+      "enough": "Bütün hədiyyələrə balı çatır"
+    },
+    "bday": {
+      "title": "Doğum günü",
+      "in": "{n, plural, =0 {bu gün} =1 {sabah} other {# gün qalıb}}",
+      "hint": "Təbriki siz göndərirsiniz: mətni oxuyun, istəsəniz dəyişin."
+    },
+    "tic": {
+      "title": "Müraciətlər",
+      "hint": "Hələ bağlanmayan müraciətlər.",
+      "late": "vaxtı keçib",
+      "open": "{n} açıq"
+    },
+    "feed": {
+      "title": "Tarixçə",
+      "hint": "Zəng, mesaj, sövdələşmə, ödəniş, görüş və rəylər bir siyahıda. Sətrə basın, təfərrüatı açılacaq.",
+      "note": "Qeyd yazın: nə baş verdi, nə razılaşdınız",
+      "write": "Yaz",
+      "noted": "Qeyd yazıldı",
+      "all": "Hamısı",
+      "talk": "Söhbət və zəng",
+      "sale": "Satış",
+      "money": "Pul",
+      "meet": "Görüş və tədbir",
+      "review": "Rəylər",
+      "notes": "Qeyd və tapşırıq",
+      "more": "Daha əvvəl",
+      "empty": "Burada hələ heç nə yoxdur.",
+      "failed": "Tarixçə açılmadı.",
+      "retry": "Yenidən yoxla",
+      "lead": "Buradan aşağı lid olduğu vaxtdır",
+      "planned": "Vaxtı: {when}",
+      "full": "Tam aç",
+      "kind": {
+        "callTalked": "{minutes, select, 0 {Zəng, danışdıq} other {Zəng, {minutes} dəqiqə}}",
+        "callMissedOut": "Zəng etdik, götürmədi",
+        "callMissedIn": "Zəng etdi, cavab verilmədi",
+        "messageIn": "{channel}: yazdı",
+        "messageOut": "{channel}: yazdıq",
+        "messages": "{channel}: yazışma, {n} mesaj",
+        "emailIn": "Məktub gəldi",
+        "emailOut": "Məktub göndərildi",
+        "emailCampaign": "Reklam məktubu göndərildi",
+        "note": "Qeyd",
+        "task": "Tapşırıq: {title}",
+        "ticket": "Müraciət {number}",
+        "deal": "Sövdələşmə yaradıldı: {title}",
+        "dealStage": "Sövdələşmənin mərhələsi: {stage}",
+        "dealValue": "Sövdələşmənin məbləği dəyişdi: {value}",
+        "dealOwner": "Sövdələşmənin məsul şəxsi dəyişdi",
+        "quote_sent": "Təklif göndərildi: {number}",
+        "quote_viewed": "Təklifi açdı: {number}",
+        "quote_accepted": "Təklifi qəbul etdi: {number}",
+        "quote_rejected": "Təklifdən imtina etdi: {number}",
+        "quote_question": "Təklif haqqında soruşdu: {number}",
+        "contract": "Müqavilə hazırlandı: {number}",
+        "invoice": "Hesab yazıldı: {number}",
+        "payment": "{amount} ödədi",
+        "meeting": "Görüş: {title}",
+        "meeting_no_show": "Görüşə gəlmədi: {title}",
+        "meeting_cancelled": "Görüş ləğv olundu: {title}",
+        "event": "Tədbir: {title}",
+        "event_attended": "Tədbirə gəldi: {title}",
+        "review": "Sorğuda {score} / {max} bal verdi",
+        "reviewNoScore": "Sorğuya cavab verdi",
+        "form": "Formanı doldurdu",
+        "converted": "Lid kontakta çevrildi"
+      }
+    },
+    "lead": {
+      "report": "Satıcının hesabatı",
+      "back": "Lidlər",
+      "pathLabel": "Lidin mərhələsi",
+      "here": "indi buradadır",
+      "moveTo": "Mərhələni dəyiş: {stage}",
+      "moved": "Mərhələ dəyişdi: {stage}",
+      "stage": {
+        "new": "Yeni",
+        "contacted": "Danışılıb",
+        "qualified": "Uyğundur",
+        "converted": "Sövdələşmə",
+        "lost": "İtirilib"
+      },
+      "lost": "Yenidən danışmaq istəsəniz, mərhələsini dəyişin.",
+      "closedDeal": "Lid artıq sövdələşməyə çevrilib.",
+      "strong": "Güclü lid",
+      "middle": "Maraqlı lid",
+      "weak": "Hələ zəif lid",
+      "noScore": "Bal hələ hesablanmayıb",
+      "noScoreWhy": "Adətən bir neçə dəqiqəyə özü hesablanır.",
+      "scoreHint": "Bal nə qədər yüksəkdirsə, almağa o qədər yaxındır. Zəng, mesaj və doldurulan məlumatdan sonra özü yenilənir.",
+      "widgets": "Bu lid üzrə",
+      "want": "Nə istəyir",
+      "wantHint": "Müraciətdə yazılanlar və sizin qeydiniz. Qeydi elə burada dəyişə bilərsiniz.",
+      "interest": "Maraq",
+      "value": "Məbləğ",
+      "product": "İstiqamət",
+      "priority": "Prioritet",
+      "note": "Qeyd: nə lazımdır, nə vaxt, neçəyə",
+      "noteSave": "Yadda saxla",
+      "noteSaved": "Qeyd yadda saxlanıldı",
+      "owner": "Məsul",
+      "nobody": "Heç kim",
+      "taskMade": "Yaradıldı",
+      "fillIn": "Da Vinci doldursun",
+      "historyMoves": "Tarixçə də kontakta keçir: zənglər, mesajlar, qeydlər və tapşırıqlar itmir.",
+      "outcomeKept": "Zəng yazıldı, amma nəticəni yalnız məsul satıcı və ya menecer qeyd edə bilər.",
+      "take": "Mən götürüm",
+      "chance": "Satış ehtimalı {n}%",
+      "outOf": "100 baldan",
+      "whyShort": "Niyə {n}?",
+      "why": "Niyə {n} bal?",
+      "scoreTitle": "Lidin balı",
+      "thinking": "Da Vinci baxır…",
+      "byRules": "Bu balı CRM öz qaydaları ilə hesablayıb. Da Vinci müraciətin özünü oxuyub dəqiqləşdirə bilər.",
+      "factor": {
+        "recency": "Nə qədər təzədir",
+        "dealPotential": "Pul və ehtiyac",
+        "sourceQuality": "Haradan gəlib",
+        "engagementLevel": "Danışıq olub?",
+        "contactCompleteness": "Telefon və e-poçt"
+      },
+      "wantEmpty": "Nə lazım olduğu hələ yazılmayıb. Zəngdən sonra aşağıya qeyd yazın.",
+      "valueAsk": "Hələ yazılmayıb",
+      "valueWrong": "Rəqəmlə yazın, məsələn 3600",
+      "valueSaved": "Məbləğ yadda saxlanıldı",
+      "prioritySaved": "Prioritet dəyişdi",
+      "request": {
+        "position": "Vəzifə",
+        "phone": "Telefon, yoxlanılmayıb",
+        "consent": "Razılıq verib",
+        "emailVerified": "E-poçtu təsdiqləyib"
+      },
+      "source": {
+        "demo": "Saytda demo sorğusu",
+        "booking": "Onlayn yazılış"
+      },
+      "from": "Haradan gəlib",
+      "davinci": "Da Vinci kömək etsin",
+      "davinciHint": "Birini seçin, aşağıda açılacaq. Siz göndərməsəniz və ya yaratmasanız, heç nə özü getmir.",
+      "tool": {
+        "text": "Məktub yazsın",
+        "tasks": "Tapşırıq təklif etsin",
+        "calls": "Zəngləri təhlil etsin",
+        "mood": "Əhvalını yoxlasın",
+        "risk": "Rəyini desin"
+      },
+      "lostTitle": "Lid itirilib"
+    },
+    "facts": {
+      "title": "Məlumatlar",
+      "position": "Vəzifə",
+      "department": "Şöbə",
+      "source": "Mənbə",
+      "birthday": "Doğum günü",
+      "brand": "Brend",
+      "category": "Kateqoriya",
+      "tags": "Etiketlər",
+      "since": "Bazada",
+      "inactive": "Aktiv deyil",
+      "addSource": "Haradan gəldiyini yaz",
+      "addEmail": "E-poçt yaz",
+      "addPhone": "Nömrə yaz",
+      "addBirthday": "Doğum gününü yaz",
+      "email": "E-poçt",
+      "phones": "Digər nömrələr",
+      "missing": "yazılmayıb",
+      "write": "Yaz"
+    },
+    "extra": {
+      "title": "Əlavə",
+      "contracts": "Müqavilələr",
+      "web": "Saytda nə edib",
+      "engagement": "Son 3 ayın fəallığı",
+      "products": "Nə təklif etmək olar",
+      "document": "Şəxsiyyət sənədi",
+      "signatures": "İmzalar",
+      "risk": "Da Vinci-nin rəyi",
+      "calls": "Zənglərin təhlili",
+      "score": "Bal necə yığılıb",
+      "text": "Da Vinci mətn yazsın",
+      "aiTasks": "Da Vinci tapşırıq təklif etsin",
+      "mood": "Əhval təhlili",
+      "details": "Lidin mənbəyi"
+    },
+    "failed": {
+      "title": "Kartın bir hissəsi açılmadı",
+      "why": "Məlumatlar yerindədir, sadəcə indi oxunmadı."
+    }
+  },
+  "surveyResults": {
+    "back": "Sorğular",
+    "send": "Dəvət göndər",
+    "download": "Cavabları yüklə",
+    "downloadHint": "Bütün cavablar CSV faylında, Excel-də açılır",
+    "step": {
+      "title": "{n, plural, one {# narazı müştəriyə hələ zəng edilməyib} other {# narazı müştəriyə hələ zəng edilməyib}}",
+      "why": "{name}, {score} bal. Tez zəng edəndə narazı müştərini saxlamaq asandır.",
+      "go": "Birincidən başla",
+      "doneTitle": "Bütün narazılarla danışılıb",
+      "doneWhy": "Yeni narazı cavab gələn kimi burada çıxacaq.",
+      "emptyTitle": "Hələ heç kim cavab verməyib",
+      "emptyWhy": "Sorğunu müştərilərə göndərin. Cavab gələn kimi burada görəcəksiniz.",
+      "emptyWait": "Sorğu {n} nəfərə gedib. Cavab gələn kimi burada görəcəksiniz."
+    },
+    "figure": {
+      "title": "Müştərilərin əhvalı",
+      "npsHint": "Razıların faizindən narazıların faizi çıxılır (NPS). 0-dan yuxarı yaxşı, 50-dən yuxarı əladır.",
+      "averageHint": "Bütün balların orta qiyməti.",
+      "of": "/ {max}",
+      "split": "{good} razı, {mid} neytral, {bad} narazı",
+      "change": "son 30 gündə {n}"
+    },
+    "scores": {
+      "title": "Kim neçə bal verib",
+      "hint": "Sütuna basın: aşağıda yalnız o balla olan cavablar qalacaq.",
+      "bar": "{score} bal, cavab: {n}"
+    },
+    "topics": {
+      "title": "Nədən danışırlar",
+      "hint": "Rəylərdə ən çox keçən sözlər. Yaşıl razılar, qırmızı narazılardır. Sözə basın, onun cavabları qalacaq.",
+      "empty": "Rəylərdə hələ təkrar olunan söz yoxdur.",
+      "row": "{word}: razı {good}, narazı {bad}"
+    },
+    "sent": {
+      "title": "Neçəsi cavab verib",
+      "hint": "Neçə nəfərə göndərilib və neçəsi cavab verib. Cavab verməyənlərə e-poçtla bir dəfə xatırlatmaq olar.",
+      "invited": "Göndərildi",
+      "answered": "Cavab verdi",
+      "byLink": "Ümumi linklə",
+      "remind": "{n} nəfərə xatırlat",
+      "ask": "Eyni link e-poçtla bir dəfə də gedəcək. {n} nəfərə göndərək?",
+      "yes": "Göndər",
+      "no": "Geri",
+      "done": "Xatırlatma getdi: {n}",
+      "some": "Xatırlatma getdi: {n}. Çatmadı: {failed}",
+      "noMail": "Əvvəlcə şirkətin poçtunu qoşun: Parametrlər → Şirkət poçtu.",
+      "closed": "Sorğu bağlıdır. Xatırlatmaq üçün onu başladın."
+    },
+    "list": {
+      "title": "Cavablar, zəng gözləyənlər əvvəldə",
+      "score": "{score} bal verənlər: {n}",
+      "topic": "«{word}» yazanlar: {n}",
+      "all": "Hamısını göstər",
+      "more": "Daha {n} cavab",
+      "last": "Son {n} cavab göstərilir. Hamısı yüklənən fayldadır.",
+      "none": "Belə cavab yoxdur."
+    },
+    "answer": {
+      "waiting": "zəng gözləyir",
+      "talked": "danışılıb",
+      "talkedHint": "{when}, {by}",
+      "call": "Zəng et",
+      "thank": "Təşəkkür et",
+      "thankHint": "WhatsApp-ınız hazır mətnlə açılacaq, göndərən siz olacaqsınız.",
+      "thankText": "Salam! Rəyiniz üçün çox sağ olun, bizim üçün çox dəyərlidir.",
+      "open": "Kartını aç",
+      "nobody": "Adını yazmayıb",
+      "noScore": "Bal verməyib",
+      "ticket": "Müraciət {number}",
+      "others": "Digər cavablar: {n}",
+      "removed": "Silinmiş sual"
+    },
+    "extra": {
+      "title": "Sorğunun ayarları",
+      "triggers": "Nə vaxt özü göndərsin",
+      "questions": "Suallar",
+      "stats": "Vaxt üzrə statistika",
+      "refused": "İmtina edənlər"
+    },
+    "questionsSaved": "Suallar yadda saxlanıldı"
+  },
+  "personnelCertificates": {
+    "kinds": {
+      "work": "İş yerindən arayış",
+      "pay": "Əmək haqqı barədə arayış"
+    },
+    "forWhom": "Kimə arayış veririk?",
+    "search": "Adını yazın",
+    "nobody": "Belə əməkdaş tapılmadı.",
+    "loading": "Yüklənir…",
+    "cancel": "Ləğv et",
+    "openCard": "Kartı aç",
+    "optional": "istəyə görə",
+    "own": "Öz arayışınızı administrator verir",
+    "payHidden": "Maaşı administrator görür",
+    "addressee": "Hara təqdim olunur",
+    "addresseeExample": "Məsələn, bank və ya səfirlik",
+    "how": "Necə veririk?",
+    "file": "Fayl kimi",
+    "fileHint": "İmza və möhürlə. {name} kabinetindən özü yükləyir",
+    "fileShut": "Şirkətin imza şəkli əlavə olunmayıb",
+    "paper": "Kağızda",
+    "paperHint": "Çap edib əllə imzalayırsınız",
+    "marksWhere": "İmza və möhürü administrator «Parametrlər → Hesablar»da əlavə edir.",
+    "number": "Nömrə",
+    "date": "Tarix",
+    "numberLine": "№ {number}, {date}",
+    "change": "Dəyiş",
+    "issue": "Arayışı hazırla",
+    "issueFile": "Hazırla və göndər",
+    "issuePaper": "Hazırla və çap et",
+    "making": "Hazırlanır…",
+    "withoutPay": "Maaşsız arayış ver",
+    "sheetCaption": "Belə görünəcək. Hamısı kartdan götürülüb.",
+    "sheetSignature": "imza",
+    "sheetStamp": "möhür",
+    "sheetByHand": "imza əllə",
+    "done": "{name} üçün arayış hazırdır, № {number}. Onu kabinetindən də yükləyə bilər.",
+    "doneSent": "{name} arayışını aldı, № {number}: Time-a bildiriş getdi.",
+    "donePaper": "Arayış hazırdır, № {number}. Çap edib imzalayın.",
+    "open": "Aç",
+    "print": "Çap et",
+    "make": "Hazırla",
+    "decline": "İmtina et",
+    "declineWhy": "Niyə vermirik? Əməkdaş bunu oxuyacaq",
+    "declineSend": "İmtina et",
+    "before": "Verilənlər",
+    "numbered": "№ {number}, {date}",
+    "declined": "Verilməyib: {reason}",
+    "withdrawn": "Əməkdaş geri götürüb",
+    "showAll": "Hamısı ({count})",
+    "problems": {
+      "any": {
+        "required": "Doldurun.",
+        "long": "Çox uzundur.",
+        "date": "Tarix düz deyil.",
+        "range": "Arayış ən çoxu bir ay əvvəlin tarixi ilə verilir.",
+        "taken": "Bu nömrə bu il artıq verilib."
+      },
+      "delivery": {
+        "marks": "Fayl üçün şirkətin imza şəkli lazımdır. Kağızda verin."
+      }
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "MTM_ATTENDANCE_CERTIFICATE_NO_POSITION": "Əməkdaşın vəzifəsi yazılmayıb.",
+      "MTM_ATTENDANCE_CERTIFICATE_NO_PAY": "Əməkdaşın maaşı yazılmayıb.",
+      "MTM_ATTENDANCE_EMPLOYEE_HIRE_REQUIRED": "Əməkdaşın işə qəbul tarixi yazılmayıb.",
+      "MTM_ATTENDANCE_CERTIFICATE_LEFT": "Əməkdaş artıq işləmir.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "Bu müraciətə artıq cavab verilib. Səhifəni yeniləyin.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "Arayış tapılmadı.",
+      "MTM_ATTENDANCE_DOCUMENTS_OWN": "Öz arayışınızı administrator verir.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşı yalnız administrator görür.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "Arayışın tarixində əməkdaş hələ işə başlamayıb."
+    }
+  },
+  "personnelProperty": {
+    "pageTitle": "Əmlak",
+    "managersOnly": "Əmlakı kadrlar şöbəsi və administrator aparır.",
+    "loading": "Yüklənir…",
+    "loadFailed": "Açılmadı.",
+    "retry": "Yenidən yoxla",
+    "own": "Bu sizin kartınızdır: əmlakı burada administrator yazır.",
+    "none": "{name} şirkətdən hələ heç nə götürməyib.",
+    "noneNow": "{name} götürdüyü hər şeyi qaytarıb.",
+    "since": "{date} tarixindən",
+    "span": "{from} – {to}",
+    "returned": "Qaytardı",
+    "mistake": "Səhvən yazılıb, sil",
+    "removeAsk": "«{thing}» silinsin? Bu, yalnız səhvən yazılıbsa lazımdır.",
+    "undo": "Hələ ondadır",
+    "add": "Əşya ver",
+    "whatGiven": "Nə veririk?",
+    "name": "Adı",
+    "nameExample": "Məsələn, Dell Latitude noutbuk",
+    "number": "Nömrəsi",
+    "numberExample": "Seriya və ya inventar nömrəsi",
+    "day": "Verildiyi gün",
+    "note": "Qeyd",
+    "noteExample": "Məsələn, çanta və adapterlə",
+    "optional": "istəyə görə",
+    "give": "Ver",
+    "saving": "Yazılır…",
+    "done": "Hazırdır",
+    "usual": {
+      "laptop": "Noutbuk",
+      "phone": "Telefon",
+      "sim": "SIM kart",
+      "monitor": "Monitor",
+      "keys": "Açarlar",
+      "badge": "Giriş kartı",
+      "car": "Avtomobil",
+      "uniform": "Xüsusi geyim"
+    },
+    "given": "Yazıldı: {thing}. Daha bir şey verə bilərsiniz.",
+    "cameBack": "Qaytarıldı: {thing}.",
+    "kept": "{thing} yenə əməkdaşdadır.",
+    "removed": "Silindi: {thing}.",
+    "actOpen": "Aktı imzaya göndər",
+    "actLook": "Akta bax",
+    "actTitle": "Təhvil-təslim aktı",
+    "actHow": "Aktda {name} üzərində olan {count} əşya olacaq. İmza keçidi WhatsApp-a gedir.",
+    "actSigner": "Şirkət adından kim imzalayır",
+    "actAlone": "Yalnız əməkdaş imzalayır",
+    "actSend": "Göndər",
+    "cancel": "Ləğv et",
+    "pastShow": "Qaytarılanlar ({count})",
+    "pastHide": "Qaytarılanları gizlət",
+    "toWhom": "Kimə veririk?",
+    "searchPerson": "Adını yazın",
+    "search": "Əşya, nömrə və ya əməkdaş",
+    "count": "{things} əşya, {people} əməkdaşda",
+    "leftKept": "{count} əşya işdən çıxmış əməkdaşlarda qalıb.",
+    "left": "işdən çıxıb",
+    "notFound": "Heç nə tapılmadı.",
+    "morePeople": "Daha {count} nəfər var — axtarışa yazın.",
+    "emptyTitle": "Kimdə nə olduğu burada görünəcək",
+    "emptyHow": "Əməkdaşa noutbuk, telefon və ya açar verəndə yazın. İşdən çıxanda qaytarmalı olduqları təhvil siyahısına özü düşəcək.",
+    "problems": {
+      "any": {
+        "required": "Doldurun.",
+        "long": "Çox uzundur.",
+        "date": "Tarix düz deyil.",
+        "range": "Gələcək tarix olmaz.",
+        "many": "Bir əməkdaşa 60 əşyadan çox yazmaq olmur."
+      },
+      "numberTaken": "Bu nömrəli əşya artıq başqasındadır.",
+      "numberTakenBy": "Bu nömrəli əşya artıq {name} üzərindədir."
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "MTM_ATTENDANCE_PROPERTY_NOT_FOUND": "Bu əşya artıq siyahıda yoxdur. Səhifəni yeniləyin.",
+      "MTM_ATTENDANCE_PROPERTY_RETURNED": "Əşya artıq qaytarılıb.",
+      "MTM_ATTENDANCE_PROPERTY_EMPTY": "Əməkdaşda heç nə yoxdur, akta yazmağa bir şey qalmayıb."
+    }
+  },
+  "personnelDeadlines": {
+    "title": "Yaxınlaşan müddətlər",
+    "kinds": {
+      "probation": "Sınaq müddəti bitir",
+      "contract": "Əmək müqaviləsi bitir",
+      "document": "Vəsiqənin vaxtı bitir"
+    },
+    "left": "{count} gün qalıb",
+    "today": "bu gün",
+    "passed": "{count} gün keçib",
+    "act": {
+      "probation": "İşdən çıxma",
+      "contract": "Müqaviləyə bax",
+      "document": "Yeni vəsiqəni yaz"
+    },
+    "openCard": "Kartı aç",
+    "close": {
+      "probation": "Sınaqdan keçdi",
+      "contract": "Baxıldı",
+      "document": "Baxıldı"
+    },
+    "closed": "{name}: baxıldı, daha xatırlatmırıq.",
+    "undo": "Geri qaytar",
+    "showAll": "Hamısı ({count})",
+    "failed": "Alınmadı. Səhifəni yeniləyin."
   }
 }

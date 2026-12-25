@@ -160,8 +160,9 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     return { status: response.status, body: await response.json(), cookie: cookieOf(response) }
   }
   /** A request from the Time app: its own token as a bearer, no cookie, no page. */
-  const time = (path: string, init: { method?: string; token?: string | null } = {}) => new NextRequest(`${TIME}${path}`, {
-    method: init.method ?? "GET", headers: { host: "localhost", "x-real-ip": "198.51.100.8", ...(init.token ? { authorization: `Bearer ${init.token}` } : {}) },
+  const time = (path: string, init: { method?: string; token?: string | null; body?: unknown } = {}) => new NextRequest(`${TIME}${path}`, {
+    method: init.method ?? "GET", headers: { host: "localhost", "x-real-ip": "198.51.100.8", ...(init.token ? { authorization: `Bearer ${init.token}` } : {}), ...(init.body === undefined ? {} : { "content-type": "application/json" }) },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
   })
   const byId = (id: string) => ({ params: Promise.resolve({ id }) })
   const card = (agentId: string) => ({ params: Promise.resolve({ agentId }) })
@@ -180,8 +181,8 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     const pushed = spawnSync(process.execPath, [cli, "db", "push", "--schema", schemaFile, "--skip-generate"], { env: { ...process.env, DATABASE_URL: scratch!.adminDb }, encoding: "utf8", timeout: 180_000, maxBuffer: 1024 * 1024 })
     if (pushed.status !== 0) throw new Error(`Kabinet fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
     // The documents' tables as their own migrations make them: the checks, the keys and the tenant policy.
-    sql(scratch!.adminDb, "DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions;")
-    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
+    sql(scratch!.adminDb, "DROP TABLE mtm_certificates; DROP TABLE mtm_employee_property; DROP TABLE mtm_personnel_deadlines; DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions;")
+    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
     // The announcements and the birthday beside the file as their migration makes them: checks and the tenant policy.
     sql(scratch!.adminDb, 'DROP TABLE mtm_announcements; ALTER TABLE mtm_employee_dossiers DROP COLUMN "birthday", DROP COLUMN "birthdayRead", DROP COLUMN "birthdayHidden";')
     sql(scratch!.adminDb, readFileSync("prisma/migrations/20270302090000_mtm_announcements_birthdays/migration.sql", "utf8"))
@@ -702,6 +703,42 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     expect((await hrAnnouncement.DELETE(hr(`/announcements/${holiday.body.data.id}`, "DELETE"), byId(holiday.body.data.id))).status).toBe(200)
     expect((await hrAnnouncement.DELETE(hr(`/announcements/${holiday.body.data.id}`, "DELETE"), byId(holiday.body.data.id))).status).toBe(404)
     expect((await json(await kAnnouncements.GET(kab("/announcements", { cookie: rauf.cookie.value })))).body.data.announcements.map((row: { title: string }) => row.title)).toEqual(["Satış planı: yanvar"])
+  })
+
+  it("«Arayışlar»: a person asks in the kabinet or in Time, both show one list, and only they and HR touch it", async () => {
+    const kCerts = await import("@/app/api/v1/public/kabinet/certificates/route"), kCert = await import("@/app/api/v1/public/kabinet/certificates/[id]/route"), kFile = await import("@/app/api/v1/public/kabinet/certificates/[id]/file/route")
+    const tCerts = await import("@/app/api/v2/mtm/mobile/route-field/attendance/certificates/route"), tCert = await import("@/app/api/v2/mtm/mobile/route-field/attendance/certificates/[id]/route")
+    const hrCert = await import("@/app/api/v1/mtm/attendance/certificates/[id]/route")
+    const cookie = (await signIn("+994501234567", PASSWORD)).cookie.value!, rauf = (await signIn("+994551112233", PASSWORD)).cookie.value!
+    expect((await kCerts.GET(kab("/certificates"))).status).toBe(401); expect((await tCerts.GET(time("/certificates"))).status).toBe(401)
+    expect((await kCerts.POST(kab("/certificates", { method: "POST", cookie, body: { kind: "work" }, origin: "https://elsewhere.example" }))).status, "another site's page").toBe(403)
+
+    const pay = await json(await kCerts.POST(kab("/certificates", { method: "POST", cookie, body: { kind: "pay", addressee: "Nümunə Bank", note: "Kredit üçün" } })))
+    expect(pay, JSON.stringify(pay.body)).toMatchObject({ status: 201, body: { data: { kind: "pay", state: "asked", addressee: "Nümunə Bank" } } })
+    const work = await json(await tCerts.POST(time("/certificates", { method: "POST", token: cookie, body: { kind: "work" } })))
+    expect(work.status, JSON.stringify(work.body)).toBe(201)
+    const listed = (await json(await kCerts.GET(kab("/certificates", { cookie })))).body.data
+    expect((await json(await tCerts.GET(time("/certificates", { token: cookie })))).body.data).toEqual(listed)
+    expect(listed.certificates.map((row: { kind: string; state: string }) => [row.kind, row.state]).sort()).toEqual([["pay", "asked"], ["work", "asked"]])
+    expect((await json(await panel.GET(kab("/panel", { cookie })))).body.data.certificates).toEqual({ waiting: 2, ready: 0 })
+
+    // A colleague sees none of it, opens none of it and takes none of it back.
+    const id = pay.body.data.id as string
+    expect((await json(await kCerts.GET(kab("/certificates", { cookie: rauf })))).body.data.certificates).toEqual([])
+    expect((await kCert.DELETE(kab(`/certificates/${id}`, { method: "DELETE", cookie: rauf }), byId(id))).status, "the same answer as for one that is not there").toBe(409)
+    expect((await kCert.DELETE(kab("/certificates/cmy21eiat002p7dymkxoaimyx", { method: "DELETE", cookie: rauf }), byId("cmy21eiat002p7dymkxoaimyx"))).status).toBe(409)
+    expect((await bypass(() => prisma.mtmCertificate.findFirst({ where: { id }, select: { withdrawnAt: true } }))).withdrawnAt).toBeNull()
+    expect((await kFile.GET(kab(`/certificates/${id}/file`, { cookie: rauf }), byId(id))).status).toBe(404)
+    // Not made yet: there is no file for its owner either.
+    expect((await kFile.GET(kab(`/certificates/${id}/file`, { cookie }), byId(id))).status).toBeGreaterThanOrEqual(404)
+
+    expect((await json(await tCert.DELETE(time(`/certificates/${work.body.data.id}`, { method: "DELETE", token: cookie }), byId(work.body.data.id)))).status).toBe(200)
+    const declined = await json(await hrCert.POST(new NextRequest(`${HR}/certificates/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "decline", reason: "Maaş hələ yazılmayıb" }) }), byId(id)))
+    expect(declined.status, JSON.stringify(declined.body)).toBe(200)
+    const after = (await json(await kCerts.GET(kab("/certificates", { cookie })))).body.data.certificates as Array<{ id: string; state: string; declineReason: string | null }>
+    expect(after.find((row) => row.id === id)).toMatchObject({ state: "declined", declineReason: "Maaş hələ yazılmayıb" })
+    expect((await json(await panel.GET(kab("/panel", { cookie })))).body.data.certificates).toEqual({ waiting: 0, ready: 0 })
+    expect((await kCert.DELETE(kab(`/certificates/${id}`, { method: "DELETE", cookie }), byId(id))).status, "HR already answered").toBe(409)
   })
 
   it("shows the person's file read-only, saves the language, and closes when the password changes elsewhere", async () => {

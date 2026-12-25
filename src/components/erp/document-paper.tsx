@@ -2,6 +2,7 @@
 
 /** What stands beside the steps: the document as the sheet that will be printed, and what the warehouse will hold after it. */
 import { useTranslations } from "next-intl"
+import { useDocumentContract } from "@/components/erp/document-contract"
 import { shown, type DocumentWork } from "@/components/erp/document-state"
 import { Block } from "@/components/erp/work-parts"
 import { SCALE } from "@/lib/erp/document-math"
@@ -16,6 +17,7 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
   const t = useTranslations("erpWork.paper")
   const words = useTranslations("erpDocuments")
   const { kind, card, form, entities, warehouses, figures, totals, lineForm } = work
+  const contract = useDocumentContract(work)
   if (!form) return null
   const named = (id: string, written: string | undefined) => (id ? warehouses.find((one) => one.id === id)?.name ?? written ?? "" : "")
   const warehouse = named(form.warehouseId, card?.warehouseName)
@@ -31,6 +33,7 @@ export function DocumentPaper({ work }: { work: DocumentWork }) {
       <p className="text-[#7a726a]">{[organization, documentDateText(form.date).slice(0, 16)].filter(Boolean).join(" · ")}</p>
       <p className="mb-2 mt-1.5 text-[0.98rem] font-bold leading-snug">{words(`kinds.${kind}`)}{card ? ` ${card.number}` : ""}</p>
       {form.counterpartyName && <p>{t(kind === "sale" ? "buyer" : "supplier")} <Said>{form.counterpartyName}</Said></p>}
+      {contract && <p data-testid="paper-contract">{t("contract")} <Said>{contract}</Said></p>}
       {warehouse && <p>{t("warehouse")} <Said>{warehouse}</Said>{toWarehouse && <> → <Said>{toWarehouse}</Said></>}</p>}
       {form.basis.trim() && <p>{words("head.basis")}: <Said>{form.basis.trim()}</Said></p>}
       {form.incomingNumber && <p>{words("head.incomingNumber")} <Said>{form.incomingNumber}</Said></p>}

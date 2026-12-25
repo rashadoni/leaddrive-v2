@@ -1,131 +1,53 @@
-import { describe, it, expect, vi, beforeEach } from "vitest"
+/**
+ * GET /api/v1/contacts/[id]/timeline — what the route itself decides: who may ask, and which questions it takes. What the
+ * history holds, whose rights each kind is read with and how it is paged is proved on a real Postgres
+ * (person-card-postgres.test.ts), and how rows are put together — in lib-person-card.test.ts.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { NextRequest } from "next/server"
 
-// ── Mocks ────────────────────────────────────────────────
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
-    activity: { findMany: vi.fn() },
-    task: { findMany: vi.fn() },
-    callLog: { findMany: vi.fn() },
-    emailLog: { findMany: vi.fn() },
-    channelMessage: { findMany: vi.fn() },
-    ticket: { findMany: vi.fn() },
-  },
-}))
+const session = vi.hoisted(() => ({ current: null as null | { orgId: string; userId: string; role: string; email: string; name: string } }))
+const readContactFeed = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/api-auth", async (importOriginal) => {
+  const { NextResponse } = await import("next/server")
+  return { ...(await importOriginal<object>()), requireAuth: vi.fn(async () => session.current ?? NextResponse.json({ error: "Unauthorized" }, { status: 401 })), getOrgModuleContext: vi.fn(async () => null) }
+})
+vi.mock("@/lib/prisma", () => ({ prisma: { organization: { findFirst: vi.fn(async () => ({ settings: { timezone: "Asia/Baku" } })) } } }))
+vi.mock("@/lib/person-card/feed", async (importOriginal) => ({ ...(await importOriginal<object>()), readContactFeed }))
 
-vi.mock("@/lib/api-auth", () => ({
-  getOrgId: vi.fn(),
-  getSession: vi.fn().mockResolvedValue(null),
-}))
-
-// ── Imports ──────────────────────────────────────────────
 import { GET } from "@/app/api/v1/contacts/[id]/timeline/route"
-import { prisma } from "@/lib/prisma"
-import { getOrgId } from "@/lib/api-auth"
 
-const params = { params: Promise.resolve({ id: "c1" }) }
-const req = () => new NextRequest("http://localhost:3000/api/v1/contacts/c1/timeline")
-
-function resetAll() {
-  vi.mocked(prisma.activity.findMany).mockResolvedValue([] as any)
-  vi.mocked(prisma.task.findMany).mockResolvedValue([] as any)
-  vi.mocked(prisma.callLog.findMany).mockResolvedValue([] as any)
-  vi.mocked(prisma.emailLog.findMany).mockResolvedValue([] as any)
-  vi.mocked(prisma.channelMessage.findMany).mockResolvedValue([] as any)
-  vi.mocked(prisma.ticket.findMany).mockResolvedValue([] as any)
-}
+const ask = (query = "") => GET(new NextRequest(`http://localhost:3000/api/v1/contacts/c1/timeline${query}`), { params: Promise.resolve({ id: "c1" }) })
 
 describe("GET /api/v1/contacts/[id]/timeline", () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
-    resetAll()
+    session.current = { orgId: "org-1", userId: "u1", role: "manager", email: "m@x.test", name: "M" }
+    readContactFeed.mockReset().mockResolvedValue({ items: [], next: null, groups: ["talk", "note"] })
   })
 
-  it("returns 401 when no orgId", async () => {
-    vi.mocked(getOrgId).mockResolvedValue(null as any)
-    const res = await GET(req(), params)
-    expect(res.status).toBe(401)
+  it("refuses somebody who has not signed in, before anything is read", async () => {
+    session.current = null
+    expect((await ask()).status).toBe(401)
+    expect(readContactFeed).not.toHaveBeenCalled()
   })
 
-  it("merges all sources into one timeline sorted by date desc", async () => {
-    vi.mocked(prisma.activity.findMany).mockResolvedValue([
-      { id: "a1", type: "note", subject: "Met at expo", description: "Good chat", createdAt: new Date("2026-01-01T10:00:00Z"), createdBy: "u1" },
-    ] as any)
-    vi.mocked(prisma.callLog.findMany).mockResolvedValue([
-      { id: "cl1", direction: "inbound", status: "completed", disposition: "interested", notes: null, transcription: null, createdAt: new Date("2026-01-05T10:00:00Z"), startedAt: new Date("2026-01-05T10:00:00Z") },
-    ] as any)
-    vi.mocked(prisma.emailLog.findMany).mockResolvedValue([
-      { id: "e1", direction: "outbound", subject: "Proposal", body: "Here is our offer", status: "opened", createdAt: new Date("2026-01-03T10:00:00Z") },
-    ] as any)
-    vi.mocked(prisma.channelMessage.findMany).mockResolvedValue([
-      { id: "m1", direction: "inbound", channelType: "whatsapp", subject: null, body: "Hi there", status: "read", createdAt: new Date("2026-01-04T10:00:00Z") },
-    ] as any)
-    vi.mocked(prisma.ticket.findMany).mockResolvedValue([
-      { id: "t1", ticketNumber: "TK-1", subject: "Login issue", description: "cannot log in", status: "open", priority: "high", createdAt: new Date("2026-01-02T10:00:00Z") },
-    ] as any)
-
-    const res = await GET(req(), params)
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.success).toBe(true)
-    const tl = body.data.timeline
-    expect(tl).toHaveLength(5)
-    // sorted desc: call(05) > message(04) > email(03) > ticket(02) > activity(01)
-    expect(tl.map((x: any) => x.kind)).toEqual(["call", "message", "email", "ticket", "activity"])
-    // ids are namespaced by kind to avoid cross-source collisions
-    expect(tl[0].id).toBe("call:cl1")
-    expect(tl[2].id).toBe("email:e1")
-    // call carries no English chrome — UI localizes from kind+direction
-    expect(tl[0].title).toBeNull()
-    expect(tl[0].direction).toBe("inbound")
-    expect(tl[0].channel).toBe("phone")
-    // content-bearing entries keep their raw content
-    expect(tl[2].title).toBe("Proposal")
-    expect(tl[3].title).toBe("Login issue")
-    // message channel surfaced for UI
-    expect(tl[1].channel).toBe("whatsapp")
+  it("passes the kind and the place to go on from, and reads as this person of this organisation", async () => {
+    const response = await ask("?group=money&before=2026-12-01T10:00:00.000Z")
+    expect(response.status).toBe(200)
+    expect((await response.json()).data).toEqual({ items: [], next: null, groups: ["talk", "note"] })
+    const [viewer, id, options] = readContactFeed.mock.calls[0]
+    expect(viewer).toMatchObject({ orgId: "org-1", userId: "u1", role: "manager" })
+    expect(id).toBe("c1")
+    expect(options).toMatchObject({ group: "money", before: new Date("2026-12-01T10:00:00.000Z") })
+    // A chat is folded by the organisation's day, not by the server's: half past midnight in Baku is already the next one.
+    expect(options.day("2026-12-01T20:30:00.000Z")).toBe("2026-12-02")
   })
 
-  it("includes Task events related to the contact (relatedType=contact) — parity with lead timeline", async () => {
-    vi.mocked(prisma.task.findMany).mockResolvedValue([
-      { id: "tk1", title: "Call back Thursday", description: "follow up", status: "open", priority: "medium", createdAt: new Date("2026-01-06T10:00:00Z") },
-    ] as any)
-    const res = await GET(req(), params)
-    const body = await res.json()
-    const task = body.data.timeline.find((x: any) => x.kind === "task")
-    expect(task).toBeTruthy()
-    expect(task.title).toBe("Call back Thursday")
-    expect(task.id).toBe("task:tk1")
-    const where = vi.mocked(prisma.task.findMany).mock.calls[0][0]!.where as any
-    expect(where).toEqual({ organizationId: "org-1", relatedType: "contact", relatedId: "c1" })
-  })
-
-  it("excludes call/email Activity types to avoid double-counting canonical sources", async () => {
-    vi.mocked(prisma.activity.findMany).mockResolvedValue([] as any)
-    const res = await GET(req(), params)
-    expect(res.status).toBe(200)
-    // the Activity query must filter out call/email types (canonical = CallLog/EmailLog)
-    const where = vi.mocked(prisma.activity.findMany).mock.calls[0][0]!.where as any
-    expect(where.contactId).toBe("c1")
-    expect(where.organizationId).toBe("org-1")
-    expect(where.type).toEqual({ notIn: ["call", "email"] })
-  })
-
-  it("scopes every source by organizationId (cross-tenant guard)", async () => {
-    await GET(req(), params)
-    for (const m of [prisma.callLog, prisma.emailLog, prisma.channelMessage, prisma.ticket]) {
-      const where = vi.mocked(m.findMany).mock.calls[0][0]!.where as any
-      expect(where.contactId).toBe("c1")
-      expect(where.organizationId).toBe("org-1")
-    }
-  })
-
-  it("returns 500 shape on db error", async () => {
-    vi.mocked(prisma.ticket.findMany).mockRejectedValue(new Error("db down"))
-    const res = await GET(req(), params)
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(body).toEqual({ error: "Internal server error" })
+  it("answers a question it does not know with 400 and a contact that is not there with 404", async () => {
+    expect((await ask("?group=anything")).status).toBe(400)
+    expect((await ask("?before=yesterday")).status).toBe(400)
+    expect(readContactFeed).not.toHaveBeenCalled()
+    readContactFeed.mockResolvedValue(null)
+    expect((await ask()).status).toBe(404)
   })
 })

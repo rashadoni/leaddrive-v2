@@ -25,9 +25,9 @@ const SHELF_WORDS: Record<DocumentShelf, string> = { waiting: "text-orange-700 d
 const LINES_SHOWN = 15
 const DAY = 86_400_000
 
-const pictureOf = (row: EmployeeDocumentRow): DocumentPicture => row.source === "leave_order" ? "leave" : row.source === "change" || row.source === "instruction" ? row.source : row.templateKey ?? "template"
-/** Papers that are sent again from where they are written: a change from the person's «Maaş və keçirilmə», a job description from «Vəzifələr». */
-const homeOf = (row: EmployeeDocumentRow) => row.source === "change" ? `/mtm/attendance/people/${encodeURIComponent(row.employee.id)}?tab=pay` : row.source === "instruction" ? "/mtm/attendance/positions" : null
+const pictureOf = (row: EmployeeDocumentRow): DocumentPicture => row.source === "leave_order" ? "leave" : row.source === "change" || row.source === "instruction" || row.source === "exit" ? row.source : row.templateKey ?? "template"
+/** Papers that are sent again from where they are written: a change from the person's «Maaş və keçirilmə», a job description from «Vəzifələr», the act of issued things from «Əmlak». */
+const homeOf = (row: EmployeeDocumentRow) => row.source === "change" ? `/mtm/attendance/people/${encodeURIComponent(row.employee.id)}?tab=pay` : row.source === "exit" ? `/mtm/attendance/people/${encodeURIComponent(row.employee.id)}?tab=exit` : row.source === "instruction" ? "/mtm/attendance/positions" : row.templateKey === "property" ? `/mtm/attendance/people/${encodeURIComponent(row.employee.id)}?tab=property` : null
 
 export function documentLines(documents: readonly EmployeeDocumentRow[], batches: readonly EmployeeDocumentBatch[], now: Date): Line[] {
   return [
@@ -92,7 +92,7 @@ function useAction(url: string, onChanged: () => void, onNotice?: (text: string)
 /** The same paper again: an order from its own leave, a template by its kind, a file from the kept one of that name. */
 const again = (row: Pick<EmployeeDocumentRow, "source" | "templateKey" | "title">, savedTemplates: SavedTemplate[], personIds: string[]): SendStart => {
   const kept = savedTemplates.find(one => one.title === row.title)
-  const doc: DocumentId = row.source === "leave_order" ? "leave" : row.templateKey ? `template:${row.templateKey}` : kept ? `saved:${kept.id}` : "pdf"
+  const doc: DocumentId = row.source === "leave_order" ? "leave" : row.templateKey && row.templateKey !== "property" ? `template:${row.templateKey}` : kept ? `saved:${kept.id}` : "pdf"
   return { doc, personIds, ...(doc === "pdf" ? { title: row.title } : {}) }
 }
 
@@ -112,11 +112,12 @@ function DocumentLine({ row, shelf, savedTemplates, onCard, inside = false, onCh
   const resend = row.manageable && onResend && !inside && !home ? () => onResend(again(row, savedTemplates, [row.employee.id])) : null
   const wrongContact = shelf === "help" && turn?.notDelivered && turn.employee
   const items: MoreMenuItem[] = [
-    { key: "pdf", label: t("preview"), icon: <FileText className="h-4 w-4" />, onSelect: () => { window.open(pdf, "_blank", "noopener") }, testId: "document-menu-pdf" },
+    ...(row.payHidden ? [] : [{ key: "pdf", label: t("preview"), icon: <FileText className="h-4 w-4" />, onSelect: () => { window.open(pdf, "_blank", "noopener") }, testId: "document-menu-pdf" }]),
     ...(resend && row.status !== "waiting" ? [{ key: "again", label: t("sendAgain"), icon: <RotateCcw className="h-4 w-4" />, onSelect: resend, testId: "document-again" }] : []),
     ...(row.manageable && row.status === "waiting" ? [{ key: "recall", label: t("recall"), icon: <Undo2 className="h-4 w-4" />, onSelect: recall, disabled: busy, danger: true, testId: "document-recall" }] : []),
   ]
-  const look = <Button asChild variant="outline" className="min-h-11 rounded-full"><a href={pdf} target="_blank" rel="noreferrer" data-testid="document-pdf">{t("look")}</a></Button>
+  // It names a salary, and this reader does not see salaries: the paper stays in the list, its text does not open.
+  const look = row.payHidden ? <span className="text-sm text-muted-foreground" data-testid="document-pay-hidden">{t("payHidden")}</span> : <Button asChild variant="outline" className="min-h-11 rounded-full"><a href={pdf} target="_blank" rel="noreferrer" data-testid="document-pdf">{t("look")}</a></Button>
   return <li className={LINE} data-testid="document-row" data-shelf={shelf} lang={locale}>
     <div className="flex min-w-0 items-center gap-3.5">{inside ? null : <Picture name={pictureOf(row)} />}<div className="min-w-0"><p className="break-words font-semibold leading-snug">{inside ? row.employee.name : row.title}</p>
       <p className="text-sm text-muted-foreground">{[onCard || inside ? null : row.employee.name, row.sentAt ? when.day(row.sentAt) : null, row.batchId && onCard ? t("eachCopy") : null].filter(Boolean).join(" · ")}</p></div></div>

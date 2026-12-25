@@ -61,7 +61,13 @@ export async function removeAccount(orgId: string, userId: string, id: string): 
   if (row.supplied) throw new ErpRefusal("SUPPLIED_ACCOUNT", 409)
   // The accounting policy of any month may name it; the database holds the same.
   const named = await prisma.erpAccountingPolicy.count({ where: { organizationId: orgId, OR: [{ costAccount: row.code }, { vatAccount: row.code }] } })
-  if (named > 0) throw new ErpRefusal("ACCOUNT_IN_USE", 409)
+  // So may a rule of accounts, in any of its editions, and a document that names its own (card 023).
+  const [rules, documents, lines, operations] = await Promise.all([
+    prisma.erpAccountRule.count({ where: { organizationId: orgId, accountCode: row.code } }), prisma.erpDocument.count({ where: { organizationId: orgId, costAccount: row.code } }),
+    prisma.erpDocumentLine.count({ where: { organizationId: orgId, OR: [{ costAccount: row.code }, { stockAccount: row.code }] } }),
+    prisma.erpOperationLine.count({ where: { organizationId: orgId, OR: [{ debit: row.code }, { credit: row.code }] } }),
+  ])
+  if (named + rules + documents + lines + operations > 0) throw new ErpRefusal("ACCOUNT_IN_USE", 409)
   await prisma.erpAccount.deleteMany({ where: { organizationId: orgId, id, supplied: false } })
   await logAudit(orgId, "delete", "erp_account", id, `${row.code} ${row.name}`, { oldValue: { code: row.code, name: row.name }, userId })
 }

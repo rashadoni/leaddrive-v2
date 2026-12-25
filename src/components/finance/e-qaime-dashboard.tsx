@@ -12,6 +12,7 @@ import { Hint } from "@/components/hint"
 import { formatDate, formatDateTime } from "@/lib/format-date"
 import { EQaimeAnalysisView } from "@/components/finance/e-qaime-analysis-view"
 import { EQaimeBillCell } from "@/components/finance/e-qaime-bill-cell"
+import { EQaimeReceiptCell } from "@/components/finance/e-qaime-receipt-cell"
 import { EQaimeRisksView } from "@/components/finance/e-qaime-risks-view"
 import { eQaimeQuery, useEQaimeInvoices, type EQaimeRowView, type EQaimeTile } from "@/lib/finance/hooks"
 
@@ -331,6 +332,7 @@ function Row({ row, money }: { row: EQaimeRowView; money: (v: string | number) =
       </td>
       <td className="px-3 py-2 text-right">
         <div className="flex items-center justify-end gap-1.5">
+        <EQaimeReceiptCell row={row} />
         <EQaimeBillCell row={row} />
         {row.hasPdf ? (
           <Hint text={t("pdfHint")}>

@@ -7,6 +7,13 @@
 const N = "#12355B", G = "#12A594", R = "#E5484D", O = "#F76B15", Y = "#FFC53D", B = "#3E63DD", P = "#8E4EC6", LT = "#E6EDF5"
 
 const ICONS = {
+  orderRules: (
+    <>
+      <path d="M10 5h24v36l-4-3-4 3-4-3-4 3-4-3-4 3z" fill={LT} /><path d="M10 5h24v4H10z" fill={N} />
+      <rect x="15" y="15" width="14" height="3.2" rx="1.6" fill={N} /><rect x="15" y="22" width="10" height="3.2" rx="1.6" fill={N} />
+      <path d="M38 22a7 7 0 0 1 7 7c0 5.5-7 12-7 12s-7-6.5-7-12a7 7 0 0 1 7-7z" fill={O} /><circle cx="38" cy="29" r="2.6" fill="#fff" />
+    </>
+  ),
   visitSteps: (
     <>
       <rect x="9" y="6" width="30" height="37" rx="5" fill={LT} /><rect x="17" y="3" width="14" height="7" rx="3" fill={N} />

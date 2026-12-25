@@ -33,9 +33,16 @@ export interface AccountingSummary {
   eqaime: { missing: number; late: number; withNumber: number }
   /** The month so far, with VAT; `vat` — of the sales. */
   month: { bought: string; sold: string; vat: string; documents: number }
+  /** What we owe our suppliers, and how many documents wait for an account (card 024). */
+  debt: { total: string; invoices: number }
+  waiting: number
+  /** Receipts whose e-qaimə the supplier took back after the goods had come (card 024a). */
+  cancelled: { count: number; first: { documentId: string; number: string; serial: string; supplier: string }[] }
   rules: {
     organization: { count: number; name: string; ready: boolean }
     valuation: StockValuation; vatPayer: boolean; accounts: number
+    /** «Учёт себестоимости товаров ведётся с» (rule B-112); null — the documents carry quantities only. */
+    costFrom: string | null
     /** «Ввод остатков» of goods is posted. */
     opening: boolean
   }

@@ -75,7 +75,7 @@ describe("счётчики карточки клиента", () => {
     expect(profileGrid).toContain('onOpenFindings(profile.id, { dateRange: "24h" })')
     expect(profileGrid).toContain('onOpenFindings(profile.id, { status: "new", sentiment: "negative" })')
     // Иначе плитка «за 24 часа» открыла бы ленту за весь период.
-    expect(page).toContain('setMentionDateRange(target.dateRange ?? "all")')
+    expect(page).toContain('if (target.dateRange) params.days = "1"')
   })
 
   it("считает «требуют реакции» как нетронутый негатив или юридического кандидата", () => {
@@ -106,9 +106,6 @@ describe("счётчики карточки клиента", () => {
       /sm\."sourceMetadata" -> 'socialTriage' ->> 'language' = ANY\(\$\{\[\.\.\.CARD_LANGUAGES\]\}::text\[\]\)/g,
     )
     expect(languageClauses?.length).toBe(2)
-    // Переход по счётчику больше не сбрасывает язык — иначе числа разойдутся.
-    expect(page).toContain("setLanguageFilters(DEFAULT_LANGUAGE_FILTERS)")
-    expect(page).not.toContain("setLanguageFilters([])")
   })
 
   it("несёт подписи во всех трёх локалях", () => {
@@ -238,27 +235,13 @@ describe("social monitoring brand-card workspace", () => {
     expect(page).toContain("returnToBrandDirectory")
   })
 
-  it("pins brand findings to their subject and resets aggregate filters", () => {
-    expect(page).toContain("const effectiveMentionSubjectFilter")
-    expect(page).toContain('if (effectiveMentionSubjectFilter?.id) params.set("subjectId", effectiveMentionSubjectFilter.id)')
-    expect(page).toContain("resetWorkspaceMentionFilters()")
-    expect(page).toContain('workspace.kind !== "brand" && (')
-    expect(page).toContain('(nextView !== "monitors" && !workspace.subjectId)')
-    expect(page).toContain('const defaultToExternalAuthors = (')
-    expect(page).toContain('nextWorkspace.kind === "brand"')
-    expect(page).toContain('setAuthorScopeFilter("others")')
-    expect(page).toMatch(
-      /if \(nextView === "mentions" \|\| nextView === "replies"\) \{[\s\S]*?setMentionStream\("all"\)[\s\S]*?setAuthorScopeFilter\("others"\)/,
-    )
+  it("opens a brand's findings by the address alone, with exactly what the figure counted", () => {
     expect(page).toContain("onOpenResults={openProfileResults}")
     expect(page).toContain("target: MonitoringProfileFindingsTarget = {},")
-    expect(page).toContain("setPlatformFilters(target.platform ? [target.platform] : [])")
-    expect(page).toContain("setSentimentFilters(target.sentiment ? [target.sentiment] : [])")
-    expect(page).toContain("setStatusFilters(target.status ? [target.status] : [])")
-    expect(page).toContain("setSurfaceFilters(target.surface ? [target.surface] : [])")
-    // Полный период остаётся значением по умолчанию; его переопределяет только
-    // плитка «за 24 часа», иначе она открыла бы не тот срез, что посчитала.
-    expect(page).toContain('setMentionDateRange(target.dateRange ?? "all")')
+    expect(page).toContain('profile.subjectId ? { subjectId: profile.subjectId } : { q: profile.name }')
+    expect(page).toContain('if (target.status !== "new") params.shelf = "any"')
+    expect(page).toContain('if (target.platform) params.platform = target.platform')
+    expect(page).toContain('if (target.sentiment) params.tone = "bad"')
   })
 
   it("opens the all-brands dashboard by default and keeps in-app directory returns intact", () => {
@@ -275,11 +258,6 @@ describe("social monitoring brand-card workspace", () => {
     // Каждая raw-запись URL сигналит сайдбару (его подсветка читает
     // window.location, а не устаревший canonicalUrl роутера).
     expect((page.match(/dispatchRawLocationChange\(\)/g) ?? []).length).toBeGreaterThanOrEqual(4)
-    // Счётчики карточек/дашборда языконезависимы — переход по ним открывает
-    // ленту без AZ-фильтра, чтобы ненулевой счётчик не вёл в пустую ленту.
-    // Язык больше не сбрасывается: счётчики карточек считаются по тому же
-    // языку, что и лента, поэтому переход обязан его сохранять.
-    expect(page).toMatch(/resetWorkspaceMentionFilters\(\)[\s\S]{0,600}setLanguageFilters\(DEFAULT_LANGUAGE_FILTERS\)[\s\S]{0,400}setPlatformFilters\(target\.platform/)
   })
 
   it("shows the per-client breakdown on the dashboard", () => {
@@ -333,7 +311,6 @@ describe("social monitoring brand-card workspace", () => {
 
   it("keeps nested section controls truthful and touch friendly", () => {
     expect(page).toContain('aria-label={t("sourcesTabs.label")}')
-    expect(page).toContain('aria-controls="social-monitoring-advanced-filters"')
     expect(legalPanel).toContain('role="group"')
     expect(legalPanel).toContain("aria-pressed={view === id}")
     expect(legalPanel).not.toContain('role="tab"')
@@ -343,9 +320,6 @@ describe("social monitoring brand-card workspace", () => {
     expect(select).toContain("const generatedId = React.useId()")
     expect(select).toContain("<label htmlFor={selectId}")
     expect(select).toContain("id={selectId}")
-    expect(page).toContain("<SocialMonitoringMultiFilter")
-    expect(page).toContain('label={t("platformFilterLabel")}')
-    expect(page).toContain('label={t("dateRangeLabel")}')
   })
 
   it("opens the matching finding set directly from each dashboard card", () => {

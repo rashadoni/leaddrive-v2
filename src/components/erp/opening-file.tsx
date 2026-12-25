@@ -79,7 +79,7 @@ export function OpeningFile({ replaces, onTake }: { replaces: boolean; onTake: (
           <p className="font-medium">{t("taken", { count: read.lines })}</p>
           {read.ignored.length > 0 && <p className="text-muted-foreground">{problems("ignored", { names: read.ignored.join(", ") })}</p>}
           {read.bad.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="relative overflow-x-auto rounded-lg border">
               <p className="border-b px-3 py-2 font-medium">{t("bad", { count: read.bad.length })}</p>
               <table className="w-full min-w-[24rem] text-sm" data-testid="opening-bad">
                 <tbody>

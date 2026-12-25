@@ -11,12 +11,14 @@ import { randomUUID } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
+import { costOf, type CostedDocument, type CostedLine } from "@/lib/erp/cost-store"
+import { hasMoney, moneyInForce, negateMoney, NO_MONEY, sameMoney, summedMoney, withCost, writeMoney, type MoneyLines } from "@/lib/erp/money-books"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
 
-/** What a document's own posting is: an ordinary one, or «Ввод остатков». */
-export type PostingKind = "regular" | "opening"
+/** What a document's own posting is: an ordinary one, «Ввод остатков», «Операция», «Сторно документа». */
+export type PostingKind = "regular" | "opening" | "manual" | "document_storno"
 const ROWS_A_STATEMENT = 1000
 
 /** «Приход» — onto the warehouse, «Расход» — off it. */
@@ -57,6 +59,8 @@ export function summed(lines: readonly StockLine[]): StockLine[] {
 const same = (a: readonly StockLine[], b: readonly StockLine[]) =>
   a.length === b.length && a.every((line, index) => lineKey(line) === lineKey(b[index]) && line.quantity === b[index].quantity)
 
+/** The storno of a document's quantities, on a day of its own (rule D-4.4). */
+export const reversedStock = (lines: readonly StockLine[], date: string): StockLine[] => lines.map((line) => ({ ...negate(line), date }))
 const negate = (line: StockLine): StockLine => ({ ...line, quantity: fromUnits(-toUnits(line.quantity, SCALE.quantity), SCALE.quantity) })
 
 /** A document with more places than this holds the tenant's whole book of quantities for its moment, not a lock a place. */
@@ -76,9 +80,13 @@ async function lockTotals(tx: Tx, orgId: string, lines: readonly StockLine[]) {
   for (const key of keys) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`wh_balance:${orgId}:${key}`}))`
   }
+  // The batches of an item are one for all the warehouses: its sales from two of them queue here.
+  for (const item of [...new Set(lines.map((line) => `${line.legalEntityId}|${line.itemId}`))].sort()) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`wh_value:${orgId}:${item}`}))`
+  }
 }
 
-async function writePosting(tx: Tx, orgId: string, userId: string, documentId: string, head: { postingNo: number; kind: PostingKind | "storno"; accounting: boolean; date: string }, lines: readonly StockLine[]) {
+async function writePosting(tx: Tx, orgId: string, userId: string, documentId: string, head: { postingNo: number; kind: PostingKind | "storno"; accounting: boolean; date: string }, lines: readonly StockLine[], money: MoneyLines) {
   const id = randomUUID()
   await tx.$executeRaw`
     INSERT INTO "erp_postings" ("organizationId", "id", "documentId", "postingNo", "kind", "accounting", "date", "authorId")
@@ -90,6 +98,7 @@ async function writePosting(tx: Tx, orgId: string, userId: string, documentId: s
       INSERT INTO "wh_stock_moves" ("organizationId", "postingId", "lineNo", "documentId", "legalEntityId", "itemId", "warehouseId", "date", "direction", "quantity")
       VALUES ${Prisma.join(rows.slice(from, from + ROWS_A_STATEMENT))}`
   }
+  await writeMoney(tx, orgId, id, documentId, money)
 }
 
 interface Shortage { place: Pick<StockLine, "legalEntityId" | "itemId" | "warehouseId">; at: string; units: bigint }
@@ -164,27 +173,31 @@ async function refuseShortage(tx: Tx, orgId: string, shortage: Shortage): Promis
 }
 
 /**
- * Brings the book to `wanted`: nothing, when what is in force already is it; otherwise a storno of what is in force
- * and the wanted lines. The first posting of a document is its accounting posting; a pair that corrects it, and a
- * storno alone, are technical. Stock does not go below zero at a control point (NEGATIVE_STOCK); the book's own check of
- * the total, asked when the pair is whole, stands behind it. `now` — the organization's clock. Gives the number of the
- * document's last posting.
+ * Brings the books — the quantities and the money (money-books.ts) — to what is wanted: nothing, when what is in force
+ * already is it; otherwise a storno of what is in force and the wanted lines. The first posting of a document is its
+ * accounting posting; a pair that corrects it, and a storno alone, are technical. Stock does not go below zero at a control point (NEGATIVE_STOCK); the book's own check of
+ * the total, asked when the pair is whole, stands behind it. `now` — the organization's clock; `costed` — the goods of
+ * the document, when what they cost is to be written with it (rule A-19a). Gives the number of the document's last posting.
  */
-export async function bringBookTo(tx: Tx, orgId: string, userId: string, document: { id: string; postingNo: number; date: string; kind?: PostingKind }, wanted: readonly StockLine[], now: string): Promise<number> {
+export async function bringBookTo(tx: Tx, orgId: string, userId: string, document: { id: string; postingNo: number; date: string; kind?: PostingKind }, wanted: readonly StockLine[], now: string, wantedMoney: MoneyLines = NO_MONEY, costed?: { document: CostedDocument; lines: readonly CostedLine[] }): Promise<number> {
   const target = summed(wanted)
   const inForce = await linesInForce(tx, orgId, document.id)
-  if (same(inForce, target)) return document.postingNo
+  const moneyWas = await moneyInForce(tx, orgId, document.id)
   await lockTotals(tx, orgId, [...inForce, ...target])
+  // What the goods cost is asked under the locks: the batches do not change until the posting is written.
+  const money = summedMoney(costed ? withCost(wantedMoney, await costOf(tx, orgId, costed.document, costed.lines)) : wantedMoney)
+  if (same(inForce, target) && sameMoney(moneyWas, money)) return document.postingNo
+  const stood = inForce.length > 0 || hasMoney(moneyWas)
   let postingNo = document.postingNo
   try {
     await tx.$executeRawUnsafe('SET CONSTRAINTS "wh_balances_not_below_zero" DEFERRED')
-    if (inForce.length) {
+    if (stood) {
       postingNo += 1
-      await writePosting(tx, orgId, userId, document.id, { postingNo, kind: "storno", accounting: false, date: document.date }, inForce.map(negate))
+      await writePosting(tx, orgId, userId, document.id, { postingNo, kind: "storno", accounting: false, date: document.date }, inForce.map(negate), negateMoney(moneyWas))
     }
-    if (target.length) {
+    if (target.length || hasMoney(money)) {
       postingNo += 1
-      await writePosting(tx, orgId, userId, document.id, { postingNo, kind: document.kind ?? "regular", accounting: inForce.length === 0, date: document.date }, target)
+      await writePosting(tx, orgId, userId, document.id, { postingNo, kind: document.kind ?? "regular", accounting: !stood, date: document.date }, target, money)
     }
     const shortage = await shortageOf(tx, orgId, inForce, target, now)
     if (shortage) await refuseShortage(tx, orgId, shortage)

@@ -1,16 +1,15 @@
-import { checkPermission, type Role } from "@/lib/permissions"
-import { orgRoleAccess } from "@/lib/role-access-server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { policyWriteSchema } from "@/lib/erp/accounting-settings"
 import { readPolicy, writePolicy } from "@/lib/erp/accounting-settings-store"
 import { answer, ok, refuse } from "@/lib/erp/http"
+import { rightsOf } from "@/lib/erp/warehouse-rights"
 
 type Ctx = { params: Promise<{ id: string }> }
 
 /** «Учётная политика» of one organization, with its history (ERP card 010). */
-export const GET = withRlsAuth<Ctx>("accounting", "read", (_req, { orgId, role }, { params }) => answer(async () => ok({
+export const GET = withRlsAuth<Ctx>("accounting", "read", (_req, { orgId, role, erpProfile }, { params }) => answer(async () => ok({
   policy: await readPolicy(orgId, (await params).id),
-  mayWrite: checkPermission(role as Role, "accounting", "write", orgRoleAccess(orgId)),
+  mayWrite: rightsOf({ orgId, role, erpProfile }).settings,
 })))
 
 export const POST = withRlsAuth<Ctx>("accounting", "write", (req, { orgId, userId }, { params }) => answer(async () => {

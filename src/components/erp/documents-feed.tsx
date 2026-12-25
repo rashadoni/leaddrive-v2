@@ -15,6 +15,7 @@ import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { DOCUMENT_PAGES } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { isShelf, SHELVES, type DocumentGlance, type Shelf } from "@/lib/erp/warehouse-work"
+import { useMayWriteKind } from "@/components/erp/use-may-write"
 import { cn } from "@/lib/utils"
 
 export function DocumentRow({ one, today }: { one: DocumentGlance; today?: string }) {
@@ -45,6 +46,7 @@ interface Answer { documents: DocumentGlance[]; counts: Record<Shelf, number>; m
 
 /** «Bütün sənədlər»: the shelves over the feed; a day of the panel's week narrows it. */
 export function DocumentsPage({ filter }: { /** «Организация:» over the feed (rule A-04): the page puts `LegalEntityFilter` here; the feed reads what it chose. */ filter?: ReactNode }) {
+  const mayWriteKind = useMayWriteKind()
   const t = useTranslations("erpWork.feed")
   const words = useTranslations("erpDocuments")
   const problemText = useErpProblem()
@@ -92,7 +94,7 @@ export function DocumentsPage({ filter }: { /** «Организация:» over
         <div><h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1><GuideButton guide={guide} /></div>
         {data?.mayWrite && (
           <div className="flex flex-wrap gap-2">
-            <Button asChild className="min-h-11 px-6"><Link href="/warehouse/receipts/new">{t("receive")}</Link></Button>
+            {mayWriteKind("receipt") && <Button asChild className="min-h-11 px-6"><Link href="/warehouse/receipts/new">{t("receive")}</Link></Button>}
             <Button asChild variant="outline" className="min-h-11 px-6"><Link href="/warehouse/sales/new">{t("sell")}</Link></Button>
           </div>
         )}
