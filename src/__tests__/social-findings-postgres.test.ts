@@ -169,6 +169,20 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
     expect(await ids()).toEqual(["theirs"])
   })
 
+  it("a brand's own page takes away its own posts and nobody else's, though a post keeps one address of two", async () => {
+    const before = await ids()
+    await bypass(async () => {
+      await prisma.monitoringSource.create({ data: { id: "own-page", organizationId: ORG, platform: "facebook", sourceType: "page", collectionMode: "manual", url: "https://facebook.com/numune.sehife", ownership: "external", status: "paused" } as never })
+      await prisma.monitoringSubjectSource.create({ data: { organizationId: ORG, subjectId: "brand-a", sourceId: "own-page", relationType: "OFFICIAL" } })
+      await mention("own-post", { url: "https://facebook.com/numune.sehife/posts/1" })
+      await mention("no-address", { url: null, sourceProvider: "native", canonicalUrl: null })
+    })
+    try {
+      expect((await ids()).sort()).toEqual([...before, "no-address"].sort())
+      expect(await ids("shelf=own")).toContain("own-post")
+    } finally { await bypass(() => prisma.monitoringSource.deleteMany({ where: { id: "own-page" } })) }
+  })
+
   it("a figure is the number of rows it opens, under any filter", async () => {
     await decide("calm-1", "replied"); await decide("news", "not_ours")
     for (const filter of ["", "brand=brand-b", "tone=bad", "place=web", "days=3", "q=nümunə"]) {
