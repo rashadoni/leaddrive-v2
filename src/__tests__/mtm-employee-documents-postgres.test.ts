@@ -353,7 +353,14 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     expect(await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: { ...offered.templates.trip, destination: "Gəncə", from: fromToday(10), to: fromToday(8), purpose: "Yoxlama" } }))
       .toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DOCUMENT_INVALID", problem: "to:order" } })
     expect(await sendJson("docs-aynur", { source: "template", templateKey: "acquaintance", fields: { issuedOn: today, document: "Qaydalar" }, companySignerId: "docs-admin" })).toMatchObject({ status: 400 })
+    // A place the CRM has no norm for is asked, never taken for a town of the country.
+    const trip = { ...offered.templates.trip, destination: "Tiflis", from: fromToday(8), to: fromToday(10), purpose: "Yoxlama" }
+    expect(await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: trip })).toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DOCUMENT_INVALID", problem: "allowance:required" } })
     expect(await links()).toBe(count)
+    // What the trip is paid by the day is kept with the order as it was chosen.
+    const allowance = { ...trip.allowance, hotelDays: 2 }, paid = await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: { ...trip, destination: "Gəncə", allowance } })
+    expect(paid.status, JSON.stringify(paid.body)).toBe(201)
+    expect(await bypass(() => prisma.mtmEmployeeSignDocument.findUniqueOrThrow({ where: { signDocumentId: paid.body.data.documentId } }))).toMatchObject({ templateKey: "trip", orderNumber: "1-E", fields: { destination: "Gəncə", allowance } })
     // An acquaintance sheet: the employee alone, no number.
     const sheet = await sendJson("docs-aynur", { source: "template", templateKey: "acquaintance", fields: { issuedOn: today, document: "Daxili intizam qaydaları" } })
     expect(sheet, JSON.stringify(sheet.body)).toMatchObject({ status: 201, body: { data: { firstSigner: "Aynur Məmmədova" } } })

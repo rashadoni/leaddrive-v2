@@ -10,6 +10,8 @@
  * each (POST …/documents/batch); one person is an ordinary sending (POST …/employees/<id>/documents), where somebody
  * of the company may sign first.
  */
+import { TripAllowance } from "@/components/mtm/attendance-trip-allowance"
+import { EMPTY_TRIP_ALLOWANCE, readTripDraft, tripChanged } from "@/lib/mtm/trip-allowance"
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
@@ -112,7 +114,7 @@ const EMPTY_FIELDS: { [K in EmployeeTemplateKey]: AnyTemplateFields } = {
   thanks: { number: "", issuedOn: "", reason: "" },
   reprimand: { number: "", issuedOn: "", happenedOn: "", reason: "", explainedOn: null },
   hire: { number: "", issuedOn: "", startDate: "", position: "", department: "", probationMonths: null, contractNumber: "", contractDate: null },
-  trip: { number: "", issuedOn: "", destination: "", from: "", to: "", purpose: "" },
+  trip: { number: "", issuedOn: "", destination: "", from: "", to: "", purpose: "", allowance: EMPTY_TRIP_ALLOWANCE },
   acquaintance: { issuedOn: "", document: "" },
 }
 type Problem = { field: string; kind: string }
@@ -175,6 +177,7 @@ function TemplateCheck({ templateKey, values, currency, problem, disabled, opene
       : <div key={field.name} className="flex flex-wrap items-center gap-x-3 py-1.5" data-testid={`template-fact-${field.name}`}><dt className="w-40 text-sm text-muted-foreground max-sm:w-full">{labelOf(field)}</dt>
           <dd className="m-0 min-w-0 flex-1 break-words font-semibold">{said(field) || <span className="font-normal text-muted-foreground">{t("notWritten")}</span>}</dd>
           <Button type="button" variant="ghost" size="sm" className="text-sm min-h-10 rounded-full text-orange-700 dark:text-orange-300" disabled={disabled} data-testid={`template-change-${field.name}`} onClick={() => onOpen(field.name)}>{t(said(field) ? "change" : "write")}</Button></div>)}</dl>
+    {templateKey === "trip" ? <TripAllowance draft={readTripDraft(values.allowance) ?? { ...EMPTY_TRIP_ALLOWANCE, place: "none" }} trip={{ destination: String(values.destination ?? ""), from: String(values.from ?? ""), to: String(values.to ?? "") }} problem={problem?.field.startsWith("allowance") ? problem : null} disabled={disabled} onChange={next => onChange("allowance", next)} /> : null}
   </div>
 }
 
@@ -376,7 +379,7 @@ export function DocumentSend({ start, people, orders, savedTemplates, person, lo
       <div key={name} className="flex flex-wrap gap-x-3 py-3"><dt className="w-40 text-sm leading-6 text-muted-foreground max-sm:w-full">{name}</dt><dd className="m-0 min-w-0 flex-1 break-words font-semibold">{value}</dd></div>)}</dl>
       <p className="mt-2 text-sm text-muted-foreground">{t("orderWrong")} <Link href="/mtm/attendance/leave" prefetch={false} className="font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-300">{t("openLeave")}</Link></p></> : null}
     {templateKey ? <TemplateCheck templateKey={templateKey} values={fields} currency={choices?.currency ?? "AZN"} problem={problem} disabled={busy} opened={opened} onOpen={name => { setOpened(current => new Set([...current, name])); window.setTimeout(() => document.getElementById(`template-${name}`)?.focus(), 0) }}
-      onChange={(name, value) => { setFields(current => ({ ...current, [name]: value })); if (problem?.field === name) setProblem(null) }} /> : null}
+      onChange={(name, value) => { setFields(current => ({ ...current, [name]: value, ...(templateKey === "trip" && name !== "allowance" ? { allowance: tripChanged(current.allowance, name) } : {}) })); if (problem?.field === name || (name === "allowance" && problem?.field.startsWith("allowance"))) setProblem(null) }} /> : null}
     {doc === "pdf" ? <div className="space-y-4"><div className="rounded-2xl border-2 border-dashed border-border p-4" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const dropped = event.dataTransfer.files?.[0]; if (dropped) { setFile(dropped); setError(null) } }}>
         <div className="flex flex-wrap items-center gap-3"><Picture name="pdf" /><FilePick accept="application/pdf,.pdf" file={file} disabled={busy} testId="send-file" onPick={picked => { setFile(picked); setError(null) }} /></div><p className="mt-2 text-sm text-muted-foreground">{t("dropFile")}</p></div>
       <label className="block space-y-1.5"><span className="block text-sm font-semibold">{t("docTitle")}</span><Input className="min-h-12 rounded-xl text-base" maxLength={EMPLOYEE_DOCUMENT_TITLE_MAX} value={title} disabled={busy} onChange={event => setTitle(event.target.value)} data-testid="send-title" /></label>

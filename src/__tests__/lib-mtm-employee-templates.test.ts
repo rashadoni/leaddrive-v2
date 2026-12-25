@@ -3,6 +3,7 @@
  * refuses, the next number of an order, what the paper says — and, on the PDF the paper really is, where the
  * signatures go: read back with pdf.js, the same reader «İmzalar» draws with. People and numbers are invented.
  */
+import { EMPTY_TRIP_ALLOWANCE } from "@/lib/mtm/trip-allowance"
 import { describe, expect, it } from "vitest"
 import {
   EMPLOYEE_TEMPLATE_KEYS, nextTemplateNumber, readTemplateFields, templateDocumentTitle, templateOrderYear, templatePaperText, templateStart,
@@ -42,6 +43,7 @@ describe("what a ready template asks", () => {
 
   it("refuses at the first field the form shows that is wrong, saying why", () => {
     expect(readTemplateFields("trip", { ...trip, destination: " " }, TODAY)).toEqual({ ok: false, problem: "destination:required" })
+    expect(readTemplateFields("trip", { ...trip, destination: "Tiflis", allowance: EMPTY_TRIP_ALLOWANCE }, TODAY)).toEqual({ ok: false, problem: "allowance:required" })
     expect(readTemplateFields("trip", { ...trip, to: "2027-01-10" }, TODAY)).toEqual({ ok: false, problem: "to:order" })
     expect(readTemplateFields("trip", { ...trip, to: "2028-02-01" }, TODAY)).toEqual({ ok: false, problem: "to:range" })
     expect(readTemplateFields("trip", { ...trip, from: "2027-02-30" }, TODAY)).toEqual({ ok: false, problem: "from:date" })
@@ -89,6 +91,11 @@ describe("what the paper says", () => {
 
   it("a business trip order counts its calendar days", () => {
     expect(templatePaperText("trip", trip, company, "Aynur Məmmədova").rows).toContainEqual(["Müddət", "12.01.2027 – 14.01.2027, 3 təqvim günü"])
+    // An order without the CRM's count, and one written before it could, leave the sum to the accountant.
+    expect(templatePaperText("trip", trip, company, "Aynur Məmmədova").payment).toBe("Mühasibat ezamiyyət xərclərini qaydaya uyğun hesablayıb ödəsin.")
+    const paid = templatePaperText("trip", { ...trip, allowance: EMPTY_TRIP_ALLOWANCE }, company, "Aynur Məmmədova")
+    expect(paid.rows.at(-1)).toEqual(["Ezamiyyə xərcləri", "Gəncə və Sumqayıt, gündəlik norma 95,00 AZN: mehmanxana 3 gün × 66,50 AZN, gündəlik xərclər 3 gün × 28,50 AZN. Cəmi 285,00 AZN"])
+    expect(paid.payment).toBe("Mühasibat əməkdaşa ezamiyyə xərcləri üçün 285,00 AZN ödəsin. Şəhərlərarası gediş-gəliş sənədlərə əsasən ayrıca ödənilsin.")
   })
 
   it("an acquaintance sheet is the employee's alone", () => {

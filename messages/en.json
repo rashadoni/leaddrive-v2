@@ -51240,6 +51240,69 @@
       "MTM_ATTENDANCE_EXIT_OWN": "Somebody else counts your own settlement."
     }
   },
+  "personnelTripAllowance": {
+    "title": "Trip allowance",
+    "change": "Change",
+    "done": "Done",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "waits": "Write the place and the days: the CRM finds the norm itself.",
+    "placeUnknown": "The CRM does not know this place. Where is it?",
+    "dayMissing": "Write what is paid for one day.",
+    "byAccountant": "The accountant counts the sum.",
+    "where": "Where to?",
+    "abroadList": "Abroad",
+    "whoPays": "Who pays for the hotel?",
+    "hotel": {
+      "employee": "The employee, by the norm",
+      "company": "The company itself"
+    },
+    "companyPays": "The company pays for the hotel",
+    "hotelPart": "hotel {days} × {rate}",
+    "dailyPart": "daily costs {days} × {rate}",
+    "wholePart": "{days} × {rate}",
+    "hotelDays": "Days of hotel",
+    "hotelDaysHint": "Take off the days on the road.",
+    "dailyDays": "Days of the trip",
+    "dailyDaysHint": "Every calendar day, the road included.",
+    "ownRate": "The company pays another sum a day",
+    "ownRateHint": "Empty means the norm.",
+    "rate": "Paid for one day",
+    "currency": "Currency",
+    "over": "This is {sum} over the norm. Without papers, tax and contributions are taken from that part.",
+    "noNorm": "The CRM has no norm for this case: let the accountant check.",
+    "places": {
+      "baku": "Baku",
+      "nakhchivan": "Nakhchivan city",
+      "ganja": "Ganja, Sumgait",
+      "home": "Elsewhere in the country",
+      "turkey": "Türkiye",
+      "ankara": "Ankara",
+      "istanbul": "Istanbul",
+      "russia": "Russia",
+      "moscow": "Moscow, St Petersburg",
+      "kazakhstan": "Kazakhstan",
+      "almaty": "Almaty, Astana",
+      "uzbekistan": "Uzbekistan",
+      "tashkent": "Tashkent",
+      "abroad": "Another country",
+      "none": "Let the accountant count"
+    },
+    "problems": {
+      "allowance": {
+        "required": "Choose where the trip goes."
+      },
+      "allowanceHotelDays": {
+        "range": "It cannot be more than the days of the trip."
+      },
+      "allowanceDays": {
+        "range": "It cannot be more than the days of the trip."
+      },
+      "allowanceRate": {
+        "required": "Write what is paid for one day.",
+        "number": "Write the sum as a number: 120 or 120.50."
+      }
+    }
+  },
   "personnelExit": {
     "loading": "Loading…",
     "loadFailed": "Leaving could not be opened.",

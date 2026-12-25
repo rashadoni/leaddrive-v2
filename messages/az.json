@@ -51236,6 +51236,69 @@
       "MTM_ATTENDANCE_EXIT_OWN": "Öz haqq-hesabınızı başqası hesablayır."
     }
   },
+  "personnelTripAllowance": {
+    "title": "Ezamiyyə xərcləri",
+    "change": "Dəyiş",
+    "done": "Hazır",
+    "days": "{count, plural, other {# gün}}",
+    "waits": "Yeri və günləri yazın: CRM normanı özü tapır.",
+    "placeUnknown": "CRM bu yeri tanımadı. Haradır?",
+    "dayMissing": "Bir günə nə qədər ödənildiyini yazın.",
+    "byAccountant": "Məbləği mühasib hesablayır.",
+    "where": "Haraya gedir?",
+    "abroadList": "Xaricə",
+    "whoPays": "Mehmanxananı kim ödəyir?",
+    "hotel": {
+      "employee": "Əməkdaş, normaya görə",
+      "company": "Şirkət özü"
+    },
+    "companyPays": "Mehmanxananı şirkət ödəyir",
+    "hotelPart": "mehmanxana {days} × {rate}",
+    "dailyPart": "gündəlik xərclər {days} × {rate}",
+    "wholePart": "{days} × {rate}",
+    "hotelDays": "Mehmanxana günləri",
+    "hotelDaysHint": "Yolda keçən günləri çıxın.",
+    "dailyDays": "Ezamiyyə günləri",
+    "dailyDaysHint": "Yol da daxil, hər təqvim günü.",
+    "ownRate": "Şirkət gündə başqa məbləğ verir",
+    "ownRateHint": "Boşdursa, norma ödənilir.",
+    "rate": "Bir günə ödənilir",
+    "currency": "Valyuta",
+    "over": "Normadan {sum} çoxdur. Sənədlə təsdiqlənməsə, bu hissədən vergi və sığorta tutulur.",
+    "noNorm": "Bu hal üçün norma CRM-də yoxdur, mühasib yoxlasın.",
+    "places": {
+      "baku": "Bakı",
+      "nakhchivan": "Naxçıvan şəhəri",
+      "ganja": "Gəncə, Sumqayıt",
+      "home": "Ölkədə başqa yer",
+      "turkey": "Türkiyə",
+      "ankara": "Ankara",
+      "istanbul": "İstanbul",
+      "russia": "Rusiya",
+      "moscow": "Moskva, Sankt-Peterburq",
+      "kazakhstan": "Qazaxıstan",
+      "almaty": "Almatı, Astana",
+      "uzbekistan": "Özbəkistan",
+      "tashkent": "Daşkənd",
+      "abroad": "Başqa ölkə",
+      "none": "Mühasib hesablasın"
+    },
+    "problems": {
+      "allowance": {
+        "required": "Haraya getdiyini seçin."
+      },
+      "allowanceHotelDays": {
+        "range": "Ezamiyyə günlərindən çox ola bilməz."
+      },
+      "allowanceDays": {
+        "range": "Ezamiyyə günlərindən çox ola bilməz."
+      },
+      "allowanceRate": {
+        "required": "Bir günə ödəniləni yazın.",
+        "number": "Məbləği rəqəmlə yazın: 120 və ya 120,50."
+      }
+    }
+  },
   "personnelExit": {
     "loading": "Yüklənir…",
     "loadFailed": "İşdən çıxma bölməsini açmaq alınmadı.",

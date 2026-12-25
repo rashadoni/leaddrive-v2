@@ -23,6 +23,7 @@
  *
  * Pure — the send panel, the preview and the server read the same rules.
  */
+import { countTripAllowance, EMPTY_TRIP_ALLOWANCE, readTripDraft, tripAllowanceText, type TripAllowanceDraft } from "@/lib/mtm/trip-allowance"
 import { payText, readPay, type Pay } from "@/lib/mtm/positions"
 
 export const EMPLOYEE_TEMPLATE_KEYS = ["contract", "hire", "trip", "acquaintance", "bonus", "thanks", "reprimand"] as const
@@ -50,7 +51,11 @@ export const TEMPLATE_MAX_WEEKLY_HOURS = 60
 export const TEMPLATE_MAX_LEAVE_DAYS = 120
 
 export interface HireFields { number: string; issuedOn: string; startDate: string; position: string; department: string; probationMonths: number | null; contractNumber: string; contractDate: string | null }
-export interface TripFields { number: string; issuedOn: string; destination: string; from: string; to: string; purpose: string }
+export interface TripFields {
+  number: string; issuedOn: string; destination: string; from: string; to: string; purpose: string
+  /** What the trip is paid by the day (trip-allowance.ts); null — the accountant counts, as on orders written before 2026-12-25. */
+  allowance?: TripAllowanceDraft | null
+}
 export interface AcquaintanceFields { issuedOn: string; document: string }
 export interface ContractFields {
   number: string; issuedOn: string; startDate: string; term: "indefinite" | "fixed"; endsOn: string | null; probationMonths: number | null
@@ -125,7 +130,9 @@ export function readTemplateFields<K extends EmployeeTemplateKey>(key: K, raw: u
     if (from && to && to < from) read.problems.push("to:order")
     else if (from && to && span(from, to) + 1 > TEMPLATE_MAX_TRIP_DAYS) read.problems.push("to:range")
     const purpose = read.text("purpose", TEMPLATE_TEXT_MAX.purpose, true)
-    fields = { number, issuedOn: issuedOn ?? "", destination, from: from ?? "", to: to ?? "", purpose }
+    const allowance = readTripDraft((raw as { allowance?: unknown } | null)?.allowance), counted = allowance && countTripAllowance(allowance, { destination, from: from ?? "", to: to ?? "" })
+    if (counted?.problem) read.problems.push(counted.problem)
+    fields = { number, issuedOn: issuedOn ?? "", destination, from: from ?? "", to: to ?? "", purpose, allowance }
   } else if (key === "bonus") {
     const amount = read.sum("amount")
     const month = read.text("month", 7, true)
@@ -249,12 +256,12 @@ export function templatePaperText(key: Exclude<EmployeeTemplateKey, "contract">,
   }
   if (key === "trip") {
     const f = fields as TripFields
-    const days = f.from && f.to ? span(f.from, f.to) + 1 : null
+    const days = f.from && f.to ? span(f.from, f.to) + 1 : null, paid = tripAllowanceText(f.allowance, f)
     return {
       company: or(company.company), title: `ƏMR № ${or(f.number)}`, date: dotted(f.issuedOn), subject: "Ezamiyyətə göndərilmə haqqında",
       basis: "İş zərurəti ilə əlaqədar olaraq əməkdaş ezamiyyətə göndərilsin:",
-      rows: [["Əməkdaş", or(employee)], ["Ezamiyyət yeri", or(f.destination)], ["Müddət", `${dotted(f.from)} – ${dotted(f.to)}${days ? `, ${days} təqvim günü` : ""}`], ["Məqsəd", or(f.purpose)]],
-      payment: "Mühasibat ezamiyyət xərclərini qaydaya uyğun hesablayıb ödəsin.", director: directorLine(company), acquainted: `${or(employee)}, əmrlə tanış oldum`,
+      rows: [["Əməkdaş", or(employee)], ["Ezamiyyət yeri", or(f.destination)], ["Müddət", `${dotted(f.from)} – ${dotted(f.to)}${days ? `, ${days} təqvim günü` : ""}`], ["Məqsəd", or(f.purpose)], ...(paid ? [["Ezamiyyə xərcləri", paid.row] as [string, string]] : [])],
+      payment: paid?.payment ?? "Mühasibat ezamiyyət xərclərini qaydaya uyğun hesablayıb ödəsin.", director: directorLine(company), acquainted: `${or(employee)}, əmrlə tanış oldum`,
     }
   }
   const f = fields as HireFields
@@ -322,7 +329,7 @@ export function templateStart(input: {
       number: input.nextNumbers.hire, issuedOn: input.today, startDate: input.hireDate ?? input.today, position: input.position ?? "", department: input.department ?? "",
       probationMonths: input.contract.probationMonths, contractNumber: input.contract.number ?? "", contractDate: input.contract.signedOn,
     },
-    trip: { number: input.nextNumbers.trip, issuedOn: input.today, destination: "", from: "", to: "", purpose: "" },
+    trip: { number: input.nextNumbers.trip, issuedOn: input.today, destination: "", from: "", to: "", purpose: "", allowance: EMPTY_TRIP_ALLOWANCE },
     acquaintance: { issuedOn: input.today, document: "" },
   }
 }
