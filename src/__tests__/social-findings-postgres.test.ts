@@ -205,7 +205,11 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
     expect(tasks).toHaveLength(1)
     expect(tasks[0]).toMatchObject({ assignedTo: MANAGER, priority: "high" })
     expect(tasks[0].description).toContain("https://facebook.com/angry")
-    expect(await bypass(() => prisma.notification.count({ where: { userId: MANAGER, entityType: "task" } }))).toBe(1)
+    // The command tells the person after it has answered: wait for the first, then see that no second follows.
+    const told = () => bypass(() => prisma.notification.count({ where: { userId: MANAGER, entityType: "task" } }))
+    await vi.waitFor(async () => expect(await told()).toBe(1), { timeout: 10_000, interval: 50 })
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(await told()).toBe(1)
     expect((await page("shelf=work")).rows[0]).toMatchObject({ id: "angry", undo: false, decision: { kind: "task", href: `/tasks/${tasks[0].id}` } })
     await bypass(() => prisma.task.update({ where: { id: tasks[0].id }, data: { status: "completed" } }))
     expect(await ids("shelf=done")).toEqual(["angry"])
