@@ -61,6 +61,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-button"
 import { InvoiceShipment } from "@/components/invoices/invoice-shipment"
+import { InvoiceBooks, useInvoiceWork } from "@/components/invoices/invoice-books"
 
 // ---------- Types ----------
 
@@ -354,6 +355,7 @@ export default function InvoiceDetailPage() {
 
   const orgId = (session?.user as { organizationId?: string })?.organizationId
   const invoiceId = params.id as string
+  const books = useInvoiceWork(invoiceId)
 
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [loading, setLoading] = useState(true)
@@ -820,7 +822,7 @@ export default function InvoiceDetailPage() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || tc("errorUpdateFailed"))
+        throw new Error(body.code === "INVOICE_IN_BOOKS" ? t("books.paidThere") : body.error || tc("errorUpdateFailed"))
       }
       setShowPaymentDialog(false)
       setPaymentForm({
@@ -973,7 +975,8 @@ export default function InvoiceDetailPage() {
       {/* KPI Cards */}
       <KpiCards invoice={invoice} t={t} />
 
-      <InvoiceShipment invoiceId={invoice.id} />
+      {/* The books know both: what came for it and what was shipped (ERP card 036); without them — the shipment alone */}
+      {books.data ? <InvoiceBooks invoiceId={invoice.id} books={books.data} state={invoice.status} onChanged={() => { fetchInvoice(); void books.read() }} /> : books.without && <InvoiceShipment invoiceId={invoice.id} />}
 
       <AdvisorRecordWidget entityType="invoice" entityId={invoice.id} orgId={orgId} title="Advisor risk" />
 
@@ -1282,7 +1285,7 @@ export default function InvoiceDetailPage() {
         <TabsContent value="payments" className="space-y-4">
           <div className="flex justify-between items-center">
             <h3 className="text-sm font-medium">{t("paymentHistory")}</h3>
-            {invoice.balanceDue > 0 && (
+            {invoice.balanceDue > 0 && !books.data?.work.inBooks && (
               <Button
                 size="sm"
                 onClick={() => {

@@ -13,6 +13,7 @@ import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-proble
 import { useContractText } from "@/components/erp/document-contract"
 import { entriesAddress } from "@/components/erp/document-entries"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
+import { InvoiceField } from "@/components/erp/sale-invoice-field"
 import { ChartChoice, figure, useGlance, useOperationName, usePlaceName } from "@/components/erp/payment-parts"
 import type { DraftLine, FormField, PaymentWork } from "@/components/erp/payment-state"
 import { SettingsPage } from "@/components/erp/settings-page"
@@ -79,6 +80,7 @@ export function PaymentSheet({ work, looks, back, onWrite, onPress }: {
             {bank && <>{field(s("paperNumber"), "sheet-paper", <Input id="sheet-paper" value={form.paperNumber} disabled={!editable} maxLength={40} onChange={(event) => change({ paperNumber: event.target.value })} className="mt-1.5" autoComplete="off" data-testid="sheet-paperNumber" />)}
               {field(s("paperDate"), "sheet-paper-date", <Input id="sheet-paper-date" type="date" value={form.paperDate} disabled={!editable} onChange={(event) => change({ paperDate: event.target.value })} className="mt-1.5 tabular-nums" data-testid="sheet-paperDate" />)}</>}
             {operation && asksParty(operation) && field(s(into ? (bank ? "payer" : "party") : "payee"), "document-counterparty", <><CounterpartyPicker form={{ counterpartyName: form.counterpartyName }} disabled={!editable} invalid={has("counterpartyId")} onPick={(one) => work.chooseParty({ id: one.id, name: one.name })} />{said("counterpartyId")}</>)}
+            {operation === "customer_payment" && <InvoiceField chosen={form.invoice} counterpartyId={form.counterpartyId ?? ""} disabled={!editable || Boolean(saved?.invoice?.takes) || (!saved && Boolean(start.crm?.takes))} onPick={(invoice) => change({ invoice, ...(invoice?.counterpartyId && !form.counterpartyId ? { counterpartyId: invoice.counterpartyId, counterpartyName: invoice.counterpartyName } : {}) })} />}
             {op?.other && field(s(op.other === "ourBank" ? "accountTo" : "bankAccount"), "sheet-other", <><select id="sheet-other" value={form.otherBankAccountId ?? ""} disabled={!editable} onChange={(event) => change({ otherBankAccountId: event.target.value || null })} className={cn(SELECT, has("otherBankAccountId") && PROBLEM_FIELD)} data-testid="sheet-otherBankAccountId"><option value="">{s("chooseAccount")}</option>{ours.filter((one) => op.other !== "ourBank" || one.id !== form.bankAccountId).map((one) => <option key={one.id} value={one.id}>{placeName(one.id, true)}</option>)}</select>{said("otherBankAccountId")}</>)}
             {field(s("sum"), "sheet-sum", <>
               {table ? <Input id="sheet-sum" value={total === null ? "" : figure(total)} readOnly className="mt-1.5 bg-muted/40 text-right tabular-nums" data-testid="sheet-amount" />

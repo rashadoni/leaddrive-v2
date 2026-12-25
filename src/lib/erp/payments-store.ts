@@ -10,7 +10,8 @@ import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { BOOKS_CURRENCY, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
 import { afterInvoiceEffects, syncInvoicePayment, type InvoiceEffect } from "@/lib/erp/crm-invoice-store"
-import { BOOK_CURRENCY } from "@/lib/erp/sale-invoice"
+import { BOOK_CURRENCY, type InvoiceGlance } from "@/lib/erp/sale-invoice"
+import { readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
 import type { CashFlowItem } from "@/lib/erp/cash-flow-items"
 import { readCashFlowItems, suppliedItemId } from "@/lib/erp/cash-flow-items-store"
 import { readChart } from "@/lib/erp/chart-store"
@@ -140,7 +141,7 @@ export interface PaymentCard {
   /** The line of the bank's statement it was made from, or tied to. */
   statementLineId: string | null
   /** «Счет на оплату»: the CRM invoice the money came for (rule CH-04); `takes` — it is a payment the CRM had already. */
-  invoice: { id: string; number: string; takes: boolean } | null
+  invoice: (InvoiceGlance & { takes: boolean }) | null
   orderWords: { person: string; basis: string; attached: string }
   lines: PaymentLineCard[]
   /** What the books hold of it: which invoice took how much, and what became an advance. Empty until it is posted. */
@@ -174,7 +175,7 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
       SELECT COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'recognized' AND v."documentId" = ${id}), 0)::text AS "due", COALESCE(SUM(CASE v."event" WHEN 'charged' THEN v."vat" WHEN 'recognized' THEN -v."vat" ELSE 0 END) FILTER (WHERE v."settlementDocumentId" <> ${id}), 0)::text AS "left"
         FROM "erp_vat_events" v WHERE v."organizationId" = ${orgId} AND v."side" = 'sale'
          AND v."settlementDocumentId" IN (SELECT "settlementDocumentId" FROM "erp_settlements" WHERE "organizationId" = ${orgId} AND "documentId" = ${id})` as Promise<{ due: string; left: string }[]>,
-    (head.invoiceId ? prisma.invoice.findFirst({ where: { organizationId: orgId, id: head.invoiceId }, select: { id: true, invoiceNumber: true } }) : null) as Promise<{ id: string; invoiceNumber: string } | null> | null,
+    head.invoiceId ? readInvoiceGlance(orgId, head.invoiceId) : null,
   ])
   const [glances, contracts] = await Promise.all([
     settlementGlances(orgId, [...repaid.map((one) => one.documentId), ...lines.flatMap((one) => one.settlementDocumentId ?? [])]),
@@ -186,7 +187,7 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
     id: head.id, kind, legalEntityId: head.legalEntityId, legalEntityName: entity?.name ?? "", number: head.number, date: wallClock(head.date), state: head.state, operation: head.operation, amount: money(head.amount),
     counterpartyId: head.counterpartyId, counterpartyName: party?.name ?? "", bankAccountId: head.bankAccountId, otherBankAccountId: head.otherBankAccountId, paperNumber: head.paperNumber, paperDate: isoDay(head.paperDate),
     purpose: head.purpose, comment: head.comment, cashFlowItemId: head.cashFlowItemId, moneyAccount: head.moneyAccount, costAccount: head.costAccount, costItemId: head.costItemId,
-    vatDue: head.vatDue, vatPayment: head.vatPayment, vatFromDeposit: head.vatFromDeposit, bankConfirmed: head.bankConfirmed, statementLineId: head.statementLineId, invoice: invoice && { id: invoice.id, number: invoice.invoiceNumber, takes: head.takesPaymentId !== null }, orderWords: { person: words.person ?? "", basis: words.basis ?? "", attached: words.attached ?? "" },
+    vatDue: head.vatDue, vatPayment: head.vatPayment, vatFromDeposit: head.vatFromDeposit, bankConfirmed: head.bankConfirmed, statementLineId: head.statementLineId, invoice: invoice && { ...invoice, takes: head.takesPaymentId !== null }, orderWords: { person: words.person ?? "", basis: words.basis ?? "", attached: words.attached ?? "" },
     lines: lines.map((line) => ({
       lineNo: line.lineNo, contractId: line.contractId, contractName: line.contractId ? nameOf.get(line.contractId) ?? "" : "", amount: money(line.amount), vatRate: line.vatRate as VatRate, vatKind: (line.vatKind || null) as VatKind | null,
       vatAmount: money(line.vatAmount), repay: line.repay as RepayWay, settlementDocumentId: line.settlementDocumentId, settlementDocument: line.settlementDocumentId ? glances.get(line.settlementDocumentId) ?? null : null,

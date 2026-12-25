@@ -15,7 +15,8 @@ import type { DocumentState } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { MoneyKind } from "@/lib/erp/money-documents"
 import { vatInside } from "@/lib/erp/payments"
-import { BOOK_CURRENCY } from "@/lib/erp/sale-invoice"
+import { BOOK_CURRENCY, type InvoiceGlance } from "@/lib/erp/sale-invoice"
+import { fillFromInvoice, salesOfInvoice, type SaleOfInvoice } from "@/lib/erp/sale-invoice-store"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -50,8 +51,7 @@ export async function refuseUntakenPayments(tx: Tx, orgId: string, invoiceId: st
 
 /** What a payment made from the invoice starts with (rules CH-04, CH-04a): what is left to pay of it, and the VAT that is left. */
 export interface InvoiceBasis {
-  invoiceId: string; number: string; date: string; total: string; paid: string; left: string
-  counterpartyId: string; counterpartyName: string; legalEntityId: string | null
+  invoice: InvoiceGlance; paid: string; left: string; legalEntityId: string | null
   line: { amount: string; vatRate: VatRate; vatAmount: string }
   /** The payment of the CRM that is taken into the books: its sum and its day stand. */
   takes: { id: string; amount: string; date: string; cash: boolean } | null
@@ -80,9 +80,30 @@ export async function readInvoiceBasis(orgId: string, invoiceId: string, payment
   const paidVat = payments.reduce((sum, one) => sum + units(vatInside(one.amount, vatRate)), 0n)
   const amount = taken ? taken.amount : left
   return {
-    invoiceId: row.id, number: row.invoiceNumber, date: row.issueDate.toISOString().slice(0, 10), total, paid, left, counterpartyId: row.companyId, counterpartyName: row.company?.name ?? "", legalEntityId: sale?.legalEntityId ?? null,
+    invoice: { id: row.id, number: row.invoiceNumber, date: row.issueDate.toISOString().slice(0, 10), total, currency: row.currency, counterpartyId: row.companyId, counterpartyName: row.company?.name ?? "" }, paid, left, legalEntityId: sale?.legalEntityId ?? null,
     line: { amount, vatRate, vatAmount: taken ? vatInside(amount, vatRate) : text(above(units(money(row.taxAmount)) - paidVat)) },
     takes: taken ? { id: taken.id, amount: taken.amount, date: taken.date, cash: taken.method === "cash" } : null,
+  }
+}
+
+/** What the page of the invoice shows of the books: two bars, what is left of each, and the documents. */
+export interface InvoiceWork {
+  total: string; paid: string; left: string; /** The VAT that comes with the rest. */ leftVat: string; shipped: string; /** Lines and pieces that did not leave yet. */ waits: { lines: number; quantity: string; unit: string }
+  sales: SaleOfInvoice[]; payments: CrmPayment[]
+  /** A posted sale names it: the CRM neither pays it nor changes its state by hand (rules CH-04, CH-05). */ inBooks: boolean
+  /** Why no payment can be made from it: another currency, or a buyer who is not a company. */ closed: "currency" | "company" | null
+}
+export async function readInvoiceWork(orgId: string, invoiceId: string): Promise<InvoiceWork> {
+  const row: { totalAmount: unknown; currency: string; companyId: string | null } | null = await prisma.invoice.findFirst({ where: { organizationId: orgId, id: invoiceId }, select: { totalAmount: true, currency: true, companyId: true } })
+  if (!row) throw new ErpRefusal("INVOICE_NOT_FOUND", 404)
+  const closed = row.currency !== BOOK_CURRENCY ? "currency" : !row.companyId ? "company" : null
+  const [sales, payments, fill, basis] = await Promise.all([salesOfInvoice(orgId, invoiceId), crmPayments(orgId, invoiceId), fillFromInvoice(orgId, invoiceId), closed ? null : readInvoiceBasis(orgId, invoiceId)])
+  const total = money(row.totalAmount), paid = text(payments.reduce((sum, one) => sum + units(one.amount), 0n)), left = units(total) - units(paid)
+  const pieces = fill.lines.reduce((sum, line) => sum + toUnits(line.quantity, SCALE.quantity), 0n)
+  const posted = sales.filter((sale) => sale.state === "posted")
+  return {
+    total, paid, left: text(left > 0n ? left : 0n), leftVat: basis?.line.vatAmount ?? "0.00", shipped: text(posted.reduce((sum, sale) => sum + units(sale.total), 0n)), waits: { lines: fill.lines.length, quantity: fromUnits(pieces, SCALE.quantity), unit: new Set(fill.lines.map((line) => line.unit)).size === 1 ? fill.lines[0].unit : "" },
+    sales, payments, inBooks: posted.length > 0, closed,
   }
 }
 
