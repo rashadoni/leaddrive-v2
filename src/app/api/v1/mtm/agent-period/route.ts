@@ -7,7 +7,7 @@ import { isDateKey } from "@/lib/mtm/mobile-week"
 import { isValidTimezone, localDateTimeToUtc } from "@/lib/timezone"
 import { AGENT_PERIOD_MAX_DAYS, agentPeriodDayTracks, buildAgentPeriod, periodDays } from "@/lib/mtm/agent-period"
 import { matchRoads } from "@/lib/mtm/map-matching"
-import { withoutBreakPoints } from "@/lib/mtm/location-history"
+import { withoutBreakPoints, type HistoryLocationPoint } from "@/lib/mtm/location-history"
 import { MTM_WORKDAY_PAUSE_EVENT_TYPES, mtmWorkdayBreakIntervals } from "@/lib/mtm/workday-pauses"
 import { distanceBasis } from "@/lib/mtm/road-distance"
 
@@ -114,7 +114,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
 
   // The kilometres of a day are History's: no fix of a break, no road across one.
   const pauses = mtmWorkdayBreakIntervals(pauseEvents)
-  const periodPoints = withoutBreakPoints(points, pauses).map((point) => ({ ...point, workdayId: null }))
+  const periodPoints = withoutBreakPoints<HistoryLocationPoint>(points, pauses).map((point) => ({ ...point, workdayId: null }))
   // Kilometres along the roads: every day's track in one request to OSRM, so
   // the days share its time budget; the steps come back cut per day.
   const tracks = agentPeriodDayTracks({ points: periodPoints, timezone, maxAccuracyMeters: settings.historyMaxAccuracyMeters })
