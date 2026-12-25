@@ -83,7 +83,7 @@ export function CardSimple({ work, looks }: SimpleReport) {
     /** A move inside the account changes nothing of what is there. */
     const sign = row.on === "both" ? 0 : (row.on === "debit") === (side === 1) ? 1 : -1
     const other = row.on === "debit" ? row.credit : row.debit
-    const title = contentText(row.kind, row.content, words) || paperText(row.document, row.reversal, words)
+    const title = contentText(row.kind, row.content, row.document.kind, words) || paperText(row.document, row.reversal, words)
     const about = [...row.debit.about, ...row.credit.about].map((one) => aboutText(one, words))
     return { row, index, sign, other, title, text: foldWallText([title, row.document.number, other.code, nameOf(other.code, other.name), other.name, row.amount, signed(row.amount).replace(/[\s\u00a0\u202f]/g, ""), ...about].join(" ")) }
   })

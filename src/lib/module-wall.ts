@@ -138,7 +138,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   // «Бухгалтерия»: what the accountant watches and writes, then what the books answer (ERP cards 019, 024, 027, 028).
   accounting: [
-    { id: "books", work: ["accountingPanel", "accountingContracts", "accountingOperations"], setup: ["accountingSettings"] },
+    { id: "books", work: ["accountingPanel", "accountingContracts", "accountingBank", "accountingCash", "accountingOperations"], setup: ["accountingSettings"] },
     { id: "reports", work: ["accountingReports", "accountingEqaime"] },
   ],
 }

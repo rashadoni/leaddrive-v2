@@ -4283,7 +4283,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6e79166b4e00b005bfdc105f09ae86442b2431e4dc07f7311d78345cc7a91d76",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6e79166b4e00b005bfdc105f09ae86442b2431e4dc07f7311d78345cc7a91d76",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-13: paying a supplier from the bank is one entry of the whole sum, with the invoice under it from the start"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-14",
@@ -4294,7 +4306,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "75d58b983ebac4fc7e29f4796475942f337750580837f341e3955b12a4be96a2",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "75d58b983ebac4fc7e29f4796475942f337750580837f341e3955b12a4be96a2",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-14: «Не погашать» is an advance on 243.01 under the payment itself, with no entry of VAT; by itself a payment goes to the old invoices"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-15",
@@ -4305,7 +4329,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "022b43347501d904b470e8c6abd968e554ea3a4df78ca884ab59072a0ded2f0e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "022b43347501d904b470e8c6abd968e554ea3a4df78ca884ab59072a0ded2f0e",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-15: the same from the cash desk stands on 221.01"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-16",
@@ -4316,7 +4352,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5547a7e5331c0dff0054e7e79f008f7229cfa3ede0f52c57f2cf3a60cb4f5eeb",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5547a7e5331c0dff0054e7e79f008f7229cfa3ede0f52c57f2cf3a60cb4f5eeb",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-16: money from a buyer to the bank is one entry of the whole sum, under the sale it pays"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-16а",
@@ -4327,7 +4375,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "63f4225e53ab9d4c1ae4a1320e2841e968b393de9d47dcf151b7df14d0a6df9f",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "63f4225e53ab9d4c1ae4a1320e2841e968b393de9d47dcf151b7df14d0a6df9f",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "what a payment wrote u3-D-16a: in words — the debt paid, the advance and the VAT for the budget, each with what it is under",
+     "the entries of the documents of money on a real Postgres u3-D-16a: the VAT goes to the budget with the money only by the tick, which nothing sets by itself"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-17",
@@ -4338,7 +4399,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f1c32b719a4f88a2e55d7f20dca20eb657cbf69f6d3aa418b8e0f8e7e938bc0b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f1c32b719a4f88a2e55d7f20dca20eb657cbf69f6d3aa418b8e0f8e7e938bc0b",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-17: an advance of a buyer stands on 543.01 under the payment, and its VAT goes to the budget by the tick"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-18",
@@ -4349,7 +4422,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1c2c26631341c90f61603bcfb036756d3307ca3b03afaab44cda093366db726b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1c2c26631341c90f61603bcfb036756d3307ca3b03afaab44cda093366db726b",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "what a payment wrote u3-D-18: the sheet words the VAT as the program does — one way at the bank, another at the cash desk",
+     "the entries of the documents of money on a real Postgres u3-D-18: the cash desk charges the VAT by itself, with the same day"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-19",
@@ -4382,7 +4468,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9d21044f5b25ac5cebf476c458030807e778cb599055f323cc6759fe79f1d64d",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9d21044f5b25ac5cebf476c458030807e778cb599055f323cc6759fe79f1d64d",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-20: a tax goes off the account the accountant named; the ticks of VAT change neither side"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-21",
@@ -4393,7 +4491,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "10e311404e60f2f84fc2345fa1f8fdef859b645bc446a04b7595c6ea2ecf20c0",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "10e311404e60f2f84fc2345fa1f8fdef859b645bc446a04b7595c6ea2ecf20c0",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-21: a transfer to our other account is one straight entry; the account it comes to is named by hand"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-22",
@@ -4404,7 +4514,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "525fc62fdffaece8bca7ce273b89ebf4d45c8eb0e33f09b80c86d016d21a0909",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "525fc62fdffaece8bca7ce273b89ebf4d45c8eb0e33f09b80c86d016d21a0909",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-22: cash brought to the bank is written by the cash desk, and the bank's own document writes nothing"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-23",
@@ -4415,7 +4537,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c72856ab31169ae6ba35f0c8256a5591243105df202cc3a5dd179518141791ca",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "c72856ab31169ae6ba35f0c8256a5591243105df202cc3a5dd179518141791ca",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-23: cash taken from the bank is written by the order of the cash desk, with the article of our own moves on both sides"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-23а",
@@ -4426,7 +4560,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c775aabb56992e53acf52b4c0a8f25529debacf926aecae63037bf1de42b08e0",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "c775aabb56992e53acf52b4c0a8f25529debacf926aecae63037bf1de42b08e0",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "what a payment wrote u3-D-23a: the twin of a transfer says that its pair has written it",
+     "the entries of the documents of money on a real Postgres u3-D-23a: «Переводы в пути» is off — the order credits the bank itself, and «Снятие наличных» is posted and says why it wrote nothing"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-24",
@@ -4437,7 +4584,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5eeae4d02622043bccc579d23173edcb5a68bdc548e0d12ccb5fcb48ac44ce1a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5eeae4d02622043bccc579d23173edcb5a68bdc548e0d12ccb5fcb48ac44ce1a",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-24: a fee of the bank is an expense on 731.10"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-25",
@@ -4472,7 +4631,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1d147d81b52c32e7f54207f953339934008a9a652eee486181cbd8bdfe61e4ea",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1d147d81b52c32e7f54207f953339934008a9a652eee486181cbd8bdfe61e4ea",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-25a: the other expenses and income stand between the money and the account that was named; «Прочие расчеты» — on the account of settlement"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-26",
@@ -4748,7 +4919,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1b195cf1fcbfc8a388ef9a902599c37dd4705b4186d625e3dec743f5024cbec7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "1b195cf1fcbfc8a388ef9a902599c37dd4705b4186d625e3dec743f5024cbec7",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-D-36: the cash desk and the deposit account go below zero without a word, and the books show it"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "Д-37",
@@ -5269,7 +5452,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "df9e3ca60de73dbe99a0a0878e1b8b377ed2be3b682e63221c20b45a42636c70",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "df9e3ca60de73dbe99a0a0878e1b8b377ed2be3b682e63221c20b45a42636c70",
+    "date": "2026-12-25",
+    "card": "033",
+    "branch": "erp/033-payment-postings-bank-and-cash",
+    "kind": "tests",
+    "tests": [
+     "the entries of the documents of money on a real Postgres u3-S-01b: with no VAT split off the tick gives no entry, and an advance too stands on 211.01 with no document under it"
+    ],
+    "run_id": "51852827934",
+    "sha": "c312b6486228271517c8a8778d040961cf492596"
+   }
   },
   {
    "id": "С-02",

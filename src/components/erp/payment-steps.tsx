@@ -12,6 +12,7 @@ import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-proble
 import { AccountPills, ChartChoice, GO, manat, OPERATION_DRAWING, PaymentChange, PaymentContract, PaymentPaper, figure, useGlance, usePlaceName } from "@/components/erp/payment-parts"
 import { isSum, paymentPage, type FormField, type PaymentWork } from "@/components/erp/payment-state"
 import { useContractText } from "@/components/erp/document-contract"
+import { EntriesOfDocument } from "@/components/erp/document-entries"
 import { erpRequest } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { Badge, BLOCK, Picture, Pill, StepsBar, Tag, Tile, useDays } from "@/components/erp/work-parts"
@@ -493,6 +494,8 @@ export function PaymentText({ work, looks, fresh, onEdit }: { work: PaymentWork;
           </div>
           {more && <div className="mt-3 rounded-2xl bg-muted/60 p-3.5" data-testid="payment-quiet"><div className="flex flex-wrap gap-2">{quiet.map((one) => <Button key={one} variant="outline" className="min-h-10" onClick={() => void work.press(one)} disabled={busy} data-testid={`command-${one}`}>{one === "mark" ? <Trash2 className="size-4" aria-hidden /> : <Undo2 className="size-4" aria-hidden />} {words(`commands.${one}`)}</Button>)}</div>{posted && <p className="mt-3 text-sm text-muted-foreground">{t("unpostText")}</p>}</div>}
         </section>
+        {/* Posted, it says what it wrote (rule D-1.1); the twin of a transfer writes nothing. */}
+        {posted && work.op?.moves && <EntriesOfDocument id={saved.id} version={saved.updatedAt} />}
       </div>
       <aside className="min-w-0"><PaymentPaper work={work} /></aside>
     </div>

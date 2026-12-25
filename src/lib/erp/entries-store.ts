@@ -66,17 +66,19 @@ export const ENTRIES_LIMIT = 20_000
 const units = (text: string) => toUnits(text, SCALE.money)
 const pieces = (text: string) => toUnits(text, SCALE.quantity)
 /** As the program lists them: the cost first, then the revenue, then the VAT; what was written by hand stands as it was written. */
-const ORDER: readonly EntryKind[] = ["sale.cost", "sale.revenue", "sale.vat", "purchase.goods", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "manual"]
+const ORDER: readonly EntryKind[] = ["sale.cost", "sale.revenue", "sale.vat", "purchase.goods", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost",
+  "receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "manual"]
 
 /** The entries as rows: a fact with its two accounts, or a line written by hand with what stands under it. */
 const entryRows = (orgId: string, asked: EntriesAsked) => Prisma.sql`
   SELECT r."documentId", r."legalEntityId", r."date", r."kind", 0 AS "rowNo", r."itemId", r."layerId", r."costItemId", r."vatRate", r."debitRole", r."creditRole", r."debit", r."credit",
-         NULL::jsonb AS "debitAbout", NULL::jsonb AS "creditAbout", '' AS "content", r."amount", COALESCE(r."quantity", 0) AS "debitQuantity", COALESCE(r."quantity", 0) AS "creditQuantity"
+         NULL::jsonb AS "debitAbout", NULL::jsonb AS "creditAbout", '' AS "content", r."amount", COALESCE(r."quantity", 0) AS "debitQuantity", COALESCE(r."quantity", 0) AS "creditQuantity",
+         r."placeId", r."otherPlaceId", r."contractId", r."settlementDocumentId", r."cashFlowItemId"
     FROM acc_reflection(${orgId}, ${asked.from ?? FIRST_DAY}::date, ${asked.to ?? LAST_DAY}::date, ${asked.documentId ?? null}::text) r
    WHERE ${asked.waiting ?? false}::boolean OR r."debit" IS NOT NULL AND r."credit" IS NOT NULL
   UNION ALL
   SELECT e."documentId", e."legalEntityId", e."date"::timestamp, 'manual', e."rowNo", NULL, '', '', '', 'manual', 'manual', COALESCE(e."debit", ''), COALESCE(e."credit", ''),
-         e."debitAbout", e."creditAbout", e."content", SUM(e."amount"), SUM(e."debitQuantity"), SUM(e."creditQuantity")
+         e."debitAbout", e."creditAbout", e."content", SUM(e."amount"), SUM(e."debitQuantity"), SUM(e."creditQuantity"), '', '', '', '', ''
     FROM "acc_entries" e
    WHERE e."organizationId" = ${orgId} AND e."date" >= ${asked.from ?? FIRST_DAY}::date AND e."date" < ${asked.to ?? LAST_DAY}::date + 1 AND (${asked.documentId ?? null}::text IS NULL OR e."documentId" = ${asked.documentId ?? null}::text)
    GROUP BY e."documentId", e."legalEntityId", e."date", e."rowNo", e."debit", e."credit", e."debitAbout", e."creditAbout", e."content" HAVING SUM(e."amount") <> 0`
@@ -86,7 +88,8 @@ const withDocument = (orgId: string) => Prisma.sql`
   LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
   LEFT JOIN "products" p ON p."organizationId" = ${orgId} AND p."id" = x."itemId"`
 const KNOWN = Prisma.sql`x."kind", x."itemId", p."nomenclatureGroupId" AS "itemGroupId", CASE WHEN x."kind" IN (${Prisma.join([...OWN_BATCH])}) THEN COALESCE(o."id", d."id") ELSE x."layerId" END AS "batchId",
-  x."costItemId", x."vatRate", COALESCE(d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(d."contractId", o."contractId") AS "contractId", COALESCE(o."id", d."id") AS "baseId",
+  x."costItemId", x."vatRate", COALESCE(d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(NULLIF(x."contractId", ''), d."contractId", o."contractId") AS "contractId",
+  CASE WHEN x."placeId" <> '' OR x."kind" = 'vat.due' THEN x."settlementDocumentId" ELSE COALESCE(o."id", d."id") END AS "baseId", x."placeId", x."otherPlaceId", x."cashFlowItemId",
   x."debitRole", x."creditRole", x."debit", x."credit", x."debitAbout", x."creditAbout"`
 const chosen = ({ legalEntityId, codes }: EntriesAsked) => Prisma.sql`
   ${legalEntityId ? Prisma.sql`AND x."legalEntityId" = ${legalEntityId}` : Prisma.empty}
@@ -100,15 +103,15 @@ interface EntryRow extends Known { documentId: string; legalEntityId: string; da
 
 /** The two sides of a row by the chart: what stands under each, the quantity where the account keeps it. Names come after. */
 function sidesOf(row: Known, accounts: ReadonlyMap<string, ChartAccount>): { debit: BookSide; credit: BookSide } {
-  const side = (code: string | null, role: EntryRole | "manual", written: AboutValue[] | null, quantity: string): BookSide => {
+  const side = (debit: boolean, code: string | null, role: EntryRole | "manual", written: AboutValue[] | null, quantity: string): BookSide => {
     const account = accounts.get(code ?? "")
     return {
       code, name: account?.name ?? "", role,
-      about: written ?? (account ? analyticsOf(account.subkonto, row, role) : code === null && row.itemId ? [{ kind: "items", id: row.itemId, text: "" }] : []),
+      about: written ?? (account ? analyticsOf(account.subkonto, row, role, debit) : code === null && row.itemId ? [{ kind: "items", id: row.itemId, text: "" }] : []),
       quantity: account?.quantity && pieces(quantity) !== 0n ? quantity : null, unit: "",
     }
   }
-  return { debit: side(row.debit, row.debitRole, row.debitAbout, row.debitQuantity), credit: side(row.credit, row.creditRole, row.creditAbout, row.creditQuantity) }
+  return { debit: side(true, row.debit, row.debitRole, row.debitAbout, row.debitQuantity), credit: side(false, row.credit, row.creditRole, row.creditAbout, row.creditQuantity) }
 }
 
 /** The names of everything that stands under the accounts, and the units of the goods. */
@@ -136,8 +139,9 @@ export async function readEntries(orgId: string, asked: EntriesAsked): Promise<B
              x."amount"::text AS "amount", x."debitQuantity"::text AS "debitQuantity", x."creditQuantity"::text AS "creditQuantity"
         FROM (${entryRows(orgId, asked)}) x ${withDocument(orgId)}
         LEFT JOIN "erp_documents" b ON b."organizationId" = ${orgId} AND b."id" = x."layerId"
+        LEFT JOIN "erp_documents" s ON s."organizationId" = ${orgId} AND s."id" = NULLIF(x."settlementDocumentId", '')
        WHERE true ${chosen(asked)}
-       ORDER BY x."date", d."number", x."documentId", x."rowNo", x."kind", x."itemId", b."date" NULLS LAST, b."number"
+       ORDER BY x."date", d."number", x."documentId", x."rowNo", x."kind", x."itemId", b."date" NULLS LAST, b."number", s."date" NULLS LAST, s."number"
        LIMIT ${ENTRIES_LIMIT + 1}`) as EntryRow[],
     await readChart(orgId),
   ]
@@ -174,11 +178,11 @@ export interface SummedEntry { before: boolean; debit: BookSide; credit: BookSid
 export async function readSums(orgId: string, asked: EntriesAsked & { /** The first day of the period; everything earlier is the opening balance. */ start: string }): Promise<SummedEntry[]> {
   await ensureAccountRules(orgId)
   const rows = (await prisma.$queryRaw`
-    SELECT s."before", s."kind", s."itemId", s."itemGroupId", s."batchId", s."costItemId", s."vatRate", s."counterpartyId", s."contractId", s."baseId", s."debitRole", s."creditRole", s."debit", s."credit", s."debitAbout", s."creditAbout",
+    SELECT s."before", s."kind", s."itemId", s."itemGroupId", s."batchId", s."costItemId", s."vatRate", s."counterpartyId", s."contractId", s."baseId", s."placeId", s."otherPlaceId", s."cashFlowItemId", s."debitRole", s."creditRole", s."debit", s."credit", s."debitAbout", s."creditAbout",
            SUM(s."amount")::text AS "amount", SUM(s."debitQuantity")::text AS "debitQuantity", SUM(s."creditQuantity")::text AS "creditQuantity"
       FROM (SELECT x."date" < ${asked.start}::date AS "before", ${KNOWN}, x."amount", x."debitQuantity", x."creditQuantity"
               FROM (${entryRows(orgId, { ...asked, from: undefined })}) x ${withDocument(orgId)} WHERE true ${chosen(asked)}) s
-     GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16`) as (Known & { before: boolean })[]
+     GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19`) as (Known & { before: boolean })[]
   const accounts = new Map((await readChart(orgId)).map((account) => [account.code, account]))
   const sums = rows.map((row): SummedEntry => ({ before: row.before, ...sidesOf(row, accounts), amount: row.amount }))
   await nameSides(orgId, sums.flatMap((sum) => [sum.debit, sum.credit]))

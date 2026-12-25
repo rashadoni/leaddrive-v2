@@ -8,10 +8,12 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import { OPERATION_KIND, STOCK_DIRECTION, type BookKind, type DocumentKind } from "@/lib/erp/documents"
+import { OPERATION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
 import { readEntries, type BookSide, type EntryKind } from "@/lib/erp/entries-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { ItemKind } from "@/lib/erp/nomenclature"
+import { isMoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
+import { OPERATION_FORMS } from "@/lib/erp/payments"
 import { readReflection, type Entry } from "@/lib/erp/reflection-store"
 
 export interface DocumentGlance { id: string; kind: BookKind; number: string; date: string }
@@ -35,20 +37,22 @@ export interface Movements {
   vatOffsets: VatMove[]
   saleVat: SaleVatRow[]
   saleSettlements: VatMove[]
+  /** A document of money that writes nothing: its pair has written it. */
+  twin?: true
 }
 
 const units = (text: string) => toUnits(text, SCALE.money)
 const money = (sum: bigint) => fromUnits(sum, SCALE.money)
 
 interface Head {
-  id: string; kind: BookKind; number: string; date: string; state: string; legalEntityName: string; counterpartyId: string | null; counterpartyName: string; contractId: string | null
+  id: string; kind: BookKind; operation: string | null; number: string; date: string; state: string; legalEntityName: string; counterpartyId: string | null; counterpartyName: string; contractId: string | null
   /** The document a storno takes back: its counterparty and contract are the ones above. */
   reversedId: string | null; reversedKind: BookKind | null; reversedNumber: string | null; reversedDate: string | null
 }
 
 async function headOf(orgId: string, id: string): Promise<Head> {
   const [row] = (await prisma.$queryRaw`
-    SELECT d."id", d."kind", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", d."state", COALESCE(e."name", '') AS "legalEntityName",
+    SELECT d."id", d."kind", d."operation", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", d."state", COALESCE(e."name", '') AS "legalEntityName",
            COALESCE(d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(c."name", '') AS "counterpartyName", COALESCE(d."contractId", o."contractId") AS "contractId",
            o."id" AS "reversedId", o."kind" AS "reversedKind", o."number" AS "reversedNumber", to_char(o."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "reversedDate"
       FROM "erp_documents" d
@@ -71,7 +75,9 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   }
   // «ДтКт» is a command of a posted document; one that moves nothing — a count — has no entries at all (rule B-433).
   if (head.state !== "posted") throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
-  if (head.kind !== OPERATION_KIND && !STOCK_DIRECTION[head.kind]) return empty
+  if (head.kind !== OPERATION_KIND && !isMoneyKind(head.kind) && !STOCK_DIRECTION[head.kind]) return empty
+  // The twin of a transfer moves no money: the other document of the two wrote it (rules D-21–D-23a).
+  if (isMoneyKind(head.kind) && !OPERATION_FORMS[head.operation as MoneyOperation].moves) return { ...empty, twin: true }
   const asked = { from: head.date.slice(0, 10), to: head.date.slice(0, 10), documentId }
   const [rows, book, settlements, vat] = [await readReflection(orgId, asked), await readEntries(orgId, { ...asked, waiting: true }), await settlementsOf(orgId, documentId), await vatOf(orgId, documentId)]
   const ids = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))]
@@ -83,6 +89,9 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   const contract = contractOf.get(head.contractId ?? "") ?? ""
   const side = ({ about, ...rest }: BookSide): EntrySide => ({ ...rest, about: about.map(({ kind, text, document }) => ({ kind, text, ...(document ? { document } : {}) })) })
   const entries = book.map(({ kind, date, debit, credit, amount, content }): MovementEntry => ({ kind, date, debit: side(debit), credit: side(credit), amount, ...(kind === "manual" ? { content } : {}) }))
+
+  // What a payment does to «Задолженность» and «Взаимозачеты НДС» comes with its VAT (card 034); its entries say whose debt it was.
+  if (isMoneyKind(base.kind)) return { ...empty, entries }
 
   // Not split off, the VAT is recognized the day of the sale: the books tell the two ways apart (rules C-01, C-01a).
   const sales = saleRows(rows, !vat.some((row) => row.side === "sale" && row.recognized))

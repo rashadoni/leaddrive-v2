@@ -11,13 +11,19 @@ import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 type Tx = any
 
 export type FactKind = "purchase.goods" | "purchase.vat" | "sale.revenue" | "sale.vat" | "sale.cost" | "transfer.goods" | "surplus.goods" | "opening.goods" | "writeoff.cost" | "requisition.cost"
+  // Money (card 033): what was paid and what came, by whose debt or advance it was, between our own places, and the VAT it makes due.
+  | "payment.supplier" | "payment.supplierAdvance" | "payment.customer" | "payment.customerAdvance" | "payment.expense"
+  | "receipt.customer" | "receipt.customerAdvance" | "receipt.supplier" | "receipt.supplierAdvance" | "receipt.income" | "transfer.money" | "vat.due"
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
  * `rulesDay` — the day whose rules those are, of the storno of a document; "" — the day of the fact.
  */
-export interface FactLine { legalEntityId: string; kind: FactKind; date: string; itemId: string; layerId: string; account: string; costItemId: string; vatRate: string; rulesDay: string; quantity: string; amount: string }
-export const factOf = (fact: Pick<FactLine, "legalEntityId" | "kind" | "date" | "itemId" | "amount"> & Partial<FactLine>): FactLine => ({ layerId: "", account: "", costItemId: "", vatRate: "", rulesDay: "", quantity: "0", ...fact })
+export interface FactLine { legalEntityId: string; kind: FactKind; date: string; itemId: string; layerId: string; account: string; costItemId: string; vatRate: string; rulesDay: string; quantity: string; amount: string
+  /** Of money: our place it left or came to and the account named for it, the other place of a transfer, what it was paid under and for, the article. */
+  placeId: string; placeAccount: string; otherPlaceId: string; contractId: string; settlementDocumentId: string; cashFlowItemId: string
+}
+export const factOf = (fact: Pick<FactLine, "legalEntityId" | "kind" | "date" | "itemId" | "amount"> & Partial<FactLine>): FactLine => ({ layerId: "", account: "", costItemId: "", vatRate: "", rulesDay: "", quantity: "0", placeId: "", placeAccount: "", otherPlaceId: "", contractId: "", settlementDocumentId: "", cashFlowItemId: "", ...fact })
 export interface SettlementLine {
   legalEntityId: string; side: "supplier" | "customer"; counterpartyId: string; contractId: string
   /** The document the debt stands on: the invoice itself. */
@@ -115,7 +121,7 @@ interface Sum<L> { name: keyof L & string; scale: number }
 interface Book<L> { table: string; keys: readonly (keyof L & string)[]; sums: readonly Sum<L>[] }
 const AMOUNT = { name: "amount", scale: SCALE.money } as const
 const QUANTITY = { name: "quantity", scale: SCALE.quantity } as const
-const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId", "account", "costItemId", "vatRate", "rulesDay"], sums: [AMOUNT, QUANTITY] }
+const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId", "account", "costItemId", "vatRate", "rulesDay", "placeId", "placeAccount", "otherPlaceId", "contractId", "settlementDocumentId", "cashFlowItemId"], sums: [AMOUNT, QUANTITY] }
 const SETTLEMENTS: Book<SettlementLine> = { table: "erp_settlements", keys: ["legalEntityId", "side", "counterpartyId", "contractId", "settlementDocumentId", "debtKind", "date"], sums: [AMOUNT] }
 const VAT: Book<VatLine> = { table: "erp_vat_events", keys: ["legalEntityId", "side", "counterpartyId", "settlementDocumentId", "event", "date"], sums: [AMOUNT, { name: "vat", scale: SCALE.money }] }
 const VALUE: Book<ValueLine> = { table: "wh_value_entries", keys: ["legalEntityId", "itemId", "layerId", "date", "direction"], sums: [AMOUNT, QUANTITY] }

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma"
 import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
+import { contentWord } from "@/lib/erp/entry-analytics"
 import { isListed, sheetNumber, sumOf } from "@/lib/erp/operations"
 import type { AboutShown, OperationCard } from "@/lib/erp/operations-store"
 import type { EntrySide, MovementEntry } from "@/lib/erp/movements-store"
@@ -41,7 +42,7 @@ export async function accountingNote(orgId: string, card: OperationCard, locale:
   const figure = (value: string | null, scale: number) => (value === null || NO_FIGURE.test(value) ? "" : formatFigure(value, scale))
   const written = (code: string | null, about: readonly AboutShown[], quantity: string): NoteSide => ({ account: code ?? "", about: about.map(said), quantity: figure(quantity, SCALE.quantity) })
   const booked = (side: EntrySide): NoteSide => ({ account: side.code ?? "", about: side.about.map(said), quantity: figure(side.quantity, SCALE.quantity) })
-  const word = (entry: MovementEntry) => entry.content ?? entries(`content.${entry.kind.replace(".", "_")}`)
+  const word = (entry: MovementEntry) => entry.content ?? entries(`content.${contentWord(entry.kind, card.reversed?.kind ?? "")}`)
   const rows: NoteRow[] = card.movements
     ? card.movements.entries.map((entry) => ({ debit: booked(entry.debit), credit: booked(entry.credit), amount: formatFigure(entry.amount, SCALE.money), content: word(entry) }))
     : card.lines.map((line) => ({

@@ -779,7 +779,9 @@
     "accountingSubkonto": "Bir tərəfdaş, müqavilə və ya mal haqqında hər şey",
     "accountingJournal": "Bütün sənədlərin yazılışları bir siyahıda",
     "warehouseMovementReport": "Mal hansı məbləğdə gəlib və gedib",
-    "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu"
+    "warehouseCheckReport": "Anbardakı və uçotdakı say uyğundurmu",
+    "accountingBank": "Bank hesablarımızda nə qədər pul var, nə gəlib, nə gedib",
+    "accountingCash": "Kassada nə qədər nağd pul var, nə gəlib, nə gedib"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1426,7 +1428,9 @@
     "accountingSubkonto": "Subkontonun analizi",
     "accountingJournal": "Müxabirləşmələr jurnalı",
     "warehouseMovementReport": "Malların hərəkəti",
-    "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi"
+    "warehouseCheckReport": "Anbar və uçotun üzləşdirilməsi",
+    "accountingBank": "Bank",
+    "accountingCash": "Kassa"
   },
   "auth": {
     "resetNoSeat": "Proqrama giriş üçün boş yer yoxdur. Şirkətinizin administratoruna müraciət edin.",
@@ -44881,6 +44885,15 @@
         "subkonto": "Təchizatçı, alıcı, müqavilə və ya mal",
         "all": "Bütün hesabatlar",
         "allText": "Saxladıqlarınız da burada"
+      },
+      "money": {
+        "title": "Pulumuz",
+        "bank": "Bankda",
+        "cash": "Kassada",
+        "came": "Pul gəldi",
+        "cameText": "Alıcı ödədi və ya başqa mədaxil",
+        "paid": "Pul göndərdik",
+        "paidText": "Təchizatçıya, vergiyə, öz hesabımıza"
       }
     },
     "eqaime": {
@@ -45405,7 +45418,12 @@
         "customer": "alıcının borc hesabı",
         "ownIncome": "sənədin özündəki gəlir hesabı",
         "ownCost": "sənədin özündəki xərc hesabı",
-        "splitVat": "uçot siyasətindəki satış ƏDV-si hesabı"
+        "splitVat": "uçot siyasətindəki satış ƏDV-si hesabı",
+        "money": "pul hesabı",
+        "advanceOut": "təchizatçıya avans hesabı",
+        "advanceIn": "alıcıdan avans hesabı",
+        "budgetVat": "büdcəyə ƏDV hesabı",
+        "counter": "sənədin özündəki xərc və ya gəlir hesabı"
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "Bütün sənədlər: {account}",
@@ -45418,7 +45436,11 @@
         "requisition": "özümüz üçün",
         "opening": "ilkin qalıq",
         "stocktaking": "sayım",
-        "operation": "sənədin ləğvi"
+        "operation": "sənədin ləğvi",
+        "bank_in": "banka gələn pul",
+        "bank_out": "bankdan ödəniş",
+        "cash_in": "kassaya gələn pul",
+        "cash_out": "kassadan ödəniş"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -45721,7 +45743,11 @@
         "opening": "Başlanğıc qalıqlar uçotda nə yazdı?",
         "stocktaking": "Bu sayım uçotda nə yazdı?",
         "operation": "Əl ilə nə yazılıb?",
-        "reversal": "Bu ləğv uçotdan nəyi çıxdı?"
+        "reversal": "Bu ləğv uçotdan nəyi çıxdı?",
+        "bank_in": "Banka gələn bu pul uçotda nə yazıb?",
+        "bank_out": "Bu ödəniş uçotda nə yazıb?",
+        "cash_in": "Kassaya gələn bu pul uçotda nə yazıb?",
+        "cash_out": "Kassadan bu ödəniş uçotda nə yazıb?"
       },
       "papers": {
         "sale": "Satış",
@@ -45732,7 +45758,11 @@
         "requisition": "Özümüz üçün",
         "opening": "Başlanğıc qalıqlar",
         "stocktaking": "Sayım",
-        "operation": "Əl ilə yazı"
+        "operation": "Əl ilə yazı",
+        "bank_in": "Banka gələn pul",
+        "bank_out": "Bankdan ödəniş",
+        "cash_in": "Kassaya gələn pul",
+        "cash_out": "Kassadan ödəniş"
       },
       "groups": {
         "sale_revenue": {
@@ -45789,6 +45819,66 @@
           "name": "Əl ilə yazılıb",
           "short": "yazı",
           "means": "yalnız hesablar dəyişib"
+        },
+        "receipt_customer": {
+          "name": "Alıcının ödənişi",
+          "short": "ödəniş",
+          "means": "alıcının borcu azaldı"
+        },
+        "receipt_customerAdvance": {
+          "name": "Alıcının avansı",
+          "short": "avans",
+          "means": "qabaqcadan ödəyib, mal hələ satılmayıb"
+        },
+        "receipt_supplier": {
+          "name": "Təchizatçıdan gələn pul",
+          "short": "qayıdan pul",
+          "means": "pul bizə qayıtdı"
+        },
+        "receipt_supplierAdvance": {
+          "name": "Qayıdan avans",
+          "short": "avans",
+          "means": "təchizatçı qabaqcadan ödədiyimizi qaytardı"
+        },
+        "receipt_income": {
+          "name": "Başqa mədaxil",
+          "short": "mədaxil",
+          "means": "pul gəldi, heç kimin borcu dəyişmədi"
+        },
+        "payment_supplier": {
+          "name": "Təchizatçıya ödəniş",
+          "short": "ödəniş",
+          "means": "təchizatçıya borcumuz azaldı"
+        },
+        "payment_supplierAdvance": {
+          "name": "Təchizatçıya avans",
+          "short": "avans",
+          "means": "qabaqcadan ödədik, mal hələ gəlməyib"
+        },
+        "payment_customer": {
+          "name": "Alıcıya qaytarılan pul",
+          "short": "qaytarılan pul",
+          "means": "pulu qaytardıq, faktura yenidən ödənilməmiş sayılır"
+        },
+        "payment_customerAdvance": {
+          "name": "Alıcıya qaytarılan avans",
+          "short": "avans",
+          "means": "qabaqcadan ödədiyini qaytardıq"
+        },
+        "payment_expense": {
+          "name": "Xərcə gedən pul",
+          "short": "xərc",
+          "means": "pul xərcə və ya vergiyə getdi"
+        },
+        "transfer_money": {
+          "name": "Pulun yeri dəyişdi",
+          "short": "köçürmə",
+          "means": "pul azalmadı, sadəcə başqa yerdədir"
+        },
+        "vat_due": {
+          "name": "Büdcəyə ƏDV",
+          "short": "ƏDV",
+          "means": "alıcı ödədi, indi bu ƏDV büdcəyə borcumuzdur"
         }
       },
       "budget": {
@@ -45818,7 +45908,11 @@
         "fines": "Cərimələr",
         "otherExpense": "Digər xərclər",
         "interest": "Bankın faiz gəliri",
-        "interestPaid": "Kredit faizləri"
+        "interestPaid": "Kredit faizləri",
+        "paidAhead": "Təchizatçılara avans",
+        "gotAhead": "Alıcılardan avans",
+        "taxes": "Vergilər",
+        "vatDeposit": "ƏDV depozit hesabı"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -45830,7 +45924,12 @@
         "ownIncome": "gəlir hesabı: onu sənəddə seçin",
         "ownCost": "xərc hesabı: onu sənəddə seçin",
         "splitVat": "ƏDV hesabı: onu uçot siyasətində qoyun",
-        "opening": "qalıqlar hesabı"
+        "opening": "qalıqlar hesabı",
+        "money": "pul hesabı",
+        "advanceOut": "təchizatçıya avans hesabı",
+        "advanceIn": "alıcıdan avans hesabı",
+        "budgetVat": "büdcəyə ƏDV hesabı",
+        "counter": "xərc və ya gəlir hesabı: onu sənəddə seçin"
       },
       "content": {
         "sale_revenue": "Malların satışı",
@@ -45842,7 +45941,23 @@
         "surplus_goods": "Artıq materialların mədaxilə yazılması",
         "opening_goods": "Bölmə üzrə qalıqlar: Mallar",
         "writeoff_cost": "Materialların silinməsi",
-        "requisition_cost": "Materialların istehsalata silinməsi"
+        "requisition_cost": "Materialların istehsalata silinməsi",
+        "receipt_customer": "Alıcıdan ödəniş",
+        "receipt_customerAdvance": "Alıcıdan alınan avans",
+        "receipt_supplier": "Təchizatçıdan qayıdan pul",
+        "receipt_supplierAdvance": "Təchizatçıdan qayıdan avans",
+        "receipt_income": "Digər mədaxil",
+        "payment_supplier": "Təchizatçıya ödəniş",
+        "payment_supplierAdvance": "Təchizatçıya avans",
+        "payment_customer": "Alıcıya pulun qaytarılması",
+        "payment_customerAdvance": "Alıcıya avansın qaytarılması",
+        "payment_expense": "Pulun silinməsi",
+        "transfer_money": "Başqa hesaba köçürmə",
+        "transfer_money_cash_in": "Bankdan nağd pulun alınması",
+        "transfer_money_cash_out": "Banka nağd pulun verilməsi",
+        "vat_due": "Pul daxil olanda ƏDV-nin hesablanması",
+        "vat_due_cash_in": "ƏDV-nin əvəzləşdirilməsi",
+        "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -45901,7 +46016,8 @@
       "contractOf": "Müqavilə {name}",
       "withoutContract": "Müqaviləsiz",
       "takenBack": "uçotdan çıxılıb",
-      "emptySide": "ikinci hesab yoxdur"
+      "emptySide": "ikinci hesab yoxdur",
+      "emptyTwin": "Bu sənəd uçotda heç nə yazmır: pulun yerini onun cütü olan sənəd artıq dəyişib."
     },
     "own": {
       "ask": {
@@ -46108,7 +46224,11 @@
         "writeoff": "Silinmə ləğv olunub",
         "requisition": "Özümüz üçün verilən ləğv olunub",
         "opening": "Başlanğıc qalıqlar ləğv olunub",
-        "operation": "Əl ilə yazı ləğv olunub"
+        "operation": "Əl ilə yazı ləğv olunub",
+        "bank_in": "Banka gələn pul ləğv olunub",
+        "bank_out": "Bankdan ödəniş ləğv olunub",
+        "cash_in": "Kassaya gələn pul ləğv olunub",
+        "cash_out": "Kassadan ödəniş ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -46118,7 +46238,11 @@
         "writeoff": "Silinmə ləğv olunub",
         "requisition": "Özümüz üçün verilən ləğv olunub",
         "opening": "Başlanğıc qalıqlar ləğv olunub",
-        "operation": "Əl ilə yazı ləğv olunub"
+        "operation": "Əl ilə yazı ləğv olunub",
+        "bank_in": "Banka gələn pul ləğv olunub: {party}",
+        "bank_out": "Bankdan ödəniş ləğv olunub: {party}",
+        "cash_in": "Kassaya gələn pul ləğv olunub: {party}",
+        "cash_out": "Kassadan ödəniş ləğv olunub: {party}"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -46159,7 +46283,15 @@
           "purchase": "əvəzləşməyə getməyəcək",
           "sale": "büdcəyə getməyəcək"
         },
-        "none": "Yalnız hesablar dəyişir: bu sənəd anbara və borclara toxunmayıb."
+        "none": "Yalnız hesablar dəyişir: bu sənəd anbara və borclara toxunmayıb.",
+        "moneyOut": "Bizim puldan",
+        "moneyBack": "Pul bizə qayıdacaq",
+        "moneyBackDone": "Pul bizə qayıtdı",
+        "cashDesk": "Kassa",
+        "debtBack": {
+          "supplier": "Təchizatçıya borc qayıdır",
+          "customer": "Alıcının borcu qayıdır"
+        }
       },
       "looks": {
         "title": "Necə görünür",
@@ -46204,7 +46336,13 @@
         "reversalOf": "\"{document}\" sənədinin stornosu"
       },
       "whatMinus": "Nə çıxılacaq",
-      "whatMinusDone": "Nə çıxılıb"
+      "whatMinusDone": "Nə çıxılıb",
+      "paid": {
+        "bank_in": "{party}: banka pul gəldi",
+        "bank_out": "{party}: bankdan ödəniş",
+        "cash_in": "{party}: kassaya pul gəldi",
+        "cash_out": "{party}: kassadan ödəniş"
+      }
     },
     "ledger": {
       "back": "Hesabatlar",
@@ -46394,7 +46532,11 @@
         "writeoff": "mal silinib",
         "requisition": "mal özümüz üçün götürülüb",
         "opening": "başlanğıc qalıqlar yazılıb",
-        "reversal": "sənəd ləğv edilib"
+        "reversal": "sənəd ləğv edilib",
+        "bank_in": "banka pul gəldi",
+        "bank_out": "bankdan ödədik",
+        "cash_in": "kassaya pul gəldi",
+        "cash_out": "kassadan ödədik"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -51324,7 +51466,11 @@
       "opening": "Qalıqların daxil edilməsi",
       "stocktaking": "İnventarizasiya",
       "operation": "Sənədin stornosu",
-      "manual": "Əməliyyat"
+      "manual": "Əməliyyat",
+      "bank_in": "Hesablaşma hesabına daxilolma",
+      "bank_out": "Hesablaşma hesabından xaricolma",
+      "cash_in": "Nağd pulların daxil olması",
+      "cash_out": "Nağd pulların verilməsi"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -51363,7 +51509,23 @@
       "surplus_goods": "Malların mədaxili",
       "opening_goods": "Qalıqların daxil edilməsi",
       "writeoff_cost": "Malların silinməsi",
-      "requisition_cost": "Xərclərə silinmə"
+      "requisition_cost": "Xərclərə silinmə",
+      "receipt_customer": "Alıcıdan ödəniş",
+      "receipt_customerAdvance": "Alıcıdan alınan avans",
+      "receipt_supplier": "Təchizatçıdan qayıdan pul",
+      "receipt_supplierAdvance": "Təchizatçıdan qayıdan avans",
+      "receipt_income": "Digər mədaxil",
+      "payment_supplier": "Təchizatçıya ödəniş",
+      "payment_supplierAdvance": "Təchizatçıya avans",
+      "payment_customer": "Alıcıya pulun qaytarılması",
+      "payment_customerAdvance": "Alıcıya avansın qaytarılması",
+      "payment_expense": "Pulun silinməsi",
+      "transfer_money": "Başqa hesaba köçürmə",
+      "transfer_money_cash_in": "Bankdan nağd pulun alınması",
+      "transfer_money_cash_out": "Banka nağd pulun verilməsi",
+      "vat_due": "Pul daxil olanda ƏDV-nin hesablanması",
+      "vat_due_cash_in": "ƏDV-nin əvəzləşdirilməsi",
+      "vat_due_cash_out": "ƏDV-nin əvəzləşdirilməsi"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -51539,7 +51701,11 @@
       "receipt": "Daxil olma (aktlar, qaimələr)",
       "sale": "Realizasiya (akt, qaimə)",
       "transfer": "Malların yerdəyişməsi",
-      "operation": "Əməliyyat"
+      "operation": "Əməliyyat",
+      "bank_in": "Hesablaşma hesabına daxilolma",
+      "bank_out": "Hesablaşma hesabından xaricolma",
+      "cash_in": "Nağd pulların daxil olması",
+      "cash_out": "Nağd pulların verilməsi"
     },
     "operations": {
       "goods": "Mallar (qaimə)"

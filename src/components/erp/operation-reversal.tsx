@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { SCALE } from "@/lib/erp/document-math"
 import { BOOK_PAGES, documentDateText, OPERATION_KIND } from "@/lib/erp/documents"
+import { isMoneyKind } from "@/lib/erp/money-documents"
 import type { MovementEntry, Movements } from "@/lib/erp/movements-store"
 import type { Effect, OperationCard, ReversedGlance } from "@/lib/erp/operations-store"
 import { OPERATION_LIMITS, sumOf } from "@/lib/erp/operations"
@@ -44,7 +45,7 @@ export function useReversedWords() {
   const entries = useTranslations("erpWork.entries")
   const t = useTranslations("erpWork.operations")
   const { day } = useDays(undefined, true)
-  const name = useCallback((one: ReversedGlance & { content?: string }) => (one.kind === OPERATION_KIND ? one.content || entries("papers.operation") : say({ kind: one.kind, state: "posted", counterpartyName: one.counterpartyName, warehouseName: one.counterpartyName || entries(`papers.${one.kind}`), toWarehouseName: "", count: one.items })), [entries, say])
+  const name = useCallback((one: ReversedGlance & { content?: string }) => (one.kind === OPERATION_KIND ? one.content || entries("papers.operation") : isMoneyKind(one.kind) ? one.counterpartyName ? t(`paid.${one.kind}`, { party: one.counterpartyName }) : entries(`papers.${one.kind}`) : say({ kind: one.kind, state: "posted", counterpartyName: one.counterpartyName, warehouseName: one.counterpartyName || entries(`papers.${one.kind}`), toWarehouseName: "", count: one.items })), [entries, say, t])
   const about = useCallback((one: ReversedGlance) => [`${entries(`papers.${one.kind}`)} ${one.number}`, day(one.date), isSome(one.sum) ? `${signed(one.sum)} ₼` : ""].filter(Boolean).join(" · "), [day, entries])
   /** «Отменён приход от Kofe İdxal MMC»: the storno by the document it took back. */
   const taken = useCallback((one: ReversedGlance | null) => (one ? t(`${one.counterpartyName ? "takenOf" : "taken"}.${one.kind}` as never, { party: one.counterpartyName } as never) : t("taken.operation")), [t])
@@ -63,7 +64,7 @@ const turned = (entry: MovementEntry): MovementEntry => {
   const side = (one: MovementEntry["debit"]) => ({ ...one, quantity: one.quantity === null ? null : negative(one.quantity, SCALE.quantity) })
   return { ...entry, debit: side(entry.debit), credit: side(entry.credit), amount: negative(entry.amount) }
 }
-const turnedEffect = ({ goods, debts, vat }: Effect): Effect => ({ goods: goods.map((one) => ({ ...one, quantity: negative(one.quantity, SCALE.quantity) })), debts: debts.map((one) => ({ ...one, amount: negative(one.amount) })), vat: vat.map((one) => ({ ...one, amount: negative(one.amount) })) })
+const turnedEffect = ({ goods, debts, vat, money }: Effect): Effect => ({ money: money.map((one) => ({ ...one, amount: negative(one.amount, SCALE.money) })), goods: goods.map((one) => ({ ...one, quantity: negative(one.quantity, SCALE.quantity) })), debts: debts.map((one) => ({ ...one, amount: negative(one.amount) })), vat: vat.map((one) => ({ ...one, amount: negative(one.amount) })) })
 
 function useReversal({ start, saved, wanted, onSaved }: { start: OperationStart; saved: OperationCard | null; wanted: string; onSaved: (card: OperationCard) => void }) {
   const problemText = useErpProblem()
@@ -264,11 +265,11 @@ function ReversalSimple({ work, looks, organization, reading, written, onEdit, o
 const choice = (on: boolean) => cn("min-h-16 w-full rounded-2xl border-2 border-transparent bg-muted/60 px-4 py-2.5 text-left transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "border-primary bg-primary/8 hover:border-primary")
 
 /** Everything of it is taken away: said as such. */
-const onlyLess = ({ goods, debts, vat }: Effect) => goods.length + debts.length + vat.length > 0 && goods.every((one) => isBelow(one.quantity)) && [...debts, ...vat].every((one) => isBelow(one.amount))
+const onlyLess = ({ goods, debts, vat, money }: Effect) => goods.length + debts.length + vat.length + money.length > 0 && goods.every((one) => isBelow(one.quantity)) && [...debts, ...vat, ...money].every((one) => isBelow(one.amount))
 /** What leaves the shelf, a debt and the VAT of invoices; what comes back stands with a plus. */
 function EffectTiles({ effect, kind, done }: { effect: Effect; kind: ReversedGlance["kind"]; /** Of a written storno: it has happened. */ done: boolean }) {
   const t = useTranslations("erpWork.operations.effect")
-  const { goods, debts, vat } = effect
+  const { goods, debts, vat, money } = effect
   const first = goods[0]
   const plus = (text: string, amount: string) => (isBelow(amount) ? text : `+${text}`)
   const tiles: { key: string; picture: string; from?: PictureFolder; name: string; value: string; below: boolean; text: string }[] = [
@@ -276,12 +277,13 @@ function EffectTiles({ effect, kind, done }: { effect: Effect; kind: ReversedGla
       key: "goods", picture: "stock", name: t(isBelow(first.quantity) ? "goodsOut" : done ? "goodsBackDone" : "goodsBack"), below: isBelow(first.quantity),
       value: goods.length > 1 ? t("goodsCount", { count: goods.length }) : `${plus(plainQuantity(first.quantity).replace("-", "−"), first.quantity)} ${first.unit}`.trim(), text: goods.slice(0, 3).map((one) => one.name).join(", ") + (goods.length > 3 ? "…" : ""),
     }] : kind === "transfer" ? [{ key: "goods", picture: "transfer", name: t("moved"), value: t("movedBack"), below: false, text: t(done ? "movedTextDone" : "movedText") }] : []),
-    ...debts.map((one, index) => ({ key: `debt-${one.side}-${index}`, picture: "party", name: t(`debt.${one.side}`), value: `${plus(signed(one.amount), one.amount)} ₼`, below: isBelow(one.amount), text: one.party })),
+    ...money.map((one, index) => ({ key: `money-${index}`, picture: one.account ? "accounting/bank" : "accounting/cash", name: t(isBelow(one.amount) ? "moneyOut" : done ? "moneyBackDone" : "moneyBack"), value: `${plus(signed(one.amount), one.amount)} ₼`, below: isBelow(one.amount), text: one.account || t("cashDesk") })),
+    ...debts.map((one, index) => ({ key: `debt-${one.side}-${index}`, picture: "party", name: t(`${isBelow(one.amount) || !money.length ? "debt" : "debtBack"}.${one.side}`), value: `${plus(signed(one.amount), one.amount)} ₼`, below: isBelow(one.amount), text: one.party })),
     ...vat.map((one) => ({ key: `vat-${one.side}`, picture: "vat", name: t(`vat.${one.side}`), value: `${plus(signed(one.amount), one.amount)} ₼`, below: isBelow(one.amount), text: t(`vatText.${one.side}`) })),
   ]
   if (!tiles.length) return <p className="rounded-2xl bg-muted/60 p-4 leading-snug text-muted-foreground" data-testid="effect-none">{t("none")}</p>
   return (
-    <div className={cn("grid gap-2.5", tiles.length === 2 && "@[36rem]:grid-cols-2", tiles.length > 2 && "@[36rem]:grid-cols-3")} data-testid="reversal-effect">
+    <div className={cn("grid gap-2.5", (tiles.length === 2 || tiles.length === 4) && "@[36rem]:grid-cols-2", tiles.length > 2 && tiles.length !== 4 && "@[36rem]:grid-cols-3")} data-testid="reversal-effect">
       {tiles.map((one) => (
         <div key={one.key} className={cn("flex items-center gap-3.5 rounded-2xl bg-muted/60 p-3.5", tiles.length > 1 && "@[36rem]:block")} data-testid={`effect-${one.key}`}>
           <Picture name={one.picture} size="sm" />
