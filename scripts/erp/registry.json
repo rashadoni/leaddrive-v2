@@ -3474,7 +3474,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "019": {
      "hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
@@ -3487,7 +3487,29 @@
      ],
      "run_id": "51330825627",
      "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+    },
+    "028": {
+     "hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
+     "date": "2026-12-25",
+     "card": "028",
+     "branch": "erp/028-accountant-reports",
+     "tests": [
+      "the reports of the accountant on a real Postgres u2-B-802#028: «Остатки товаров» has the sum of every item and of the warehouse, and «Итого»; who is not shown sums gets the quantities alone"
+     ],
+     "run_id": "51762127858",
+     "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
     }
+   },
+   "done": {
+    "hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "parts",
+    "parts": [
+     "019",
+     "028"
+    ]
    }
   },
   {
@@ -3523,7 +3545,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "92f288dc9a831bb20fe90246adbd05be7b70590518f957c708c1133fae3369af",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "92f288dc9a831bb20fe90246adbd05be7b70590518f957c708c1133fae3369af",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u2-B-804: «Движение товаров» — an item in sums over all the warehouses and over each; the warehouses together are the account",
+     "the program's own form u2-B-804: «Malların hərəkəti» — the item with its unit, all the warehouses, then each, in sums; the account and the item can be chosen"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "B-805",
@@ -3557,7 +3592,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "019": {
      "hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
@@ -3570,7 +3605,29 @@
      ],
      "run_id": "51330825627",
      "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+    },
+    "028": {
+     "hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
+     "date": "2026-12-25",
+     "card": "028",
+     "branch": "erp/028-accountant-reports",
+     "tests": [
+      "the reports of the accountant on a real Postgres u2-B-806#028: «Контроль отрицательных остатков» says the account: goods below zero on two accounts stand in two rows; one account is asked for with its"
+     ],
+     "run_id": "51762127858",
+     "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
     }
+   },
+   "done": {
+    "hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "parts",
+    "parts": [
+     "019",
+     "028"
+    ]
    }
   },
   {
@@ -3582,7 +3639,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "af2b4319e65a38614b695a66082fd04816b0ea258394127a908c57edb52660c5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "af2b4319e65a38614b695a66082fd04816b0ea258394127a908c57edb52660c5",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u2-B-807: «Сверка» — the stock of the warehouses beside the stock the cost is kept of, item by item, only what differs when asked; the totals of the bo",
+     "the program's own form u2-B-807: «Üzləşdirmə» on a date, only the differences at first; what the totals say stands under the title"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "B-809",
@@ -3595,7 +3665,7 @@
     "B-809а"
    ],
    "text_hash": "752b093546d7e04423b2f75f8231a70d1afbfaf0b247080c50b6de10b29e083a",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "B-809а",
@@ -6735,7 +6805,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a8f7c0f0043dce975127a6cc34f2f9465ef28f8f569aa1e78e55b8c7a768c78a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a8f7c0f0043dce975127a6cc34f2f9465ef28f8f569aa1e78e55b8c7a768c78a",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.1: five standard reports, each formed for whoever reads the books and for nobody else; another company sees nothing of it",
+     "the program's own form u4-D-7.1: the five standard reports by the names of the program — in the menu, on «Hesabatlar», over each form, in az",
+     "the program's own form u4-D-7.1: the five standard reports by the names of the program — in the menu, on «Hesabatlar», over each form, in ru",
+     "the program's own form u4-D-7.1: the five standard reports by the names of the program — in the menu, on «Hesabatlar», over each form, in en"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.2",
@@ -6746,7 +6831,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b249fb33386b53befaef0bb87e5ff41bbbde1c900753a657f05b0390e90a0f1c",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b249fb33386b53befaef0bb87e5ff41bbbde1c900753a657f05b0390e90a0f1c",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.2: the head asks a period, an organization and, where the report is of an account, the account; what is wrong there is refused by name",
+     "the program's own form u4-D-7.2: the period in two days with a quick month and quarter, the organization, the account with its subaccounts; formed only when asked, and titled"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.3",
@@ -6757,7 +6855,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2e4a95d87de9ce94100cefe3e2dad1ae32501a1851334c504bdb6e1b35a3d623",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "2e4a95d87de9ce94100cefe3e2dad1ae32501a1851334c504bdb6e1b35a3d623",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.3: «Оборотно-сальдовая ведомость» — every account and section that stood or moved, by its code; an active one stands in the debit even below zer",
+     "the program's own form u4-D-7.3: «Dövriyyə-saldo cədvəli» — the account, three pairs of columns, the accounts by their codes under their sections, «Cəmi»"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.4",
@@ -6768,7 +6879,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0bebac9446bf9a766004248257e9617379b90d8cc6dbb8a0c161ba2d77db3f16",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0bebac9446bf9a766004248257e9617379b90d8cc6dbb8a0c161ba2d77db3f16",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.4: «Оборотно-сальдовая ведомость по счету» — goods in sums and quantities, the same as the books of the cost and of the warehouses; debts by the",
+     "the program's own form u4-D-7.4: by an account the rows are what it is made of; the goods have «Məbləğ» and «Miqdar» in every row, a debt — its contract"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.5",
@@ -6779,7 +6903,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "dec25548ab14758fe931ea69a79edd0a29de0f72938715a95d01a1e24c6a3db5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "dec25548ab14758fe931ea69a79edd0a29de0f72938715a95d01a1e24c6a3db5",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.5: «Карточка счета» — the opening balance, the entries of the account in their order with both sides and the balance after each; goods in quanti",
+     "the program's own form u4-D-7.5: «Hesab kartı» — the entries by day, both analytics, the sum on its side, the balance after each with its letter; u4-D-7.8a: the document of a row opens"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.6",
@@ -6790,7 +6927,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "64f0851c0bc1a965435c873ec171de8d2a48be942c737e85643810a1bb83312d",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "64f0851c0bc1a965435c873ec171de8d2a48be942c737e85643810a1bb83312d",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.6: «Анализ счета» — the opening balance, the accounts on the other side with what came and what went, the turnover, the closing balance; by the ",
+     "the program's own form u4-D-7.6: «Hesabın analizi» — the opening balance, the accounts on the other side, the turnover, the closing balance"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.7",
@@ -6801,7 +6951,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ba234f8c47db72a6f3cf669c72677768c3ee47b58e788e1a28103f080e2257bb",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "ba234f8c47db72a6f3cf669c72677768c3ee47b58e788e1a28103f080e2257bb",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.7: «Анализ субконто» — a value of the analytics and under it every account it was met on; what stands there without it is named too",
+     "the program's own form u4-D-7.7: «Subkontonun analizi» — the kind is chosen in the head; a value, under it every account it stands on, «Cəmi»"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.8",
@@ -6812,7 +6975,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4e660c3e422c726f722e3b1497995ae8e9dfedb10c03d14d4c8498ac6efebd28",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4e660c3e422c726f722e3b1497995ae8e9dfedb10c03d14d4c8498ac6efebd28",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.8: what a sum of «Оборотно-сальдовая ведомость» is made of is the same in «ОСВ по счету», «Карточка счета» and «Анализ счета» of that account an",
+     "the program's own form u4-D-7.8: a sum opens a choice of three reports with the same account and period; the row it stands in goes along"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.8а",
@@ -6823,7 +6999,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "567f4c1f0e303c6387152e9aa01c499b1181c906e047a73dd1bd0c0885f61910",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "567f4c1f0e303c6387152e9aa01c499b1181c906e047a73dd1bd0c0885f61910",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.8a: a row of «Карточка счета» names its document, and the document opens",
+     "the program's own form u4-D-7.5: «Hesab kartı» — the entries by day, both analytics, the sum on its side, the balance after each with its letter; u4-D-7.8a: the document of a row opens"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.9",
@@ -6834,7 +7023,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "658fb8a1b24c3482123171c5598e9f7031ae9d1ece2496905c961b72eae755f3",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "658fb8a1b24c3482123171c5598e9f7031ae9d1ece2496905c961b72eae755f3",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.9: «Группировка», «Отбор», «Показатели» change the report; the settings are kept under a name, chosen again, replaced and taken away",
+     "the program's own form u4-D-7.9: «Qruplaşdırma», «Seçmə», «Göstəricilər»; the settings are kept under a name and chosen again"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.10",
@@ -6856,7 +7058,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "171bc0b1667702a095fc5fb4cd90608425503525857c8bd6eaba6fca97197c97",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "171bc0b1667702a095fc5fb4cd90608425503525857c8bd6eaba6fca97197c97",
+    "date": "2026-12-25",
+    "card": "028",
+    "branch": "erp/028-accountant-reports",
+    "kind": "tests",
+    "tests": [
+     "the reports of the accountant on a real Postgres u4-D-7.11: «Журнал проводок» — the entries of every document with their number in it, both sides, the sum and the content; one version of a corrected d",
+     "the program's own form u4-D-7.11: «Müxabirləşmələr jurnalı» — the entries of every document, the newest first; «Tap…» and «Axtarışı ləğv et»"
+    ],
+    "run_id": "51762127858",
+    "sha": "b15b634ef2385b9c675a9bd5d56ab57bda0620e2"
+   }
   },
   {
    "id": "D-7.12",

@@ -464,7 +464,9 @@ export const navItems: NavItem[] = [
   // «Склад → Отчеты» (ERP card 019): what is there on a day, how it moved, what went below zero.
   { module: "warehouse", href: "/warehouse/reports/stock", icon: PackageSearch, tKey: "warehouseStockReport", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/reports/turnover", icon: TableProperties, tKey: "warehouseTurnoverReport", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/reports/movement", icon: BarChart3, tKey: "warehouseMovementReport", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/reports/negative", icon: AlertTriangle, tKey: "warehouseNegativeReport", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/reports/check", icon: ListChecks, tKey: "warehouseCheckReport", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/nomenclature", icon: Package, tKey: "warehouseNomenclature", group: "Warehouse", permissionScope: "warehouse" },
   // The directories of «Номенклатура» and the file loading open from its page.
   { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
@@ -494,6 +496,14 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/operations", icon: PenLine, tKey: "accountingOperations", group: "Accounting", permissionScope: "accounting" },
   // ERP card 026: what a posted document wrote to the accounts; opened from the document itself.
   { module: "accounting", href: "/accounting/entries", icon: NotebookText, tKey: "accountingEntries", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
+  // ERP card 028: the standard reports of the accountant; each is found by its own name and opens from «Отчёты».
+  { module: "accounting", href: "/accounting/reports", icon: BarChart3, tKey: "accountingReports", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/reports/balance", icon: PieChart, tKey: "accountingBalanceSheet", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/account", icon: TableProperties, tKey: "accountingAccountSheet", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/card", icon: ClipboardList, tKey: "accountingAccountCard", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/analysis", icon: ArrowRightLeft, tKey: "accountingAccountAnalysis", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/subkonto", icon: UsersRound, tKey: "accountingSubkonto", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/journal", icon: NotebookText, tKey: "accountingJournal", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

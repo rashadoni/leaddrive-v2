@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
 export function StockPage({ filter }: { /** «Организация:» (rule A-04), in both looks. */ filter?: ReactNode }) {
   const [look, setLook] = useLook()
   const looks = look && <LookSwitch look={look} onChange={setLook} />
-  if (look === "sheet") return <><div className="flex justify-end px-4 pt-4 md:px-6">{looks}</div><StockReportPage report="stock" filter={filter} /></>
+  if (look === "sheet") return <StockReportPage report="stock" filter={filter} looks={looks} />
   return <StockCards filter={filter} looks={looks} onSheet={() => setLook("sheet")} ready={look !== null} />
 }
 

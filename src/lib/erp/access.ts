@@ -69,7 +69,8 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/warehouse\/(nomenclature|nomenclature-groups|units|counterparties|contracts|warehouses|cost-items|other-income-expenses)(\/|$)/, "directories"],
   [/^\/api\/v1\/warehouse\/(file-load|posting-settings)(\/|$)/, "settings"],
   [/^\/api\/v1\/accounting\/(accounts|account-rules)(\/|$)/, "accounts"],
-  [/^\/api\/v1\/accounting\/operations(\/|$)/, "operations"],
+  // «Сохранить настройки…» of a report is for whoever keeps the books; reading them needs nothing.
+  [/^\/api\/v1\/accounting\/(operations|reports)(\/|$)/, "operations"],
   [/^\/api\/v1\/accounting\/access(\/|$)/, "people"],
   [/^\/api\/v1\/accounting\/contracts(\/|$)/, "stock"],
   [/^\/api\/v1\/accounting\/(legal-entities|parameters|cost)(\/|$)/, "settings"],

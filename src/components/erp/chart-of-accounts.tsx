@@ -102,6 +102,8 @@ export function ChartOfAccounts() {
       <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm" data-testid="erp-chart-links">
         <li><Link href="/accounting/settings/parameters/chart" className="font-medium underline underline-offset-4">{t("links.setup")}</Link></li>
         <li><Link href="/accounting/settings/accounts" className="font-medium underline underline-offset-4" data-testid="link-item-accounts">{t("links.items")}</Link></li>
+        {/* The program opens it from the same place: «Операции → Бухгалтерский учет» (rule D-7.11). */}
+        <li><Link href="/accounting/reports/journal" className="font-medium underline underline-offset-4" data-testid="link-journal">{t("links.journal")}</Link></li>
         <li><Link href="/accounting/settings/accounts?table=settlements" className="font-medium underline underline-offset-4" data-testid="link-settlement-accounts">{t("links.counterparties")}</Link></li>
         <li className="text-muted-foreground">{t("links.inDocuments")} <span className="font-medium text-foreground">{t("links.show")}</span></li>
       </ul>
