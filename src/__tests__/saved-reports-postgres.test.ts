@@ -533,4 +533,33 @@ vi.mock("@/lib/email", async () => {
     await expect(run(["own:city"])).rejects.toMatchObject({ code: "FIELD_HIDDEN" })
     expect((await run(["name"])).total).toBeGreaterThan(0)
   })
+
+  it("builds by steps: every choice of every section runs, and a saved one opens in the steps again", async () => {
+    at("boss", "admin")
+    const steps = await import("@/lib/reports/steps")
+    const { readReportDefinition } = await import("@/lib/reports/fields")
+    const sections = await sectionsOf() as unknown as import("@/lib/reports/sections").ReportSection[]
+    const deals = sections.find((section) => section.entity === "deals")!
+    expect(deals.stages.filter((stage) => stage.won)).toEqual([{ label: "Qazanıldı", names: ["WON"], won: true }])
+    const runs = async (choice: import("@/lib/reports/steps").StepChoice, section: typeof deals) => {
+      const definition = steps.definitionOfSteps(choice, section)
+      const answer = await preview(definition)
+      expect(answer.status, JSON.stringify(choice)).toBe(200)
+      expect(steps.stepsOf(readReportDefinition({ ...definition }), section), JSON.stringify(choice)).toEqual(choice.period || choice.by === steps.MONTH ? choice : { ...choice, day: steps.stepFields(section).days[0]?.name ?? "" })
+      return answer.body
+    }
+    for (const section of sections) {
+      const fields = steps.stepFields(section)
+      const first = steps.firstChoice(section)
+      for (const measure of fields.measures) for (const by of fields.by) await runs({ ...first, measure: measure.name, by: by.name }, section)
+      for (const day of fields.days) await runs({ ...first, day: day.name, period: "this_year" }, section)
+      for (const condition of fields.conditions) for (const option of condition.options) await runs({ ...first, conditions: { [condition.name]: option.value } }, section)
+    }
+    // The ready questions: this month's sales by manager, the debts, the sources, the months.
+    const ready = async (key: (typeof steps.READY)[number]) => { const choice = steps.readyChoice(key, sections)!; return (await runs(choice, sections.find((section) => section.entity === choice.entity)!)).rows }
+    expect((await ready("bestSeller")).filter((row: { currency: string }) => row.currency === "AZN").map((row: { assignedTo: string; valueAmount: number }) => [row.assignedTo, row.valueAmount])).toEqual([["boss", 1000], ["lala", 700]])
+    expect((await ready("biggestDebt"))[0]).toMatchObject({ "company.name": "Nur", balanceDue: 5600 })
+    expect((await ready("whereFrom"))[0]).toMatchObject({ source: "instagram", _count: 2 })
+    expect((await ready("salesByMonth")).filter((row: { currency: string }) => row.currency === "AZN").map((row: { stageChangedAt: string; valueAmount: number }) => [row.stageChangedAt, row.valueAmount])).toEqual([[`${year}-05`, 10499], [`${year}-06`, 1700]])
+  }, 120_000)
 })

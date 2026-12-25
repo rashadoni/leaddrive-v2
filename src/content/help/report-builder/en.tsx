@@ -29,6 +29,17 @@ export default function reportbuilderHelpEn() {
         automatically about half a second after each change.
       </HelpScenario>
 
+      <HelpSection title="Build a report in steps">
+        <HelpStep n={1}><p>Press a ready question, such as «Who sold the most this month?», or choose a section. The result appears on the right at once.</p></HelpStep>
+        <HelpStep n={2}><p>There are three steps: the section, what is counted and divided by what, the period and conditions. Everything is chosen by pressing. Your company’s own fields are marked «own field».</p></HelpStep>
+        <HelpStep n={3}><p>The report is written as one sentence. Press an underlined word and its step opens.</p></HelpStep>
+        <HelpStep n={4}><p>«E-mail it to me» — every day, week or month. The letter comes to your address in the morning. To stop it, open the report and press «Stop e-mailing».</p></HelpStep>
+      </HelpSection>
+
+      <HelpSection title="The table form">
+        <p>To choose columns, write an exact condition (such as an amount over 1,000) or mail to another address, press «Build a table» or «Open as a table». The description below is of that form.</p>
+      </HelpSection>
+
       <HelpSection title="Sections and your own fields">
         <HelpStep n={1}><p>A report can be built of deals, contacts, companies, leads, quotes, contracts, invoices, supplier bills, cash desk sales, calls, field visits, tickets, tasks and activities. Only the sections open to you are listed.</p></HelpStep>
         <HelpStep n={2}><p>Your company’s own fields stand apart, under «Your company’s own fields». Show them as columns, filter, sort and group by them. A record with several values is counted in the group of each.</p></HelpStep>

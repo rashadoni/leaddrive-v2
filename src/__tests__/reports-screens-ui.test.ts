@@ -115,8 +115,8 @@ describe("«Hesabatlar»", () => {
   })
 })
 
-describe("the report builder", () => {
-  const builder = async () => (await import("@/app/(dashboard)/reports/builder/page")).default
+describe("the report builder as a table", () => {
+  const builder = async () => { const { BuilderTable } = await import("@/components/reports/builder-table"); return () => createElement(BuilderTable, { onBack: () => {} }) }
 
   it("lists saved reports, opens one as it was saved, and switches its mailing off", async () => {
     await open(await builder())
@@ -151,7 +151,8 @@ describe("the builder's sections and the company's own fields", () => {
     await settle()
   }
   it("offers what is open, groups it, and filters by a choice instead of a typed code", async () => {
-    await open((await import("@/app/(dashboard)/reports/builder/page")).default)
+    const { BuilderTable } = await import("@/components/reports/builder-table")
+    await open(() => createElement(BuilderTable, { onBack: () => {} }))
     const entity = document.querySelector("select")!
     expect([...entity.querySelectorAll("optgroup")].map((group) => [group.label, ...[...group.children].map((option) => option.textContent)])).toEqual([["Satış və müştərilər", "Sövdələşmələr", "Lidlər"], ["Pul", "İnvoyslar"]])
     expect(text()).toContain("Şirkətin öz sahələri")

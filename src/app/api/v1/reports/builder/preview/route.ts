@@ -12,10 +12,10 @@ export const POST = withRls(async (req, { orgId, session }) => {
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
   try {
-    const { columns, rows, total, grouped } = await runReport(
+    const { columns, rows, total, grouped, truncated } = await runReport(
       { ...session, orgId }, readReportDefinition(body), { limit: PREVIEW_ROWS, locale: requestLocale(req) },
     )
-    return NextResponse.json({ columns, rows, total, grouped })
+    return NextResponse.json({ columns, rows, total, grouped, truncated })
   } catch (error) {
     return reportFailure(error)
   }

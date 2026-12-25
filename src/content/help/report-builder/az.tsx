@@ -30,6 +30,17 @@ export default function reportbuilderHelpAz() {
         düyməsi yoxdur, dəyişiklikdən təxminən yarım saniyə sonra nəticə avtomatik gəlir.
       </HelpScenario>
 
+      <HelpSection title="Hesabatı addımlarla qurun">
+        <HelpStep n={1}><p>Hazır suala basın, məsələn «Bu ay kim daha çox satıb?», və ya bölmə seçin. Nəticə dərhal sağda görünür.</p></HelpStep>
+        <HelpStep n={2}><p>Üç addım var: bölmə, nəyi sayırıq və nə üzrə bölürük, dövr və şərtlər. Hamısı düymə ilə seçilir. Şirkətinizin öz sahələri «öz sahəniz» işarəsi ilə göstərilir.</p></HelpStep>
+        <HelpStep n={3}><p>Hesabat bir cümlə ilə yazılır. Altından xətt çəkilmiş sözə basın, lazım olan addım açılacaq.</p></HelpStep>
+        <HelpStep n={4}><p>«E-poçtuma göndər» — hər gün, hər həftə və ya hər ay. Məktub səhər sizin ünvana gəlir. Dayandırmaq üçün hesabatı açıb «E-poçtu dayandır» basın.</p></HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Cədvəl forması">
+        <p>Sütunları özünüz seçmək, dəqiq şərt yazmaq (məsələn, məbləğ 1 000-dən çox) və ya başqa ünvana göndərmək üçün «Cədvəl qur» və ya «Cədvəl kimi aç» basın. Aşağıdakı izahlar bu formaya aiddir.</p>
+      </HelpSection>
+
       <HelpSection title="Bölmələr və öz sahələriniz">
         <HelpStep n={1}><p>Hesabat sövdələşmələr, kontaktlar, şirkətlər, lidlər, qiymət təklifləri, müqavilələr, invoyslar, təchizatçı hesabları, kassa satışları, zənglər, sahə vizitləri, tiketlər, tapşırıqlar və fəaliyyətlər üzrə qurulur. Siyahıda yalnız sizə açıq olan bölmələr var.</p></HelpStep>
         <HelpStep n={2}><p>Şirkətinizin öz sahələri «Şirkətin öz sahələri» başlığı altında ayrıca durur. Onları sütun kimi göstərmək, filtrləmək, sıralamaq və qruplaşdırmaq olar. Bir qeyddə bir neçə dəyər seçilibsə, qeyd hər dəyərin qrupunda sayılır.</p></HelpStep>
