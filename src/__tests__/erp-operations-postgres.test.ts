@@ -460,9 +460,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(taken.entries.map((one) => [one.debit.about, one.credit.about])).toEqual(whole.entries.map((one) => [one.debit.about, one.credit.about]))
     expect([taken.owed, taken.vatOffsets]).toMatchObject([[{ party: supplier.name, document: { id: came.id }, net: "-60.00", vat: "-10.80" }], [{ charged: "-60.00", chargedVat: "-10.80" }]])
     // «Реализация» on 49,86 with the VAT split out of the revenue, as it was seen: three entries with a minus, −149,86 together.
-    const firm = { legalEntityId: "split" }
+    const firm = { legalEntityId: "wholesale" }
     await rls.runWithRlsBypass(async () => {
-      await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: firm.legalEntityId, shortName: "split", name: "LD TEST3 MMC", prefix: "L3" } })
+      await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: firm.legalEntityId, shortName: "wholesale", name: "L3 TEST MMC", prefix: "L3" } })
       await prisma.erpAccountingPolicy.create({ data: { organizationId: ORG, legalEntityId: firm.legalEntityId, validFrom: new Date("2026-01-01T00:00:00Z"), costAccount: "721.05", vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" } })
     })
     for (const [kind, one] of [["supplier", supplier], ["customer", customer]] as const) good(await call(contracts.POST(req(`${WAREHOUSE}/contracts`, "POST", { kind, ...firm, counterpartyId: one.id, number: "2", date: "2026-01-01" }))))
