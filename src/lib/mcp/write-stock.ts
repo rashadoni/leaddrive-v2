@@ -103,7 +103,7 @@ const createStockDocument = defineTool({
     const at = date ?? now
     const [mode, rates, held] = await Promise.all([
       input.priceMode ?? readVatCalculation(orgId), ratesOn(orgId, items.map((one) => one.id), at.slice(0, 10)),
-      STOCK_DIRECTION[kind] === "in" ? null : warehouseStock(orgId, { legalEntityId: entity.id, warehouseId: from.id, at }),
+      STOCK_DIRECTION[kind] === "in" ? null : warehouseStock(orgId, { legalEntityId: entity.id, warehouseId: from.id, at }, false),
     ])
     const figures = input.lines.map((one, index) => {
       if (!sums) return null
