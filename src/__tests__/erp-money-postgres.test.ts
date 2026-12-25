@@ -335,6 +335,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(said).toMatchObject({
       supplier_payment: "Tədarükçülərə (podratçılara) ödəniş", customer_payment: "Alıcılardan ödəniş", customer_refund: "Alıcılara geri dönüş", supplier_refund: "Tədarükçüdən geri dönüş",
       tax: "Digər vergilər və rüsumlar", own_transfer: "Pul vəsaitlərinin daxili hərəkəti", bank_fee: "Bank xidmətləri xərcləri",
+      from_own_account: "Pul vəsaitlərinin daxili hərəkəti", cash_withdrawal: "Pul vəsaitlərinin daxili hərəkəti", cash_deposit: "Pul vəsaitlərinin daxili hərəkəti", from_bank: "Pul vəsaitlərinin daxili hərəkəti", to_bank: "Pul vəsaitlərinin daxili hərəkəti",
+      other_in: "Digər gəlirlər", other_out: "Digər xərclər",
     })
   })
 
