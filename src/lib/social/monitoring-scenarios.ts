@@ -1,3 +1,4 @@
+import { isNewsWatchSettings } from "@/lib/social/news-watch/places"
 import { randomUUID } from "crypto"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -103,6 +104,8 @@ export type MonitoringScenario = {
   web?: {
     sourceMode: "direct_publishers" | "google_alerts_rss"
     googleAlertsRssConfigured: boolean
+    /** News sites and open Telegram channels, read every quarter of an hour. Off until chosen. */
+    newsWatch?: boolean
   }
   ai: {
     sentiments: MonitoringScenarioSentiment[]
@@ -168,6 +171,8 @@ export type MonitoringScenarioInput = {
   googleAlertsRssUrl?: string | null
   /** Internal parser hint for the non-secret persisted scenario flag. */
   googleAlertsRssConfigured?: boolean | null
+  /** undefined keeps what was chosen. */
+  newsWatch?: boolean | null
 }
 
 export const SOCIAL_SCENARIO_MATCH_VERSION = "social_scenario_match_v1"
@@ -847,6 +852,15 @@ export function scenarioSourceTargets(scenario: MonitoringScenarioCollectionPlan
       // глобального по своей природе поиска, и лишняя нагрузка на площадки.
       // Google Alerts индексирует те же издания, поэтому покрытие не теряется,
       // а веб-находки клиента теперь зависят от подключённой ленты.
+      // Owner 2026-12-25: a brand may also be given the news watch — the
+      // publishers' own RSS feeds and open channels, not their pages.
+      if (scenario.web?.newsWatch === true) {
+        const watched = `news-watch:${scenario.id}`
+        push("web", "keyword", watched, {
+          platform: "web", sourceType: "keyword", query: watched, keywords: [], ownership: "external",
+          settings: { newsWatch: true },
+        })
+      }
       continue
     } else {
       const canonicalQuery = scenario.search.topics[0]?.trim()
@@ -1258,7 +1272,8 @@ export async function syncMonitoringScenarioSources(
     ? manualOnlyMark(before[0].settings)
     : {}
   for (const target of targets) {
-    const result = await upsertScenarioMonitoringSource(organizationId, scenario, target, userId, db, createdSettings)
+    // «Manual only» is about money, and the news watch costs none.
+    const result = await upsertScenarioMonitoringSource(organizationId, scenario, target, userId, db, isNewsWatchSettings(target.input.settings) ? {} : createdSettings)
     expectedKeys.add(result.key)
     sourceIds.push(result.id)
   }
@@ -1571,6 +1586,7 @@ function normalizeScenario(
     web: {
       sourceMode: googleAlertsRssConfigured ? "google_alerts_rss" : "direct_publishers",
       googleAlertsRssConfigured,
+      ...(normalizedPlatforms.includes("web") && (input.newsWatch ?? existing?.web?.newsWatch) === true ? { newsWatch: true } : {}),
     },
     ai: {
       sentiments: normalizeSentiments(input.sentiments ?? existing?.ai.sentiments),
@@ -1635,6 +1651,7 @@ function parseStoredScenario(value: unknown): MonitoringScenario | null {
       autoReplyEnabled: reply.autoReplyEnabled === true,
       archiveStartAt: stringValue(archive.startAt),
       googleAlertsRssConfigured: web.googleAlertsRssConfigured === true,
+      newsWatch: web.newsWatch === true,
     }, {
       id: stringValue(record.id) ?? randomUUID(),
       subjectId: null,

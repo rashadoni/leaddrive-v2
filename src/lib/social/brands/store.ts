@@ -24,6 +24,8 @@ export interface BrandView extends Omit<BrandCard, "week"> {
   comments: boolean
   /** News sites are searched through a Google Alerts link; the link itself is never sent back. */
   newsLink: boolean
+  /** Azerbaijani news sites and open Telegram channels, read every quarter of an hour. Free. */
+  newsWatch: boolean
   version: string
 }
 export interface BrandInput {
@@ -34,6 +36,7 @@ export interface BrandInput {
   places: string[]
   comments: boolean
   newsLink?: string | null
+  newsWatch?: boolean
 }
 
 export class BrandError extends Error {
@@ -75,6 +78,7 @@ function viewOf(subject: Subject, scenario: MonitoringScenario | null, sources: 
     pages: subject.sources.filter((link) => isMonitoringIdentityRelation(link.relationType)).flatMap((link) => { const url = pageAddress(link.source); return url ? [{ url, place: link.source.platform }] : [] }).sort((a, b) => a.url.localeCompare(b.url)),
     comments: scenario?.search.includeExternalComments === true,
     newsLink: scenario?.web?.googleAlertsRssConfigured === true,
+    newsWatch: scenario?.web?.newsWatch === true,
   }
   return {
     id: subject.id, logoUrl: subject.visualReferences[0]?.imageUrl ?? null, active, ...content,
@@ -189,6 +193,7 @@ async function write(organizationId: string, userId: string, subject: Subject | 
     directions: scenario?.ai.directions.length ? scenario.ai.directions : ["general_reputation"],
     search: searchOf(input.name, input.words, scenario?.search ?? null),
     includeExternalComments: input.comments,
+    ...(input.newsWatch !== undefined ? { newsWatch: input.newsWatch } : {}),
     ...(input.newsLink !== undefined && input.places.includes("web") ? { googleAlertsRssUrl: input.newsLink } : {}),
   })
   const id = saved.subjectId!
