@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label"
 import { bankAccountLabel, shortAccount, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
-import { comesIn, type MoneyOperation } from "@/lib/erp/money-documents"
+import { comesIn, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
 import { isBank } from "@/lib/erp/payments"
 import type { SettlementGlance } from "@/lib/erp/payments-store"
 import { foldWallText } from "@/lib/module-wall"
@@ -30,6 +30,12 @@ export const OPERATION_DRAWING: Record<MoneyOperation, readonly [PictureFolder, 
   customer_payment: ["accounting", "in"], supplier_refund: ["accounting", "refund"], other_settlement: ["warehouse", "party"], from_own_account: ["accounting", "swap"], cash_deposit: ["accounting", "cash"], other_in: ["accounting", "in"],
   supplier_payment: ["warehouse", "receive"], customer_refund: ["accounting", "refund"], tax: ["accounting", "tax"], own_transfer: ["accounting", "swap"], cash_withdrawal: ["accounting", "cash"], bank_fee: ["accounting", "fee"],
   other_out: ["accounting", "other"], from_bank: ["accounting", "bank"], to_bank: ["accounting", "bank"],
+}
+
+/** «Вид операции» as the program calls it: two of them the cash desk names its own way (rule D-12). */
+export function useOperationName() {
+  const t = useTranslations("erpWork.money")
+  return useCallback((kind: MoneyKind, operation: MoneyOperation) => (!isBank(kind) && t.has(`operationsOfCash.${operation}` as never) ? t(`operationsOfCash.${operation}` as never) : t(`operations.${operation}`)), [t])
 }
 
 /** «Приход NT00-000015 от 2 декабря», «Аванс от 5 декабря»: an invoice or an earlier payment as a person knows it. */
@@ -56,7 +62,7 @@ const Said = ({ children }: { children: string }) => <mark className="rounded bg
 export function PaymentPaper({ work }: { work: PaymentWork }) {
   const t = useTranslations("erpWork.payment")
   const documents = useTranslations("erpWork.payment.documents")
-  const operations = useTranslations("erpWork.money.operations")
+  const operationName = useOperationName()
   const { kind, start, saved, form, operation, settles, repaid, total, vat, purpose, open } = work
   const glance = useGlance(start.now.slice(0, 10))
   const placeName = usePlaceName(start.accounts)
@@ -69,7 +75,7 @@ export function PaymentPaper({ work }: { work: PaymentWork }) {
     <div className="rounded-lg bg-white px-5 py-5 text-[0.82rem] leading-relaxed text-[#26221e] shadow-md ring-1 ring-black/5" data-testid="payment-paper">
       <p className="text-[#7a726a]">{[organization, documentDateText(form.date).slice(0, 16)].filter(Boolean).join(" · ")}</p>
       <p className="mb-2 mt-1.5 text-[0.98rem] font-bold leading-snug">{documents(kind)}{saved ? ` ${saved.number}` : ""}</p>
-      <p>{operations(operation)}</p>
+      <p>{operationName(kind, operation)}</p>
       {form.counterpartyName && <p>{t(into ? "payer" : "payee")} <Said>{form.counterpartyName}</Said></p>}
       <p>{t(isBank(kind) ? "account" : "desk")} <Said>{placeName(isBank(kind) ? form.bankAccountId : null) || "—"}</Said>{form.otherBankAccountId && <> {into ? "←" : "→"} <Said>{placeName(form.otherBankAccountId)}</Said></>}</p>
       {form.paperNumber && <p>{t("bankPaper")} <Said>{[form.paperNumber, form.paperDate && form.paperDate.split("-").reverse().join(".")].filter(Boolean).join(", ")}</Said></p>}

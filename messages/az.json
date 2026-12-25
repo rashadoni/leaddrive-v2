@@ -45081,7 +45081,8 @@
       "customers": "Kimlə",
       "sides": {
         "supplier": "Təchizatçılar",
-        "customer": "Alıcılar"
+        "customer": "Alıcılar",
+        "other": "Digər"
       },
       "find": "Şirkətin adı",
       "without": "müqaviləsiz",
@@ -45092,7 +45093,8 @@
       "notFound": "«{search}» tapılmadı.",
       "nobody": {
         "supplier": "Təchizatçılarla hələ müqavilə yoxdur.",
-        "customer": "Alıcılarla hələ müqavilə yoxdur."
+        "customer": "Alıcılarla hələ müqavilə yoxdur.",
+        "other": "«Digər» növündə müqavilə hələ yoxdur."
       },
       "customersLater": "Alıcıların borcunu proqram hələ saymır. Burada yalnız onlarla müqavilələrdir.",
       "uncounted": "{count} mal qəbulu borclar sayılmağa başlamazdan əvvəl yazılıb",
@@ -45107,7 +45109,8 @@
         "supplier": "Mal qəbul edəndə proqram müqaviləni bir dəfə soruşur. Buradan da əlavə edə bilərsiniz: «Yeni müqavilə».",
         "customer": "Mal satanda proqram müqaviləni bir dəfə soruşur. Buradan da əlavə edə bilərsiniz: «Yeni müqavilə».",
         "supplierButton": "Mal qəbul et",
-        "customerButton": "Mal sat"
+        "customerButton": "Mal sat",
+        "other": "Mal alıb-satmadığınız tərəflərlə hesablaşma üçündür: borc, girov, kompensasiya. Ödəniş yazanda proqram müqaviləni soruşacaq."
       },
       "isClosed": "bağlanıb",
       "endless": "müddətsiz",
@@ -45172,7 +45175,8 @@
         "text": "İşarə yoxdursa, ümumi ayardakı müddət işləyir.",
         "days": "gün",
         "bad": "0-dan 3650-yə qədər tam rəqəm yazın"
-      }
+      },
+      "others": "Digər hesablaşmalar"
     },
     "change": {
       "none": "hesab yoxdur",
@@ -46548,6 +46552,10 @@
         "recordOnly": "pulu kassa sənədi hərəkət etdirir",
         "ofOther": "pulu göndərən hesabın sənədi hərəkət etdirir",
         "open": "Sənədi aç"
+      },
+      "operationsOfCash": {
+        "customer_refund": "Alıcıya qaytarılma",
+        "other_out": "Vasitəli xərc"
       }
     },
     "payment": {

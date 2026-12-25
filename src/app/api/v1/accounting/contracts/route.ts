@@ -1,5 +1,6 @@
 import { withRlsAuth } from "@/lib/with-rls"
 import { readContractList, readDebts, readPartyDebts, recountOld } from "@/lib/erp/debts-store"
+import { CONTRACT_KINDS } from "@/lib/erp/contracts"
 import { answer, ok } from "@/lib/erp/http"
 import { legalEntityFilter } from "@/lib/erp/legal-entity"
 import { rightsOf } from "@/lib/erp/warehouse-rights"
@@ -7,7 +8,7 @@ import { rightsOf } from "@/lib/erp/warehouse-rights"
 /** «Договоры и долги» (ERP card 024, rule R-01): whom we owe; `party` — one of them, by contract and invoice; `view=list` — the directory as a table. */
 export const GET = withRlsAuth("accounting", "read", (req, auth) => answer(async () => {
   const query = req.nextUrl.searchParams
-  const side = query.get("side") === "customer" ? "customer" : "supplier"
+  const side = CONTRACT_KINDS.find((one) => one === query.get("side")) ?? "supplier"
   const party = query.get("party")
   const { legalEntityId: organization } = legalEntityFilter(query)
   if (party) return ok(await readPartyDebts(auth.orgId, side, party, organization))

@@ -11,7 +11,7 @@ import { Check, Loader2, Plus, Save, Split, Trash2, Undo2, X } from "lucide-reac
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { useContractText } from "@/components/erp/document-contract"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
-import { ChartChoice, figure, useGlance, usePlaceName } from "@/components/erp/payment-parts"
+import { ChartChoice, figure, useGlance, useOperationName, usePlaceName } from "@/components/erp/payment-parts"
 import type { DraftLine, FormField, PaymentWork } from "@/components/erp/payment-state"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { Button } from "@/components/ui/button"
@@ -32,7 +32,7 @@ export function PaymentSheet({ work, looks, back, onWrite, onPress }: {
   const t = useTranslations("erpWork.payment")
   const s = useTranslations("erpWork.payment.sheet")
   const words = useTranslations("erpDocuments")
-  const operations = useTranslations("erpWork.money.operations")
+  const operationName = useOperationName()
   const { kind, start, saved, form, operation, op, settles, editable, busy, failed, marked, posted, commands, change, changeLine, has, total } = work
   const into = comesIn(kind), bank = isBank(kind)
   const placeName = usePlaceName(start.accounts)
@@ -71,7 +71,7 @@ export function PaymentSheet({ work, looks, back, onWrite, onPress }: {
           <div className="grid gap-4 @[34rem]:grid-cols-2">
             {!bank && field(s("number"), "sheet-number", <Input id="sheet-number" value={saved?.number ?? ""} placeholder={words("head.numberLater")} readOnly className="mt-1.5 bg-muted/40 tabular-nums" data-testid="sheet-number" />)}
             {field(s("date"), "sheet-date", <Input id="sheet-date" type="datetime-local" step={1} value={form.date} disabled={!editable} onChange={(event) => { const next = event.target.value; if (next) change({ date: next.length === 16 ? `${next}:00` : next.slice(0, 19) }) }} className="mt-1.5 tabular-nums" data-testid="sheet-date" />)}
-            {field(s("operation"), "sheet-operation", <><select id="sheet-operation" value={operation ?? ""} disabled={!editable} onChange={(event) => event.target.value && work.chooseOperation(event.target.value as MoneyOperation)} className={cn(SELECT, has("operation") && PROBLEM_FIELD)} data-testid="sheet-operation"><option value="">{s("chooseOperation")}</option>{work.operations.map((one) => <option key={one} value={one}>{operations(one)}</option>)}</select>{said("operation")}</>)}
+            {field(s("operation"), "sheet-operation", <><select id="sheet-operation" value={operation ?? ""} disabled={!editable} onChange={(event) => event.target.value && work.chooseOperation(event.target.value as MoneyOperation)} className={cn(SELECT, has("operation") && PROBLEM_FIELD)} data-testid="sheet-operation"><option value="">{s("chooseOperation")}</option>{work.operations.map((one) => <option key={one} value={one}>{operationName(kind, one)}</option>)}</select>{said("operation")}</>)}
             {bank && <>{field(s("paperNumber"), "sheet-paper", <Input id="sheet-paper" value={form.paperNumber} disabled={!editable} maxLength={40} onChange={(event) => change({ paperNumber: event.target.value })} className="mt-1.5" autoComplete="off" data-testid="sheet-paperNumber" />)}
               {field(s("paperDate"), "sheet-paper-date", <Input id="sheet-paper-date" type="date" value={form.paperDate} disabled={!editable} onChange={(event) => change({ paperDate: event.target.value })} className="mt-1.5 tabular-nums" data-testid="sheet-paperDate" />)}</>}
             {operation && asksParty(operation) && field(s(into ? (bank ? "payer" : "party") : "payee"), "document-counterparty", <><CounterpartyPicker form={{ counterpartyName: form.counterpartyName }} disabled={!editable} invalid={has("counterpartyId")} onPick={(one) => work.chooseParty({ id: one.id, name: one.name })} />{said("counterpartyId")}</>)}

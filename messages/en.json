@@ -45085,7 +45085,8 @@
       "customers": "With whom",
       "sides": {
         "supplier": "Suppliers",
-        "customer": "Customers"
+        "customer": "Customers",
+        "other": "Other"
       },
       "find": "Company name",
       "without": "no contract",
@@ -45096,7 +45097,8 @@
       "notFound": "“{search}” was not found.",
       "nobody": {
         "supplier": "There are no contracts with suppliers yet.",
-        "customer": "There are no contracts with customers yet."
+        "customer": "There are no contracts with customers yet.",
+        "other": "There are no contracts of the kind “Other” yet."
       },
       "customersLater": "The program does not count the customers’ debts yet. Only the contracts with them are here.",
       "uncounted": "{count, plural, one {# receipt was written} other {# receipts were written}} before the program began to count debts",
@@ -45111,7 +45113,8 @@
         "supplier": "When you receive goods, the program asks about the contract once. You can also add it here: “New contract”.",
         "customer": "When you sell goods, the program asks about the contract once. You can also add it here: “New contract”.",
         "supplierButton": "Receive goods",
-        "customerButton": "Sell goods"
+        "customerButton": "Sell goods",
+        "other": "For settlements with those you neither buy from nor sell to: a loan, a deposit, a compensation. The program will ask for the contract when you write a payment."
       },
       "isClosed": "closed",
       "endless": "no end date",
@@ -45176,7 +45179,8 @@
         "text": "Without the tick the term of the general setting applies.",
         "days": "days",
         "bad": "Write a whole number from 0 to 3650"
-      }
+      },
+      "others": "Other settlements"
     },
     "change": {
       "none": "no account",
@@ -46552,6 +46556,10 @@
         "recordOnly": "the cash document moves the money",
         "ofOther": "the document of the sending account moves the money",
         "open": "Open the document"
+      },
+      "operationsOfCash": {
+        "customer_refund": "Refund to a buyer",
+        "other_out": "Other expense"
       }
     },
     "payment": {

@@ -12,7 +12,7 @@ import { ArrowLeft, Loader2, Plus } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { bankPicture } from "@/components/erp/money-settings"
 import { useMonthName } from "@/components/erp/month-field"
-import { OPERATION_DRAWING } from "@/components/erp/payment-parts"
+import { OPERATION_DRAWING, useOperationName } from "@/components/erp/payment-parts"
 import { paymentPage } from "@/components/erp/payment-state"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
@@ -155,7 +155,7 @@ function DayLine({ figures, journal }: { figures: DayFigures; journal: MoneyJour
 
 function Feed({ data, journal, account }: { data: Data; journal: MoneyJournalName; account: string }) {
   const t = useTranslations("erpWork.money.journal")
-  const operations = useTranslations("erpWork.money.operations")
+  const operationName = useOperationName()
   const { day } = useDays(data.today)
   const [only, setOnly] = useState<"in" | "out" | null>(null)
   const [shown, setShown] = useState(FIRST)
@@ -195,7 +195,7 @@ function Feed({ data, journal, account }: { data: Data; journal: MoneyJournalNam
                 return (
                   <li key={row.id} data-testid={`money-row-${row.id}`} data-way={way}><Link href={paymentPage(row.kind, row.id)} className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-2xl border-2 border-transparent bg-muted/60 p-3 transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Picture name={OPERATION_DRAWING[row.operation][1]} from={OPERATION_DRAWING[row.operation][0]} size="sm" />
-                    <span className="min-w-0 flex-1 basis-44"><b className={cn("block break-words leading-snug", row.state === "marked" && "text-muted-foreground line-through")}>{row.counterpartyName || operations(row.operation)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[row.counterpartyName ? operations(row.operation) : "", way === "none" ? t(row.operation === "from_own_account" ? "ofOther" : "recordOnly") : row.purpose, row.number].filter(Boolean).join(" · ")}</span></span>
+                    <span className="min-w-0 flex-1 basis-44"><b className={cn("block break-words leading-snug", row.state === "marked" && "text-muted-foreground line-through")}>{row.counterpartyName || operationName(row.kind, row.operation)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[row.counterpartyName ? operationName(row.kind, row.operation) : "", way === "none" ? t(row.operation === "from_own_account" ? "ofOther" : "recordOnly") : row.purpose, row.number].filter(Boolean).join(" · ")}</span></span>
                     {row.state !== "posted" && <Tag>{t(row.state)}</Tag>}
                     <b className={cn("whitespace-nowrap text-lg font-extrabold tabular-nums", row.state !== "posted" || way === "within" || way === "none" ? "text-muted-foreground" : way === "in" && "text-emerald-700 dark:text-emerald-300")}>{way === "in" ? "+" : way === "out" ? "−" : ""}{manat(row.amount)}</b>
                   </Link></li>
@@ -276,7 +276,7 @@ function JournalTable({ data, journal, account, onAccount, party, onParty, day, 
   data: Data; journal: MoneyJournalName; account: string; onAccount: (id: string) => void; party: string; onParty: (id: string) => void; day: string; onDay: (day: string) => void; filter?: ReactNode
 }) {
   const t = useTranslations("erpWork.money.journal")
-  const operations = useTranslations("erpWork.money.operations")
+  const operationName = useOperationName()
   const [shown, setShown] = useState(100)
   /** The program's journal lists its own documents only: cash taken to the bank stands in the journal of the cash desk. */
   const rows = useMemo(() => data.rows.filter((row) => (MONEY_JOURNALS[journal] as readonly MoneyKind[]).includes(row.kind)), [data.rows, journal])
@@ -291,7 +291,7 @@ function JournalTable({ data, journal, account, onAccount, party, onParty, day, 
       case "currency": return "AZN"
       case "purpose": return row.purpose
       case "party": return row.counterpartyName
-      case "operation": return operations(row.operation)
+      case "operation": return operationName(row.kind, row.operation)
       case "paperNumber": return row.paperNumber
       case "paperDate": return row.paperDate?.split("-").reverse().join(".") ?? ""
       case "account": return accountName(row.bankAccountId)
