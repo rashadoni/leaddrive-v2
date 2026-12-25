@@ -85,6 +85,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // A disagreement with an answer of the quality checklist: the call's card, where it is decided.
     // The weekly report on calls: the tab that shows that very letter.
     case "call_quality_report": return `/voip/insights?view=report`
+    // New complaints about the brands: the unhappy ones that wait.
+    case "social_finding": return `/social-monitoring?scope=all&view=mentions&tone=bad`
     // The weekly report of social monitoring; the id is the last day of its week.
     case "social_report": return `/social-monitoring?scope=all&view=reports&days=7&to=${encodeURIComponent(entityId)}`
     case "call_quality_complaint":

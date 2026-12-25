@@ -620,7 +620,8 @@
     "socialMonitoringReports": "Müştəriyə göndərmək üçün",
     "socialMonitoringAgent": "Cavabı AI hazırlayır",
     "socialMonitoringLegal": "Hüquqşünasa verilənlər",
-    "socialMonitoringSettings": "Monitorinq ayarları",
+    "socialMonitoringSettings": "Kimə xəbər getsin, cavabların tonu",
+    "socialMonitoringAdvanced": "YouTube, TikTok, Google Alerts",
     "accountEngagement": "Hesab fəallığı",
     "attributionModels": "Atribusiya modelləri",
     "kpiArena": "Oyunlaşdırılmış KPI lider lövhəsi",
@@ -1220,7 +1221,9 @@
     "socialMonitoringAgent": "AI agent",
     "socialMonitoringAgentFormer": "AI agent",
     "socialMonitoringLegal": "Hüquqi işlər",
-    "socialMonitoringSettings": "Monitorinq ayarları",
+    "socialMonitoringSettings": "Parametrlər",
+    "socialMonitoringSettingsFormer": "Monitorinq ayarları",
+    "socialMonitoringAdvanced": "Qoşulmalar və göndərmə",
     "snippets": "Hazır cavablar",
     "fieldPermissions": "Sahə icazələri",
     "voip": "VoIP",
@@ -25748,6 +25751,78 @@
     },
     "not": "Bunlar sizin haqda deyil"
   },
+  "socialSettings": {
+    "title": "Parametrlər",
+    "saving": "Yadda saxlanılır",
+    "saved": "Yadda saxlandı.",
+    "notSaved": "Yadda saxlanmadı. Bir az sonra yenidən yoxlayın.",
+    "notRead": "Parametrlər oxunmadı.",
+    "readOnly": "Burada nəyin necə qurulduğunu görürsünüz. Dəyişmək üçün administratora və ya menecerə deyin.",
+    "notice": {
+      "title": "Narazı yazı çıxanda kimə deyək",
+      "off": "İndi heç kimə xəbər getmir",
+      "nobody": "Xəbər alacaq adam yoxdur",
+      "nowSoon": "{names}: {how}, tapılan kimi",
+      "nowMorning": "{names}: {how}, hər səhər",
+      "bellOnly": "CRM bildirişi",
+      "bellAndMail": "CRM bildirişi və e-poçt",
+      "switch": "Narazı yazı çıxanda xəbər ver",
+      "who": "Kimə",
+      "when": "Nə vaxt",
+      "times": {
+        "now": "Tapılan kimi",
+        "morning": "Hər səhər 09:00-da"
+      },
+      "mail": "E-poçtla da göndər",
+      "about": "«Tapılan kimi» 10 dəqiqəyə qədər deməkdir. Bir neçə yazı birlikdə tapılanda bir bildiriş gəlir. Yalnız yandırandan sonra tapılan yazılar barədə xəbər gedir. Bir saatda narazı yazılar kəskin çoxalanda administrator və menecerlər bundan asılı olmadan xəbər alır."
+    },
+    "where": {
+      "title": "Harada axtarırıq",
+      "all": "Hər yerdə axtarılır",
+      "silent": "{n} yerdə axtarılmır",
+      "missing": "Bu brendlər axtarılmır: {brands}.",
+      "works": "İşləyir",
+      "about": "Harada axtarılacağını hər brendin öz səhifəsində seçirsiniz.",
+      "toBrands": "Brendlərə keç"
+    },
+    "tone": {
+      "title": "Cavabların tonu",
+      "names": {
+        "own": "AI yazıya görə özü seçir",
+        "warm": "Mehriban",
+        "formal": "Rəsmi",
+        "short": "Qısa"
+      },
+      "sample": "AI qaralamanı təxminən belə yazacaq:",
+      "samples": {
+        "warm": "Salam! Belə olduğuna görə çox təəssüf edirik. Bizə mesaj yazın, nə baş verdiyini birlikdə aydınlaşdıraq.",
+        "formal": "Salam. Yaranmış vəziyyətə görə üzr istəyirik. Zəhmət olmasa, müraciətinizin təfərrüatlarını bizə şəxsi mesajla göndərin.",
+        "short": "Üzr istəyirik. Təfərrüatı mesajla yazın, baxaq."
+      },
+      "ownAbout": "Şikayətə üzrxahlıqla, suala məlumatla, tərifə təşəkkürlə cavab hazırlanır.",
+      "about": "Seçim yeni qaralamalara aiddir. Cavab öz-özünə göndərilmir, son sözü siz deyirsiniz."
+    },
+    "legal": {
+      "title": "Hüquqi işlər",
+      "on": "Yeni yazılar siyahıya özü düşür",
+      "off": "Yeni yazılar siyahıya özü düşmür",
+      "switch": "Təhqir, böhtan və hədəni ayrıca siyahıya yığ",
+      "about": "Belə yazılar ayrıca siyahıda yoxlamanızı gözləyir, onlardan müraciətin qaralaması hazırlanır. Göndərməzdən əvvəl onu hüquqşünas oxumalıdır. Söndürəndə artıq yığılanlar qalır. Bu bölmə yalnız hüquqi işlərə icazəsi olanlara görünür.",
+      "open": "Hüquqi işləri aç"
+    },
+    "expert": {
+      "title": "Mütəxəssis üçün",
+      "about": "Gündəlik işdə bunlara ehtiyac yoxdur.",
+      "sources": "Axtarış mənbələri",
+      "sourcesAbout": "Hər axtarışın vəziyyəti, qoşulmuş səhifələr, əl ilə axtarış",
+      "media": "Şəkil və videolar",
+      "mediaAbout": "Şəkil və videoda brendin tanınması",
+      "agent": "AI agent",
+      "agentAbout": "Cavab üçün öz göstərişləriniz və cavab yazan hesablar",
+      "advanced": "Qoşulmalar və göndərmə",
+      "advancedAbout": "YouTube və TikTok hesabı, Google Alerts, AI qaralamalarının avtomatik hazırlanması"
+    }
+  },
   "socialReport": {
     "title": "Hesabat",
     "notRead": "Hesabatı yükləmək alınmadı.",
@@ -35502,6 +35577,7 @@
       "Settings": "Sistem konfiqurasiya hadisələri"
     },
     "kinds": {
+      "social_complaint": "Brend haqqında yeni narazı yazı tapıldı",
       "social_weekly_report": "Brendlər haqqında həftəlik hesabat hazırdır",
       "call_quality_weekly_report": "Zənglərin həftəlik hesabatı hazırdır",
       "call_quality_complaint": "Müştəri zəngdə şikayət etmək istədiyini dedi",
@@ -49482,11 +49558,6 @@
         "places": "Müştərilər və məhsullar",
         "team": "Komanda",
         "results": "Nəticələr"
-      },
-      "social": {
-        "read": "Oxumaq və cavab vermək",
-        "watch": "Nəyi izləyirik",
-        "tools": "Hesabat və AI"
       },
       "omni": {
         "chat": "Yazışmaq",

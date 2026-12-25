@@ -380,16 +380,18 @@ export const navItems: NavItem[] = [
   // Href'ы несут query-параметры одного роута; sidebar и matchNavItem матчат
   // их по pathname-части (см. navItemPathname), подсветка — по query.
   { module: "social", href: "/social-monitoring?scope=all&view=overview", icon: Activity, tKey: "socialMonitoringOverview", searchKeys: ["socialMonitoringOverviewFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", searchKeys: ["socialMonitoringClientsFormer"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=mentions", icon: SearchCheck, tKey: "socialMonitoringFindings", searchKeys: ["socialMonitoringReplies"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=sources", icon: Plug, tKey: "socialMonitoringSources", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", searchKeys: ["socialMonitoringClientsFormer"], group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=reports", icon: FileText, tKey: "socialMonitoringReports", searchKeys: ["socialMonitoringReportsFormer"], group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=settings", icon: Settings, tKey: "socialMonitoringSettings", searchKeys: ["socialMonitoringSettingsFormer"], group: "Social Monitoring" },
+  // Inside those five: found by the search and by their address.
   { module: "social", href: "/social-monitoring?scope=all&view=scenarios", icon: Target, tKey: "socialMonitoringScenarios", group: "Social Monitoring", partOf: "/social-monitoring?view=monitors" },
   { module: "social", href: "/social-monitoring?scope=all&view=subjects", icon: Tag, tKey: "socialMonitoringSubjects", searchKeys: ["socialMonitoringSubjectsFormer"], group: "Social Monitoring", partOf: "/social-monitoring?view=monitors" },
-  { module: "social", href: "/social-monitoring?scope=all&view=media", icon: ScanLine, tKey: "socialMonitoringMedia", searchKeys: ["socialMonitoringMediaFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=reports", icon: FileText, tKey: "socialMonitoringReports", searchKeys: ["socialMonitoringReportsFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=agent", icon: Sparkles, tKey: "socialMonitoringAgent", searchKeys: ["socialMonitoringAgentFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=legal", icon: Scale, tKey: "socialMonitoringLegal", group: "Social Monitoring", permissionScope: "social-legal" },
-  { module: "social", href: "/social-monitoring?scope=all&view=settings", icon: Settings, tKey: "socialMonitoringSettings", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=legal", icon: Scale, tKey: "socialMonitoringLegal", group: "Social Monitoring", permissionScope: "social-legal", partOf: "/social-monitoring?scope=all&view=settings" },
+  { module: "social", href: "/social-monitoring?scope=all&view=sources", icon: Plug, tKey: "socialMonitoringSources", group: "Social Monitoring", partOf: "/social-monitoring?scope=all&view=settings" },
+  { module: "social", href: "/social-monitoring?scope=all&view=media", icon: ScanLine, tKey: "socialMonitoringMedia", searchKeys: ["socialMonitoringMediaFormer"], group: "Social Monitoring", partOf: "/social-monitoring?scope=all&view=settings" },
+  { module: "social", href: "/social-monitoring?scope=all&view=agent", icon: Sparkles, tKey: "socialMonitoringAgent", searchKeys: ["socialMonitoringAgentFormer"], group: "Social Monitoring", partOf: "/social-monitoring?scope=all&view=settings" },
+  { module: "social", href: "/social-monitoring?scope=all&view=advanced", icon: Settings, tKey: "socialMonitoringAdvanced", group: "Social Monitoring", partOf: "/social-monitoring?scope=all&view=settings" },
   // Post-call analysis is part of the independently purchasable VoIP module,
   // not Support. A tenant with VoIP but without the service-desk module must
   // still see the summaries, transcripts and next steps from its AI calls.
