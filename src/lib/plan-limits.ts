@@ -8,6 +8,7 @@
 import { PLANS, type PlanId } from "@/lib/modules"
 import { prisma } from "@/lib/prisma"
 import { identityCrmSeatUserWhere } from "@/lib/identity/crm-seat-policy"
+import { NO_CRM_PASSWORD } from "@/lib/identity/no-crm-password"
 
 export type Resource = "users" | "contacts" | "ai_calls"
 
@@ -81,6 +82,16 @@ export async function checkUserLimit(orgId: string): Promise<{ allowed: boolean;
     }
   }
   return { allowed: true }
+}
+
+/**
+ * A person's first CRM password takes a seat: until then an employee of Personnel is not counted. Null — it may be
+ * written. A person who already has a password keeps the seat they hold, whatever the plan says now.
+ */
+export async function firstCrmPasswordRefusal(orgId: string, currentHash: string): Promise<{ error: string; code: "USER_LIMIT" } | null> {
+  if (currentHash !== NO_CRM_PASSWORD) return null
+  const limit = await checkUserLimit(orgId)
+  return limit.allowed ? null : { error: limit.message ?? "User limit reached", code: "USER_LIMIT" }
 }
 
 /**

@@ -100,7 +100,6 @@ jobs:
             src/__tests__/lib-social-monitoring-source-run.test.ts \
             src/__tests__/lib-social-ingest-envelope-replay.test.ts \
             src/__tests__/lib-social-ingest-mention.test.ts \
-            src/__tests__/lib-social-incremental-monitoring-report.test.ts \
             src/__tests__/lib-social-media-dashboard-filters.test.ts \
             src/__tests__/lib-social-monitoring-profiles.test.ts \
             src/__tests__/lib-social-monitoring-rollups.test.ts \

@@ -14,15 +14,15 @@ import {
 
 const SOCIAL_KEYS = [
   "social_monitoring_overview",
-  "social_monitoring_monitors",
   "social_monitoring_mentions",
-  "social_monitoring_sources",
+  "social_monitoring_monitors",
+  "social_monitoring_reports",
   "social_monitoring_scenarios",
   "social_monitoring_subjects",
-  "social_monitoring_media",
-  "social_monitoring_reports",
-  "social_monitoring_agent",
   "social_monitoring_legal",
+  "social_monitoring_sources",
+  "social_monitoring_media",
+  "social_monitoring_agent",
 ]
 
 describe("voice navigation identity", () => {
@@ -41,7 +41,9 @@ describe("voice navigation identity", () => {
     expect(settings?.href).toContain("view=settings")
     expect(Object.values(VOICE_SECTION_ALIASES).flatMap((entry) => entry.ru)).not.toContain("Настройки мониторинга")
     expect(VOICE_SECTION_KEYS).not.toContain("social_monitoring_settings")
+    expect(VOICE_SECTION_KEYS).not.toContain("social_monitoring_advanced")
     expect(voiceSectionFromLocation("/social-monitoring", "?scope=all&view=settings")).toBeNull()
+    expect(voiceSectionFromLocation("/social-monitoring", "?scope=all&view=advanced")).toBeNull()
   })
 
   it("recognizes exact Social views inside a brand workspace without scope=all", () => {

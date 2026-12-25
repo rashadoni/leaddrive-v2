@@ -1040,6 +1040,17 @@ export function socialWeeklyReportNotice(report: { period: string; total: number
   })
 }
 
+/** Something bad was written about a brand. Nothing of its words: the push is read on a locked screen. */
+export function socialComplaintNotice(found: { count: number; brands: string[]; places: string[]; author: string | null }): NoticeText {
+  const { count, brands, places, author } = found
+  const where = (sites: string) => [...brands, places.map((place) => (place === "web" ? sites : place)).join(", "), ...(author ? [author] : [])].filter(Boolean).join(" · ")
+  return say({
+    az: { title: count === 1 ? "Yeni narazı yazı" : `Yeni narazı yazılar: ${count}`, message: where("Xəbər saytları") },
+    ru: { title: count === 1 ? "Новая недовольная запись" : `Новые недовольные записи: ${count}`, message: where("Новостные сайты") },
+    en: { title: count === 1 ? "A new unhappy post" : `New unhappy posts: ${count}`, message: where("News sites") },
+  })
+}
+
 // ── Tasks, territories, contract requests ──────────────────────────────────
 
 /** `words` — the message itself, as the colleague wrote it. */

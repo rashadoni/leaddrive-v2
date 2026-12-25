@@ -147,7 +147,7 @@ export type MonitoringProfileFindingSummary = {
   comments: number
   media: number
   // Не-размеченные упоминания (sentiment IS NULL) считаются нейтральными,
-  // как и в /api/v1/social/analytics — поэтому positive+neutral+negative = total.
+  // поэтому positive+neutral+negative = total.
   positive: number
   neutral: number
   negative: number

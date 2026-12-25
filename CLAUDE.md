@@ -3756,6 +3756,10 @@ has expired», и об этом не сказал никто: нашли слу�
   проверяет `readApidojoAnswer`: изменилась, прогон упал или бренд с записями вдруг пуст по всем фразам — администраторам уведомление,
   проход делает прежний поставщик. Пустые фразы спрашиваются ещё до двух раз: TikTok отдаёт их пустыми случайно. Стерегут
   `lib-apidojo-supplier.test.ts` и `social-route-provider-cursor-postgres.test.ts`.
+- **«Parametrlər» (`src/lib/social/settings`) — плитки; в меню пять пунктов**, остальные страницы модуля открываются из них, поиском и
+  по адресу (`partOf`), прежние настройки — `view=advanced`. О недовольной записи говорим выбранным людям (`complaints.ts`, те же
+  минуты тика, что у письма): выключено, пока не включили; запись занимается (`complaintToldAt`) до отправки. Группа WhatsApp для
+  лидов ничего не отправляет — не обещать. Тон (`socialReplyTone`) доходит до каждого черновика через `companyReplyVoice`.
 - **«Hesabat» — один объект на экран, PDF, Excel и письмо** (`src/lib/social/report`): новую цифру отчёта — в `reportFigures`, а не в
   рисующий файл. Письмо по понедельникам (`mail.ts`, тик `commitment-escalation`, минуты `% 10 === 2`) выключено, пока не включили.
 - **Новостные сайты и открытые Telegram-каналы читаются бесплатно, раз в ~15 минут** (`src/lib/social/news-watch`, 2026-12-25): RSS и `t.me/s`,
@@ -3763,7 +3767,7 @@ has expired», и об этом не сказал никто: нашли слу�
   Instagram, Facebook и TikTok не писать: риск для нашего приложения Meta.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
   `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
-  `social-brands-ui.test.ts`, `social-report-ui.test.ts`.
+  `social-brands-ui.test.ts`, `social-report-ui.test.ts`, `social-settings-ui.test.ts`.
 
 ## «Şirkətin göstəriciləri» — `/reports`: `src/lib/reports/home` (2026-12-25)
 
@@ -4704,6 +4708,21 @@ keçirilmə» в карточке сотрудника. Расчёта зарп�
 - Стерегут `mtm-personnel-papers-postgres.test.ts` (шаг «MTM attendance database gate» в `static-checks` и в деплое),
   `lib-mtm-personnel-papers.test.ts`, `mtm-personnel-papers-ui.test.ts`, случай «Arayışlar» в `mtm-kabinet-postgres.test.ts` и
   `browser-certificate-and-property` в `mtm-attendance-e2e.yml`.
+
+## Сотрудники не занимают места, «Şirkət məlumatları» в кадрах — `src/lib/identity/crm-seat-policy.ts`, `attendance-company-page.tsx` (2026-12-25)
+
+Владелец по макету `docs/mockups/staffdrive-inside` — «Давай, строй»: компания, купившая одни кадры, упиралась в число пользователей
+тарифа на шестом сотруднике и не имела страницы, где написать своё название, VÖEN и директора.
+
+- **Место занимает тот, кто может открыть программу.** Сотрудник, добавленный в кадрах, хранит вместо пароля `NO_CRM_PASSWORD` и не
+  считается; считать места — только через `identityCrmSeatUserWhere`. Открыть ему модули — ещё не место, дать первый пароль CRM — место.
+  **Новый маршрут, который пишет человеку пароль CRM, спрашивает `firstCrmPasswordRefusal`** (так делают кнопка администратора и
+  «Забыли пароль»): 403 `USER_LIMIT`, пароль не записан.
+- «Əməkdaşlar» показывает два числа: сколько сотрудников и сколько пользователей программы (`programUsers`).
+- **Данные компании одни**: `/mtm/attendance/company` читает и пишет `settings.invoice` тем же маршрутом, что счета и «Наши реквизиты»,
+  и шлёт только изменённое. Пишет администратор (`settings` write), HR читает. Пробел трудового договора ведёт сюда, а не в «Договоры».
+- Стерегут случаи о местах в `mtm-mobile-login-code-postgres.test.ts` и `mtm-attendance-employees-postgres.test.ts` (гейты в
+  `static-checks` и в деплое), `mtm-company-page-ui.test.ts`.
 
 ## «Əmək haqqı»: зарплата за месяц — `src/lib/mtm/payroll.ts`, `payroll-rules.ts`, `payroll-store.ts` (2026-12-25)
 

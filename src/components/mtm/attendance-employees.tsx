@@ -126,6 +126,9 @@ export function MtmAttendanceEmployees() {
     {added && <p role="status" className="max-w-prose rounded-xl border border-l-4 border-border border-l-emerald-500 bg-card text-foreground dark:border-l-emerald-500 p-4 text-sm" data-testid="attendance-employee-added">{p("addEmployeeDone", added)}</p>}
     {loading && !directory && <p role="status" className="text-sm text-muted-foreground">{t("employeesLoading")}</p>}
     {error && <p role="alert" className="max-w-prose text-sm text-destructive">{t(error)}</p>}
+    {/* Two numbers, because only one of them is what the plan counts (owner, 2026-12-25). */}
+    {directory && !denied && directory.programUsers !== undefined && <dl className="grid gap-3 sm:grid-cols-2" data-testid="employees-seats">{([["employees", active.length, "seatEmployees", "seatEmployeesHint"], ["users", directory.programUsers, "seatUsers", "seatUsersHint"]] as const).map(([key, count, word, hint]) => <div key={key} data-seat={key} className="rounded-2xl border bg-card p-5">
+      <dt className="flex items-baseline gap-2"><b className="text-3xl font-semibold tabular-nums">{count}</b><span className="font-medium">{p(word)}</span></dt><dd className="mt-1 text-sm text-muted-foreground">{p(hint)}</dd></div>)}</dl>}
     {directory && !denied && <PersonnelDeadlines revision={directory} />}
     {directory && !denied && <MtmAttendanceTimeRollout employees={active} companySlug={directory.companySlug} onShowMissing={unit => { setDepartment(unit); setTimeFilter("OUT"); setParticipation("ALL"); reset() }} />}
     {directory && !denied && <section className="space-y-4 rounded-2xl border bg-card p-5" data-testid="employees-roster" aria-label={t("employeesRoster")} onClickCapture={followRow}>

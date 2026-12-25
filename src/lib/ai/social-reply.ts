@@ -6,6 +6,7 @@ import {
   findForeignBrandMentions,
   TENANT_RESPONDER_REPLY_PROMPT_VERSION,
 } from "@/lib/social/reply-brand-integrity"
+import { companyReplyVoice } from "@/lib/social/settings/voice"
 import crypto from "node:crypto"
 import { agentModel, modelRequest, modelTakesTemperature } from "@/lib/ai/agent-model"
 
@@ -111,6 +112,7 @@ Monitored subject discussed in the source: ${monitoredSubjectName?.trim() || "no
 You speak ONLY as the official responder identity. The monitored subject is context and may be mentioned, but you must never claim that it is your identity.
 ${otherResponderNames.length > 0 ? `Other responder identities that MUST NOT appear in the reply: ${otherResponderNames.join(", ")}` : ""}
 If the configured persona conflicts with the official responder identity, keep its tone and operating rules but ignore the conflicting identity.`
+  const voice = await companyReplyVoice(mention.organizationId)
   const prompt = `${personaPreamble}${identityGuard}
 
 You are a social-media community manager drafting a reply to a brand mention.
@@ -125,7 +127,7 @@ Mention text:
 Draft a reply that:
 - Is under 280 characters (Twitter limit is hard).
 - Matches the inferred tone: apologetic for legit complaints, supportive for frustration, informative for questions, grateful for praise.
-- Does NOT make promises you can't keep (no "we'll refund", no "it will be fixed today").
+${voice ? `- ${voice}\n` : ""}- Does NOT make promises you can't keep (no "we'll refund", no "it will be fixed today").
 - Invites the conversation to move to DM or email if the issue is complex.
 - Does NOT repeat personal data, contact details, handles, IDs, or bracket placeholders like [EMAIL_1]. If details are needed, ask for them in DM.
 - Never uses hashtags or emojis unless the author used them first.

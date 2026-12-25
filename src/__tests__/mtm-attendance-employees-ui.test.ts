@@ -417,6 +417,14 @@ describe("Add employee", () => {
       expect(form().querySelector('[role="alert"]')!.textContent).toBe(p("addEmployeeUserLimit"))
     }
   })
+  it("says how many employees there are beside how many people the plan counts", async () => {
+    fetchMock.mockImplementation(async () => response({ ...directory, programUsers: 2 }))
+    await render()
+    const active = directory.employees.filter(employee => employee.status === "ACTIVE").length
+    const seat = (key: string) => container.querySelector(`[data-testid="employees-seats"] [data-seat="${key}"]`)!.textContent
+    expect(seat("employees")).toContain(`${active}${p("seatEmployees")}`); expect(seat("employees")).toContain(p("seatEmployeesHint"))
+    expect(seat("users")).toContain(`2${p("seatUsers")}`)
+  })
   it("does not look up a phone after an administrator permission refusal", async () => {
     fetchMock.mockImplementation(async url => String(url).endsWith("/employees/new") ? response(null, 403, "MTM_ATTENDANCE_EMPLOYEE_ADMIN_REQUIRED") : response(directory))
     await render()
