@@ -101,7 +101,7 @@ describe("help video availability", () => {
     // "Video hələ yüklənməyib". (/leads was the reported case; it has a guide
     // since 2026-07-29, so the assertion moved to still-unrecorded sections.)
     // /contracts has its film since 2026-12-03 and its analytics screen since 2026-12-07 (az).
-    for (const path of ["/campaign-roi", "/mtm/map", "/reports/sales", "/companies"]) {
+    for (const path of ["/campaign-roi", "/mtm/map", "/pricing", "/companies"]) {
       expect(resolveHelpVideoRouteEntry(path)).not.toBeNull() // still registered…
       expect(getHelpVideoForPath(path, "az")).toBeNull() // …but not offered
       expect(getHelpVideoForPath(path, "en")).toBeNull()
@@ -305,6 +305,23 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("contact-card", "az")).toBe("Müştərinin kartı")
   })
 
+  it("«Analytics»: the first screen plays the whole path, in every language", () => {
+    // Filmed on 2026-12-25 over a made-up furniture workshop.
+    const lists = {
+      "/reports": ["analytics", "reports", "report-builder", "report-builder-table"],
+      "/reports/sales": ["reports"],
+      "/reports/builder": ["report-builder", "report-builder-table"],
+    }
+    for (const locale of ["az", "ru", "en"] as const) {
+      for (const [path, slugs] of Object.entries(lists)) {
+        expect(getHelpVideoPlaylist(getHelpVideoForPath(path, locale)!, locale).map((film) => film.slug), `${path} ${locale}`).toEqual(slugs)
+        for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, locale)!, locale), `${slug}.${locale}`).toBeGreaterThan(20)
+      }
+    }
+    expect(formatHelpVideoTitle("analytics", "az")).toBe("Şirkətin göstəriciləri")
+    expect(formatHelpVideoTitle("report-builder", "ru")).toBe("Собрать отчёт по шагам")
+  })
+
   it("«AI agent»: the page plays its own film in az, and nothing in a language it is not recorded in", () => {
     // Filmed on 2026-12-22. /inbox/ai-training redirects to the page, so it needs no route of its own.
     expect(getHelpVideoForPath("/inbox/ai-agent", "az")?.slug).toBe("inbox-ai-agent")
@@ -378,10 +395,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261225-lead-card",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261225-analytics",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261225-lead-card",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261225-analytics",
     )
   })
 
