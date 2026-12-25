@@ -28,7 +28,7 @@ export function ScoreReasons({ details, className }: { details: unknown; classNa
         {lines.map((line) => {
           const Sign = SIGN[line.key] ?? Gauge
           return (
-            <li key={line.key} data-reason={line.key} className="grid grid-cols-[20px_minmax(0,1.3fr)_minmax(0,1fr)_44px] items-center gap-2.5 text-[15px] font-medium leading-tight">
+            <li key={line.key} data-reason={line.key} className="grid grid-cols-[20px_minmax(0,1.3fr)_minmax(0,1fr)_50px] items-center gap-2.5 text-[15px] font-medium leading-tight">
               <Sign aria-hidden className="h-[18px] w-[18px] text-muted-foreground" />
               <span>{PLAIN.has(line.key) ? t(`lead.factor.${line.key}` as "lead.factor.recency") : getLeadScoreFactorLabel(line.key, tl)}</span>
               {line.word ? <span className="col-span-2 text-right text-sm text-muted-foreground">{t(`lead.reason.${line.word}`)}</span> : (
