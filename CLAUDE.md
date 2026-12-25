@@ -4677,6 +4677,21 @@ keçirilmə» в карточке сотрудника. Расчёта зарп�
   `lib-mtm-personnel-papers.test.ts`, `mtm-personnel-papers-ui.test.ts`, случай «Arayışlar» в `mtm-kabinet-postgres.test.ts` и
   `browser-certificate-and-property` в `mtm-attendance-e2e.yml`.
 
+## Сотрудники не занимают места, «Şirkət məlumatları» в кадрах — `src/lib/identity/crm-seat-policy.ts`, `attendance-company-page.tsx` (2026-12-25)
+
+Владелец по макету `docs/mockups/staffdrive-inside` — «Давай, строй»: компания, купившая одни кадры, упиралась в число пользователей
+тарифа на шестом сотруднике и не имела страницы, где написать своё название, VÖEN и директора.
+
+- **Место занимает тот, кто может открыть программу.** Сотрудник, добавленный в кадрах, хранит вместо пароля `NO_CRM_PASSWORD` и не
+  считается; считать места — только через `identityCrmSeatUserWhere`. Открыть ему модули — ещё не место, дать первый пароль CRM — место.
+  **Новый маршрут, который пишет человеку пароль CRM, спрашивает `firstCrmPasswordRefusal`** (так делают кнопка администратора и
+  «Забыли пароль»): 403 `USER_LIMIT`, пароль не записан.
+- «Əməkdaşlar» показывает два числа: сколько сотрудников и сколько пользователей программы (`programUsers`).
+- **Данные компании одни**: `/mtm/attendance/company` читает и пишет `settings.invoice` тем же маршрутом, что счета и «Наши реквизиты»,
+  и шлёт только изменённое. Пишет администратор (`settings` write), HR читает. Пробел трудового договора ведёт сюда, а не в «Договоры».
+- Стерегут случаи о местах в `mtm-mobile-login-code-postgres.test.ts` и `mtm-attendance-employees-postgres.test.ts` (гейты в
+  `static-checks` и в деплое), `mtm-company-page-ui.test.ts`.
+
 ## «Əmək haqqı»: зарплата за месяц — `src/lib/mtm/payroll.ts`, `payroll-rules.ts`, `payroll-store.ts` (2026-12-25)
 
 Владелец: «Давай, шаг 3», макет `docs/mockups/personnel-payroll` — «Давай, делай по макету». Страница `/mtm/attendance/payroll`: табель →
