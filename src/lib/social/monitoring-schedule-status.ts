@@ -33,7 +33,7 @@ export const SOURCE_OVERDUE_GRACE_MINUTES = 60
 /** Потолок выборки: панель показывает счётчики, а не список. */
 const STATUS_SOURCE_SCAN_LIMIT = 500
 
-const SCHEDULABLE_SOURCE_STATUSES = ["active", "limited", "needs_setup"]
+export const SCHEDULABLE_SOURCE_STATUSES = ["active", "limited", "needs_setup"]
 
 export type SocialMonitoringScheduleStatus = {
   /** Разрешён ли сбор по расписанию для этого клиента. */
@@ -89,7 +89,7 @@ export async function recordSocialMonitoringScheduleTick(now = new Date()): Prom
   `
 }
 
-type ScheduleSourceRow = {
+export type ScheduleSourceRow = {
   createdAt: Date
   lastCheckedAt: Date | null
   lastError: string | null
@@ -119,6 +119,42 @@ type ScheduleSourceRow = {
   }>
 }
 
+/** What `participatesInSchedule` reads of a source. */
+export const SCHEDULE_SOURCE_SELECT = {
+  createdAt: true,
+  lastCheckedAt: true,
+  lastError: true,
+  platform: true,
+  sourceType: true,
+  url: true,
+  handle: true,
+  ownership: true,
+  status: true,
+  collectionMode: true,
+  settings: true,
+  routePlans: {
+    where: { status: { not: "INVALIDATED" } },
+    select: {
+      status: true,
+      capability: true,
+      primaryAdapter: true,
+      fallbackAdapters: true,
+      capabilityProofId: true,
+      budget: true,
+      policyVersion: true,
+      dependsOnCapability: true,
+      lastFailureClass: true,
+    },
+  },
+  subjectSources: {
+    select: {
+      relationType: true,
+      scenarioId: true,
+      subject: { select: { status: true } },
+    },
+  },
+} satisfies Prisma.MonitoringSourceSelect
+
 function recordFrom(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
@@ -135,7 +171,7 @@ function recordFrom(value: unknown): Record<string, unknown> {
  * навсегда — панель светила бы «Отстаёт» вечно, и жёлтому предупреждению
  * перестали бы верить ровно так же, как раньше верили тишине.
  */
-function participatesInSchedule(source: ScheduleSourceRow, organizationSettings: unknown): boolean {
+export function participatesInSchedule(source: ScheduleSourceRow, organizationSettings: unknown): boolean {
   if (source.platform === "web") {
     const settings = recordFrom(source.settings)
     const scenarioLinked = source.subjectSources.some(link => link.scenarioId)
@@ -186,40 +222,7 @@ export async function socialMonitoringScheduleStatus(
     prisma.monitoringSource.findMany({
       where: { organizationId, status: { in: SCHEDULABLE_SOURCE_STATUSES } },
       take: STATUS_SOURCE_SCAN_LIMIT,
-      select: {
-        createdAt: true,
-        lastCheckedAt: true,
-        lastError: true,
-        platform: true,
-        sourceType: true,
-        url: true,
-        handle: true,
-        ownership: true,
-        status: true,
-        collectionMode: true,
-        settings: true,
-        routePlans: {
-          where: { status: { not: "INVALIDATED" } },
-          select: {
-            status: true,
-            capability: true,
-            primaryAdapter: true,
-            fallbackAdapters: true,
-            capabilityProofId: true,
-            budget: true,
-            policyVersion: true,
-            dependsOnCapability: true,
-            lastFailureClass: true,
-          },
-        },
-        subjectSources: {
-          select: {
-            relationType: true,
-            scenarioId: true,
-            subject: { select: { status: true } },
-          },
-        },
-      },
+      select: SCHEDULE_SOURCE_SELECT,
     }) as Promise<ScheduleSourceRow[]>,
   ])
 

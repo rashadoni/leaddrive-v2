@@ -28,6 +28,11 @@ export default function SocialMonitoringHelpEn() {
         or work a mention, the stat cards at the top and the feed update right away.
       </HelpScenario>
 
+      <HelpSection title="Panel: start the day here">
+        <p><HelpKey>Panel</HelpKey> first shows the unhappy post that waits for a decision, then what people think, where and on which days they write. Press any figure to open exactly those posts.</p>
+        <p>The yellow strip says where nothing is searched automatically now. No posts from there does not mean nothing was written.</p>
+      </HelpSection>
+
       <HelpSection title="Findings: going through what is written about your brand">
         <HelpStep n={1}>
           <p>Open <HelpKey>Findings</HelpKey> in the menu. Posts nobody has reviewed come first, the unhappy at the very top. Choose the brand, the place and the mood with the buttons above.</p>
