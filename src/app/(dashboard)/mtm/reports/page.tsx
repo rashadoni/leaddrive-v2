@@ -254,7 +254,7 @@ export default function MtmReportsPage() {
                     >
                       <span className="min-w-0 truncate">{t(`type_${rt}`)}</span>
                       {rt === "client_visits" && newClientVisits.isNew ? (
-                        <span className="shrink-0 rounded-full bg-orange-600 px-1.5 text-[10px] font-bold text-white" data-testid="mtm-report-new">{t("clientVisits.new")}</span>
+                        <span className="shrink-0 rounded-full bg-orange-600 px-1.5 text-xs font-semibold text-white" data-testid="mtm-report-new">{t("clientVisits.new")}</span>
                       ) : null}
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>
                     </button>

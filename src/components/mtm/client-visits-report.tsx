@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { ChevronDown, ChevronRight, Download, Users, MapPin, Clock, Stethoscope, UserX, CalendarCheck, Handshake } from "lucide-react"
@@ -28,14 +28,23 @@ interface Answer {
   timezone: string
 }
 
-const ZONE_CLASS: Record<ZoneState, string> = {
-  in: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-  out: "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300",
-  unknown: "bg-muted text-muted-foreground",
+// A status is the colour of its words and a dot, never a pale pill (MTM calm colours, owner 2026-10-18).
+const ZONE_CLASS: Record<ZoneState | "some", string> = {
+  in: "text-emerald-700 dark:text-emerald-400",
+  out: "text-red-700 dark:text-red-400",
+  some: "text-amber-700 dark:text-amber-400",
+  unknown: "text-muted-foreground",
 }
 const CATEGORY_CLASS: Record<string, string> = {
-  VIP: "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300",
-  A: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
+  VIP: "border-amber-500 text-amber-800 dark:text-amber-300",
+  A: "border-emerald-500 text-emerald-800 dark:text-emerald-300",
+}
+function Status({ tone, children }: { tone: keyof typeof ZONE_CLASS; children: ReactNode }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 font-medium ${ZONE_CLASS[tone]}`}>
+      <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />{children}
+    </span>
+  )
 }
 
 /**
@@ -201,7 +210,7 @@ export function ClientVisitsReport({ query, headers, waiting }: { query: string;
                       const href = row.kind === "contact" ? `/mtm/contacts/${encodeURIComponent(row.id)}` : `/mtm/customers/${encodeURIComponent(row.id)}`
                       return (
                         <Fragment key={row.key}>
-                          <tr className={`border-b align-top last:border-0 ${row.visits > 0 ? "cursor-pointer hover:bg-muted/30" : "bg-amber-50/40 dark:bg-amber-950/10"}`}
+                          <tr className={`border-b align-top last:border-0 ${row.visits > 0 ? "cursor-pointer hover:bg-muted/30" : "bg-muted/20"}`}
                             onClick={row.visits > 0 ? () => toggle(row.key) : undefined} data-testid="mtm-client-visits-row" data-key={row.key}>
                             <td className="min-w-56 px-3 py-2.5">
                               <div className="flex items-start gap-1.5">
@@ -210,7 +219,7 @@ export function ClientVisitsReport({ query, headers, waiting }: { query: string;
                                   : <span className="w-4 shrink-0" />}
                                 <div className="min-w-0">
                                   <Link href={href} onClick={(event) => event.stopPropagation()} className="font-medium text-foreground hover:underline" title={t("openClient")}>{row.name}</Link>
-                                  {row.category ? <span className={`ml-1.5 rounded px-1.5 py-px text-[11px] font-bold ${CATEGORY_CLASS[row.category] ?? "bg-muted text-muted-foreground"}`}>{row.category}</span> : null}
+                                  {row.category ? <span className={`ml-1.5 rounded border px-1.5 text-xs font-semibold ${CATEGORY_CLASS[row.category] ?? "border-border text-muted-foreground"}`}>{row.category}</span> : null}
                                   <p className="text-xs text-muted-foreground">
                                     {[row.specialty ?? (row.kind === "customer" ? t("institution") : null), row.district, row.place].filter(Boolean).join(" · ")}
                                   </p>
@@ -250,18 +259,14 @@ export function ClientVisitsReport({ query, headers, waiting }: { query: string;
                             <td className="whitespace-nowrap px-3 py-2.5">{row.avgMinutes !== null ? t("minutes", { value: row.avgMinutes }) : "—"}</td>
                             <td className="whitespace-nowrap px-3 py-2.5">
                               {row.measured ? (
-                                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${row.inZone === row.measured ? ZONE_CLASS.in : row.inZone === 0 ? ZONE_CLASS.out : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"}`}>
-                                  {row.inZone} / {row.measured}
-                                </span>
+                                <Status tone={row.inZone === row.measured ? "in" : row.inZone === 0 ? "out" : "some"}>{row.inZone} / {row.measured}</Status>
                               ) : "—"}
                             </td>
                             <td className="px-3 py-2.5 tabular-nums">{row.joint || "—"}</td>
                             {showNorm ? (
                               <td className="whitespace-nowrap px-3 py-2.5">
                                 {row.norm ? (
-                                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${row.norm.state === "COVERED" ? ZONE_CLASS.in : ZONE_CLASS.out}`} title={t(`norm.${row.norm.state}`)}>
-                                    {row.norm.actual} / {row.norm.required}
-                                  </span>
+                                  <span title={t(`norm.${row.norm.state}`)}><Status tone={row.norm.state === "COVERED" ? "in" : "out"}>{row.norm.actual} / {row.norm.required}</Status></span>
                                 ) : "—"}
                               </td>
                             ) : null}
@@ -286,9 +291,9 @@ export function ClientVisitsReport({ query, headers, waiting }: { query: string;
                                           <td className="px-2 py-1.5">{line.place}</td>
                                           <td className="whitespace-nowrap px-2 py-1.5">{line.open ? t("open") : line.duration !== null ? t("minutes", { value: line.duration }) : "—"}</td>
                                           <td className="whitespace-nowrap px-2 py-1.5">
-                                            <span className={`rounded-full px-2 py-0.5 font-semibold ${ZONE_CLASS[line.zone]}`}>
+                                            <Status tone={line.zone}>
                                               {t(`zone.${line.zone}`)}{line.distanceMeters !== null ? ` · ${t("distance", { meters: line.distanceMeters })}` : ""}
-                                            </span>
+                                            </Status>
                                           </td>
                                           <td className="px-2 py-1.5">
                                             {line.joint.length ? <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{line.joint.join(", ")}</span> : "—"}
