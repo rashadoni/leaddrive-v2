@@ -364,7 +364,7 @@ export async function homeContext(reader: HomeReader, options: { now: Date; curr
   if (may.voip) {
     const channels = visibleChannelWhere(await hiddenChannelIdsFor({ ...reader, principalType: "session" }))
     const calls = (range: DayRange): Where => ({ organizationId: orgId, createdAt: moments(range), AND: [accessibleCallWhere(role, userId), notDemoCall, ...(channels ? [channels] : [])] })
-    const upset = (range: DayRange): Where => ({ organizationId: orgId, createdAt: moments(range), AND: [callsOf({ userId, role }), notDemoCall], qualitySignals: { some: { kind: "left_upset", status: { not: "dismissed" } } } })
+    const upset = (range: DayRange): Where => ({ organizationId: orgId, createdAt: moments(range), AND: [callsOf({ organizationId: orgId, userId, role }), notDemoCall], qualitySignals: { some: { kind: "left_upset", status: { not: "dismissed" } } } })
     const callRecords = async (where: Where, card: boolean): Promise<HomeRecord[]> => (await prisma.callLog.findMany({
       where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: HOME_RECORDS,
       select: { id: true, direction: true, fromNumber: true, toNumber: true, createdAt: true, contact: { select: { fullName: true } } },
