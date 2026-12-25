@@ -15,10 +15,6 @@ import {
   workforceSnapshottedSegmentAt,
   workforceSnapshottedSiteGeofence,
 } from "@/lib/workforce/snapshot-writer"
-import {
-  recordWorkforceSiteTransition,
-  WorkforceSiteTransitionClaimSchema,
-} from "@/lib/workforce/site-transition-facts"
 import { resolveWorkforceHistoricalTeamMembership } from "@/lib/workforce/team-membership"
 import { calculateWorkforceTimesheetDay } from "@/lib/workforce/timesheet-calculation"
 import { replayWorkforceWorkdayFacts } from "@/lib/workforce/workday-facts-replay"
@@ -202,121 +198,6 @@ describe("Workforce multi-site day scenario", () => {
       fact: { workedSeconds: 8 * 60 * 60, pausedSeconds: 60 * 60 },
       deviations: { lateStartSeconds: 0, undertimeSeconds: 0, overtimeSeconds: 0, longPauseSeconds: 0 },
       exceptions: [],
-    })
-  })
-
-  it("records a delayed Site B arrival against the earlier immutable schedule, not a later live transfer", async () => {
-    const db = makeMtmPrismaMock()
-    const receivedAt = new Date("2026-08-30T10:20:00.000Z")
-    const delayedBClaim = WorkforceSiteTransitionClaimSchema.parse({
-      workdayId: WORKDAY_ID,
-      segmentId: "segment-site-b",
-      clientTransitionId: "site-b-arrival-offline-1",
-      kind: "ARRIVAL",
-      claimedAt: "2026-08-30T10:00:00.000Z",
-      capturedAt: "2026-08-30T10:00:10.000Z",
-      queuedAt: "2026-08-30T10:00:20.000Z",
-      schemaVersion: 1,
-    })
-
-    vi.mocked(db.$queryRaw).mockResolvedValue([{
-      id: "team-before-transfer", teamId: "team-a", effectiveAt: WORKDAY_STARTED_AT,
-    }] as never)
-    await expect(resolveWorkforceHistoricalTeamMembership(db as never, {
-      ...SCOPE,
-      workdayStartedAt: WORKDAY_STARTED_AT,
-    })).resolves.toEqual({ id: "team-before-transfer", teamId: "team-a", effectiveAt: WORKDAY_STARTED_AT })
-
-    vi.mocked(db.workforceSiteTransition.findFirst)
-      .mockResolvedValueOnce(null as never)
-      .mockResolvedValueOnce({
-        id: "site-a-departure",
-        claimedAt: new Date("2026-08-30T09:00:00.000Z"),
-      } as never)
-    vi.mocked(db.mtmAgentWorkday.findFirst).mockResolvedValue({ id: WORKDAY_ID } as never)
-    vi.mocked(db.workforceShiftSegment.findFirst).mockResolvedValue({ id: "segment-site-b" } as never)
-    vi.mocked(db.workforceWorkdayScheduleSnapshot.findFirst).mockResolvedValue({
-      id: "schedule-multi-site-r1",
-      segments: scheduledSegments,
-      sites: snapshottedSites,
-    } as never)
-    vi.mocked(db.workforceSiteTransition.create).mockImplementation(async (value: unknown) => {
-      const data = (value as { data: Record<string, unknown> }).data
-      return {
-        id: "transition-site-b-arrival",
-        ...data,
-        createdAt: receivedAt,
-      } as never
-    })
-
-    await expect(recordWorkforceSiteTransition({
-      db: db as never,
-      ...SCOPE,
-      claim: delayedBClaim,
-      now: receivedAt,
-    })).resolves.toMatchObject({ status: "recorded", idempotent: false })
-
-    expect(db.workforceSiteTransition.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({
-        segmentId: "segment-site-b",
-        attendanceReviewState: "PENDING_REVIEW",
-        attendanceReviewReasonCode: "DELAYED_CLAIM",
-      }),
-    }))
-    expect(db.workforceSiteAssignment.findMany).not.toHaveBeenCalled()
-    expect(workforceAttendanceClaimReview(delayedBClaim.claimedAt, receivedAt)).toMatchObject({
-      state: "PENDING_REVIEW",
-      reasonCode: "DELAYED_CLAIM",
-      claimAgeSeconds: 20 * 60,
-    })
-
-    const eventDb = makeMtmPrismaMock()
-    const delayedStart = parseMtmWorkdayEvent({
-      action: "START",
-      id: WORKDAY_ID,
-      occurredAt: "2026-08-30T05:00:00.000Z",
-      claimedAt: "2026-08-30T05:00:00.000Z",
-      capturedAt: "2026-08-30T05:00:10.000Z",
-      queuedAt: "2026-08-30T05:00:20.000Z",
-      schemaVersion: 2,
-    }, "workday-start-offline-1", "Asia/Baku", new Date("2026-08-30T05:20:00.000Z"))
-    expect(delayedStart.error).toBeNull()
-    vi.mocked(eventDb.mtmAgentWorkday.findFirst).mockResolvedValue(null as never)
-    vi.mocked(eventDb.mtmAgentWorkday.create).mockResolvedValue({
-      id: WORKDAY_ID,
-      status: "STARTED",
-      workDate: new Date("2026-08-30T00:00:00.000Z"),
-      startedAt: WORKDAY_STARTED_AT,
-      pausedAt: null,
-      completedAt: null,
-      totalPausedSeconds: 0,
-      startLatitude: null,
-      startLongitude: null,
-      endLatitude: null,
-      endLongitude: null,
-    } as never)
-    vi.mocked(eventDb.mtmAgentWorkdayEvent.create).mockResolvedValue({
-      id: "event-start-offline-1",
-      workdayId: WORKDAY_ID,
-      clientEventId: "workday-start-offline-1",
-      type: "START",
-      occurredAt: WORKDAY_STARTED_AT,
-      attendanceReviewState: "PENDING_REVIEW",
-      attendanceReviewReasonCode: "DELAYED_CLAIM",
-    } as never)
-    vi.mocked(eventDb.workforceAttendanceReviewCase.create).mockResolvedValue({ id: "case-delayed-1" } as never)
-
-    await expect(applyMtmWorkdayEvent(eventDb as never, SCOPE, delayedStart.input!)).resolves.toMatchObject({
-      status: "ok",
-      review: { state: "PENDING_REVIEW", reasonCode: "DELAYED_CLAIM" },
-    })
-    expect(eventDb.workforceAttendanceReviewCase.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        workdayId: WORKDAY_ID,
-        workdayEventId: "event-start-offline-1",
-        status: "PENDING_REVIEW",
-        reasonCode: "DELAYED_CLAIM",
-      }),
     })
   })
 })

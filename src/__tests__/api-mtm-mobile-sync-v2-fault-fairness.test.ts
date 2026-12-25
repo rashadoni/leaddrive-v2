@@ -12,15 +12,12 @@ vi.mock("@/lib/mobile-auth", async () => {
 vi.mock("@/lib/mtm/mobile-sync-v2-rate-guard", () => ({ consumeMtmMobileSyncV2RateLimit: vi.fn() }))
 
 import { GET as routes } from "@/app/api/v2/mtm/mobile/sync/routes/route"
-import { GET as workforce } from "@/app/api/v2/mtm/mobile/sync/workforce/route"
 import { prisma } from "@/lib/prisma"
 import { resolveMobileAuth } from "@/lib/mobile-auth"
 import { consumeMtmMobileSyncV2RateLimit } from "@/lib/mtm/mobile-sync-v2-rate-guard"
 import { mobileSyncV2RouteHorizon, mobileSyncV2WorkdayHorizon, nextMobileSyncV2DeltaCursor, readMobileSyncV2Cursor } from "@/lib/mtm/mobile-sync-v2"
 
 type Stream = "routes" | "workforce"
-const streams: Stream[] = ["routes", "workforce"]
-const handlers = { routes, workforce }
 const allowed = { allowed: true, retryAfterSeconds: 0, unavailable: false }
 const denied = { allowed: false, retryAfterSeconds: 17, unavailable: false }
 const unavailable = { allowed: false, retryAfterSeconds: 1, unavailable: true }
@@ -35,12 +32,6 @@ function request(stream: Stream, token = cursor(stream), limit = 1) {
     headers: { Authorization: "Bearer synthetic-token", "x-field-device-id": "device-fault" },
   })
 }
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
-  return { promise, resolve }
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(resolveMobileAuth).mockResolvedValue(auth() as never)
@@ -56,103 +47,41 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-describe("F1–F3 bounded stream faults with actual cursor sealing and handlers", () => {
-  it.each(streams)("a pending %s protection dependency does not stall the other stream", async blocked => {
-    const entered = deferred<void>()
-    const gate = deferred<typeof allowed>()
-    const healthy = blocked === "routes" ? "workforce" : "routes"
-    vi.mocked(consumeMtmMobileSyncV2RateLimit).mockImplementation(async input => {
-      if (input.stream !== blocked) return allowed
-      entered.resolve()
-      return gate.promise
-    })
-    let blockedSettled = false
-    const pending = handlers[blocked](request(blocked)).then(response => { blockedSettled = true; return response })
-    await entered.promise
-    try {
-      const response = await handlers[healthy](request(healthy))
-      expect(response.status).toBe(200)
-      expect(await response.json()).toMatchObject({ stream: healthy, complete: true })
-      expect(blockedSettled).toBe(false)
-    } finally { gate.resolve(unavailable) }
-    expect((await pending).status).toBe(503)
-  })
-
-  it.each(streams)("%s 503/429 bursts do not advance either cursor before a successful retry", async blocked => {
-    const healthy = blocked === "routes" ? "workforce" : "routes"
-    const original = cursor(blocked, 2)
-    const other = cursor(healthy, 3)
+// The HRM stream itself left the program with the withdrawn HRM (2026-12-25); a phone may still hold its cursor.
+describe("the routes stream under faults, with actual cursor sealing", () => {
+  it("does not advance the cursor through 503/429 bursts before a successful retry", async () => {
+    const original = cursor("routes", 2)
     for (const failure of [unavailable, unavailable, denied, denied]) {
-      vi.mocked(consumeMtmMobileSyncV2RateLimit).mockImplementation(async input => input.stream === blocked ? failure : allowed)
+      vi.mocked(consumeMtmMobileSyncV2RateLimit).mockResolvedValue(failure)
       vi.mocked(prisma.mtmMobileSyncChange.findMany).mockClear()
-      const response = await handlers[blocked](request(blocked, original))
+      const response = await routes(request("routes", original))
       expect(response.status).toBe(failure.unavailable ? 503 : 429)
       expect(Number(response.headers.get("Retry-After"))).toBe(failure.unavailable ? 5 : 17)
       expect(await response.json()).not.toHaveProperty("nextCursor")
       expect(prisma.mtmMobileSyncChange.findMany).not.toHaveBeenCalled()
-      expect(readMobileSyncV2Cursor(original, context(blocked))).toMatchObject({ revision: "2" })
-      const healthyResponse = await handlers[healthy](request(healthy, other))
-      expect(healthyResponse.status).toBe(200)
-      const body = await healthyResponse.json()
-      expect(readMobileSyncV2Cursor(body.nextCursor, context(healthy))).toMatchObject({ revision: healthy === "routes" ? "7" : "13" })
+      expect(readMobileSyncV2Cursor(original, context("routes"))).toMatchObject({ revision: "2" })
     }
     vi.mocked(consumeMtmMobileSyncV2RateLimit).mockResolvedValue(allowed)
-    const recovered = await handlers[blocked](request(blocked, original))
+    const recovered = await routes(request("routes", original))
     expect(recovered.status).toBe(200)
-    expect(readMobileSyncV2Cursor((await recovered.json()).nextCursor, context(blocked))).toMatchObject({ revision: blocked === "routes" ? "7" : "13" })
-    expect(readMobileSyncV2Cursor(other, context(healthy))).toMatchObject({ revision: "3" })
+    expect(readMobileSyncV2Cursor((await recovered.json()).nextCursor, context("routes"))).toMatchObject({ revision: "7" })
   })
 
-  it.each(streams)("rejects the other stream's genuine cursor at %s before reading stream state", async stream => {
-    const other = stream === "routes" ? "workforce" : "routes"
-    const response = await handlers[stream](request(stream, cursor(other)))
+  it("rejects another stream's genuine cursor before reading stream state", async () => {
+    const response = await routes(request("routes", cursor("workforce")))
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ code: "MOBILE_SYNC_V2_CURSOR_INVALID" })
     expect(prisma.mtmMobileSyncStream.findUnique).not.toHaveBeenCalled()
     expect(prisma.mtmMobileSyncChange.findMany).not.toHaveBeenCalled()
     expect(prisma.mtmMobileSyncSnapshotItem.findMany).not.toHaveBeenCalled()
   })
-})
 
-describe("F6 serialized page bound and recovery", () => {
-  it("retries the same Workforce cursor with a smaller page, then advances only through returned workdays", async () => {
-    const ids = [1, 2].map(i => `workday-${i}-${"x".repeat(300_000)}`)
-    const changes = ids.map((entityId, i) => ({ revision: BigInt(i + 1), changeType: "UPSERT", entityType: "workday", entityId, audienceAgentId: "agent-fault", tombstoneReason: null }))
-    vi.mocked(prisma.mtmMobileSyncStream.findUnique).mockResolvedValue({ revision: BigInt(2), retentionFloorRevision: BigInt(0) } as never)
-    vi.mocked(prisma.mtmMobileSyncChange.findMany).mockImplementation(async (args: { where?: { revision?: { gt: bigint } }; take?: number }) => changes.filter(c => c.revision > BigInt(args.where?.revision?.gt ?? 0)).slice(0, args.take ?? 3) as never)
-    vi.mocked(prisma.mtmAgentWorkday.findMany).mockImplementation(async (args: { where: { id: { in: string[] } } }) => ids.filter(id => args.where.id.in.includes(id)).map(id => ({ id, workDate: new Date("2026-10-06"), status: "STARTED", startedAt: new Date("2026-10-06T08:00:00Z"), pausedAt: null, completedAt: null, totalPausedSeconds: 0, updatedAt: new Date("2026-10-06T08:00:00Z"), events: [{ note: "PRIVATE-F6-NOTE" }] })) as never)
-    const original = cursor("workforce")
-    const response = await workforce(request("workforce", original, 2))
-    expect(response.status).toBe(413)
-    expect(await response.json()).toEqual({ error: "Sync page is too large; retry with a smaller limit", code: "MOBILE_SYNC_V2_PAYLOAD_TOO_LARGE", recommendedPageSize: 100 })
-    expect(readMobileSyncV2Cursor(original, context("workforce"))).toMatchObject({ revision: "0" })
-    const first = await workforce(request("workforce", original, 1))
-    expect(first.status).toBe(200)
-    const firstBody = await first.json()
-    expect(firstBody.items).toHaveLength(1)
-    expect(firstBody.complete).toBe(false)
-    expect(JSON.stringify(firstBody)).not.toContain("PRIVATE-F6-NOTE")
-    expect(readMobileSyncV2Cursor(firstBody.nextCursor, context("workforce"))).toMatchObject({ revision: "1" })
-    const last = await workforce(request("workforce", firstBody.nextCursor, 1))
-    expect(last.status).toBe(200)
-    const lastBody = await last.json()
-    expect(lastBody.items).toHaveLength(1)
-    expect(lastBody.complete).toBe(true)
-    expect(readMobileSyncV2Cursor(lastBody.nextCursor, context("workforce"))).toMatchObject({ revision: "2" })
-  })
-})
-
-describe("F8 four entitlement modes under a failing dependency", () => {
-  it.each([[false, false], [false, true], [true, false], [true, true]])("Routes=%s HRM=%s deny absent capabilities before guard calls", async (routeField, workforceHrm) => {
+  it.each([[false, false], [false, true], [true, false], [true, true]])("Routes=%s HRM=%s denies an absent capability before the guard", async (routeField, workforceHrm) => {
     vi.mocked(resolveMobileAuth).mockResolvedValue(auth(routeField, workforceHrm) as never)
     vi.mocked(consumeMtmMobileSyncV2RateLimit).mockResolvedValue(unavailable)
-    for (const stream of streams) {
-      vi.mocked(consumeMtmMobileSyncV2RateLimit).mockClear()
-      const entitled = stream === "routes" ? routeField : workforceHrm
-      const response = await handlers[stream](request(stream))
-      expect(response.status).toBe(entitled ? 503 : 403)
-      expect(consumeMtmMobileSyncV2RateLimit).toHaveBeenCalledTimes(entitled ? 1 : 0)
-      expect(prisma.mtmMobileSyncChange.findMany).not.toHaveBeenCalled()
-    }
+    const response = await routes(request("routes"))
+    expect(response.status).toBe(routeField ? 503 : 403)
+    expect(consumeMtmMobileSyncV2RateLimit).toHaveBeenCalledTimes(routeField ? 1 : 0)
+    expect(prisma.mtmMobileSyncChange.findMany).not.toHaveBeenCalled()
   })
 })

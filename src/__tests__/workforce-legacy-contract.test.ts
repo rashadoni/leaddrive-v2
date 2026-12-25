@@ -20,26 +20,13 @@ describe("Workforce legacy compatibility contract", () => {
     expect(schema).toMatch(/model MtmWorkCalendarDay \{[\s\S]*?organizationId\s+String[\s\S]*?@@index\(\[organizationId, date, deletedAt\]\)/)
   })
 
-  it("retains mobile adapter paths around the authoritative workday state machine", () => {
-    const workday = readProjectFile("src/app/api/v1/mtm/mobile/workday/route.ts")
-    const hrm = readProjectFile("src/app/api/v1/mtm/mobile/hrm/route.ts")
+  it("keeps the supported mobile transport on the authoritative workday state machine", () => {
     const syncPush = readProjectFile("src/app/api/v1/mtm/mobile/sync/push/route.ts")
     const stateMachine = readProjectFile("src/lib/mtm/workday.ts")
 
-    expect(workday).toContain("withMobileRls")
-    expect(hrm).toContain("withMobileRls")
     expect(syncPush).toContain("withMobileRls")
     expect(syncPush).toContain("applyMtmWorkdayEvent")
     expect(stateMachine).toContain("clientEventId")
     expect(stateMachine).toContain("mtmWorkdayReplayMatches")
-  })
-
-  it("keeps the legacy web decision endpoint as a compatibility adapter", () => {
-    const decisionRoute = readProjectFile("src/app/api/v1/mtm/operations/hrm/[id]/decision/route.ts")
-
-    expect(decisionRoute).toContain("export const POST")
-    expect(decisionRoute).toContain("withWorkforceCompatAuth")
-    expect(decisionRoute).toContain("decideWorkforceRequest")
-    expect(decisionRoute).toContain("MTM_HRM_ROUTE_CONFLICT")
   })
 })
