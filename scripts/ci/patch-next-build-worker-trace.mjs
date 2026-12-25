@@ -32,6 +32,26 @@
  * them. `buildTraceContext` — output file tracing for the standalone bundle —
  * is not touched.
  *
+ * Two more changes, for the memory the server compiler ends with. Measured
+ * 2026-12-24 in GitHub Actions at 2,522 routes: 3.6 GiB of live heap after the
+ * modules are built, 11.9 GiB at the end — and the release of 9e376b14c died on
+ * the 12 GiB limit. Both are economies, not conditions: where the code does not
+ * look as expected it is left alone with a warning.
+ *
+ *   - 3.2 GiB: webpack names the variables of a joined module after the module's
+ *     request (`findNewName`), and a route's request carries its next-app-loader
+ *     query — ~100 KB at this many routes, because it lists all of them. So the
+ *     name of `namespaceObject` in every route was itself ~100 KB long, written
+ *     out at each use. A request longer than 1,000 characters now gives its name
+ *     without the query: `next_app_loader_namespaceObject`. webpack still checks
+ *     every name against the ones in use, and the minifier renames them anyway.
+ *   - 1.3 GiB: for the standalone trace, `TraceEntryPointsPlugin` keeps for every
+ *     route the list of every file it reaches, writes each path and each
+ *     `{ ignored }` / `{ bundled }` mark anew for every route, and first collects
+ *     the same lists for every module though only the routes' are read. A path and
+ *     a mark are now written once and shared, and lists are kept for the routes
+ *     only; the .nft.json files come out the same.
+ *
  * It refuses (exit 1) unless the installed Next is 16.2.x, the line it
  * changes occurs exactly once, and the worker still uses that flag the way
  * described above. A second run says "already patched" and exits 0.
@@ -155,18 +175,148 @@ const patched = occurrences(source, PATCHED)
 
 if (unpatched === 0 && patched === 1) {
   console.log(`${NAME}: already patched — ${target} (next ${version})`)
-  process.exit(0)
+} else {
+  if (unpatched !== 1 || patched !== 0) {
+    refuse(
+      `expected the build-worker traceState line exactly once in ${target}, ` +
+        `found ${unpatched} unpatched and ${patched} patched`,
+    )
+  }
+  writeFileSync(target, source.replace(NEEDLE, PATCHED))
+  console.log(`${NAME}: patched ${target} (next ${version})`)
+  console.log("  webpackBuildWithWorker → worker.workerMain({ traceState })")
+  console.log("  - shouldSaveTraceEvents: true")
+  console.log(`  + shouldSaveTraceEvents: false ${MARKER}`)
+  console.log("  The worker now returns debugTraceEvents: [] instead of every span over IPC.")
 }
-if (unpatched !== 1 || patched !== 0) {
-  refuse(
-    `expected the build-worker traceState line exactly once in ${target}, ` +
-      `found ${unpatched} unpatched and ${patched} patched`,
-  )
+shareTracedFiles()
+shortenNames()
+
+/** `findNewName` names a variable after the file of a long request, not after its whole query. */
+function shortenNames() {
+  const file = "dist/compiled/webpack/bundle5.js"
+  const bundle = path.join(nextDir, file)
+  const before = "function findNewName(v,I,P,q){let K=v;"
+  const after = `function findNewName(v,I,P,q){${MARKER}if(q.length>1e3&&q.includes("?"))q=q.slice(0,q.indexOf("?"));let K=v;`
+  const leave = (why) => console.log(`::warning::${NAME}: ${file} is left as it is (${why}): the server compiler will need several GiB more`)
+  let text
+  try {
+    text = readFileSync(bundle, "utf8")
+  } catch (error) {
+    return leave(error.message)
+  }
+  if (text.includes(after)) return console.log(`${NAME}: already patched — ${bundle}`)
+  if (occurrences(text, before) !== 1) return leave(`findNewName is there ${occurrences(text, before)} times in the form this patch knows, not once`)
+  writeFileSync(bundle, text.replace(before, () => after))
+  console.log(`${NAME}: patched ${bundle} — a route's variables are named after its file, not after its ~100 KB query`)
 }
 
-writeFileSync(target, source.replace(NEEDLE, PATCHED))
-console.log(`${NAME}: patched ${target} (next ${version})`)
-console.log("  webpackBuildWithWorker → worker.workerMain({ traceState })")
-console.log("  - shouldSaveTraceEvents: true")
-console.log(`  + shouldSaveTraceEvents: false ${MARKER}`)
-console.log("  The worker now returns debugTraceEvents: [] instead of every span over IPC.")
+/** The lists of files each route reaches: one copy of every path and mark, and no lists nobody reads. */
+function shareTracedFiles() {
+  const file = "dist/build/webpack/plugins/next-trace-entrypoints-plugin.js"
+  const plugin = path.join(nextDir, file)
+  const leave = (why) => console.log(`::warning::${NAME}: ${file} is left as it is (${why}): the server compiler will need several GiB more`)
+  let text
+  try {
+    text = readFileSync(plugin, "utf8")
+  } catch (error) {
+    return leave(error.message)
+  }
+  if (text.includes(MARKER)) return console.log(`${NAME}: already patched — ${plugin}`)
+  const CHANGES = [
+    // `wanted` — whose lists are read afterwards. collect-build-traces.js calls without it and gets what it always got.
+    ["function getFilesMapFromReasons(fileList, reasons, ignoreFn) {", `function getFilesMapFromReasons(fileList, reasons, ignoreFn, wanted) { ${MARKER}`],
+    [
+      `    function propagateToParents(parents, file, seen = new Set()) {
+        for (const parent of parents || []){
+            if (!seen.has(parent)) {
+                seen.add(parent);
+                let parentFiles = parentFilesMap.get(parent);
+                if (!parentFiles) {
+                    parentFiles = new Map();
+                    parentFilesMap.set(parent, parentFiles);
+                }
+                const ignored = Boolean(ignoreFn == null ? void 0 : ignoreFn(file, parent));
+                parentFiles.set(file, {
+                    ignored
+                });
+`,
+      `    const marks = [{ ignored: false }, { ignored: true }];
+    let marked = null, mark = null;
+    function propagateToParents(parents, file, seen = new Set()) {
+        for (const parent of parents || []){
+            if (!seen.has(parent)) {
+                seen.add(parent);
+                if (!wanted || wanted.has(parent)) {
+                    let parentFiles = parentFilesMap.get(parent);
+                    if (!parentFiles) {
+                        parentFiles = new Map();
+                        parentFilesMap.set(parent, parentFiles);
+                    }
+                    if (wanted) {
+                        // the plugin's ignoreFn reads the file alone, never the parent
+                        if (marked !== file) {
+                            marked = file;
+                            mark = marks[ignoreFn(file) ? 1 : 0];
+                        }
+                        parentFiles.set(file, mark);
+                    } else {
+                        parentFiles.set(file, {
+                            ignored: Boolean(ignoreFn == null ? void 0 : ignoreFn(file, parent))
+                        });
+                    }
+                }
+`,
+    ],
+    [
+      `                await finishModulesSpan.traceChild('collect-traced-files').traceAsyncFn(()=>{
+                    const parentFilesMap = getFilesMapFromReasons(fileList, reasons, (file)=>{
+`,
+      `                await finishModulesSpan.traceChild('collect-traced-files').traceAsyncFn(()=>{
+                    const wanted = new Set();
+                    for (const entry of entryPaths){
+                        wanted.add(_path.default.relative(this.tracingRoot, entry));
+                        for (const extraEntry of (additionalEntries.get(entryNameMap.get(entry)) || new Map()).keys()){
+                            wanted.add(_path.default.relative(this.tracingRoot, extraEntry));
+                        }
+                    }
+                    const absolute = new Map();
+                    const absoluteOf = (dep)=>{
+                        let full = absolute.get(dep);
+                        if (full === undefined) absolute.set(dep, full = _path.default.join(this.tracingRoot, dep));
+                        return full;
+                    };
+                    const bundledMark = { bundled: true }, looseMark = { bundled: false };
+                    const parentFilesMap = getFilesMapFromReasons(fileList, reasons, (file)=>{
+`,
+    ],
+    [
+      `                        return !isAsset && Array.isArray(depMod == null ? void 0 : depMod.loaders) && depMod.loaders.length > 0;
+                    });
+`,
+      `                        return !isAsset && Array.isArray(depMod == null ? void 0 : depMod.loaders) && depMod.loaders.length > 0;
+                    }, wanted);
+`,
+    ],
+    [
+      `                            finalDeps.set(_path.default.join(this.tracingRoot, dep), {
+                                bundled: info.ignored
+                            });
+`,
+      `                            finalDeps.set(absoluteOf(dep), info.ignored ? bundledMark : looseMark);
+`,
+    ],
+    [
+      `                                    finalDeps.set(_path.default.join(this.tracingRoot, dep), {
+                                        bundled: info.ignored
+                                    });
+`,
+      `                                    finalDeps.set(absoluteOf(dep), info.ignored ? bundledMark : looseMark);
+`,
+    ],
+  ]
+  for (const [before] of CHANGES) if (occurrences(text, before) !== 1) return leave(`the place «${before.trim().split("\n")[0].slice(0, 80)}» is there ${occurrences(text, before)} times, not once`)
+  for (const [before, after] of CHANGES) text = text.replace(before, () => after)
+  writeFileSync(plugin, text)
+  console.log(`${NAME}: patched ${plugin} — each traced path and mark is kept once, for the routes only`)
+}
