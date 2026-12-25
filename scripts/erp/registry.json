@@ -604,7 +604,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "010": {
      "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
@@ -628,7 +628,30 @@
      ],
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    },
+    "034": {
+     "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
+     "date": "2026-12-26",
+     "card": "034",
+     "branch": "erp/034-payment-vat-amount-and-budget",
+     "tests": [
+      "the VAT of the payments on a real Postgres u1-A-22#034: the block of the policy decides whether the money sends the VAT to the budget"
+     ],
+     "run_id": "51858195942",
+     "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
+   },
+   "done": {
+    "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "026",
+     "034"
+    ]
    }
   },
   {
@@ -664,7 +687,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "010": {
      "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
@@ -689,7 +712,30 @@
      ],
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    },
+    "034": {
+     "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
+     "date": "2026-12-26",
+     "card": "034",
+     "branch": "erp/034-payment-vat-amount-and-budget",
+     "tests": [
+      "the VAT of the payments on a real Postgres u1-A-22b#034: split off by the wholesale tick, the cash desk sends it by itself and the bank only by the tick of the payment"
+     ],
+     "run_id": "51858195942",
+     "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
+   },
+   "done": {
+    "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "010",
+     "026",
+     "034"
+    ]
    }
   },
   {
@@ -2704,6 +2750,17 @@
      ],
      "run_id": "51173408708",
      "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+    },
+    "034": {
+     "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
+     "date": "2026-12-26",
+     "card": "034",
+     "branch": "erp/034-payment-vat-amount-and-budget",
+     "tests": [
+      "the VAT of the payments on a real Postgres u2-B-405#034: a receipt and a sale lead to their payment"
+     ],
+     "run_id": "51858195942",
+     "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
    }
   },
@@ -4654,7 +4711,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a855b4edd84f5f357bbe7165cf0e81f8eae06dd7b1a2907ebd7930dc1b1853b0",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a855b4edd84f5f357bbe7165cf0e81f8eae06dd7b1a2907ebd7930dc1b1853b0",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-D-26: the program offers the VAT of a sum — by its rate, to the kopeck; one rate and a sum with VAT give one number everywhere"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "Д-26а",
@@ -4665,7 +4734,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f6c3f222a485f9143f4f6c2fdab0ec686f3c034fe022312a7c0a2a701b73381a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f6c3f222a485f9143f4f6c2fdab0ec686f3c034fe022312a7c0a2a701b73381a",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-D-26a: the VAT is corrected by hand without a question; the settlements take it, the offset does not"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "Д-26б",
@@ -4676,7 +4757,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e5d804f2d46754ae3a083db3d7b32ba2cee46748c6d549f29187dc88a7b1f132",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e5d804f2d46754ae3a083db3d7b32ba2cee46748c6d549f29187dc88a7b1f132",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-D-26b: an invoice of two rates opens with a line for each, and the kind of payment is said for each",
+     "a payment in three questions u3-D-26b: an invoice of two rates keeps its two lines, and a person says that the rates are right"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "Д-26г",
@@ -4687,7 +4781,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a72c0d7b88c95e47cfe427cef5961eec5c75f0253f8c9eae502c69c0a5697240",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a72c0d7b88c95e47cfe427cef5961eec5c75f0253f8c9eae502c69c0a5697240",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-D-26g: a part of an invoice of two rates — the lines are corrected by hand, the VAT of each by its own sum; one line takes one rate"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "Д-26в",
@@ -4698,7 +4804,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c811ae6b8aa679238f3f9992edf9fea0acaa73b4136ed52589422910bf6391e3",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "c811ae6b8aa679238f3f9992edf9fea0acaa73b4136ed52589422910bf6391e3",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-D-26v: cost paid «Без НДС» and VAT by another payment — the numbers of one payment part, as in the program"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "Д-27",
@@ -4760,7 +4878,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8e98a398a8083006c3a9c91defdc431938c76945aaf6ac4574db18bc99a2311b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "8e98a398a8083006c3a9c91defdc431938c76945aaf6ac4574db18bc99a2311b",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-D-28a: a payment larger than the debt is two parts; the kopeck of rounding stays with the advance"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "Д-28б",
@@ -4771,7 +4901,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8d24592a2481193a899d4402956a0236c2ba9a4a5ce6e65bc16cec56bd222be9",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "8d24592a2481193a899d4402956a0236c2ba9a4a5ce6e65bc16cec56bd222be9",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-D-28b: a payment made from an invoice offers the whole of it, whatever was paid before",
+     "a payment in three questions u3-D-28b: a payment opened from an invoice offers the whole of it, says what is paid already, and takes the rest by one press"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "Д-29",
@@ -4782,7 +4925,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3b4fc2b90d5de9bc39a9ab44d9ecddbf7f7b71f2f561129439b6e3dffa2b00b3",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3b4fc2b90d5de9bc39a9ab44d9ecddbf7f7b71f2f561129439b6e3dffa2b00b3",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-D-29: «Автоматически» pays the old invoices from the earliest; the VAT goes by the sum of each; with no debts it is an advance"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "Д-30",
@@ -5225,7 +5380,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "024": {
      "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
@@ -5238,7 +5393,29 @@
      ],
      "run_id": "51597341031",
      "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+    },
+    "034": {
+     "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
+     "date": "2026-12-26",
+     "card": "034",
+     "branch": "erp/034-payment-vat-amount-and-budget",
+     "tests": [
+      "the VAT of the payments on a real Postgres u3-P-02#034: «оплачено» of a supplier's invoice is written by the bank, and not by the cash desk"
+     ],
+     "run_id": "51858195942",
+     "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
+   },
+   "done": {
+    "hash": "43d7ae1f80dd6bc590e7d4afcca091bc42f6355224d1bfda13aa08c4102cc666",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "024",
+     "034"
+    ]
    }
   },
   {
@@ -5428,7 +5605,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "026": {
      "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
@@ -5440,7 +5617,29 @@
      ],
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    },
+    "034": {
+     "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
+     "date": "2026-12-26",
+     "card": "034",
+     "branch": "erp/034-payment-vat-amount-and-budget",
+     "tests": [
+      "the VAT of the payments on a real Postgres u3-S-01a#034: with no VAT split off a payment and an advance are one entry, and the budget gets nothing from them"
+     ],
+     "run_id": "51858195942",
+     "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
+   },
+   "done": {
+    "hash": "56f7b4e5cab4d4a0a85800ab1feafc49d706a83fe0aa131825eea5addbdce541",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "034"
+    ]
    }
   },
   {
@@ -5545,7 +5744,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f38099df95aa4d607f1813cd5b5a38916210840a1b9de60586d0cb8f9c943b7b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f38099df95aa4d607f1813cd5b5a38916210840a1b9de60586d0cb8f9c943b7b",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-S-04: the debt to the budget is made by the payment, on its own day, by its own sum — two payments make it in two days",
+     "a payment in three questions u3-S-04: a posted receipt says how much VAT went to the budget and how much still waits"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "С-04а",
@@ -5556,7 +5768,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9fc9bf3f4102d711743107c74f7aa45bead079f29116887f5073c45dff1e8451",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9fc9bf3f4102d711743107c74f7aa45bead079f29116887f5073c45dff1e8451",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-S-04a: the tick is off in every new receipt from a buyer, made from a sale too, and without it nothing goes to the budget"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "С-05",
@@ -5567,7 +5791,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e4928250d4a4ab887e52c2175dadf8064a9681f8aa0c6421606fea0b46a6b80d",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "e4928250d4a4ab887e52c2175dadf8064a9681f8aa0c6421606fea0b46a6b80d",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-S-05: the cash desk charges it by itself"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "С-06",
@@ -5578,7 +5814,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "70fd1a5cae86bd86b93b68816e46ee07764db2f24e6a77064bcd6b14d20d580e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "70fd1a5cae86bd86b93b68816e46ee07764db2f24e6a77064bcd6b14d20d580e",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-S-06: the VAT of an advance is made by the money, under the payment; the rest paid later makes only its own"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "С-06а",
@@ -5611,7 +5859,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "48b8541d07482ba4044d5cd0a93e321a49f54d953e2943658160c635715b6c87",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "48b8541d07482ba4044d5cd0a93e321a49f54d953e2943658160c635715b6c87",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-S-07: how the papers of an advance are registered is shown as the program has it, and nothing else is taken"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "В-01",
@@ -5826,7 +6086,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "014": {
      "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
@@ -5839,7 +6099,29 @@
      ],
      "run_id": "51131983001",
      "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    },
+    "034": {
+     "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
+     "date": "2026-12-26",
+     "card": "034",
+     "branch": "erp/034-payment-vat-amount-and-budget",
+     "tests": [
+      "the VAT of the payments on a real Postgres u3-K-01#034: the VAT of a payment is its sum × 18 / 118 to the kopeck"
+     ],
+     "run_id": "51858195942",
+     "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
+   },
+   "done": {
+    "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
+    "date": "2026-12-26",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "034"
+    ]
    }
   },
   {
@@ -5851,7 +6133,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "326272816f9c52b27b32e9a63b8df128ac1067e655ac4900e3b3943958758166",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "326272816f9c52b27b32e9a63b8df128ac1067e655ac4900e3b3943958758166",
+    "date": "2026-12-25",
+    "card": "034",
+    "branch": "erp/034-payment-vat-amount-and-budget",
+    "kind": "tests",
+    "tests": [
+     "the VAT of the payments on a real Postgres u3-K-02: each payment counts its VAT by its own sum, and the kopeck that is left stays on 217.АВ"
+    ],
+    "run_id": "51858195942",
+    "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+   }
   },
   {
    "id": "Э-01",
@@ -6767,6 +7061,17 @@
      ],
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    },
+    "034": {
+     "hash": "43ec849db1a2732b5386cb8af6b11dd0809a10dbf4278b35863d15b43a5e5d32",
+     "date": "2026-12-26",
+     "card": "034",
+     "branch": "erp/034-payment-vat-amount-and-budget",
+     "tests": [
+      "the VAT of the payments on a real Postgres u4-D-2.3#034: the tabs of a payment — the debt goes down, the offset is of the bank alone"
+     ],
+     "run_id": "51858195942",
+     "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
     }
    }
   },
