@@ -31270,7 +31270,7 @@
       "howText": "Дайте ему этот адрес. Он войдёт под своим логином CRM и нажмёт «Разрешить».",
       "copy": "Скопировать",
       "copied": "Скопировано",
-      "claude": "Claude: Settings → Connectors → Add custom connector, вставить адрес.",
+      "claude": "Claude: открыть claude.ai/customize/connectors → Add → Add custom connector, вставить адрес, Continue, Add, Connect. На тарифах Team и Enterprise коннектор сначала добавляет владелец организации в Claude.",
       "chatgpt": "ChatGPT: свой коннектор (приложение) добавляется в настройках. На тарифах для компаний его может сначала разрешать администратор рабочего пространства.",
       "connected": "Подключено сейчас: {count}",
       "nobody": "Пока никто не подключился.",

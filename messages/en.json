@@ -31270,7 +31270,7 @@
       "howText": "Give them this address. They sign in with their own CRM login and press «Allow».",
       "copy": "Copy",
       "copied": "Copied",
-      "claude": "Claude: Settings → Connectors → Add custom connector, paste the address.",
+      "claude": "Claude: open claude.ai/customize/connectors → Add → Add custom connector, paste the address, Continue, Add, Connect. On Team and Enterprise plans an owner of the organization in Claude adds the connector first.",
       "chatgpt": "ChatGPT: a custom connector (app) is added in settings. On company plans the workspace administrator may have to allow it first.",
       "connected": "Connected now: {count}",
       "nobody": "Nobody has connected yet.",

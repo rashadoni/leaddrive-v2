@@ -31266,7 +31266,7 @@
       "howText": "Ona bu ünvanı verin. O, öz CRM girişi ilə daxil olub «İcazə ver» düyməsini basacaq.",
       "copy": "Kopyala",
       "copied": "Kopyalandı",
-      "claude": "Claude: Settings → Connectors → Add custom connector, ünvanı yapışdırın.",
+      "claude": "Claude: claude.ai/customize/connectors → Add → Add custom connector, ünvanı yapışdırın, Continue, Add, Connect. Team və Enterprise tariflərində konnektoru əvvəlcə Claude-da təşkilatın sahibi əlavə edir.",
       "chatgpt": "ChatGPT: öz konnektorunuz (tətbiq) parametrlərdə əlavə olunur. Şirkət tariflərində əvvəlcə iş sahəsinin administratoru icazə verməli ola bilər.",
       "connected": "İndi qoşulub: {count}",
       "nobody": "Hələ heç kim qoşulmayıb.",
