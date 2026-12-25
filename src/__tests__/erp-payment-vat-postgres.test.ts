@@ -320,7 +320,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     as("accountant")
     const buyer = await party(), deal = await contract("customer", buyer)
     const sold = await invoice("sale", buyer, deal, "1635.98", "2026-02-04T10:00:00")
-    const sent: string[] = []
+    const sent: (string | null)[] = []
     let last!: PaymentCard
     for (const [index, sum] of ["500", "500", "635.98"].entries()) {
       last = await paid("bank_in", { operation: "customer_payment", date: `2026-02-1${index}T10:00:00`, counterpartyId: buyer, vatDue: true, lines: [line(sum, deal, byDocument(sold.id))] })
