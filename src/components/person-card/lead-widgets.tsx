@@ -3,7 +3,7 @@
 /** The lead's own widgets: what he asked for, why his score is what it is, the first message to him, Da Vinci's help. */
 import { useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { Building2, ChevronRight, Contact, Flag, Gauge, Globe, Loader2, Mail, MessageCircle, PenLine, Phone, RefreshCw, Route, StickyNote, Tag, Timer, Wallet, X, type LucideIcon } from "lucide-react"
+import { ChevronRight, Loader2, Mail, MessageCircle, PenLine, RefreshCw, Tag, Timer, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,10 +11,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { typedNumber } from "@/lib/clm/contract-documents"
 import { getCurrencySymbol } from "@/lib/currency"
 import { interestParts, joinRequestNotes, readRequestNotes } from "@/lib/leads/request-notes"
-import { getLeadScoreFactorLabel } from "@/lib/leads/score-factor-labels"
-import { scoreParts } from "@/lib/person-card/lead-model"
+import { scoreReasons } from "@/lib/person-card/lead-model"
 import { cn } from "@/lib/utils"
 import { FOOT_BUTTON, sendJson, showBlock, useMoments, WALL_PANEL, Widget } from "./kit"
+import { ScoreReasons } from "./score-reasons"
 import { READY_ROW } from "./widgets-talk"
 
 /* ── What he asked for ── */
@@ -136,10 +136,6 @@ const requestValue = (value: string) => {
 
 /* ── Why this score ── */
 
-const SIGN: Record<string, LucideIcon> = { recency: Timer, dealPotential: Wallet, sourceQuality: Globe, engagementLevel: MessageCircle, contactCompleteness: Contact, email: Mail, phone: Phone, company: Building2, source: Globe, priority: Flag, value: Wallet, status: Route, notes: StickyNote }
-/** The parts Da Vinci and the automatic scorer both count, said as questions a seller asks; the rest keep their names. */
-const PLAIN = new Set(["recency", "dealPotential", "sourceQuality", "engagementLevel", "contactCompleteness"])
-
 export function ScoreWidget({ lead, scored, mayAsk = true, onScored }: { lead: { id: string; score: number; scoreDetails: unknown }; scored: boolean; /** Da Vinci writes the score into the lead: a reader is not offered that. */ mayAsk?: boolean; onScored: () => Promise<void> | void }) {
   const t = useTranslations("personCard")
   const tl = useTranslations("leads")
@@ -148,7 +144,7 @@ export function ScoreWidget({ lead, scored, mayAsk = true, onScored }: { lead: {
   // The rules answer when Da Vinci does not; until 2026-12-25 the button passed their score for his.
   const [silent, setSilent] = useState(false)
   const details = (lead.scoreDetails ?? {}) as { reasoning?: string; aiPowered?: boolean }
-  const parts = scored ? scoreParts(lead.scoreDetails) : []
+  const reasons = scored && scoreReasons(lead.scoreDetails).lines.length > 0
   const again = async () => {
     setBusy(true)
     setSilent(false)
@@ -163,20 +159,8 @@ export function ScoreWidget({ lead, scored, mayAsk = true, onScored }: { lead: {
       id="score" icon="kpi" title={scored ? t("lead.why", { n: percent(lead.score) }) : t("lead.scoreTitle")} hint={t("lead.scoreHint")}
       foot={mayAsk && <Button variant="outline" disabled={busy} data-testid="card-score-again" onClick={() => void again()} className="h-11 w-full gap-2 text-[15px] font-semibold">{busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <RefreshCw aria-hidden className="h-4 w-4" />}{busy ? t("lead.thinking") : tl("modalRecalculate")}</Button>}
     >
-      {parts.length > 0 ? (
-        <ul className="flex flex-1 flex-col justify-around gap-2.5" aria-label={tl("modalFactors")}>
-          {parts.map(({ key, value }) => {
-            const Sign = SIGN[key] ?? Gauge
-            return (
-              <li key={key} className="grid grid-cols-[20px_minmax(0,1.3fr)_minmax(0,1fr)_28px] items-center gap-2.5 text-[15px] font-medium leading-tight">
-                <Sign aria-hidden className="h-[18px] w-[18px] text-muted-foreground" />
-                <span>{PLAIN.has(key) ? t(`lead.factor.${key}` as "lead.factor.recency") : getLeadScoreFactorLabel(key, tl)}</span>
-                <span aria-hidden className="h-2.5 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none", value >= 60 ? "bg-emerald-600 dark:bg-emerald-400" : value >= 40 ? "bg-amber-500" : "bg-red-500")} style={{ width: `${value}%` }} /></span>
-                <b className="text-right font-bold tabular-nums">{value}</b>
-              </li>
-            )
-          })}
-        </ul>
+      {reasons ? (
+        <ScoreReasons details={lead.scoreDetails} className="flex-1 justify-around" />
       ) : <p className="flex min-h-24 flex-1 items-center justify-center gap-2.5 rounded-2xl bg-muted/60 px-4 py-3 text-[15px] font-medium leading-snug"><Timer aria-hidden className="h-5 w-5 shrink-0" />{t("lead.noScoreWhy")}</p>}
       {silent
         ? <p role="alert" className="text-sm leading-relaxed text-red-700 dark:text-red-300">{tl("modalRecalculateSilent")}</p>
