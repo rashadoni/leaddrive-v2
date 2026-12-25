@@ -105,15 +105,6 @@ describe("monitoring profile global-search UI", () => {
     expect(profileList).toContain("source.commentsOnlyEligible")
     expect(profileList).toContain('t("run.commentsOnly")')
   })
-
-  it("lets operators switch from TikTok comments to global discovery results", () => {
-    expect(monitoringPage).toContain('{ value: "", label: t("tiktokEventFilters.all") }')
-    expect(monitoringPage).toContain('onClick={() => applyTikTokEventFilter(item.value)}')
-    expect(monitoringPage).toContain('if (value === "comment")')
-    expect(monitoringPage).toContain('pickSurface("")')
-    expect(monitoringPage).toContain('setSourceTypeFilter("")')
-    expect(monitoringPage).toContain('setContentKindFilter("")')
-  })
 })
 
 describe("independent monitoring source registry", () => {

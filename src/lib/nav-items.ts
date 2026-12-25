@@ -381,8 +381,7 @@ export const navItems: NavItem[] = [
   // их по pathname-части (см. navItemPathname), подсветка — по query.
   { module: "social", href: "/social-monitoring?scope=all&view=overview", icon: Activity, tKey: "socialMonitoringOverview", searchKeys: ["socialMonitoringOverviewFormer"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=mentions", icon: SearchCheck, tKey: "socialMonitoringFindings", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=replies", icon: Reply, tKey: "socialMonitoringReplies", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=mentions", icon: SearchCheck, tKey: "socialMonitoringFindings", searchKeys: ["socialMonitoringReplies"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=sources", icon: Plug, tKey: "socialMonitoringSources", group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=scenarios", icon: Target, tKey: "socialMonitoringScenarios", group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=subjects", icon: Tag, tKey: "socialMonitoringSubjects", searchKeys: ["socialMonitoringSubjectsFormer"], group: "Social Monitoring" },

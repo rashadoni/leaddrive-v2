@@ -2770,7 +2770,6 @@ const SOCIAL_MONITORING_GUIDE = SECTION_GUIDE.social_monitoring_overview
 for (const section of [
   "social_monitoring_monitors",
   "social_monitoring_mentions",
-  "social_monitoring_replies",
   "social_monitoring_sources",
   "social_monitoring_scenarios",
   "social_monitoring_subjects",

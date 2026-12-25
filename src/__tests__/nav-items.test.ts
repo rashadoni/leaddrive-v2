@@ -315,14 +315,13 @@ describe("nav grouping", () => {
 
   it("gives Social Monitoring its own sidebar group with query-view hrefs", () => {
     const smItems = navItems.filter((i) => i.group === "Social Monitoring")
-    // 12 видов одного роута /social-monitoring, гейт — СВОЙ модуль `social`
+    // 11 видов одного роута /social-monitoring, гейт — СВОЙ модуль `social`
     // (2026-08-01): пока группа висела на omnichannel, админка рисовала обеим
     // группам один тумблер и Communication/соцмониторинг гасились вместе.
     expect(smItems.map((i) => i.href)).toEqual([
       "/social-monitoring?scope=all&view=overview",
       "/social-monitoring?view=monitors",
       "/social-monitoring?scope=all&view=mentions",
-      "/social-monitoring?scope=all&view=replies",
       "/social-monitoring?scope=all&view=sources",
       "/social-monitoring?scope=all&view=scenarios",
       "/social-monitoring?scope=all&view=subjects",
