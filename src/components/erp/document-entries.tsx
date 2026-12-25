@@ -18,7 +18,8 @@ import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
 import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { BOOK_PAGES, documentDateText, OPERATION_KIND } from "@/lib/erp/documents"
+import { BOOK_PAGES, documentDateText, ofAccounting } from "@/lib/erp/documents"
+import { contentWord } from "@/lib/erp/entry-analytics"
 import type { DocumentGlance, EntryKind, EntrySide, MovementEntry, Movements } from "@/lib/erp/movements-store"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
@@ -31,16 +32,20 @@ export const isBelow = (amount: string) => amount.startsWith("-") && /[1-9]/.tes
 export const MINUS = "text-orange-800 dark:text-orange-300"
 /** «sale.revenue» of the books is `sale_revenue` of the messages. */
 const word = <K extends EntryKind>(kind: K) => kind.replace(".", "_") as K extends `${infer A}.${infer B}` ? `${A}_${B}` : K
+const MONEY = ["receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due"] as const satisfies readonly EntryKind[]
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
-const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "sale.cost", "purchase.goods", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", "manual"]
+const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "sale.cost", "purchase.goods", "purchase.vat", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", ...MONEY, "manual"]
 const PICTURES: Record<EntryKind, string> = {
   "sale.revenue": "sale", "sale.vat": "vat", "sale.cost": "cost", "purchase.goods": "receive", "purchase.vat": "vat", "transfer.goods": "transfer",
   "surplus.goods": "surplus", "opening.goods": "opening", "writeoff.cost": "writeoff", "requisition.cost": "own", manual: "manual",
+  "receipt.customer": "accounting/in", "receipt.customerAdvance": "accounting/in", "receipt.supplier": "accounting/refund", "receipt.supplierAdvance": "accounting/refund", "receipt.income": "accounting/in",
+  "payment.supplier": "accounting/pay", "payment.supplierAdvance": "accounting/pay", "payment.customer": "accounting/refund", "payment.customerAdvance": "accounting/refund", "payment.expense": "accounting/other", "transfer.money": "accounting/swap", "vat.due": "vat",
 }
 /** The accounts a person meets every day have a name of plain words; the others — the one of the chart. */
 export const PLAIN_ACCOUNTS = {
   "205.01": "goods", "201.01": "materials", "211.01": "customer", "531.01": "supplier", "601.01.1": "income", "701.01": "expense", "217.АВ": "vatWaits", "521.02": "vatBudget",
   "241.03": "inputVat", "731.09": "lost", "611.10": "otherIncome", "721.05": "ownNeeds", "000": "opening",
+  "243.01": "paidAhead", "543.01": "gotAhead", "521.10": "taxes", "224.04.1": "vatDeposit",
   "221.01": "cash", "223.01": "bank", "244.01": "accountable", "533.01": "wages", "721.03": "wageTaxes", "721.04": "staff", "731.04": "fines", "731.10": "otherExpense", "631.01": "interest", "751.01": "interestPaid",
 } as const
 export function usePlainAccount() {
@@ -100,7 +105,9 @@ export function useSideWords(document: Movements["document"] | null) {
     const amount = side.quantity === null ? "" : `${plainQuantity(side.quantity).replace("-", "−")} ${side.unit}`
     const lines = side.about.flatMap((one): string[] => {
       switch (one.kind) {
-        case "batches": case "itemGroups": case "settlementDocuments": return []
+        case "batches": case "itemGroups": case "cashFlowItems": return []
+        // Of a payment — the invoice it paid; the document itself is not named to itself.
+        case "settlementDocuments": return one.document && one.document.id !== document?.id && one.document.id !== document?.reversed?.id ? [`${t(`papers.${one.document.kind}`)} ${one.document.number}`] : []
         case "contracts": return [contractOf(one.text)]
         case "vatRates": return one.text === "18" ? [] : [t("rate", { rate: words(`rates.${one.text}` as never) })]
         case "issuedInvoices": case "receivedInvoices": return one.document ? [`${t(`papers.${one.document.kind}`)} ${one.document.number}`] : []
@@ -189,7 +196,7 @@ function SheetEntries({ data }: { data: Movements }) {
     tabOf("entries", data.entries, [
       { key: "date", value: (row) => documentDateText(row.date) }, { key: "debit", value: (row) => side(row.debit) }, { key: "credit", value: (row) => side(row.credit) },
       { key: "quantity", right: true, value: (row) => { const kept = row.credit.quantity ?? row.debit.quantity; return kept === null ? "" : formatFigure(kept, SCALE.quantity) } },
-      { key: "amount", right: true, strong: true, value: (row) => figure(row.amount) }, { key: "content", value: (row) => row.content ?? t(`content.${word(row.kind)}` as never) },
+      { key: "amount", right: true, strong: true, value: (row) => figure(row.amount) }, { key: "content", value: (row) => row.content ?? t(`content.${contentWord(row.kind, (data.document.reversed ?? data.document).kind)}` as never) },
     ]),
     tabOf("owed", data.owed, [
       no, move, { key: "supplier", value: (row) => row.party }, { key: "contract", value: (row) => (row.contract ? contractOf(row.contract) : "") }, { key: "document", value: (row) => paper(row.document) },
@@ -256,8 +263,8 @@ export function DocumentEntriesPage() {
   const sheet = look === "sheet"
   const missing = (data?.entries ?? []).flatMap((one) => [one.debit, one.credit]).filter((one) => one.code === null)
   /** The account is chosen in the document itself: that is where the button leads (rules B-444a, B-454). */
-  const inItself = missing.every((one) => one.role === "ownIncome" || one.role === "ownCost")
-  const back = document && (document.kind === OPERATION_KIND || modules.has("warehouse")) ? { href: `${BOOK_PAGES[document.kind]}/${document.id}`, label: `${t(`papers.${document.kind}`)} ${document.number}` } : { href: "/accounting", label: t("back") }
+  const inItself = missing.every((one) => one.role === "ownIncome" || one.role === "ownCost" || one.role === "counter")
+  const back = document && (ofAccounting(document.kind) || modules.has("warehouse")) ? { href: `${BOOK_PAGES[document.kind]}/${document.id}`, label: `${t(`papers.${document.kind}`)} ${document.number}` } : { href: "/accounting", label: t("back") }
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="document-entries-page">
       <Link href={back.href} className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid="entries-back"><ArrowLeft className="size-4 shrink-0" aria-hidden /> {back.label}</Link>
@@ -281,7 +288,7 @@ export function DocumentEntriesPage() {
             </div>
             <LookSwitch look={look} onChange={setLook} />
           </div>
-          {data.entries.length === 0 ? <p className="rounded-2xl bg-muted/60 p-4 text-muted-foreground" data-testid="entries-empty">{t(document.kind === "stocktaking" ? "emptyCount" : "empty")}</p> : sheet ? <SheetEntries data={data} /> : <SimpleEntries data={data} />}
+          {data.entries.length === 0 ? <p className="rounded-2xl bg-muted/60 p-4 text-muted-foreground" data-testid="entries-empty">{t(document.kind === "stocktaking" ? "emptyCount" : data.twin ? "emptyTwin" : "empty")}</p> : sheet ? <SheetEntries data={data} /> : <SimpleEntries data={data} />}
           {missing.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-primary/10 p-4" data-testid="entries-wait">
               <p className="min-w-0 flex-1 basis-56 leading-snug"><b>{t("waitTitle")}</b> {t("waitText")}</p>

@@ -17,15 +17,15 @@ import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import type { RuleKind, RuleRole } from "@/lib/erp/account-rules"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { BOOK_PAGES, OPERATION_KIND, type BookKind } from "@/lib/erp/documents"
+import { BOOK_PAGES, ofAccounting, type BookKind } from "@/lib/erp/documents"
 import type { EntryRole, NotReflected as Waiting } from "@/lib/erp/reflection-store"
 import { cn } from "@/lib/utils"
 
 /** The cell of «Nə hansı hesaba düşür» where this account is set. */
-export const cellAddress = ({ role, groupKey }: { role: RuleRole; groupKey: string }) => `/accounting/settings/accounts?${new URLSearchParams({ ...(groupKey ? { kind: groupKey } : { table: "settlements" }), role }).toString()}`
+export const cellAddress = ({ role, groupKey }: { role: RuleRole; groupKey: string }) => `/accounting/settings/accounts?${new URLSearchParams({ ...(groupKey ? { kind: groupKey } : { table: role === "money" ? "money" : "settlements" }), role }).toString()}`
 
 /** The accounts that are not a rule: the document names its own, the policy names the one of the VAT split off. */
-const OUTSIDE: Partial<Record<EntryRole, readonly [string, PictureFolder]>> = { ownIncome: ["surplus", "warehouse"], ownCost: ["writeoff", "warehouse"], splitVat: ["vat", "warehouse"] }
+const OUTSIDE: Partial<Record<EntryRole, readonly [string, PictureFolder]>> = { ownIncome: ["surplus", "warehouse"], ownCost: ["writeoff", "warehouse"], splitVat: ["vat", "warehouse"], counter: ["other", "accounting"] }
 const byRule = (cell: { role: EntryRole; groupKey: string }): cell is { role: RuleRole; groupKey: string } => cell.role in ROLE_PICTURES
 
 export function NotReflectedPage() {
@@ -43,8 +43,8 @@ export function NotReflectedPage() {
     erpRequest<Waiting & { mayWrite: boolean }>("/not-reflected").then((answer) => { if (live) setData(answer) }).catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [problemText])
-  /** The storno of a document is of «Бухгалтерия», the others are of «Склад». */
-  const opens = (kind: BookKind) => kind === OPERATION_KIND || modules.has("warehouse")
+  /** The storno of a document and the payments are of «Бухгалтерия», the others are of «Склад». */
+  const opens = (kind: BookKind) => ofAccounting(kind) || modules.has("warehouse")
   /** Where this account is set: its cell among the rules, the policy, or the document itself — then the first one that waits. */
   const placeOf = (cell: { role: EntryRole; groupKey: string }): { href: string; label: string } | null => {
     if (byRule(cell)) return data?.mayWrite ? { href: cellAddress(cell), label: t("put") } : null
