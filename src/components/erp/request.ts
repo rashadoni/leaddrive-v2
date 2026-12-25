@@ -2,8 +2,8 @@
 
 import { useCallback } from "react"
 import { useTranslations } from "next-intl"
-import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
+import { plainQuantity } from "@/lib/erp/warehouse-work"
 
 /** A refusal of the books' API: the code, and the fields it names. */
 export class ErpError extends Error {
@@ -44,9 +44,9 @@ export function useErpProblem() {
     // document that takes goods — its line and how much there is as well (rule B-313).
     if (error instanceof ErpError && code === "NEGATIVE_STOCK" && typeof error.more.item === "string" && error.more.item) {
       const { item, warehouse, at, missing } = error.more as { item: string; warehouse: string; at: string; missing: string }
-      const named = { item, warehouse, at: documentDateText(at), missing: formatFigure(missing, SCALE.quantity) }
+      const named = { item, warehouse, at: documentDateText(at), missing: plainQuantity(missing) }
       const { line, stock } = error.more as { line?: number; stock?: string }
-      return line && stock !== undefined ? store("NEGATIVE_STOCK_LINE", { ...named, line, stock: formatFigure(stock, SCALE.quantity) }) : store("NEGATIVE_STOCK_OF", named)
+      return line && stock !== undefined ? store("NEGATIVE_STOCK_LINE", { ...named, line, stock: plainQuantity(stock) }) : store("NEGATIVE_STOCK_OF", named)
     }
     if (store.has(code as never)) return store(code as never)
     return t.has(code as never) ? t(code as never) : t("FAILED")
