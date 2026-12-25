@@ -111,8 +111,8 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   // An entry made by hand or a document taken back (ERP card 027).
   "accounting/operations/[id]": "pending",
   // A document of the bank or of the cash desk (ERP card 032).
-  "accounting/bank/[way]/[id]": "pending",
-  "accounting/cash/[way]/[id]": "pending",
+  "accounting/bank/[way]": "pending",
+  "accounting/cash/[way]": "pending",
   // An item of «Номенклатура»: the CRM product with the book's fields, not yet a record the assistant opens.
   "warehouse/nomenclature/[id]": "pending",
   "warehouse/warehouses/[id]": "pending",
