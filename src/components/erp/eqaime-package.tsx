@@ -119,7 +119,7 @@ export function EqaimePackagePage() {
               <h2 className="mt-3 text-xl font-extrabold leading-tight" data-testid="package-chosen">{t("chosen", { count: chosen.length })}</h2>
               <p className="mt-1 text-muted-foreground tabular-nums">{t("sums", { total: manat(sumOf(chosen, "total")), vat: manat(sumOf(chosen, "vat")) })}</p>
               <Button className="mt-4 min-h-12 w-full text-base" disabled={!chosen.length || busy} onClick={() => void download()} data-testid="package-download">{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />} {t("download")}</Button>
-              <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center gap-2.5"><input type="checkbox" checked={only} onChange={(event) => setOnly(event.target.checked)} className="size-5" data-testid="package-only" />{t("onlyPackage")}</label>
+              <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center gap-2.5"><input type="checkbox" checked={only} onChange={(event) => setOnly(event.target.checked)} className="accent-orange-600 size-5" data-testid="package-only" />{t("onlyPackage")}</label>
               {done > 0 && <p className="mt-3 rounded-2xl bg-emerald-600/12 px-4 py-3 text-left leading-snug" role="status" data-testid="package-done"><b className="block">{t("made", { count: done })}</b>{t("madeText")}</p>}
               <p className="mt-3 text-sm leading-snug text-muted-foreground" data-testid="package-unchecked">{t("unchecked")}</p>
             </Block>
