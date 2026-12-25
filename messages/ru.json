@@ -48259,6 +48259,10 @@
         "documents": "Документы",
         "directories": "Справочники"
       },
+      "accounting": {
+        "books": "Учёт",
+        "reports": "Отчёты"
+      },
       "sales": {
         "find": "Найти клиента",
         "sell": "Вести продажу",

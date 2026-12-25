@@ -48259,6 +48259,10 @@
         "documents": "Documents",
         "directories": "Directories"
       },
+      "accounting": {
+        "books": "Books",
+        "reports": "Reports"
+      },
       "sales": {
         "find": "Find a customer",
         "sell": "Run the sale",

@@ -141,6 +141,11 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseMovementReport", "warehouseNegativeReport", "warehouseCheckReport"] },
     { id: "directories", work: ["warehouseNomenclature", "warehouseWarehouses", "warehouseCounterparties"] },
   ],
+  // «Бухгалтерия»: what the accountant watches and writes, then what the books answer (ERP cards 019, 024, 027, 028).
+  accounting: [
+    { id: "books", work: ["accountingPanel", "accountingContracts", "accountingOperations"], setup: ["accountingSettings"] },
+    { id: "reports", work: ["accountingReports", "accountingEqaime"] },
+  ],
 }
 
 /** The organization's settings are not a module tile: they are the strip under the blocks. */

@@ -48255,6 +48255,10 @@
         "documents": "Sənədlər",
         "directories": "Məlumat kitabçaları"
       },
+      "accounting": {
+        "books": "Uçot",
+        "reports": "Hesabatlar"
+      },
       "sales": {
         "find": "Yeni müştəri tapmaq",
         "sell": "Satışı aparmaq",
