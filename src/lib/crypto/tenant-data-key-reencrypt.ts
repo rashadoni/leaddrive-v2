@@ -63,6 +63,10 @@ export const REENCRYPTABLE_COLUMNS: Readonly<Record<string, readonly string[]>> 
   mtm_employee_dossiers: ["dossier"],
   // A position's salary (src/lib/mtm/positions-store.ts).
   mtm_positions: ["pay"],
+  // What a labour contract, a bonus or a reprimand says (src/lib/mtm/employee-documents-store.ts).
+  mtm_employee_sign_documents: ["sealedFields"],
+  // The sums of a final settlement (src/lib/mtm/employment-exits-store.ts); the order beside them is append-only, below.
+  mtm_employment_exits: ["settlement"],
   // «Müzakirə»: what colleagues say to each other in a record's card (src/lib/discussions/store.ts).
   team_messages: ["body"],
   // What a person asked Da Vinci and what it answered (src/lib/ai/conversations.ts).
@@ -85,7 +89,13 @@ export const APPEND_ONLY_COLUMNS: Readonly<Record<string, readonly string[]>> = 
   mtm_employment_changes: ["details"],
   // An order of leaving is not rewritten (src/lib/mtm/employment-exits-store.ts).
   mtm_employment_exits: ["details"],
+  // An issued certificate is not rewritten (src/lib/mtm/certificates-store.ts).
+  mtm_certificates: ["details"],
 }
+
+/** The column that names a row, where it is not `id`: the sweep pages by it and writes back by it. */
+const ROW_KEYS: Readonly<Record<string, string>> = { mtm_employee_sign_documents: "signDocumentId" }
+export const rowKeyOf = (table: string): string => ROW_KEYS[table] ?? "id"
 
 const V1_SHAPE = (column: string) =>
   `"${column}" IS NOT NULL AND "${column}" !~ '^v[2-9]:' AND length("${column}") >= 40 AND "${column}" ~ '^[A-Za-z0-9+/]+=*$'`
@@ -119,13 +129,14 @@ export async function reencryptTenantColumns(options: { limit: number }): Promis
   const counts = emptyColumnSweepCounts()
   let budget = options.limit
   for (const [table, columns] of Object.entries(REENCRYPTABLE_COLUMNS)) {
+    const key = `"${rowKeyOf(table)}"`
     for (const column of columns) {
       let after = ""
       for (;;) {
         const rows: Array<{ id: string; organizationId: string; value: string }> = await prisma.$queryRawUnsafe(
-          `SELECT id, "organizationId", "${column}" AS value FROM "${table}"
-            WHERE ${V1_SHAPE(column)} AND id > $1
-            ORDER BY id ASC LIMIT ${PAGE_ROWS}`,
+          `SELECT ${key} AS id, "organizationId", "${column}" AS value FROM "${table}"
+            WHERE ${V1_SHAPE(column)} AND ${key} > $1
+            ORDER BY ${key} ASC LIMIT ${PAGE_ROWS}`,
           after,
         )
         if (rows.length === 0) break
@@ -146,7 +157,7 @@ export async function reencryptTenantColumns(options: { limit: number }): Promis
           }
           budget -= 1
           const changed: number = await prisma.$executeRawUnsafe(
-            `UPDATE "${table}" SET "${column}" = $1 WHERE id = $2 AND "organizationId" = $3 AND "${column}" = $4`,
+            `UPDATE "${table}" SET "${column}" = $1 WHERE ${key} = $2 AND "organizationId" = $3 AND "${column}" = $4`,
             next,
             row.id,
             row.organizationId,

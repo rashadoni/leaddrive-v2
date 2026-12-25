@@ -1,3 +1,4 @@
+import { isNewsWatchSettings } from "@/lib/social/news-watch/places"
 import { randomUUID } from "crypto"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -18,6 +19,8 @@ import {
   isGoogleAlertsRssSource,
   syncGoogleAlertsRssSource,
 } from "@/lib/social/google-alerts-rss"
+
+import { allowsAutomaticSourceCollection } from "@/lib/social/automatic-collection-policy"
 
 export const SOCIAL_MONITORING_SCENARIOS_CHANNEL = "social_monitoring"
 export const SOCIAL_MONITORING_SCENARIOS_NAME = "Monitoring scenarios"
@@ -101,6 +104,8 @@ export type MonitoringScenario = {
   web?: {
     sourceMode: "direct_publishers" | "google_alerts_rss"
     googleAlertsRssConfigured: boolean
+    /** News sites and open Telegram channels, read every quarter of an hour. Off until chosen. */
+    newsWatch?: boolean
   }
   ai: {
     sentiments: MonitoringScenarioSentiment[]
@@ -166,6 +171,8 @@ export type MonitoringScenarioInput = {
   googleAlertsRssUrl?: string | null
   /** Internal parser hint for the non-secret persisted scenario flag. */
   googleAlertsRssConfigured?: boolean | null
+  /** undefined keeps what was chosen. */
+  newsWatch?: boolean | null
 }
 
 export const SOCIAL_SCENARIO_MATCH_VERSION = "social_scenario_match_v1"
@@ -786,6 +793,18 @@ export function preserveManagedScenarioRouteProviderCursors(
 }
 
 /**
+ * «Manual only» is somebody's decision about money, not a field of the scenario: a save, a pause or a resume must not
+ * rebuild the source without it — the schedule would then start paying for searches nobody allowed.
+ */
+function manualOnlyMark(existingSettings: unknown): Record<string, unknown> {
+  const current = recordFromUnknown(existingSettings)
+  const policy = recordFromUnknown(current.collectionPolicy)
+  return allowsAutomaticSourceCollection(current)
+    ? {}
+    : { collectionPolicy: { ...policy, automaticCollectionAllowed: false, manualOnly: true } }
+}
+
+/**
  * Every managed provider source a scenario will create. Exported so the profile
  * layer can preview them and so the direction-isolation regression can assert
  * this output is byte-identical across direction sets.
@@ -833,6 +852,15 @@ export function scenarioSourceTargets(scenario: MonitoringScenarioCollectionPlan
       // глобального по своей природе поиска, и лишняя нагрузка на площадки.
       // Google Alerts индексирует те же издания, поэтому покрытие не теряется,
       // а веб-находки клиента теперь зависят от подключённой ленты.
+      // Owner 2026-12-25: a brand may also be given the news watch — the
+      // publishers' own RSS feeds and open channels, not their pages.
+      if (scenario.web?.newsWatch === true) {
+        const watched = `news-watch:${scenario.id}`
+        push("web", "keyword", watched, {
+          platform: "web", sourceType: "keyword", query: watched, keywords: [], ownership: "external",
+          settings: { newsWatch: true },
+        })
+      }
       continue
     } else {
       const canonicalQuery = scenario.search.topics[0]?.trim()
@@ -928,6 +956,7 @@ async function upsertScenarioMonitoringSource(
   target: ScenarioMonitoringSourceTarget,
   userId?: string,
   db: ScenarioDbClient = prisma,
+  createdSettings: Record<string, unknown> = {},
 ): Promise<{ key: string; id: string }> {
   const normalized = applySelectiveYouTubeSourcePolicy(applySelectiveTikTokSourcePolicy(normalizeMonitoringSourceInput(target.input)))
   const protectedCollision = await findProtectedMonitoringIdentityCollision({
@@ -1035,7 +1064,7 @@ async function upsertScenarioMonitoringSource(
           keywords: normalized.keywords,
           riskLevel: normalized.riskLevel,
           status: normalized.status,
-          settings: managedSettingsWithSharedLinks as Prisma.InputJsonObject,
+          settings: { ...managedSettingsWithSharedLinks, ...manualOnlyMark(existingSettings) } as Prisma.InputJsonObject,
         }
         : {
           settings: reusedSettings as Prisma.InputJsonObject,
@@ -1061,7 +1090,7 @@ async function upsertScenarioMonitoringSource(
       keywords: normalized.keywords,
       riskLevel: normalized.riskLevel,
       status: normalized.status,
-      settings: linkedSettings as Prisma.InputJsonObject,
+      settings: { ...linkedSettings, ...createdSettings } as Prisma.InputJsonObject,
       createdBy: userId,
     },
   })
@@ -1231,8 +1260,20 @@ export async function syncMonitoringScenarioSources(
 
   const expectedKeys = new Set<string>()
   const sourceIds: string[] = []
-  for (const target of scenarioSourceTargets(scenario)) {
-    const result = await upsertScenarioMonitoringSource(organizationId, scenario, target, userId, db)
+  const targets = scenarioSourceTargets(scenario)
+  // A new place or a new main word of a brand searched by hand only is searched by hand too.
+  const before = targets.length > 0
+    ? await db.monitoringSource.findMany({
+        where: { organizationId, settings: { path: ["scenarioId"], equals: scenario.id }, sourceType: "keyword" },
+        select: { settings: true },
+      }) as Array<{ settings: unknown }> | undefined ?? []
+    : []
+  const createdSettings = before.length > 0 && before.every(source => !allowsAutomaticSourceCollection(source.settings))
+    ? manualOnlyMark(before[0].settings)
+    : {}
+  for (const target of targets) {
+    // «Manual only» is about money, and the news watch costs none.
+    const result = await upsertScenarioMonitoringSource(organizationId, scenario, target, userId, db, isNewsWatchSettings(target.input.settings) ? {} : createdSettings)
     expectedKeys.add(result.key)
     sourceIds.push(result.id)
   }
@@ -1545,6 +1586,7 @@ function normalizeScenario(
     web: {
       sourceMode: googleAlertsRssConfigured ? "google_alerts_rss" : "direct_publishers",
       googleAlertsRssConfigured,
+      ...(normalizedPlatforms.includes("web") && (input.newsWatch ?? existing?.web?.newsWatch) === true ? { newsWatch: true } : {}),
     },
     ai: {
       sentiments: normalizeSentiments(input.sentiments ?? existing?.ai.sentiments),
@@ -1609,6 +1651,7 @@ function parseStoredScenario(value: unknown): MonitoringScenario | null {
       autoReplyEnabled: reply.autoReplyEnabled === true,
       archiveStartAt: stringValue(archive.startAt),
       googleAlertsRssConfigured: web.googleAlertsRssConfigured === true,
+      newsWatch: web.newsWatch === true,
     }, {
       id: stringValue(record.id) ?? randomUUID(),
       subjectId: null,

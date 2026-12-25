@@ -139,9 +139,9 @@ const choose = async (selector: string, value: string) => {
 const page = (report: "stock" | "turnover" | "negative") => createElement(StockReportPage, { report })
 
 describe("«Anbar → Hesabatlar»", () => {
-  it("u2-B-805: «Mənfi qalıqların nəzarəti» stands in «Hesabatlar» of the warehouse, beside the other two", () => {
+  it("u2-B-805: «Mənfi qalıqların nəzarəti» stands in «Hesabatlar» of the warehouse, beside the others", () => {
     const group = buildModuleWall(navItems.filter(isMenuEntry)).blocks.flatMap((block) => block.modules).find((one) => one.id === "warehouse")!.groups.find((one) => one.id === "reports")!
-    expect(group.work.map((one) => one.item.href)).toEqual(["/warehouse/reports/stock", "/warehouse/reports/turnover", "/warehouse/reports/negative"])
+    expect(group.work.map((one) => one.item.href)).toEqual(["/warehouse/reports/stock", "/warehouse/reports/turnover", "/warehouse/reports/movement", "/warehouse/reports/negative", "/warehouse/reports/check"])
     const az = words("az")
     expect([az.moduleWall.groups.warehouse.reports, az.nav.warehouseNegativeReport, words("ru").nav.warehouseNegativeReport]).toEqual(["Hesabatlar", "Mənfi qalıqların nəzarəti", "Контроль отрицательных остатков"])
   })
@@ -214,14 +214,14 @@ describe("«Anbar → Hesabatlar»", () => {
   })
 
   it("u2-B-806#019: «Mənfi qalıqların nəzarəti» — the item, the opening stock, what left, the closing stock; no column of a warehouse or a date; the sheet is titled as the program titles it", async () => {
-    respond = reporting("negative", { items: [{ ...UN, opening: "2.000", expense: "8.000", closing: "-5.000" }] })
+    respond = reporting("negative", { items: [{ ...UN, account: "205.01", opening: "2.000", expense: "8.000", closing: "-5.000" }] })
     await show(page("negative"))
     expect(text("h1")).toBe("Mənfi qalıqların nəzarəti")
     await form()
     expect([asked("negative").get("from"), asked("negative").get("to")]).toEqual(["2026-12-01", "2026-12-31"])
     expect(text('[data-testid="report-title"]')).toBe("Контроль отрицательных остатков dekabr 2026")
-    expect(columns()).toEqual(["Nomenklatura", "Başlanğıc qalıq", "Məxaric", "Son qalıq"])
-    expect(rows()).toEqual([["Un, kq", "2,000", "8,000", "-5,000"]])
+    expect(columns()).toEqual(["Nomenklatura", "Hesab", "Başlanğıc qalıq", "Məxaric", "Son qalıq"])
+    expect(rows()).toEqual([["Un, kq", "205.01", "2,000", "8,000", "-5,000"]])
     await press(at('[data-testid="report-settings-open"]'))
     expect([maybe('[data-testid="report-warehouse"]'), maybe('[data-testid="report-item"]')].every(Boolean)).toBe(true)
     expect(maybe('[data-testid="report-detail"]')).toBeNull()

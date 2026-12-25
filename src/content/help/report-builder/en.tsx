@@ -29,6 +29,23 @@ export default function reportbuilderHelpEn() {
         automatically about half a second after each change.
       </HelpScenario>
 
+      <HelpSection title="Build a report in steps">
+        <HelpStep n={1}><p>Press a ready question, such as «Who sold the most this month?», or choose a section. The result appears on the right at once.</p></HelpStep>
+        <HelpStep n={2}><p>There are three steps: the section, what is counted and divided by what, the period and conditions. Everything is chosen by pressing. Your company’s own fields are marked «own field».</p></HelpStep>
+        <HelpStep n={3}><p>The report is written as one sentence. Press an underlined word and its step opens.</p></HelpStep>
+        <HelpStep n={4}><p>«E-mail it to me» — every day, week or month. The letter comes to your address in the morning. To stop it, open the report and press «Stop e-mailing».</p></HelpStep>
+      </HelpSection>
+
+      <HelpSection title="The table form">
+        <p>To choose columns, write an exact condition (such as an amount over 1,000) or mail to another address, press «Build a table» or «Open as a table». The description below is of that form.</p>
+      </HelpSection>
+
+      <HelpSection title="Sections and your own fields">
+        <HelpStep n={1}><p>A report can be built of deals, contacts, companies, leads, quotes, contracts, invoices, supplier bills, cash desk sales, calls, field visits, tickets, tasks and activities. Only the sections open to you are listed.</p></HelpStep>
+        <HelpStep n={2}><p>Your company’s own fields stand apart, under «Your company’s own fields». Show them as columns, filter, sort and group by them. A record with several values is counted in the group of each.</p></HelpStep>
+        <HelpStep n={3}><p>At most 20,000 records are counted by an own field. If there are more, narrow the report with a filter: an incomplete figure is never shown.</p></HelpStep>
+      </HelpSection>
+
       <HelpSection title="What's on the page">
         <p>
           The header shows the <HelpKey>Report Builder</HelpKey> title with the subtitle "Create custom
@@ -187,7 +204,9 @@ export default function reportbuilderHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             While the frequency is "No schedule", the recipients box stays hidden; pick any frequency and the{" "}
-            <strong>Recipients (comma-separated)</strong> box appears.
+            <strong>Recipients (comma-separated)</strong> box appears. The letter with an Excel file goes out in the
+            morning, after 8. The file holds the records visible to whoever saved the report last. To stop the
+            mailing, open the report, choose "No schedule" and save.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -197,7 +216,8 @@ export default function reportbuilderHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A brief spinner shows on the button, then the dialog closes and the report appears at the top of
-            the <strong>Saved Reports</strong> list in the left panel.
+            the <strong>Saved Reports</strong> list in the left panel. Under a report with a mailing it says when the
+            last letter went, or why it did not.
           </HelpCallout>
         </HelpStep>
       </HelpSection>

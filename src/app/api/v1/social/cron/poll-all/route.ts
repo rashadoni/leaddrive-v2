@@ -113,7 +113,7 @@ async function executeSocialPoll() {
           await sendPushToUser(orgId, recipient.id, {
             title: "🔴 Negative-mention spike",
             body: `${today} negative mentions today vs 7-day avg ${avg7d.toFixed(1)}. Open the inbox.`,
-            url: "/social-monitoring?sentiment=negative",
+            url: "/social-monitoring?scope=all&view=mentions&tone=bad",
             tag: `ld-social-spike-${orgId}`,
           })
           alerted++

@@ -10,17 +10,30 @@
  * Statuses + roles get localized, tone-coloured badges (dark-safe tones reused
  * from the Activity Journal registry). Unknown codes fall back safely.
  */
-import { Users, MapPin, Route, Camera, ClipboardCheck, CalendarClock, ChartNoAxesCombined, type LucideIcon } from "lucide-react"
+import { Users, MapPin, Route, Camera, ClipboardCheck, CalendarClock, ChartNoAxesCombined, Stethoscope, type LucideIcon } from "lucide-react"
 import { TONE_CLASSES, type Tone } from "@/lib/mtm/activity-actions"
 
 export type ReportType = "agent" | "visit" | "route" | "photo" | "route_execution" | "action_compliance" | "promises" | "sales"
   | "coverage" | "not_visited" | "suspicious" | "presentations" | "field_day" | "joint_evaluations"
+  /** One row per client: who came, how often, on which days (client-visits-report-model.ts). Its own screen. */
+  | "client_visits"
 export const MANAGEMENT_REPORT_TYPES: ReportType[] = ["route_execution", "action_compliance", "promises", "sales"]
 /** Served by /api/v1/mtm/field-reports (src/lib/mtm/field-reports.ts). */
 export const FIELD_REPORT_TYPES: ReportType[] = ["coverage", "not_visited", "suspicious", "presentations", "field_day", "joint_evaluations"]
 
+/**
+ * The most rows a report's Excel file holds. Past it the file is cut, its
+ * summary sheet says how many of how many it has, and the page says so before
+ * the download (audit 2026-12-25: at 5000 the tail was dropped in silence).
+ */
+export const REPORT_EXPORT_LIMIT = 20_000
+export function exportCutSummary(shown: number, total: number): Array<{ labelKey: string; value: string; kind: string }> {
+  return total > shown ? [{ labelKey: "exportCut", value: `${shown} / ${total}`, kind: "text" }] : []
+}
+
 /** Which API answers a report. */
-export function reportEndpoint(type: ReportType): "reports" | "management-reports" | "field-reports" {
+export function reportEndpoint(type: ReportType): "reports" | "management-reports" | "field-reports" | "client-visits-report" {
+  if (type === "client_visits") return "client-visits-report"
   if (MANAGEMENT_REPORT_TYPES.includes(type)) return "management-reports"
   if (FIELD_REPORT_TYPES.includes(type)) return "field-reports"
   return "reports"
@@ -31,7 +44,9 @@ export function reportEndpoint(type: ReportType): "reports" | "management-report
  * (route_execution) answers the same question better — by the route's own
  * date, with team and region. The type stays for a tab opened before.
  */
-export const REPORT_TYPES: ReportType[] = ["agent", "visit", "photo", ...MANAGEMENT_REPORT_TYPES, ...FIELD_REPORT_TYPES]
+export const REPORT_TYPES: ReportType[] = ["agent", "client_visits", "visit", "photo", ...MANAGEMENT_REPORT_TYPES, ...FIELD_REPORT_TYPES]
+/** The APIs that tell how many records each report holds, for the list on the left. */
+export const REPORT_COUNT_ENDPOINTS = ["reports", "management-reports", "field-reports", "client-visits-report"] as const
 
 /**
  * The reports by what a manager asks of them (owner-approved mockup,
@@ -40,7 +55,9 @@ export const REPORT_TYPES: ReportType[] = ["agent", "visit", "photo", ...MANAGEM
  */
 export const REPORT_GROUPS: ReadonlyArray<{ id: "team" | "clients" | "control" | "sales"; types: ReportType[] }> = [
   { id: "team", types: ["agent", "route_execution", "field_day", "joint_evaluations"] },
-  { id: "clients", types: ["coverage", "not_visited", "visit", "presentations", "promises"] },
+  // «Müştəri üzrə vizitlər» first (owner 2026-12-25: Zeytun's manager looked for it
+  // under «Müştəri vizitləri», which was the visit log and is now named so).
+  { id: "clients", types: ["client_visits", "coverage", "not_visited", "visit", "presentations", "promises"] },
   { id: "control", types: ["suspicious", "photo", "action_compliance"] },
   { id: "sales", types: ["sales"] },
 ]
@@ -82,6 +99,7 @@ export const REPORTS: Record<ReportType, ReportDef> = {
     columns: [
       { key: "date", labelKey: "colDate", kind: "date" },
       { key: "agent", labelKey: "colAgent", kind: "text" },
+      { key: "contact", labelKey: "colDoctor", kind: "text" },
       { key: "customer", labelKey: "colCustomer", kind: "text" },
       { key: "status", labelKey: "colStatus", kind: "status" },
       { key: "duration", labelKey: "colDuration", kind: "minutes" },
@@ -139,6 +157,7 @@ export const REPORTS: Record<ReportType, ReportDef> = {
     columns: [
       { key: "dueAt", labelKey: "colDueAt", kind: "date" },
       { key: "agent", labelKey: "colAgent", kind: "text" },
+      { key: "contact", labelKey: "colDoctor", kind: "text" },
       { key: "customer", labelKey: "colCustomer", kind: "text" },
       { key: "outcome", labelKey: "colOutcome", kind: "text" },
       { key: "status", labelKey: "colStatus", kind: "status" },
@@ -218,6 +237,17 @@ export const REPORTS: Record<ReportType, ReportDef> = {
       { key: "hours", labelKey: "colHours", kind: "hours" },
       { key: "visits", labelKey: "colVisits", kind: "number" },
       { key: "atClients", labelKey: "colAtClients", kind: "minutes" },
+    ],
+  },
+  client_visits: {
+    icon: Stethoscope,
+    iconClass: "text-orange-600",
+    // Drawn by ClientVisitsReport, not by the generic table; these are its main columns.
+    columns: [
+      { key: "name", labelKey: "clientVisits.col.client", kind: "text" },
+      { key: "visits", labelKey: "clientVisits.col.visits", kind: "number" },
+      { key: "lastVisit", labelKey: "clientVisits.col.last", kind: "lastVisit" },
+      { key: "daysSince", labelKey: "colDaysSince", kind: "days" },
     ],
   },
   joint_evaluations: {

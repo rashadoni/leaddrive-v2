@@ -79,7 +79,7 @@ function dayOf(input: {
 }): DayTrip {
   const points = input.points.filter((point, index) => index === 0 || point.recordedAt > input.points[index - 1].recordedAt)
   const gaps = detectHistoryGaps(points, Math.max(300, 30 * 3), input.pauses ?? [])
-  const stops = detectHistoryStops({ points, visits: input.visits, radiusMeters: 50, minimumSeconds: 5 * 60, offlineThresholdSeconds: 300 })
+  const stops = detectHistoryStops({ points, visits: input.visits, radiusMeters: 50, minimumSeconds: 5 * 60, offlineThresholdSeconds: 300, pauses: input.pauses })
   return buildDayTrip({
     points,
     stops,
@@ -160,7 +160,7 @@ describe("two visits at one place, one after the other", () => {
     expectEveryVisitToldOnce(trip, visits)
   })
 
-  it("names both when a break fell inside the first and one stop spans it", () => {
+  it("names both when a break fell inside the first, taken where he stood", () => {
     const visits = [
       visit("v1", "Dr. Əliyeva", CLINIC, "10:00:30", "11:00"),
       visit("v2", "Dr. Həsənov", CLINIC, "11:00:30", "11:30"),
@@ -172,8 +172,8 @@ describe("two visits at one place, one after the other", () => {
     })
 
     expect(trip.entries.filter((entry) => entry.kind === "STAY" && entry.visit).map(told)).toEqual([
-      // A break taken standing still is part of the stop, as before.
-      "STAY 10:00:30-11:00:30 Dr. Əliyeva",
+      "STAY 10:00:30-10:20:00 Dr. Əliyeva",
+      "STAY 10:40:00-11:00:30 (same place, after the break)",
       "STAY 11:00:30-11:30:00 Dr. Həsənov",
     ])
     expectEveryVisitToldOnce(trip, visits)

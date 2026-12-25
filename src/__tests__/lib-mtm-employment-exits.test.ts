@@ -84,7 +84,7 @@ describe("the papers", () => {
   const settlement: SettlementFacts = {
     exit, asOf: TODAY, month: { from: "2026-12-01", to: TODAY, workedDays: 17, workedMinutes: 8172, leaveDays: 0, sickDays: 1, absentDays: 0, complete: true },
     pay: [{ from: "2025-12-31", to: "2026-06-30", pay: azn(1100) }, { from: "2026-07-01", to: "2026-12-30", pay: azn(1300) }], additions: [{ from: "2026-11-02", to: "2026-11-20", pay: azn(150) }],
-    leave: { state: "READY", workYear: { from: "2026-11-20", to: "2027-11-19" }, baseDays: 21, extraDays: 4, carryDays: 1, usedDays: 0, remainingDays: 26 },
+    leave: { state: "READY", workYear: { from: "2026-11-20", to: "2027-11-19" }, baseDays: 21, extraDays: 4, carryDays: 1, usedDays: 0 }, leaveDue: 3.08,
   }
 
   it("writes every reason in its own words and names no article nobody gave", async () => {
@@ -108,8 +108,9 @@ describe("the papers", () => {
 
   it("gives the accountant the facts and no sum of its own", async () => {
     const text = settlementText(settlement), row = (name: string) => text.sections.flatMap((section) => section.rows).find(([label]) => label === name)?.[1]
-    expect([row("Şirkətdə işləyib"), row("İşlədiyi gün"), row("İşlədiyi saat"), row("Əsas + əlavə gün"), row("Qalıq (bütöv il)"), row("Bu il işləyib")]).toEqual(["3 il 1 ay 11 gün", "17", "136 saat 12 dəq", "21 + 4", "26 gün", "1 ay 11 gün"])
+    expect([row("Şirkətdə işləyib"), row("İşlədiyi gün"), row("İşlədiyi saat"), row("Əsas + əlavə gün"), row("Son iş gününə qalıq"), row("Bu il işləyib")]).toEqual(["3 il 1 ay 11 gün", "17", "136 saat 12 dəq", "21 + 4", "3,08 gün", "1 ay 11 gün"])
     expect(row("01.07.2026 – 30.12.2026")).toBe("1 300,00 AZN")
+    expect(settlementText({ ...settlement, leaveDue: -0.5 }).sections.flatMap((section) => section.rows)).toContainEqual(["Son iş gününə qalıq", "0,5 gün qabaqcadan istifadə edib"])
     // The last day is ahead: the sheet says till when the marks were read.
     expect(text.sections[1].note).toContain("24.12.2026")
     expect(text.sums.every(([, how]) => !/\d/.test(how))).toBe(true)
@@ -118,7 +119,7 @@ describe("the papers", () => {
   })
 
   it("leaves a line, not a zero, where something is not known or not to be seen", async () => {
-    const text = settlementText({ ...settlement, month: null, pay: null, additions: [], leave: { state: "OPENING_MISSING", workYear: null, baseDays: null, extraDays: null, carryDays: null, usedDays: null, remainingDays: null } })
+    const text = settlementText({ ...settlement, month: null, pay: null, additions: [], leave: { state: "OPENING_MISSING", workYear: null, baseDays: null, extraDays: null, carryDays: null, usedDays: null }, leaveDue: null })
     expect(text.sections.slice(1).map((section) => section.rows)).toEqual([[["Tabel", "______"]], [["Əmək haqqı", "______"]], [["Qalıq", "______"]]])
     expect((await PDFDocument.load(drawSettlement(text))).getPageCount()).toBe(1)
     // Thirty changes in a year, a line each, go on to the next page, and the sums stay whole on it.

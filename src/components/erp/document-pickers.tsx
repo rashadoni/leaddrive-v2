@@ -14,7 +14,7 @@ import { documentDateText, type DocumentKind } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
 /** The item of a line: a search through «Номенклатура». */
-export function ItemPicker({ kind, line, disabled, invalid, onPick }: { kind: DocumentKind; line: FormLine; disabled: boolean; invalid: boolean; onPick: (item: FoundItem) => void }) {
+export function ItemPicker({ kind, organization = "", line, disabled, invalid, onPick }: { kind: DocumentKind; /** Whose last purchase the price of what was found is. */ organization?: string; line: FormLine; disabled: boolean; invalid: boolean; onPick: (item: FoundItem) => void }) {
   const t = useTranslations("erpDocuments")
   const [query, setQuery] = useState(line.itemName)
   const [found, setFound] = useState<FoundItem[] | null>(null)
@@ -26,7 +26,7 @@ export function ItemPicker({ kind, line, disabled, invalid, onPick }: { kind: Do
     if (!text.trim()) { setFound(null); return }
     timer.current = setTimeout(async () => {
       try {
-        const answer = await warehouseRequest<{ items: FoundItem[] }>(`/nomenclature?search=${encodeURIComponent(text.trim())}&document=${kind}`)
+        const answer = await warehouseRequest<{ items: FoundItem[] }>(`/nomenclature?search=${encodeURIComponent(text.trim())}&document=${kind}${kind === "surplus" && organization ? `&organization=${encodeURIComponent(organization)}` : ""}`)
         setFound(answer.items.slice(0, 20))
       } catch {
         setFound([])

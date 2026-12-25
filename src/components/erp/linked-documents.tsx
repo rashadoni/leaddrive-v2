@@ -11,7 +11,7 @@ import { Check, CircleDashed, FileText, Loader2, Trash2, X } from "lucide-react"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Button } from "@/components/ui/button"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES, documentDateText, hasSums, type DocumentKind } from "@/lib/erp/documents"
+import { BOOK_PAGES, documentDateText, hasSums, OPERATION_KIND, type DocumentKind } from "@/lib/erp/documents"
 import type { LinkedDocument } from "@/lib/erp/linked-documents-store"
 import { cn } from "@/lib/utils"
 
@@ -42,15 +42,15 @@ export function LinkedDocuments({ kind, id, version, onClose }: { kind: Document
         <ul className="divide-y text-sm">
           {linked.map((one) => {
             const Icon = one.state ? STATE_ICON[one.state] : FileText
-            const name = t("linked.named", { kind: t(`kinds.${one.kind}` as never), number: one.number, date: one.kind === "invoice" ? one.date.split("-").reverse().join(".") : documentDateText(one.date) })
+            const name = t("linked.named", { kind: one.kind === OPERATION_KIND ? t("linked.reversal") : t(`kinds.${one.kind}` as never), number: one.number, date: one.kind === "invoice" ? one.date.split("-").reverse().join(".") : documentDateText(one.date) })
             return (
               <li key={`${one.kind}-${one.id}`} className={cn("flex items-center gap-2 py-2", one.state === "marked" && "text-muted-foreground line-through")} style={{ paddingLeft: `${one.depth * 1.5}rem` }}
                 data-linked={one.id} data-depth={one.depth}>
                 <Icon className={cn("size-4 shrink-0", one.state === "posted" ? "text-emerald-600" : "text-muted-foreground")} aria-label={one.state ? t(`states.${one.state}`) : undefined} />
                 {one.current
                   ? <span className="font-semibold" aria-current="true">{name}</span>
-                  : <Link href={one.kind === "invoice" ? `/invoices/${one.id}` : `${DOCUMENT_PAGES[one.kind]}/${one.id}`} className="hover:underline">{name}</Link>}
-                {one.total !== null && (one.kind === "invoice" || hasSums(one.kind)) && <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">{formatFigure(one.total, SCALE.money)} {one.currency}</span>}
+                  : <Link href={one.kind === "invoice" ? `/invoices/${one.id}` : `${BOOK_PAGES[one.kind]}/${one.id}`} className="hover:underline">{name}</Link>}
+                {one.total !== null && one.kind !== OPERATION_KIND && (one.kind === "invoice" || hasSums(one.kind)) && <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">{formatFigure(one.total, SCALE.money)} {one.currency}</span>}
               </li>
             )
           })}

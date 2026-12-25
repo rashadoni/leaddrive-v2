@@ -17,8 +17,8 @@ export type ErpScope = "warehouse" | "accounting"
 /**
  * stock — posts every warehouse document; sell — «Реализация»; directories — items, companies, warehouses;
  * salePrices — sees what it is sold for; cost — sees what it was bought for and costs; money — pays; operations — enters
- * «Операции»; accounts — changes the accounts; settings — the organization's books; people — gives these profiles.
- * «money» and «operations» wait for their documents (slices 2 and 3).
+ * «Операции» and stornos of documents; accounts — changes the accounts; settings — the organization's books; people —
+ * gives these profiles. «money» waits for its documents (slice 3).
  */
 export const ERP_SWITCHES = ["stock", "sell", "directories", "salePrices", "cost", "money", "operations", "accounts", "settings", "people"] as const
 export type ErpSwitch = (typeof ERP_SWITCHES)[number]
@@ -69,6 +69,8 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/warehouse\/(nomenclature|nomenclature-groups|units|counterparties|contracts|warehouses|cost-items|other-income-expenses)(\/|$)/, "directories"],
   [/^\/api\/v1\/warehouse\/(file-load|posting-settings)(\/|$)/, "settings"],
   [/^\/api\/v1\/accounting\/(accounts|account-rules)(\/|$)/, "accounts"],
+  // «Сохранить настройки…» of a report is for whoever keeps the books; reading them needs nothing.
+  [/^\/api\/v1\/accounting\/(operations|reports)(\/|$)/, "operations"],
   [/^\/api\/v1\/accounting\/access(\/|$)/, "people"],
   [/^\/api\/v1\/accounting\/contracts(\/|$)/, "stock"],
   [/^\/api\/v1\/accounting\/(legal-entities|parameters|cost)(\/|$)/, "settings"],

@@ -330,6 +330,22 @@ export async function writeFirstPay(actor: AttendanceReviewer, raw: unknown, now
   }, { timeout: 30_000 })
 }
 
+/**
+ * The salary of a labour contract both have signed (labour-contract-store.ts), when none was ever written: it is the first
+ * one, from the contract's first day. Somebody whose salary is written already keeps it — a change has an order of its own.
+ */
+export async function writePayOfContract(tx: Tx, input: { organizationId: string; agentId: string; pay: Pay; from: string; createdBy: string | null; now: Date }): Promise<boolean> {
+  const { organizationId, agentId, pay, from, createdBy, now } = input
+  await tx.$queryRaw`SELECT id FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId} FOR UPDATE`
+  if (await tx.mtmEmploymentChange.count({ where: { organizationId, agentId, cancelledAt: null, kind: { not: "acting" } } })) return false
+  const card = await payCard(tx, organizationId, agentId), details: ChangeDetails = {
+    employee: card.name.trim(), company: await companyFacts(tx, organizationId), contract: await contractOf(tx, organizationId, agentId), before: termsOf(card, null), after: termsOf(card, pay), allowance: null, actingFor: null, positionId: null, instruction: null, reason: "",
+  }
+  const row = await tx.mtmEmploymentChange.create({ data: { organizationId, agentId, kind: "start", effectiveFrom: dateOf(from), details: seal(organizationId, details), appliedAt: now, createdBy }, select: { id: true } })
+  await audit(tx, organizationId, createdBy, agentId, "MTM_ATTENDANCE_PAY_WRITTEN", row.id, { effectiveFrom: from, from: "signed_contract" })
+  return true
+}
+
 export interface PayRosterRow { id: string; name: string; position: string | null; unit: string; pay: Pay | null; since: string | null; suggested: Pay | null; /** The first salary may still be written or corrected here. */ open: boolean; own: boolean; waiting: ChangeState | null }
 export interface PayRoster { today: string; currency: string; seesPay: boolean; people: PayRosterRow[] }
 /** Everybody who works and what they earn today: the page's «Maaşlar». */

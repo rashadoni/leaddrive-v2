@@ -12,7 +12,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }))
 
-import { calculateLeadScore, scoreLeadNow } from "@/lib/ai/lead-scoring"
+import { calculateLeadScore, rescoredDetails, scoreLeadNow } from "@/lib/ai/lead-scoring"
 
 const ORG = "org-1"
 
@@ -113,6 +113,34 @@ describe("lead scoring model", () => {
       engagementLevel: expect.any(Number),
       dealPotential: expect.any(Number),
     })
+  })
+
+  it("keeps the points it added, and they are the score", async () => {
+    const sum = (points: object) => Object.values(points).reduce((total: number, part) => total + (part ?? 0), 0)
+    for (const lead of [chatLead(), chatLead({ customerStage: "interested", email: "a@firma.az", companyName: "Firma" }), chatLead({ phone: null, customerStage: "not_sold", createdAt: new Date(Date.now() - 95 * 86_400_000) })]) {
+      const { score, points } = await calculateLeadScore(ORG, lead)
+      expect(points.start).toBe(30)
+      expect(score).toBe(Math.max(0, Math.min(100, sum(points))))
+    }
+    // Nobody talked and nothing is written: there is nothing to judge by. Five notes and «no result» met in a nought.
+    expect((await calculateLeadScore(ORG, chatLead({ interest: null }))).points).toMatchObject({ dealPotential: null, engagementLevel: null })
+    activityFindMany.mockResolvedValue(Array.from({ length: 5 }, () => ({ createdAt: new Date() })))
+    expect((await calculateLeadScore(ORG, chatLead({ interest: "kurs", customerStage: "no_result" }))).points).toMatchObject({ dealPotential: 0, engagementLevel: 0 })
+    activityFindMany.mockResolvedValue([])
+    // 45 leads and no deal: the source is known and has given nothing. Four leads: nothing is known.
+    expect(await calculateLeadScore(ORG, chatLead())).toMatchObject({ points: { sourceQuality: 0 }, sourceHistory: { leads: 45, deals: 0 } })
+    groupBy.mockResolvedValue([{ status: "converted", _count: { id: 4 } }])
+    expect(await calculateLeadScore(ORG, chatLead())).toMatchObject({ points: { sourceQuality: null }, sourceHistory: { leads: 4, deals: 4 } })
+  })
+
+  it("writes the points beside the lead, and a later score by Da Vinci takes them away", async () => {
+    leadFindFirst.mockResolvedValue(chatLead({ scoreDetails: { tiktokLeadId: "t1", aiPowered: true, reasoning: "köhnə" } }))
+    leadUpdate.mockResolvedValue({})
+    await scoreLeadNow(ORG, "lead-1")
+    const written = leadUpdate.mock.calls[0][0].data.scoreDetails
+    expect(written).toMatchObject({ tiktokLeadId: "t1", points: { start: 30 }, sourceHistory: { leads: 45, deals: 0 } })
+    expect(written).not.toHaveProperty("reasoning")
+    expect(rescoredDetails(written, { factors: { recency: 10 }, aiPowered: true })).toEqual({ tiktokLeadId: "t1", factors: { recency: 10 }, aiPowered: true })
   })
 
   it("never lets a scoring failure break whatever created the lead", async () => {

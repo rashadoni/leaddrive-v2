@@ -22,7 +22,7 @@ let root: Root, container: HTMLDivElement, calls: Array<{ method: string; url: s
 
 const written = (over: Partial<ExitView> = {}): ExitView => ({ id: "exit1", state: "ahead", reason: "own", lastDay: "2026-12-30", noticeOn: "2026-12-01", number: "3-X", issuedOn: TODAY, ground: "", article: "",
   items: [{ id: "a", text: "Noutbuk", doneOn: null, doneBy: null }, { id: "b", text: "Ofisin açarı", doneOn: "2026-12-23", doneBy: "Aytən Quliyeva" }], signed: null, signedOn: null,
-  document: { id: "doc", status: "waiting", waitingFor: "Rauf Səfərov" }, createdBy: "Aytən Quliyeva", cancelReason: null, ...over })
+  document: { id: "doc", status: "waiting", waitingFor: "Rauf Səfərov" }, createdBy: "Aytən Quliyeva", cancelReason: null, settled: null, ...over })
 
 function server(input: RequestInfo | URL, init?: RequestInit): Response {
   const url = String(input), method = init?.method ?? "GET", body = typeof init?.body === "string" ? JSON.parse(init.body) : null
@@ -61,9 +61,9 @@ const noRawWords = () => expect(container.textContent).not.toMatch(/personnel(Ex
 
 beforeEach(() => {
   container = document.createElement("div"); document.body.append(container); root = createRoot(container); calls = []; changed = 0
-  page = { today: TODAY, hiredOn: "2023-11-20", dismissed: false, leftOn: null, own: false, crmUser: false, editable: true, position: "Mühasib", unit: "Mühasibatlıq",
+  page = { today: TODAY, hiredOn: "2023-11-20", dismissed: false, leftOn: null, own: false, crmUser: false, editable: true, seesPay: true, position: "Mühasib", unit: "Mühasibatlıq",
     contract: { number: "ƏM-014", signedOn: "2023-11-18", endsOn: null }, company: { company: "Nümunə Ticarət MMC", director: "Rauf Səfərov", directorTitle: "Direktor" }, exit: null, cancelled: [], absences: [], leaveLeft: 26,
-    items: [...EXIT_LIST_DEFAULT], companySigners: [{ id: "ayten", name: "Aytən Quliyeva" }, { id: "rauf", name: "Rauf Səfərov" }], reachable: true, nextNumber: "3-X" }
+    items: [...EXIT_LIST_DEFAULT], property: [], companySigners: [{ id: "ayten", name: "Aytən Quliyeva" }, { id: "rauf", name: "Rauf Səfərov" }], reachable: true, nextNumber: "3-X" }
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => server(input, init)))
 })
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() })

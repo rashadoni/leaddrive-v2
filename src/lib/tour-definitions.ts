@@ -431,7 +431,6 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
   ]},
   socialMonitoring: { steps: [
     { targetId: "social-accounts", titleKey: "accountsTitle", descKey: "accountsDesc" },
-    { targetId: "social-feed", titleKey: "feedTitle", descKey: "feedDesc" },
     { targetId: "social-ai", titleKey: "aiTitle", descKey: "aiDesc" },
   ]},
   workflows: { steps: [

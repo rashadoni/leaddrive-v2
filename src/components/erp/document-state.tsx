@@ -16,7 +16,7 @@ import { FieldProblem } from "@/components/contracts/field-problem"
 import { useAccountsShown, useTakenAccounts } from "@/components/erp/document-accounts"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
 import type { Filling } from "@/components/erp/fill-menu"
-import { documentTotals, formatFigure, partOf, readNumber, SCALE, sumCameFirst, type LineFigures, type PriceMode, type VatRate } from "@/lib/erp/document-math"
+import { documentTotals, formatFigure, fromUnits, lineFigures, partOf, readNumber, SCALE, sumCameFirst, toUnits, type LineFigures, type PriceMode, type VatRate } from "@/lib/erp/document-math"
 import { DOCUMENT_PAGES, figuresOf, incomingNumberOf, LINE_FORM, type DocumentCommand, type DocumentKind, type Operation } from "@/lib/erp/documents"
 import { contractKindOf, usualContract, type Contract } from "@/lib/erp/contracts"
 import type { DocumentCard } from "@/lib/erp/documents-store"
@@ -67,7 +67,7 @@ export const ACCOUNT_CELL: Record<AccountColumn, string> = {
 const POSTING_NEEDS: readonly { field: HeadField; id: "counterpartyId" | "warehouseId" | "toWarehouseId" }[] = [
   { field: "counterparty", id: "counterpartyId" }, { field: "warehouse", id: "warehouseId" }, { field: "toWarehouse", id: "toWarehouseId" },
 ]
-const pressKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `press-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+export const pressKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `press-${Date.now()}-${Math.random().toString(36).slice(2)}`)
 
 let keys = 0
 const nextKey = () => `line-${++keys}`
@@ -169,6 +169,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   /** The opening stock names a warehouse in each line, the program's column «Hesab» standing first (rule A-81). */
   const byWarehouse = lineForm === "cost"
   const counting = lineForm === "count"
+  /** «Цена» stands in a new line by itself (rules B-205, B-444a). */
+  const offersPrice = lineForm === "vat" || lineForm === "price"
 
   const take = useCallback((next: DocumentCard) => {
     version.current = next.updatedAt
@@ -277,7 +279,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   const changeLine = (key: string, patch: Partial<FormLine>) => setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.key === key ? { ...line, ...(patch.price !== undefined || patch.itemId !== undefined ? { exact: undefined } : {}), ...patch } : line)) }))
   /** An item pressed on its card (the steps): a line with its price and one of it; the way in counts from there. */
   const addItem = (item: FoundItem, quantity = "1") => setForm((before) => before && ({ ...before, lines: [...before.lines, {
-    ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: lineForm === "vat" ? linePrice(item) : "", vatRate: item.vatRate ?? "18",
+    ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: offersPrice ? linePrice(item) : "", vatRate: item.vatRate ?? "18",
   }] }))
   const addLine = () => setForm((before) => before && ({ ...before, lines: [...before.lines, { ...NEW_LINE, key: nextKey(), itemId: "", itemName: "", unit: "", quantity: "1", warehouseId: byWarehouse ? before.lines.at(-1)?.warehouseId || before.warehouseId : "" }] }))
   /** What was counted of an item on the shelf (the simple look of a stocktaking): its line is made or changed; null — it waits to be counted. */
@@ -331,7 +333,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     lines: written.lines.filter((line) => !eqaimeId || /[1-9]/.test(readNumber(line.quantity) ?? "1")).map((line) => ({
       itemId: line.itemId, quantity: line.quantity,
       ...(lineForm === "vat" ? { price: line.price, vatRate: line.vatRate, ...("amount" in lineEntry(line) ? { amount: (lineEntry(line) as { amount: string }).amount } : {}) } : {}),
-      ...(lineForm === "price" && line.price.trim() ? { price: line.price } : {}),
+      ...((lineForm === "price" || (counting && sums)) && line.price.trim() ? { price: line.price } : {}),
       ...(byWarehouse ? { warehouseId: line.warehouseId, ...(line.cost.trim() ? { cost: line.cost } : {}) } : {}),
       ...(counting && line.accounted ? { accounted: line.accounted } : {}),
       ...(counting && line.account ? { account: line.account } : {}),
@@ -345,6 +347,8 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     ...(has("invoice") ? { invoiceId: written.invoiceId || null } : {}),
     ...(has("basis") ? { basis: written.basis } : {}),
     ...(has("costAccounts") ? { costAccountsInLines: written.costAccountsInLines, ...(!written.costAccountsInLines && written.costAccount ? { costAccount: written.costAccount, costItemId: written.costItemId || null } : {}) } : {}),
+    // «Счёт расходов» of «Списание», «Счёт доходов» of «Оприходование» (rules B-444, B-454): said by whoever sees it.
+    ...((kind === "writeoff" || kind === "surplus") && accountsOpen ? { costAccount: written.costAccount || null, costItemId: written.costItemId || null } : {}),
     ...(has("toWarehouse") ? { toWarehouseId: written.toWarehouseId || null } : {}),
     ...(has("responsible") ? { responsible: written.responsible } : {}),
     ...(has("inventory") ? { stocktakingId: written.stocktakingId || null } : {}),
@@ -485,7 +489,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   /** What the warehouse of a stocktaking holds at its date (rule B-435). */
   const readStock = () => {
     const query = new URLSearchParams({ organization: form!.legalEntityId, warehouse: form!.warehouseId, at: form!.date })
-    return warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string; account?: string }[] }>(`${base}/fill?${query.toString()}`)
+    return warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string; account?: string; price?: string }[] }>(`${base}/fill?${query.toString()}`)
   }
   const filling = async (run: () => Promise<void>) => {
     setBusy(true)
@@ -501,21 +505,23 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   /** «Anbarda qalıqlar üzrə doldurmaq»: a line for each item the warehouse holds; the count starts from what the books say. */
   const fillByStock = () => filling(async () => {
     const { lines } = await readStock()
-    change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity), accounted: line.quantity, account: line.account ?? "" })) })
+    change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
+      // A shelf cannot hold less than nothing, whatever the books say.
+      quantity: shown(line.quantity.startsWith("-") ? "0" : line.quantity, SCALE.quantity), accounted: line.quantity, account: line.account ?? "", price: linePrice(line) })) })
   })
-  /** The second item of the menu: «Кол-во учет» of the lines read again; «Кол-во факт» stays as counted. */
+  /** The second item of the menu: «Кол-во учет» and «Цена» of the lines read again; «Кол-во факт» stays as counted. */
   const refillAccounted = () => filling(async () => {
     const held = (await readStock()).lines
     const booked = (line: FormLine) => held.find((one) => one.itemId === line.itemId && (!line.account || !one.account || one.account === line.account))
-    setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.itemId ? { ...line, accounted: booked(line)?.quantity ?? "0.000" } : line)) }))
+    setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.itemId ? { ...line, accounted: booked(line)?.quantity ?? "0.000", price: linePrice(booked(line) ?? {}) || line.price } : line)) }))
   })
   /** «İnventarizasiya üzrə doldurmaq» (rule B-444): what the chosen stocktaking found over. */
   const fillByStocktaking = () => filling(async () => {
-    const { lines } = await warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string }[] }>(`${base}/fill?stocktaking=${encodeURIComponent(form!.stocktakingId)}`)
-    change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity) })) })
+    const { lines } = await warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string; price?: string }[] }>(`${base}/fill?stocktaking=${encodeURIComponent(form!.stocktakingId)}`)
+    change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity), price: linePrice(line) })) })
   })
-  /** The price of a line whose item was just chosen: the card's; without one, another item's price does not stay. */
-  const priceAfter = (line: FormLine, item: FoundItem) => (lineForm !== "vat" ? line.price : linePrice(item) || (line.itemId ? "" : line.price))
+  /** The price of a line whose item was just chosen: the card's, of what was found — the last purchase; without one, another item's price does not stay. */
+  const priceAfter = (line: FormLine, item: FoundItem) => (offersPrice ? linePrice(item) || (line.itemId ? "" : line.price) : counting && line.itemId !== item.id ? "" : line.price)
   /** «Подбор» hands its lines over: a line for each item taken, with the price of its card. */
   const takePicked = (picked: { item: Pickable; quantity: string }[]) => {
     setForm((before) => {
@@ -544,11 +550,17 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
     ] : []),
     ...(kind === "surplus" ? [{ key: "by-stocktaking", label: t("fill.byStocktaking"), needs: form.stocktakingId ? "" : t("fill.needsStocktaking"), asks: typed ? t("fill.replacesByStocktaking") : "", onFill: () => void fillByStocktaking() }] : []),
   ]
+  /** The two sums of a stocktaking: what was counted and what the books hold, at the prices of the lines (rule B-432). */
+  const accountedSum = (line: FormLine): string => {
+    const one = line.accounted ? lineFigures({ quantity: line.accounted.replace(/^-/, ""), price: line.price || "0", vatRate: "none" }, "on_top") : null
+    return one && !("problem" in one) ? `${line.accounted.startsWith("-") && /[1-9]/.test(one.amount) ? "-" : ""}${one.amount}` : "0.00"
+  }
+  const accountedTotal = counting && form ? fromUnits(form.lines.reduce((sum, line) => sum + toUnits(accountedSum(line), SCALE.money), 0n), SCALE.money) : "0.00"
   /** «Счета затрат на закладке «Материалы»»: the tick opens its column in the lines (rule B-461). */
   const [accountsShown, showAccounts] = useAccountsShown()
   const seen = accountsOpen && accountsShown
   const accountColumns = [
-    ...(seen ? accounts : accounts.filter((column) => !ACCOUNTS_OF_BOOKS.includes(column))),
+    ...accounts.filter((column) => (ACCOUNTS_OF_BOOKS.includes(column) ? seen : sums)),
     ...(form?.costAccountsInLines && accountsOpen ? ["costAccount" as const] : []),
   ]
   const taken = useTakenAccounts({ kind, open: accountsOpen, organization: form?.legalEntityId ?? "", day: form?.date.slice(0, 10) ?? "", itemIds: form?.lines.slice(0, 500).map((line) => line.itemId) ?? [] })
@@ -557,7 +569,7 @@ export function useDocument({ kind, id, back, pathOf, fields = [], accounts = []
   return {
     kind, id, back, base, has, lineForm, byWarehouse, counting, accountColumns, bankAccount,
     card, form, entities, commands, warehouses, invoice, setInvoice, invoicesOpen, left, setLeft,
-    failed, busy, figures, totals, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
+    failed, busy, figures, totals, accountedSum, accountedTotal, sums, accountsOpen, accountsShown, showAccounts, taken, editable, marked, posted, canPick, fillings,
     contracts, newContract, chooseContract, beginContract, typeContract, settleContract,
     change, chooseWarehouse, changeLine, addLine, addItem, countItems, removeLine, priceAfter, takePicked, takeOpening,
     problemFor, shownProblem, isProblem, problemLine, write, keep, pressOn, basedOn, needsPrice, withoutPrice,

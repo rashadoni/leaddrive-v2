@@ -315,7 +315,8 @@ const recipe = (over: { mdf?: number; people?: [string | null, string | null] } 
     }
     as("leyla")
     const tab = await call(routes.deal.GET(req(`/deals/${dealId}`), ctx({ id: dealId })))
-    expect(tab.text).not.toMatch(/cost|profit|unitPrice/i)
+    // Everywhere but in the random ids: «cmy2ww3yx00023qvycosttaac» is a deal line, not a cost (2026-12-25).
+    expect(JSON.stringify(JSON.parse(tab.text), (key, value) => (/^id$|Id$/.test(key) ? undefined : value))).not.toMatch(/cost|profit|unitPrice/i)
     expect(tab.body.data.lines.map((line: { specId: string | null }) => line.specId)).toEqual([specId, null])
     expect(tab.body.data.orders).toHaveLength(1)
     expect(tab.body.data.orders[0]).toMatchObject({ dealLineItemId: lineId, quantity: 2, status: "planned", stage: "Kəsim", done: 0, stages: 2 })

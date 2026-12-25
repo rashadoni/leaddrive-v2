@@ -7,7 +7,9 @@
  * paidAmount / balanceDue / status, write the payment-registry row and finish
  * an active reminder chain once nothing is owed. After commit:
  * `afterInvoicePaymentRecorded` sends the "paid" notice and the loyalty /
- * profile refreshes, none of which may fail the payment.
+ * profile refreshes, none of which may fail the payment. Taking a payment off is
+ * `removeInvoicePaymentInTx` and, after commit, `afterInvoicePaymentRemoved`: whoever
+ * records or removes a payment calls the pair, so the consequences stand in one place.
  */
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -17,7 +19,7 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
 import { invoicePaidNotice } from "@/lib/notifications/crm-notice-text"
 import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
-import { applyAutoEarn } from "@/lib/loyalty"
+import { applyAutoEarn, reverseAutoEarn } from "@/lib/loyalty"
 
 export interface RecordInvoicePaymentInput {
   orgId: string
@@ -144,7 +146,7 @@ export async function recordInvoicePaymentInTx(
 /**
  * Taking a payment off an invoice: the payment, its registry row and the invoice's totals, inside the caller's
  * transaction under the same invoice lock as recording one. Null — no such payment on this invoice. After commit the
- * caller reverses loyalty points when `newBalanceDue > 0` (`reverseAutoEarn`).
+ * caller calls `afterInvoicePaymentRemoved`.
  */
 export async function removeInvoicePaymentInTx(tx: Prisma.TransactionClient, orgId: string, invoiceId: string, paymentId: string) {
   await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${invoiceId} AND "organizationId" = ${orgId} FOR UPDATE`
@@ -225,4 +227,22 @@ export function afterInvoicePaymentRecorded(orgId: string, invoice: InvoiceRow, 
       .then(({ triggerSurveysOnInvoicePaid }) => triggerSurveysOnInvoicePaid(orgId, payer))
       .catch((e) => console.error("[survey trigger] invoice-paid", e))
   }
+}
+
+/** The same for a payment taken off; `because` ends the reason written with the points: «payment deleted». */
+export function afterInvoicePaymentRemoved(
+  orgId: string, { invoice, newBalanceDue }: { invoice: Pick<InvoiceRow, "id" | "invoiceNumber">; newBalanceDue: number },
+  { actorUserId, because }: { actorUserId?: string | null; because: string },
+): void {
+  // A fund's share of this payment goes back out (src/lib/finance/fund-rules.ts).
+  fundRulesSoon(orgId)
+  if (newBalanceDue <= 0) return
+  // No longer fully paid: the points earned for the invoice are taken back, never below what the member still has;
+  // the tier stays. Nothing earned or already taken back — nothing happens.
+  reverseAutoEarn(prisma, {
+    orgId,
+    referenceId: invoice.id,
+    reason: `Reversed: invoice ${invoice.invoiceNumber} no longer fully paid (${because})`,
+    actorUserId,
+  }).catch((e) => console.error("[loyalty auto-earn] reverse on payment removal", e))
 }

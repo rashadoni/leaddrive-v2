@@ -46,10 +46,10 @@ const destinations = {
   review: ['review', ''], 'location-settings': ['settings?tab=location', 'settings'], recordings: ['recordings', null],
   'day-kinds': ['settings?tab=day-kinds', 'settings'], 'request-limits': ['settings?tab=requests', 'settings'], 'hr-access': ['settings?tab=access', 'settings'],
 }
-const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/positions', '/mtm/attendance/documents', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/reports', '/mtm/attendance/settings']
+const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/positions', '/mtm/attendance/documents', '/mtm/attendance/property', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/reports', '/mtm/attendance/settings']
 const caseNames = ['fixture-rls', 'credentials-and-roles', 'hr-read-grant', 'mobile-workday', 'report-scope-exports', 'views-crud', 'deliveries-crud', 'rules-calendar', 'day-kinds-quotas', 'employee-participation', 'employment-history', 'branches-assignments', 'geo-policy-consent', 'requests-decisions', 'hr-recording-batch', 'installation-decisions', 'shift-day-night', 'leave-policy-profile', 'month-freeze', 'risk-dismissal', ...routes.map(route => `page:${route || 'report'}`), 'browser-report-tabs-filters-pagination', 'browser-views-save-rename-delete-cancel', 'browser-employee-search-switch-history', 'browser-branch-create-edit-archive-cancel', 'browser-request-approve-reject-revoke', 'browser-qr-branch-screen-pair-show-revoke', 'browser-locales-mobile-width', 'hr-revoke-fresh-session', 'final-privacy-invariants', 'browser-settings-hr-catalogue-quotas', 'browser-delivery-create-edit-cancel-delete', 'browser-batch-recording-and-decision-journal', 'browser-shift-publish-cancel-and-leave-profile', 'browser-geo-off-legal-block-and-branch-summary', 'browser-installation-approve-revoke-history', 'browser-month-frozen-download']
 caseNames.push('browser-rules-calendar-crud', 'browser-hr-grant-revoke', 'browser-kind-create-archive-restore', 'browser-employment-record', 'browser-primary-branch-assignment', 'browser-risk-dismissal', 'browser-leave-policy-publication', 'browser-month-preview-close-blockers', 'browser-sidebar-click-traversal', 'browser-branch-lost-acknowledgement-retry', 'browser-catalogue-competing-tabs', 'browser-private-document-download-and-permissions')
-caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire', 'browser-position-and-raise', 'browser-leaving-order')
+caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire', 'browser-position-and-raise', 'browser-leaving-order', 'browser-certificate-and-property')
 const manifest = {
   version: 1, status: 'RUNNING', headSha: head, workflowSha: process.env.GITHUB_SHA,
   runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
@@ -1173,6 +1173,24 @@ try {
       const paper = await page.request.get(await page.getByTestId(`exit-file-${what}`).getAttribute('href'))
       assert.equal(paper.status(), 200, what); assert.equal((await paper.body()).subarray(0, 4).toString(), '%PDF', what)
     }
+    // The sums (2026-12-25): with something missing the cursor goes there and nothing is sent; filled in, they are kept and printed.
+    const sums = `${base}/${exit.id}/settlement`, form = (await api('admin', `/employees/${card.id}/exit/${exit.id}/settlement`)).draft
+    await page.getByTestId('exit-count').click(); await page.getByTestId('settlement-save').click()
+    await poll(async () => (await page.evaluate(() => document.activeElement?.id ?? '')).startsWith('settle-'), 'The cursor at what the calculation lacks')
+    const opened = async part => { const button = page.getByTestId(`settlement-${part}-change`); if (await button.count() && await button.getAttribute('aria-expanded') === 'false') await button.click() }
+    await opened('month'); for (const [field, value] of [['salary', '1300'], ['monthDays', '20'], ['workedDays', '10']]) await page.locator(`#settle-${field}`).fill(value)
+    await opened('leave'); for (let index = 0; index < form.leave.length; index += 1) await page.locator(`#settle-leave-${index}`).fill('2')
+    await opened('average'); if (await page.locator('#settle-daily').count()) await page.locator('#settle-daily').fill('42,76')
+    if (await page.getByTestId('settlement-fill').count()) await page.getByTestId('settlement-fill').click()
+    if (await page.getByTestId('settle-overusedHeld-no').count()) await page.getByTestId('settle-overusedHeld-no').click()
+    // The invented company pays in dollars: the CRM has no rates for that and the accountant writes the four lines.
+    for (const line of ['incomeTax', 'social', 'unemployment', 'medical']) if (await page.locator(`#settle-hand-${line}`).count()) await page.locator(`#settle-hand-${line}`).fill('5')
+    await clickResponse(page.getByTestId('settlement-save'), sums, 'POST')
+    await page.getByTestId('settlement-kept').waitFor(); await page.getByTestId('exit-settled').waitFor()
+    const kept = (await api('admin', `/employees/${card.id}/exit/${exit.id}/settlement`)).saved
+    assert.equal(kept.result.lines.find(line => line.key === 'salary').cents, 65000); assert.ok(kept.result.net > 0 && kept.result.net < kept.result.gross)
+    const counted = await page.request.get(await page.getByTestId('settlement-print').getAttribute('href')); assert.equal(counted.status(), 200); assert.equal((await counted.body()).subarray(0, 4).toString(), '%PDF')
+    await page.getByTestId('exit-count').click()
     await clickResponse(page.getByTestId('exit-item').filter({ hasText: 'Fixture laptop' }).getByRole('checkbox'), `${base}/${exit.id}`)
     await page.locator('[data-testid="exit-item"] [aria-checked="true"]').waitFor()
     await page.getByTestId('exit-paper').click(); await clickResponse(page.getByTestId('exit-ask-yes'), `${base}/${exit.id}`)
@@ -1180,6 +1198,35 @@ try {
     await page.getByTestId('exit-close').click(); await clickResponse(page.getByTestId('exit-ask-yes'), `${base}/${exit.id}`)
     await page.locator('[data-testid="employee-exit"][data-state="left"]').waitFor()
     const left = await leaving(); assert.equal(left.exit.state, 'left'); assert.equal(left.dismissed, true); assert.equal(left.leftOn, date(0))
+  })
+  // Papers and property (2026-12-24): a certificate made in one press, a laptop given, found by its number and taken back.
+  await run('browser-certificate-and-property', 'browser-action+database-backed-http', async () => {
+    const card = await rosterCard('Fixture roster 03')
+    await page.goto('/mtm/attendance/documents'); await page.getByTestId('document-tile-certificate-work').click()
+    await page.getByTestId('certificate-search').fill('Fixture roster 03'); await page.getByTestId('certificate-person').first().click()
+    // A certificate says since when: without the hire date and the position it is refused in words, with the way to the card.
+    await page.getByTestId('certificate-error').waitFor()
+    await api('admin', '/employees/history', { method: 'POST', body: { agentId: card.id, clientRequestId: randomUUID(), previousEventId: null, kind: 'HIRE', date: date(-40), reason: 'Fictional hire' } })
+    await fixture.admin.mtmAgent.update({ where: { id: card.id }, data: { position: 'Fixture clerk' } })
+    await page.goto('/mtm/attendance/documents'); await page.getByTestId('document-tile-certificate-work').click()
+    await page.getByTestId('certificate-search').fill('Fixture roster 03'); await page.getByTestId('certificate-person').first().click()
+    await page.getByTestId('certificate-sheet').getByText('Fixture roster 03').first().waitFor()
+    await page.getByTestId('certificate-delivery-paper').click()
+    await clickResponse(page.getByTestId('certificate-issue'), `${apiRoot}/certificates`, 'POST', 201)
+    const paper = await page.request.get(await page.getByTestId('certificate-open').first().getAttribute('href'))
+    assert.equal(paper.status(), 200); assert.equal((await paper.body()).subarray(0, 4).toString(), '%PDF')
+    assert.equal((await api('admin', '/certificates')).done.filter(row => row.employee.id === card.id).length, 1)
+    const base = `${apiRoot}/employees/${card.id}/property`, held = async () => (await api('admin', `/employees/${card.id}/property`)).held
+    await page.goto(`/mtm/attendance/people/${card.id}?tab=property`)
+    await page.getByTestId('property-add').click(); await page.locator('#property-name').fill('Fixture laptop'); await page.locator('#property-number').fill('FX-300')
+    await clickResponse(page.getByTestId('property-give'), base, 'POST', 201)
+    await page.getByTestId('property-row').filter({ hasText: 'FX-300' }).waitFor()
+    const [thing] = await held(); assert.equal(thing.number, 'FX-300')
+    await page.goto('/mtm/attendance/property'); await page.getByTestId('property-search').fill('fx-300')
+    await poll(async () => await page.getByTestId('property-person').count() === 1, 'One holder of the number')
+    await page.goto(`/mtm/attendance/people/${card.id}`); await page.getByTestId('employee-tile-property').click()
+    await clickResponse(page.getByTestId('property-return'), `${base}/${thing.id}`)
+    await page.getByTestId('property-row').waitFor({ state: 'detached' }); assert.deepEqual(await held(), [])
   })
   await run('browser-primary-branch-assignment', 'browser-action+database-backed-http', async () => {
     assert.ok(state.branch)

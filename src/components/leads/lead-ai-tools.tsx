@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * What Da Vinci does for one lead, each on a press: the customer's mood, tasks to give, a text to send, and what the score
- * is made of. They were four tabs of the lead's page; now they are parts of «Əlavə», looked at when they are needed.
+ * What Da Vinci does for one lead, each on a press: the customer's mood, tasks to give, a text to send. They open from his
+ * widget on the card (person-card/lead-widgets.tsx); the score and its recalculation have a widget of their own there.
  */
 import { useEffect, useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
@@ -14,9 +14,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { modelConversionProbability } from "@/lib/leads/conversion-probability"
-import { getLeadScoreFactorLabel } from "@/lib/leads/score-factor-labels"
-import { scoreParts } from "@/lib/person-card/lead-model"
 import { cn } from "@/lib/utils"
 
 export interface LeadForTools {
@@ -25,9 +22,6 @@ export interface LeadForTools {
   phone: string | null
   phoneWhatsApp: string | null
   telegramHandle: string | null
-  score: number
-  scoreDetails: { factors?: Record<string, number>; reasoning?: string; aiPowered?: boolean } | null
-  lastScoredAt: string | null
 }
 
 const post = async <T,>(url: string, body: unknown): Promise<{ ok: boolean; data: T | null; error: string | null }> => {
@@ -260,39 +254,6 @@ function WhatsAppTemplate({ lead, to, onSent }: { lead: LeadForTools; to: string
           </div>
         </>
       )}
-    </div>
-  )
-}
-
-/* ── The score ── */
-
-export function LeadScoreTool({ lead, onScored }: { lead: LeadForTools; onScored: () => Promise<void> | void }) {
-  const t = useTranslations("leads")
-  const locale = useLocale()
-  const [busy, setBusy] = useState(false)
-  // Only Da Vinci's own estimate. The card used to show the score × 0.85 for every lead the model had not estimated.
-  const chance = modelConversionProbability(lead.scoreDetails)
-  const again = async () => { setBusy(true); await post("/api/v1/lead-scoring", { leadId: lead.id, locale }); await onScored(); setBusy(false) }
-  return (
-    <div className="flex flex-col gap-4">
-      <dl className="flex flex-wrap gap-x-10 gap-y-4">
-        <Figure label={t("modalScore")} value={lead.lastScoredAt ? Math.min(100, Math.max(0, Math.round(lead.score || 0))) : "–"} />
-        <Figure label={t("modalConversion")} value={chance === null ? "–" : `${chance}%`} />
-      </dl>
-      {chance === null && <p className="max-w-[70ch] text-sm leading-relaxed text-muted-foreground">{t("convProbNone")}</p>}
-      {lead.scoreDetails?.reasoning && <p className="max-w-[70ch] text-[15px] leading-relaxed">{lead.scoreDetails.reasoning}</p>}
-      {lead.scoreDetails?.factors && (
-        <ul className="flex max-w-xl flex-col gap-2.5" aria-label={t("modalFactors")}>
-          {scoreParts(lead.scoreDetails).map(({ key, value }) => (
-            <li key={key} className="grid grid-cols-[minmax(0,1fr)_120px_44px] items-center gap-3 text-[15px]">
-              <span>{getLeadScoreFactorLabel(key, t)}</span>
-              <span aria-hidden className="h-2.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-orange-500" style={{ width: `${value}%` }} /></span>
-              <span className="text-right font-semibold tabular-nums">{value}%</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div><Button variant="outline" size="sm" disabled={busy} onClick={() => void again()} className="h-9 gap-1.5 px-3.5 text-sm">{busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <RefreshCw aria-hidden className="h-4 w-4" />}{busy ? t("modalRecalculating") : t("modalRecalculate")}</Button></div>
     </div>
   )
 }

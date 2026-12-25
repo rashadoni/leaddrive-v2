@@ -1,14 +1,14 @@
 /**
- * What a posting costs (ERP card 025; rules B-112, B-404, B-414, B-423, B-485, B-501a, A-19a, A-25): a document that
+ * What a posting costs (ERP cards 025, 026; rules B-112, B-404, B-414, B-423, B-443, B-453, B-463, B-485, B-501a, A-19a, A-25): a document that
  * brings goods makes a batch of its own, one that takes them asks the batches left at its own moment, the earlier first.
  * The cost is one for the organization: the warehouse is not asked. A document entered with an earlier day does not
  * change the ones after it — they are counted again when they are posted again (note 31).
  */
 import { Prisma } from "@prisma/client"
-import { carriesCost, takeFromLayers, type Layer } from "@/lib/erp/cost-layers"
+import { carriesCost, leftOf, share, takeFromLayers, type Layer } from "@/lib/erp/cost-layers"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import type { DocumentKind } from "@/lib/erp/documents"
-import { NO_MONEY, type FactKind, type MoneyLines, type ValueLine } from "@/lib/erp/money-books"
+import { factOf, NO_MONEY, type FactKind, type MoneyLines, type ValueLine } from "@/lib/erp/money-books"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -73,21 +73,45 @@ export async function lastPrices(db: Tx, orgId: string, legalEntityId: string, i
   return new Map([...last].map(([itemId, { quantity, amount }]) => [itemId, fromUnits((2n * amount * 1000n + quantity) / (2n * quantity), SCALE.price)]))
 }
 
-/** The goods of a document: how many of each, and — for one that brings them — the sum without VAT written in it. */
-export interface CostedLine { itemId: string; quantity: string; amount: string }
+/**
+ * What a unit of these goods costs at a moment (rule B-435a): the sum that stands on their account over how many there
+ * are, to the kopeck. An item is left out when nothing is kept of it, or the cost is not kept on that day yet.
+ */
+export async function unitCosts(db: Tx, orgId: string, at: { legalEntityId: string; date: string }, itemIds: readonly string[]): Promise<Map<string, string>> {
+  if (!itemIds.length || !carriesCost(await readCostFrom(db, orgId), "stocktaking", at.date)) return new Map()
+  const layers = await layersAt(db, orgId, { ...at, without: "" }, itemIds)
+  return new Map([...layers].flatMap(([itemId, batches]) => {
+    const quantity = batches.reduce((sum, one) => sum + one.quantity, 0n), amount = batches.reduce((sum, one) => sum + one.amount, 0n)
+    return quantity > 0n && amount > 0n ? [[itemId, fromUnits(share(amount, 1000n, quantity), SCALE.price)] as const] : []
+  }))
+}
+
+/**
+ * The goods of a document: how many of each, and — for one that brings them — the sum without VAT written in it.
+ * `account`, `costItemId` — what the document names for the other side of its entry (rules B-443, B-453, B-463, A-86).
+ */
+export interface CostedLine { itemId: string; quantity: string; amount: string; account: string; costItemId: string }
 export interface CostedDocument { id: string; kind: DocumentKind; legalEntityId: string; date: string }
-/** Which fact the cost is (rules B-414, B-423); the others give theirs with their entries (card 026). */
-const COST_FACT: Partial<Record<DocumentKind, FactKind>> = { sale: "sale.cost", transfer: "transfer.goods" }
+/** Which fact the cost is (rules B-414, B-423, B-453, B-463), and what brings goods of its own accord (B-443, A-86). */
+const COST_FACT: Partial<Record<DocumentKind, FactKind>> = { sale: "sale.cost", transfer: "transfer.goods", writeoff: "writeoff.cost", requisition: "requisition.cost" }
+const BROUGHT_FACT: Partial<Record<DocumentKind, FactKind>> = { surplus: "surplus.goods", opening: "opening.goods" }
 const BRINGS: readonly DocumentKind[] = ["receipt", "surplus", "opening"]
 
 /** What the document writes to the book of value and to the facts. The caller holds the goods' locks (posting-store.ts). */
 export async function costOf(tx: Tx, orgId: string, document: CostedDocument, lines: readonly CostedLine[]): Promise<Cost> {
-  if (!carriesCost(await readCostFrom(tx, orgId), document.kind, document.date)) return NO_COST
   const { legalEntityId, date } = document
   const goods = new Map<string, { quantity: bigint; amount: bigint }>()
   for (const line of lines) {
     const one = goods.get(line.itemId) ?? { quantity: 0n, amount: 0n }
     goods.set(line.itemId, { quantity: one.quantity + toUnits(line.quantity, SCALE.quantity), amount: one.amount + toUnits(line.amount, SCALE.money) })
+  }
+  const broughtFact = BROUGHT_FACT[document.kind]
+  // What is found and what stood at the start have the sum written in them, whether the cost is kept yet or not.
+  const named = lines[0] ? { account: lines[0].account, costItemId: lines[0].costItemId } : {}
+  const brought = (itemId: string, quantity: bigint, amount: bigint) =>
+    (broughtFact ? [factOf({ legalEntityId, kind: broughtFact, date, itemId, ...named, layerId: document.id, quantity: quantityOf(quantity), amount: moneyOf(amount) })] : [])
+  if (!carriesCost(await readCostFrom(tx, orgId), document.kind, document.date)) {
+    return { ...NO_COST, facts: [...goods].flatMap(([itemId, one]) => (one.amount > 0n ? brought(itemId, one.quantity, one.amount) : [])) }
   }
   const line = (itemId: string, layerId: string, direction: ValueLine["direction"], quantity: bigint, amount: bigint): ValueLine =>
     ({ legalEntityId, itemId, layerId, date, direction, quantity: quantityOf(quantity), amount: moneyOf(amount) })
@@ -96,27 +120,37 @@ export async function costOf(tx: Tx, orgId: string, document: CostedDocument, li
     // «По цене последнего прихода» (rule B-485): only an opening stock without a sum, and only until the organization works for real.
     const unpriced = document.kind === "opening" && await isTrial(tx, orgId, legalEntityId) ? [...goods].filter(([, one]) => one.amount === 0n).map(([itemId]) => itemId) : []
     const last = await lastPurchases(tx, orgId, legalEntityId, unpriced)
-    return {
-      facts: [],
-      value: [...goods].map(([itemId, one]) => {
-        const price = last.get(itemId)
-        const amount = one.amount === 0n && price ? (2n * price.amount * one.quantity + price.quantity) / (2n * price.quantity) : one.amount
-        return line(itemId, document.id, "in", one.quantity, amount)
-      }),
-    }
+    const came = [...goods].map(([itemId, one]) => {
+      const price = last.get(itemId)
+      return { itemId, quantity: one.quantity, amount: one.amount === 0n && price ? (2n * price.amount * one.quantity + price.quantity) / (2n * price.quantity) : one.amount }
+    })
+    return { facts: came.flatMap((one) => brought(one.itemId, one.quantity, one.amount)), value: came.map((one) => line(one.itemId, document.id, "in", one.quantity, one.amount)) }
   }
   const layers = await layersAt(tx, orgId, { legalEntityId, date, without: document.id }, [...goods.keys()])
   const kind = COST_FACT[document.kind]
   const cost: Cost = { facts: [], value: [] }
-  for (const [itemId, { quantity }] of goods) {
-    for (const part of takeFromLayers(layers.get(itemId) ?? [], quantity)) {
+  for (const { itemId, account, costItemId, quantity } of byAccount(lines)) {
+    const taken = takeFromLayers(layers.get(itemId) ?? [], quantity)
+    // The next line of the same goods with another account takes what this one left.
+    layers.set(itemId, leftOf(layers.get(itemId) ?? [], taken))
+    for (const part of taken) {
       cost.value.push(line(itemId, part.layerId, "out", part.quantity, part.amount))
       // A transfer leaves the batch what it was: the goods only stand on another warehouse (note 31).
       if (document.kind === "transfer") cost.value.push(line(itemId, part.layerId, "in", part.quantity, part.amount))
-      if (kind) cost.facts.push({ legalEntityId, kind, date, itemId, layerId: part.layerId, quantity: quantityOf(part.quantity), amount: moneyOf(part.amount) })
+      if (kind) cost.facts.push(factOf({ legalEntityId, kind, date, itemId, account, costItemId, layerId: part.layerId, quantity: quantityOf(part.quantity), amount: moneyOf(part.amount) }))
     }
   }
   return cost
+}
+
+/** The goods by the account they go to, in the order of the lines; one account — one part of each. */
+function byAccount(lines: readonly CostedLine[]): { itemId: string; account: string; costItemId: string; quantity: bigint }[] {
+  const parts = new Map<string, { itemId: string; account: string; costItemId: string; quantity: bigint }>()
+  for (const { itemId, account, costItemId, quantity } of lines) {
+    const key = `${itemId}|${account}|${costItemId}`
+    parts.set(key, { itemId, account, costItemId, quantity: (parts.get(key)?.quantity ?? 0n) + toUnits(quantity, SCALE.quantity) })
+  }
+  return [...parts.values()]
 }
 
 // What a document cost, as its card says it

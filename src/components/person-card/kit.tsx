@@ -5,7 +5,7 @@
  * подсказок»; mock-up docs/mockups/contact-lead-cards): a widget with its picture, its name and a «?» that says what it
  * is; a pill with its state; a ring; and one way to write a moment and an amount.
  */
-import { useId, type ReactNode } from "react"
+import { createContext, useContext, useId, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { CircleHelp } from "lucide-react"
 import { Hint } from "@/components/hint"
@@ -38,9 +38,12 @@ export function Ask({ text }: { text: string }) {
   )
 }
 
+/** A wall of widgets of one size (the lead's card): bigger pictures and names, more air, no frame. */
+export const WidgetWall = createContext(false)
+
 export function Widget({ id, icon, title, hint, pill, wide, children, foot, testId }: {
   id: string
-  /** A picture from `public/icons/modules`, or a drawn sign. */
+  /** A picture from `public/icons/modules` (or `kabinet/clock`, with its folder), or a drawn sign. */
   icon: string | ReactNode
   title: string
   hint: string
@@ -53,17 +56,18 @@ export function Widget({ id, icon, title, hint, pill, wide, children, foot, test
   testId?: string
 }) {
   const heading = useId()
+  const wall = useContext(WidgetWall)
   return (
     <article
       id={`card-${id}`}
       data-testid={testId ?? `card-${id}`}
       aria-labelledby={heading}
-      className={cn("flex min-w-0 scroll-mt-24 flex-col gap-3 rounded-2xl border bg-card p-4 transition-shadow data-[lit=true]:ring-2 data-[lit=true]:ring-orange-500", wide ? "flex-[2_1_720px]" : "flex-[1_1_350px]")}
+      className={cn("flex min-w-0 scroll-mt-24 flex-col bg-card transition-shadow data-[lit=true]:ring-2 data-[lit=true]:ring-orange-500", wall ? WALL_PANEL : "gap-3 rounded-2xl border p-4", !wall && (wide ? "flex-[2_1_720px]" : "flex-[1_1_350px]"))}
     >
-      <header className="flex items-center gap-2">
+      <header className={cn("flex items-center", wall ? "flex-wrap gap-x-3 gap-y-2" : "gap-2")}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {typeof icon === "string" ? <img src={`/icons/modules/${icon}.svg`} alt="" className="h-7 w-7 shrink-0" /> : <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 [&_svg]:h-4 [&_svg]:w-4">{icon}</span>}
-        <h3 id={heading} className="min-w-0 text-[15px] font-semibold leading-tight">{title}</h3>
+        {typeof icon === "string" ? <img src={`/icons/${icon.includes("/") ? icon : `modules/${icon}`}.svg`} alt="" className={cn("shrink-0", wall ? "h-11 w-11" : "h-7 w-7")} /> : <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 [&_svg]:h-4 [&_svg]:w-4">{icon}</span>}
+        <h3 id={heading} className={cn("leading-tight", wall ? "max-w-[calc(100%-100px)] text-lg font-bold" : "min-w-0 text-[15px] font-semibold")}>{title}</h3>
         <Ask text={hint} />
         {pill && <span className="ml-auto">{pill}</span>}
       </header>
@@ -94,6 +98,9 @@ export function Chip({ children, pressed, onClick, icon, hint, testId, disabled 
   )
   return hint ? <Hint text={hint}>{chip}</Hint> : chip
 }
+
+/** One panel of such a wall. */
+export const WALL_PANEL = "gap-3.5 rounded-[22px] p-4 shadow-[0_1px_2px_rgb(40_25_10/0.07),0_18px_34px_-26px_rgb(40_25_10/0.5)] sm:p-5 dark:border dark:shadow-none"
 
 /** A share drawn as a ring, with what it means in the middle. */
 export function Ring({ percent, color, track, size = 88, children, label }: { percent: number; color: string; track?: string; size?: number; children: ReactNode; label?: string }) {

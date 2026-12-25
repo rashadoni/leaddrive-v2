@@ -177,7 +177,7 @@ export function FileLoad() {
             </div>
           )}
           {bad.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border bg-card">
+            <div className="relative overflow-x-auto rounded-xl border bg-card">
               <p className="border-b px-4 py-2.5 font-semibold">{t("badRows", { count: bad.length })}</p>
               <table className="w-full min-w-[28rem] text-sm" data-testid="load-bad-rows">
                 <thead>

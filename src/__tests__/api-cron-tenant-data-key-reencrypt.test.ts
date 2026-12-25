@@ -35,6 +35,7 @@ import {
   APPEND_ONLY_COLUMNS,
   REENCRYPTABLE_COLUMNS,
   reencryptTenantColumns,
+  rowKeyOf,
 } from "@/lib/crypto/tenant-data-key-reencrypt"
 import { resetMasterKekCache } from "@/lib/crypto/tenant-pii-encryption"
 
@@ -113,11 +114,12 @@ describe("the sweep's column inventory", () => {
     tables.set(table, fields)
   }
 
-  it("names real text columns of tables with id and organizationId", () => {
+  it("names real text columns of tables with the key the sweep pages by and organizationId", () => {
     for (const [table, columns] of Object.entries({ ...REENCRYPTABLE_COLUMNS, ...APPEND_ONLY_COLUMNS })) {
       const fields = tables.get(table)
       expect(fields, table).toBeDefined()
-      expect([...fields!].filter((field) => field === "id" || field === "organizationId").sort(), table).toEqual(["id", "organizationId"])
+      expect(fields!.has(rowKeyOf(table)), `${table}.${rowKeyOf(table)}`).toBe(true)
+      expect(fields!.has("organizationId"), table).toBe(true)
       for (const column of columns) expect(fields!.has(column), `${table}.${column}`).toBe(true)
     }
   })

@@ -130,14 +130,14 @@ describe("MTM location history calculations", () => {
    * "GPS quality problems" on an ordinary lunch hour and buries the outages
    * that are real among them.
    */
-  it("calls a gap a pause when the workday was on hold for it", () => {
+  it("tells a break by the workday's journal, not by the silence around it", () => {
     const points = [point("a", 0), point("b", 1), point("c", 40), point("d", 41)]
     const pauses = [{
       startedAt: new Date("2026-07-15T08:01:30.000Z"),
       endedAt: new Date("2026-07-15T08:39:30.000Z"),
     }]
     const [gap] = detectHistoryGaps(points, 300, pauses)
-    expect(gap).toMatchObject({ id: "gap-b-c", reason: "WORKDAY_PAUSED" })
+    expect(gap).toMatchObject({ ...pauses[0], durationSeconds: 38 * 60, reason: "WORKDAY_PAUSED" })
 
     // The same silence with no pause behind it stays a telemetry gap.
     expect(detectHistoryGaps(points, 300)[0]).toMatchObject({ reason: "TELEMETRY_GAP" })
@@ -149,7 +149,10 @@ describe("MTM location history calculations", () => {
       startedAt: new Date("2026-07-15T08:01:00.000Z"),
       endedAt: new Date("2026-07-15T08:06:00.000Z"),
     }]
-    expect(detectHistoryGaps(points, 300, brief)[0]).toMatchObject({ reason: "TELEMETRY_GAP" })
+    expect(detectHistoryGaps(points, 300, brief).map((gap) => [gap.reason, gap.durationSeconds])).toEqual([
+      ["WORKDAY_PAUSED", 5 * 60],
+      ["TELEMETRY_GAP", 34 * 60],
+    ])
   })
 
   it("keeps a paused gap out of the GPS-quality findings and names it in the timeline", () => {

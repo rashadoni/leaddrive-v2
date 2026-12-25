@@ -17,14 +17,18 @@ import { hasMoney, moneyInForce, negateMoney, NO_MONEY, sameMoney, summedMoney, 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
 
-/** What a document's own posting is: an ordinary one, or «Ввод остатков». */
-export type PostingKind = "regular" | "opening"
+/** What a document's own posting is: an ordinary one, «Ввод остатков», «Операция», «Сторно документа». */
+export type PostingKind = "regular" | "opening" | "manual" | "document_storno"
 const ROWS_A_STATEMENT = 1000
 
 /** «Приход» — onto the warehouse, «Расход» — off it. */
 export type Direction = "in" | "out"
 /** One line of the book: a quantity of an item that came to a warehouse of an organization, or left it, on a day. */
-export interface StockLine { legalEntityId: string; itemId: string; warehouseId: string; date: string; direction: Direction; quantity: string }
+export interface StockLine {
+  legalEntityId: string; itemId: string; warehouseId: string; date: string; direction: Direction; quantity: string
+  /** The document's own line, for the words of a refusal. */
+  lineNo?: number
+}
 
 const keyOf = (line: Pick<StockLine, "legalEntityId" | "itemId" | "warehouseId">) => `${line.legalEntityId}|${line.itemId}|${line.warehouseId}`
 const lineKey = (line: StockLine) => `${keyOf(line)}|${line.date}|${line.direction}`
@@ -59,6 +63,8 @@ export function summed(lines: readonly StockLine[]): StockLine[] {
 const same = (a: readonly StockLine[], b: readonly StockLine[]) =>
   a.length === b.length && a.every((line, index) => lineKey(line) === lineKey(b[index]) && line.quantity === b[index].quantity)
 
+/** The storno of a document's quantities, on a day of its own (rule D-4.4). */
+export const reversedStock = (lines: readonly StockLine[], date: string): StockLine[] => lines.map((line) => ({ ...negate(line), date }))
 const negate = (line: StockLine): StockLine => ({ ...line, quantity: fromUnits(-toUnits(line.quantity, SCALE.quantity), SCALE.quantity) })
 
 /** A document with more places than this holds the tenant's whole book of quantities for its moment, not a lock a place. */
@@ -99,38 +105,80 @@ async function writePosting(tx: Tx, orgId: string, userId: string, documentId: s
   await writeMoney(tx, orgId, id, documentId, money)
 }
 
-interface Shortage { place: Pick<StockLine, "legalEntityId" | "itemId" | "warehouseId">; at: string; units: bigint }
+interface Shortage {
+  place: Pick<StockLine, "legalEntityId" | "itemId" | "warehouseId">; at: string; missing: bigint
+  /** What there is without the document, and the line that asks for more: said of a document that takes goods. */
+  stock?: bigint; line?: number
+}
+type Place = Shortage["place"]
+const placeOf = ({ legalEntityId, itemId, warehouseId }: StockLine): Place => ({ legalEntityId, itemId, warehouseId })
+const placesOf = (places: readonly Place[]) => places.map((place) => Prisma.sql`(${place.legalEntityId}, ${place.itemId}, ${place.warehouseId})`)
 
 /**
- * The stock at the control points (rule B-312; B-313 until it is looked at in the program): at every date the document
- * moves goods on, at the end of every month after the first of them, now, and after everything. A point is refused only
- * when this document took from it: a receipt that is added below an old shortage is not. The points are counted back
- * from the total, so a document of today reads almost nothing of the book.
+ * What a document takes, against the stock of its own moment (rules B-312, B-313): the days after it are not asked, so a
+ * sale entered with an earlier day passes when the goods were there on that day. A quantity posted again as it stands — a
+ * recount of the cost — takes nothing new and is not asked.
  */
-async function shortageOf(tx: Tx, orgId: string, before: readonly StockLine[], after: readonly StockLine[], now: string): Promise<Shortage | null> {
-  const changes = new Map<string, { place: Shortage["place"]; moves: { date: string; units: bigint }[] }>()
+async function takenBeyond(tx: Tx, orgId: string, before: readonly StockLine[], after: readonly StockLine[], wanted: readonly StockLine[]): Promise<Shortage | null> {
+  const stood = new Map(before.map((line) => [lineKey(line), line.quantity]))
+  const taking = after.filter((line) => line.direction === "out" && effect(line) < 0n && stood.get(lineKey(line)) !== line.quantity)
+  if (!taking.length) return null
+  // Counted back from the total, so a document of today reads almost nothing of the book.
+  const rows = (await tx.$queryRaw`
+    WITH "asked"("legalEntityId", "itemId", "warehouseId", "at") AS (VALUES ${Prisma.join(taking.map((line) => Prisma.sql`(${line.legalEntityId}, ${line.itemId}, ${line.warehouseId}, ${line.date}::timestamp)`))})
+    SELECT a."legalEntityId", a."itemId", a."warehouseId", to_char(a."at", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", ${stockAt(orgId, Prisma.sql`a`)}::text AS "left"
+      FROM "asked" a
+      LEFT JOIN "wh_balances" b ON b."organizationId" = ${orgId} AND b."legalEntityId" = a."legalEntityId" AND b."itemId" = a."itemId" AND b."warehouseId" = a."warehouseId"`) as (Place & { date: string; left: string })[]
+  const left = new Map(rows.map((row) => [`${row.legalEntityId}|${row.itemId}|${row.warehouseId}|${row.date}`, toUnits(row.left, SCALE.quantity)]))
+  const short = new Map(taking.flatMap((line) => {
+    const units = left.get(`${keyOf(line)}|${line.date}`) ?? 0n
+    return units < 0n ? [[lineKey(line), { line, missing: -units, stock: units - effect(line) }] as const] : []
+  }))
+  if (!short.size) return null
+  // The first line of the document that asks for more than the lines above it have left.
+  const asked = new Map<string, bigint>()
+  for (const line of wanted) {
+    const one = short.get(lineKey(line))
+    if (!one) continue
+    const sum = (asked.get(lineKey(line)) ?? 0n) - effect(line)
+    asked.set(lineKey(line), sum)
+    if (sum > one.stock) return { place: placeOf(line), at: line.date, missing: one.missing, stock: one.stock, line: line.lineNo }
+  }
+  const [{ line, missing, stock }] = short.values()
+  return { place: placeOf(line), at: line.date, missing, stock }
+}
+/** The stock of a place `a` at its moment `at`: the total less what came after. */
+const stockAt = (orgId: string, a: Prisma.Sql) => Prisma.sql`(COALESCE(b."quantity", 0) - COALESCE((
+             SELECT SUM(CASE m."direction" WHEN 'in' THEN m."quantity" ELSE -m."quantity" END) FROM "wh_stock_moves" m
+              WHERE m."organizationId" = ${orgId} AND m."legalEntityId" = ${a}."legalEntityId" AND m."itemId" = ${a}."itemId" AND m."warehouseId" = ${a}."warehouseId"
+                AND m."date" > ${a}."at"), 0))`
+
+/**
+ * What came and is taken back — a receipt cancelled, marked, moved to a later day or corrected downwards, the goods of a
+ * transfer on the warehouse they went to — against the stock at every date it touches, at the end of every month after,
+ * and now (rule B-313, until it is seen in the program). A point is refused only when this document took from it: a
+ * receipt that is added below an old shortage is not.
+ */
+async function takenBack(tx: Tx, orgId: string, before: readonly StockLine[], after: readonly StockLine[], now: string): Promise<Shortage | null> {
+  const changes = new Map<string, { place: Place; moves: { date: string; units: bigint }[] }>()
   const note = (line: StockLine, sign: bigint) => {
-    const { legalEntityId, itemId, warehouseId } = line
-    const one = changes.get(keyOf(line)) ?? { place: { legalEntityId, itemId, warehouseId }, moves: [] }
+    if (line.direction !== "in") return
+    const one = changes.get(keyOf(line)) ?? { place: placeOf(line), moves: [] }
     one.moves.push({ date: line.date, units: sign * effect(line) })
     changes.set(keyOf(line), one)
   }
   for (const line of before) note(line, -1n)
   for (const line of after) note(line, 1n)
-  // A document that takes nothing off at any moment — a receipt, an opening stock — has nothing to ask.
-  const takes = [...changes.values()].some(({ moves }) => {
+  const taking = [...changes.values()].filter(({ moves }) => {
     let sum = 0n
     return [...moves].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
       .some((move, index, all) => { sum += move.units; return sum < 0n && all[index + 1]?.date !== move.date })
   })
-  if (!takes) return null
-  const [settings] = (await tx.$queryRaw`SELECT "allowNegativeStock" AS "allowed" FROM "erp_posting_settings" WHERE "organizationId" = ${orgId}`) as { allowed: boolean }[]
-  if (settings?.allowed) return null
+  if (!taking.length) return null
 
-  const dates = [...new Set([...changes.values()].flatMap((one) => one.moves.map((move) => move.date)))].sort()
-  const places = [...changes.values()].map(({ place }) => Prisma.sql`(${place.legalEntityId}, ${place.itemId}, ${place.warehouseId})`)
+  const dates = [...new Set(taking.flatMap((one) => one.moves.map((move) => move.date)))].sort()
   const rows = (await tx.$queryRaw`
-    WITH "place"("legalEntityId", "itemId", "warehouseId") AS (VALUES ${Prisma.join(places)}),
+    WITH "place"("legalEntityId", "itemId", "warehouseId") AS (VALUES ${Prisma.join(placesOf(taking.map(({ place }) => place)))}),
     "last" AS (
       SELECT GREATEST(${now}::timestamp, ${dates[dates.length - 1]}::timestamp, MAX(m."date")) AS "day"
         FROM "place" p LEFT JOIN "wh_stock_moves" m ON m."organizationId" = ${orgId} AND m."legalEntityId" = p."legalEntityId" AND m."itemId" = p."itemId" AND m."warehouseId" = p."warehouseId"
@@ -140,41 +188,48 @@ async function shortageOf(tx: Tx, orgId: string, before: readonly StockLine[], a
       UNION SELECT "month" + interval '1 month' - interval '1 second'
               FROM "last", generate_series(date_trunc('month', ${dates[0]}::timestamp), date_trunc('month', "last"."day"), interval '1 month') AS "month"
       UNION SELECT ${now}::timestamp WHERE ${now}::timestamp >= ${dates[0]}::timestamp
-    )
-    SELECT p."legalEntityId", p."itemId", p."warehouseId", to_char(t."at", 'YYYY-MM-DD"T"HH24:MI:SS') AS "at",
-           (COALESCE(b."quantity", 0) - COALESCE((
-             SELECT SUM(CASE m."direction" WHEN 'in' THEN m."quantity" ELSE -m."quantity" END) FROM "wh_stock_moves" m
-              WHERE m."organizationId" = ${orgId} AND m."legalEntityId" = p."legalEntityId" AND m."itemId" = p."itemId" AND m."warehouseId" = p."warehouseId"
-                AND m."date" > t."at"), 0))::text AS "stock"
-      FROM "place" p CROSS JOIN "point" t
-      LEFT JOIN "wh_balances" b ON b."organizationId" = ${orgId} AND b."legalEntityId" = p."legalEntityId" AND b."itemId" = p."itemId" AND b."warehouseId" = p."warehouseId"
-     ORDER BY t."at"`) as { legalEntityId: string; itemId: string; warehouseId: string; at: string; stock: string }[]
+    ),
+    "asked" AS (SELECT p.*, t."at" FROM "place" p CROSS JOIN "point" t)
+    SELECT a."legalEntityId", a."itemId", a."warehouseId", to_char(a."at", 'YYYY-MM-DD"T"HH24:MI:SS') AS "at", ${stockAt(orgId, Prisma.sql`a`)}::text AS "stock"
+      FROM "asked" a
+      LEFT JOIN "wh_balances" b ON b."organizationId" = ${orgId} AND b."legalEntityId" = a."legalEntityId" AND b."itemId" = a."itemId" AND b."warehouseId" = a."warehouseId"
+     ORDER BY a."at"`) as (Place & { at: string; stock: string })[]
+  const byPlace = new Map(taking.map((one) => [`${one.place.legalEntityId}|${one.place.itemId}|${one.place.warehouseId}`, one]))
   for (const row of rows) {
     const units = toUnits(row.stock, SCALE.quantity)
     if (units >= 0n) continue
-    const change = changes.get(keyOf(row))
+    const change = byPlace.get(`${row.legalEntityId}|${row.itemId}|${row.warehouseId}`)
     const taken = (change?.moves ?? []).filter((move) => move.date <= row.at).reduce((sum, move) => sum + move.units, 0n)
-    if (change && taken < 0n) return { place: change.place, at: row.at, units: -units }
+    if (change && taken < 0n) return { place: change.place, at: row.at, missing: -units }
   }
   return null
 }
 
-/** The refusal names the item, the warehouse, the moment and how much is missing. */
+/** What the stock does not allow; nothing, when «Разрешить списание запасов при отсутствии остатков» is on (rule A-29). */
+async function shortageOf(tx: Tx, orgId: string, before: readonly StockLine[], after: readonly StockLine[], wanted: readonly StockLine[], now: string): Promise<Shortage | null> {
+  const shortage = (await takenBeyond(tx, orgId, before, after, wanted)) ?? (await takenBack(tx, orgId, before, after, now))
+  if (!shortage) return null
+  const [settings] = (await tx.$queryRaw`SELECT "allowNegativeStock" AS "allowed" FROM "erp_posting_settings" WHERE "organizationId" = ${orgId}`) as { allowed: boolean }[]
+  return settings?.allowed ? null : shortage
+}
+
+/** The refusal names the line, the item, the warehouse, the moment, how much there is and how much is missing (rule B-313). */
 async function refuseShortage(tx: Tx, orgId: string, shortage: Shortage): Promise<never> {
   const [item, warehouse] = await Promise.all([
     tx.product.findFirst({ where: { organizationId: orgId, id: shortage.place.itemId }, select: { name: true } }) as Promise<{ name: string } | null>,
     tx.erpWarehouse.findFirst({ where: { organizationId: orgId, id: shortage.place.warehouseId }, select: { name: true } }) as Promise<{ name: string } | null>,
   ])
   throw new ErpRefusal("NEGATIVE_STOCK", 409, {
-    itemId: shortage.place.itemId, item: item?.name ?? "", warehouse: warehouse?.name ?? "", at: shortage.at, missing: fromUnits(shortage.units, SCALE.quantity),
+    itemId: shortage.place.itemId, item: item?.name ?? "", warehouse: warehouse?.name ?? "", at: shortage.at, missing: fromUnits(shortage.missing, SCALE.quantity),
+    ...(shortage.stock === undefined ? {} : { stock: fromUnits(shortage.stock, SCALE.quantity) }), ...(shortage.line ? { line: shortage.line } : {}),
   })
 }
 
 /**
  * Brings the books — the quantities and the money (money-books.ts) — to what is wanted: nothing, when what is in force
  * already is it; otherwise a storno of what is in force and the wanted lines. The first posting of a document is its
- * accounting posting; a pair that corrects it, and a storno alone, are technical. Stock does not go below zero at a control point (NEGATIVE_STOCK); the book's own check of
- * the total, asked when the pair is whole, stands behind it. `now` — the organization's clock; `costed` — the goods of
+ * accounting posting; a pair that corrects it, and a storno alone, are technical. A document does not take goods that are not there (NEGATIVE_STOCK); the book's own check,
+ * asked when the pair is whole, stands behind it. `now` — the organization's clock; `costed` — the goods of
  * the document, when what they cost is to be written with it (rule A-19a). Gives the number of the document's last posting.
  */
 export async function bringBookTo(tx: Tx, orgId: string, userId: string, document: { id: string; postingNo: number; date: string; kind?: PostingKind }, wanted: readonly StockLine[], now: string, wantedMoney: MoneyLines = NO_MONEY, costed?: { document: CostedDocument; lines: readonly CostedLine[] }): Promise<number> {
@@ -197,7 +252,7 @@ export async function bringBookTo(tx: Tx, orgId: string, userId: string, documen
       postingNo += 1
       await writePosting(tx, orgId, userId, document.id, { postingNo, kind: document.kind ?? "regular", accounting: !stood, date: document.date }, target, money)
     }
-    const shortage = await shortageOf(tx, orgId, inForce, target, now)
+    const shortage = await shortageOf(tx, orgId, inForce, target, wanted, now)
     if (shortage) await refuseShortage(tx, orgId, shortage)
     await tx.$executeRawUnsafe('SET CONSTRAINTS "wh_balances_not_below_zero" IMMEDIATE')
   } catch (error) {

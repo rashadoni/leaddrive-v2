@@ -1,6 +1,7 @@
 /**
  * Where a person's leaving lives (rules: src/lib/mtm/employment-exits.ts): the order with its number, signed by the company
- * and shown to the employee through «İmzalar» or on paper; the facts for the accountant; the handover list.
+ * and shown to the employee through «İmzalar» or on paper; the facts for the accountant and, once they are counted
+ * (final-settlement-store.ts), the sums; the handover list.
  *
  * The day after the last working one the card and the sign-in close (`closeWhoLeft`): the end of the employment is written
  * to the same append-only history the card's own form writes, in the name of whoever wrote the order. Signed or not — a
@@ -31,19 +32,23 @@ import { summarizeMtmAttendanceRows } from "@/lib/mtm/attendance-report"
 import { addDateKeyDays, currentDateKey } from "@/lib/mtm/mobile-week"
 import { companyFacts } from "@/lib/mtm/leave-orders"
 import { leaveSpanTone, readLeaveFacts } from "@/lib/mtm/leave-store"
-import { leaveBalance } from "@/lib/mtm/leave-year"
+import { leaveBalance, leaveDueOf, leaveYearsLeft } from "@/lib/mtm/leave-year"
 import { readEmployeeDossierFile } from "@/lib/mtm/employee-dossier-store"
 import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-errors"
 import { EMPLOYEE_DOCUMENT_DEFAULT_DAYS } from "@/lib/mtm/employee-documents"
 import { auditEmployeeDocument, isOwnEmployeeCard, readSigningSide, recallEmployeeDocument, sendPreparedPaper, type SendEmployeeDocumentDeps } from "@/lib/mtm/employee-documents-store"
+import { heldProperty } from "@/lib/mtm/employee-property-store"
+import { propertyLine } from "@/lib/mtm/employee-property"
 import { payHistoryOf } from "@/lib/mtm/employment-changes-store"
 import { payAccess } from "@/lib/mtm/positions-store"
 import { paperPlaces } from "@/lib/mtm/position-paper-pdf"
 import { drawExitOrder, drawHandover, drawSettlement } from "@/lib/mtm/exit-paper-pdf"
 import {
-  EXIT_LIST_DEFAULT, exitDocumentTitle, exitOrderText, exitState, handoverText, isExitDay, nextExitNumber, paySpans, readExitDetails, readExitInput, readExitItems, readExitList, settlementText,
+  EXIT_LIST_DEFAULT, EXIT_LIST_MAX, exitDocumentTitle, exitOrderText, exitState, handoverText, isExitDay, nextExitNumber, paySpans, readExitDetails, readExitInput, readExitItems, readExitList, settlementText,
   type ExitAbsence, type ExitDetails, type ExitInput, type ExitItem, type ExitPaperFacts, type ExitReason, type ExitState, type SettlementFacts,
 } from "@/lib/mtm/employment-exits"
+import { readSettlementSaved, settlementPaper, type SettlementSaved } from "@/lib/mtm/final-settlement"
+import type { Pay } from "@/lib/mtm/positions"
 import { ensureSignedFile } from "@/lib/sign-docs/files"
 import { OPEN_ENVELOPE_STATUSES } from "@/lib/sign-docs/envelope"
 import { documentStatus, type SignDocumentStatus } from "@/lib/sign-docs/view"
@@ -68,8 +73,17 @@ function open(organizationId: string, sealed: string): ExitDetails {
   return details ?? refuse("MTM_ATTENDANCE_EXIT_UNREADABLE")
 }
 
+export const sealSettlement = (organizationId: string, saved: SettlementSaved) => encryptForTenantBound(organizationId, EMPLOYMENT_EXITS_TABLE, "settlement", JSON.stringify(saved))
+/** The saved sums; null — none are. A row that does not open is refused, never read as «not counted». */
+export function openSettlement(organizationId: string, sealed: string | null): SettlementSaved | null {
+  if (!sealed) return null
+  let saved: SettlementSaved | null = null
+  try { saved = readSettlementSaved(JSON.parse(decryptForTenantBound(organizationId, EMPLOYMENT_EXITS_TABLE, "settlement", sealed))) } catch { saved = null }
+  return saved ?? refuse("MTM_ATTENDANCE_EXIT_UNREADABLE")
+}
+
 const EXIT_SELECT = {
-  id: true, agentId: true, reason: true, lastDay: true, noticeOn: true, issuedOn: true, orderNumber: true, details: true, handover: true, paperSignedOn: true, signedAt: true, appliedAt: true, cancelledAt: true, cancelReason: true, createdBy: true, createdAt: true,
+  id: true, agentId: true, reason: true, lastDay: true, noticeOn: true, issuedOn: true, orderNumber: true, details: true, handover: true, paperSignedOn: true, signedAt: true, appliedAt: true, cancelledAt: true, cancelReason: true, settlement: true, settledBy: true, settledAt: true, createdBy: true, createdAt: true,
   signDocuments: { orderBy: [{ createdAt: "desc" }], take: 5, select: { signDocumentId: true, signDocument: { select: { envelopes: { orderBy: [{ createdAt: "desc" }], take: 1,
     select: { id: true, status: true, sentAt: true, expiresAt: true, completedAt: true, signers: { where: { role: "signer" }, orderBy: { order: "asc" }, select: { fullName: true, status: true } } } } } } } },
 } satisfies Prisma.MtmEmploymentExitSelect
@@ -83,7 +97,7 @@ const liveDocument = (row: ExitRecord, now: Date) => row.signDocuments.find((lin
 const paperOf = (organizationId: string, row: ExitRecord): ExitPaperFacts => ({ reason: row.reason as ExitReason, lastDay: dayOf(row.lastDay), noticeOn: row.noticeOn ? dayOf(row.noticeOn) : null, number: row.orderNumber, issuedOn: dayOf(row.issuedOn), details: open(organizationId, row.details) })
 
 /** The journal says who left, when and by which order; why and the words of the order stay in the sealed row. */
-const audit = (tx: Tx, organizationId: string, actorUserId: string | null, agentId: string, action: string, exitId: string, newData: Prisma.InputJsonValue) =>
+export const auditExit = (tx: Tx, organizationId: string, actorUserId: string | null, agentId: string, action: string, exitId: string, newData: Prisma.InputJsonValue) =>
   tx.mtmAuditLog.create({ data: { organizationId, actorUserId, agentId, entity: "mtm_employment_exit", entityId: exitId, action, metadataKind: AUDIT_KIND, newData } })
 
 // ── The day after the last one ───────────────────────────────────────────────────────────────────────────────
@@ -104,12 +118,12 @@ async function closeWhoLeft(tx: Tx, organizationId: string, timezone: string, to
     if (!still) continue
     if (signs && !still.signedAt) {
       await tx.mtmEmploymentExit.update({ where: { id: row.id }, data: { signedAt: completedAt(row) ?? now } })
-      await audit(tx, organizationId, null, row.agentId, "MTM_ATTENDANCE_EXIT_SIGNED", row.id, { orderNumber: row.orderNumber, how: "code" })
+      await auditExit(tx, organizationId, null, row.agentId, "MTM_ATTENDANCE_EXIT_SIGNED", row.id, { orderNumber: row.orderNumber, how: "code" })
     }
     if (!leaves || still.appliedAt) continue
     const left = await closeAttendanceEmployment(tx, { organizationId, userId: row.createdBy }, row.agentId, lastDay, timezone, `№ ${row.orderNumber}`)
     await tx.mtmEmploymentExit.update({ where: { id: row.id }, data: { appliedAt: now } })
-    await audit(tx, organizationId, null, row.agentId, "MTM_ATTENDANCE_EXIT_APPLIED", row.id, { orderNumber: row.orderNumber, lastDay })
+    await auditExit(tx, organizationId, null, row.agentId, "MTM_ATTENDANCE_EXIT_APPLIED", row.id, { orderNumber: row.orderNumber, lastDay })
     applied += 1
     if (left.closedUserId) closed.push({ userId: left.closedUserId, name: left.name, actorUserId: row.createdBy })
   }
@@ -165,6 +179,8 @@ export interface ExitView {
   document: { id: string; status: SignDocumentStatus; waitingFor: string | null } | null
   createdBy: string | null
   cancelReason: string | null
+  /** The saved calculation: when, and what is paid; the sum only to who sees salaries. */
+  settled: { on: string; net: Pay | null } | null
 }
 export interface ExitPage {
   today: string
@@ -176,6 +192,8 @@ export interface ExitPage {
   /** The account of the CRM itself: closed in Settings → Users, not here. */
   crmUser: boolean
   editable: boolean
+  /** Whether the reader sees salaries: only they count the final settlement. */
+  seesPay: boolean
   position: string | null
   unit: string
   contract: ExitDetails["contract"] & { endsOn: string | null }
@@ -187,14 +205,16 @@ export interface ExitPage {
   /** Unused days of the whole work year, as on «Məzuniyyətlər»; null — not known. */
   leaveLeft: number | null
   items: string[]
+  /** What the company gave them and they still have: the first lines of the list, by themselves. */
+  property: string[]
   companySigners: Array<{ id: string; name: string }>
   reachable: boolean
   nextNumber: string
 }
 
-const CARD_SELECT = { id: true, userId: true, name: true, status: true, phone: true, email: true, position: true, createdAt: true, department: { select: { name: true } }, team: { select: { name: true } } } satisfies Prisma.MtmAgentSelect
+const CARD_SELECT = { id: true, userId: true, teamId: true, name: true, status: true, phone: true, email: true, position: true, createdAt: true, department: { select: { name: true } }, team: { select: { name: true } } } satisfies Prisma.MtmAgentSelect
 type ExitCard = Prisma.MtmAgentGetPayload<{ select: typeof CARD_SELECT }>
-async function exitCard(tx: Tx, organizationId: string, agentId: string): Promise<ExitCard> {
+export async function exitCard(tx: Tx, organizationId: string, agentId: string): Promise<ExitCard> {
   const card = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, ...ATTENDANCE_TRACKED_CARD_WHERE }, select: CARD_SELECT }) as ExitCard | null
   return card ?? refuse("MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND", 404)
 }
@@ -230,27 +250,33 @@ export async function readExitPage(actor: AttendanceReviewer, agentId: string, n
     const records = await readExits(tx, organizationId, agentId), contract = await contractOf(tx, organizationId, agentId)
     const users = await tx.user.findMany({ where: { organizationId, isActive: true, anonymizedAt: null, platformSupport: false, role: { in: ["admin", "manager"] } }, orderBy: { name: "asc" }, take: 100, select: { id: true, name: true, email: true } })
     const writers = await tx.user.findMany({ where: { organizationId, id: { in: [...new Set(records.map((row) => row.createdBy))] } }, select: { id: true, name: true } })
-    const names = new Map(writers.map((user) => [user.id, user.name ?? ""]))
+    const names = new Map(writers.map((user) => [user.id, user.name ?? ""])), { seesPay } = await payAccess(tx, organizationId, access)
+    const settledOf = (row: ExitRecord): ExitView["settled"] => {
+      if (!row.settledAt) return null
+      const kept = seesPay ? openSettlement(organizationId, row.settlement) : null
+      return { on: currentDateKey(row.settledAt, access.timezone), net: kept?.result.net != null ? { cents: kept.result.net, currency: kept.currency } : null }
+    }
     const view = (row: ExitRecord): ExitView => {
       const facts = paperOf(organizationId, row), link = row.signDocuments[0] ?? null, envelope = link?.signDocument.envelopes[0] ?? null, status = link ? documentStatus(envelope, now) : null
       return {
         id: row.id, state: stateOf(row), reason: facts.reason, lastDay: facts.lastDay, noticeOn: facts.noticeOn, number: facts.number, issuedOn: facts.issuedOn, ground: facts.details.ground, article: facts.details.article, items: readExitItems(row.handover),
         signed: row.signedAt ? (row.paperSignedOn ? "paper" : "code") : null, signedOn: row.paperSignedOn ? dayOf(row.paperSignedOn) : row.signedAt ? currentDateKey(row.signedAt, access.timezone) : null,
         document: link && status ? { id: link.signDocumentId, status, waitingFor: status === "waiting" ? envelope?.signers.find((signer) => signer.status !== "signed")?.fullName ?? null : null } : null,
-        createdBy: names.get(row.createdBy) || null, cancelReason: row.cancelReason,
+        createdBy: names.get(row.createdBy) || null, cancelReason: row.cancelReason, settled: settledOf(row),
       }
     }
     const working = employment.state === "EMPLOYED" && card.status === "ACTIVE"
     // An order a person left by once says nothing after they came back.
     const current = records.find((row) => stateOf(row) === "ahead") ?? (employment.state === "TERMINATED" ? records.find((row) => stateOf(row) === "left") : undefined)
-    const book = employment.hiredOn ? await readLeaveFacts(tx, organizationId, [card], access.timezone) : null, balance = book ? leaveBalance(book.facts.get(agentId)!, today) : null
+    // What is due on the last day, not for the whole work year: the same figure the calculation under it starts from.
+    const book = employment.hiredOn && current ? await readLeaveFacts(tx, organizationId, [card], access.timezone) : null
     const login = card.userId ? await tx.user.findFirst({ where: { organizationId, id: card.userId }, select: { role: true, isActive: true, anonymizedAt: true, hiddenModules: true, mtmAttendanceAll: true, settingsSections: true } }) : null
     const page: ExitPage = {
-      today, hiredOn: employment.hiredOn, dismissed: !working && employment.state !== "NEVER", leftOn: employment.leftOn, own, crmUser: Boolean(login && login.isActive && !login.anonymizedAt && !isOfficeLogin(login)), editable: !own,
+      today, hiredOn: employment.hiredOn, dismissed: !working && employment.state !== "NEVER", leftOn: employment.leftOn, own, crmUser: Boolean(login && login.isActive && !login.anonymizedAt && !isOfficeLogin(login)), editable: !own, seesPay,
       position: card.position?.trim() || null, unit: unitOf(card), contract, company: await companyFacts(tx, organizationId),
       exit: current ? view(current) : null, cancelled: records.filter((row) => stateOf(row) === "cancelled").map(view),
-      absences: await readAbsences(tx, organizationId, agentId, addDateKeyDays(today, -31)), leaveLeft: balance?.state === "READY" ? balance.remainingDays : null,
-      items: await companyList(tx, organizationId), companySigners: users.filter((user) => user.email).map((user) => ({ id: user.id, name: user.name ?? user.email ?? "" })),
+      absences: await readAbsences(tx, organizationId, agentId, addDateKeyDays(today, -31)), leaveLeft: book && current ? leaveDueOf(leaveYearsLeft(book.facts.get(agentId)!, dayOf(current.lastDay))) : null,
+      items: await companyList(tx, organizationId), property: (await heldProperty(tx, organizationId, agentId)).map(propertyLine), companySigners: users.filter((user) => user.email).map((user) => ({ id: user.id, name: user.name ?? user.email ?? "" })),
       reachable: Boolean(card.phone?.trim() || card.email?.trim()), nextNumber: nextExitNumber(await lastNumber(tx, organizationId, Number(today.slice(0, 4)))),
     }
     return { page, closed: settled.closed }
@@ -301,7 +327,9 @@ async function insertExit(tx: Tx, actor: AttendanceReviewer, agentId: string, ra
   const { input, details } = ready, year = Number(input.issuedOn.slice(0, 4))
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mtm-exit-orders:${organizationId}`}, 0))`
   if (await tx.mtmEmploymentExit.findFirst({ where: { organizationId, orderYear: year, orderNumber: input.number }, select: { id: true } })) throw invalid("number:taken", 409)
-  const items: ExitItem[] = input.items.map((text) => ({ id: randomUUID().slice(0, 8), text, doneOn: null, doneBy: null }))
+  const line = (text: string) => ({ id: randomUUID().slice(0, 8), text, doneOn: null, doneBy: null })
+  // What was issued to the person stands first and is tied to its row; the company's own list follows.
+  const items: ExitItem[] = [...(await heldProperty(tx, organizationId, agentId)).map((one) => ({ ...line(propertyLine(one)), propertyId: one.id })), ...input.items.map(line)]
   const row = await tx.mtmEmploymentExit.create({ data: {
     organizationId, agentId, reason: input.reason, lastDay: dateOf(input.lastDay), noticeOn: input.noticeOn ? dateOf(input.noticeOn) : null, issuedOn: dateOf(input.issuedOn), orderYear: year, orderNumber: input.number, details: seal(organizationId, details),
     handover: items as unknown as Prisma.InputJsonValue, createdBy: actor.userId,
@@ -309,7 +337,7 @@ async function insertExit(tx: Tx, actor: AttendanceReviewer, agentId: string, ra
   // The list this company wrote once is the one the next order starts with.
   if (input.items.length && JSON.stringify(input.items) !== JSON.stringify(await companyList(tx, organizationId)))
     await tx.mtmSetting.upsert({ where: { organizationId_key: { organizationId, key: EXIT_LIST_SETTING } }, create: { organizationId, key: EXIT_LIST_SETTING, value: input.items }, update: { value: input.items } })
-  await audit(tx, organizationId, actor.userId, agentId, "MTM_ATTENDANCE_EXIT_WRITTEN", row.id, { orderNumber: input.number, lastDay: input.lastDay })
+  await auditExit(tx, organizationId, actor.userId, agentId, "MTM_ATTENDANCE_EXIT_WRITTEN", row.id, { orderNumber: input.number, lastDay: input.lastDay })
   return row.id
 }
 
@@ -349,10 +377,12 @@ async function send(actor: AttendanceReviewer, agentId: string, facts: ExitPaper
 
 // ── What is done with it afterwards ──────────────────────────────────────────────────────────────────────────
 
-type OwnExit = { row: ExitRecord; facts: ExitPaperFacts; state: ExitState; today: string; timezone: string; access: Awaited<ReturnType<typeof attendanceEmployeeManager>> }
-async function ownExit(tx: Tx, actor: AttendanceReviewer, agentId: string, exitId: string, now: Date, lock: boolean): Promise<OwnExit> {
+export type OwnExit = { row: ExitRecord; facts: ExitPaperFacts; state: ExitState; today: string; timezone: string; access: Awaited<ReturnType<typeof attendanceEmployeeManager>> }
+export async function ownExit(tx: Tx, actor: AttendanceReviewer, agentId: string, exitId: string, now: Date, lock: boolean): Promise<OwnExit> {
   const organizationId = actor.organizationId, access = await attendanceEmployeeManager(tx, actor), card = await exitCard(tx, organizationId, agentId)
   if (isOwnEmployeeCard(access, card, actor)) refuse("MTM_ATTENDANCE_EXIT_OWN", 403)
+  // The person first, then their leaving, then a thing of theirs: every path takes them in this order (employee-property-store.ts too).
+  if (lock) await tx.$queryRaw`SELECT id FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId} FOR UPDATE`
   if (lock) await tx.$queryRaw`SELECT id FROM mtm_employment_exits WHERE "organizationId" = ${organizationId} AND id = ${exitId} FOR UPDATE`
   const row = (await readExits(tx, organizationId, agentId)).find((one) => one.id === exitId)
   if (!row) return refuse("MTM_ATTENDANCE_EXIT_NOT_FOUND", 404)
@@ -388,7 +418,7 @@ export async function signExitOnPaper(actor: AttendanceReviewer, agentId: string
     if (isSigned(exit.row)) refuse("MTM_ATTENDANCE_EXIT_SIGNED")
     if (signedOn > exit.today) throw invalid("issuedOn:range")
     await tx.mtmEmploymentExit.update({ where: { id: exitId }, data: { paperSignedOn: dateOf(signedOn), signedAt: now } })
-    await audit(tx, actor.organizationId, actor.userId, agentId, "MTM_ATTENDANCE_EXIT_SIGNED", exitId, { orderNumber: exit.row.orderNumber, how: "paper", signedOn })
+    await auditExit(tx, actor.organizationId, actor.userId, agentId, "MTM_ATTENDANCE_EXIT_SIGNED", exitId, { orderNumber: exit.row.orderNumber, how: "paper", signedOn })
     return { id: exitId }
   }, { timeout: 15_000 })
 }
@@ -409,7 +439,7 @@ export async function cancelEmploymentExit(actor: AttendanceReviewer, agentId: s
     const exit = await ownExit(tx, actor, agentId, exitId, now, true)
     allowed(exit)
     await tx.mtmEmploymentExit.update({ where: { id: exitId }, data: { cancelledAt: now, cancelledBy: actor.userId, cancelReason: reason } })
-    await audit(tx, actor.organizationId, actor.userId, agentId, "MTM_ATTENDANCE_EXIT_CANCELLED", exitId, { orderNumber: exit.row.orderNumber, wasSigned: isSigned(exit.row) })
+    await auditExit(tx, actor.organizationId, actor.userId, agentId, "MTM_ATTENDANCE_EXIT_CANCELLED", exitId, { orderNumber: exit.row.orderNumber, wasSigned: isSigned(exit.row) })
     return { id: exitId }
   }, { timeout: 15_000 })
 }
@@ -431,20 +461,27 @@ export async function changeHandover(actor: AttendanceReviewer, agentId: string,
     if (exit.state === "cancelled") refuse("MTM_ATTENDANCE_EXIT_CANCELLED")
     let items = readExitItems(exit.row.handover)
     if (typeof r.add === "string") {
-      const list = readExitList([...items.map((one) => one.text), r.add])
-      if (!list.ok) throw invalid(list.problem)
-      const text = list.items.at(-1)
-      if (list.items.length === items.length || !text) throw invalid("items:required")
+      // Only the new line is judged, and only the company's own lines are counted: two issued things may read the same, and a long name is theirs.
+      const added = readExitList([r.add]), text = added.ok ? added.items[0] : null, own = items.filter((one) => !one.propertyId)
+      if (!added.ok) throw invalid(added.problem)
+      if (!text || items.some((one) => one.text.toLocaleLowerCase("az") === text.toLocaleLowerCase("az"))) throw invalid("items:required")
+      if (own.length >= EXIT_LIST_MAX) throw invalid("items:many")
       items = [...items, { id: randomUUID().slice(0, 8), text, doneOn: null, doneBy: null }]
     } else {
       const wanted = typeof r.remove === "string" ? r.remove : r.itemId, item = items.find((one) => one.id === wanted)
       if (!item) return refuse("MTM_ATTENDANCE_EXIT_ITEM_GONE")
       if (typeof r.remove === "string") {
         if (item.doneOn) refuse("MTM_ATTENDANCE_EXIT_ITEM_DONE")
+        // An issued thing leaves the list by being returned, or from «Əmlak» when it was never given.
+        if (item.propertyId) refuse("MTM_ATTENDANCE_EXIT_ITEM_PROPERTY")
         items = items.filter((one) => one !== item)
       } else {
         const me = r.done === true ? await tx.user.findFirst({ where: { organizationId: actor.organizationId, id: actor.userId }, select: { name: true, email: true } }) : null
         items = items.map((one) => (one === item ? { ...one, doneOn: r.done === true ? exit.today : null, doneBy: r.done === true ? me?.name ?? me?.email ?? "" : null } : one))
+        // The thing itself is returned, or is with the person again.
+        if (item.propertyId) await tx.mtmEmployeeProperty.updateMany({ where: { organizationId: actor.organizationId, agentId, id: item.propertyId, returnedOn: r.done === true ? null : { not: null } }, data: r.done === true ? { returnedOn: dateOf(exit.today), returnedBy: actor.userId } : { returnedOn: null, returnedBy: null } })
+          // Its number is with somebody else by now: one thing cannot be with both.
+          .catch((error: unknown) => (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" ? refuse("MTM_ATTENDANCE_EXIT_ITEM_TAKEN") : Promise.reject(error)))
       }
     }
     await tx.mtmEmploymentExit.update({ where: { id: exitId }, data: { handover: items as unknown as Prisma.InputJsonValue } })
@@ -463,15 +500,18 @@ export async function openExitFile(actor: AttendanceReviewer, agentId: string, e
   const found = await prisma.$transaction(async (tx: Tx) => {
     const exit = await ownExit(tx, actor, agentId, exitId, now, false)
     await auditEmployeeDocument(tx, actor, agentId, "MTM_ATTENDANCE_DOCUMENT_OPENED", "mtm_employment_exit", exitId, { paper: what })
-    return { facts: exit.facts, items: readExitItems(exit.row.handover), signed: signedCopy(exit.row)?.signDocumentId ?? null, settlement: what === "settlement" ? await settlementFacts(tx, actor, agentId, exit, now) : null }
-  }, { timeout: 20_000 }) as { facts: ExitPaperFacts; items: ExitItem[]; signed: string | null; settlement: SettlementFacts | null }
+    const settlement = what === "settlement" ? await settlementFacts(tx, actor, agentId, exit, now) : null
+    // Sums stand on the sheet of who sees salaries; for the others its lines are empty, as before anything was counted.
+    const saved = settlement?.pay ? openSettlement(organizationId, exit.row.settlement) : null
+    return { facts: exit.facts, items: readExitItems(exit.row.handover), signed: signedCopy(exit.row)?.signDocumentId ?? null, settlement, counted: saved ? settlementPaper(saved) : null }
+  }, { timeout: 20_000 }) as { facts: ExitPaperFacts; items: ExitItem[]; signed: string | null; settlement: SettlementFacts | null; counted: ReturnType<typeof settlementPaper> | null }
   if (what === "order") {
     const fileName = fileNameOf(exitDocumentTitle(found.facts.number, "az"))
     if (found.signed) { const copy = await ensureSignedFile(organizationId, found.signed); if (copy) return { bytes: copy.bytes, fileName } }
     return { bytes: drawExitOrder(exitOrderText(found.facts)).bytes, fileName }
   }
   const fileName = fileNameOf(`${FILE_TITLES[what]}, ${found.facts.details.employee}`)
-  return { bytes: what === "handover" ? drawHandover(handoverText(found.facts, found.items)) : drawSettlement(settlementText(found.settlement!)), fileName }
+  return { bytes: what === "handover" ? drawHandover(handoverText(found.facts, found.items)) : drawSettlement({ ...settlementText(found.settlement!), counted: found.counted }), fileName }
 }
 
 /** What the accountant counts from: the timesheet of the last month, the salaries of a year, the unused leave. */
@@ -494,6 +534,6 @@ async function settlementFacts(tx: Tx, actor: AttendanceReviewer, agentId: strin
   const taken = new Map([...facts.taken].filter(([day]) => day <= lastDay))
   return {
     exit: exit.facts, asOf, month, pay: pay ? paySpans(pay.salaries, lastDay) : null,
-    additions: (pay?.additions ?? []).filter((one) => one.from <= lastDay && one.to >= addDateKeyDays(lastDay, -365)).map((one) => ({ ...one, to: one.to > lastDay ? lastDay : one.to })), leave: leaveBalance({ ...facts, taken }, lastDay, lastDay),
+    additions: (pay?.additions ?? []).filter((one) => one.from <= lastDay && one.to >= addDateKeyDays(lastDay, -365)).map((one) => ({ ...one, to: one.to > lastDay ? lastDay : one.to })), leave: leaveBalance({ ...facts, taken }, lastDay, lastDay), leaveDue: leaveDueOf(leaveYearsLeft(facts, lastDay)),
   }
 }

@@ -111,7 +111,7 @@ const initialForm: ScenarioForm = {
   keywords: "",
   hashtags: "",
   includeOwnedComments: true,
-  includeExternalComments: true,
+  includeExternalComments: false,
   archiveStartAt: "",
   sentiments: ["negative", "complaint", "lead"],
   minConfidence: "80",
@@ -141,7 +141,8 @@ function scenarioToForm(scenario: MonitoringScenario): ScenarioForm {
     keywords: localKeywordAliases.join("\n"),
     hashtags: scenario.search.hashtags.join("\n"),
     includeOwnedComments: scenario.search.includeOwnedComments,
-    includeExternalComments: scenario.search.includeExternalComments ?? true,
+    // Not chosen is off: a plain save must not begin paid collection.
+    includeExternalComments: scenario.search.includeExternalComments ?? false,
     archiveStartAt: scenario.archive.startAt?.slice(0, 10) ?? "",
     sentiments: scenario.ai.sentiments,
     minConfidence: String(scenario.ai.minConfidence || 80),

@@ -73,7 +73,7 @@ function callBackTimes(now: Date): Array<{ key: "inHour" | "evening" | "tomorrow
   ]
 }
 
-export function CallPanel({ target, phones, ways, outcomes, oneOf, userId, mayTask, also, onClose, onSaved }: {
+export function CallPanel({ target, phones, ways, outcomes, oneOf, userId, mayTask, also, look = "step", onClose, onSaved }: {
   target: CallTarget
   phones: readonly string[]
   /** The company's own telephony, when it has one: the browser and the station. */
@@ -85,6 +85,8 @@ export function CallPanel({ target, phones, ways, outcomes, oneOf, userId, mayTa
   mayTask: boolean
   /** What else the result changes, after the talk is written down (a lead's stage). */
   also?: (result: { talked: boolean; outcomes: readonly OutcomeCode[]; words: string }) => Promise<unknown>
+  /** `panel` — an ordinary panel standing on the lead's dark band. */
+  look?: "step" | "panel"
   onClose: () => void
   onSaved: () => void
 }) {
@@ -122,14 +124,14 @@ export function CallPanel({ target, phones, ways, outcomes, oneOf, userId, mayTa
 
   const back = <button type="button" onClick={() => (part === "dial" ? onClose() : setPart("dial"))} className="inline-flex w-fit items-center gap-1.5 rounded text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft aria-hidden className="h-4 w-4" />{t("call.back")}</button>
   return (
-    <section ref={box} data-testid="card-call" data-part={part} className={BOX}>
+    <section ref={box} data-testid="card-call" data-part={part} className={look === "panel" ? "flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-4 text-card-foreground sm:p-5" : BOX}>
       {part === "dial" && (
         <>
-          <span className={KICKER}>{t("call.kicker")}</span>
-          <h2 className="text-xl font-bold leading-snug sm:text-2xl">{target.name}</h2>
+          {/* On the lead's band the name already stands above: the question itself is the heading. */}
+          {look === "panel" ? <h2 className="text-xl font-bold leading-snug sm:text-2xl">{t(phones.length > 0 ? "call.how" : "call.kicker")}</h2> : <><span className={KICKER}>{t("call.kicker")}</span><h2 className="text-xl font-bold leading-snug sm:text-2xl">{target.name}</h2></>}
           {phones.length === 0 ? <p className="text-[15px] text-muted-foreground">{t("call.noPhone")}</p> : (
             <>
-              <p className="text-sm text-muted-foreground">{t("call.how")}</p>
+              {look !== "panel" && <p className="text-sm text-muted-foreground">{t("call.how")}</p>}
               <div className="flex flex-wrap items-center gap-2">
                 {ways}
                 {phones.map((phone) => (

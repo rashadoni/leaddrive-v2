@@ -42,7 +42,8 @@ export default function MtmreportsHelpEn() {
           <HelpDef term="Daily Report">Daily visit and task results analysis.</HelpDef>
           <HelpDef term="Agent Performance">Agent activity and performance metrics — agent, role, visits, tasks, photos.</HelpDef>
           <HelpDef term="Route Execution">Route plan execution and deviation analysis.</HelpDef>
-          <HelpDef term="Customer Visits">Customer visit frequency and duration — agent, customer, status, check-in.</HelpDef>
+          <HelpDef term="Visits by client">One row per client: which agent came how many times, on which days, the last visit and how many days ago. Clicking a row opens every visit: the time, agent, place, length, whether it started in the client's zone and whether the manager came along. Filters: period, team, agent, district, category, specialty; «Show clients without visits» adds those nobody came to. The Excel file has two sheets: clients and visits.</HelpDef>
+          <HelpDef term="Visit log">Customer visit frequency and duration — agent, customer, status, check-in.</HelpDef>
           <HelpDef term="GPS & Location">Agent GPS status and device battery monitoring.</HelpDef>
           <HelpDef term="Photo Report">Photo quality and metadata audit.</HelpDef>
         </dl>
@@ -70,7 +71,7 @@ export default function MtmreportsHelpEn() {
         <HelpStep n={2}>
           <p>
             On the card you care about, click the <HelpKey>View</HelpKey> link at the bottom-right
-            (for example <strong>Agent Performance</strong> or <strong>Customer Visits</strong>).
+            (for example <strong>Agent Performance</strong> or <strong>Visit log</strong>).
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The card grid is replaced: at the top a <HelpKey>← Back to Reports</HelpKey> button next to
@@ -83,7 +84,7 @@ export default function MtmreportsHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             For <strong>Agent Performance</strong> the columns are <HelpKey>Agent</HelpKey>,{" "}
             <HelpKey>Role</HelpKey>, <HelpKey>Visits</HelpKey>, <HelpKey>Tasks</HelpKey>,{" "}
-            <HelpKey>Photos</HelpKey>. For <strong>Customer Visits</strong>:{" "}
+            <HelpKey>Photos</HelpKey>. For <strong>Visit log</strong>:{" "}
             <HelpKey>Agent</HelpKey>, <HelpKey>Customer</HelpKey>, <HelpKey>Status</HelpKey>,{" "}
             <HelpKey>Check-in</HelpKey>. The remaining types (daily, route, GPS, photo) use a common
             layout: <HelpKey>Date</HelpKey>, <HelpKey>Agent</HelpKey>, <HelpKey>Details</HelpKey>,{" "}

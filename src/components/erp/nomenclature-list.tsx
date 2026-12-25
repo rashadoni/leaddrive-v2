@@ -144,7 +144,7 @@ export function NomenclatureList() {
           {!level && !failed ? (
             <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>
           ) : level && (
-            <div className="overflow-x-auto rounded-xl border bg-card">
+            <div className="relative overflow-x-auto rounded-xl border bg-card">
               <table className="w-full text-sm" data-testid="items-table">
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">

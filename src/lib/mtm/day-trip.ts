@@ -82,6 +82,8 @@ export type DayTripGap = {
    * this much was driven while the phone was silent. Null without an answer.
    */
   roadMeters: number | null
+  /** One end is a break's edge, where no fix was taken (HistoryGap.besideBreak). */
+  besideBreak?: true
   fromLatitude: number
   fromLongitude: number
   toLatitude: number
@@ -263,7 +265,8 @@ function pathMeters(points: readonly HistoryLocationPoint[], counted: ReadonlyMa
  * One place, one row; one silence, one row. Two stays on the same spot merge
  * unless each is a different visit, or one is a stand between two visits
  * (`apart`). Back-to-back silences (a phone sending a fix every ten minutes)
- * merge into one, measured from its first edge to its last.
+ * merge into one, measured from its first edge to its last. Breaks do not: the
+ * moment he worked between two is not a break.
  */
 function mergeNeighbours(entries: readonly DayTripEntry[], apart: ReadonlySet<string>): DayTripEntry[] {
   const merged: DayTripEntry[] = []
@@ -287,7 +290,7 @@ function mergeNeighbours(entries: readonly DayTripEntry[], apart: ReadonlySet<st
       }
       continue
     }
-    if (previous?.kind === "GAP" && entry.kind === "GAP" && previous.reason === entry.reason) {
+    if (previous?.kind === "GAP" && entry.kind === "GAP" && previous.reason === "TELEMETRY_GAP" && entry.reason === "TELEMETRY_GAP") {
       merged[merged.length - 1] = {
         ...previous,
         endedAt: entry.endedAt,
@@ -339,14 +342,28 @@ export function buildDayTrip(input: {
   const breaks = input.gaps
     .filter((gap) => gap.reason === "WORKDAY_PAUSED")
     .map((gap) => ({ from: gap.startedAt.getTime(), to: gap.endedAt.getTime() }))
-  const silenceAfter = new Set(input.gaps.map((gap) => gap.startedAt.getTime()))
+  // The last fix before each gap: a break begins by the journal, not at a fix.
+  const silenceAfter = new Set(input.gaps.flatMap((gap) => {
+    const fix = points.findLast((point) => point.recordedAt <= gap.startedAt)
+    return fix ? [fix.recordedAt.getTime()] : []
+  }))
   const visits = input.visits
     .filter((visit) => visit.status !== "CANCELLED")
     .sort((a, b) => a.checkInAt.getTime() - b.checkInAt.getTime() || a.id.localeCompare(b.id))
   const visitStays: DayTripStay[] = visits.flatMap((visit, index) => {
     const from = visit.checkInAt.getTime()
     const openedIn = input.stops.find((stop) => stop.startedAt.getTime() <= from && from <= stop.endedAt.getTime()) ?? null
-    const recordedEnd = visit.checkOutAt?.getTime() ?? openedIn?.endedAt.getTime() ?? from
+    // A visit still open lasts as long as the stop it was opened in, and goes
+    // on after a break at the same place.
+    let stoodUntil = openedIn
+    for (const stop of visit.checkOutAt == null && openedIn ? input.stops : []) {
+      if (!stoodUntil || stop.startedAt <= stoodUntil.endedAt) continue
+      const [left, back] = [stoodUntil.endedAt.getTime(), stop.startedAt.getTime()]
+      if (!breaks.some((pause) => pause.from < back && pause.to > left)
+        || calculateDistance(stoodUntil.latitude, stoodUntil.longitude, stop.latitude, stop.longitude) >= SAME_PLACE_METERS) break
+      stoodUntil = stop
+    }
+    const recordedEnd = visit.checkOutAt?.getTime() ?? stoodUntil?.endedAt.getTime() ?? from
     // The next visit begins where this one ends at the latest, and none
     // runs past a closed day: a check-out made at home in the evening, after
     // the last fix, is not time at the customer's.
@@ -398,7 +415,7 @@ export function buildDayTrip(input: {
   // What is left of each GPS stop: arriving before a check-in and leaving
   // after a check-out join the visit's row (mergeNeighbours), and so does a
   // moment between two visits. A longer stand between two different visits
-  // is a row of its own; a break inside it is still part of the stop.
+  // is a row of its own. No stop reaches across a break (detectHistoryStops).
   const apart = new Set<string>()
   const visitEndingAt = (at: number) => visitStays.find((stay) => stay.endedAt.getTime() === at)?.visit?.id
   const visitStartingAt = (at: number) => visitStays.find((stay) => stay.startedAt.getTime() === at)?.visit?.id
@@ -426,10 +443,11 @@ export function buildDayTrip(input: {
   const stayIntervals = stays.map((stay) => ({ from: stay.startedAt.getTime(), to: stay.endedAt.getTime() }))
 
   // 2. Silence, minus the part of it spent standing at a stop: a phone quiet
-  //    in a customer's back room is a visit, not a hole in the day.
+  //    in a customer's back room is a visit, not a hole in the day. A break is
+  //    whole, however short: no stay reaches into it.
   const silences: DayTripGap[] = input.gaps.flatMap((gap) =>
-    subtract({ from: gap.startedAt.getTime(), to: gap.endedAt.getTime() }, stayIntervals)
-      .filter((piece) => seconds(piece.from, piece.to) >= MIN_GAP_REMAINDER_SECONDS)
+    subtract({ from: gap.startedAt.getTime(), to: gap.endedAt.getTime() }, gap.reason === "WORKDAY_PAUSED" ? [] : stayIntervals)
+      .filter((piece) => gap.reason === "WORKDAY_PAUSED" || seconds(piece.from, piece.to) >= MIN_GAP_REMAINDER_SECONDS)
       .map((piece, index) => ({
         kind: "GAP" as const,
         id: `${gap.id}-${index}`,
@@ -441,7 +459,9 @@ export function buildDayTrip(input: {
           gap.startLatitude, gap.startLongitude, gap.endLatitude, gap.endLongitude,
         )),
         // The road of the whole silence belongs to one piece of it, not to each.
-        roadMeters: index === 0 ? roadAcross.get(gap.endedAt.getTime()) ?? null : null,
+        // Neither a break nor a silence cut by one tells a way travelled.
+        roadMeters: index === 0 && gap.reason === "TELEMETRY_GAP" && !gap.besideBreak ? roadAcross.get(gap.endedAt.getTime()) ?? null : null,
+        besideBreak: gap.besideBreak,
         fromLatitude: gap.startLatitude,
         fromLongitude: gap.startLongitude,
         toLatitude: gap.endLatitude,
@@ -512,7 +532,7 @@ export function buildDayTrip(input: {
     moveBetween(cursor, from)
     // A short silence that ends where it began: the phone was quiet while
     // the agent stood there.
-    if (anchor.kind === "GAP" && anchor.reason === "TELEMETRY_GAP"
+    if (anchor.kind === "GAP" && anchor.reason === "TELEMETRY_GAP" && !anchor.besideBreak
       && anchor.displacementMeters < SAME_PLACE_METERS && anchor.durationSeconds <= SAME_PLACE_SILENCE_SECONDS) {
       entries.push(stayStill(`still-${anchor.id}`, from, to, anchor.fromLatitude, anchor.fromLongitude))
     } else {
@@ -522,8 +542,7 @@ export function buildDayTrip(input: {
   }
   moveBetween(cursor, dayTo)
   // A visit is named once. A break inside it parts its time on site in two
-  // rows (unless one GPS stop spans the break, and the rows merge back), and
-  // the second is «the same place, after the break», not a second visit.
+  // rows, and the second is «the same place, after the break», not a second visit.
   const named = new Set<string>()
   const legs = mergeNeighbours(entries.splice(1), apart).map((leg): DayTripEntry => {
     if (leg.kind !== "STAY" || !leg.visit) return leg

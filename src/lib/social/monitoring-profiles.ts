@@ -1075,6 +1075,13 @@ export type MonitoringProfileInput = {
   replyIdentityId?: string | null
   replyMode?: MonitoringScenario["reply"]["mode"]
   archiveStartAt?: string | null
+  /** The words in the order they are searched; without it they are derived from the aliases. */
+  search?: Pick<MonitoringScenario["search"], "topics" | "keywords" | "hashtags">
+  /** undefined keeps the connected feed, null disconnects it. */
+  googleAlertsRssUrl?: string | null
+  newsWatch?: boolean
+  /** An edit must not switch a paused brand on. */
+  keepStatus?: boolean
 }
 
 /**
@@ -1093,7 +1100,7 @@ export async function createOrUpdateMonitoringProfile(
   const subjectInput = {
     type: input.type ?? "COMPANY" as MonitoringSubjectType,
     name: input.name,
-    status: "active" as const,
+    ...(input.keepStatus ? {} : { status: "active" as const }),
     aliases: input.aliases,
     languages: input.languages,
     geographies: input.geographies,
@@ -1144,7 +1151,7 @@ export async function createOrUpdateMonitoringProfile(
   const createdSubjectId = claimed.created ? claimed.subjectId : null
 
   try {
-    const search = deriveScenarioSearchFromSubject(subject, input.extraKeywords)
+    const search = input.search ?? deriveScenarioSearchFromSubject(subject, input.extraKeywords)
     const existing = pickCanonicalScenario(
       (await getMonitoringScenarios(organizationId)).filter(item => item.subjectId === subject.id),
     )
@@ -1152,7 +1159,7 @@ export async function createOrUpdateMonitoringProfile(
       subjectId: subject.id,
       subjectName: subject.name,
       name: subject.name,
-      status: "active",
+      status: !input.keepStatus ? "active" : existing ? undefined : "paused",
       platforms: input.platforms,
       ...search,
       directions: input.directions,
@@ -1164,6 +1171,8 @@ export async function createOrUpdateMonitoringProfile(
       replyIdentityId: input.replyIdentityId,
       replyMode: input.replyMode,
       archiveStartAt: input.archiveStartAt,
+      ...(input.googleAlertsRssUrl !== undefined ? { googleAlertsRssUrl: input.googleAlertsRssUrl } : {}),
+      ...(input.newsWatch !== undefined ? { newsWatch: input.newsWatch } : {}),
     }
     const scenario = existing
       ? await updateMonitoringScenario(organizationId, existing.id, scenarioInput)
@@ -1212,7 +1221,7 @@ export async function resumeMonitoringProfile(
   organizationId: string,
   subjectId: string,
   userId: string | undefined,
-  overrides: { platforms?: MonitoringScenarioPlatform[]; directions?: MonitoringScenarioDirection[] } = {},
+  overrides: { platforms?: MonitoringScenarioPlatform[]; directions?: MonitoringScenarioDirection[]; includeExternalComments?: boolean } = {},
 ): Promise<MonitoringProfileView> {
   const delegate = (prisma as unknown as { monitoringSubject?: typeof prisma.monitoringSubject }).monitoringSubject
   const subject = await delegate?.findFirst?.({
@@ -1235,6 +1244,7 @@ export async function resumeMonitoringProfile(
         status: "active",
         ...(overrides.platforms ? { platforms: overrides.platforms } : {}),
         ...(overrides.directions ? { directions: overrides.directions } : {}),
+        ...(overrides.includeExternalComments !== undefined ? { includeExternalComments: overrides.includeExternalComments } : {}),
       })
       // Scenario synchronization can create or relink managed sources (for
       // example a missing YouTube or WEB source). Return a fresh subject graph
@@ -1277,8 +1287,10 @@ export async function setMonitoringProfileStatus(
   status: "active" | "paused" | "archived",
 ): Promise<void> {
   const scenarios = (await getMonitoringScenarios(organizationId)).filter(item => item.subjectId === subjectId)
-  const scenario = pickCanonicalScenario(scenarios)
-  if (scenario) {
+  const canonical = pickCanonicalScenario(scenarios)
+  // An older brand may have several searches: stopping the brand stops all of them.
+  const affected = scenarios.filter(item => item.id === canonical?.id || (status !== "active" && item.status === "active"))
+  for (const scenario of affected) {
     await updateMonitoringScenario(organizationId, scenario.id, {
       status: status === "active" ? "active" : "paused",
     })

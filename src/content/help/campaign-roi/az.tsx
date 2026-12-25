@@ -48,10 +48,12 @@ export default function CampaignroiHelpAz() {
           <HelpDef term="Konversiya hunisi">Alıcılar → Göndərildi → Açılıb → Kliklənib → Sövdələr → Qazanılmış — kampaniyanın hər mərhələdə neçə nəfəri keçirdiyini göstərən zolaqlar.</HelpDef>
         </dl>
         <p>
-          Xülasə zolağında üç göstərici var: <strong>Göndərildi</strong> (alıcılara uğurla çatdırılmış
-          mesajların faizi), <strong>Açılma faizi</strong> və <strong>Klik faizi</strong> — bunlar bütün
-          kampaniyaların ortalamasıdır. Hər göstəricinin yanındakı kiçik «i» nişanına gətirdikdə nəyin
-          hesablandığını izah edən ipucu çıxır.
+          Xülasə zolağında üç göstərici var: <strong>Göndərildi</strong> (kampaniyaların göndərildiyi
+          alıcıların payı), <strong>Açılma faizi</strong> və <strong>Klik faizi</strong>. Açılma və
+          klikləri yalnız e-poçt kampaniyaları qeydə alır, ona görə hər iki faiz yalnız göndərilmiş
+          məktublar üzrə hesablanır — SMS, WhatsApp və Telegram bura daxil deyil. Hələ heç bir məktub
+          göndərilməyibsə, faizin yerində «—» tire durur. Hər göstəricinin yanındakı kiçik «i» nişanına
+          gətirdikdə nəyin hesablandığını izah edən ipucu çıxır.
         </p>
       </HelpSection>
 
@@ -88,8 +90,9 @@ export default function CampaignroiHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Boz çərçivəli bir sətirdə üç faiz dəyəri qalın rənglə durur, hər birinin yanında kiçik «i»
-            nişanı. Nişana gətirdikdə həmin faizin nə demək olduğunu izah edən ipucu açılır (məs.
-            «Çatdırılmış mesajların açılma faizi»).
+            nişanı; bu addımı heç nə qeydə almırsa, faizin yerində «—» tire görünür. Nişana gətirdikdə
+            həmin faizin nə demək olduğunu izah edən ipucu açılır (məs. «Göndərilmiş məktublardan
+            açılanların payı»).
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -98,7 +101,7 @@ export default function CampaignroiHelpAz() {
         <HelpStep n={1}>
           <p>
             Siyahıda istənilən kampaniya kartına baxın. Hər kart bir sətirdə əsas rəqəmləri göstərir:
-            ad, növ nişanı (email/SMS), status nişanı, <HelpKey>Gəlir</HelpKey>, varsa{" "}
+            ad, növ nişanı (email, SMS, WhatsApp və ya Telegram), status nişanı, <HelpKey>Gəlir</HelpKey>, varsa{" "}
             <HelpKey>Atribusiya</HelpKey>, <HelpKey>Xərc</HelpKey>, <HelpKey>Sövdələşmələr</HelpKey>,{" "}
             <HelpKey>Qazanılmış</HelpKey>, <HelpKey>Lidlər</HelpKey> və sağda böyük ROI faizi.
           </p>
@@ -128,6 +131,9 @@ export default function CampaignroiHelpAz() {
             <strong>Açılıb</strong>, <strong>Kliklənib</strong>, <strong>Sövdələşmələr</strong>,{" "}
             <strong>Qazanılmış</strong>. Hər zolağın üstündə dəqiq say və faiz yazılır (alıcıların
             sayına nisbətən); zolağın uzunluğu həmin faizi əks etdirir, rəng addımdan-addıma dəyişir.
+            SMS, WhatsApp və ya Telegram kampaniyasında «Açılıb» və «Kliklənib» addımlarında zolaqsız
+            «—» görünür: bu kanallar açılma və klikləri qeydə almır, göstəriləcək say yoxdur — bu sıfır
+            deyil.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -138,8 +144,10 @@ export default function CampaignroiHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Yan-yana iki kart: hər birində bu kampaniyanın faizi qalın rəqəmlə və qalın rəngli zolaqla,
-            altında isə «Bütün kampaniyaların ortalaması» nazik boz zolaqla göstərilir. Beləcə bu
-            kampaniyanın ortalamadan yuxarı yoxsa aşağı olduğunu dərhal görürsünüz.
+            altında isə «Bütün kampaniyaların ortalaması» nazik boz zolaqla göstərilir. Ortalama yalnız
+            bu addımı qeydə alan kampaniyalar (e-poçt) üzrə hesablanır. Başqa kanalın kampaniyasında
+            faiz yerinə «—» və açılma ilə kliklərin yalnız e-poçt kampaniyalarında qeydə alındığı barədə
+            qeyd görünür.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>

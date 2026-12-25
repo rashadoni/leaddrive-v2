@@ -198,6 +198,16 @@ describe("what AI does at a tenant", () => {
     expect(flags()).toEqual(expect.arrayContaining(["ai_daily_briefing", "ai_auto_hot_lead_shadow"]))
   })
 
+  it("saves a whole section together, or none of it", async () => {
+    const together = (changes: { id: string; mode: string }[]) => PATCH_AI(request({ changes }), params)
+    expect((await together([{ id: "hotLead", mode: "suggest" }, { id: "followup", mode: "auto" }])).status).toBe(200)
+    expect(flags()).toEqual(expect.arrayContaining(["ai_auto_hot_lead_shadow", "ai_auto_followup"]))
+    const before = structuredClone(state.row)
+    expect((await together([{ id: "hotLead", mode: "auto" }, { id: "briefing", mode: "suggest" }])).status).toBe(400)
+    expect((await together([])).status).toBe(400)
+    expect(state.row).toEqual(before)
+  })
+
   it.each([["nothing", "auto"], ["briefing", "suggest"], ["assistant", "suggest"], ["hotLead", "maybe"]])("refuses %s / %s and writes nothing", async (id, mode) => {
     const before = structuredClone(state.row)
     expect((await choose(id, mode)).status).toBe(400)

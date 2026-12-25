@@ -219,6 +219,20 @@ target aborts the release; retired targets are never accepted or migrated.
   commit. That last one matters for `deploy.yml`: a recovery-bootstrap-resume
   builds an older main commit that may predate the script, so the build job
   takes the script from `github.sha` in a sparse side checkout.
+  The same script takes two costs off the server compiler's heap, both of
+  which grow as routes × routes. Measured 2026-12-24 at 2,522 routes: 3.6 GiB
+  live after the modules are built, 11.9 GiB at the end, and the release of
+  `9e376b14c` died on the 12 GiB limit (five trial builds with a 14 GiB heap all
+  peaked at 11.3–11.9). A sampling heap profile named the holders: 3.2 GiB were
+  *names* — webpack called `namespaceObject` of every route after the route's
+  request, whose next-app-loader query lists every route and is ~100 KB long —
+  and 1.3 GiB were the lists of traced files, one copy per route. Names now come
+  from the file of a request longer than 1,000 characters, and a traced path is
+  kept once. The emitted `.nft.json` lists and the compiled files of a sample
+  app were identical with and without. If either place is not found the script
+  warns and goes on; the build then needs the memory back.
+  Still there and still quadratic: the loader query itself
+  (`allNormalizedAppPaths` in every entry, ~2.2 GiB per compiler).
   `src/__tests__/ci-patch-next-build-worker-trace.test.ts` tests the script on
   copies of the installed Next files. The script refuses to run outside GitHub
   Actions unless given `--allow-local`: on a development box `node_modules/next`

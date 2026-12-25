@@ -51,9 +51,9 @@ export const lines = (rows: Record<string, string | undefined | null>) => Object
 export const money = (amount: number, currency: string) => `${amount.toFixed(2)} ${currency}`
 export const fold = (value: string) => value.trim().toLocaleLowerCase("az")
 
-export const RECORDS = ["contact", "company", "deal", "lead", "task"] as const
+export const RECORDS = ["contact", "company", "deal", "lead", "task", "ticket"] as const
 export type RecordEntity = (typeof RECORDS)[number]
-const RECORD_PERMISSION: Record<RecordEntity, Module> = { contact: "contacts", company: "companies", deal: "deals", lead: "leads", task: "tasks" }
+const RECORD_PERMISSION: Record<RecordEntity, Module> = { contact: "contacts", company: "companies", deal: "deals", lead: "leads", task: "tasks", ticket: "tickets" }
 export const mayWriteRecord = (person: McpPerson, entity: RecordEntity) =>
   checkPermission(person.role, RECORD_PERMISSION[entity], "write") && hasModule(person.org, historyEntityModule(entity))
 
@@ -65,7 +65,7 @@ export async function recordOf(person: McpPerson, entity: RecordEntity, id: stri
   if (found === "denied") throw new Refused("This section of the CRM is not open to this person.")
   if (!found) throw new Refused("RECORD_NOT_FOUND")
   const row = found as Record<string, unknown>
-  return String(row.fullName ?? row.contactName ?? row.name ?? row.title ?? entity)
+  return String(row.fullName ?? row.contactName ?? row.name ?? row.title ?? row.subject ?? entity)
 }
 
 /** The one a name means among several, or a question back: nothing is ever written about somebody guessed. */
@@ -81,7 +81,7 @@ export function pickNamed<T>(rows: readonly T[], wanted: string, names: (row: T)
 }
 
 /** One colleague by name, or a question: a task never goes to somebody guessed. */
-export async function assigneeOf(person: McpPerson, wanted: string | undefined, section: "crm" | "sales" = "crm"): Promise<{ id: string; name: string }> {
+export async function assigneeOf(person: McpPerson, wanted: string | undefined, section: "crm" | "sales" | "support" = "crm"): Promise<{ id: string; name: string }> {
   if (!wanted) return { id: person.userId, name: person.name }
   const open = await idsOpeningModule(prisma, person.orgId, section)
   const people: Array<{ id: string; name: string | null; email: string }> = await prisma.user.findMany({
@@ -92,7 +92,7 @@ export async function assigneeOf(person: McpPerson, wanted: string | undefined, 
   if (matches.length === 1) return { id: matches[0].id, name: matches[0].name || matches[0].email }
   throw new Refused(matches.length
     ? `Several colleagues match «${wanted}»: ${matches.slice(0, 8).map((one) => `${one.name || "—"} (${one.email})`).join(", ")}. Ask the person which one, then pass the e-mail.`
-    : `No colleague called «${wanted}» can be given a task. Ask the person for the exact name.`)
+    : `No colleague called «${wanted}» can be given this. Ask the person for the exact name.`)
 }
 
 /** What a shared route function answered, or its refusal in our words. */

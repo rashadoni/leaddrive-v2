@@ -1,32 +1,37 @@
 "use client"
 
 /**
- * «Чего не хватает для учёта» — the program's «Не отражено: не настроены счета учета» (ERP card 024, rules D-1.9, D-3.3,
- * D-3.3a): the accounts nobody has set, each with the press that opens its own cell, and the documents that wait for
+ * «Чего не хватает для учёта» — the program's «Не отражено: не настроены счета учета» (ERP cards 024, 026; rules D-1.9,
+ * D-3.3, D-3.3a): the accounts nobody has set, each with the press that opens its own cell, and the documents that wait for
  * them. An account set, the entries are there at the next look: nothing is done to the documents.
  */
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeft, Check, Loader2 } from "lucide-react"
 import { KIND_PICTURES, PLAIN, ROLE_PICTURES } from "@/components/erp/account-rules"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
-import { Block, BLOCK, KIND_PICTURE, Picture, Tag, useDays } from "@/components/erp/work-parts"
+import { Block, BLOCK, KIND_PICTURE, Picture, Tag, useDays, type PictureFolder } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import type { RuleKind, RuleRole } from "@/lib/erp/account-rules"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
-import type { NotReflected as Waiting } from "@/lib/erp/reflection-store"
+import { BOOK_PAGES, OPERATION_KIND, type BookKind } from "@/lib/erp/documents"
+import type { EntryRole, NotReflected as Waiting } from "@/lib/erp/reflection-store"
 import { cn } from "@/lib/utils"
 
 /** The cell of «Nə hansı hesaba düşür» where this account is set. */
 export const cellAddress = ({ role, groupKey }: { role: RuleRole; groupKey: string }) => `/accounting/settings/accounts?${new URLSearchParams({ ...(groupKey ? { kind: groupKey } : { table: "settlements" }), role }).toString()}`
 
+/** The accounts that are not a rule: the document names its own, the policy names the one of the VAT split off. */
+const OUTSIDE: Partial<Record<EntryRole, readonly [string, PictureFolder]>> = { ownIncome: ["surplus", "warehouse"], ownCost: ["writeoff", "warehouse"], splitVat: ["vat", "warehouse"] }
+const byRule = (cell: { role: EntryRole; groupKey: string }): cell is { role: RuleRole; groupKey: string } => cell.role in ROLE_PICTURES
+
 export function NotReflectedPage() {
   const t = useTranslations("erpWork.missing")
   const kinds = useTranslations("erpWork.rules.kinds")
+  const locale = useLocale()
   const problemText = useErpProblem()
   const guide = useScreenGuide("missing")
   const modules = useOrgModules()
@@ -38,9 +43,19 @@ export function NotReflectedPage() {
     erpRequest<Waiting & { mayWrite: boolean }>("/not-reflected").then((answer) => { if (live) setData(answer) }).catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [problemText])
-  const naming = ({ role, groupKey }: { role: RuleRole; groupKey: string }) => {
+  /** The storno of a document is of «Бухгалтерия», the others are of «Склад». */
+  const opens = (kind: BookKind) => kind === OPERATION_KIND || modules.has("warehouse")
+  /** Where this account is set: its cell among the rules, the policy, or the document itself — then the first one that waits. */
+  const placeOf = (cell: { role: EntryRole; groupKey: string }): { href: string; label: string } | null => {
+    if (byRule(cell)) return data?.mayWrite ? { href: cellAddress(cell), label: t("put") } : null
+    if (cell.role === "splitVat") return { href: "/accounting/settings/policy", label: t("toPolicy") }
+    const first = data?.documents.find((one) => opens(one.kind) && one.missing.some((each) => each.role === cell.role))
+    return first ? { href: `${BOOK_PAGES[first.kind]}/${first.id}`, label: t("toDocument") } : null
+  }
+  const naming = ({ role, groupKey }: { role: EntryRole; groupKey: string }) => {
     const account = t.has(`roles.${role}` as never) ? t(`roles.${role}` as never) : t("roles.other")
-    return groupKey ? t("ofKind", { kind: kinds(`${groupKey as RuleKind}.name`), account }) : t("ofAll", { account })
+    if (groupKey) return t("ofKind", { kind: kinds(`${groupKey as RuleKind}.name`), account })
+    return byRule({ role, groupKey }) ? t("ofAll", { account }) : account.charAt(0).toLocaleUpperCase(locale) + account.slice(1)
   }
   return (
     <div className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="not-reflected">
@@ -62,17 +77,18 @@ export function NotReflectedPage() {
           <Block title={t("set", { count: data.missing.length })} side={<Tag tone="hot" testId="waiting-count">{t("wait", { count: data.count })}</Tag>} testId="missing-accounts">
             <ul className="grid gap-2.5">
               {data.missing.map((one, index) => {
-                const [picture, from] = one.groupKey ? KIND_PICTURES[one.groupKey as RuleKind] ?? PLAIN : ROLE_PICTURES[one.role]
+                const [picture, from] = one.groupKey ? KIND_PICTURES[one.groupKey as RuleKind] ?? PLAIN : byRule(one) ? ROLE_PICTURES[one.role] : OUTSIDE[one.role] ?? PLAIN
+                const place = placeOf(one)
                 return (
                   <li key={`${one.role}-${one.groupKey}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-muted/60 p-3.5" data-testid={`missing-${one.role}-${one.groupKey}`}>
                     <Picture name={picture} from={from} />
                     <span className="min-w-0 flex-1 basis-40"><b className="block break-words text-[1.05rem] leading-snug">{naming(one)}</b><span className="block break-words text-sm leading-snug text-muted-foreground">{[t("documents", { count: one.documents }), one.items.join(", ")].filter(Boolean).join(" · ")}</span></span>
-                    {data.mayWrite && <Button asChild variant={index === 0 ? "default" : "outline"} className={cn("min-h-11 max-sm:w-full", index > 0 && "bg-card")}><Link href={cellAddress(one)} data-testid={`set-${one.role}-${one.groupKey}`}>{t("put")}</Link></Button>}
+                    {place && <Button asChild variant={index === 0 ? "default" : "outline"} className={cn("min-h-11 max-sm:w-full", index > 0 && "bg-card")}><Link href={place.href} data-testid={`set-${one.role}-${one.groupKey}`}>{place.label}</Link></Button>}
                   </li>
                 )
               })}
             </ul>
-            <p className="mt-3 flex items-start gap-3 rounded-2xl bg-emerald-600/12 px-4 py-3.5 font-semibold leading-snug text-emerald-800 dark:text-emerald-300" data-testid="missing-itself"><Check className="mt-0.5 size-5 shrink-0" aria-hidden />{t(data.mayWrite ? "itself" : "onlyChief")}</p>
+            <p className="mt-3 flex items-start gap-3 rounded-2xl bg-emerald-600/12 px-4 py-3.5 font-semibold leading-snug text-emerald-800 dark:text-emerald-300" data-testid="missing-itself"><Check className="mt-0.5 size-5 shrink-0" aria-hidden />{t(!data.missing.some((one) => byRule(one) || one.role === "splitVat") ? "inDocument" : data.mayWrite ? "itself" : "onlyChief")}</p>
           </Block>
           <Block title={t("which")} testId="missing-documents">
             <ul className="divide-y border-t">
@@ -80,11 +96,11 @@ export function NotReflectedPage() {
                 const inside = (
                   <>
                     <Picture name={KIND_PICTURE[one.kind]} size="sm" />
-                    <span className="min-w-0 flex-1"><b className="block break-words leading-snug">{one.counterpartyName || one.number}</b><span className="block text-sm leading-snug text-muted-foreground">{t("receiptOf", { day: day(one.date) })}</span>{data.missing.length > 1 && one.missing.map((cell) => <span key={`${cell.role}-${cell.groupKey}`} className="block text-sm leading-snug text-orange-800 dark:text-orange-300">{naming(cell)}</span>)}</span>
+                    <span className="min-w-0 flex-1"><b className="block break-words leading-snug">{one.counterpartyName || one.number}</b><span className="block text-sm leading-snug text-muted-foreground">{t("receiptOf", { kind: t(`kinds.${one.kind}`), day: day(one.date) })}</span>{data.missing.length > 1 && one.missing.map((cell) => <span key={`${cell.role}-${cell.groupKey}`} className="block text-sm leading-snug text-orange-800 dark:text-orange-300">{naming(cell)}</span>)}</span>
                     <b className="whitespace-nowrap tabular-nums">{formatFigure(one.amount, SCALE.money)}</b>
                   </>
                 )
-                return <li key={one.id} data-testid={`waiting-${one.id}`}>{modules.has("warehouse") ? <Link href={`${DOCUMENT_PAGES[one.kind]}/${one.id}`} className="flex items-center gap-3 rounded-lg py-3 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{inside}</Link> : <span className="flex items-center gap-3 py-3">{inside}</span>}</li>
+                return <li key={one.id} data-testid={`waiting-${one.id}`}>{opens(one.kind) ? <Link href={`${BOOK_PAGES[one.kind]}/${one.id}`} className="flex items-center gap-3 rounded-lg py-3 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{inside}</Link> : <span className="flex items-center gap-3 py-3">{inside}</span>}</li>
               })}
             </ul>
             {data.count > data.documents.length && <p className="mt-2 text-sm text-muted-foreground">{t("rest", { count: data.count - data.documents.length })}</p>}

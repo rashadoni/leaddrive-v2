@@ -455,11 +455,12 @@ describe("GET /api/v1/mtm/location-history", () => {
     expect(reasonAt("2026-09-21T06:00:00.000Z")).toBe("TELEMETRY_GAP")
     expect(reasonAt("2026-09-21T08:00:00.000Z")).toBe("WORKDAY_PAUSED")
     // The break of the 20th is twenty minutes, not a night and a morning.
-    expect(reasonAt("2026-09-20T10:59:00.000Z")).toBe("TELEMETRY_GAP")
-    expect(body.data.summary).toMatchObject({ pausedGapCount: 1, gapCount: 2 })
-    // And the day's legs say the same: one «Перерыв», on the 21st, forty minutes.
+    expect(reasonAt("2026-09-20T11:00:00.000Z")).toBe("WORKDAY_PAUSED")
+    expect(reasonAt("2026-09-20T11:20:00.000Z")).toBe("TELEMETRY_GAP")
+    expect(body.data.summary).toMatchObject({ pausedGapCount: 2, gapCount: 2 })
+    // And the day's legs say the same, each break as long as the journal says.
     const breaks = body.data.trip.entries.filter((entry: { kind: string; reason?: string }) => entry.kind === "GAP" && entry.reason === "WORKDAY_PAUSED")
-    expect(breaks.map((entry: { startedAt: string; durationSeconds: number }) => [entry.startedAt, entry.durationSeconds])).toEqual([["2026-09-21T08:00:00.000Z", 40 * 60]])
+    expect(breaks.map((entry: { startedAt: string; durationSeconds: number }) => [entry.startedAt, entry.durationSeconds])).toEqual([["2026-09-20T11:00:00.000Z", 20 * 60], ["2026-09-21T08:00:00.000Z", 40 * 60]])
   })
 
   it("refuses a range longer than two weeks or ending before it starts", async () => {

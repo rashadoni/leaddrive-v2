@@ -14,6 +14,7 @@ import { executeChatAnalyticsTool, loadChatAnalyticsTimezone } from "@/lib/ai/ch
 import { mcpBaseUrl } from "./config"
 import type { McpPerson } from "./person"
 import { MEETING_READERS, mayReadMeetings, readMeetings, type MeetingReader } from "./write-meetings"
+import { listSections, READ_SECTION_TOOL, readSection, SECTIONS_TOOL } from "./sections"
 import { findProducts } from "./write-sales"
 import { isWriteTool, runWriteTool, writeToolsFor } from "./write-tools"
 
@@ -21,8 +22,8 @@ import { isWriteTool, runWriteTool, writeToolsFor } from "./write-tools"
 export type McpCaller = { person: McpPerson; connectionId: string; canWrite: boolean }
 
 /**
- * What a connected assistant may ask. No reader of its own: these are Da Vinci's readers, with the same role, section,
- * record and hidden-field rules, so the two can never answer one person differently. Every one here only reads; what may be written is ./write-tools.
+ * What a connected assistant may ask. No reader of its own: these are Da Vinci's readers and, for every other module, the
+ * CRM's own screens (./sections.ts), with the same role, section, record and hidden-field rules. Every one here only reads; what may be written is ./write-tools.
  *
  * A new tool goes here only if it reads as THIS person.
  */
@@ -33,6 +34,7 @@ const TITLES: Record<string, string> = {
   count_records: "Count records", record_history: "History of a record", list_activities: "Calls, e-mails and meetings",
   get_crm_period_report: "Report for a period", get_crm_ranking: "Ranking of employees", get_kpi_arena: "KPI ranking",
   find_products: "Products and services", list_meetings: MEETING_READERS.list_meetings.title, meeting_times: MEETING_READERS.meeting_times.title,
+  [SECTIONS_TOOL.name]: SECTIONS_TOOL.title, [READ_SECTION_TOOL.name]: READ_SECTION_TOOL.title,
 }
 
 const ABOUT_TOOL = {
@@ -63,6 +65,8 @@ function readersFor(person: McpPerson): Definition[] {
   })
   return [
     ABOUT_TOOL,
+    SECTIONS_TOOL,
+    READ_SECTION_TOOL,
     ...lists,
     ...(lists.length ? [COUNT_RECORDS_TOOL, RECORD_HISTORY_TOOL, ACTIVITIES_TOOL] : []),
     // Totals of the whole company: the executor refuses them below a manager, so they are not offered either.
@@ -92,7 +96,8 @@ export async function callMcpTool(caller: McpCaller, name: string, input: unknow
   return runWithTenant(person.orgId, async () => {
     if (!mcpTools(caller).some((tool) => tool.name === name)) return { known: false }
     const args = input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, unknown> : {}
-    const entity = typeof args.entity === "string" ? args.entity : null
+    // For the journal: what was asked about, never the words of the question.
+    const entity = typeof args.entity === "string" ? args.entity : name === READ_SECTION_TOOL.name && typeof args.section === "string" ? args.section.slice(0, 100) : null
     let answer: Answer
     try {
       answer = isWriteTool(name) ? await runWriteTool(caller, name, args, now) : await answerOf(caller, name, args, entity, now)
@@ -136,6 +141,8 @@ async function answerOf({ person, canWrite }: McpCaller, name: string, args: Rec
   if (name === PRODUCTS_TOOL.name) {
     return { success: true, data: await findProducts(person, typeof args.search === "string" ? args.search.slice(0, 200) : undefined) }
   }
+  if (name === SECTIONS_TOOL.name) return listSections(person, args.module)
+  if (name === READ_SECTION_TOOL.name) return readSection(person, args)
   if (isMeetingReader(name)) return readMeetings(person, name, args)
   if (name in READ_TOOL_PERMISSION) return executeReadTool(name, args, orgId, userId, role, timezone, "en")
   return executeChatAnalyticsTool(name, args, { orgId, userId, role, timezone, now, org: person.org })

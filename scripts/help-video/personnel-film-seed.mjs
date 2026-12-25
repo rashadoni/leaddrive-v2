@@ -12,14 +12,22 @@
  *
  * FILM_TZ: the company's clock (default Asia/Baku). «Bu gün» is a picture of the middle of a working day, so a film
  * recorded in the evening takes a zone where it is afternoon. Only a database and a stand on this computer.
+ * FILM_DIR: the folder events-surveys-film-net.cjs (loaded into the stand) keeps the messages in — the links to sign and
+ * their codes, which would have gone to WhatsApp: the papers already signed in the film were signed with them.
  */
 import { randomUUID } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import bcrypt from "bcryptjs"
+import { chromium } from "playwright"
+import sharp from "sharp"
 import { makeScriptPrisma } from "../_rls.mjs"
 
 const BASE = process.env.NEXTAUTH_URL, PASSWORD = process.env.FILM_SEED_PASSWORD, TZ = process.env.FILM_TZ || "Asia/Baku"
 for (const url of [process.env.DATABASE_URL, BASE]) if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("Only a stand on this computer")
 if (!PASSWORD || PASSWORD.length < 10) throw new Error("FILM_SEED_PASSWORD")
+const SENT = process.env.FILM_DIR && join(process.env.FILM_DIR, "whatsapp.jsonl")
+if (!SENT) throw new Error("FILM_DIR: the folder the stand keeps its messages in (events-surveys-film-net.cjs)")
 const ORG = `org-film-personnel-${Date.now().toString(36)}`, SLUG = "demo", LOGIN = "nergiz@numune.example"
 const db = await makeScriptPrisma()
 const began = Date.now(), step = (what) => console.error(`${Math.round((Date.now() - began) / 1000)}s ${what}`)
@@ -80,6 +88,12 @@ await sql(`INSERT INTO users (id, "organizationId", name, email, role, "password
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Aydan Nağıyeva', 'aydan@numune.example', 'manager', $3, 'az', true, now())`, `film-u-${randomUUID().slice(0, 8)}`, ORG, hash)
 for (const [key, value] of [["attendanceEnabled", true], ["timezone", TZ]]) await sql(`INSERT INTO mtm_settings (id, "organizationId", key, value, "updatedAt") VALUES ($1, $2, $3, $4::jsonb, now())`, randomUUID(), ORG, key, JSON.stringify(value))
 await sql(`INSERT INTO mtm_attendance_rules (id, "organizationId", "effectiveFrom", timezone, "startTime", "endTime", "lunchMinutes", "lunchStart", "lateGraceMinutes", "weekendDays", "createdBy") VALUES ($1, $2, '2026-01-01', $3, '09:00', '18:00', 60, '13:00', 10, '{0,6}', $4)`, randomUUID(), ORG, TZ, admin)
+
+// The number the links to sign and their codes go from (whatsapp-login-code.ts): the stand keeps them, nothing is sent.
+const SENDER = process.env.MTM_LOGIN_CODE_SENDER_ORGANIZATION_ID, NUMBER = process.env.MTM_LOGIN_CODE_SENDER_PHONE_NUMBER_ID
+if (!SENDER || !NUMBER) throw new Error("MTM_LOGIN_CODE_SENDER_ORGANIZATION_ID and …_PHONE_NUMBER_ID: whose number signs")
+await sql(`INSERT INTO organizations (id, name, slug, "updatedAt") VALUES ($1, 'Nümunə WhatsApp', 'film-whatsapp', now()) ON CONFLICT DO NOTHING`, SENDER)
+await sql(`INSERT INTO channel_configs (id, "organizationId", "channelType", "configName", "isActive", "phoneNumberId", "apiKey", "updatedAt") VALUES ('film-whatsapp', $1, 'whatsapp', 'WhatsApp', true, $2, 'film', now()) ON CONFLICT DO NOTHING`, SENDER, NUMBER)
 
 const csrf = await call("/api/auth/csrf")
 await call("/api/auth/callback/credentials", { method: "POST", form: { csrfToken: csrf.csrfToken, email: LOGIN, password: PASSWORD, organizationSlug: SLUG, redirect: "false", json: "true" } })
@@ -185,7 +199,9 @@ for (const [i, name] of Object.keys(id).entries()) await sql(`UPDATE mtm_audit_l
 const branch = (name, address, latitude, longitude) => hr("/branches", { method: "POST", body: { requestId: randomUUID(), expectedRevisionId: null, branchId: null, name, address, latitude, longitude, radiusMeters: 150, active: true } }).then((r) => r.branch.id)
 const office = await branch("Baş ofis", "Bakı şəh., Nümunə küç. 12", 40.4093, 49.8671), store = await branch("Anbar", "Bakı şəh., Nümunə şossesi 5", 40.4401, 49.9312)
 for (const [name, , department] of PEOPLE) await hr("/branches/assignments", { method: "POST", body: { requestId: randomUUID(), expectedRevisionId: null, agentId: id[name], branchId: department === "Anbar" ? store : office } })
-await call("/api/v1/users/me/preferences", { method: "PUT", body: { helpVideoSeen: ["personnel-leave", "personnel-dossier", "personnel-kabinet", "personnel-documents", "personnel-announcements", "personnel-today", "personnel-timesheet", "personnel-people", "personnel-positions", "personnel-explanations", "personnel-reports", "personnel-settings"] } }).catch(() => {})
+// Every lesson of the section was seen: the window «first time here» would cover its own page.
+const lessons = [...readFileSync(new URL("../../src/content/help/video-assets.ts", import.meta.url), "utf8").matchAll(/slug: "(personnel-[a-z]+)"/g)].map((m) => m[1])
+await call("/api/v1/users/me/preferences", { method: "PUT", body: { helpVideoSeen: [...new Set(lessons)] } }).catch((e) => console.error("lessons:", e.message))
 // ── Positions and pay ────────────────────────────────────────────────────────────────────────────────────────────
 // The list from the cards, a second place for the head of sales, everybody's salary since last month, and two job
 // descriptions. Günel's contract has a number: her order is written in the film.
@@ -197,7 +213,73 @@ for (const row of (await hr("/positions")).positions) {
   if (row.name.startsWith("Satış")) await hr(`/positions/${row.id}/instruction`, { method: "PUT", body: { duties: "Müştərilərlə danışıqlar aparır\nTəklif hazırlayır və göndərir\nSatış planını yerinə yetirir", rights: "5 %-ə qədər güzəşt etmək", responsibility: "Müştəri məlumatlarının məxfiliyinə görə", requirements: "Ali təhsil\nSatışda ən azı 1 il təcrübə" } })
 }
 await hr("/positions/pay", { method: "POST", body: { from, people: PEOPLE.map(([name, position]) => ({ agentId: id[name], pay: String(PAY[position]) })) } })
-const empty = { person: { legalName: null, birthDate: null, gender: null, citizenship: null, docKind: null, fin: null, docNumber: null, docIssuedOn: null, docIssuedBy: null, registeredAddress: null, livingAddress: null, emergencyName: null, emergencyRelation: null, emergencyPhone: null }, family: { maritalStatus: null, members: [] }, education: [], military: { status: null, ticketNumber: null, rank: null } }
-await hr(`/employees/${id["Günel Həsənova"]}/dossier`, { method: "PUT", body: { expectedVersion: 0, ...empty, person: { ...empty.person, legalName: "Həsənova Günel Elman qızı" }, contract: { number: "ƏM-2025/018", signedOn: "2025-08-18", term: null, endsOn: null, probationMonths: null, regime: null, workplace: null, ssn: null } } })
+// ── Personal files ───────────────────────────────────────────────────────────────────────────────────────────
+// Günel's contract has a number (her order is in the film of positions). Fərid's file is written but for the address:
+// his labour contract is made in the film. Two days come near: Tural's contract and Zaur's identity card end.
+const PERSON = { legalName: null, birthDate: null, gender: null, citizenship: null, docKind: null, fin: null, docNumber: null, docIssuedOn: null, docIssuedBy: null, docExpiresOn: null, registeredAddress: null, livingAddress: null, emergencyName: null, emergencyRelation: null, emergencyPhone: null }
+const CONTRACT = { number: null, signedOn: null, term: null, endsOn: null, probationMonths: null, regime: null, workplace: null, ssn: null }
+const file = (name, person, contract) => hr(`/employees/${id[name]}/dossier`, { method: "PUT", body: { expectedVersion: 0, person: { ...PERSON, ...person }, family: { maritalStatus: null, members: [] }, education: [], military: { status: null, ticketNumber: null, rank: null }, contract: { ...CONTRACT, ...contract } } })
+await file("Günel Həsənova", { legalName: "Həsənova Günel Elman qızı" }, { number: "ƏM-2025/018", signedOn: "2025-08-18" })
+await file("Fərid Abbasov", { legalName: "Abbasov Fərid Nizami oğlu", birthDate: "1998-05-14", gender: "male", citizenship: "Azərbaycan", docKind: "id_card", fin: "7DEMO31", docNumber: "AA 0000031", docIssuedOn: "2023-06-01", docIssuedBy: "Nümunə rayon şöbəsi" }, {})
+await file("Tural İsmayılov", { legalName: "İsmayılov Tural Rəşad oğlu" }, { number: "ƏM-2026/002", signedOn: "2026-01-12", term: "fixed", endsOn: add(TODAY, 18) })
+await file("Zaur Nəbiyev", { legalName: "Nəbiyev Zaur Akif oğlu", docKind: "id_card", docExpiresOn: add(TODAY, 25) }, {})
+await file("Elçin Babayev", { legalName: "Babayev Elçin Sabir oğlu" }, { number: "ƏM-2023/041", signedOn: "2023-11-20", term: "indefinite" })
+// Elçin leaves in a film and is paid for the leave he has not used: some days have to be left on his last day.
+await hr("/leave/entitlements", { method: "POST", body: { requestId: randomUUID(), agentId: id["Elçin Babayev"], expectedVersion: 0, baseDays: null, extraDays: 0, opening: { usedDays: 0, carryDays: 9 }, reason: "Kağız jurnaldan köçürülüb" } })
+
+step("files")
+// ── The company's own requisites, signature and stamp ─────────────────────────────────────────────────────────
+const picture = async (svg) => `data:image/png;base64,${(await sharp(Buffer.from(svg)).png().toBuffer()).toString("base64")}`
+const signature = await picture(`<svg xmlns="http://www.w3.org/2000/svg" width="420" height="160"><path d="M20 112c34-70 58-92 66-78 9 16-30 88-20 92 12 4 34-66 50-64 13 2-12 50 2 52 16 3 26-46 42-44 12 2-6 38 6 40 14 2 24-34 38-32 11 2-4 28 8 30 22 4 52-40 96-42 30-1 52 10 92 4" fill="none" stroke="#1d3a8a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`)
+const stamp = await picture(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" font-family="DejaVu Sans, Arial, sans-serif" fill="#1f4fa3" text-anchor="middle"><g fill="none" stroke="#1f4fa3"><circle cx="160" cy="160" r="150" stroke-width="7"/><circle cx="160" cy="160" r="104" stroke-width="3"/></g><path id="r" d="M160 160m-120 0a120 120 0 1 1 240 0a120 120 0 1 1-240 0" fill="none"/><text font-size="25" letter-spacing="5"><textPath href="#r" startOffset="25%">LEADDRIVE DEMO</textPath></text><text x="160" y="152" font-size="30" font-weight="bold">NÜMUNƏ</text><text x="160" y="188" font-size="22">Bakı</text></svg>`)
+await call("/api/v1/settings/invoice", { method: "PUT", body: { companyName: "LeadDrive Demo", companyVoen: "9900000001", companyAddress: "Bakı şəh., Nümunə küç. 12", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor", signerSignatureUrl: signature, companyStampUrl: stamp } })
+
+// ── What the company has given out ─────────────────────────────────────────────────────────────────────────
+for (const [name, ...items] of [
+  ["Elçin Babayev", ["Noutbuk", "NB-014", "çanta və adapterlə", "2023-11-20"], ["Giriş kartı", "1042", "", "2023-11-20"]],
+  ["Aynur Məmmədova", ["Noutbuk", "NB-021", "", "2024-09-04"], ["Telefon", "TL-07", "", "2025-03-03"]],
+  ["Orxan Quliyev", ["Avtomobil", "99-DD-001", "", "2022-04-18"], ["Noutbuk", "NB-009", "", "2021-06-15"]],
+  ["Vüsal Kərimov", ["Anbarın açarları", "", "2 dəst", "2021-09-01"]],
+  ["Sevda Cəfərova", ["Monitor", "MN-03", "", "2024-01-15"]],
+  ["Nigar Səfərova", ["Noutbuk", "NB-024", "", "2025-02-03"], ["Monitor", "MN-05", "", "2025-02-03"]],
+]) await hr(`/employees/${id[name]}/property`, { method: "POST", body: { items: items.map(([thing, number, note, issuedOn]) => ({ name: thing, number, note, issuedOn })) } })
+
+step("things")
+// ── Papers already on their way ────────────────────────────────────────────────────────────────────────────
+// Everybody signs by the link and with the code that came to them: the stand kept both instead of sending them.
+const phoneOf = (name) => `447700900${200 + PEOPLE.findIndex((one) => one[0] === name)}`
+const messages = (name) => readFileSync(SENT, "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((one) => String(one.to).replace(/\D/g, "") === phoneOf(name) && one.template)
+const last = (name, found) => messages(name).map((one) => JSON.stringify(one.template)).map(found).filter(Boolean).at(-1)
+const linkOf = (name) => { const token = last(name, (text) => (text.includes("contract_sign_request") ? text.match(/"text":"([\w.~-]{40,})"/)?.[1] : null)); if (!token) throw new Error(`no link to sign for ${name}`); return token }
+async function sign(name) {
+  const token = linkOf(name)
+  await call(`/api/v1/sign/${token}/code`, { method: "POST", token: "none", body: {} })
+  const code = last(name, (text) => text.match(/"text":"(\d{6})"/)?.[1])
+  await call(`/api/v1/sign/${token}`, { method: "POST", token: "none", body: { method: "typed", payload: { typedName: name, font: "dancing-script" }, code } })
+}
+const send = (name, body) => hr(`/employees/${id[name]}/documents`, { method: "POST", body: { companySignerId: null, ...body } })
+// The rules every employee has read: a template of the company, six copies, four signed.
+const RULES = "Yanğın təhlükəsizliyi qaydaları", browser = await chromium.launch({ executablePath: process.env.GUIDE_CHROMIUM_PATH || undefined }), paper = await browser.newPage()
+await paper.setContent(`<body style="font:15px/1.6 Georgia,serif;margin:60px"><h1 style="font-size:24px">${RULES}</h1>${["Çıxış yollarını və yanğınsöndürənlərin qarşısını boş saxlayın.", "İşdən çıxanda elektrik cihazlarını söndürün.", "Yanğın olanda 101-ə zəng edin və binanı pilləkənlə tərk edin.", "Təhlükəni görən dərhal rəhbərinə xəbər verir."].map((line, i) => `<p>${i + 1}. ${line}</p>`).join("")}</body>`)
+const rules = new Blob([await paper.pdf({ format: "A4" })], { type: "application/pdf" }); await browser.close()
+const form = new FormData(); form.set("file", rules, "yangin-tehlukesizliyi.pdf"); form.set("title", RULES)
+const kept = await fetch(`${BASE}/api/v1/mtm/attendance/document-templates`, { method: "POST", headers: { origin: BASE, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") }, body: form })
+if (!kept.ok) throw new Error(`template: ${kept.status} ${(await kept.text()).slice(0, 300)}`)
+const [saved] = (await hr("/document-templates")).templates
+const READ = ["Aynur Məmmədova", "Orxan Quliyev", "Sevda Cəfərova", "Vüsal Kərimov", "Zaur Nəbiyev", "Rauf Əliyev"]
+await hr("/documents/batch", { method: "POST", body: { savedTemplateId: saved.id, agentIds: READ.map((name) => id[name]) } })
+for (const name of READ.slice(0, 4)) await sign(name)
+const order = { issuedOn: back(1) }
+await send("Lalə Rzayeva", { source: "template", templateKey: "trip", fields: { ...order, number: "7-E", destination: "Gəncə", from: back(2), to: back(1), purpose: "Gəncə filialında kadr sənədlərinin yoxlanması" } }); await sign("Lalə Rzayeva")
+await send("Vüsal Kərimov", { source: "template", templateKey: "thanks", fields: { ...order, number: "3-Ş", reason: "anbarda illik sayımı vaxtından əvvəl bitirib" } }); await sign("Vüsal Kərimov")
+// One needs help: Rauf does not agree with the words.
+await send("Rauf Əliyev", { source: "template", templateKey: "reprimand", fields: { ...order, number: "2-T", happenedOn: back(1), reason: "xəbərdarlıq etmədən işə 25 dəqiqə gecikib", explainedOn: TODAY } })
+await call(`/api/v1/sign/${linkOf("Rauf Əliyev")}/decline`, { method: "POST", token: "none", body: { reason: "Müştəri görüşündə idim, izahatı yazmışam" } })
+// Nigar's leave has its order: the tile says it is ready to be signed.
+const rest = (await rows(`SELECT id FROM mtm_hrm_requests WHERE "organizationId" = $1 AND "agentId" = $2 AND status::text = 'APPROVED' LIMIT 1`, ORG, id["Nigar Səfərova"]))[0]
+await hr("/leave/orders", { method: "POST", body: { leaveRequestId: rest.id, number: "46-M", issuedOn: back(7) } })
+// A certificate given last week, so the next number is not the first.
+await hr("/certificates", { method: "POST", body: { agentId: id["Orxan Quliyev"], kind: "work", addressee: "səfirlik", number: "4-A", issuedOn: back(5), delivery: "file" } })
+step("papers")
 console.log(JSON.stringify({ organization: ORG, slug: SLUG, login: LOGIN, tz: TZ, today: TODAY, clock: CLOCK, people: PEOPLE.length, workdays: workdays.length }))
 await db.$disconnect()

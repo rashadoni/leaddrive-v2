@@ -73,6 +73,12 @@ export type HistoryGap = {
   startLongitude: number
   endLatitude: number
   endLongitude: number
+  /**
+   * A lost signal cut short by a break: one of its ends is the break's edge,
+   * where no fix was taken. Its two places are the one fix it has, so no line
+   * and no distance may be read off it.
+   */
+  besideBreak?: true
 }
 
 export type HistoryAnomaly = {
@@ -185,58 +191,130 @@ export function calculateHistoryDistance(points: HistoryLocationPoint[]): number
 /** A stretch of the day the agent put the workday on hold. */
 export type HistoryPauseInterval = { startedAt: Date; endedAt: Date | null }
 
-/**
- * How much of a gap a single pause accounts for. A break does not start at
- * the exact second the last coordinate arrived, so the match is by share of
- * the gap, not by equality.
- */
-const PAUSE_EXPLAINS_GAP_SHARE = 0.9
+type Span = { from: number; to: number }
 
-function overlapSeconds(aFrom: number, aTo: number, bFrom: number, bTo: number): number {
-  return Math.max(0, Math.min(aTo, bTo) - Math.max(aFrom, bFrom)) / 1_000
+const lengthSeconds = (span: Span) => Math.floor((span.to - span.from) / 1_000)
+
+/** The breaks that are over, in time order; two that overlap or touch are one. */
+function finishedBreaks(pauses: readonly HistoryPauseInterval[]): Span[] {
+  const spans = pauses
+    .flatMap((pause) => pause.endedAt ? [{ from: pause.startedAt.getTime(), to: pause.endedAt.getTime() }] : [])
+    .filter((span) => span.to > span.from)
+    .sort((a, b) => a.from - b.from)
+  const merged: Span[] = []
+  for (const span of spans) {
+    const last = merged.at(-1)
+    if (last && span.from <= last.to) last.to = Math.max(last.to, span.to)
+    else merged.push({ ...span })
+  }
+  return merged
+}
+
+/** What is left of `span` outside the breaks (in time order, not overlapping). */
+function outsideBreaks(span: Span, breaks: readonly Span[]): Span[] {
+  const pieces: Span[] = []
+  let from = span.from
+  for (const pause of breaks) {
+    if (pause.to <= from || pause.from >= span.to) continue
+    if (pause.from > from) pieces.push({ from, to: pause.from })
+    from = pause.to
+  }
+  if (from < span.to) pieces.push({ from, to: span.to })
+  return pieces
+}
+
+/** True when the employee was on a break at some moment between two fixes. */
+export function isHistoryBreakBetween(earlier: Date, later: Date, pauses: readonly HistoryPauseInterval[]): boolean {
+  return pauses.some((pause) => pause.startedAt < later && (pause.endedAt === null || pause.endedAt > earlier))
+}
+
+/**
+ * The fixes without the ones taken during a break. A break is the employee's
+ * own time: where he spent it is told to nobody. Such fixes are refused since
+ * 2026-10-11, but the days before it still hold them. The edges are work, as
+ * for isDuringMtmWorkdayPause.
+ */
+export function withoutBreakPoints<T extends { recordedAt: Date }>(points: readonly T[], pauses: readonly HistoryPauseInterval[]): T[] {
+  return points.filter((point) => !pauses.some((pause) =>
+    point.recordedAt > pause.startedAt && (pause.endedAt === null || point.recordedAt < pause.endedAt)))
 }
 
 /**
  * Why the phone was silent decides what the day's card says. A pause the
- * agent pressed themselves is not a telemetry failure, and calling it one
- * costs twice: the manager sees "GPS quality problems" on an ordinary lunch
- * break, and a real outage no longer stands out among them. The workday's own
- * PAUSE/RESUME events are the evidence — the app stops tracking on pause by
- * design, so the silence is expected, dated and explainable.
+ * agent pressed themselves is not a telemetry failure: calling it one accuses
+ * him of a lost signal over an ordinary lunch, and a real outage no longer
+ * stands out.
+ *
+ * A break is told by the workday's journal, not by the silence: every break
+ * that is over is a gap of its own, however short, from the second of
+ * «Перерыв» to the second of «Продолжить». Until 2026-12-25 a break had to be
+ * guessed — a silence over the threshold, nine tenths of it one pause — so a
+ * 30-minute lunch whose first fix came five minutes late was «Нет данных», a
+ * four-minute break was a drive, and a break after the day's last fix was
+ * nothing at all.
+ *
+ * What remains of a silence outside the breaks is work without a fix, and is
+ * a lost signal only when that stretch alone is over the threshold. A break
+ * still running has no end yet and is not a gap; a day without a fix has none.
  */
 export function detectHistoryGaps(
   points: HistoryLocationPoint[],
   gapThresholdSeconds: number,
   pauses: readonly HistoryPauseInterval[] = [],
 ): HistoryGap[] {
+  const first = points[0]
+  const last = points.at(-1)
+  if (!first || !last) return []
+  const breaks = finishedBreaks(pauses)
   const gaps: HistoryGap[] = []
-  for (let index = 1; index < points.length; index += 1) {
-    const durationSeconds = Math.floor(
-      (points[index].recordedAt.getTime() - points[index - 1].recordedAt.getTime()) / 1_000,
-    )
-    if (durationSeconds > gapThresholdSeconds) {
-      const from = points[index - 1].recordedAt.getTime()
-      const to = points[index].recordedAt.getTime()
-      const paused = pauses.some((pause) => overlapSeconds(
-        from,
-        to,
-        pause.startedAt.getTime(),
-        pause.endedAt ? pause.endedAt.getTime() : to,
-      ) >= durationSeconds * PAUSE_EXPLAINS_GAP_SHARE)
-      gaps.push({
-        id: `gap-${points[index - 1].id}-${points[index].id}`,
-        startedAt: points[index - 1].recordedAt,
-        endedAt: points[index].recordedAt,
-        durationSeconds,
-        reason: paused ? "WORKDAY_PAUSED" : "TELEMETRY_GAP",
-        startLatitude: points[index - 1].latitude,
-        startLongitude: points[index - 1].longitude,
-        endLatitude: points[index].latitude,
-        endLongitude: points[index].longitude,
-      })
-    }
+  const add = (id: string, span: Span, reason: HistoryGap["reason"], start: HistoryLocationPoint, end: HistoryLocationPoint, besideBreak = false) => {
+    gaps.push({
+      id,
+      startedAt: new Date(span.from),
+      endedAt: new Date(span.to),
+      durationSeconds: lengthSeconds(span),
+      reason,
+      startLatitude: start.latitude,
+      startLongitude: start.longitude,
+      endLatitude: end.latitude,
+      endLongitude: end.longitude,
+      ...(besideBreak ? { besideBreak: true as const } : {}),
+    })
   }
-  return gaps
+
+  for (const pause of breaks) {
+    const before = points.findLast((point) => point.recordedAt.getTime() <= pause.from)
+    const after = points.find((point) => point.recordedAt.getTime() >= pause.to)
+    add(`break-${pause.from}`, pause, "WORKDAY_PAUSED", before ?? after ?? first, after ?? before ?? last)
+  }
+
+  const silence = (span: Span, before: HistoryLocationPoint, after: HistoryLocationPoint) => {
+    const id = `gap-${before.id}-${after.id}`
+    const interrupted = breaks.some((pause) => pause.from < span.to && pause.to > span.from)
+    if (!interrupted) {
+      if (lengthSeconds(span) > gapThresholdSeconds) add(id, span, "TELEMETRY_GAP", before, after)
+      return
+    }
+    outsideBreaks(span, breaks).forEach((piece, index) => {
+      if (lengthSeconds(piece) <= gapThresholdSeconds) return
+      // Where he was at the break's edge no fix says: the piece has one fix,
+      // the one after the silence for its last piece, else the one before.
+      const fix = piece.to === span.to ? after : before
+      add(`${id}-${index}`, piece, "TELEMETRY_GAP", fix, fix, true)
+    })
+  }
+  const firstAt = first.recordedAt.getTime()
+  const lastAt = last.recordedAt.getTime()
+  // Between a break and the day's first or last fix: also work without a fix.
+  if (breaks.length && breaks[0].from < firstAt) silence({ from: breaks[0].from, to: firstAt }, first, first)
+  for (let index = 1; index < points.length; index += 1) {
+    const before = points[index - 1]
+    const after = points[index]
+    silence({ from: before.recordedAt.getTime(), to: after.recordedAt.getTime() }, before, after)
+  }
+  const lastBreak = breaks.at(-1)
+  if (lastBreak && lastBreak.to > lastAt) silence({ from: lastAt, to: lastBreak.to }, last, last)
+  return gaps.sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime() || a.id.localeCompare(b.id))
 }
 
 export function detectHistoryAnomalies(input: {
@@ -328,7 +406,10 @@ export function detectHistoryStops(input: {
   radiusMeters: number
   minimumSeconds: number
   offlineThresholdSeconds: number
+  /** The day's breaks: a stop ends where one begins, so none tells where he spent it. */
+  pauses?: readonly HistoryPauseInterval[]
 }): HistoryStop[] {
+  const pauses = input.pauses ?? []
   const { points, visits, radiusMeters, minimumSeconds, offlineThresholdSeconds } = input
   const stops: HistoryStop[] = []
   let startIndex = 0
@@ -338,6 +419,7 @@ export function detectHistoryStops(input: {
     let endIndex = startIndex
     while (
       endIndex + 1 < points.length
+      && !isHistoryBreakBetween(points[endIndex].recordedAt, points[endIndex + 1].recordedAt, pauses)
       && calculateDistance(
         anchor.latitude,
         anchor.longitude,
@@ -358,6 +440,15 @@ export function detectHistoryStops(input: {
         index > 0
         && point.recordedAt.getTime() - cluster[index - 1].recordedAt.getTime() > offlineThresholdSeconds * 1_000,
       )
+      // A visit still open has no check-out to overlap: at the same place
+      // after a break it goes on, it is not a stop without a visit.
+      const previous = stops.at(-1)
+      const goesOn = previous?.visit
+        && isHistoryBreakBetween(previous.endedAt, anchor.recordedAt, pauses)
+        && calculateDistance(previous.latitude, previous.longitude, anchor.latitude, anchor.longitude) <= radiusMeters
+        && visits.some((visit) => visit.id === previous.visit?.id && visit.checkOutAt == null)
+        ? previous.visit
+        : null
       stops.push({
         id: `stop-${anchor.id}-${points[endIndex].id}`,
         startedAt: anchor.recordedAt,
@@ -372,7 +463,7 @@ export function detectHistoryStops(input: {
         batteryStart: batteries[0] ?? null,
         batteryEnd: batteries.at(-1) ?? null,
         connectivity: hasOfflineGap ? "OFFLINE_GAPS" : "ONLINE",
-        visit: confirmedVisitForStop(visits, anchor.recordedAt, endedAt),
+        visit: confirmedVisitForStop(visits, anchor.recordedAt, endedAt) ?? goesOn,
       })
       startIndex = endIndex + 1
       continue

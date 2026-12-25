@@ -211,10 +211,11 @@ jobs:
     # suite in checks-unit, side by side. On that run's own step times this
     # half takes ~44 min (setup with a cold Prisma client 11, gates 33) and
     # checks-unit ~28. The cap stays 60: raising it is the owner's call
-    # (CLAUDE.md «CI и деньги»). If this half nears it, split the gates
-    # further — every one of them shares event_platform_test, which the
-    # migration gate below prepares, so a second database half needs its own
-    # migration gate first.
+    # (CLAUDE.md «CI и деньги»). 2026-12-25: this half took 31 min and
+    # held every deploy, so it became three jobs — checks-db-2 and checks-db-3
+    # below run gates that create a database of their own. Only this one runs
+    # the event-platform migrations, so a gate that reads event_platform_test
+    # itself belongs here (deploy-checks-halves.test.ts).
     timeout-minutes: 60
     services:
       event-platform-postgres:
@@ -513,7 +514,7 @@ jobs:
           MTM_WORKDAY_RETURN_DB_GATE: required
 
       - name: MTM attendance database gate
-        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts src/__tests__/mtm-positions-postgres.test.ts src/__tests__/mtm-exits-postgres.test.ts src/__tests__/personnel-demo-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts src/__tests__/mtm-positions-postgres.test.ts src/__tests__/mtm-exits-postgres.test.ts src/__tests__/mtm-personnel-papers-postgres.test.ts src/__tests__/personnel-demo-postgres.test.ts
         env:
           MTM_ATTENDANCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_ATTENDANCE_DB_GATE: required
@@ -642,6 +643,178 @@ jobs:
         env:
           MCP_CONNECT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MCP_CONNECT_DB_GATE: required
+
+      - name: Previous Prisma client rollback-window gate
+        run: node scripts/event-platform-legacy-client-probe.mjs
+        env:
+          LEGACY_PRISMA_CLIENT_MODULE: ${{ github.workspace }}/node_modules/.event-platform-legacy-client
+          LEGACY_RUNTIME_DATABASE_URL: postgresql://event_app:event-app-password@127.0.0.1:5432/event_platform_test
+          LEGACY_VERIFY_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+
+  checks-db-2:
+    # Part 2 of the database gates; see checks-db for the rules and the cap.
+    name: Quality & security gates — database 2
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    needs: [dispatch_input_preflight, resume_build_admission]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      event-platform-postgres:
+        image: mirror.gcr.io/library/postgres:16
+        env:
+          POSTGRES_DB: event_platform_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d event_platform_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    concurrency:
+      group: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && format('prod-bootstrap-resume-checks-db-2-{0}', inputs.bootstrap_resume_sha) || github.event_name == 'push' && format('prod-checks-db-2-{0}-run-{1}', github.ref, github.run_id) || format('prod-checks-db-2-{0}', github.ref) }}
+      cancel-in-progress: ${{ github.event_name != 'push' && !(github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.DEPLOY_TARGET_SHA }}
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && '0' || '1' }}
+
+      - name: Validate workflow-dispatch deployment mode
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
+        run: |
+          set -euo pipefail
+          case "$DEPLOYMENT_MODE" in
+            normal|recovery-bootstrap|recovery-bootstrap-resume) ;;
+            *)
+              echo "::error::deployment_mode must be normal, recovery-bootstrap, or recovery-bootstrap-resume"
+              exit 1
+              ;;
+          esac
+
+      - name: Authorize manually dispatched normal target
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'normal' }}
+        env:
+          BOOTSTRAP_RESUME_SHA: ${{ inputs.bootstrap_resume_sha }}
+        run: |
+          set -euo pipefail
+          [ -z "$BOOTSTRAP_RESUME_SHA" ] || {
+            echo "::error::bootstrap_resume_sha is valid only for recovery-bootstrap-resume"
+            exit 1
+          }
+          [ "$GITHUB_REF" = "refs/heads/main" ] || {
+            echo "::error::manual normal deployment may only be dispatched from main"
+            exit 1
+          }
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          CURRENT_MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          TARGET_SHA="$(git rev-parse HEAD)"
+          [ "$GITHUB_SHA" = "$CURRENT_MAIN_SHA" ] \
+            && [ "$TARGET_SHA" = "$CURRENT_MAIN_SHA" ] \
+            && [ "$DEPLOY_TARGET_SHA" = "$CURRENT_MAIN_SHA" ] || {
+            echo "::error::manual normal deployment must rebuild the exact current main artifact"
+            exit 1
+          }
+
+      - name: Authorize recovery-bootstrap target
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.deployment_mode == 'recovery-bootstrap' || inputs.deployment_mode == 'recovery-bootstrap-resume') }}
+        env:
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
+          RECOVERY_SHA: ${{ inputs.recovery_sha }}
+          BOOTSTRAP_RESUME_SHA: ${{ inputs.bootstrap_resume_sha }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = "refs/heads/main" ] || {
+            echo "::error::recovery bootstrap may only be dispatched from main"
+            exit 1
+          }
+          if [ "$DEPLOYMENT_MODE" = recovery-bootstrap-resume ]; then
+            git fetch --no-tags origin refs/heads/main
+          else
+            git fetch --no-tags --depth=1 origin refs/heads/main
+          fi
+          CURRENT_MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          TARGET_SHA="$(git rev-parse HEAD)"
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] \
+            && [ "$TARGET_SHA" = "$DEPLOY_TARGET_SHA" ] || {
+            echo "::error::checked-out recovery target does not match its requested SHA"
+            exit 1
+          }
+          case "$DEPLOYMENT_MODE" in
+            recovery-bootstrap)
+              [ -z "$RECOVERY_SHA$BOOTSTRAP_RESUME_SHA" ] \
+                && [ "$GITHUB_SHA" = "$CURRENT_MAIN_SHA" ] \
+                && [ "$TARGET_SHA" = "$CURRENT_MAIN_SHA" ] || {
+                  echo "::error::initial recovery-bootstrap must build the exact current main artifact without a resume SHA"
+                  exit 1
+                }
+              ;;
+            recovery-bootstrap-resume)
+              [ -z "$RECOVERY_SHA" ] \
+                && [[ "$BOOTSTRAP_RESUME_SHA" =~ ^[0-9a-f]{40}$ ]] \
+                && [ "$TARGET_SHA" = "$BOOTSTRAP_RESUME_SHA" ] \
+                && git merge-base --is-ancestor "$TARGET_SHA" "$CURRENT_MAIN_SHA" || {
+                  echo "::error::bootstrap resume must rebuild an exact SHA reachable from current main and may not use recovery_sha"
+                  exit 1
+                }
+              ;;
+            *) echo "::error::unsupported recovery bootstrap mode"; exit 1 ;;
+          esac
+
+      - name: Remove checkout credential before repository code
+        run: |
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          git config --local --unset-all credential.helper || true
+          if git config --local --get-regexp '^(http\..*extraheader|credential\.helper)$' >/dev/null; then
+            echo "::error::checkout credential remained after authorization"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Cache node_modules
+        uses: actions/cache@v5
+        id: cache-deps
+        with:
+          path: node_modules
+          key: deps-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            deps-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
+        run: npm ci
+
+      - name: Cache generated Prisma client
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: |
+          test ! -f scripts/ci/measure-prisma-dmmf.mjs || node scripts/ci/measure-prisma-dmmf.mjs
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
+
+      - name: Resolve the per-job Postgres port
+        env:
+          PG_PORT: ${{ job.services.event-platform-postgres.ports['5432'] }}
+        run: |
+          test -n "$PG_PORT" || { echo "::error::service port for event-platform-postgres was not published"; exit 1; }
+          echo "EVENT_PLATFORM_PG_PORT=$PG_PORT" >> "$GITHUB_ENV"
 
       - name: Cash desk database gate
         # Same gate as in pr-checks: the cash desk — shifts, receipts, returns and
@@ -962,7 +1135,7 @@ jobs:
         # And a person's conversations with Da Vinci: kept sealed, read and deleted
         # by that person alone. And the dashboard and Da Vinci giving one number for
         # each figure (lib/crm-metrics).
-        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts
+        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts src/__tests__/saved-reports-postgres.test.ts
         env:
           RECORD_DISCUSSION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           RECORD_DISCUSSION_DB_GATE: required
@@ -1004,6 +1177,171 @@ jobs:
         env:
           CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_DEADLINES_DB_GATE: required
+
+  checks-db-3:
+    # Part 3 of the database gates; see checks-db for the rules and the cap.
+    name: Quality & security gates — database 3
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    needs: [dispatch_input_preflight, resume_build_admission]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      event-platform-postgres:
+        image: mirror.gcr.io/library/postgres:16
+        env:
+          POSTGRES_DB: event_platform_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d event_platform_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    concurrency:
+      group: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && format('prod-bootstrap-resume-checks-db-3-{0}', inputs.bootstrap_resume_sha) || github.event_name == 'push' && format('prod-checks-db-3-{0}-run-{1}', github.ref, github.run_id) || format('prod-checks-db-3-{0}', github.ref) }}
+      cancel-in-progress: ${{ github.event_name != 'push' && !(github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.DEPLOY_TARGET_SHA }}
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && '0' || '1' }}
+
+      - name: Validate workflow-dispatch deployment mode
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
+        run: |
+          set -euo pipefail
+          case "$DEPLOYMENT_MODE" in
+            normal|recovery-bootstrap|recovery-bootstrap-resume) ;;
+            *)
+              echo "::error::deployment_mode must be normal, recovery-bootstrap, or recovery-bootstrap-resume"
+              exit 1
+              ;;
+          esac
+
+      - name: Authorize manually dispatched normal target
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'normal' }}
+        env:
+          BOOTSTRAP_RESUME_SHA: ${{ inputs.bootstrap_resume_sha }}
+        run: |
+          set -euo pipefail
+          [ -z "$BOOTSTRAP_RESUME_SHA" ] || {
+            echo "::error::bootstrap_resume_sha is valid only for recovery-bootstrap-resume"
+            exit 1
+          }
+          [ "$GITHUB_REF" = "refs/heads/main" ] || {
+            echo "::error::manual normal deployment may only be dispatched from main"
+            exit 1
+          }
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          CURRENT_MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          TARGET_SHA="$(git rev-parse HEAD)"
+          [ "$GITHUB_SHA" = "$CURRENT_MAIN_SHA" ] \
+            && [ "$TARGET_SHA" = "$CURRENT_MAIN_SHA" ] \
+            && [ "$DEPLOY_TARGET_SHA" = "$CURRENT_MAIN_SHA" ] || {
+            echo "::error::manual normal deployment must rebuild the exact current main artifact"
+            exit 1
+          }
+
+      - name: Authorize recovery-bootstrap target
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.deployment_mode == 'recovery-bootstrap' || inputs.deployment_mode == 'recovery-bootstrap-resume') }}
+        env:
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
+          RECOVERY_SHA: ${{ inputs.recovery_sha }}
+          BOOTSTRAP_RESUME_SHA: ${{ inputs.bootstrap_resume_sha }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = "refs/heads/main" ] || {
+            echo "::error::recovery bootstrap may only be dispatched from main"
+            exit 1
+          }
+          if [ "$DEPLOYMENT_MODE" = recovery-bootstrap-resume ]; then
+            git fetch --no-tags origin refs/heads/main
+          else
+            git fetch --no-tags --depth=1 origin refs/heads/main
+          fi
+          CURRENT_MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          TARGET_SHA="$(git rev-parse HEAD)"
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] \
+            && [ "$TARGET_SHA" = "$DEPLOY_TARGET_SHA" ] || {
+            echo "::error::checked-out recovery target does not match its requested SHA"
+            exit 1
+          }
+          case "$DEPLOYMENT_MODE" in
+            recovery-bootstrap)
+              [ -z "$RECOVERY_SHA$BOOTSTRAP_RESUME_SHA" ] \
+                && [ "$GITHUB_SHA" = "$CURRENT_MAIN_SHA" ] \
+                && [ "$TARGET_SHA" = "$CURRENT_MAIN_SHA" ] || {
+                  echo "::error::initial recovery-bootstrap must build the exact current main artifact without a resume SHA"
+                  exit 1
+                }
+              ;;
+            recovery-bootstrap-resume)
+              [ -z "$RECOVERY_SHA" ] \
+                && [[ "$BOOTSTRAP_RESUME_SHA" =~ ^[0-9a-f]{40}$ ]] \
+                && [ "$TARGET_SHA" = "$BOOTSTRAP_RESUME_SHA" ] \
+                && git merge-base --is-ancestor "$TARGET_SHA" "$CURRENT_MAIN_SHA" || {
+                  echo "::error::bootstrap resume must rebuild an exact SHA reachable from current main and may not use recovery_sha"
+                  exit 1
+                }
+              ;;
+            *) echo "::error::unsupported recovery bootstrap mode"; exit 1 ;;
+          esac
+
+      - name: Remove checkout credential before repository code
+        run: |
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          git config --local --unset-all credential.helper || true
+          if git config --local --get-regexp '^(http\..*extraheader|credential\.helper)$' >/dev/null; then
+            echo "::error::checkout credential remained after authorization"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Cache node_modules
+        uses: actions/cache@v5
+        id: cache-deps
+        with:
+          path: node_modules
+          key: deps-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            deps-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
+        run: npm ci
+
+      - name: Cache generated Prisma client
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: |
+          test ! -f scripts/ci/measure-prisma-dmmf.mjs || node scripts/ci/measure-prisma-dmmf.mjs
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
+
+      - name: Resolve the per-job Postgres port
+        env:
+          PG_PORT: ${{ job.services.event-platform-postgres.ports['5432'] }}
+        run: |
+          test -n "$PG_PORT" || { echo "::error::service port for event-platform-postgres was not published"; exit 1; }
+          echo "EVENT_PLATFORM_PG_PORT=$PG_PORT" >> "$GITHUB_ENV"
 
       - name: Deal own fields database gate
         # Same gate as in pr-checks: a deal's own fields — types, the required
@@ -1130,6 +1468,15 @@ jobs:
           DEPLOY_MIGRATION_WINDOW_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           DEPLOY_MIGRATION_WINDOW_DB_GATE: required
 
+      - name: Social route provider cursor database gate
+        # Same gate as in pr-checks: a route/provider cursor without a target
+        # scenario or an archive start is stored, and an untargeted Apify
+        # discovery run ends IMPORTED (see the test's header).
+        run: npx vitest run src/__tests__/social-route-provider-cursor-postgres.test.ts
+        env:
+          SOCIAL_ROUTE_CURSOR_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          SOCIAL_ROUTE_CURSOR_DB_GATE: required
+
       - name: MTM break coordinates database gate
         # Same gate as in pr-checks: no GPS entry — the phone's two routes, the
         # web/API-key one — stores a point taken during the employee's break
@@ -1224,13 +1571,19 @@ jobs:
         # Same gate as in pr-checks: one version for two presses, the file on
         # the phones of the stores' agents only, one check per photo, and the
         # week's figures (see the test's header).
-        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts src/__tests__/mtm-client-visits-report-postgres.test.ts src/__tests__/mtm-report-figures-postgres.test.ts
         env:
           MTM_PLANOGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_PLANOGRAM_DB_GATE: required
           # Orders an agent takes on his phone: one order for two sends, 1C's prices, the office and back.
           MTM_AGENT_ORDERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_AGENT_ORDERS_DB_GATE: required
+          # «Müştəri üzrə vizitlər»: one row per client, a manager sees his own line only, another organization nothing.
+          MTM_CLIENT_VISITS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_CLIENT_VISITS_DB_GATE: required
+          # The older reports' figures: no cancelled visit, draft route or forgotten visit in them, promises kept by the same doctor.
+          MTM_REPORT_FIGURES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_REPORT_FIGURES_DB_GATE: required
 
       - name: Tenant data keys database gate
         # Same gate as in pr-checks: one data key per organization, FORCE RLS
@@ -1324,6 +1677,17 @@ jobs:
         env:
           INBOX_FOLLOW_UPS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           INBOX_FOLLOW_UPS_DB_GATE: required
+
+      - name: Social findings database gate
+        # «Tapıntılar» (src/lib/social/findings): what others wrote about the brands, on shelves by what
+        # is still to be decided. The brand's own posts lie apart; hidden noise, private letters, old and
+        # purged rows and another organization's are nowhere. Every figure is the number of rows it opens;
+        # a colleague's decision is not written over; «all seen» never closes an unhappy one or one that
+        # came later; two presses make one task. Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/social-findings-postgres.test.ts
+        env:
+          SOCIAL_FINDINGS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          SOCIAL_FINDINGS_DB_GATE: required
 
       - name: Inbox materials database gate
         # «Materiallar» (src/lib/inbox/materials): the files and links a company sends to customers.
@@ -1428,13 +1792,6 @@ jobs:
         env:
           AI_VOICE_ASSISTANT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           AI_VOICE_ASSISTANT_DB_GATE: required
-
-      - name: Previous Prisma client rollback-window gate
-        run: node scripts/event-platform-legacy-client-probe.mjs
-        env:
-          LEGACY_PRISMA_CLIENT_MODULE: ${{ github.workspace }}/node_modules/.event-platform-legacy-client
-          LEGACY_RUNTIME_DATABASE_URL: postgresql://event_app:event-app-password@127.0.0.1:5432/event_platform_test
-          LEGACY_VERIFY_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
 
   checks-unit:
     name: Quality & security gates — unit
@@ -1673,27 +2030,31 @@ jobs:
     name: Quality & security gates
     # The job `deploy` waits for, under the name
     # scripts/event-platform/inventory-admission.mjs requires of a release
-    # run. It runs nothing itself: it is green only when both halves above
-    # are `success`, as `static-checks` is in pr-checks.yml. `deploy` asks
+    # run. It runs nothing itself: it is green only when every part above
+    # is `success`, as `static-checks` is in pr-checks.yml. `deploy` asks
     # for `success`, so a skipped `checks` never deploys; `always()` is there
-    # so a red or cancelled half ends in a red job that names it rather than
+    # so a red or cancelled part ends in a red job that names it rather than
     # in a silent skip. Its condition is the halves' own, so a recovery run
     # or a refused admission skips all three, as it skipped the single job
     # before.
     if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
-    needs: [dispatch_input_preflight, resume_build_admission, checks-db, checks-unit]
+    needs: [dispatch_input_preflight, resume_build_admission, checks-db, checks-db-2, checks-db-3, checks-unit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Both halves passed
+      - name: Every part passed
         env:
           DB_RESULT: ${{ needs.checks-db.result }}
+          DB2_RESULT: ${{ needs.checks-db-2.result }}
+          DB3_RESULT: ${{ needs.checks-db-3.result }}
           UNIT_RESULT: ${{ needs.checks-unit.result }}
         run: |
           echo "checks-db: $DB_RESULT"
+          echo "checks-db-2: $DB2_RESULT"
+          echo "checks-db-3: $DB3_RESULT"
           echo "checks-unit: $UNIT_RESULT"
-          if [ "$DB_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then
-            echo "::error::Quality & security gates pass only when checks-db and checks-unit both succeed (got db=$DB_RESULT, unit=$UNIT_RESULT)"
+          if [ "$DB_RESULT" != success ] || [ "$DB2_RESULT" != success ] || [ "$DB3_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then
+            echo "::error::Quality & security gates pass only when checks-db, checks-db-2, checks-db-3 and checks-unit all succeed (got db=$DB_RESULT, db2=$DB2_RESULT, db3=$DB3_RESULT, unit=$UNIT_RESULT)"
             exit 1
           fi
 

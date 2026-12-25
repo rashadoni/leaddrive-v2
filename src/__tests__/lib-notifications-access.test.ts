@@ -5,6 +5,16 @@ import { NAV_GROUP_ORDER } from "@/lib/nav-items"
 // ----- canNotifyEntityType -----
 
 describe("canNotifyEntityType", () => {
+  it("Personnel and Route & Field each follow their own grant, and the old bundle gives both", () => {
+    const sees = (modules: Record<string, boolean>) => (["mtm_attendance_request", "mtm_location_request"] as const).map((entity) => canNotifyEntityType({ role: "manager", plan: "", modules }, entity))
+    // Sold alone, Personnel brought its HR no notice at all until 2026-12-24.
+    expect(sees({ personnel: true })).toEqual([true, false])
+    expect(sees({ "route-field": true })).toEqual([false, true])
+    expect(sees({ mtm: true })).toEqual([true, true])
+    expect(sees({ mtm: true, personnel: false })).toEqual([false, true])
+    expect(sees({ crm: true })).toEqual([false, false])
+  })
+
   // FIX A: per-entityType gate prevents sibling-module leaks
   // support has events:read but campaigns:[] → campaign entityType must be blocked
   const supportOrgAllModules = {

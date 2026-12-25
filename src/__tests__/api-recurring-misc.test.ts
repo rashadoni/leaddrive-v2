@@ -32,6 +32,7 @@ vi.mock("@/lib/prisma", () => ({
     lead: {
       findMany: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     activity: {
       findMany: vi.fn(),
@@ -345,7 +346,7 @@ describe("POST /api/v1/lead-scoring", () => {
         notes: "Interested in our product",
       },
     ] as never)
-    vi.mocked(prisma.lead.update).mockResolvedValue({} as never)
+    vi.mocked(prisma.lead.updateMany).mockResolvedValue({ count: 1 } as never)
 
     const res = await POST_LEAD_SCORING(makeReq("http://localhost/api/v1/lead-scoring", {
       method: "POST",

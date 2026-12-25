@@ -53,7 +53,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
+  "acc_entries", "erp_operation_lines", "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
   "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
   "erp_posting_settings", "erp_cost_items", "erp_other_income_expenses", "erp_warehouse_responsibles", "erp_warehouses",
@@ -89,6 +89,9 @@ describe.skipIf(!databaseUrl)("what goods cost on a real Postgres", () => {
   let document!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/route")
   let post!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/post/route")
   let unpost!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/unpost/route")
+  let basedOn!: typeof import("@/app/api/v1/warehouse/documents/[kind]/[id]/based-on/route")
+  let fill!: typeof import("@/app/api/v1/warehouse/documents/[kind]/fill/route")
+  let nomenclature!: typeof import("@/app/api/v1/warehouse/nomenclature/route")
   let contracts!: typeof import("@/app/api/v1/warehouse/contracts/route")
   let start!: typeof import("@/app/api/v1/accounting/cost/route")
   let policy!: typeof import("@/app/api/v1/accounting/legal-entities/[id]/policy/route")
@@ -121,7 +124,8 @@ describe.skipIf(!databaseUrl)("what goods cost on a real Postgres", () => {
   const unposting = async (kind: string, id: string) => card(await call(unpost.POST(req(`${WAREHOUSE}/documents/${kind}/${id}/unpost`, "POST", {}), ctx({ kind, id }))))
   const inTenant = <T>(run: () => Promise<T>, orgId = ORG) => rls.runWithTenant(orgId, run)
   const rows = <T>(statement: string, ...values: unknown[]) => inTenant(() => prisma.$queryRawUnsafe(statement, ...values)) as Promise<T[]>
-  const entries = async (id: string, orgId = ORG) => ((await inTenant(() => reflection.readReflection(orgId, { documentId: id }), orgId)) as Entry[])
+  /** The cost of a document in its entries; the revenue and the VAT of a sale are the card 026's (erp-entries-postgres). */
+  const entries = async (id: string, orgId = ORG) => ((await inTenant(() => reflection.readReflection(orgId, { documentId: id }), orgId)) as Entry[]).filter((one) => !["sale.revenue", "sale.vat"].includes(one.kind))
     .map(({ kind, layerId, debit, credit, amount, quantity }) => ({ kind, layerId, debit, credit, amount, quantity }))
   /** What is left of an item's batches; the total always equals the book. */
   const batches = async (itemId: string, orgId = ORG) => {
@@ -176,10 +180,13 @@ ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "erpContactPersonId";
 ${MIGRATIONS.map((one) => readFileSync(`prisma/migrations/${one}/migration.sql`, "utf8")).join("\n")}`)
     sql(scratch!.adminDb, BEFORE_THE_CARD)
-    sql(scratch!.adminDb, `BEGIN; ${readFileSync(`prisma/migrations/${THIS_CARD}/migration.sql`, "utf8")} COMMIT;
+    sql(scratch!.adminDb, `BEGIN; ${readFileSync(`prisma/migrations/${THIS_CARD}/migration.sql`, "utf8")}
+${readFileSync("prisma/migrations/20270326090000_erp_document_entries/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270327090000_erp_manual_operations/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270330090000_erp_stock_at_own_moment/migration.sql", "utf8")} COMMIT;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
-REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries" FROM "${scratch!.role}";
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "acc_entries" FROM "${scratch!.role}";
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balances" FROM "${scratch!.role}";`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -188,6 +195,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     document = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/route")
     post = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/post/route")
     unpost = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/unpost/route")
+    basedOn = await import("@/app/api/v1/warehouse/documents/[kind]/[id]/based-on/route")
+    fill = await import("@/app/api/v1/warehouse/documents/[kind]/fill/route")
+    nomenclature = await import("@/app/api/v1/warehouse/nomenclature/route")
     contracts = await import("@/app/api/v1/warehouse/contracts/route")
     start = await import("@/app/api/v1/accounting/cost/route")
     policy = await import("@/app/api/v1/accounting/legal-entities/[id]/policy/route")
@@ -372,13 +382,74 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(costs(moved)!.total).toBe("74.00")
   })
 
-  it("the goods written off and taken for own use have their cost, and no entry yet", async () => {
+  it("u2-B-424: a transfer between two warehouses of one account has its entry all the same — the sum by the batches of its own moment, and no batch of its own", async () => {
+    as("admin")
+    const [supplier, customer, goods] = [await party("supplier"), await party("customer"), await item()]
+    const came = await buy(supplier, "2026-01-05", [[goods, "10", "120"]])
+    await buy(supplier, "2026-01-20", [[goods, "10", "150"]])
+    const moved = await posted("transfer", "2026-01-10", [{ itemId: goods, quantity: "5" }], { toWarehouseId: "second" })
+    expect(await entries(moved.id)).toEqual([{ kind: "transfer.goods", layerId: came.id, debit: "205.01", credit: "205.01", amount: "600.00", quantity: "5.000" }])
+    // Sold from where they went, the goods are still of the purchase that brought them.
+    expect(costs(await sell(customer, "2026-01-12", [[goods, "1"]], { warehouseId: "second" }))).toEqual({ total: "120.00", parts: [[came.id, "1.000", "120.00"]], unknown: [] })
+  })
+
+  it("u2-B-435a: «Doldurmaq» puts what a unit costs at the document's date; the surplus made from the count takes it", async () => {
+    as("admin")
+    const [supplier, customer, goods] = [await party("supplier"), await party("customer"), await item("Taxta")]
+    await buy(supplier, "2026-01-05", [[goods, "60", "100"]])
+    await buy(supplier, "2026-01-08", [[goods, "40", "100"]])
+    await sell(customer, "2026-01-10", [[goods, "3"]])
+    await buy(supplier, "2026-01-20", [[goods, "3", "400"]])
+    const filled = async (day: string) => ((await call(fill.GET(req(`${WAREHOUSE}/documents/stocktaking/fill?organization=ld&warehouse=main&at=${at(day)}`), ctx({ kind: "stocktaking" })))).body.data.lines as { itemId: string; quantity: string; price: string }[]).filter((one) => one.itemId === goods).map((one) => [one.quantity, one.price])
+    // 97 stand on the account at 9 700,00 — a hundred each; three more at 400,00 bring it to 109,00.
+    expect([await filled("2026-01-15"), await filled("2026-01-25"), await filled("2025-12-31")]).toEqual([[["97.000", "100.00"]], [["100.000", "109.00"]], []])
+    const counted = card(await write("stocktaking", { date: at("2026-01-15"), post: true, lines: [{ itemId: goods, quantity: "99", accounted: "97", price: "100" }] }))
+    expect(counted.lines[0]).toMatchObject({ price: "100.00", amount: "9900.00" })
+    // A line that came without a price takes it from the books; a price written by hand stays.
+    expect(card(await write("stocktaking", { date: at("2026-01-25"), lines: [{ itemId: goods, quantity: "1" }, { itemId: goods, quantity: "1", price: "7,5" }] })).lines.map((one) => one.price)).toEqual(["109.00", "7.50"])
+    const surplus = card(await call(basedOn.POST(req(`${WAREHOUSE}/documents/stocktaking/${counted.id}/based-on`, "POST", { kind: "surplus" }), ctx({ kind: "stocktaking", id: counted.id }))))
+    expect(surplus.lines[0]).toMatchObject({ quantity: "2.000", price: "100.00", amount: "200.00" })
+    // Whoever sees no cost counts all the same: the answer has no price, the document has.
+    as("storekeeper")
+    expect(await filled("2026-01-15")).toEqual([["97.000", ""]])
+    const own = card(await write("stocktaking", { date: at("2026-01-15"), lines: [{ itemId: goods, quantity: "97" }] }))
+    expect(Number(own.lines[0].price)).toBe(0)
+    as("accountant")
+    const seen = await open("stocktaking", own.id)
+    expect([seen.lines[0].price, seen.lines[0].amount]).toEqual(["100.00", "9700.00"])
+    await call(document.PATCH(req(`${WAREHOUSE}/documents/stocktaking/${own.id}`, "PATCH", { comment: "", legalEntityId: "ld", warehouseId: "main", date: at("2026-01-15"), updatedAt: seen.updatedAt, lines: [{ itemId: goods, quantity: "97", accounted: "97", price: "90" }] }), ctx({ kind: "stocktaking", id: own.id })))
+    as("storekeeper")
+    const kept = await call(document.PATCH(req(`${WAREHOUSE}/documents/stocktaking/${own.id}`, "PATCH", { comment: "", legalEntityId: "ld", warehouseId: "main", date: at("2026-01-15"), updatedAt: (await open("stocktaking", own.id)).updatedAt, lines: [{ itemId: goods, quantity: "96", accounted: "97" }] }), ctx({ kind: "stocktaking", id: own.id })))
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200)
+    as("accountant")
+    expect((await open("stocktaking", own.id)).lines[0]).toMatchObject({ quantity: "96.000", price: "90.00" })
+  })
+
+  it("u2-B-444a: a new «Оприходование» starts with the income account 611.10, and its goods with the price of the last purchase, without VAT", async () => {
+    as("admin")
+    const [supplier, goods] = [await party("supplier"), await item("Bal")]
+    await buy(supplier, "2026-01-05", [[goods, "10", "100"]])
+    await buy(supplier, "2026-01-08", [[goods, "10", "110"]])
+    const offered = async (query: string) => ((await call(nomenclature.GET(req(`${WAREHOUSE}/nomenclature?search=Bal&document=surplus${query}`)))).body.data.items as { id: string; price: string }[]).find((one) => one.id === goods)?.price
+    expect([await offered("&organization=ld"), await offered("&organization=live"), await offered("")]).toEqual(["110.00", "", "110.00"])
+    const found = await posted("surplus", "2026-01-12", [{ itemId: goods, quantity: "1", price: "110" }]) as Card & { costAccount: string }
+    expect(found.costAccount).toBe("611.10")
+    expect(await entries(found.id)).toEqual([{ kind: "surplus.goods", layerId: found.id, debit: "205.01", credit: "611.10", amount: "110.00", quantity: "1.000" }])
+    // Both are the accountant's to change.
+    const other = await posted("surplus", "2026-01-13", [{ itemId: goods, quantity: "1", price: "95" }], { costAccount: "601.01.1" })
+    expect((await entries(other.id)).map(({ credit, amount }) => [credit, amount])).toEqual([["601.01.1", "95.00"]])
+    as("storekeeper")
+    expect(await offered("&organization=ld")).toBe("")
+  })
+
+  it("the goods written off and taken for own use have their cost, and one entry of it", async () => {
     as("admin")
     const [supplier, goods] = [await party("supplier"), await item()]
     const bought = await buy(supplier, "2026-01-05", [[goods, "10", "10"]])
     const lost = await posted("writeoff", "2026-01-10", [{ itemId: goods, quantity: "2" }])
     const used = await posted("requisition", "2026-01-11", [{ itemId: goods, quantity: "3" }])
-    expect([costs(lost)!.total, costs(used)!.total, await entries(lost.id), await entries(used.id)]).toEqual(["20.00", "30.00", [], []])
+    expect([costs(lost)!.total, costs(used)!.total]).toEqual(["20.00", "30.00"])
+    expect([...(await entries(lost.id)), ...(await entries(used.id))].map(({ layerId, credit, amount, quantity }) => [layerId, credit, amount, quantity])).toEqual([[bought.id, "205.01", "20.00", "2.000"], [bought.id, "205.01", "30.00", "3.000"]])
     expect(await batches(goods)).toEqual({ [bought.id]: ["5.000", "50.00"] })
   })
 
@@ -429,8 +500,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   it("before the account of the goods is changed, the sales and the transfers are counted with the receipts", async () => {
     as("admin")
     const asked = async (role: string) => (await call(affected.GET(req(`${ACCOUNTING}/account-rules/affected?${new URLSearchParams({ role, groupKey: "goods", legalEntityId: "ld", accountCode: role === "stock" ? "205.02" : "701.02", validFrom: "2026-01-01" })}`)))).body.data.count as number
-    const kinds = async (names: string) => (await rows<{ n: number }>(`SELECT COUNT(DISTINCT "documentId")::int AS n FROM (SELECT "documentId" FROM erp_facts WHERE "legalEntityId" = 'ld' AND kind = ANY(string_to_array($1, ',')) GROUP BY "documentId", kind, "itemId", "layerId" HAVING SUM(amount) <> 0) f`, names))[0].n
-    expect(await asked("stock")).toBe(await kinds("purchase.goods,sale.cost,transfer.goods"))
+    const kinds = async (names: string) => (await rows<{ n: number }>(`SELECT COUNT(DISTINCT "documentId")::int AS n FROM (SELECT "documentId" FROM erp_facts WHERE "legalEntityId" = 'ld' AND date >= '2026-01-01' AND kind = ANY(string_to_array($1, ',')) GROUP BY "documentId", kind, "itemId", "layerId" HAVING SUM(amount) <> 0) f`, names))[0].n
+    expect(await asked("stock")).toBe(await kinds("purchase.goods,sale.cost,transfer.goods,surplus.goods,opening.goods,writeoff.cost,requisition.cost"))
     expect(await asked("expense")).toBe(await kinds("sale.cost"))
   })
 

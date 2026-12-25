@@ -78,7 +78,7 @@ type LeadRow = { id: string; name: string; company?: string; status: string; sou
 async function leads() {
   const course = w("İngilis dili kursu", "Курс английского", "English course")
   const rows: LeadRow[] = [
-    { id: "film-lead-rauf", name: "Rauf Məmmədli", company: "Dəniz Logistika", status: "new", source: "instagram", interest: w("Əməkdaşlar üçün ingilis dili, 12 nəfər", "Английский для сотрудников, 12 человек", "English for employees, 12 people"), value: 3600, phone: "+994505550177", email: "rauf@deniz-logistika.example", days: 0, minutes: 25, priority: "high" },
+    { id: "film-lead-rauf", name: "Rauf Məmmədli", company: "Dəniz Logistika", status: "new", source: "instagram", interest: w("12 əməkdaşımız üçün ingilis dili kursu", "Курс английского для 12 наших сотрудников", "An English course for 12 of our employees"), value: 3600, phone: "+994505550177", email: "rauf@deniz-logistika.example", days: 0, minutes: 25, priority: "medium" },
     { id: "film-lead-2", name: "Günay Sultanova", status: "new", source: "whatsapp", interest: course, value: 540, phone: "+994505550111", days: 0, minutes: 190, owner: SELLER },
     { id: "film-lead-3", name: "Tərlan Əsədov", status: "new", source: "website", interest: w("Excel kursu", "Курс Excel", "Excel course"), value: 280, phone: "+994505550112", days: 1, owner: SELLER },
     { id: "film-lead-4", name: "Nigar Həmidova", company: "Bahar Klinika", status: "contacted", source: "referral", interest: w("Resepsiya üçün kurs, 5 nəfər", "Курс для ресепшена, 5 человек", "A course for the front desk, 5 people"), value: 1500, phone: "+994505550113", email: "nigar@bahar-klinika.example", days: 3, owner: LEADER, stage: "interested", outcomes: ["interested"] },

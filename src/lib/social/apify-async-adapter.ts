@@ -90,9 +90,18 @@ const APIFY_INSTAGRAM_HASHTAG_ACTOR = "apify/instagram-hashtag-scraper"
 const APIFY_TIKTOK_SEARCH_ACTOR = "clockworks/tiktok-scraper"
 const TIKTOK_SEARCH_QUERY_LIMIT = 10
 // #638: every fan-out slot must keep at least this paid depth, so aliases can
-// never starve the canonical brand term below a usable page of results.
-const PROVIDER_FAN_OUT_MIN_ITEMS_PER_TERM = 15
-const PROVIDER_FAN_OUT_MAX_ALIAS_TERMS = 3
+// never starve the canonical brand term. It was 15, and a run capped at 30 posts
+// searched only two spellings (Instagram, whose cap is halved between posts and
+// reels, only one). Measured live on 2026-12-25 for one brand: Instagram with one
+// spelling returned 7 rows and none newer than a month, with four spellings 26
+// rows and December posts; TikTok cost the same with one or four. The provider
+// charges per returned row, so more spellings within the same cap cost no more.
+const PROVIDER_FAN_OUT_MIN_ITEMS_PER_TERM = 7
+const INSTAGRAM_FAN_OUT_MIN_ITEMS_PER_TERM = 3
+// A ceiling, not the usual number: how many terms a pass really searches is set by
+// its post cap (30 posts — four terms, 50 — seven). Three was too few for a
+// customer who watches events rather than a name and gives six phrases.
+const PROVIDER_FAN_OUT_MAX_ALIAS_TERMS = 9
 const FACEBOOK_NATIVE_DISCOVERY_SOURCE_TYPES = new Set(["keyword", "campaign", "hashtag"])
 const INSTAGRAM_KEYWORD_DISCOVERY_SOURCE_TYPES = new Set(["keyword", "campaign"])
 const PINNED_ACTOR_BUILDS: Record<string, string> = {
@@ -106,13 +115,16 @@ const PINNED_ACTOR_BUILDS: Record<string, string> = {
   // и принимает фразы. Проверено вручную на боевом аккаунте 2026-08-01:
   // 0.0.585 отклоняет «araz supermarket» валидацией схемы, 0.0.596 принимает и
   // возвращает релевантные посты бренда.
-  [APIFY_INSTAGRAM_HASHTAG_ACTOR]: "0.0.596",
+  // Publishers delete old builds: on 2026-12-25 all three discovery builds pinned
+  // in summer no longer existed and Apify refused every start. The three discovery
+  // builds below each returned a brand's posts in a live run that day.
+  [APIFY_INSTAGRAM_HASHTAG_ACTOR]: "0.0.789",
   // Community Actor. Its public metadata and input/output schemas were checked
   // before pinning; never follow `latest` because this is the native Facebook
   // discovery boundary used for paid runs.
-  [APIFY_FACEBOOK_SEARCH_ACTOR]: "1.0.19",
+  [APIFY_FACEBOOK_SEARCH_ACTOR]: "1.0.26",
   "apify/facebook-posts-scraper": "0.0.351",
-  "clockworks/tiktok-scraper": "0.0.561",
+  "clockworks/tiktok-scraper": "0.0.680",
   // Controlled capability proof 2026-07-14: 15 top-level comments + 4 replies,
   // all reply parent links resolved, build id b9EFc61xQ6Qctn1wM.
   "apify/instagram-comment-scraper": "0.0.502",
@@ -326,6 +338,18 @@ function actorApiId(actorId: string): string {
   return actorId.replace("/", "~")
 }
 
+/**
+ * Why Apify refused to start a run: the HTTP status and the machine type of its
+ * error ("apify_start_403:some-type"). The provider's message is not kept. 402
+ * stays bare: the watchlist explains that exact code in words.
+ */
+export function apifyStartError(status: number, error: unknown): string {
+  const type = stringValue(record(error).type)
+  return status !== 402 && type && /^[a-z0-9-]{1,80}$/.test(type)
+    ? `apify_start_${status}:${type}`
+    : `apify_start_${status}`
+}
+
 function actorBuild(actorId: string): string | null {
   return PINNED_ACTOR_BUILDS[actorId] ?? null
 }
@@ -495,9 +519,12 @@ function providerFanOutTerms(source: MonitoringSourceForRun, maxItems: number): 
   const canonical = uniqueNormalizedTerms(querySegments).slice(0, 1)
   const settings = record(source.settings)
   if (settings.canonicalBrandQuery !== true || canonical.length === 0) return canonical
+  const minItemsPerTerm = source.platform === "instagram"
+    ? INSTAGRAM_FAN_OUT_MIN_ITEMS_PER_TERM
+    : PROVIDER_FAN_OUT_MIN_ITEMS_PER_TERM
   const aliasBudget = Math.min(
     PROVIDER_FAN_OUT_MAX_ALIAS_TERMS,
-    Math.floor(Math.max(0, Math.trunc(maxItems)) / PROVIDER_FAN_OUT_MIN_ITEMS_PER_TERM) - 1,
+    Math.floor(Math.max(0, Math.trunc(maxItems)) / minItemsPerTerm) - 1,
   )
   if (aliasBudget < 1) return canonical
   return uniqueNormalizedTerms([
@@ -2786,6 +2813,7 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
             // remains true and callers must not try another paid fallback.
             const explicitClientRejection = DEFINITE_APIFY_START_REJECTIONS.has(response.status)
             if (!explicitClientRejection) return { kind: "unknown" as const }
+            const startError = apifyStartError(response.status, body?.error)
             const rejected = await prisma.socialProviderRun.updateMany({
               where: {
                 id: providerRun.id,
@@ -2798,13 +2826,13 @@ export async function runApifyAsyncCollector(source: MonitoringSourceForRun): Pr
               },
               data: {
                 status: "FAILED",
-                lastError: `apify_start_${response.status}`,
+                lastError: startError,
                 reservedChargeUsd: 0,
                 finishedAt: new Date(),
               },
             })
             return rejected.count === 1
-              ? { kind: "rejected" as const, error: `apify_start_${response.status}` }
+              ? { kind: "rejected" as const, error: startError }
               : { kind: "unknown" as const }
           }
           const data = body?.data

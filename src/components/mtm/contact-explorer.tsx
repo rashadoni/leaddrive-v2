@@ -1,5 +1,6 @@
 "use client"
 
+import type { AreaFacets } from "@/lib/mtm/az-areas"
 import { Hint, HintValue } from "@/components/hint"
 import {
   useCallback,
@@ -18,6 +19,7 @@ import {
   Info,
   ChevronLeft,
   ChevronRight,
+  FileSpreadsheet,
   Mail,
   Phone,
   RefreshCw,
@@ -38,6 +40,7 @@ import {
 import { ContactTransferReceiptPanel } from "@/components/mtm/contact-transfer-receipt-panel"
 import {
   MtmFilterActions,
+  MtmFilterAreaField,
   MtmFilterDateField,
   MtmFilterGrid,
   MtmFilterMore,
@@ -54,6 +57,7 @@ import {
 import { MtmContactClassTag } from "@/components/mtm/contact-class-tag"
 import { ContactAssignmentDialog } from "@/components/mtm/contact-assignment-dialog"
 import { MtmContactCreateDialog } from "@/components/mtm/contact-create-dialog"
+import { MtmExcelExchangePanel } from "@/components/mtm/excel-exchange-panel"
 import {
   applyContactTransferReconciliation,
   loadContactTransferReceipt,
@@ -221,6 +225,8 @@ type ContactFacets = {
   administrativeDistricts: string[]
   localities: string[]
   cityDistricts: string[]
+  /** Areas clients are kept in, for «Şəhər və ya rayon». */
+  areas?: AreaFacets
   organizationKinds: string[]
   objectTypes: string[]
   categories?: Array<{ code: string; labels: ContactCategoryLabels }>
@@ -424,6 +430,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
   const [assignmentOpen, setAssignmentOpen] = useState(false)
   const [assignmentMode, setAssignmentMode] = useState<"ASSIGN" | "UNASSIGN">("ASSIGN")
   const [createOpen, setCreateOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [advancedOpen, setAdvancedOpen] = useState(
     !agentScope && FIELD_KEYS_BEHIND_MORE.some((key) => contactFilterIsActive(initial.filters, key)),
@@ -947,6 +954,14 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
               {t("createClient")}
             </Button>
           </Hint>
+          {payload?.capabilities.canManage ? (
+            <Hint text={t("hint.importExcel")}>
+              <Button data-testid="mtm-contacts-excel-import" type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setImportOpen(true)}>
+                <FileSpreadsheet className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                {t("importFromExcel")}
+              </Button>
+            </Hint>
+          ) : null}
           <Hint wrap text={t("hint.refresh")}>
             <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={refresh} disabled={loading}>
               <RefreshCw className={`mr-1 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -1046,7 +1061,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
           ) : null}
           <MtmFilterTextField testId="mtm-contact-name" label={t("filterClientName")} placeholder={t("filterNamePlaceholder")} value={filters.name} onChange={(value) => updateFilter("name", value)} clearLabel={tf("clear")} />
           <MtmFilterTextField testId="mtm-contact-address" label={t("filterAddress")} placeholder={t("filterAddressPlaceholder")} value={filters.address} onChange={(value) => updateFilter("address", value)} clearLabel={tf("clear")} />
-          <MtmFilterTextField testId="mtm-contact-area" label={t("filterArea")} placeholder={t("filterAreaPlaceholder")} value={filters.area} onChange={(value) => updateFilter("area", value)} clearLabel={tf("clear")} />
+          <MtmFilterAreaField testId="mtm-contact-area" label={t("filterArea")} value={filters.area} facets={facets?.areas} onChange={(value) => updateFilter("area", value)} allLabel={t("all")} clearLabel={tf("clear")} />
           <MtmFilterTextField testId="mtm-contact-workplace" label={t("filterWorkplace")} placeholder={t("filterNamePlaceholder")} value={filters.workplace} onChange={(value) => updateFilter("workplace", value)} clearLabel={tf("clear")} />
           <MtmFilterSelectField testId="mtm-contact-type" label={t("type")} value={filters.type} onChange={(value) => updateFilter("type", value)} allLabel={t("all")}
             options={categoryOptions} />
@@ -1481,6 +1496,15 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
             toast.success(t("routeFlowReturningToRoute", { count: result.summary.changed }))
             router.push(routeAssignmentHandoff.returnTo)
           }
+        }}
+      />
+      <MtmExcelExchangePanel
+        open={importOpen}
+        initialType="DOCTORS"
+        onClose={() => setImportOpen(false)}
+        onApplied={() => {
+          setPage(1)
+          refresh()
         }}
       />
       <MtmContactCreateDialog

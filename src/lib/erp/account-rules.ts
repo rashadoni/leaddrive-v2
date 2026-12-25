@@ -52,6 +52,14 @@ export const PROGRAM_ITEM_ACCOUNTS: Record<ItemKind, Accounts> = {
 export const PROGRAM_SETTLEMENT_ACCOUNTS: Accounts = { supplier: "531.01", advanceOut: "243.01", customer: "211.01", advanceIn: "543.01" }
 /** «Счёт затрат» of a new «Требование-накладная» and its cost item (rule A-46a). */
 export const REQUISITION_COST = { account: "721.05", item: "Materialların silinməsi" } as const
+/** «Счёт расходов» a new «Списание» starts with (rule B-453a until it is looked at). */
+export const WRITEOFF_COST = "731.09"
+/** «Gəlirlər hesabı (MU)» a new «Оприходование» starts with (rule B-444a); the accountant changes it in the document. */
+export const SURPLUS_INCOME = "611.10"
+/** The documents that name the other side of their entry themselves (rules B-443, B-453, B-463). */
+export const NAMING_KINDS = ["requisition", "writeoff", "surplus"] as const
+export type NamingKind = (typeof NAMING_KINDS)[number]
+export const namesAccount = (kind: string): kind is NamingKind => (NAMING_KINDS as readonly string[]).includes(kind)
 
 /** The day the rules that came with the program stand from: before any document. */
 export const BEGINNING = "1900-01-01"
@@ -123,6 +131,9 @@ export function takesCosts(account: Pick<ChartAccount, "code" | "kind" | "offBal
   const area = areaOf(account.code)
   return area === "income_expense" || area === "" || (area === "goods" && /^20[23](\.|$)/.test(account.code))
 }
+
+/** «Счёт доходов» of «Оприходование»: where the goods found may stand. */
+export const takesIncome = (account: Pick<ChartAccount, "code" | "kind" | "offBalance">, groups: ReadonlySet<string>): boolean => /^6\d\d(\.|$)/.test(account.code) && !account.offBalance && suits("income", account, groups)
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((text) => { const at = new Date(`${text}T00:00:00Z`); return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === text })
 /** A change of an account: which cell, from which day, to what. `accountCode: null` — the rule of this day is taken back. */

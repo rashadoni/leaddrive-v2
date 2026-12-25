@@ -118,6 +118,12 @@ function matchesPublicPath(pathname: string, configuredPath: string): boolean {
 }
 const BRIGHT_DATA_WEBHOOK_PATH = "/api/v1/social/providers/bright-data/webhook"
 /**
+ * Apify's «the run is over» call. It has no CRM session; the route checks the
+ * run's own secret. Behind the login every run waited for the quarter-hourly
+ * reconcile job instead (found 2026-12-25).
+ */
+const APIFY_WEBHOOK_PATH = "/api/v1/social/providers/apify/webhook"
+/**
  * The Facebook OAuth callback stays behind a session — except for a demo state
  * (`ldd.…`): a prospect connecting his own Page to the demo has no CRM session.
  * The route hands such a state to the demo before it reads anything else
@@ -1039,6 +1045,7 @@ const authMiddleware = auth(async (req) => {
     pathname.startsWith("/api/v1/calendar/feed/") ||
     pathname.startsWith("/api/v1/payment-webhooks/") ||
     pathname === BRIGHT_DATA_WEBHOOK_PATH ||
+    pathname === APIFY_WEBHOOK_PATH ||
     FACEBOOK_NATIVE_WORKER_PATHS.has(pathname)
   if (isWebhookSource) {
     const ip = clientIp(req)
@@ -1059,6 +1066,8 @@ const authMiddleware = auth(async (req) => {
       namespace = "payments"
     } else if (pathname === BRIGHT_DATA_WEBHOOK_PATH) {
       namespace = "bright-data"
+    } else if (pathname === APIFY_WEBHOOK_PATH) {
+      namespace = "apify"
     } else if (FACEBOOK_NATIVE_WORKER_PATHS.has(pathname)) {
       namespace = "facebook-native-worker"
     }
@@ -1081,7 +1090,7 @@ const authMiddleware = auth(async (req) => {
   // Bright Data uses its route-level context-bound bearer secret; middleware
   // must let the exact callback path reach that verifier without opening the
   // surrounding social provider namespace.
-  if (pathname.startsWith("/api/v1/public/") || pathname.startsWith("/api/v1/calendar/feed/") || pathname.startsWith("/api/v1/webhooks/") || pathname === "/api/v1/journeys/process" || pathname.startsWith("/api/v1/calls/webhook") || pathname === THREECX_LOOKUP_PATH || VOICE_AGENT_INTERNAL_PATHS.has(pathname) || pathname.startsWith("/api/v1/calls/twiml") || pathname.startsWith("/api/cron/") || pathname.startsWith("/api/v1/social/cron/") || pathname.startsWith("/api/v1/payment-webhooks/") || pathname === BRIGHT_DATA_WEBHOOK_PATH || FACEBOOK_NATIVE_WORKER_PATHS.has(pathname) || isDemoSocialOAuthCallback(req, pathname)) {
+  if (pathname.startsWith("/api/v1/public/") || pathname.startsWith("/api/v1/calendar/feed/") || pathname.startsWith("/api/v1/webhooks/") || pathname === "/api/v1/journeys/process" || pathname.startsWith("/api/v1/calls/webhook") || pathname === THREECX_LOOKUP_PATH || VOICE_AGENT_INTERNAL_PATHS.has(pathname) || pathname.startsWith("/api/v1/calls/twiml") || pathname.startsWith("/api/cron/") || pathname.startsWith("/api/v1/social/cron/") || pathname.startsWith("/api/v1/payment-webhooks/") || pathname === BRIGHT_DATA_WEBHOOK_PATH || pathname === APIFY_WEBHOOK_PATH || FACEBOOK_NATIVE_WORKER_PATHS.has(pathname) || isDemoSocialOAuthCallback(req, pathname)) {
     return withCspHeaders(nextWithTrustedTenant(req, tenantSlug), nonce)
   }
 

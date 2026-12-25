@@ -133,7 +133,7 @@ export function ReviewsWidget({ reviews }: { reviews: readonly CardReview[] }) {
 
 /* ── Tasks ── */
 
-export function TasksWidget({ tasks, about, userId, mayWrite, onChanged }: { tasks: readonly CardTask[]; about: { relatedType: "contact" | "lead"; relatedId: string }; userId?: string | null; mayWrite: boolean; onChanged: () => void }) {
+export function TasksWidget({ tasks, about, userId, mayWrite, ready, onChanged }: { tasks: readonly CardTask[]; about: { relatedType: "contact" | "lead"; relatedId: string }; userId?: string | null; mayWrite: boolean; /** Tasks given by one press, on the day chosen under them. */ ready?: readonly string[]; onChanged: () => void }) {
   const t = useTranslations("personCard")
   const { day } = useMoments()
   const [title, setTitle] = useState("")
@@ -148,25 +148,27 @@ export function TasksWidget({ tasks, about, userId, mayWrite, onChanged }: { tas
     try { await sendJson(`/api/v1/tasks/${task.id}`, "PATCH", { status: done ? "completed" : "todo" }); onChanged() }
     catch { setTicked((now) => ({ ...now, [task.id]: !done })); toast.error(t("w.failed")) }
   }
-  const add = async () => {
-    const text = title.trim()
+  const add = async (words = title) => {
+    const text = words.trim()
     if (!text || busy) return
     const due = new Date()
     if (when !== "today") due.setDate(due.getDate() + (when === "tomorrow" ? 1 : 7))
     // The end of the working day; today after five — the end of the day itself, or it would be born overdue.
     if (when === "today" && due.getHours() >= 17) due.setHours(23, 59, 0, 0); else due.setHours(18, 0, 0, 0)
     setBusy("new")
-    try { await sendJson("/api/v1/tasks", "POST", { title: text.slice(0, 200), dueDate: due.toISOString(), ...about, ...(userId ? { assignedTo: userId } : {}) }); setTitle(""); onChanged() }
+    try { await sendJson("/api/v1/tasks", "POST", { title: text.slice(0, 200), dueDate: due.toISOString(), ...about, ...(userId ? { assignedTo: userId } : {}) }); if (words === title) setTitle(""); onChanged() }
     catch { toast.error(t("w.failed")) } finally { setBusy(null) }
   }
+  // Three rows of the widget are its work: a long list offers nothing more.
+  const offered = (ready ?? []).filter((text) => !tasks.some((task) => task.title === text)).slice(0, Math.max(0, 4 - tasks.length))
   return (
     <Widget
-      id="tasks" icon="boards" title={t("task.title")} hint={t("task.hint")} pill={tasks.length ? <Pill>{tasks.filter(isDone).length} / {tasks.length}</Pill> : undefined}
+      id="tasks" icon={ready ? "kabinet/approvals" : "boards"} title={t("task.title")} hint={t("task.hint")} pill={tasks.length ? <Pill tone={tasks.every(isDone) ? "good" : tasks.some((task) => task.late && !isDone(task)) ? "bad" : "plain"}>{tasks.filter(isDone).length} / {tasks.length}</Pill> : undefined}
       foot={mayWrite ? (
         <form className="flex w-full flex-col gap-2" onSubmit={(event) => { event.preventDefault(); void add() }}>
-          {title.trim() && (
+          {(title.trim() || ready) && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted-foreground">{t("task.when")}</span>
+              {!ready && <span className="text-sm text-muted-foreground">{t("task.when")}</span>}
               {(["today", "tomorrow", "week"] as const).map((key) => <Chip key={key} pressed={when === key} onClick={() => setWhen(key)}>{t(`task.${key}`)}</Chip>)}
             </div>
           )}
@@ -196,9 +198,19 @@ export function TasksWidget({ tasks, about, userId, mayWrite, onChanged }: { tas
           })}
         </ul>
       )}
+      {ready && mayWrite && offered.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {offered.map((text) => (
+            <li key={text}><button type="button" disabled={busy !== null} data-testid="card-task-ready" onClick={() => void add(text)} className={READY_ROW}><Plus aria-hidden className="text-orange-700 dark:text-orange-300" />{text}</button></li>
+          ))}
+        </ul>
+      )}
     </Widget>
   )
 }
+
+/** A thing done by one press, as a row of a widget. */
+export const READY_ROW = "flex min-h-11 w-full items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2 text-left text-[15px] font-medium leading-snug transition-colors hover:border-foreground/30 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [&_svg]:h-[18px] [&_svg]:w-[18px] [&_svg]:shrink-0"
 
 /* ── Meetings ── */
 

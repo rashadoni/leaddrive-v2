@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { postDocument } from "@/lib/erp/documents-store"
 import { STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
+import { repeatReversalsOf } from "@/lib/erp/operations-store"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
@@ -98,6 +99,8 @@ export async function countCost(orgId: string, userId: string, after: CountedTo 
   for (const row of now) {
     try {
       await postDocument(orgId, userId, row.kind, row.id)
+      // Its storno takes back what the document has now.
+      await repeatReversalsOf(orgId, userId, row.id)
     } catch (error) {
       // One document the books refuse today does not hold the others: it is named, and its cost stays as it was.
       if (!(error instanceof ErpRefusal)) throw error

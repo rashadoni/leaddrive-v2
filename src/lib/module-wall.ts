@@ -108,8 +108,8 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "time", work: ["entitlements"], setup: ["slaPoliciesNav", "escalationRules", "entitlementTemplatesNav"] },
   ],
   social: [
-    { id: "read", work: ["socialMonitoringOverview", "socialMonitoringFindings", "socialMonitoringReplies", "socialMonitoringLegal"] },
-    { id: "watch", work: ["socialMonitoringClients", "socialMonitoringSubjects", "socialMonitoringSources", "socialMonitoringScenarios"], setup: ["socialMonitoringSettings"] },
+    { id: "read", work: ["socialMonitoringOverview", "socialMonitoringFindings", "socialMonitoringLegal"] },
+    { id: "watch", work: ["socialMonitoringClients", "socialMonitoringSources"], setup: ["socialMonitoringSettings"] },
     { id: "tools", work: ["socialMonitoringReports", "socialMonitoringAgent", "socialMonitoringMedia"] },
   ],
   loyalty: [
@@ -128,7 +128,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   personnel: [
     { id: "day", work: ["personnelToday", "personnelTimesheet", "personnelLeave", "personnelExplanations"] },
-    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelDocuments", "personnelAnnouncements", "personnelReports"], setup: ["personnelSettings"] },
+    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelDocuments", "personnelProperty", "personnelAnnouncements", "personnelReports"], setup: ["personnelSettings"] },
   ],
   hrm: [
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
@@ -138,8 +138,13 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   warehouse: [
     { id: "documents", work: ["warehousePanel", "warehouseEqaime", "warehouseReceipts", "warehouseSales", "warehouseRequisitions", "warehouseTransfers"] },
     { id: "stocktaking", work: ["warehouseStocktakings", "warehouseSurpluses", "warehouseWriteoffs", "warehouseOpeningStock"] },
-    { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseNegativeReport"] },
+    { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseMovementReport", "warehouseNegativeReport", "warehouseCheckReport"] },
     { id: "directories", work: ["warehouseNomenclature", "warehouseWarehouses", "warehouseCounterparties"] },
+  ],
+  // «Бухгалтерия»: what the accountant watches and writes, then what the books answer (ERP cards 019, 024, 027, 028).
+  accounting: [
+    { id: "books", work: ["accountingPanel", "accountingContracts", "accountingOperations"], setup: ["accountingSettings"] },
+    { id: "reports", work: ["accountingReports", "accountingEqaime"] },
   ],
 }
 

@@ -5,9 +5,9 @@ const component = readFileSync("src/components/leads/lead-call-analytics.tsx", "
 const leadPage = readFileSync("src/app/(dashboard)/leads/[id]/page.tsx", "utf8")
 
 describe("lead call analytics UI contract", () => {
-  it("is the first part of the lead card's «Əlavə»", () => {
+  it("is one of Da Vinci's tools on the lead's card, read when it is opened", () => {
     expect(leadPage).toContain('import { LeadCallAnalytics }')
-    expect(leadPage).toMatch(/const parts: ExtraPart\[\] = \[\s*\{ id: "calls"[^\n]*<LeadCallAnalytics leadId=\{id\}/)
+    expect(leadPage).toMatch(/const tools: LeadTool\[\] = \[[\s\S]*?\{ id: "calls"[^\n]*body: \(\) => <LeadCallAnalytics leadId=\{id\}/)
   })
 
   it("loads only the lead-scoped endpoint and covers loading, retry and empty states", () => {

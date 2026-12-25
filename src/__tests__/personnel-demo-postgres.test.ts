@@ -18,7 +18,7 @@ import { Prisma } from "@prisma/client"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { MTM_DEMO_PULSE_FEATURE } from "@/lib/mtm/demo-pulse-plan"
 import { addDateKeyDays } from "@/lib/mtm/mobile-week"
-import { PERSONNEL_DEMO_EXIT, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_START, personnelDemoCode } from "@/lib/mtm/personnel-demo-plan"
+import { PERSONNEL_DEMO_EXIT, PERSONNEL_DEMO_PEOPLE, PERSONNEL_DEMO_PROPERTY, PERSONNEL_DEMO_PREFIX, PERSONNEL_DEMO_START, personnelDemoCode } from "@/lib/mtm/personnel-demo-plan"
 
 const adminUrl = process.env.MTM_ATTENDANCE_TEST_DATABASE_URL
 if (!adminUrl && process.env.MTM_ATTENDANCE_DB_GATE === "required") throw new Error("MTM_ATTENDANCE_TEST_DATABASE_URL is required")
@@ -85,12 +85,12 @@ pgDescribe("the demonstration company's invented staff on real PostgreSQL", () =
     const pushed = spawnSync(process.execPath, [cli, "db", "push", "--schema", schemaFile, "--skip-generate"], { env: { ...process.env, DATABASE_URL: scratch!.adminDb }, encoding: "utf8", timeout: 180_000, maxBuffer: 1024 * 1024 })
     if (pushed.status !== 0) throw new Error(`Personnel demo fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
     // What production's migrations add and the schema cannot say: the checks, the triggers and the tenant policies.
-    sql(scratch!.adminDb, `DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions; DROP TABLE mtm_leave_orders; DROP TABLE mtm_leave_entitlements; DROP TABLE mtm_attendance_explanations; DROP TABLE mtm_announcements;
+    sql(scratch!.adminDb, `DROP TABLE mtm_certificates; DROP TABLE mtm_employee_property; DROP TABLE mtm_personnel_deadlines; DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_exits; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions; DROP TABLE mtm_leave_orders; DROP TABLE mtm_leave_entitlements; DROP TABLE mtm_attendance_explanations; DROP TABLE mtm_announcements;
       DROP TABLE workforce_employment_events; DROP TYPE "WorkforceEmploymentEventKind"; DROP TABLE mtm_attendance_attachments; ALTER TABLE mtm_hrm_requests DROP COLUMN "attendanceDetails";
       ALTER TABLE mtm_agents DROP COLUMN "workPhone"; ALTER TABLE workforce_time_corrections DROP COLUMN "requestHash"; ALTER TABLE mtm_employee_dossiers DROP COLUMN "birthday", DROP COLUMN "birthdayRead", DROP COLUMN "birthdayHidden";`)
     const migration = (name: string) => readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8")
     for (const name of ["20260830150000_workforce_employment_history", "20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20261013040000_mtm_attendance_requests",
-      "20261013060000_mtm_attendance_hr_recording", "20261016210000_mtm_attendance_explanations", "20270209090000_mtm_leave_entitlements_orders", "20270301090000_mtm_agent_work_phone", "20270302090000_mtm_announcements_birthdays", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits"]) sql(scratch!.adminDb, migration(name))
+      "20261013060000_mtm_attendance_hr_recording", "20261016210000_mtm_attendance_explanations", "20270209090000_mtm_leave_entitlements_orders", "20270301090000_mtm_agent_work_phone", "20270302090000_mtm_announcements_birthdays", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270319090000_mtm_positions_and_changes", "20270321090000_mtm_employment_exits", "20270326090000_mtm_personnel_papers_property_deadlines", "20270330090000_mtm_exit_settlement"]) sql(scratch!.adminDb, migration(name))
     const foundation = migration("20260828223000_workforce_h3_foundation")
     sql(scratch!.adminDb, foundation.slice(foundation.indexOf("-- Tenant data ships fail-closed."), foundation.indexOf("-- A migration runner may own new tables")))
     // The database's own guard on working time: a finished day is neither rewritten nor deleted.
@@ -247,6 +247,18 @@ pgDescribe("the demonstration company's invented staff on real PostgreSQL", () =
     await tenant(ORG, () => cancelEmploymentExit(actor, id, page.exit!.id, { reason: "Nümunə" }, { baseUrl: "", actor: { userId: actor.userId, ip: null, ua: null }, now: AFTERNOON }))
     await run(AFTERNOON)
     expect((await tenant(ORG, () => readExitPage(actor, id, AFTERNOON))).exit).toBeNull()
+  }, 60_000)
+
+  it("shows what the company gave to whom, a certificate that waits and two days that are near — and tells nobody", async () => {
+    const { readPropertyBook } = await import("@/lib/mtm/employee-property-store"), { readCertificatesPage } = await import("@/lib/mtm/certificates-store"), { readPersonnelDeadlines, runPersonnelDeadlines } = await import("@/lib/mtm/personnel-deadlines-store")
+    const book = await tenant(ORG, () => readPropertyBook(actor)), nameOf = (key: string) => PERSONNEL_DEMO_PEOPLE.find(person => person.key === key)!.name
+    expect(book.held).toHaveLength(PERSONNEL_DEMO_PROPERTY.filter(one => one.returned === undefined).length); expect(book.returned).toHaveLength(1)
+    const page = await tenant(ORG, () => readCertificatesPage(actor, {}, AFTERNOON))
+    expect(page.waiting).toMatchObject([{ kind: "pay", employee: { name: nameOf("p14") }, addressee: "Bank" }]); expect(page.done.map(row => row.number).sort()).toEqual(["1-A", "2-A"])
+    expect((await tenant(ORG, () => readPersonnelDeadlines(actor, {}, AFTERNOON))).deadlines.map(row => [row.employee.name, row.kind, row.left])).toEqual([[nameOf("p12"), "document", 18], [nameOf("p09"), "contract", 26]])
+    // The company's real administrators hear nothing of invented people.
+    await bypass(() => runPersonnelDeadlines(new Date(AFTERNOON.getTime() + 18 * 3_600_000)))
+    expect(await bypass(() => prisma.notification.count({ where: { organizationId: ORG, entityType: { in: ["mtm_attendance_certificate", "mtm_attendance_deadline"] } } }))).toBe(0)
   }, 60_000)
 
   it("goes home in the evening and comes back the next morning; a weekend stays empty", async () => {

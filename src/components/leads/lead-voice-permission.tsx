@@ -29,6 +29,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Ask, FOOT_BUTTON } from "@/components/person-card/kit";
+import { FactCell } from "@/components/person-card/lead-facts";
 import { cn } from "@/lib/utils";
 
 type PermissionStatus = "allowed" | "blocked" | "unknown";
@@ -93,9 +95,12 @@ function isPermissionData(value: unknown): value is PermissionData {
 export function LeadVoicePermission({
   leadId,
   organizationId,
+  cell = false,
 }: {
   leadId: string;
   organizationId?: string;
+  /** One cell of the lead card's strip of facts; the explanation is under its «?», the history in the window. */
+  cell?: boolean;
 }) {
   const t = useTranslations("leads.voicePermission");
   const locale = useLocale();
@@ -246,6 +251,7 @@ export function LeadVoicePermission({
   if (phase === "hidden") return null;
 
   if (phase === "loading") {
+    if (cell) return <FactCell icon={<ShieldCheck />} label={t("short.title")} value={<span className="inline-block h-4 w-24 animate-pulse rounded bg-muted align-middle"><span className="sr-only">{t("loading")}</span></span>} />;
     return (
       <Card aria-busy="true">
         <CardContent className="flex min-h-24 items-center justify-center py-5 text-muted-foreground">
@@ -260,6 +266,7 @@ export function LeadVoicePermission({
   }
 
   if (phase === "error" || !permission) {
+    if (cell) return <FactCell icon={<ShieldCheck />} label={t("short.title")} value={<span role="alert" className="text-sm font-normal text-muted-foreground">{t("loadError")}</span>} action={<Button type="button" size="sm" variant="outline" className={FOOT_BUTTON} onClick={() => void loadPermission()}>{t("retry")}</Button>} />;
     return (
       <Card>
         <CardContent className="space-y-3 py-4">
@@ -290,8 +297,51 @@ export function LeadVoicePermission({
         ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
         : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300";
 
+  const history = permission.recentEvents && permission.recentEvents.length > 0 ? (
+    <div className="border-t pt-3">
+      <p className="mb-2 text-xs font-medium text-foreground">{t("historyTitle")}</p>
+      <ul className="space-y-1.5">
+        {permission.recentEvents.map((event) => {
+          const occurredAt = new Date(event.occurredAt);
+          if (Number.isNaN(occurredAt.getTime())) return null;
+          return (
+            <li
+              key={`${event.action}:${event.occurredAt}`}
+              className="flex items-baseline justify-between gap-3 text-[11px] text-muted-foreground"
+            >
+              <span>{t(`history.${event.action}`)}</span>
+              <time dateTime={event.occurredAt} className="shrink-0">
+                {dateFormatter.format(occurredAt)}
+              </time>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  ) : null;
+  const mayAllow = permission.phoneReady && permission.canManage && !permission.globalBlockActive && permission.state !== "allowed";
+  const mayBlock = permission.phoneReady && permission.canBlock && permission.state !== "blocked";
+  const explained = [
+    permission.phoneReady ? t(`description.${permission.state}`) : t("phoneUnavailable"),
+    permission.globalBlockActive ? t("broaderRestrictionActive") : permission.state === "blocked" && !permission.canManage ? t("managerRestoreOnly") : null,
+    changedAt ? t("lastChanged", { date: changedAt }) : null,
+  ].filter(Boolean).join(" ");
+
   return (
     <>
+      {cell ? (
+        <FactCell
+          testId="lead-call-permission"
+          icon={<ShieldCheck />}
+          tone={permission.state === "allowed" ? "good" : permission.state === "blocked" ? "bad" : "warn"}
+          label={<>{t("short.title")}<Ask text={explained} /></>}
+          value={t(`status.${permission.state}`)}
+          sub={mayAllow && mayBlock ? <button type="button" onClick={() => openConfirmation("block")} className="rounded text-[13px] font-medium underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("short.block")}</button> : undefined}
+          action={mayAllow
+            ? <Button type="button" size="sm" variant="outline" className={FOOT_BUTTON} onClick={() => openConfirmation("allow")}>{t(permission.state === "blocked" ? "short.restore" : "short.allow")}</Button>
+            : mayBlock ? <Button type="button" size="sm" variant="outline" className={FOOT_BUTTON} onClick={() => openConfirmation("block")}>{t("short.block")}</Button> : undefined}
+        />
+      ) : (
       <Card>
         <CardHeader className="space-y-2 pb-3">
           <div className="flex items-start justify-between gap-3">
@@ -364,32 +414,10 @@ export function LeadVoicePermission({
             </div>
           ) : null}
 
-          {permission.recentEvents && permission.recentEvents.length > 0 ? (
-            <div className="border-t pt-3">
-              <p className="mb-2 text-xs font-medium text-foreground">
-                {t("historyTitle")}
-              </p>
-              <ul className="space-y-1.5">
-                {permission.recentEvents.map((event) => {
-                  const occurredAt = new Date(event.occurredAt);
-                  if (Number.isNaN(occurredAt.getTime())) return null;
-                  return (
-                    <li
-                      key={`${event.action}:${event.occurredAt}`}
-                      className="flex items-baseline justify-between gap-3 text-[11px] text-muted-foreground"
-                    >
-                      <span>{t(`history.${event.action}`)}</span>
-                      <time dateTime={event.occurredAt} className="shrink-0">
-                        {dateFormatter.format(occurredAt)}
-                      </time>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
+          {history}
         </CardContent>
       </Card>
+      )}
 
       <Dialog
         open={pendingAction !== null}
@@ -438,6 +466,7 @@ export function LeadVoicePermission({
               )}
             </p>
           ) : null}
+          {cell ? history : null}
         </DialogContent>
         <DialogFooter>
           <Button

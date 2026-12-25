@@ -3,6 +3,7 @@
  * refuses, the next number of an order, what the paper says — and, on the PDF the paper really is, where the
  * signatures go: read back with pdf.js, the same reader «İmzalar» draws with. People and numbers are invented.
  */
+import { EMPTY_TRIP_ALLOWANCE } from "@/lib/mtm/trip-allowance"
 import { describe, expect, it } from "vitest"
 import {
   EMPLOYEE_TEMPLATE_KEYS, nextTemplateNumber, readTemplateFields, templateDocumentTitle, templateOrderYear, templatePaperText, templateStart,
@@ -31,6 +32,8 @@ async function textOf(bytes: Buffer) {
   })
 }
 
+const FIRST = { contract: "1-ƏM", hire: "1-K", trip: "1-E", bonus: "1-P", thanks: "1-Ş", reprimand: "1-T" }
+
 describe("what a ready template asks", () => {
   it("takes what the form sends, tidied", () => {
     const read = readTemplateFields("hire", { ...hire, position: "  Baş   mühasib ", probationMonths: "2" }, TODAY)
@@ -40,6 +43,7 @@ describe("what a ready template asks", () => {
 
   it("refuses at the first field the form shows that is wrong, saying why", () => {
     expect(readTemplateFields("trip", { ...trip, destination: " " }, TODAY)).toEqual({ ok: false, problem: "destination:required" })
+    expect(readTemplateFields("trip", { ...trip, destination: "Tiflis", allowance: EMPTY_TRIP_ALLOWANCE }, TODAY)).toEqual({ ok: false, problem: "allowance:required" })
     expect(readTemplateFields("trip", { ...trip, to: "2027-01-10" }, TODAY)).toEqual({ ok: false, problem: "to:order" })
     expect(readTemplateFields("trip", { ...trip, to: "2028-02-01" }, TODAY)).toEqual({ ok: false, problem: "to:range" })
     expect(readTemplateFields("trip", { ...trip, from: "2027-02-30" }, TODAY)).toEqual({ ok: false, problem: "from:date" })
@@ -52,10 +56,10 @@ describe("what a ready template asks", () => {
   })
 
   it("starts from the card, the personal file and the hire date, today and the next numbers", () => {
-    const start = templateStart({ today: TODAY, nextNumbers: { hire: "31-K", trip: "9-E" }, position: "Mühasib", department: "Mühasibatlıq", hireDate: "2027-01-05", contract: { number: "ƏM-2027/001", signedOn: "2026-12-28", probationMonths: 3 } })
+    const start = templateStart({ today: TODAY, nextNumbers: { ...FIRST, hire: "31-K", trip: "9-E" }, position: "Mühasib", department: "Mühasibatlıq", hireDate: "2027-01-05", contract: { number: "ƏM-2027/001", signedOn: "2026-12-28", probationMonths: 3 } })
     expect(start.hire).toEqual(hire)
     expect(start.trip).toMatchObject({ number: "9-E", issuedOn: TODAY, destination: "" })
-    expect(templateStart({ today: TODAY, nextNumbers: { hire: "1-K", trip: "1-E" }, position: null, department: null, hireDate: null, contract: { number: null, signedOn: null, probationMonths: null } }).hire)
+    expect(templateStart({ today: TODAY, nextNumbers: FIRST, position: null, department: null, hireDate: null, contract: { number: null, signedOn: null, probationMonths: null } }).hire)
       .toMatchObject({ startDate: TODAY, position: "", probationMonths: null, contractNumber: "", contractDate: null })
   })
 
@@ -65,7 +69,7 @@ describe("what a ready template asks", () => {
     expect(nextTemplateNumber("hire", "30-K")).toBe("31-K")
     expect(nextTemplateNumber("trip", "ƏM/009")).toBe("ƏM/010")
     expect(templateOrderYear(hire)).toBe(2026)
-    expect(EMPLOYEE_TEMPLATE_KEYS.filter(templateTakesCompanySigner)).toEqual(["hire", "trip"])
+    expect(EMPLOYEE_TEMPLATE_KEYS.filter(templateTakesCompanySigner)).toEqual(["contract", "hire", "trip", "bonus", "thanks", "reprimand"])
   })
 
   it("names the document in the organization's language", () => {
@@ -87,6 +91,11 @@ describe("what the paper says", () => {
 
   it("a business trip order counts its calendar days", () => {
     expect(templatePaperText("trip", trip, company, "Aynur Məmmədova").rows).toContainEqual(["Müddət", "12.01.2027 – 14.01.2027, 3 təqvim günü"])
+    // An order without the CRM's count, and one written before it could, leave the sum to the accountant.
+    expect(templatePaperText("trip", trip, company, "Aynur Məmmədova").payment).toBe("Mühasibat ezamiyyət xərclərini qaydaya uyğun hesablayıb ödəsin.")
+    const paid = templatePaperText("trip", { ...trip, allowance: EMPTY_TRIP_ALLOWANCE }, company, "Aynur Məmmədova")
+    expect(paid.rows.at(-1)).toEqual(["Ezamiyyə xərcləri", "Gəncə və Sumqayıt, gündəlik norma 95,00 AZN: mehmanxana 3 gün × 66,50 AZN, gündəlik xərclər 3 gün × 28,50 AZN. Cəmi 285,00 AZN"])
+    expect(paid.payment).toBe("Mühasibat əməkdaşa ezamiyyə xərcləri üçün 285,00 AZN ödəsin. Şəhərlərarası gediş-gəliş sənədlərə əsasən ayrıca ödənilsin.")
   })
 
   it("an acquaintance sheet is the employee's alone", () => {
@@ -135,7 +144,8 @@ describe("where the signatures go on the paper", () => {
 describe("what the panels may send", () => {
   it("a send names a ready template and what was filled in; a sending to everybody names its people once each", () => {
     expect(employeeDocumentSendInput.safeParse({ source: "template", templateKey: "hire", fields: hire }).success).toBe(true)
-    expect(employeeDocumentSendInput.safeParse({ source: "template", templateKey: "contract" }).success).toBe(false)
+    expect(employeeDocumentSendInput.safeParse({ source: "template", templateKey: "contract" }).success, "a template with nothing filled in is refused by its own rules").toBe(true)
+    expect(employeeDocumentSendInput.safeParse({ source: "template", templateKey: "property", fields: {} }).success, "the act is sent from «Əmlak», not from the panel").toBe(false)
     expect(employeeDocumentBatchInput.safeParse({ agentIds: ["a", "b"], savedTemplateId: "t1" }).success).toBe(true)
     expect(employeeDocumentBatchInput.safeParse({ agentIds: [] }).success).toBe(false)
     expect(employeeDocumentBatchInput.safeParse({ agentIds: ["a", "a"] }).success).toBe(false)

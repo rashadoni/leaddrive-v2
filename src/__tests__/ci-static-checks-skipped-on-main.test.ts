@@ -43,7 +43,7 @@ const deploy = workflowText("deploy.yml")
 // Since 2026-11-27 the required `static-checks` is a summary job; the gates run
 // in its two halves side by side. "static-checks" below means the halves.
 const staticChecksSummary = jobBlock(prChecks, "static-checks")
-const staticChecksHalves = ["static-checks-db", "static-checks-unit"].map((name) => jobBlock(prChecks, name))
+const staticChecksHalves = ["static-checks-db", "static-checks-db-2", "static-checks-db-3", "static-checks-unit"].map((name) => jobBlock(prChecks, name))
 const staticChecks = staticChecksHalves.join("\n")
 const typecheck = jobBlock(prChecks, "typecheck")
 const PULL_REQUEST_ONLY =
@@ -78,9 +78,9 @@ describe("pr-checks static-checks is redundant on a main push", () => {
     // Same condition as the halves, plus `always()`: without it a failed half
     // would skip the summary, and a skipped required check counts as passed.
     expect(jobIf(staticChecksSummary)).toBe(`\${{ always() && ${PULL_REQUEST_ONLY} }}`)
-    expect(staticChecksSummary).toMatch(/^ {4}needs: \[pr-scope, static-checks-db, static-checks-unit\]$/m)
-    expect(stepNames(staticChecksSummary)).toEqual(["Both halves passed"])
-    expect(staticChecksSummary).toContain('if [ "$DB_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then')
+    expect(staticChecksSummary).toMatch(/^ {4}needs: \[pr-scope, static-checks-db, static-checks-db-2, static-checks-db-3, static-checks-unit\]$/m)
+    expect(stepNames(staticChecksSummary)).toEqual(["Every part passed"])
+    expect(staticChecksSummary).toContain('if [ "$DB_RESULT" != success ] || [ "$DB2_RESULT" != success ] || [ "$DB3_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then')
   })
 
   it("lets only pr-scope say that a pull request is a draft", () => {

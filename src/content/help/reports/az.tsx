@@ -45,19 +45,19 @@ export default function ReportsHelpAz() {
           <HelpDef term="Lidlər (yeni)">Yeni lidlərin sayı.</HelpDef>
           <HelpDef term="Tapşırıqlar (gecikmiş)">Vaxtı keçmiş tapşırıqların sayı.</HelpDef>
           <HelpDef term="Tiketlər">Dəstək tiketlərinin ümumi sayı.</HelpDef>
-          <HelpDef term="Maliyyə icmalı">Qazanılmış gəlir, aylıq kontraktlar, ümumi huni dəyəri və kontrakt sayları.</HelpDef>
+          <HelpDef term="Maliyyə icmalı">Qazanılmış gəlir, aktiv müqavilələrin məbləği, ümumi huni dəyəri və kontrakt sayları.</HelpDef>
           <HelpDef term="Sövdələşmə boru xətti">Sövdələşmələrin mərhələlərə görə dəyər və sayı — hər mərhələ üfüqi zolaqla.</HelpDef>
           <HelpDef term="Lid hunisi">Yeni → əlaqə → kvalifikasiya → konvertasiya piramidası; mərhələ klikləniləndir.</HelpDef>
           <HelpDef term="Tapşırıq xülasəsi">Dairəvi göstərici (tamamlanma %) + statuslar üzrə bölgü + gecikmiş say.</HelpDef>
-          <HelpDef term="Top-10 Müştəri">Gəlirə görə sıralanmış ən yaxşı şirkətlər; məlumat yoxdursa «Məlumat yoxdur».</HelpDef>
-          <HelpDef term="Satış proqnozu">Faktiki (boz) + proqnoz (mavi, kəsik-kəsik) sütun qrafiki + AI şərhi.</HelpDef>
+          <HelpDef term="Top-10 Müştəri">Qazanılmış sövdələşmələrin məbləğinə görə şirkətlər; məlumat yoxdursa «Məlumat yoxdur».</HelpDef>
+          <HelpDef term="Satış proqnozu">Aylar üzrə qazanılan, açıq sövdələşmələrdən gözlənilən (məbləğ × ehtimal) və AI şərhi.</HelpDef>
           <HelpDef term="Bilet SLA">Dairəvi göstərici (həll %) + tiket statuslarının bölgüsü.</HelpDef>
           <HelpDef term="Lid konversiyası">Konversiya faizi + statuslara görə lid sayı.</HelpDef>
           <HelpDef term="Müştəri məmnuniyyəti (CSAT)">Orta bal (… / 5) + ulduzlara görə qiymət bölgüsü.</HelpDef>
           <HelpDef term="Sövdələşmə gəliri">Qazanılmış gəlir, qazanılmış sövdələşmə sayı və orta sövdələşmə ölçüsü.</HelpDef>
         </dl>
         <p>
-          Bütün pul dəyərləri manatla (<strong>₼</strong>) göstərilir. Bu səhifədə heç nə redaktə edilmir —
+          Məbləğlər sövdələşmələrin öz valyutasındadır; müxtəlif valyutalar toplanmır, ayrıca göstərilir. Bu səhifədə heç nə redaktə edilmir —
           rəqəmləri dəyişmək üçün müvafiq modulda (sövdələşmələr, lidlər, tiketlər) qeydləri yeniləyirsiniz,
           burada isə nəticəni oxuyursunuz.
         </p>
@@ -91,11 +91,11 @@ export default function ReportsHelpAz() {
             siçanı gətirin — həmin kartın nəyi göstərdiyi qısaca izah olunur.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <strong>Maliyyə icmalı</strong> kartında «Gəlir (qazanılmış)» yaşıl rəqəmlə, «Aylıq (kontraktlar)»,
+            <strong>Maliyyə icmalı</strong> kartında «Gəlir (qazanılmış)» yaşıl rəqəmlə, «Aktiv müqavilələrin məbləği»,
             «Huni (ümumi)», aşağıda isə xətlə ayrılmış «Cəmi kontraktlar» və «Aktiv» sətirləri görünür.{" "}
             <strong>Sövdələşmə boru xətti</strong> kartında yuxarıda ümumi huni dəyəri, altında hər mərhələ
-            («Lid», «Kvalifikasiya», «Təklif», «Danışıqlar», «Qazandı», «Uduzdu») say · dəyər və dolan zolaqla
-            göstərilir.
+            («Lid», «Kvalifikasiya», «Təklif», «Danışıqlar», «Qazandı», «Uduzdu») say · məbləğ ilə göstərilir;
+            zolaq sövdələşmələrin sayını bildirir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -153,10 +153,10 @@ export default function ReportsHelpAz() {
             <strong>Satış proqnozu</strong> kartını tapın (yuxarı yön ikonası ilə).
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sütun qrafiki: boz sütunlar keçmiş ayları (<strong>Faktiki</strong>), mavi kəsik-kəsik kənarlı
-            sütunlar isə gələcək ayları (<strong>Proqnoz</strong>) göstərir. Aşağıda ay adları, daha altda
-            isə əfsanə (legend) və «6m total: …k ₼» yekun rəqəmi durur. Artım müsbətdirsə başlıqda yaşıl «+…%»
-            nişanı görünür.
+            On bir ay: keçən beş ay, cari ay və qarşıdakı beş ay. Bütöv sütun həmin ay qazanılan sövdələşmələrdir
+            (<strong>Qazanılıb</strong>). Kəsik-kəsik kənarlı açıq rəngli sütun həmin ay bağlanmalı olan açıq
+            sövdələşmələrdir, məbləğ × ehtimal (<strong>Gözlənilir</strong>). Qrafikin altında tarixi olmadığı üçün
+            neçə sövdələşmənin daxil edilmədiyi yazılır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

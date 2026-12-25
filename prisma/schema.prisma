@@ -6974,6 +6974,9 @@ model MtmAgent {
   employeeSignDocuments MtmEmployeeSignDocument[]
   employmentChanges MtmEmploymentChange[]
   employmentExits MtmEmploymentExit[]
+  certificates MtmCertificate[]
+  issuedProperty MtmEmployeeProperty[]
+  personnelDeadlines MtmPersonnelDeadline[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -19280,6 +19283,11 @@ model SavedReport {
   createdBy      String
   scheduleFreq   String? // "daily", "weekly", "monthly", null = no schedule
   scheduleEmails String[]     @default([])
+  /// When whoever saved the report turned its mailing on. Null on a schedule saved before 2026-12-25, when nothing was
+  /// mailed and a saved report could not be opened again: such a schedule sends nothing until it is saved anew.
+  scheduleStartedAt DateTime?
+  /// Why the last letter did not go (lib/reports/mailing), null when it went.
+  scheduleProblem   String?
   lastRunAt      DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -24967,13 +24975,17 @@ model MtmEmployeeSignDocument {
   source String
   leaveOrderId String?
   leaveOrder MtmLeaveOrder? @relation(fields: [leaveOrderId], references: [id], onDelete: NoAction)
-  /** hire | trip | acquaintance — a ready template of the module (src/lib/mtm/employee-templates.ts). */
+  /** hire | trip | acquaintance | contract | bonus | thanks | reprimand | property — a ready paper of the module (src/lib/mtm/employee-templates.ts). */
   templateKey String?
   /** An order's number, one per template in a year (a partial unique index in the migration). */
   orderYear Int?
   orderNumber String?
   /** What was filled in, frozen as sent. */
   fields Json?
+  /** The same for a paper about money or a person's conduct (contract, bonus, reprimand): sealed, in place of `fields`. */
+  sealedFields String?
+  /** A labour contract both have signed was written to the personal file (src/lib/mtm/labour-contract-store.ts). */
+  settledAt DateTime?
   /** A change of position or pay this paper is of (src/lib/mtm/employment-changes.ts). */
   changeId String?
   change MtmEmploymentChange? @relation(fields: [changeId], references: [id], onDelete: Cascade)
@@ -25071,6 +25083,10 @@ model MtmEmploymentExit {
   cancelledAt DateTime?
   cancelledBy String?
   cancelReason String?
+  /** What the person is paid (final-settlement.ts), sealed; counted again as often as it is asked for. */
+  settlement String?
+  settledBy String?
+  settledAt DateTime?
   createdBy String
   createdAt DateTime @default(now())
   signDocuments MtmEmployeeSignDocument[]
@@ -25118,6 +25134,73 @@ model MtmEmploymentChange {
   @@index([organizationId, agentId, effectiveFrom])
   @@index([organizationId, appliedAt, effectiveFrom])
   @@map("mtm_employment_changes")
+}
+
+/// A certificate a person asked for in «Kabinetim» or Time, or HR made (src/lib/mtm/certificates.ts).
+model MtmCertificate {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** work | pay */
+  kind String
+  addressee String @default("")
+  note String?
+  /** The person asked for it; false — HR made it themselves. */
+  asked Boolean
+  createdAt DateTime @default(now())
+  issuedAt DateTime?
+  issuedBy String?
+  issuedOn DateTime? @db.Date
+  orderYear Int?
+  number String?
+  /** file | paper */
+  delivery String?
+  details String?
+  declinedAt DateTime?
+  declinedBy String?
+  declineReason String?
+  withdrawnAt DateTime?
+  @@index([organizationId, agentId, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("mtm_certificates")
+}
+
+/// What the company gave a person to work with, until they return it (src/lib/mtm/employee-property.ts).
+model MtmEmployeeProperty {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  name String
+  number String?
+  note String?
+  issuedOn DateTime @db.Date
+  issuedBy String
+  returnedOn DateTime? @db.Date
+  returnedBy String?
+  createdAt DateTime @default(now())
+  @@index([organizationId, agentId, issuedOn])
+  @@index([organizationId, returnedOn])
+  @@map("mtm_employee_property")
+}
+
+/// Whom HR were told about, and what is dealt with: the days themselves are in the personal file (src/lib/mtm/personnel-deadlines.ts).
+model MtmPersonnelDeadline {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** probation | contract | document */
+  kind String
+  dueOn DateTime @db.Date
+  toldAt DateTime?
+  toldAgainAt DateTime?
+  closedAt DateTime?
+  closedBy String?
+  createdAt DateTime @default(now())
+  @@unique([organizationId, agentId, kind, dueOn])
+  @@map("mtm_personnel_deadlines")
 }
 
 /** A PDF of the company's own kept to send to employees again — «Sizin şablonlar» (src/lib/mtm/employee-documents-store.ts). */
@@ -27095,8 +27178,10 @@ model ErpDocument {
   /// «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
   costAccountsInLines Boolean @default(false)
   /// «Счёт затрат» of «Требование-накладная» and its cost item (card 023); empty when each line names its own.
+  /// «Счёт расходов» of «Списание» and «Счёт доходов» of «Оприходование» stand here too, with «Прочие доходы» (card 026).
   costAccount    String?
   costItemId     String?
+  otherIncomeId  String?
   /// «Получатель» of «Перемещение» (card 018): the warehouse the goods go to; `warehouseId` is the one they leave.
   toWarehouseId  String?
   /// «Məsul şəxs» of «Инвентаризация» (card 018).
@@ -27106,6 +27191,8 @@ model ErpDocument {
   originalReceived Boolean @default(false)
   /// «Договор» of «Поступление» and «Реализация» (card 024).
   contractId     String?
+  /// «Содержание» of «Операция» (card 027); its `operation` is "manual" — entered by hand — or "reversal" — the storno of `basedOnId`.
+  content        String   @default("")
   /// The incoming e-qaimə a «Поступление» was made from, and what each of its lines was said to be (card 024a).
   eqaimeId       String?
   eqaimeLines    Json?
@@ -27346,12 +27433,18 @@ model ErpFact {
   lineNo         Int
   documentId     String
   legalEntityId  String
-  /// purchase.goods | purchase.vat | sale.cost | transfer.goods
+  /// FactKind of src/lib/erp/money-books.ts
   kind           String
   date           DateTime            @db.Timestamp(0)
   amount         Decimal             @db.Decimal(18, 2)
   itemId         String?
-  costItemId     String?
+  /// The account the document or the policy of its month names, "" — the rules of accounts say it (card 026).
+  account        String              @default("")
+  /// «Статья затрат» or «Прочие доходы» of that account.
+  costItemId     String              @default("")
+  vatRate        String              @default("")
+  /// Of the storno of a document: the day whose rules of accounts it goes by, "" — its own (card 027).
+  rulesDay       String              @default("")
   /// Of a cost: the batch it left, "" — none, and how much of it (card 025).
   layerId        String              @default("")
   quantity       Decimal?            @db.Decimal(15, 3)
@@ -27361,6 +27454,70 @@ model ErpFact {
   @@index([organizationId, documentId], map: "erp_facts_document_idx")
   @@index([organizationId, date], map: "erp_facts_date_idx")
   @@map("erp_facts")
+}
+
+/// A line of «Операция» (card 027): written in src/lib/erp/operations-store.ts.
+model ErpOperationLine {
+  organizationId String
+  documentId     String
+  lineNo         Int
+  /// Codes of the chart; one may be empty beside an off-balance account.
+  debit          String?
+  credit         String?
+  /// AboutValue[] of src/lib/erp/operations.ts
+  debitAbout     Json    @default("[]")
+  creditAbout    Json    @default("[]")
+  debitQuantity  Decimal @default(0) @db.Decimal(15, 3)
+  creditQuantity Decimal @default(0) @db.Decimal(15, 3)
+  amount         Decimal @db.Decimal(18, 2)
+  content        String  @default("")
+
+  @@id([organizationId, documentId, lineNo])
+  @@map("erp_operation_lines")
+}
+
+/// «Сохранить настройки…» of the accountant's reports (card 028): src/lib/erp/report-settings-store.ts.
+model ErpReportSettings {
+  organizationId String
+  id             String   @default(cuid())
+  /// A key of ACCOUNT_REPORTS of src/lib/erp/ledger-reports.ts
+  report         String
+  name           String
+  authorId       String
+  /// ReportSettings of src/lib/erp/ledger-reports.ts
+  settings       Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, report, authorId, name])
+  @@map("erp_report_settings")
+}
+
+/// The entries that are kept (card 027), only ever added to: written and read in src/lib/erp/money-books.ts.
+model AccEntry {
+  organizationId String
+  postingId      String
+  lineNo         Int
+  documentId     String
+  legalEntityId  String
+  date           DateTime            @db.Timestamp(0)
+  manual         Boolean             @default(true)
+  rowNo          Int
+  debit          String?
+  credit         String?
+  debitAbout     Json                @default("[]")
+  creditAbout    Json                @default("[]")
+  debitQuantity  Decimal             @default(0) @db.Decimal(15, 3)
+  creditQuantity Decimal             @default(0) @db.Decimal(15, 3)
+  amount         Decimal             @db.Decimal(18, 2)
+  content        String              @default("")
+  txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+
+  @@id([organizationId, postingId, lineNo])
+  @@index([organizationId, documentId], map: "acc_entries_document_idx")
+  @@index([organizationId, date], map: "acc_entries_date_idx")
+  @@map("acc_entries")
 }
 
 model ErpSettlement {

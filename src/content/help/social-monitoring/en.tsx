@@ -28,6 +28,33 @@ export default function SocialMonitoringHelpEn() {
         or work a mention, the stat cards at the top and the feed update right away.
       </HelpScenario>
 
+      <HelpSection title="Panel: start the day here">
+        <p><HelpKey>Panel</HelpKey> first shows the unhappy post that waits for a decision, then what people think, where and on which days they write. Press any figure to open exactly those posts.</p>
+        <p>The yellow strip says where nothing is searched automatically now. No posts from there does not mean nothing was written.</p>
+      </HelpSection>
+
+      <HelpSection title="Findings: going through what is written about your brand">
+        <HelpStep n={1}>
+          <p>Open <HelpKey>Findings</HelpKey> in the menu. Posts nobody has reviewed come first, the unhappy at the very top. Choose the brand, the place and the mood with the buttons above.</p>
+          <HelpCallout kind="see" label="What you will see">Each post says who wrote it, where and when, and your brand's name is marked in the text. <HelpKey>Open the post</HelpKey> opens the original in a new window.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Press <HelpKey>Decide</HelpKey> on a post: <HelpKey>Prepare a reply</HelpKey>, <HelpKey>Give to a colleague</HelpKey> or <HelpKey>Pass to support</HelpKey>. If nothing is needed, <HelpKey>Seen, nothing to do</HelpKey>. Legal, lead and “Not about us” are under <HelpKey>More</HelpKey>.</p>
+          <HelpCallout kind="tip" label="Good to know">The CRM writes nothing under a post itself: AI prepares the text, you copy it and reply under the post, then press <HelpKey>I have replied</HelpKey>.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>When many are unhappy, <HelpKey>Go one by one</HelpKey> shows them in turn. <HelpKey>All the others are seen</HelpKey> closes the rest at once and never touches the unhappy.</p>
+        </HelpStep>
+        <p>A post with a task, a ticket or a lead stays under <strong>In progress</strong> until the work is finished, then moves to <strong>Reviewed</strong> by itself.</p>
+        <p>Under <HelpKey>Not sure</HelpKey> the search asks you whether a post is about your brand. <HelpKey>Your own posts</HelpKey> keeps apart what your own pages published. Posts are kept for 30 days.</p>
+      </HelpSection>
+
+      <HelpSection title="Brands: whom, by which words and where we look">
+        <p>Open a brand in <HelpKey>Brands</HelpKey>. Add or remove spellings of the name, choose where to look and press <HelpKey>Save</HelpKey>: the next search uses the new words. New posts with words from <strong>Not about you</strong> are not shown.</p>
+        <p><HelpKey>Stop</HelpKey> ends the whole search of the brand at once, what was found stays. <HelpKey>Start following</HelpKey> brings it back. Changing the words of a stopped brand does not switch it on.</p>
+        <HelpCallout kind="tip" label="Good to know">Searching the comments under posts is paid. It does not run until you switch it on yourself.</HelpCallout>
+      </HelpSection>
+
       <HelpSection title="What's on the page">
         <p>
           The header shows an orange radio icon, the title <HelpKey>Social Monitoring</HelpKey>, and the
@@ -40,8 +67,7 @@ export default function SocialMonitoringHelpEn() {
         <p>
           Below the header, in order: a yellow <strong>reconnect</strong> banner (only if Facebook/Instagram
           DMs need attention), the onboarding checklist, a "Did you know?" tip card, an AI-automation link
-          card, five stat cards, the analytics panel, the <strong>Monitored handles</strong> block, a filter
-          row, and finally the mention feed.
+          card, five stat cards, the analytics panel, and the <strong>Monitored handles</strong> block.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Handle">A platform profile or page you track — shown with its platform badge, name, and keywords.</HelpDef>
@@ -54,8 +80,7 @@ export default function SocialMonitoringHelpEn() {
         </dl>
         <p>
           The five stat cards are: <strong>Total mentions</strong>, <strong>New</strong>,{" "}
-          <strong>Positive</strong>, <strong>Negative</strong>, and <strong>Tickets created</strong>. The
-          filter row has three dropdowns — filter by platform, sentiment, and status.
+          <strong>Positive</strong>, <strong>Negative</strong>, and <strong>Tickets created</strong>.
         </p>
       </HelpSection>
 
@@ -135,75 +160,6 @@ export default function SocialMonitoringHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             A "Remove this monitored handle?" confirmation appears. Once you confirm, the handle leaves the
             block.
-          </HelpCallout>
-        </HelpStep>
-      </HelpSection>
-
-      <HelpSection title="Step by step: work a mention (sentiment, status, reply)">
-        <HelpStep n={1}>
-          <p>
-            In the feed each mention is a card: author name/handle, platform badge, sentiment icon, a status
-            badge (unless it's new), the text, reach/engagement, the published date, and an{" "}
-            <HelpKey>Open</HelpKey> link when available.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            With no mentions you get the "No mentions yet" empty state. The three filter dropdowns (platform,
-            sentiment, status) narrow the feed.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            In the action row under the card, set the status with <HelpKey>Reviewed</HelpKey> and{" "}
-            <HelpKey>Ignore</HelpKey>. On the right, three sentiment buttons (thumbs-up, dash, thumbs-down)
-            mark the mention positive / neutral / negative.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            Changing the status shows the matching badge on the card (e.g. "Reviewed"). The selected sentiment
-            button is colored (positive — green, negative — red), and the <strong>Positive</strong>/
-            <strong>Negative</strong> stat cards adjust accordingly.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={3}>
-          <p>
-            X, Facebook, and Instagram mentions have a <HelpKey>Reply</HelpKey> button — click it,
-            type your reply in the text box that opens, and click <HelpKey>Send reply</HelpKey>. Other
-            platforms instead get a button that just marks the mention "Replied" manually.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            A reply text box opens under the card. <HelpKey>Send reply</HelpKey> stays disabled while the
-            text is empty; while sending it shows "Sending…". On success the box closes and the feed refreshes.
-          </HelpCallout>
-        </HelpStep>
-      </HelpSection>
-
-      <HelpSection title="Step by step: convert a mention into a ticket, lead, or task">
-        <HelpStep n={1}>
-          <p>
-            If a mention is a support issue, click <HelpKey>→ Ticket</HelpKey> in the action row.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            On success an alert reports the ticket number and the button becomes a green{" "}
-            <HelpKey>Ticket ↗</HelpKey> link that opens the ticket in a new tab. The{" "}
-            <strong>Tickets created</strong> stat card goes up by one.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            If a mention is a prospect, click <HelpKey>→ Lead</HelpKey>.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            An editable lead form opens — author name, source (e.g. <code>social:twitter</code>), priority,
-            and the mention text are prefilled. Add any missing contact data and save; the mention moves to
-            "→ Lead" and the button becomes a <HelpKey>Lead ↗</HelpKey> link.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={3}>
-          <p>
-            For internal follow-up, click <HelpKey>→ Task</HelpKey>.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            An alert confirms the task was created and the button becomes a <HelpKey>Task ↗</HelpKey> link
-            that opens the task in a new tab.
           </HelpCallout>
         </HelpStep>
       </HelpSection>

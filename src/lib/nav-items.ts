@@ -19,7 +19,7 @@ import { profileAnswer } from "@/lib/erp/access"
 import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
 import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import {
-  FolderOpen, Megaphone,
+  FolderOpen, Laptop, Megaphone,
   CalendarCheck, Palmtree,
   LayoutDashboard, Building2, Users, Handshake, UserPlus, BookUser,
   CheckSquare, FileText, FileSpreadsheet, Receipt, Calculator, Brain,
@@ -36,7 +36,7 @@ import {
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature, FileInput,
-  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
+  MessageSquareText, Warehouse, NotebookText, PenLine, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
   ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
   BriefcaseBusiness, Waypoints, UsersRound,
 } from "lucide-react"
@@ -380,12 +380,11 @@ export const navItems: NavItem[] = [
   // Href'ы несут query-параметры одного роута; sidebar и matchNavItem матчат
   // их по pathname-части (см. navItemPathname), подсветка — по query.
   { module: "social", href: "/social-monitoring?scope=all&view=overview", icon: Activity, tKey: "socialMonitoringOverview", searchKeys: ["socialMonitoringOverviewFormer"], group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=mentions", icon: SearchCheck, tKey: "socialMonitoringFindings", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=replies", icon: Reply, tKey: "socialMonitoringReplies", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", searchKeys: ["socialMonitoringClientsFormer"], group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=mentions", icon: SearchCheck, tKey: "socialMonitoringFindings", searchKeys: ["socialMonitoringReplies"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=sources", icon: Plug, tKey: "socialMonitoringSources", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=scenarios", icon: Target, tKey: "socialMonitoringScenarios", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=subjects", icon: Tag, tKey: "socialMonitoringSubjects", searchKeys: ["socialMonitoringSubjectsFormer"], group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=scenarios", icon: Target, tKey: "socialMonitoringScenarios", group: "Social Monitoring", partOf: "/social-monitoring?view=monitors" },
+  { module: "social", href: "/social-monitoring?scope=all&view=subjects", icon: Tag, tKey: "socialMonitoringSubjects", searchKeys: ["socialMonitoringSubjectsFormer"], group: "Social Monitoring", partOf: "/social-monitoring?view=monitors" },
   { module: "social", href: "/social-monitoring?scope=all&view=media", icon: ScanLine, tKey: "socialMonitoringMedia", searchKeys: ["socialMonitoringMediaFormer"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=reports", icon: FileText, tKey: "socialMonitoringReports", group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=agent", icon: Sparkles, tKey: "socialMonitoringAgent", searchKeys: ["socialMonitoringAgentFormer"], group: "Social Monitoring" },
@@ -465,7 +464,9 @@ export const navItems: NavItem[] = [
   // «Склад → Отчеты» (ERP card 019): what is there on a day, how it moved, what went below zero.
   { module: "warehouse", href: "/warehouse/reports/stock", icon: PackageSearch, tKey: "warehouseStockReport", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/reports/turnover", icon: TableProperties, tKey: "warehouseTurnoverReport", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/reports/movement", icon: BarChart3, tKey: "warehouseMovementReport", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/reports/negative", icon: AlertTriangle, tKey: "warehouseNegativeReport", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/reports/check", icon: ListChecks, tKey: "warehouseCheckReport", group: "Warehouse", permissionScope: "warehouse" },
   { module: "warehouse", href: "/warehouse/nomenclature", icon: Package, tKey: "warehouseNomenclature", group: "Warehouse", permissionScope: "warehouse" },
   // The directories of «Номенклатура» and the file loading open from its page.
   { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
@@ -491,6 +492,18 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/not-reflected", icon: AlertTriangle, tKey: "accountingNotReflected", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
   // ERP card 025: from which month the goods have a cost; opened from the panel's rule «Себестоимость».
   { module: "accounting", href: "/accounting/cost", icon: PieChart, tKey: "accountingCost", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
+  // ERP card 027: entries made by hand and documents taken back.
+  { module: "accounting", href: "/accounting/operations", icon: PenLine, tKey: "accountingOperations", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 026: what a posted document wrote to the accounts; opened from the document itself.
+  { module: "accounting", href: "/accounting/entries", icon: NotebookText, tKey: "accountingEntries", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
+  // ERP card 028: the standard reports of the accountant; each is found by its own name and opens from «Отчёты».
+  { module: "accounting", href: "/accounting/reports", icon: BarChart3, tKey: "accountingReports", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/reports/balance", icon: PieChart, tKey: "accountingBalanceSheet", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/account", icon: TableProperties, tKey: "accountingAccountSheet", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/card", icon: ClipboardList, tKey: "accountingAccountCard", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/analysis", icon: ArrowRightLeft, tKey: "accountingAccountAnalysis", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/subkonto", icon: UsersRound, tKey: "accountingSubkonto", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/journal", icon: NotebookText, tKey: "accountingJournal", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
@@ -504,7 +517,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/settings/parameters/chart", icon: SlidersHorizontal, tKey: "accountingChartSetup", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   // «Параметры учёта → НДС → Способ расчёта НДС» (ERP card 014).
   { module: "accounting", href: "/accounting/settings/parameters/vat", icon: Percent, tKey: "accountingVatCalculation", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
-  { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", group: "Analytics" },
+  { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", searchKeys: ["reportsFormer"], group: "Analytics" },
+  { module: "analytics", href: "/reports/sales", icon: BarChart3, tKey: "reportsSales", group: "Analytics", partOf: "/reports" },
   { module: "analytics", href: "/reports/builder", icon: FileSpreadsheet, tKey: "reportBuilder", group: "Analytics" },
   { module: "analytics", href: "/ai/actions", icon: Inbox, tKey: "aiActions", group: "Analytics", addon: "ai" },
   { module: "analytics", href: "/ai-command-center", icon: Brain, tKey: "aiCenter", group: "Analytics", addon: "ai" },
@@ -562,6 +576,8 @@ export const navItems: NavItem[] = [
   { tenantCapability: "personnel", href: "/mtm/attendance/positions", icon: BriefcaseBusiness, tKey: "personnelPositions", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Documents sent to employees for signature and the files HR keeps for them (owner, 2026-12-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/documents", icon: FileSignature, tKey: "personnelDocuments", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // Laptops, phones, keys: what the company gave to whom (owner, 2026-12-24, step 4 of docs/module-plans/hr-pay-and-orders.md).
+  { tenantCapability: "personnel", href: "/mtm/attendance/property", icon: Laptop, tKey: "personnelProperty", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Announcements to employees and the coming birthdays (owner, 2026-12-21, step 6 of the kabinet mock).
   { tenantCapability: "personnel", href: "/mtm/attendance/announcements", icon: Megaphone, tKey: "personnelAnnouncements", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Explanations for being late or absent, all in one place (owner, 2026-11-20).

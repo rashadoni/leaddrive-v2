@@ -520,7 +520,11 @@
     "u2-B-501a",
     "u2-B-508",
     "u2-B-704",
-    "u2-B-423"
+    "u2-B-423",
+    "u2-B-313",
+    "u2-B-424",
+    "u2-B-435a",
+    "u2-B-444a"
    ],
    "steps": 9
   },
@@ -569,7 +573,8 @@
     "u4-D-4.4",
     "u4-D-4.5",
     "u4-D-4.6",
-    "u4-D-4.7"
+    "u4-D-4.7",
+    "u4-D-4.5a"
    ],
    "steps": 8
   },
@@ -637,8 +642,7 @@
    "parallel_ok": false,
    "prep": true,
    "rules": [],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 6
   },
   {
    "number": "031",
@@ -662,10 +666,10 @@
     "u3-N-10",
     "u3-D-01",
     "u3-D-02",
-    "u3-D-03"
+    "u3-D-03",
+    "u1-A-28a"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "032",
@@ -691,18 +695,10 @@
     "u3-D-28",
     "u3-D-34",
     "u3-D-35",
-    "u3-D-37"
+    "u3-D-37",
+    "u3-D-34a"
    ],
-   "steps": 0,
-   "detail": "outline",
-   "held": [
-    {
-     "rule": "u3-D-25",
-     "waits_for": [
-      "Д-25а"
-     ]
-    }
-   ]
+   "steps": 9
   },
   {
    "number": "033",
@@ -728,18 +724,11 @@
     "u3-D-22",
     "u3-D-23",
     "u3-D-24",
-    "u3-D-36"
+    "u3-D-36",
+    "u3-D-23a",
+    "u3-D-25a"
    ],
-   "steps": 0,
-   "detail": "outline",
-   "held": [
-    {
-     "rule": "u3-D-23",
-     "waits_for": [
-      "Д-23а"
-     ]
-    }
-   ]
+   "steps": 8
   },
   {
    "number": "034",
@@ -762,10 +751,12 @@
     "u3-S-04",
     "u3-S-05",
     "u3-S-06",
-    "u3-S-07"
+    "u3-S-07",
+    "u3-D-28a",
+    "u3-D-26g",
+    "u3-S-04a"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "035",
@@ -787,10 +778,11 @@
     "u2-B-415",
     "u3-D-19",
     "u3-D-19a",
-    "u3-S-06a"
+    "u3-S-06a",
+    "u3-R-04",
+    "u3-S-06b"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 8
   },
   {
    "number": "036",
@@ -813,18 +805,13 @@
     "u3-R-08",
     "u3-E-10",
     "u3-E-11",
-    "u3-E-11a"
+    "u3-E-11a",
+    "u3-R-06a",
+    "u3-CH-04a",
+    "u3-CH-07a",
+    "u1-A-46b"
    ],
-   "steps": 0,
-   "detail": "outline",
-   "held": [
-    {
-     "rule": "u3-R-06",
-     "waits_for": [
-      "Р-06а"
-     ]
-    }
-   ]
+   "steps": 9
   },
   {
    "number": "037",
@@ -850,8 +837,7 @@
     "u3-D-42",
     "u2-B-901"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 8
   },
   {
    "number": "038",
@@ -866,8 +852,7 @@
    "rules": [],
    "who": [
     "owner"
-   ],
-   "detail": "outline"
+   ]
   },
   {
    "number": "039",
@@ -895,7 +880,9 @@
     "u3-I-03",
     "u3-I-04",
     "u3-I-06",
-    "u3-I-07"
+    "u3-I-07",
+    "u3-P-08",
+    "u3-I-07a"
    ],
    "steps": 0,
    "detail": "outline",
@@ -943,18 +930,12 @@
     "u3-D-31b",
     "u3-D-31v",
     "u3-P-13",
-    "u3-P-14"
+    "u3-P-14",
+    "u3-P-14a",
+    "u2-B-475"
    ],
    "steps": 0,
-   "detail": "outline",
-   "held": [
-    {
-     "rule": "u3-P-14",
-     "waits_for": [
-      "П-14а"
-     ]
-    }
-   ]
+   "detail": "outline"
   },
   {
    "number": "041",

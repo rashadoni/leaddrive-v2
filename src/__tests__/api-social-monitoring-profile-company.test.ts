@@ -235,24 +235,21 @@ describe("ссылки из карточки компании в соцмони�
 
   it("ведут на существующий view и на реально читаемый параметр имени", () => {
     const card = read("src/components/social/company-monitoring-link.tsx")
-    const list = read("src/components/social/monitoring-profile-list.tsx")
+    const list = read("src/components/social/findings/brands-board.tsx")
     const page = read("src/app/(dashboard)/social-monitoring/page.tsx")
 
     expect(card).toContain("view=monitors&newMonitoringName=")
     expect(card).not.toContain("view=monitorings")
     // "monitors" входит в белый список значений view на странице.
-    expect(page).toContain('"monitors", "mentions", "replies"')
+    expect(page).toContain('"monitors", "mentions", "reports"')
     // Параметр реально читается и открывает мастер с подставленным именем.
-    expect(list).toContain('new URLSearchParams(window.location.search).get("newMonitoringName")')
-    expect(list).toContain("initialName={prefilledName ?? undefined}")
+    expect(list).toContain('params.get("newMonitoringName")')
+    expect(list).toContain("<NewBrand proposed={proposed} />")
   })
 
-  it("открывают карточку клиента полным набором параметров маршрута", () => {
+  it("открывают экран бренда", () => {
     const card = read("src/components/social/company-monitoring-link.tsx")
-    // parseMonitoringWorkspaceRoute требует monitoringId; без subjectName имя
-    // подставилось бы идентификатором.
-    expect(card).toContain("monitoringId=")
-    expect(card).toContain("subjectId=")
-    expect(card).toContain("subjectName=")
+    expect(card).toContain("view=monitors&brand=")
+    expect(read("src/components/social/findings/brands-board.tsx")).toContain('params.get("brand")')
   })
 })

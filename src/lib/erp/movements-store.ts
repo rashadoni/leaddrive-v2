@@ -1,0 +1,144 @@
+/**
+ * «Движения документа» (ERP cards 026, 027; rules D-2.1–D-2.4, C-02, C-02a, C-03, A-86, D-4.2, D-4.4): what a posted document wrote — its
+ * entries with their analytics, the debt, the VAT by settlement document, «НДС Продажи». Read from the books alone, as
+ * they are in force: a corrected document shows one version, a technical pair is seen nowhere. An «Операция» shows the
+ * entries written by hand; the storno of a document — the entries of that document with a minus.
+ */
+import { Prisma } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import { readContracts } from "@/lib/erp/contracts-store"
+import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
+import { OPERATION_KIND, STOCK_DIRECTION, type BookKind, type DocumentKind } from "@/lib/erp/documents"
+import { readEntries, type BookSide, type EntryKind } from "@/lib/erp/entries-store"
+import { ErpRefusal } from "@/lib/erp/legal-entity-store"
+import type { ItemKind } from "@/lib/erp/nomenclature"
+import { readReflection, type Entry } from "@/lib/erp/reflection-store"
+
+export interface DocumentGlance { id: string; kind: BookKind; number: string; date: string }
+/** One line of analytics under an account: a name, or the document it is about. `kind` — a key of `erpChart.subkonto`. */
+export interface Analytic { kind: string; text: string; document?: DocumentGlance }
+export interface EntrySide extends Omit<BookSide, "about"> { about: Analytic[] }
+export type { EntryKind }
+export interface MovementEntry { kind: EntryKind; date: string; debit: EntrySide; credit: EntrySide; amount: string; content?: string }
+/** «Задолженность дебиторов» and «Задолженность кредиторам»: `byRate` — without VAT, by «% НДС»; empty for a purchase. */
+export interface DebtMove { party: string; contract: string; document: DocumentGlance; net: string; vat: string; byRate: { rate: string; net: string }[] }
+/** «Взаимозачеты НДС» of a purchase, «НДС Разделенные взаиморасчеты с покупателями» of a sale. */
+export interface VatMove { party: string; contract: string; document: DocumentGlance; charged: string; chargedVat: string; paid: string; paidVat: string }
+/** «НДС Продажи»: `net` is the revenue as it stands on its account less the VAT — the program's own figure (rule C-02a). */
+export interface SaleVatRow { party: string; contract: string; itemKind: ItemKind; rate: string; date: string; net: string; vat: string }
+export interface Movements {
+  /** `reversed` — «Сторнируемый документ» of a storno. */
+  document: DocumentGlance & { legalEntityName: string; counterpartyName: string; reversed: DocumentGlance | null }
+  entries: MovementEntry[]
+  owed: DebtMove[]
+  due: DebtMove[]
+  vatOffsets: VatMove[]
+  saleVat: SaleVatRow[]
+  saleSettlements: VatMove[]
+}
+
+const units = (text: string) => toUnits(text, SCALE.money)
+const money = (sum: bigint) => fromUnits(sum, SCALE.money)
+
+interface Head {
+  id: string; kind: BookKind; number: string; date: string; state: string; legalEntityName: string; counterpartyId: string | null; counterpartyName: string; contractId: string | null
+  /** The document a storno takes back: its counterparty and contract are the ones above. */
+  reversedId: string | null; reversedKind: BookKind | null; reversedNumber: string | null; reversedDate: string | null
+}
+
+async function headOf(orgId: string, id: string): Promise<Head> {
+  const [row] = (await prisma.$queryRaw`
+    SELECT d."id", d."kind", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", d."state", COALESCE(e."name", '') AS "legalEntityName",
+           COALESCE(d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(c."name", '') AS "counterpartyName", COALESCE(d."contractId", o."contractId") AS "contractId",
+           o."id" AS "reversedId", o."kind" AS "reversedKind", o."number" AS "reversedNumber", to_char(o."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "reversedDate"
+      FROM "erp_documents" d
+      LEFT JOIN "erp_documents" o ON d."kind" = 'operation' AND o."organizationId" = d."organizationId" AND o."id" = d."basedOnId"
+      LEFT JOIN "erp_legal_entities" e ON e."organizationId" = d."organizationId" AND e."id" = d."legalEntityId"
+      LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = COALESCE(d."counterpartyId", o."counterpartyId")
+     WHERE d."organizationId" = ${orgId} AND d."id" = ${id}`) as Head[]
+  if (!row) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
+  return row
+}
+
+export async function readMovements(orgId: string, documentId: string): Promise<Movements> {
+  const head = await headOf(orgId, documentId)
+  const itself: DocumentGlance = { id: head.id, kind: head.kind, number: head.number, date: head.date }
+  const reversed: DocumentGlance | null = head.reversedId ? { id: head.reversedId, kind: head.reversedKind!, number: head.reversedNumber!, date: head.reversedDate! } : null
+  /** The document the debt, the VAT and the batch stand on: a storno names those of the document it takes back. */
+  const base = reversed ?? itself
+  const empty: Movements = {
+    document: { ...itself, legalEntityName: head.legalEntityName, counterpartyName: head.counterpartyName, reversed }, entries: [], owed: [], due: [], vatOffsets: [], saleVat: [], saleSettlements: [],
+  }
+  // «ДтКт» is a command of a posted document; one that moves nothing — a count — has no entries at all (rule B-433).
+  if (head.state !== "posted") throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
+  if (head.kind !== OPERATION_KIND && !STOCK_DIRECTION[head.kind]) return empty
+  const asked = { from: head.date.slice(0, 10), to: head.date.slice(0, 10), documentId }
+  const [rows, book, settlements, vat] = [await readReflection(orgId, asked), await readEntries(orgId, { ...asked, waiting: true }), await settlementsOf(orgId, documentId), await vatOf(orgId, documentId)]
+  const ids = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))]
+  const contractIds = ids([head.contractId, ...settlements.map((row) => row.contractId)])
+  const [papers, contracts] = await Promise.all([
+    glancesOf(orgId, ids([...settlements.map((row) => row.documentId), ...vat.map((row) => row.documentId)])), contractIds.length ? readContracts(orgId, { ids: contractIds }) : [],
+  ])
+  const contractOf = new Map(contracts.map((contract) => [contract.id, contract.name]))
+  const contract = contractOf.get(head.contractId ?? "") ?? ""
+  const side = ({ about, ...rest }: BookSide): EntrySide => ({ ...rest, about: about.map(({ kind, text, document }) => ({ kind, text, ...(document ? { document } : {}) })) })
+  const entries = book.map(({ kind, date, debit, credit, amount, content }): MovementEntry => ({ kind, date, debit: side(debit), credit: side(credit), amount, ...(kind === "manual" ? { content } : {}) }))
+
+  // Not split off, the VAT is recognized the day of the sale: the books tell the two ways apart (rules C-01, C-01a).
+  const sales = saleRows(rows, !vat.some((row) => row.side === "sale" && row.recognized))
+  const rates = new Map<string, bigint>()
+  for (const row of sales) rates.set(row.rate, (rates.get(row.rate) ?? 0n) + row.net)
+  const place = (id: string): DocumentGlance => (id === head.id ? itself : papers.get(id) ?? base)
+  const debts = (side: "supplier" | "customer") => settlements.filter((row) => row.side === side).map((row): DebtMove => {
+    const charged = vat.find((one) => one.documentId === row.documentId)
+    return {
+      party: row.party, contract: contractOf.get(row.contractId) ?? "", document: place(row.documentId), net: charged?.charged ?? row.amount, vat: charged?.chargedVat ?? "0.00",
+      byRate: side === "customer" ? [...rates].map(([rate, net]) => ({ rate, net: money(net) })) : [],
+    }
+  })
+  const moves = (side: "purchase" | "sale") => vat.filter((row) => row.side === side).map(({ documentId: id, party, charged, chargedVat, paid, paidVat }): VatMove => ({ party, contract, document: place(id), charged, chargedVat, paid, paidVat }))
+  return {
+    ...empty, entries, owed: debts("supplier"), due: debts("customer"), vatOffsets: moves("purchase"), saleSettlements: moves("sale"),
+    saleVat: sales.map((row) => ({ party: head.counterpartyName, contract, itemKind: row.itemKind, rate: row.rate, date: head.date, net: money(row.standing - row.vat), vat: money(row.vat) })),
+  }
+}
+
+/** A sale by the kind of its goods and the rate: `standing` — the revenue as it stands on its account, `net` — without VAT. */
+function saleRows(rows: readonly Entry[], split: boolean) {
+  const found = new Map<string, { itemKind: ItemKind; rate: string; standing: bigint; vat: bigint }>()
+  for (const row of rows) {
+    if (row.kind !== "sale.revenue" && row.kind !== "sale.vat") continue
+    const key = `${row.itemKind}|${row.vatRate}`
+    const one = found.get(key) ?? { itemKind: row.itemKind as ItemKind, rate: row.vatRate, standing: 0n, vat: 0n }
+    if (row.kind === "sale.revenue") one.standing += units(row.amount)
+    else one.vat += units(row.amount)
+    found.set(key, one)
+  }
+  return [...found.values()].map((one) => ({ ...one, net: split ? one.standing : one.standing - one.vat }))
+}
+
+async function glancesOf(orgId: string, ids: readonly string[]): Promise<Map<string, DocumentGlance>> {
+  const rows = ids.length ? ((await prisma.$queryRaw`
+    SELECT "id", "kind", "number", to_char("date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date" FROM "erp_documents"
+     WHERE "organizationId" = ${orgId} AND "id" IN (${Prisma.join([...ids])})`) as DocumentGlance[]) : []
+  return new Map(rows.map((row) => [row.id, row]))
+}
+async function settlementsOf(orgId: string, documentId: string) {
+  return (await prisma.$queryRaw`
+    SELECT s."side", s."contractId", s."settlementDocumentId" AS "documentId", COALESCE(c."name", '') AS "party", SUM(s."amount")::text AS "amount"
+      FROM "erp_settlements" s LEFT JOIN "companies" c ON c."organizationId" = s."organizationId" AND c."id" = s."counterpartyId"
+     WHERE s."organizationId" = ${orgId} AND s."documentId" = ${documentId}
+     GROUP BY s."side", s."contractId", s."settlementDocumentId", c."name" HAVING SUM(s."amount") <> 0`) as { side: string; contractId: string; documentId: string; party: string; amount: string }[]
+}
+async function vatOf(orgId: string, documentId: string) {
+  const rows = (await prisma.$queryRaw`
+    SELECT v."side", v."settlementDocumentId" AS "documentId", COALESCE(c."name", '') AS "party",
+           COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'charged'), 0)::text AS "charged", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'charged'), 0)::text AS "chargedVat",
+           COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'paid'), 0)::text AS "paid", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'paid'), 0)::text AS "paidVat",
+           COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'recognized'), 0) <> 0 AS "recognized"
+      FROM "erp_vat_events" v LEFT JOIN "companies" c ON c."organizationId" = v."organizationId" AND c."id" = v."counterpartyId"
+     WHERE v."organizationId" = ${orgId} AND v."documentId" = ${documentId}
+     GROUP BY v."side", v."settlementDocumentId", c."name" HAVING SUM(v."amount") <> 0 OR SUM(v."vat") <> 0`) as { side: string; documentId: string; party: string; charged: string; chargedVat: string; paid: string; paidVat: string; recognized: boolean }[]
+  const text = (value: string) => money(units(value))
+  return rows.map((row) => ({ ...row, charged: text(row.charged), chargedVat: text(row.chargedVat), paid: text(row.paid), paidVat: text(row.paidVat) }))
+}

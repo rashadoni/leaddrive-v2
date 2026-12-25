@@ -9,6 +9,11 @@
  * no database in `checks-unit` — and `checks` became a summary that is green
  * only when both halves are. `deploy` still waits for `checks`.
  *
+ * Since 2026-12-25 the database half is three jobs (checks-db, checks-db-2,
+ * checks-db-3), here and in pr-checks.yml: one job took 31 min in a deploy and
+ * 35–51 on a pull request. Only the first runs the event-platform migrations,
+ * so a gate in the other two must create a database of its own.
+ *
  * What a split can quietly get wrong, and these tests hold:
  * - a half that is skipped, cancelled or red must stop the deploy;
  * - each half checks out and runs the target's code, so each must pass the
@@ -25,10 +30,10 @@ import { describe, expect, it } from "vitest"
 // ci-static-checks-skipped-on-main.test.ts for why not through js-yaml).
 const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy.yml"), "utf8")
 
-function jobBlock(jobName: string): string {
-  const lines = workflow.split("\n")
+function jobBlock(jobName: string, text = workflow): string {
+  const lines = text.split("\n")
   const start = lines.findIndex((line) => line === `  ${jobName}:`)
-  expect(start, `deploy.yml has no job "${jobName}"`).toBeGreaterThan(-1)
+  expect(start, `no job "${jobName}"`).toBeGreaterThan(-1)
   const end = lines.findIndex((line, i) => i > start && /^ {2}\S/.test(line))
   return lines.slice(start, end === -1 ? lines.length : end).join("\n")
 }
@@ -46,7 +51,8 @@ function jobNeeds(block: string): string[] {
   return line.split(",").map((name) => name.trim()).filter(Boolean)
 }
 
-const HALVES = ["checks-db", "checks-unit"] as const
+const DB_PARTS = ["checks-db", "checks-db-2", "checks-db-3"] as const
+const HALVES = [...DB_PARTS, "checks-unit"] as const
 const halves = HALVES.map((name) => ({ name, block: jobBlock(name) }))
 const summary = jobBlock("checks")
 const build = jobBlock("build")
@@ -60,17 +66,19 @@ const ADMISSION = [
   "Remove checkout credential before repository code",
 ]
 
-describe("deploy.yml quality gates in two halves", () => {
+describe("deploy.yml quality gates side by side", () => {
   it("lets deploy start only after the summary, and the summary only on two successes", () => {
     const deploy = jobBlock("deploy")
     expect(jobNeeds(deploy)).toEqual(["checks", "build"])
     expect(jobIf(deploy)).toContain("needs.checks.result == 'success'")
 
-    expect(jobNeeds(summary)).toEqual(["dispatch_input_preflight", "resume_build_admission", "checks-db", "checks-unit"])
-    expect(stepNames(summary)).toEqual(["Both halves passed"])
+    expect(jobNeeds(summary)).toEqual(["dispatch_input_preflight", "resume_build_admission", ...HALVES])
+    expect(stepNames(summary)).toEqual(["Every part passed"])
     expect(summary).toContain("DB_RESULT: ${{ needs.checks-db.result }}")
+    expect(summary).toContain("DB2_RESULT: ${{ needs.checks-db-2.result }}")
+    expect(summary).toContain("DB3_RESULT: ${{ needs.checks-db-3.result }}")
     expect(summary).toContain("UNIT_RESULT: ${{ needs.checks-unit.result }}")
-    expect(summary).toContain('if [ "$DB_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then')
+    expect(summary).toContain('if [ "$DB_RESULT" != success ] || [ "$DB2_RESULT" != success ] || [ "$DB3_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then')
     // The summary keeps the name a release run is checked by.
     expect(summary).toMatch(/^ {4}name: Quality & security gates$/m)
     expect(readFileSync(join(process.cwd(), "scripts/event-platform/inventory-admission.mjs"), "utf8")).toContain(
@@ -102,14 +110,15 @@ describe("deploy.yml quality gates in two halves", () => {
   })
 
   it("keeps every database gate in the half that has the database", () => {
-    const [db, unit] = halves.map((half) => half.block)
-    expect(db).toMatch(/^ {4}services:\n {6}event-platform-postgres:$/m)
+    const databases = halves.slice(0, DB_PARTS.length).map((half) => half.block)
+    const unit = halves[DB_PARTS.length].block
+    for (const db of databases) expect(db).toMatch(/^ {4}services:\n {6}event-platform-postgres:$/m)
     expect(unit).not.toMatch(/^ {4}services:/m)
     // A step that points a test at Postgres in checks-unit would fail to
     // connect, or — for a test that skips without its database — prove nothing.
     expect(unit).not.toMatch(/_DATABASE_URL:/)
     expect(unit).not.toContain("127.0.0.1:5432")
-    expect(stepNames(db).filter((step) => step.endsWith("database gate")).length).toBeGreaterThan(80)
+    expect(databases.flatMap(stepNames).filter((step) => step.endsWith("database gate")).length).toBeGreaterThan(80)
     expect(stepNames(unit)).toEqual([
       ...ADMISSION,
       "Setup Node.js",
@@ -133,9 +142,31 @@ describe("deploy.yml quality gates in two halves", () => {
       "Cache generated Prisma client",
       "Generate Prisma client",
     ])
-    const [db, unit] = halves.map((half) => stepNames(half.block).filter((step) => !setup.has(step)))
-    expect(db.filter((step) => unit.includes(step))).toEqual([])
-    expect(new Set(db).size).toBe(db.length)
+    setup.add("Resolve the per-job Postgres port")
+    const steps = halves.flatMap((half) => stepNames(half.block).filter((step) => !setup.has(step)))
+    expect(steps.filter((step, i) => steps.indexOf(step) !== i)).toEqual([])
+  })
+
+  it("lets only the first database part use the shared migrated database", () => {
+    // checks-db-2 and checks-db-3 start on an empty event_platform_test: a gate
+    // there that reads it instead of creating its own database would fail, or
+    // pass for the wrong reason. Such a gate belongs in the first part.
+    const prChecks = readFileSync(join(process.cwd(), ".github/workflows/pr-checks.yml"), "utf8")
+    for (const [text, prefix] of [[workflow, "checks-db"], [prChecks, "static-checks-db"]] as const) {
+      expect(jobBlock(prefix, text)).toContain("node scripts/ci/test-event-platform-migrations.mjs")
+      for (const part of [2, 3]) {
+        const steps = jobBlock(`${prefix}-${part}`, text).split(/^(?= {6}- name: )/m).slice(1)
+        const gates = steps.filter((step) => /_DATABASE_URL:/.test(step))
+        expect(gates.length, `${prefix}-${part}`).toBeGreaterThan(30)
+        for (const gate of gates) {
+          const files = gate.match(/(?:src\/__tests__|scripts)\/[\w./-]+\.test\.(?:ts|mjs)/g) ?? []
+          expect(files.length, gate).toBeGreaterThan(0)
+          for (const file of files) {
+            expect(readFileSync(join(process.cwd(), file), "utf8"), file).toContain("CREATE DATABASE")
+          }
+        }
+      }
+    }
   })
 
   it("keeps each half's cap at 60 minutes", () => {

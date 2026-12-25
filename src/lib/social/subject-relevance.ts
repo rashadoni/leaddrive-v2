@@ -10,7 +10,7 @@ import {
   type RelevanceConfidencePolicy,
 } from "@/lib/social/relevance-confidence-policy"
 
-export const SUBJECT_MATCHER_VERSION = "subject_relevance_v12_negative_parent_threads"
+export const SUBJECT_MATCHER_VERSION = "subject_relevance_v13_azerbaijani_endings"
 
 export type SubjectMatchDecision = {
   subjectId: string
@@ -38,13 +38,45 @@ function escaped(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
-function termMatches(corpus: string, rawTerm: string, kind?: string): boolean {
+/**
+ * The endings an Azerbaijani word takes: «dəm qazı» is written «dəm qazından»,
+ * «Baku Electronics» — «Baku Electronicsdə». Plural, belonging, then case.
+ */
+const AZ_ENDING = "(?:l[aəe]r)?(?:s?[ıiuü])?(?:n?[ıiuü]n|[ny]?[ıiuü]|[ny]?[aəe]|n?d[aəe](?:n|ki)?|y?l[aəe]|d[ıiuü]r)?"
+
+/**
+ * A phrase, or a word long enough that a few letters after it are its ending and
+ * not another word. Handles, hashtags and domains are taken as they are.
+ */
+function takesEnding(term: string, kind?: string): boolean {
+  return !["HANDLE", "HASHTAG", "DOMAIN"].includes(kind ?? "")
+    && /\p{L}$/u.test(term)
+    && (term.includes(" ") || term.length >= 8)
+}
+
+/**
+ * Capitals lose the dotless «ı» («DƏM QAZI» lowercases to «qazi»), and people type
+ * «dem qazi» on a Latin keyboard: a letter of the phrase also stands for its twin.
+ */
+const TWIN_LETTERS: Record<string, string> = {
+  "ı": "[ıi]", i: "[iı]", "ə": "[əe]", "ğ": "[ğg]", "ş": "[şs]", "ç": "[çc]", "ö": "[öo]", "ü": "[üu]",
+}
+
+/** `endings`: also as Azerbaijani declines it — for what is looked for, never for what is excluded. */
+function termMatches(corpus: string, rawTerm: string, kind?: string, endings = false): boolean {
   const term = normalizeSubjectTerm(rawTerm)
   if (!term) return false
   if (kind === "DOMAIN") return corpus.includes(term)
   const prefix = kind === "HANDLE" ? "@?" : kind === "HASHTAG" ? "#?" : ""
-  return new RegExp(`(^|[^\\p{L}\\p{N}_])${prefix}${escaped(term)}(?=$|[^\\p{L}\\p{N}_])`, "iu").test(corpus)
+  const declined = endings && takesEnding(term, kind)
+  const body = declined
+    ? Array.from(term, (letter) => TWIN_LETTERS[letter] ?? escaped(letter)).join("") + AZ_ENDING
+    : escaped(term)
+  return new RegExp(`(^|[^\\p{L}\\p{N}_])${prefix}${body}(?=$|[^\\p{L}\\p{N}_])`, "iu").test(corpus)
 }
+
+/** Whether a text carries the phrase as Azerbaijani writes it: declined, in capitals, on a Latin keyboard. */
+export const mentionsPhrase = (text: string, phrase: string): boolean => termMatches(normalizeSubjectTerm(text), phrase, undefined, true)
 
 function isCommentLike(input: IngestInput): boolean {
   return ["COMMENT", "REPLY"].includes(String(input.contentKind).toUpperCase())
@@ -384,7 +416,7 @@ function evaluateSubject(subject: SubjectForMatch, input: IngestInput, corpus: s
   }
 
   const positiveAliases = subject.aliases.filter(alias => !alias.isNegative && alias.kind !== "NEGATIVE")
-  const matchedAliases = positiveAliases.filter(alias => termMatches(corpus, alias.normalizedValue, alias.kind))
+  const matchedAliases = positiveAliases.filter(alias => termMatches(corpus, alias.normalizedValue, alias.kind, true))
   const requiredContextMatches = matchedValues(corpus, subject.requiredContext)
   // География объекта («Azərbaycan») — ВТОРОЙ подтверждающий сигнал, не более.
   // Родовые имена вроде «Grandmart» и «Bravo Supermarket» собирают зарубежных

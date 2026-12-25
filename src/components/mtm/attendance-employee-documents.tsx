@@ -11,8 +11,10 @@ import { FileText, Paperclip, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { DOCUMENTS_API as BASE, FilePick, Notice, documentProblemKey, useDay } from "@/components/mtm/attendance-document-parts"
+import { CertificateDone, CertificateList, CertificateMaker, useCertificates, type CertificateStart } from "@/components/mtm/attendance-certificates"
 import { SentDocuments } from "@/components/mtm/attendance-document-list"
 import { DocumentSend, DocumentWall, type DocumentChoices, type SendStart } from "@/components/mtm/attendance-document-send"
+import type { CertificateRow } from "@/lib/mtm/certificates-store"
 import { EMPLOYEE_FILE_MAX_BYTES } from "@/lib/mtm/employee-documents"
 
 function Card({ title, action, children, testId }: { title: string; action?: ReactNode; children: ReactNode; testId?: string }) {
@@ -33,6 +35,7 @@ export function EmployeeDocumentsPanel({ agentId, name, sendNow = false }: { age
   const [error, setError] = useState<string | null>(null), [sending, setSending] = useState<"wall" | SendStart | null>(sendNow ? "wall" : null), [notice, setNotice] = useState<string | null>(null)
   const [upload, setUpload] = useState<File | null>(null), [uploadTitle, setUploadTitle] = useState(""), [uploading, setUploading] = useState(false), [fileError, setFileError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement | null>(null)
+  const certificates = useCertificates(agentId), [making, setMaking] = useState<CertificateStart | null>(null), [made, setMade] = useState<CertificateRow | null>(null)
   const load = useCallback(async () => {
     setError(null)
     try {
@@ -76,14 +79,17 @@ export function EmployeeDocumentsPanel({ agentId, name, sendNow = false }: { age
   return <div className="space-y-5" data-testid="documents-panel">
     {!choices.manageable ? <Notice tone="warn" testId="documents-own">{t("errors.ownCard")}</Notice> : null}
     {notice ? <Notice tone="ok" testId="documents-sent">{notice}</Notice> : null}
-    {!sending ? null : !choices.reachable.phone && !choices.reachable.email ? <Notice tone="error" testId="send-no-contact">{t("errors.noContact")}</Notice>
+    {made ? <CertificateDone row={made} /> : null}
+    {making && certificates.page ? <CertificateMaker key={making.ask?.id ?? making.kind} start={making} page={certificates.page} onClose={() => setMaking(null)} onDone={row => { setMaking(null); setMade(row); void certificates.load() }} />
+      : !sending ? null : !choices.reachable.phone && !choices.reachable.email ? <Notice tone="error" testId="send-no-contact">{t("errors.noContact")}</Notice>
       : sending === "wall" ? <Card title={t("whatTitleFor", { name })} action={<Button type="button" variant="ghost" className="min-h-11 rounded-full" onClick={() => setSending(null)}>{t("cancel")}</Button>}>
-        <DocumentWall person orders={orders} savedTemplates={choices.savedTemplates} onPick={doc => setSending({ doc })} /></Card>
+        <DocumentWall person orders={orders} savedTemplates={choices.savedTemplates} seesPay={choices.templates.contract !== null} onCertificate={certificates.page ? kind => { setSending(null); setMade(null); setMaking({ kind, person: { id: agentId, name } }) } : undefined} onPick={doc => setSending({ doc })} /></Card>
       : <DocumentSend key={`${sending.doc}:${sending.title ?? ""}`} start={sending} person={{ id: agentId, name }} loaded={choices} people={[]} orders={orders} savedTemplates={choices.savedTemplates} onClose={() => setSending(null)} onSent={text => { setSending(null); setNotice(text); void load() }} />}
     <Card title={t("sentTitle")} testId="documents-sent-card"
       action={choices.manageable && !sending ? <Button type="button" className="min-h-11 rounded-full px-5" data-testid="document-send-open" onClick={() => { setSending("wall"); setNotice(null) }}><Send className="mr-2 h-4 w-4" aria-hidden="true" />{t("sendButton")}</Button> : null}>
       <SentDocuments onCard documents={choices.documents} savedTemplates={choices.savedTemplates} onChanged={() => void load()} onResend={start => { setNotice(null); setSending(start) }} onNotice={setNotice} />
     </Card>
+    {certificates.page && (certificates.page.waiting.length || certificates.page.done.length) ? <Card title={t("certificatesTitle")} testId="documents-certificates-card"><CertificateList onCard page={certificates.page} onMake={row => { setSending(null); setMade(null); setMaking({ kind: row.kind, ask: row }) }} onChanged={() => void certificates.load()} /></Card> : null}
     <Card title={t("filesTitle")} testId="documents-files-card">
       <div className="space-y-3">
         {files.manageable ? <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">

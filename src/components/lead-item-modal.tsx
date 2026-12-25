@@ -14,7 +14,8 @@ import {
   ArrowRight, Plus, Copy, Send, RefreshCw, CheckCircle, Trash2, Ban, Save, XCircle,
   Globe, DollarSign, Calendar, Clock, Tag, User,
 } from "lucide-react"
-import { getLeadScoreFactorLabel } from "@/lib/leads/score-factor-labels"
+import { ScoreReasons } from "@/components/person-card/score-reasons"
+import { scoreReasons } from "@/lib/person-card/lead-model"
 import { modelConversionProbability } from "@/lib/leads/conversion-probability"
 import { cn, fmtAmount } from "@/lib/utils"
 
@@ -292,7 +293,6 @@ export function LeadItemModal({ open, onOpenChange, lead, orgId, onSaved, onConv
   const grade = getGrade(displayLead.score)
   const details = (displayLead.scoreDetails as any) || {}
   const reasoning = details.reasoning
-  const factors = details.factors || {}
   // Only Da Vinci's own estimate — never the score × 0.85.
   const conversionProb = modelConversionProbability(details)
   const daysSinceCreation = Math.floor((Date.now() - new Date(displayLead.createdAt).getTime()) / 86400000)
@@ -931,22 +931,10 @@ export function LeadItemModal({ open, onOpenChange, lead, orgId, onSaved, onConv
                 </div>
                 {conversionProb == null && <p className="text-xs text-muted-foreground">{t("convProbNone")}</p>}
 
-                {Object.keys(factors).length > 0 && (
-                  <div>
-                    <h5 className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider">{t("modalFactors")}</h5>
-                    <div className="space-y-2">
-                      {Object.entries(factors).map(([key, value]) => (
-                        <div key={key} className="flex items-center gap-3">
-                          <span className="text-xs text-muted-foreground w-36 truncate">
-                            {getLeadScoreFactorLabel(key, t)}
-                          </span>
-                          <div className="flex-1 h-2.5 bg-muted rounded-full overflow-hidden">
-                            <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${Math.min(100, (Number(value) / 20) * 100)}%` }} />
-                          </div>
-                          <span className="text-xs font-medium w-8 text-right">{String(value)}</span>
-                        </div>
-                      ))}
-                    </div>
+                {scoreReasons(details).lines.length > 0 && (
+                  <div className="space-y-3">
+                    <h5 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t("modalFactors")}</h5>
+                    <ScoreReasons details={details} />
                   </div>
                 )}
 

@@ -47,10 +47,12 @@ export default function CampaignroiHelpEn() {
           <HelpDef term="Conversion funnel">Recipients → Sent → Opened → Clicked → Deals → Won — bars showing how many people the campaign carried through each stage.</HelpDef>
         </dl>
         <p>
-          The summary bar holds three figures: <strong>Sent</strong> (the share of messages
-          successfully delivered to recipients), <strong>Open Rate</strong>, and{" "}
-          <strong>Click Rate</strong> — these are averages across all campaigns. Hover the small "i"
-          icon next to each figure for a tooltip explaining what it measures.
+          The summary bar holds three figures: <strong>Sent</strong> (the share of recipients the
+          campaigns were sent to), <strong>Open Rate</strong>, and <strong>Click Rate</strong>. Opens
+          and clicks are recorded for email campaigns only, so the two rates are counted over sent
+          emails alone — SMS, WhatsApp and Telegram campaigns are left out of them. If no email has been
+          sent yet, a "—" dash stands where the rate would be. Hover the small "i" icon next to each
+          figure for a tooltip explaining what it measures.
         </p>
       </HelpSection>
 
@@ -87,8 +89,8 @@ export default function CampaignroiHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A gray-bordered row holds three percentage values in bold, each with a small "i" icon next
-            to it. Hovering the icon opens a tooltip explaining that figure (e.g. "Percentage of
-            delivered messages that were opened").
+            to it — or a "—" dash where nothing records the step. Hovering the icon opens a tooltip
+            explaining that figure (e.g. "Share of sent emails that were opened").
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -97,7 +99,7 @@ export default function CampaignroiHelpEn() {
         <HelpStep n={1}>
           <p>
             Look at any campaign card in the list. Each card shows the key figures in one row: name,
-            type badge (email/SMS), status badge, <HelpKey>Revenue</HelpKey>, the{" "}
+            type badge (email, SMS, WhatsApp or Telegram), status badge, <HelpKey>Revenue</HelpKey>, the{" "}
             <HelpKey>Attributed</HelpKey> figure (if a model exists), <HelpKey>Cost</HelpKey>,{" "}
             <HelpKey>Deals</HelpKey>, <HelpKey>Won</HelpKey>, <HelpKey>Leads</HelpKey>, and a large ROI
             percentage on the right.
@@ -129,7 +131,9 @@ export default function CampaignroiHelpEn() {
             Six bars appear: <strong>Recipients</strong>, <strong>Sent</strong>, <strong>Opened</strong>,{" "}
             <strong>Clicked</strong>, <strong>Deals</strong>, <strong>Won</strong>. Each bar is
             labeled with the exact count and percentage (relative to recipients); the bar's length
-            reflects that percentage, and the color shifts from step to step.
+            reflects that percentage, and the color shifts from step to step. On an SMS, WhatsApp or
+            Telegram campaign the Opened and Clicked bars read "—" with no bar: those channels do not
+            record opens or clicks, so there is no count to show — it is not zero.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -139,8 +143,10 @@ export default function CampaignroiHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Two side-by-side cards: each shows this campaign's percentage as a bold number with a bold
-            colored bar, and below it "Avg. all campaigns" as a thin gray bar. This lets you see at a
-            glance whether the campaign is above or below average.
+            colored bar, and below it "Avg. all campaigns" as a thin gray bar. The average counts only
+            campaigns that record the step (email). On a campaign of another channel the card reads "—"
+            instead of a percentage, with a note that opens and clicks are recorded for email campaigns
+            only.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>

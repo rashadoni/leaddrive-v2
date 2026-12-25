@@ -53,7 +53,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
+  "acc_entries", "erp_operation_lines", "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
   "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
   "erp_posting_settings", "erp_cost_items", "erp_other_income_expenses", "erp_warehouse_responsibles", "erp_warehouses",
@@ -185,10 +185,13 @@ ${MIGRATIONS.map((one) => readFileSync(`prisma/migrations/${one}/migration.sql`,
 ${readFileSync(`prisma/migrations/${THIS_CARD}/migration.sql`, "utf8")}
 ${readFileSync("prisma/migrations/20270324090000_erp_receipt_from_eqaime/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270325090000_erp_cost_of_goods/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270326090000_erp_document_entries/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270327090000_erp_manual_operations/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270330090000_erp_stock_at_own_moment/migration.sql", "utf8")}
 COMMIT;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
-REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries" FROM "${scratch!.role}";
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts", "erp_eqaime_entries", "erp_account_rules", "erp_facts", "erp_settlements", "erp_vat_events", "wh_value_entries", "acc_entries" FROM "${scratch!.role}";
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balances" FROM "${scratch!.role}";`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -489,16 +492,18 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(both.filter((one) => one.base !== one.code)).toEqual([])
   })
 
-  it("the receipts posted before the card: they stand on «Без договора», and their debt is counted when it is asked for", async () => {
+  it("the documents posted before the card: they stand on «Без договора», and their debt is counted when it is asked for — the supplier's and the customer's", async () => {
     as("admin", OLD)
     const before = await owed()
-    expect([before.total, before.uncounted, before.parties.map((one: { name: string; without: boolean }) => [one.name, one.without])]).toEqual(["0.00", 1, [["Köhnə Təchizat", true]]])
+    expect([before.total, before.uncounted, before.parties.map((one: { name: string; without: boolean }) => [one.name, one.without])]).toEqual(["0.00", 2, [["Köhnə Təchizat", true]]])
     // The draft waits as it was; the sale stands on its own contract with the buyer.
     const placed = await inTenant(() => prisma.$queryRawUnsafe(`SELECT d.id, c.kind FROM erp_documents d LEFT JOIN erp_contracts c ON c.id = d."contractId" ORDER BY d.id`), OLD)
     expect(placed).toEqual([{ id: "old-draft", kind: null }, { id: "old-receipt", kind: "supplier" }, { id: "old-sale", kind: "customer" }])
-    expect((await call(debts.POST(req(`${ACCOUNTING}/contracts`, "POST", {})))).body.data).toEqual({ done: 1, left: 0 })
+    expect((await call(debts.POST(req(`${ACCOUNTING}/contracts`, "POST", {})))).body.data).toEqual({ done: 2, left: 0 })
     const after = await owed()
     expect([after.total, after.invoices, after.uncounted]).toEqual(["236.00", 1, 0])
+    const due = await owed("?side=customer")
+    expect([due.total, due.invoices]).toEqual(["35.40", 1])
     // The stock did not move, and a second press does nothing.
     expect(await inTenant(() => prisma.$queryRawUnsafe(`SELECT quantity::text AS q FROM wh_balances`), OLD)).toEqual([{ q: "9.000" }])
     expect((await call(debts.POST(req(`${ACCOUNTING}/contracts`, "POST", {})))).body.data).toEqual({ done: 0, left: 0 })

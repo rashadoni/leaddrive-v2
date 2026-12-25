@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { formatTime } from "@/lib/format-date"
 import type { FeedGroup, FeedItem } from "@/lib/person-card/feed"
 import { cn } from "@/lib/utils"
-import { Ask, channelName, Chip, FOOT_BUTTON, GROWING_FIELD, sendJson, useMoments } from "./kit"
+import { Ask, channelName, Chip, FOOT_BUTTON, GROWING_FIELD, sendJson, useMoments, WALL_PANEL } from "./kit"
 
 const ICON: Record<FeedItem["kind"], ReactNode> = {
   call: <Phone />, message: <MessageCircle />, email: <Mail />, note: <StickyNote />, task: <ClipboardList />, ticket: <LifeBuoy />, deal: <Handshake />, quote: <FileText />, contract: <FileText />,
@@ -65,13 +65,15 @@ const atMidnight = (iso: string) => { const at = new Date(iso); return (at.getHo
 
 const dayKey = (iso: string) => new Date(iso).toDateString()
 
-export function PersonHistory({ api, about, mayNote, version, onNoted }: {
+export function PersonHistory({ api, about, mayNote, version, wide, onNoted }: {
   /** `/api/v1/contacts/<id>/timeline`, or the lead's. */
   api: string
   about: { relatedType: "contact" | "lead"; relatedId: string; contactId?: string }
   mayNote: boolean
   /** Grows when something was done on the card: the first page is read again. */
   version: number
+  /** The whole width of the card: the note is written beside the heading. */
+  wide?: boolean
   onNoted: () => void
 }) {
   const t = useTranslations("personCard")
@@ -121,14 +123,17 @@ export function PersonHistory({ api, about, mayNote, version, onNoted }: {
   let shownDay = ""
   let leadShown = false
   return (
-    <section id="card-history" data-testid="card-history" className="flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-5">
-      <h2 className="flex items-center gap-1 text-lg font-bold">{t("feed.title")}<Ask text={t("feed.hint")} /></h2>
+    <section id="card-history" data-testid="card-history" className={cn("flex min-w-0 flex-col bg-card", wide ? WALL_PANEL : "gap-4 rounded-2xl border p-4 sm:p-5")}>
+      <div className={wide ? "flex flex-wrap items-center gap-x-5 gap-y-3" : "contents"}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <h2 className={cn("flex items-center text-lg font-bold", wide ? "gap-3" : "gap-1")}>{wide && <img src="/icons/kabinet/clock.svg" alt="" className="h-11 w-11" />}{t("feed.title")}<Ask text={t("feed.hint")} /></h2>
       {mayNote && (
-        <form className="flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); void save() }}>
+        <form className={cn("flex items-end gap-2", wide && "min-w-0 flex-[1_1_360px]")} onSubmit={(event) => { event.preventDefault(); void save() }}>
           <Textarea id="card-note" rows={1} value={note} onChange={(event) => setNote(event.target.value)} aria-label={t("feed.kind.note")} placeholder={t("feed.note")} className={GROWING_FIELD} />
           <Button type="submit" variant="outline" disabled={saving || !note.trim()} data-testid="card-note-save" className="h-11 gap-2 px-4 font-semibold">{saving && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}{t("feed.write")}</Button>
         </form>
       )}
+      </div>
       {groups.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {[null, ...groups].map((one) => <Chip key={one ?? "all"} pressed={group === one} testId={`card-feed-${one ?? "all"}`} onClick={() => { setOpen(null); setGroup(one) }}>{one === null ? t("feed.all") : t(one === "note" ? "feed.notes" : `feed.${one}`)}</Chip>)}

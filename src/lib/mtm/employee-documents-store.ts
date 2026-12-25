@@ -30,16 +30,27 @@ import { ATTENDANCE_TRACKED_CARD_WHERE } from "@/lib/mtm/attendance-tracking"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
 import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-errors"
 import type { AttendanceReviewer } from "@/lib/mtm/attendance-request-decision"
-import { attendanceEmployeeManager, readAttendanceHireDates } from "@/lib/mtm/attendance-employee-store"
+import { attendanceEmployeeManager } from "@/lib/mtm/attendance-employee-store"
 import { currentDateKey } from "@/lib/mtm/mobile-week"
 import { companyFacts, readLeaveOrderPaper } from "@/lib/mtm/leave-orders"
 import { buildLeaveOrderPdfForSigning, drawPersonnelPaper } from "@/lib/mtm/leave-order-pdf"
 import { readEmployeeDossierFile } from "@/lib/mtm/employee-dossier-store"
 import { listSavedTemplatesIn, openSavedTemplate, addSavedTemplate, type SavedTemplateRow } from "@/lib/mtm/employee-doc-templates-store"
 import {
-  isNumberedTemplate, nextTemplateNumber, readTemplateFields, templateDocumentTitle, templateOrderYear, templatePaperText, templateStart,
-  templateTakesCompanySigner, type AnyTemplateFields, type EmployeeTemplateKey, type NumberedTemplateKey, type PersonnelPaperText, type TemplateCompany, type TemplateStart,
+  isNumberedTemplate, isSealedTemplate, nextTemplateNumber, NUMBERED_TEMPLATES, readTemplateFields, templateDocumentTitle, templateNamesPay, templateNeedsCompanySigner, templateOrderYear, templatePaperText, templateStart,
+  templateTakesCompanySigner, type AnyTemplateFields, type ContractFields, type EmployeePaperKey, type EmployeeTemplateKey, type NumberedTemplateKey, type PersonnelPaperText, type TemplateCompany, type TemplateStart,
 } from "@/lib/mtm/employee-templates"
+import { labourContractText } from "@/lib/mtm/labour-contract"
+import { readContractParties, type ContractParties } from "@/lib/mtm/labour-contract-parties"
+import { payAccess, payInForce, requirePayAccess } from "@/lib/mtm/pay-store"
+import { payField } from "@/lib/mtm/positions"
+import { drawInstructionPaper, paperPlaces } from "@/lib/mtm/position-paper-pdf"
+import { attendanceRuleForDate, minutesOfDay } from "@/lib/mtm/attendance-rules"
+import { readAttendanceRules } from "@/lib/mtm/attendance-rule-store"
+import { leaveBalance } from "@/lib/mtm/leave-year"
+import { readLeaveFacts } from "@/lib/mtm/leave-store"
+import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
+import { decryptForTenantBound, encryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
 import { leaveOrderText } from "@/lib/mtm/leave-order-text"
 import type { LeaveOrderFacts } from "@/lib/mtm/leave-contract"
 import { buildSignaturePage } from "@/lib/mtm/employee-document-pdf"
@@ -59,6 +70,10 @@ import type { SignPlace } from "@/lib/sign-docs/places"
 type Tx = Prisma.TransactionClient
 const AUDIT_KIND = "mtm_attendance_documents"
 export const EMPLOYEE_FILES_DIRECTORY = "employee-files"
+export const EMPLOYEE_SIGN_DOCUMENTS_TABLE = "mtm_employee_sign_documents"
+/** What a contract, a bonus or a reprimand was filled in with — sealed; read by what counts from it (the month's pay, step 3). */
+export const sealPaperFields = (organizationId: string, fields: AnyTemplateFields) => encryptForTenantBound(organizationId, EMPLOYEE_SIGN_DOCUMENTS_TABLE, "sealedFields", JSON.stringify(fields))
+export const openPaperFields = <T extends AnyTemplateFields>(organizationId: string, sealed: string): T => JSON.parse(decryptForTenantBound(organizationId, EMPLOYEE_SIGN_DOCUMENTS_TABLE, "sealedFields", sealed)) as T
 const STORED_NAME = /^[0-9a-f]{32}\.(pdf|jpg|png|webp)$/
 
 const fail = (code: string, status = 409): never => { throw new AttendanceRequestError(code, status) }
@@ -187,6 +202,9 @@ export const LINK_SELECT = {
 } satisfies Prisma.MtmEmployeeSignDocumentSelect
 export type LinkRow = Prisma.MtmEmployeeSignDocumentGetPayload<{ select: typeof LINK_SELECT }>
 
+/** The paper writes a salary or a sum: a change of position or pay, a contract, a bonus. */
+const paperNamesPay = (link: { source: string; templateKey: string | null }) => link.source === "change" || templateNamesPay(link.templateKey as EmployeePaperKey | null)
+
 export function toRow(link: LinkRow, access: { isAdmin: boolean }, actor: AttendanceReviewer, now: Date): EmployeeDocumentRow {
   const envelope = link.signDocument.envelopes[0] ?? null
   const status = documentStatus(envelope, now)
@@ -197,7 +215,7 @@ export function toRow(link: LinkRow, access: { isAdmin: boolean }, actor: Attend
     title: link.signDocument.title,
     source: link.source as EmployeeDocumentSource,
     leaveOrderNumber: link.leaveOrder?.number ?? null,
-    templateKey: (link.templateKey as EmployeeTemplateKey | null) ?? null,
+    templateKey: (link.templateKey as EmployeePaperKey | null) ?? null,
     orderNumber: link.orderNumber ?? null,
     changeId: link.changeId ?? null,
     batchId: link.signDocument.batchId ?? null,
@@ -234,11 +252,12 @@ const BATCHES_SHOWN = 50
 export async function readEmployeeDocuments(actor: AttendanceReviewer, options: { agentId?: string } = {}, now = new Date()): Promise<{ documents: EmployeeDocumentRow[]; batches: EmployeeDocumentBatch[]; counts: EmployeeDocumentCounts; readyOrders: ReadyLeaveOrder[]; more: boolean }> {
   return prisma.$transaction(async (tx: Tx) => {
     const access = await attendanceEmployeeManager(tx, actor), organizationId = actor.organizationId
-    const monthOf = (at: Date) => currentDateKey(at, access.timezone).slice(0, 7)
+    const monthOf = (at: Date) => currentDateKey(at, access.timezone).slice(0, 7), { seesPay } = await payAccess(tx, organizationId, access)
+    const rowOf = (link: LinkRow): EmployeeDocumentRow => ({ ...toRow(link, access, actor, now), ...(!seesPay && paperNamesPay(link) ? { payHidden: true } : {}) })
     if (options.agentId) {
       await cardOf(tx, organizationId, options.agentId)
       const links = await tx.mtmEmployeeSignDocument.findMany({ where: { organizationId, agentId: options.agentId }, orderBy: [{ createdAt: "desc" }, { signDocumentId: "desc" }], take: 501, select: LINK_SELECT })
-      const documents = (links as LinkRow[]).slice(0, 500).map((link) => toRow(link, access, actor, now))
+      const documents = (links as LinkRow[]).slice(0, 500).map(rowOf)
       return { documents, batches: [], counts: employeeDocumentCounts(documents, now, monthOf), readyOrders: [], more: links.length > 500 }
     }
     const singles = await tx.mtmEmployeeSignDocument.findMany({ where: { organizationId, signDocument: { batchId: null } }, orderBy: [{ createdAt: "desc" }, { signDocumentId: "desc" }], take: 501, select: LINK_SELECT })
@@ -249,7 +268,7 @@ export async function readEmployeeDocuments(actor: AttendanceReviewer, options: 
     const copies = recent.length
       ? (await tx.mtmEmployeeSignDocument.findMany({ where: { organizationId, signDocument: { batchId: { in: recent.map((row) => row.batchId) } } }, orderBy: [{ createdAt: "asc" }, { signDocumentId: "asc" }], select: LINK_SELECT })) as LinkRow[]
       : []
-    const documents = (singles as LinkRow[]).slice(0, 500).map((link) => toRow(link, access, actor, now))
+    const documents = (singles as LinkRow[]).slice(0, 500).map(rowOf)
     const copyRows = copies.map((link) => toRow(link, access, actor, now))
     const batches = recent.map(({ batchId }) => employeeDocumentBatch(batchId, copyRows.filter((row) => row.batchId === batchId)))
     return { documents, batches, counts: employeeDocumentCounts([...documents, ...copyRows], now, monthOf), readyOrders: await readyLeaveOrders(tx, access, actor, now), more: singles.length > 500 }
@@ -282,6 +301,9 @@ export interface EmployeeDocumentChoices {
   company: TemplateCompany
   /** The ready templates as the panel starts them for this person: from the card, the personal file, the hire date. */
   templates: TemplateStart
+  /** Both sides of a labour contract for the sheet on the screen; the person's numbers are masked. */
+  contractParties: ContractParties
+  currency: string
   /** The company's own templates. */
   savedTemplates: SavedTemplateRow[]
   companySigners: Array<{ id: string; name: string }>
@@ -294,10 +316,12 @@ const LIVE_SIGNATURE = { status: { in: [...OPEN_ENVELOPE_STATUSES, "completed"] 
 
 /** What the send panel offers for this person: their issued leave orders, the company's people who may sign first. */
 export async function readEmployeeDocumentChoices(actor: AttendanceReviewer, agentId: string, now = new Date()): Promise<EmployeeDocumentChoices> {
+  const currency = await resolveOrgDefaultCurrency(actor.organizationId)
   return prisma.$transaction(async (tx: Tx) => {
     const access = await attendanceEmployeeManager(tx, actor), organizationId = actor.organizationId
     const card = await cardOf(tx, organizationId, agentId)
-    const templates = await templateStartFor(tx, organizationId, agentId, access.timezone, now)
+    const templates = await templateStartFor(tx, organizationId, agentId, access.timezone, now, (await payAccess(tx, organizationId, access)).seesPay)
+    const contractParties = await readContractParties(tx, organizationId, card, { masked: true })
     const savedTemplates = await listSavedTemplatesIn(tx, organizationId)
     const [orders, users] = await Promise.all([
       tx.mtmLeaveOrder.findMany({
@@ -317,6 +341,8 @@ export async function readEmployeeDocumentChoices(actor: AttendanceReviewer, age
       })),
       company: await companyFacts(tx, organizationId),
       templates,
+      contractParties,
+      currency,
       savedTemplates,
       companySigners: users.filter((user) => user.email).map((user) => ({ id: user.id, name: user.name ?? user.email ?? "" })),
       reachable: { phone: Boolean(card.phone?.trim()), email: Boolean(card.email?.trim()) },
@@ -331,27 +357,37 @@ async function lastTemplateNumber(tx: Tx, organizationId: string, key: NumberedT
   return row?.orderNumber ?? null
 }
 
-async function templateStartFor(tx: Tx, organizationId: string, agentId: string, timezone: string, now: Date): Promise<TemplateStart> {
+async function templateStartFor(tx: Tx, organizationId: string, agentId: string, timezone: string, now: Date, seesPay: boolean): Promise<TemplateStart> {
   const today = currentDateKey(now, timezone), year = Number(today.slice(0, 4))
-  const card = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId }, select: { position: true, department: { select: { name: true } }, team: { select: { name: true } } } })
-  const hireDate = (await readAttendanceHireDates(tx, organizationId, [agentId], timezone)).get(agentId) ?? null
+  const card = await tx.mtmAgent.findFirstOrThrow({ where: { organizationId, id: agentId }, select: { id: true, createdAt: true, position: true, department: { select: { name: true } }, team: { select: { name: true } } } })
+  const facts = (await readLeaveFacts(tx, organizationId, [card], timezone)).facts.get(agentId)!, hireDate = facts.hireDate
   // A personal file that does not open is no reason to refuse the panel: the order starts without its contract.
-  const contract = await readEmployeeDossierFile(tx, organizationId, agentId).then((file) => file.contract).catch(() => ({ number: null, signedOn: null, probationMonths: null }))
+  const contract = await readEmployeeDossierFile(tx, organizationId, agentId).then((file) => file.contract).catch(() => null)
+  const nextNumbers = {} as Record<NumberedTemplateKey, string>
+  for (const key of Object.keys(NUMBERED_TEMPLATES) as NumberedTemplateKey[]) nextNumbers[key] = nextTemplateNumber(key, await lastTemplateNumber(tx, organizationId, key, year))
+  // The company's own week, not a number of ours: from its working hours, lunch and days off.
+  const rule = attendanceRuleForDate(await readAttendanceRules(organizationId, tx), today), week = (minutesOfDay(rule.endTime) - minutesOfDay(rule.startTime) - rule.lunchMinutes) * (7 - rule.weekendDays.length) / 60
+  const pay = seesPay ? await payInForce(tx, organizationId, agentId, hireDate && hireDate > today ? hireDate : today) : null
   return templateStart({
-    today, hireDate, position: card?.position ?? null, department: card?.department?.name ?? card?.team?.name ?? null,
-    contract: { number: contract.number ?? null, signedOn: contract.signedOn ?? null, probationMonths: contract.probationMonths ?? null },
-    nextNumbers: { hire: nextTemplateNumber("hire", await lastTemplateNumber(tx, organizationId, "hire", year)), trip: nextTemplateNumber("trip", await lastTemplateNumber(tx, organizationId, "trip", year)) },
+    today, hireDate, position: card.position ?? null, department: card.department?.name ?? card.team?.name ?? null,
+    contract: { number: contract?.number ?? null, signedOn: contract?.signedOn ?? null, probationMonths: contract?.probationMonths ?? null, term: contract?.term ?? null, endsOn: contract?.endsOn ?? null },
+    nextNumbers, seesPay, pay: payField(pay?.cents ?? null), leaveDays: leaveBalance(facts, today).baseDays ?? facts.norms.at(-1)?.days ?? null, weeklyHours: contract?.regime !== "part" && Number.isInteger(week) ? week : null,
   })
 }
 
+interface TemplateSide { today: string; employee: string; company: TemplateCompany; locale: string; withCompany: boolean; currency: string; /** Both sides whole; only a contract needs them. */ parties: ContractParties | null }
 /** A ready template drawn for this person: the paper, where it is signed, and what goes with it. */
-function templatePaper(key: EmployeeTemplateKey, raw: unknown, input: { today: string; employee: string; company: Awaited<ReturnType<typeof companyFacts>>; locale: string; withCompany: boolean }) {
+function templatePaper(key: EmployeeTemplateKey, raw: unknown, input: TemplateSide) {
   const read = readTemplateFields(key, raw, input.today)
   if (!read.ok) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_INVALID", read.problem)
   const fields = read.fields as AnyTemplateFields
-  const drawn = drawPersonnelPaper(templatePaperText(key, fields, input.company, input.employee))
-  const title = templateDocumentTitle(key, fields, input.locale)
-  return { fields, bytes: drawn.bytes, places: leaveOrderPlaces(drawn.signLine, input.withCompany), title, fileName: `${title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "document"}.pdf` }
+  const title = templateDocumentTitle(key, fields, input.locale), fileName = `${title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "document"}.pdf`
+  if (key === "contract") {
+    const drawn = drawInstructionPaper(labourContractText(fields as ContractFields, input.parties!.company, input.parties!.person, input.currency))
+    return { fields, bytes: drawn.bytes, places: paperPlaces([drawn.signLine], { company: input.withCompany ? 1 : null, employee: input.withCompany ? 2 : 1 }), title, fileName }
+  }
+  const drawn = drawPersonnelPaper(templatePaperText(key, fields, input.company, input.employee, input.currency))
+  return { fields, bytes: drawn.bytes, places: leaveOrderPlaces(drawn.signLine, input.withCompany), title, fileName }
 }
 
 const LEAVE_ORDER_TITLE = { az: "Məzuniyyət əmri №", ru: "Приказ об отпуске №", en: "Leave order No." } as const
@@ -386,7 +422,7 @@ export async function readSigningSide(actor: AttendanceReviewer, agentId: string
   return { card, signers, withCompany: signers.length > 1, organizationName: organization?.name ?? "", locale: organizationLocale(organization?.settings), timezone, company }
 }
 
-type LinkFields = Pick<Prisma.MtmEmployeeSignDocumentUncheckedCreateInput, "leaveOrderId" | "templateKey" | "orderYear" | "orderNumber" | "fields" | "changeId" | "instructionId" | "exitId">
+type LinkFields = Pick<Prisma.MtmEmployeeSignDocumentUncheckedCreateInput, "leaveOrderId" | "templateKey" | "orderYear" | "orderNumber" | "fields" | "sealedFields" | "changeId" | "instructionId" | "exitId">
 /** A paper ready to go: what it says, where it is signed, and what it belongs to. */
 export interface PreparedPaper {
   bytes: Buffer
@@ -464,6 +500,7 @@ export async function sendEmployeeDocument(actor: AttendanceReviewer, agentId: s
   if (!process.env.ESIGN_SECRET) fail("MTM_ATTENDANCE_DOCUMENT_NOT_CONFIGURED", 503)
 
   if (input.source === "template" && (!input.templateKey || (input.companySignerId && !templateTakesCompanySigner(input.templateKey)))) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_INVALID")
+  if (input.source === "template" && templateNeedsCompanySigner(input.templateKey!) && !input.companySignerId) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_INVALID", "SIGNER")
 
   // Read first what the paper needs; everything is checked again under lock when it goes.
   const side = await readSigningSide(actor, agentId, input.companySignerId), { signers, withCompany, locale } = side
@@ -474,8 +511,8 @@ export async function sendEmployeeDocument(actor: AttendanceReviewer, agentId: s
   let template: { key: EmployeeTemplateKey; fields: AnyTemplateFields; number: string | null; year: number | null } | null = null
   let keep: { bytes: Buffer; fileName: string; title: string } | null = null
   if (input.source === "template") {
-    const key = input.templateKey!
-    const paper = templatePaper(key, input.fields ?? {}, { today: currentDateKey(now, side.timezone), employee: side.card.name.trim(), company: side.company, locale, withCompany })
+    const key = input.templateKey!, parties = await readPaperParties(actor, side.card, key)
+    const paper = templatePaper(key, input.fields ?? {}, { today: currentDateKey(now, side.timezone), employee: side.card.name.trim(), company: side.company, locale, withCompany, currency: await resolveOrgDefaultCurrency(organizationId), parties })
     ;({ bytes, places, title, fileName } = paper)
     template = { key, fields: paper.fields, number: isNumberedTemplate(key) ? (paper.fields as { number: string }).number : null, year: isNumberedTemplate(key) ? templateOrderYear(paper.fields) : null }
   } else if (input.source === "leave_order") {
@@ -523,7 +560,8 @@ export async function sendEmployeeDocument(actor: AttendanceReviewer, agentId: s
           const taken = await tx.mtmEmployeeSignDocument.findFirst({ where: { organizationId, templateKey: template.key, orderYear: template.year, orderNumber: template.number }, select: { signDocumentId: true } })
           if (taken) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_NUMBER_TAKEN", "number:taken", 409)
         }
-        return { leaveOrderId, ...(template ? { templateKey: template.key, orderYear: template.year, orderNumber: template.number, fields: template.fields as unknown as Prisma.InputJsonValue } : {}) }
+        return { leaveOrderId, ...(template ? { templateKey: template.key, orderYear: template.year, orderNumber: template.number,
+          ...(isSealedTemplate(template.key) ? { sealedFields: sealPaperFields(organizationId, template.fields) } : { fields: template.fields as unknown as Prisma.InputJsonValue }) } : {}) }
       },
     }, { ...deps, now })
   } catch (error) {
@@ -545,6 +583,15 @@ export async function sendEmployeeDocument(actor: AttendanceReviewer, agentId: s
   return { ...sent, templateSaved }
 }
 
+/** What a paper that names a salary needs: that the sender sees salaries and, for a contract, both sides whole. */
+async function readPaperParties(actor: AttendanceReviewer, card: Card, key: EmployeeTemplateKey): Promise<ContractParties | null> {
+  if (!templateNamesPay(key)) return null
+  return prisma.$transaction(async (tx: Tx) => {
+    await requirePayAccess(tx, actor.organizationId, await attendanceEmployeeManager(tx, actor))
+    return key === "contract" ? readContractParties(tx, actor.organizationId, card, { masked: false }) : null
+  })
+}
+
 async function savedTemplateFile(actor: AttendanceReviewer, id: string): Promise<{ bytes: Buffer; fileName: string; title: string }> {
   return openSavedTemplate(actor, id)
 }
@@ -560,10 +607,13 @@ export async function previewEmployeeTemplate(actor: AttendanceReviewer, agentId
   const facts = await prisma.$transaction(async (tx: Tx) => {
     const access = await attendanceEmployeeManager(tx, actor)
     const card = await cardOf(tx, actor.organizationId, agentId)
+    // A contract carries the FİN and the document's number whole: looking at it is written down, as «show» on the card is.
+    if (key === "contract") await audit(tx, actor, agentId, "MTM_ATTENDANCE_DOCUMENT_OPENED", "mtm_employee_dossier", agentId, { paper: "contract" })
     const org = await tx.organization.findUnique({ where: { id: actor.organizationId }, select: { settings: true } })
     return { card, timezone: access.timezone, company: await companyFacts(tx, actor.organizationId), locale: organizationLocale(org?.settings) }
   })
-  const paper = templatePaper(key, input.fields ?? {}, { today: currentDateKey(now, facts.timezone), employee: facts.card.name.trim(), company: facts.company, locale: facts.locale, withCompany: Boolean(input.companySignerId) && templateTakesCompanySigner(key) })
+  const paper = templatePaper(key, input.fields ?? {}, { today: currentDateKey(now, facts.timezone), employee: facts.card.name.trim(), company: facts.company, locale: facts.locale, withCompany: Boolean(input.companySignerId) && templateTakesCompanySigner(key),
+    currency: await resolveOrgDefaultCurrency(actor.organizationId), parties: await readPaperParties(actor, facts.card, key) })
   return { bytes: paper.bytes, fileName: paper.fileName }
 }
 
@@ -626,8 +676,10 @@ export async function employeeDocumentFile(actor: AttendanceReviewer, documentId
   const organizationId = actor.organizationId
   const found = await prisma.$transaction(async (tx: Tx) => {
     const access = await attendanceEmployeeManager(tx, actor)
-    const link = await tx.mtmEmployeeSignDocument.findFirst({ where: { organizationId, signDocumentId: documentId }, select: { agentId: true, signDocument: { select: { title: true, fileKey: true, fileHash: true, envelopes: { where: { status: "completed" }, take: 1, select: { id: true } } } } } })
+    const link = await tx.mtmEmployeeSignDocument.findFirst({ where: { organizationId, signDocumentId: documentId }, select: { agentId: true, source: true, templateKey: true, signDocument: { select: { title: true, fileKey: true, fileHash: true, envelopes: { where: { status: "completed" }, take: 1, select: { id: true } } } } } })
     if (!link) fail("MTM_ATTENDANCE_DOCUMENT_NOT_FOUND", 404)
+    // A paper that names a salary opens only for those who see salaries, wherever it is opened from.
+    if (paperNamesPay(link!)) await requirePayAccess(tx, organizationId, access)
     await audit(tx, actor, link!.agentId, "MTM_ATTENDANCE_DOCUMENT_OPENED", "sign_document", documentId, {})
     const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { settings: true } })
     return { link: link!, locale: organizationLocale(organization?.settings), isAdmin: access.isAdmin }
