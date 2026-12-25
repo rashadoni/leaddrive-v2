@@ -240,7 +240,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   /** 200,00 with 30,50 of VAT inside: the program's own example. */
   const example = (buyer: string) => invoiced(buyer, [{ productId: "cup", quantity: 2, unitPrice: 42.375 }, { productId: "tea", quantity: 4, unitPrice: 21.1875 }], { subtotal: 169.5, tax: 30.5 })
 
-  it("u3-CH-04: money is received by the invoice; before the goods leave it stands on 543.01, and the same document gives the VAT to the budget", async () => {
+  it("u3-CH-04, u3-CH-01#036: money is received by the invoice; before the goods leave it stands on 543.01, and the same document gives the VAT to the budget", async () => {
     as("admin")
     const buyer = await party(), deal = await contract("customer", buyer), id = await example(buyer)
     expect(await crmBasis(id)).toMatchObject({ invoice: { id, total: "200.00", counterpartyId: buyer }, paid: "0.00", left: "200.00", line: { amount: "200.00", vatRate: "18", vatAmount: "30.50" }, takes: null })
@@ -262,7 +262,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([403, 404]).toContain((await pay("bank_in", id, buyer, "10")).status)
   })
 
-  it("u3-CH-04a: the state of the invoice follows its payments by itself; the next payment offers what is left of the sum and of its VAT", async () => {
+  it("u3-CH-04a, u3-CH-03#036: the state of the invoice follows its payments by itself; the next payment offers what is left of the sum and of its VAT", async () => {
     as("admin")
     const buyer = await party(), deal = await contract("customer", buyer), id = await example(buyer)
     expect(await crm(id)).toMatchObject({ status: "sent", paid: 0, due: 200 })
@@ -371,7 +371,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   }
   const waiting = async () => good<{ bills: { id: string }[] }>(await call(bills.GET(req(`${WAREHOUSE}/bills`), undefined as never))).bills.map((one) => one.id)
 
-  it("u3-CH-09: a supplier's bill becomes «Поступление» of services: a cost and its VAT on 241.04 against 531.01, and nothing on the warehouse", async () => {
+  it("u3-CH-09, u3-P-01#036: a supplier's bill becomes «Поступление» of services: a cost and its VAT on 241.04 against 531.01, and nothing on the warehouse", async () => {
     as("admin")
     const supplier = await party(), deal = await contract("supplier", supplier), bill = await billed(supplier)
     const draft = await billed(supplier, 100, { status: "draft" }), dollars = await billed(supplier, 100, { currency: "USD" })
@@ -399,7 +399,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect((await served(supplier, deal, "2026-02-17T12:00:00", {}, { itemId: "cup" })).status).toBeGreaterThanOrEqual(400)
   })
 
-  it("u1-A-46b: a new line of a service and a new requisition take the main cost account of the policy on their day; a person's own stays", async () => {
+  it("u1-A-46b, u1-A-46a#036: a new line of a service and a new requisition take the main cost account of the policy on their day; a person's own stays", async () => {
     as("admin")
     const usual = async (costs: string, organization: string, day: string) => good<{ costs: { usual: { account: string; itemId: string }; items: { id: string; name: string }[] } }>(await call(accounts.GET(req(`${ACCOUNTING}/document-accounts?organization=${organization}&day=${day}&costs=${costs}`), undefined as never))).costs
     const service = await usual("services", "ld", "2026-02-15")
@@ -410,6 +410,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([(await usual("1", "ld", "2026-02-15")).usual.account, (await usual("1", "bare", "2026-02-15")).usual.account]).toEqual(["721.01", "721.05"])
     const spent = good<{ document: DocumentCard }>(await call(documents.POST(req(`${WAREHOUSE}/documents/requisition`, "POST", { comment: "", legalEntityId: "ld", warehouseId: "main", date: "2026-02-15T12:00:00", post: true, lines: [{ itemId: "cup", quantity: "1" }] }), ctx({ kind: "requisition" })))).document
     expect(spent.costAccount).toBe("721.01")
+    // A line nobody touched is written with them, and its VAT stands on 241.04.
+    const lessor = await party(), rent = await contract("supplier", lessor), plain = good<{ document: DocumentCard }>(await served(lessor, rent, "2026-02-15T12:00:00")).document
+    expect([plain.lines[0].costAccount, (await entries(plain.id)).sort()]).toEqual(["721.01", [["241.04", "531.01", "360.00"], ["721.01", "531.01", "2000.00"]]])
     // Without a policy no account is guessed: the debt is there, and the cost waits for a person on «Чего не хватает для учёта».
     const supplier = await party(), deal = await contract("supplier", supplier, "bare")
     const waits = good<{ document: DocumentCard }>(await served(supplier, deal, "2026-02-15T12:00:00", { legalEntityId: "bare" })).document

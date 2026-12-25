@@ -310,7 +310,7 @@ describe("the invoice of the CRM and the books", () => {
   function Invoice() { const books = useInvoiceWork("i1"); return books.data ? createElement(InvoiceBooks, { invoiceId: "i1", books: books.data, state: "sent", onChanged: () => {} }) : null }
   const open = async (more: object = {}) => { respond = (call) => (call.url === `${API}/crm-invoices/i1` ? ok({ work: work(more), mayPay: true, maySell: true }) : null); await show(createElement(Invoice)) }
 
-  it("u3-CH-04: the next payment is one press, with the rest of the sum and of its VAT; the documents stand below", async () => {
+  it("u3-CH-04, u3-CH-01#036: the next payment is one press, with the rest of the sum and of its VAT; the documents stand below", async () => {
     await open()
     expect([at("invoice-pay").getAttribute("href"), plain("invoice-pay"), at("invoice-ship").getAttribute("href")]).toEqual([
       "/accounting/bank/in/new?operation=customer_payment&crmInvoice=i1", expect.stringMatching(/4 720,00 ₼.*720,00 ₼/), "/warehouse/sales/new?invoice=i1",
