@@ -642,8 +642,7 @@
    "parallel_ok": false,
    "prep": true,
    "rules": [],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 6
   },
   {
    "number": "031",
@@ -670,8 +669,7 @@
     "u3-D-03",
     "u1-A-28a"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "032",
@@ -700,8 +698,7 @@
     "u3-D-37",
     "u3-D-34a"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "033",
@@ -731,8 +728,7 @@
     "u3-D-23a",
     "u3-D-25a"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 8
   },
   {
    "number": "034",
@@ -760,8 +756,7 @@
     "u3-D-26g",
     "u3-S-04a"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "035",
@@ -787,8 +782,7 @@
     "u3-R-04",
     "u3-S-06b"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 8
   },
   {
    "number": "036",
@@ -817,8 +811,7 @@
     "u3-CH-07a",
     "u1-A-46b"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 9
   },
   {
    "number": "037",
@@ -844,8 +837,7 @@
     "u3-D-42",
     "u2-B-901"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 8
   },
   {
    "number": "038",
@@ -860,8 +852,7 @@
    "rules": [],
    "who": [
     "owner"
-   ],
-   "detail": "outline"
+   ]
   },
   {
    "number": "039",
