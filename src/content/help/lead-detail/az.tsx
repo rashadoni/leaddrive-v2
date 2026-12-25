@@ -12,7 +12,7 @@ export default function LeadDetailHelpAz() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Tünd zolaq">Lid kimdir, nə qədər gözləyir və öz sözləri ilə nə yazıb. Bir əsas düymə var: cavab yaz, zəng et, görüş təyin et, sövdələşməyə çevir və ya sövdələşməni aç.</HelpDef>
           <HelpDef term="Lidin mərhələsi">Zolağın altındakı oxlar: Yeni, Danışılıb, Uyğundur, Sövdələşmə. Oxun üstünə basanda mərhələ dəyişir.</HelpDef>
-          <HelpDef term="Bal">Lid almağa nə qədər yaxındır. «Niyə?» düyməsi səbəbləri göstərir. Bal hələ hesablanmayıbsa, rəqəm yoxdur.</HelpDef>
+          <HelpDef term="Bal">Lid almağa nə qədər yaxındır. «Niyə?» düyməsi səbəbləri göstərir: hər lidə 30 bal verilir, telefon, söhbət, pul və müraciətin təzəliyi bu bala əlavə edir və ya ondan çıxır. Bal hələ hesablanmayıbsa, rəqəm yoxdur.</HelpDef>
           <HelpDef term="Altı blok">Nə istəyir, balın səbəbləri, tapşırıqlar, yazışma, görüş və Da Vinci-nin köməyi. Sizə açıq olmayan bölmənin bloku görünmür.</HelpDef>
           <HelpDef term="Məlumat zolağı">Məsul, şirkət, haradan gəlib, nə vaxtdan bazadadır və satış zəngi icazəsi.</HelpDef>
           <HelpDef term="Tarixçə">Forma, zənglər, mesajlar, qeydlər və tapşırıqlar bir siyahıda. Lid sövdələşməyə çevriləndə tarixçə kontakta da keçir.</HelpDef>
