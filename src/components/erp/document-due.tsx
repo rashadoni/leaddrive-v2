@@ -68,7 +68,7 @@ export function SettlementLine({ work }: { work: DocumentWork }) {
     <div className="md:col-span-2">
       <span className="text-sm font-medium">{head("settlement")}</span>
       <p className="mt-1.5"><button type="button" onClick={() => setOpen(true)} data-testid="document-settlement" className="min-h-9 text-left text-sm font-medium text-orange-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300">
-        {head("settlementText", { date: dayText(due.day), customer: code(debt), advance: code(advance) })}, {t(`offsets.${work.form?.advanceMode ?? "auto"}`).toLowerCase()}
+        {head("settlementText", { date: dayText(due.day), customer: code(debt), advance: code(advance), mode: work.form?.advanceMode ?? "auto" })}
       </button></p>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogHeader><DialogTitle>{head("settlement")}</DialogTitle><DialogDescription>{t("windowText")}</DialogDescription></DialogHeader>

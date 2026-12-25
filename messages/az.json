@@ -51765,7 +51765,7 @@
       "invoice": "Hesab-faktura",
       "bank": "Bank hesabı",
       "settlement": "Hesablaşmalar",
-      "settlementText": "Müddət {date}, {customer}, {advance}, avansı avtomatik hesaba al",
+      "settlementText": "Müddət {date}, {customer}, {advance}, {mode, select, none {avansı hesaba alma} document {avansı sənəd üzrə hesaba al} other {avansı avtomatik hesaba al}}",
       "operation": "Əməliyyat növü",
       "incomingNumber": "Qaimə N:",
       "incomingDate": "Tarix:",
