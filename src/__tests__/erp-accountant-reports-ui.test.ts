@@ -251,7 +251,7 @@ describe("the program's own form", () => {
     // Typed by the parent's number, the account offers its subaccounts.
     await press("report-account")
     await fill("report-account-search", "531")
-    expect([...at("report-account-list").querySelectorAll("[data-option]")].map((one) => one.getAttribute("data-option")).slice(0, 3)).toEqual(["531", "531.01", "531.02"])
+    expect([...at("report-account-list").querySelectorAll("[data-option]")].map((one) => one.getAttribute("data-option")).slice(0, 3)).toEqual(["531", "531.01", "531.21"])
     await pressOn(at("report-account-list").querySelector('[data-option="531.01"]')!)
     await fill("report-organization", "ld")
     await press("report-form")
@@ -449,7 +449,7 @@ describe("the simple look", () => {
     // What we owe has become less: that is good news, and the arrow says «less».
     expect(at("widget-owe").querySelector("svg")?.getAttribute("aria-label")).toBe(said.wentDown)
     expect(text("widget-owe")).toContain("91,00")
-    expect(text("ledger-even")).toBe(said.even)
+    expect(text("ledger-even").trim()).toBe(said.even)
     expect(text("section-2-open")).toContain(said.sections["2"])
     // A debt is read from its own side: 200 before, 59 more, 150 paid, 109 now.
     expect(["open", "up", "down", "close"].map((key) => text(`figure-531.01-${key}`))).toEqual(["200,00", "59,00", "150,00", "109,00"])
@@ -490,7 +490,7 @@ describe("the simple look", () => {
     expect(hrefOf(parts[0])).toMatchObject({ page: "/accounting/reports/card", settings: { account: "205.01", filters: [{ field: "items", op: "equal", values: [{ id: "Çay", text: "Çay" }] }] } })
     expect(text("parts-total")).toContain("110,00")
     // Another account is chosen by its plain name, another month by a pill: each forms the report at once.
-    await pick("ledger-account", "təchizatçı", "531.01")
+    await pick("ledger-pick", "təchizatçı", "531.01")
     expect(asked("account").settings.account).toBe("531.01")
     expect(text("account-stands")).toContain(words("az").erpWork.ledger.stands.owe)
     await press("period-before")

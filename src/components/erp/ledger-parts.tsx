@@ -179,7 +179,7 @@ export function AccountOfReport({ work }: { work: LedgerWork }) {
   const chosen = accounts.find((one) => one.code === work.draft?.settings.account)
   return (
     <div className="w-full @[60rem]:w-96">
-      <SearchChoice label={t("account")} placeholder={t("pickAccount")} find={t("findAccount")} testId="ledger-account" more={found.length > SEEN} onSearch={setSearch}
+      <SearchChoice label={t("account")} placeholder={t("pickAccount")} find={t("findAccount")} testId="ledger-pick" more={found.length > SEEN} onSearch={setSearch}
         options={found.slice(0, SEEN).map((one) => { const name = nameOf(one.code, one.name); return { key: one.code, lead: one.code, name, ...(name !== one.name ? { text: one.name } : {}) } })}
         onPick={(account) => work.form({ settings: { ...work.draft!.settings, account, group: null, filters: [] } })}
         chosen={chosen && <span className="flex items-center gap-2.5"><Code>{chosen.code}</Code><b className="min-w-0 break-words">{nameOf(chosen.code, chosen.name)}</b></span>} />
