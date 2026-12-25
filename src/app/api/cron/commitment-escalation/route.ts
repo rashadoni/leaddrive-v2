@@ -24,6 +24,7 @@ import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summ
 import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
 import { isWeeklyReportMinute, weeklyReportTick } from "@/lib/call-quality/weekly-report-run"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
+import { isReportMailingMinute, reportMailingTick } from "@/lib/reports/mailing"
 import { isWhatsAppUpkeepMinute, whatsAppUpkeepTick } from "@/lib/whatsapp-upkeep-tick"
 
 /**
@@ -179,7 +180,9 @@ function analyseCallsAfterTheAnswer(now: Date) {
     // The inbox AI's memory of quiet conversations (lib/inbox/ai-memory-summary-run); minute 43 is the upkeep's.
     : isInboxMemoryMinute(now) ? inboxMemoryTick
     // «Susan müştərilər»: reminders to customers who went silent after our answer (lib/inbox/follow-ups-run).
-    : isFollowUpsMinute(now) ? followUpsTick : null
+    : isFollowUpsMinute(now) ? followUpsTick
+    // Saved reports of the builder, by mail in the morning (lib/reports/mailing).
+    : isReportMailingMinute(now) ? reportMailingTick : null
   if (!tick) return
   try {
     after(() => runWithRlsBypass(() => tick(now)))

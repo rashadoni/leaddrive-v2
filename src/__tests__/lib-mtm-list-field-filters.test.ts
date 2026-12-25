@@ -78,6 +78,35 @@ describe("the typed fields of the client filter", () => {
     expect(found({ area: "Qazax" })).toEqual(["Elvin Quliyev"])
   })
 
+  it("finds a district chosen from the list under every way it was written, and not inside a longer name", () => {
+    const at = (fields: Record<string, string | null>) => ({
+      name: "Klinika", code: String(fields.district ?? fields.city), address: "", city: null, district: null,
+      region: null, administrativeDistrict: null, locality: null, cityDistrict: null, ...fields,
+    })
+    const place = (name: string, customer: Record<string, unknown>) => ({
+      ...own, displayName: name, externalCode: name, specialtyName: null, specialtyCode: null, workplaces: [workplace(customer)],
+    })
+    const many = [
+      place("A", at({ district: "Yasamal r." })),
+      place("B", at({ district: "Ясамальский р-н" })),
+      place("C", at({ district: "yasamal rayonu" })),
+      place("D", at({ district: "Quba" })),
+      place("E", at({ district: "Qubadlı" })),
+      place("F", at({ district: "Xetai" })),
+      place("G", at({ city: "Bakı", district: "Nəsimi" })),
+      place("H", at({ district: "Nərimanov" })),
+    ]
+    const of = (area: string) => many.filter((client) => matchesPrismaWhere(client, { AND: contactFieldFilters({ area }) })).map((client) => client.displayName)
+    expect(of("Yasamal")).toEqual(["A", "B", "C"])
+    expect(of("Quba")).toEqual(["D"])
+    expect(of("Qubadlı")).toEqual(["E"])
+    expect(of("Xətai")).toEqual(["F"])
+    // Baku is found by its districts too: a clinic kept as «Nərimanov» is in Baku.
+    expect(of("Bakı")).toEqual(["A", "B", "C", "F", "G", "H"])
+    // What names no area of the list is looked for as written.
+    expect(of("Bakıxanov")).toEqual([])
+  })
+
   it("asks institution, address and district of ONE workplace, not of any two", () => {
     // Rəşad works in the clinic (Yasamal) and the hospital (Nəsimi).
     expect(found({ workplace: "Xəstəxana", area: "Nəsimi" })).toEqual(["Rəşad Əliyev", "Nigar Hüseynova"])

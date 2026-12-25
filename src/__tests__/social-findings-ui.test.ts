@@ -153,6 +153,12 @@ describe("«Tapıntılar»", () => {
     expect(host.textContent).toContain("Hamısına baxdınız")
   })
 
+  it("comes from «Panel» straight to the unhappy, one at a time, and leaves a clean address", async () => {
+    await open("scope=all&view=mentions&tone=bad&one=1")
+    expect(el("one-count").textContent).toBe("1 / 3")
+    expect(new URLSearchParams(window.location.search).has("one")).toBe(false)
+  })
+
   it("asks about what the search is not sure of, and sends the answer", async () => {
     doubts = [{ id: "e1", platform: "tiktok", text: "Nümunə", openUrl: null, publishedAt: null, createdAt: "2026-12-20T10:00:00.000Z", subjects: [{ id: "b1", name: "Nümunə Çay" }], suggestedSubjectId: "b1" }]
     await open("scope=all&view=mentions&shelf=doubt")

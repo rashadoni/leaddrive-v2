@@ -17,6 +17,7 @@
  * Pure data and pure functions.
  */
 import { calculateDistance } from "@/lib/geo-utils"
+import { isGapBetween } from "@/lib/mtm/history-path"
 import {
   bearingDegrees,
   MTM_TRIP_GAP_MAX_MS,
@@ -36,20 +37,26 @@ export type HistoryReplayGap = {
 export type HistoryReplayCut = null | "GAP" | "BREAK"
 
 /**
- * After which fixes the track breaks. A gap starts at the last fix before the
- * silence, to the second (the same rule as splitHistoryPathAtGaps); two fixes
- * further apart than a trip allows are a silence even if no gap was recorded.
+ * After which fixes the track breaks: wherever a gap takes any of the time
+ * between two fixes (the same rule as splitHistoryPathAtGaps). A silence that
+ * holds a break and a lost signal is named after the longer; two fixes further
+ * apart than a trip allows are a silence even if no gap was recorded.
  */
 export function historyReplayCuts(points: readonly MtmMovementFix[], gaps: readonly HistoryReplayGap[]): HistoryReplayCut[] {
-  const starts = gaps
-    .map((gap) => ({ at: Date.parse(gap.startedAt), reason: gap.reason }))
-    .filter((gap) => Number.isFinite(gap.at))
+  const spans = gaps
+    .map((gap) => ({ from: Date.parse(gap.startedAt), to: Date.parse(gap.endedAt), paused: gap.reason === "WORKDAY_PAUSED" }))
+    .filter((gap) => Number.isFinite(gap.from) && Number.isFinite(gap.to))
   return points.map((point, index) => {
     if (index === points.length - 1) return null
     const at = Date.parse(point.recordedAt)
     const next = Date.parse(points[index + 1].recordedAt)
-    const gap = starts.find((start) => Math.abs(start.at - at) < 1_000 && next > start.at)
-    if (gap) return gap.reason === "WORKDAY_PAUSED" ? "BREAK" : "GAP"
+    let longest: { ms: number; paused: boolean } | null = null
+    for (const span of spans) {
+      if (!isGapBetween(at, next, span)) continue
+      const ms = Math.min(next, span.to) - Math.max(at, span.from)
+      if (!longest || ms > longest.ms) longest = { ms, paused: span.paused }
+    }
+    if (longest) return longest.paused ? "BREAK" : "GAP"
     return next - at > MTM_TRIP_GAP_MAX_MS ? "GAP" : null
   })
 }

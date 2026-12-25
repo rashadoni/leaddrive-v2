@@ -379,7 +379,11 @@ describe("«Müştərilər»: the filter as named fields", () => {
 
     // He works in the hospital in Nəsimi and in the clinic in Yasamal: the
     // hospital is not in Yasamal, so the three fields together find nobody.
-    await typeInto("mtm-contact-area", "Yasamal")
+    // The district is chosen from the list, not typed (owner 2026-12-25).
+    await click(field("mtm-contact-area"))
+    const yasamal = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')]
+      .find((option) => option.textContent?.startsWith("Yasamal"))
+    await click(yasamal)
     expect(listed()).toEqual([])
     expect(container.textContent).toContain("Tapıldı: 0")
 

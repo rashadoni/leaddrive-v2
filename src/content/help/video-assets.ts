@@ -318,7 +318,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "manufacturing-specs", routes: ["/manufacturing/specs"] },
   { slug: "manufacturing-my-work", routes: ["/manufacturing/my-work"] },
   { slug: "manufacturing-reports", routes: ["/manufacturing/reports"] },
-  { slug: "reports", routes: ["/reports"] },
+  { slug: "reports", routes: ["/reports/sales"] },
   { slug: "report-builder", routes: ["/reports/builder"] },
   { slug: "ai-command-center", routes: ["/ai-command-center"] },
   { slug: "mtm-overview", routes: ["/mtm"], helpSlugs: ["mtm-overview"] },

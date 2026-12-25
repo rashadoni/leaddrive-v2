@@ -1,5 +1,6 @@
 "use client"
 
+import type { AreaFacets } from "@/lib/mtm/az-areas"
 import { Hint, HintValue } from "@/components/hint"
 import {
   useCallback,
@@ -39,6 +40,7 @@ import {
 import { ContactTransferReceiptPanel } from "@/components/mtm/contact-transfer-receipt-panel"
 import {
   MtmFilterActions,
+  MtmFilterAreaField,
   MtmFilterDateField,
   MtmFilterGrid,
   MtmFilterMore,
@@ -223,6 +225,8 @@ type ContactFacets = {
   administrativeDistricts: string[]
   localities: string[]
   cityDistricts: string[]
+  /** Areas clients are kept in, for «Şəhər və ya rayon». */
+  areas?: AreaFacets
   organizationKinds: string[]
   objectTypes: string[]
   categories?: Array<{ code: string; labels: ContactCategoryLabels }>
@@ -1057,7 +1061,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
           ) : null}
           <MtmFilterTextField testId="mtm-contact-name" label={t("filterClientName")} placeholder={t("filterNamePlaceholder")} value={filters.name} onChange={(value) => updateFilter("name", value)} clearLabel={tf("clear")} />
           <MtmFilterTextField testId="mtm-contact-address" label={t("filterAddress")} placeholder={t("filterAddressPlaceholder")} value={filters.address} onChange={(value) => updateFilter("address", value)} clearLabel={tf("clear")} />
-          <MtmFilterTextField testId="mtm-contact-area" label={t("filterArea")} placeholder={t("filterAreaPlaceholder")} value={filters.area} onChange={(value) => updateFilter("area", value)} clearLabel={tf("clear")} />
+          <MtmFilterAreaField testId="mtm-contact-area" label={t("filterArea")} value={filters.area} facets={facets?.areas} onChange={(value) => updateFilter("area", value)} allLabel={t("all")} clearLabel={tf("clear")} />
           <MtmFilterTextField testId="mtm-contact-workplace" label={t("filterWorkplace")} placeholder={t("filterNamePlaceholder")} value={filters.workplace} onChange={(value) => updateFilter("workplace", value)} clearLabel={tf("clear")} />
           <MtmFilterSelectField testId="mtm-contact-type" label={t("type")} value={filters.type} onChange={(value) => updateFilter("type", value)} allLabel={t("all")}
             options={categoryOptions} />

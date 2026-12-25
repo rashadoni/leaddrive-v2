@@ -224,14 +224,15 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
     // without them the card would show a second, smaller figure for the day
     // History shows. Its answers are kept per stretch of a hundred fixes, so
     // a day that grew since the last question costs one request.
-    const track = liveMapDayTrack(rows, policy.maxAccuracyMeters)
-    const road = truncated ? null : await matchRoads(track, { deadlineMs: ROAD_DEADLINE_MS }).catch(() => null)
+    const pauses = liveMapDayPauses(pauseEvents as PauseEventRow[])
+    const track = liveMapDayTrack(rows, policy.maxAccuracyMeters, pauses)
+    const road = truncated ? null : await matchRoads(track, { deadlineMs: ROAD_DEADLINE_MS, breaks: pauses }).catch(() => null)
     const roadServerSilent = !truncated && road === null && track.length >= 2 && mapMatchingBaseUrl() !== null
     const totals = liveMapDayTotals({
       rows,
       visits,
       workday: shift ? { startedAt: shift.startedAt, completedAt: shift.completedAt } : null,
-      pauses: liveMapDayPauses(pauseEvents as PauseEventRow[]),
+      pauses,
       policy,
       roadSteps: road?.stepMeters,
       truncated,

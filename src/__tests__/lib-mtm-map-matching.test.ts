@@ -229,7 +229,7 @@ describe("the history map", () => {
   const route = readFileSync("src/app/api/v1/mtm/location-history/route.ts", "utf8")
 
   it("counts and draws the roads on the full accepted track, and draws them only whole", () => {
-    expect(route).toContain("const road = rawTruncated ? null : await matchRoads(prepared.points).catch(() => null)")
+    expect(route).toContain("const road = rawTruncated ? null : await matchRoads(prepared.points, { breaks: pauses }).catch(() => null)")
     expect(route).toContain("const distanceMeters = rawTruncated ? null : drivingDistanceMeters(prepared.points, road?.stepMeters)")
     expect(route).toContain("roadSteps: road?.stepMeters,")
     expect(route).toContain("const matchedTrack = road?.complete && road.segments.length")

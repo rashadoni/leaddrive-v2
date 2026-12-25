@@ -962,7 +962,7 @@ jobs:
         # And a person's conversations with Da Vinci: kept sealed, read and deleted
         # by that person alone. And the dashboard and Da Vinci giving one number for
         # each figure (lib/crm-metrics).
-        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts
+        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts src/__tests__/saved-reports-postgres.test.ts
         env:
           RECORD_DISCUSSION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           RECORD_DISCUSSION_DB_GATE: required

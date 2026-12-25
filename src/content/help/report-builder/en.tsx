@@ -187,7 +187,9 @@ export default function reportbuilderHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             While the frequency is "No schedule", the recipients box stays hidden; pick any frequency and the{" "}
-            <strong>Recipients (comma-separated)</strong> box appears.
+            <strong>Recipients (comma-separated)</strong> box appears. The letter with an Excel file goes out in the
+            morning, after 8. The file holds the records visible to whoever saved the report last. To stop the
+            mailing, open the report, choose "No schedule" and save.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -197,7 +199,8 @@ export default function reportbuilderHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A brief spinner shows on the button, then the dialog closes and the report appears at the top of
-            the <strong>Saved Reports</strong> list in the left panel.
+            the <strong>Saved Reports</strong> list in the left panel. Under a report with a mailing it says when the
+            last letter went, or why it did not.
           </HelpCallout>
         </HelpStep>
       </HelpSection>

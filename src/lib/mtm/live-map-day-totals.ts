@@ -2,6 +2,7 @@ import { buildDayTrip } from "@/lib/mtm/day-trip"
 import {
   detectHistoryGaps,
   detectHistoryStops,
+  withoutBreakPoints,
   prepareHistoryPoints,
   type HistoryLocationPoint,
   type HistoryPauseInterval,
@@ -91,12 +92,12 @@ export function liveMapDayPauses(events: readonly MtmWorkdayPauseEvent[]): Histo
 
 /**
  * The fixes the day is counted on: in time order, without repeats, without
- * the ones the accuracy limit rejects. The road server is asked about exactly
+ * the ones the accuracy limit rejects or a break holds. The road server is asked about exactly
  * this list — its answer is one length per step of it, and a list that
  * differs by one fix would put every road length on the wrong step.
  */
-export function liveMapDayTrack(rows: HistoryLocationPoint[], maxAccuracyMeters: number): HistoryLocationPoint[] {
-  return prepareHistoryPoints(rows, maxAccuracyMeters).points
+export function liveMapDayTrack(rows: HistoryLocationPoint[], maxAccuracyMeters: number, pauses: readonly HistoryPauseInterval[]): HistoryLocationPoint[] {
+  return prepareHistoryPoints(withoutBreakPoints(rows, pauses), maxAccuracyMeters).points
 }
 
 export function liveMapDayTotals(input: {
@@ -107,13 +108,13 @@ export function liveMapDayTotals(input: {
   workday: { startedAt: Date; completedAt: Date | null } | null
   pauses: readonly HistoryPauseInterval[]
   policy: LiveMapDayPolicy
-  /** Road metres per step of liveMapDayTrack(rows), where the road server answered. */
+  /** Road metres per step of liveMapDayTrack(rows, …), where the road server answered. */
   roadSteps?: ReadonlyArray<number | null> | null
   /** The read stopped at its cap: the day has more fixes than were read. */
   truncated: boolean
 }): LiveMapDayTotals {
   const { policy } = input
-  const points = liveMapDayTrack(input.rows, policy.maxAccuracyMeters)
+  const points = liveMapDayTrack(input.rows, policy.maxAccuracyMeters, input.pauses)
   const firstPointAt = points[0]?.recordedAt ?? null
   const lastPointAt = points.at(-1)?.recordedAt ?? null
   // The beginning of a day is not the day. History withholds its distance and
@@ -131,6 +132,7 @@ export function liveMapDayTotals(input: {
     radiusMeters: policy.stopRadiusMeters,
     minimumSeconds: policy.stopMinimumSeconds,
     offlineThresholdSeconds: policy.offlineThresholdSeconds,
+    pauses: input.pauses,
   })
   const trip = buildDayTrip({
     points,

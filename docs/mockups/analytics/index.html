@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analitika maketi</title>
+<meta name="claude:search" content="Interactive mock-up of a CRM analytics home page in Azerbaijani and Russian. Pick a period and a kind of company, read what changed, and press any figure to open the records behind it. Warm white cards on a sand ground with orange accents; sample data. Also a business dashboard, KPI overview or executive report.">
+<style>
+:root{color-scheme:light;--bg:#f5f3f0;--card:#fff;--ink:#1d1a18;--mut:#655c55;--line:#ddd6ce;--hair:#ece7e1;--soft:#f3efea;--org:#e8590c;--orgt:#9c3a05;--orgs:#fff2e8;--ok:#04704f;--oks:#e8f6ef;--bad:#b42318;--bads:#fdeeec;--sand:#d9cfc4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:26px;line-height:1.2;letter-spacing:-.02em}h2{font-size:18px;line-height:1.3;letter-spacing:-.01em}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--org);outline-offset:2px}
+.mut{color:var(--mut)}.sm{font-size:13px}.nw{white-space:nowrap}
+.tip{background:var(--orgs);border-bottom:1px solid #f3cdb2;padding:10px 24px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;font-size:14px}.tip p{flex:1 1 360px}
+.seg{display:inline-flex;border:1px solid #cbbfb3;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:7px 12px;min-height:38px;font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+main{padding:24px 28px 72px;max-width:1180px;margin:0 auto;display:grid;gap:18px}
+.top{display:flex;gap:12px 24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.btn{display:inline-flex;align-items:center;border:1px solid #c3b8ac;background:#fff;border-radius:10px;padding:8px 15px;min-height:42px;font-weight:600;font-size:14px}
+.btn:hover{background:var(--soft)}.btn.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.say{padding:22px 24px;display:grid;gap:18px}
+.say>h2{font-size:24px;line-height:1.3;max-width:60ch;text-wrap:balance}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.fig{border:1px solid var(--line);background:#fff;border-radius:12px;padding:13px 15px;text-align:left}.fig:hover,.li:hover{background:var(--soft)}
+.fig span{display:block;font-size:13px;color:var(--mut)}.fig b{display:block;font-size:24px;letter-spacing:-.02em;white-space:nowrap}
+.d{font-size:13px;font-weight:600;white-space:nowrap}.d.g{color:var(--ok)}.d.b{color:var(--bad)}.d.n{color:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
+.box{padding:18px 20px;display:grid;gap:12px;align-content:start}
+.bars{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:6px;height:230px;align-items:end}
+.bars button{border:0;background:none;padding:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;border-radius:6px}
+.bars i{display:block}.bars .w{background:var(--ink);border-radius:4px 4px 0 0}.bars .e{background:var(--orgs);border:1.5px dashed var(--org);border-bottom:0;border-radius:4px 4px 0 0}.bars .e+.w{border-radius:0}
+.mon{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:6px;font-size:12px;color:var(--mut);text-align:center}.mon .now{color:var(--ink);font-weight:700}
+.key{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13px}.key i{display:inline-block;width:14px;height:10px;margin-right:6px;border-radius:2px}
+.why{display:grid;gap:0}.why button{display:grid;gap:2px;text-align:left;border:0;border-top:1px solid var(--hair);background:none;padding:11px 0}.why button:first-child{border-top:0}.why button:hover b{text-decoration:underline}
+.wall{columns:2;column-gap:18px}.wall>section{break-inside:avoid;margin-bottom:18px}
+.blk{padding:16px 14px 8px}.blk>h2{padding:0 6px 8px}
+.li{display:grid;grid-template-columns:minmax(0,1fr) auto 62px;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--hair);background:none;padding:11px 6px;min-height:46px}
+.li b{white-space:nowrap}.li .d{text-align:right}
+.ask{padding:20px 22px;display:grid;gap:14px}.ask form{display:flex;gap:10px;flex-wrap:wrap}.ask input{flex:1 1 300px;border:1px solid #c3b8ac;border-radius:10px;padding:10px 14px;min-height:46px;font-size:16px;background:#fff}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 13px;min-height:38px;font-weight:600;font-size:13px;color:var(--mut);text-align:left}.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+.res{border-top:1px solid var(--hair);padding-top:14px;display:grid;gap:10px}
+.rr{display:grid;grid-template-columns:minmax(90px,190px) minmax(0,1fr) auto;gap:12px;align-items:center}.rr i{display:block;height:16px;background:var(--org);border-radius:4px}
+.mail{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.dim{position:fixed;inset:0;background:rgb(29 26 24/.35)}
+.side{position:fixed;inset:0 0 0 auto;width:min(460px,100vw);background:#fff;border-left:1px solid var(--line);padding:20px 22px;overflow:auto;display:grid;gap:12px;align-content:start}
+.side header{display:flex;gap:12px;justify-content:space-between;align-items:start}
+.rec{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--hair);padding:11px 0}.rec p{font-size:13px;color:var(--mut)}.rec>b{white-space:nowrap}
+@media(max-width:860px){main{padding:18px 14px 64px}.two{grid-template-columns:minmax(0,1fr)}.wall{columns:1}.seg{max-width:100%;overflow-x:auto}.rr{grid-template-columns:96px minmax(0,1fr) auto}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig b{font-size:20px}.say{padding:18px 16px}.say>h2{font-size:20px}.mon{font-size:10px;gap:2px}.bars{gap:3px}.tip{padding:10px 14px}}
+</style>
+</head>
+<body>
+<div class="tip"><p id="tip"></p><div class="seg" id="kind"></div><div class="seg" id="lang"></div></div>
+<main id="main"></main>
+<div id="over"></div>
+<script>
+{
+const st = { lang: 'az', kind: 'full', per: 'month', open: null, q: 0, mail: false }
+const L = (a, r) => st.lang === 'az' ? a : r
+const $ = s => document.querySelector(s)
+const n = v => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, '\u00a0')
+const P = { week: 0, month: 1, quarter: 2, year: 3 }
+const PER = () => ({ week: [L('Bu həftə', 'Эта неделя'), L('21–25 dekabr, 14–18 dekabrla müqayisədə', '21–25 декабря против 14–18 декабря')], month: [L('Bu ay', 'Этот месяц'), L('1–25 dekabr, 1–25 noyabrla müqayisədə', '1–25 декабря против 1–25 ноября')], quarter: [L('Bu rüb', 'Этот квартал'), L('1 oktyabr – 25 dekabr, əvvəlki rübün eyni günləri ilə müqayisədə', '1 октября – 25 декабря против тех же дней прошлого квартала')], year: [L('Bu il', 'Этот год'), L('1 yanvar – 25 dekabr, 2025-ci ilin eyni günləri ilə müqayisədə', '1 января – 25 декабря против тех же дней 2025 года')] })
+/* key: [now, before] for week, month, quarter, year; unit; up is good (1), bad (-1) */
+const M = {
+  got: [[11400, 9800], [48200, 43000], [131500, 118900], [462000, 395000], '₼', 1, () => L('Daxil olan pul', 'Поступило денег')],
+  owe: [[18600, 17900], [18600, 14200], [18600, 12800], [18600, 9700], '₼', -1, () => L('Müştərilərin gecikmiş borcu', 'Просроченный долг клиентов')],
+  paid: [[6200, 7400], [27900, 25100], [80300, 77800], [291000, 262000], '₼', 0, () => L('Ödənilən hesablar', 'Оплачено счетов')],
+  won: [[3, 2], [14, 11], [37, 34], [128, 109], '', 1, () => L('Qazanılmış sövdələşmələr', 'Выигранные сделки')],
+  wonSum: [[12800, 9100], [61400, 52300], [158000, 149000], [540000, 471000], '₼', 1, () => L('Qazanılmış məbləğ', 'Сумма выигранных')],
+  quotes: [[7, 9], [29, 31], [88, 80], [310, 276], '', 1, () => L('Göndərilən qiymət təklifləri', 'Отправлено КП')],
+  silent: [[4, 3], [9, 6], [9, 7], [9, 5], '', -1, () => L('Cavabsız qalan təkliflər', 'КП без ответа')],
+  fresh: [[6, 7], [26, 21], [71, 66], [243, 201], '', 1, () => L('Yeni müştərilər', 'Новые клиенты')],
+  back: [[9, 8], [38, 33], [97, 95], [288, 260], '', 1, () => L('Təkrar alan müştərilər', 'Купили повторно')],
+  msg: [[118, 104], [512, 430], [1480, 1310], [5230, 4100], '', 0, () => L('Yazan müştərilər', 'Написали клиентов')],
+  ans: [[14, 9], [12, 8], [10, 9], [9, 11], L('dəq', 'мин'), -1, () => L('İlk cavab, orta', 'Первый ответ, в среднем')],
+  tick: [[5, 6], [17, 22], [48, 57], [190, 214], '', -1, () => L('Yeni müraciətlər', 'Новые обращения')],
+  calls: [[64, 58], [271, 249], [790, 742], [2810, 2350], '', 0, () => L('Zənglər', 'Звонки')],
+  upset: [[2, 1], [6, 8], [19, 25], [74, 96], '', -1, () => L('Narazı qalan zənglər', 'Звонки с недовольным клиентом')],
+  done: [[41, 44], [186, 171], [520, 498], [1890, 1710], '', 1, () => L('Bitən tapşırıqlar', 'Завершённые задачи')],
+  late: [[8, 6], [8, 11], [8, 9], [8, 14], '', -1, () => L('Gecikən tapşırıqlar', 'Просроченные задачи')],
+  hours: [[176, 181], [742, 720], [2150, 2098], [8120, 7900], L('saat', 'ч'), 0, () => L('Tapşırıqlara yazılan vaxt', 'Время по задачам')],
+  stock: [[5, 4], [5, 7], [5, 6], [5, 9], '', -1, () => L('Bitməkdə olan mallar', 'Заканчивающиеся товары')],
+  moved: [[210, 198], [905, 860], [2600, 2480], [9700, 8800], '', 0, () => L('Anbardan çıxan mal, ədəd', 'Отгружено со склада, шт.')],
+  tills: [[143, 131], [620, 588], [1810, 1730], [6900, 6100], '', 1, () => L('Kassa çekləri', 'Чеки кассы')],
+  visit: [[96, 101], [418, 390], [1190, 1160], [4400, 4020], '', 1, () => L('Edilən vizitlər', 'Сделано визитов')],
+}
+const BLK = () => ({ money: [L('Pul', 'Деньги'), ['got', 'paid', 'owe']], sales: [L('Satış', 'Продажи'), ['won', 'wonSum', 'quotes', 'silent']], people: [L('Müştərilər və müraciətlər', 'Клиенты и обращения'), ['fresh', 'back', 'msg', 'ans', 'tick']], team: [L('Komanda', 'Команда'), ['done', 'late', 'hours']], calls: [L('Zənglər', 'Звонки'), ['calls', 'upset']], shop: [L('Anbar və kassa', 'Склад и касса'), ['tills', 'moved', 'stock']], field: [L('Marşrut və sahə', 'Маршруты и поле'), ['visit']] })
+const KIND = () => ({ full: [L('Hər şey qoşulub', 'Всё подключено'), ['money', 'sales', 'people', 'team', 'calls', 'shop', 'field'], ['got', 'won', 'fresh', 'ans']], crm: [L('Yalnız CRM və satış', 'Только CRM и продажи'), ['sales', 'team'], ['wonSum', 'won', 'quotes', 'late']], shop: [L('Mağaza', 'Магазин'), ['money', 'shop', 'people'], ['got', 'tills', 'back', 'stock']] })
+const val = (k, i = 0) => M[k][P[st.per]][i]
+const show = (k, v = val(k)) => `${n(v)}${M[k][4] ? '\u00a0' + (typeof M[k][4] === 'string' && 'dəq saat'.includes(M[k][4]) ? L(M[k][4], M[k][4] === 'dəq' ? 'мин' : 'ч') : M[k][4]) : ''}`
+const pct = k => Math.round((val(k) / val(k, 1) - 1) * 100)
+const delta = k => { const p = pct(k), g = M[k][5] * p; return `<span class="d ${g > 0 ? 'g' : g < 0 ? 'b' : 'n'}">${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)}%</span>` }
+const CO = ['Şəfəq Market', 'Memar Dizayn', 'Təmiz Ofis', 'Texno Servis', 'Yol Logistika', 'Sahil İcarə', 'Reklam Evi', 'Data Server']
+const WHO = ['Aysel', 'Orxan', 'Nigar', 'Tural']
+const MON = ['07', '08', '09', '10', '11', '12', '01', '02', '03', '04', '05']
+const WON = [39000, 44000, 47200, 49800, 52300, 61400, 0, 0, 0, 0, 0], EXP = [0, 0, 0, 0, 0, 9500, 42000, 31500, 18000, 9000, 4000]
+const Q = () => [
+  [L('Dekabrda hansı menecer daha çox satıb?', 'Кто из менеджеров больше продал в декабре?'), [['Aysel', 24600], ['Orxan', 18900], ['Nigar', 11700], ['Tural', 6200]], '₼'],
+  [L('Müştərilər bizi haradan tapır?', 'Откуда приходят новые клиенты?'), [['Instagram', 11], ['WhatsApp', 7], [L('Tövsiyə', 'Рекомендация'), 5], [L('Sayt', 'Сайт'), 3]], ''],
+  [L('Kimin borcu ən çox gecikib?', 'У кого самый большой просроченный долг?'), [['Yol Logistika', 7900], ['Memar Dizayn', 5200], ['Texno Servis', 3400], ['Reklam Evi', 2100]], '₼'],
+]
+/* The records add up to the pressed figure. */
+function records(k) {
+  const total = val(k), unit = M[k][4]
+  if (unit === '₼') { let left = total; return CO.map((c, i) => { const v = i === CO.length - 1 ? left : Math.round(total * [.24, .19, .15, .13, .11, .08, .06][i] / 10) * 10; left -= v; return [c, WHO[i % 4], n(v) + '\u00a0₼'] }) }
+  return CO.slice(0, Math.min(8, total)).map((c, i) => [c, WHO[i % 4], k === 'ans' ? show(k, total + [9, 6, 4, 1, -2, -4, -6, -8][i]) : `${25 - i}.12`])
+}
+const seg = (name, items, on) => Object.entries(items).map(([k, v]) => `<button data-a="${name}:${k}" aria-pressed="${k === on}">${Array.isArray(v) ? v[0] : v}</button>`).join('')
+function headline() {
+  const [lead] = KIND()[st.kind][2], p = pct(lead), all = KIND()[st.kind][1].flatMap(b => BLK()[b][1])
+  const worst = all.filter(k => M[k][5]).sort((a, b) => M[a][5] * pct(a) - M[b][5] * pct(b))[0]
+  return `${M[lead][6]()}: ${show(lead)}, ${L(`əvvəlki dövrdən ${Math.abs(p)}% ${p < 0 ? 'az' : 'çox'}`, `на ${Math.abs(p)}% ${p < 0 ? 'меньше' : 'больше'}, чем раньше`)}. ${L('Ən çox pisləşən', 'Сильнее всего ухудшилось')}: ${M[worst][6]().toLowerCase()}.`
+}
+const WHY = () => ({
+  ans: L('Şənbə və bazar yazanlara bazar ertəsi cavab verilib.', 'Тем, кто пишет в субботу и воскресенье, отвечают в понедельник.'),
+  owe: L('Borcun yarıdan çoxu iki müştəridədir: Yol Logistika və Memar Dizayn.', 'Больше половины долга у двух клиентов: Yol Logistika и Memar Dizayn.'),
+  silent: L('Təklif göndərilib, üç gündən çoxdur cavab yoxdur.', 'КП отправлены, ответа нет больше трёх дней.'),
+  late: L('Ən çoxu bir nəfərdədir: Tural.', 'Больше всего у одного человека: Tural.'),
+  stock: L('Qalıq minimumdan aşağı düşüb.', 'Остаток ниже минимального.'),
+  got: L('Artımın əsas hissəsi təkrar alan müştərilərdəndir.', 'Рост в основном от тех, кто купил повторно.'),
+  won: L('Orta sövdələşmə məbləği demək olar dəyişməyib, sayı artıb.', 'Средняя сумма почти не изменилась, выросло количество.'),
+})
+function draw() {
+  document.documentElement.lang = st.lang
+  $('#tip').textContent = L('Bu maketdir, rəqəmlər uydurmadır. Sağda şirkət növünü dəyişin: hər kəs yalnız öz modullarını görür.', 'Это макет, цифры выдуманы. Справа смените вид компании: каждый видит только свои модули.')
+  $('#kind').innerHTML = seg('kind', KIND(), st.kind); $('#lang').innerHTML = seg('lang', { az: 'AZ', ru: 'RU' }, st.lang)
+  const [, blocks, figs] = KIND()[st.kind], keys = blocks.flatMap(b => BLK()[b][1]), max = Math.max(...WON.map((w, i) => w + EXP[i])), q = Q()[st.q], top = Math.max(...q[1].map(r => r[1]))
+  const why = Object.keys(WHY()).filter(k => keys.includes(k) && ('got won'.includes(k) ? pct(k) > 0 : M[k][5] * pct(k) < 0)).sort((a, b) => Math.abs(pct(b)) - Math.abs(pct(a))).slice(0, 4)
+  $('#main').innerHTML = `
+  <div class="top"><div><h1>${L('Analitika', 'Аналитика')}</h1><p class="mut">${PER()[st.per][1]}</p></div><div class="seg" role="group" aria-label="${L('Dövr', 'Период')}">${seg('per', PER(), st.per)}</div></div>
+  <section class="card say"><h2>${headline()}</h2><div class="figs">${figs.map(k => `<button class="fig" data-a="open:${k}"><span>${M[k][6]()}</span><b>${show(k)}</b>${delta(k)} <span class="sm" style="display:inline">${L('əvvəl', 'было')} ${show(k, val(k, 1))}</span></button>`).join('')}</div></section>
+  <div class="two">
+    ${blocks.includes('sales') ? `<section class="card box"><h2>${L('Satış: qazanılan və gözlənilən', 'Продажи: выиграно и ожидается')}</h2>
+      <div class="bars">${MON.map((m, i) => `<button data-a="month:${i}" aria-label="${m}: ${n(WON[i] + EXP[i])} ₼" title="${WON[i] ? L('Qazanılıb', 'Выиграно') + ': ' + n(WON[i]) + ' ₼ ' : ''}${EXP[i] ? L('Gözlənilir', 'Ожидается') + ': ' + n(EXP[i]) + ' ₼' : ''}">${EXP[i] ? `<i class="e" style="height:${EXP[i] / max * 100}%"></i>` : ''}${WON[i] ? `<i class="w" style="height:${WON[i] / max * 100}%"></i>` : ''}</button>`).join('')}</div>
+      <div class="mon">${MON.map((m, i) => `<span class="${i === 5 ? 'now' : ''}">${m}.${i < 6 ? '26' : '27'}</span>`).join('')}</div>
+      <div class="key"><span><i style="background:var(--ink)"></i>${L('Qazanılıb', 'Выиграно')}</span><span><i style="background:var(--orgs);border:1.5px dashed var(--org)"></i>${L('Gözlənilir: məbləğ × ehtimal', 'Ожидается: сумма × вероятность')}</span></div></section>`
+    : `<section class="card box"><h2>${L('Ən çox pul gətirən müştərilər', 'Клиенты, которые принесли больше всего')}</h2>${records('got').slice(0, 5).map(r => `<div class="rec"><b>${r[0]}</b><b>${r[2]}</b></div>`).join('')}</section>`}
+    <section class="card box"><h2>${L('Nə dəyişib və səbəbi', 'Что изменилось и почему')}</h2><div class="why">${why.map(k => `<button data-a="open:${k}"><b>${M[k][6]()} ${delta(k)}</b><span class="sm mut">${WHY()[k]}</span></button>`).join('')}</div></section>
+  </div>
+  <div class="wall">${blocks.map(b => `<section class="card blk"><h2>${BLK()[b][0]}</h2>${BLK()[b][1].map(k => `<button class="li" data-a="open:${k}"><span>${M[k][6]()}</span><b>${show(k)}</b>${delta(k)}</button>`).join('')}</section>`).join('')}</div>
+  <section class="card ask"><div><h2>${L('Başqa nəyi bilmək istəyirsiniz?', 'Что ещё хотите узнать?')}</h2><p class="mut sm">${L('Sualı öz sözlərinizlə yazın. Da Vinci onu sizin görə bildiyiniz qeydlərdən hesablayır, nəticəni hesabat kimi saxlaya bilərsiniz.', 'Напишите своими словами. Da Vinci посчитает по записям, которые видны вам, а ответ можно сохранить отчётом.')}</p></div>
+    <form><input id="question" value="${q[0]}" aria-label="${L('Sual', 'Вопрос')}"><button class="btn pri">${L('Hesabla', 'Посчитать')}</button></form>
+    <div class="chips">${Q().map((x, i) => `<button data-a="q:${i}" aria-pressed="${i === st.q}">${x[0]}</button>`).join('')}</div>
+    <div class="res">${q[1].map(r => `<div class="rr"><span>${r[0]}</span><span><i style="width:${r[1] / top * 100}%"></i></span><b class="nw">${n(r[1])}${q[2] ? '\u00a0' + q[2] : ''}</b></div>`).join('')}
+    <div class="mail"><button class="btn" data-a="mail">${st.mail ? L('Göndərişi dayandır', 'Остановить рассылку') : L('Hər bazar ertəsi e-poçtla göndər', 'Присылать на почту по понедельникам')}</button><span class="sm mut" role="status">${st.mail ? L('Birinci məktub 28 dekabr səhər gələcək.', 'Первое письмо придёт утром 28 декабря.') : ''}</span></div></div></section>`
+  panel()
+}
+function panel() {
+  if (!st.open) { $('#over').innerHTML = ''; return }
+  const k = st.open, rows = records(k), more = M[k][4] === '₼' || k === 'ans' ? 0 : val(k) - rows.length
+  $('#over').innerHTML = `<div class="dim" data-a="close"></div><aside class="side" role="dialog" aria-modal="true" aria-label="${M[k][6]()}"><header><div><h2>${M[k][6]()}: ${show(k)}</h2><p class="mut sm">${PER()[st.per][1]}</p></div><button class="btn" data-a="close" id="close">${L('Bağla', 'Закрыть')}</button></header>
+  <p class="sm">${L('Rəqəmin arxasındakı qeydlər. Hər biri öz kartını açır.', 'Записи, из которых сложилась цифра. Каждая открывает свою карточку.')}</p><div>${rows.map(r => `<div class="rec"><div><b>${r[0]}</b><p>${r[1]}</p></div><b>${r[2]}</b></div>`).join('')}</div>${more > 0 ? `<p class="mut sm">${L(`və daha ${n(more)}`, `и ещё ${n(more)}`)}</p>` : ''}</aside>`
+  $('#close').focus()
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return
+  const [a, v] = b.dataset.a.split(':')
+  if (a === 'open') st.open = v; else if (a === 'close') st.open = null; else if (a === 'month') st.open = 'wonSum'; else if (a === 'mail') st.mail = !st.mail; else if (a === 'q') st.q = +v; else st[a] = v
+  if (a === 'kind' || a === 'per') st.open = null
+  const back = document.activeElement?.dataset?.a; if (a === 'open' || a === 'close' || a === 'month') panel(); else { draw(); document.querySelector(`[data-a="${back}"]`)?.focus({ preventScroll: true }) }
+})
+document.addEventListener('submit', e => { e.preventDefault(); const w = $('#question').value.trim(); const i = Q().findIndex(x => x[0] === w); if (i >= 0) st.q = i; draw() })
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open) { st.open = null; panel() } })
+draw()
+}
+</script>
+</body>
+</html>

@@ -10,6 +10,7 @@ import { isValidTimezone } from "@/lib/timezone"
 import { contactScopeForActor } from "@/lib/mtm/field-scope"
 import { contactCategoriesOrDefault, parseStoredContactCategories } from "@/lib/mtm/contact-categories"
 import { contactSpecialtyOptions } from "@/lib/mtm/contact-specialties"
+import { areaFacets } from "@/lib/mtm/az-areas"
 
 function utcDate(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`)
@@ -66,6 +67,9 @@ export const GET = withRouteFieldRlsAuth("read", async (_req, auth) => {
     organizationKinds,
     objectTypes,
     categoryDictionary,
+    workplaceCities,
+    workplaceDistricts,
+    ownAreas,
   ] = await Promise.all([
     prisma.mtmContact.findMany({
       where: { ...contactWhere, specialtyCode: { not: null } },
@@ -141,6 +145,28 @@ export const GET = withRouteFieldRlsAuth("read", async (_req, auth) => {
       where: { organizationId: auth.orgId, kind: "CLIENT_TYPE", status: "ACTIVE" },
       select: { entries: true },
     }),
+    // Where clients are — for the «Şəhər və ya rayon» list.
+    prisma.mtmCustomer.findMany({
+      where: { ...customerWhere, city: { not: null } },
+      distinct: ["city"],
+      select: { city: true },
+      take: 500,
+    }),
+    prisma.mtmCustomer.findMany({
+      where: { ...customerWhere, district: { not: null } },
+      distinct: ["district"],
+      select: { district: true },
+      take: 500,
+    }),
+    prisma.mtmContact.findMany({
+      where: {
+        ...contactWhere,
+        OR: [{ addressLocality: { not: null } }, { addressDistrict: { not: null } }, { addressRegion: { not: null } }],
+      },
+      distinct: ["addressLocality", "addressDistrict", "addressRegion"],
+      select: { addressLocality: true, addressDistrict: true, addressRegion: true },
+      take: 1000,
+    }),
   ])
   // Categories are tenant configuration, not contact data, so they are not
   // narrowed by the actor's scope: an agent may file a contact under any.
@@ -170,6 +196,15 @@ export const GET = withRouteFieldRlsAuth("read", async (_req, auth) => {
       administrativeDistricts: strings(administrativeDistricts, (row) => row.administrativeDistrict),
       localities: strings(localities, (row) => row.locality),
       cityDistricts: strings(cityDistricts, (row) => row.cityDistrict),
+      areas: areaFacets([
+        ...strings(workplaceCities, (row) => row.city),
+        ...strings(workplaceDistricts, (row) => row.district),
+        ...strings(regions, (row) => row.region),
+        ...strings(administrativeDistricts, (row) => row.administrativeDistrict),
+        ...strings(localities, (row) => row.locality),
+        ...strings(cityDistricts, (row) => row.cityDistrict),
+        ...ownAreas.flatMap((row) => [row.addressLocality, row.addressDistrict, row.addressRegion]),
+      ]),
       organizationKinds: strings(organizationKinds, (row) => row.organizationKind),
       objectTypes: strings(objectTypes, (row) => row.objectType),
       categories: [...categories]
