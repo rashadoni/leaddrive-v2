@@ -21,6 +21,16 @@ export const MANAGEMENT_REPORT_TYPES: ReportType[] = ["route_execution", "action
 /** Served by /api/v1/mtm/field-reports (src/lib/mtm/field-reports.ts). */
 export const FIELD_REPORT_TYPES: ReportType[] = ["coverage", "not_visited", "suspicious", "presentations", "field_day", "joint_evaluations"]
 
+/**
+ * The most rows a report's Excel file holds. Past it the file is cut, its
+ * summary sheet says how many of how many it has, and the page says so before
+ * the download (audit 2026-12-25: at 5000 the tail was dropped in silence).
+ */
+export const REPORT_EXPORT_LIMIT = 20_000
+export function exportCutSummary(shown: number, total: number): Array<{ labelKey: string; value: string; kind: string }> {
+  return total > shown ? [{ labelKey: "exportCut", value: `${shown} / ${total}`, kind: "text" }] : []
+}
+
 /** Which API answers a report. */
 export function reportEndpoint(type: ReportType): "reports" | "management-reports" | "field-reports" | "client-visits-report" {
   if (type === "client_visits") return "client-visits-report"
@@ -89,6 +99,7 @@ export const REPORTS: Record<ReportType, ReportDef> = {
     columns: [
       { key: "date", labelKey: "colDate", kind: "date" },
       { key: "agent", labelKey: "colAgent", kind: "text" },
+      { key: "contact", labelKey: "colDoctor", kind: "text" },
       { key: "customer", labelKey: "colCustomer", kind: "text" },
       { key: "status", labelKey: "colStatus", kind: "status" },
       { key: "duration", labelKey: "colDuration", kind: "minutes" },
@@ -146,6 +157,7 @@ export const REPORTS: Record<ReportType, ReportDef> = {
     columns: [
       { key: "dueAt", labelKey: "colDueAt", kind: "date" },
       { key: "agent", labelKey: "colAgent", kind: "text" },
+      { key: "contact", labelKey: "colDoctor", kind: "text" },
       { key: "customer", labelKey: "colCustomer", kind: "text" },
       { key: "outcome", labelKey: "colOutcome", kind: "text" },
       { key: "status", labelKey: "colStatus", kind: "status" },
