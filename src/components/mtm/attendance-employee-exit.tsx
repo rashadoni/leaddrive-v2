@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Check, FileText, Plus, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -196,10 +196,10 @@ function Written({ page, exit, name, busy, ask, setAsk, added, setAdded, act, fi
   page: ExitPage; exit: ExitView; name: string; busy: boolean; ask: Ask; setAsk: (ask: Ask) => void; added: string; setAdded: (value: string) => void
   act: (exit: ExitView, sent: Record<string, unknown>, said: string | null) => Promise<boolean>; fileOf: (what: string) => string; settlementUrl: string; onSettled: () => void; service: (hiredOn: string, lastDay: string) => string
 }) {
-  const [counting, setCounting] = useState(false), pay = usePayText()
+  const [counting, setCounting] = useState(false), pay = usePayText(), locale = useLocale(), leaveText = (days: number) => String(days).replace(".", locale === "en" ? "." : ",")
   const t = useTranslations("personnelExit"), when = useDay(), left = exit.state === "left", done = exit.items.filter((one) => one.doneOn).length, out = exit.document?.status === "waiting", mayAct = page.editable
   const facts: Array<[string, ReactNode]> = [[t("lastDay"), when.full(exit.lastDay)], [t("reason"), t(`reasons.${exit.reason}.name`)], [t("worked"), page.hiredOn ? service(page.hiredOn, exit.lastDay) : "—"],
-    [t("leaveLeft"), page.leaveLeft === null ? <span className="font-normal text-muted-foreground">{t("leaveUnknown")}</span> : t("days", { count: page.leaveLeft })]]
+    [t("leaveLeft"), page.leaveLeft === null ? <span className="font-normal text-muted-foreground">{t("leaveUnknown")}</span> : page.leaveLeft < 0 ? t("leaveAhead", { days: leaveText(-page.leaveLeft) }) : t("leaveDays", { days: leaveText(page.leaveLeft) })]]
   const orderState = exit.signed ? t(exit.signed === "paper" ? "order.signedPaper" : "order.signedCode", { date: exit.signedOn ? when.full(exit.signedOn) : "" }) : out ? t("order.waitingFor", { name: exit.document?.waitingFor ?? "" })
     : exit.document && exit.document.status !== "signed" && exit.document.status !== "waiting" ? t(`order.${exit.document.status}`) : t("order.unsigned")
   const row = (picture: DocumentPicture, title: string, detail: ReactNode, buttons: ReactNode, below?: ReactNode, testId?: string) => <li className="grid gap-3 py-5 @[44rem]:grid-cols-[minmax(0,1fr)_auto] @[44rem]:items-center" data-testid={testId}>

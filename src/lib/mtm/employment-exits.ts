@@ -209,7 +209,9 @@ export interface SettlementFacts {
   /** Oldest first: the salaries of the twelve months before the last day. Null — the reader may not see salaries. */
   pay: Array<{ from: string; to: string; pay: Pay }> | null
   additions: Array<{ from: string; to: string; pay: Pay }>
-  leave: Pick<LeaveBalance, "state" | "workYear" | "baseDays" | "extraDays" | "carryDays" | "usedDays" | "remainingDays">
+  leave: Pick<LeaveBalance, "state" | "workYear" | "baseDays" | "extraDays" | "carryDays" | "usedDays">
+  /** Due on the last day: a twelfth of the norm for every whole month of the last work year; below zero — taken ahead. */
+  leaveDue: number | null
 }
 const number = (value: number) => String(Math.round(value * 100) / 100).replace(".", ",")
 const lengthText = ({ years, months, days }: ReturnType<typeof serviceLength>) => [years ? `${years} il` : null, months ? `${months} ay` : null, days || (!years && !months) ? `${days} gün` : null].filter(Boolean).join(" ")
@@ -236,7 +238,7 @@ export function settlementText(facts: SettlementFacts): SettlementText {
   const year = leave.workYear, ready = leave.state === "READY" && year
   sections.push({
     heading: "Məzuniyyət", rows: ready ? [["İş ili", `${exitDate(year.from)} – ${exitDate(year.to)}`], ["Bu il işləyib", lengthText(serviceLength(year.from, exit.lastDay))], ["Əsas + əlavə gün", `${number(leave.baseDays ?? 0)} + ${number(leave.extraDays ?? 0)}`],
-      ["Əvvəlki illərdən", number(leave.carryDays ?? 0)], ["Bu il istifadə edib", number(leave.usedDays ?? 0)], ["Qalıq (bütöv il)", `${number(leave.remainingDays ?? 0)} gün`]] : [["Qalıq", BLANK]],
+      ["Əvvəlki illərdən", number(leave.carryDays ?? 0)], ["Bu il istifadə edib", number(leave.usedDays ?? 0)], ["Son iş gününə qalıq", facts.leaveDue === null ? BLANK : facts.leaveDue < 0 ? `${number(-facts.leaveDue)} gün qabaqcadan istifadə edib` : `${number(facts.leaveDue)} gün`]] : [["Qalıq", BLANK]],
     ...(ready ? {} : { note: "LeadDrive-dan əvvəl istifadə etdiyi günlər yazılmayıb: «Məzuniyyətlər → Qalıqlar»." }),
   })
   return {

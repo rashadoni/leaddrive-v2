@@ -51331,6 +51331,8 @@
     "days": "{count, plural, one {# day} other {# days}}",
     "reason": "Reason",
     "leaveLeft": "Unused leave",
+    "leaveDays": "{days} days",
+    "leaveAhead": "{days} days taken ahead",
     "leaveUnknown": "not written",
     "closesOn": "On {date} the employee leaves the list and the app sign-in closes by itself.",
     "closed": "The employee is off the list and the app sign-in is closed. Their marks stay in the timesheet.",

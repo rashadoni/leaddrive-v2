@@ -32,7 +32,7 @@ import { summarizeMtmAttendanceRows } from "@/lib/mtm/attendance-report"
 import { addDateKeyDays, currentDateKey } from "@/lib/mtm/mobile-week"
 import { companyFacts } from "@/lib/mtm/leave-orders"
 import { leaveSpanTone, readLeaveFacts } from "@/lib/mtm/leave-store"
-import { leaveBalance } from "@/lib/mtm/leave-year"
+import { leaveBalance, leaveDueOf, leaveYearsLeft } from "@/lib/mtm/leave-year"
 import { readEmployeeDossierFile } from "@/lib/mtm/employee-dossier-store"
 import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-errors"
 import { EMPLOYEE_DOCUMENT_DEFAULT_DAYS } from "@/lib/mtm/employee-documents"
@@ -268,13 +268,14 @@ export async function readExitPage(actor: AttendanceReviewer, agentId: string, n
     const working = employment.state === "EMPLOYED" && card.status === "ACTIVE"
     // An order a person left by once says nothing after they came back.
     const current = records.find((row) => stateOf(row) === "ahead") ?? (employment.state === "TERMINATED" ? records.find((row) => stateOf(row) === "left") : undefined)
-    const book = employment.hiredOn ? await readLeaveFacts(tx, organizationId, [card], access.timezone) : null, balance = book ? leaveBalance(book.facts.get(agentId)!, today) : null
+    // What is due on the last day, not for the whole work year: the same figure the calculation under it starts from.
+    const book = employment.hiredOn && current ? await readLeaveFacts(tx, organizationId, [card], access.timezone) : null
     const login = card.userId ? await tx.user.findFirst({ where: { organizationId, id: card.userId }, select: { role: true, isActive: true, anonymizedAt: true, hiddenModules: true, mtmAttendanceAll: true, settingsSections: true } }) : null
     const page: ExitPage = {
       today, hiredOn: employment.hiredOn, dismissed: !working && employment.state !== "NEVER", leftOn: employment.leftOn, own, crmUser: Boolean(login && login.isActive && !login.anonymizedAt && !isOfficeLogin(login)), editable: !own, seesPay,
       position: card.position?.trim() || null, unit: unitOf(card), contract, company: await companyFacts(tx, organizationId),
       exit: current ? view(current) : null, cancelled: records.filter((row) => stateOf(row) === "cancelled").map(view),
-      absences: await readAbsences(tx, organizationId, agentId, addDateKeyDays(today, -31)), leaveLeft: balance?.state === "READY" ? balance.remainingDays : null,
+      absences: await readAbsences(tx, organizationId, agentId, addDateKeyDays(today, -31)), leaveLeft: book && current ? leaveDueOf(leaveYearsLeft(book.facts.get(agentId)!, dayOf(current.lastDay))) : null,
       items: await companyList(tx, organizationId), property: (await heldProperty(tx, organizationId, agentId)).map(propertyLine), companySigners: users.filter((user) => user.email).map((user) => ({ id: user.id, name: user.name ?? user.email ?? "" })),
       reachable: Boolean(card.phone?.trim() || card.email?.trim()), nextNumber: nextExitNumber(await lastNumber(tx, organizationId, Number(today.slice(0, 4)))),
     }
@@ -533,6 +534,6 @@ async function settlementFacts(tx: Tx, actor: AttendanceReviewer, agentId: strin
   const taken = new Map([...facts.taken].filter(([day]) => day <= lastDay))
   return {
     exit: exit.facts, asOf, month, pay: pay ? paySpans(pay.salaries, lastDay) : null,
-    additions: (pay?.additions ?? []).filter((one) => one.from <= lastDay && one.to >= addDateKeyDays(lastDay, -365)).map((one) => ({ ...one, to: one.to > lastDay ? lastDay : one.to })), leave: leaveBalance({ ...facts, taken }, lastDay, lastDay),
+    additions: (pay?.additions ?? []).filter((one) => one.from <= lastDay && one.to >= addDateKeyDays(lastDay, -365)).map((one) => ({ ...one, to: one.to > lastDay ? lastDay : one.to })), leave: leaveBalance({ ...facts, taken }, lastDay, lastDay), leaveDue: leaveDueOf(leaveYearsLeft(facts, lastDay)),
   }
 }

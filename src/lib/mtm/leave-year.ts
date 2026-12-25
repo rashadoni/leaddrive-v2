@@ -138,6 +138,9 @@ export function leaveBalance(facts: LeaveFacts, asOf: string, today: string = as
   return empty
 }
 
+/** Days due on the last working day in one number; below zero — taken ahead. Null — not known. */
+export const leaveDueOf = (left: { years: ReadonlyArray<{ left: number }>; overdrawn: number } | null) => left && round(left.years.reduce((sum, year) => sum + year.left, 0) - left.overdrawn)
+
 /** A work year and the leave of it that is not used, when the person leaves. `months` — whole ones worked in it; `spare` — the days after them. */
 export type LeaveYearLeft = LeaveWorkYear & { months: number; spare: number; earned: number; left: number }
 const DAY_PARTS = 10_000

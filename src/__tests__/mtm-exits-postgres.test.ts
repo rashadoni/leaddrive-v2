@@ -293,7 +293,10 @@ const { saveLeaveEntitlement } = await import("@/lib/mtm/leave-store")
     const text = sheets.seen[0] as SettlementText, section = (heading: string) => text.sections.find(one => one.heading.startsWith(heading))!
     expect(section("Aylıq").rows).toEqual([[expect.stringContaining(" – "), "1 300,00 AZN"]])
     // 21 and 4 of this work year, 2 left from before, 10 taken before LeadDrive.
-    expect(section("Məzuniyyət").rows).toContainEqual(["Əsas + əlavə gün", "21 + 4"]); expect(section("Məzuniyyət").rows).toContainEqual(["Qalıq (bütöv il)", "17 gün"])
+    expect(section("Məzuniyyət").rows).toContainEqual(["Əsas + əlavə gün", "21 + 4"]); 
+    // Due on the last day — a part of the year's 25, not all of it —, and the card says the same number.
+    const due = (await json(await exits.GET(request("employees/exit-gunel/exit"), of("exit-gunel")))).body.data.leaveLeft as number, words = String(Math.abs(due)).replace(".", ",")
+    expect(due).toBeLessThan(17); expect(section("Məzuniyyət").rows).toContainEqual(["Son iş gününə qalıq", due < 0 ? `${words} gün qabaqcadan istifadə edib` : `${words} gün`])
     expect((await json(await paySettings.PUT(request("positions/settings", "PUT", { payAdminOnly: true }), {}))).status).toBe(200)
     hr(); await file("exit-gunel", id, "settlement")
     expect(JSON.stringify(sheets.seen[1])).not.toContain("300,00")
@@ -320,6 +323,7 @@ const { saveLeaveEntitlement } = await import("@/lib/mtm/leave-store")
     expect(opened.draft.months).toHaveLength(12); expect(opened.draft.months.every(one => one.cents === "1300" && !one.skip)).toBe(true)
     // Two whole work years of 21 days and the part of the third.
     expect(opened.draft.leave.map(one => one.from)).toEqual(opened.leave.years.map(one => one.from)); expect(opened.draft.leave.slice(0, 2).map(one => one.days)).toEqual(["21", "21"])
+    expect((await json(await exits.GET(request("employees/exit-nigar/exit"), of("exit-nigar")))).body.data.leaveLeft, "the top of the card and the calculation").toBeCloseTo(opened.draft.leave.reduce((sum, one) => sum + Number(one.days.replace(",", ".")), 0), 2)
     expect(Number(opened.draft.monthDays)).toBeGreaterThanOrEqual(20); expect(Number(opened.draft.workedDays)).toBeLessThanOrEqual(Number(opened.draft.monthDays))
 
     // The rates of a year end with it: here the accountant writes what is withheld.

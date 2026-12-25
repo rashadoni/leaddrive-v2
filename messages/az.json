@@ -51327,6 +51327,8 @@
     "days": "{count, plural, one {# gün} other {# gün}}",
     "reason": "Səbəb",
     "leaveLeft": "Məzuniyyət qalığı",
+    "leaveDays": "{days} gün",
+    "leaveAhead": "{days} gün qabaqcadan istifadə edib",
     "leaveUnknown": "yazılmayıb",
     "closesOn": "{date} tarixində əməkdaş siyahıdan çıxacaq və tətbiqə girişi özü bağlanacaq.",
     "closed": "Əməkdaş siyahıdan çıxarılıb, tətbiqə girişi bağlıdır. Qeydləri tabeldə qalır.",
