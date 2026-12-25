@@ -451,14 +451,38 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([turned.reversed?.id, turned.amount, turned.number, (await books(goods, supplier.id)).slice(0, 4)]).toEqual([other.id, "-11.80", back.number, [4, 4, 100, 118]])
   })
 
-  it("u4-D-4.5а#pre: «Движения документа» of the storno — the document's own accounts, the sum and the quantity below zero", async () => {
+  it("u4-D-4.5a: in «ДтКт» the storno has the document's own accounts, its settlement document and batch, the sum and the quantity below zero, the day of its own and the same tabs", async () => {
     as("admin")
-    const [goods, supplier] = [await item(), await party("supplier")]
+    const [goods, supplier, customer] = [await item(), await party("supplier"), await party("customer")]
     const came = await bought(goods, "6", "10", "2026-01-13", { counterpartyId: supplier.id })
     const [whole, taken] = [await moves(came.id), await moves((await reverse(came.id, "2026-02-10")).id)]
     expect(taken.entries.map((one) => [one.debit.code, one.credit.code, one.debit.quantity, one.amount])).toEqual([["205.01", "531.01", "-6.000", "-60.00"], ["241.03", "531.01", null, "-10.80"]])
     expect(taken.entries.map((one) => [one.debit.about, one.credit.about])).toEqual(whole.entries.map((one) => [one.debit.about, one.credit.about]))
     expect([taken.owed, taken.vatOffsets]).toMatchObject([[{ party: supplier.name, document: { id: came.id }, net: "-60.00", vat: "-10.80" }], [{ charged: "-60.00", chargedVat: "-10.80" }]])
+    // «Реализация» on 49,86 with the VAT split out of the revenue, as it was seen: three entries with a minus, −149,86 together.
+    const firm = { legalEntityId: "split" }
+    await rls.runWithRlsBypass(async () => {
+      await prisma.erpLegalEntity.create({ data: { organizationId: ORG, id: firm.legalEntityId, shortName: "split", name: "LD TEST3 MMC", prefix: "L3" } })
+      await prisma.erpAccountingPolicy.create({ data: { organizationId: ORG, legalEntityId: firm.legalEntityId, validFrom: new Date("2026-01-01T00:00:00Z"), costAccount: "721.05", vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" } })
+    })
+    for (const [kind, one] of [["supplier", supplier], ["customer", customer]] as const) good(await call(contracts.POST(req(`${WAREHOUSE}/contracts`, "POST", { kind, ...firm, counterpartyId: one.id, number: "2", date: "2026-01-01" }))))
+    const batch = await posted("receipt", "2026-01-14", [line(goods, "5", "100")], { ...firm, counterpartyId: supplier.id })
+    const sale = await posted("sale", "2026-02-12", [line(goods, "1", "49.86")], { ...firm, counterpartyId: customer.id, priceMode: "in_sum" })
+    const back = good<{ operation: OperationCard }>(await send({ ...firm, date: "2026-02-18T12:00:00", reversedId: sale.id })).operation
+    const [sold, storno] = [await moves(sale.id), await moves(back.id)]
+    expect(brief(storno).map(([, ...entry]) => entry).sort()).toEqual([["211.01", "217.АВ", "-7.61"], ["211.01", "601.01.1", "-42.25"], ["701.01", "205.01", "-100.00"]])
+    expect([back.amount, new Set(storno.entries.map((one) => one.date))]).toEqual(["-149.86", new Set(["2026-02-18T12:00:00"])])
+    const quantities = (one: Movements) => one.entries.map((entry) => entry.credit.quantity)
+    expect(quantities(storno)).toEqual(quantities(sold).map((quantity) => quantity && `-${quantity}`))
+    expect(quantities(storno)).toContain("-1.000")
+    expect(storno.entries.map((one) => [one.debit.about, one.credit.about])).toEqual(sold.entries.map((one) => [one.debit.about, one.credit.about]))
+    expect(JSON.stringify(storno.entries.find((one) => one.debit.code === "701.01")!.credit.about)).toContain(batch.number)
+    const tabs = (one: Movements) => [one.owed, one.due, one.vatOffsets, one.saleVat, one.saleSettlements].map((rows) => rows.length)
+    expect(tabs(storno)).toEqual(tabs(sold))
+    expect([storno.due[0], storno.saleVat[0]]).toMatchObject([{ document: { id: sale.id }, net: "-42.25", vat: "-7.61" }, { vat: "-7.61" }])
+    // «Содержание», when a person writes none, names the document in the program's words.
+    const { accountingNote } = await import("@/lib/erp/accounting-note")
+    expect((await rls.runWithTenant(ORG, () => accountingNote(ORG, back, "az"))).content).toMatch(new RegExp(`^".+ ${sale.number}.+" sənədinin stornosu$`))
   })
 
   it("u4-D-4.6: «Бухгалтерская справка» is printed for an «Операция» and for a storno by whoever reads the books", async () => {
@@ -499,7 +523,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     as("admin")
     const came = await bought(goods, "2", "10", "2026-01-15")
     const back = await rls.runWithTenant(ORG, async () => accountingNote(ORG, await reverse(came.id, "2026-02-12"), "ru"))
-    expect(back.content).toBe(`Отмена документа: Приход ${came.number} от 15.01.2026`)
+    expect(back.content).toBe(`Сторно документа "Приход ${came.number} от 15.01.2026"`)
     expect(back.rows.map((one) => [one.debit.account, one.credit.account, one.amount.replace(/\s/g, "").replace("−", "-"), one.content])).toEqual([["205.01", "531.01", "-20,00", "Поступление товаров"], ["241.03", "531.01", "-3,60", "Поступление товаров"]])
   })
 

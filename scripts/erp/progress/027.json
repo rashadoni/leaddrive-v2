@@ -2,7 +2,7 @@
  "key": "027",
  "kind": "card",
  "state": {
-  "taken_at": "2026-12-24",
+  "taken_at": "2026-12-25",
   "history": [
    {
     "date": "2026-12-24",
@@ -103,6 +103,11 @@
     "why": [
      "правило u4-D-4.5a (D-4.5а) не сделано"
     ]
+   },
+   {
+    "date": "2026-12-25",
+    "what": "take",
+    "branch": "erp/027-manual-operation-and-reversal"
    }
   ],
   "steps_done": [
@@ -124,6 +129,7 @@
    "why": [
     "правило u4-D-4.5a (D-4.5а) не сделано"
    ]
-  }
+  },
+  "taken_by": "erp/027-manual-operation-and-reversal"
  }
 }

@@ -216,6 +216,31 @@ describe("what a document wrote, as a person reads it", () => {
     expect(calls.map((one) => one.method)).toEqual(["GET"])
   })
 
+  it("u4-D-4.5a: a storno's sums and quantities stand with a minus and in their own colour, in words and in the table; nothing else does", async () => {
+    const minus = (text: string | null) => (text === null ? null : `-${text}`)
+    const whole = sold()
+    respond = books({
+      ...whole, document: { ...whole.document, kind: "operation", reversed: glance("s", "sale", "NT00-000014", DAY) } as Movements["document"],
+      entries: whole.entries.map((one) => ({ ...one, amount: `-${one.amount}`, credit: { ...one.credit, quantity: minus(one.credit.quantity) } })),
+      saleVat: whole.saleVat.map((one) => ({ ...one, net: `-${one.net}`, vat: `-${one.vat}` })),
+    })
+    await show(createElement(DocumentEntriesPage), "ru")
+    const inColour = (el: Element) => /text-orange-800/.test(el.className)
+    expect([...at("entry-sale.vat-1").querySelectorAll("b > span")].map((one) => [one.textContent!.replaceAll(NBSP, " "), inColour(one)])).toEqual([["-378,00 ₼", true]])
+    window.localStorage.setItem("ld-erp-look", "sheet")
+    await again()
+    await show(createElement(DocumentEntriesPage), "ru")
+    const row = [...at("movements-entries").querySelectorAll("tbody tr")][0]
+    const said = (key: string) => { const cell = row.querySelector(`[data-cell="${key}"]`)!; return [cell.textContent!.replaceAll(NBSP, " "), inColour(cell)] }
+    expect([said("quantity"), said("amount"), said("content")[1]]).toEqual([["-80,000", true], ["-960,00", true], false])
+    await press("tab-saleVat")
+    expect([...at("movements-saleVat").querySelectorAll('[data-cell="net"], [data-cell="vatOnly"]')].map((one) => [one.textContent!.replaceAll(NBSP, " "), inColour(one)])).toEqual([["-1 722,00", true], ["-378,00", true]])
+    respond = books(sold())
+    await again()
+    await show(createElement(DocumentEntriesPage), "ru")
+    expect([...at("movements-entries").querySelectorAll('[data-cell="amount"]')].some(inColour)).toBe(false)
+  })
+
   it("u4-D-2.4: a tab has the program's name and the number of its lines, and its columns stand in the program's order", async () => {
     window.localStorage.setItem("ld-erp-look", "sheet")
     await show(createElement(DocumentEntriesPage), "ru")

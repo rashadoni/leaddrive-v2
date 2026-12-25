@@ -45517,7 +45517,7 @@
         "phone": "tel. {phone}",
         "bankAccount": "acc. {account}",
         "content": "What the operation is",
-        "reversal": "Reversal of a document: {document}",
+        "reversal": "Reversal of the document \"{document}\"",
         "paper": "{name} {number} of {date}",
         "debit": "Debit",
         "credit": "Credit",
@@ -45782,7 +45782,7 @@
         },
         "empty": "There are no operations yet.",
         "showMore": "Show more",
-        "reversalOf": "Reversal of a document: {document}"
+        "reversalOf": "Reversal of the document \"{document}\""
       }
     },
     "ledger": {

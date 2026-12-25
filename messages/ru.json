@@ -45517,7 +45517,7 @@
         "phone": "тел. {phone}",
         "bankAccount": "р/с {account}",
         "content": "Содержание операции",
-        "reversal": "Отмена документа: {document}",
+        "reversal": "Сторно документа \"{document}\"",
         "paper": "{name} {number} от {date}",
         "debit": "Дебет",
         "credit": "Кредит",
@@ -45780,7 +45780,7 @@
         },
         "empty": "Операций пока нет.",
         "showMore": "Показать ещё",
-        "reversalOf": "Сторно документа: {document}"
+        "reversalOf": "Сторно документа \"{document}\""
       },
       "whatMinus": "Что будет вычтено",
       "whatMinusDone": "Что вычтено"
