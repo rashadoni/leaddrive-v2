@@ -84,6 +84,7 @@ const entityUrls: Record<string, string> = {
   production_order: "/manufacturing/orders",
   call_quality_dispute: "/voip/insights",
   call_quality_report: "/voip/insights",
+  social_report: "/social-monitoring?scope=all&view=reports",
   call_quality_complaint: "/voip/insights",
 }
 

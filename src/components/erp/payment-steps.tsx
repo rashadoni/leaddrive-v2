@@ -20,10 +20,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { SCALE, toUnits } from "@/lib/erp/document-math"
+import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
 import { comesIn, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
-import { asksParty, isBank, PURPOSE_MAX, VAT_KINDS, type PaymentCommand } from "@/lib/erp/payments"
+import { asksParty, isBank, PURPOSE_MAX, VAT_KINDS, vatDueOfParts, type PaymentCommand } from "@/lib/erp/payments"
 import type { OwedParty, PaymentAction } from "@/lib/erp/payments-store"
 import { cn } from "@/lib/utils"
 
@@ -206,15 +206,24 @@ function Sum({ work, value, onChange }: { work: PaymentWork; value?: string; onC
 function SumAndVat({ work }: { work: PaymentWork }) {
   const t = useTranslations("erpWork.payment")
   const { kind, form, op, vat, picked, open, typedTotal, has } = work
+  const words = useTranslations("erpDocuments")
   const kindNow = form.lines[0]?.vatKind ?? null
+  // The cash desk charges a sum «Без НДС» 18 % on top, as the program does (rule D-26v): said before it is posted.
+  const onTop = kind === "cash_in" && work.operation === "customer_payment" && work.start.split && kindNow === "exempt" && isSum(work.total) ? vatDueOfParts("0", "none", [work.total!])[0] : ""
   const inInvoices = (open?.debts ?? []).filter((one) => picked.includes(one.documentId)).reduce((all, one) => all + toUnits(one.vat, SCALE.money), 0n)
   return (
     <div className="mt-7 grid gap-x-8 gap-y-6 @[44rem]:grid-cols-[auto_minmax(0,1fr)]">
       <div><Question>{t(op?.back ? "howMuchBack" : comesIn(kind) ? "howMuchCame" : "howMuch")}</Question><Sum work={work} value={typedTotal} onChange={(total) => work.say({ total })} /></div>
       <div>
         <Question>{t("isVatInside")}</Question>
-        <div className="flex flex-wrap gap-2">{VAT_KINDS.map((one) => <Pill key={one} on={kindNow === one} onPress={() => work.chooseVat(one)} testId={`vat-${one}`}>{t(`vatKinds.${one}`)}</Pill>)}</div>
-        <p className="mt-2 text-sm leading-snug text-muted-foreground" data-testid="vat-says">{isSum(vat) ? t("vatIs", { sum: manat(vat) }) : inInvoices > 0n && !kindNow ? t("vatInInvoices") : t("vatWhy")}</p>
+        {work.mixed ? (
+          // The invoice has goods of different rates: each part keeps its own, and a person only says that they are right (rule D-26b).
+          <div data-testid="vat-by-rates">
+            <ul className="mb-2.5 divide-y rounded-2xl bg-muted/60 px-3.5">{form.lines.map((line) => <li key={line.key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5"><span>{words(`rates.${line.vatRate}` as never)}</span><b className="tabular-nums">{line.amount} ₼</b></li>)}</ul>
+            <Pill on={form.lines.every((line) => line.vatKind)} onPress={work.confirmRates} testId="vat-confirm">{t("ratesRight")}</Pill>
+          </div>
+        ) : <div className="flex flex-wrap gap-2">{VAT_KINDS.map((one) => <Pill key={one} on={kindNow === one} onPress={() => work.chooseVat(one)} testId={`vat-${one}`}>{t(`vatKinds.${one}`)}</Pill>)}</div>}
+        <p className="mt-2 text-sm leading-snug text-muted-foreground" data-testid="vat-says">{isSum(vat) ? t("vatIs", { sum: manat(vat) }) : onTop ? t("vatOnTop", { sum: manat(onTop) }) : inInvoices > 0n && !kindNow ? t("vatInInvoices") : t("vatWhy")}</p>
         {has("vatKind") && <FieldProblem text={t("problems.vatKind")} testId="problem-vatKind" />}
         {has("vatAmount") && <FieldProblem text={t("problems.vatAmount")} testId="problem-vatAmount" />}
       </div>
@@ -302,10 +311,20 @@ function Invoices({ work }: { work: PaymentWork }) {
   }
   const shown = all ? open.debts : open.debts.slice(0, 6)
   const own = payFor === null
+  /** Made from an invoice, the payment offers the whole of it (rule D-28b): what was paid before is said, and the rest is one press. */
+  const basis = work.saved ? null : work.start.based
+  const left = basis ? open.debts.find((one) => one.documentId === basis.documentId)?.left ?? "0.00" : ""
+  const based = basis && isSum(total) && toUnits(total!, SCALE.money) > toUnits(left, SCALE.money) ? { left, paid: fromUnits(toUnits(basis.total, SCALE.money) - toUnits(left, SCALE.money), SCALE.money) } : null
   return (
     <section className="mt-7" data-testid="payment-invoices">
       <Question>{t(into ? "whatCloses" : "whatFor")}</Question>
-      {own && <p className="mb-3 rounded-2xl bg-muted/60 px-4 py-3 text-muted-foreground" data-testid="divided-in-sheet">{t("dividedInSheet")}</p>}
+      {based && isSum(based.paid) && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl bg-primary/10 p-3.5" data-testid="based-paid">
+          <p className="min-w-0 flex-1 basis-56 leading-snug">{isSum(based.left) ? t("basedPaid", { paid: manat(based.paid), left: manat(based.left) }) : t("basedClosed")}</p>
+          {isSum(based.left) && <Button variant="outline" className="min-h-10 bg-card max-sm:w-full" onClick={() => work.say({ payFor: "picked", picked: [work.start.based!.documentId], total: null })} data-testid="based-rest">{t("payRest", { sum: manat(based.left) })}</Button>}
+        </div>
+      )}
+      {own && !work.mixed && <p className="mb-3 rounded-2xl bg-muted/60 px-4 py-3 text-muted-foreground" data-testid="divided-in-sheet">{t("dividedInSheet")}</p>}
       {!open.debts.length && <p className="mb-3 rounded-2xl bg-muted/60 px-4 py-3 text-muted-foreground" data-testid="no-debts">{t(into ? "noDebtsIn" : "noDebtsOut")}</p>}
       <ul className="grid gap-2.5">
         {shown.map((one) => {
@@ -363,7 +382,8 @@ function Returned({ work }: { work: PaymentWork }) {
 function VatDue({ work }: { work: PaymentWork }) {
   const t = useTranslations("erpWork.payment")
   const { kind, form, vat } = work
-  if (kind !== "bank_in" || !isSum(vat)) return null
+  // Where the VAT is not split off there is nothing to send: the sale has done it (rule S-01b).
+  if (kind !== "bank_in" || !isSum(vat) || !work.start.split) return null
   return (
     <section className="mt-7">
       <Question>{t("vat")}</Question>
@@ -485,6 +505,12 @@ export function PaymentText({ work, looks, fresh, onEdit }: { work: PaymentWork;
           <p className={cn("text-4xl font-extrabold leading-tight tabular-nums", !posted ? "text-muted-foreground" : into && "text-emerald-700 dark:text-emerald-300")} data-testid="payment-sum">{into ? "+" : "−"}{manat(saved.amount)}</p>
           <p className="text-muted-foreground">{saved.otherBankAccountId ? [placeName(saved.bankAccountId), placeName(saved.otherBankAccountId)][into ? "reverse" : "slice"]().join(" → ") : placeName(isBank(kind) ? saved.bankAccountId : null)}</p>
           {saved.repaid.length > 0 && work.settles !== "other" && <ul className="mt-3 divide-y border-t" data-testid="payment-repaid">{saved.repaid.map((one) => line(`${one.documentId}-${one.debtKind}`, one.own ? t(one.debtKind === "advance" ? "advance" : "openDebt") : one.document ? glance(one.document) : "—", one.own ? (one.debtKind === "advance" ? t(into ? "restAdvanceIn" : "restAdvanceOut") : "") : t(one.debtKind === "advance" ? "advanceTaken" : one.amount.startsWith("-") ? "paidPart" : "debtOpens"), one.amount))}</ul>}
+          {saved.vat && (
+            <div className="mt-3 flex items-start gap-3 rounded-2xl bg-muted/60 p-3.5" data-testid="payment-vat">
+              <Picture name="vat" size="sm" />
+              <div className="min-w-0"><b className="block leading-snug">{t(isSum(saved.vat.due) ? "vatSent" : "vatNotSent", { sum: manat(saved.vat.due) })}</b><span className="block text-sm leading-snug text-muted-foreground">{isSum(saved.vat.left) ? t("vatLeft", { sum: manat(saved.vat.left) }) : t("vatNoneLeft")}</span></div>
+            </div>
+          )}
           {(saved.purpose || saved.comment || saved.paperNumber) && <div className="mt-3 space-y-1 border-t pt-3">{saved.purpose && <p className="break-words"><span className="text-muted-foreground">{t("purposeName")}:</span> {saved.purpose}</p>}{saved.paperNumber && <p><span className="text-muted-foreground">{t("bankPaper")}</span> {[saved.paperNumber, saved.paperDate && documentDateText(saved.paperDate)].filter(Boolean).join(", ")}</p>}{saved.comment && <p className="break-words">{saved.comment}</p>}</div>}
           <div className="mt-5 flex flex-wrap items-center gap-2.5" data-testid="payment-commands">
             {commands.includes("write") && <Button variant="outline" className="min-h-11 px-6 text-base" onClick={onEdit} disabled={busy} data-testid="payment-edit"><Pencil className="size-4" aria-hidden /> {text("edit")}</Button>}

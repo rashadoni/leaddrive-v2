@@ -192,7 +192,7 @@ function SheetEntries({ data }: { data: Movements }) {
     }
   }
   const no = { key: "n", value: (_row: unknown, index: number) => String(index + 1) }
-  const move = { key: "move", value: () => t("comes") }
+  const move = { key: "move", value: (row: { out?: true }) => t(row.out ? "goes" : "comes") }
   const tabs: Tab[] = [
     tabOf("entries", data.entries, [
       { key: "date", value: (row) => documentDateText(row.date) }, { key: "debit", value: (row) => side(row.debit) }, { key: "credit", value: (row) => side(row.credit) },

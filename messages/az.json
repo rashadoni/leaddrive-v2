@@ -1217,7 +1217,8 @@
     "socialMonitoringSubjectsFormer": "Monitorinq obyektləri",
     "socialMonitoringMedia": "Media emalı",
     "socialMonitoringMediaFormer": "Media emalı",
-    "socialMonitoringReports": "PDF hesabatlar",
+    "socialMonitoringReports": "Hesabat",
+    "socialMonitoringReportsFormer": "PDF hesabatlar",
     "socialMonitoringAgent": "AI agent",
     "socialMonitoringAgentFormer": "AI agent",
     "socialMonitoringLegal": "Hüquqi işlər",
@@ -25749,6 +25750,79 @@
     },
     "not": "Bunlar sizin haqda deyil"
   },
+  "socialReport": {
+    "title": "Hesabat",
+    "notRead": "Hesabatı yükləmək alınmadı.",
+    "empty": "Hesabat üçün hələ brend yoxdur",
+    "emptyAbout": "Brend əlavə edin. Haqqında yazılanlar tapılanda hesabatı buradan endirəcəksiniz.",
+    "toBrands": "Brendlərə keç",
+    "whichBrand": "Hansı brend",
+    "whichDays": "Hansı dövr",
+    "pastWeek": "Göstərilir: {period}. Başqa dövrü yuxarıdan seçin.",
+    "pdf": "PDF endir",
+    "xlsx": "Excel endir",
+    "notMade": "Faylı hazırlamaq alınmadı. Bir az sonra yenə cəhd edin.",
+    "sheet": "Haqqınızda nə yazıblar",
+    "allBrands": "Bütün brendlər ({n})",
+    "lead": "Bu dövrdə {n} yazı tapıldı, onlardan {bad} narazıdır.",
+    "leadNone": "Bu dövrdə yazı tapılmadı.",
+    "same": "Narazıların sayı əvvəlki eyni dövrdəki qədərdir.",
+    "more": "Bu, əvvəlki eyni dövrdən {n} çoxdur.",
+    "fewer": "Bu, əvvəlki eyni dövrdən {n} azdır.",
+    "topic": "Narazı yazılarda ən çox təkrarlanan söz: «{word}».",
+    "where": "Harada yazıblar",
+    "nowhere": "Yazı yoxdur",
+    "silent": "Hazırda avtomatik axtarılmır: {places}. Orada yazı görünməməsi heç nə yazılmayıb demək deyil.",
+    "did": "Nə etdik",
+    "didAbout": "Narazı yazılar üzrə qərar verilib: {done}. Qərar gözləyir: {waiting}.",
+    "didNone": "Narazı yazı yoxdur.",
+    "attention": "Diqqət tələb edən yazılar",
+    "link": "Yazını aç",
+    "moreInFiles": "Daha {n} narazı yazı var. Hamısı Excel faylındadır.",
+    "capped": "Yazılar çox olduğu üçün ən yeniləri sayılıb.",
+    "decision": {
+      "none": "Qərar gözləyir",
+      "replied": "Cavab yazılıb",
+      "ticket": "Dəstəyə ötürülüb",
+      "task": "Tapşırıq verilib",
+      "lead": "Lid yaradılıb",
+      "legal": "Hüquqi işdədir",
+      "seen": "Baxılıb",
+      "not_ours": "Bizim haqda deyil"
+    },
+    "mail": {
+      "title": "Hər bazar ertəsi e-poçtla göndər",
+      "off": "İndi göndərilmir.",
+      "next": "Növbəti məktub: {day}, saat 09:00-dan sonra.",
+      "who": "Kim alır",
+      "about": "Məktubda bitən həftənin hesabatı olur, bütün brendlər üzrə. Yazı tapılmayan həftədə məktub getmir.",
+      "me": "Keçən həftəni mənə göndər",
+      "saved": "Yadda saxlanıldı.",
+      "notSaved": "Yadda saxlamaq alınmadı.",
+      "sent": "Göndərildi: {email}",
+      "nothing": "Keçən həftə yazı tapılmayıb, göndərməyə heç nə yoxdur.",
+      "often": "Çox tez-tez göndərirsiniz. On dəqiqədən sonra yenə cəhd edin.",
+      "failed": "Məktub getmədi. Bir az sonra yenə cəhd edin.",
+      "subject": "{brand}: həftəlik hesabat, {period}",
+      "open": "Hesabatı aç",
+      "footer": "Bu məktubu LeadDrive hər bazar ertəsi göndərir. Söndürmək üçün: Sosial Monitorinq, Hesabat."
+    },
+    "excel": {
+      "figures": "Rəqəmlər",
+      "posts": "Yazılar",
+      "total": "Yazı sayı",
+      "decided": "Narazılar üzrə qərar verilib",
+      "waiting": "Qərar gözləyir",
+      "when": "Nə vaxt",
+      "brand": "Brend",
+      "place": "Harada",
+      "author": "Kim",
+      "tone": "Rəy",
+      "text": "Mətn",
+      "decision": "Qərar",
+      "link": "Link"
+    }
+  },
   "socialPanel": {
     "title": "Brendiniz haqqında nə yazırlar?",
     "period": "Dövr",
@@ -35430,6 +35504,7 @@
       "Settings": "Sistem konfiqurasiya hadisələri"
     },
     "kinds": {
+      "social_weekly_report": "Brendlər haqqında həftəlik hesabat hazırdır",
       "call_quality_weekly_report": "Zənglərin həftəlik hesabatı hazırdır",
       "call_quality_complaint": "Müştəri zəngdə şikayət etmək istədiyini dedi",
       "call_quality_dispute": "Əməkdaş zəngin qiymətləndirilməsindəki cavabla razı deyil",
@@ -44411,8 +44486,11 @@
         "sale": "Bu malı sat",
         "requisition": "Özümüzə götür",
         "surplus": "Artığı anbara yaz",
-        "writeoff": "Çatışmayanı sil"
-      }
+        "writeoff": "Çatışmayanı sil",
+        "pay": "Təchizatçıya ödə",
+        "paid": "Alıcı ödədi"
+      },
+      "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar"
     },
     "feed": {
       "title": "Sənədlər",
@@ -45852,7 +45930,8 @@
       "withoutContract": "Müqaviləsiz",
       "takenBack": "uçotdan çıxılıb",
       "emptySide": "ikinci hesab yoxdur",
-      "emptyTwin": "Bu sənəd uçotda heç nə yazmır: pulun yerini onun cütü olan sənəd artıq dəyişib."
+      "emptyTwin": "Bu sənəd uçotda heç nə yazmır: pulun yerini onun cütü olan sənəd artıq dəyişib.",
+      "goes": "Məxaric"
     },
     "own": {
       "ask": {
@@ -47082,7 +47161,16 @@
         "document": "Sənəd",
         "chooseDocument": "Sənədi seçin"
       },
-      "contractNamed": "Müqavilə {name}"
+      "contractNamed": "Müqavilə {name}",
+      "ratesRight": "Bəli, dərəcələr düzdür",
+      "vatOnTop": "Kassa bu puldan yenə də {sum} ƏDV hesablayacaq: proqram belə işləyir.",
+      "basedPaid": "Bu qaimə üzrə {paid} artıq ödənilib, {left} qalıb. Bütün məbləği yazsanız, artığı avans olacaq.",
+      "basedClosed": "Bu qaimə tam ödənilib. Bu ödəniş avans olacaq.",
+      "payRest": "Yalnız qalanı: {sum}",
+      "vatSent": "Büdcəyə hesablanan ƏDV: {sum}",
+      "vatNotSent": "Bu ödəniş büdcəyə ƏDV hesablamayıb",
+      "vatLeft": "Bu qaimələrdən hələ {sum} ƏDV ödəniş gözləyir",
+      "vatNoneLeft": "Bu qaimələrdə gözləyən ƏDV qalmayıb"
     }
   },
   "erpSettings": {

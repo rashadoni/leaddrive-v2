@@ -153,7 +153,8 @@ export async function readEntries(orgId: string, asked: EntriesAsked): Promise<B
       n: 0, documentId: row.documentId, document: { id: row.documentId, kind: row.documentKind, number: row.number, date: row.date }, reversal: row.reversal, legalEntityId: row.legalEntityId, counterpartyId: row.counterpartyId,
       kind: row.kind as EntryKind, date: row.date, debit, credit, amount: row.amount, content: row.content,
     }
-    const key = JSON.stringify([row.documentId, row.date, row.kind, row.rowNo, faceOf(debit), faceOf(credit)])
+    // A payment divided by the rates of an invoice has an entry for each of them (rule D-26b).
+    const key = JSON.stringify([row.documentId, row.date, row.kind, row.rowNo, row.placeId ? row.vatRate : "", faceOf(debit), faceOf(credit)])
     const one = merged.get(key) ?? { entry, amount: 0n, debit: 0n, credit: 0n }
     one.amount += units(row.amount)
     one.debit += pieces(debit.quantity ?? "0")

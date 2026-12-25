@@ -69,7 +69,7 @@ const MIGRATIONS = [
   "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules",
   "20270323090000_erp_contracts_debt_facts", "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods",
   "20270326090000_erp_document_entries", "20270327090000_erp_manual_operations",
-  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries",
+  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries", "20270403090000_erp_payment_vat",
 ]
 
 
@@ -156,6 +156,8 @@ describe.skipIf(!databaseUrl)("the directories of money and its journals on a re
     if (state !== "posted") return { id: row.id, number: numbered, postingId: "" }
     const posting: { id: string } = await tx.erpPosting.create({ data: { organizationId: ORG, documentId: row.id, postingNo: 1, kind: "regular", accounting: true, date: writes.asWallClock(date), authorId: `admin-${ORG}` }, select: { id: true } })
     await tx.erpCashEntry.create({ data: { organizationId: ORG, postingId: posting.id, lineNo: 1, documentId: row.id, legalEntityId, bankAccountId: more.account ?? "", date: writes.asWallClock(date), direction: kind.endsWith("_in") ? "in" : "out", amount } })
+    // What the entries read of it: the book of money and the facts of one posting say the same sum (card 033).
+    await tx.erpFact.create({ data: { organizationId: ORG, postingId: posting.id, lineNo: 1, documentId: row.id, legalEntityId, kind: kind.endsWith("_in") ? "receipt.income" : "payment.expense", date: writes.asWallClock(date), amount, placeId: more.account ?? "cash" } })
     return { id: row.id, number: numbered, postingId: posting.id }
   }))
   const journal = async (name: "bank" | "cash", query = "") => good<MoneyJournal & { accounts: (BankAccountRow & { trend: number[] })[]; spent: { id: string; amount: string }[] }>(await call(journals.GET(req(`${ACCOUNTING}/money/${name}${query}`), ctx({ journal: name }))))

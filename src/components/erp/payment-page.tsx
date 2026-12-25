@@ -32,7 +32,7 @@ export function PaymentPage({ journal }: { journal: MoneyJournalName }) {
   const asked: Asked = {
     organization: query?.get(ORGANIZATION_PARAM) ?? "", operation: query?.get("operation") ?? "", account: query?.get("account") ?? "", counterpartyId: query?.get("counterparty") ?? "", counterpartyName: query?.get("name") ?? "",
   }
-  const { data, failed, take } = usePaymentStart(kind ?? "bank_out", id, asked.organization)
+  const { data, failed, take } = usePaymentStart(kind ?? "bank_out", id, asked.organization, id ? "" : query?.get("invoice") ?? "")
   if (!kind || !data || !look) {
     return (
       <div className="flex-1 space-y-4 p-4 md:p-6">
@@ -41,7 +41,7 @@ export function PaymentPage({ journal }: { journal: MoneyJournalName }) {
       </div>
     )
   }
-  return <PaymentOpen key={`${id ?? "new"}|${asked.operation}|${asked.counterpartyId}`} journal={journal} kind={kind} start={data.start} saved={data.saved} asked={asked} look={look} setLook={setLook} fresh={query?.get("posted") === "1"} take={take} />
+  return <PaymentOpen key={`${id ?? "new"}|${asked.operation}|${asked.counterpartyId}|${data.start.based?.documentId ?? ""}`} journal={journal} kind={kind} start={data.start} saved={data.saved} asked={asked} look={look} setLook={setLook} fresh={query?.get("posted") === "1"} take={take} />
 }
 
 function PaymentOpen({ journal, kind, start, saved, asked, look, setLook, fresh, take }: {
