@@ -389,6 +389,9 @@ describe("where the money stands and when a debt is to be paid", () => {
     expect([spaced("advance-says"), spaced("advance-rest")]).toEqual(["Возьмём из аванса 335,12 ₼", "Аванс закрывает накладную полностью"])
     await press("advance-change")
     expect([spaced("advance-takes-p9"), spaced("advance-takes-p12")]).toEqual(["200,00 ₼", "135,12 ₼"])
+    await press("advance-none")
+    expect(spaced("advance-says")).toBe("Из аванса ничего не возьмём")
+    await press("advance-auto")
     // Chosen by hand it begins with the same sums, and says when there is not so much.
     await press("advance-document")
     expect([at<HTMLInputElement>("advance-sum-p9").value, at<HTMLInputElement>("advance-sum-p12").value]).toEqual(["200,00", "135,12"])
@@ -397,10 +400,8 @@ describe("where the money stands and when a debt is to be paid", () => {
     await type("advance-sum-p9", "100")
     await type("advance-sum-p12", "")
     expect([spaced("advance-says"), spaced("advance-rest")]).toEqual(["Возьмём из аванса 100,00 ₼", "Останется заплатить: 235,12 ₼"])
-    await press("document-save")
-    expect(sent()!.body).toMatchObject({ advanceMode: "document", advances: [{ documentId: "p9", amount: "100" }] })
-    await press("advance-none")
-    expect(spaced("advance-says")).toBe("Из аванса ничего не возьмём")
+    await press("step-draft")
+    expect(sent("PATCH")!.body).toMatchObject({ advanceMode: "document", advances: [{ documentId: "p9", amount: "100" }] })
   })
 
   it("u3-R-02: no money ahead — not a word of it; whoever takes none is still told so", async () => {
