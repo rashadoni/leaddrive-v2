@@ -194,7 +194,7 @@ describe("«Müqavilələr və borclar»", () => {
   })
 
   it("the panel of «Бухгалтерия» leads to both pages with what they say", async () => {
-    const said = { today: "2026-12-24", eqaime: { missing: 0, late: 0, withNumber: 3 }, month: { bought: "0.00", sold: "0.00", vat: "0.00", documents: 0 }, debt: { total: "4720.00", invoices: 3 }, waiting: 4,
+    const said = { today: "2026-12-24", eqaime: { missing: 0, late: 0, withNumber: 3 }, money: { bank: "0.00", cash: "0.00" }, month: { bought: "0.00", sold: "0.00", vat: "0.00", documents: 0 }, debt: { total: "4720.00", invoices: 3 }, waiting: 4,
       rules: { organization: { count: 1, name: "LD", ready: true }, valuation: "fifo", vatPayer: true, accounts: 5, opening: true, costFrom: "2026-01-01" } }
     respond = (call) => (call.url.startsWith(`${BOOKS}/summary`) ? ok({ summary: said }) : null)
     await show(createElement(AccountingPanel), "ru")

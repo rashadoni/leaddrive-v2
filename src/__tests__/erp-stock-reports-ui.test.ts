@@ -243,7 +243,7 @@ describe("«Anbar → Hesabatlar»", () => {
 
 const EQAIME = "/api/v1/accounting/eqaime"
 const SUMMARY = {
-  today: "2026-12-23", eqaime: { missing: 4, late: 3, withNumber: 9 }, month: { bought: "106.20", sold: "1770.00", vat: "270.00", documents: 2 },
+  today: "2026-12-23", eqaime: { missing: 4, late: 3, withNumber: 9 }, money: { bank: "0.00", cash: "0.00" }, month: { bought: "106.20", sold: "1770.00", vat: "270.00", documents: 2 },
   rules: { organization: { count: 1, name: "LD TEST MMC", ready: true }, valuation: "fifo", vatPayer: true, accounts: 0, opening: true, costFrom: "2026-01-01" },
 }
 const MISSING = { documents: [

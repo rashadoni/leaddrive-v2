@@ -56,7 +56,8 @@ async function listOf(orgId: string, kind: ListedAbout, ids?: readonly string[],
     default: {
       const rows: { id: string; kind: string; number: string; date: Date }[] = await prisma.erpDocument.findMany({
         where: {
-          ...where, kind: { in: [...(DOCUMENTS[kind] ?? [])] },
+          // The VAT of an advance waits under the payment itself: it is named there, and not offered as an invoice (rule C-06).
+          ...where, kind: { in: [...(DOCUMENTS[kind] ?? []), ...(ids ? MONEY_KINDS : [])] },
           ...(ids ? {} : { state: "posted", ...(asked.legalEntityId ? { legalEntityId: asked.legalEntityId } : {}), ...(asked.counterpartyId && kind !== "batches" ? { counterpartyId: asked.counterpartyId } : {}) }),
         },
         select: { id: true, kind: true, number: true, date: true }, orderBy: [{ date: "desc" }, { number: "desc" }], take: MOST,

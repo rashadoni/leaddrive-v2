@@ -74,7 +74,7 @@ const booksOf = (minus: boolean, own?: { id: string; number: string }): Movement
 }
 const effectOf = (minus: boolean): Effect => {
   const under = (amount: string) => (minus ? `-${amount}` : amount)
-  return { goods: [{ name: "Qəhvə dənəli 1 kq", unit: "ədəd", quantity: under("10.000") }], debts: [{ side: "supplier", party: RECEIPT.counterpartyName, amount: under("1180.00") }], vat: [{ side: "purchase", amount: under("180.00") }] } as Effect
+  return { goods: [{ name: "Qəhvə dənəli 1 kq", unit: "ədəd", quantity: under("10.000") }], debts: [{ side: "supplier", party: RECEIPT.counterpartyName, amount: under("1180.00") }], vat: [{ side: "purchase", amount: under("180.00") }], money: [] } as Effect
 }
 const BANK = card("o4", "manual", "NT00-000004", {
   content: "Bankın xidmət haqqı və faizi", comment: "dekabr",
@@ -248,7 +248,7 @@ describe("the journal of what was written by hand", () => {
 
   it("the menu and the panel of the module lead here", async () => {
     expect(navItems.find((one) => one.href === PAGE)).toMatchObject({ module: "accounting" })
-    instead = (call) => (call.url.includes("/accounting/summary") ? ok({ summary: { today: "2026-12-24", eqaime: { missing: 0, late: 0, withNumber: 0 }, month: { bought: "0.00", sold: "0.00", vat: "0.00", documents: 0 }, debt: { total: "0.00", invoices: 0 }, waiting: 0, cancelled: { count: 0, first: [] }, rules: { organization: { count: 1, name: FIRM.name, ready: true }, valuation: "fifo", vatPayer: true, accounts: 0, people: 0 } } }) : null)
+    instead = (call) => (call.url.includes("/accounting/summary") ? ok({ summary: { today: "2026-12-24", eqaime: { missing: 0, late: 0, withNumber: 0 }, money: { bank: "0.00", cash: "0.00" }, month: { bought: "0.00", sold: "0.00", vat: "0.00", documents: 0 }, debt: { total: "0.00", invoices: 0 }, waiting: 0, cancelled: { count: 0, first: [] }, rules: { organization: { count: 1, name: FIRM.name, ready: true }, valuation: "fifo", vatPayer: true, accounts: 0, people: 0 } } }) : null)
     await show(createElement(AccountingPanel))
     expect([...container.querySelectorAll("a")].map((one) => one.getAttribute("href"))).toContain(PAGE)
   })

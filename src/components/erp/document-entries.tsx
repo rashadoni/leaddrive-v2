@@ -20,6 +20,7 @@ import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
 import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { BOOK_PAGES, documentDateText, ofAccounting } from "@/lib/erp/documents"
 import { contentWord } from "@/lib/erp/entry-analytics"
+import { isMoneyKind } from "@/lib/erp/money-documents"
 import type { DocumentGlance, EntryKind, EntrySide, MovementEntry, Movements } from "@/lib/erp/movements-store"
 import { plainQuantity } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
@@ -110,7 +111,7 @@ export function useSideWords(document: Movements["document"] | null) {
         case "settlementDocuments": return one.document && one.document.id !== document?.id && one.document.id !== document?.reversed?.id ? [`${t(`papers.${one.document.kind}`)} ${one.document.number}`] : []
         case "contracts": return [contractOf(one.text)]
         case "vatRates": return one.text === "18" ? [] : [t("rate", { rate: words(`rates.${one.text}` as never) })]
-        case "issuedInvoices": case "receivedInvoices": return one.document ? [`${t(`papers.${one.document.kind}`)} ${one.document.number}`] : []
+        case "issuedInvoices": case "receivedInvoices": return one.document && !(isMoneyKind(one.document.kind) && one.document.id === document?.id) ? [`${t(`papers.${one.document.kind}`)} ${one.document.number}`] : []
         default: return [one.text]
       }
     })

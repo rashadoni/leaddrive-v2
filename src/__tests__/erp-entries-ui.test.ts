@@ -25,7 +25,7 @@ import { DocumentEntriesPage } from "@/components/erp/document-entries"
 import { NotReflectedPage } from "@/components/erp/not-reflected"
 import { SaleList, StockDocumentPage } from "@/components/erp/stock-documents"
 import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
-import { commandsOf, type DocumentKind } from "@/lib/erp/documents"
+import { commandsOf, type BookKind, type DocumentKind } from "@/lib/erp/documents"
 import type { Analytic, DebtMove, EntrySide, MovementEntry, Movements, SaleVatRow, VatMove } from "@/lib/erp/movements-store"
 import { navItems } from "@/lib/nav-items"
 
@@ -91,8 +91,9 @@ const sent = () => calls.filter((one) => one.method !== "GET").at(-1)
 const NBSP = "\u00a0"
 const FIRM = { id: "nt", name: "Nümunə Ticarət MMC", bankAccount: "" }
 const DAY = "2026-12-24T11:08:00"
-const glance = (id: string, kind: DocumentKind, number: string, date: string) => ({ id, kind, number, date })
-const NAMES: Record<string, string> = { "211.01": "Alıcılar", "601.01.1": "Gəlir", "217.АВ": "Avans ƏDV", "521.02": "ƏDV", "701.01": "Maya", "205.01": "Mallar", "731.09": "Əvəzsiz", "611.10": "Digər gəlir" }
+const glance = (id: string, kind: BookKind, number: string, date: string) => ({ id, kind, number, date })
+const NAMES: Record<string, string> = { "211.01": "Alıcılar", "601.01.1": "Gəlir", "217.АВ": "Avans ƏDV", "521.02": "ƏDV", "701.01": "Maya", "205.01": "Mallar", "731.09": "Əvəzsiz", "611.10": "Digər gəlir",
+  "223.01": "Hesablaşma hesabları", "543.01": "Alınmış avanslar", "221.01": "Kassa" }
 const side = (code: string | null, role: EntrySide["role"], about: Analytic[] = [], quantity: string | null = null, unit = ""): EntrySide => ({ code, name: code ? NAMES[code] : "", role, about, quantity, unit })
 const entry = (kind: MovementEntry["kind"], debit: EntrySide, credit: EntrySide, amount: string): MovementEntry => ({ kind, date: DAY, debit, credit, amount })
 const goods = (name: string): Analytic => ({ kind: "items", text: name })
@@ -121,6 +122,21 @@ const sold = (vat: "split" | "budget" | "none" = "split", contract = "3, 01.02.2
 const found = (): Movements => {
   const me = glance("d", "surplus", "NT00-000002", DAY)
   return { ...sold(), document: { ...me, legalEntityName: FIRM.name, counterpartyName: "", reversed: null }, entries: [entry("surplus.goods", side("205.01", "stock", [goods("Bal"), { kind: "batches", text: me.number, document: me }], "2.000", "kq"), side(null, "ownIncome"), "23.00")], due: [], saleVat: [], saleSettlements: [] }
+}
+/** Money of a buyer that closed a sale, with the rest ahead and the VAT charged the same day. */
+const came = (kind: BookKind = "bank_in"): Movements => {
+  const me = glance("d", kind, "NT00-000048", DAY), sale = glance("s14", "sale", "NT00-000014", "2026-12-10T10:00:00")
+  const party: Analytic[] = [{ kind: "counterparties", text: "Mağaza Şərq MMC" }, { kind: "contracts", text: "14" }]
+  const place = side("223.01", "money", [{ kind: "bankAccounts", text: "AZ77, Kapital Bank" }, { kind: "cashFlowItems", text: "Alıcılardan ödəniş" }])
+  const under = (paper: typeof me): Analytic[] => [...party, { kind: "settlementDocuments", text: paper.number, document: paper }]
+  const vat = (paper: typeof me): Analytic[] => [party[0], { kind: "issuedInvoices", text: paper.number, document: paper }]
+  return {
+    ...sold(), document: { ...me, legalEntityName: FIRM.name, counterpartyName: "Mağaza Şərq MMC", reversed: null }, due: [], saleVat: [], saleSettlements: [],
+    entries: [
+      entry("receipt.customer", place, side("211.01", "customer", under(sale)), "23600.00"), entry("receipt.customerAdvance", place, side("543.01", "advanceIn", under(me)), "1400.00"),
+      entry("vat.due", side("217.АВ", "splitVat", vat(sale)), side("521.02", "budgetVat"), "3600.00"), entry("vat.due", side("217.АВ", "splitVat", vat(me)), side("521.02", "budgetVat"), "213.56"),
+    ],
+  }
 }
 const books = (movements: Movements) => (call: Call) => (call.url === `${BOOKS}/movements?document=d` ? ok({ movements }) : null)
 
@@ -396,6 +412,43 @@ describe("the account a document names itself", () => {
     await again()
     await open("sale", "ru")
     expect([find("document-tab"), find("document-tab-accounts")]).toEqual([null, null])
+  })
+})
+
+describe("what a payment wrote", () => {
+  it("u3-D-16a: in words — the debt paid, the advance and the VAT for the budget, each with what it is under", async () => {
+    nav.query = "document=d"
+    respond = books(came())
+    await show(createElement(DocumentEntriesPage), "ru")
+    const said = words("ru").erpWork.entries
+    expect([text("entries-title"), text("entries-back").trim(), at("entries-back").getAttribute("href")]).toEqual([said.asks.bank_in, "Поступление в банк NT00-000048", "/accounting/bank/in/d"])
+    expect([...at("entry-groups").children].map((one) => one.getAttribute("data-testid"))).toEqual(["group-receipt.customer", "group-receipt.customerAdvance", "group-vat.due"])
+    expect(text("group-vat.due").replaceAll(NBSP, " ")).toContain("3 813,56 ₼")
+    // The invoice that was paid is named; the payment is not named to itself, and the article of the cash flow is for the sheet.
+    expect(text("entry-receipt.customer-0-ct")).toBe("Кт 211.01Долг покупателейMağaza Şərq MMCДоговор 14Продажа NT00-000014")
+    expect([text("entry-receipt.customer-0-dt"), text("entry-receipt.customerAdvance-0-ct")]).toEqual(["Дт 223.01Деньги в банкеAZ77, Kapital Bank", "Кт 543.01Авансы покупателейMağaza Şərq MMCДоговор 14"])
+    expect([text("entry-vat.due-0-dt"), text("entry-vat.due-1-dt")]).toEqual(["Дт 217.АВНДС: ждёт оплатыMağaza Şərq MMCПродажа NT00-000014", "Дт 217.АВНДС: ждёт оплатыMağaza Şərq MMC"])
+  })
+
+  it("u3-D-18: the sheet words the VAT as the program does — one way at the bank, another at the cash desk", async () => {
+    window.localStorage.setItem("ld-erp-look", "sheet")
+    nav.query = "document=d"
+    for (const [kind, content] of [["bank_in", "Начисление НДС при поступлении денег"], ["cash_in", "Зачет НДС"]] as const) {
+      respond = books(came(kind))
+      await show(createElement(DocumentEntriesPage), "ru")
+      const rows = [...at("movements-entries").querySelectorAll("tbody tr")].map((row) => row.lastElementChild!.textContent)
+      expect(rows, kind).toEqual(["Оплата от покупателя", "Аванс от покупателя", content, content])
+      expect(text("movements-entries")).toContain("Alıcılardan ödəniş")
+      await act(async () => root.unmount())
+      root = createRoot(container)
+    }
+  })
+
+  it("u3-D-23a: the twin of a transfer says that its pair has written it", async () => {
+    nav.query = "document=d"
+    respond = books({ ...came("bank_out"), entries: [], twin: true })
+    await show(createElement(DocumentEntriesPage), "az")
+    expect([text("entries-empty"), find("entry-groups")]).toEqual([words("az").erpWork.entries.emptyTwin, null])
   })
 })
 
