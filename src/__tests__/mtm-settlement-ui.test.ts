@@ -125,6 +125,7 @@ describe("«Son haqq-hesab» on the card", () => {
     await click(byTest("settlement-leave-change")); await type("settle-leave-0", "4"); await type("settle-leave-1", "0"); expect(says("settlement-line-leave")).toContain("131,58")
     await click(byTest("settlement-leave-earlier")); expect(byTest("settlement-leave-earlier"), "the first work year is the last to add").toBeNull()
     await type("settle-leave-0", "2"); expect(container.querySelectorAll('[data-testid="settlement-line-leave"]')).toHaveLength(2); expect(says("settlement-line-leave")).toContain("1 mart 2024 – 28 fevral 2025")
+    await click(byTest("settlement-average-change")); await type("settle-months-2025-07", ""); expect(says("settlement-line-leave"), "and before the average is known").toBe("Məzuniyyət · 1 mart 2024 – 28 fevral 2025—")
   })
 
   it("asks about leave taken ahead, and speaks every language", async () => {

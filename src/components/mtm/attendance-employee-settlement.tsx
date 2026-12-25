@@ -211,11 +211,13 @@ export function EmployeeSettlement({ url, printUrl, onSaved }: { url: string; pr
     return how.kind === "severance" ? t("how.severance", { times: num(how.times), average: money(how.average) }) : t("how.notice", { times: num(how.times), average: money(how.average), left: how.left, due: how.due })
   }
   const lineName = (line: SettlementLine) => line.name ?? (line.key.startsWith("leave.") ? t("lines.leave") : t(`lines.${line.key as HandLine}`)), manyYears = result.lines.filter((line) => line.key.startsWith("leave.")).length > 1
+  // The work year is said before the average is known too: two lines «Məzuniyyət —» would not tell one from the other.
+  const yearOf = (one: SettlementLine) => (one.key.startsWith("leave.") ? input.leave.find((year) => `leave.${year.from}` === one.key) ?? null : null)
   const line = (one: SettlementLine) => {
     const mayWrite = (HAND_LINES as readonly string[]).includes(one.key), key = one.key as HandLine, ownTax = !crmTaxes && TAX_LINES.includes(one.key), writing = mayWrite && (byHand === key || ownTax), problem = writing ? problemText(problemAt(`hand.${key}`)) : null
     const without = () => Object.fromEntries(Object.entries(draft.hand).filter(([name]) => name !== key))
     return <li key={one.key} className="py-2.5" data-testid={`settlement-line-${one.key.split(".")[0]}`}>
-      <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="break-words text-[15px] leading-snug">{lineName(one)}{manyYears && one.how?.kind === "leave" ? <span className="text-muted-foreground"> · {yearText(one.how.from, one.how.to)}</span> : null}</p>
+      <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="break-words text-[15px] leading-snug">{lineName(one)}{manyYears && yearOf(one) ? <span className="text-muted-foreground"> · {yearText(yearOf(one)!.from, yearOf(one)!.to)}</span> : null}</p>
         {one.hand && !ownTax ? <p className="text-xs font-medium text-orange-700 dark:text-orange-300">{t("byHand")}</p> : howText(one.how) ? <p className="text-xs text-muted-foreground">{howText(one.how)}</p> : null}</div>
         <div className="flex shrink-0 items-center gap-1">{writing ? <Input id={idOf(`hand.${key}`)} aria-label={lineName(one)} inputMode="decimal" className={cn("h-10 w-28 rounded-xl text-right text-base", problem && PROBLEM_FIELD)} value={draft.hand[key] ?? ""} disabled={busy} onChange={(event) => set({ hand: { ...draft.hand, [key]: event.target.value } })} />
           : <span className="whitespace-nowrap text-[15px] font-semibold tabular-nums">{one.section === "paid" ? money(one.cents) : one.cents === null ? "—" : `− ${money(one.cents)}`}</span>}
