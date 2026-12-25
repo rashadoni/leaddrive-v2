@@ -95,7 +95,7 @@ afterEach(async () => {
 
 describe("«Hesabatlar»", () => {
   it("shows each currency apart, real months and the statuses' own names", async () => {
-    await open((await import("@/app/(dashboard)/reports/page")).default)
+    await open((await import("@/app/(dashboard)/reports/sales/page")).default)
     expect(text()).toContain("3,570 ₼")
     expect(text()).toContain("9,000 $")
     expect(text()).not.toContain("12,570")

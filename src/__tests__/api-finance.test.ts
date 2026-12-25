@@ -613,7 +613,7 @@ describe("GET /api/finance/dashboard — E-4 date range validation", () => {
     vi.mocked(prisma.bill.updateMany).mockResolvedValue({ count: 0 })
     vi.mocked(prisma.invoice.updateMany).mockResolvedValue({ count: 0 })
     vi.mocked(prisma.invoicePayment.findMany).mockResolvedValue([
-      { amount: 40000, currency: "AZN", paymentDate: new Date(Date.UTC(2026, 2, 15)) },
+      { id: "p", amount: 40000, currency: "AZN", paymentDate: new Date(Date.UTC(2026, 2, 15)), invoice: { id: "i", invoiceNumber: "INV-1", recipientName: null, company: { name: "Nur" } } },
     ] as any)
     vi.mocked(prisma.invoice.findMany).mockResolvedValue([])
     vi.mocked(prisma.bill.findMany).mockResolvedValue([])

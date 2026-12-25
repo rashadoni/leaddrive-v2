@@ -21,7 +21,7 @@ import { buildTaskListWhere, parseTaskListFilters } from "@/lib/tasks/list-query
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { localDateTimeToUtc } from "@/lib/timezone"
 import type { Locale } from "@/i18n/routing"
-import { REPORT_ENTITIES, ReportError, reportField, type ReportDefinition, type ReportField, type ReportFilter } from "./fields"
+import { COUNT_COLUMN, REPORT_ENTITIES, ReportError, reportField, type ReportDefinition, type ReportField, type ReportFilter } from "./fields"
 
 export interface ReportReader { orgId: string; userId: string; role: Role; hiddenModules?: string[] }
 
@@ -38,7 +38,7 @@ export interface ReportResult {
 }
 
 /** The number of records in a group. */
-export const COUNT_COLUMN = "_count"
+export { COUNT_COLUMN }
 /** Rows of one file. */
 export const REPORT_FILE_ROWS = 10_000
 

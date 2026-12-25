@@ -289,4 +289,137 @@ vi.mock("@/lib/email", async () => {
     await mailing(new Date(now.getTime() + 86_400_000))
     expect(mail.sent.filter((letter) => letter.to === "old@example.test")).toHaveLength(1)
   })
+
+  // ── «Şirkətin göstəriciləri» (owner 2026-12-25, mock-up docs/mockups/analytics — «Давай») ──
+  const HOME = "org-home"
+  const home = async (query = "period=month") => {
+    const { GET } = await import("@/app/api/v1/reports/home/route")
+    const res = await GET(request(`/api/v1/reports/home?${query}`, "GET"))
+    return { status: res.status, body: await res.json() }
+  }
+  const behind = async (query: string) => {
+    const { GET } = await import("@/app/api/v1/reports/home/records/route")
+    const res = await GET(request(`/api/v1/reports/home/records?${query}`, "GET"))
+    return { status: res.status, records: (await res.json()).records as Array<{ id: string; title: string | null; amount: number | null; href: string; on: string | null }> }
+  }
+  const at = (id: string, role: string, extra: Record<string, unknown> = {}) => { session.current = { user: { id, organizationId: HOME, role, email: `${id}@example.test`, name: id, ...extra } } }
+
+  it("counts every section the company has, and opens exactly the records behind each figure", async () => {
+    const june = (date: number) => new Date(Date.UTC(year, 5, date, 8))
+    const may = (date: number) => new Date(Date.UTC(year, 4, date, 8))
+    await bypass(async () => {
+      const modules = Object.fromEntries(["crm", "sales", "support", "analytics", "contracts", "finance", "omnichannel", "voip", "pos", "mtm", "boards", "ai"].map((id) => [id, true]))
+      for (const [id, on] of [[HOME, modules], ["org-crm", { ...Object.fromEntries(Object.keys(modules).map((key) => [key, false])), crm: true, analytics: true }]] as const) {
+        await prisma.organization.create({ data: { id, name: id, slug: id, settings: { invoice: { defaultCurrency: "AZN" } }, modules: on } })
+      }
+      for (const [id, role] of [["boss", "admin"], ["lala", "sales"]]) await prisma.user.create({ data: { id, organizationId: HOME, email: `${id}@example.test`, name: id, passwordHash: "x", role } })
+      const own = { organizationId: HOME }
+      await prisma.pipelineStage.createMany({ data: [["NEW", false], ["WON", true]].map(([name, isWon], sortOrder) => ({ ...own, name: name as string, displayName: name as string, isWon: isWon as boolean, sortOrder })) })
+      await prisma.company.createMany({ data: [{ id: "h-nur", ...own, name: "Nur" }, { id: "h-ay", ...own, name: "Ay" }] })
+      const deal = (id: string, data: Record<string, unknown>) => prisma.deal.create({ data: { id, ...own, name: id, currency: "AZN", stage: "WON", assignedTo: "boss", ...data } as never })
+      await deal("h-1", { valueAmount: 1000, stageChangedAt: june(2) })
+      await deal("h-2", { valueAmount: 700, stageChangedAt: june(3), assignedTo: "lala" })
+      await deal("h-usd", { valueAmount: 40, currency: "USD", stageChangedAt: june(4) })
+      await deal("h-may", { valueAmount: 500, stageChangedAt: may(10) })
+      // After the same day of last month: it is not part of the comparison.
+      await deal("h-may-late", { valueAmount: 9999, stageChangedAt: may(28) })
+      await deal("h-open", { stage: "NEW", valueAmount: 800, probability: 25, expectedClose: day(7, 1) })
+      const invoice = (id: string, data: Record<string, unknown>) => prisma.invoice.create({ data: { id, ...own, invoiceNumber: id, title: id, currency: "AZN", issueDate: may(1), companyId: "h-nur", createdBy: "boss", ...data } as never })
+      await invoice("i-paid", { status: "partially_paid", totalAmount: 900, paidAmount: 300, balanceDue: 600, dueDate: day(6, 1) })
+      await invoice("i-late", { status: "sent", totalAmount: 100, balanceDue: 100, dueDate: day(6, 10), companyId: "h-ay" })
+      await invoice("i-intime", { status: "sent", totalAmount: 5000, balanceDue: 5000, dueDate: day(6, 15) })
+      await prisma.invoicePayment.create({ data: { ...own, invoiceId: "i-paid", amount: 300, currency: "AZN", paymentDate: day(6, 5) } })
+      const quote = (id: string, status: string, sentAt: Date) => prisma.quote.create({ data: { id, ...own, quoteNumber: id, status, sentAt, currency: "AZN", totalAmount: 50, createdBy: "boss" } })
+      await quote("q-silent", "sent", june(3))
+      await quote("q-fresh", "viewed", june(14))
+      await quote("q-yes", "accepted", may(4))
+      await prisma.contact.createMany({ data: [{ id: "p-1", ...own, fullName: "Aysel", source: "instagram", createdAt: june(1) }, { id: "p-2", ...own, fullName: "Orxan", source: "instagram", createdAt: june(2) }, { id: "p-old", ...own, fullName: "Nigar", source: "website", createdAt: may(2) }] })
+      for (const id of ["page-open", "page-hidden"]) await prisma.channelConfig.create({ data: { id, ...own, channelType: "instagram", configName: id } })
+      const talk = async (id: string, channelConfigId: string, wrote: Date, replied: Date | null, imported = false) => {
+        await prisma.socialConversation.create({ data: { id, ...own, platform: "instagram", externalId: id, contactName: id, channelConfigId, createdAt: wrote } })
+        const message = (direction: string, createdAt: Date) => prisma.channelMessage.create({ data: { ...own, channelConfigId, channelType: "instagram", conversationId: id, direction, from: "a", to: "b", body: "x", createdAt, ...(imported ? { historyImportedAt: now } : {}) } })
+        await message("inbound", wrote)
+        if (replied) await message("outbound", replied)
+      }
+      await talk("t-quick", "page-open", june(5), new Date(june(5).getTime() + 10 * 60_000))
+      await talk("t-slow", "page-hidden", june(6), new Date(june(6).getTime() + 30 * 60_000))
+      await talk("t-import", "page-open", june(7), null, true)
+      await prisma.ticket.create({ data: { ...own, ticketNumber: "T-1", subject: "Kömək", category: "general", createdAt: june(4) } })
+      const task = (id: string, data: Record<string, unknown>) => prisma.task.create({ data: { id, ...own, title: id, assignedTo: "boss", ...data } as never })
+      await task("w-done", { status: "completed", completedAt: june(3) })
+      await task("w-cancelled", { status: "cancelled", completedAt: june(3) })
+      await task("w-late", { status: "todo", dueDate: june(1) })
+      await prisma.taskTimeEntry.create({ data: { ...own, taskId: "w-done", userId: "boss", source: "manual", startedAt: june(3), endedAt: june(3), minutes: 90 } })
+      const call = (id: string, consentAudit?: object) => prisma.callLog.create({ data: { id, ...own, direction: "inbound", fromNumber: "1", toNumber: "2", status: "completed", createdAt: june(4), ...(consentAudit ? { consentAudit } : {}) } })
+      await call("z-1"); await call("z-demo", { via: "demo_center" })
+      const quality = await prisma.callQuality.create({ data: { ...own, callLogId: "z-1", status: "analysed", result: {} } as never })
+      await prisma.callQualitySignal.create({ data: { ...own, callLogId: "z-1", qualityId: quality.id, kind: "left_upset", area: "customer", severity: "warning" } })
+      const shiftRow = await prisma.posShift.create({ data: { ...own, number: 1, openedById: "boss", openedByName: "boss", openingCash: 0, currency: "AZN", openedAt: may(1) } as never })
+      const sale = (number: number, kind: string, total: number, createdAt: Date, contactId: string | null = null) => prisma.posSale.create({ data: { ...own, shiftId: shiftRow.id, number, kind, lines: [], currency: "AZN", total, vatPct: 18, vatAmount: 0, cashAmount: total, cardAmount: 0, contactId, cashierId: "boss", cashierName: "boss", requestKey: `r-${number}`, createdAt } as never })
+      await sale(1, "sale", 20, may(20), "p-1"); await sale(2, "sale", 30, june(8), "p-1"); await sale(3, "sale", 50, june(9), "p-2"); await sale(4, "refund", 10, june(9))
+      const agent = await prisma.mtmAgent.create({ data: { ...own, name: "Agent" } as never })
+      const customer = await prisma.mtmCustomer.create({ data: { ...own, name: "Klinika" } as never })
+      await prisma.mtmVisit.create({ data: { ...own, agentId: agent.id, customerId: customer.id, status: "CHECKED_OUT", checkInAt: june(5) } as never })
+      await prisma.mtmVisit.create({ data: { ...own, agentId: agent.id, customerId: customer.id, status: "CANCELLED", checkInAt: june(6) } as never })
+      await prisma.contract.create({ data: { ...own, contractNumber: "K-1", title: "Xidmət", status: "active", signedAt: june(5), companyId: "h-nur", valueAmount: 10, currency: "AZN" } })
+    })
+
+    at("boss", "admin")
+    const { status, body } = await home()
+    expect(status).toBe(200)
+    expect(body.range).toEqual({ now: { from: `${year}-06-01`, to: `${year}-06-15` }, before: { from: `${year}-05-01`, to: `${year}-05-15` } })
+    expect(body.currencies).toEqual(["AZN", "USD"])
+    const now_ = Object.fromEntries(body.figures.map((figure: { key: string; now: number | null }) => [figure.key, figure.now]))
+    expect(now_).toEqual({
+      received: 300, paid: 0, overdueDebt: 700, wonDeals: 3, wonSum: 1700, quotesSent: 2, quotesSilent: 1, newCustomers: 2, customersWrote: 2, firstReply: 20,
+      newTickets: 1, tasksDone: 1, tasksLate: 1, hoursLogged: 1.5, calls: 1, callsUpset: 1, receipts: 2, tillSum: 70, boughtAgain: 1, visits: 1, contractsSigned: 1,
+    })
+    const figure = (key: string) => body.figures.find((row: { key: string }) => row.key === key)
+    expect(figure("wonSum")).toMatchObject({ before: 500, why: { kind: "moved", name: "lala", by: 700 } })
+    expect(figure("overdueDebt")).toMatchObject({ before: null, standing: true, why: { kind: "held", names: ["Nur"], percent: 86 } })
+    expect(body.sales.months.find((month: { month: string }) => month.month === `${year}-05`).won).toBe(10499)
+    expect(body.sales.months.find((month: { month: string }) => month.month === `${year}-07`).expected).toBe(200)
+
+    // The list of every figure is the figure.
+    for (const { key, kind, now: value } of body.figures as Array<{ key: string; kind: string; now: number }>) {
+      const { status: opened, records } = await behind(`figure=${key}&period=month`)
+      expect(opened, key).toBe(200)
+      if (kind === "count") expect(records.length, key).toBe(value)
+      if (kind === "money" || kind === "hours") expect(records.reduce((sum, record) => sum + (record.amount ?? 0), 0), key).toBeCloseTo(value)
+      for (const record of records) expect(record.href, key).toMatch(/^\//)
+    }
+    expect((await behind(`figure=wonSum&period=month&month=${year}-05`)).records.map((record) => record.id)).toEqual(["h-may-late", "h-may"])
+    const usd = (await home("period=year&currency=USD")).body
+    expect(usd.figures.find((row: { key: string }) => row.key === "wonSum").now).toBe(40)
+
+    // A page of the inbox hidden from a person is in none of their figures; a salesperson counts their own deals and sees no finances.
+    at("lala", "sales", { hiddenChannelConfigIds: ["page-hidden"] })
+    const hers = (await home()).body
+    const herNow = Object.fromEntries(hers.figures.map((row: { key: string; now: number | null }) => [row.key, row.now]))
+    expect(herNow).toMatchObject({ wonDeals: 1, wonSum: 700, customersWrote: 1, firstReply: 10 })
+    expect(herNow).not.toHaveProperty("received")
+    expect((await behind("figure=received&period=month")).status).toBe(404)
+    await bypass(() => prisma.fieldPermission.create({ data: { organizationId: HOME, roleId: "sales", entityType: "deal", fieldName: "valueAmount", access: "hidden" } }))
+    ;(await import("@/lib/field-filter") as { clearFieldPermissionCache?: () => void }).clearFieldPermissionCache?.()
+
+    // A company with the CRM alone has its blocks alone.
+    session.current = { user: { id: "boss", organizationId: "org-crm", role: "admin", email: "x@example.test", name: "x" } }
+    const small = (await home()).body
+    expect([...new Set(small.figures.map((row: { block: string }) => row.block))].filter((block) => ["money", "calls", "till", "field", "contracts"].includes(block as string))).toEqual([])
+    expect(small.figures.find((row: { key: string }) => row.key === "newCustomers")).toMatchObject({ now: 0, before: 0 })
+  })
+
+  it("answers a ready question with a report, without AI", async () => {
+    at("boss", "admin")
+    const { GET } = await import("@/app/api/v1/reports/ask/route")
+    const ask = async (query: string) => { const res = await GET(request(`/api/v1/reports/ask?${query}`, "GET")); return { status: res.status, body: await res.json() } }
+    const managers = await ask("ready=managers")
+    expect(managers.status).toBe(200)
+    expect(managers.body.rows).toEqual([
+      { assignedTo: "boss", currency: "AZN", _count: 1, valueAmount: 1000 }, { assignedTo: "lala", currency: "AZN", _count: 1, valueAmount: 700 }, { assignedTo: "boss", currency: "USD", _count: 1, valueAmount: 40 },
+    ])
+    expect((await ask("ready=sources")).body.rows).toEqual([{ source: "instagram", _count: 2 }])
+    expect((await ask("ready=everything")).status).toBe(400)
+    expect((await ask("q=")).status).toBe(400)
+  })
 })

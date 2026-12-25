@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { conversationChannelSql, SANE_MIN_DATE } from "@/lib/inbox-analytics-filters"
+import { firstReplySql } from "@/lib/inbox/first-reply"
 
 /**
  * First Response Time + SLA + backlog aging — fully SQL-aggregated (slice 3).
@@ -60,47 +61,7 @@ export const GET = withRlsAuth("inbox", "read", async (req, { orgId }) => {
     sla_met: number
     b1: number; b2: number; b3: number; b4: number; b5: number
   }[]>`
-    WITH convs AS (
-      SELECT id FROM social_conversations WHERE ${convWhere}
-    ),
-    fi AS (
-      SELECT m."conversationId" AS cid, MIN(m."createdAt") AS first_in
-      FROM channel_messages m
-      JOIN convs c ON c.id = m."conversationId"
-      WHERE m.direction = 'inbound' AND m."createdAt" >= ${SANE_MIN_DATE}
-      GROUP BY m."conversationId"
-    ),
-    fr AS (
-      SELECT m."conversationId" AS cid, MIN(m."createdAt") AS first_reply
-      FROM channel_messages m
-      JOIN fi ON fi.cid = m."conversationId"
-      WHERE m.direction = 'outbound' AND m."createdAt" >= fi.first_in
-      GROUP BY m."conversationId"
-    ),
-    web_sessions AS (
-      SELECT id FROM web_chat_sessions WHERE ${webWhere}
-    ),
-    web_fi AS (
-      SELECT m."sessionId" AS sid, MIN(m."createdAt") AS first_in
-      FROM web_chat_messages m
-      JOIN web_sessions s ON s.id = m."sessionId"
-      WHERE m."fromRole" = 'visitor' AND m."createdAt" >= ${SANE_MIN_DATE}
-      GROUP BY m."sessionId"
-    ),
-    web_fr AS (
-      SELECT m."sessionId" AS sid, MIN(m."createdAt") AS first_reply
-      FROM web_chat_messages m
-      JOIN web_fi ON web_fi.sid = m."sessionId"
-      WHERE m."fromRole" IN ('bot', 'agent') AND m."createdAt" >= web_fi.first_in
-      GROUP BY m."sessionId"
-    ),
-    j AS (
-      SELECT EXTRACT(EPOCH FROM (fr.first_reply - fi.first_in)) / 60.0 AS frt_min
-      FROM fi LEFT JOIN fr ON fr.cid = fi.cid
-      UNION ALL
-      SELECT EXTRACT(EPOCH FROM (web_fr.first_reply - web_fi.first_in)) / 60.0
-      FROM web_fi LEFT JOIN web_fr ON web_fr.sid = web_fi.sid
-    )
+    ${firstReplySql(convWhere, webWhere)}
     SELECT COUNT(*)::int AS conversations,
            COUNT(frt_min)::int AS answered,
            (percentile_cont(0.5) WITHIN GROUP (ORDER BY frt_min))::float AS median_min,

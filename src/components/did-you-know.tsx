@@ -44,7 +44,7 @@ const TIPS: Record<string, Tip[]> = {
     { id: "ticket-macros", titleKey: "ticketMacroTitle", descKey: "ticketMacroDesc", ctaKey: "ticketMacroCta", href: "/settings/macros" },
     { id: "ticket-internal", titleKey: "ticketInternalTitle", descKey: "ticketInternalDesc", ctaKey: "ticketInternalCta", href: "/tickets" },
     { id: "ticket-sla", titleKey: "ticketSlaTitle", descKey: "ticketSlaDesc", ctaKey: "ticketSlaCta", href: "/settings/sla-policies" },
-    { id: "ticket-handle", titleKey: "ticketHandleTitle", descKey: "ticketHandleDesc", ctaKey: "ticketHandleCta", href: "/reports" },
+    { id: "ticket-handle", titleKey: "ticketHandleTitle", descKey: "ticketHandleDesc", ctaKey: "ticketHandleCta", href: "/reports/sales" },
     { id: "ticket-auto-ack", titleKey: "ticketAutoTitle", descKey: "ticketAutoDesc", ctaKey: "ticketAutoCta", href: "/settings/ai-automation" },
     { id: "ticket-ai-draft", titleKey: "ticketDraftTitle", descKey: "ticketDraftDesc", ctaKey: "ticketDraftCta", href: "/knowledge-base" },
   ],
@@ -62,7 +62,7 @@ const TIPS: Record<string, Tip[]> = {
     { id: "contact-360", titleKey: "contact360Title", descKey: "contact360Desc", ctaKey: "contact360Cta", href: "/contacts" },
   ],
   companies: [
-    { id: "company-churn", titleKey: "companyChurnTitle", descKey: "companyChurnDesc", ctaKey: "companyChurnCta", href: "/reports" },
+    { id: "company-churn", titleKey: "companyChurnTitle", descKey: "companyChurnDesc", ctaKey: "companyChurnCta", href: "/reports/sales" },
     { id: "company-sla", titleKey: "companySlaTitle", descKey: "companySlaDesc", ctaKey: "companySlaCta", href: "/settings/sla-policies" },
     { id: "company-funnel", titleKey: "companyFunnelTitle", descKey: "companyFunnelDesc", ctaKey: "companyFunnelCta", href: "/companies" },
     { id: "company-kpi", titleKey: "companyKpiTitle", descKey: "companyKpiDesc", ctaKey: "companyKpiCta", href: "/companies" },
@@ -74,9 +74,9 @@ const TIPS: Record<string, Tip[]> = {
     { id: "task-calendar", titleKey: "taskCalTitle", descKey: "taskCalDesc", ctaKey: "taskCalCta", href: "/settings/integrations" },
   ],
   reports: [
-    { id: "report-drill", titleKey: "reportDrillTitle", descKey: "reportDrillDesc", ctaKey: "reportDrillCta", href: "/reports" },
-    { id: "report-forecast", titleKey: "reportForecastTitle", descKey: "reportForecastDesc", ctaKey: "reportForecastCta", href: "/reports" },
-    { id: "report-summary", titleKey: "reportSummaryTitle", descKey: "reportSummaryDesc", ctaKey: "reportSummaryCta", href: "/reports" },
+    { id: "report-drill", titleKey: "reportDrillTitle", descKey: "reportDrillDesc", ctaKey: "reportDrillCta", href: "/reports/sales" },
+    { id: "report-forecast", titleKey: "reportForecastTitle", descKey: "reportForecastDesc", ctaKey: "reportForecastCta", href: "/reports/sales" },
+    { id: "report-summary", titleKey: "reportSummaryTitle", descKey: "reportSummaryDesc", ctaKey: "reportSummaryCta", href: "/reports/sales" },
   ],
   campaigns: [
     { id: "campaign-ab", titleKey: "campAbTitle", descKey: "campAbDesc", ctaKey: "campAbCta", href: "/campaigns" },

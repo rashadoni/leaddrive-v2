@@ -2,6 +2,9 @@
  * What the report builder can show, once for the screen and for the server: a field that is not here is refused, by
  * name, before any query (it used to reach the database as it came).
  */
+/** The number of records in a group. */
+export const COUNT_COLUMN = "_count"
+
 export type ReportFieldType = "string" | "number" | "date"
 
 export interface ReportField {
@@ -46,6 +49,7 @@ export const REPORT_ENTITIES: Record<string, ReportEntityDef> = {
       { name: "probability", tKey: "fieldProbability", type: "number", total: "avg" },
       { name: "expectedClose", tKey: "fieldExpectedClose", type: "date" },
       { name: "assignedTo", tKey: "fieldAssignedTo", type: "string", person: true },
+      { name: "stageChangedAt", tKey: "fieldStageChanged", type: "date", moment: true },
       created,
       { name: "company.name", tKey: "fieldCompanyName", type: "string" },
     ],
@@ -104,6 +108,8 @@ export const REPORT_ENTITIES: Record<string, ReportEntityDef> = {
       { name: "status", tKey: "fieldStatus", type: "string" },
       { name: "priority", tKey: "fieldPriority", type: "string" },
       { name: "dueDate", tKey: "fieldDueDate", type: "date" },
+      { name: "assignedTo", tKey: "fieldAssignedTo", type: "string", person: true },
+      { name: "completedAt", tKey: "fieldCompleted", type: "date", moment: true },
       created,
     ],
   },

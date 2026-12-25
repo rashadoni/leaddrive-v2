@@ -40,6 +40,7 @@ export type HelpSlug =
   | "contacts"
   | "companies"
   | "reports"
+  | "analytics-home"
   | "report-builder"
   | "macros"
   | "campaign-orchestrator"
@@ -1144,6 +1145,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./cdp-merge-queue/en")),
       ru: lazy(() => import("./cdp-merge-queue/ru")),
       az: lazy(() => import("./cdp-merge-queue/az")),
+    },
+  },
+  "analytics-home": {
+    title: { en: "Company figures", ru: "Показатели компании", az: "Şirkətin göstəriciləri" },
+    subtitle: {
+      en: "One page for the whole company: what grew, what got worse, and the records behind every figure.",
+      ru: "Одна страница на всю компанию: что выросло, что ухудшилось и какие записи стоят за каждой цифрой.",
+      az: "Bütün şirkət bir səhifədə: nə artıb, nə pisləşib və hər rəqəmin arxasında hansı qeydlər var.",
+    },
+    content: {
+      en: lazy(() => import("./analytics-home/en")),
+      ru: lazy(() => import("./analytics-home/ru")),
+      az: lazy(() => import("./analytics-home/az")),
     },
   },
   "report-builder": {
