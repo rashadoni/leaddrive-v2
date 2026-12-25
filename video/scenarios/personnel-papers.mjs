@@ -231,7 +231,7 @@ export default {
         "The month is ending, and it is time to count the pay. The «Pay» section does it in four steps: the timesheet, the questions, a look and the payment. The CRM has already taken the days, the hours, the salaries, the leave and the bonuses by itself."),
         ready: [tid("payroll-path")], do: async (p, l, h) => { await waitFor(p, tid("payroll-path")); for (const [at, step] of [[0.3, 1], [0.4, 2], [0.48, 3], [0.55, 4]]) { await h.holdUntil(at); await h.hover([`${tid("payroll-path")} li:nth-child(${step})`]); } } },
       { voice: v(
-        "Sizdən yalnız CRM-in bilmədiyi soruşulur, hər dəfə bir sual. Birincisi şirkət haqqındadır: özəldirsə, vergi və sığortanı CRM hesablayır. Bu sual bir dəfə verilir.",
+        "CRM özü bilmədiyini sizdən soruşur, hər dəfə bir sual. Birincisi şirkət haqqındadır: özəldirsə, vergi və sığortanı CRM hesablayır. Bu sual bir dəfə verilir.",
         "Вас спрашивают только о том, чего CRM не знает, по одному вопросу за раз. Первый — о компании: если она частная, налог и взносы считает CRM. Этот вопрос задаётся один раз.",
         "You are asked only what the CRM does not know, one question at a time. The first is about the company: if it is private, the CRM counts the tax and the contributions. This question is asked once."),
         do: async (p, l, h) => { await show(p, h, tid("payroll-sector")); await h.holdUntil(0.68); await press(p, h, tid("payroll-sector-private")); await waitFor(p, tid("payroll-question")); } },
