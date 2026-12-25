@@ -9,7 +9,33 @@
     "date": "2026-12-25",
     "what": "take",
     "branch": "erp/030-crm-payment-effects-function"
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-25",
+    "what": "step",
+    "step": 4
    }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4
   ]
  }
 }
