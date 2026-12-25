@@ -1761,6 +1761,18 @@
    "blocked_by": [],
    "text_hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
    "status": "done",
+   "done": {
+    "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
+    "date": "2026-12-25",
+    "card": "031",
+    "branch": "erp/031-money-directories-and-journals",
+    "kind": "parts",
+    "parts": [
+     "012",
+     "013",
+     "031"
+    ]
+   },
    "parts_done": {
     "012": {
      "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
@@ -1796,18 +1808,6 @@
      "run_id": "51831002433",
      "sha": "863c2558d8c62fe70b38b21d256399c0ff5faeca"
     }
-   },
-   "done": {
-    "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
-    "date": "2026-12-25",
-    "card": "031",
-    "branch": "erp/031-money-directories-and-journals",
-    "kind": "parts",
-    "parts": [
-     "012",
-     "013",
-     "031"
-    ]
    }
   },
   {
@@ -4574,6 +4574,50 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "83cc93b6a2c1b853eb0530a1d6c181eb8219b480e3b0eddb36051d30190c4967",
+   "status": "not_started"
+  },
+  {
+   "id": "Д-37а",
+   "slug": "u3-D-37a",
+   "title": "Загрузка банковской выписки файлом",
+   "mark": "addition",
+   "slice": 3,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "c04567fafedf8fe0d7e1441d4ac99d5f367b483a3a6bfeab3d4a6521c901c311",
+   "status": "not_started"
+  },
+  {
+   "id": "Д-37б",
+   "slug": "u3-D-37b",
+   "title": "Одна строка выписки — один платёж",
+   "mark": "addition",
+   "slice": 3,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "7253628f02249ecca11a560a96b9fb66126fd88353fddbb5e3d062662ff058b3",
+   "status": "not_started"
+  },
+  {
+   "id": "Д-37в",
+   "slug": "u3-D-37v",
+   "title": "Что предлагает строка выписки",
+   "mark": "addition",
+   "slice": 3,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "47c08c4e33100a1c1c04ab22c5d7ce5866373278cb0ea9a55306583b65f95fc2",
+   "status": "not_started"
+  },
+  {
+   "id": "Д-37г",
+   "slug": "u3-D-37g",
+   "title": "Подтверждение строк выписки и сверка конца дня",
+   "mark": "addition",
+   "slice": 3,
+   "pre_look_behavior": false,
+   "blocked_by": [],
+   "text_hash": "2cc8087e74bc4340b595142ca640685d51ee5d708600d51e9621b82bcbee4dae",
    "status": "not_started"
   },
   {
