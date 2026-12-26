@@ -1,13 +1,16 @@
-import type { NextResponse } from "next/server"
+import { NextRequest, type NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { checkPermission, type Module } from "@/lib/permissions"
 import { hasModule, type ModuleId } from "@/lib/modules"
+import { writeAsPerson } from "@/lib/acting-person"
 import { idsOpeningModule } from "@/lib/module-people"
 import { historyEntityModule, openableRecord } from "@/lib/ai/record-history"
 import { loadChatAnalyticsTimezone } from "@/lib/ai/chat-analytics-executor"
 import type { CrmCommandActorContext } from "@/lib/crm-commands/actor-context"
 import { z } from "zod"
+import { mcpBaseUrl } from "./config"
 import type { McpPerson } from "./person"
+import { addressOpen } from "./sections"
 
 /** What every writing tool of a connected assistant is made of (src/lib/mcp/write-tools.ts runs them). */
 
@@ -81,7 +84,7 @@ export function pickNamed<T>(rows: readonly T[], wanted: string, names: (row: T)
 }
 
 /** One colleague by name, or a question: a task never goes to somebody guessed. */
-export async function assigneeOf(person: McpPerson, wanted: string | undefined, section: "crm" | "sales" | "support" = "crm"): Promise<{ id: string; name: string }> {
+export async function assigneeOf(person: McpPerson, wanted: string | undefined, section: "crm" | "sales" | "support" | "procurement" = "crm"): Promise<{ id: string; name: string }> {
   if (!wanted) return { id: person.userId, name: person.name }
   const open = await idsOpeningModule(prisma, person.orgId, section)
   const people: Array<{ id: string; name: string | null; email: string }> = await prisma.user.findMany({
@@ -103,3 +106,40 @@ export async function answered(response: NextResponse, words: Record<string, str
   const code = typeof body.code === "string" ? body.code : ""
   throw new Refused(words[code] ?? (typeof body.error === "string" ? body.error : code || "The CRM refused this."))
 }
+
+type RouteWrite = (request: NextRequest, context: never) => Promise<Response>
+
+/**
+ * A change made by the screen's own route, called inside the process as the person: its role, module, record and
+ * status rules, notices and history are the ones of the same button in the CRM. Only from a tool's `make`, that is
+ * after the confirmation. The site's entrance is not passed on the way, so its question about the address is asked here.
+ */
+export async function sendAsPerson(
+  person: McpPerson, method: "POST" | "PATCH", path: string, load: () => Promise<RouteWrite>,
+  { params = {}, body, words = {} }: { params?: Record<string, string>; body: unknown; words?: Record<string, string> },
+): Promise<Record<string, unknown>> {
+  if (!addressOpen(person, path)) throw new Refused("This section of the CRM is not open to this person.")
+  const request = new NextRequest(new URL(path, mcpBaseUrl()), { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+  const route = await load()
+  const response = await writeAsPerson(person.session, request, () => route(request, { params: Promise.resolve(params) } as never))
+  if (response.status === 401 || response.status === 403) {
+    const { code } = await response.clone().json().catch(() => ({})) as { code?: string }
+    throw new Refused(words[code ?? ""] ?? "This person may not do this in the CRM.")
+  }
+  return answered(response as NextResponse, words)
+}
+
+/** «was → becomes» of the fields that differ; nothing differs — nothing to ask about. */
+export function changesOf(rows: Record<string, [was: string | null | undefined, becomes: string | null | undefined]>): Record<string, string> {
+  const shown = Object.entries(rows).filter(([, [was, becomes]]) => becomes !== undefined && (was ?? "") !== (becomes ?? ""))
+  if (!shown.length) throw new Refused("Nothing would change: the record already says this.")
+  return Object.fromEntries(shown.map(([name, [was, becomes]]) => [name, `${was ? `${was} → ` : ""}${becomes || "(empty)"}`]))
+}
+
+/** A document by its id or by the number people say aloud: PR-0007. */
+export function idOrNumber(wanted: string, prefix: string): { id: string } | { seq: number } {
+  const number = new RegExp(`^${prefix}-0*(\\d{1,9})$`, "i").exec(wanted.trim())
+  return number ? { seq: Number(number[1]) } : { id: wanted }
+}
+export const dayText = (at: Date | null | undefined) => at?.toISOString().slice(0, 10) ?? null
+export const pastDay = (value: string | undefined, now: Date) => value && value < now.toISOString().slice(0, 10) ? "The day is already past." : undefined

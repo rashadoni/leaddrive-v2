@@ -32784,7 +32784,7 @@
   },
   "mcpConnect": {
     "consent": {
-      "cannotChange": "Təklif, hesab, müqavilə, anbar sənədləri və marşrutları yalnız qaralama kimi hazırlayır. Silə, müştəriyə göndərə, imzalaya və anbar üzrə keçirə bilmir.",
+      "cannotChange": "Təklif, hesab, müqavilə, təchizatçı sifarişi, anbar sənədləri və marşrutları yalnız qaralama kimi hazırlayır. Silə, müştəriyə göndərə, imzalaya, anbar üzrə keçirə, pul və kadr məlumatlarını dəyişə bilmir.",
       "write": "Qeydləri yaratmağa və dəyişməyə icazə ver",
       "writeHint": "Hər dəfə əvvəlcə nə yazacağını göstərir və sizdən soruşur. Seçməsəniz, yalnız oxuyacaq.",
       "title": "LeadDrive CRM-ə qoşulsun: {app}?",
@@ -32824,7 +32824,7 @@
       "modulesAll": "Hamısını aç",
       "settingsModule": "Parametrlər və jurnal",
       "write": "Qeydləri yaratmaq və dəyişmək",
-      "writeOn": "Qoşularkən bunu seçənlərə icazə var: müştərilər, sövdələşmələr, tapşırıqlar, görüşlər, tiketlər, həmçinin təklif, hesab, müqavilə, anbar sənədi və marşrut qaralamaları. Silmək, müştəriyə göndərmək və anbar üzrə keçirmək olmur. Daha əvvəl qoşulanlar yenidən qoşulmalıdır.",
+      "writeOn": "Qoşularkən bunu seçənlərə icazə var: müştərilər, sövdələşmələr, tapşırıqlar, görüşlər və xidmətlər, tiketlər, satınalma sorğuları, istehsalat, həmçinin təklif, hesab, müqavilə, təchizatçı sifarişi, anbar sənədi və marşrut qaralamaları. Silmək, müştəriyə göndərmək, anbar üzrə keçirmək, pul və kadr məlumatlarını dəyişmək olmur. Daha əvvəl qoşulanlar yenidən qoşulmalıdır.",
       "writeOff": "İcazə yoxdur: köməkçilər yalnız oxuyur.",
       "mayWrite": "oxuyur və yazır",
       "readsOnly": "yalnız oxuyur",

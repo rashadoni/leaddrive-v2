@@ -32788,7 +32788,7 @@
   },
   "mcpConnect": {
     "consent": {
-      "cannotChange": "Quotes, invoices, contracts, stock documents and routes it only drafts. It cannot delete, send to customers, sign or post stock.",
+      "cannotChange": "Quotes, invoices, contracts, purchase orders, stock documents and routes it only drafts. It cannot delete, send to customers, sign, post stock, or change money and staff.",
       "write": "Let it create and change records",
       "writeHint": "Each time it first shows what it will write and asks you. Without the tick it only reads.",
       "title": "Connect {app} to LeadDrive CRM?",
@@ -32828,7 +32828,7 @@
       "modulesAll": "Open all",
       "settingsModule": "Settings and journal",
       "write": "Create and change records",
-      "writeOn": "Allowed to those who ticked it when connecting: customers, deals, tasks, meetings, tickets, and drafts of quotes, invoices, contracts, stock documents and routes. Nothing is deleted, sent to a customer or posted in the stock. Whoever connected earlier connects again.",
+      "writeOn": "Allowed to those who ticked it when connecting: customers, deals, tasks, meetings and services, tickets, purchase requests, production, and drafts of quotes, invoices, contracts, purchase orders, stock documents and routes. Nothing is deleted, sent to a customer or posted in the stock; money and staff are not changed. Whoever connected earlier connects again.",
       "writeOff": "Not allowed: assistants only read.",
       "mayWrite": "reads and writes",
       "readsOnly": "reads only",

@@ -1,7 +1,7 @@
 import { logOperationalFailure } from "./telemetry/operational-failure"
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "./auth"
-import { actingPerson } from "./acting-person"
+import { actingMayWrite, actingPerson } from "./acting-person"
 import { prisma } from "./prisma"
 import { readTrialState, trialEnded } from "@/lib/trial/trial"
 import { runWithRlsBypass, enterTenantContext } from "./rls-context"
@@ -586,8 +586,8 @@ export async function requireAuth(
   action?: Action,
   options?: RequireAuthOptions,
 ): Promise<AuthResult | NextResponse> {
-  // Whoever is acted for only reads, whatever the route is.
-  if (actingPerson() && (req.method !== "GET" || (action ?? "read") !== "read")) {
+  // Whoever is acted for only reads, whatever the route is — but for the one request they confirmed.
+  if (actingPerson() && !actingMayWrite(req) && (req.method !== "GET" || (action ?? "read") !== "read")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   }
 
