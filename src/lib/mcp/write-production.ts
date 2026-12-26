@@ -95,7 +95,7 @@ const updateOrder = defineTool({
       if (!row.problem) throw new Refused(WORDS.NO_PROBLEM)
       const body = { action: "resolve" }
       return {
-        shown: { order: called(row), problem: `${row.problem} → solved` }, version, payload: { order: row.id, ...body },
+        shown: lines({ order: called(row), problem: `${row.problem} → solved` }), version, payload: { order: row.id, ...body },
         make: async () => {
           await sendAsPerson(person, "POST", `/api/v1/manufacturing/orders/${row.id}/actions`, async () => (await import("@/app/api/v1/manufacturing/orders/[id]/actions/route")).POST, { params: { id: row.id }, body, words: WORDS })
           return made(row.id)

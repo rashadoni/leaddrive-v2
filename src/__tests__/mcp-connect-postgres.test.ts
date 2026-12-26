@@ -1120,7 +1120,7 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
         expect(await one("productionOrderStage", { orderId: id, name: "Cutting" })).toMatchObject({ status: "done", actualMinutes: 55 })
         expect(await one("productionOrder", { id })).toMatchObject({ problem: null, status: "in_work" })
 
-        for (const [args, said] of [[{ product: "Foreign chair" }, "Nothing called"], [{ dueDate: day(-3) }, "already past"]] as const) expect((await ask(access_token, "create_production_order", { product: "Oak table", quantity: 1, dueDate: day(3), ...args })).text, said).toContain(said)
+        for (const [args, said] of [[{ product: "Foreign chair" }, "Nothing called"], [{ dueDate: day(-3) }, "already past"]] as const) expect((await ask(access_token, "create_production_order", { ...{ product: "Oak table", quantity: 1, dueDate: day(3) }, ...args })).text, said).toContain(said)
         // A seller orders for a deal of their own list, and for nothing else.
         expect((await ask(worker.access_token, "create_production_order", { product: "Oak table", quantity: 1, dueDate: day(3) })).text).toContain("only for a deal")
         const own = await write(worker.access_token, "create_production_order", { product: "Oak table", quantity: 1, dueDate: day(3), dealId: (await deal()).id })
