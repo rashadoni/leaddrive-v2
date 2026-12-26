@@ -786,7 +786,11 @@
     "accountingStatement": "Загрузить файл банка, чтобы платежи подготовились сами",
     "accountingAdjustments": "Зачесть аванс, закрыть встречный долг, списать долг",
     "accountingReconciliations": "Акт расчётов с компанией, с печатью и подписью",
-    "accountingEqaimePackage": "Файл продаж для налогового портала"
+    "accountingEqaimePackage": "Файл продаж для налогового портала",
+    "accountingDebts": "Кто должен, что просрочено и кому позвонить",
+    "accountingMoneyFlow": "Остатки и движение денег по статьям",
+    "accountingUnpaid": "Кому напомнить; здесь же кассовая книга и печать",
+    "accountingCashBook": "Лист на каждый день, в PDF в двух экземплярах"
   },
   "skillRouting": {
     "title": "Кто берёт какое обращение",
@@ -1440,7 +1444,11 @@
     "accountingStatement": "Выписка банка",
     "accountingAdjustments": "Корректировка долга",
     "accountingReconciliations": "Акт сверки",
-    "accountingEqaimePackage": "Выгрузка накладных"
+    "accountingEqaimePackage": "Выгрузка накладных",
+    "accountingDebts": "Задолженность: кто кому должен",
+    "accountingMoneyFlow": "Откуда пришли и куда ушли деньги",
+    "accountingUnpaid": "Неоплаченные счета покупателей",
+    "accountingCashBook": "Кассовая книга"
   },
   "auth": {
     "resetNoSeat": "Свободных мест для входа в программу нет. Обратитесь к администратору вашей компании.",

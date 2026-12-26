@@ -786,7 +786,11 @@
     "accountingStatement": "Bankın faylını yüklə, ödənişlər özü hazırlansın",
     "accountingAdjustments": "Avansı borca saymaq, qarşılıqlı borcu bağlamaq, borcu silmək",
     "accountingReconciliations": "Şirkətlə hesablaşmaların aktı, möhür və imza ilə",
-    "accountingEqaimePackage": "Satışların vergi portalı üçün faylı"
+    "accountingEqaimePackage": "Satışların vergi portalı üçün faylı",
+    "accountingDebts": "Kimin borcu var, nəyin vaxtı keçib, kimə zəng etmək lazımdır",
+    "accountingMoneyFlow": "Pul vəsaitlərinin qalıqları və hərəkəti maddələr üzrə",
+    "accountingUnpaid": "Kimə xatırlatmaq lazımdır; kassa kitabı və çap da buradadır",
+    "accountingCashBook": "Hər günün vərəqi, PDF-də iki nüsxədə"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1440,7 +1444,11 @@
     "accountingStatement": "Bank çıxarışı",
     "accountingAdjustments": "Borcu düzəlt",
     "accountingReconciliations": "Üzləşmə aktı",
-    "accountingEqaimePackage": "Qaimələri paketə yığ"
+    "accountingEqaimePackage": "Qaimələri paketə yığ",
+    "accountingDebts": "Borclar: kim kimə borcludur",
+    "accountingMoneyFlow": "Pul haradan gəlib, haraya gedib",
+    "accountingUnpaid": "Ödənilməmiş hesablar",
+    "accountingCashBook": "Kassa kitabı"
   },
   "auth": {
     "resetNoSeat": "Proqrama giriş üçün boş yer yoxdur. Şirkətinizin administratoruna müraciət edin.",

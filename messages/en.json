@@ -786,7 +786,11 @@
     "accountingStatement": "Load the bank file and get the payments prepared",
     "accountingAdjustments": "Offset an advance, close mutual debts, write off a debt",
     "accountingReconciliations": "The act of settlements with a company, stamped and signed",
-    "accountingEqaimePackage": "The file of sales for the tax portal"
+    "accountingEqaimePackage": "The file of sales for the tax portal",
+    "accountingDebts": "Who owes, what is late and whom to call",
+    "accountingMoneyFlow": "Cash balances and cash flow by articles",
+    "accountingUnpaid": "Whom to remind; the cash book and printing are here too",
+    "accountingCashBook": "A sheet for every day, two copies in the PDF"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1440,7 +1444,11 @@
     "accountingStatement": "Bank statement",
     "accountingAdjustments": "Adjust a debt",
     "accountingReconciliations": "Reconciliation act",
-    "accountingEqaimePackage": "Export invoices"
+    "accountingEqaimePackage": "Export invoices",
+    "accountingDebts": "Debts: who owes whom",
+    "accountingMoneyFlow": "Where the money came from and went",
+    "accountingUnpaid": "Unpaid customer invoices",
+    "accountingCashBook": "Cash book"
   },
   "auth": {
     "resetNoSeat": "There is no free seat to sign in to the program. Please contact your company’s administrator.",
