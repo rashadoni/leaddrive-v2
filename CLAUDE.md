@@ -3782,6 +3782,8 @@ has expired», и об этом не сказал никто: нашли слу�
 - **Новостные сайты и открытые Telegram-каналы читаются бесплатно, раз в ~15 минут** (`src/lib/social/news-watch`, 2026-12-25): RSS и `t.me/s`,
   только у бренда, где это включили; остальные web-источники закрыты, как раньше (только Google Alerts). Своих сборщиков для
   Instagram, Facebook и TikTok не писать: риск для нашего приложения Meta.
+- **Уроки раздела** (пять, пока az) сняты на выдуманной чайной компании: `docs/help-video-scripts/social-monitoring.md`. Экран изменился — его
+  ролик переснимается.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
   `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
   `social-brands-ui.test.ts`, `social-report-ui.test.ts`, `social-settings-ui.test.ts`.

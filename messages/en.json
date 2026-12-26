@@ -25795,6 +25795,7 @@
       "name": "Write the brand name.",
       "places": "Choose at least one place.",
       "enough": "That is enough words. Remove one to add another.",
+      "already": "“{word}” is already on the list.",
       "noLetters": "A word needs letters or digits.",
       "STALE": "Somebody else changed this brand. Reload the page, then make your changes.",
       "EXISTS": "A brand called {name} already exists.",
@@ -25836,6 +25837,7 @@
       "all": "We look everywhere",
       "silent": "{n, plural, one {Not looking in # place} other {Not looking in # places}}",
       "missing": "These brands are not searched: {brands}.",
+      "part": "{n, plural, one {In # place not all brands are looked for} other {In # places not all brands are looked for}}",
       "works": "Works",
       "about": "Where to look is chosen on each brand's page.",
       "toBrands": "Go to the brands"

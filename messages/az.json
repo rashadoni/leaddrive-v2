@@ -25791,6 +25791,7 @@
       "name": "Brendin adını yazın.",
       "places": "Heç olmasa bir yer seçin.",
       "enough": "Bu qədər söz kifayətdir. Yenisi üçün birini silin.",
+      "already": "«{word}» artıq siyahıdadır.",
       "noLetters": "Söz hərf və ya rəqəmdən ibarət olmalıdır.",
       "STALE": "Bu brendi başqası dəyişib. Səhifəni yenidən oxuyun, sonra dəyişin.",
       "EXISTS": "{name} adlı brend artıq var.",
@@ -25832,6 +25833,7 @@
       "all": "Hər yerdə axtarılır",
       "silent": "{n} yerdə axtarılmır",
       "missing": "Bu brendlər axtarılmır: {brands}.",
+      "part": "{n} yerdə bütün brendlər axtarılmır",
       "works": "İşləyir",
       "about": "Harada axtarılacağını hər brendin öz səhifəsində seçirsiniz.",
       "toBrands": "Brendlərə keç"
