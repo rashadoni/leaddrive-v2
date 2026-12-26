@@ -11,20 +11,21 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
-  ArrowRight, CalendarCheck, Check, CircleAlert, FileText, Handshake, LayoutGrid, ListTodo, MessagesSquare, Rocket, ShieldCheck, Wallet,
+  ArrowRight, CalendarCheck, Check, CircleAlert, FileText, Handshake, IdCard, LayoutGrid, ListTodo, MessagesSquare, Rocket, ShieldCheck, Wallet,
 } from "lucide-react"
 import { signIn } from "@/lib/auth-signin"
 import { REMEMBER_ME_FIELD } from "@/lib/auth-session-lifetime"
 import { enterSignedInApp } from "@/lib/enter-signed-in-app"
 import { prepareDemoFormSolution, type DemoFormSolutionPayload } from "@/lib/demo-center/form-challenge-client"
-import { TRIAL_DAYS, TRIAL_KEPT_DAYS, TRIAL_WANTS, trialPasswordProblem, type TrialWant } from "@/lib/trial/trial"
+import { TRIAL_DAYS, TRIAL_KEPT_DAYS, TRIAL_WANTS, onlyPersonnel, trialPasswordProblem, type TrialWant } from "@/lib/trial/trial"
+import type { CameFrom } from "@/lib/came-from"
 import "./trial.css"
 
 const CHALLENGE = "/api/v1/public/trial/challenge"
 const LOCALES = ["az", "ru", "en"] as const
 
 const WANT_ICON: Record<TrialWant, typeof Handshake> = {
-  sales: Handshake, chat: MessagesSquare, docs: FileText, fin: Wallet, meet: CalendarCheck, tasks: ListTodo,
+  sales: Handshake, chat: MessagesSquare, docs: FileText, fin: Wallet, hr: IdCard, meet: CalendarCheck, tasks: ListTodo,
 }
 
 type Step = "company" | "code" | "password" | "ready"
@@ -54,14 +55,14 @@ async function post(path: string, body: unknown): Promise<Answer> {
   }
 }
 
-export function StartView() {
+export function StartView({ initialWants = ["sales"], from = null }: { initialWants?: TrialWant[]; from?: CameFrom | null }) {
   const t = useTranslations("trial.start")
   const locale = useLocale()
   const [step, setStep] = useState<Step>("company")
   const [company, setCompany] = useState("")
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
-  const [wants, setWants] = useState<TrialWant[]>(["sales"])
+  const [wants, setWants] = useState<TrialWant[]>(initialWants)
   const [website, setWebsite] = useState("")
   const [code, setCode] = useState("")
   const [email, setEmail] = useState("")
@@ -95,6 +96,8 @@ export function StartView() {
   }, [step])
 
   const wait = Math.max(0, Math.ceil((resendAt - now) / 1000))
+  // Personnel alone is not a CRM: the page does not call it one.
+  const staff = onlyPersonnel(wants)
   const steps = useMemo(() => ["company", "code", "password"] as const, [])
   const at = step === "ready" ? 3 : steps.indexOf(step)
 
@@ -179,7 +182,7 @@ export function StartView() {
     const weak = trialPasswordProblem(password)
     if (weak) return setProblem({ field: "password", text: t(weak === "short" ? "errors.passwordShort" : weak === "long" ? "errors.passwordLong" : "errors.passwordWeak") })
     setBusy(true)
-    const answer = await post("/api/v1/public/trial/finish", { ticket, email: email.trim(), password })
+    const answer = await post("/api/v1/public/trial/finish", { ticket, email: email.trim(), password, ...(from ? { from } : {}) })
     if (!answer.success) { setBusy(false); return refused(answer) }
     setStep("ready")
     // The CRM opens in the language the person registered in.
@@ -211,7 +214,7 @@ export function StartView() {
         <a className="tr-brand" href="/start"><i aria-hidden>L</i>LeadDrive</a>
         <nav className="tr-lang" aria-label={t("language")}>
           {LOCALES.map((item) => (
-            <a key={item} href={`/start?lang=${item}`} aria-current={item === locale ? "true" : undefined}>{item.toUpperCase()}</a>
+            <a key={item} href={`/start?lang=${item}${staff ? "&for=hr" : ""}${from ? `&from=${from}` : ""}`} aria-current={item === locale ? "true" : undefined}>{item.toUpperCase()}</a>
           ))}
         </nav>
       </header>
@@ -220,9 +223,9 @@ export function StartView() {
         <section className="tr-hero tr-join">
           <div className="tr-pitch">
             <h1>{t.rich("headline", { days: TRIAL_DAYS, em: (chunks) => <em>{chunks}</em> })}</h1>
-            <p>{t("lead")}</p>
+            <p>{t(staff ? "staff.lead" : "lead")}</p>
             <ul className="tr-prom">
-              <li><span className="tr-it o"><Rocket aria-hidden /></span><b>{t("promises.now")}</b><small>{t("promises.nowText")}</small></li>
+              <li><span className="tr-it o"><Rocket aria-hidden /></span><b>{t("promises.now")}</b><small>{t(staff ? "staff.nowText" : "promises.nowText")}</small></li>
               <li><span className="tr-it a"><LayoutGrid aria-hidden /></span><b>{t("promises.only")}</b><small>{t("promises.onlyText")}</small></li>
               <li><span className="tr-it g"><ShieldCheck aria-hidden /></span><b>{t("promises.kept", { days: TRIAL_DAYS })}</b><small>{t("promises.keptText", { days: TRIAL_KEPT_DAYS })}</small></li>
             </ul>
@@ -283,8 +286,8 @@ export function StartView() {
                           type="button"
                           className="tr-chip"
                           aria-pressed={on}
-                          // Selling is what a CRM is: it is always in.
-                          disabled={want === "sales"}
+                          // The last one stays: a company with nothing in its menu is no trial.
+                          disabled={on && wants.length === 1}
                           onClick={() => setWants((current) => (on ? current.filter((item) => item !== want) : [...current, want]))}
                           data-testid={`start-want-${want}`}
                         >
@@ -341,7 +344,7 @@ export function StartView() {
               <form className="tr-fields" noValidate onSubmit={(event) => { event.preventDefault(); void finish() }}>
                 <div>
                   <h2>{t("password.title")}</h2>
-                  <p>{t("password.text")}</p>
+                  <p>{t(staff ? "staff.passwordText" : "password.text")}</p>
                 </div>
                 <label className="tr-f">{t("password.email")}
                   <input ref={first} type="email" value={email} onChange={edit("email", setEmail)} maxLength={254} autoComplete="username" placeholder="ad@sirket.az" aria-invalid={problem?.field === "email"} data-testid="start-email" />
@@ -357,7 +360,7 @@ export function StartView() {
                 {problem && !problem.field && <span className="tr-err" role="alert" data-testid="start-error">{problem.text}</span>}
                 <div className="tr-acts">
                   <button type="submit" className="tr-btn pri big" disabled={busy} data-testid="start-finish">
-                    {busy ? t("making") : t("password.finish")}<span className="arr" aria-hidden><ArrowRight /></span>
+                    {busy ? t("making") : t(staff ? "staff.finish" : "password.finish")}<span className="arr" aria-hidden><ArrowRight /></span>
                   </button>
                 </div>
               </form>
@@ -366,13 +369,13 @@ export function StartView() {
             {step === "ready" && (
               <div className="tr-fields" data-testid="start-ready">
                 <div>
-                  <h2>{t("ready.title")}</h2>
+                  <h2>{t(staff ? "staff.readyTitle" : "ready.title")}</h2>
                   <p>{t("ready.text")}</p>
                 </div>
                 <ul className="tr-ready">
                   <li><Check aria-hidden />{t("ready.company")}</li>
                   <li><Check aria-hidden />{t("ready.menu")}</li>
-                  <li><Check aria-hidden />{t("ready.examples")}</li>
+                  {!staff && <li><Check aria-hidden />{t("ready.examples")}</li>}
                 </ul>
               </div>
             )}

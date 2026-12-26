@@ -69,20 +69,28 @@ export function trialAiLimit(settings: unknown, own: number | null): number | nu
   return own === null ? TRIAL_AI_MONTHLY_USD : Math.min(own, TRIAL_AI_MONTHLY_USD)
 }
 
-/** What the person says they will work with. «sales» is always there: a CRM without it is empty. */
-export const TRIAL_WANTS = ["sales", "chat", "docs", "fin", "meet", "tasks"] as const
+/**
+ * What the person says they will work with. Any of it stands alone (owner, 2026-12-26: Personnel is sold without
+ * sales); nothing named at all is «sales».
+ */
+export const TRIAL_WANTS = ["sales", "chat", "docs", "fin", "hr", "meet", "tasks"] as const
 export type TrialWant = (typeof TRIAL_WANTS)[number]
 
 export function readTrialWants(value: unknown): TrialWant[] {
   const asked = new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [])
-  return TRIAL_WANTS.filter((want) => want === "sales" || asked.has(want))
+  const wants = TRIAL_WANTS.filter((want) => asked.has(want))
+  return wants.length ? wants : ["sales"]
 }
+
+/** A company that came for Personnel and nothing else: it is shown no CRM, in the words or in the menu. */
+export const onlyPersonnel = (wants: readonly TrialWant[]) => wants.length === 1 && wants[0] === "hr"
 
 const WANT_MODULES: Record<TrialWant, string[]> = {
   sales: ["crm", "sales"],
   chat: ["omnichannel", "whatsapp"],
   docs: ["contracts"],
   fin: ["finance"],
+  hr: ["personnel"],
   meet: ["booking"],
   tasks: ["boards"],
 }
@@ -94,7 +102,7 @@ const WANT_MODULES: Record<TrialWant, string[]> = {
 export function trialModules(wants: readonly TrialWant[]): { features: string[]; addons: string[]; channels: string[] } {
   const features = [...new Set(wants.flatMap((want) => WANT_MODULES[want])), "settings"]
   const chat = wants.includes("chat")
-  return { features, addons: chat ? ["ai", "channels"] : ["ai"], channels: chat ? ["whatsapp", "instagram", "facebook", "telegram"] : [] }
+  return { features, addons: chat ? ["ai", "channels"] : onlyPersonnel(wants) ? [] : ["ai"], channels: chat ? ["whatsapp", "instagram", "facebook", "telegram"] : [] }
 }
 
 export function trialEndFrom(start: Date): Date {

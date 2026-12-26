@@ -22,6 +22,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   trialPlanAskedNotice: [[notices.trialPlanAskedNotice({ company: "Nur", plan: "Professional" }), ["Nur", "Professional"]]],
   trialNudgeNotice: [
     [notices.trialNudgeNotice({ company: "Nur", day: 3, leads: 9, deals: 4, daysLeft: 11, quietDays: null }), ["Nur", "9", "4", "11"]],
+    [notices.trialNudgeNotice({ company: "Nur", day: 3, leads: 0, deals: 0, employees: 41, daysLeft: 11, quietDays: null }), ["Nur", "41", "11"]],
     [notices.trialNudgeNotice({ company: "Nur", day: 12, leads: 0, deals: 0, daysLeft: 2, quietDays: 8 }), ["Nur", "8", "2"]],
   ],
   trialFullNotice: [[notices.trialFullNotice({ count: 20 }), ["20"]]],

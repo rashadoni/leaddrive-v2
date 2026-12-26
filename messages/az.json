@@ -11492,6 +11492,13 @@
       "language": "Dil",
       "headline": "{days} gün <em>pulsuz.</em> Kart lazım deyil.",
       "lead": "İki dəqiqəyə öz CRM-iniz açılır — menecer gözləmədən, zəngsiz.",
+      "staff": {
+        "lead": "İki dəqiqəyə şirkətinizin kadr uçotu açılır: gəliş-çıxış, məzuniyyət, əmrlər, əmək haqqı.",
+        "nowText": "Qeydiyyatdan sonra bölmə açıqdır: əməkdaşları əlavə edib başlayırsınız. Əməkdaşlar istifadəçi yeri tutmur.",
+        "passwordText": "Proqrama bu e-poçt və parolla daxil olacaqsınız.",
+        "finish": "Proqrama keç",
+        "readyTitle": "Kadr uçotunuz hazırlanır"
+      },
       "promises": {
         "now": "Dərhal işləyir",
         "nowText": "Qeydiyyatdan sonra CRM açıqdır, siyahılarda nümunələr var.",
@@ -11523,6 +11530,7 @@
         "chat": "Yazışmalar: WhatsApp, Instagram",
         "docs": "Müqavilələr",
         "fin": "Hesablar və maliyyə",
+        "hr": "Kadr uçotu və əmək haqqı",
         "meet": "Görüşlər və yazılış",
         "tasks": "Tapşırıqlar"
       },
@@ -11668,6 +11676,7 @@
         "deals": "Sövdələşmələr",
         "leads": "Lidlər",
         "until": "Saxlanılır",
+        "employees": "Əməkdaşlar",
         "untilDay": "{day}-dək"
       }
     }
@@ -19749,6 +19758,7 @@
       "said": {
         "asked": "tarif istəyir: {plan}",
         "over": "sınaq bitib, CRM bağlıdır",
+        "activeStaff": "{count} əməkdaş əlavə edib",
         "leaving": "silinmə növbəsindədir",
         "new": "indi qeydiyyatdan keçdi",
         "quiet": "son giriş {count} gün əvvəl",

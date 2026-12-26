@@ -3,6 +3,7 @@ import { buildXlsxWorkbook, type SheetSpec } from "@/lib/export/tabular"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { COMPANY_EMAIL } from "@/lib/constants"
 import { loginCodeSenderOrganizationId, loginCodeSenderPhoneNumberId } from "@/lib/mtm/whatsapp-login-code"
+import { NO_CRM_PASSWORD } from "@/lib/identity/no-crm-password"
 import { TRIAL_GRACE_DAYS, readTrialState, trialDay, trialDaysLeft, trialEnded, trialKeptUntil } from "./trial"
 import { changeTrial } from "./trial-store"
 import { tellOwnerOfPlanAsk } from "./owner-notice"
@@ -35,7 +36,7 @@ export type CompanyTrial = {
   keptUntil: string
   /** The plan the company asked for and when; null until it asks. */
   asked: { plan: string; at: string } | null
-  counts: { contacts: number; companies: number; leads: number; deals: number; people: number }
+  counts: { contacts: number; companies: number; leads: number; deals: number; people: number; employees: number }
 }
 
 /** The company's trial as of now, or null for a company that is on no trial. */
@@ -46,12 +47,14 @@ export async function readCompanyTrial(organizationId: string, now: Date = new D
   })
   const state = readTrialState(organization?.settings)
   if (!organization || !state) return null
-  const [contacts, companies, leads, deals, people, request] = await Promise.all([
+  const [contacts, companies, leads, deals, people, employees, request] = await Promise.all([
     prisma.contact.count({ where: { organizationId } }),
     prisma.company.count({ where: { organizationId } }),
     prisma.lead.count({ where: { organizationId } }),
     prisma.deal.count({ where: { organizationId } }),
     prisma.user.count({ where: { organizationId, isActive: true, platformSupport: false } }),
+    // Added in Personnel and without a way into the program: the employees, not the people who run it.
+    prisma.user.count({ where: { organizationId, isActive: true, passwordHash: NO_CRM_PASSWORD } }),
     prisma.planRequest.findFirst({
       where: { organizationId, status: "pending" },
       orderBy: { createdAt: "desc" },
@@ -70,7 +73,7 @@ export async function readCompanyTrial(organizationId: string, now: Date = new D
     of: day.of,
     keptUntil: trialKeptUntil(new Date(state.endsAt)).toISOString(),
     asked: request ? { plan: request.requestedPlan, at: request.createdAt.toISOString() } : null,
-    counts: { contacts, companies, leads, deals, people },
+    counts: { contacts, companies, leads, deals, people, employees },
   }
 }
 
@@ -153,7 +156,7 @@ export async function askForPlan(
 const EXPORT_ROWS = 5000
 
 export type TrialExportWords = {
-  contacts: string; companies: string; leads: string; deals: string
+  contacts: string; companies: string; leads: string; deals: string; employees: string; department: string; personnelNumber: string
   name: string; company: string; email: string; phone: string; position: string; source: string; created: string
   voen: string; address: string; city: string; website: string; status: string
   value: string; currency: string; stage: string; closing: string; code: string; notes: string
@@ -162,19 +165,19 @@ export type TrialExportWords = {
 /** The file's sheet names and column heads. In the reader's language: the file is theirs to keep. */
 export const TRIAL_EXPORT_WORDS: Record<"az" | "ru" | "en", TrialExportWords> = {
   az: {
-    contacts: "Kontaktlar", companies: "Şirkətlər", leads: "Lidlər", deals: "Sövdələşmələr",
+    contacts: "Kontaktlar", companies: "Şirkətlər", leads: "Lidlər", deals: "Sövdələşmələr", employees: "Əməkdaşlar", department: "Şöbə", personnelNumber: "Tabel №",
     name: "Ad", company: "Şirkət", email: "E-poçt", phone: "Telefon", position: "Vəzifə", source: "Mənbə", created: "Yaradılıb",
     voen: "VÖEN", address: "Ünvan", city: "Şəhər", website: "Sayt", status: "Status",
     value: "Məbləğ", currency: "Valyuta", stage: "Mərhələ", closing: "Bağlanma tarixi", code: "Kod", notes: "Qeyd",
   },
   ru: {
-    contacts: "Контакты", companies: "Компании", leads: "Лиды", deals: "Сделки",
+    contacts: "Контакты", companies: "Компании", leads: "Лиды", deals: "Сделки", employees: "Сотрудники", department: "Отдел", personnelNumber: "Табельный №",
     name: "Имя", company: "Компания", email: "Почта", phone: "Телефон", position: "Должность", source: "Источник", created: "Создано",
     voen: "VÖEN", address: "Адрес", city: "Город", website: "Сайт", status: "Статус",
     value: "Сумма", currency: "Валюта", stage: "Этап", closing: "Дата закрытия", code: "Код", notes: "Заметка",
   },
   en: {
-    contacts: "Contacts", companies: "Companies", leads: "Leads", deals: "Deals",
+    contacts: "Contacts", companies: "Companies", leads: "Leads", deals: "Deals", employees: "Employees", department: "Department", personnelNumber: "Personnel No.",
     name: "Name", company: "Company", email: "E-mail", phone: "Phone", position: "Position", source: "Source", created: "Created",
     voen: "VÖEN", address: "Address", city: "City", website: "Website", status: "Status",
     value: "Amount", currency: "Currency", stage: "Stage", closing: "Closing date", code: "Code", notes: "Note",
@@ -186,15 +189,17 @@ type ContactRow = { fullName: string; email: string | null; phone: string | null
 type CompanyRow = { name: string; voen: string | null; phone: string | null; email: string | null; address: string | null; city: string | null; website: string | null; createdAt: Date }
 type LeadRow = { contactName: string; companyName: string | null; email: string | null; phone: string | null; status: string; source: string | null; estimatedValue: number | null; notes: string | null; createdAt: Date }
 type DealRow = { code: string | null; name: string; stage: string; valueAmount: unknown; currency: string; expectedClose: Date | null; notes: string | null; createdAt: Date; company: { name: string } | null }
+type EmployeeRow = { name: string; position: string | null; personnelNumber: string | null; phone: string | null; email: string | null; department: { name: string } | null; createdAt: Date }
 
 const day = (value: Date | null | undefined) => (value ? value.toISOString().slice(0, 10) : "")
 
 /**
- * Everything the company typed in, as one Excel file: contacts, companies, leads, deals. What a
+ * Everything the company typed in, as one Excel file: contacts, companies, leads, deals — and the employees, when
+ * Personnel has any. What a
  * trial company takes with it when the trial is over — and may take any day before.
  */
 export async function trialDataWorkbook(organizationId: string, words: TrialExportWords) {
-  const [contacts, companies, leads, deals]: [ContactRow[], CompanyRow[], LeadRow[], DealRow[]] = await Promise.all([
+  const [contacts, companies, leads, deals, employees]: [ContactRow[], CompanyRow[], LeadRow[], DealRow[], EmployeeRow[]] = await Promise.all([
     prisma.contact.findMany({
       where: { organizationId }, orderBy: { createdAt: "asc" }, take: EXPORT_ROWS,
       select: { fullName: true, email: true, phone: true, position: true, source: true, createdAt: true, company: { select: { name: true } } },
@@ -210,6 +215,10 @@ export async function trialDataWorkbook(organizationId: string, words: TrialExpo
     prisma.deal.findMany({
       where: { organizationId }, orderBy: { createdAt: "asc" }, take: EXPORT_ROWS,
       select: { code: true, name: true, stage: true, valueAmount: true, currency: true, expectedClose: true, notes: true, createdAt: true, company: { select: { name: true } } },
+    }),
+    prisma.mtmAgent.findMany({
+      where: { organizationId, attendanceParticipant: true, user: { is: { passwordHash: NO_CRM_PASSWORD } } }, orderBy: { createdAt: "asc" }, take: EXPORT_ROWS,
+      select: { name: true, position: true, personnelNumber: true, phone: true, email: true, createdAt: true, department: { select: { name: true } } },
     }),
   ])
   const sheets: SheetSpec[] = [
@@ -233,6 +242,11 @@ export async function trialDataWorkbook(organizationId: string, words: TrialExpo
       headers: [words.code, words.name, words.company, words.stage, words.value, words.currency, words.closing, words.notes, words.created],
       rows: deals.map((row) => [row.code ?? "", row.name, row.company?.name ?? "", row.stage, Number(row.valueAmount), row.currency, day(row.expectedClose), row.notes ?? "", day(row.createdAt)]),
     },
+    ...(employees.length ? [{
+      name: words.employees,
+      headers: [words.name, words.personnelNumber, words.position, words.department, words.phone, words.email, words.created],
+      rows: employees.map((row) => [row.name, row.personnelNumber ?? "", row.position ?? "", row.department?.name ?? "", row.phone ?? "", row.email ?? "", day(row.createdAt)]),
+    }] : []),
   ]
   return buildXlsxWorkbook(sheets)
 }

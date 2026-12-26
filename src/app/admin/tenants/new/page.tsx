@@ -88,9 +88,13 @@ const PROVIDERS: Array<{ id: ProviderKey; label: string; note: string }> = [
   { id: "apify", label: "Apify", note: "Adapter-based collection" },
 ]
 
-const FEATURE_MODULES = (Object.entries(MODULE_REGISTRY) as [ModuleId, { name: string; alwaysOn?: boolean }][])
-  .filter(([, definition]) => !definition.alwaysOn)
-  .map(([id, definition]) => ({ id, label: definition.name }))
+const FEATURE_MODULES: Array<{ id: string; label: string; note?: string }> = [
+  ...(Object.entries(MODULE_REGISTRY) as [ModuleId, { name: string; alwaysOn?: boolean }][])
+    .filter(([, definition]) => !definition.alwaysOn)
+    .map(([id, definition]) => ({ id, label: definition.name, ...(id === "crm" ? { note: "Компании и клиенты" } : {}) })),
+  // Not a module of the registry but a capability sold on its own, with no CRM beside it (owner, 2026-12-26).
+  { id: "personnel", label: "Кадры (Kadr uçotu)", note: "Работает и без CRM. Сотрудники не занимают места" },
+]
 
 function splitList(value: string): string[] {
   return Array.from(new Set(value.split(",").map((item) => item.trim()).filter(Boolean)))
@@ -206,7 +210,7 @@ export default function NewTenantPage() {
       }
 
       const requiredByEnabledModule = isEnabled && FEATURE_MODULES.some((module) => (
-        current.features.includes(module.id) && module.id !== id && MODULE_REGISTRY[module.id].requires.includes(id as ModuleId)
+        current.features.includes(module.id) && module.id !== id && MODULE_REGISTRY[module.id as ModuleId]?.requires.includes(id as ModuleId)
       ))
       if (requiredByEnabledModule) return current
 
@@ -494,7 +498,7 @@ export default function NewTenantPage() {
                       >
                         <span className="min-w-0">
                           <span className="block">{module.label}</span>
-                          {module.id === "crm" ? <span className="mt-0.5 block text-xs font-normal text-muted-foreground">Компании и клиенты</span> : null}
+                          {module.note ? <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{module.note}</span> : null}
                           {requiredForSupport ? <span className="mt-0.5 block text-xs font-normal text-muted-foreground">Нужен для Поддержки</span> : null}
                         </span>
                         <span className={`ml-3 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${selected ? "border-primary bg-primary text-primary-foreground" : ""}`}>

@@ -124,7 +124,7 @@ async function fakeMeta(input: RequestInfo | URL, init?: RequestInit): Promise<R
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270305100000_self_trial"
-const RLS_TABLES = ["users", "contacts", "companies", "leads", "deals", "activities", "plan_requests", "channel_configs", "pipelines", "pipeline_stages"]
+const RLS_TABLES = ["users", "contacts", "companies", "leads", "deals", "activities", "plan_requests", "channel_configs", "pipelines", "pipeline_stages", "mtm_settings", "mtm_agents"]
 
 const DAY = 24 * 60 * 60_000
 
@@ -156,6 +156,14 @@ function migrationRules(): string {
   const rules = text.slice(from)
   if ((rules.match(/_check" CHECK \(/g) ?? []).length !== 2 || !rules.includes("FORCE ROW LEVEL SECURITY")) throw new Error("the migration's rules have changed shape")
   return rules
+}
+
+/** Personnel's own rule in the database: the switch gives every working person of the company a card. */
+function personnelTriggers(): string {
+  const text = readFileSync(path.join(ROOT, "prisma/migrations/20261013220000_mtm_attendance_automatic_participation/migration.sql"), "utf8")
+  const from = text.indexOf("CREATE FUNCTION mtm_attendance_provision_user("), to = text.indexOf("CREATE FUNCTION mtm_attendance_agent_identity_guard()")
+  if (from < 0 || to < from) throw new Error("the migration's switch trigger was not found")
+  return text.slice(from, to)
 }
 
 /** A bot check solved the way the page solves it: issued five seconds ago, the number found by trying. */
@@ -205,7 +213,7 @@ async function solvedCheck() {
   const askCode = async (fields: Record<string, unknown>, check?: unknown) =>
     call(codeRoute.POST as never, "POST", "/api/v1/public/trial/code", { locale: "az", challenge: check === undefined ? await solvedCheck() : check, ...fields })
   const verify = (phone: string, code: string) => call(verifyRoute.POST as never, "POST", "/api/v1/public/trial/verify", { phone, code })
-  const finish = (ticket: string, email: string, password: string) => call(finishRoute.POST as never, "POST", "/api/v1/public/trial/finish", { ticket, email, password })
+  const finish = (ticket: string, email: string, password: string, from?: string) => call(finishRoute.POST as never, "POST", "/api/v1/public/trial/finish", { ticket, email, password, ...(from ? { from } : {}) })
   const ownTrial = () => call(trialRoute.GET as never, "GET", "/api/v1/trial")
   const askPlan = (plan: unknown) => call(askRoute.POST as never, "POST", "/api/v1/trial/plan-request", { plan })
   const ownerDoes = (id: string, body: unknown) => call(adminRoute.POST as never, "POST", `/api/v1/admin/trials/${id}`, body, { id })
@@ -242,7 +250,7 @@ async function solvedCheck() {
     sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
     createdDb = true
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
-    sql(scratch!.adminDb, [...RLS_TABLES.map(tenantPolicy), migrationRules()].join("\n"))
+    sql(scratch!.adminDb, [...RLS_TABLES.map(tenantPolicy), migrationRules(), personnelTriggers()].join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     vi.stubGlobal("fetch", vi.fn(fakeMeta))
@@ -316,7 +324,7 @@ async function solvedCheck() {
   })
 
   it("a new number: the code goes to it in WhatsApp, a wrong one costs a try, the right one works once", async () => {
-    const asked = await askCode({ company: FIRST.company, name: FIRST.name, phone: FIRST.phone, wants: ["docs"] })
+    const asked = await askCode({ company: FIRST.company, name: FIRST.name, phone: FIRST.phone, wants: ["sales", "docs"] })
     expect(asked.status).toBe(200)
     expect(asked.body).toMatchObject({ success: true, sentTo: "+994 50 ••• •• 01", expiresInSeconds: 600, resendInSeconds: 60 })
     expect(meta.sent).toEqual([{ phoneNumberId: SENDER_NUMBER, to: "994500000001", template: "leaddrive_login_code", code: expect.stringMatching(/^\d{6}$/) }])
@@ -455,6 +463,69 @@ async function solvedCheck() {
     const leads = await bypass(() => prisma.lead.findMany({ where: { organizationId: OWN_ORG, companyName: input.company } }))
     expect(leads).toHaveLength(1)
     expect(leads[0]).toMatchObject({ id: row.ownerLeadId, contactName: input.name, source: "trial", phone: "+994501000002" })
+  }, 120_000)
+
+  it("a company that came for Personnel alone gets Personnel: no CRM, the section on, and employees beyond the five users", async () => {
+    const input = { company: "«Nümunə Mebel» MMC", name: "Leyla Nümunəli", phone: "+994 50 100 00 09", email: "leyla@numune.test" }
+    expect((await askCode({ company: input.company, name: input.name, phone: input.phone, wants: ["hr"] })).status).toBe(200)
+    const ticket = (await verify(input.phone, codeFor("+994501000009"))).body.ticket as string
+    expect((await finish(ticket, input.email, PASSWORD, "staffdrive")).status).toBe(200)
+    const made = (await orgNamed(input.company))[0]
+    expect(made.settings).toMatchObject({ cameFrom: "staffdrive" })
+    expect(made).toMatchObject({ features: ["personnel", "settings"], addons: [], maxUsers: 5 })
+    const admin = await bypass(() => prisma.user.findFirst({ where: { organizationId: made.id } }))
+    expect(await bypass(() => prisma.mtmSetting.findMany({ where: { organizationId: made.id }, select: { key: true, value: true } }))).toEqual([{ key: "attendanceEnabled", value: true }])
+    // «Управление клиентами» reads the same company as having Personnel and no other module.
+    const { readTenantModules } = await import("@/lib/tenant-module-access")
+    const switched = readTenantModules(made)
+    expect(switched.capabilities).toMatchObject({ personnel: true, "route-field": false })
+    expect(switched.features.filter((id) => id !== "personnel")).toEqual(["settings"])
+    // The administrator got their card from the database, one.
+    expect(await bypass(() => prisma.mtmAgent.findMany({ where: { organizationId: made.id }, select: { userId: true, role: true, attendanceParticipant: true } }))).toEqual([{ userId: admin.id, role: "EMPLOYEE", attendanceParticipant: true }])
+
+    // What the person sees: Personnel and the settings, and they start in the section.
+    const { accessibleNavItems } = await import("@/lib/nav-items")
+    const { resolveTenantLandingPath } = await import("@/lib/tenant-landing")
+    const { featuresToModuleRecord } = await import("@/lib/tenant-capabilities")
+    const session = { plan: made.plan, role: "admin", addons: made.addons, modules: featuresToModuleRecord(made.features) }
+    expect([...new Set(accessibleNavItems({ ...session, orgSettings: { attendanceEnabled: true } }).map((item) => item.group))]).toEqual(["Personnel", "Settings"])
+    expect(resolveTenantLandingPath(session)).toBe("/mtm/attendance")
+
+    // Seven employees on a plan of five users, each added the way HR adds them.
+    const { createAttendanceEmployee } = await import("@/lib/mtm/attendance-employee-create")
+    const { checkUserLimit } = await import("@/lib/plan-limits")
+    for (let n = 1; n <= 7; n += 1) {
+      await rls.runWithTenant(made.id, () => createAttendanceEmployee({ organizationId: made.id, userId: admin.id, principalType: "session" }, { name: `Nümunə İşçi ${n}`, phone: `+99450200000${n}`, position: "Dülgər" }))
+    }
+    expect(await rls.runWithTenant(made.id, () => checkUserLimit(made.id))).toEqual({ allowed: true })
+
+    as(made.id, admin.id, "admin")
+    expect((await ownTrial()).body.data.trial.counts).toMatchObject({ employees: 7, contacts: 0, leads: 0, deals: 0 })
+    const file = await call(exportRoute.GET as never, "GET", "/api/v1/trial/export?lang=az")
+    expect(file.status).toBe(200)
+    const book = new (await import("exceljs")).default.Workbook()
+    await book.xlsx.load(await file.raw.arrayBuffer())
+    const sheet = book.getWorksheet("Əməkdaşlar")!
+    expect(sheet.rowCount).toBe(8)
+    expect(JSON.stringify(sheet.getRow(2).values)).toContain("Dülgər")
+    expect((await ownerTrials.readOwnerTrials()).find((row) => row.id === made.id)).toMatchObject({ employees: 7, leads: 0, line: "staffdrive" })
+    // The owner reads what the company came for.
+    const row = await until(async () => { const found = await signupOf("+994501000009"); return found.ownerLeadId ? found : null }, "the lead of the Personnel registration")
+    expect((await bypass(() => prisma.lead.findUnique({ where: { id: row.ownerLeadId } }))).notes).toContain("kadr uçotu")
+    // The next cases count the companies on a trial: this one becomes a client.
+    await setTrial(made.id, null)
+  }, 180_000)
+
+  it("a client made by hand in the administration starts Personnel the same way, beside a route manager's card too", async () => {
+    const { provisionTenant } = await import("@/lib/tenant-provisioning")
+    // A client made by hand is written to the operator's list on disk: put back as it was.
+    const registry = path.join(ROOT, "clients/registry.json"), listed = readFileSync(registry, "utf8")
+    try { for (const [slug, features] of [["numune-kadr", ["personnel", "settings"]], ["numune-sahe", ["personnel", "mtm", "settings"]]] as const) {
+      const made = await bypass(() => provisionTenant({ companyName: slug, slug, plan: "professional", adminName: "Nümunə Rəhbər", adminEmail: `${slug}@numune.test`, features: [...features], channels: [], provisionedBy: "test" }))
+      const id = made.organization.id
+      expect(await bypass(() => prisma.mtmSetting.count({ where: { organizationId: id, key: "attendanceEnabled", value: { equals: true } } })), slug).toBe(1)
+      expect(await bypass(() => prisma.mtmAgent.count({ where: { organizationId: id } })), slug).toBe(1)
+    } } finally { writeFileSync(registry, listed) }
   }, 120_000)
 
   it("a press after a request that made the company and died before saying so finds that company", async () => {
