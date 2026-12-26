@@ -3,7 +3,8 @@
 // CRM then does with the lines is bank-statements-postgres.test.ts.
 import { describe, it, expect } from "vitest"
 import ExcelJS from "exceljs"
-import { bankDay, bankNumber, lineKeys, type StatementLine } from "@/lib/finance/bank-statement/model"
+import { lineKeys } from "@/lib/finance/bank-statement/line-key"
+import { bankDay, bankNumber, type StatementLine } from "@/lib/finance/bank-statement/model"
 import { guessColumns, roleOfHeader } from "@/lib/finance/bank-statement/columns"
 import { readStatementFile } from "@/lib/finance/bank-statement/read"
 

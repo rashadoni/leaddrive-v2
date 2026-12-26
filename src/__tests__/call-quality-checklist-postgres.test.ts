@@ -581,6 +581,8 @@ describe.skipIf(!scratch)("the quality checklist and the operators' table on a r
       expect(await act(step.id, { action: "dispute", note: "  Müştəriyə «sabah zəng edəcəm» dedim, yazıda yoxdur.  " })).toMatchObject({ status: 200 })
       expect(await answerOf("c-rauf", "next_step")).toMatchObject({ disputeStatus: "open", disputedAnswer: "no", disputeNote: "Müştəriyə «sabah zəng edəcəm» dedim, yazıda yoxdur.", disputedById: "u-rauf", answer: "no" })
       expect(await act(step.id, { action: "dispute", note: "Bir də deyirəm" })).toMatchObject({ status: 409 })
+      // Its pushes leave after the answer: waited for here, or they are counted in the next case.
+      await vi.waitFor(() => expect(pushes.sent).toHaveLength(2))
       // An operator does not decide their own disagreement.
       expect(await act(step.id, { action: "decide", accept: true, answer: "yes" })).toMatchObject({ status: 403 })
       expect((await answerOf("c-rauf", "next_step")).disputeStatus).toBe("open")
