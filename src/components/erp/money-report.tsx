@@ -9,7 +9,7 @@ import { useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { useAskedReport, type AskedReport } from "@/components/erp/asked-report"
-import { Bar, FlowLine, GOOD, GREEN, largest, LedgerPage, LINK, monthText, ORANGE, OrganizationSelect, PeriodPills, Refused, shareOf, useSome, Waiting } from "@/components/erp/ledger-parts"
+import { Bar, FlowLine, GOOD, GREEN, largest, LedgerPage, LINK, monthText, none, ORANGE, OrganizationSelect, PeriodPills, Refused, shareOf, useSome, Waiting } from "@/components/erp/ledger-parts"
 import { REPORTS_PAGE } from "@/components/erp/ledger-state"
 import { isBelow, MINUS } from "@/components/erp/operation-parts"
 import { figure, manat } from "@/components/erp/payment-parts"
@@ -90,7 +90,7 @@ function Articles({ way, report, items, total, onPick }: { way: MoneyWay; report
   const most = largest(items.map((one) => one.amount))
   return (
     <section className={BLOCK} data-testid={`money-${way}`}>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h2 className="text-lg font-bold leading-tight">{t(way === "in" ? "fromWhere" : "toWhere")}</h2><b className={cn("whitespace-nowrap tabular-nums", way === "in" && GOOD)}>{way === "in" ? "+" : "−"}{figure(total)}</b></div>
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h2 className="text-lg font-bold leading-tight">{t(way === "in" ? "fromWhere" : "toWhere")}</h2><b className={cn("whitespace-nowrap tabular-nums", way === "in" && GOOD)}>{none(total) ? "" : way === "in" ? "+" : "−"}{figure(total)}</b></div>
       {items.length === 0 ? <p className="py-4 text-muted-foreground">{t(way === "in" ? "nothingCame" : "nothingWent")}</p> : (
         <ul>
           {some.map((one) => (
@@ -147,6 +147,7 @@ function Places({ standing, chosen, onChoose }: { standing: MoneyStandingReport;
   const all = [...standing.cash, ...standing.bank]
   const held = all.filter((one) => /[1-9]/.test(one.amount))
   const { some, more } = useSome(held.length ? held : all, 12)
+  if (!all.length) return null
   const tile = (one: MoneyPlace) => {
     const place = one.accountId || CASH_PLACE
     return (
