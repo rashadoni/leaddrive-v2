@@ -22,6 +22,11 @@ export async function readAttendanceFeature(db: FeatureDb, organizationId: strin
   return row?.value === true
 }
 
+/** A new company given Personnel starts inside it. The setting's trigger gives every person of the company a card. */
+export async function switchAttendanceOn(db: Pick<Prisma.TransactionClient, "mtmSetting">, organizationId: string): Promise<void> {
+  await db.mtmSetting.create({ data: { organizationId, key: ATTENDANCE_FEATURE_SETTING_KEY, value: true } })
+}
+
 /** The same rule inside a raw query; `organizationId` is a bound value or a column such as `Prisma.raw('a."organizationId"')`. */
 export function attendanceFeatureOnSql(organizationId: Prisma.Sql | string): Prisma.Sql {
   return Prisma.sql`EXISTS(SELECT 1 FROM mtm_settings s WHERE s."organizationId"=${organizationId} AND s.key='attendanceEnabled' AND s.value='true'::jsonb)`

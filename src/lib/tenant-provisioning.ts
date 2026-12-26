@@ -1,3 +1,4 @@
+import { switchAttendanceOn } from "@/lib/mtm/attendance-feature"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { getPlanDefaults } from "@/lib/plan-templates"
@@ -401,7 +402,7 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
     // the trial's own page or the administration. After step 6: the switch's trigger gives every person of the company
     // a card, and must find the one step 6 made instead of making a second.
     if (effectiveFeatures.includes("personnel")) {
-      await tx.mtmSetting.create({ data: { organizationId: organization.id, key: "attendanceEnabled", value: true } })
+      await switchAttendanceOn(tx, organization.id)
     }
 
     return { organization, user }
