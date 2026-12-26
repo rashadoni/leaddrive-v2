@@ -39,6 +39,7 @@ import {
   MessageSquareText, Warehouse, NotebookText, PenLine, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
   ScanBarcode, Gift, PackagePlus, PackageMinus, PackageX, ClipboardMinus, ArchiveRestore, PackageSearch, TableProperties, FileWarning, ArrowRightLeft,
   BriefcaseBusiness, Waypoints, UsersRound,
+  Upload,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -494,6 +495,8 @@ export const navItems: NavItem[] = [
   // ERP cards 031–033: how much money there is and what came and went, in the bank and in the cash desk.
   { module: "accounting", href: "/accounting/bank", icon: Landmark, tKey: "accountingBank", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/cash", icon: Wallet, tKey: "accountingCash", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 034a: the bank's file; opened from «Bank».
+  { module: "accounting", href: "/accounting/bank/statement", icon: Upload, tKey: "accountingStatement", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },
   { module: "accounting", href: "/accounting/not-reflected", icon: AlertTriangle, tKey: "accountingNotReflected", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },
   // ERP card 025: from which month the goods have a cost; opened from the panel's rule «Себестоимость».
   { module: "accounting", href: "/accounting/cost", icon: PieChart, tKey: "accountingCost", group: "Accounting", permissionScope: "accounting", partOf: "/accounting" },

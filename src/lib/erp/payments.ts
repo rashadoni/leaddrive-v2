@@ -95,6 +95,8 @@ export const paymentSchema = z.object({
   /** «Реквизиты печатной формы» of a cash order: from whom or to whom, on what ground, what is attached. */
   orderWords: z.object({ person: words, basis: words, attached: words }).strict().default({ person: "", basis: "", attached: "" }),
   lines: z.array(paymentLineSchema).max(100).default([]),
+  /** The line of the bank's statement this payment is (card 034a). Left out, a payment keeps the one it has while its account and sum are the bank's. */
+  statementLineId: id.optional(),
   post: z.boolean().optional(), key: z.string().trim().min(8).max(80).optional(),
 }).strict()
 export type PaymentInput = z.output<typeof paymentSchema>

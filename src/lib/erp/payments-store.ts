@@ -135,6 +135,8 @@ export interface PaymentCard {
   paperNumber: string; paperDate: string | null; purpose: string; comment: string; cashFlowItemId: string | null
   moneyAccount: string | null; costAccount: string | null; costItemId: string | null
   vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean
+  /** The line of the bank's statement it was made from, or tied to. */
+  statementLineId: string | null
   orderWords: { person: string; basis: string; attached: string }
   lines: PaymentLineCard[]
   /** What the books hold of it: which invoice took how much, and what became an advance. Empty until it is posted. */
@@ -146,7 +148,7 @@ export interface PaymentCard {
 interface Head {
   id: string; kind: MoneyKind; legalEntityId: string; number: string; date: Date; state: DocumentState; operation: MoneyOperation; amount: unknown; counterpartyId: string | null; bankAccountId: string | null
   otherBankAccountId: string | null; paperNumber: string; paperDate: Date | null; purpose: string; comment: string; cashFlowItemId: string | null; moneyAccount: string | null; costAccount: string | null
-  costItemId: string | null; vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean; orderWords: { person?: string; basis?: string; attached?: string }; authorId: string; updatedAt: Date; postingNo: number
+  costItemId: string | null; vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean; orderWords: { person?: string; basis?: string; attached?: string }; statementLineId: string | null; authorId: string; updatedAt: Date; postingNo: number
 }
 interface LineRow {
   lineNo: number; contractId: string | null; amount: unknown; vatRate: string; vatKind: string; vatAmount: unknown; repay: string; settlementDocumentId: string | null; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null
@@ -179,7 +181,7 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
     id: head.id, kind, legalEntityId: head.legalEntityId, legalEntityName: entity?.name ?? "", number: head.number, date: wallClock(head.date), state: head.state, operation: head.operation, amount: money(head.amount),
     counterpartyId: head.counterpartyId, counterpartyName: party?.name ?? "", bankAccountId: head.bankAccountId, otherBankAccountId: head.otherBankAccountId, paperNumber: head.paperNumber, paperDate: isoDay(head.paperDate),
     purpose: head.purpose, comment: head.comment, cashFlowItemId: head.cashFlowItemId, moneyAccount: head.moneyAccount, costAccount: head.costAccount, costItemId: head.costItemId,
-    vatDue: head.vatDue, vatPayment: head.vatPayment, vatFromDeposit: head.vatFromDeposit, bankConfirmed: head.bankConfirmed, orderWords: { person: words.person ?? "", basis: words.basis ?? "", attached: words.attached ?? "" },
+    vatDue: head.vatDue, vatPayment: head.vatPayment, vatFromDeposit: head.vatFromDeposit, bankConfirmed: head.bankConfirmed, statementLineId: head.statementLineId, orderWords: { person: words.person ?? "", basis: words.basis ?? "", attached: words.attached ?? "" },
     lines: lines.map((line) => ({
       lineNo: line.lineNo, contractId: line.contractId, contractName: line.contractId ? nameOf.get(line.contractId) ?? "" : "", amount: money(line.amount), vatRate: line.vatRate as VatRate, vatKind: (line.vatKind || null) as VatKind | null,
       vatAmount: money(line.vatAmount), repay: line.repay as RepayWay, settlementDocumentId: line.settlementDocumentId, settlementDocument: line.settlementDocumentId ? glances.get(line.settlementDocumentId) ?? null : null,
@@ -262,6 +264,27 @@ async function lockPayment(tx: Tx, orgId: string, kind: MoneyKind, id: string): 
     SELECT "state", "updatedAt", "legalEntityId", "postingNo" FROM "erp_documents" WHERE "organizationId" = ${orgId} AND "kind" = ${kind} AND "id" = ${id} FOR UPDATE`) as Locked[]
   if (!locked) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   return locked
+}
+
+export interface StatementHold { bankAccountId: string; direction: string; amount: string }
+/** The line of the statement, held until the payment is written: two people pressing at once make one payment (rule D-37b). */
+export async function holdStatementLine(tx: Tx, orgId: string, lineId: string, documentId: string | null): Promise<StatementHold> {
+  const [line] = (await tx.$queryRaw`
+    SELECT "bankAccountId", "direction", "amount"::text AS "amount" FROM "bank_statement_lines" WHERE "organizationId" = ${orgId} AND "id" = ${lineId} FOR UPDATE`) as StatementHold[]
+  if (!line) throw new ErpRefusal("STATEMENT_LINE_NOT_FOUND", 404)
+  const taken: { id: string } | null = await tx.erpDocument.findFirst({ where: { organizationId: orgId, statementLineId: lineId, state: { not: "marked" }, ...(documentId ? { id: { not: documentId } } : {}) }, select: { id: true } })
+  if (taken) throw new ErpRefusal("STATEMENT_LINE_TAKEN", 409, { payment: taken.id })
+  return line
+}
+export const fitsLine = (line: StatementHold, one: { kind: MoneyKind; bankAccountId: string | null; amount: string }): boolean =>
+  line.bankAccountId === one.bankAccountId && one.kind === (line.direction === "in" ? "bank_in" : "bank_out") && toUnits(line.amount, SCALE.money) === toUnits(one.amount, SCALE.money)
+/** The line a payment stands on after it is written: the one it is made from, or the one it had while they are still the same movement. */
+async function lineOf(tx: Tx, orgId: string, asked: string | undefined, stood: string | null, documentId: string | null, one: { kind: MoneyKind; bankAccountId: string | null; amount: string }): Promise<string | null> {
+  if (asked) {
+    if (!fitsLine(await holdStatementLine(tx, orgId, asked, documentId), one)) throw new ErpRefusal("STATEMENT_LINE_DIFFERS", 409)
+    return asked
+  }
+  return stood && fitsLine(await holdStatementLine(tx, orgId, stood, documentId), one) ? stood : null
 }
 
 /** Everything a payment names is ours and of its own organization; what was left out the program puts itself. */
@@ -381,6 +404,7 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
   const tooMuch = data("").findIndex((line) => toUnits(line.vatAmount, SCALE.money) > toUnits(line.amount, SCALE.money))
   if (tooMuch >= 0) throw new ErpRefusal("PAYMENT_FIELD", 400, { field: "vatAmount", problem: "tooMuch", line: tooMuch + 1 })
   const stood = id ? await readPayment(orgId, kind, id) : null
+  const said = { kind, bankAccountId: fields.bankAccountId, amount }
 
   let written: string
   try {
@@ -389,7 +413,7 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
       let state: DocumentState = "draft"
       if (!id) {
         const row: { id: string } = await tx.erpDocument.create({
-          data: { organizationId: orgId, kind, legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year, priceMode: "in_sum", authorId: userId, ...fields }, select: { id: true },
+          data: { organizationId: orgId, kind, legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year, priceMode: "in_sum", authorId: userId, ...fields, statementLineId: await lineOf(tx, orgId, input.statementLineId, null, null, said) }, select: { id: true },
         })
         documentId = row.id
       } else {
@@ -398,7 +422,7 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
         if (locked.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
         state = locked.state
         const renumber = locked.legalEntityId === input.legalEntityId ? {} : { legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year }
-        await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, ...fields, updatedAt: new Date() } })
+        await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, ...fields, statementLineId: await lineOf(tx, orgId, input.statementLineId, stood?.statementLineId ?? null, id, said), updatedAt: new Date() } })
         await tx.erpPaymentLine.deleteMany({ where: { organizationId: orgId, documentId: id } })
         documentId = id
       }
@@ -411,6 +435,8 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
       const first = await pressedBefore(orgId, input.key)
       if (first) return readPayment(orgId, kind, first.documentId)
     }
+    // The index that keeps one payment of a line, should two writers ever get past its lock.
+    if (isPrisma(error, "P2002") && input.statementLineId) throw new ErpRefusal("STATEMENT_LINE_TAKEN", 409)
     throw error
   }
   const card = await readPayment(orgId, kind, written)
@@ -436,7 +462,13 @@ export async function pressPayment(orgId: string, userId: string, kind: MoneyKin
       else if (action === "unpost" && locked.state === "posted") postingNo = await unpostLocked(tx, orgId, userId, id, locked, "draft", now)
       else if (action === "mark" && locked.state === "posted") postingNo = await unpostLocked(tx, orgId, userId, id, locked, "marked", now)
       else if (action === "mark" && locked.state === "draft") await state("marked")
-      else if (action === "unmark" && locked.state === "marked") await state("draft")
+      else if (action === "unmark" && locked.state === "marked") {
+        // Its line of the statement may have become another payment meanwhile: this one comes back without it.
+        await tx.$executeRaw`
+          UPDATE "erp_documents" d SET "statementLineId" = NULL WHERE d."organizationId" = ${orgId} AND d."id" = ${id} AND d."statementLineId" IS NOT NULL
+             AND EXISTS (SELECT 1 FROM "erp_documents" o WHERE o."organizationId" = d."organizationId" AND o."statementLineId" = d."statementLineId" AND o."id" <> d."id" AND o."state" <> 'marked')`
+        await state("draft")
+      }
       await keepReceipt(tx, orgId, key, id, action === "unmark" ? "mark" : action, postingNo)
     })
   } catch (error) {

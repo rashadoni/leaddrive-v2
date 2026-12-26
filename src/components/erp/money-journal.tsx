@@ -84,8 +84,9 @@ export function MoneyJournalPage({ journal, filter }: { journal: MoneyJournalNam
           </div>
         )}
         {read?.mayWrite && look === "simple" && (journal === "cash" || read.accounts.length > 0) && (
-          <div className="mt-4 grid gap-2.5 @[34rem]:grid-cols-2" data-testid="money-new">
+          <div className={cn("mt-4 grid gap-2.5 @[34rem]:grid-cols-2", journal === "bank" && "@[62rem]:grid-cols-3")} data-testid="money-new">
             {kindsOf(journal).map((kind) => <WayTile key={kind} journal={journal} into={comesIn(kind)} href={newPayment(kind, { [ORGANIZATION_PARAM]: organization, account })} />)}
+            {journal === "bank" && <StatementTile organization={organization} />}
           </div>
         )}
       </section>
@@ -217,6 +218,16 @@ function WayTile({ journal, into, href }: { journal: MoneyJournalName; into: boo
   return (
     <Link href={href} data-testid={into ? "new-in" : "new-out"} className={cn("flex min-h-24 items-center gap-4 rounded-2xl border-2 p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", into ? "border-transparent bg-emerald-600/12 hover:border-emerald-600/40" : "border-transparent bg-primary/10 hover:border-primary/40")}>
       <Picture name={into ? "in" : "pay"} from="accounting" size="lg" /><span className="min-w-0"><b className="block text-xl font-extrabold leading-tight">{t(`${journal}.${into ? "moneyIn" : "moneyOut"}`)}</b><span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t(`${journal}.${into ? "moneyInText" : "moneyOutText"}`)}</span></span>
+    </Link>
+  )
+}
+
+/** The bank's file: the payments of the day prepared at once (card 034a). */
+function StatementTile({ organization }: { organization: string }) {
+  const t = useTranslations("erpWork.money.journal.statement")
+  return (
+    <Link href={`/accounting/bank/statement${organization ? `?${new URLSearchParams({ [ORGANIZATION_PARAM]: organization })}` : ""}`} data-testid="money-statement" className="flex min-h-24 items-center gap-4 rounded-2xl border-2 border-transparent bg-muted/60 p-4 transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[34rem]:col-span-2 @[62rem]:col-span-1">
+      <Picture name="bank" from="accounting" size="lg" /><span className="min-w-0"><b className="block text-xl font-extrabold leading-tight">{t("name")}</b><span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t("text")}</span></span>
     </Link>
   )
 }
