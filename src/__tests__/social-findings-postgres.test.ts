@@ -496,9 +496,13 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
         expect(rows.filter((row) => row.subjectMatches[0]?.status === "MATCHED").map((row) => [row.platform, row.url, row.authorName]).sort((a, b) => a[1].localeCompare(b[1]))).toEqual([["web", "https://report.az/a/1", "Report"], ["web", "https://report.az/a/5", "Report"], ["telegram", "https://t.me/apa_az/7", "APA"]])
         expect(rows.some((row) => row.url.includes("a/2") || row.url.includes("a/4") || row.url.includes("a/3"))).toBe(false)
         expect((await get(brand.id)).body.data.places.find((place: { place: string }) => place.place === "web").state).toBe("ok")
-        const { loadPanel } = await import("@/lib/social/findings/panel-store")
+        const { loadPanel, loadPlaces } = await import("@/lib/social/findings/panel-store")
         const panel = await bypass(() => loadPanel(ORG, { brand: brand.id } as never, { mayLegal: true }))
         expect(panel.places.find((place) => place.place === "telegram")?.state).toBe("ok")
+        // «Parametrlər» names it too, right after the news sites it is read with; the other brands are not looked for there.
+        const inSettings = await bypass(() => loadPlaces(ORG))
+        expect(inSettings.map((place) => place.place)).toEqual(["instagram", "facebook", "tiktok", "youtube", "web", "telegram"])
+        expect(["ok", "part"]).toContain(inSettings.at(-1)?.state)
 
         const due = async (minutes: number) => { await bypass(() => prisma.monitoringSource.updateMany({ where: { id: source.id }, data: { lastCheckedAt: new Date(Date.now() - minutes * 60_000) } })); return (await bypass(() => findDueMonitoringSources({ organizationId: ORG }))).some((one) => one.id === source.id) }
         expect([await due(5), await due(14)]).toEqual([false, true])
