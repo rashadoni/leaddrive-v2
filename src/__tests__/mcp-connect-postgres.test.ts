@@ -914,6 +914,34 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
         for (const [name, args] of [["update_ticket", { priority: "low" }], ["add_ticket_note", { text: "x" }]] as const) expect((await ask(access_token, name, { id: foreign.id, ...args })).text).toBe("RECORD_NOT_FOUND")
       })
 
+      it("reads a board's cards by column, puts a task on it and moves it, for its own people only", async () => {
+        await company({ modules: { ...OPEN, boards: true } })
+        await bypass(async () => {
+          await prisma.division.createMany({ data: [{ id: "board-1", organizationId: ORG, key: "MKT", name: "Marketing" }, { id: "board-2", organizationId: ORG, key: "DSG", name: "Design" }, { id: "board-x", organizationId: OTHER, key: "FRG", name: "Foreign board" }] })
+          await prisma.boardColumn.createMany({ data: ["board-1", "board-2"].flatMap((divisionId) => [["new", "New task", "todo"], ["work", "In work", "in_progress"], ["check", "On check", "review"]].map(([key, label, mapsToStatus], sortOrder) => ({ organizationId: ORG, divisionId, key, label, mapsToStatus, sortOrder }))) })
+        })
+        const { access_token } = await connect("admin", ORG, true)
+        const { shown, made } = await write(access_token, "create_task", { title: "Banner for the shop", board: "Marketing" })
+        expect(shown).toMatchObject({ task: "Banner for the shop", board: "Marketing" })
+        expect(await one("task", { id: made.id })).toMatchObject({ divisionId: "board-1", status: "todo" })
+        const moved = await write(access_token, "update_task", { id: made.id, column: "On check" })
+        expect(moved.shown).toMatchObject({ boardColumnKey: "New task → On check" })
+        expect(await one("task", { id: made.id })).toMatchObject({ boardColumnKey: "check", status: "review" })
+        const cards = (await section(access_token, "tasks", { filters: { divisionId: "board-1" } })).data.data
+        expect(cards.tasks).toEqual([expect.objectContaining({ id: made.id, title: "Banner for the shop", boardColumnKey: "check" })])
+        const other = await write(access_token, "update_task", { id: made.id, board: "Design" })
+        expect(other.shown).toMatchObject({ divisionId: "Marketing → Design" })
+        expect(await one("task", { id: made.id })).toMatchObject({ divisionId: "board-2", boardColumnKey: "check" })
+        for (const [name, args, said] of [
+          ["create_task", { title: "x", board: "Foreign board" }, "Nothing called"], ["update_task", { id: made.id, column: "Nowhere" }, "Nothing called"], ["update_task", { id: made.id, column: "On check" }, "already"],
+        ] as const) expect((await ask(access_token, name, args)).text, said).toContain(said)
+
+        // A person without a place on the board neither sees its cards nor puts a task there.
+        const outsider = await connect("leyla", ORG, true)
+        expect((await ask(outsider.access_token, "create_task", { title: "x", board: "Design" })).text).toContain("Nothing called")
+        expect((await section(outsider.access_token, "tasks", { filters: { divisionId: "board-2" } })).data.data.tasks).toEqual([])
+      })
+
       it("draws up a stock document as a draft: no goods move, and what is missing is asked", async () => {
         await company({ modules: { ...OPEN, warehouse: true } })
         await bypass(async () => {
@@ -927,6 +955,10 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
         expect(shown).toMatchObject({ organization: "NUR TEST MMC", supplier: "Nur MMC", "line 1": "Cable 3m × 10 pcs at 4", total: "47.20, VAT added on top" })
         expect(made).toMatchObject({ created: true, type: "erp_document_receipt", href: `https://app.leaddrivecrm.org/warehouse/receipts/${made.id}` })
         expect(await one("erpDocument", { id: made.id })).toMatchObject({ kind: "receipt", state: "draft", authorId: `admin-${ORG}`, postingNo: 0 })
+        const card = await section(access_token, "warehouse/documents/[kind]/[id]", { id: `receipt/${made.id}` })
+        expect(card.isError, card.text).toBe(false)
+        expect(card.text).toContain("Cable 3m")
+        for (const id of [made.id, `receipt/${made.id}/x`, "receipt/.."]) expect((await section(access_token, "warehouse/documents/[kind]/[id]", { id })).text, id).toContain("give its id as kind/id")
         const moved = await write(access_token, "create_stock_document", { kind: "transfer", warehouse: "Main warehouse", toWarehouse: "Shop", lines: [{ item: "Cable 5m", quantity: 2 }] })
         expect(moved.warning).toContain("Not enough")
         expect(await bypass(() => prisma.erpDocument.count({ where: { organizationId: ORG, state: { not: "draft" } } }))).toBe(0)
