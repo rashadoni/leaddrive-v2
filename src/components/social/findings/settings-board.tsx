@@ -80,10 +80,11 @@ export function SettingsBoard({ search }: { search: string }) {
   const still = busy || !write
   const names = notice.people.filter((person) => notice.gets.includes(person.id)).map((person) => person.name)
   const silent = places.filter((place) => ["paused", "fail", "none"].includes(place.state)).length
+  const partly = places.filter((place) => place.state === "part").length
   const toldNow = !names.length ? t("notice.nobody") : t(notice.when === "now" ? "notice.nowSoon" : "notice.nowMorning", { names: names.join(", "), how: t(notice.mail ? "notice.bellAndMail" : "notice.bellOnly") })
   const NOW: Record<Tile, string> = {
     notice: notice.enabled ? toldNow : t("notice.off"),
-    where: silent ? t("where.silent", { n: silent }) : t("where.all"),
+    where: silent ? t("where.silent", { n: silent }) : partly ? t("where.part", { n: partly }) : t("where.all"),
     tone: t(`tone.names.${tone ?? "own"}`),
     legal: t(legal ? "legal.on" : "legal.off"),
   }

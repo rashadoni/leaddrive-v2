@@ -53,6 +53,7 @@ import eventsSurveys from "./events-surveys.mjs";
 import personCards from "./person-cards.mjs";
 import inboxMaterials from "./inbox-materials.mjs";
 import analytics from "./analytics.mjs";
+import socialMonitoring from "./social-monitoring.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1069,6 +1070,7 @@ export default {
   ...personCards,
   ...inboxMaterials,
   ...analytics,
+  ...socialMonitoring,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },

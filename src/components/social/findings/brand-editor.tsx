@@ -55,7 +55,7 @@ export function BrandEditor({ brand, proposed = "", write = true, onSaved, onSta
   }
 
   /** What was typed but not added yet is meant too. Null — it cannot be taken, and the field says why. */
-  const take = (field: keyof Pending, from: Draft): Draft | null => {
+  const take = (field: keyof Pending, from: Draft, saving = false): Draft | null => {
     const typed = pending[field].trim()
     if (!typed) return from
     if (field === "pages") {
@@ -69,6 +69,8 @@ export function BrandEditor({ brand, proposed = "", write = true, onSaved, onSta
     const both = added.find((word) => other.some((one) => wordKey(one) === wordKey(word)))
     if (both) { fail(field, t("wrong.NOT_IS_WORD", { word: both })); return null }
     const next = distinct([...from[field], ...added])
+    // «numunecay» is «Numune Cay» to the search: said aloud, or the word seems to have been lost.
+    if (next.length === from[field].length && !saving) { fail(field, t("wrong.already", { word: added[0] })); return null }
     if (next.length > Math.max(lists[field].max, from[field].length)) { fail(field, t("wrong.enough")); return null }
     return { ...from, [field]: next }
   }
@@ -100,7 +102,7 @@ export function BrandEditor({ brand, proposed = "", write = true, onSaved, onSta
   const save = async () => {
     if (busy) return
     let next: Draft | null = draft
-    for (const field of ["words", "not", "pages"] as const) { next = take(field, next); if (!next) return }
+    for (const field of ["words", "not", "pages"] as const) { next = take(field, next, true); if (!next) return }
     if (!wordKey(next.name)) { fail("name", t("wrong.name")); return }
     if (!next.places.length) { fail("places", t("wrong.places")); return }
     setBusy("save"); setProblem(null); setDone(false)
