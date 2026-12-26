@@ -305,6 +305,14 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("contact-card", "az")).toBe("Müştərinin kartı")
   })
 
+  it("«Sosial Monitorinq»: one address, five films, in Azerbaijani; the other languages offer nothing", () => {
+    // Filmed on 2026-12-26 over a made-up maker of tea and sweets.
+    const slugs = ["social-monitoring", "social-monitoring-findings", "social-monitoring-brands", "social-monitoring-report", "social-monitoring-settings"]
+    expect(getHelpVideoPlaylist(getHelpVideoForPath("/social-monitoring", "az")!, "az").map((film) => film.slug)).toEqual(slugs)
+    for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, "az")!, "az"), slug).toBeGreaterThan(20)
+    for (const locale of ["ru", "en"] as const) expect(getHelpVideoForPath("/social-monitoring", locale)).toBeNull()
+  })
+
   it("«Analytics»: the first screen plays the whole path, in every language", () => {
     // Filmed on 2026-12-25 over a made-up furniture workshop.
     const lists = {
@@ -395,10 +403,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261225-analytics",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261226-social-monitoring",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261225-analytics",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261226-social-monitoring",
     )
   })
 

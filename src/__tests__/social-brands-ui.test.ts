@@ -88,6 +88,14 @@ describe("«Brendlər»", () => {
     expect(sent[1].body.version).toBe("v2")
   })
 
+  it("says a word is on the list already, and a save is not held by one left in the field", async () => {
+    await open("view=monitors&brand=b1")
+    await type("type-words", "numunecay"); await press(el("add-words"))
+    expect(el("wrong-words").textContent).toBe("«numunecay» artıq siyahıdadır.")
+    await type("type-not", "yeni söz"); await press(el("brand-save"))
+    expect(sent[0].body).toMatchObject({ words: ["Nümunə Çay", "Numune Cay"], not: ["çay dəsgahı", "yeni söz"] })
+  })
+
   it("news sites switched on bring the free watch with them, and it can be left without the place", async () => {
     await open("view=monitors&brand=b1")
     expect(find("news-watch")).toBeNull()

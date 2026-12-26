@@ -154,6 +154,11 @@ export async function readViews(organizationId: string, facts: readonly FindingF
     select: { id: true, name: true },
   })
   const nameOf = new Map(people.map((person) => [person.id, person.name]))
+  // A task is named by whoever does it: «Tapşırıq verildi: Aynur», not by whoever gave it.
+  const given = facts.flatMap((fact) => (fact.decision === "task" ? rows.filter((row: { id: string; taskId: string | null }) => row.id === fact.id && row.taskId).map((row: { taskId: string | null }) => row.taskId as string) : []))
+  const tasks: Array<{ id: string; assignedTo: string | null }> = given.length ? await prisma.task.findMany({ where: { organizationId, id: { in: given } }, select: { id: true, assignedTo: true } }) : []
+  const doers: Array<{ id: string; name: string | null }> = tasks.length ? await prisma.user.findMany({ where: { organizationId, id: { in: tasks.flatMap((task) => task.assignedTo ?? []) } }, select: { id: true, name: true } }) : []
+  const doerOf = (taskId: string | null) => doers.find((person) => person.id === tasks.find((task) => task.id === taskId)?.assignedTo)?.name ?? null
   const byId = new Map<string, any>(rows.map((row: { id: string }) => [row.id, row])) // eslint-disable-line @typescript-eslint/no-explicit-any
   return facts.flatMap((fact): FindingView[] => {
     const row = byId.get(fact.id)
@@ -187,7 +192,7 @@ export async function readViews(organizationId: string, facts: readonly FindingF
       views: row.reach > 0 ? row.reach : null,
       phone: said(record(meta.phoneLead).phone) ?? said(record(meta.phoneLead).normalizedPhone),
       wantsToBuy: triage.leadIntent === true,
-      decision: fact.decision ? { kind: fact.decision, href: href[fact.decision] ?? null, who: row.handledBy ? nameOf.get(row.handledBy) ?? null : null, at: row.handledAt?.toISOString() ?? null } : null,
+      decision: fact.decision ? { kind: fact.decision, href: href[fact.decision] ?? null, who: fact.decision === "task" ? doerOf(row.taskId) : row.handledBy ? nameOf.get(row.handledBy) ?? null : null, at: row.handledAt?.toISOString() ?? null } : null,
       undo: fact.shelf === "done" && !row.ticketId && !row.taskId && !row.leadId,
     }]
   })
