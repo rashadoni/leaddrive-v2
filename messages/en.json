@@ -47499,6 +47499,8 @@
       "which": "For which invoice?",
       "whoPaid": "Who paid?",
       "whomPaid": "Who was paid?",
+      "whoseFee": "The bank’s fee: which bank?",
+      "newParty": "Open a card for {quoted, select, yes {{name}} other {“{name}”}}",
       "contract": "Under which contract?",
       "openWhole": "Open the whole payment",
       "readOnly": "You can only look: the accountant writes the payments.",

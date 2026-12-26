@@ -207,6 +207,27 @@ describe("«Bank çıxarışı»", () => {
     expect([find("statement-questions"), plain("what-6")]).toEqual([null, "Продажа 13, 9 декабря: долг закроется полностью"])
   })
 
+  it("u3-D-37v: nobody in the list is the one — a card is opened for the name the bank writes, and its fee asks which bank", async () => {
+    const fee = line("9", "out", "2.50", "Kapital Bank ASC, Bank xidmət haqqı", offer("bank_fee", "", { ask: "who" }), { party: "Kapital Bank ASC" })
+    respond = page({ ...VIEW, mayAdd: true, lines: [fee, { ...LINES[3] as object, party: "Məmmədov Elvin" }] }, (call) => (call.method === "POST" ? ok({ offer: offer("bank_fee", "Kapital Bank ASC") }, 201) : null))
+    await show(createElement(BankStatementPage), "ru")
+    if (!find("question-9")) await press("shelf-questions")
+    await settle(10)
+    expect([plain("question-9").includes("Комиссия банка: какому банку?"), plain("who-new-9")]).toEqual([true, "Завести карточку «Kapital Bank ASC»"])
+    // Of the one who is in the list no second card is offered.
+    expect(find("who-new-5")).toBeNull()
+    await press("who-new-9")
+    expect(sent()).toMatchObject({ url: `${API}/statements/lines/9`, body: { name: "Kapital Bank ASC" } })
+    expect(find("question-9")).toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    respond = page({ ...VIEW, mayAdd: false, lines: [fee] })
+    await show(createElement(BankStatementPage), "ru")
+    if (!find("question-9")) await press("shelf-questions")
+    await settle(10)
+    expect(find("who-new-9")).toBeNull()
+  })
+
   it("u3-D-37b: a payment typed by hand is offered to be tied, and «Нет, другой» makes the line a payment of its own", async () => {
     let tied = false
     respond = page(VIEW, (call) => {

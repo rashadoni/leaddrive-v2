@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Check, Loader2, Search } from "lucide-react"
+import { Check, Loader2, Plus, Search } from "lucide-react"
 import { FieldProblem } from "@/components/contracts/field-problem"
 import { figure, GO, manat, OPERATION_DRAWING, useGlance, useOperationName } from "@/components/erp/payment-parts"
 import { paymentPage } from "@/components/erp/payment-state"
@@ -18,6 +18,7 @@ import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
 import { OPERATION_FORMS, VAT_KINDS } from "@/lib/erp/payments"
 import type { OwedParty } from "@/lib/erp/payments-store"
+import { nameQuoted } from "@/lib/name-in-quotes"
 import { cn } from "@/lib/utils"
 
 const kindOf = (line: Pick<WorkLine, "direction">): "bank_in" | "bank_out" => (line.direction === "in" ? "bank_in" : "bank_out")
@@ -64,6 +65,9 @@ function Who({ line, work }: { line: WorkLine; work: StatementWork }) {
     return () => { live = false; clearTimeout(timer) }
   }, [query, search])
   const parties = found?.of === query ? found.parties.slice(0, search.trim() ? 6 : 3) : null
+  // What is typed, or the one the bank names: a card may be opened for it when the list has nobody of that name.
+  const fresh = search.trim() || line.party
+  const isNew = work.data?.mayAdd && fresh.length > 1 && parties !== null && !parties.some((one) => one.name.toLowerCase() === fresh.toLowerCase())
   return (
     <div className="grid gap-2">
       <span className="relative block"><Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("findParty")} aria-label={t("findParty")} className="min-h-11 bg-card pl-10" autoComplete="off" data-testid={`who-search-${line.id}`} /></span>
@@ -73,6 +77,11 @@ function Who({ line, work }: { line: WorkLine; work: StatementWork }) {
         </button>
       ))}
       {parties?.length === 0 && <p className="text-sm text-muted-foreground" data-testid={`who-nothing-${line.id}`}>{t("nobody")}</p>}
+      {isNew && (
+        <button type="button" disabled={work.busy} onClick={() => void work.add(line.id, fresh)} data-testid={`who-new-${line.id}`} className="flex min-h-11 items-center gap-3 rounded-xl border border-dashed bg-card px-3 py-2 text-left font-semibold leading-snug text-orange-800 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300">
+          <Plus className="size-4 shrink-0" aria-hidden /><span className="min-w-0 break-words">{t("newParty", { name: fresh, quoted: nameQuoted(fresh) })}</span>
+        </button>
+      )}
     </div>
   )
 }
@@ -214,7 +223,7 @@ function Questions({ work }: { work: StatementWork }) {
       <div className="grid grid-cols-1 gap-3 @[46rem]:grid-cols-2">{work.questions.map((line) => (
         <div key={line.id} className="grid content-between gap-3 rounded-2xl bg-muted/60 p-4 only:@[46rem]:col-span-2" data-testid={`question-${line.id}`} data-ask={line.ask}>
           <div>
-            <div className="mb-1 flex items-start justify-between gap-3"><b className="text-lg leading-snug">{t(line.ask === "who" ? (line.direction === "in" ? "whoPaid" : "whomPaid") : line.ask === "which" ? "which" : "contract")}</b><Sum line={line} /></div>
+            <div className="mb-1 flex items-start justify-between gap-3"><b className="text-lg leading-snug">{t(line.ask === "who" ? (line.offered?.operation === "bank_fee" ? "whoseFee" : line.direction === "in" ? "whoPaid" : "whomPaid") : line.ask === "which" ? "which" : "contract")}</b><Sum line={line} /></div>
             {line.ask !== "who" && <p className="font-semibold leading-snug">{line.offered?.counterpartyName}</p>}<Said line={line} />
           </div>
           <div className="grid gap-2.5">
