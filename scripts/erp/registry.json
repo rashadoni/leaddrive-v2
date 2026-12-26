@@ -1408,7 +1408,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "023": {
      "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
@@ -1421,7 +1421,29 @@
      ],
      "run_id": "51586979523",
      "sha": "57da0c775ae824b709482307db94979044babfb1"
+    },
+    "036": {
+     "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
+     "date": "2026-12-26",
+     "card": "036",
+     "branch": "erp/036-crm-invoices-debt-adjustment-export",
+     "tests": [
+      "a CRM invoice in the books on a real Postgres u1-A-46b, u1-A-46a#036: a new line of a service and a new requisition take the main cost account of the policy on their day; a person's own stays"
+     ],
+     "run_id": "51874068833",
+     "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
+   },
+   "done": {
+    "hash": "ed5b0326e12418212e739fd716c364ce4196f3154633213902f9659b0b2d8621",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "023",
+     "036"
+    ]
    }
   },
   {
@@ -1433,7 +1455,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "453ef0cef1682894c0254b7591f83980d6de870bfa1c69e3ca339dfbc510a1b9",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "453ef0cef1682894c0254b7591f83980d6de870bfa1c69e3ca339dfbc510a1b9",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "profiles of access and rules of accounts on a real Postgres u1-A-46b: a new requisition takes «Основной счёт учёта затрат» of the policy, a group too",
+     "a CRM invoice in the books on a real Postgres u1-A-46b, u1-A-46a#036: a new line of a service and a new requisition take the main cost account of the policy on their day; a person's own stays"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "А-47",
@@ -5465,7 +5500,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "04c1bf6c3980af4bcac5f1cfe2494bcc0b65b124b18593384edba1cc18da40cd",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "04c1bf6c3980af4bcac5f1cfe2494bcc0b65b124b18593384edba1cc18da40cd",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "debts that close one another, on a real Postgres u3-R-05: «Корректировка долга» is a document of its own: listed, numbered, posted, taken back and marked, and printed as «Акт взаимозачёта»",
+     "debts that close one another u3-R-05: the page asks what to do, and tells what was done with the sum of each",
+     "debts that close one another u3-R-05: a posted correction is read as a text, with the offset act to print; a write-off has none"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Р-06",
@@ -5476,7 +5525,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6c38e8288630bb215845e4193f4e46354a9c9df35661f6d7f0bbc9d86a995b95",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "6c38e8288630bb215845e4193f4e46354a9c9df35661f6d7f0bbc9d86a995b95",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "debts that close one another, on a real Postgres u3-R-06: the document names the kind, the organization, the counterparty and the two tabs; a needed field left empty keeps it from being posted, not fr",
+     "debts that close one another u3-R-06: an advance is set against a debt by a press on each side; the two sums are made equal by the program itself",
+     "debts that close one another u3-R-06: the accountant's form has the fields of the program and both tabs with their accounts"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Р-06а",
@@ -5487,7 +5550,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "acd46042c747dec2fec3527d2ca7b7be5909190da56f363e0294d50e2ab91661",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "acd46042c747dec2fec3527d2ca7b7be5909190da56f363e0294d50e2ab91661",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "debts that close one another, on a real Postgres u3-R-06a: the two tabs must be equal, or nothing is written; an advance and a debt meet by 543.01 and 211.01, pair by pair",
+     "debts that close one another, on a real Postgres u3-R-06a: a debt is written off to the account a person names, invoice by invoice; the VAT that was charged stays",
+     "debts that close one another u3-R-06a: unequal sides are told with the difference, and the account of a write-off is asked, never put"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Р-07",
@@ -5498,7 +5575,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "be673478f743d191f8276f637d769c0d21da995181d0d17e9fc3d7915fe4f589",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "be673478f743d191f8276f637d769c0d21da995181d0d17e9fc3d7915fe4f589",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "debts that close one another, on a real Postgres u3-R-07: the act fills itself from the settlements of the period, is kept as it was signed, and is made for one contract or for one side too",
+     "the act both sides sign u3-R-07: chosen a company, the act is filled already; the list says who owes and what differs"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Р-08",
@@ -5509,7 +5599,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3dd8be6c020b54bbacf52d1f361efdccbdb23552f06a4413eaed2083f2c9dee6",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3dd8be6c020b54bbacf52d1f361efdccbdb23552f06a4413eaed2083f2c9dee6",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "debts that close one another, on a real Postgres u3-R-08: the counterparty and both days are needed; the sheet has our half and its mirror, the debt on the day, and stamped only by our own company",
+     "the act both sides sign u3-R-08: our half and its mirror stand on the sheet; their figure shows the difference at once; three papers to print"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "П-01",
@@ -5520,7 +5623,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "024": {
      "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
@@ -5532,7 +5635,29 @@
      ],
      "run_id": "51597341031",
      "sha": "2151d6e0f007b45a2b16c71631a2e77d09820616"
+    },
+    "036": {
+     "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
+     "date": "2026-12-26",
+     "card": "036",
+     "branch": "erp/036-crm-invoices-debt-adjustment-export",
+     "tests": [
+      "a CRM invoice in the books on a real Postgres u3-CH-09, u3-P-01#036: a supplier's bill becomes «Поступление» of services: a cost and its VAT on 241.04 against 531.01, and nothing on the warehouse"
+     ],
+     "run_id": "51874068833",
+     "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
+   },
+   "done": {
+    "hash": "ccff8a4e51ae8197a01e810e50e41b7ae1784d8bc06751caea1583742c602195",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "024",
+     "036"
+    ]
    }
   },
   {
@@ -6555,7 +6680,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b39cd105659cc21bbd596f8e352d97581a67dece96d3a1b9522aa500502b45c7",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b39cd105659cc21bbd596f8e352d97581a67dece96d3a1b9522aa500502b45c7",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "debts that close one another, on a real Postgres u3-E-10: the posted sales of the period go into one package of XML files, with «Только пакет» or beside the files themselves",
+     "the package for the portal u3-E-10: every ready sale is chosen; one is taken off by a press, and the figures follow"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Э-11",
@@ -6566,7 +6704,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f82485096269729e195b8240c1e9b14f8edbb7e1b68491ed0efb6f4f7951d479",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f82485096269729e195b8240c1e9b14f8edbb7e1b68491ed0efb6f4f7951d479",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "debts that close one another, on a real Postgres u3-E-11: a sale goes when its buyer has a VÖEN and its goods have «Код НДС»; the empty «Комментарий» keeps nothing",
+     "the package for the portal u3-E-11: what a sale lacks is named once with the place to write it, and such a sale is not among the ready"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Э-11а",
@@ -6577,7 +6728,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b63b955fc8643ebebf892895bb7b16e3c995e624990228b625cbad40924f6ffb",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b63b955fc8643ebebf892895bb7b16e3c995e624990228b625cbad40924f6ffb",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "debts that close one another, on a real Postgres u3-E-11a: the unit is one of the tax classification, and without it the sale does not go"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Э-12",
@@ -6715,7 +6878,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "016": {
      "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
@@ -6729,7 +6892,30 @@
      ],
      "run_id": "51276665655",
      "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    },
+    "036": {
+     "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
+     "date": "2026-12-26",
+     "card": "036",
+     "branch": "erp/036-crm-invoices-debt-adjustment-export",
+     "tests": [
+      "a CRM invoice in the books on a real Postgres u3-CH-04, u3-CH-01#036: money is received by the invoice; before the goods leave it stands on 543.01, and the same document gives the VAT to the budget",
+      "the invoice of the CRM and the books u3-CH-04, u3-CH-01#036: the next payment is one press, with the rest of the sum and of its VAT; the documents stand below"
+     ],
+     "run_id": "51874068833",
+     "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
+   },
+   "done": {
+    "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "016",
+     "036"
+    ]
    }
   },
   {
@@ -6764,7 +6950,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "016": {
      "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
@@ -6777,7 +6963,29 @@
      ],
      "run_id": "51276665655",
      "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    },
+    "036": {
+     "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
+     "date": "2026-12-26",
+     "card": "036",
+     "branch": "erp/036-crm-invoices-debt-adjustment-export",
+     "tests": [
+      "a CRM invoice in the books on a real Postgres u3-CH-04a, u3-CH-03#036: the state of the invoice follows its payments by itself; the next payment offers what is left of the sum and of its VAT"
+     ],
+     "run_id": "51874068833",
+     "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
     }
+   },
+   "done": {
+    "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "parts",
+    "parts": [
+     "016",
+     "036"
+    ]
    }
   },
   {
@@ -6789,7 +6997,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1bdcf4779c998d58ea2f08cd59b01db221dad67866ded0d044dbbe41c7c255fc",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "1bdcf4779c998d58ea2f08cd59b01db221dad67866ded0d044dbbe41c7c255fc",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "a CRM invoice in the books on a real Postgres u3-CH-04, u3-CH-01#036: money is received by the invoice; before the goods leave it stands on 543.01, and the same document gives the VAT to the budget",
+     "the invoice of the CRM and the books u3-CH-04, u3-CH-01#036: the next payment is one press, with the rest of the sum and of its VAT; the documents stand below"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Ч-04а",
@@ -6800,7 +7021,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8583d15006db9600e9cf19e9a784dc35b85eb274d5360c4ef209b1f1abbbb8a0",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "8583d15006db9600e9cf19e9a784dc35b85eb274d5360c4ef209b1f1abbbb8a0",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "a CRM invoice in the books on a real Postgres u3-CH-04a, u3-CH-03#036: the state of the invoice follows its payments by itself; the next payment offers what is left of the sum and of its VAT",
+     "a CRM invoice in the books on a real Postgres u3-CH-04a: the payment closes the oldest invoice of the contract, not the one it was made from; a storno takes it off the invoice"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Ч-05",
@@ -6811,7 +7045,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cf5a5ad81ffa2fd356f2032cebd274c9f93c7adcbe1763ec7103ac4db21e7227",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "cf5a5ad81ffa2fd356f2032cebd274c9f93c7adcbe1763ec7103ac4db21e7227",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "a CRM invoice in the books on a real Postgres u3-CH-05: the state is changed by hand only while no sale names the invoice; then the CRM neither pays it nor takes its payment off",
+     "the invoice of the CRM and the books u3-CH-05: «Изменить статус» is there only while no sale names the invoice"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Ч-06",
@@ -6869,7 +7116,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4f1514efe210a9d9f2cf2e468e82dcf379875538454b47486a4c867d34981854",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "4f1514efe210a9d9f2cf2e468e82dcf379875538454b47486a4c867d34981854",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "a CRM invoice in the books on a real Postgres u3-CH-07a: the second sale by an invoice takes only the lines that did not leave yet"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Ч-08",
@@ -6880,7 +7139,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "036": {
+     "hash": "d7fa327cdd47b53b199bf5de18f130cfb4d2bb4c300771e09ce7975ff1714dde",
+     "date": "2026-12-26",
+     "card": "036",
+     "branch": "erp/036-crm-invoices-debt-adjustment-export",
+     "tests": [
+      "a CRM invoice in the books on a real Postgres u3-CH-08#036: money the CRM took before the first sale comes into the books as an advance first; until then the sale is not posted",
+      "the invoice of the CRM and the books u3-CH-08#036: a payment that is only in the CRM waits to be brought into the books"
+     ],
+     "run_id": "51874068833",
+     "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+    }
+   }
   },
   {
    "id": "Ч-09",
@@ -6891,7 +7164,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "33c802a6b0c3d3556a25ee97dbd4ca03c7bae0adf8625ea8a0da83d694150e7a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "33c802a6b0c3d3556a25ee97dbd4ca03c7bae0adf8625ea8a0da83d694150e7a",
+    "date": "2026-12-26",
+    "card": "036",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export",
+    "kind": "tests",
+    "tests": [
+     "a CRM invoice in the books on a real Postgres u3-CH-09, u3-P-01#036: a supplier's bill becomes «Поступление» of services: a cost and its VAT on 241.04 against 531.01, and nothing on the warehouse",
+     "a supplier's service u3-CH-09: the bills that wait are pressed; from a bill the supplier, the sum and its day stand already, and no warehouse is asked"
+    ],
+    "run_id": "51874068833",
+    "sha": "b69dd119b2feca7811eaf29051fce522560e9b0f"
+   }
   },
   {
    "id": "Т-01",

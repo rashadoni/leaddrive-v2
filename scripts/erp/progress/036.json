@@ -9,6 +9,101 @@
     "date": "2026-12-26",
     "what": "take",
     "branch": "erp/036-crm-invoices-debt-adjustment-export"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-04"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-05"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "part",
+    "rule": "u3-CH-08"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-09"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-05"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-06"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-07"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-08"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-E-10"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-E-11"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-E-11a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-06a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-04a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-07a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u1-A-46b"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u1-A-46a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-01"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-03"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-P-01"
    }
   ]
  }
