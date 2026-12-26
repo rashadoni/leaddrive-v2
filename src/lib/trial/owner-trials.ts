@@ -6,6 +6,8 @@ import { consumePublicRateLimit } from "@/lib/public-abuse-guard"
 import { inDemoSalesOrganization } from "@/lib/demo-center/sales-org"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { trialFullNotice, trialNudgeNotice } from "@/lib/notifications/crm-notice-text"
+import { productLineOf, type ProductLine } from "@/lib/product-line"
+import { NO_CRM_PASSWORD } from "@/lib/identity/no-crm-password"
 import { TRIALS_PER_DAY, TRIAL_DAYS, TRIAL_KEPT_DAYS, readTrialState, trialDay, trialDaysLeft, trialEnded } from "./trial"
 import { changeTrial } from "./trial-store"
 import { readTrialPlan, type TrialPlan } from "./company-trial"
@@ -25,6 +27,7 @@ export const TRIAL_EXTEND_DAYS = 7
 export type OwnerTrialRow = {
   id: string
   name: string
+  line: ProductLine
   day: number
   of: number
   endsAt: string
@@ -37,6 +40,8 @@ export type OwnerTrialRow = {
   leads: number
   deals: number
   contacts: number
+  /** Added in Personnel: what a company that took Personnel alone has to show. */
+  employees: number
   lastSeenAt: string | null
   asked: string | null
   phone: string | null
@@ -47,6 +52,10 @@ type TrialOrg = {
   id: string
   name: string
   settings: unknown
+  plan: string
+  addons: unknown
+  features: unknown
+  modules: unknown
   deletionScheduledAt: Date | null
   _count: { leads: number; deals: number; contacts: number }
 }
@@ -66,21 +75,24 @@ export async function readOwnerTrials(now: Date = new Date()): Promise<OwnerTria
     })
     const ids = signups.map((row) => row.madeOrganizationId as string)
     if (ids.length === 0) return []
-    const [organizations, seen, asked]: [
+    const [organizations, seen, asked, staffed]: [
       TrialOrg[],
       Array<{ organizationId: string; _max: { lastLogin: Date | null } }>,
       Array<{ organizationId: string; requestedPlan: string }>,
+      Array<{ organizationId: string; _count: { _all: number } }>,
     ] = await Promise.all([
       prisma.organization.findMany({
         where: { id: { in: ids } },
-        select: { id: true, name: true, settings: true, deletionScheduledAt: true, _count: { select: { leads: true, deals: true, contacts: true } } },
+        select: { id: true, name: true, settings: true, plan: true, addons: true, features: true, modules: true, deletionScheduledAt: true, _count: { select: { leads: true, deals: true, contacts: true } } },
       }),
       prisma.user.groupBy({ by: ["organizationId"], where: { organizationId: { in: ids }, platformSupport: false }, _max: { lastLogin: true } }),
       prisma.planRequest.findMany({ where: { organizationId: { in: ids }, status: "pending" }, orderBy: { createdAt: "asc" }, select: { organizationId: true, requestedPlan: true } }),
+      prisma.user.groupBy({ by: ["organizationId"], where: { organizationId: { in: ids }, isActive: true, passwordHash: NO_CRM_PASSWORD }, _count: { _all: true } }),
     ])
     const organizationOf = new Map(organizations.map((organization) => [organization.id, organization]))
     const seenAt = new Map(seen.map((row) => [row.organizationId, row._max.lastLogin]))
     const askedPlan = new Map(asked.map((row) => [row.organizationId, row.requestedPlan]))
+    const staff = new Map(staffed.map((row) => [row.organizationId, row._count._all]))
     const at = now.getTime()
     const rows: OwnerTrialRow[] = []
     for (const signup of signups) {
@@ -91,6 +103,7 @@ export async function readOwnerTrials(now: Date = new Date()): Promise<OwnerTria
       rows.push({
         id: organization.id,
         name: organization.name,
+        line: productLineOf(organization),
         day: day.day,
         of: day.of,
         endsAt: state.endsAt,
@@ -101,6 +114,7 @@ export async function readOwnerTrials(now: Date = new Date()): Promise<OwnerTria
         leads: organization._count.leads,
         deals: organization._count.deals,
         contacts: organization._count.contacts,
+        employees: staff.get(organization.id) ?? 0,
         lastSeenAt: seenAt.get(organization.id)?.toISOString() ?? null,
         asked: askedPlan.get(organization.id) ?? null,
         phone: signup.phone,
@@ -154,7 +168,7 @@ export async function moveTrialToPlan(organizationId: string, planInput: unknown
   })
 }
 
-type Told = { companyName: string; day: number; leads: number; deals: number; daysLeft: number; quietDays: number | null }
+type Told = { companyName: string; day: number; leads: number; deals: number; employees: number; daysLeft: number; quietDays: number | null }
 
 async function tellSellers(type: "info" | "warning", text: ReturnType<typeof trialNudgeNotice>): Promise<void> {
   await inDemoSalesOrganization(async (organizationId) => {
@@ -187,7 +201,7 @@ export async function runTrialUpkeep(now: Date = new Date()): Promise<{ nudged: 
     if (row.ended) continue
     try {
       const quietDays = row.lastSeenAt ? Math.floor((now.getTime() - Date.parse(row.lastSeenAt)) / DAY_MS) : null
-      const told: Told = { companyName: row.name, day: row.day, leads: row.leads, deals: row.deals, daysLeft: row.daysLeft, quietDays: null }
+      const told: Told = { companyName: row.name, day: row.day, leads: row.leads, deals: row.deals, employees: row.employees, daysLeft: row.daysLeft, quietDays: null }
       if (row.day === 3) {
         const claimed = await runWithRlsBypass(() => prisma.trialSignup.updateMany({ where: { madeOrganizationId: row.id, day3ToldAt: null }, data: { day3ToldAt: now } }))
         if (!claimed.count) continue

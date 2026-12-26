@@ -1,5 +1,6 @@
 "use client"
 
+import { ProductLineBadge } from "@/components/admin/product-line-badge"
 import Link from "next/link"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
@@ -57,11 +58,12 @@ export function TrialsCard({ rows, now }: { rows: OwnerTrialRow[]; now: number }
             : state === "over" ? (row.leaving ? t("said.leaving") : t("said.over"))
             : state === "new" ? t("said.new")
             : state === "quiet" ? t("said.quiet", { count: quietDays ?? 0 })
+            : row.employees > 0 && row.leads + row.deals === 0 ? t("said.activeStaff", { count: row.employees })
             : t("said.active", { leads: row.leads, deals: row.deals })
           return (
             <li key={row.id} className="grid items-center gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto]" data-testid="trial-row" data-state={state}>
               <div className="min-w-0">
-                <Link href={`/admin/tenants/${row.id}`} className="block truncate font-medium hover:text-primary hover:underline">{row.name}</Link>
+                <span className="flex min-w-0 items-center gap-2"><Link href={`/admin/tenants/${row.id}`} className="block min-w-0 truncate font-medium hover:text-primary hover:underline">{row.name}</Link><ProductLineBadge line={row.line} /></span>
                 {(row.person || row.phone) && (
                   <span className="block truncate text-xs text-muted-foreground">{[row.person, row.phone].filter(Boolean).join(" · ")}</span>
                 )}

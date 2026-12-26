@@ -12,6 +12,7 @@ import {
  * которую гейт лэйаута ему закрывает.
  */
 const socialOnly = { plan: "enterprise", role: "admin", modules: { social: true, settings: true } }
+const personnelOnly = { plan: "professional", role: "admin", modules: { personnel: true, settings: true } }
 const fullCrm = { plan: "enterprise", role: "admin", modules: { crm: true, social: true, settings: true } }
 
 describe("resolveTenantLandingPath", () => {
@@ -39,6 +40,10 @@ describe("resolveTenantLandingPath", () => {
       expect(isSafeLandingPath(evil), String(evil)).toBe(false)
       expect(resolveTenantLandingPath({ ...socialOnly, landingPath: evil }).startsWith("/social-monitoring")).toBe(true)
     }
+  })
+
+  it("компания с одними кадрами начинает с самого раздела, администратор тоже", () => {
+    expect(resolveTenantLandingPath(personnelOnly)).toBe("/mtm/attendance")
   })
 
   it("пустой тенант входит в «Настройки», а не на /dashboard, который ему закрыт", () => {

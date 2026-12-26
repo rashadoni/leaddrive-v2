@@ -56,26 +56,28 @@ export function trialPlanAskedNotice(ask: { company: string; plan: string }): No
  * A trial on its third day, or two days before its end: what the company has done, so whoever sells
  * knows whether to call. `quietDays` — nobody of the company has signed in for that many days.
  */
-export function trialNudgeNotice(trial: { company: string; day: number; leads: number; deals: number; daysLeft: number; quietDays: number | null }): NoticeText {
+export function trialNudgeNotice(trial: { company: string; day: number; leads: number; deals: number; employees?: number; daysLeft: number; quietDays: number | null }): NoticeText {
   const quiet = trial.quietDays !== null
+  // A company that took Personnel alone has no leads to count.
+  const staff = trial.employees && trial.leads + trial.deals === 0 ? trial.employees : null
   return say({
     az: {
       title: `Sınaq, ${trial.day}-ci gün · ${trial.company}`,
       message: quiet
         ? `${daysIn.az(trial.quietDays ?? 0)} girmir. Sınağın bitməsinə ${daysIn.az(trial.daysLeft)} qalıb.`
-        : `Lidlər: ${trial.leads}, sövdələşmələr: ${trial.deals}. Sınağın bitməsinə ${daysIn.az(trial.daysLeft)} qalıb — zəng etməyin vaxtıdır.`,
+        : `${staff ? `Əməkdaşlar: ${staff}` : `Lidlər: ${trial.leads}, sövdələşmələr: ${trial.deals}`}. Sınağın bitməsinə ${daysIn.az(trial.daysLeft)} qalıb — zəng etməyin vaxtıdır.`,
     },
     ru: {
       title: `Проба, день ${trial.day} · ${trial.company}`,
       message: quiet
         ? `Не заходят ${daysIn.ru(trial.quietDays ?? 0)}. До конца пробы — ${daysIn.ru(trial.daysLeft)}.`
-        : `Лидов: ${trial.leads}, сделок: ${trial.deals}. До конца пробы — ${daysIn.ru(trial.daysLeft)}: самое время позвонить.`,
+        : `${staff ? `Сотрудников: ${staff}` : `Лидов: ${trial.leads}, сделок: ${trial.deals}`}. До конца пробы — ${daysIn.ru(trial.daysLeft)}: самое время позвонить.`,
     },
     en: {
       title: `Trial, day ${trial.day} · ${trial.company}`,
       message: quiet
         ? `Nobody has signed in for ${daysIn.en(trial.quietDays ?? 0)}. The trial ends in ${daysIn.en(trial.daysLeft)}.`
-        : `Leads: ${trial.leads}, deals: ${trial.deals}. The trial ends in ${daysIn.en(trial.daysLeft)} — a good time to call.`,
+        : `${staff ? `Employees: ${staff}` : `Leads: ${trial.leads}, deals: ${trial.deals}`}. The trial ends in ${daysIn.en(trial.daysLeft)} — a good time to call.`,
     },
   })
 }

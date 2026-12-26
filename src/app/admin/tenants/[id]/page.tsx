@@ -15,6 +15,8 @@ import { TenantActions } from "./tenant-actions"
 import { TenantProvisioningPanel } from "./tenant-provisioning-panel"
 import { TenantModulesCard } from "./tenant-modules-card"
 import { readTenantAi } from "@/lib/tenant-ai-access"
+import { ProductLineBadge } from "@/components/admin/product-line-badge"
+import { productLineOf } from "@/lib/product-line"
 import { readTenantModules } from "@/lib/tenant-module-access"
 import { openTenantRequests } from "@/lib/tenant-requests"
 import { TenantAdminPasswordReset } from "./tenant-admin-password-reset"
@@ -112,6 +114,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
               <Badge variant={tenant.isActive ? "default" : "destructive"}>
                 {tenant.isActive ? t("active") : t("inactive")}
               </Badge>
+              <ProductLineBadge line={productLineOf(tenant)} />
             </div>
             <p className="text-sm text-muted-foreground font-mono">{tenant.slug}</p>
           </div>

@@ -11504,6 +11504,13 @@
       "language": "Language",
       "headline": "{days} days <em>free.</em> No card needed.",
       "lead": "Your own CRM in two minutes — no manager, no call.",
+      "staff": {
+        "lead": "In two minutes your company’s personnel records open: attendance, leave, orders and pay.",
+        "nowText": "The section is open right after you register: add your employees and start. Employees take no user seats.",
+        "passwordText": "You will sign in to the program with this e-mail and password.",
+        "finish": "Go to the program",
+        "readyTitle": "Your personnel records are being prepared"
+      },
       "promises": {
         "now": "Works at once",
         "nowText": "The CRM is open right after sign-up, with examples in the lists.",
@@ -11535,6 +11542,7 @@
         "chat": "Messages: WhatsApp, Instagram",
         "docs": "Contracts",
         "fin": "Invoices and finance",
+        "hr": "Personnel and pay",
         "meet": "Meetings and booking",
         "tasks": "Tasks"
       },
@@ -11680,6 +11688,7 @@
         "deals": "Deals",
         "leads": "Leads",
         "until": "Kept",
+        "employees": "Employees",
         "untilDay": "until {day}"
       }
     }
@@ -19761,6 +19770,7 @@
       "said": {
         "asked": "asks for a plan: {plan}",
         "over": "the trial is over, the CRM is closed",
+        "activeStaff": "employees added: {count}",
         "leaving": "in the deletion queue",
         "new": "has just registered",
         "quiet": "{count, plural, one {last sign-in # day ago} other {last sign-in # days ago}}",

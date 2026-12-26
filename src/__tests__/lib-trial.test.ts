@@ -114,7 +114,12 @@ describe("where a company's trial is kept: its settings", () => {
 describe("what the person's ticks switch on", () => {
   it("always includes selling, in the page's own order, and drops what it does not know", () => {
     expect(readTrialWants(undefined)).toEqual(["sales"])
-    expect(readTrialWants(["tasks", "chat", "payroll", 7])).toEqual(["sales", "chat", "tasks"])
+    expect(readTrialWants(["tasks", "chat", "payroll", 7])).toEqual(["chat", "tasks"])
+    // Personnel is sold without sales (owner, 2026-12-26): what was named, and nothing beside it.
+    expect(readTrialWants(["hr"])).toEqual(["hr"])
+    expect(trialModules(["hr"])).toEqual({ features: ["personnel", "settings"], addons: [], channels: [] })
+    expect(trialModules(["sales", "hr"]).features).toEqual(["crm", "sales", "personnel", "settings"])
+    expect(readTrialWants(["payroll"])).toEqual(["sales"])
   })
 
   it("selling alone opens the CRM and sales — no channels, no Social Monitoring", () => {
@@ -234,7 +239,7 @@ describe("what a company whose trial is over may still reach", () => {
 })
 
 describe("what a trial's row tells the owner", () => {
-  const row = { asked: null as string | null, ended: false, day: 6, leads: 9, deals: 3, contacts: 12, lastSeenAt: new Date(START).toISOString() }
+  const row = { asked: null as string | null, ended: false, day: 6, leads: 9, deals: 3, contacts: 12, employees: 0, lastSeenAt: new Date(START).toISOString() }
 
   it("working, when people come in", () => {
     expect(trialRowState(row, START + 2 * 60 * 60_000)).toEqual({ state: "active", quietDays: 0 })
@@ -243,6 +248,7 @@ describe("what a trial's row tells the owner", () => {
   it("new, on its first day with nothing in it yet", () => {
     expect(trialRowState({ ...row, day: 1, leads: 0, deals: 0, contacts: 0 }, START).state).toBe("new")
     // Somebody who put a lead in on the first day is already working.
+    expect(trialRowState({ ...row, day: 1, leads: 0, deals: 0, contacts: 0, employees: 4 }, START).state).toBe("active")
     expect(trialRowState({ ...row, day: 1, leads: 1, deals: 0, contacts: 0 }, START).state).toBe("active")
   })
 

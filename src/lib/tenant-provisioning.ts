@@ -1,3 +1,4 @@
+import { switchAttendanceOn } from "@/lib/mtm/attendance-feature"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { getPlanDefaults } from "@/lib/plan-templates"
@@ -395,6 +396,13 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
           passwordHash, // same password as admin user
         },
       })
+    }
+
+    // 7. A company given Personnel starts inside it, not at its switch (owner, 2026-12-26) — whoever made the company,
+    // the trial's own page or the administration. After step 6: the switch's trigger gives every person of the company
+    // a card, and must find the one step 6 made instead of making a second.
+    if (effectiveFeatures.includes("personnel")) {
+      await switchAttendanceOn(tx, organization.id)
     }
 
     return { organization, user }

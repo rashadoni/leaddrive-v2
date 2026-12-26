@@ -1,3 +1,4 @@
+import { CAME_FROM_SETTING, readCameFrom } from "@/lib/came-from"
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 import bcrypt from "bcryptjs"
 import { Prisma } from "@prisma/client"
@@ -283,7 +284,7 @@ export type TrialFinishOutcome =
  * of the last button — or two tabs with one ticket — end in one company.
  */
 export async function finishTrial(
-  input: { ticket: unknown; email: unknown; password: unknown },
+  input: { ticket: unknown; email: unknown; password: unknown; from?: unknown },
   now: Date = new Date(),
 ): Promise<TrialFinishOutcome> {
   const secret = trialSecret()
@@ -333,6 +334,7 @@ export async function finishTrial(
   }))
   if (!claimed.count) return { kind: "busy" }
 
+  const cameFrom = readCameFrom(input.from)
   const trial: TrialState = { startedAt: now.toISOString(), endsAt: trialEndFrom(now).toISOString() }
   try {
     const passwordHash = await bcrypt.hash(input.password as string, 12)
@@ -356,7 +358,7 @@ export async function finishTrial(
         maxUsers: TRIAL_MAX_USERS,
         maxContacts: TRIAL_MAX_CONTACTS,
         addons: modules.addons,
-        settings: { language: readTrialLocale(row.locale), [TRIAL_SETTING]: trial },
+        settings: { language: readTrialLocale(row.locale), [TRIAL_SETTING]: trial, ...(cameFrom ? { [CAME_FROM_SETTING]: cameFrom } : {}) },
       },
     }))
     await runWithRlsBypass(() => prisma.trialSignup.updateMany({

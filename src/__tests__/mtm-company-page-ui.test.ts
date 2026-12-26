@@ -11,6 +11,8 @@ vi.mock("next-intl", async (importOriginal) => {
   const messages = (await import("../../messages/az.json")).default
   return { ...actual, useLocale: () => "az", useTranslations: (namespace: string) => actual.createTranslator({ locale: "az", messages: messages as never, namespace: namespace as never }) }
 })
+const router = vi.hoisted(() => ({ push: vi.fn() }))
+vi.mock("next/navigation", () => ({ useRouter: () => router }))
 import { MtmAttendanceCompanyPage } from "@/components/mtm/attendance-company-page"
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
@@ -89,6 +91,17 @@ describe("Personnel → company details", () => {
     expect(saves[0]).toEqual({ signerTitle: "İcraçı direktor" })
     await click("company-stamp-remove"); await click("company-save")
     expect(saves[1]).toEqual({ companyStampUrl: "" })
+  })
+
+  it("asks before leaving with something typed and not saved, and only then", async () => {
+    const link = document.createElement("a"); link.href = "/mtm/attendance/people"; document.body.appendChild(link)
+    const press = async () => { const event = new MouseEvent("click", { bubbles: true, cancelable: true }); link.addEventListener("click", e => e.preventDefault(), { once: true }); await act(async () => { link.dispatchEvent(event) }); await settle() }
+    const asked = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].length > 0
+    try {
+      await show(); await press(); expect(asked()).toBe(false)
+      await type("companyName", "Nümunə MMC"); await press()
+      expect(asked()).toBe(true); expect(router.push).not.toHaveBeenCalled()
+    } finally { link.remove() }
   })
 
   it("is read-only for HR who may not change the settings", async () => {
