@@ -3782,6 +3782,8 @@ has expired», и об этом не сказал никто: нашли слу�
 - **Новостные сайты и открытые Telegram-каналы читаются бесплатно, раз в ~15 минут** (`src/lib/social/news-watch`, 2026-12-25): RSS и `t.me/s`,
   только у бренда, где это включили; остальные web-источники закрыты, как раньше (только Google Alerts). Своих сборщиков для
   Instagram, Facebook и TikTok не писать: риск для нашего приложения Meta.
+- **Уроки раздела** (пять, пока az) сняты на выдуманной чайной компании: `docs/help-video-scripts/social-monitoring.md`. Экран изменился — его
+  ролик переснимается.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
   `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
   `social-brands-ui.test.ts`, `social-report-ui.test.ts`, `social-settings-ui.test.ts`.
@@ -8963,7 +8965,7 @@ Haiku 5.5 — 106 верных из 110, прежняя модель — 94, в�
 - **Чтение, и своих запросов к базе у него нет**: инструменты — читатели Da Vinci (`tools.ts`) с их же правилами роли,
   раздела, записи и скрытых полей. Новый инструмент — туда и только если читает от имени ЭТОГО человека.
 - **Остальные модули читаются экранными же GET** (владелец 2026-12-25: «уметь подключаться при желании ко ВСЕМ модулям»): `crm_sections` называет
-  разделы, `read_crm_section` читает один. Каталог — `section-list.ts`; **новый модуль CRM — сразу и туда**, иначе падает
+  разделы, `read_crm_section` читает один. Каталог — `section-list.ts`; **новый модуль и новый экран CRM — сразу и туда** (2026-12-26: доски были списком без карточек), иначе падает
   `mcp-connect-sections.test.ts`. Маршрут зовётся внутри процесса от имени человека (`readAsPerson`, `lib/acting-person.ts`): только GET,
   и звать её можно только из `mcp/sections.ts`. Вход сайта (`proxy.ts`) такой вызов минует, поэтому **новый запрет по адресу в
   `proxy.ts` — и в `addressOpen`**. Карточка записи с владельцем открывается, только если её показал бы список этого человека (`openableRecord`).

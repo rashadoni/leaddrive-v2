@@ -38,6 +38,8 @@ export const READ_SECTION_TOOL = {
 }
 
 const PLACE = /\[(\w+)\]/
+/** The places of an address, in order: a document of the warehouse is named by two, its kind and its id. */
+const placesOf = (path: string) => [...path.matchAll(/\[(\w+)\]/g)].map((one) => one[1])
 const ID = /^[\w.:-]{1,191}$/
 /** A page's own keys and links that let somebody in: never of use to an assistant. */
 const SECRET = /(secret|password|passwordhash|token|apikey|api_key|credentials?)$/i
@@ -48,7 +50,7 @@ const RECORD_OF: Record<string, Parameters<typeof openableRecord>[0]> = {
 const MODULES = Object.keys(MODULE_SECTIONS) as SectionModule[]
 const byPath = new Map(MODULES.flatMap((module) => MODULE_SECTIONS[module].map((entry) => [entry[0], { module, entry }] as const)))
 
-const urlOf = (entry: Entry, id = "") => `/api/${entry[3]?.outsideV1 ? "" : "v1/"}${entry[0].replace(PLACE, encodeURIComponent(id))}`
+const urlOf = (entry: Entry, id = "") => `/api/${entry[3]?.outsideV1 ? "" : "v1/"}${placesOf(entry[0]).reduce((path, _name, index) => path.replace(PLACE, encodeURIComponent(id.split("/")[index] ?? "x")), entry[0])}`
 
 /** The company has the module, it is not hidden from this person, and the company has not closed it to assistants. */
 export function moduleOpen(person: McpPerson, module: SectionModule): boolean {
@@ -110,9 +112,13 @@ export async function readSection(person: McpPerson, args: Record<string, unknow
   const { module, entry } = found
   if (closedTo(person, module, entry)) return { success: false, error: "This section of the CRM is not open to this person." }
 
-  const place = entry[0].match(PLACE)?.[1]
+  const places = placesOf(entry[0])
+  const place = places.length > 0
   const id = typeof args.id === "string" ? args.id : typeof args.id === "number" ? String(args.id) : undefined
-  if (place && (!id || !ID.test(id) || /^\.+$/.test(id))) return { success: false, error: "This section is about one record: give its id." }
+  const parts = id?.split("/") ?? []
+  if (place && (parts.length !== places.length || parts.some((part) => !ID.test(part) || /^\.+$/.test(part)))) {
+    return { success: false, error: places.length > 1 ? `This section is about one record: give its id as ${places.join("/")}.` : "This section is about one record: give its id." }
+  }
   if (!place && id !== undefined) return { success: false, error: "This section is a list and takes no id." }
 
   const record = place ? RECORD_OF[entry[0].split("/")[0]] : undefined
@@ -132,7 +138,7 @@ export async function readSection(person: McpPerson, args: Record<string, unknow
 
   const request = new NextRequest(url)
   const get = (await entry[2]()).GET as SectionGet
-  const answer = await readAsPerson(person.session, request, async () => get(request, { params: Promise.resolve(place ? { [place]: id! } : {}) }))
+  const answer = await readAsPerson(person.session, request, async () => get(request, { params: Promise.resolve(Object.fromEntries(places.map((name, index) => [name, parts[index]]))) }))
   if (!answer.headers.get("content-type")?.includes("application/json")) return { success: false, error: "This section cannot be read from here. Open it in the CRM." }
   const body: unknown = await answer.json()
   return answer.ok ? { success: true, data: withoutSecrets(body) } : { success: false, error: refusal(answer.status, body) }

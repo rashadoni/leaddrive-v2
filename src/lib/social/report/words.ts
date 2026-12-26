@@ -12,7 +12,7 @@ export async function reportWords(locale: Locale): Promise<ReportWords> {
   const messages = (await import(`../../../../messages/${locale}.json`)).default
   const of = (namespace: string) => createTranslator({ locale, messages, namespace }) as unknown as Say
   const t = of("socialReport"), findings = of("socialFindings")
-  return { t, place: (place) => (place === "web" ? findings("webPlace") : NAMES[place] ?? place), tone: (tone) => findings(`tones.${tone}`), decision: (decision) => t(`decision.${decision ?? "none"}`) }
+  return { t, place: (place) => (place === "web" ? findings("webPlace") : NAMES[place] ?? place), tone: (tone) => t(`tone.${tone}`), decision: (decision) => t(`decision.${decision ?? "none"}`) }
 }
 
 export { reportLead, reportTitle } from "./sentences"

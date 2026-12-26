@@ -238,7 +238,7 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
     await vi.waitFor(async () => expect(await told()).toBe(1), { timeout: 10_000, interval: 50 })
     await new Promise((resolve) => setTimeout(resolve, 500))
     expect(await told()).toBe(1)
-    expect((await page("shelf=work")).rows[0]).toMatchObject({ id: "angry", undo: false, decision: { kind: "task", href: `/tasks/${tasks[0].id}` } })
+    expect((await page("shelf=work")).rows[0]).toMatchObject({ id: "angry", undo: false, decision: { kind: "task", who: MANAGER, href: `/tasks/${tasks[0].id}` } })
     await bypass(() => prisma.task.update({ where: { id: tasks[0].id }, data: { status: "completed" } }))
     expect(await ids("shelf=done")).toEqual(["angry"])
     expect((await answer(await toTask.POST(request("/x", { assignedTo: THEIRS }), at("calm-1")))).status).toBeGreaterThanOrEqual(400)
@@ -607,7 +607,7 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       expect(outbox.letters.map((letter) => letter.to).sort()).toEqual([`${ADMIN}@example.test`, `${MANAGER}@example.test`])
       const { html, subject } = outbox.letters[0]
       expect(subject).toContain("həftəlik hesabat")
-      expect(html).toContain("Bu dövrdə 3 yazı tapıldı, onlardan 2 narazıdır.")
+      expect(html).toContain("Bu dövrdə 3 yazı tapıldı, onlardan 2 mənfidir.")
       expect(html).toContain("Aytən &lt;b&gt;")
       expect(html).toContain(`to=${last}`)
       expect(html).not.toContain("w-late")

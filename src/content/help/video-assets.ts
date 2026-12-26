@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261226-payroll-kabinet"
+const HELP_VIDEO_ASSET_VERSION = "20261226-social-monitoring"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -318,6 +318,19 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "manufacturing-specs", routes: ["/manufacturing/specs"] },
   { slug: "manufacturing-my-work", routes: ["/manufacturing/my-work"] },
   { slug: "manufacturing-reports", routes: ["/manufacturing/reports"] },
+  // «Sosial Monitorinq» (filmed 2026-12-26 on a stand with a made-up maker of tea and sweets): its five sections share one
+  // address, so the list of films is the way from one to another.
+  {
+    slug: "social-monitoring",
+    routes: ["/social-monitoring"],
+    helpSlugs: ["social-monitoring"],
+    tour: true,
+    more: ["social-monitoring-findings", "social-monitoring-brands", "social-monitoring-report", "social-monitoring-settings"],
+  },
+  { slug: "social-monitoring-findings", routes: [] },
+  { slug: "social-monitoring-brands", routes: [] },
+  { slug: "social-monitoring-report", routes: [] },
+  { slug: "social-monitoring-settings", routes: [] },
   // «Analytics» (filmed 2026-12-26 on a stand with a made-up furniture workshop): the module's first screen plays the whole path.
   { slug: "analytics", routes: ["/reports"], helpSlugs: ["analytics-home"], tour: true, more: ["reports", "report-builder", "report-builder-table"] },
   { slug: "reports", routes: ["/reports/sales"] },
@@ -463,6 +476,11 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "events-registration": "How a Guest Signs Up",
   "events-report": "Who Came and What It Brought",
   contacts: "The List of Your Contacts",
+  "social-monitoring": "What Is Written About Your Brand",
+  "social-monitoring-findings": "Findings: Decide on a Post",
+  "social-monitoring-brands": "Brands: Whom We Look for and Where",
+  "social-monitoring-report": "Report: PDF and a Weekly Letter",
+  "social-monitoring-settings": "Settings: Who Is Told",
   analytics: "The Company's Figures",
   reports: "The Sales Report",
   "report-builder": "Build a Report Step by Step",
@@ -750,6 +768,11 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "events-registration": { az: "Qonaq necə yazılır", ru: "Как записывается гость" },
   "events-report": { az: "Kim gəldi və nə qazandıq", ru: "Кто пришёл и что это принесло" },
   contacts: { az: "Müştərilərin siyahısı", ru: "Список клиентов" },
+  "social-monitoring": { az: "Panel: brendiniz haqqında nə yazırlar", ru: "Панель: что пишут о вашем бренде" },
+  "social-monitoring-findings": { az: "Tapıntılar: yazıya qərar vermək", ru: "Находки: что делать с записью" },
+  "social-monitoring-brands": { az: "Brendlər: kimi və harada axtarırıq", ru: "Бренды: кого и где ищем" },
+  "social-monitoring-report": { az: "Hesabat: PDF və həftəlik məktub", ru: "Отчёт: PDF и письмо раз в неделю" },
+  "social-monitoring-settings": { az: "Parametrlər: kimə xəbər getsin", ru: "Настройки: кому сообщать" },
   analytics: { az: "Şirkətin göstəriciləri", ru: "Показатели компании" },
   reports: { az: "Satış hesabatı", ru: "Отчёт по продажам" },
   "report-builder": { az: "Hesabatı addımlarla qurmaq", ru: "Собрать отчёт по шагам" },
