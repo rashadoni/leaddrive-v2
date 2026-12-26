@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/prisma", () => ({ prisma: {}, logAudit: vi.fn() }))
 
-import { actingPerson, readAsPerson } from "@/lib/acting-person"
+import { actingMayWrite, actingPerson, readAsPerson, writeAsPerson } from "@/lib/acting-person"
 import { MCP_MODULES } from "@/lib/mcp/company-modules"
 import { MODULE_SECTIONS } from "@/lib/mcp/section-list"
 import { isWithdrawnCrmPath } from "@/lib/crm-product-availability"
@@ -55,5 +55,18 @@ describe("reading as a person already proven", () => {
     const { execFileSync } = await import("node:child_process")
     const users = execFileSync("grep", ["-rlE", "readAsPerson\\(", "src/lib", "src/app"], { encoding: "utf8" }).trim().split("\n").sort()
     expect(users).toEqual(["src/lib/mcp/sections.ts"])
+  })
+
+  it("writes with the one request the person confirmed, and with no other", async () => {
+    const post = () => new Request("https://crm.example/x", { method: "POST" })
+    const confirmed = post()
+    expect(await writeAsPerson(person, confirmed, async () => [actingPerson()?.id, actingMayWrite(confirmed), actingMayWrite(post())])).toEqual(["u", true, false])
+    expect(await readAsPerson(person, new Request("https://crm.example/x"), async () => actingMayWrite(confirmed))).toBe(false)
+    expect(actingMayWrite(confirmed)).toBe(false)
+    for (const method of ["GET", "DELETE", "PUT"]) expect(() => writeAsPerson(person, new Request("https://crm.example/x", { method }), async () => 1), method).toThrow()
+    const { execFileSync } = await import("node:child_process")
+    const users = (what: string) => execFileSync("grep", ["-rlE", what, "src/lib", "src/app"], { encoding: "utf8" }).trim().split("\n").sort()
+    expect(users("writeAsPerson[<(]")).toEqual(["src/lib/acting-person.ts", "src/lib/mcp/write-kit.ts"])
+    expect(users("sendAsPerson\\(").every((file) => file.startsWith("src/lib/mcp/write-"))).toBe(true)
   })
 })

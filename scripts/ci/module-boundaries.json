@@ -121,6 +121,8 @@
   "src/lib/mcp/person.ts -> books",
   "src/lib/mcp/section-list.ts -> books",
   "src/lib/mcp/section-list.ts -> people",
+  "src/lib/mcp/write-procurement.ts -> books",
+  "src/lib/mcp/write-production.ts -> books",
   "src/lib/mcp/write-routes.ts -> people",
   "src/lib/mcp/write-stock.ts -> books",
   "src/lib/mobile-auth.ts -> people",

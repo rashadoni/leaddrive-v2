@@ -583,7 +583,7 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
       const NAMES = [
         "create_task", "add_note", "create_lead", "create_contact", "create_company", "create_deal", "update_task", "update_lead", "update_deal",
         "update_contact", "update_company", "create_meeting", "move_meeting", "create_quote", "create_invoice", "create_contract",
-        "create_ticket", "update_ticket", "add_ticket_note",
+        "create_ticket", "update_ticket", "add_ticket_note", "add_task_comment", "add_checklist_items", "update_checklist_item", "cancel_meeting", "update_meeting_result",
       ]
       const reader = await connect("rauf")
       expect(reader.scope).toBe("crm:read")
@@ -605,7 +605,7 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
       expect(await names(early.access_token)).not.toContain("create_task")
 
       await person("aysel", { role: "viewer" })
-      expect((await names((await connect("aysel", ORG, true)).access_token)).filter((name) => NAMES.includes(name))).toEqual([])
+      expect((await names((await connect("aysel", ORG, true)).access_token)).filter((name) => NAMES.includes(name))).toEqual(["add_task_comment"]) // as on the screen: whoever sees a task writes in it
       await person("aysel", { role: "sales" })
       expect(await names((await connect("nosales", ORG, true)).access_token)).not.toContain("create_lead")
     })
@@ -1008,6 +1008,177 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
         ] as const) expect((await ask(access_token, "create_route", args)).text, said).toContain(said)
         await company({ settings: { ...WRITE, mcpConnect: { enabled: true, write: true, closed: ["mtm"] } } })
         expect(await names(access_token)).not.toContain("create_route")
+      })
+
+      it("comments on a task and keeps its checklist, a board's task for its own people only", async () => {
+        const { access_token } = await connect("rauf", ORG, true)
+        const { made: { id } } = await write(access_token, "create_task", { title: "Open the shop" })
+        const comment = await write(access_token, "add_task_comment", { id, text: "Leyla, look please", mention: ["leyla"] })
+        expect(comment.shown).toMatchObject({ comment: "Leyla, look please", mentioned: "leyla" })
+        expect(await one("taskComment", { taskId: id })).toMatchObject({ userId: `rauf-${ORG}`, content: "Leyla, look please", mentions: [`leyla-${ORG}`] })
+
+        const list = await write(access_token, "add_checklist_items", { id, items: ["Buy a lamp", "Print the sign"] })
+        expect(list.shown).toMatchObject({ "item 1": "Buy a lamp", "item 2": "Print the sign" })
+        const more = await write(access_token, "add_checklist_items", { id, items: ["Buy a lamp", "Call the electrician"] })
+        expect(more.warning).toContain("not added again: 1")
+        await write(access_token, "add_checklist_items", { id, items: ["Wash the window"], assignee: "leyla", dueDate: day(2) })
+        const items = () => bypass(() => prisma.taskChecklist.findMany({ where: { taskId: id }, orderBy: { sortOrder: "asc" } }))
+        expect((await items()).map((item: { title: string }) => item.title)).toEqual(["Buy a lamp", "Print the sign", "Call the electrician", "Wash the window"])
+        expect((await items())[3]).toMatchObject({ assignedTo: `leyla-${ORG}`, organizationId: ORG })
+        const ticked = await write(access_token, "update_checklist_item", { id, item: "lamp", done: true })
+        expect(ticked.shown).toMatchObject({ item: "Buy a lamp", state: "open → done" })
+        expect((await items())[0].completedAt).not.toBeNull()
+        expect(await one("taskActivity", { taskId: id, action: "subtask_completed" })).toMatchObject({ userId: `rauf-${ORG}`, newValue: "Buy a lamp" })
+        for (const [name, args, said] of [
+          ["update_checklist_item", { item: "lamp", done: true }, "Nothing would change"], ["update_checklist_item", { item: "elephant", done: true }, "Nothing called"],
+          ["add_checklist_items", { items: ["Buy a lamp"] }, "already in the checklist"], ["add_checklist_items", { items: ["a", "b"], assignee: "leyla" }, "one by one"],
+        ] as const) expect((await ask(access_token, name, { id, ...args })).text, said).toContain(said)
+        // Written over by somebody between the preview and the «yes».
+        const stale = await ask(access_token, "update_checklist_item", { id, item: "Print the sign", done: true })
+        await bypass(() => prisma.taskChecklist.updateMany({ where: { taskId: id, title: "Print the sign" }, data: { assignedTo: `leyla-${ORG}` } }))
+        expect((await ask(access_token, "update_checklist_item", { id, item: "Print the sign", done: true, confirmation: stale.data.confirmation })).text).toContain("has changed")
+
+        const foreign = await bypass(() => prisma.task.create({ data: { organizationId: OTHER, title: "Foreign task" } }))
+        for (const [name, args] of [["add_task_comment", { text: "x" }], ["add_checklist_items", { items: ["x"] }], ["update_checklist_item", { item: "x", done: true }]] as const) expect((await ask(access_token, name, { id: foreign.id, ...args })).text).toBe("RECORD_NOT_FOUND")
+      })
+
+      it("asks purchasing, and draws up an order to a supplier as a draft: nothing is approved, sent or paid", async () => {
+        await company({ modules: { ...OPEN, procurement: true } })
+        await bypass(() => prisma.company.create({ data: { id: "foreign-supplier", organizationId: OTHER, name: "Foreign supplier", category: "supplier" } }))
+        const { access_token } = await connect("admin", ORG, true)
+        const added = await write(access_token, "create_supplier", { name: "Lamp House", voen: "1112223334", phone: "+994501234567" })
+        expect(await one("company", { id: added.made.id })).toMatchObject({ category: "supplier", voen: "1112223334" })
+        expect((await ask(access_token, "create_supplier", { name: "lamp house" })).data.warning).toContain("already such a supplier")
+
+        const seller = await connect("leyla", ORG, true)
+        const asked = await write(seller.access_token, "create_purchase_request", { title: "Lamps for the shop", neededBy: day(5), items: [{ name: "Lamp", quantity: 10, unit: "pcs" }, { name: "Cable", quantity: 3 }] })
+        expect(asked.shown).toMatchObject({ request: "Lamps for the shop", state: "a draft: purchasing is not told", "line 1": "Lamp × 10 pcs" })
+        const request = asked.made.id
+        expect(await one("purchaseRequest", { id: request })).toMatchObject({ status: "draft", requestedById: `leyla-${ORG}` })
+        const sent = await write(seller.access_token, "update_purchase_request", { id: "PR-0001", status: "submitted" })
+        expect(sent.shown).toMatchObject({ state: "draft → submitted" })
+        expect((await ask(seller.access_token, "update_purchase_request", { id: request, status: "in_progress" })).text).toContain("Only purchasing")
+        expect((await ask(seller.access_token, "update_purchase_request", { id: request, items: [{ name: "Lamp", quantity: 1 }] })).text).toContain("only while it is a draft")
+        expect(await names(seller.access_token)).not.toEqual(expect.arrayContaining(["create_purchase_order"]))
+        await write(access_token, "update_purchase_request", { id: request, status: "in_progress", assignee: "rauf" })
+        expect(await one("purchaseRequest", { id: request })).toMatchObject({ status: "in_progress", assignedToId: `rauf-${ORG}` })
+
+        const order = { supplier: "Lamp House", request: "PR-0001", items: [{ name: "lamp", quantity: 10, price: 12.5 }], expected: day(4) }
+        const drawn = await write(access_token, "create_purchase_order", order)
+        expect(drawn.shown).toMatchObject({ order: "a draft: nothing is sent to the supplier", supplier: "Lamp House", "line 1": "lamp × 10 at 12.5", total: "125.00 AZN" })
+        const id = drawn.made.id
+        const saved = await bypass(() => prisma.purchaseOrder.findUnique({ where: { id }, include: { items: { include: { requestItem: true } } } }))
+        expect(saved).toMatchObject({ organizationId: ORG, status: "draft", submittedAt: null, sentAt: null, requestId: request, createdById: `admin-${ORG}` })
+        expect(saved.items[0].requestItem.name).toBe("Lamp")
+        const edited = await write(access_token, "update_purchase_order", { id: "PO-0001", items: [{ name: "Lamp", quantity: 8, price: 12 }], note: "By the door" })
+        expect(edited.shown).toMatchObject({ "line 1": "Lamp × 8 at 12", total: "96.00 AZN", note: "By the door" })
+        expect(Number((await one("purchaseOrder", { id })).totalAmount)).toBe(96)
+        for (const [args, said] of [[{ status: "in_transit" }, "cannot become"], [{ status: "approved" }, "Invalid details"], [{ status: "pending_approval" }, "Invalid details"], [{ note: "By the door" }, "Nothing would change"]] as const) expect((await ask(access_token, "update_purchase_order", { id, ...args })).text, said).toContain(said)
+        await bypass(() => prisma.purchaseOrder.update({ where: { id }, data: { status: "sent" } }))
+        expect((await ask(access_token, "update_purchase_order", { id, expected: day(9) })).text).toContain("why the day moved")
+        await write(access_token, "update_purchase_order", { id, status: "in_transit" })
+        expect(await one("purchaseOrder", { id })).toMatchObject({ status: "in_transit" })
+
+        const quote = await bypass(async () => {
+          const line = await prisma.purchaseRequestItem.findFirst({ where: { requestId: request, name: "Cable" } })
+          return prisma.supplierQuote.create({ data: { organizationId: ORG, requestId: request, supplierId: added.made.id, currency: "USD", items: { create: [{ organizationId: ORG, requestItemId: line.id, quantity: 3, unitPrice: 2 }] } } })
+        })
+        const byQuote = await write(access_token, "create_purchase_order", { quoteId: quote.id })
+        expect(byQuote.shown).toMatchObject({ supplier: "Lamp House", "line 1": "Cable × 3 at 2", total: "6.00 USD" })
+        expect(await one("purchaseOrder", { id: byQuote.made.id })).toMatchObject({ status: "draft", quoteId: quote.id })
+        expect((await ask(access_token, "create_purchase_order", { ...order, supplier: "Foreign supplier" })).text).toContain("Nothing called")
+        await company({ settings: { ...WRITE, mcpConnect: { enabled: true, write: true, closed: ["procurement"] } } })
+        expect((await names(access_token)).filter((name) => /purchase|supplier/.test(name))).toEqual([])
+      })
+
+      it("runs the workshop: an order, its stages in turn, a worker with their own stage alone", async () => {
+        await company({ modules: { ...OPEN, manufacturing: true } })
+        await bypass(async () => {
+          await prisma.productionSpec.create({ data: { id: "spec-table", organizationId: ORG, name: "Oak table", unit: "pcs", versions: { create: [{ organizationId: ORG, version: 1, materials: [], stages: [{ name: "Cutting", minutes: 30, assigneeId: null }, { name: "Painting", minutes: 20, assigneeId: null }] }] } } })
+          await prisma.productionSpec.create({ data: { id: "spec-foreign", organizationId: OTHER, name: "Foreign chair" } })
+        })
+        const { access_token } = await connect("admin", ORG, true)
+        const created = await write(access_token, "create_production_order", { product: "table", quantity: 2, dueDate: day(6), master: "rauf", customer: "Cafe" })
+        expect(created.shown).toMatchObject({ product: "Oak table × 2 pcs", "answers for it": "rauf", customer: "Cafe" })
+        const id = created.made.id
+        const number = "İS-0001"
+        await write(access_token, "update_production_order", { id: number, dueDate: day(8), note: "Two coats" })
+        expect((await one("productionOrder", { id })).dueDate.toISOString().slice(0, 10)).toBe(day(8))
+        await write(access_token, "update_production_stage", { id, stage: "Cutting", action: "assign", worker: "leyla" })
+
+        const worker = await connect("leyla", ORG, true)
+        const stage = (action: string, extra: Record<string, unknown> = {}) => ({ id, stage: "Cutting", action, ...extra })
+        expect((await ask(worker.access_token, "update_production_stage", { ...stage("start"), stage: "Painting" })).text).toContain("somebody else")
+        expect((await ask(worker.access_token, "update_production_stage", stage("assign", { worker: "leyla" }))).text).toContain("may not do this")
+        expect((await ask(worker.access_token, "update_production_stage", stage("finish"))).text).toContain("not started")
+        const started = await write(worker.access_token, "update_production_stage", stage("start"))
+        expect(started.shown).toMatchObject({ stage: "Cutting", state: "waiting → running" })
+        await write(worker.access_token, "update_production_stage", stage("problem", { problem: "no_material", note: "No oak" }))
+        expect(await one("productionOrder", { id })).toMatchObject({ status: "in_work", problem: "no_material", problemNote: "No oak" })
+        await write(access_token, "update_production_order", { id, problemSolved: true })
+        await write(worker.access_token, "update_production_stage", stage("finish", { minutes: 55 }))
+        expect(await one("productionOrderStage", { orderId: id, name: "Cutting" })).toMatchObject({ status: "done", actualMinutes: 55 })
+        expect(await one("productionOrder", { id })).toMatchObject({ problem: null, status: "in_work" })
+
+        for (const [args, said] of [[{ product: "Foreign chair" }, "Nothing called"], [{ dueDate: day(-3) }, "already past"]] as const) expect((await ask(access_token, "create_production_order", { product: "Oak table", quantity: 1, dueDate: day(3), ...args })).text, said).toContain(said)
+        // A seller orders for a deal of their own list, and for nothing else.
+        expect((await ask(worker.access_token, "create_production_order", { product: "Oak table", quantity: 1, dueDate: day(3) })).text).toContain("only for a deal")
+        const own = await write(worker.access_token, "create_production_order", { product: "Oak table", quantity: 1, dueDate: day(3), dealId: (await deal()).id })
+        expect(await one("productionOrder", { id: own.made.id })).toMatchObject({ dealId: (await deal()).id, status: "planned" })
+        expect((await ask(worker.access_token, "create_production_order", { product: "Oak table", quantity: 1, dueDate: day(3), dealId: (await deal("aysel")).id })).text).toBe("RECORD_NOT_FOUND")
+        expect(await names(worker.access_token)).not.toContain("update_production_order")
+      })
+
+      it("cancels a meeting and says how one ended, telling the customer nothing and touching no deposit", async () => {
+        const { access_token } = await connect("leyla", ORG, true)
+        const book = async (at: string) => (await write(access_token, "create_meeting", { service: "Consultation", startsAt: `${day(6)}T${at}`, name: "Vusal Test", phone: "+994551112233" })).made.id as string
+        const [first, second] = [await book("09:00"), await book("12:00")]
+        const other = await connect("aysel", ORG, true)
+        expect((await ask(other.access_token, "cancel_meeting", { id: first })).text).toBe("RECORD_NOT_FOUND")
+        await bypass(() => prisma.booking.update({ where: { id: first }, data: { depositStatus: "paid" } }))
+        expect((await ask(access_token, "cancel_meeting", { id: first })).text).toContain("deposit")
+        await bypass(() => prisma.booking.update({ where: { id: first }, data: { depositStatus: null } }))
+        const cancelled = await write(access_token, "cancel_meeting", { id: first, reason: "Ill" })
+        expect(cancelled.shown).toMatchObject({ customer: "Vusal Test", state: "confirmed → cancelled" })
+        expect(cancelled.warning).toContain("NOT told")
+        expect(await one("booking", { id: first })).toMatchObject({ status: "cancelled", cancellationReason: "Ill" })
+
+        expect((await ask(access_token, "update_meeting_result", { id: second, result: "completed" })).text).toContain("not over yet")
+        await bypass(() => prisma.booking.update({ where: { id: second }, data: { startsAt: new Date(Date.now() - 7_200_000), endsAt: new Date(Date.now() - 3_600_000) } }))
+        await write(access_token, "update_meeting_result", { id: second, result: "completed", note: "Buys next week" })
+        expect(await one("booking", { id: second })).toMatchObject({ status: "completed", outcomeNote: "Buys next week" })
+        expect((await ask(access_token, "update_meeting_result", { id: second, result: "no_show" })).text).toContain("already has a result")
+        const effects = await bypass(() => prisma.effectOutbox.findMany({ select: { destination: true } }))
+        expect(effects.filter((effect: { destination: string }) => effect.destination === "customer")).toEqual([])
+      })
+
+      it("adds a service switched off and changes one without losing the rest of it, for the administrator only", async () => {
+        const { access_token } = await connect("admin", ORG, true)
+        const added = await write(access_token, "create_service", { title: "Saç kəsimi", minutes: 45, price: 30, with: ["leyla"], category: "Hair" })
+        expect(added.shown).toMatchObject({ service: "Saç kəsimi", takes: "45 min", price: "30", "given by": "leyla", state: "switched off" })
+        const id = added.made.id
+        expect(await one("bookingPage", { id })).toMatchObject({ slug: "sac-kesimi", isActive: false, durationMinutes: 45, hostIds: [`leyla-${ORG}`], priceCurrency: "AZN" })
+        const weekly = (await one("bookingPage", { id: "page-mcp" })).weekly
+        expect((await one("bookingPage", { id })).weekly).toEqual(weekly)
+        await bypass(() => prisma.bookingPage.update({ where: { id }, data: { addOns: [{ id: "a1", name: "Wash", price: "5", durationMinutes: 10 }], hostVariants: { [`leyla-${ORG}`]: { price: "40", durationMinutes: 60 } }, depositPercent: 20, capacity: 1, bufferMinutes: 10, photoUrl: null } }))
+        const before = await one("bookingPage", { id })
+        const changed = await write(access_token, "update_service", { service: "saç", price: 35, bookable: true })
+        expect(changed.shown).toEqual({ service: "Saç kəsimi", price: "30 → 35", state: "switched off → customers can book it" })
+        const after = await one("bookingPage", { id })
+        expect(Number(after.price)).toBe(35)
+        const same = (row: Record<string, unknown>) => ({ ...row, price: 0, isActive: true, version: 0, updatedAt: null })
+        expect(same(after)).toEqual(same(before))
+        await bypass(() => prisma.bookingPage.update({ where: { id }, data: { isActive: false } }))
+        expect((await names((await connect("rauf", ORG, true)).access_token)).filter((name) => name.endsWith("_service"))).toEqual([])
+      })
+
+      it("has no tool for money or staff", async () => {
+        await company({ modules: { ...OPEN, warehouse: true, procurement: true, manufacturing: true, accounting: true, pos: true, personnel: true, loyalty: true } })
+        const { access_token } = await connect("admin", ORG, true)
+        const offered = (await rpc(access_token, "tools/list")).body.result.tools as Array<{ name: string; annotations: { readOnlyHint: boolean } }>
+        const writing = offered.filter((one) => !one.annotations.readOnlyHint).map((one) => one.name)
+        expect(writing.length).toBeGreaterThan(30)
+        expect(writing.filter((name) => /pay|account|cash|till|sale|refund|deposit|salary|employee|staff|personnel|hr_|approve|send|delete/.test(name))).toEqual([])
       })
 
       it("asks no paid AI: the thinking is the person's own Claude or ChatGPT", async () => {
