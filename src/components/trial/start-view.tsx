@@ -18,6 +18,7 @@ import { REMEMBER_ME_FIELD } from "@/lib/auth-session-lifetime"
 import { enterSignedInApp } from "@/lib/enter-signed-in-app"
 import { prepareDemoFormSolution, type DemoFormSolutionPayload } from "@/lib/demo-center/form-challenge-client"
 import { TRIAL_DAYS, TRIAL_KEPT_DAYS, TRIAL_WANTS, onlyPersonnel, trialPasswordProblem, type TrialWant } from "@/lib/trial/trial"
+import type { CameFrom } from "@/lib/came-from"
 import "./trial.css"
 
 const CHALLENGE = "/api/v1/public/trial/challenge"
@@ -54,7 +55,7 @@ async function post(path: string, body: unknown): Promise<Answer> {
   }
 }
 
-export function StartView({ initialWants = ["sales"] }: { initialWants?: TrialWant[] }) {
+export function StartView({ initialWants = ["sales"], from = null }: { initialWants?: TrialWant[]; from?: CameFrom | null }) {
   const t = useTranslations("trial.start")
   const locale = useLocale()
   const [step, setStep] = useState<Step>("company")
@@ -181,7 +182,7 @@ export function StartView({ initialWants = ["sales"] }: { initialWants?: TrialWa
     const weak = trialPasswordProblem(password)
     if (weak) return setProblem({ field: "password", text: t(weak === "short" ? "errors.passwordShort" : weak === "long" ? "errors.passwordLong" : "errors.passwordWeak") })
     setBusy(true)
-    const answer = await post("/api/v1/public/trial/finish", { ticket, email: email.trim(), password })
+    const answer = await post("/api/v1/public/trial/finish", { ticket, email: email.trim(), password, ...(from ? { from } : {}) })
     if (!answer.success) { setBusy(false); return refused(answer) }
     setStep("ready")
     // The CRM opens in the language the person registered in.
@@ -213,7 +214,7 @@ export function StartView({ initialWants = ["sales"] }: { initialWants?: TrialWa
         <a className="tr-brand" href="/start"><i aria-hidden>L</i>LeadDrive</a>
         <nav className="tr-lang" aria-label={t("language")}>
           {LOCALES.map((item) => (
-            <a key={item} href={`/start?lang=${item}${staff ? "&for=hr" : ""}`} aria-current={item === locale ? "true" : undefined}>{item.toUpperCase()}</a>
+            <a key={item} href={`/start?lang=${item}${staff ? "&for=hr" : ""}${from ? `&from=${from}` : ""}`} aria-current={item === locale ? "true" : undefined}>{item.toUpperCase()}</a>
           ))}
         </nav>
       </header>

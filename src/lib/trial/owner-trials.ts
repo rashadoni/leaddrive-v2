@@ -6,6 +6,7 @@ import { consumePublicRateLimit } from "@/lib/public-abuse-guard"
 import { inDemoSalesOrganization } from "@/lib/demo-center/sales-org"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { trialFullNotice, trialNudgeNotice } from "@/lib/notifications/crm-notice-text"
+import { productLineOf, type ProductLine } from "@/lib/product-line"
 import { NO_CRM_PASSWORD } from "@/lib/identity/no-crm-password"
 import { TRIALS_PER_DAY, TRIAL_DAYS, TRIAL_KEPT_DAYS, readTrialState, trialDay, trialDaysLeft, trialEnded } from "./trial"
 import { changeTrial } from "./trial-store"
@@ -26,6 +27,7 @@ export const TRIAL_EXTEND_DAYS = 7
 export type OwnerTrialRow = {
   id: string
   name: string
+  line: ProductLine
   day: number
   of: number
   endsAt: string
@@ -50,6 +52,10 @@ type TrialOrg = {
   id: string
   name: string
   settings: unknown
+  plan: string
+  addons: unknown
+  features: unknown
+  modules: unknown
   deletionScheduledAt: Date | null
   _count: { leads: number; deals: number; contacts: number }
 }
@@ -77,7 +83,7 @@ export async function readOwnerTrials(now: Date = new Date()): Promise<OwnerTria
     ] = await Promise.all([
       prisma.organization.findMany({
         where: { id: { in: ids } },
-        select: { id: true, name: true, settings: true, deletionScheduledAt: true, _count: { select: { leads: true, deals: true, contacts: true } } },
+        select: { id: true, name: true, settings: true, plan: true, addons: true, features: true, modules: true, deletionScheduledAt: true, _count: { select: { leads: true, deals: true, contacts: true } } },
       }),
       prisma.user.groupBy({ by: ["organizationId"], where: { organizationId: { in: ids }, platformSupport: false }, _max: { lastLogin: true } }),
       prisma.planRequest.findMany({ where: { organizationId: { in: ids }, status: "pending" }, orderBy: { createdAt: "asc" }, select: { organizationId: true, requestedPlan: true } }),
@@ -97,6 +103,7 @@ export async function readOwnerTrials(now: Date = new Date()): Promise<OwnerTria
       rows.push({
         id: organization.id,
         name: organization.name,
+        line: productLineOf(organization),
         day: day.day,
         of: day.of,
         endsAt: state.endsAt,

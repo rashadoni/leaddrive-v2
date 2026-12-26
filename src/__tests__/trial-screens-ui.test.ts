@@ -148,13 +148,13 @@ describe("the sign-up page", () => {
 
   it("a company that came for Personnel alone is offered Personnel, not a CRM", async () => {
     answers[CODE] = sentCode
-    await show(createElement(StartView, { initialWants: ["hr"] }))
+    await show(createElement(StartView, { initialWants: ["hr"], from: "staffdrive" }))
     expect(all("start-want-hr")[0].getAttribute("aria-pressed")).toBe("true")
     expect(by("start-want-sales")!.getAttribute("aria-pressed")).toBe("false")
     expect(container.textContent).toContain("şirkətinizin kadr uçotu açılır")
     expect(container.textContent).not.toContain("CRM")
     // Changing the language keeps what the person came for.
-    expect(container.querySelector(".tr-lang a")!.getAttribute("href")).toBe("/start?lang=az&for=hr")
+    expect(container.querySelector(".tr-lang a")!.getAttribute("href")).toBe("/start?lang=az&for=hr&from=staffdrive")
     await fillCompany()
     await click("start-send")
     expect(posts(CODE)[0].wants).toEqual(["hr"])
@@ -469,7 +469,7 @@ describe("the page where a plan is chosen", () => {
 const NOW = Date.parse("2026-12-22T10:00:00.000Z")
 const row = (over: Partial<OwnerTrialRow>): OwnerTrialRow => ({
   id: "org-1", name: "«Nümunə Ticarət» MMC", day: 6, of: 14, endsAt: new Date(NOW + 8 * DAY).toISOString(), daysLeft: 9, ended: false, extended: false,
-  leaving: false, leads: 9, deals: 3, contacts: 12, employees: 0, lastSeenAt: new Date(NOW - 60 * 60_000).toISOString(), asked: null, phone: "+994500000001", person: "Aysel Məmmədova", ...over,
+  line: "leaddrive" as const, leaving: false, leads: 9, deals: 3, contacts: 12, employees: 0, lastSeenAt: new Date(NOW - 60 * 60_000).toISOString(), asked: null, phone: "+994500000001", person: "Aysel Məmmədova", ...over,
 })
 
 describe("the owner's row per trial", () => {

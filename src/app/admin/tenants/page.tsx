@@ -12,6 +12,8 @@ import { TenantFilters } from "./tenant-filters"
 import { TrialsCard } from "./trials-card"
 import { readOwnerTrials } from "@/lib/trial/owner-trials"
 import { getTranslations } from "next-intl/server"
+import { ProductLineBadge } from "@/components/admin/product-line-badge"
+import { productLineOf } from "@/lib/product-line"
 
 type TenantRow = Prisma.OrganizationGetPayload<{
   include: {
@@ -112,9 +114,12 @@ export default async function TenantsListPage({
               {tenants.map((tenant: TenantRow) => (
                 <tr key={tenant.id} className="border-b hover:bg-accent/50 transition-colors">
                   <td className="py-3 px-4 font-medium">
-                    <Link href={`/admin/tenants/${tenant.id}`} className="hover:text-primary hover:underline">
-                      {tenant.name}
-                    </Link>
+                    <span className="flex items-center gap-2">
+                      <Link href={`/admin/tenants/${tenant.id}`} className="hover:text-primary hover:underline">
+                        {tenant.name}
+                      </Link>
+                      <ProductLineBadge line={productLineOf(tenant)} />
+                    </span>
                   </td>
                   <td className="py-3 px-4 text-muted-foreground font-mono text-xs">{tenant.slug}</td>
                   <td className="py-3 px-4">

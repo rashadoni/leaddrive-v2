@@ -213,7 +213,7 @@ async function solvedCheck() {
   const askCode = async (fields: Record<string, unknown>, check?: unknown) =>
     call(codeRoute.POST as never, "POST", "/api/v1/public/trial/code", { locale: "az", challenge: check === undefined ? await solvedCheck() : check, ...fields })
   const verify = (phone: string, code: string) => call(verifyRoute.POST as never, "POST", "/api/v1/public/trial/verify", { phone, code })
-  const finish = (ticket: string, email: string, password: string) => call(finishRoute.POST as never, "POST", "/api/v1/public/trial/finish", { ticket, email, password })
+  const finish = (ticket: string, email: string, password: string, from?: string) => call(finishRoute.POST as never, "POST", "/api/v1/public/trial/finish", { ticket, email, password, ...(from ? { from } : {}) })
   const ownTrial = () => call(trialRoute.GET as never, "GET", "/api/v1/trial")
   const askPlan = (plan: unknown) => call(askRoute.POST as never, "POST", "/api/v1/trial/plan-request", { plan })
   const ownerDoes = (id: string, body: unknown) => call(adminRoute.POST as never, "POST", `/api/v1/admin/trials/${id}`, body, { id })
@@ -469,8 +469,9 @@ async function solvedCheck() {
     const input = { company: "«Nümunə Mebel» MMC", name: "Leyla Nümunəli", phone: "+994 50 100 00 09", email: "leyla@numune.test" }
     expect((await askCode({ company: input.company, name: input.name, phone: input.phone, wants: ["hr"] })).status).toBe(200)
     const ticket = (await verify(input.phone, codeFor("+994501000009"))).body.ticket as string
-    expect((await finish(ticket, input.email, PASSWORD)).status).toBe(200)
+    expect((await finish(ticket, input.email, PASSWORD, "staffdrive")).status).toBe(200)
     const made = (await orgNamed(input.company))[0]
+    expect(made.settings).toMatchObject({ cameFrom: "staffdrive" })
     expect(made).toMatchObject({ features: ["personnel", "settings"], addons: [], maxUsers: 5 })
     const admin = await bypass(() => prisma.user.findFirst({ where: { organizationId: made.id } }))
     expect(await bypass(() => prisma.mtmSetting.findMany({ where: { organizationId: made.id }, select: { key: true, value: true } }))).toEqual([{ key: "attendanceEnabled", value: true }])
@@ -507,7 +508,7 @@ async function solvedCheck() {
     const sheet = book.getWorksheet("Əməkdaşlar")!
     expect(sheet.rowCount).toBe(8)
     expect(JSON.stringify(sheet.getRow(2).values)).toContain("Dülgər")
-    expect((await ownerTrials.readOwnerTrials()).find((row) => row.id === made.id)).toMatchObject({ employees: 7, leads: 0 })
+    expect((await ownerTrials.readOwnerTrials()).find((row) => row.id === made.id)).toMatchObject({ employees: 7, leads: 0, line: "staffdrive" })
     // The owner reads what the company came for.
     const row = await until(async () => { const found = await signupOf("+994501000009"); return found.ownerLeadId ? found : null }, "the lead of the Personnel registration")
     expect((await bypass(() => prisma.lead.findUnique({ where: { id: row.ownerLeadId } }))).notes).toContain("kadr uçotu")
