@@ -129,7 +129,7 @@ export async function createBankAccountsIn(tx: Prisma.TransactionClient, orgId: 
   await tx.bankAccount.createMany({ data: rows.map((row) => ({ organizationId: orgId, currency: BOOKS_CURRENCY, accountName: bankAccountLabel(row), ...dataOf({ ...row, closedOn: null }) })) })
 }
 
-/** «AZ77…, Kapital Bank» of accounts by their ids, put away in the CRM or not: a paper and a report still name them (ERP card 037). */
+/** The number and the bank of accounts by their ids, put away in the CRM or not: a paper and a report still name them (ERP card 037). */
 export async function bankAccountLabels(orgId: string, ids: readonly string[]): Promise<Map<string, { bankName: string; accountNumber: string }>> {
   const rows: { id: string; bankName: string; accountNumber: string | null }[] = ids.length ? await prisma.bankAccount.findMany({ where: { organizationId: orgId, id: { in: [...ids] } }, select: { id: true, bankName: true, accountNumber: true } }) : []
   return new Map(rows.map((row) => [row.id, { bankName: row.bankName, accountNumber: row.accountNumber ?? "" }]))

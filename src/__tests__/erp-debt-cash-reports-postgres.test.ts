@@ -263,7 +263,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([companies[is.nar], names[is.ofNar] !== "", papers[is.march].kind]).toEqual([{ name: "Kafe Nar MMC", phone: "+994 50 555 22 33" }, true, "sale"])
     // The file has the program's headings and the same figures.
     const file = await cells(debtsFile.GET(req(`${ACCOUNTING}/reports/debts/export?report=turnover&side=customer&from=2026-03-01&to=2026-03-31&depth=document`)))
-    expect(file.some((row) => row.includes("Alıcı") && row.includes("Satılıb") && row.includes("Əvəzləşdirilib"))).toBe(true)
+    expect(file.find((row) => row[0] === "Alıcı")).toEqual(["Alıcı", expect.stringMatching(/: Borc$/), expect.stringMatching(/: Avans$/), "Satış: Satılıb", "Satış: Ödənilib", "Əvvəlcədən ödəniş: Daxil olub", "Əvvəlcədən ödəniş: Əvəzləşdirilib", expect.stringMatching(/: Borc$/), expect.stringMatching(/: Avans$/)])
     expect(file.find((row) => row[0] === "Kafe Nar MMC")!.filter(Boolean)).toEqual(["Kafe Nar MMC", "118", "118", "168", "236", "118", "68", "118"])
   })
 
@@ -274,7 +274,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(figures(parties.find((one) => one.id === is.pack)!)).toEqual(["0.00", "0.00", "0.00", "0.00", "90.00", "0.00", "0.00", "90.00"])
     expect(figures(total)).toEqual(["1000.00", "0.00", "1180.00", "500.00", "290.00", "0.00", "1680.00", "290.00"])
     const file = await cells(debtsFile.GET(req(`${ACCOUNTING}/reports/debts/export?report=turnover&side=supplier&from=2026-03-01&to=2026-03-31`)))
-    expect(file.some((row) => ["Təchizatçı", "Alınıb", "Avansın ödənilməsi", "Avansın əvəzləşdirilməsi"].every((word) => row.includes(word)))).toBe(true)
+    expect(file.find((row) => row[0] === "Təchizatçı")!.slice(3, 7)).toEqual(["Alış: Alınıb", "Alış: Ödənilib", "Əvvəlcədən ödəniş: Avansın ödənilməsi", "Əvvəlcədən ödəniş: Avansın əvəzləşdirilməsi"])
   })
 
   it("u3-T-03#037: the debt by its age, what of it is late, and the days of the intervals as they are asked", async () => {
@@ -294,7 +294,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([owed.total, owed.late, owed.lateDays]).toEqual(["680.00", "680.00", 28])
     const file = await cells(debtsFile.GET(req(`${ACCOUNTING}/reports/debts/export?side=customer&on=2026-04-20`)))
     const headings = file.find((row) => row.includes("Ümumi borc"))!
-    for (const word of ["Göndərilmə tarixi", "Gözlənilən ödəniş tarixi", "O cümlədən vaxtı keçmiş borc", "Gecikmə müddəti (gün)", "7 günə qədər", "8 gündən 15 günə qədər", "90 gündən çox"]) expect(headings).toContain(word)
+    for (const word of ["Göndərilmə tarixi", "Gözlənilən ödəniş tarixi", "O cümlədən vaxtı keçmiş borc", "Gecikmə müddəti (gün)", ...["7 günə qədər", "8 gündən 15 günə qədər", "90 gündən çox"].map((days) => `Borcun müddəti üzrə ümumi borc: ${days}`)]) expect(headings).toContain(word)
     expect((await call(debts.GET(req(`${ACCOUNTING}/reports/debts?side=customer&days=30,10`)))).body.code).toBe("REPORT_PERIOD")
   })
 
