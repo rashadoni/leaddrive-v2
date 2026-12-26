@@ -47658,6 +47658,8 @@
       "which": "Hansı qaimə üçün?",
       "whoPaid": "Kim ödəyib?",
       "whomPaid": "Kimə ödəmisiniz?",
+      "whoseFee": "Bank komissiyası: hansı banka?",
+      "newParty": "{quoted, select, yes {{name}} other {«{name}»}} üçün kart yarat",
       "contract": "Hansı müqavilə üzrə?",
       "openWhole": "Ödənişi tam aç",
       "readOnly": "Siz ancaq baxa bilərsiniz: ödənişləri mühasib yazır.",

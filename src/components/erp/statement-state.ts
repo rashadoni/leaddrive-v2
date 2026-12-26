@@ -10,7 +10,7 @@ import { SCALE, toUnits } from "@/lib/erp/document-math"
 import { linesFor, OPERATION_FORMS, type PayForLine, type VatKind } from "@/lib/erp/payments"
 import type { LineOffer, LineResult, StatementLineCard, StatementView } from "@/lib/erp/statement-store"
 
-export interface StatementData extends StatementView { mayWrite: boolean }
+export interface StatementData extends StatementView { mayWrite: boolean; /** A card of a counterparty may be opened from a line. */ mayAdd: boolean }
 /** What a person has said of a line; nothing of it is kept anywhere until «Записать». */
 export interface Answer {
   /** The line offered again for the payer who was named. */ offer?: LineOffer
@@ -92,10 +92,10 @@ export function useStatement(organization: string) {
   }, [problemText])
 
   /** «Кто заплатил?» is answered: the same line is offered for this counterparty. */
-  const name = (id: string, party: string) => guarded(async () => {
-    const { offer } = await erpRequest<{ offer: LineOffer }>(`/statements/lines/${encodeURIComponent(id)}?counterparty=${encodeURIComponent(party)}`)
-    setAnswers((before) => ({ ...before, [id]: { vatKind: before[id]?.vatKind, other: before[id]?.other, offer } }))
-  })
+  const take = (id: string, offer: LineOffer) => setAnswers((before) => ({ ...before, [id]: { vatKind: before[id]?.vatKind, other: before[id]?.other, offer } }))
+  const name = (id: string, party: string) => guarded(async () => take(id, (await erpRequest<{ offer: LineOffer }>(`/statements/lines/${encodeURIComponent(id)}?counterparty=${encodeURIComponent(party)}`)).offer))
+  /** Nobody in the list is the one: a card is opened for the name, and the line is offered for it. */
+  const add = (id: string, party: string) => guarded(async () => take(id, (await erpRequest<{ offer: LineOffer }>(`/statements/lines/${encodeURIComponent(id)}`, { method: "POST", body: { name: party } })).offer))
   const tie = (id: string, payment: string) => guarded(async () => { await erpRequest(`/statements/lines/${encodeURIComponent(id)}`, { method: "PATCH", body: { payment } }); await again() })
   const write = async () => {
     if (!chosen.length) return
@@ -111,6 +111,6 @@ export function useStatement(organization: string) {
     })
   }
   const total = (some: readonly WorkLine[]) => some.reduce((all, line) => all + toUnits(line.amount, SCALE.money), 0n)
-  return { data, failed, lines, ready, questions, later, chosen, same, done, noVat, busy, missing, written, vatForAll, setVatForAll: (kind: VatForAll) => { setVatForAll(kind); setMissing(false) }, vatDue, setVatDue, answer, name, tie, write, total, open: (id: string) => { setWritten(0); setAnswers({}); setRefused({}); if (id === asked) void again(); else setAsked(id) } }
+  return { data, failed, lines, ready, questions, later, chosen, same, done, noVat, busy, missing, written, vatForAll, setVatForAll: (kind: VatForAll) => { setVatForAll(kind); setMissing(false) }, vatDue, setVatDue, answer, name, add, tie, write, total, open: (id: string) => { setWritten(0); setAnswers({}); setRefused({}); if (id === asked) void again(); else setAsked(id) } }
 }
 export type StatementWork = ReturnType<typeof useStatement>

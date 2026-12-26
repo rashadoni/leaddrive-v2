@@ -274,6 +274,18 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // A person names the payer: the line is offered again.
     const again = good<{ offer: LineOffer }>(await call(lineRoute.GET(req(`${ACCOUNTING}/statements/lines/${of(shown, "80.00").id}?counterparty=${cafe}`), ctx({ id: of(shown, "80.00").id })))).offer
     expect([again.counterpartyId, again.aim, again.ask]).toEqual([cafe, "oldest", null])
+    // Nobody in the list is the one: a card is opened for the name the bank writes, with its VÖEN and account; pressed twice, there is one card.
+    const { view: charged } = await load(exchange("2026-02-12", [{ way: "out", sum: "7.70", name: "Naxçıvan Bank ASC", voen: "1400057421", account: "AZ77NAXC", text: "Xidmət haqqı" }]))
+    const feeOf = of(charged, "7.70"), add = (name: string) => call(lineRoute.POST(req(`${ACCOUNTING}/statements/lines/${feeOf.id}`, "POST", { name }), ctx({ id: feeOf.id })))
+    expect([feeOf.party, feeOf.offer!.ask]).toEqual(["Naxçıvan Bank ASC", "who"])
+    const opened = good<{ offer: LineOffer }>(await add(feeOf.party)).offer
+    expect(good<{ offer: LineOffer }>(await add(feeOf.party)).offer.counterpartyId).toBe(opened.counterpartyId)
+    expect(await rows(`SELECT name, voen, "bankAccount" FROM companies WHERE id = $1`, opened.counterpartyId)).toEqual([{ name: "Naxçıvan Bank ASC", voen: "1400057421", bankAccount: "AZ77NAXC" }])
+    as("viewer")
+    expect((await add("Başqa MMC")).status).toBe(403)
+    as("admin", OTHER)
+    expect((await add("Başqa MMC")).status).toBe(404)
+    as("accountant")
     // «Вид оплаты» is not said by the program: without it the line is refused and nothing is written.
     const [silent] = await written([answerOf(of(shown, "590.00"), { vatKind: null })])
     expect([silent.payment, silent.code, silent.field]).toEqual([null, "PAYMENT_FIELD", "vatKind"])

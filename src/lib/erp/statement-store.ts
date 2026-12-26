@@ -7,6 +7,7 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { BOOKS_CURRENCY, openOn, type BankAccountRow } from "@/lib/erp/bank-accounts"
 import { readBankAccounts } from "@/lib/erp/bank-accounts-store"
 import { readContracts } from "@/lib/erp/contracts-store"
+import { createCounterparty } from "@/lib/erp/counterparties-store"
 import { usualContract } from "@/lib/erp/contracts"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { inTransaction, wallClock } from "@/lib/erp/document-writes"
@@ -16,6 +17,7 @@ import { organizationNow } from "@/lib/erp/organization-clock"
 import { COUNTER_ACCOUNT, OPERATION_FORMS, PURPOSE_MAX, RATE_OF_KIND, settlementSide, type PayForLine, type PaymentInput, type VatKind } from "@/lib/erp/payments"
 import { fitsLine, holdStatementLine, readOpenSums, writePayment, type OpenSums, type SettlementGlance } from "@/lib/erp/payments-store"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
+import { COUNTERPARTY_LIMITS, counterpartySchema } from "@/lib/erp/warehouses"
 import {
   aimOf, kindOfLine, linesOfAim, momentOfLine, operationOf, partyOf, samePayments, type Aim, type BankLine, type FoundBy, type HandPayment, type KnownParty, type OpenInvoice, type Recorded,
 } from "@/lib/erp/statement"
@@ -77,6 +79,8 @@ export interface LineOffer {
 export interface StatementLineCard extends Pick<BankLine, "id" | "bankAccountId" | "day" | "direction" | "amount" | "reference"> {
   /** What the bank wrote: the other side and what for. */
   said: string
+  /** The other side alone, as the bank names it; a card may be opened for it. */
+  party: string
   /** `done` — a payment stands on it; `same` — typed by hand already, to be tied; `offer` — waits for a person. */
   state: "done" | "same" | "offer"
   payment: PaymentGlance | null
@@ -178,6 +182,19 @@ export async function offerLine(orgId: string, lineId: string, party: string): P
   return offerFor(orgId, lineOf(row), { accounts, ...known, now, open: openReader(orgId) }, party)
 }
 
+/**
+ * «Завести карточку»: nobody in the list is the one the bank names — the bank itself, when it takes its fee. The card gets the VÖEN and the
+ * account as the bank wrote them, and the line is offered for it. A company of this very name is taken as it is: pressed twice, there is one card.
+ */
+export async function addPartyOfLine(orgId: string, userId: string, role: string, lineId: string, name: string): Promise<LineOffer> {
+  const row: LineRow | null = await prisma.bankStatementLine.findFirst({ where: { organizationId: orgId, id: lineId }, select: LINE })
+  if (!row) throw new ErpRefusal("STATEMENT_LINE_NOT_FOUND", 404)
+  const there: { id: string } | null = await prisma.company.findFirst({ where: { organizationId: orgId, name: { equals: name, mode: "insensitive" } }, select: { id: true }, orderBy: { createdAt: "asc" } })
+  const { taxId, account } = lineOf(row), voen = taxId.replace(/\D/g, "")
+  const card = counterpartySchema.parse({ name, voen: voen.length === 10 ? voen : "", bankAccount: account.length <= COUNTERPARTY_LIMITS.bankAccount ? account.trim() : "" })
+  return offerLine(orgId, lineId, there?.id ?? (await createCounterparty(orgId, userId, role, card)).id)
+}
+
 /** A line of the statement opened as a payment of its own: what the bank wrote stands in the form already. */
 export interface StatementStart { id: string; kind: MoneyKind; legalEntityId: string; bankAccountId: string; date: string; day: string; amount: string; counterpartyId: string | null; counterpartyName: string; paperNumber: string; purpose: string }
 export async function startOfLine(orgId: string, lineId: string): Promise<StatementStart> {
@@ -251,7 +268,7 @@ export async function readStatements(orgId: string, filter: { legalEntityId?: st
     const line = lineOf(row)
     const payment = paymentOf.get(row.id) ?? hand.get(same.get(row.id) ?? "") ?? null
     lines.push({
-      id: line.id, bankAccountId: line.bankAccountId, day: line.day, direction: line.direction, amount: line.amount, reference: line.reference, said: [line.name, line.purpose].filter(Boolean).join(", "),
+      id: line.id, bankAccountId: line.bankAccountId, day: line.day, direction: line.direction, amount: line.amount, reference: line.reference, said: [line.name, line.purpose].filter(Boolean).join(", "), party: line.name.trim(),
       state: paymentOf.has(row.id) ? "done" : payment ? "same" : "offer", payment: payment && glance(payment, names), offer: paymentOf.has(row.id) ? null : await offerFor(orgId, line, place),
     })
   }
