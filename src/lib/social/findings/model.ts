@@ -27,6 +27,9 @@ export interface FindingFact {
   author: string
   shelf: Exclude<FindingShelf, "any">
   decision: FindingDecision | null
+  /** Likes, comments and shares together, and how many saw it: as the place itself says, 0 — it says nothing. */
+  reactions?: number
+  views?: number
 }
 
 export interface FindingAsk {

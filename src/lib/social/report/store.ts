@@ -4,7 +4,7 @@ import { readSources } from "@/lib/social/findings/panel-store"
 import { placeStatus } from "@/lib/social/findings/places"
 import { loadFindingFacts, readBrands, readViews, withoutLegal, type FindingBrand } from "@/lib/social/findings/store"
 import { localDateTimeToUtc } from "@/lib/timezone"
-import { reportFigures, type ReportPost, type SocialReport } from "./model"
+import { onePerStory, reportFigures, type ReportPost, type SocialReport } from "./model"
 
 export interface ReportAsk {
   brand: string | null
@@ -38,9 +38,12 @@ export async function loadReport(organizationId: string, ask: ReportAsk, viewer:
   const active = brands.filter((brand) => brand.active)
   const looked = chosen ? [chosen.id] : (active.length ? active : brands).map((brand) => brand.id)
   const nameOf = new Map(brands.map((brand) => [brand.id, brand.name]))
-  const views = await readViews(organizationId, (ask.every ? all : bad).slice(0, ask.posts), viewer.mayLegal)
+  const shown = (ask.every ? all.map((fact) => ({ fact, alike: 0 })) : onePerStory(bad)).slice(0, ask.posts)
+  const views = await readViews(organizationId, shown.map(({ fact }) => fact), viewer.mayLegal)
+  const of = new Map(shown.map((one) => [one.fact.id, one]))
   const posts = views.map((view): ReportPost => ({
-    id: view.id, place: view.place, tone: view.tone, brands: view.brands.flatMap((id) => nameOf.get(id) ?? []), author: view.author, at: view.at,
+    id: view.id, place: view.place, tone: view.tone, brands: view.brands.flatMap((id) => nameOf.get(id) ?? []), author: view.author, handle: view.handle, at: view.at,
+    found: of.get(view.id)?.fact.at.getTime() === of.get(view.id)?.fact.createdAt.getTime(), reactions: of.get(view.id)?.fact.reactions ?? 0, views: of.get(view.id)?.fact.views ?? 0, alike: of.get(view.id)?.alike ?? 0,
     text: view.title ? [view.title, view.text].filter(Boolean).join(". ") : view.text, url: view.url, decision: view.decision?.kind ?? null,
   }))
   return {

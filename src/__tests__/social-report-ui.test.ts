@@ -23,14 +23,14 @@ vi.mock("next-intl", async (importOriginal) => {
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 
 import { ReportBoard } from "@/components/social/findings/report-board"
-import { shortText, periodText } from "@/lib/social/report/model"
+import { onePerStory, shortText, periodText } from "@/lib/social/report/model"
 import { printable, reportPdf } from "@/lib/social/report/pdf"
 import { reportWords } from "@/lib/social/report/words"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const POST = { id: "p1", place: "tiktok", tone: "bad", brands: ["Nümunə Çay"], author: "Aytən", at: "2026-12-20T10:00:00.000Z", text: "Nümunə pisdir", url: "https://video.example/1", decision: null }
-const REPORT = { brand: null, brands: ["Nümunə Çay", "Nümunə Su"], days: 7, first: "2026-12-19", last: "2026-12-25", zone: "Asia/Baku", total: 10, tones: { bad: 3, neu: 5, good: 2 }, before: 1, places: [{ place: "tiktok", total: 10, bad: 3 }, { place: "web", total: 0, bad: 0 }], silent: ["instagram", "web"], topic: "növbə", decided: 1, waiting: 2, posts: [POST, { ...POST, id: "p2", decision: "replied" }], capped: false }
+const POST = { id: "p1", place: "tiktok", tone: "bad", brands: ["Nümunə Çay"], author: "Aytən", at: "2026-12-20T10:00:00.000Z", text: "Nümunə pisdir", url: "https://video.example/1", decision: null, handle: "ayten", found: false, reactions: 12, views: 3400, alike: 0 }
+const REPORT = { brand: null, brands: ["Nümunə Çay", "Nümunə Su"], days: 7, first: "2026-12-19", last: "2026-12-25", zone: "Asia/Baku", total: 10, tones: { bad: 3, neu: 5, good: 2 }, before: 1, reactions: 320, views: 12400, byDay: ["19", "20", "21", "22", "23", "24", "25"].map((day, index) => ({ day: `2026-12-${day}`, total: [0, 4, 1, 2, 0, 1, 2][index], bad: [0, 2, 0, 1, 0, 0, 0][index] })), places: [{ place: "tiktok", total: 10, bad: 3 }, { place: "web", total: 0, bad: 0 }], silent: ["instagram", "web"], topic: "növbə", decided: 1, waiting: 2, posts: [POST, { ...POST, id: "p2", decision: "replied" }], capped: false }
 const MAIL = { enabled: false, chosen: [], people: [{ id: "u1", name: "Aynur" }, { id: "u2", name: "Kamran" }], gets: ["u1"], nextDay: "2026-12-28" }
 
 describe("«Hesabat»", () => {
@@ -62,11 +62,13 @@ describe("«Hesabat»", () => {
 
   it("says it in sentences, names where nobody looks, and opens the posts a figure counted", async () => {
     await open()
-    expect(el("report-lead").textContent).toBe("Bu dövrdə 10 yazı tapıldı, onlardan 3 narazıdır. Bu, əvvəlki eyni dövrdən 2 çoxdur. Narazı yazılarda ən çox təkrarlanan söz: «növbə».")
+    expect(el("report-lead").textContent).toBe("Bu dövrdə 10 yazı tapıldı, onlardan 3 mənfidir. Mənfi yazılar əvvəlki eyni dövrdən 2 çoxdur. Mənfi yazılarda ən çox təkrarlanan söz: «növbə».")
     expect(el("report-silent").textContent).toContain("Instagram, Xəbər saytları")
-    expect(el("report-did").textContent).toBe("Narazı yazılar üzrə qərar verilib: 1. Qərar gözləyir: 2.")
+    expect(el("report-days").children).toHaveLength(7)
+    expect(el("where-tiktok").textContent).toBe("TikTok103 mənfi")
+    expect(el("report-did").textContent).toBe("Mənfi yazılar üzrə qərar verilib: 1. Qərar gözləyir: 2.")
     expect(el("report-bad").getAttribute("href")).toBe("/social-monitoring?scope=all&view=mentions&shelf=any&days=7&tone=bad")
-    expect(el("report-sheet").textContent).toContain("Daha 1 narazı yazı var.")
+    expect(el("report-sheet").textContent).toContain("Daha 1 mənfi yazı var.")
   })
 
   it("keeps the brand and the period in the address, and shows a past week without wrong links", async () => {
@@ -107,6 +109,17 @@ describe("the sheet as a file", () => {
     expect(printable("𝗕𝗮𝗸ı 😡👍🏽, çox bahadır 🇦🇿")).toBe("Bakı, çox bahadır")
     expect(shortText("bir iki üç", 7)).toBe("bir…")
     expect(periodText({ first: "2026-12-28", last: "2027-01-03" })).toBe("28.12.2026 – 03.01.2027")
+  })
+  it("one poster on three pages is one card, short lines and decided ones stand alone", () => {
+    const poster = "Diqqət! Mağazalarda köhnə tarixli Nümunə Çay qutuları satılır, alarkən son istifadə tarixinə mütləq baxın"
+    const facts = [["a", poster, null], ["b", "Dəm qazından zəhərləndi", null], ["c", `${poster}!!`, null], ["d", "Dəm qazından zəhərləndi", null], ["e", poster, "seen"], ["f", poster.toUpperCase(), null]].map(([id, text, decision]) => ({ id, text, decision }))
+    expect(onePerStory(facts as never).map(({ fact, alike }) => [fact.id, alike])).toEqual([["a", 2], ["b", 0], ["d", 0], ["e", 0]])
+  })
+  it("draws a month, an empty period and a report without reactions", async () => {
+    const words = await reportWords("az")
+    const month = { ...REPORT, days: 30, reactions: 0, views: 0, byDay: Array.from({ length: 30 }, (_, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, total: index % 5, bad: 0 })) }
+    const none = { ...REPORT, total: 0, tones: { bad: 0, neu: 0, good: 0 }, places: [], posts: [], reactions: 0, views: 0, byDay: [] }
+    for (const report of [month, none]) expect(reportPdf(report as never, words).length).toBeGreaterThan(1000)
   })
   it("takes as many pages as thirty long posts need, in the three languages", async () => {
     const posts = Array.from({ length: 30 }, (_, index) => ({ ...POST, id: String(index), text: "Uzun yazı ".repeat(60) }))
