@@ -215,11 +215,13 @@ async function vatHistories(orgId: string, productIds: string[]): Promise<Map<st
 export const LIST_LIMIT = 1000
 
 /** One level of the list: its folders and its items; a search looks through every folder. */
-export async function readItems(orgId: string, options: { folderId: string | null; search: string }): Promise<{ folders: Folder[]; items: ItemRow[]; more: boolean }> {
+/** `kind` — every item of that kind, whatever folder it lies in. */
+export async function readItems(orgId: string, options: { folderId: string | null; search: string; kind?: ItemKind }): Promise<{ folders: Folder[]; items: ItemRow[]; more: boolean }> {
   const search = options.search.trim()
   const where = search
     ? { organizationId: orgId, OR: [{ name: { contains: search, mode: "insensitive" as const } }, { sku: { contains: search, mode: "insensitive" as const } }] }
-    : { organizationId: orgId, folderId: options.folderId }
+    : { organizationId: orgId, ...(options.kind ? {} : { folderId: options.folderId }) }
+  if (options.kind) Object.assign(where, { erpKind: options.kind, isActive: true })
   const [rows, folders, on] = await Promise.all([
     prisma.product.findMany({ where, select: ITEM_SELECT, orderBy: { name: "asc" }, take: LIST_LIMIT + 1 }),
     readFolders(orgId),
@@ -227,7 +229,7 @@ export async function readItems(orgId: string, options: { folderId: string | nul
   ]) as [{ id: string; name: string; sku: string | null; unit: string | null; erpKind: string | null; folderId: string | null; isActive: boolean }[], Folder[], string]
   const histories = await vatHistories(orgId, rows.map((row) => row.id))
   return {
-    folders: search ? [] : folders.filter((folder) => folder.parentId === options.folderId),
+    folders: search || options.kind ? [] : folders.filter((folder) => folder.parentId === options.folderId),
     items: rows.slice(0, LIST_LIMIT).map((row) => ({
       id: row.id, name: row.name, sku: row.sku ?? "", unit: row.unit ?? "", erpKind: (row.erpKind as ItemKind | null) ?? null,
       folderId: row.folderId, active: row.isActive, vatRate: rateOn(histories.get(row.id) ?? [], on),

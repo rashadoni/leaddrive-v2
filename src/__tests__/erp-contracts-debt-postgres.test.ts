@@ -53,7 +53,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "erp_payment_lines", "erp_document_advances", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
+  "erp_payment_lines", "erp_adjustment_lines", "erp_reconciliations", "erp_document_advances", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
   "acc_entries", "erp_operation_lines", "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
   "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
@@ -182,6 +182,7 @@ ALTER TABLE "products" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUM
 ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "bank_accounts" DROP COLUMN "legalEntityId", DROP COLUMN "accountKind", DROP COLUMN "openedOn", DROP COLUMN "closedOn";
 ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "erpContactPersonId";
+ALTER TABLE "invoice_payments" DROP COLUMN "erpDocumentId";
 ${MIGRATIONS.map((one) => readFileSync(`prisma/migrations/${one}/migration.sql`, "utf8")).join("\n")}`)
     sql(scratch!.adminDb, BEFORE_THE_CARD)
     sql(scratch!.adminDb, `BEGIN;
@@ -197,6 +198,7 @@ ${readFileSync("prisma/migrations/20270402090000_erp_payment_entries/migration.s
 ${readFileSync("prisma/migrations/20270403090000_erp_payment_vat/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270403150000_erp_statement_lines/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270404090000_erp_advance_offset/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270405090000_erp_crm_invoices_adjustment/migration.sql", "utf8")}
 COMMIT;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.

@@ -91,6 +91,7 @@ export function ContractsAndDebts({ filter }: { /** «Организация:» 
         <Picture name="contracts" from="modules" size="lg" />
         <div className="min-w-0 flex-1 basis-56"><h1 className="text-3xl font-extrabold leading-tight">{t("title")}</h1><p className="text-muted-foreground">{t("text")}</p><GuideButton guide={guide} /></div>
         {look && <LookSwitch look={look} onChange={(next) => { setForm(null); setLook(next) }} />}
+        <div className="flex flex-wrap gap-2 max-sm:w-full"><Button asChild variant="outline" className="min-h-11 max-sm:flex-1"><Link href="/accounting/adjustments" data-testid="to-adjustments">{t("toAdjust")}</Link></Button><Button asChild variant="outline" className="min-h-11 max-sm:flex-1"><Link href="/accounting/reconciliations" data-testid="to-acts">{t("toAct")}</Link></Button></div>
         {data?.mayWrite && <Button className="min-h-12 px-6 text-base font-semibold max-sm:w-full" onClick={() => open({ contract: null, start })} data-testid="contract-new">{t("new")}</Button>}
       </section>
       <GuidePanel guide={guide} />

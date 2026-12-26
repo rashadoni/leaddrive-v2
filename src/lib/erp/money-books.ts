@@ -11,12 +11,14 @@ import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
 
-export type FactKind = "purchase.goods" | "purchase.vat" | "sale.revenue" | "sale.vat" | "sale.cost" | "transfer.goods" | "surplus.goods" | "opening.goods" | "writeoff.cost" | "requisition.cost"
+export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | "sale.revenue" | "sale.vat" | "sale.cost" | "transfer.goods" | "surplus.goods" | "opening.goods" | "writeoff.cost" | "requisition.cost"
   // Money (card 033): what was paid and what came, by whose debt or advance it was, between our own places, and the VAT it makes due.
   | "payment.supplier" | "payment.supplierAdvance" | "payment.customer" | "payment.customerAdvance" | "payment.expense"
   | "receipt.customer" | "receipt.customerAdvance" | "receipt.supplier" | "receipt.supplierAdvance" | "receipt.income" | "transfer.money" | "vat.due"
   // The advance an invoice takes, the VAT of a buyer's advance it brings back, and the VAT that comes out of the budget with money given back (card 035).
   | "advance.customer" | "advance.supplier" | "advance.vat" | "vat.back"
+  // «Корректировка долга» (card 036): an advance set against a debt, two debts that meet, a debt written off.
+  | "adjust.advance" | "adjust.advanceOut" | "adjust.debts" | "adjust.writeoff"
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
@@ -25,8 +27,10 @@ export type FactKind = "purchase.goods" | "purchase.vat" | "sale.revenue" | "sal
 export interface FactLine { legalEntityId: string; kind: FactKind; date: string; itemId: string; layerId: string; account: string; costItemId: string; vatRate: string; rulesDay: string; quantity: string; amount: string
   /** Of money: our place it left or came to and the account named for it, the other place of a transfer, what it was paid under and for, the article. */
   placeId: string; placeAccount: string; otherPlaceId: string; contractId: string; settlementDocumentId: string; cashFlowItemId: string
+  /** Of a correction of debts: the settlement of its second side. */
+  otherContractId: string; otherDocumentId: string
 }
-export const factOf = (fact: Pick<FactLine, "legalEntityId" | "kind" | "date" | "itemId" | "amount"> & Partial<FactLine>): FactLine => ({ layerId: "", account: "", costItemId: "", vatRate: "", rulesDay: "", quantity: "0", placeId: "", placeAccount: "", otherPlaceId: "", contractId: "", settlementDocumentId: "", cashFlowItemId: "", ...fact })
+export const factOf = (fact: Pick<FactLine, "legalEntityId" | "kind" | "date" | "itemId" | "amount"> & Partial<FactLine>): FactLine => ({ layerId: "", account: "", costItemId: "", vatRate: "", rulesDay: "", quantity: "0", placeId: "", placeAccount: "", otherPlaceId: "", contractId: "", settlementDocumentId: "", cashFlowItemId: "", otherContractId: "", otherDocumentId: "", ...fact })
 export interface SettlementLine {
   legalEntityId: string; side: "supplier" | "customer"; counterpartyId: string; contractId: string
   /** The document the debt stands on: the invoice itself. */
@@ -72,10 +76,13 @@ function offsetOf(head: InvoiceHead, side: "supplier" | "customer", taken: reado
   }
 }
 
-/** What a posted «Поступление» says: each item's goods and VAT, the debt with VAT in one sum, «начислено» of the invoice, the advance it takes. */
+/**
+ * What a posted «Поступление» says: each item's goods and VAT, the debt with VAT in one sum, «начислено» of the invoice, the advance it takes.
+ * A service is no goods: it goes to the account of its line, and its VAT to the account of services (rule CH-09).
+ */
 export function purchaseMoney(
   head: InvoiceHead,
-  lines: readonly { itemId: string; /** With VAT. */ total: string; /** To the kopeck. */ vatEntry: string }[],
+  lines: readonly { itemId: string; /** With VAT. */ total: string; /** To the kopeck. */ vatEntry: string; /** «Счёт затрат» of a service and its article. */ cost?: { account: string; costItemId: string } }[],
   advances: AdvancesTaken = NO_ADVANCES,
 ): MoneyLines {
   const { legalEntityId, counterpartyId, date } = head
@@ -86,8 +93,8 @@ export function purchaseMoney(
     const net = toUnits(line.total, SCALE.money) - tax
     goods += net
     vat += tax
-    const fact = (kind: FactKind, units: bigint): FactLine[] => (units === 0n ? [] : [factOf({ legalEntityId, kind, date, itemId: line.itemId, amount: fromUnits(units, SCALE.money) })])
-    return [...fact("purchase.goods", net), ...fact("purchase.vat", tax)]
+    const fact = (kind: FactKind, units: bigint, more: Partial<FactLine> = {}): FactLine[] => (units === 0n ? [] : [factOf({ legalEntityId, kind, date, itemId: line.itemId, amount: fromUnits(units, SCALE.money), ...more })])
+    return [...(line.cost ? fact("purchase.service", net, line.cost) : fact("purchase.goods", net)), ...fact("purchase.vat", tax)]
   })
   // A receipt written without prices has goods and no debt yet: the accountant puts the prices, and the books follow.
   if (goods + vat === 0n) return NO_MONEY
@@ -163,7 +170,7 @@ interface Sum<L> { name: keyof L & string; scale: number }
 interface Book<L> { table: string; keys: readonly (keyof L & string)[]; sums: readonly Sum<L>[] }
 const AMOUNT = { name: "amount", scale: SCALE.money } as const
 const QUANTITY = { name: "quantity", scale: SCALE.quantity } as const
-const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId", "account", "costItemId", "vatRate", "rulesDay", "placeId", "placeAccount", "otherPlaceId", "contractId", "settlementDocumentId", "cashFlowItemId"], sums: [AMOUNT, QUANTITY] }
+const FACTS: Book<FactLine> = { table: "erp_facts", keys: ["legalEntityId", "kind", "date", "itemId", "layerId", "account", "costItemId", "vatRate", "rulesDay", "placeId", "placeAccount", "otherPlaceId", "contractId", "settlementDocumentId", "cashFlowItemId", "otherContractId", "otherDocumentId"], sums: [AMOUNT, QUANTITY] }
 const SETTLEMENTS: Book<SettlementLine> = { table: "erp_settlements", keys: ["legalEntityId", "side", "counterpartyId", "contractId", "settlementDocumentId", "debtKind", "date"], sums: [AMOUNT] }
 const VAT: Book<VatLine> = { table: "erp_vat_events", keys: ["legalEntityId", "side", "counterpartyId", "settlementDocumentId", "event", "date"], sums: [AMOUNT, { name: "vat", scale: SCALE.money }] }
 const VALUE: Book<ValueLine> = { table: "wh_value_entries", keys: ["legalEntityId", "itemId", "layerId", "date", "direction"], sums: [AMOUNT, QUANTITY] }

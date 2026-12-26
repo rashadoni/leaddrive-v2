@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Network, Pencil, Trash2, Undo2 } from "lucide-react"
+import { DocumentRefusal } from "@/components/erp/document-refusal"
 import { DocumentAccountsBlock } from "@/components/erp/document-accounts"
 import { EntriesOfDocument } from "@/components/erp/document-entries"
 import { EqaimeOfDocument } from "@/components/erp/document-eqaime"
@@ -56,12 +57,12 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
           {fresh && posted && (
             <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-emerald-600/12 p-4 md:p-5" role="status" data-testid="document-done">
               <span className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Check className="size-6" aria-hidden /></span>
-              <div className="min-w-0 flex-1"><p className="text-xl font-extrabold leading-tight">{kindWords("done")}</p><p className="text-sm text-muted-foreground">{t("doneText", { number: card.number })}</p></div>
+              <div className="min-w-0 flex-1"><p className="text-xl font-extrabold leading-tight">{work.services ? t("serviceDone") : kindWords("done")}</p><p className="text-sm text-muted-foreground">{t("doneText", { number: card.number })}</p></div>
               <div className="flex flex-wrap gap-2 max-sm:w-full">
                 {/* Made from a count, it leads back there: the other side of the difference may still be open. */}
                 <Button asChild variant="outline" className="min-h-11 max-sm:flex-1">{card.stocktaking
                   ? <Link href={`${DOCUMENT_PAGES.stocktaking}/${card.stocktaking.id}`} data-testid="done-to-count">{t("toCount")}</Link>
-                  : <Link href={`${DOCUMENT_PAGES[kind]}/new`} data-testid="done-another">{kindWords("another")}</Link>}</Button>
+                  : <Link href={`${DOCUMENT_PAGES[kind]}/new${work.services ? "?operation=services" : ""}`} data-testid="done-another">{work.services ? t("serviceAnother") : kindWords("another")}</Link>}</Button>
                 <Button asChild variant="ghost" className="min-h-11 max-sm:flex-1"><Link href="/warehouse">{t("toPanel")}</Link></Button>
               </div>
             </div>
@@ -69,14 +70,14 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
           {counting && posted && <CountDifference work={work} />}
           <section className={BLOCK}>
             <div className="mb-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
-              <Picture name={KIND_PICTURE[kind]} />
+              <Picture name={work.services ? "accounting/fee" : KIND_PICTURE[kind]} />
               <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-5rem)]">
-                <h1 className={cn("text-2xl font-extrabold leading-tight", marked && "text-muted-foreground line-through")} data-testid="document-said">{say({ ...card, count: card.lines.length })}</h1>
+                <h1 className={cn("text-2xl font-extrabold leading-tight", marked && "text-muted-foreground line-through")} data-testid="document-said">{work.services ? t("serviceSaid", { party: card.counterpartyName ?? "" }) : say({ ...card, count: card.lines.length })}</h1>
                 <p className="text-sm text-muted-foreground">{words(`kinds.${kind}`)} {card.number} · {moment(card.date)}</p>
               </div>
               <Tag tone={posted ? "good" : marked ? "bad" : "plain"} testId="document-state">{words(`states.${card.state}`)}</Tag>
             </div>
-            {failed && <p className="mb-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>}
+            <DocumentRefusal text={failed} invoiceId={card.invoice?.id} className="mb-3 rounded-xl px-4 py-3" />
             {marked && <p className="mb-3 rounded-xl bg-muted/60 px-4 py-3 text-muted-foreground" data-testid="document-marked">{words("markedHint")}</p>}
             {needsNumber && mayEdit && (
               <div className="mb-3 rounded-2xl bg-primary/8 p-3.5" data-testid="needs-eqaime">
@@ -93,9 +94,9 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
               {card.lines.map((line) => (
                 <li key={line.lineNo} className="flex items-center gap-3 py-2.5">
                   <Badge name={line.itemName || "?"} size="sm" />
-                  <span className="min-w-0 flex-1"><span className="block break-words font-semibold leading-snug">{line.itemName}</span><span className="block text-sm text-muted-foreground">{line.warehouseName || card.warehouseName}{card.toWarehouseName ? ` → ${card.toWarehouseName}` : ""}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block break-words font-semibold leading-snug">{line.itemName}</span><span className="block text-sm text-muted-foreground">{work.services ? [line.costAccount, line.costItemName].filter(Boolean).join(" · ") : line.warehouseName || card.warehouseName}{card.toWarehouseName ? ` → ${card.toWarehouseName}` : ""}</span></span>
                   <b className={cn("whitespace-nowrap text-lg tabular-nums", posted && kind !== "transfer" && (way === "in" ? "text-emerald-700 dark:text-emerald-300" : way === "out" ? "text-orange-800 dark:text-orange-300" : ""))}>
-                    {posted && kind !== "transfer" ? (way === "in" ? "+" : way === "out" ? "−" : "") : ""}{plainQuantity(line.quantity)} {line.unit}
+                    {posted && kind !== "transfer" && !work.services ? (way === "in" ? "+" : way === "out" ? "−" : "") : ""}{plainQuantity(line.quantity)} {line.unit}
                   </b>
                 </li>
               ))}

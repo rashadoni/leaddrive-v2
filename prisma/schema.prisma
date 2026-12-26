@@ -4936,6 +4936,8 @@ model InvoicePayment {
   paymentDate    DateTime     @default(now())
   reference      String?
   notes          String?
+  /// The payment of the accounting this one was recorded by: it is taken off there, not in the CRM (ERP card 036).
+  erpDocumentId  String?
   createdBy      String?
   createdAt      DateTime     @default(now())
   bankLine         BankStatementLine?
@@ -27285,8 +27287,12 @@ model ErpDocument {
   /// «Накладная №» and «от» of the e-qaimə — the supplier's on a receipt, ours on a sale: «MT» and twelve digits.
   incomingNumber String   @default("")
   incomingDate   DateTime? @db.Date
-  /// «Счет на оплату» of a «Реализация» (card 016): the CRM invoice it ships.
+  /// «Счет на оплату» of a «Реализация» (card 016): the CRM invoice it ships; of a payment (card 036): the one it pays.
   invoiceId      String?
+  /// The payment of the CRM this one takes into the books: it was recorded before the first sale (card 036).
+  takesPaymentId     String?
+  /// The supplier's bill of the CRM a service was received by (card 036).
+  billId             String?
   /// The document this one was made from («Создать на основании»).
   basedOnId      String?
   /// «Основание» of «Оприходование» and «Списание» (card 017).
@@ -27414,6 +27420,46 @@ model ErpDocumentAdvance {
   @@unique([organizationId, documentId, advanceDocumentId], map: "erp_document_advances_once_key")
   @@index([organizationId, advanceDocumentId], map: "erp_document_advances_advance_idx")
   @@map("erp_document_advances")
+}
+
+/// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.
+model ErpAdjustmentLine {
+  organizationId       String
+  documentId           String
+  lineNo               Int
+  /// "taken" | "closed"
+  part                 String
+  /// "customer" | "supplier"
+  side                 String
+  /// "debt" | "advance"
+  debtKind             String
+  contractId           String
+  settlementDocumentId String
+  amount               Decimal @db.Decimal(18, 2)
+
+  @@id([organizationId, documentId, lineNo])
+  @@unique([organizationId, documentId, side, debtKind, contractId, settlementDocumentId], map: "erp_adjustment_lines_once_key")
+  @@index([organizationId, settlementDocumentId], map: "erp_adjustment_lines_settlement_idx")
+  @@map("erp_adjustment_lines")
+}
+
+/// «Акт сверки расчетов» (ERP card 036): the period and what stood between the two sides when it was filled.
+model ErpReconciliation {
+  organizationId String
+  documentId     String
+  dateFrom       DateTime @db.Date
+  dateTo         DateTime @db.Date
+  /// Of whose settlements it is: "customer", "supplier"; empty — of both.
+  side           String?
+  /// «Сверка согласована».
+  agreed         Boolean  @default(false)
+  opening        Decimal  @default(0) @db.Decimal(18, 2)
+  /// The balance the other side has in its books; empty — not told yet.
+  theirs         Decimal? @db.Decimal(18, 2)
+  lines          Json     @default("[]")
+
+  @@id([organizationId, documentId])
+  @@map("erp_reconciliations")
 }
 
 /// «MCP Connect» (src/lib/mcp): one person's CRM connected to their own Claude or ChatGPT. Reads only, as that
@@ -27639,6 +27685,9 @@ model ErpFact {
   contractId           String        @default("")
   settlementDocumentId String        @default("")
   cashFlowItemId       String        @default("")
+  /// Of a correction of debts (card 036): the contract and the document of its second side.
+  otherContractId      String              @default("")
+  otherDocumentId      String              @default("")
   txid           Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
 
   @@id([organizationId, postingId, lineNo])

@@ -180,7 +180,7 @@ export function PaymentContract({ work }: { work: PaymentWork }) {
 
 /** One account of the chart; `first` stand before the others while nothing is searched. */
 export function ChartChoice({ work, value, first = [], onPick, label, invalid = false, small = false, usual = "", clears = true, codeOnly = false, testId }: {
-  work: PaymentWork; value: string | null; first?: readonly string[]; onPick: (code: string | null) => void; label: string; invalid?: boolean; small?: boolean; /** What the program puts when nothing is chosen. */ usual?: string; clears?: boolean; /** In a row of the table: the name is under the cursor. */ codeOnly?: boolean; testId: string
+  work: { start: Pick<PaymentWork["start"], "chart">; editable: boolean }; value: string | null; first?: readonly string[]; onPick: (code: string | null) => void; label: string; invalid?: boolean; small?: boolean; /** What the program puts when nothing is chosen. */ usual?: string; clears?: boolean; /** In a row of the table: the name is under the cursor. */ codeOnly?: boolean; testId: string
 }) {
   const t = useTranslations("erpWork.operations")
   const [search, setSearch] = useState("")
