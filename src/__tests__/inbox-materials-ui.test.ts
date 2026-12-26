@@ -129,7 +129,7 @@ describe("one material", () => {
     expect(byTest("material-channels")!.textContent).toContain("Instagramgetmir: hədd 25 MB, fayl 38 MB")
     expect(byTest("material-use")!.textContent).toBe("Son 30 gündə heç kimə göndərilməyib.")
     await click(tile("plan"))
-    expect(byTest("material-use")!.textContent).toBe("Son 30 gündə 31 müştəriyə gedib: avtomatik cavab 19, əməkdaş 12.")
+    expect(byTest("material-use")!.textContent).toBe("Son 30 gündə 31 müştəriyə gedib: avtomatik cavab 19, əməkdaş 12, AI 0.")
     expect(panel()!.textContent).toContain("Bu faylı göndərən qaydalar: «Plan»")
   })
 

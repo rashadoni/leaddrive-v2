@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useLocale } from "next-intl"
-import { Sparkles, X } from "lucide-react"
+import { Paperclip, Sparkles, X } from "lucide-react"
 
 /**
  * A2 — operator review of a pending AI reply draft (SocialConversation.metadata.aiDraft).
@@ -18,6 +18,8 @@ type PanelDraft = {
   channel: string
   createdAt: string
   inboundPreview?: string
+  /** «AI fayl göndərir»: the materials that go after the words. */
+  files?: { id: string; name: string }[]
 }
 
 type Loc = "en" | "ru" | "az"
@@ -35,6 +37,10 @@ export const AI_DRAFT_PANEL_COPY: Record<Loc, Record<string, string>> = {
     scoring_failed: "quality scoring failed",
     commitment_guard: "unsupported promise blocked",
     handoff: "the AI is not sure — needs a person",
+    files: "Goes with the reply:",
+    without: "Send without the file",
+    withoutNow: "Only the text goes.",
+    back: "Return the file",
   },
   ru: {
     title: "Черновик AI — нужна проверка",
@@ -48,6 +54,10 @@ export const AI_DRAFT_PANEL_COPY: Record<Loc, Record<string, string>> = {
     scoring_failed: "скоринг качества не сработал",
     commitment_guard: "неподтверждённое обещание заблокировано",
     handoff: "ИИ не уверен — нужен человек",
+    files: "Уйдёт вместе с ответом:",
+    without: "Отправить без файла",
+    withoutNow: "Уйдёт только текст.",
+    back: "Вернуть файл",
   },
   az: {
     title: "AI qaralaması — yoxlama lazımdır",
@@ -61,6 +71,10 @@ export const AI_DRAFT_PANEL_COPY: Record<Loc, Record<string, string>> = {
     scoring_failed: "keyfiyyət balı alınmadı",
     commitment_guard: "təsdiqlənməmiş vəd bloklandı",
     handoff: "AI əmin deyil — insan lazımdır",
+    files: "Cavabla birlikdə gedəcək:",
+    without: "Faylsız göndər",
+    withoutNow: "Yalnız mətn gedəcək.",
+    back: "Faylı qaytar",
   },
 }
 
@@ -80,6 +94,7 @@ export function AiDraftPanel({
   const c = AI_DRAFT_PANEL_COPY[locale] ?? AI_DRAFT_PANEL_COPY.en
   const [draft, setDraft] = useState<PanelDraft | null>(null)
   const [text, setText] = useState("")
+  const [withoutFiles, setWithoutFiles] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -87,6 +102,7 @@ export function AiDraftPanel({
     let cancelled = false
     setDraft(null)
     setError(null)
+    setWithoutFiles(false)
     if (!scid) return
     fetch(`/api/v1/inbox/conversations/${scid}`, { headers })
       .then((r) => (r.ok ? r.json() : null))
@@ -114,7 +130,7 @@ export function AiDraftPanel({
       const res = await fetch(`/api/v1/inbox/conversations/${scid}/ai-draft`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify(action === "send" ? { action, text } : { action }),
+        body: JSON.stringify(action === "send" ? { action, text, ...(withoutFiles ? { withoutFiles } : {}) } : { action }),
       })
       const j = await res.json().catch(() => null)
       if (!res.ok) {
@@ -163,6 +179,15 @@ export function AiDraftPanel({
         className="mt-2 w-full resize-y rounded-md border border-violet-200 bg-background px-2 py-1.5 text-sm dark:border-violet-800"
         disabled={busy}
       />
+      {!!draft.files?.length && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" data-testid="ai-draft-files">
+          <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <span>{withoutFiles ? c.withoutNow : <>{c.files} <b>{draft.files.map((file) => `«${file.name}»`).join(", ")}</b></>}</span>
+          <button type="button" disabled={busy} onClick={() => setWithoutFiles((value) => !value)} className="font-medium text-orange-700 underline-offset-2 hover:underline dark:text-orange-300">
+            {withoutFiles ? c.back : c.without}
+          </button>
+        </p>
+      )}
       {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
       <div className="mt-2 flex items-center gap-2">
         <button

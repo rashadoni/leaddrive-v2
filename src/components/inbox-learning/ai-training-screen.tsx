@@ -24,6 +24,7 @@ import { startVisibleInterval } from "@/lib/client/visible-interval"
 import { PriceListDialog } from "@/components/inbox-learning/price-list-dialog"
 import { usePageJob } from "@/lib/client/page-job"
 import { AgentWordsCard, AppNumberSwitch, ChannelExtras, CommonRules, ModeChooser, useChannelAgent } from "@/components/inbox-learning/agent-panel"
+import { AiFilesCard } from "@/components/inbox-learning/ai-files-card"
 import { AiMemoryCard } from "@/components/inbox-learning/ai-memory-card"
 
 /**
@@ -424,6 +425,8 @@ export function AiTrainingScreen() {
             <ChannelExtras key={channel.id} agent={agent} />
             {/* One switch for every channel, open on the page: what the AI reads of a conversation (lib/inbox/ai-memory). */}
             <AiMemoryCard />
+            {/* …and what it may send: files from «Materiallar» (lib/inbox/materials/ai-files). */}
+            <AiFilesCard />
             <CommonRules />
           </>
       )}

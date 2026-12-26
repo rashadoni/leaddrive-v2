@@ -31,6 +31,7 @@ export default function InboxMaterialsHelpAz() {
       <HelpSection title="Müştəriyə necə göndərmək olar">
         <HelpStep n={1}><p>Yazışmada cavab xanasının altındakı <HelpKey>Materiallar</HelpKey> düyməsini basıb faylı seçin. Bir neçəsini götürmək olar: hər biri ayrıca mesaj kimi gedir, mətn sonuncu ilə.</p></HelpStep>
         <HelpStep n={2}><p><HelpKey>Avtomatik cavablar</HelpKey> bölməsində qaydanı açın və «Cavabla gedən fayllar» hissəsinə üçədək fayl əlavə edin: onlar mətndən sonra gedir.</p></HelpStep>
+        <HelpStep n={3}><p>Faylı AI-ın göndərməsi üçün <HelpKey>AI agent</HelpKey> bölməsində <HelpKey>AI fayl göndərir</HelpKey> açarını yandırın.</p></HelpStep>
         <HelpCallout kind="warning">Buradakı hər fayl müştəriyə gedə bilər: daxili qiymətləri və müqavilələri qoymayın. Avtomatik cavabın faylı çatmasa, yazışmada qırmızı görünür və komandaya bildiriş gəlir.</HelpCallout>
       </HelpSection>
     </div>

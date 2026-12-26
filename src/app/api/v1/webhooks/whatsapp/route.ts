@@ -50,6 +50,9 @@ import { whatsappTicketUrgency } from "@/lib/inbox/whatsapp-ticket-urgency"
 import { recordInboundAttack, screenInboundCustomerTexts } from "@/lib/ai/inbound-screen"
 import { AI_MEMORY_RULE, withoutMemoryMarks, withoutMemoryMarksInTurns } from "@/lib/inbox/ai-memory"
 import { loadConversationMemory } from "@/lib/inbox/ai-memory-store"
+import { saysFileIsComing } from "@/lib/inbox/materials/ai-files"
+import { loadAiFiles, sendAiFiles } from "@/lib/inbox/materials/ai-files-store"
+import { trackMaterialSend } from "@/lib/inbox/materials/send"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
 import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
@@ -1957,6 +1960,10 @@ async function handleAiAutoReply(
   const termFacts = systemPrompt + (memory?.employeeWords ? `\n${memory.employeeWords}` : "")
   // The rule of memory joins the behaviour rules AFTER the facts were taken: it is no company fact.
   if (memory) systemPrompt += AI_MEMORY_RULE
+  // «AI fayl göndərir» (lib/inbox/materials/ai-files): the materials this answer may carry. A file's name is no fact
+  // for the price rule either.
+  const files = await loadAiFiles({ organizationId, conversationId: opts.conversationId, channel: "whatsapp", customerText: userMessage, turns: cleanMessages, language: replyLocale })
+  systemPrompt += files?.prompt ?? ""
   // The last instruction: the language of this answer and whether it greets. After the guard's facts
   // were taken, so it adds nothing to them.
   systemPrompt += whatsAppLanguageRule(turnLanguage, { firstReply: !cleanMessages.some((message) => message.role === "assistant") })
@@ -1998,10 +2005,13 @@ async function handleAiAutoReply(
     // No wording is trusted alone with the language: a reply that is plainly not in the language of
     // the turn is rewritten into it once, by a short second request that changes nothing else, and a
     // Russian or English reply does not open with «Salam» (lib/inbox/whatsapp-reply-language).
+    // Which files go, and what of the words then holds: decided before the language is judged, so no mark of a file
+    // is ever rewritten.
+    const settled = files ? files.settle(memory ? withoutMemoryMarks(modelReply) : modelReply) : null
     const inLanguage = await replyInLanguage({
       // The marks of the remembered conversation are the model's reading aid, never the customer's —
       // and they are Russian words: a copied one is taken off before the reply's language is judged.
-      reply: memory ? withoutMemoryMarks(modelReply) : modelReply,
+      reply: settled ? settled.text : memory ? withoutMemoryMarks(modelReply) : modelReply,
       language: turnLanguage.language,
       rewrite: async ({ system, text }) => {
         const again = await client.messages.create({ ...modelRequest(model, maxTokens, 0), system, messages: [{ role: "user", content: text }] })
@@ -2058,13 +2068,14 @@ async function handleAiAutoReply(
       facts: offerFacts,
       termFacts,
       remembersEmployee: Boolean(memory?.employeeWords),
+      done: settled?.files.length ? saysFileIsComing : undefined,
     })
     // «Bəli» to a person the previous reply offered: rule 10 asks the model for [ESCALATE] here, and
     // since an offer alone no longer calls anyone (below), the «yes» is read in code as well.
     const acceptedPerson = await customerAcceptedPerson(organizationId, opts.conversationId, userMessage)
     // A post-generation policy violation is itself a deterministic request for
     // human review. This does not trust the model to include [ESCALATE].
-    const shouldEscalate = shouldEscalateMarker || commitmentGuard.forceHandoff || acceptedPerson
+    const shouldEscalate = shouldEscalateMarker || commitmentGuard.forceHandoff || acceptedPerson || Boolean(settled?.handoff)
 
     // 2. Customer-text keywords — RU + AZ (native + Latin transliteration) + EN
     const complaintRe    = /(жалоб|пожалов|недоволен|недовольств|некачеств|возмущ|возмутит|shikay[aeə]t|şikay[aeə]t|sikay[aeə]t|naraz[iıoı]|complain|complaint|grievance|unhappy\s+with|dissatisf)/i
@@ -2151,6 +2162,7 @@ async function handleAiAutoReply(
       shouldCreateTicketMarker ||
       commitmentGuard.forceHandoff ||
       acceptedPerson ||
+      Boolean(settled?.handoff) ||
       priceQuestionForPerson ||
       isComplaint ||
       keywordFrustration ||
@@ -2430,6 +2442,14 @@ async function handleAiAutoReply(
         ...(daVinciLogId ? { aiLogId: daVinciLogId } : {}),
       },
     })
+
+    // The words are with the customer; the files follow, and a heavy one is not waited for.
+    if (result.success && settled?.files.length && opts.conversationId) {
+      trackMaterialSend(sendAiFiles({
+        orgId: organizationId, channel: "whatsapp", conversationId: opts.conversationId, to: waPhone, contactId, channelConfigId: opts.channelConfigId,
+        materialIds: settled.files.map((file) => file.id), operation: `whatsapp:${opts.conversationId}:${turnStart.getTime()}`, escalated: handsToPerson,
+      }))
+    }
 
     // A failed send must not become an assistant turn the customer never received.
     if (result.success) {

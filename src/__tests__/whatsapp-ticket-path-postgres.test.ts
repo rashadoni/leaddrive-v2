@@ -1875,6 +1875,89 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
   })
 
   /**
+   * «AI fayl göndərir» (src/lib/inbox/materials/ai-files) on the assistant's own path: the same rules as the social
+   * channels' engine, through the real webhook. A link stands for the file — it needs no disk; files with bytes are
+   * inbox-materials-postgres.test.ts.
+   */
+  describe("the assistant of a number sends a file from «Materiallar»", () => {
+    const FILES = "org-sends-files"
+    const FILES_CHAT = { id: "files-chat", phoneNumberId: "300000000000021" }
+    const TOUR = "3 otaqlı mənzilin planı"
+    const ADDRESS = "https://example.com/plan-3"
+    let asked: { rules: string; context: string }[] = []
+    let scripted = ""
+    let sentToMeta: { to: string; text: string }[] = []
+    let phoneSequence = 0
+    const nextPhone = () => `99455444${String(++phoneSequence).padStart(4, "0")}`
+
+    beforeAll(async () => {
+      process.env.ANTHROPIC_API_KEY = "stand-in-for-the-files-block"
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id: FILES, name: "Tenant sends files", slug: FILES, settings: { inboxAiFiles: { enabled: true } } } })
+        await prisma.user.create({ data: { id: `admin-${FILES}`, organizationId: FILES, email: `admin@${FILES}.test`, name: "Admin", passwordHash: "-", role: "admin", isActive: true } })
+        await prisma.channelConfig.create({ data: { id: FILES_CHAT.id, organizationId: FILES, channelType: "whatsapp", configName: FILES_CHAT.id, isActive: true, phoneNumberId: FILES_CHAT.phoneNumberId, accessToken: "token-files", settings: { inboundPurpose: "conversations" } } })
+        await prisma.inboxMaterial.create({ data: { organizationId: FILES, kind: "link", name: TOUR, whenToSend: "3 otaqlı mənzil soruşulanda", linkUrl: ADDRESS } })
+      })
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input)
+        const sent = init?.body ?? (input instanceof Request ? await input.clone().text() : "")
+        if (url === "https://api.anthropic.com/v1/messages") {
+          const request = JSON.parse(String(sent)) as { system?: unknown }
+          const system = typeof request.system === "string" ? request.system : JSON.stringify(request.system ?? "")
+          const say = (text: string) => new Response(JSON.stringify({
+            id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+          }), { status: 200, headers: { "content-type": "application/json" } })
+          if (system.includes("судья качества")) return say('{"grounded":1,"complete":1,"accurate":1,"is_clarifying_question":false}')
+          const [rules, ...context] = system.split("\n\n[END OF INSTRUCTIONS")
+          asked.push({ rules, context: context.join("") })
+          return say(scripted)
+        }
+        if (/graph\.facebook\.com\/.+\/messages$/.test(url)) {
+          const message = JSON.parse(String(sent)) as { to?: string; text?: { body?: string } }
+          if (message.text?.body) sentToMeta.push({ to: String(message.to), text: message.text.body })
+          return new Response(JSON.stringify({ messaging_product: "whatsapp", messages: [{ id: `wamid.files.${++sequence}` }] }), { status: 200, headers: { "Content-Type": "application/json" } })
+        }
+        throw new Error(`unexpected outbound request to ${url}`)
+      })
+    })
+
+    afterAll(() => {
+      delete process.env.ANTHROPIC_API_KEY
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+        throw new Error(`unexpected outbound request to ${String(input instanceof Request ? input.url : input)}`)
+      })
+    })
+
+    const answers = async (phone: string, text: string, says: string) => {
+      asked = []
+      sentToMeta = []
+      scripted = says
+      await metaDelivers(FILES_CHAT, phone, text)
+      const { materialSendsSettled } = await import("@/lib/inbox/materials/send")
+      await materialSendsSettled()
+      return sentToMeta.map((message) => message.text)
+    }
+    beforeEach(async () => { vi.mocked((await import("@/lib/notifications")).createNotification).mockClear() })
+    const called = async () => vi.mocked((await import("@/lib/notifications")).createNotification).mock.calls.length
+
+    it("goes after the words when the customer asks, and is offered when not", async () => {
+      const phone = nextPhone()
+      expect(await answers(phone, "Salam, 3 otaqlı mənzil var?", "Salam! Bəli, var. Planı göndərirəm.\n[FILE m1]")).toEqual([`Salam! Bəli, var. «${TOUR}» — göndərim?`])
+      expect(asked[0].rules).toContain(`m1 «${TOUR}» (ссылка). Когда отправлять: 3 otaqlı mənzil soruşulanda`)
+      expect(await answers(phone, "Bəli", "Buyurun.\n[FILE m1]")).toEqual(["Buyurun.", `${TOUR}\n${ADDRESS}`])
+      const file: { metadata: Record<string, unknown> } | null = await bypass(() => prisma.channelMessage.findFirst({ where: { organizationId: FILES, direction: "outbound" }, orderBy: { createdAt: "desc" }, select: { metadata: true } }))
+      expect(file!.metadata).toMatchObject({ authorType: "ai", autoReply: true, material: { name: TOUR, by: "ai" } })
+      expect(file!.metadata.aiAutoReply).toBeUndefined()
+      expect(await called()).toBe(0)
+    })
+
+    it("a file that is not in the library is not promised, and a person is called", async () => {
+      expect(await answers(nextPhone(), "Kataloqu göndərin", "Kataloqu göndərirəm.")).toEqual(["Bu faylı burada göndərə bilmirəm, bunun üçün menecerin köməyi lazımdır."])
+      expect(await called()).toBeGreaterThan(0)
+    })
+  })
+
+  /**
    * Owner 2026-12-22, told that the «ИИ-агент» text marked «все каналы» never reached WhatsApp:
    * «Да, делай». A number with no text of its own answers from the common one, like every other
    * channel; and the release that brings this in changes no number whose AI is answering that day.

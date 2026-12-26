@@ -12,7 +12,9 @@
 import { createHash } from "node:crypto"
 import { prisma } from "@/lib/prisma"
 import { sendConversationReply, type ConversationReplyChannel } from "@/lib/inbox/send-conversation-reply"
-import { readConversationAiDraft, clearConversationAiDraft, type ConversationAiDraft } from "@/lib/inbox/ai-draft"
+import { readConversationAiDraft, clearConversationAiDraft, draftFiles, type ConversationAiDraft } from "@/lib/inbox/ai-draft"
+import { sendAiFiles } from "@/lib/inbox/materials/ai-files-store"
+import { trackMaterialSend } from "@/lib/inbox/materials/send"
 import { claimConversationAiReply, releaseConversationAiReplyClaim } from "@/lib/social/ai-autoreply"
 
 export const DRAFT_SEND_CHANNELS = new Set(["email", "telegram", "sms", "whatsapp", "tiktok", "facebook", "instagram", "vkontakte"])
@@ -39,6 +41,8 @@ export async function decidePendingAiDraft(opts: {
   text?: string
   /** Act only on this draft (the one the person saw), never on a newer one. */
   expectedCreatedAt?: string
+  /** The person took the draft's files out: only the words go. */
+  withoutFiles?: boolean
   /**
    * Refuse when someone already wrote to the customer after the draft was made (the bot: the person
    * pressing in Telegram did not see the thread, and a second answer on top of a colleague's is worse
@@ -257,6 +261,15 @@ export async function decidePendingAiDraft(opts: {
     // Keep the draft — the operator can retry after the channel recovers.
     await releaseClaim()
     return { ok: false, status: sent.statusCode, code: "send_failed", error: sent.error }
+  }
+
+  // «AI fayl göndərir»: the person saw which files go with these words (lib/inbox/materials/ai-files-store).
+  const files = opts.withoutFiles ? [] : draftFiles(draft)
+  if (files.length > 0) {
+    trackMaterialSend(sendAiFiles({
+      orgId, channel: draft.channel, conversationId: conv.id, to: draft.to, contactId: conv.contactId, channelConfigId: conv.channelConfigId,
+      materialIds: files.map((file) => file.id), operation: `ai-draft:${draft.createdAt}`, approvedBy: decider.userId,
+    }))
   }
 
   // Confirmed send → persist the assistant turn to AI history (mirrors flow ai_reply #4).

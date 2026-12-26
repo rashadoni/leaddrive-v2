@@ -14,7 +14,10 @@
  *  - the same file goes to the second customer without its bytes; an id the channel has forgotten costs one upload;
  *  - an employee sends a material by its id, a link as words; the library counts whom each reached and by whom;
  *  - a material taken out leaves every rule, and its file leaves the disk unless a message shows it;
- *  - an Instagram-Login page answers by a rule at all, from the account the customer wrote to.
+ *  - an Instagram-Login page answers by a rule at all, from the account the customer wrote to;
+ *  - «AI fayl göndərir» (lib/inbox/materials/ai-files), Claude stood in: off until an administrator switches it on;
+ *    the file asked for goes after the words; one nobody asked for is offered; one that does not exist, or that the
+ *    channel does not take, is not promised and the team is called; a draft names its files and goes without them too.
  *
  * Set INBOX_MATERIALS_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -38,6 +41,9 @@ if (!adminUrl && process.env.INBOX_MATERIALS_DB_GATE === "required") {
 const scratch = vi.hoisted(() => {
   process.env.TENANT_PII_MASTER_KEY = "7".repeat(64) // test value, not a credential
   process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || "inbox-materials-test-secret"
+  // The platform's key every organization may use: a stand-in, sent nowhere.
+  process.env.ANTHROPIC_API_KEY = "stand-in-for-the-materials-test"
+  delete process.env.VOYAGE_API_KEY
   const admin = process.env.INBOX_MATERIALS_TEST_DATABASE_URL
   if (!admin) return null
   const name = `inbox_materials_${process.pid}`
@@ -61,6 +67,23 @@ vi.mock("@/lib/mobile-auth", async () => {
 vi.mock("@/lib/push-send", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/push-send")>()),
   sendPushToUser: vi.fn(async () => ({ sent: 1, removed: 0 })),
+}))
+
+/** Claude, stood in: what the reply was asked with, and the answer the test scripted. */
+const claude = vi.hoisted(() => ({ asked: [] as string[], answer: "Salam!" }))
+vi.mock("@/lib/ai/anthropic-client", () => ({
+  getAnthropicClient: () => ({
+    messages: {
+      create: async (params: { model: string; system?: unknown }) => {
+        const system = typeof params.system === "string" ? params.system : JSON.stringify(params.system ?? "")
+        const say = (text: string) => ({ model: params.model, content: [{ type: "text", text }], usage: { input_tokens: 10, output_tokens: 10 } })
+        if (system.includes("судья качества")) return say('{"grounded":1,"complete":1,"accurate":1,"is_clarifying_question":false}')
+        if (!system || system === '""') return say(Array.from({ length: 20 }, () => "0.1").join(", "))
+        claude.asked.push(system)
+        return say(claude.answer)
+      },
+    },
+  }),
 }))
 
 /** The providers, stood in: what each was handed, in order. Any other address is refused. */
@@ -115,7 +138,7 @@ async function fakeNetwork(input: RequestInfo | URL, init?: RequestInit): Promis
 const ROOT = process.cwd()
 const MB = 1024 * 1024
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const RLS_TABLES = ["users", "notifications", "social_conversations", "channel_messages", "channel_configs", "chatbot_rules", "inbox_materials", "contacts", "audit_logs", "conversation_participants"]
+const RLS_TABLES = ["ai_chat_sessions", "ai_interaction_logs", "ai_agent_configs", "ai_usage", "inbox_learned_items", "kb_articles", "leads", "tasks", "users", "notifications", "social_conversations", "channel_messages", "channel_configs", "chatbot_rules", "inbox_materials", "contacts", "audit_logs", "conversation_participants"]
 
 const ORG = "org-mat"
 const OTHER = "org-mat-other"
@@ -517,6 +540,147 @@ type Row = { body: string; status: string; mediaUrl: string | null; messageType:
       expect(left.materialIds).toEqual([])
       const journal = await bypass(() => prisma.auditLog.findMany({ where: { organizationId: ORG, entityType: "inbox_material", entityId: unsent.id }, orderBy: { createdAt: "asc" }, select: { action: true, userId: true } }))
       expect(journal).toEqual([{ action: "create", userId: ADMIN }, { action: "delete", userId: ADMIN }])
+    })
+  })
+
+  describe("«AI fayl göndərir»", () => {
+    const SETTING = "/api/v1/settings/inbox-ai-files"
+    let setting!: typeof import("@/app/api/v1/settings/inbox-ai-files/route")
+    let engine!: typeof import("@/lib/social/ai-autoreply")
+    let drafts!: typeof import("@/app/api/v1/inbox/conversations/[id]/ai-draft/route")
+    let plan2!: View
+    let brochure!: View
+    let sheet!: View
+
+    const put = async (enabled: unknown) => answer(await setting.PUT(request(SETTING, "PUT", JSON.stringify({ enabled })), undefined as never))
+    const get = async () => (await answer(await setting.GET(request(SETTING), undefined as never))).body.data
+    /** The customer writes and the inbox AI answers, as the page's webhook lets it; the files are waited for. */
+    async function aiAnswers(thread: { id: string; to: string }, text: string, says: string, over: { platform?: string; config?: string } = {}) {
+      const platform = over.platform ?? "instagram"
+      network.sent = []
+      claude.asked = []
+      claude.answer = says
+      const inbound: { id: string } = await bypass(() => prisma.channelMessage.create({ data: { id: `m-mat-${++seq}`, organizationId: ORG, conversationId: thread.id, channelType: platform, channelConfigId: over.config ?? IG, direction: "inbound", body: text, status: "delivered", from: thread.to, to: "business", metadata: {} } }))
+      // The lease of the answer before is over.
+      await bypass(() => prisma.socialConversation.update({ where: { id: thread.id }, data: { aiReplyClaimedAt: null, aiReplyClaimToken: null, aiReplyClaimedUntil: null, aiReplyPendingMessageId: null } }))
+      const words: string[] = []
+      const result = await asOrg(() => engine.maybeAiAutoReply({
+        orgId: ORG, channelConfigId: over.config ?? IG, platform, conversationId: thread.id, pageId: "page", externalId: thread.to, userMessage: text, senderName: "Orxan",
+        inboundMessageId: inbound.id, send: async (reply) => { words.push(reply); return true },
+      }))
+      await asOrg(() => sending.materialSendsSettled())
+      return { ...(result as { replied: boolean; escalated: boolean; skipped?: string }), words }
+    }
+    const told = (conversationId: string) => bypass(() => prisma.notification.findMany({ where: { organizationId: ORG, entityId: conversationId }, select: { title: true, message: true } })) as Promise<Array<{ title: string; message: string }>>
+
+    beforeAll(async () => {
+      setting = await import("@/app/api/v1/settings/inbox-ai-files/route")
+      engine = await import("@/lib/social/ai-autoreply")
+      drafts = await import("@/app/api/v1/inbox/conversations/[id]/ai-draft/route")
+      plan2 = await material("2 otaqlı mənzilin planı", ["plan2.jpg", "image/jpeg", jpeg(40_000)])
+      brochure = await material("Yaşayış kompleksinin bukleti", ["buklet.pdf", "application/pdf", pdf(90_000)])
+      sheet = await material("Ödəniş planı", ["odenis.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", Buffer.concat([Buffer.from("PK\u0003\u0004", "latin1"), Buffer.from("[Content_Types].xml xl/workbook.xml"), Buffer.alloc(4000, 1)])])
+    }, 60_000)
+
+    it("is off until an administrator switches it on, and leaves the neighbour settings alone", async () => {
+      signIn(ADMIN, "admin")
+      expect(await get()).toEqual({ enabled: false })
+      const thread = await conversation("instagram", IG)
+      await aiAnswers(thread, "2 otaqlının planını göndərin", "Plan bizdə var.")
+      expect(claude.asked[0]).not.toContain("ФАЙЛЫ ДЛЯ КЛИЕНТА")
+
+      signIn(SELLER, "sales")
+      expect((await put(true)).status).toBe(403)
+      signIn(ADMIN, "admin")
+      expect(await put("yes")).toMatchObject({ status: 400, body: { field: "enabled" } })
+      expect(await put(true)).toEqual({ status: 200, body: { data: { enabled: true } } })
+      const stored: { settings: Record<string, any> } = await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: ORG }, select: { settings: true } }))
+      expect(stored.settings).toMatchObject({ language: "az", inboxAiFiles: { enabled: true, changedBy: ADMIN } })
+      signIn(THEIRS, "admin", OTHER)
+      expect(await get()).toEqual({ enabled: false })
+    })
+
+    it("the file asked for goes right after the words, sealed no more, and counts as the AI's", async () => {
+      const thread = await conversation("instagram", IG)
+      const result = await aiAnswers(thread, "2 otaqlının planını göndərin", "Buyurun, 2 otaqlının planı.\n[FILE m1]")
+      expect(result).toMatchObject({ replied: true, escalated: false, words: ["Buyurun, 2 otaqlının planı."] })
+      // The model was shown marks, names and phrases — and no address.
+      expect(claude.asked[0]).toContain("m1 «2 otaqlı mənzilin planı» (картинка). Когда отправлять: 2 otaqlı mənzilin planı soruşulanda")
+      expect(claude.asked[0]).not.toContain("/uploads/")
+      expect(network.sent).toEqual([expect.objectContaining({ at: "ig", host: "graph.instagram.com", token: "ig-login-token", to: thread.to, type: "image" })])
+      const rows = await outgoing(thread.id)
+      expect(rows.map((row) => [row.metadata.material?.by ?? null, row.metadata.aiAutoReply ?? null, row.metadata.authorType])).toEqual([[null, true, "ai"], ["ai", null, "ai"]])
+      signIn(ADMIN, "admin")
+      expect((await list()).materials.find((row) => row.id === plan2.id)!.sent).toEqual({ customers: 1, ai: 1, rule: 0, staff: 0 })
+
+      // The next answer knows it went; asked again, it goes again.
+      await aiAnswers(thread, "Planı bir də göndərin", "Göndərirəm.\n[FILE m1]")
+      expect(claude.asked[0]).toContain("«2 otaqlı mənzilin planı» (картинка, уже отправлен в этой переписке)")
+      expect(network.sent).toHaveLength(1)
+    })
+
+    it("a customer who did not ask is asked first, and «bəli» sends it", async () => {
+      const thread = await conversation("instagram", IG)
+      const offered = await aiAnswers(thread, "2 otaqlı mənzil var?", "Bəli, var. Planı göndərirəm.\n[FILE m1]")
+      expect(offered.words).toEqual(["Bəli, var. «2 otaqlı mənzilin planı» — göndərim?"])
+      expect(network.sent).toEqual([])
+      const accepted = await aiAnswers(thread, "Bəli", "Buyurun.\n[FILE m1]")
+      expect(accepted.words).toEqual(["Buyurun."])
+      expect(network.sent).toHaveLength(1)
+      expect((await outgoing(thread.id)).at(-1)!.metadata.material).toMatchObject({ id: plan2.id, by: "ai" })
+    })
+
+    it("a file that does not exist, or that this channel does not carry, is not promised: the team is called", async () => {
+      for (const [asks, says] of [["Qaz sənədini göndərin", "Sənəd var. Qaz sənədini göndərirəm.\n[FILE m9]"], ["Ödəniş planını göndərin", "Sənəd var. Ödəniş planını göndərirəm."]] as const) {
+        const thread = await conversation("instagram", IG)
+        const result = await aiAnswers(thread, asks, says)
+        expect(result, asks).toMatchObject({ replied: true, escalated: true, words: ["Sənəd var."] })
+        expect(network.sent).toEqual([])
+        expect(await told(thread.id)).toHaveLength(1)
+      }
+      expect(claude.asked[0]).toContain("— «Ödəniş planı» (документ, В ЭТОТ КАНАЛ НЕ УХОДИТ)")
+      // On WhatsApp the very same words hold: the file goes, and «ödəniş» in them is no payment confirmed.
+      const thread = await conversation("whatsapp", WA)
+      const result = await aiAnswers(thread, "Ödəniş planını göndərin", "Ödəniş planını göndərirəm.\n[FILE m1]", { platform: "whatsapp", config: WA })
+      expect(result).toMatchObject({ escalated: false, words: ["Ödəniş planını göndərirəm."] })
+      expect(network.sent.map((s) => s.at)).toEqual(["wa-upload", "wa"])
+      expect(network.sent[1]).toMatchObject({ type: "document", name: "Ödəniş planı.xlsx" })
+      expect(sheet.kind).toBe("document")
+    })
+
+    it("a file Meta refused is red in the thread, and the team sends it by hand", async () => {
+      network.refuseMedia = "image"
+      const thread = await conversation("whatsapp", WA)
+      await aiAnswers(thread, "2 otaqlının planı var?", "Buyurun.\n[FILE m1]", { platform: "whatsapp", config: WA })
+      expect((await outgoing(thread.id)).map((row) => row.status)).toEqual(["delivered", "failed"])
+      expect(await told(thread.id)).toEqual([{ title: "Fayl müştəriyə çatmadı", message: expect.stringContaining("2 otaqlı mənzilin planı") }])
+    })
+
+    it("a draft names its files to the person who reads it, and goes with them or without", async () => {
+      await bypass(() => prisma.channelConfig.update({ where: { id: WA }, data: { settings: { draftMode: true } } }))
+      signIn(ADMIN, "admin")
+      const drafted = async () => {
+        const thread = await conversation("whatsapp", WA)
+        const result = await aiAnswers(thread, "Buklet göndərin", "Buyurun, buklet.\n[FILE m1]", { platform: "whatsapp", config: WA })
+        expect(result).toMatchObject({ replied: false, skipped: "drafted", words: [] })
+        expect(network.sent).toEqual([])
+        const row: { metadata: Record<string, any> } = await bypass(() => prisma.socialConversation.findUniqueOrThrow({ where: { id: thread.id }, select: { metadata: true } }))
+        expect(row.metadata.aiDraft).toMatchObject({ text: "Buyurun, buklet.", files: [{ id: brochure.id, name: brochure.name }] })
+        await bypass(() => prisma.socialConversation.update({ where: { id: thread.id }, data: { aiReplyClaimedAt: null, aiReplyClaimToken: null, aiReplyClaimedUntil: null } }))
+        return thread
+      }
+      const decide = async (thread: { id: string }, body: Record<string, unknown>) => {
+        const res = await answer(await drafts.POST(request("/x", "POST", JSON.stringify({ action: "send", ...body })), id(thread.id)))
+        await asOrg(() => sending.materialSendsSettled())
+        return res
+      }
+      const whole = await drafted()
+      expect(await decide(whole, {})).toMatchObject({ status: 200, body: { data: { sent: true } } })
+      expect((await outgoing(whole.id)).map((row) => [row.body, row.metadata.material?.id ?? null, row.metadata.approvedBy])).toEqual([["Buyurun, buklet.", null, ADMIN], [expect.any(String), brochure.id, ADMIN]])
+      const bare = await drafted()
+      expect((await decide(bare, { withoutFiles: true })).status).toBe(200)
+      expect((await outgoing(bare.id)).map((row) => row.metadata.material?.id ?? null)).toEqual([null])
+      await bypass(() => prisma.channelConfig.update({ where: { id: WA }, data: { settings: {} } }))
     })
   })
 })

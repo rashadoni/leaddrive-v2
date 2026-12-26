@@ -147,10 +147,14 @@ export default function AutoRepliesPage() {
   const [editorKey, setEditorKey] = useState(0)
   const replyEditor = useRef<ReplyTextEditorHandle | null>(null)
 
+  // One timer: a second message is not hidden by the first one's, and none outlives the page.
+  const toastTimer = useRef<number | undefined>(undefined)
   const say = useCallback((text: string, error = false) => {
     setToast({ text, error })
-    window.setTimeout(() => setToast(null), 3200)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200)
   }, [])
+  useEffect(() => () => window.clearTimeout(toastTimer.current), [])
 
   const load = useCallback(async () => {
     if (!orgId) return
