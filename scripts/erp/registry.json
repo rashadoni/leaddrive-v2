@@ -2890,7 +2890,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "035": {
+     "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
+     "date": "2026-12-26",
+     "card": "035",
+     "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+     "tests": [
+      "the advance an invoice takes on a real Postgres u2-B-415#035: a sale leads to its money, by the bank and by the cash desk"
+     ],
+     "run_id": "51868867985",
+     "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+    }
+   }
   },
   {
    "id": "B-421",
@@ -4503,7 +4516,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "035": {
+     "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
+     "date": "2026-12-26",
+     "card": "035",
+     "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+     "tests": [
+      "the advance an invoice takes on a real Postgres u3-D-19#035: money back to a buyer and from a supplier — two entries and one, with the articles of their own"
+     ],
+     "run_id": "51868867985",
+     "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+    }
+   }
   },
   {
    "id": "Д-19а",
@@ -4514,7 +4540,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "035": {
+     "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
+     "date": "2026-12-26",
+     "card": "035",
+     "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+     "tests": [
+      "the advance an invoice takes on a real Postgres u3-D-19a#035: the sum given back is compared with nothing: what is over opens the debt on the payment itself"
+     ],
+     "run_id": "51868867985",
+     "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+    }
+   }
   },
   {
    "id": "Д-20",
@@ -5308,7 +5347,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5493e261c10362655b6d68849785c5c54c5639e6b2106bc93afe8634958c9f62",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "5493e261c10362655b6d68849785c5c54c5639e6b2106bc93afe8634958c9f62",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "tests",
+    "tests": [
+     "the advance an invoice takes on a real Postgres u3-R-02: «Расчёты» of a receipt and a sale — by itself, by the documents, not at all; what may be taken is told for the day of the invoice",
+     "where the money stands and when a debt is to be paid u3-R-02: the steps say what an invoice takes of the money ahead; a person names the payments, or takes none",
+     "where the money stands and when a debt is to be paid u3-R-02: no money ahead — not a word of it; whoever takes none is still told so"
+    ],
+    "run_id": "51868867985",
+    "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+   }
   },
   {
    "id": "Р-02а",
@@ -5319,7 +5372,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d2ab2952d9003e6d3c51855e91d45bc681d11cf36957a7b11e4b3fe4b77f939e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "d2ab2952d9003e6d3c51855e91d45bc681d11cf36957a7b11e4b3fe4b77f939e",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "tests",
+    "tests": [
+     "the advance an invoice takes on a real Postgres u3-R-02a: «Не зачитывать» — the usual entries, the debt written the other way, and its payment on the payment itself"
+    ],
+    "run_id": "51868867985",
+    "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+   }
   },
   {
    "id": "Р-03",
@@ -5330,7 +5395,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b52026420efe223d23adf89ee0c1b06d189558d09673eb2fb6b3fd8267d10fa8",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "b52026420efe223d23adf89ee0c1b06d189558d09673eb2fb6b3fd8267d10fa8",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "tests",
+    "tests": [
+     "the advance an invoice takes on a real Postgres u3-R-03: a sale takes the advance the moment it is posted, and the VAT of that advance with it; taken back, the advance is whole again",
+     "where the money stands and when a debt is to be paid u3-R-03: a posted invoice says what it took and leads to the payment"
+    ],
+    "run_id": "51868867985",
+    "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+   }
   },
   {
    "id": "Р-03а",
@@ -5341,7 +5419,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3d807320a6ab8086f6551089a5b4c8dec38eaf692cb0a78c26c8105aea7baf3a",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3d807320a6ab8086f6551089a5b4c8dec38eaf692cb0a78c26c8105aea7baf3a",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "tests",
+    "tests": [
+     "the advance an invoice takes on a real Postgres u3-R-03a: an invoice of an earlier day takes an advance a later one has taken; the VAT of the advance goes whole even where it is more than the invoice "
+    ],
+    "run_id": "51868867985",
+    "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+   }
   },
   {
    "id": "Р-04",
@@ -5352,7 +5442,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "790f5c30088e1561169b721dbe4bd5fe1c40dd4592b28d7dd51c6f358664146e",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "790f5c30088e1561169b721dbe4bd5fe1c40dd4592b28d7dd51c6f358664146e",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "tests",
+    "tests": [
+     "the advance an invoice takes on a real Postgres u3-R-04: of several advances the earliest goes first; the VAT of each goes whole and once, the rest of it stays on the invoice"
+    ],
+    "run_id": "51868867985",
+    "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+   }
   },
   {
    "id": "Р-05",
@@ -5643,7 +5745,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "026": {
      "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
@@ -5655,7 +5757,29 @@
      ],
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    },
+    "035": {
+     "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
+     "date": "2026-12-26",
+     "card": "035",
+     "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+     "tests": [
+      "the advance an invoice takes on a real Postgres u3-S-01#035: with the VAT split off the credit of 217.АВ is divided; with none split off the sale takes the advance and leaves the VAT alone"
+     ],
+     "run_id": "51868867985",
+     "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
     }
+   },
+   "done": {
+    "hash": "2077aa1737565a968438956f0bba61b9af2c72ced7402b5214d57514b7c0f530",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "035"
+    ]
    }
   },
   {
@@ -5782,7 +5906,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "026": {
      "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
@@ -5794,7 +5918,29 @@
      ],
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    },
+    "035": {
+     "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
+     "date": "2026-12-26",
+     "card": "035",
+     "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+     "tests": [
+      "the advance an invoice takes on a real Postgres u3-S-03#035: the sum and its VAT by the documents of settlement — the part an advance closed on it, the rest on the invoice; the register of sales whole"
+     ],
+     "run_id": "51868867985",
+     "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
     }
+   },
+   "done": {
+    "hash": "0abc5402123e3d7dcaa03d4bd51c12cfa25e5e2a24b08c2fd61496f619722dbd",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "parts",
+    "parts": [
+     "026",
+     "035"
+    ]
    }
   },
   {
@@ -5899,7 +6045,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "860908b1d4241eb46bfdb949cc825b67f76d11fb4c8d8dc37effe9e607c06b66",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "860908b1d4241eb46bfdb949cc825b67f76d11fb4c8d8dc37effe9e607c06b66",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "tests",
+    "tests": [
+     "the advance an invoice takes on a real Postgres u3-S-06a: an advance given back takes its VAT out of the budget by every advance it touches, even one whose VAT never went there"
+    ],
+    "run_id": "51868867985",
+    "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+   }
   },
   {
    "id": "С-06б",
@@ -5910,7 +6068,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c9010ad5836c53bee56cbdf896062c6c7e6274a2cfd8399b6739264cdb09fd90",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "c9010ad5836c53bee56cbdf896062c6c7e6274a2cfd8399b6739264cdb09fd90",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "tests",
+    "tests": [
+     "the advance an invoice takes on a real Postgres u3-S-06b: «Счета-фактуры на аванс» — every advance of the period by the sum it came with, 18/136 of it charged once more, a document for each and once",
+     "where the money stands and when a debt is to be paid u3-S-06b: the advances of the month, a tag where the payment has charged its VAT already, and one press for the documents"
+    ],
+    "run_id": "51868867985",
+    "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+   }
   },
   {
    "id": "С-07",
@@ -7042,7 +7213,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "035": {
+     "hash": "062dc63115d26af1c1e55d628c11be6bfff187340fa7ee2307d9d9be914a02e9",
+     "date": "2026-12-26",
+     "card": "035",
+     "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+     "tests": [
+      "the advance an invoice takes on a real Postgres u4-D-1.10#035: a paid invoice is corrected in place — its entries are new, the payment stands as it was, and what is left shows in the settlements"
+     ],
+     "run_id": "51868867985",
+     "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+    }
+   }
   },
   {
    "id": "D-1.10а",
@@ -7053,7 +7237,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8f125f1100b9c6ebbce4d886b00fe02d9766ed676123257773ffee2c8885d1ac",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "8f125f1100b9c6ebbce4d886b00fe02d9766ed676123257773ffee2c8885d1ac",
+    "date": "2026-12-26",
+    "card": "035",
+    "branch": "erp/035-advance-offset-edit-paid-invoice-refunds",
+    "kind": "tests",
+    "tests": [
+     "the advance an invoice takes on a real Postgres u4-D-1.10a: neither the correction of a paid sale nor its unposting asks or warns; the payment is not touched"
+    ],
+    "run_id": "51868867985",
+    "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+   }
   },
   {
    "id": "D-2.1",

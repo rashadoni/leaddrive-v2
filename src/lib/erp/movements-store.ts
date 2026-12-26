@@ -8,7 +8,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import { OPERATION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
+import { ADVANCE_INVOICE_KIND, OPERATION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
 import { readEntries, type BookSide, type EntryKind } from "@/lib/erp/entries-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { ItemKind } from "@/lib/erp/nomenclature"
@@ -45,6 +45,8 @@ const units = (text: string) => toUnits(text, SCALE.money)
 const money = (sum: bigint) => fromUnits(sum, SCALE.money)
 
 interface Head {
+  /** «Не зачитывать» of an invoice, its own or of the one a storno takes back (rule R-02a). */
+  unsettled: boolean
   id: string; kind: BookKind; operation: string | null; number: string; date: string; state: string; legalEntityName: string; counterpartyId: string | null; counterpartyName: string; contractId: string | null
   /** The document a storno takes back: its counterparty and contract are the ones above. */
   reversedId: string | null; reversedKind: BookKind | null; reversedNumber: string | null; reversedDate: string | null
@@ -52,7 +54,7 @@ interface Head {
 
 async function headOf(orgId: string, id: string): Promise<Head> {
   const [row] = (await prisma.$queryRaw`
-    SELECT d."id", d."kind", d."operation", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", d."state", COALESCE(e."name", '') AS "legalEntityName",
+    SELECT d."id", d."kind", d."operation", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", d."state", COALESCE(o."advanceMode", d."advanceMode") = 'none' AS "unsettled", COALESCE(e."name", '') AS "legalEntityName",
            COALESCE(d."counterpartyId", o."counterpartyId") AS "counterpartyId", COALESCE(c."name", '') AS "counterpartyName", COALESCE(d."contractId", o."contractId") AS "contractId",
            o."id" AS "reversedId", o."kind" AS "reversedKind", o."number" AS "reversedNumber", to_char(o."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "reversedDate"
       FROM "erp_documents" d
@@ -75,7 +77,7 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   }
   // «ДтКт» is a command of a posted document; one that moves nothing — a count — has no entries at all (rule B-433).
   if (head.state !== "posted") throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
-  if (head.kind !== OPERATION_KIND && !isMoneyKind(head.kind) && !STOCK_DIRECTION[head.kind]) return empty
+  if (head.kind !== OPERATION_KIND && head.kind !== ADVANCE_INVOICE_KIND && !isMoneyKind(head.kind) && !STOCK_DIRECTION[head.kind]) return empty
   // The twin of a transfer moves no money: the other document of the two wrote it (rules D-21–D-23a).
   if (isMoneyKind(head.kind) && !OPERATION_FORMS[head.operation as MoneyOperation].moves) return { ...empty, twin: true }
   const asked = { from: head.date.slice(0, 10), to: head.date.slice(0, 10), documentId }
@@ -91,20 +93,23 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   const entries = book.map(({ kind, date, debit, credit, amount, content }): MovementEntry => ({ kind, date, debit: side(debit), credit: side(credit), amount, ...(kind === "manual" ? { content } : {}) }))
 
   const place = (id: string): DocumentGlance => (id === head.id ? itself : papers.get(id) ?? base)
-  if (isMoneyKind(base.kind)) return { ...empty, entries, ...paymentMoves(vat, await ratesOf(orgId, base.id), { contract: (id) => contractOf.get((settlements.find((row) => row.documentId === id) ?? settlements[0])?.contractId ?? "") ?? "", place }) }
+  if (isMoneyKind(base.kind)) return { ...empty, entries, ...paymentMoves(vat, await ratesOf(orgId, base.id), { contract: (id) => contractOf.get((settlements.find((row) => row.documentId === id) ?? settlements[0])?.contractId ?? "") ?? "", place, itself }) }
 
   // Not split off, the VAT is recognized the day of the sale: the books tell the two ways apart (rules C-01, C-01a).
-  const sales = saleRows(rows, !vat.some((row) => row.side === "sale" && row.recognized))
+  const sales = saleRows(rows, !vat.some((row) => row.side === "sale" && row.recognized), vat.filter((row) => row.side === "sale").reduce((sum, row) => sum + units(row.chargedVat), 0n))
   const rates = new Map<string, bigint>()
   for (const row of sales) rates.set(row.rate, (rates.get(row.rate) ?? 0n) + row.net)
-  const debts = (side: "supplier" | "customer") => settlements.filter((row) => row.side === side).map((row): DebtMove => {
-    const charged = vat.find((one) => one.documentId === row.documentId)
-    return {
-      party: row.party, contract: contractOf.get(row.contractId) ?? "", document: place(row.documentId), net: charged?.charged ?? row.amount, vat: charged?.chargedVat ?? "0.00",
+  /** The debt of the invoice whole, whatever of it an advance closes (rule R-03); «Не зачитывать» writes it the other way, as the program does (R-02a). */
+  const debts = (side: "supplier" | "customer"): DebtMove[] => {
+    const charged = vat.filter((one) => one.side === (side === "customer" ? "sale" : "purchase"))
+    if (!charged.length) return []
+    const whole = (of: "charged" | "chargedVat") => money(charged.reduce((sum, one) => sum + units(one[of]), 0n))
+    return [{
+      ...(head.unsettled ? { out: true as const } : {}), party: charged[0].party, contract, document: base, net: whole("charged"), vat: whole("chargedVat"),
       byRate: side === "customer" ? [...rates].map(([rate, net]) => ({ rate, net: money(net) })) : [],
-    }
-  })
-  const moves = (side: "purchase" | "sale") => vat.filter((row) => row.side === side).map(({ documentId: id, party, charged, chargedVat, paid, paidVat }): VatMove => ({ party, contract, document: place(id), charged, chargedVat, paid, paidVat }))
+    }]
+  }
+  const moves = (side: "purchase" | "sale") => vat.filter((row) => row.side === side && (units(row.charged) !== 0n || units(row.chargedVat) !== 0n)).map(({ documentId: id, party, charged, chargedVat, paid, paidVat }): VatMove => ({ party, contract, document: place(id), charged, chargedVat, paid, paidVat }))
   return {
     ...empty, entries, owed: debts("supplier"), due: debts("customer"), vatOffsets: moves("purchase"), saleSettlements: moves("sale"),
     saleVat: sales.map((row) => ({ party: head.counterpartyName, contract, itemKind: row.itemKind, rate: row.rate, date: head.date, net: money(row.standing - row.vat), vat: money(row.vat) })),
@@ -121,21 +126,25 @@ async function ratesOf(orgId: string, documentId: string): Promise<{ rate: strin
  * What a payment did to the settlements and to the VAT of the invoices (rules D-2.3, D-26v, P-02, P-06a): with the supplier or the buyer — by
  * its «Сумма НДС»; for the offset — by its sum, and nothing of it from the cash desk. What it made due stands among the entries.
  */
-function paymentMoves(vat: Awaited<ReturnType<typeof vatOf>>, lines: { rate: string; named: string | null }[], { contract, place }: { contract: (id: string) => string; place: (id: string) => DocumentGlance }): Partial<Movements> {
+function paymentMoves(vat: Awaited<ReturnType<typeof vatOf>>, lines: { rate: string; named: string | null }[], { contract, place, itself }: { contract: (id: string) => string; place: (id: string) => DocumentGlance; itself: DocumentGlance }): Partial<Movements> {
   const rateOf = (documentId: string) => (lines.find((line) => line.named === documentId) ?? lines[0])?.rate ?? "none"
-  const settled = (side: "purchase" | "sale") => vat.filter((row) => row.side === side).flatMap(({ documentId, party, settled: net, settledVat }): DebtMove[] => (units(net) === 0n && units(settledVat) === 0n ? [] : [
+  const settled = (side: "purchase" | "sale", rows = vat) => rows.filter((row) => row.side === side).flatMap(({ documentId, party, settled: net, settledVat }): DebtMove[] => (units(net) === 0n && units(settledVat) === 0n ? [] : [
     { out: true, party, contract: contract(documentId), document: place(documentId), net, vat: settledVat, byRate: side === "sale" ? [{ rate: rateOf(documentId), net }] : [] },
   ]))
-  const due = settled("sale")
+  // Of an invoice «Не зачитывать» the program writes what is paid to «Kreditor borcları», on the payment itself (rule R-02a).
+  const apart = settled("sale", vat.filter((row) => row.unsettled)).map((row): DebtMove => ({ ...row, document: itself, byRate: [] }))
   return {
-    owed: settled("purchase"), due,
+    owed: [...settled("purchase"), ...apart], due: settled("sale", vat.filter((row) => !row.unsettled)),
     vatOffsets: vat.filter((row) => row.side === "purchase" && (units(row.paid) !== 0n || units(row.paidVat) !== 0n)).map(({ documentId, party, charged, chargedVat, paid, paidVat }) => ({ out: true, party, contract: contract(documentId), document: place(documentId), charged, chargedVat, paid, paidVat })),
-    saleSettlements: due.map(({ party, contract: under, document, net, vat: ofVat }) => ({ out: true, party, contract: under, document, charged: net, chargedVat: ofVat, paid: "0.00", paidVat: "0.00" })),
+    saleSettlements: settled("sale").map(({ party, contract: under, document, net, vat: ofVat }) => ({ out: true, party, contract: under, document, charged: net, chargedVat: ofVat, paid: "0.00", paidVat: "0.00" })),
   }
 }
 
-/** A sale by the kind of its goods and the rate: `standing` — the revenue as it stands on its account, `net` — without VAT. */
-function saleRows(rows: readonly Entry[], split: boolean) {
+/**
+ * A sale by the kind of its goods and the rate: `standing` — the revenue as it stands on its account, `net` — without VAT. `charged` — the whole
+ * VAT of the sale: a part of it the entries may have on the advance the sale took, and the register of sales has it whole.
+ */
+function saleRows(rows: readonly Entry[], split: boolean, charged: bigint) {
   const found = new Map<string, { itemKind: ItemKind; rate: string; standing: bigint; vat: bigint }>()
   for (const row of rows) {
     if (row.kind !== "sale.revenue" && row.kind !== "sale.vat") continue
@@ -145,6 +154,15 @@ function saleRows(rows: readonly Entry[], split: boolean) {
     else one.vat += units(row.amount)
     found.set(key, one)
   }
+  const taxed = [...found.values()].filter((one) => one.rate === "18")
+  let covered = charged - [...found.values()].reduce((sum, one) => sum + one.vat, 0n)
+  taxed.forEach((one, index) => {
+    if (!split || covered <= 0n) return
+    const missing = (one.standing * 18n + 50n) / 100n - one.vat
+    const part = index === taxed.length - 1 || missing > covered ? covered : missing > 0n ? missing : 0n
+    one.vat += part
+    covered -= part
+  })
   return [...found.values()].map((one) => ({ ...one, net: split ? one.standing : one.standing - one.vat }))
 }
 
@@ -167,10 +185,11 @@ async function vatOf(orgId: string, documentId: string) {
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'charged'), 0)::text AS "charged", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'charged'), 0)::text AS "chargedVat",
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'paid'), 0)::text AS "paid", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'paid'), 0)::text AS "paidVat",
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = CASE v."side" WHEN 'sale' THEN 'paid' ELSE 'settled' END), 0)::text AS "settled", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = CASE v."side" WHEN 'sale' THEN 'paid' ELSE 'settled' END), 0)::text AS "settledVat",
-           COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'recognized'), 0) <> 0 AS "recognized"
+           COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'recognized'), 0) <> 0 AS "recognized", COALESCE(b."advanceMode" = 'none', false) AS "unsettled"
       FROM "erp_vat_events" v LEFT JOIN "companies" c ON c."organizationId" = v."organizationId" AND c."id" = v."counterpartyId"
+      LEFT JOIN "erp_documents" b ON b."organizationId" = v."organizationId" AND b."id" = v."settlementDocumentId"
      WHERE v."organizationId" = ${orgId} AND v."documentId" = ${documentId}
-     GROUP BY v."side", v."settlementDocumentId", c."name" HAVING SUM(v."amount") <> 0 OR SUM(v."vat") <> 0`) as { side: string; documentId: string; party: string; charged: string; chargedVat: string; paid: string; paidVat: string; settled: string; settledVat: string; recognized: boolean }[]
+     GROUP BY v."side", v."settlementDocumentId", c."name", b."advanceMode" HAVING SUM(v."amount") <> 0 OR SUM(v."vat") <> 0`) as { side: string; documentId: string; party: string; charged: string; chargedVat: string; paid: string; paidVat: string; settled: string; settledVat: string; recognized: boolean; unsettled: boolean }[]
   const text = (value: string) => money(units(value))
   return rows.map((row) => ({ ...row, charged: text(row.charged), chargedVat: text(row.chargedVat), paid: text(row.paid), paidVat: text(row.paidVat), settled: text(row.settled), settledVat: text(row.settledVat) }))
 }

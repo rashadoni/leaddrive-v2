@@ -110,6 +110,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "accounting/settings/organizations/[id]": "config",
   // An entry made by hand or a document taken back (ERP card 027).
   "accounting/operations/[id]": "pending",
+  "accounting/advance-invoices/[id]": "pending",
   // A document of the bank or of the cash desk (ERP card 032).
   "accounting/bank/[way]": "pending",
   "accounting/cash/[way]": "pending",

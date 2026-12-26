@@ -27336,6 +27336,8 @@ model ErpDocument {
   bankConfirmed  Boolean   @default(false)
   /// «Реквизиты печатной формы» of a cash order: person, basis, attached.
   orderWords     Json      @default("{}")
+  /// «Способ зачёта аванса» of a receipt or a sale: "auto" | "document" | "none" (card 035).
+  advanceMode    String    @default("auto")
   /// The number of the document's last posting; 0 — never posted.
   postingNo      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -27398,6 +27400,20 @@ model ErpPaymentLine {
   @@id([organizationId, documentId, lineNo])
   @@index([organizationId, settlementDocumentId], map: "erp_payment_lines_settlement_document_idx")
   @@map("erp_payment_lines")
+}
+
+/// «По документу»: the advances an invoice takes (card 035).
+model ErpDocumentAdvance {
+  organizationId    String
+  documentId        String
+  lineNo            Int
+  advanceDocumentId String
+  amount            Decimal @db.Decimal(18, 2)
+
+  @@id([organizationId, documentId, lineNo])
+  @@unique([organizationId, documentId, advanceDocumentId], map: "erp_document_advances_once_key")
+  @@index([organizationId, advanceDocumentId], map: "erp_document_advances_advance_idx")
+  @@map("erp_document_advances")
 }
 
 /// «MCP Connect» (src/lib/mcp): one person's CRM connected to their own Claude or ChatGPT. Reads only, as that

@@ -19,6 +19,8 @@ export interface EntryFacts {
   contractId: string | null
   /** The document the debt and the VAT stand on: a storno names the one it takes back, a payment — what it pays; "" — none. */
   baseId: string
+  /** Of an advance an invoice takes: the invoice itself, whose debt falls (card 035). */
+  ownId?: string
   /** Of money (card 033): our place it left or came to, the other place of a transfer, the article. */
   placeId?: string
   otherPlaceId?: string
@@ -39,7 +41,7 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
       case "vatRates": return role === "income" ? facts.vatRate : null
       case "counterparties": return facts.counterpartyId
       case "contracts": return facts.counterpartyId && facts.contractId
-      case "settlementDocuments": case "issuedInvoices": case "receivedInvoices": return facts.counterpartyId && facts.baseId
+      case "settlementDocuments": case "issuedInvoices": case "receivedInvoices": return facts.counterpartyId && (facts.kind.startsWith("advance.") && (role === "customer" || role === "supplier") ? facts.ownId ?? null : facts.baseId)
       // «Статья затрат» or «Прочие доходы и расходы»: the document keeps one of them, its own list knows which.
       case "costItems": case "otherIncomeExpenses": return facts.costItemId
       case "bankAccounts": return role === "money" && place && place !== CASH_DESK ? place : null

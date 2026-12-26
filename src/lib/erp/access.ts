@@ -72,7 +72,7 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   // «Сохранить настройки…» of a report is for whoever keeps the books; reading them needs nothing.
   [/^\/api\/v1\/accounting\/(operations|reports)(\/|$)/, "operations"],
   // Our bank accounts, the articles of the cash flow and the payments are for who pays (cards 031, 032); how long a debt may wait — for who keeps the settings.
-  [/^\/api\/v1\/accounting\/(bank-accounts|cash-flow-items|payments|statements)(\/|$)/, "money"],
+  [/^\/api\/v1\/accounting\/(bank-accounts|cash-flow-items|payments|statements|advance-invoices)(\/|$)/, "money"],
   [/^\/api\/v1\/accounting\/access(\/|$)/, "people"],
   [/^\/api\/v1\/accounting\/contracts(\/|$)/, "stock"],
   [/^\/api\/v1\/accounting\/(legal-entities|parameters|payment-terms|cost)(\/|$)/, "settings"],

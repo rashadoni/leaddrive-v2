@@ -14,7 +14,9 @@ import { contractKindOf, type Contract } from "@/lib/erp/contracts"
 import { contractFor, readContracts } from "@/lib/erp/contracts-store"
 import { carriesCost } from "@/lib/erp/cost-layers"
 import { lastPrices, readCostFrom, readDocumentCost, unitCosts, type DocumentCost } from "@/lib/erp/cost-store"
-import { NO_MONEY, OPENING_ACCOUNT, purchaseMoney, saleMoney } from "@/lib/erp/money-books"
+import { takeAdvances, type AdvanceMode, type TakenAdvance } from "@/lib/erp/advance-offset"
+import { advancesAt, NO_MONEY, OPENING_ACCOUNT, purchaseMoney, saleMoney, type AdvancesTaken } from "@/lib/erp/money-books"
+import { MONEY_KINDS, type MoneyKind } from "@/lib/erp/money-documents"
 import { namesAccount } from "@/lib/erp/account-rules"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
@@ -22,7 +24,7 @@ import { linePrices } from "@/lib/erp/nomenclature-store"
 import { addDays, hasTerm, termDays, type ContractTerm } from "@/lib/erp/payment-terms"
 import { readPaymentTerms } from "@/lib/erp/payment-terms-store"
 import { readWarehouses, responsibleOnDay } from "@/lib/erp/warehouses-store"
-import { bringBookTo, stockOn, type StockLine } from "@/lib/erp/posting-store"
+import { bringBookTo, lockDebts, stockOn, type StockLine } from "@/lib/erp/posting-store"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { fillFromInvoice, readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
 import type { EqaimeGlance, ExpectedLine } from "@/lib/erp/eqaime-receipt"
@@ -86,6 +88,8 @@ export interface DocumentHead {
   dueDate: string | null
   /** A person's own day: it no longer goes with the date. */
   dueByHand: boolean
+  /** «Способ зачёта аванса» (rule R-02) of a receipt and a sale. */
+  advanceMode: AdvanceMode
   /** «Счет на оплату» of a sale: the CRM invoice. */
   invoiceId: string | null
   /** «Основание» (rules B-442, B-452). */
@@ -110,6 +114,8 @@ export interface EqaimeEntry { authorName: string; at: string }
 export type ContractGlance = Pick<Contract, "id" | "name" | "number" | "date" | "validTo" | "without" | "closed" | "dueSet" | "dueDays">
 /** The stocktaking an «Оприходование» or a «Списание» was made from (rules B-444, B-454). */
 export interface StocktakingGlance { id: string; number: string; date: string }
+/** A payment that came or went ahead, as a person knows it. */
+export interface AdvancePaper { id: string; kind: MoneyKind; number: string; date: string }
 export interface DocumentCard extends DocumentHead {
   lines: DocumentLine[]
   commands: DocumentCommand[]
@@ -135,6 +141,8 @@ export interface DocumentCard extends DocumentHead {
   costFrom: string | null
   /** The general days of a debt of this kind; null — it opens none. */
   dueDays: number | null
+  /** «Расчёты» (rule R-02): of a posted invoice — what it took of each advance; of a draft — what a person named. */
+  advances: (TakenAdvance & { document: AdvancePaper })[]
   updatedAt: string
   /** false — the person's profile shows no sums and the answer has none (lib/erp/hidden-sums.ts). */
   sums?: boolean
@@ -309,7 +317,7 @@ interface HeadRow {
   warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
   invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean; costAccount: string | null; costItemId: string | null; otherIncomeId: string | null
   toWarehouseId: string | null; responsible: string; signed: boolean; originalReceived: boolean; eqaimeId: string | null; eqaimeLines: unknown
-  dueDate: Date | null; dueByHand: boolean
+  dueDate: Date | null; dueByHand: boolean; advanceMode: AdvanceMode
 }
 interface LineRow {
   documentId: string; lineNo: number; itemId: string; warehouseId: string | null
@@ -360,7 +368,7 @@ function headOf(row: HeadRow, lines: readonly { amount: string; vatEntry: string
     warehouseId: row.warehouseId, warehouseName: row.warehouseId ? names.warehouse.get(row.warehouseId) ?? "" : "",
     incomingNumber: row.incomingNumber, incomingDate: dayOf(row.incomingDate), invoiceId: row.invoiceId,
     // A document written before there was a term waits for nothing: the day it was made (rule A-27).
-    dueDate: hasTerm(row.kind as DocumentKind) ? dayOf(row.dueDate) ?? wallClock(row.date).slice(0, 10) : null, dueByHand: row.dueByHand,
+    dueDate: hasTerm(row.kind as DocumentKind) ? dayOf(row.dueDate) ?? wallClock(row.date).slice(0, 10) : null, dueByHand: row.dueByHand, advanceMode: row.advanceMode,
     basis: row.basis, costAccountsInLines: row.costAccountsInLines, costAccount: row.costAccount ?? "", costItemId: row.costItemId ?? row.otherIncomeId ?? "",
     toWarehouseId: row.toWarehouseId, toWarehouseName: row.toWarehouseId ? names.warehouse.get(row.toWarehouseId) ?? "" : "", responsible: row.responsible,
     signed: row.signed, originalReceived: row.originalReceived,
@@ -402,7 +410,7 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
   if (!row) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   const lineRows: LineRow[] = await prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" } })
   const costItemIds = ids([row.costItemId, ...lineRows.map((line) => line.costItemId)])
-  const [items, names, invoice, banks, warehouses, stocktaking, eqaimeEntry, costItems, contracts, cost, costFrom, terms] = await Promise.all([
+  const [items, names, invoice, banks, warehouses, stocktaking, eqaimeEntry, costItems, contracts, cost, costFrom, terms, advances] = await Promise.all([
     itemsOf(orgId, lineRows.map((line) => line.itemId)), namesOf(orgId, [row]),
     row.invoiceId ? readInvoiceGlance(orgId, row.invoiceId) : null, bankAccounts(orgId, [row.legalEntityId]),
     warehouseNames(orgId, ids(lineRows.map((line) => line.warehouseId))),
@@ -414,6 +422,7 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     row.state === "posted" && STOCK_DIRECTION[kind] === "out" ? readDocumentCost(prisma, orgId, id) : null,
     readCostFrom(prisma, orgId),
     hasTerm(kind) ? readPaymentTerms(orgId) : null,
+    hasTerm(kind) ? shownAdvances(orgId, row) : [],
   ])
   const costNames = new Map(costItems.map((one) => [one.id, one.name]))
   const lines = linesOf(lineRows, items, warehouses, costNames)
@@ -425,8 +434,30 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     basedOn: [...BASED_ON[kind]],
     costItemName: costNames.get(row.costItemId ?? row.otherIncomeId ?? "") ?? "",
     invoice, contract: contracts[0] ? glanceOf(contracts[0]) : null, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "", eqaimeEntry, eqaime: eqaime?.glance ?? null, cost, costFrom, dueDays: hasTerm(kind) && terms ? termDays(kind, terms) : null,
-    updatedAt: row.updatedAt.toISOString(),
+    advances, updatedAt: row.updatedAt.toISOString(),
   }
+}
+async function papersOf(orgId: string, documentIds: readonly string[]): Promise<Map<string, AdvancePaper>> {
+  const rows: { id: string; kind: string; number: string; date: Date }[] = documentIds.length ? await prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: [...documentIds] } }, select: { id: true, kind: true, number: true, date: true } }) : []
+  return new Map(rows.map((row) => [row.id, { id: row.id, kind: row.kind as MoneyKind, number: row.number, date: wallClock(row.date) }]))
+}
+const withPapers = async (orgId: string, rows: readonly TakenAdvance[]) => {
+  const papers = await papersOf(orgId, rows.map((row) => row.documentId))
+  return rows.flatMap((row) => (papers.has(row.documentId) ? [{ ...row, document: papers.get(row.documentId)! }] : [])).sort((a, b) => (`${a.document.date}|${a.document.number}` < `${b.document.date}|${b.document.number}` ? -1 : 1))
+}
+async function shownAdvances(orgId: string, row: HeadRow): Promise<DocumentCard["advances"]> {
+  if (row.state !== "posted") return withPapers(orgId, (await namedAdvances(prisma, orgId, row.id)).map((one) => ({ ...one, vat: "0.00" })))
+  const facts = (await prisma.$queryRaw`
+    SELECT "settlementDocumentId" AS "documentId", COALESCE(SUM("amount") FILTER (WHERE "kind" <> 'advance.vat'), 0)::text AS "amount", COALESCE(SUM("amount") FILTER (WHERE "kind" = 'advance.vat'), 0)::text AS "vat"
+      FROM "erp_facts" WHERE "organizationId" = ${orgId} AND "documentId" = ${row.id} AND "kind" LIKE 'advance.%' GROUP BY 1 HAVING SUM("amount") <> 0`) as TakenAdvance[]
+  return withPapers(orgId, facts.map((one) => ({ documentId: one.documentId, amount: decimal(one.amount, SCALE.money), vat: decimal(one.vat, SCALE.money) })))
+}
+/** The advances an invoice of this counterparty may take on its day, the earliest first — for the screen, before it is posted. */
+export async function readAdvances(orgId: string, kind: "receipt" | "sale", asked: { legalEntityId: string; counterpartyId: string; contractId: string; date?: string; documentId?: string }): Promise<{ advances: { left: string; document: AdvancePaper }[] }> {
+  const own: { number: string } | null = asked.documentId ? await prisma.erpDocument.findFirst({ where: { organizationId: orgId, id: asked.documentId }, select: { number: true } }) : null
+  // A new document has no number yet: of one second it is the last.
+  const { advances } = await advancesAt(prisma, orgId, kind === "receipt" ? "supplier" : "customer", { ...asked, id: asked.documentId ?? "", date: asked.date ?? (await organizationNow(orgId)), number: own?.number ?? "\uffff" })
+  return { advances: (await withPapers(orgId, advances.map((one) => ({ documentId: one.documentId, amount: decimal(one.left, SCALE.money), vat: "0.00" })))).map((one) => ({ left: one.amount, document: one.document })) }
 }
 
 const glanceOf = ({ id, name, number, date, validTo, without, closed, dueSet, dueDays }: Contract): ContractGlance => ({ id, name, number, date, validTo, without, closed, dueSet, dueDays })
@@ -556,8 +587,10 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   const summed = lines.map((line) => ({
     itemId: line.itemId, quantity: decimal(line.quantity, SCALE.quantity), vatRate: line.vatRate, total: decimal(line.total, SCALE.money), vatEntry: decimal(decimal(line.vat, SCALE.lineVat), SCALE.money),
   }))
-  const money = party && kind === "receipt" ? purchaseMoney(party, summed)
-    : party && kind === "sale" ? saleMoney(party, summed, await saleVatMode(tx, orgId, head.legalEntityId, date.slice(0, 10)))
+  const side = kind === "receipt" ? "supplier" : "customer"
+  const advances = party && hasTerm(kind) ? await advancesOf(tx, orgId, side, { ...party, number: head.number }, head.advanceMode, fromUnits(summed.reduce((sum, line) => sum + toUnits(line.total, SCALE.money), 0n), SCALE.money)) : undefined
+  const money = party && kind === "receipt" ? purchaseMoney(party, summed, advances)
+    : party && kind === "sale" ? saleMoney(party, summed, await saleVatMode(tx, orgId, head.legalEntityId, date.slice(0, 10)), advances)
       : NO_MONEY
   /** The account the document names for the other side: its own, a line's with the tick, 000 for an opening stock. */
   const placeOf = (line: { costAccount: string | null; costItemId: string | null }) => {
@@ -573,6 +606,24 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentK
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
 }
+
+/**
+ * What the invoice takes of the money that came or went ahead of it (rules R-02–R-04). «По документу» takes the advances a person named, no
+ * more than each had at the moment of the invoice; «Не зачитывать» takes nothing and settles nothing ahead.
+ */
+async function advancesOf(tx: Tx, orgId: string, side: "supplier" | "customer", head: { id: string; legalEntityId: string; counterpartyId: string; contractId: string; date: string; number: string }, mode: AdvanceMode, total: string): Promise<AdvancesTaken> {
+  if (mode === "none") return { taken: [], vat: [] }
+  await lockDebts(tx, orgId, [{ legalEntityId: head.legalEntityId, side, counterpartyId: head.counterpartyId }])
+  const standing = await advancesAt(tx, orgId, side, head)
+  if (mode === "auto") return { taken: takeAdvances(total, standing.advances, mode), vat: standing.vat }
+  const rows = await namedAdvances(tx, orgId, head.id)
+  const over = rows.find((row) => toUnits(row.amount, SCALE.money) > toUnits(standing.advances.find((one) => one.documentId === row.documentId)?.left ?? "0", SCALE.money))
+  if (over) throw new ErpRefusal("ADVANCE_TOO_MUCH", 409, { field: "advances", documentId: over.documentId })
+  const chosen = new Set(rows.map((row) => row.documentId))
+  return { taken: takeAdvances(total, standing.advances, mode, rows), vat: standing.vat.filter((one) => chosen.has(one.documentId)) }
+}
+const namedAdvances = async (db: Tx, orgId: string, documentId: string): Promise<{ documentId: string; amount: string }[]> =>
+  ((await db.erpDocumentAdvance.findMany({ where: { organizationId: orgId, documentId }, orderBy: { lineNo: "asc" } })) as { advanceDocumentId: string; amount: unknown }[]).map((row) => ({ documentId: row.advanceDocumentId, amount: decimal(row.amount, SCALE.money) }))
 
 /** The storno of what the locked document has in force; it is left not posted (rule D-1.4). */
 async function unpostLocked(tx: Tx, orgId: string, userId: string, id: string, locked: Locked, to: "draft" | "marked", now: string): Promise<number> {
@@ -659,7 +710,10 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
     incomingNumber, incomingDate: input.incomingDate ? new Date(`${input.incomingDate}T00:00:00.000Z`) : null,
     ...(kind === "sale" && input.signed !== undefined ? { signed: input.signed } : {}),
     ...(kind === "receipt" && input.originalReceived !== undefined ? { originalReceived: input.originalReceived } : {}),
+    ...(hasTerm(kind) && input.advanceMode !== undefined ? { advanceMode: input.advanceMode } : {}),
   }
+  const named = hasTerm(kind) && input.advanceMode !== undefined ? (input.advanceMode === "document" ? input.advances ?? [] : []) : null
+  await checkNamed(orgId, named ?? [], id)
 
   let written: string
   try {
@@ -689,6 +743,10 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
         if (lines.length) await tx.erpDocumentLine.createMany({ data: lineData(orgId, id, lines, costs.lines) })
         documentId = id
       }
+      if (named) {
+        await tx.erpDocumentAdvance.deleteMany({ where: { organizationId: orgId, documentId } })
+        if (named.length) await tx.erpDocumentAdvance.createMany({ data: named.map((one, index) => ({ organizationId: orgId, documentId, lineNo: index + 1, advanceDocumentId: one.documentId, amount: one.amount })) })
+      }
       // The number of the e-qaimə, its author and the time are kept by themselves: when nothing else changed, the books
       // stay as they are — the lines in force are the same and no pair is written (rule E-06).
       if (given.incomingNumber !== incomingNumber || dayOf(given.incomingDate) !== dayOf(fields.incomingDate)) {
@@ -713,6 +771,14 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
     userId,
   })
   return card
+}
+
+/** The advances a person named are payments of this organization, each once. */
+async function checkNamed(orgId: string, named: readonly { documentId: string; amount: string }[], id?: string) {
+  if (!named.length) return
+  const asked = new Set(named.map((one) => one.documentId))
+  const found: { id: string }[] = await prisma.erpDocument.findMany({ where: { organizationId: orgId, id: { in: [...asked] }, kind: { in: [...MONEY_KINDS] } }, select: { id: true } })
+  if (asked.size !== named.length || found.length !== asked.size || (id && asked.has(id))) throw new ErpRefusal("ADVANCE_NOT_FOUND", 404, { field: "advances" })
 }
 
 /** «Провести» from the list: the document as it is written. */
