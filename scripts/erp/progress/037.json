@@ -9,7 +9,15 @@
     "date": "2026-12-26",
     "what": "take",
     "branch": "erp/037-debt-and-cash-reports-print"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 1
    }
+  ],
+  "steps_done": [
+   1
   ]
  }
 }
