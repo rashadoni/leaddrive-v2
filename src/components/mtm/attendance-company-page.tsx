@@ -12,6 +12,7 @@ import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Search } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
+import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { MARK_MAX_DATA_URL_CHARS, MARK_SOURCE_MAX_BYTES, MarkBox, markPicture } from "@/components/settings/company-mark-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -82,6 +83,8 @@ export function MtmAttendanceCompanyPage({ canEdit }: { canEdit: boolean }) {
   }
 
   const changed = kept && values ? [...TEXTS, ...MARKS].filter(key => values[key] !== kept[key]) : []
+  // Typed and not saved: leaving the page asks first (owner, 2026-12-26).
+  const guard = useLeaveGuard(canEdit && changed.length > 0)
   const save = async () => {
     if (!values || !changed.length) return
     if (changed.includes("companyVoen") && values.companyVoen.trim() && values.companyVoen.replace(/\D/g, "").length !== 10) { setVoenProblem(tax("needVoen")); return }
@@ -143,5 +146,6 @@ export function MtmAttendanceCompanyPage({ canEdit }: { canEdit: boolean }) {
         : changed.length ? <p className="text-sm text-muted-foreground">{t("unsaved")}</p> : null}
     </div>}
     <p className="text-sm text-muted-foreground">{t("sameEverywhere")}</p>
+    <LeaveGuardDialog guard={guard} />
   </div>
 }

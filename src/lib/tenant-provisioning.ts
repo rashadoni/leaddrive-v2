@@ -397,6 +397,13 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
       })
     }
 
+    // 7. A company given Personnel starts inside it, not at its switch (owner, 2026-12-26) — whoever made the company,
+    // the trial's own page or the administration. After step 6: the switch's trigger gives every person of the company
+    // a card, and must find the one step 6 made instead of making a second.
+    if (effectiveFeatures.includes("personnel")) {
+      await tx.mtmSetting.create({ data: { organizationId: organization.id, key: "attendanceEnabled", value: true } })
+    }
+
     return { organization, user }
   })
   } catch (err: unknown) {

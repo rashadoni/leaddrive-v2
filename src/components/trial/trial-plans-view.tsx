@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { signOut } from "next-auth/react"
-import { ArrowRight, Check, CircleCheck, Download, Handshake, Hourglass, Lock, Mail, MessageCircle, ShieldCheck, UserRound, Users } from "lucide-react"
+import { ArrowRight, Check, CircleCheck, Download, Handshake, IdCard, Hourglass, Lock, Mail, MessageCircle, ShieldCheck, UserRound, Users } from "lucide-react"
 import { TENANT_PLANS } from "@/lib/tenant-plans"
 import { signOutCallbackUrl } from "@/lib/tenant-domain"
 import { TRIAL_DAYS, TRIAL_GRACE_DAYS, TRIAL_WARN_DAYS } from "@/lib/trial/trial"
@@ -29,7 +29,7 @@ type Trial = {
   of: number
   keptUntil: string
   asked: { plan: string; at: string } | null
-  counts: { contacts: number; companies: number; leads: number; deals: number; people: number }
+  counts: { contacts: number; companies: number; leads: number; deals: number; people: number; employees: number }
 }
 type Loaded = { trial: Trial | null; mayAsk: boolean; contact: { whatsapp: string | null; email: string } }
 
@@ -144,9 +144,12 @@ export function TrialPlansView() {
                   </div>
                 </div>
                 <ul className="tr-kept">
+                  {trial.counts.employees > 0 && <li><span><IdCard aria-hidden />{t("kept.employees")}</span><b>{trial.counts.employees}</b></li>}
+                  {!(trial.counts.employees > 0 && trial.counts.contacts + trial.counts.deals + trial.counts.leads === 0) && <>
                   <li><span><Users aria-hidden />{t("kept.contacts")}</span><b>{trial.counts.contacts}</b></li>
                   <li><span><Handshake aria-hidden />{t("kept.deals")}</span><b>{trial.counts.deals}</b></li>
                   <li><span><UserRound aria-hidden />{t("kept.leads")}</span><b>{trial.counts.leads}</b></li>
+                  </>}
                   <li className="until"><span><ShieldCheck aria-hidden />{t("kept.until")}</span><b>{t("kept.untilDay", { day: dayText(trial.keptUntil) })}</b></li>
                 </ul>
               </section>

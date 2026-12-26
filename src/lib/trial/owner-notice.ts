@@ -20,7 +20,7 @@ import type { TrialWant } from "./trial"
 export const TRIAL_LEAD_SOURCE = "trial"
 
 const WANT_WORDS: Record<TrialWant, string> = {
-  sales: "satış", chat: "yazışmalar", docs: "müqavilələr", fin: "maliyyə", meet: "görüşlər", tasks: "tapşırıqlar",
+  sales: "satış", chat: "yazışmalar", docs: "müqavilələr", fin: "maliyyə", hr: "kadr uçotu", meet: "görüşlər", tasks: "tapşırıqlar",
 }
 
 export async function tellOwnerOfTrial(input: {

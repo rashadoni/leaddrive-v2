@@ -131,7 +131,7 @@ describe("the sign-up page", () => {
     ])
   })
 
-  it("selling is always in; the rest is ticked by the person and sent as ticked", async () => {
+  it("starts with selling; everything is ticked by the person and sent as ticked, and the last one stays", async () => {
     answers[CODE] = sentCode
     await show(createElement(StartView))
     expect(by("start-want-sales")!.getAttribute("aria-pressed")).toBe("true")
@@ -140,9 +140,24 @@ describe("the sign-up page", () => {
     await click("start-want-chat")
     await click("start-want-docs")
     await click("start-want-docs")
+    expect((by("start-want-sales") as HTMLButtonElement).disabled).toBe(false)
     await fillCompany()
     await click("start-send")
     expect(posts(CODE)).toEqual([{ company: "«Nümunə Ticarət» MMC", name: "Aysel Məmmədova", phone: "050 000 00 01", wants: ["sales", "chat"], locale: "az", challenge: CHECK, website: "" }])
+  })
+
+  it("a company that came for Personnel alone is offered Personnel, not a CRM", async () => {
+    answers[CODE] = sentCode
+    await show(createElement(StartView, { initialWants: ["hr"] }))
+    expect(all("start-want-hr")[0].getAttribute("aria-pressed")).toBe("true")
+    expect(by("start-want-sales")!.getAttribute("aria-pressed")).toBe("false")
+    expect(container.textContent).toContain("şirkətinizin kadr uçotu açılır")
+    expect(container.textContent).not.toContain("CRM")
+    // Changing the language keeps what the person came for.
+    expect(container.querySelector(".tr-lang a")!.getAttribute("href")).toBe("/start?lang=az&for=hr")
+    await fillCompany()
+    await click("start-send")
+    expect(posts(CODE)[0].wants).toEqual(["hr"])
   })
 
   it("names what is missing at its own field, and sends nothing until it is there", async () => {
@@ -344,7 +359,7 @@ const ASK = "/api/v1/trial/plan-request"
 const trialOf = (over: Record<string, unknown> = {}) => ({
   company: "«Nümunə Ticarət» MMC", startedAt: new Date(Date.now() - 5 * DAY).toISOString(), endsAt: new Date(Date.now() + 9 * DAY).toISOString(),
   ended: false, daysLeft: 9, day: 6, of: 14, keptUntil: "2027-01-21T09:00:00.000Z", asked: null,
-  counts: { contacts: 12, companies: 4, leads: 7, deals: 5, people: 3 }, ...over,
+  counts: { contacts: 12, companies: 4, leads: 7, deals: 5, people: 3, employees: 0 }, ...over,
 })
 const loaded = (trial: unknown, extra: Record<string, unknown> = {}) => () =>
   json({ success: true, data: { trial, mayAsk: true, contact: { whatsapp: "994500000099", email: "info@leaddrive.test" }, ...extra } })
@@ -454,7 +469,7 @@ describe("the page where a plan is chosen", () => {
 const NOW = Date.parse("2026-12-22T10:00:00.000Z")
 const row = (over: Partial<OwnerTrialRow>): OwnerTrialRow => ({
   id: "org-1", name: "«Nümunə Ticarət» MMC", day: 6, of: 14, endsAt: new Date(NOW + 8 * DAY).toISOString(), daysLeft: 9, ended: false, extended: false,
-  leaving: false, leads: 9, deals: 3, contacts: 12, lastSeenAt: new Date(NOW - 60 * 60_000).toISOString(), asked: null, phone: "+994500000001", person: "Aysel Məmmədova", ...over,
+  leaving: false, leads: 9, deals: 3, contacts: 12, employees: 0, lastSeenAt: new Date(NOW - 60 * 60_000).toISOString(), asked: null, phone: "+994500000001", person: "Aysel Məmmədova", ...over,
 })
 
 describe("the owner's row per trial", () => {
