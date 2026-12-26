@@ -185,6 +185,19 @@ export function useLook(): [Look | null, (look: Look) => void] {
     window.dispatchEvent(new Event(LOOK_CHANGED))
   }, [])]
 }
+/** A choice of two that stand side by side: «Нам должны / Мы должны». */
+export function Segments<K extends string>({ options, value, onPick, label, testId }: { options: readonly { key: K; name: string }[]; value: K; onPick: (key: K) => void; label: string; testId: string }) {
+  return (
+    <span className="inline-flex max-w-full gap-1 rounded-full border bg-card p-1" role="group" aria-label={label} data-testid={testId}>
+      {options.map((one) => (
+        <button key={one.key} type="button" aria-pressed={value === one.key} onClick={() => onPick(one.key)} data-testid={`${testId}-${one.key}`}
+          className={cn("min-h-9 rounded-full px-4 text-[0.95rem] font-bold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:px-3 max-sm:text-sm", value === one.key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")}>
+          {one.name}
+        </button>
+      ))}
+    </span>
+  )
+}
 export function LookSwitch({ look, onChange }: { look: Look; onChange: (look: Look) => void }) {
   const t = useTranslations("erpWork.looks")
   return (

@@ -177,7 +177,7 @@ function Parties({ data, side, chosen, onSide, onChoose }: { data: Page; side: C
   return (
     <section className={BLOCK} data-testid="debt-parties">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-extrabold leading-tight">{t(side === "supplier" ? "whom" : side === "customer" ? "customers" : "others")}</h2><Sides side={side} onSide={onSide} /></div>
-      {side === "customer" && <p className="mb-3 rounded-xl bg-muted/60 px-3.5 py-2.5 text-sm leading-snug text-muted-foreground" data-testid="customers-later">{t("customersLater")}</p>}
+      {side === "customer" && <Link href="/accounting/reports/debts" className="mb-3 block rounded-xl bg-muted/60 px-3.5 py-2.5 text-sm font-semibold leading-snug text-orange-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300" data-testid="customers-later">{t("customersLater")}</Link>}
       {data.parties.length > FIRST && <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("find")} aria-label={t("find")} className="mb-3 h-11 rounded-xl text-base" data-testid="party-search" autoComplete="off" />}
       <ul className="grid gap-2.5">
         {shownOnes.map((one) => (

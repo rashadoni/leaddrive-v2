@@ -16,6 +16,7 @@ import { useContractText } from "@/components/erp/document-contract"
 import { EntriesOfDocument } from "@/components/erp/document-entries"
 import { erpRequest } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
+import { PrintCommand } from "@/components/erp/print-parts"
 import { Badge, BLOCK, Picture, Pill, StepsBar, Tag, Tile, useDays } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -534,6 +535,7 @@ export function PaymentText({ work, looks, fresh, onEdit }: { work: PaymentWork;
           {(saved.purpose || saved.comment || saved.paperNumber) && <div className="mt-3 space-y-1 border-t pt-3">{saved.purpose && <p className="break-words"><span className="text-muted-foreground">{t("purposeName")}:</span> {saved.purpose}</p>}{saved.paperNumber && <p><span className="text-muted-foreground">{t("bankPaper")}</span> {[saved.paperNumber, saved.paperDate && documentDateText(saved.paperDate)].filter(Boolean).join(", ")}</p>}{saved.comment && <p className="break-words">{saved.comment}</p>}</div>}
           <div className="mt-5 flex flex-wrap items-center gap-2.5" data-testid="payment-commands">
             {commands.includes("write") && <Button variant="outline" className="min-h-11 px-6 text-base" onClick={onEdit} disabled={busy} data-testid="payment-edit"><Pencil className="size-4" aria-hidden /> {text("edit")}</Button>}
+            {!marked && <PrintCommand kind={kind} id={saved.id} tall />}
             {!posted && commands.includes("post") && <Button className="min-h-11 px-6 text-base" onClick={onEdit} disabled={busy} data-testid="payment-continue">{t("continue")}</Button>}
             {quiet.length > 0 && <Button variant="ghost" className={cn("min-h-11 px-5 text-base", GO)} aria-expanded={more} onClick={() => setMore((before) => !before)} data-testid="payment-more">{text("more")} <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} aria-hidden /></Button>}
             {busy && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={words("loading")} />}

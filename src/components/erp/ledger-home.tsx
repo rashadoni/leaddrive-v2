@@ -22,6 +22,8 @@ import type { StockCheck } from "@/lib/erp/stock-reports"
 import { cn } from "@/lib/utils"
 
 const ASKS = ["balance", "account", "card", "analysis", "subkonto", "journal"] as const
+/** Debts, money and the papers of the cash desk (card 037): each has its own page. */
+const MONEY_ASKS = { debts: ["party", `${REPORTS_PAGE}/debts`], money: ["accounting/bank", `${REPORTS_PAGE}/money`], unpaid: ["sale", `${REPORTS_PAGE}/unpaid`], cashBook: ["accounting/cash", "/accounting/cash/book"] } as const
 
 export function LedgerHome() {
   const t = useTranslations("erpWork.ledger")
@@ -30,14 +32,18 @@ export function LedgerHome() {
   const { start, failed } = useLedgerStart()
   const month = start && thisMonth(start.today)
   const saved = start?.saved.slice(0, 6) ?? []
+  const { has } = useOrgModules()
+  // The invoices are of «Финансы»: a company without them is offered the cash book at once.
+  const money = (["debts", "money", has("finance") ? "unpaid" : "cashBook"] as const).map((one) => [one, ...MONEY_ASKS[one]] as const)
+  const asks = [...money, ...ASKS.map((one) => [one, REPORT_PICTURES[one], `${REPORTS_PAGE}/${one}`] as const)]
   return (
     <LedgerPage picture="turnover" title={t("titles.home")} text={t("homeText")} guide="ledger" back={{ href: "/accounting", label: t("books") }} testId="ledger-home"
       side={start && month && <span className="rounded-2xl bg-muted/60 px-4 py-2.5" data-testid="home-now"><span className="block text-sm text-muted-foreground">{start.organizations.length === 1 ? start.organizations[0].name : t("allOrganizations")}</span><b className="block leading-tight">{monthText(month, locale)}</b></span>}>
       {failed && <Refused text={failed} />}
       <div className="grid gap-4 @[40rem]:grid-cols-2 @[66rem]:grid-cols-3" data-testid="home-asks">
-        {ASKS.map((one) => (
-          <Link key={one} href={`${REPORTS_PAGE}/${one}`} data-testid={`ask-${one}`} className={cn(BLOCK, "flex flex-col gap-3 border-2 border-transparent transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
-            <span className="flex items-center gap-3.5"><Picture name={REPORT_PICTURES[one]} /><b className="min-w-0 text-lg font-extrabold leading-tight">{t(`asks.${one}.name`)}</b></span>
+        {asks.map(([one, picture, href]) => (
+          <Link key={one} href={href} data-testid={`ask-${one}`} className={cn(BLOCK, "flex flex-col gap-3 border-2 border-transparent transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+            <span className="flex items-center gap-3.5"><Picture name={picture} /><b className="min-w-0 text-lg font-extrabold leading-tight">{t(`asks.${one}.name`)}</b></span>
             <span className="leading-snug text-muted-foreground">{t(`asks.${one}.text`)}</span>
             <span className="mt-auto border-t pt-2.5 text-sm font-semibold text-muted-foreground">{names(one)}</span>
           </Link>

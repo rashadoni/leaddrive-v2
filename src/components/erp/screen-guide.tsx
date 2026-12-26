@@ -53,6 +53,11 @@ export const GUIDES = {
   reconciliations: ["party", "count", "documents/signed"],
   package: ["sale", "draft", "eqaime"],
   service: ["party", "accounting/fee", "accounting/term"],
+  // Card 037: debts and money of the books, the invoices nobody paid, the papers of the cash desk.
+  debts: ["party", "negative", "accounting/in"],
+  moneyFlow: ["accounting/in", "accounting/pay", "accounting/bank"],
+  unpaid: ["sale", "accounting/in", "manual"],
+  cashBook: ["accounting/cash", "manual", "draft"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */

@@ -521,6 +521,11 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/reports/analysis", icon: ArrowRightLeft, tKey: "accountingAccountAnalysis", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/subkonto", icon: UsersRound, tKey: "accountingSubkonto", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
   { module: "accounting", href: "/accounting/reports/journal", icon: NotebookText, tKey: "accountingJournal", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  // ERP card 037: who owes whom, where the money went, the invoices nobody paid; the cash book of the cash desk.
+  { module: "accounting", href: "/accounting/reports/debts", icon: UsersRound, tKey: "accountingDebts", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/money", icon: Landmark, tKey: "accountingMoneyFlow", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/reports/unpaid", icon: Receipt, tKey: "accountingUnpaid", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/reports" },
+  { module: "accounting", href: "/accounting/cash/book", icon: BookOpen, tKey: "accountingCashBook", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/cash" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

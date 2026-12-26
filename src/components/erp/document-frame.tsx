@@ -20,6 +20,7 @@ import { HeadFields } from "@/components/erp/document-head"
 import { ItemPicker, PickWindow } from "@/components/erp/document-pickers"
 import { AccountCode, CostFields } from "@/components/erp/document-accounts"
 import { entriesAddress } from "@/components/erp/document-entries"
+import { PrintCommand } from "@/components/erp/print-parts"
 import { ACCOUNT_CELL, shown, useDocument, type AccountColumn, type DocumentSource, type DocumentWork, type FormLine } from "@/components/erp/document-state"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
@@ -37,6 +38,7 @@ import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits, VAT_RATES, type Vat
 import { deviationOf, DOCUMENT_LIMITS, documentDateText, hasSums, paymentsOf, type DocumentKind } from "@/lib/erp/documents"
 import type { DocumentHead } from "@/lib/erp/documents-store"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
+import { printFormOf } from "@/lib/erp/print-forms"
 import { cn } from "@/lib/utils"
 
 export type { AccountColumn, HeadField } from "@/components/erp/document-state"
@@ -172,6 +174,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
               <Network className="size-4" aria-hidden /> {t("commands.linked")}
             </Button>
           )}
+          {/* «Печать» (rule D-1.1): the sheet of a receipt and of a sale. */}
+          {card && !marked && <PrintCommand kind={kind} id={card.id} operation={card.operation} />}
           {/* «ДтКт» (rule D-1.1): of a posted document, for whoever reads the books. */}
           {card && posted && accountsOpen && <Button asChild variant="outline" data-testid="command-entries"><Link href={entriesAddress(card.id)}><NotebookText className="size-4" aria-hidden /> {t("commands.entries")}</Link></Button>}
           {commands.includes("mark") && (
@@ -468,6 +472,8 @@ export function DocumentList({ kind, title, back, pathOf, columns: named = FRAME
   const columns = data?.sums === false ? named.filter((column) => !RIGHT.includes(column)) : named
   /** «ДтКт» in the list (rule D-1.1); a count writes nothing. */
   const entries = data?.accountsOpen === true && kind !== "stocktaking"
+  /** «Печать» in the list (rule D-1.1): of the kinds that have a sheet. */
+  const prints = printFormOf(kind) !== null
   const cell = (row: DocumentHead, column: ListColumn): ReactNode => {
     switch (column) {
       case "date": return <Link href={pathOf(row.id)} className="hover:underline">{documentDateText(row.date)}</Link>
@@ -508,11 +514,11 @@ export function DocumentList({ kind, title, back, pathOf, columns: named = FRAME
                 {columns.map((column) => (
                   <th key={column} className={cn("px-3 py-2.5", RIGHT.includes(column) && "text-right", NARROW_HIDDEN[column])} data-column={column}>{t(`list.${column}`)}</th>
                 ))}
-                {entries && <th className="px-3 py-2.5"><span className="sr-only">{t("commands.entries")}</span></th>}
+                {(entries || prints) && <th className="px-3 py-2.5"><span className="sr-only">{t("commands.entries")}</span></th>}
               </tr>
             </thead>
             <tbody>
-              {data.documents.length === 0 && <tr><td colSpan={columns.length + (entries ? 2 : 1)} className="px-3 py-8 text-center text-muted-foreground" data-testid="documents-empty">{t("list.empty")}</td></tr>}
+              {data.documents.length === 0 && <tr><td colSpan={columns.length + (entries || prints ? 2 : 1)} className="px-3 py-8 text-center text-muted-foreground" data-testid="documents-empty">{t("list.empty")}</td></tr>}
               {data.documents.map((row) => {
                 const Icon = STATE_ICON[row.state]
                 const marked = row.state === "marked"
@@ -523,7 +529,7 @@ export function DocumentList({ kind, title, back, pathOf, columns: named = FRAME
                       <td key={column} className={cn("px-3 py-2.5", RIGHT.includes(column) && "whitespace-nowrap text-right tabular-nums", (column === "date" || column === "number" || column === "incomingDate") && "whitespace-nowrap tabular-nums", NARROW_HIDDEN[column])}
                         data-cell={column}>{cell(row, column)}</td>
                     ))}
-                    {entries && <td className="whitespace-nowrap px-3 py-2.5 text-right">{row.state === "posted" && <Link href={entriesAddress(row.id)} className="font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid={`entries-of-${row.number}`}>{t("commands.entries")}</Link>}</td>}
+                    {(entries || prints) && <td className="whitespace-nowrap px-3 py-2.5 text-right"><span className="inline-flex gap-4">{prints && !marked && <PrintCommand kind={kind} id={row.id} operation={row.operation} plain />}{entries && row.state === "posted" && <Link href={entriesAddress(row.id)} className="font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid={`entries-of-${row.number}`}>{t("commands.entries")}</Link>}</span></td>}
                   </tr>
                 )
               })}

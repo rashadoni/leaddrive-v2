@@ -16,6 +16,7 @@ import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { InvoiceField } from "@/components/erp/sale-invoice-field"
 import { ChartChoice, figure, useGlance, useOperationName, usePlaceName } from "@/components/erp/payment-parts"
 import type { DraftLine, FormField, PaymentWork } from "@/components/erp/payment-state"
+import { PrintCommand } from "@/components/erp/print-parts"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -64,6 +65,7 @@ export function PaymentSheet({ work, looks, back, onWrite, onPress }: {
         {can("unpost") && <Button variant="outline" disabled={busy} onClick={() => onPress("unpost")} data-testid="command-unpost"><Undo2 className="size-4" aria-hidden /> {words("commands.unpost")}</Button>}
         {can("mark") && <Button variant="outline" disabled={busy} onClick={() => onPress("mark")} data-testid="command-mark"><Trash2 className="size-4" aria-hidden /> {words("commands.mark")}</Button>}
         {can("unmark") && <Button variant="outline" disabled={busy} onClick={() => onPress("unmark")} data-testid="command-unmark"><Undo2 className="size-4" aria-hidden /> {words("commands.unmark")}</Button>}
+        {saved && !marked && <PrintCommand kind={kind} id={saved.id} />}
         {saved && posted && <Button asChild variant="outline" data-testid="command-entries"><Link href={entriesAddress(saved.id)}><NotebookText className="size-4" aria-hidden /> {words("commands.entries")}</Link></Button>}
       </div>
     )}>

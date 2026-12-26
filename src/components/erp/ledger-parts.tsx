@@ -142,17 +142,17 @@ export function PeriodPills({ today, value, onPick, until }: { today: string; va
 }
 
 /** «Организация:» — asked only of a company that keeps the books of several. */
-export function OrganizationPick({ work }: { work: LedgerWork }) {
+export function OrganizationSelect({ organizations, value, onPick, every = true }: { organizations: readonly { id: string; name: string }[]; value: string; onPick: (id: string) => void; /** Whether all of them together are a choice. */ every?: boolean }) {
   const t = useTranslations("erpWork.ledger")
-  const organizations = work.start?.organizations ?? []
   if (organizations.length < 2) return null
   return (
-    <select value={work.draft?.organization ?? ""} onChange={(event) => work.form({ organization: event.target.value })} aria-label={t("organization")} data-testid="ledger-organization"
+    <select value={value} onChange={(event) => onPick(event.target.value)} aria-label={t("organization")} data-testid="ledger-organization"
       className="min-h-10 max-w-full rounded-full border border-input bg-card px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <option value="">{t("allOrganizations")}</option>{organizations.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
+      {every && <option value="">{t("allOrganizations")}</option>}{organizations.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
     </select>
   )
 }
+export const OrganizationPick = ({ work }: { work: LedgerWork }) => <OrganizationSelect organizations={work.start?.organizations ?? []} value={work.draft?.organization ?? ""} onPick={(organization) => work.form({ organization })} />
 /** «Nümunə Ticarət MMC · декабрь 2026» — of what is on the screen. */
 export function useWhoWhen(work: LedgerWork): string {
   const t = useTranslations("erpWork.ledger")
@@ -263,6 +263,24 @@ export function DrillMenu({ at, from, report, plain = false, accounts, onClose }
         <Link key={one.report} role="menuitem" href={one.href} onClick={onClose} className="flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none" data-testid={`drill-${one.report}`}>
           {plain ? <><Picture name={REPORT_PICTURES[one.report]} size="sm" /><span className="min-w-0"><b className="block text-base leading-snug">{words(`${one.report}.name`)}</b><span className="block text-muted-foreground">{words(one.report === "account" ? `account.${made}` : `${one.report}.text`)}</span></span></> : t(one.report, { account: at.drill.account })}
         </Link>
+      ))}
+    </div>
+  )
+}
+
+/** «Было + пришло − ушло = осталось»: four figures of one sentence, on a phone two in a row. */
+export function FlowLine({ parts, testId }: { parts: readonly { key: string; name: string; amount: string; tone?: "plain" | "good" | "hot" | "end" }[]; testId: string }) {
+  const SIGNS = ["", "+", "−", "="]
+  return (
+    <div className="flex flex-wrap items-stretch gap-2.5 @max-[44rem]:grid @max-[44rem]:grid-cols-2" data-testid={testId}>
+      {parts.map(({ key, name, amount, tone = "plain" }, index) => (
+        <span key={key} className="contents">
+          {index > 0 && <span className="self-center text-2xl font-bold text-muted-foreground @max-[44rem]:hidden" aria-hidden>{SIGNS[index]}</span>}
+          <span className={cn("min-w-0 flex-1 basis-36 rounded-2xl px-4 py-3", tone === "end" ? "bg-emerald-600/12" : "bg-muted/60")} data-testid={`${testId}-${key}`}>
+            <span className="block text-sm leading-snug text-muted-foreground">{name}</span>
+            <b className={cn("block whitespace-nowrap text-xl font-extrabold leading-tight tabular-nums @max-[44rem]:text-lg", none(amount) && "text-muted-foreground", tone === "good" && !none(amount) && GOOD, tone === "hot" && !none(amount) && MINUS, isBelow(amount) && MINUS)}>{signed(amount)}</b>
+          </span>
+        </span>
       ))}
     </div>
   )

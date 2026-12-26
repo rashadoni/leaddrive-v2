@@ -189,14 +189,14 @@ describe("the form of a document", () => {
       return ok({ document: { ...CARD, state, commands: commandsOf(state as "draft" | "marked") }, legalEntities: ENTITIES })
     }
     await show(form("d1"))
-    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Əsasında yaratmaq", "Əlaqəli sənədlər", "Silinmə üçün işarələ"])
+    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Əsasında yaratmaq", "Əlaqəli sənədlər", "Çap", "Silinmə üçün işarələ"])
     await press(at('[data-testid="command-mark"]'))
     expect(calls.some((one) => one.method === "POST" && one.url === "/api/v1/warehouse/documents/receipt/d1/mark")).toBe(true)
     expect(buttons()).toEqual(["Yaz", "Əlaqəli sənədlər", "İşarəni götür"])
     expect(at("h1 span").className).toContain("line-through")
     expect(container.querySelector('[data-testid="document-marked"]')).toBeTruthy()
     await press(at('[data-testid="command-unmark"]'))
-    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Əsasında yaratmaq", "Əlaqəli sənədlər", "Silinmə üçün işarələ"])
+    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Əsasında yaratmaq", "Əlaqəli sənədlər", "Çap", "Silinmə üçün işarələ"])
   })
 
   it("u2-B-302#014: the list shows a document not posted and one marked struck through — no column «Status»", async () => {

@@ -21,6 +21,7 @@ import type { DocumentWork } from "@/components/erp/document-state"
 import { AdvanceTaken } from "@/components/erp/document-advances"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
 import { useMayPay } from "@/components/erp/use-may-write"
+import { PrintCommand } from "@/components/erp/print-parts"
 import { Badge, Block, BLOCK, KIND_PICTURE, Picture, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { DOCUMENT_PAGES, documentDateText, paymentsOf, STOCK_DIRECTION, WITH_COUNTERPARTY } from "@/lib/erp/documents"
@@ -113,6 +114,7 @@ export function DocumentText({ work, fresh, onEdit }: { work: DocumentWork; /** 
             )}
             <div className="mt-5 flex flex-wrap items-center gap-2.5" data-testid="document-commands">
               {mayEdit && !marked && <Button variant="outline" className="min-h-11 px-6 text-base" onClick={onEdit} disabled={busy} data-testid="document-edit"><Pencil className="size-4" aria-hidden /> {t("edit")}</Button>}
+              {!marked && <PrintCommand kind={kind} id={card.id} operation={card.operation} tall />}
               <Button variant="ghost" className="min-h-11 px-5 text-base text-orange-800 dark:text-orange-300" aria-expanded={more} onClick={() => setMore((open) => !open)} data-testid="document-more">{t("more")} <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} aria-hidden /></Button>
               {busy && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={words("loading")} />}
               {mayEdit && posted && <p className="min-w-0 basis-full text-sm text-muted-foreground" data-testid="edit-means">{t(counting ? "editCount" : "editMeans")}</p>}

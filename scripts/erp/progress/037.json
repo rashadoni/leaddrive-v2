@@ -1,0 +1,178 @@
+{
+ "key": "037",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/037-debt-and-cash-reports-print",
+  "taken_at": "2026-12-26",
+  "history": [
+   {
+    "date": "2026-12-26",
+    "what": "take",
+    "branch": "erp/037-debt-and-cash-reports-print"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-T-01"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-T-02"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-T-03"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-T-04"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-T-05"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-T-06"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-T-07"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-39"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-40"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-41"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-D-42"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u2-B-901"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u4-D-1.1"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-26",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "close",
+    "branch": "erp/037-debt-and-cash-reports-print"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-26",
+   "branch": "erp/037-debt-and-cash-reports-print",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u3-T-01",
+    "u3-T-02",
+    "u3-T-03",
+    "u3-T-04",
+    "u3-T-05",
+    "u3-T-06",
+    "u3-T-07",
+    "u3-D-39",
+    "u3-D-40",
+    "u3-D-41",
+    "u3-D-42",
+    "u2-B-901",
+    "u4-D-1.1"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-26",
+   "branch": "erp/037-debt-and-cash-reports-print"
+  }
+ }
+}

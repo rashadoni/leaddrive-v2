@@ -786,7 +786,11 @@
     "accountingStatement": "Load the bank file and get the payments prepared",
     "accountingAdjustments": "Offset an advance, close mutual debts, write off a debt",
     "accountingReconciliations": "The act of settlements with a company, stamped and signed",
-    "accountingEqaimePackage": "The file of sales for the tax portal"
+    "accountingEqaimePackage": "The file of sales for the tax portal",
+    "accountingDebts": "Who owes, what is late and whom to call",
+    "accountingMoneyFlow": "Cash balances and cash flow by articles",
+    "accountingUnpaid": "Whom to remind; the cash book and printing are here too",
+    "accountingCashBook": "A sheet for every day, two copies in the PDF"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1440,7 +1444,11 @@
     "accountingStatement": "Bank statement",
     "accountingAdjustments": "Adjust a debt",
     "accountingReconciliations": "Reconciliation act",
-    "accountingEqaimePackage": "Export invoices"
+    "accountingEqaimePackage": "Export invoices",
+    "accountingDebts": "Debts: who owes whom",
+    "accountingMoneyFlow": "Where the money came from and went",
+    "accountingUnpaid": "Unpaid customer invoices",
+    "accountingCashBook": "Cash book"
   },
   "auth": {
     "resetNoSeat": "There is no free seat to sign in to the program. Please contact your company’s administrator.",
@@ -44371,6 +44379,66 @@
           "text": "The warehouse does not change. The bill is paid later from the bank."
         },
         "trouble": "A mistake? Open the document, press “Edit” and correct it: the debt and the cost are counted again."
+      },
+      "debts": {
+        "one": {
+          "name": "A debt comes from an invoice",
+          "text": "You sold or bought goods: the debt appears here by itself. Money came: it goes down."
+        },
+        "two": {
+          "name": "Orange: it is late",
+          "text": "The contract says the day of payment. Once it has passed, the debt is late."
+        },
+        "three": {
+          "name": "An advance stands apart",
+          "text": "Money paid ahead does not lower the debt. It goes to the next invoice by itself."
+        },
+        "trouble": "Is a debt wrong? Press the company, open the invoice and correct it: the debt will change by itself."
+      },
+      "moneyFlow": {
+        "one": {
+          "name": "Where the money came from",
+          "text": "Every payment has an article. Payments of one article stand in one line."
+        },
+        "two": {
+          "name": "Where the money went",
+          "text": "Press a line: the documents it is made of will open."
+        },
+        "three": {
+          "name": "Where the money is",
+          "text": "Press the cash desk or an account: only its money will be shown."
+        },
+        "trouble": "Is a payment under the wrong article? Open it and change the article: the report will correct itself."
+      },
+      "unpaid": {
+        "one": {
+          "name": "Who has not paid yet",
+          "text": "The invoices you sent to customers. The green bar shows how much is paid."
+        },
+        "two": {
+          "name": "Has the money come?",
+          "text": "Press «Take the payment»: a ready payment will open and the invoice will close by itself."
+        },
+        "three": {
+          "name": "Papers",
+          "text": "The cash book and the latest printed documents are on this page."
+        },
+        "trouble": "Is a paid invoice still here? The payment is not tied to it: write it by «Take the payment»."
+      },
+      "cashBook": {
+        "one": {
+          "name": "The book writes itself",
+          "text": "Every cash order goes to the sheet of its day."
+        },
+        "two": {
+          "name": "A sheet for every day",
+          "text": "How much there was in the morning, who gave, who took, how much was left in the evening."
+        },
+        "three": {
+          "name": "Print and sign",
+          "text": "The PDF gives two copies of every day: one for the book, one for the cashier."
+        },
+        "trouble": "Is there a mistake on a sheet? Open the order, correct it and print the sheet again."
       }
     },
     "start": {
@@ -45476,7 +45544,7 @@
         "customer": "There are no contracts with customers yet.",
         "other": "There are no contracts of the kind “Other” yet."
       },
-      "customersLater": "The program does not count the customers’ debts yet. Only the contracts with them are here.",
+      "customersLater": "How much customers owe and what is late: the report «Who owes us?»",
       "uncounted": "{count, plural, one {# receipt was written} other {# receipts were written}} before the program began to count debts",
       "uncountedText": "Their debt is not in this list yet. Nothing changes in the documents themselves.",
       "recount": "Count the debt",
@@ -46853,6 +46921,22 @@
         "journal": {
           "name": "All entries in a row",
           "text": "Entries of all documents in one list, with search."
+        },
+        "debts": {
+          "name": "Who owes us?",
+          "text": "Who owes, how long they have not paid and whom to call."
+        },
+        "money": {
+          "name": "Where did the money go?",
+          "text": "Where it came from, where it went and where it is now."
+        },
+        "unpaid": {
+          "name": "Which invoices are not paid?",
+          "text": "Whom to remind. The cash book and printing are here too."
+        },
+        "cashBook": {
+          "name": "Cash book",
+          "text": "A sheet for every day: what came, what went, what is left."
         }
       },
       "mine": "My reports",
@@ -48041,6 +48125,176 @@
       "byItself": "Taken from the accounting rules",
       "change": "Change",
       "noCost": "Choose the cost account."
+    },
+    "debts": {
+      "titles": {
+        "customer": "Who owes us?",
+        "supplier": "Whom do we owe?"
+      },
+      "sides": {
+        "customer": "They owe us",
+        "supplier": "We owe"
+      },
+      "whose": "Whose debt",
+      "when": "On which day",
+      "today": "Today",
+      "monthEnd": "End of last month",
+      "otherDay": "Another day",
+      "overPeriod": "Over a period",
+      "day": "Day",
+      "show": "Show",
+      "onDay": "On {day}",
+      "changed": "How the debt changed",
+      "told": "Only one is shown:",
+      "tellAll": "Show everyone",
+      "nobody": "no name",
+      "paper": "{kind} {number}, {day}",
+      "notYet": "Not due yet: {sum} ₼",
+      "nobodyLate": "Nothing is late",
+      "apart": "Not taken off the debt: it stands apart",
+      "showAll": "Show everyone",
+      "changeDays": "Change the days",
+      "span": {
+        "upTo": "up to {days} days",
+        "between": "{from}–{to} days",
+        "over": "over {days} days"
+      },
+      "lateBy": "Late: {days}",
+      "inTime": "not due yet",
+      "late": "late",
+      "oldest": "{count, plural, one {# invoice} other {# invoices}} · the oldest {day}",
+      "until": "{count, plural, one {# invoice} other {# invoices}} · due {day}",
+      "lateSum": "{sum} late",
+      "inTimeTag": "on time",
+      "noPhone": "No phone number",
+      "payUntil": "Due: {day}",
+      "lateDays": "{days, plural, one {# day late} other {# days late}}",
+      "howChanged": "How the debt changed",
+      "onlyThis": "Only this company",
+      "days": "Days of the intervals",
+      "keepDays": "Save",
+      "usualDays": "As usual",
+      "daysHint": "Days separated by commas, from the smallest: 7, 15, 30, 60, 90.",
+      "daysWrong": "Only days, from the smallest, eight at most: 7, 15, 30.",
+      "was": "At the start of {day}",
+      "became": "At the end of {day}",
+      "offset": "Went to invoices",
+      "wasShort": "Was",
+      "becameShort": "Left",
+      "withoutContract": "Without a contract",
+      "noMoves": "There were no debts over this period.",
+      "customer": {
+        "whole": "{count, plural, one {the whole debt, # customer} other {the whole debt, # customers}}",
+        "late": "{count, plural, one {late, # customer} other {late, # customers}}",
+        "call": "Whom to call?",
+        "ahead": "paid ahead",
+        "howLong": "How long have they not paid?",
+        "parties": "Customers",
+        "none": "Customers owe nothing.",
+        "press": "Press a customer: their invoices will open.",
+        "pay": "Take the payment",
+        "debtOver": "What customers owe",
+        "aheadOver": "What customers paid ahead",
+        "charged": "Sold",
+        "paid": "They paid",
+        "received": "Advance came",
+        "aheadNow": "paid ahead: {sum} ₼"
+      },
+      "supplier": {
+        "whole": "{count, plural, one {the whole debt, # supplier} other {the whole debt, # suppliers}}",
+        "late": "{count, plural, one {late, # supplier} other {late, # suppliers}}",
+        "call": "Whom to pay?",
+        "ahead": "we paid ahead",
+        "howLong": "How long have we not paid?",
+        "parties": "Suppliers",
+        "none": "We owe suppliers nothing.",
+        "press": "Press a supplier: their invoices will open.",
+        "pay": "Pay",
+        "debtOver": "What we owe suppliers",
+        "aheadOver": "What we paid ahead",
+        "charged": "Bought",
+        "paid": "We paid",
+        "received": "Advance given",
+        "aheadNow": "paid ahead: {sum} ₼"
+      }
+    },
+    "moneyFlow": {
+      "title": "Where did the money go?",
+      "was": "At the start of {day}",
+      "came": "Came",
+      "went": "Went",
+      "isNow": "There is now",
+      "leftOn": "Left at the end of {day}",
+      "inside": "{sum} ₼ moved between our own accounts. It neither came nor went: it is not counted here.",
+      "cash": "Cash desk",
+      "told": "Only one place is shown:",
+      "tellAll": "Show all the money",
+      "fromWhere": "Where it came from",
+      "toWhere": "Where it went",
+      "nothingCame": "No money came over this period.",
+      "nothingWent": "No money went over this period.",
+      "noArticle": "No article",
+      "allArticles": "All articles",
+      "noDocuments": "No documents over this period.",
+      "whereIsIt": "Where the money is",
+      "now": "now",
+      "evening": "{day}, end of the day"
+    },
+    "cashBook": {
+      "title": "Cash book",
+      "text": "Writes itself from the cash documents",
+      "back": "Cash desk",
+      "period": "Period",
+      "today": "Today",
+      "month": "This month",
+      "other": "Another period",
+      "from": "From",
+      "to": "To",
+      "show": "Show",
+      "empty": "No cash documents on these days",
+      "emptyText": "A sheet appears only for a day when cash was taken or given.",
+      "before": "Earlier",
+      "after": "Later",
+      "sheet": "{day} · sheet {n} of {all}",
+      "pdf": "PDF: two copies of every day"
+    },
+    "unpaid": {
+      "title": "Invoices nobody paid",
+      "waiting": "{count, plural, one {# invoice, waiting for {sum}} other {# invoices, waiting for {sum}}}",
+      "none": "Every invoice is paid",
+      "invoices": "Whom to remind?",
+      "nobody": "no name",
+      "tellAll": "Show everyone",
+      "closed": "Customer invoices live in «Finance». To see them, ask your administrator for access.",
+      "invoice": "Invoice {number}",
+      "until": "due {day}",
+      "noDue": "no due day",
+      "late": "{days, plural, one {# day late} other {# days late}}",
+      "dueToday": "due today",
+      "left": "{days, plural, one {# day left} other {# days left}}",
+      "paid": "paid {paid} / {total}",
+      "wait": "waiting for {sum}",
+      "take": "Take the payment"
+    },
+    "print": {
+      "print": "Print",
+      "language": "Language of the sheet",
+      "languages": {
+        "az": "In Azerbaijani",
+        "ru": "In Russian"
+      },
+      "fromDocument": "Print from a document",
+      "fromDocumentText": "The latest documents are here. To print another one, open it and press «Print».",
+      "forms": {
+        "cashIn": "Cash receipt order",
+        "cashOut": "Cash payment order",
+        "receipt": "Goods receipt note",
+        "sale": "Goods issue note"
+      },
+      "last": "No. {number}, {day}",
+      "noneYet": "No such document yet",
+      "another": "Another document",
+      "toDocuments": "To the documents"
     }
   },
   "erpSettings": {
@@ -48527,7 +48781,11 @@
       "BILL_CURRENCY": "The bill is not in manats: the books are kept in manats.",
       "BILL_TAKEN": "The service of this bill is in the books already.",
       "BILLS_CLOSED": "Supplier bills are not open to you.",
-      "PACKAGE_NOT_READY": "One of the chosen invoices lacks data. Refresh the page."
+      "PACKAGE_NOT_READY": "One of the chosen invoices lacks data. Refresh the page.",
+      "CASH_BOOK_EMPTY": "No cash documents on these days: there is nothing to print.",
+      "PRINT_FORM_NONE": "This document has no printed sheet.",
+      "INVOICES_CLOSED": "You have no access to customer invoices. Ask your administrator.",
+      "REPORT_PERIOD": "Check the dates: the start must be before the end."
     }
   },
   "dealFiles": {
@@ -52189,7 +52447,11 @@
       "subkonto": "Analytics analysis",
       "journal": "Journal of entries",
       "movement": "Movement of goods",
-      "check": "Stock against cost check"
+      "check": "Stock against cost check",
+      "debts": "Debts of customers and to suppliers",
+      "money": "Cash balances and cash flow",
+      "unpaid": "Invoices not paid by customers",
+      "cashBook": "Cash book"
     },
     "titles": {
       "stock": "Stock on hand as of {period}",
@@ -52433,6 +52695,96 @@
       "nothing": "Nothing found.",
       "empty": "There are no entries yet.",
       "loading": "Reading the entries"
+    },
+    "debts": {
+      "report": "Report",
+      "on": "As of",
+      "depth": "Grouping",
+      "depths": {
+        "party": "Counterparty",
+        "contract": "Counterparty → Contract",
+        "document": "Counterparty → Contract → Document"
+      },
+      "days": "Intervals, days",
+      "allParties": "All counterparties",
+      "withoutContract": "Without a contract",
+      "chosen": "Counterparty: {name}",
+      "standing": "Settlements on {day}",
+      "debt": "Debt",
+      "advance": "Advance",
+      "prepaid": "Prepayment",
+      "customer": {
+        "party": "Customer",
+        "trade": "Sale",
+        "charged": "Sold",
+        "paid": "Paid",
+        "received": "Received",
+        "offset": "Offset"
+      },
+      "supplier": {
+        "party": "Supplier",
+        "trade": "Purchase",
+        "charged": "Purchased",
+        "paid": "Paid",
+        "received": "Advance paid",
+        "offset": "Advance offset"
+      },
+      "total": "Total debt",
+      "late": "Including overdue debt",
+      "lateDays": "Days overdue",
+      "shipped": "Shipment date",
+      "expected": "Expected payment date",
+      "byAge": "Total debt by age",
+      "span": {
+        "upTo": "Up to {days} days",
+        "between": "From {from} to {to} days",
+        "over": "Over {days} days"
+      },
+      "lateNote": "Any debt counts as overdue when no term is set.",
+      "names": {
+        "customer": "Customers’ debt",
+        "customerAges": "Customers’ debt by age",
+        "supplier": "Debt to suppliers",
+        "supplierAges": "Debt to suppliers by age",
+        "standing": "Cash balances",
+        "flow": "Cash flow analysis",
+        "unpaid": "Invoices not paid by customers"
+      },
+      "titles": {
+        "customer": "Customers’ debt, {period}",
+        "customerAges": "Customers’ debt by age on {day}",
+        "supplier": "Debt to suppliers, {period}",
+        "supplierAges": "Debt to suppliers by age on {day}",
+        "standing": "Cash balances on {day}",
+        "flow": "Cash flow analysis, {period}",
+        "unpaid": "Invoices not paid by customers on {day}"
+      },
+      "unpaid": {
+        "number": "Number",
+        "due": "Due date",
+        "phone": "Phone",
+        "email": "E-mail",
+        "total": "Invoice total",
+        "paid": "Paid",
+        "left": "Awaited",
+        "currency": "Currency",
+        "date": "Date"
+      },
+      "money": {
+        "cash": "Cash in hand",
+        "bank": "Cash in bank accounts",
+        "place": "Cash desk / Bank account",
+        "article": "Article",
+        "opening": "Opening balance",
+        "came": "Received",
+        "went": "Paid out",
+        "net": "Net cash flow",
+        "closing": "Closing balance",
+        "noArticle": "No article",
+        "chosen": "Cash desk / Bank account: {name}",
+        "all": "All the money",
+        "allArticles": "All articles"
+      }
     }
   },
   "erpDocuments": {
