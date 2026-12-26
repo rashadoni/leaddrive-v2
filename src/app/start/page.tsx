@@ -1,13 +1,17 @@
 import type { Metadata } from "next"
 import { StartView } from "@/components/trial/start-view"
+import { dashboardFont } from "@/lib/fonts/dashboard-font"
 import { readCameFrom } from "@/lib/came-from"
 import { readTrialWants } from "@/lib/trial/trial"
 
 export const dynamic = "force-dynamic"
 
-export const metadata: Metadata = {
-  title: "LeadDrive — 14 gün pulsuz",
-  description: "CRM-i 14 gün pulsuz sınayın: kart lazım deyil, menecer gözləmədən.",
+type Search = Promise<{ for?: string | string[]; from?: string | string[] }>
+
+export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
+  return readCameFrom((await searchParams).from) === "staffdrive"
+    ? { title: "StaffDrive — 14 gün pulsuz", description: "Kadr uçotunu 14 gün pulsuz sınayın: kart lazım deyil, menecer gözləmədən." }
+    : { title: "LeadDrive — 14 gün pulsuz", description: "CRM-i 14 gün pulsuz sınayın: kart lazım deyil, menecer gözləmədən." }
 }
 
 /**
@@ -16,7 +20,12 @@ export const metadata: Metadata = {
  * itself; the view asks /api/v1/public/trial/*. `?for=hr` opens it with that one thing chosen — a site that sells one
  * line links here so. `&from=staffdrive`: which site sent them (src/lib/came-from.ts).
  */
-export default async function StartPage({ searchParams }: { searchParams: Promise<{ for?: string | string[]; from?: string | string[] }> }) {
+export default async function StartPage({ searchParams }: { searchParams: Search }) {
   const { for: asked, from } = await searchParams
-  return <StartView initialWants={readTrialWants([asked].flat())} from={readCameFrom(from)} />
+  // The font is staffdrive.app's too; the page takes it only for a person sent by that site (trial.css).
+  return (
+    <div className={dashboardFont.variable}>
+      <StartView initialWants={readTrialWants([asked].flat())} from={readCameFrom(from)} />
+    </div>
+  )
 }

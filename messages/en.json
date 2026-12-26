@@ -11509,7 +11509,8 @@
         "nowText": "The section is open right after you register: add your employees and start. Employees take no user seats.",
         "passwordText": "You will sign in to the program with this e-mail and password.",
         "finish": "Go to the program",
-        "readyTitle": "Your personnel records are being prepared"
+        "readyTitle": "Your personnel records are being prepared",
+        "by": "StaffDrive is a LeadDrive product. The code comes from LeadDrive’s number."
       },
       "promises": {
         "now": "Works at once",

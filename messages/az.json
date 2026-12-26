@@ -11505,7 +11505,8 @@
         "nowText": "Qeydiyyatdan sonra bölmə açıqdır: əməkdaşları əlavə edib başlayırsınız. Əməkdaşlar istifadəçi yeri tutmur.",
         "passwordText": "Proqrama bu e-poçt və parolla daxil olacaqsınız.",
         "finish": "Proqrama keç",
-        "readyTitle": "Kadr uçotunuz hazırlanır"
+        "readyTitle": "Kadr uçotunuz hazırlanır",
+        "by": "StaffDrive LeadDrive məhsuludur. Kod LeadDrive nömrəsindən gələcək."
       },
       "promises": {
         "now": "Dərhal işləyir",

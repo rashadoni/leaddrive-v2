@@ -150,11 +150,17 @@ describe("the sign-up page", () => {
     answers[CODE] = sentCode
     await show(createElement(StartView, { initialWants: ["hr"], from: "staffdrive" }))
     expect(all("start-want-hr")[0].getAttribute("aria-pressed")).toBe("true")
-    expect(by("start-want-sales")!.getAttribute("aria-pressed")).toBe("false")
     expect(container.textContent).toContain("şirkətinizin kadr uçotu açılır")
     expect(container.textContent).not.toContain("CRM")
+    // …in StaffDrive's own look and name, with what that site sells and nothing of the CRM's list.
+    expect(container.querySelector('[data-site="staffdrive"] .tr-brand')!.textContent).toBe("StaffDrive")
+    expect([...container.querySelectorAll('[data-testid^="start-want-"]')].map((chip) => chip.getAttribute("data-testid"))).toEqual(["start-want-docs", "start-want-hr"])
+    expect(container.textContent).toContain("Kod LeadDrive nömrəsindən gələcək")
     // Changing the language keeps what the person came for.
     expect(container.querySelector(".tr-lang a")!.getAttribute("href")).toBe("/start?lang=az&for=hr&from=staffdrive")
+    await click("start-want-docs")
+    expect(container.textContent).not.toContain("CRM")
+    await click("start-want-docs")
     await fillCompany()
     await click("start-send")
     expect(posts(CODE)[0].wants).toEqual(["hr"])

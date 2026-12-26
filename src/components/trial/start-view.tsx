@@ -96,8 +96,11 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
   }, [step])
 
   const wait = Math.max(0, Math.ceil((resendAt - now) / 1000))
-  // Personnel alone is not a CRM: the page does not call it one.
-  const staff = onlyPersonnel(wants)
+  // Sent by staffdrive.app: that site's look and name, and what it sells — Personnel, with contracts beside it.
+  const sd = from === "staffdrive"
+  // Personnel alone is not a CRM, and StaffDrive never is: the page does not call it one.
+  const staff = sd || onlyPersonnel(wants)
+  const offered = sd ? TRIAL_WANTS.filter((want) => want === "hr" || want === "docs" || initialWants.includes(want)) : TRIAL_WANTS
   const steps = useMemo(() => ["company", "code", "password"] as const, [])
   const at = step === "ready" ? 3 : steps.indexOf(step)
 
@@ -209,9 +212,11 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
   const fieldError = (field: Field) => (problem?.field === field ? <span className="tr-err" role="alert" data-testid={`start-error-${field}`}>{problem.text}</span> : null)
 
   return (
-    <div className="tr" lang={locale}>
+    <div className={sd ? "tr sd" : "tr"} lang={locale} data-site={sd ? "staffdrive" : "leaddrive"}>
       <header className="tr-top">
-        <a className="tr-brand" href="/start"><i aria-hidden>L</i>LeadDrive</a>
+        {sd
+          ? <a className="tr-brand" href="https://staffdrive.app"><svg viewBox="0 0 34 34" aria-hidden><rect width="34" height="34" rx="10" fill="#d9421f" /><circle cx="17" cy="11.5" r="4.6" fill="#fff" /><path d="M7.5 27c.6-6 4.6-8.8 9.5-8.8s8.9 2.8 9.5 8.8z" fill="#ffc533" /></svg>StaffDrive</a>
+          : <a className="tr-brand" href="/start"><i aria-hidden>L</i>LeadDrive</a>}
         <nav className="tr-lang" aria-label={t("language")}>
           {LOCALES.map((item) => (
             <a key={item} href={`/start?lang=${item}${staff ? "&for=hr" : ""}${from ? `&from=${from}` : ""}`} aria-current={item === locale ? "true" : undefined}>{item.toUpperCase()}</a>
@@ -277,7 +282,7 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
                 <div>
                   <span className="tr-q" id="start-wants">{t("company.wants")}</span>
                   <div className="tr-wants" role="group" aria-labelledby="start-wants">
-                    {TRIAL_WANTS.map((want) => {
+                    {offered.map((want) => {
                       const Icon = WANT_ICON[want]
                       const on = wants.includes(want)
                       return (
@@ -381,7 +386,7 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
             )}
           </div>
         </section>
-        <p className="tr-fine">{t.rich("haveAccount", { a: (chunks) => <a href="/login">{chunks}</a> })}</p>
+        <p className="tr-fine"><span>{t.rich("haveAccount", { a: (chunks) => <a href="/login">{chunks}</a> })}</span>{sd && <span>{t("staff.by")}</span>}</p>
       </main>
     </div>
   )

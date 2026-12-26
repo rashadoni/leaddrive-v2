@@ -165,3 +165,41 @@
   .tr-btn.big{width:100%}
   .tr-panel{padding:16px}
 }
+
+/*
+ * `/start` for a person sent by staffdrive.app: that site's day look and its name (owner, 2026-12-26), so the page they
+ * land on is the one they pressed the button on. The colours are staffdrive.app's own; the layout stays this file's.
+ */
+.tr.sd{--bg:#ffc533;--ink:#231a14;--mut:#54473c;--dim:#66584c;--line:#ecdcc0;--line2:#d9c39c;--p1:#fff;--p2:#fff3d6;--org:#d9421f;--glow:#0c7a6b;--amb:#8a4b00;--ok:#0c7a6b;--bad:#b3261e;
+  color-scheme:light;background:linear-gradient(#ffc533 45%,#ffdf8a);font-family:var(--font-dashboard,"Plus Jakarta Sans"),system-ui,sans-serif}
+.tr.sd ::selection{background:#d9421f;color:#fff}
+.tr.sd .tr-brand{font-weight:700;font-size:21px;letter-spacing:-.02em}
+.tr.sd .tr-brand svg{width:34px;height:34px}
+.tr.sd .tr-lang{padding:0;gap:0;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:none}
+.tr.sd .tr-lang a{border-radius:0;color:var(--ink);min-height:40px}
+.tr.sd .tr-lang a[aria-current=true]{background:var(--ink);color:#fff}
+.tr.sd .tr-hero{border:0;background:#fff;box-shadow:0 18px 40px #7a4a0040}
+.tr.sd .tr-pitch{background:#fff3d6}
+.tr.sd .tr-pitch h1{font-weight:700;letter-spacing:-.025em;line-height:1.06}
+.tr.sd .tr-pitch h1 em{background:none;color:#b83415}
+.tr.sd .tr-pitch>p{color:var(--ink)}
+.tr.sd .tr-prom li{background:#fff}
+.tr.sd .tr-it.o{background:#d9421f;color:#fff;box-shadow:none}
+.tr.sd .tr-it.a{background:#ffc533;border-color:transparent;color:#231a14}
+.tr.sd .tr-it.g{background:#d5efe9;border-color:transparent;color:#0c7a6b}
+.tr.sd .tr-form{background:#fff}
+.tr.sd .tr-steps li.line{border-top-color:var(--line2)}
+.tr.sd .tr-steps .on i{background:#d9421f;color:#fff}
+.tr.sd .tr-steps .ok i{color:#fff}
+.tr.sd .tr-f input{background:#fff;border-width:2px}
+.tr.sd .tr-f input::placeholder{color:#7d6e61}
+.tr.sd .tr-chip{background:#fff;color:var(--ink)}
+.tr.sd .tr-chip:hover{background:#fff3d6}
+.tr.sd .tr-chip[aria-pressed=true]{background:#ffc533;border-color:#231a14;color:#231a14}
+.tr.sd .tr-btn:hover{background:#ffe9b8}
+.tr.sd .tr-btn.pri,.tr.sd .tr-btn.pri:hover{background:#d9421f;color:#fff;box-shadow:none}
+.tr.sd .tr-btn.pri:hover{background:#b83415}
+.tr.sd .tr-btn .arr{background:rgb(255 255 255/.2)}
+.tr.sd .tr-said{border-color:#c98a1a;background:#fff3d6}
+.tr.sd .tr-ready li{border-color:#a9d9cf;background:#eef9f6}
+.tr.sd .tr-wrap>.tr-fine{color:var(--ink);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:space-between}
