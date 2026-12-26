@@ -59,7 +59,7 @@ export interface FindingsPage {
 interface Row {
   id: string; platform: string; url: string | null; canonicalUrl: string | null; parentPostUrl: string | null
   text: string; authorName: string | null; authorHandle: string | null; sentiment: string | null; status: string
-  ticketId: string | null; taskId: string | null; leadId: string | null; publishedAt: Date | null; createdAt: Date
+  ticketId: string | null; taskId: string | null; leadId: string | null; publishedAt: Date | null; createdAt: Date; reach: number; engagement: number
   subjectMatches: Array<{ subjectId: string }>; legalCases: Array<{ id: string }>
 }
 
@@ -103,7 +103,7 @@ export async function loadFindingFacts(organizationId: string, now = new Date())
     take: READ_AT_MOST,
     select: {
       id: true, platform: true, url: true, canonicalUrl: true, parentPostUrl: true, text: true, authorName: true, authorHandle: true,
-      sentiment: true, status: true, ticketId: true, taskId: true, leadId: true, publishedAt: true, createdAt: true,
+      sentiment: true, status: true, ticketId: true, taskId: true, leadId: true, publishedAt: true, createdAt: true, reach: true, engagement: true,
       subjectMatches: {
         where: scope === "others" ? { status: "MATCHED", reason: { not: "parent_post_match" } } : { OR: [{ status: "MATCHED" }, { reason: { startsWith: "official_author" } }] },
         select: { subjectId: true },
@@ -123,6 +123,8 @@ export async function loadFindingFacts(organizationId: string, now = new Date())
     createdAt: row.createdAt,
     text: row.text,
     author: [row.authorName, row.authorHandle].filter(Boolean).join(" "),
+    reactions: Math.max(0, row.engagement),
+    views: Math.max(0, row.reach),
     ...findingShelf({ own: isOwn, status: row.status, ticketOpen: open(row, "ticketId"), taskOpen: open(row, "taskId"), leadOpen: open(row, "leadId"), legalOpen: row.legalCases.length > 0 }),
   })
   return {
@@ -135,6 +137,12 @@ export async function loadFindingFacts(organizationId: string, now = new Date())
 
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {})
 const said = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null)
+const SIGNS: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " ", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", laquo: "«", raquo: "»", ndash: "–", mdash: "—", hellip: "…" }
+/** News sites write «&ldquo;» into their feeds: a person reads the sign itself. */
+export const readable = (text: string): string => text.replace(/&(?:#(\d{1,6})|#x([\da-f]{1,5})|([a-z]{2,6}));/gi, (whole, ten, sixteen, name) => {
+  const code = ten ? Number(ten) : sixteen ? parseInt(sixteen, 16) : 0
+  return code >= 32 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : (name && SIGNS[name.toLowerCase()]) ?? whole
+})
 /** An address a person may press: a scheme of the web and no other. */
 const link = (value: unknown): string | null => { const url = said(value); return url && /^https?:\/\//i.test(url) ? url : null }
 
@@ -184,8 +192,8 @@ export async function readViews(organizationId: string, facts: readonly FindingF
       author: news ? said(meta.publisherDomain) ?? said(row.authorHandle) ?? said(row.authorName) : said(row.authorName) ?? said(row.authorHandle),
       handle: news || !said(row.authorName) ? null : said(row.authorHandle)?.replace(/^@/, "") ?? null,
       at: fact.at.toISOString(),
-      title,
-      text: title ? said(meta.description) ?? row.text.split("\n").slice(1).join("\n").trim() : row.text,
+      title: title && readable(title),
+      text: readable(title ? said(meta.description) ?? row.text.split("\n").slice(1).join("\n").trim() : row.text),
       url: url ?? parentUrl,
       parentUrl: url && parentUrl !== url ? parentUrl : null,
       image: row.mediaObservations[0] ? `/api/v1/social/media-preview/${encodeURIComponent(row.mediaObservations[0].id)}` : news ? link(meta.imageUrl) : null,

@@ -607,7 +607,7 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       expect(outbox.letters.map((letter) => letter.to).sort()).toEqual([`${ADMIN}@example.test`, `${MANAGER}@example.test`])
       const { html, subject } = outbox.letters[0]
       expect(subject).toContain("həftəlik hesabat")
-      expect(html).toContain("Bu dövrdə 3 yazı tapıldı, onlardan 2 narazıdır.")
+      expect(html).toContain("Bu dövrdə 3 yazı tapıldı, onlardan 2 mənfidir.")
       expect(html).toContain("Aytən &lt;b&gt;")
       expect(html).toContain(`to=${last}`)
       expect(html).not.toContain("w-late")
