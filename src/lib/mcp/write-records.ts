@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { checkPermission } from "@/lib/permissions"
+import { hasModule } from "@/lib/modules"
+import { getAccessibleDivisionIds } from "@/lib/tasks/board-access"
 import { filterEntityFields } from "@/lib/field-filter"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { dealHasLines } from "@/lib/deals/line-items"
@@ -26,7 +28,7 @@ import { updateCompanyAnswer } from "@/lib/companies/update-company"
 import { voenInput } from "@/lib/companies/az-taxpayer-registry"
 import { z } from "zod"
 import type { McpPerson } from "./person"
-import { Refused, answered, assigneeOf, day, defineTool, fold, line, lines, mayWriteRecord, money, number, recordOf, text, type Prepared, type RecordEntity } from "./write-kit"
+import { Refused, answered, assigneeOf, day, defineTool, fold, line, lines, mayWriteRecord, money, number, pickNamed, recordOf, text, type Prepared, type RecordEntity } from "./write-kit"
 
 /** The records of the CRM an assistant may create and change: tasks, notes, leads, deals, contacts, companies. */
 
@@ -54,25 +56,27 @@ export async function requireRights(person: McpPerson, entity: RecordEntity, fie
 
 const createTask = defineTool({
   title: "Create a task", needs: { permission: "tasks", section: "crm" },
-  description: "Create a task in the CRM, for the person themselves or a named colleague, on a record or on its own.",
+  description: "Create a task in the CRM, for the person themselves or a named colleague: on a board, on a record or on its own. On a board it goes into the first column.",
   input: z.strictObject({
     title: line(200), description: line(5000).optional(), dueDate: day.optional(), priority: z.enum(PRIORITY).optional(),
-    assignee: line(200).optional(), entity: z.enum(NOTED).optional(), id: id.optional(),
+    assignee: line(200).optional(), board: line(200).optional(), entity: z.enum(NOTED).optional(), id: id.optional(),
   }).refine((input) => Boolean(input.entity) === Boolean(input.id), "entity and id go together"),
   properties: {
     title: text("What to do"), description: text("Details"), dueDate: text("Day, YYYY-MM-DD"), priority: { type: "string", enum: [...PRIORITY] },
-    assignee: text("A colleague's name or e-mail; left out — the person themselves"), ...RECORD,
+    assignee: text("A colleague's name or e-mail; left out — the person themselves"), board: text("The board's name or id, from the section divisions"), ...RECORD,
   },
   required: ["title"],
   prepare: async (person, input, now) => {
     const assignee = await assigneeOf(person, input.assignee)
     const about = input.entity && input.id ? await recordOf(person, input.entity, input.id) : undefined
+    const board = input.board ? await boardOf(person, input.board) : undefined
     const payload = {
+      ...(board ? { divisionId: board.id } : {}),
       title: input.title, description: input.description, dueDate: input.dueDate, priority: input.priority, assignedTo: assignee.id,
       ...(input.entity ? { relatedType: input.entity, relatedId: input.id } : {}),
     }
     return {
-      shown: lines({ task: input.title, details: input.description, due: input.dueDate ?? "no date", for: assignee.name, about: about && `${input.entity}: ${about}`, priority: input.priority }),
+      shown: lines({ task: input.title, board: board?.name, details: input.description, due: input.dueDate ?? "no date", for: assignee.name, about: about && `${input.entity}: ${about}`, priority: input.priority }),
       warning: input.dueDate && input.dueDate < now.toISOString().slice(0, 10) ? "The day is already past." : undefined,
       payload,
       make: async (actor) => made("task", (await createTaskCommand(actor, payload)).entity.id),
@@ -280,26 +284,50 @@ const NOTHING = "Name at least one thing to change"
 export const nameOf = async (orgId: string, userId: unknown): Promise<string> =>
   typeof userId === "string" ? ((await prisma.user.findFirst({ where: { id: userId, organizationId: orgId }, select: { name: true } })) as { name: string | null } | null)?.name ?? "" : ""
 
+/** A board this person sees and can put tasks on, by its name or id: boards are open to their own people only. */
+async function boardOf(person: McpPerson, wanted: string): Promise<{ id: string; name: string }> {
+  if (!hasModule(person.org, "boards")) throw new Refused("Boards are not open to this person.")
+  const open = await getAccessibleDivisionIds(prisma, person.orgId, person.userId, person.role)
+  const rows: Array<{ id: string; name: string; parent: { name: string } | null }> = await prisma.division.findMany({
+    where: { organizationId: person.orgId, isActive: true, isDepartment: false, ...(open === "all" ? {} : { id: { in: open } }) },
+    select: { id: true, name: true, parent: { select: { name: true } } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  })
+  const full = (row: (typeof rows)[number]) => row.parent ? `${row.parent.name} / ${row.name}` : row.name
+  const found = pickNamed(rows, wanted, (row) => [row.name, full(row), row.id], "board", full)
+  return { id: found.id, name: full(found) }
+}
+
 const updateTask = defineTool({
   title: "Change a task", needs: { permission: "tasks", section: "crm" },
-  description: "Change a task: its text, day, priority, who does it, or its state (done, in progress).",
+  description: "Change a task: its text, day, priority, who does it, its state (done, in progress), the column of its board, or the board itself.",
   input: z.strictObject({
     id, title: line(200).optional(), description: line(5000).optional(), dueDate: day.nullable().optional(), priority: z.enum(PRIORITY).optional(),
     assignee: line(200).optional(), status: z.enum(["todo", "in_progress", "done", "cancelled"]).optional(),
-  }).refine(some, NOTHING),
+    column: line(120).optional(), board: line(200).optional(),
+  }).refine(some, NOTHING).refine((input) => [input.status, input.column, input.board].filter(Boolean).length < 2, "One at a time: status, column or board"),
   properties: {
     id: RECORD_ID, title: text("What to do"), description: text("Details; replaces the old ones"), dueDate: { type: ["string", "null"], description: "Day, YYYY-MM-DD; null takes it off" },
     priority: { type: "string", enum: [...PRIORITY] }, assignee: text("A colleague's name or e-mail"), status: { type: "string", enum: ["todo", "in_progress", "done", "cancelled"] },
+    column: text("For a task on a board: the column it goes to, by its name"), board: text("Another board for the task, by its name or id"),
   },
   required: ["id"],
-  prepare: (person, { id: taskId, assignee, status, ...input }) => prepareEdit(person, "task", taskId, async (row) => {
+  prepare: (person, { id: taskId, assignee, status, column, board, ...input }) => prepareEdit(person, "task", taskId, async (row) => {
     const to = assignee ? await assigneeOf(person, assignee) : null
     if (status === "cancelled" && row.divisionId) throw new Refused("A task on a board is not cancelled: it is moved or deleted in the CRM.")
     // A task on a board and a task of the list name their states differently.
     const state = status && (row.divisionId ? status : { todo: "pending", in_progress: "in_progress", done: "completed", cancelled: "cancelled" }[status])
+    if (column && !row.divisionId) throw new Refused("This task is not on a board, so it has no columns.")
+    type Column = { key: string; label: string; mapsToStatus: string }
+    const columns: Column[] = column ? await prisma.boardColumn.findMany({ where: { organizationId: person.orgId, divisionId: String(row.divisionId) }, select: { key: true, label: true, mapsToStatus: true }, orderBy: { sortOrder: "asc" } }) : []
+    const lane = column ? pickNamed(columns, column, (one) => [one.label, one.key], "column", (one) => one.label) : null
+    const now = columns.find((one) => one.key === row.boardColumnKey) ?? columns.find((one) => one.mapsToStatus === row.status)
+    if (lane && lane.key === now?.key) throw new Refused("Nothing would change: the task is in this column already.")
+    const target = board ? await boardOf(person, board) : null
+    const from: { name: string } | null = target && row.divisionId ? await prisma.division.findFirst({ where: { id: String(row.divisionId), organizationId: person.orgId }, select: { name: true } }) : null
     return {
-      changes: { ...input, ...(to ? { assignedTo: to.id } : {}), ...(state ? { status: state } : {}) },
-      names: { ...(to ? { assignedTo: to.name } : {}) }, was: to ? { assignedTo: await nameOf(person.orgId, row.assignedTo) } : {},
+      changes: { ...input, ...(to ? { assignedTo: to.id } : {}), ...(state ? { status: state } : {}), ...(lane ? { boardColumnKey: lane.key } : {}), ...(target ? { divisionId: target.id } : {}) },
+      names: { ...(to ? { assignedTo: to.name } : {}), ...(lane ? { boardColumnKey: lane.label } : {}), ...(target ? { divisionId: target.name } : {}) },
+      was: { ...(to ? { assignedTo: await nameOf(person.orgId, row.assignedTo) } : {}), ...(lane ? { boardColumnKey: now?.label ?? "" } : {}), ...(target ? { divisionId: from?.name ?? "" } : {}) },
     }
   }, (actor, changes) => updateTaskCommand(actor, taskId, changes)),
 })

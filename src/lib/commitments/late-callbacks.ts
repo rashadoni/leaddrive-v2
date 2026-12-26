@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { COMMITMENT_CALL_FIELD } from "@/lib/commitments/record-call-commitment"
 import { settleCallback, summarizeLateCallbacks, type CallbackStatus, type SellerSummary } from "@/lib/commitments/late-callback-summary"
@@ -56,7 +57,9 @@ export async function buildLateCallbackReport(input: {
       organizationId: input.organizationId,
       deletedAt: null,
       dueDate: { gte: input.from, lte: input.to },
-      customFields: { path: [COMMITMENT_CALL_FIELD], not: undefined },
+      // The field is there and is not null. `not: undefined` is dropped by
+      // Prisma, and a path left alone fails the whole query on a real database.
+      customFields: { path: [COMMITMENT_CALL_FIELD], not: Prisma.AnyNull },
     },
     select: {
       id: true,

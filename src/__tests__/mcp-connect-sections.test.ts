@@ -24,6 +24,8 @@ describe("the sections an assistant may read", () => {
     for (const id of [...GROUP_MODULE_IDS, "personnel", "ai"] as const) expect(MODULE_SECTIONS[id]?.length, id).toBeGreaterThan(0)
     expect(Object.keys(MODULE_SECTIONS).sort()).toEqual([...MCP_MODULES].sort())
     expect(new Set(entries.map((one) => one.path)).size).toBe(entries.length)
+    // One entry is not a module: the owner found the boards listed without their cards (2026-12-26).
+    for (const path of ["tasks", "warehouse/documents/[kind]/[id]", "accounting/payments/[kind]/[id]", "mtm/attendance/positions", "social/brands"]) expect(entries.map((one) => one.path)).toContain(path)
   })
 
   it.each(entries.map((one) => [one.path, one] as const))("%s is a guarded read of its own route", (_path, one) => {
