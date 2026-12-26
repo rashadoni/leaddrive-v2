@@ -3988,7 +3988,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "968730ca219ac8f41f80707297b334414739a661801b29389038c9e9fdea14b1",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "968730ca219ac8f41f80707297b334414739a661801b29389038c9e9fdea14b1",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u2-B-901#037: the notes of a receipt and of a sale, with both sides, the VAT and the sum in words"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "B-902",
@@ -5301,7 +5313,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "5e34e63a33c9a2adaf61ad4d4e437471a618afd2d92ba1b7fba2632bd577a59c",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "5e34e63a33c9a2adaf61ad4d4e437471a618afd2d92ba1b7fba2632bd577a59c",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-D-39#037: the cash book writes itself from the documents of the cash desk",
+     "the papers u3-D-39#037: «Кассовая книга» stands in the journal of the cash desk, for a reader too, in both looks"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Д-40",
@@ -5312,7 +5337,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "fc4921bfaf9dd9abeb374200526f546752daee3bebec13d3015b82027f850288",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "fc4921bfaf9dd9abeb374200526f546752daee3bebec13d3015b82027f850288",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-D-40#037: a sheet for every day, twice, with the sums as the book writes them",
+     "the papers u3-D-40#037: the sheet of a day as it is printed, the days one after another, the PDF of the period",
+     "the papers u3-D-40#037: a day begins with what the one before it left; wages stand apart"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Д-41",
@@ -5323,7 +5362,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "61a36cd722c0617b6b07e4f30489a70672f46095435f3ef853ece626b1af8bad",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "61a36cd722c0617b6b07e4f30489a70672f46095435f3ef853ece626b1af8bad",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-D-41#037: the orders of the cash desk print from their documents",
+     "the papers u3-D-41#037: the newest order of the cash desk and the newest note print at once, the rest from their documents"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Д-42",
@@ -5334,7 +5386,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c41c8feddb547756195187eef8182b9b9cb6d014fd541af40588dbd99fcc1aed",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "c41c8feddb547756195187eef8182b9b9cb6d014fd541af40588dbd99fcc1aed",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-D-42#037: a sheet speaks the language chosen for the paper, whatever the screen speaks",
+     "the papers u3-D-42#037: the language of the paper is chosen once and kept, and does not follow the screen"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Д-42а",
@@ -7188,7 +7253,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f6bc1cad8a10c21d3300b8f9c9d7aacd7e6fdb339ba6373300766e71b50a69e3",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f6bc1cad8a10c21d3300b8f9c9d7aacd7e6fdb339ba6373300766e71b50a69e3",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-T-01#037: what a customer owes and paid ahead stand apart, by the contract and the document",
+     "who owes whom u3-T-01#037: how the debt changed over a period; an advance is never taken off a debt",
+     "u3-T-01#037: a storno stands in the column of what it takes back, below zero",
+     "the program's own reports u3-T-01#037: «Alıcıların borcu» with its eight columns in four groups"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Т-02",
@@ -7199,7 +7279,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "80f846a7d60aed66a668a536c3e6b9e51a2bdc36fc7a4a613010dbe44c82312f",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "80f846a7d60aed66a668a536c3e6b9e51a2bdc36fc7a4a613010dbe44c82312f",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-T-02#037: what we owe suppliers and paid them ahead",
+     "who owes whom u3-T-02#037: the other side is one press away, by its own words",
+     "the program's own reports u3-T-02#037: «Задолженность поставщикам» speaks of a purchase and of advances paid"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Т-03",
@@ -7210,7 +7304,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0f81fd5f6d76389bb544d55e057300e6257c92cd2d958691371a8186608aaf24",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "0f81fd5f6d76389bb544d55e057300e6257c92cd2d958691371a8186608aaf24",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-T-03#037: the debt by its age, what of it is late, and the days of the intervals as they are asked",
+     "who owes whom u3-T-03#037: how much is owed, how much of it is late and since when, whom to call, in az",
+     "who owes whom u3-T-03#037: how much is owed, how much of it is late and since when, whom to call, in ru",
+     "who owes whom u3-T-03#037: how much is owed, how much of it is late and since when, whom to call, in en",
+     "who owes whom u3-T-03#037: a press on a customer shows the invoices, the day each is to be paid and the payment to take"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Т-04",
@@ -7221,7 +7331,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6b21327e3b9d3862478f846c7b31978cddfbbac8a1767cf75af21de2ea14428a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "6b21327e3b9d3862478f846c7b31978cddfbbac8a1767cf75af21de2ea14428a",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-T-04#037: the invoices customers have not paid, with who to call and how much is waited for",
+     "the program's own reports u3-T-04#037: «Alıcılar tərəfindən ödənilməmiş hesablar» with its nine columns, in az",
+     "the program's own reports u3-T-04#037: «Alıcılar tərəfindən ödənilməmiş hesablar» with its nine columns, in ru",
+     "the program's own reports u3-T-04#037: «Alıcılar tərəfindən ödənilməmiş hesablar» with its nine columns, in en",
+     "the papers u3-T-04#037: the invoices nobody paid: how much is waited for, who to remind, the payment to take, in az"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Т-05",
@@ -7232,7 +7358,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "385fc0deddb5eb6b3367d7b0cbc29a9aae13e9470c9a50f562b3bc33ba3efa15",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "385fc0deddb5eb6b3367d7b0cbc29a9aae13e9470c9a50f562b3bc33ba3efa15",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-T-05#037: the money on a day, in the cash desk and on each account",
+     "the program's own reports u3-T-05#037: «Остатки денежных средств»: the cash desk, the accounts, and from a sum — into the movement of its place",
+     "where the money went u3-T-05#037: each place of money with what is in it"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Т-06",
@@ -7243,7 +7383,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "77105466ef946ee96a36f7bff91b1a4bfd4adbb46f204311b5caf098a4a0d3f3",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "77105466ef946ee96a36f7bff91b1a4bfd4adbb46f204311b5caf098a4a0d3f3",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-T-06#037: what stood, came and went by articles, the net flow and what is left",
+     "the program's own reports u3-T-06#037: «Анализ движений денежных средств»: the articles of what came and went, the net flow, what is left",
+     "where the money went u3-T-06#037: what there was, came, went and is; a transfer of our own is neither, in az",
+     "where the money went u3-T-06#037: what there was, came, went and is; a transfer of our own is neither, in ru",
+     "where the money went u3-T-06#037: what there was, came, went and is; a transfer of our own is neither, in en"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "Т-07",
@@ -7254,7 +7410,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0c3fa819edab5d9c1cb7e8de67904cb1df5795a11306e575ec77a121340dab94",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "0c3fa819edab5d9c1cb7e8de67904cb1df5795a11306e575ec77a121340dab94",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "tests",
+    "tests": [
+     "the reports on debts and money, on a real Postgres u3-T-07#037: a sum leads to the same report told of its row, and the row keeps its figures",
+     "the program's own reports u3-T-07#037: a sum opens the same report told of its row",
+     "where the money went u3-T-07#037: an article tells its documents, a place tells its own money"
+    ],
+    "run_id": "51925614754",
+    "sha": "05bfeb577d130825089726199762d2eae8d20c88"
+   }
   },
   {
    "id": "D-1.1",
@@ -7265,7 +7435,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "014": {
      "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
@@ -7315,7 +7485,36 @@
      ],
      "run_id": "51663548774",
      "sha": "a4297b56b298fdb042d47022e2a98a26b3bc5173"
+    },
+    "037": {
+     "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+     "date": "2026-12-26",
+     "card": "037",
+     "branch": "erp/037-debt-and-cash-reports-print",
+     "tests": [
+      "the reports on debts and money, on a real Postgres u4-D-1.1#037: «Печать» is a command of the documents that have a sheet, and of no other",
+      "the papers u4-D-1.1#037: «Çap» of a document and of a line of a list offers both languages; a document without a sheet has no such command, in az",
+      "the papers u4-D-1.1#037: «Çap» of a document and of a line of a list offers both languages; a document without a sheet has no such command, in ru",
+      "the papers u4-D-1.1#037: «Çap» of a document and of a line of a list offers both languages; a document without a sheet has no such command, in en",
+      "the papers u4-D-1.1#037: the journal of the cash desk prints its orders from their lines"
+     ],
+     "run_id": "51925614754",
+     "sha": "05bfeb577d130825089726199762d2eae8d20c88"
     }
+   },
+   "done": {
+    "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+    "date": "2026-12-26",
+    "card": "037",
+    "branch": "erp/037-debt-and-cash-reports-print",
+    "kind": "parts",
+    "parts": [
+     "014",
+     "015",
+     "016",
+     "026",
+     "037"
+    ]
    }
   },
   {
