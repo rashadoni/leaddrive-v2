@@ -4,13 +4,13 @@
   "channel": "time-stable",
   "release": {
     "versionName": "1.0.0",
-    "versionCode": 1070,
-    "publishedAt": "2026-12-22T12:38:55Z",
-    "sourceSha": "ab6373809deed9c043219280b4c1ccea13254789",
-    "apkSha256": "a478ed471327b7e88d350be06b6619ac9cd0bb8930bb9c927bf462fae8e7cad8",
+    "versionCode": 1072,
+    "publishedAt": "2026-12-26T09:08:10Z",
+    "sourceSha": "b4528cc8b1c75211b343bf5d187ec2d8cc766cfe",
+    "apkSha256": "0901aa7ef8338b3c54437bcb3867a63b149cf4e1313d2774c2d3b808c51483de",
     "signingCertificateSha256": "d6e9a6a76bb7c12e0ed81e2094f56e356e6f0d12b07ba35a2ed6598a88cecf2b",
-    "tag": "time-v1.0.0-1070",
-    "apkUrl": "https://github.com/rashadoni/leaddrive-mtm/releases/download/time-v1.0.0-1070/leaddrive-time-1.0.0-1070.apk",
+    "tag": "time-v1.0.0-1072",
+    "apkUrl": "https://github.com/rashadoni/leaddrive-mtm/releases/download/time-v1.0.0-1072/leaddrive-time-1.0.0-1072.apk",
     "sourceBranch": "main"
   }
 }

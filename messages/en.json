@@ -51788,7 +51788,8 @@
       "months": "Other months"
     },
     "certificates": {
-      "about": "Ask for a certificate of employment or of your salary. Time will tell you when it is ready.",
+      "about": "HR makes the certificate. Time will tell you when it is ready.",
+      "forPlace": "For: {place}",
       "mine": "My certificates",
       "none": "You have not asked for any yet.",
       "new": "Ask for a certificate",

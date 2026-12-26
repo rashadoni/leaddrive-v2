@@ -186,6 +186,17 @@ published as `time-v1.0.0-1062`, public redownload hash verified. On the owner's
 kept the session; «Profil» shows the desk card. Pairing a desk and a break from it end to end wait for the
 server's desk screen and the company's switches. Evidence: `docs/evidence/time-public-release-1062.json`.
 
+## Release 1072 — 2026-12-26
+
+1070 plus «Maaşım» and «Arayışlar» in «Kabinetim» (leaddrive-mtm#279): the approved payslips with how each line came
+out, a request for a certificate and the ready one, both as a PDF in the phone's own app; a push about either opens its
+section. Main `b4528cc` built as 1072 (hosted Jest 336 suites, 3106 tests), published as `time-v1.0.0-1072` by the new
+workflow `publish-time-release.yml` of the app's repository — it takes a finished build of main, checks the package, the
+version and the certificate again, publishes and downloads the file back, so a release no longer needs the one machine
+whose login could create it. Permissions identical to 1070. On an Android 14 emulator with invented answers the sections,
+the PDF and the pushes worked; on a phone NOT run, the owner was told so before «Давай, выпускай Time».
+Evidence: `docs/evidence/time-public-release-1072.json`.
+
 ## Release 1070 — 2026-12-22
 
 1063 plus the employee's «Kabinetim» inside Time (step 4 of the personnel plan: panel, documents to sign, my data,

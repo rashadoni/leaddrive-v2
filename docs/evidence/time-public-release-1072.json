@@ -1,0 +1,28 @@
+{
+  "sourceSha": "b4528cc8b1c75211b343bf5d187ec2d8cc766cfe",
+  "sourceBranch": "main",
+  "packageName": "com.leaddrive.attendance",
+  "versionName": "1.0.0",
+  "versionCode": 1072,
+  "apkSha256": "0901aa7ef8338b3c54437bcb3867a63b149cf4e1313d2774c2d3b808c51483de",
+  "apkBytes": 46634731,
+  "signingCertificateSha256": "d6e9a6a76bb7c12e0ed81e2094f56e356e6f0d12b07ba35a2ed6598a88cecf2b",
+  "buildRun": 51924922048,
+  "publishRun": 51926011565,
+  "hostedTests": {
+    "suitesPassed": 336,
+    "testsPassed": 3106,
+    "testsTodo": 1
+  },
+  "hostedApksignerAaptPackageCertificatePermissions": "PASS twice (the build and the publishing run); permissions identical to public 1070",
+  "previousPublicVersionCode": 1070,
+  "emulator": "PASS on Android 14 with invented answers instead of the server: both new sections, a PDF opened in Google Drive's viewer and in MuPDF, a push with a section opens it (one-off run 51923462052)",
+  "physicalMaestro": "NOT_RUN",
+  "physicalInPlaceUpgrade": "NOT_RUN_NO_DEVICE: no phone attached to the session; same package and signing key as 1070",
+  "googlePlay": "NOT_SENT: the owner sees the details first",
+  "publicationAuthorization": "Owner on 2026-12-26, after the pictures and being told that a real payslip was not opened on a real phone: «Давай, выпускай Time»",
+  "tag": "time-v1.0.0-1072",
+  "apkUrl": "https://github.com/rashadoni/leaddrive-mtm/releases/download/time-v1.0.0-1072/leaddrive-time-1.0.0-1072.apk",
+  "publishedAt": "2026-12-26T09:08:10Z",
+  "publicRedownloadHashVerified": true
+}
