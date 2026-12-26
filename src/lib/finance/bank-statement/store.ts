@@ -19,7 +19,8 @@ import { recordInvoicePaymentInTx, removeInvoicePaymentInTx } from "@/lib/invoic
 import { readSavedColumns, type ColumnMap } from "./columns"
 import { removeStatementFiles, storeStatementFile } from "./files"
 import { DAY_WINDOW, isSure, suggestionsFor, type Candidate, type CandidateKind, type MatchLine, type Suggestion, withoutBillsOfOrders } from "./match"
-import { AZ_IBAN, compactAccount, lineKeys, StatementReadError } from "./model"
+import { lineKeys } from "./line-key"
+import { AZ_IBAN, compactAccount, StatementReadError } from "./model"
 import { readStatementFile } from "./read"
 
 import { BANK_LINE_SOURCE, OTHER_CATEGORIES, type OtherCategory } from "./sources"
