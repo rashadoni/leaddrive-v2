@@ -6,6 +6,7 @@
  */
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { openInvoicesWhere } from "@/lib/finance/open-items"
 import { afterInvoicePaymentRecorded, afterInvoicePaymentRemoved, recordInvoicePaymentInTx, removeInvoicePaymentInTx, type RecordInvoicePaymentOutcome } from "@/lib/invoices/record-invoice-payment"
 import { organizationHasModule } from "@/lib/org-module-check"
 import { decimalToFixed, decimalToNumber } from "@/lib/prisma-decimal"
@@ -170,4 +171,20 @@ export function afterInvoiceEffects(orgId: string, userId: string, effects: read
     if ("removed" in effect) afterInvoicePaymentRemoved(orgId, effect.removed, { actorUserId: userId, because: "payment taken back in the accounting" })
     else afterInvoicePaymentRecorded(orgId, effect.recorded.invoice, effect.recorded.newBalanceDue)
   }
+}
+
+/** An invoice of the CRM that waits to be paid, with who to call about it (ERP card 037, rule T-04). */
+export interface WaitingInvoice {
+  id: string; invoiceNumber: string; issueDate: Date; dueDate: Date | null; total: string; paid: string; currency: string; companyId: string | null; recipientName: string | null; recipientEmail: string | null
+  company: { name: string; phone: string | null; email: string | null } | null; contact: { fullName: string; phone: string | null; email: string | null } | null
+}
+export async function waitingInvoices(orgId: string, companyId = ""): Promise<WaitingInvoice[]> {
+  const rows: (Omit<WaitingInvoice, "total" | "paid"> & { totalAmount: unknown; paidAmount: unknown })[] = await prisma.invoice.findMany({
+    where: { ...openInvoicesWhere(orgId), ...(companyId ? { companyId } : {}) },
+    select: {
+      id: true, invoiceNumber: true, issueDate: true, dueDate: true, totalAmount: true, paidAmount: true, currency: true, companyId: true, recipientName: true, recipientEmail: true,
+      company: { select: { name: true, phone: true, email: true } }, contact: { select: { fullName: true, phone: true, email: true } },
+    },
+  })
+  return rows.map(({ totalAmount, paidAmount, ...row }) => ({ ...row, total: money(totalAmount), paid: money(paidAmount) }))
 }

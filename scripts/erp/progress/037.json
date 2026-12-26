@@ -14,10 +14,16 @@
     "date": "2026-12-26",
     "what": "step",
     "step": 1
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 2
    }
   ],
   "steps_done": [
-   1
+   1,
+   2
   ]
  }
 }
