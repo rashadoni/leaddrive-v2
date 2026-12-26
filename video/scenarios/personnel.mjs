@@ -322,7 +322,12 @@ export default {
           en: "«My kabinet» is the employee's own page: work time, leave, documents and details in one place, from a computer. HR takes its link from the «Who is in Time already» block above the employee list and sends it to employees.",
         },
         ready: [tid("attendance-kabinet-link")],
-        do: async (p, l, h) => { remember(l); await centre(p, tid("attendance-kabinet-link")); await h.holdUntil(0.15); await centre(p, tid("attendance-kabinet-link")); await h.hover([tid("attendance-kabinet-link")]); },
+        do: async (p, l, h) => {
+          remember(l);
+          // The lesson filmed before this one leaves its employee signed in: the voice tells how she signs in, so nobody is.
+          await p.context().clearCookies({ name: "ld_kabinet" }).catch(() => {});
+          await centre(p, tid("attendance-kabinet-link")); await h.holdUntil(0.15); await centre(p, tid("attendance-kabinet-link")); await h.hover([tid("attendance-kabinet-link")]);
+        },
       },
       {
         voice: {
