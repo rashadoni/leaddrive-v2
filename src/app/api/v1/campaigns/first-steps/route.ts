@@ -14,7 +14,7 @@ import type { FirstStepsData } from "@/lib/campaigns/first-steps"
 const HAS_EMAIL = { AND: [{ email: { not: null } }, { email: { not: "" } }] }
 
 /** A campaign that went out, or is going: the card has nothing left to say. */
-const LEFT = ["sent", "sending", "ab_testing"]
+const LEFT = ["sent", "sending", "ab_testing", "paused"]
 
 export const GET = withRlsAuth("campaigns", "read", async (_req, auth) => {
   const { orgId } = auth

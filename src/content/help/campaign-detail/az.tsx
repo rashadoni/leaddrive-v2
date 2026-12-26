@@ -245,6 +245,14 @@ export default function CampaigndetailHelpAz() {
         </HelpCallout>
       </HelpSection>
 
+      <HelpSection title="WhatsApp: göndərməzdən əvvəl yoxlama və günlük hissələr">
+        <p>WhatsApp kampaniyasında <HelpKey>Kampaniyanı göndər</HelpKey> əvvəlcə yoxlama pəncərəsini açır: Meta nömrənizi necə qiymətləndirir, 24 saatda neçə yeni nəfərə yazmaq olar və alıcılardan kim sizə heç vaxt yazmayıb.</p>
+        <p>Siyahı böyükdürsə, «Hissə-hissə, günlərə bölərək» seçin: əvvəl sizə yazmış adamlara gedir, qalanlar növbəti günlərə qalır.</p>
+        <HelpCallout kind="warning">
+          <p>Nömrənin keyfiyyəti düşsə və ya Meta göndərişi məhdudlaşdırsa, kampaniya özü dayanır və sizə bildiriş gəlir. Səbəb kampaniyanın səhifəsində yazılır; <HelpKey>Davam etdir</HelpKey> qalan alıcılara göndərişi davam etdirir. Bu, bloklanma riskini azaldır, amma zəmanət vermir: qərarı Meta verir.</p>
+        </HelpCallout>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <p>
           <HelpKey>Yazmaq</HelpKey> tabı və <HelpKey>Kampaniyanı göndər</HelpKey> düyməsi yalnız

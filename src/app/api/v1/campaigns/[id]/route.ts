@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
-import { getWhatsAppCampaignProgress } from "@/lib/campaigns/whatsapp-dispatch"
+import { getWhatsAppCampaignPace, getWhatsAppCampaignProgress } from "@/lib/campaigns/whatsapp-dispatch"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { nonNegativeCountSchema, nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
@@ -39,7 +39,8 @@ export const GET = withRlsAuth("campaigns", "read", async (_req, { orgId }, { pa
     })
     if (!campaign) return NextResponse.json({ error: "Not found" }, { status: 404 })
     const whatsappDelivery = campaign.type === "whatsapp" ? await getWhatsAppCampaignProgress(orgId, id) : undefined
-    return NextResponse.json({ success: true, data: { ...campaign, whatsappDelivery } })
+    const whatsappPace = campaign.type === "whatsapp" ? await getWhatsAppCampaignPace(orgId, campaign) : undefined
+    return NextResponse.json({ success: true, data: { ...campaign, whatsappDelivery, whatsappPace } })
   } catch {
     return NextResponse.json({ error: "Not found" }, { status: 404 })
   }
@@ -55,7 +56,7 @@ export const PUT = withRlsAuth("campaigns", "write", async (req, { orgId }, { pa
     const current = await prisma.campaign.findFirst({ where: { id, organizationId: orgId } })
     if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 })
     const isWhatsApp = current.type === "whatsapp"
-    const cancelling = isWhatsApp && current.status === "sending" && parsed.data.status === "cancelled" && Object.keys(parsed.data).length === 1
+    const cancelling = isWhatsApp && ["sending", "paused"].includes(current.status) && parsed.data.status === "cancelled" && Object.keys(parsed.data).length === 1
     // A campaign that has started — on any channel — keeps its status, its
     // recipients and its texts. Until 2026-12-04 «Edit» on a sent e-mail, SMS
     // or Telegram campaign saved it back as a draft, and the draft could be
