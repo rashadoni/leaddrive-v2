@@ -2,6 +2,8 @@
  * «Hesabatlar» and the report builder on a real Postgres under the tenant policy (owner 2026-12-25, «Исправь»):
  * the page's money by currency and by the month a deal was won; a report that shows its reader only what their own lists
  * do; and the mailing — what the screen saves is what arrives, once a period, with today's rights of whoever saved it.
+ * And the promised callbacks of the Leads page (analytics/late-callbacks), which answered 500 on every real database
+ * while a mocked Prisma took its filter.
  *
  * Runs with crm-metrics-parity-postgres.test.ts and on its database: CRM_METRICS_TEST_DATABASE_URL.
  */
@@ -564,4 +566,41 @@ vi.mock("@/lib/email", async () => {
     for (const value of ["Sayt", "Сайт", "website"]) expect((await preview({ entity: "contacts", columns: ["fullName", "source"], filters: [{ field: "source", op: "eq", value }], groupBy: "", sortBy: "", sortOrder: "asc" })).body.rows).toEqual([{ fullName: "Nigar", source: "Sayt" }])
     expect((await ready("salesByMonth")).filter((row: { currency: string }) => row.currency === "AZN").map((row: { stageChangedAt: string; valueAmount: number }) => [row.stageChangedAt, row.valueAmount])).toEqual([[`${year}-05`, 10499], [`${year}-06`, 1700]])
   }, 120_000)
+
+  it("counts the callbacks promised on a call, and no other task", async () => {
+    as(ADMIN, "admin")
+    const { GET } = await import("@/app/api/v1/analytics/late-callbacks/route")
+    const read = async () => {
+      const res = await GET(request("/api/v1/analytics/late-callbacks?days=7", "GET"))
+      expect(res.status).toBe(200)
+      return (await res.json()).data
+    }
+    const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000)
+    const task = (id: string, data: Record<string, unknown>) => prisma.task.create({ data: { id, organizationId: ORG, title: id, status: "todo", assignedTo: ADMIN, relatedType: "lead", relatedId: "lead-kept", createdAt: hoursAgo(30), dueDate: hoursAgo(20), ...data } as never })
+    await bypass(async () => {
+      for (const id of ["lead-kept", "lead-late", "lead-missed"]) await prisma.lead.create({ data: { id, organizationId: ORG, contactName: id } })
+      await task("plain-no-fields", {})
+      await task("plain-other-field", { customFields: { color: "red" } })
+      await task("plain-null-field", { customFields: { commitmentCallId: null } })
+    })
+    // Tasks of the same days that carry no promise: an empty report, not an error.
+    expect(await read()).toMatchObject({ rows: [], totals: { promises: 0, onTime: 0, late: 0, missed: 0 } })
+
+    await bypass(async () => {
+      const promise = (id: string, relatedId: string, data: Record<string, unknown> = {}) => task(id, { relatedId, customFields: { commitmentCallId: `call-${id}` }, ...data })
+      await promise("promise-kept", "lead-kept")
+      await promise("promise-late", "lead-late", { dueDate: hoursAgo(19) })
+      await promise("promise-missed", "lead-missed", { dueDate: hoursAgo(18) })
+      await promise("promise-old", "lead-missed", { dueDate: hoursAgo(24 * 8) })
+      await promise("promise-foreign", "lead-missed", { organizationId: OTHER, assignedTo: null })
+      const called = (leadId: string, at: Date) => prisma.callLog.create({ data: { organizationId: ORG, leadId, direction: "outbound", fromNumber: "100", toNumber: "200", startedAt: at, createdAt: at } })
+      await called("lead-kept", hoursAgo(21))
+      await called("lead-late", hoursAgo(17))
+    })
+    const report = await read()
+    expect(report.rows.map((row: { taskId: string; leadName: string; status: string; lateByMinutes: number | null }) => [row.taskId, row.leadName, row.status, row.lateByMinutes])).toEqual([
+      ["promise-kept", "lead-kept", "on_time", 0], ["promise-late", "lead-late", "late", 120], ["promise-missed", "lead-missed", "missed", null],
+    ])
+    expect(report.totals).toEqual({ promises: 3, onTime: 1, late: 1, missed: 1 })
+  })
 })
