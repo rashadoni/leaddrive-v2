@@ -1,10 +1,12 @@
 import { resolveWhatsAppCampaignConfig } from "./whatsapp-config"
+import { readNumberHealth } from "./whatsapp-number-health"
+import { choosePace, DAY_MS, daysNeeded, suggestedPerDay, type NumberHealth, type WhatsAppPace } from "./whatsapp-pace"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { sendEmail } from "@/lib/email"
 import { sendSms, isSmsConfigured } from "@/lib/sms"
 import { withSignedRedirect } from "@/lib/tracking-link"
-import { enqueueWhatsAppCampaign, normalizeCampaignPhone, type WhatsAppDispatchRecipient, type WhatsAppDispatchPayload } from "@/lib/campaigns/whatsapp-dispatch"
+import { countCampaignPeople, enqueueWhatsAppCampaign, normalizeCampaignPhone, type WhatsAppDispatchRecipient, type WhatsAppDispatchPayload } from "@/lib/campaigns/whatsapp-dispatch"
 import { sendTelegramText } from "@/lib/telegram"
 import { campaignSentNotice } from "@/lib/notifications/crm-notice-text"
 import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
@@ -119,6 +121,9 @@ type CampaignPreparedPayload = {
   messageBody?: string
   whatsAppTemplate?: WhatsAppTemplateConfig | null
   whatsAppChannelConfigId?: string
+  /** What Meta says of the sending number, read for this send. */
+  whatsAppHealth?: NumberHealth
+  whatsAppStart?: { pace: WhatsAppPace; used: number }
   whatsAppTemplateSpec?: { language: string; variables: string[]; header?: NonNullable<WhatsAppDispatchPayload["template"]>["header"] }
   telegramChannelConfigId?: string | null
 }
@@ -879,7 +884,7 @@ async function prepareWhatsAppCampaign({ orgId, campaign }: CampaignSendContext)
   if (unfilled) return unfilled
   return { prepared: {
     messageBody, whatsAppTemplate: template,
-    whatsAppChannelConfigId: config.id, whatsAppTemplateSpec: spec,
+    whatsAppChannelConfigId: config.id, whatsAppTemplateSpec: spec, whatsAppHealth: await readNumberHealth(config),
     sender: await loadCampaignSender(orgId, campaign),
   } }
 }
@@ -960,6 +965,47 @@ async function resolveWhatsAppRecipients({ campaign, orgId }: CampaignSendContex
   }
 }
 
+/** Every number that ever wrote to the company: these people know it, the rest have only its word for their consent. */
+async function numbersThatWrote(orgId: string): Promise<Set<string>> {
+  const senders: Array<{ from: string | null }> = await prisma.channelMessage.groupBy({
+    by: ["from"], where: { organizationId: orgId, channelType: "whatsapp", direction: "inbound" },
+  })
+  return new Set(senders.map(sender => normalizeCampaignPhone(sender.from)).filter((phone): phone is string => Boolean(phone)))
+}
+
+function campaignPhones(recipients: CampaignRecipient[]): string[] {
+  return [...new Set(recipients.map(recipient => normalizeCampaignPhone(recipient.whatsAppTo)).filter((phone): phone is string => Boolean(phone)))]
+}
+
+const peopleLastDay = (orgId: string, channelConfigId: string) =>
+  countCampaignPeople(orgId, { channelConfigId }, new Date(Date.now() - DAY_MS))
+
+export type WhatsAppSendCheck = {
+  people: number
+  /** Of them, never wrote to the company on WhatsApp. */
+  neverWrote: number
+  health: NumberHealth
+  usedToday: number
+  suggestedPerDay: number | null
+}
+
+/** What the person sees before a WhatsApp campaign goes: the send's own reading of the audience and of the number. */
+export async function checkWhatsAppSend(campaign: CampaignRecord, orgId: string): Promise<{ check: WhatsAppSendCheck } | { response: CampaignSendResult }> {
+  const ctx: CampaignSendContext = { campaign, campaignId: campaign.id, orgId }
+  const prepared = await prepareWhatsAppCampaign(ctx)
+  if ("response" in prepared) return prepared
+  const resolved = await resolveWhatsAppRecipients(ctx)
+  if ("response" in resolved) return resolved
+  const phones = campaignPhones(resolved.recipients)
+  if (!phones.length) return { response: sendResult({ code: "NO_RECIPIENTS", error: "No eligible recipients" }, { status: 422 }) }
+  const [wrote, usedToday] = await Promise.all([numbersThatWrote(orgId), peopleLastDay(orgId, prepared.prepared.whatsAppChannelConfigId!)])
+  const health = prepared.prepared.whatsAppHealth!
+  return { check: {
+    people: phones.length, neverWrote: phones.filter(phone => !wrote.has(phone)).length,
+    health, usedToday, suggestedPerDay: suggestedPerDay(health),
+  } }
+}
+
 async function sendWhatsAppCampaign({ campaign, orgId, prepared, recipients }: CampaignSendContext & {
   prepared: CampaignPreparedPayload; recipients: CampaignRecipient[]
 }): Promise<CampaignSendResult> {
@@ -984,8 +1030,13 @@ async function sendWhatsAppCampaign({ campaign, orgId, prepared, recipients }: C
       },
     }]
   })
-  const total = await enqueueWhatsAppCampaign(orgId, campaign.id, prepared.whatsAppChannelConfigId!, audience)
-  return sendResult({ success: true, data: { queued: total, total, sent: 0, channel: "whatsapp" } }, { status: 202 })
+  const total = await enqueueWhatsAppCampaign(orgId, campaign.id, prepared.whatsAppChannelConfigId!, audience,
+    prepared.whatsAppStart && { ...prepared.whatsAppStart, flowData: campaign.flowData })
+  const perDay = prepared.whatsAppStart?.pace.perDay ?? null
+  return sendResult({ success: true, data: {
+    queued: total, total, sent: 0, channel: "whatsapp",
+    ...(perDay ? { perDay, days: daysNeeded(total, perDay, prepared.whatsAppStart!.used) } : {}),
+  } }, { status: 202 })
 }
 
 async function prepareTelegramCampaign({ orgId, campaign }: CampaignSendContext): Promise<CampaignPrepareResult> {
@@ -1244,7 +1295,12 @@ export type CampaignSendOutcome = CampaignSendResult & {
  * sending — some recipients may already have their message — so a caller must
  * never retry it automatically.
  */
-export async function sendCampaign(campaign: CampaignRecord, orgId: string): Promise<CampaignSendOutcome> {
+export async function sendCampaign(
+  campaign: CampaignRecord,
+  orgId: string,
+  /** WhatsApp only, from the check before the send: people a day (null — all at once) and who vouched for their consent. */
+  options: { perDay?: number | null; consentBy?: string | null } = {},
+): Promise<CampaignSendOutcome> {
   const adapter = getCampaignChannelAdapter(campaign)
   const ctx: CampaignSendContext = { campaign, campaignId: campaign.id, orgId }
 
@@ -1264,6 +1320,19 @@ export async function sendCampaign(campaign: CampaignRecord, orgId: string): Pro
     recipients = recipientResult.recipients
     if (!recipients.length || (adapter.channel === "whatsapp" && !recipients.some(r => normalizeCampaignPhone(r.whatsAppTo)))) {
       return { ...sendResult({ code: "NO_RECIPIENTS", error: "No eligible recipients" }, { status: 422 }), reachedSend: false }
+    }
+    if (adapter.channel === "whatsapp") {
+      const used = await peopleLastDay(orgId, prepared.whatsAppChannelConfigId!)
+      const health = prepared.whatsAppHealth ?? { quality: null, limit: null }
+      const choice = choosePace({ requested: options.perDay, people: campaignPhones(recipients).length, used, health })
+      if ("refusal" in choice) return { ...sendResult({ ...choice.refusal }, { status: 422 }), reachedSend: false }
+      prepared.whatsAppStart = { used, pace: { perDay: choice.perDay, quality: health.quality, consentBy: options.consentBy ?? null } }
+      if (choice.perDay) {
+        // Those who know the company go first: a cold list shows its complaints on the later days, when it can be stopped.
+        const wrote = await numbersThatWrote(orgId)
+        const cold = (recipient: CampaignRecipient) => (wrote.has(normalizeCampaignPhone(recipient.whatsAppTo) ?? "") ? 0 : 1)
+        recipients = [...recipients].sort((a, b) => cold(a) - cold(b))
+      }
     }
   } catch (e) {
     console.error("[campaigns/send] failed before sending:", e)

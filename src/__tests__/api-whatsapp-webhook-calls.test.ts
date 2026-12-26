@@ -536,7 +536,7 @@ describe("WhatsApp Calling webhook", () => {
     expect(publishWhatsAppIntegrationEvent).toHaveBeenCalledWith("org_1", {
       id: "wamid.outbound", channelConfigId: "channel_1", direction: "outbound", status: "delivered", conversationId: "conv_1", contactId: "contact_1", leadId: null,
     })
-    expect(recordCampaignStatus).toHaveBeenCalledWith("org_1", "wamid.outbound", "delivered", "campaign:delivery-1")
+    expect(recordCampaignStatus).toHaveBeenCalledWith("org_1", "wamid.outbound", "delivered", "campaign:delivery-1", undefined)
     expect(prisma.channelMessage.findFirst).toHaveBeenCalledWith({
       where: {
         organizationId: "org_1",

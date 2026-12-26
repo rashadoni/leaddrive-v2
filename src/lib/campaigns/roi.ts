@@ -30,7 +30,7 @@ export const CAMPAIGN_BUDGET_CURRENCY = "AZN"
  * plan, not a cost. `totalSent > 0` also counts: a campaign cancelled midway
  * still paid for what it sent.
  */
-const LAUNCHED_STATUSES = new Set(["sending", "sent", "ab_testing"])
+const LAUNCHED_STATUSES = new Set(["sending", "sent", "ab_testing", "paused"])
 
 export function campaignLaunched(c: { status?: string | null; totalSent?: number | null }): boolean {
   return LAUNCHED_STATUSES.has(String(c.status ?? "")) || (c.totalSent ?? 0) > 0

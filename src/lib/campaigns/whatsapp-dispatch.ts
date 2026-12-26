@@ -3,10 +3,22 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { resolveWhatsAppConfig } from "@/lib/whatsapp"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
+import { campaignPausedNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
+import { readNumberHealth } from "./whatsapp-number-health"
+import { DAY_MS, portionDay, qualityStop, readPace, stopReasonOf, withPace, type PauseReason, type WhatsAppPace } from "./whatsapp-pace"
 
 export const WHATSAPP_DISPATCH_BATCH = 100
 const LEASE_MS = 120_000
 const MAX_ATTEMPTS = 3
+/** How old the number's quality may be when a portion goes on. */
+const QUALITY_MAX_AGE_MS = 10 * 60_000
+/**
+ * People already written to are counted over less than a day when a portion goes on: the next portion starts exactly a
+ * day after the previous one, whose last messages went minutes later. Portions stand 24 hours apart, so a window of
+ * 20 holds a whole one only when two came due together (the dispatcher stood still) — and then the second waits.
+ */
+const PORTION_WINDOW_MS = 20 * 60 * 60_000
 
 export function normalizeCampaignPhone(value: string | null | undefined): string | null {
   const phone = (value || "").replace(/[\s()+.-]/g, "").replace(/^00/, "")
@@ -42,6 +54,8 @@ export type WhatsAppDispatchRecipient = {
 /** Atomic snapshot: a crash cannot expose a partially-created audience to the worker. */
 export async function enqueueWhatsAppCampaign(
   orgId: string, campaignId: string, channelConfigId: string, recipients: WhatsAppDispatchRecipient[],
+  /** `used` — people of today's portion already taken; `flowData` — the campaign's, which the pace is kept in. */
+  start?: { pace: WhatsAppPace; used: number; flowData: unknown },
 ) {
   const unique = new Map<string, WhatsAppDispatchRecipient>()
   for (const recipient of recipients) {
@@ -50,10 +64,12 @@ export async function enqueueWhatsAppCampaign(
   }
   if (!unique.size) throw new Error("No valid WhatsApp recipients")
   const rows = [...unique.values()]
+  const now = Date.now()
   await prisma.$transaction(async (tx: typeof prisma) => {
     for (let offset = 0; offset < rows.length; offset += 250) {
       await tx.whatsAppCampaignDelivery.createMany({
-        data: rows.slice(offset, offset + 250).map(row => ({
+        data: rows.slice(offset, offset + 250).map((row, index) => ({
+          ...(start?.pace.perDay ? { nextAttemptAt: new Date(now + DAY_MS * portionDay(offset + index, start.pace.perDay, start.used)) } : {}),
           id: randomUUID(), organizationId: orgId, campaignId, channelConfigId,
           recipientPhone: row.phone, contactId: row.contactId, leadId: row.leadId, payload: row.payload,
         })),
@@ -61,7 +77,7 @@ export async function enqueueWhatsAppCampaign(
     }
     const campaign = await tx.campaign.updateMany({
       where: { id: campaignId, organizationId: orgId, status: "sending" },
-      data: { totalRecipients: rows.length, totalSent: 0 },
+      data: { totalRecipients: rows.length, totalSent: 0, ...(start ? { flowData: withPace(start.flowData, start.pace) } : {}) },
     })
     if (campaign.count !== 1) throw new Error("Campaign is no longer sending")
   }, { timeout: 30_000 })
@@ -88,7 +104,7 @@ export async function recipientIsSuppressed(orgId: string, phone: string, contac
     contact.id === contactId || [contact.phone, ...(contact.phones || [])].some(value => normalizeCampaignPhone(value) === phone))
 }
 
-export type DispatchOutcome = { status: "accepted" | "failed" | "unknown" | "pending" | "skipped"; messageId?: string; errorCode?: string }
+export type DispatchOutcome = { status: "accepted" | "failed" | "unknown" | "pending" | "skipped"; messageId?: string; errorCode?: string; /** Meta refused the number or the template: the campaign waits for a person. */ stop?: PauseReason }
 
 /** A provider timeout/invalid response is ambiguous; never retry it automatically. */
 export async function deliverWhatsAppCampaignRecipient(row: {
@@ -144,6 +160,9 @@ export async function deliverWhatsAppCampaignRecipient(row: {
     if (!res.ok) {
       const code = Number(data?.error?.code)
       // Retry only explicit provider rejections for throughput, never a transport/server ambiguity.
+      const stop = res.status < 500 ? stopReasonOf(code) : null
+      // Meta said «not this one» before taking it: the recipient waits with the rest of the campaign.
+      if (stop) return { status: "pending", errorCode: `meta_${code}`, stop }
       const retryable = res.status === 429 || [130429, 131056].includes(code)
       outcome = { status: res.status >= 500 ? "unknown" : retryable && row.attempts < MAX_ATTEMPTS ? "pending" : "failed", errorCode: Number.isFinite(code) ? `meta_${code}` : `http_${res.status}` }
     } else if (typeof data?.messages?.[0]?.id === "string") {
@@ -207,7 +226,7 @@ async function updateCampaignProgress(orgId: string, campaignId: string) {
     })
     const active = (counts.pending || 0) + (counts.sending || 0)
     await tx.campaign.updateMany({
-      where: { id: campaignId, organizationId: orgId, status: "cancelled" }, data: { totalSent },
+      where: { id: campaignId, organizationId: orgId, status: { in: ["cancelled", "paused"] } }, data: { totalSent },
     })
     await tx.campaign.updateMany({
       where: { id: campaignId, organizationId: orgId, status: { in: ["sending", "sent", "failed"] } },
@@ -219,7 +238,7 @@ async function updateCampaignProgress(orgId: string, campaignId: string) {
   })
 }
 
-export async function recordWhatsAppCampaignStatus(orgId: string, externalId: string, status: string, callbackData?: string) {
+export async function recordWhatsAppCampaignStatus(orgId: string, externalId: string, status: string, callbackData?: string, providerCode?: unknown) {
   const deliveryId = callbackData?.match(/^campaign:([a-f\d-]{36})$/i)?.[1]
   const from: Record<string, string[]> = {
     sent: ["sending", "unknown"], delivered: ["sending", "unknown", "accepted"],
@@ -234,16 +253,117 @@ export async function recordWhatsAppCampaignStatus(orgId: string, externalId: st
   })
   const row = await prisma.whatsAppCampaignDelivery.findFirst({ where: match, select: { campaignId: true } })
   if (row) await updateCampaignProgress(orgId, row.campaignId)
+  const stop = status === "failed" ? stopReasonOf(providerCode) : null
+  if (row && stop) await pauseCampaign(orgId, row.campaignId, stop)
+}
+
+/** People this number's campaigns wrote to since `since`. */
+export async function countCampaignPeople(orgId: string, where: { channelConfigId?: string; campaignId?: string }, since: Date): Promise<number> {
+  return prisma.whatsAppCampaignDelivery.count({ where: { organizationId: orgId, ...where, acceptedAt: { gte: since } } })
+}
+
+/** Stops the queue where it stands. Whoever flips the status tells the team, so it is told once. */
+async function pauseCampaign(orgId: string, campaignId: string, reason: PauseReason) {
+  const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, organizationId: orgId }, select: { name: true, flowData: true } })
+  if (!campaign) return
+  const pace: WhatsAppPace = { ...(readPace(campaign.flowData) ?? { perDay: null, quality: null }), reason, pausedAt: new Date().toISOString() }
+  const paused = await prisma.campaign.updateMany({
+    where: { id: campaignId, organizationId: orgId, status: "sending" },
+    data: { status: "paused", flowData: withPace(campaign.flowData, pace) },
+  })
+  if (!paused.count) return
+  await notifyInLanguage({
+    organizationId: orgId, userId: "", type: "warning", text: campaignPausedNotice({ name: campaign.name, reason }),
+    entityType: "campaign", entityId: campaignId,
+  }).catch(() => {})
+}
+
+/** Lays the waiting recipients out again from now, in their order, `used` of today's portion being taken. */
+async function layOutPortions(db: typeof prisma, orgId: string, campaignId: string, perDay: number | null, used: number, now: Date) {
+  // The column has no time zone and the database's own zone is not UTC: the moment goes in as UTC words.
+  const start = now.toISOString().replace("Z", "")
+  const size = perDay ?? 1_000_000_000
+  const taken = perDay === null ? 0 : Math.min(Math.max(0, used), perDay)
+  await db.$executeRaw`
+    UPDATE "whatsapp_campaign_deliveries" AS d
+    SET "nextAttemptAt" = ${start}::timestamp + floor((q.n - 1 + ${taken}::int) / ${size}::int) * interval '24 hours'
+    FROM (
+      SELECT id, row_number() OVER (ORDER BY "nextAttemptAt", id)::int AS n
+      FROM "whatsapp_campaign_deliveries"
+      WHERE "organizationId" = ${orgId} AND "campaignId" = ${campaignId} AND status = 'pending'
+    ) AS q
+    WHERE d.id = q.id`
+}
+
+export type ResumeOutcome = "resumed" | "not_paused" | "channel_unavailable" | "quality_red"
+
+/** A person decided to go on. Refused while Meta still rates the number low: the first message would stop it again. */
+export async function resumeWhatsAppCampaign(orgId: string, campaignId: string, now = new Date()): Promise<ResumeOutcome> {
+  const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, organizationId: orgId, type: "whatsapp", status: "paused" }, select: { flowData: true } })
+  const waiting = campaign && await prisma.whatsAppCampaignDelivery.findFirst({ where: { organizationId: orgId, campaignId }, select: { channelConfigId: true } })
+  if (!campaign || !waiting) return "not_paused"
+  const config = await resolveWhatsAppConfig(orgId, { channelConfigId: waiting.channelConfigId })
+  if (!config) return "channel_unavailable"
+  const health = await readNumberHealth(config)
+  if (health.quality === "RED") return "quality_red"
+  const pace = readPace(campaign.flowData) ?? { perDay: null, quality: null }
+  const used = pace.perDay ? await countCampaignPeople(orgId, { channelConfigId: config.id }, new Date(now.getTime() - DAY_MS)) : 0
+  const resumed = await prisma.$transaction(async (tx: typeof prisma) => {
+    const flipped = await tx.campaign.updateMany({
+      where: { id: campaignId, organizationId: orgId, status: "paused" },
+      data: { status: "sending", flowData: withPace(campaign.flowData, { ...pace, quality: health.quality, pausedAt: null, reason: null }) },
+    })
+    if (flipped.count) await layOutPortions(tx, orgId, campaignId, pace.perDay, used, now)
+    return flipped.count === 1
+  })
+  if (!resumed) return "not_paused"
+  // The pause may have come with the last recipient: then nothing waits, and the campaign is over.
+  await updateCampaignProgress(orgId, campaignId)
+  return "resumed"
+}
+
+/**
+ * How many of a campaign's due recipients may go in this pass. 0 — none: it has just been paused, or today's portion
+ * is out and the rest was moved to the next days. A campaign started before 2026-12-26 has no pace and goes as before.
+ */
+async function roomNow(orgId: string, campaignId: string, channelConfigId: string, now: Date): Promise<number> {
+  const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, organizationId: orgId }, select: { status: true, flowData: true } })
+  const pace = campaign?.status === "sending" ? readPace(campaign.flowData) : null
+  if (!pace) return Infinity
+  const config = await resolveWhatsAppConfig(orgId, { channelConfigId })
+  const health = config ? await readNumberHealth(config, { maxAgeMs: QUALITY_MAX_AGE_MS }) : null
+  const stop = health ? qualityStop(pace.quality, health.quality) : null
+  if (stop) {
+    await pauseCampaign(orgId, campaignId, stop)
+    return 0
+  }
+  if (pace.perDay === null) return Infinity
+  const sent = await countCampaignPeople(orgId, { campaignId }, new Date(now.getTime() - PORTION_WINDOW_MS))
+  if (sent < pace.perDay) return pace.perDay - sent
+  await layOutPortions(prisma, orgId, campaignId, pace.perDay, pace.perDay, now)
+  return 0
+}
+
+/** The paused or portioned part of a campaign's page: when the next message goes, and why it stands. */
+export async function getWhatsAppCampaignPace(orgId: string, campaign: { id: string; status: string; flowData: unknown }) {
+  const pace = readPace(campaign.flowData)
+  if (!pace) return null
+  const next = campaign.status === "sending"
+    ? await prisma.whatsAppCampaignDelivery.findFirst({ where: { organizationId: orgId, campaignId: campaign.id, status: "pending" }, orderBy: { nextAttemptAt: "asc" }, select: { nextAttemptAt: true } })
+    : null
+  return { perDay: pace.perDay, reason: campaign.status === "paused" ? pace.reason ?? null : null, nextAt: next?.nextAttemptAt ?? null }
 }
 
 /** Bounded work, claimed per recipient. Restart resumes pending rows; expired claims become unknown. */
 export async function runWhatsAppCampaignDispatch(now = new Date()) {
   const rows = await runWithRlsBypass(() => prisma.whatsAppCampaignDelivery.findMany({
-    where: { OR: [{ status: "pending", nextAttemptAt: { lte: now } }, { status: "sending", claimedAt: { lt: new Date(now.getTime() - LEASE_MS) } }] },
+    // A paused campaign keeps its recipients in the queue, and they must not stand in front of everybody else's.
+    where: { campaign: { status: { not: "paused" } }, OR: [{ status: "pending", nextAttemptAt: { lte: now } }, { status: "sending", claimedAt: { lt: new Date(now.getTime() - LEASE_MS) } }] },
     orderBy: [{ nextAttemptAt: "asc" }, { id: "asc" }], take: WHATSAPP_DISPATCH_BATCH,
   }))
   const summary = { processed: 0, accepted: 0, failed: 0, unknown: 0, retried: 0, skipped: 0 }
   const startedAt = Date.now()
+  const room = new Map<string, number>()
   for (const row of rows) {
     if (Date.now() - startedAt > 40_000) break
     await runWithTenant(row.organizationId, async () => {
@@ -255,11 +375,18 @@ export async function runWhatsAppCampaignDispatch(now = new Date()) {
         if (expired.count) { summary.unknown++; await updateCampaignProgress(row.organizationId, row.campaignId) }
         return
       }
+      if (!room.has(row.campaignId)) {
+        // A check that failed holds nothing back for good: the next pass asks again.
+        room.set(row.campaignId, await roomNow(row.organizationId, row.campaignId, row.channelConfigId, now).catch(() => 0))
+      }
+      const left = room.get(row.campaignId)!
+      if (left <= 0) return
       const claim = await prisma.whatsAppCampaignDelivery.updateMany({
         where: { id: row.id, organizationId: row.organizationId, status: "pending", nextAttemptAt: { lte: now } },
         data: { status: "sending", claimedAt: now, attempts: { increment: 1 } },
       })
       if (!claim.count) return
+      room.set(row.campaignId, left - 1)
       let outcome: DispatchOutcome
       try {
         const campaign = await prisma.campaign.findFirst({ where: { id: row.campaignId, organizationId: row.organizationId }, select: { status: true } })
@@ -273,11 +400,15 @@ export async function runWhatsAppCampaignDispatch(now = new Date()) {
         where: { id: row.id, organizationId: row.organizationId, status: "sending", claimedAt: now },
         data: { status: outcome.status, externalId: outcome.messageId, errorCode: outcome.errorCode,
           ...(outcome.status === "accepted" ? { acceptedAt: new Date() } : {}),
-          ...(outcome.status === "pending" ? { nextAttemptAt: new Date(now.getTime() + 60_000 * 2 ** row.attempts) } : {}) },
+          ...(outcome.stop ? { attempts: row.attempts } : outcome.status === "pending" ? { nextAttemptAt: new Date(now.getTime() + 60_000 * 2 ** row.attempts) } : {}) },
       })
       summary.processed++
       summary[outcome.status === "pending" ? "retried" : outcome.status]++
       await updateCampaignProgress(row.organizationId, row.campaignId)
+      if (outcome.stop) {
+        room.set(row.campaignId, 0)
+        await pauseCampaign(row.organizationId, row.campaignId, outcome.stop)
+      }
     })
   }
   return summary

@@ -212,7 +212,7 @@ function CampaignCard({
   const t = useTranslations("campaigns")
   const tr = useTranslations("campaignRoi")
   const tc = useTranslations("common")
-  const statusLabel = useEnumLabel("campaigns", "status", ["draft", "scheduled", "sending", "sent", "cancelled", "ab_testing"])
+  const statusLabel = useEnumLabel("campaigns", "status", ["draft", "scheduled", "sending", "sent", "cancelled", "ab_testing", "paused"])
   const typeLabel = useEnumLabel("campaigns", "type", ["email", "sms", "whatsapp", "telegram"])
   const stageLabel = useStageLabel()
   const locale = useLocale()

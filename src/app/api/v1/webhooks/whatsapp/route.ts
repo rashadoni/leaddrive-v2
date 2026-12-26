@@ -2496,6 +2496,8 @@ async function handleStatusUpdate(
   const { recordWhatsAppCampaignStatus } = await import("@/lib/campaigns/whatsapp-dispatch")
   await runWithTenant(organizationId, () => recordWhatsAppCampaignStatus(
     organizationId, waMessageId, mappedStatus, asStringOrNull(status.biz_opaque_callback_data) ?? undefined,
+    // Meta may refuse a message after taking it; a refusal of the number stops the campaign (lib/campaigns/whatsapp-pace).
+    Array.isArray(status.errors) ? (status.errors[0] as { code?: unknown } | undefined)?.code : undefined,
   ))
 
   // A loyalty message about points (src/lib/loyalty/whatsapp-notices.ts) is in

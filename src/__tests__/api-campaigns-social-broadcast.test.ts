@@ -145,6 +145,7 @@ vi.mock("@/lib/api-auth", () => ({
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    whatsAppCampaignDelivery: { count: vi.fn(async () => 0) },
     campaign: {
       findFirst: campaignFindFirst,
       updateMany: vi.fn(async () => ({ count: 1 })),
@@ -173,6 +174,7 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: channelConfigFindFirst,
     },
     channelMessage: {
+      groupBy: vi.fn(async () => []),
       findMany: channelMessageFindMany,
     },
     whatsAppTemplate: {
@@ -224,6 +226,8 @@ function makePreviewReq(body: unknown): NextRequest {
 }
 
 beforeEach(() => {
+  // The number's quality is asked of Meta before a send; a unit test never reaches it.
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no network in this test") }))
   vi.clearAllMocks()
   state.campaign = null
   state.contacts = []
@@ -281,7 +285,9 @@ describe("POST /api/v1/campaigns/[id]/send — WhatsApp + Telegram broadcasts", 
 
     expect(res.status).toBe(202)
     expect(body.data).toMatchObject({ channel: "whatsapp", queued: 1, sent: 0, total: 1 })
-    expect(enqueueWhatsAppCampaign).toHaveBeenCalledWith("org_1", "c1", "wa_cfg_1", [{ phone: "994501112233", contactId: "ct_1", payload: { body: "Hi Aysel" } }])
+    expect(enqueueWhatsAppCampaign).toHaveBeenCalledWith("org_1", "c1", "wa_cfg_1", [{ phone: "994501112233", contactId: "ct_1", payload: { body: "Hi Aysel" } }],
+      // Meta was not reached: the pace is «at once», and nothing is held against the number.
+      { used: 0, pace: { perDay: null, quality: null, consentBy: null }, flowData: state.campaign.flowData })
     expect(sendWhatsAppText).not.toHaveBeenCalled()
     expect(sendWhatsAppTemplate).not.toHaveBeenCalled()
     expect(trackContactEvent).not.toHaveBeenCalled()
@@ -314,7 +320,7 @@ describe("POST /api/v1/campaigns/[id]/send — WhatsApp + Telegram broadcasts", 
     expect(body.data).toMatchObject({ channel: "whatsapp", queued: 1, sent: 0, total: 1 })
     expect(enqueueWhatsAppCampaign).toHaveBeenCalledWith("org_1", "c1", "wa_cfg_1", [expect.objectContaining({ phone: "994507778899", contactId: "ct_1", payload: expect.objectContaining({ template: {
       name: "promo_update", language: "en_US", parameters: [{ type: "text", text: "Leyla", parameter_name: "customer" }, { type: "text", text: "Template promo", parameter_name: "campaign" }],
-    } }) })])
+    } }) })], expect.objectContaining({ used: 0 }))
     expect(sendWhatsAppTemplate).not.toHaveBeenCalled()
   })
 

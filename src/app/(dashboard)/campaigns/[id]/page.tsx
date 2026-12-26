@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { WhatsAppCampaignDeliveries } from "@/components/whatsapp-campaign-deliveries"
+import { WhatsAppSendCheck } from "@/components/campaigns/whatsapp-send-check"
+import { WhatsAppCampaignPace, type CampaignPace } from "@/components/campaigns/whatsapp-campaign-pace"
 import { CampaignForm } from "@/components/campaign-form"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import dynamic from "next/dynamic"
@@ -69,6 +71,7 @@ interface CampaignDetail {
   testDurationHours?: number | null
   winnerCriteria?: string | null
   whatsappDelivery?: Record<string, number>
+  whatsappPace?: CampaignPace | null
   winnerSelectedAt?: string | null
 }
 
@@ -111,6 +114,7 @@ export default function CampaignDetailPage() {
   const [loading, setLoading] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [checkOpen, setCheckOpen] = useState(false)
   const [composeSubject, setComposeSubject] = useState("")
   const [composeBody, setComposeBody] = useState("")
   const [composeSending, setComposeSending] = useState(false)
@@ -139,7 +143,7 @@ export default function CampaignDetailPage() {
 
   useEffect(() => { if (params.id) void fetchCampaign() }, [params.id, fetchCampaign])
   useEffect(() => {
-    if (campaign?.type !== "whatsapp" || !["sending", "sent", "failed"].includes(campaign.status)) return
+    if (campaign?.type !== "whatsapp" || !["sending", "sent", "failed", "paused"].includes(campaign.status)) return
     const timer = setInterval(() => { if (document.visibilityState === "visible") void fetchCampaign() }, 15_000)
     return () => clearInterval(timer)
   }, [campaign?.type, campaign?.status, fetchCampaign])
@@ -228,7 +232,7 @@ export default function CampaignDetailPage() {
     && (campaign.status === "draft" || campaign.status === "scheduled")
     && isObjectRecord(campaign.flowData) && campaign.flowData.wizard === true
   const sendConfirmText = `${t("confirmSend")}\n\n${tc("type")}: ${typeLabel}\n${t("recipients")}: ${campaign.totalRecipients ?? 0}${
-    campaign.type === "whatsapp" || campaign.type === "telegram" ? `\n\n${t("liveSendProviderHint")}` : ""
+    campaign.type === "telegram" ? `\n\n${t("liveSendProviderHint")}` : ""
   }`
   const formatSendResult = (data: { queued?: number; sent?: number; total?: number; skipped?: number; errors?: unknown[] } | undefined) => {
     if (typeof data?.queued === "number") return t("queuedRecipients", { count: data.queued })
@@ -264,6 +268,7 @@ export default function CampaignDetailPage() {
                   campaign.status === "sent" ? t("statusSent") :
                   campaign.status === "ab_testing" ? tab("results") :
                   campaign.status === "cancelled" ? t("statusCancelled") :
+                  campaign.status === "paused" ? t("statusPaused") :
                   campaign.status
                 }</Badge>
                 <Badge variant="outline" className="text-xs">{typeLabel}</Badge>
@@ -282,6 +287,7 @@ export default function CampaignDetailPage() {
           )}
           {!wizardDraft && (campaign.status === "draft" || campaign.status === "scheduled") && (
             <Button size="sm" onClick={async () => {
+              if (campaign.type === "whatsapp") { setCheckOpen(true); return }
               if (!confirm(sendConfirmText)) return
               try {
                 const res = await fetch(`/api/v1/campaigns/${campaign.id}/send`, {
@@ -315,6 +321,7 @@ export default function CampaignDetailPage() {
         <Card>
           <CardHeader><CardTitle className="text-base">{t("whatsappDeliveryTitle")}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            <WhatsAppCampaignPace campaignId={campaign.id} orgId={orgId ? String(orgId) : undefined} status={campaign.status} pace={campaign.whatsappPace} waiting={campaign.whatsappDelivery.pending || 0} onChanged={fetchCampaign} />
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4" aria-live="polite">
               {(["pending", "sending", "accepted", "delivered", "read", "failed", "unknown", "skipped"] as const).map(status => (
                 <div key={status}><div className="text-xs text-muted-foreground">{t(`delivery_${status}`)}</div><div className="text-xl font-semibold tabular-nums">{campaign.whatsappDelivery?.[status] || 0}</div></div>
@@ -322,7 +329,7 @@ export default function CampaignDetailPage() {
             </div>
             <p className="text-xs text-muted-foreground">{t("whatsappDeliveryHint")}</p>
             {(campaign.whatsappDelivery.unknown || 0) > 0 && <p role="status" className="text-sm text-amber-700 dark:text-amber-400">{t("whatsappUnknownHint")}</p>}
-            {campaign.status === "sending" && <Button variant="outline" disabled={composeSending} onClick={async () => {
+            {["sending", "paused"].includes(campaign.status) && <Button variant="outline" disabled={composeSending} onClick={async () => {
               if (!confirm(t("cancelDispatchConfirm"))) return
               setComposeSending(true)
               try {
@@ -470,7 +477,8 @@ export default function CampaignDetailPage() {
                     <Button
                       disabled={composeSending}
                       onClick={async () => {
-                        if (!confirm(sendConfirmText)) return
+                        const whatsapp = campaign.type === "whatsapp"
+                        if (!whatsapp && !confirm(sendConfirmText)) return
                         setComposeSending(true)
                         try {
                           // Save subject/body first
@@ -484,6 +492,8 @@ export default function CampaignDetailPage() {
                               }),
                             })
                           }
+                          // The check reads the text that has just been saved, and sends it.
+                          if (whatsapp) { setCheckOpen(true); return }
                           // Send
                           const res = await fetch(`/api/v1/campaigns/${campaign.id}/send`, {
                             method: "POST",
@@ -711,6 +721,12 @@ export default function CampaignDetailPage() {
           testPercentage: campaign.testPercentage ?? undefined, testDurationHours: campaign.testDurationHours ?? undefined,
           winnerCriteria: campaign.winnerCriteria ?? undefined,
         }}
+      />
+      <WhatsAppSendCheck
+        campaignId={checkOpen ? campaign.id : null}
+        orgId={orgId ? String(orgId) : undefined}
+        onClose={() => setCheckOpen(false)}
+        onSent={() => { setCheckOpen(false); void fetchCampaign() }}
       />
       <DeleteConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={handleDelete} title={t("deleteCampaign")} itemName={campaign.name ?? undefined} />
     </div>

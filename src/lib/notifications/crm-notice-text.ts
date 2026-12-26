@@ -1,3 +1,4 @@
+import type { PauseReason } from "@/lib/campaigns/whatsapp-pace"
 import { defaultLocale, locales, type Locale } from "@/i18n/routing"
 import { formatDate } from "@/lib/format-date"
 
@@ -712,9 +713,30 @@ function campaignRefusal(refusal: Record<string, unknown>): Record<Locale, strin
     NO_RECIPIENTS: { az: "Göndərmək üçün alıcı yoxdur.", ru: "Нет получателей.", en: "There are no recipients." },
     CHANNEL_NOT_CONNECTED: { az: `${channel} kanalı qoşulmayıb.`, ru: `Канал ${channel} не подключён.`, en: `${channel} is not connected.` },
     AUDIENCE_TOO_LARGE: { az: `Alıcı həddi aşılıb: ən çoxu ${refusal.limit}.`, ru: `Получателей больше предела: не больше ${refusal.limit}.`, en: `Too many recipients: ${refusal.limit} at most.` },
+    WHATSAPP_QUALITY_RED: { az: "Meta nömrənin keyfiyyətini aşağı qiymətləndirir.", ru: "Meta оценивает качество номера как низкое.", en: "Meta rates the number's quality as low." },
+    WHATSAPP_OVER_LIMIT: { az: `Meta-nın limiti aşılıb: 24 saatda ən çoxu ${refusal.limit} nəfər.`, ru: `Превышен лимит Meta: не больше ${refusal.limit} человек за 24 часа.`, en: `Over Meta's limit: ${refusal.limit} people in 24 hours at most.` },
   }
   return reasons[typeof refusal.code === "string" ? refusal.code : ""]
     ?? { az: raw ?? "Texniki xəta.", ru: raw ?? "Техническая ошибка.", en: raw ?? "A technical error." }
+}
+
+/** The CRM stopped a WhatsApp campaign halfway (lib/campaigns/whatsapp-pace); the rest waits for a person. */
+export function campaignPausedNotice(campaign: { name: string; reason: PauseReason }): NoticeText {
+  const reasons: Record<PauseReason, Record<Locale, string>> = {
+    quality_dropped: { az: "Meta nömrənin keyfiyyətini aşağı saldı.", ru: "Meta понизила качество номера.", en: "Meta lowered the number's quality." },
+    quality_red: { az: "Meta nömrənin keyfiyyətini aşağı qiymətləndirir.", ru: "Meta оценивает качество номера как низкое.", en: "Meta rates the number's quality as low." },
+    spam_limit: { az: "Meta göndərişi məhdudlaşdırdı: alıcılar mesajları bloklayır və ya şikayət edir.", ru: "Meta ограничила отправку: получатели блокируют сообщения или жалуются.", en: "Meta limited the sending: recipients block the messages or complain." },
+    policy_block: { az: "Meta qaydaların pozulmasına görə göndərişi müvəqqəti bağladı.", ru: "Meta временно закрыла отправку за нарушение правил.", en: "Meta temporarily blocked the sending for a policy violation." },
+    account_locked: { az: "Meta WhatsApp hesabını bağladı.", ru: "Meta заблокировала аккаунт WhatsApp.", en: "Meta locked the WhatsApp account." },
+    template_paused: { az: "Meta şablonu keyfiyyətinə görə müvəqqəti dayandırdı.", ru: "Meta приостановила шаблон из-за его качества.", en: "Meta paused the template because of its quality." },
+    template_disabled: { az: "Meta şablonu keyfiyyətinə görə söndürdü.", ru: "Meta отключила шаблон из-за его качества.", en: "Meta disabled the template because of its quality." },
+  }
+  const reason = reasons[campaign.reason]
+  return say({
+    az: { title: `WhatsApp kampaniyası dayandırıldı: ${campaign.name}`, message: `${reason.az} Qalan alıcılara mesaj getmir. Kampaniyanı açın və qərar verin.` },
+    ru: { title: `Рассылка WhatsApp остановлена: ${campaign.name}`, message: `${reason.ru} Остальным получателям сообщения не уходят. Откройте кампанию и решите, что дальше.` },
+    en: { title: `WhatsApp campaign stopped: ${campaign.name}`, message: `${reason.en} The remaining recipients get nothing. Open the campaign and decide what to do.` },
+  })
 }
 
 export function scheduledCampaignNotSentNotice(campaign: { name: string; refusal: Record<string, unknown> }): NoticeText {
