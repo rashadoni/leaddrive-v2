@@ -46,8 +46,8 @@ vi.mock("@/lib/api-auth", () => ({ getOrgId: vi.fn(), getSession: vi.fn(), requi
   requireAuth: async () => ({ ...caller, email: "fixture@example.test", name: "Fixture" }), isAuthError: (value: unknown) => value instanceof Response }))
 vi.mock("@/lib/tenant-capability-access", async original => ({ ...await original<typeof import("@/lib/tenant-capability-access")>(),
   requireTenantCapabilityAccessResponse: async () => null, getTenantCapabilityAccess: async () => ({ allowed: true }) }))
-const pushed = vi.hoisted(() => [] as Array<{ agentIds: string[]; title: string; body: string }>)
-vi.mock("@/lib/mtm/push-notify", async original => ({ ...await original<typeof import("@/lib/mtm/push-notify")>(), notifyAgents: vi.fn(async (input: { agentIds: string[]; title: string; body: string }) => { pushed.push(input); return { sent: 0 } }) }))
+const pushed = vi.hoisted(() => [] as Array<{ agentIds: string[]; title: string; body: string; data?: Record<string, string> }>)
+vi.mock("@/lib/mtm/push-notify", async original => ({ ...await original<typeof import("@/lib/mtm/push-notify")>(), notifyAgents: vi.fn(async (input: { agentIds: string[]; title: string; body: string; data?: Record<string, string> }) => { pushed.push(input); return { sent: 0 } }) }))
 
 function sql(url: string, statement: string) {
   const file = createRequire(import.meta.url).resolve("prisma/build/index.js")
@@ -249,6 +249,8 @@ pgDescribe("Personnel → a month of pay on real PostgreSQL", () => {
     expect(approved.people.map(one => one.result)).toEqual(expect.arrayContaining(page.people.map(one => one.result)))
     expect(approved.totals).toEqual(page.totals)
     expect(pushed.map(one => one.title).sort()).toEqual(["Dekabr: maaş vərəqəniz hazırdır", "Декабрь: расчётный лист готов"])
+    // The tap opens «Maaşım» itself in the app that knows it; an older one opens Kabinet.
+    for (const one of pushed) expect(one.data).toMatchObject({ target: "OwnKabinet", section: "pay" })
     expect(JSON.stringify(pushed.map(({ title, body }) => [title, body]))).not.toMatch(/\d{3}/)
     expect(() => sql(scratch!.adminDb, `UPDATE mtm_payroll_slips SET "updatedBy" = 'x'`)).toThrow(/not rewritten/)
     expect(() => sql(scratch!.adminDb, `DELETE FROM mtm_payroll_slips`)).toThrow(/not rewritten/)

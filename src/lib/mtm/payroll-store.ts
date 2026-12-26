@@ -411,7 +411,7 @@ async function tellPeople(organizationId: string, month: string, ids: readonly s
     const cards = await prisma.mtmAgent.findMany({ where: { organizationId, id: { in: [...ids] }, status: "ACTIVE" }, select: { id: true, appLanguage: true } }) as Array<{ id: string; appLanguage: string | null }>
     for (const locale of ["az", "ru", "en"] as const) {
       const agentIds = cards.filter((card) => (mtmAppLanguage(card.appLanguage) ?? "az") === locale).map((card) => card.id), [title, body] = PUSH[locale](payMonthName(month, locale))
-      if (agentIds.length) await notify({ client: prisma, organizationId, agentIds, title, body: pushBody(body), data: { target: "OwnKabinet", channel: MTM_TEAM_MESSAGES_PUSH_CHANNEL }, channelId: MTM_TEAM_MESSAGES_PUSH_CHANNEL })
+      if (agentIds.length) await notify({ client: prisma, organizationId, agentIds, title, body: pushBody(body), data: { target: "OwnKabinet", section: "pay", channel: MTM_TEAM_MESSAGES_PUSH_CHANNEL }, channelId: MTM_TEAM_MESSAGES_PUSH_CHANNEL })
     }
   } catch (error) { console.error("[payroll] push:", error instanceof Error ? error.name : typeof error) }
 }

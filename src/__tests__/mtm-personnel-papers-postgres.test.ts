@@ -247,7 +247,7 @@ pgDescribe("Personnel → papers, property and deadlines on real PostgreSQL", ()
     await bypass(async () => { const organization = await prisma.organization.findUniqueOrThrow({ where: { id: "pap-a" }, select: { settings: true } }), settings = organization.settings as { invoice: Record<string, unknown> }; await prisma.organization.update({ where: { id: "pap-a" }, data: { settings: { ...settings, invoice: { ...settings.invoice, [MARK_FILE_FIELD.signature]: file } } } }) })
     const made = await tenant("pap-a", () => certificates.issueCertificate({ organizationId: "pap-a", userId: "pap-hr", principalType: "session" }, id, issue, new Date(), { notify: push }))
     expect(made).toMatchObject({ state: "ready", number: "1-A", delivery: "file" })
-    expect(push).toHaveBeenCalledWith(expect.objectContaining({ agentIds: ["pap-elcin"], title: "Arayışınız hazırdır", data: expect.objectContaining({ target: "OwnKabinet" }) }))
+    expect(push).toHaveBeenCalledWith(expect.objectContaining({ agentIds: ["pap-elcin"], title: "Arayışınız hazırdır", data: expect.objectContaining({ target: "OwnKabinet", section: "certificates" }) }))
     expect(await post("certificate", `certificates/${id}`, { ...issue, number: "2-A" }, { id })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_CERTIFICATE_DECIDED" } })
     // The person's own file, with what the card says; somebody else's is not found.
     const own = await tenant("pap-a", () => certificates.openOwnCertificate(self("pap-elcin"), id))

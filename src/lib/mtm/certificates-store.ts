@@ -210,7 +210,7 @@ async function tellPerson(organizationId: string, agentId: string, what: keyof (
   try {
     const card = await prisma.mtmAgent.findFirst({ where: { organizationId, id: agentId }, select: { appLanguage: true } }) as { appLanguage: string | null } | null
     const [title, body] = PUSH[mtmAppLanguage(card?.appLanguage) ?? "az"][what]
-    await notify({ client: prisma, organizationId, agentIds: [agentId], title, body: pushBody(body), data: { target: "OwnKabinet", channel: MTM_TEAM_MESSAGES_PUSH_CHANNEL }, channelId: MTM_TEAM_MESSAGES_PUSH_CHANNEL })
+    await notify({ client: prisma, organizationId, agentIds: [agentId], title, body: pushBody(body), data: { target: "OwnKabinet", section: "certificates", channel: MTM_TEAM_MESSAGES_PUSH_CHANNEL }, channelId: MTM_TEAM_MESSAGES_PUSH_CHANNEL })
   } catch (error) {
     console.error("[certificates] push:", error instanceof Error ? error.name : typeof error)
   }
