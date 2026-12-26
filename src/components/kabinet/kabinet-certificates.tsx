@@ -34,7 +34,7 @@ export function CertificatesSection({ onChanged }: { onChanged: () => void }) {
         <Waiting load={load}>{({ certificates }) => certificates.length === 0 ? <p className="kb-empty">{t("certificates.none")}</p>
           : <ul className="kb-list" data-testid="kabinet-certificates">{certificates.map((one) => (
             <li key={one.id} className="kb-row" data-state={one.state}>
-              <div className="kb-row-main"><b>{t(`certificates.kinds.${one.kind}`)}{one.addressee ? ` · ${one.addressee}` : ""}</b><small>{line(one)}</small></div>
+              <div className="kb-row-main"><b>{t(`certificates.kinds.${one.kind}`)}</b>{one.addressee && <small>{t("certificates.forPlace", { place: one.addressee })}</small>}<small>{line(one)}</small></div>
               <div className="kb-row-side">
                 {one.state === "ready" && one.delivery === "file"
                   ? <a className="mw-btn mw-btn-main" href={`${KABINET_API}/certificates/${one.id}/file`} data-testid="kabinet-certificate-file">{t("certificates.download")}</a>

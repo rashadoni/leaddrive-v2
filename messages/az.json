@@ -51753,7 +51753,8 @@
       "months": "Digər aylar"
     },
     "certificates": {
-      "about": "İş yerindən və ya maaşınız barədə arayış istəyin. Hazır olanda Time-a bildiriş gələcək.",
+      "about": "Arayışı kadrlar şöbəsi hazırlayır. Hazır olanda Time-a bildiriş gələcək.",
+      "forPlace": "{place} üçün",
       "mine": "Arayışlarım",
       "none": "Hələ arayış istəməmisiniz.",
       "new": "Arayış istə",
