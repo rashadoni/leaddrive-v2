@@ -1,0 +1,216 @@
+{
+ "key": "036",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/036-crm-invoices-debt-adjustment-export",
+  "taken_at": "2026-12-26",
+  "history": [
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-04"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-05"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "part",
+    "rule": "u3-CH-08"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-09"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-05"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-06"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-07"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-08"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-E-10"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-E-11"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-E-11a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-06a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-04a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-07a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u1-A-46b"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u1-A-46a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-01"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-CH-03"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-P-01"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-26",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-26",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "close",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-26",
+   "branch": "erp/036-crm-invoices-debt-adjustment-export",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u3-CH-04",
+    "u3-CH-05",
+    "u3-CH-08",
+    "u3-CH-09",
+    "u3-R-05",
+    "u3-R-06",
+    "u3-R-07",
+    "u3-R-08",
+    "u3-E-10",
+    "u3-E-11",
+    "u3-E-11a",
+    "u3-R-06a",
+    "u3-CH-04a",
+    "u3-CH-07a",
+    "u1-A-46b",
+    "u1-A-46a",
+    "u3-CH-01",
+    "u3-CH-03",
+    "u3-P-01"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-26",
+   "branch": "erp/036-crm-invoices-debt-adjustment-export"
+  }
+ }
+}

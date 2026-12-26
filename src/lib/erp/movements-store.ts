@@ -8,7 +8,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import { ADVANCE_INVOICE_KIND, OPERATION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
+import { ADJUSTMENT_KIND, isWarehouseKind, RECONCILIATION_KIND, STOCK_DIRECTION, type BookKind } from "@/lib/erp/documents"
 import { readEntries, type BookSide, type EntryKind } from "@/lib/erp/entries-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { ItemKind } from "@/lib/erp/nomenclature"
@@ -77,7 +77,7 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   }
   // «ДтКт» is a command of a posted document; one that moves nothing — a count — has no entries at all (rule B-433).
   if (head.state !== "posted") throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
-  if (head.kind !== OPERATION_KIND && head.kind !== ADVANCE_INVOICE_KIND && !isMoneyKind(head.kind) && !STOCK_DIRECTION[head.kind]) return empty
+  if (isWarehouseKind(head.kind) ? !STOCK_DIRECTION[head.kind] : head.kind === RECONCILIATION_KIND) return empty
   // The twin of a transfer moves no money: the other document of the two wrote it (rules D-21–D-23a).
   if (isMoneyKind(head.kind) && !OPERATION_FORMS[head.operation as MoneyOperation].moves) return { ...empty, twin: true }
   const asked = { from: head.date.slice(0, 10), to: head.date.slice(0, 10), documentId }
@@ -92,6 +92,8 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   const side = ({ about, ...rest }: BookSide): EntrySide => ({ ...rest, about: about.map(({ kind, text, document }) => ({ kind, text, ...(document ? { document } : {}) })) })
   const entries = book.map(({ kind, date, debit, credit, amount, content }): MovementEntry => ({ kind, date, debit: side(debit), credit: side(credit), amount, ...(kind === "manual" ? { content } : {}) }))
 
+  // A correction moves debts between documents, and every pair of them stands among its entries.
+  if (base.kind === ADJUSTMENT_KIND) return { ...empty, entries }
   const place = (id: string): DocumentGlance => (id === head.id ? itself : papers.get(id) ?? base)
   if (isMoneyKind(base.kind)) return { ...empty, entries, ...paymentMoves(vat, await ratesOf(orgId, base.id), { contract: (id) => contractOf.get((settlements.find((row) => row.documentId === id) ?? settlements[0])?.contractId ?? "") ?? "", place, itself }) }
 

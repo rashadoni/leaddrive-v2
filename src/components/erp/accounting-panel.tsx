@@ -9,6 +9,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, Loader2, TriangleAlert } from "lucide-react"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
+import { NEW_SERVICE } from "@/components/erp/service-steps"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { Block, BLOCK, Picture, Tag, Tile } from "@/components/erp/work-parts"
@@ -151,6 +152,7 @@ function Money({ data, query }: { data: AccountingSummary; query: string }) {
 
 function Debts({ data, query }: { data: AccountingSummary; query: string }) {
   const t = useTranslations("erpWork.accounting.debts")
+  const modules = useOrgModules()
   if (!data.debt) return null
   return (
     <Block title={t("title")} testId="panel-debts" className="@container">
@@ -158,6 +160,9 @@ function Debts({ data, query }: { data: AccountingSummary; query: string }) {
         <Tile picture="contracts" from="modules" name={t("owe")} text={data.debt.invoices ? t("oweText", { sum: `${formatFigure(data.debt.total, SCALE.money)} ₼`, count: data.debt.invoices }) : t("oweNone")} href={`/accounting/contracts${query}`} testId="panel-owe" />
         <Tile picture={data.waiting ? "negative" : "chart"} name={t("missing")} text={data.waiting ? t("missingText", { count: data.waiting }) : t("missingNone")} href="/accounting/not-reflected" testId="panel-missing" />
         <Tile picture="manual" name={t("byHand")} text={t("byHandText")} href={`/accounting/operations${query}`} testId="panel-by-hand" />
+        {modules.has("warehouse") && <Tile picture="fee" from="accounting" name={t("service")} text={t("serviceText")} href={NEW_SERVICE} testId="panel-service" />}
+        <Tile picture="swap" from="accounting" name={t("adjust")} text={t("adjustText")} href="/accounting/adjustments" testId="panel-adjust" />
+        <Tile picture="documents/signed" name={t("act")} text={t("actText")} href="/accounting/reconciliations" testId="panel-act" />
       </div>
     </Block>
   )

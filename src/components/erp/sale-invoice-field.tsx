@@ -12,7 +12,7 @@ import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { formatFigure, SCALE } from "@/lib/erp/document-math"
+import { formatFigure, SCALE, toUnits } from "@/lib/erp/document-math"
 import { totalDifference, type InvoiceGlance, type LeftLine } from "@/lib/erp/sale-invoice"
 
 const day = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".")
@@ -90,13 +90,16 @@ export function InvoiceDifference({ invoice, total, left }: { invoice: InvoiceGl
   const t = useTranslations("erpDocuments")
   const difference = totalDifference(total, invoice)
   const differs = difference === null || /[1-9]/.test(difference)
+  // A part of the invoice shipped: the rest goes by another sale, and nothing is wrong (rule CH-07a).
+  const rest = difference !== null && difference.startsWith("-") && toUnits(difference, SCALE.money) <= -100n
   if (!differs && !left.length) return null
   return (
     <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-sm" role="status" data-testid="invoice-difference">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
       <div className="space-y-1">
         {difference === null && <p>{t("invoice.otherCurrency", { number: invoice.number, currency: invoice.currency })}</p>}
-        {difference !== null && differs && (
+        {rest && <p>{t("invoice.rest", { number: invoice.number, rest: formatFigure(difference.slice(1), SCALE.money) })}</p>}
+        {difference !== null && differs && !rest && (
           <p>{t("invoice.differs", { total: formatFigure(total, SCALE.money), number: invoice.number, invoiceTotal: formatFigure(invoice.total, SCALE.money), difference: formatFigure(difference.replace("-", ""), SCALE.money) })}</p>
         )}
         {left.map((line, index) => <p key={`${line.name}-${index}`} className="text-muted-foreground">{t(`invoice.left.${line.reason}`, { name: line.name })}</p>)}

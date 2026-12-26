@@ -17,7 +17,7 @@ type Entry = { sourceType: string; sourceId: string; invoiceId: string | null; b
 async function withWhatEachPaid(orgId: string, entries: Entry[]) {
   const ids = (kind: string, field: "invoiceId" | "billId" | "sourceId") =>
     [...new Set(entries.filter((entry) => entry.sourceType === kind).map((entry) => entry[field]).filter((id): id is string => Boolean(id)))]
-  const invoiceIds = ids("invoice_payment", "invoiceId"), billIds = ids("bill_payment", "billId"), orderIds = ids("payment_order", "sourceId")
+  const invoiceIds = [...ids("invoice_payment", "invoiceId"), ...ids("erp_payment", "invoiceId")], billIds = ids("bill_payment", "billId"), orderIds = ids("payment_order", "sourceId")
   const none = Promise.resolve([] as Array<{ id: string }>)
   const [invoices, bills, orders] = await Promise.all([
     invoiceIds.length ? prisma.invoice.findMany({ where: { organizationId: orgId, id: { in: invoiceIds } }, select: { id: true, invoiceNumber: true, recipientName: true, company: { select: { name: true } } } }) : none,
@@ -31,7 +31,7 @@ async function withWhatEachPaid(orgId: string, entries: Entry[]) {
     const paidInvoice = entry.invoiceId ? invoice.get(entry.invoiceId) as { invoiceNumber: string; recipientName: string | null; company: { name: string } | null } | undefined : undefined
     const unnamed = !entry.counterpartyName || entry.counterpartyName === "Unknown"
     const counterpartyName = unnamed ? paidInvoice?.company?.name || paidInvoice?.recipientName || "—" : entry.counterpartyName
-    const about = entry.sourceType === "invoice_payment" && paidInvoice ? { kind: "invoice", number: paidInvoice.invoiceNumber }
+    const about = (entry.sourceType === "invoice_payment" || entry.sourceType === "erp_payment") && paidInvoice ? { kind: "invoice", number: paidInvoice.invoiceNumber }
       : entry.sourceType === "bill_payment" && entry.billId && bill.has(entry.billId) ? { kind: "bill", number: (bill.get(entry.billId) as { billNumber: string }).billNumber }
       : entry.sourceType === "payment_order" && order.has(entry.sourceId) ? { kind: "order", number: (order.get(entry.sourceId) as { orderNumber: string }).orderNumber }
       : null

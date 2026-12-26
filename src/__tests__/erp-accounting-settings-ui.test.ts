@@ -643,6 +643,9 @@ describe("the «Organization» filter", () => {
       "warehouse/cost-items": "one list for the whole company",
       "warehouse/posting": "one for the whole company",
       // A document names its organization in its own head; the list of documents shows the filter.
+      "accounting/adjustments/[id]": "a document: its organization is a field of its head",
+      "accounting/reconciliations/[id]": "a document: its organization is a field of its head",
+      "accounting/eqaime/package": "a package is of one organization: it is chosen in the form itself",
       "warehouse/eqaime/[id]": "an incoming invoice: its organization is the one it was written to",
       "warehouse/receipts/[id]": "a document: its organization is a field of its head",
       "warehouse/sales/[id]": "a document: its organization is a field of its head",

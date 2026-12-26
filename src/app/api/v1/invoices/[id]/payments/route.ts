@@ -4,6 +4,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { normalizeInvoicePaymentRow } from "@/lib/prisma-decimal"
+import { invoiceInBooks } from "@/lib/invoices/books-link"
 import { afterInvoicePaymentRecorded, recordInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
@@ -50,6 +51,9 @@ export const POST = withRlsAuth("invoices", "write", async (req, { orgId }, { pa
   }
 
   try {
+    // The debt of an invoice with a «Реализация» lives in the books: its money comes by a payment of the accounting (ERP card 036, rule CH-04).
+    const books = await invoiceInBooks(orgId, id)
+    if (books) return NextResponse.json({ error: "This invoice is paid in the accounting", code: "INVOICE_IN_BOOKS", saleId: books.saleId }, { status: 409 })
     const d = parsed.data
     const paymentDate = d.paymentDate ? new Date(d.paymentDate) : new Date()
     const outcome = await prisma.$transaction((tx: Prisma.TransactionClient) => recordInvoicePaymentInTx(tx, {

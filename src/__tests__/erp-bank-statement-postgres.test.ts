@@ -50,7 +50,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "erp_document_advances", "erp_payment_lines", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
+  "erp_adjustment_lines", "erp_reconciliations", "erp_document_advances", "erp_payment_lines", "erp_cash_balances", "erp_cash_entries", "erp_cash_flow_items",
   "acc_entries", "erp_operation_lines", "wh_value_balances", "wh_value_entries", "erp_supplier_items", "erp_vat_events", "erp_settlements", "erp_facts", "erp_contracts",
   "erp_account_rules", "erp_eqaime_entries", "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings",
   "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
@@ -65,7 +65,7 @@ const MIGRATIONS = [
   "20270316090000_erp_transfer_stocktaking", "20270317090000_erp_eqaime_marks", "20270321090000_erp_access_and_account_rules",
   "20270323090000_erp_contracts_debt_facts", "20270324090000_erp_receipt_from_eqaime", "20270325090000_erp_cost_of_goods",
   "20270326090000_erp_document_entries", "20270327090000_erp_manual_operations",
-  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries", "20270403090000_erp_payment_vat", "20270403150000_erp_statement_lines", "20270404090000_erp_advance_offset",
+  "20270330090000_erp_stock_at_own_moment", "20270331090000_erp_money_directories", "20270401090000_erp_payments", "20270402090000_erp_payment_entries", "20270403090000_erp_payment_vat", "20270403150000_erp_statement_lines", "20270404090000_erp_advance_offset", "20270405090000_erp_crm_invoices_adjustment",
 ]
 
 
@@ -174,6 +174,7 @@ ALTER TABLE "products" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUM
 ALTER TABLE "users" DROP COLUMN "erpProfile";
 ALTER TABLE "bank_accounts" DROP COLUMN "legalEntityId", DROP COLUMN "accountKind", DROP COLUMN "openedOn", DROP COLUMN "closedOn";
 ALTER TABLE "companies" DROP COLUMN "erpKind", DROP COLUMN "fullName", DROP COLUMN "folderId", DROP COLUMN "erpContactPersonId";
+ALTER TABLE "invoice_payments" DROP COLUMN "erpDocumentId";
 ${MIGRATIONS.map((one) => readFileSync(`prisma/migrations/${one}/migration.sql`, "utf8")).join("\n")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migrations take from the application role in production, where it is not the owner.
@@ -273,6 +274,18 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // A person names the payer: the line is offered again.
     const again = good<{ offer: LineOffer }>(await call(lineRoute.GET(req(`${ACCOUNTING}/statements/lines/${of(shown, "80.00").id}?counterparty=${cafe}`), ctx({ id: of(shown, "80.00").id })))).offer
     expect([again.counterpartyId, again.aim, again.ask]).toEqual([cafe, "oldest", null])
+    // Nobody in the list is the one: a card is opened for the name the bank writes, with its VÖEN and account; pressed twice, there is one card.
+    const { view: charged } = await load(exchange("2026-02-12", [{ way: "out", sum: "7.70", name: "Naxçıvan Bank ASC", voen: "1400057421", account: "AZ77NAXC", text: "Xidmət haqqı" }]))
+    const feeOf = of(charged, "7.70"), add = (name: string) => call(lineRoute.POST(req(`${ACCOUNTING}/statements/lines/${feeOf.id}`, "POST", { name }), ctx({ id: feeOf.id })))
+    expect([feeOf.party, feeOf.offer!.ask]).toEqual(["Naxçıvan Bank ASC", "who"])
+    const opened = good<{ offer: LineOffer }>(await add(feeOf.party)).offer
+    expect(good<{ offer: LineOffer }>(await add(feeOf.party)).offer.counterpartyId).toBe(opened.counterpartyId)
+    expect(await rows(`SELECT name, voen, "bankAccount" FROM companies WHERE id = $1`, opened.counterpartyId)).toEqual([{ name: "Naxçıvan Bank ASC", voen: "1400057421", bankAccount: "AZ77NAXC" }])
+    as("viewer")
+    expect((await add("Başqa MMC")).status).toBe(403)
+    as("admin", OTHER)
+    expect((await add("Başqa MMC")).status).toBe(404)
+    as("accountant")
     // «Вид оплаты» is not said by the program: without it the line is refused and nothing is written.
     const [silent] = await written([answerOf(of(shown, "590.00"), { vatKind: null })])
     expect([silent.payment, silent.code, silent.field]).toEqual([null, "PAYMENT_FIELD", "vatKind"])

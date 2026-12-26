@@ -119,7 +119,7 @@ export async function deleteDraftInvoices(tx: Prisma.TransactionClient, orgId: s
     where: { id: { in: [...invoiceIds] }, organizationId: orgId, status: "draft", sentAt: null },
   })
   await tx.paymentRegistryEntry.deleteMany({
-    where: { organizationId: orgId, sourceType: "invoice_payment", invoiceId: { in: [...invoiceIds] } },
+    where: { organizationId: orgId, sourceType: { in: ["invoice_payment", "erp_payment"] }, invoiceId: { in: [...invoiceIds] } },
   })
   return removed.count
 }

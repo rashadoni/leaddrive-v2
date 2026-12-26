@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export const GET = withRlsAuth<Ctx>("warehouse", "read", (req, auth, { params }) => answer(async () => {
   if (!(await invoicesOpen(auth))) return refuse("INVOICES_CLOSED", 403)
   const { id } = await params
-  if (req.nextUrl.searchParams.get("fill") === "1") return ok({ fill: await fillFromInvoice(auth.orgId, id) })
+  if (req.nextUrl.searchParams.get("fill") === "1") return ok({ fill: await fillFromInvoice(auth.orgId, id, req.nextUrl.searchParams.get("without") ?? "") })
   const sales = await salesOfInvoice(auth.orgId, id)
   return ok({ sales, shipped: sales.some((sale) => sale.state === "posted"), mayCreate: mayWriteKind(rightsOf(auth), "sale") })
 }))

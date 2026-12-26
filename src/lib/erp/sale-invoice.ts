@@ -13,7 +13,7 @@ import { normalizeTaxRate } from "@/lib/validation/numeric"
 export const BOOK_CURRENCY = "AZN"
 
 /** What a sale shows of its invoice. */
-export interface InvoiceGlance { id: string; number: string; date: string; total: string; currency: string; counterpartyId: string | null; counterpartyName: string }
+export interface InvoiceGlance { id: string; number: string; date: string; total: string; currency: string; counterpartyId: string | null; counterpartyName: string; /** What its other posted sales come to (rule CH-07a). */ shipped?: string }
 
 export interface InvoiceLineSource { productId: string | null; name: string; quantity: number; unitPrice: string; discount: number; taxRate: number | null }
 export interface InvoiceSource { includeVat: boolean; taxRate: number; subtotal: string; discountAmount: string; items: InvoiceLineSource[] }
@@ -66,8 +66,21 @@ export function saleFromInvoice(invoice: InvoiceSource, catalog: ReadonlyMap<str
   return { priceMode: "on_top", lines, left }
 }
 
-/** «Итог накладной» less «Итог счёта» (rule CH-06): "0.00" — they agree; null — the invoice is in another currency. */
-export function totalDifference(saleTotal: string, invoice: Pick<InvoiceGlance, "total" | "currency">): string | null {
+/** What the posted sales of an invoice have taken of an item. */
+export interface ShippedLine { itemId: string; quantity: string; total: string }
+/** The lines that are not shipped yet, each with what is left of it (rule CH-07a): of two lines with one item the first is shipped first. */
+export function notShipped(lines: readonly FilledLine[], shipped: readonly ShippedLine[]): FilledLine[] {
+  const gone = new Map(shipped.map((one) => [one.itemId, toUnits(one.quantity, SCALE.quantity)]))
+  return lines.flatMap((line) => {
+    const asked = toUnits(line.quantity, SCALE.quantity), before = gone.get(line.itemId) ?? 0n
+    const taken = before < asked ? before : asked
+    gone.set(line.itemId, before - taken)
+    return asked === taken ? [] : [{ ...line, quantity: fromUnits(asked - taken, SCALE.quantity) }]
+  })
+}
+
+/** «Итог накладной», with the other sales of the invoice, less «Итог счёта» (rule CH-06): "0.00" — they agree; null — the invoice is in another currency. */
+export function totalDifference(saleTotal: string, invoice: Pick<InvoiceGlance, "total" | "currency" | "shipped">): string | null {
   if (invoice.currency !== BOOK_CURRENCY) return null
-  return fromUnits(toUnits(saleTotal, SCALE.money) - toUnits(invoice.total, SCALE.money), SCALE.money)
+  return fromUnits(toUnits(saleTotal, SCALE.money) + toUnits(invoice.shipped ?? "0", SCALE.money) - toUnits(invoice.total, SCALE.money), SCALE.money)
 }

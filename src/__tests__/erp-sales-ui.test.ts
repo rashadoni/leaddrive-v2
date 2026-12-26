@@ -169,7 +169,7 @@ describe("«Realizasiya»", () => {
     respond = (call) => {
       if (call.url === `${SALE}/s1`) return opened({ invoiceId: null, invoice: null })
       if (call.url.startsWith("/api/v1/warehouse/invoices?")) return ok({ invoices: [INVOICE] })
-      if (call.url === "/api/v1/warehouse/invoices/inv1?fill=1") return ok({ fill: { invoice: INVOICE, priceMode: "on_top", lines: [{ ...FILLED[0], itemId: "item-b", itemName: "Şəkər", quantity: "5.000" }], left: [] } })
+      if (call.url === "/api/v1/warehouse/invoices/inv1?fill=1&without=s1") return ok({ fill: { invoice: INVOICE, priceMode: "on_top", lines: [{ ...FILLED[0], itemId: "item-b", itemName: "Şəkər", quantity: "5.000" }], left: [] } })
       return null
     }
     await show(page("s1"))
@@ -195,7 +195,8 @@ describe("«Realizasiya»", () => {
     await show(page("s1"))
     expect(text('[data-testid="invoice-difference"]')).toContain("Realizasiyanın cəmi 236,00, INV-00007 nömrəli hesabın cəmi 235,99: fərq 0,01. Hesab dəyişmir.")
     await type(at<HTMLInputElement>('[data-testid="line-quantity-1"]'), "1")
-    expect(text('[data-testid="invoice-difference"]')).toContain("fərq 117,99")
+    // Less than the invoice is not a mistake: the rest leaves by the next sale (rule CH-07a).
+    expect(text('[data-testid="invoice-difference"]')).toContain("Hesab INV-00007 üzrə 117,99 ₼-lıq mal hələ göndərilməyib")
     await act(async () => root.unmount())
     root = createRoot(container)
     respond = (call) => (call.url === `${SALE}/s1` ? opened() : null)

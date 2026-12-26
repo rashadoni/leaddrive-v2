@@ -2,7 +2,7 @@ import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { BankError, COLUMN_ROLES, loadStatement, readStatements, STATEMENT_MAX_BYTES, StatementReadError } from "@/lib/erp/statement-store"
-import { rightsOf } from "@/lib/erp/warehouse-rights"
+import { counterpartyRights, rightsOf } from "@/lib/erp/warehouse-rights"
 
 const columns = z.object(Object.fromEntries(COLUMN_ROLES.map((role) => [role, z.number().int().min(0).max(199).optional()]))).strict()
 
@@ -11,7 +11,7 @@ export const GET = withRlsAuth("accounting", "read", (req, auth) => answer(async
   if (!rightsOf(auth).cost) return refuse("FORBIDDEN", 403)
   const query = req.nextUrl.searchParams
   const view = await readStatements(auth.orgId, { legalEntityId: query.get("organization")?.slice(0, 64) || undefined, statementId: query.get("statement")?.slice(0, 64) || undefined })
-  return ok({ ...view, mayWrite: rightsOf(auth).money })
+  return ok({ ...view, mayWrite: rightsOf(auth).money, mayAdd: rightsOf(auth).money && counterpartyRights(auth).mayWrite })
 }))
 
 /** «Загрузить выписку» (rule D-37a): the file of the bank; `{ kind: "account" }` and `{ kind: "columns" }` ask a person and wait for the same file again. */

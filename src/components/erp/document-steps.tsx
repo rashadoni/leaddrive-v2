@@ -20,6 +20,7 @@ import { asksContract, ContractQuestion, useDocumentContract, WhyContract } from
 import { DocumentPaper, StockChange } from "@/components/erp/document-paper"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { shown, type DocumentWork, type FormLine } from "@/components/erp/document-state"
+import { DocumentRefusal } from "@/components/erp/document-refusal"
 import { warehouseRequest } from "@/components/erp/request"
 import { InvoiceDifference, InvoiceField } from "@/components/erp/sale-invoice-field"
 import { Badge, BLOCK, KIND_PICTURE, Picture, Pill, StepsBar, useDays } from "@/components/erp/work-parts"
@@ -28,7 +29,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
-import { DOCUMENT_LIMITS, documentDateText, incomingNumberOf, STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
+import { DOCUMENT_LIMITS, DOCUMENT_PAGES, documentDateText, incomingNumberOf, STOCK_DIRECTION, type DocumentKind } from "@/lib/erp/documents"
 import { afterLine, plainQuantity, type StepItem, type StepItems, type UsualParty } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
@@ -175,7 +176,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
             </div>
           </div>
           <StepsBar steps={STEPS.map((key) => ({ key, name: key === "check" ? t("check") : kindWords(`step.${key}`) }))} at={step} reached={reached} onGo={go} />
-          {failed && <p className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>}
+          <DocumentRefusal text={failed} invoiceId={form.invoiceId} />
 
           {step === "who" && (
             <>
@@ -216,7 +217,7 @@ export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork;
   )
 }
 
-const Question = ({ children, second = false }: { children: React.ReactNode; second?: boolean }) => <h2 className={cn("mb-3 text-xl font-extrabold leading-snug", second && "mt-7")}>{children}</h2>
+export const Question = ({ children, second = false }: { children: React.ReactNode; second?: boolean }) => <h2 className={cn("mb-3 text-xl font-extrabold leading-snug", second && "mt-7")}>{children}</h2>
 
 /** With whom, from where and to where, what for, and — where there are several — for which organization. */
 function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
@@ -240,6 +241,8 @@ function WhoStep({ work, asked }: { work: DocumentWork; asked: boolean }) {
         </div>
       )}
       {kind === "receipt" && !work.card && <LoadedInvoices />}
+      {/* Rent and the internet come to no warehouse: they have steps of their own (card 036). */}
+      {kind === "receipt" && !work.card && <p className="mb-5 text-muted-foreground">{t("isService")} <Link href={`${DOCUMENT_PAGES.receipt}/new?operation=services`} className="font-semibold text-orange-800 hover:underline dark:text-orange-300" data-testid="to-service">{t("toService")}</Link></p>}
       {has("counterparty") && <Party work={work} asked={asked} />}
       {has("contract") && <ContractQuestion work={work} asked={asked} />}
       <Question second={has("counterparty")}>{kindWords("where")}</Question>
@@ -294,7 +297,7 @@ export function Organizations({ work, asked }: { work: DocumentWork; asked: bool
 }
 
 /** Who brought it, who takes it: those of the last documents as cards, anyone else by name or VÖEN. */
-function Party({ work, asked }: { work: DocumentWork; asked: boolean }) {
+export function Party({ work, asked }: { work: DocumentWork; asked: boolean }) {
   const t = useTranslations("erpWork.steps")
   const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
   const words = useTranslations("erpDocuments")
@@ -318,7 +321,7 @@ function Party({ work, asked }: { work: DocumentWork; asked: boolean }) {
   )
   return (
     <>
-      <Question>{kindWords("who")}</Question>
+      <Question>{form.operation === "services" ? t("whoServed") : kindWords("who")}</Question>
       {!parties ? <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={words("loading")} /> : (
         <div className="grid gap-2.5 @[34rem]:grid-cols-2" data-testid="usual-parties">
           {other && party({ id: form.counterpartyId, name: form.counterpartyName }, "")}
@@ -551,7 +554,7 @@ function GoodsLine({ work, line, no, asked, held, missing, last }: { work: Docum
 }
 
 /** Everything said as text with «Dəyiş» beside it; what only the accountant needs stands in one line. */
-function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => void }) {
+export function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => void }) {
   const t = useTranslations("erpWork.steps")
   const kindWords = useTranslations(`erpWork.kinds.${work.kind as SteppedKind}`)
   const words = useTranslations("erpDocuments")
@@ -578,11 +581,11 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
       <dl className="divide-y" data-testid="document-facts">
         {has("counterparty") && fact(kindWords("step.who"), form.counterpartyName || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-counterparty")}
         {has("contract") && fact(words("head.contract"), contract || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-contract")}
-        {has("toWarehouse") ? fact(kindWords("step.who"), `${warehouse} → ${toWarehouse}`, () => onGo("who"), "fact-way") : fact(words("head.warehouse"), warehouse, () => onGo("who"), "fact-warehouse")}
+        {has("toWarehouse") ? fact(kindWords("step.who"), `${warehouse} → ${toWarehouse}`, () => onGo("who"), "fact-way") : has("warehouse") && fact(words("head.warehouse"), warehouse, () => onGo("who"), "fact-warehouse")}
         {asksReason(kind) && (reason || !card?.stocktaking) && fact(t("reason"), reason || <Missing text={t("notWritten")} />, () => onGo("who"), "fact-reason")}
         {has("inventory") && card?.stocktaking && fact(words("head.inventory"), words("numberOfDate", { number: card.stocktaking.number, date: documentDateText(card.stocktaking.date) }))}
         {entities.length > 1 && fact(words("head.organization"), organization, () => onGo("who"))}
-        {fact(t("goods"), form.lines.slice(0, 5).map((line) => <span key={line.key} className="block">{line.itemName}, {readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} {line.unit}</span>)
+        {fact(t(work.services ? "services" : "goods"), form.lines.slice(0, 5).map((line) => <span key={line.key} className="block">{line.itemName}, {readNumber(line.quantity) ? plainQuantity(readNumber(line.quantity)!) : line.quantity} {line.unit}</span>)
           .concat(form.lines.length > 5 ? [<span key="more" className="block font-normal text-muted-foreground">{t("andMore", { count: form.lines.length - 5 })}</span>] : []), () => onGo("goods"), "fact-goods")}
         {has("incoming") && (numberOpen || problem ? (
           <div className="py-3" data-testid="fact-eqaime"><div className="grid gap-4 @[34rem]:grid-cols-2"><HeadFields work={work} only={["incoming"]} plain /></div></div>
@@ -593,7 +596,7 @@ function CheckStep({ work, onGo }: { work: DocumentWork; onGo: (step: Step) => v
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
             <dt className="w-36 shrink-0 text-muted-foreground max-sm:w-full max-sm:text-sm">{words("lines.vat")}</dt>
             <dd className="m-0 flex flex-wrap gap-2">{PRICE_MODES.map((mode) => <Pill key={mode} on={form.priceMode === mode} onPress={() => change({ priceMode: mode })} testId={`price-mode-${mode}`}>{t(`vat.${mode}`)}</Pill>)}</dd>
-            <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="vat-means">{t(kind === "receipt" ? "vatOfReceipt" : "vatOfSale")}</p>
+            <p className="w-full text-sm leading-snug text-muted-foreground" data-testid="vat-means">{t(work.services ? "vatOfService" : kind === "receipt" ? "vatOfReceipt" : "vatOfSale")}</p>
           </div>
         )}
       </dl>

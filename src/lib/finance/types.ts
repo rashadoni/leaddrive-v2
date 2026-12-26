@@ -247,7 +247,7 @@ export interface PayablesStats {
 
 // Payment Registry types
 export type PaymentDirection = "incoming" | "outgoing"
-export type PaymentSourceType = "bill_payment" | "invoice_payment" | "fund_transaction" | "payment_order" | "bank_line"
+export type PaymentSourceType = "bill_payment" | "invoice_payment" | "fund_transaction" | "payment_order" | "bank_line" | "erp_payment"
 
 export interface PaymentRegistryEntry {
   id: string

@@ -25,13 +25,19 @@ export interface EntryFacts {
   placeId?: string
   otherPlaceId?: string
   cashFlowItemId?: string
+  /** Of a correction of debts (card 036): the contract and the document of its second side. */
+  otherContractId?: string
+  otherDocumentId?: string
 }
+/** Which side of a correction is the second one: the debt an advance closes, the buyer's debt that meets ours. */
+const SECOND: Readonly<Record<string, string>> = { "adjust.advance": "customer", "adjust.advanceOut": "supplier", "adjust.debts": "customer" }
 /** What brings a batch of its own: the document itself is «партия». */
 export const OWN_BATCH: readonly string[] = ["purchase.goods"]
 
 /** `debit` — which side of the entry it is: the two sides of a transfer are two places of ours. */
 export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFacts, role: string, debit = false): AboutValue[] {
   const place = facts.kind === "transfer.money" && debit ? facts.otherPlaceId : facts.placeId
+  const second = SECOND[facts.kind] === role
   const idOf = (kind: string): string | null => {
     switch (kind) {
       case "items": return facts.itemId
@@ -40,8 +46,9 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
       case "itemGroups": return facts.itemGroupId
       case "vatRates": return role === "income" ? facts.vatRate : null
       case "counterparties": return facts.counterpartyId
-      case "contracts": return facts.counterpartyId && facts.contractId
-      case "settlementDocuments": case "issuedInvoices": case "receivedInvoices": return facts.counterpartyId && (facts.kind.startsWith("advance.") && (role === "customer" || role === "supplier") ? facts.ownId ?? null : facts.baseId)
+      case "contracts": return facts.counterpartyId && (second ? facts.otherContractId ?? null : facts.contractId)
+      case "settlementDocuments": case "issuedInvoices": case "receivedInvoices": if (second) return facts.counterpartyId && (facts.otherDocumentId ?? null)
+        return facts.counterpartyId && (facts.kind.startsWith("advance.") && (role === "customer" || role === "supplier") ? facts.ownId ?? null : facts.baseId)
       // «Статья затрат» or «Прочие доходы и расходы»: the document keeps one of them, its own list knows which.
       case "costItems": case "otherIncomeExpenses": return facts.costItemId
       case "bankAccounts": return role === "money" && place && place !== CASH_DESK ? place : null
