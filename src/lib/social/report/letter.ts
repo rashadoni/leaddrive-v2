@@ -17,8 +17,8 @@ export function reportLetter(report: SocialReport, words: ReportWords, brandId: 
   const written = report.places.filter((place) => place.total > 0).map((place) => `${words.place(place.place)} ${place.total}`).join(" · ") || t("nowhere")
   const silent = report.silent.length ? t("silent", { places: report.silent.map(words.place).join(", ") }) : null
   const did = report.tones.bad ? t("didAbout", { done: report.decided, waiting: report.waiting }) : t("didNone")
-  const posts = report.posts.slice(0, POSTS_ON_SCREEN).map((post) => ({ head: [post.author, words.place(post.place), clockText(post.at, report.zone)].filter(Boolean).join(", "), body: shortText(post.text, 240), said: words.decision(post.decision), done: post.decision !== null, url: post.url }))
-  const more = report.tones.bad - posts.length
+  const posts = report.posts.slice(0, POSTS_ON_SCREEN).map((post) => ({ head: [post.author, words.place(post.place), post.found ? t("found", { when: clockText(post.at, report.zone) }) : clockText(post.at, report.zone)].filter(Boolean).join(", "), body: [shortText(post.text, 240), post.alike ? t("alike", { n: post.alike }) : ""].filter(Boolean).join(" · "), said: words.decision(post.decision), done: post.decision !== null, url: post.url }))
+  const more = report.tones.bad - report.posts.slice(0, POSTS_ON_SCREEN).reduce((sum, post) => sum + 1 + post.alike, 0)
 
   const html = `<!doctype html><html translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:#f7f4f0;font-family:Arial,Helvetica,sans-serif;">

@@ -28,7 +28,7 @@ function tonesOf(facts: readonly FindingFact[]): Record<FindingTone, number> {
 }
 
 // A city, a genre, «it was said»: in every news item and about nothing. Stems are met with any ending.
-const STEMS = ["xəbər", "bakı", "azərbaycan", "video", "kanal", "abunə", "məlumat", "haqqında", "barədə", "tərəfindən", "nəticəsində", "etdiyi", "olduğu", "olunduğu", "bildiri", "новост", "баку", "азербайджан", "канал", "сообща", "сообщи", "информац", "подпис", "news", "baku", "azerbaijan", "channel", "subscrib"].map(foldFinding)
+const STEMS = ["hadisə", "nəfər", "xəbər", "bakı", "azərbaycan", "video", "kanal", "abunə", "məlumat", "haqqında", "barədə", "tərəfindən", "nəticəsində", "etdiyi", "olduğu", "olunduğu", "bildiri", "новост", "баку", "азербайджан", "канал", "сообща", "сообщи", "информац", "подпис", "news", "baku", "azerbaijan", "channel", "subscrib"].map(foldFinding)
 /** «edilib», «saxlanılıb», «bildirildi», «olunur»: Azerbaijani verbs of what was done, by their endings. */
 const DONE_TO = /(?:[ıiuü][lnş]|ed|et|ol|al|ver|de|gəl)(?:[ıiuü]b|[ıiuü]r|d[ıiuü]|m[ıiuü]ş)(?:d[ıiuü]r|lar|lər)?$/u
 /** «kanalizasiya» is a complaint, «kanal» is where it was said. */
@@ -58,8 +58,8 @@ export function panelFigures(facts: readonly FindingFact[], ask: PanelAsk, clock
   // Thirty days are kept: two fortnights fit, two months do not.
   if (ask.days <= 14) {
     const [from, to] = [firstDay(ask.days * 2, clock.now, clock.zone), firstDay(ask.days, clock.now, clock.zone)]
-    // Nothing found before that means the search began since, not that nobody was unhappy.
-    if (facts.some((fact) => !fact.own && dayOf(fact.at, clock.zone) < from)) {
+    // Nothing found about this brand before that means its search began since, not that nobody was unhappy.
+    if (facts.some((fact) => !fact.own && (!brand || fact.brands.includes(brand)) && dayOf(fact.at, clock.zone) < from)) {
       before = shelfRows(matchFindings(facts, { brand, tone: "bad" }, clock), "any").filter((fact) => { const day = dayOf(fact.at, clock.zone); return day >= from && day < to }).length
     }
   }

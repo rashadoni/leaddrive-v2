@@ -3,7 +3,7 @@
  * period, on one sheet. The screen, the PDF, the Excel file and Monday's letter are drawn from this one object, and it is
  * counted by the functions of «Panel» and «Tapıntılar»: the same period gives the same figures everywhere.
  */
-import { dayOf, firstDay, matchFindings, shelfRows, type FindingDecision, type FindingFact, type FindingTone } from "@/lib/social/findings/model"
+import { dayOf, firstDay, foldFinding, matchFindings, shelfRows, type FindingDecision, type FindingFact, type FindingTone } from "@/lib/social/findings/model"
 import { panelFigures } from "@/lib/social/findings/panel"
 
 /** Nothing older than thirty days is kept. */
@@ -11,7 +11,7 @@ export const REPORT_DAYS = [7, 14, 30] as const
 export type ReportDays = (typeof REPORT_DAYS)[number]
 /** «Diqqət tələb edən yazılar»: on the screen and in the letter; the PDF takes more, the Excel file everything. */
 export const POSTS_ON_SCREEN = 5
-export const POSTS_IN_PDF = 30
+export const POSTS_IN_PDF = 20
 
 export interface ReportPost {
   id: string
@@ -19,7 +19,15 @@ export interface ReportPost {
   tone: FindingTone
   brands: string[]
   author: string | null
+  /** «@name», when the author has a name besides. */
+  handle: string | null
   at: string
+  /** The place did not say when it was written: `at` is when we found it. */
+  found: boolean
+  reactions: number
+  views: number
+  /** The same words from other pages, not shown one by one. */
+  alike: number
   text: string
   url: string | null
   decision: FindingDecision | null
@@ -36,6 +44,9 @@ export interface SocialReport {
   total: number
   tones: Record<FindingTone, number>
   before: number | null
+  reactions: number
+  views: number
+  byDay: Array<{ day: string; total: number; bad: number }>
   places: Array<{ place: string; total: number; bad: number }>
   /** Not searched by itself now: no posts from there does not mean nothing was written. */
   silent: string[]
@@ -52,6 +63,24 @@ export interface ReportFigures extends Omit<SocialReport, "brand" | "brands" | "
   all: FindingFact[]
 }
 
+const wordsOf = (text: string) => new Set(foldFinding(text).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3))
+/** One poster put up by six pages is one thing to read: the first stands, the others are counted beside it. */
+export function onePerStory(facts: readonly FindingFact[]): Array<{ fact: FindingFact; alike: number }> {
+  const stories: Array<{ fact: FindingFact; alike: number; words: Set<string> }> = []
+  for (const fact of facts) {
+    const words = wordsOf(fact.text)
+    // Of a few words nothing can be said: «dəm qazı» is in every one of them.
+    const same = words.size >= 8 ? stories.find((story) => {
+      if (story.words.size < 8 || (story.fact.decision === null) !== (fact.decision === null)) return false
+      const shared = [...words].filter((word) => story.words.has(word)).length
+      return shared / (words.size + story.words.size - shared) >= 0.6
+    }) : undefined
+    if (same) same.alike += 1
+    else stories.push({ fact, alike: 0, words })
+  }
+  return stories.map(({ fact, alike }) => ({ fact, alike }))
+}
+
 /** The last instant of the period: now, or the end of a day that has passed. */
 export function reportFigures(facts: readonly FindingFact[], ask: { brand: string | null; days: number }, clock: { now: Date; zone: string }, names: readonly string[], places: readonly string[]): ReportFigures {
   const known = facts.filter((fact) => fact.at <= clock.now)
@@ -64,6 +93,7 @@ export function reportFigures(facts: readonly FindingFact[], ask: { brand: strin
     days: ask.days, first: firstDay(ask.days, clock.now, clock.zone), last: dayOf(clock.now, clock.zone),
     total: all.length, tones: figures.tones, before: figures.before,
     places: figures.places.map(({ place, total, bad: unhappy }) => ({ place, total, bad: unhappy })),
+    reactions: all.reduce((sum, fact) => sum + (fact.reactions ?? 0), 0), views: all.reduce((sum, fact) => sum + (fact.views ?? 0), 0), byDay: figures.days,
     topic: figures.topics[0]?.word ?? null,
     decided: bad.length - waiting, waiting, bad, all,
   }

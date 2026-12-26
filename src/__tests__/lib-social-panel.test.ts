@@ -17,6 +17,11 @@ describe("the figures", () => {
     expect(read([...facts, fact("old", 20)]).before).toBe(2)
     expect(read([...facts, fact("old", 20)], 30).before).toBeNull()
   })
+  it("a brand added this week has nothing to compare with, whatever was found about the others", () => {
+    const facts = [fact("new", 1, { tone: "bad", brands: ["b2"] }), fact("old", 20), fact("older", 9, { tone: "bad" })]
+    const of = (brand: string) => panelFigures(facts, { days: 7, brand }, clock, [], ["youtube"]).before
+    expect([of("b2"), of("b1")]).toEqual([null, 1])
+  })
   it("draws every day of the period, today last, by the organization's clock", () => {
     const { days } = read([fact("a", 0, { tone: "bad" }), fact("b", 6)])
     expect(days.map((one) => one.day)).toEqual(["15", "16", "17", "18", "19", "20", "21"].map((day) => `2026-12-${day}`))
