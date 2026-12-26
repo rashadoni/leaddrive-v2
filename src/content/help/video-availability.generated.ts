@@ -438,7 +438,7 @@ export const HELP_VIDEO_DURATIONS: Readonly<Record<string, number>> = {
   "social-monitoring.az": 46,
   "social-monitoring-brands.az": 52,
   "social-monitoring-findings.az": 57,
-  "social-monitoring-report.az": 37,
+  "social-monitoring-report.az": 42,
   "social-monitoring-settings.az": 46,
   "survey-answers.az": 60,
   "survey-answers.en": 47,

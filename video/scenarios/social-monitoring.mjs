@@ -129,12 +129,12 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.7); await press(p, h, T("days-14")); },
       },
       {
-        voice: az("Vərəq ən vacibi ilə başlayır: neçə yazı tapılıb və neçəsi narazıdır. Rəqəmə basanda həmin yazılar açılır."),
+        voice: az("Vərəq ən vacibi ilə başlayır: neçə yazı tapılıb və neçəsi mənfidir. Rəqəmə basanda həmin yazılar açılır."),
         do: async (p, l, h) => { await h.moveTo([T("report-lead")]); await h.holdUntil(0.6); await h.moveTo([T("report-bad")]); },
       },
       {
-        voice: az("Aşağıda diqqət tələb edən yazılar və onlara verilən qərarlar durur."),
-        do: async (p, l, h) => { await p.locator(T("report-sheet")).first().evaluate((el) => el.scrollIntoView({ block: "end", behavior: "smooth" })).catch(() => {}); await h.sleep(700); await h.moveTo([`${T("report-sheet")} a >> nth=-1`]); },
+        voice: az("Sonra günlər üzrə qrafik və yazıldığı yerlər gəlir, qırmızı hissə mənfilərdir. Ən aşağıda diqqət tələb edən yazılar və onlara verilən qərarlar durur."),
+        do: async (p, l, h) => { await h.moveTo([T("report-days")]); await h.holdUntil(0.3); await h.moveTo([T("where-tiktok")]); await h.holdUntil(0.6); await p.locator(T("report-sheet")).first().evaluate((el) => el.scrollIntoView({ block: "end", behavior: "smooth" })).catch(() => {}); await h.sleep(700); await h.moveTo([`${T("report-sheet")} a >> nth=-1`]); },
       },
       {
         voice: az("«PDF endir» bu vərəqi fayl kimi verir. «Excel endir» isə dövrün bütün yazılarını."),
