@@ -9,6 +9,76 @@
     "date": "2026-12-26",
     "what": "take",
     "branch": "erp/035-advance-offset-edit-paid-invoice-refunds"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-02"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-02a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-03"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-03a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "part",
+    "rule": "u4-D-1.10"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u4-D-1.10a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "part",
+    "rule": "u2-B-415"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "part",
+    "rule": "u3-D-19"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "part",
+    "rule": "u3-D-19a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-S-06a"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-R-04"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-S-06b"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-S-01"
+   },
+   {
+    "date": "2026-12-26",
+    "what": "done",
+    "rule": "u3-S-03"
    }
   ]
  }
