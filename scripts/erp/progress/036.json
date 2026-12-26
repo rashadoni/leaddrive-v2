@@ -1,0 +1,15 @@
+{
+ "key": "036",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/036-crm-invoices-debt-adjustment-export",
+  "taken_at": "2026-12-26",
+  "history": [
+   {
+    "date": "2026-12-26",
+    "what": "take",
+    "branch": "erp/036-crm-invoices-debt-adjustment-export"
+   }
+  ]
+ }
+}
