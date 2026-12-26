@@ -90,7 +90,7 @@ export function unpaidSheet(report: UnpaidReport, t: Words): DebtSheet {
   return {
     title: t("debts.titles.unpaid", { day: dayText(report.today) }), lines: report.counterpartyId ? [t("debts.chosen", { name: report.counterpartyName })] : [],
     columns: [
-      { key: "date", label: t("columns.date") }, { key: "number", label: t("debts.unpaid.number") }, { key: "party", label: t("columns.counterparty") }, { key: "due", label: t("debts.unpaid.due") }, { key: "phone", label: t("debts.unpaid.phone") }, { key: "email", label: t("debts.unpaid.email") },
+      { key: "date", label: t("debts.unpaid.date") }, { key: "number", label: t("debts.unpaid.number") }, { key: "party", label: t("columns.counterparty") }, { key: "due", label: t("debts.unpaid.due") }, { key: "phone", label: t("debts.unpaid.phone") }, { key: "email", label: t("debts.unpaid.email") },
       { key: "total", label: t("debts.unpaid.total"), right: true }, { key: "paid", label: t("debts.unpaid.paid"), right: true }, { key: "left", label: t("debts.unpaid.left"), right: true }, ...(many ? [{ key: "currency", label: t("debts.unpaid.currency") }] : []),
     ],
     rows: [

@@ -44336,6 +44336,66 @@
           "text": "Anbar dəyişmir. Hesabı sonra bankdan ödəyirsiniz."
         },
         "trouble": "Səhv etdiniz? Sənədi açın, «Dəyiş» basın və düzəldin: borc və xərc yenidən hesablanacaq."
+      },
+      "debts": {
+        "one": {
+          "name": "Borc qaimədən yaranır",
+          "text": "Mal satdınız və ya aldınız: borc özü burada görünür. Pul gələndə azalır."
+        },
+        "two": {
+          "name": "Narıncı: vaxtı keçib",
+          "text": "Ödəniş gününü müqavilə deyir. O gün keçibsə, borc gecikmiş sayılır."
+        },
+        "three": {
+          "name": "Avans ayrıca durur",
+          "text": "Qabaqcadan verilən pul borcu azaltmır. O, növbəti qaiməyə özü keçir."
+        },
+        "trouble": "Borc düz deyil? Tərəfə basın, qaiməni açın və özünü düzəldin: borc dəyişəcək."
+      },
+      "moneyFlow": {
+        "one": {
+          "name": "Pul haradan gəldi",
+          "text": "Hər ödənişin maddəsi var. Eyni maddələr bir sətirdə toplanır."
+        },
+        "two": {
+          "name": "Pul hara getdi",
+          "text": "Sətrə basın: onu yığan sənədlər açılacaq."
+        },
+        "three": {
+          "name": "Pul harada durur",
+          "text": "Kassaya və ya hesaba basın: yalnız onun pulu göstəriləcək."
+        },
+        "trouble": "Ödəniş yad maddədədir? Onu açın və maddəsini dəyişin: hesabat özü düzələcək."
+      },
+      "unpaid": {
+        "one": {
+          "name": "Kim hələ ödəməyib",
+          "text": "Alıcıya göndərdiyiniz hesablar. Yaşıl zolaq nə qədər ödənildiyini göstərir."
+        },
+        "two": {
+          "name": "Pul gəldi?",
+          "text": "«Ödənişi qəbul et» düyməsinə basın: ödəniş hazır açılacaq, hesab özü bağlanacaq."
+        },
+        "three": {
+          "name": "Kağızlar",
+          "text": "Kassa kitabı və son sənədlərin çapı bu səhifədədir."
+        },
+        "trouble": "Ödənilmiş hesab buradadır? Ödəniş hesaba bağlanmayıb: «Ödənişi qəbul et» ilə yazın."
+      },
+      "cashBook": {
+        "one": {
+          "name": "Kitab özü yazılır",
+          "text": "Hər mədaxil və məxaric orderi öz gününün vərəqinə düşür."
+        },
+        "two": {
+          "name": "Hər gün bir vərəq",
+          "text": "Günün əvvəlinə nə qədər var idi, kimdən alındı, kimə verildi, axşama nə qaldı."
+        },
+        "three": {
+          "name": "Çap edin və imzalayın",
+          "text": "PDF hər günü iki nüsxədə verir: biri kitaba, biri kassirə."
+        },
+        "trouble": "Vərəqdə səhv var? Orderi açıb düzəldin və kitabı yenidən çap edin."
       }
     },
     "start": {
@@ -45441,7 +45501,7 @@
         "customer": "Alıcılarla hələ müqavilə yoxdur.",
         "other": "«Digər» növündə müqavilə hələ yoxdur."
       },
-      "customersLater": "Alıcıların borcunu proqram hələ saymır. Burada yalnız onlarla müqavilələrdir.",
+      "customersLater": "Alıcılar nə qədər borcludur və nəyin vaxtı keçib: «Bizə kim borcludur?» hesabatı",
       "uncounted": "{count} mal qəbulu borclar sayılmağa başlamazdan əvvəl yazılıb",
       "uncountedText": "Onların borcu bu siyahıda hələ yoxdur. Sənədlərin özündə heç nə dəyişməyəcək.",
       "recount": "Borcu hesabla",
@@ -46818,6 +46878,22 @@
         "journal": {
           "name": "Bütün yazılışlar ardıcıl",
           "text": "Bütün sənədlərin müxabirləşmələri bir siyahıda, axtarışla."
+        },
+        "debts": {
+          "name": "Bizə kim borcludur?",
+          "text": "Kimin borcu var, nə vaxtdan ödəmir və kimə zəng etmək lazımdır."
+        },
+        "money": {
+          "name": "Pul hara getdi?",
+          "text": "Haradan gəldi, hara getdi və indi hansı hesabda durur."
+        },
+        "unpaid": {
+          "name": "Hansı hesablar ödənilməyib?",
+          "text": "Kimə xatırlatmaq lazımdır. Kassa kitabı və çap da buradadır."
+        },
+        "cashBook": {
+          "name": "Kassa kitabı",
+          "text": "Hər günün vərəqi: nə alındı, nə verildi, nə qaldı."
         }
       },
       "mine": "Mənim hesabatlarım",
@@ -48006,6 +48082,176 @@
       "byItself": "Uçot qaydalarından özü gəlib",
       "change": "Dəyiş",
       "noCost": "Xərcin hesabını seçin."
+    },
+    "debts": {
+      "titles": {
+        "customer": "Bizə kim borcludur?",
+        "supplier": "Biz kimə borcluyuq?"
+      },
+      "sides": {
+        "customer": "Bizə borcludurlar",
+        "supplier": "Biz borcluyuq"
+      },
+      "whose": "Kimin borcu",
+      "when": "Hansı günə",
+      "today": "Bu gün",
+      "monthEnd": "Keçən ayın sonu",
+      "otherDay": "Başqa gün",
+      "overPeriod": "Dövr ərzində",
+      "day": "Gün",
+      "show": "Göstər",
+      "onDay": "{day} tarixinə",
+      "changed": "Borc necə dəyişib",
+      "told": "Yalnız bir tərəf göstərilir:",
+      "tellAll": "Hamısını göstər",
+      "nobody": "adı yazılmayıb",
+      "paper": "{kind} {number}, {day}",
+      "notYet": "Vaxtı hələ çatmayıb: {sum} ₼",
+      "nobodyLate": "Vaxtı keçən borc yoxdur",
+      "apart": "Borcdan çıxılmır: ayrıca durur",
+      "showAll": "Hamısını göstər",
+      "changeDays": "Günləri dəyiş",
+      "span": {
+        "upTo": "{days} günə qədər",
+        "between": "{from}–{to} gün",
+        "over": "{days} gündən çox"
+      },
+      "lateBy": "Gecikənlər: {days}",
+      "inTime": "vaxtı çatmayıb",
+      "late": "vaxtı keçib",
+      "oldest": "{count} qaimə · ən köhnəsi {day}",
+      "until": "{count} qaimə · ödəniş günü {day}",
+      "lateSum": "{sum} gecikir",
+      "inTimeTag": "vaxtında",
+      "noPhone": "Telefonu yazılmayıb",
+      "payUntil": "Ödəniş günü: {day}",
+      "lateDays": "{days} gün gecikir",
+      "howChanged": "Borc necə dəyişib",
+      "onlyThis": "Yalnız bu şirkət",
+      "days": "Aralıqların günləri",
+      "keepDays": "Yadda saxla",
+      "usualDays": "Adi günlər",
+      "daysHint": "Günləri vergüllə yazın, kiçikdən böyüyə: 7, 15, 30, 60, 90.",
+      "daysWrong": "Yalnız günlər, kiçikdən böyüyə, səkkizdən çox olmasın: 7, 15, 30.",
+      "was": "{day} əvvəlinə",
+      "became": "{day} sonuna",
+      "offset": "Qaiməyə keçdi",
+      "wasShort": "Var idi",
+      "becameShort": "Qalıb",
+      "withoutContract": "Müqaviləsiz",
+      "noMoves": "Bu dövrdə borc olmayıb.",
+      "customer": {
+        "whole": "cəmi borc, {count} alıcı",
+        "late": "vaxtı keçib, {count} alıcı",
+        "call": "Kimə zəng edək?",
+        "ahead": "qabaqcadan ödəyiblər",
+        "howLong": "Nə vaxtdan ödəmirlər?",
+        "parties": "Alıcılar",
+        "none": "Alıcıların borcu yoxdur.",
+        "press": "Alıcıya basın: onun qaimələri açılacaq.",
+        "pay": "Ödənişi qəbul et",
+        "debtOver": "Alıcıların borcu",
+        "aheadOver": "Alıcıların avansı",
+        "charged": "Satdıq",
+        "paid": "Ödədilər",
+        "received": "Avans gəldi",
+        "aheadNow": "qabaqcadan ödəyib: {sum} ₼"
+      },
+      "supplier": {
+        "whole": "cəmi borc, {count} təchizatçı",
+        "late": "vaxtı keçib, {count} təchizatçı",
+        "call": "Kimə ödəyək?",
+        "ahead": "qabaqcadan ödəmişik",
+        "howLong": "Nə vaxtdan ödəmirik?",
+        "parties": "Təchizatçılar",
+        "none": "Təchizatçılara borcumuz yoxdur.",
+        "press": "Təchizatçıya basın: onun qaimələri açılacaq.",
+        "pay": "Ödə",
+        "debtOver": "Təchizatçılara borcumuz",
+        "aheadOver": "Verdiyimiz avans",
+        "charged": "Aldıq",
+        "paid": "Ödədik",
+        "received": "Avans verdik",
+        "aheadNow": "qabaqcadan ödəmişik: {sum} ₼"
+      }
+    },
+    "moneyFlow": {
+      "title": "Pul hara getdi?",
+      "was": "{day} əvvəlinə",
+      "came": "Gəldi",
+      "went": "Getdi",
+      "isNow": "İndi var",
+      "leftOn": "{day} sonuna",
+      "inside": "Öz hesablarımız arasında {sum} ₼ köçürülüb. Bu, nə gəlir, nə də xərcdir: burada sayılmır.",
+      "cash": "Kassa",
+      "told": "Yalnız bir yer göstərilir:",
+      "tellAll": "Bütün pulu göstər",
+      "fromWhere": "Haradan gəldi",
+      "toWhere": "Hara getdi",
+      "nothingCame": "Bu dövrdə pul gəlməyib.",
+      "nothingWent": "Bu dövrdə pul getməyib.",
+      "noArticle": "Maddəsi yazılmayıb",
+      "allArticles": "Bütün maddələr",
+      "noDocuments": "Bu dövrdə sənəd yoxdur.",
+      "whereIsIt": "Pul harada durur",
+      "now": "indi",
+      "evening": "{day}, günün sonu"
+    },
+    "cashBook": {
+      "title": "Kassa kitabı",
+      "text": "Kassa sənədlərindən özü yığılır",
+      "back": "Kassa",
+      "period": "Dövr",
+      "today": "Bu gün",
+      "month": "Bu ay",
+      "other": "Başqa dövr",
+      "from": "Hansı gündən",
+      "to": "Hansı günə qədər",
+      "show": "Göstər",
+      "empty": "Bu günlərdə kassa sənədi yoxdur",
+      "emptyText": "Vərəq yalnız nağd pul alınan və ya verilən gün üçün yaranır.",
+      "before": "Əvvəlki gün",
+      "after": "Sonrakı gün",
+      "sheet": "{day} · vərəq {n} / {all}",
+      "pdf": "PDF: hər gün iki nüsxə"
+    },
+    "unpaid": {
+      "title": "Ödənilməmiş hesablar",
+      "waiting": "{count} hesab, {sum} gözləyirik",
+      "none": "Bütün hesablar ödənilib",
+      "invoices": "Kimi xatırladaq?",
+      "nobody": "adı yazılmayıb",
+      "tellAll": "Hamısını göstər",
+      "closed": "Alıcıların hesabları «Maliyyə» bölməsindədir. Onları görmək üçün administratorunuzdan icazə istəyin.",
+      "invoice": "Hesab {number}",
+      "until": "ödəniş günü {day}",
+      "noDue": "ödəniş günü yazılmayıb",
+      "late": "{days} gün gecikir",
+      "dueToday": "bu gün ödənilməlidir",
+      "left": "{days} gün qalıb",
+      "paid": "ödənilib {paid} / {total}",
+      "wait": "gözləyirik {sum}",
+      "take": "Ödənişi qəbul et"
+    },
+    "print": {
+      "print": "Çap",
+      "language": "Vərəqin dili",
+      "languages": {
+        "az": "Azərbaycanca",
+        "ru": "Rusca"
+      },
+      "fromDocument": "Sənəddən çap",
+      "fromDocumentText": "Burada son sənədlərdir. Başqasını çap etmək üçün onu açın və «Çap» düyməsinə basın.",
+      "forms": {
+        "cashIn": "Kassa mədaxil orderi",
+        "cashOut": "Kassa məxaric orderi",
+        "receipt": "Mədaxil qaiməsi",
+        "sale": "Məxaric qaiməsi"
+      },
+      "last": "№ {number}, {day}",
+      "noneYet": "Belə sənəd hələ yoxdur",
+      "another": "Başqa sənəd",
+      "toDocuments": "Sənədlərə keç"
     }
   },
   "erpSettings": {
@@ -48492,7 +48738,11 @@
       "BILL_CURRENCY": "Hesab manatla deyil: uçot manatla aparılır.",
       "BILL_TAKEN": "Bu hesab üzrə xidmət artıq uçotdadır.",
       "BILLS_CLOSED": "Təchizatçı hesabları sizə açıq deyil.",
-      "PACKAGE_NOT_READY": "Seçilmiş qaimələrdən birində məlumat çatmır. Səhifəni yeniləyin."
+      "PACKAGE_NOT_READY": "Seçilmiş qaimələrdən birində məlumat çatmır. Səhifəni yeniləyin.",
+      "CASH_BOOK_EMPTY": "Bu günlərdə kassa sənədi yoxdur: çap etməyə vərəq yoxdur.",
+      "PRINT_FORM_NONE": "Bu sənədin çap vərəqi yoxdur.",
+      "INVOICES_CLOSED": "Alıcıların hesablarını görmək üçün icazəniz yoxdur. Administratora müraciət edin.",
+      "REPORT_PERIOD": "Tarixləri yoxlayın: başlanğıc sondan əvvəl olmalıdır."
     }
   },
   "dealFiles": {
@@ -52153,7 +52403,11 @@
       "subkonto": "Subkontonun analizi",
       "journal": "Müxabirləşmələr jurnalı",
       "movement": "Malların hərəkəti",
-      "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi"
+      "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi",
+      "debts": "Alıcıların və təchizatçıların borcu",
+      "money": "Pul vəsaitlərinin qalıqları və hərəkəti",
+      "unpaid": "Alıcılar tərəfindən ödənilməmiş hesablar",
+      "cashBook": "Kassa kitabı"
     },
     "titles": {
       "stock": "Malların qalıqları, {period} tarixinə",
@@ -52397,6 +52651,96 @@
       "nothing": "Heç nə tapılmadı.",
       "empty": "Hələ müxabirləşmə yoxdur.",
       "loading": "Müxabirləşmələr oxunur"
+    },
+    "debts": {
+      "report": "Hesabat",
+      "on": "Tarixə",
+      "depth": "Qruplaşdırma",
+      "depths": {
+        "party": "Kontragent",
+        "contract": "Kontragent → Müqavilə",
+        "document": "Kontragent → Müqavilə → Sənəd"
+      },
+      "days": "Aralıqlar, gün",
+      "allParties": "Bütün kontragentlər",
+      "withoutContract": "Müqaviləsiz",
+      "chosen": "Kontragent: {name}",
+      "standing": "{day} tarixinə hesablaşmalar",
+      "debt": "Borc",
+      "advance": "Avans",
+      "prepaid": "Əvvəlcədən ödəniş",
+      "customer": {
+        "party": "Alıcı",
+        "trade": "Satış",
+        "charged": "Satılıb",
+        "paid": "Ödənilib",
+        "received": "Daxil olub",
+        "offset": "Əvəzləşdirilib"
+      },
+      "supplier": {
+        "party": "Təchizatçı",
+        "trade": "Alış",
+        "charged": "Alınıb",
+        "paid": "Ödənilib",
+        "received": "Avansın ödənilməsi",
+        "offset": "Avansın əvəzləşdirilməsi"
+      },
+      "total": "Ümumi borc",
+      "late": "O cümlədən vaxtı keçmiş borc",
+      "lateDays": "Gecikmə müddəti (gün)",
+      "shipped": "Göndərilmə tarixi",
+      "expected": "Gözlənilən ödəniş tarixi",
+      "byAge": "Borcun müddəti üzrə ümumi borc",
+      "span": {
+        "upTo": "{days} günə qədər",
+        "between": "{from} gündən {to} günə qədər",
+        "over": "{days} gündən çox"
+      },
+      "lateNote": "Müddət qoyulmayıbsa, istənilən borc vaxtı keçmiş sayılır.",
+      "names": {
+        "customer": "Alıcıların borcu",
+        "customerAges": "Alıcıların borcu, borcun müddəti üzrə",
+        "supplier": "Təchizatçılara borc",
+        "supplierAges": "Təchizatçılara borc, borcun müddəti üzrə",
+        "standing": "Pul vəsaitlərinin qalıqları",
+        "flow": "Pul vəsaitlərinin hərəkətinin təhlili",
+        "unpaid": "Alıcılar tərəfindən ödənilməmiş hesablar"
+      },
+      "titles": {
+        "customer": "Alıcıların borcu, {period}",
+        "customerAges": "Alıcıların borcu, borcun müddəti üzrə, {day}",
+        "supplier": "Təchizatçılara borc, {period}",
+        "supplierAges": "Təchizatçılara borc, borcun müddəti üzrə, {day}",
+        "standing": "Pul vəsaitlərinin qalıqları, {day}",
+        "flow": "Pul vəsaitlərinin hərəkətinin təhlili, {period}",
+        "unpaid": "Alıcılar tərəfindən ödənilməmiş hesablar, {day}"
+      },
+      "unpaid": {
+        "number": "Nömrə",
+        "due": "Ödəniş müddəti",
+        "phone": "Telefon nömrəsi",
+        "email": "Elektron poçt",
+        "total": "Hesabın məbləği",
+        "paid": "Ödənilib",
+        "left": "Gözlənilən ödəniş",
+        "currency": "Valyuta",
+        "date": "Tarix"
+      },
+      "money": {
+        "cash": "Kassada olan pul",
+        "bank": "Hesablaşma hesablarında olan pul",
+        "place": "Kassa / Bank hesabı",
+        "article": "Maddə",
+        "opening": "Dövrün əvvəlinə qalıq",
+        "came": "Daxilolma",
+        "went": "Silinmə",
+        "net": "Xalis pul axını",
+        "closing": "Dövrün sonuna qalıq",
+        "noArticle": "Maddə göstərilməyib",
+        "chosen": "Kassa / Bank hesabı: {name}",
+        "all": "Bütün pul",
+        "allArticles": "Bütün maddələr"
+      }
     }
   },
   "erpDocuments": {

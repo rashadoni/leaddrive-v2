@@ -8,12 +8,14 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { ArrowLeft, Loader2, Plus } from "lucide-react"
+import { ArrowLeft, BookOpen, Loader2, Plus } from "lucide-react"
+import { CASH_BOOK_PAGE } from "@/components/erp/cash-book"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { bankPicture } from "@/components/erp/money-settings"
 import { useMonthName } from "@/components/erp/month-field"
 import { OPERATION_DRAWING, useOperationName } from "@/components/erp/payment-parts"
 import { paymentPage } from "@/components/erp/payment-state"
+import { PrintCommand } from "@/components/erp/print-parts"
 import { erpRequest, useErpProblem } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { Badge, Block, BLOCK, LookSwitch, Picture, Pill, Tag, Tile, useDays, useLook } from "@/components/erp/work-parts"
@@ -83,17 +85,17 @@ export function MoneyJournalPage({ journal, filter }: { journal: MoneyJournalNam
             {read.legalEntities.length > 1 && filter}
           </div>
         )}
-        {read?.mayWrite && look === "simple" && (journal === "cash" || read.accounts.length > 0) && (
-          <div className={cn("mt-4 grid gap-2.5 @[34rem]:grid-cols-2", journal === "bank" && "@[62rem]:grid-cols-3")} data-testid="money-new">
-            {kindsOf(journal).map((kind) => <WayTile key={kind} journal={journal} into={comesIn(kind)} href={newPayment(kind, { [ORGANIZATION_PARAM]: organization, account })} />)}
-            {journal === "bank" && <StatementTile organization={organization} />}
+        {read && look === "simple" && (journal === "cash" || read.mayWrite && read.accounts.length > 0) && (
+          <div className={cn("mt-4 grid gap-2.5", read.mayWrite && "@[34rem]:grid-cols-2 @[62rem]:grid-cols-3")} data-testid="money-new">
+            {read.mayWrite && kindsOf(journal).map((kind) => <WayTile key={kind} journal={journal} into={comesIn(kind)} href={newPayment(kind, { [ORGANIZATION_PARAM]: organization, account })} />)}
+            {journal === "bank" ? <StatementTile organization={organization} /> : <CashBookTile organization={organization} />}
           </div>
         )}
       </section>
       <GuidePanel guide={guide} />
       {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="money-failed">{failed}</p>}
       {!read || !look ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t(`${journal}.title`)} /></div> : look === "sheet" ? (
-        <JournalTable data={read} journal={journal} account={account} onAccount={setAccount} party={party} onParty={setParty} day={day} onDay={setDay} filter={filter} />
+        <JournalTable data={read} journal={journal} organization={organization} account={account} onAccount={setAccount} party={party} onParty={setParty} day={day} onDay={setDay} filter={filter} />
       ) : (
         <>
           {journal === "bank" && <AccountCards accounts={read.accounts} chosen={account} onChoose={setAccount} />}
@@ -232,6 +234,17 @@ function StatementTile({ organization }: { organization: string }) {
   )
 }
 
+const bookOf = (organization: string) => `${CASH_BOOK_PAGE}${organization ? `?${new URLSearchParams({ [ORGANIZATION_PARAM]: organization })}` : ""}`
+/** «Кассовая книга» (card 037, rule D-39). */
+function CashBookTile({ organization }: { organization: string }) {
+  const t = useTranslations("erpWork.cashBook")
+  return (
+    <Link href={bookOf(organization)} data-testid="money-cash-book" className="flex min-h-24 items-center gap-4 rounded-2xl border-2 border-transparent bg-muted/60 p-4 transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[34rem]:col-span-full @[62rem]:col-span-1">
+      <Picture name="manual" size="lg" /><span className="min-w-0"><b className="block text-xl font-extrabold leading-tight">{t("title")}</b><span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t("text")}</span></span>
+    </Link>
+  )
+}
+
 /** Who owes us and whom we owe, the nearest day first: a press opens the payment already with them. */
 function Debts({ data, side, journal, organization }: { data: Data; side: "customer" | "supplier"; journal: MoneyJournalName; organization: string }) {
   const t = useTranslations("erpWork.money.journal")
@@ -283,10 +296,12 @@ const COLUMNS: Record<MoneyJournalName, readonly Column[]> = {
   cash: ["date", "number", "came", "went", "currency", "party", "operation"],
 }
 
-function JournalTable({ data, journal, account, onAccount, party, onParty, day, onDay, filter }: {
-  data: Data; journal: MoneyJournalName; account: string; onAccount: (id: string) => void; party: string; onParty: (id: string) => void; day: string; onDay: (day: string) => void; filter?: ReactNode
+function JournalTable({ data, journal, organization, account, onAccount, party, onParty, day, onDay, filter }: {
+  data: Data; journal: MoneyJournalName; organization: string; account: string; onAccount: (id: string) => void; party: string; onParty: (id: string) => void; day: string; onDay: (day: string) => void; filter?: ReactNode
 }) {
   const t = useTranslations("erpWork.money.journal")
+  const book = useTranslations("erpWork.cashBook")
+  const print = useTranslations("erpWork.print")
   const operationName = useOperationName()
   const [shown, setShown] = useState(100)
   /** The program's journal lists its own documents only: cash taken to the bank stands in the journal of the cash desk. */
@@ -313,7 +328,7 @@ function JournalTable({ data, journal, account, onAccount, party, onParty, day, 
   const SELECT = "h-9 min-w-44 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
   return (
     <section className="rounded-xl border bg-card" data-testid="money-sheet">
-      {data.mayWrite && <div className="flex flex-wrap gap-2 border-b p-3" data-testid="sheet-new">{kindsOf(journal).map((kind) => <Button key={kind} asChild variant="outline" size="sm" className="min-h-9"><Link href={newPayment(kind, { account })}><Plus className="size-4" aria-hidden /> {t(`${journal}.${comesIn(kind) ? "createIn" : "createOut"}`)}</Link></Button>)}</div>}
+      {(data.mayWrite || journal === "cash") && <div className="flex flex-wrap gap-2 border-b p-3" data-testid="sheet-new">{data.mayWrite && kindsOf(journal).map((kind) => <Button key={kind} asChild variant="outline" size="sm" className="min-h-9"><Link href={newPayment(kind, { account })}><Plus className="size-4" aria-hidden /> {t(`${journal}.${comesIn(kind) ? "createIn" : "createOut"}`)}</Link></Button>)}{journal === "cash" && <Button asChild variant="outline" size="sm" className="min-h-9"><Link href={bookOf(organization)} data-testid="sheet-cash-book"><BookOpen className="size-4" aria-hidden /> {book("title")}</Link></Button>}</div>}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b p-3 text-sm font-medium">
         {journal === "bank" ? (
           <>
@@ -327,12 +342,13 @@ function JournalTable({ data, journal, account, onAccount, party, onParty, day, 
       </div>
       <div className="relative overflow-x-auto">
         <table className="w-full text-sm" data-testid="money-table">
-          <thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">{COLUMNS[journal].map((column) => <th key={column} className={cn("px-3 py-2.5", sum(column) && "text-right")} data-column={column}>{t(`columns.${journal}.${column}` as never)}</th>)}</tr></thead>
+          <thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">{COLUMNS[journal].map((column) => <th key={column} className={cn("px-3 py-2.5", sum(column) && "text-right")} data-column={column}>{t(`columns.${journal}.${column}` as never)}</th>)}{journal === "cash" && <th className="px-3 py-2.5"><span className="sr-only">{print("print")}</span></th>}</tr></thead>
           <tbody>
-            {!rows.length && <tr><td colSpan={COLUMNS[journal].length} className="px-3 py-8 text-center text-muted-foreground" data-testid="table-empty">{t("tableEmpty")}</td></tr>}
+            {!rows.length && <tr><td colSpan={COLUMNS[journal].length + (journal === "cash" ? 1 : 0)} className="px-3 py-8 text-center text-muted-foreground" data-testid="table-empty">{t("tableEmpty")}</td></tr>}
             {rows.slice(0, shown).map((row) => (
               <tr key={row.id} className={cn("border-b last:border-b-0 hover:bg-muted/30", row.state === "draft" && "text-muted-foreground", row.state === "marked" && "text-muted-foreground line-through")} data-testid={`sheet-row-${row.id}`} data-state={row.state}>
                 {COLUMNS[journal].map((column) => <td key={column} className={cn("px-3 py-2", sum(column) ? "whitespace-nowrap text-right tabular-nums" : column === "date" || column === "number" || column === "paperDate" ? "whitespace-nowrap tabular-nums" : "min-w-28")}>{column === "date" ? <Link href={paymentPage(row.kind, row.id)} className="font-medium text-orange-800 hover:underline dark:text-orange-300" title={t("open")}>{cell(row, column)}</Link> : cell(row, column)}</td>)}
+                {journal === "cash" && <td className="whitespace-nowrap px-3 py-2 text-right">{row.state !== "marked" && <PrintCommand kind={row.kind} id={row.id} plain />}</td>}
               </tr>
             ))}
           </tbody>

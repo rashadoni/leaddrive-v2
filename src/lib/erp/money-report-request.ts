@@ -21,11 +21,16 @@ export type MoneyReport = (typeof MONEY_REPORTS)[number]
 export interface MoneyAsked { report: MoneyReport; from: string; to: string; on: string; organization: string; place: string; article: { way: MoneyWay; id: string } | null }
 
 const one = <T extends string>(list: readonly T[], text: string | null, usual: T): T => list.find((each) => each === text) ?? usual
+/** An address without a period asks for the month a day is in. */
+export function periodAsked({ from, to }: { from: string; to: string }, today: string): { from: string; to: string } {
+  const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))]
+  return from ? { from, to } : { from: `${today.slice(0, 7)}-01`, to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) }
+}
 const short = (text: string | null) => (text ?? "").slice(0, 64)
 /** A period or a day the report cannot do without; null — it is not one. */
 const days = (params: URLSearchParams, period: boolean): { from: string; to: string; on: string } | null => {
   const [from, to, on] = [params.get("from") ?? "", params.get("to") ?? "", params.get("on") ?? ""]
-  if (period) return isDay(from) && isDay(to) && from <= to ? { from, to, on: "" } : null
+  if (period) return !from && !to ? { from, to, on: "" } : isDay(from) && isDay(to) && from <= to ? { from, to, on: "" } : null
   return on === "" || isDay(on) ? { from: "", to: "", on } : null
 }
 
@@ -37,7 +42,7 @@ export function debtAsked(params: URLSearchParams): DebtAsked | null {
 }
 export function debtQuery(asked: DebtAsked): string {
   return new URLSearchParams({
-    report: asked.report, side: asked.side, ...(asked.report === "turnover" ? { from: asked.from, to: asked.to } : asked.on ? { on: asked.on } : {}), ...(asked.organization ? { [ORGANIZATION_PARAM]: asked.organization } : {}),
+    report: asked.report, side: asked.side, ...(asked.report === "turnover" ? (asked.from ? { from: asked.from, to: asked.to } : {}) : asked.on ? { on: asked.on } : {}), ...(asked.organization ? { [ORGANIZATION_PARAM]: asked.organization } : {}),
     ...(asked.counterparty ? { counterparty: asked.counterparty } : {}), ...(asked.report === "ages" && asked.days.join() !== DEBT_DAYS.join() ? { days: asked.days.join() } : {}), ...(asked.depth !== "party" ? { depth: asked.depth } : {}),
   }).toString()
 }
@@ -51,7 +56,7 @@ export function moneyAsked(params: URLSearchParams): MoneyAsked | null {
 }
 export function moneyQuery(asked: MoneyAsked): string {
   return new URLSearchParams({
-    report: asked.report, ...(asked.report === "flow" ? { from: asked.from, to: asked.to } : asked.on ? { on: asked.on } : {}), ...(asked.organization ? { [ORGANIZATION_PARAM]: asked.organization } : {}),
+    report: asked.report, ...(asked.report === "flow" ? (asked.from ? { from: asked.from, to: asked.to } : {}) : asked.on ? { on: asked.on } : {}), ...(asked.organization ? { [ORGANIZATION_PARAM]: asked.organization } : {}),
     ...(asked.report === "flow" && asked.place ? { place: asked.place } : {}), ...(asked.report === "flow" && asked.article ? { way: asked.article.way, article: asked.article.id } : {}),
   }).toString()
 }
