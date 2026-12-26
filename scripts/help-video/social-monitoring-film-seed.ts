@@ -102,7 +102,7 @@ async function posts(brandIds: string[]) {
     const news = platform === "web"
     await prisma.socialMention.create({ data: {
       id, ...own, platform, externalId: id, sourceType: news ? "article" : "post", contentKind: news ? "ARTICLE" : "POST", sourceProvider: news ? "notification_inbox" : "provider_api",
-      authorName, text, matchedTerm: brand ? SWEET : TEA, url: ADDRESS[platform](7100 + index), sentiment, publishedAt: at(days, hour), reach: reach ?? 0, status: status ?? "new",
+      authorName, text, matchedTerm: brand ? SWEET : TEA, url: ADDRESS[platform](7100 + index), sentiment, publishedAt: at(days, hour), reach: reach ?? 0, engagement: Math.round((reach ?? 0) / 22) || (index * 7) % 60, status: status ?? "new",
       ...(status ? { handledBy: LEADER, handledAt: at(days - 1, 10) } : {}),
       sourceMetadata: news ? { headline: text.split("\n")[0], publisherDomain: authorName } : {},
     } as never })
