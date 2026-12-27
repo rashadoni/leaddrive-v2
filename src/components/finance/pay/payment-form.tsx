@@ -148,7 +148,7 @@ export function PaymentForm() {
     try {
       const body = {
         vendorId: form.company?.id ?? null, vendorName, title: form.title.trim(), amount: sum, currency: form.currency, number: form.number.trim() || null, issueDate: form.issueDate || null, dueDate: form.due || null,
-        category: form.category.trim() || null, notes: form.notes.trim() || null, draft: how === "draft", monthly: form.monthly, ...(kind === "eqaime" ? { eqaimeId: of!.slice(7), evenIfSimilar } : of && card ? { version: card.version } : {}),
+        category: form.category.trim() || null, notes: form.notes.trim() || null, draft: how === "draft", monthly: form.monthly, ...(kind === "eqaime" ? { eqaimeId: of!.slice(7), evenIfSimilar } : of && card && card !== "none" ? { version: card.version } : {}),
       }
       const { key } = of && kind !== "eqaime" ? await askPay<{ key: string }>(`${PAY_API}/${of}`, "PUT", body) : await askPay<{ key: string }>(PAY_API, "POST", body)
       dirty.current = false

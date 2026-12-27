@@ -121,8 +121,8 @@ export async function loadPayCard(reader: PayReader, key: string, now = new Date
     ...base, row, version: bill.updatedAt.toISOString(), requisites: await requisitesOf(row.party), files: bill.files.map((file) => ({ id: file.id, name: file.fileName, mime: file.mimeType, size: file.fileSize })), eqaime: bill.eQaime ? sheetOf(bill.eQaime) : null, payments,
     history: sorted([
       { at: bill.createdAt.toISOString(), kind: "came", by: name(bill.createdBy), note: null, amount: null },
-      row.consent.state === "given" && row.consent.at && { at: row.consent.at, kind: "agreed", by: row.consent.by, note: null, amount: null },
-      row.consent.state === "refused" && row.consent.at && { at: row.consent.at, kind: "refused", by: row.consent.by, note: row.consent.reason, amount: null },
+      row.consent.state === "given" && row.consent.at ? { at: row.consent.at, kind: "agreed", by: row.consent.by, note: null, amount: null } : null,
+      row.consent.state === "refused" && row.consent.at ? { at: row.consent.at, kind: "refused", by: row.consent.by, note: row.consent.reason, amount: null } : null,
       ...bill.payments.map((payment, index) => ({ at: payment.createdAt.toISOString(), kind: "paid" as const, by: name(payment.createdBy), note: payments[index].account, amount: payments[index].amount })),
       ...payments.flatMap((payment) => (payment.confirmed ? [{ at: `${payment.confirmed.at}T12:00:00.000Z`, kind: "bank" as const, by: null, note: payment.confirmed.account, amount: payment.amount }] : [])),
       row.group === "off" && { at: bill.updatedAt.toISOString(), kind: "off", by: null, note: null, amount: null },
