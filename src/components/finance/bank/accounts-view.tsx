@@ -2,7 +2,7 @@
 
 /** The company's own accounts with what is on them, the cash desk a person counts, and the statements uploaded. */
 import { useState } from "react"
-import { ArrowDownToLine, CreditCard, EllipsisVertical, FileText, Loader2, Pencil, Plus, Power, Star, Trash2, Upload } from "lucide-react"
+import { ArrowDownToLine, CreditCard, EllipsisVertical, FileText, Loader2, Pencil, Plus, Power, Star, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { rowClass, ROW_BUTTON } from "@/components/invoices/board/invoice-row"
@@ -60,7 +60,7 @@ export function AccountsView({ data, canWrite, canDelete, onUpload, onAccount }:
                 : shown?.balanceOn ? state(old ? "wait" : "good", t(old ? "acc.stale" : "acc.fresh"), day(shown.balanceOn)) : state("wait", t("acc.none"), account.currency)}
               {sum(shown?.amount == null ? "—" : money(shown.amount, account.currency))}
               <div className="order-3 flex items-center justify-end gap-1 @[760px]:order-none">
-                {canWrite && account.isActive && <Button variant="outline" className={cn(ROW_BUTTON, "min-w-0 flex-1 px-2")} data-testid="account-upload" onClick={() => onUpload(account.id)}><Upload aria-hidden />{t("acc.upload")}</Button>}
+                {canWrite && account.isActive && <Button variant="outline" className={cn(ROW_BUTTON, "min-w-0 flex-1 px-2")} data-testid="account-upload" onClick={() => onUpload(account.id)}>{t("acc.upload")}</Button>}
                 {canWrite && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-10 w-9 shrink-0 !rounded-xl" aria-label={`${t("acc.more")}: ${account.accountName}`} data-testid="account-more"><EllipsisVertical aria-hidden /></Button></DropdownMenuTrigger>
