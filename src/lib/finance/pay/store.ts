@@ -66,19 +66,20 @@ export async function payScene(orgId: string, now: Date): Promise<PayScene> {
   return { today: organizationToday(org?.settings, now).today, own, rule: readPayApproval(org?.settings), names: new Map() }
 }
 
-/** How many payments wait for a consent, as the list groups them — for the panel's tile. */
-export async function countAsked(orgId: string, now: Date): Promise<number> {
+/** The payments that wait for a consent, as the list groups them — for the panel: to whom and how much. */
+export async function loadAsked(orgId: string, now: Date): Promise<{ party: string; amount: number; currency: string }[]> {
   const [scene, orders] = await Promise.all([
     payScene(orgId, now),
-    prisma.paymentOrder.findMany({ where: { organizationId: orgId, status: "pending_approval" }, select: { billId: true } }) as Promise<{ billId: string | null }[]>,
+    prisma.paymentOrder.findMany({ where: { organizationId: orgId, status: "pending_approval" }, select: { billId: true, counterpartyName: true, amount: true, currency: true } }) as Promise<{ billId: string | null; counterpartyName: string; amount: number; currency: string }[]>,
   ])
   const waiting = new Set(orders.flatMap((order) => (order.billId ? [order.billId] : [])))
-  const alone = orders.filter((order) => !order.billId).length
+  const alone = orders.filter((order) => !order.billId).map((order) => ({ party: order.counterpartyName, amount: cents(order.amount), currency: order.currency.toUpperCase() }))
   if (scene.rule === null && !waiting.size) return alone
-  const bills: { id: string; totalAmount: unknown; currency: string }[] = await prisma.bill.findMany({
-    where: { ...openBillsWhere(orgId), approvedAt: null, ...(scene.rule === null ? { id: { in: [...waiting] } } : {}) }, select: { id: true, totalAmount: true, currency: true },
+  const bills: { id: string; vendorName: string; totalAmount: unknown; balanceDue: unknown; currency: string }[] = await prisma.bill.findMany({
+    where: { ...openBillsWhere(orgId), approvedAt: null, ...(scene.rule === null ? { id: { in: [...waiting] } } : {}) }, select: { id: true, vendorName: true, totalAmount: true, balanceDue: true, currency: true },
   })
-  return alone + bills.filter((bill) => consentState({ total: decimalToNumber(bill.totalAmount), currency: bill.currency, approvedAt: null, refusedAt: null, orderPending: waiting.has(bill.id) }, scene.rule, scene.own) === "asked").length
+  const asked = bills.filter((bill) => consentState({ total: decimalToNumber(bill.totalAmount), currency: bill.currency, approvedAt: null, refusedAt: null, orderPending: waiting.has(bill.id) }, scene.rule, scene.own) === "asked")
+  return [...alone, ...asked.map((bill) => ({ party: bill.vendorName, amount: cents(decimalToNumber(bill.balanceDue)), currency: bill.currency.toUpperCase() }))].sort((x, y) => y.amount - x.amount)
 }
 
 /** The names of the people the rows mention, those who left included. */
