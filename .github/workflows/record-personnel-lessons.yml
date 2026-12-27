@@ -172,7 +172,7 @@ jobs:
       max-parallel: 9
       matrix: ${{ fromJSON(needs.plan.outputs.films) }}
     env:
-      LANGUAGE: ${{ matrix.lang }}
+      FILM_LANGUAGE: ${{ matrix.lang }}
       LESSONS: ${{ matrix.lessons }}
       CLOCK: ${{ matrix.clock }}
       DAY: ${{ inputs.day }}
@@ -321,7 +321,7 @@ jobs:
               # The site finds its old connections closed, one question each: a public page that reads the company asks
               # enough of them before the film signs in (three sign-ins of four failed without it).
               seq 40 | xargs -P 10 -I{} curl -s -o /dev/null --max-time 10 "$SITE/kabinet/numune-ticaret" || true
-              node scripts/produce-guides.mjs "$SITE" "$LANGUAGE" "$lesson"
+              node scripts/produce-guides.mjs "$SITE" "$FILM_LANGUAGE" "$lesson"
             done
             exit 0
           fi
@@ -332,7 +332,7 @@ jobs:
             seed="$(node scripts/help-video/film-plan.mjs --seed "$lesson")"
             if [ -n "$seed" ]; then sudo date -s "TZ=\"Asia/Baku\" $morning $CLOCK" >/dev/null; morning="$(date -u -d "$morning + 1 day" +%F)"; fi
             node scripts/help-video/personnel-film-seed.mjs ${seed:+"$seed"}
-            node scripts/produce-guides.mjs "$SITE" "$LANGUAGE" "$lesson"
+            node scripts/produce-guides.mjs "$SITE" "$FILM_LANGUAGE" "$lesson"
           done
       - name: The clock as it was
         if: ${{ always() && env.BOOTED != '' }}
