@@ -1427,6 +1427,7 @@
     "warehouseEqaime": "Qaimə ilə mal qəbulu",
     "accountingCost": "Maya dəyəri",
     "personnelCompany": "Şirkət məlumatları",
+    "staffDriveAccount": "Hesab",
     "personnelProperty": "Əmlak",
     "accountingEntries": "Sənəd uçotda nə yazıb",
     "accountingOperations": "Əl ilə yazılanlar",
@@ -1453,6 +1454,7 @@
     "accountingVat": "Ayın ƏDV-si"
   },
   "auth": {
+    "privacyPolicy": "Məxfilik siyasəti",
     "resetNoSeat": "Proqrama giriş üçün boş yer yoxdur. Şirkətinizin administratoruna müraciət edin.",
     "crossTenantTitle": "Başqa təşkilata daxil olmusunuz",
     "crossTenantBody": "Bu tab {host} ünvanında açıqdır, brauzer isə {session} təşkilatına daxil olub. Bir brauzer eyni vaxtda bir təşkilatla işləyir, ona görə bu səhifədə heç nə yüklənməyəcək.",

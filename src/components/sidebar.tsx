@@ -21,6 +21,9 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Mouse
 import { withoutFullViewEntries } from "@/lib/clm/simple-view"
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
 import { Logo } from "@/components/logo"
+import { StaffDriveLogo } from "@/components/staffdrive-logo"
+import { usePageBrand } from "@/components/brand-context"
+import { menuAtAddress } from "@/lib/brand-menu"
 import { useTranslations } from "next-intl"
 import { useTicketBadge } from "@/contexts/ticket-badge-context"
 import { useShellRefresh } from "@/components/shell-events-provider"
@@ -89,6 +92,9 @@ function notifyWebChat(delta: number) {
   } catch {}
 }
 
+/** The page (or module) you are on, in StaffDrive's menu. */
+const STAFF_LIT = "bg-[#FFC533] font-semibold text-[#231A14]"
+
 export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const pathname = usePathname()
   // Реальный window.location.search: страницы с raw-history URL-контрактом
@@ -129,9 +135,13 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const tw = useTranslations("moduleWall")
   const { newTicketCount } = useTicketBadge()
   // A page inside another entry (`partOf`) is that entry's tab, not a menu line.
+  const { brand, personnelOnly } = usePageBrand()
+  const staff = brand === "staffdrive"
+  // In StaffDrive's menu Personnel's own «Parametrlər» stands among the pages; the company's account goes by another name.
+  const groupName = (group: string) => (staff && group === WALL_SETTINGS_GROUP ? t("staffDriveAccount") : t(`groups.${group}`))
   const allAccessibleItems = useMemo(
-    () => accessibleNavItems(org).filter(isMenuEntry),
-    [org],
+    () => menuAtAddress(accessibleNavItems(org).filter(isMenuEntry), personnelOnly),
+    [org, personnelOnly],
   )
   // «Простой вид договоров» (src/lib/clm/simple-view.ts): with the organization's
   // switch on, the contracts group lists three entries instead of nine. The six
@@ -379,7 +389,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   )
   const captions = groups.length - (groupOrder.settings ? 1 : 0) >= SIDEBAR_CAPTIONS_FROM
   // Under an icon of the folded menu there is room for one short word; a group without one keeps its full name.
-  const shortGroupName = (group: string) => (t.has(`groupsShort.${group}`) ? t(`groupsShort.${group}`) : t(`groups.${group}`))
+  const shortGroupName = (group: string) => (staff && group === WALL_SETTINGS_GROUP ? groupName(group) : t.has(`groupsShort.${group}`) ? t(`groupsShort.${group}`) : groupName(group))
 
   // Какой ОДИН пункт выбран текущим URL — правило целиком в nav-items.ts
   // (`activeNavBase`), чтобы подсветка и открытая группа не разъезжались и
@@ -428,7 +438,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
     const q = searchQuery.trim().toLowerCase()
     if (!q) return null
     return accessibleItems.filter((item) => {
-      const groupLabel = t(`groups.${item.group}`).toLowerCase()
+      const groupLabel = groupName(item.group).toLowerCase()
       const sectionLabel = item.supportSection ? t(`supportSections.${item.supportSection}`).toLowerCase() : ""
       return navItemMatchesSearch(item, q, t) || groupLabel.includes(q) || sectionLabel.includes(q)
     })
@@ -664,7 +674,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
         className={cn(
           "relative flex min-h-9 items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13.5px] leading-tight transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
           isActive ? "bg-white/[0.09] font-semibold text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white",
-          isActive && !inFlyout && "before:absolute before:-left-[16.5px] before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rounded-full before:bg-[#FF9A5C]",
+          isActive && !inFlyout && "before:absolute before:-left-[16.5px] before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rounded-full", isActive && !inFlyout && (staff ? "before:bg-[#FFC533]" : "before:bg-[#FF9A5C]"),
         )}
       >
         <span className="min-w-0 flex-1">{t(item.tKey)}</span>
@@ -672,7 +682,35 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       </Link>
     )
   }
+  // StaffDrive's client bought one module: its pages stand as the menu itself, with their own icons, instead of one
+  // group to open (mock docs/mockups/staffdrive-name).
+  const renderStaffDriveItem = (item: NavItem) => {
+    const isActive = isItemActive(item)
+    const ItemIcon = item.icon
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        prefetch={false}
+        data-testid="sidebar-nav-item"
+        data-nav-href={item.href}
+        data-nav-active={isActive ? "true" : undefined}
+        aria-current={isActive ? "page" : undefined}
+        className={cn(
+          "flex min-h-10 items-center gap-3 rounded-[11px] px-3 text-sm transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+          isActive ? STAFF_LIT : "text-white/80 hover:bg-white/[0.06] hover:text-white",
+        )}
+      >
+        <ItemIcon className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span className="min-w-0 flex-1">{t(item.tKey)}</span>
+        {renderBadge(item.href)}
+      </Link>
+    )
+  }
   const renderGroup = (group: string) => {
+    if (staff && group === "Personnel") {
+      return <div key={group} data-testid="sidebar-staffdrive-pages" className="space-y-0.5">{(sidebarItemsByGroup.get(group) ?? []).map(renderStaffDriveItem)}</div>
+    }
     const isOpen = openGroups.has(group)
     const isActiveGroup = group === activeGroup
     const moduleId = navGroupModuleId(group)
@@ -690,17 +728,17 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
           className={cn(
             "flex min-h-10 w-full select-none items-center gap-3 rounded-[11px] px-3 text-left text-sm transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
             isActiveGroup
-              ? "bg-gradient-to-r from-[#FF7A2F]/25 to-[#FF7A2F]/[0.07] font-bold text-white ring-1 ring-inset ring-[#FF9A5C]/35"
+              ? staff ? STAFF_LIT : "bg-gradient-to-r from-[#FF7A2F]/25 to-[#FF7A2F]/[0.07] font-bold text-white ring-1 ring-inset ring-[#FF9A5C]/35"
               : cn("font-medium text-white/80 hover:bg-white/[0.06] hover:text-white", isOpen && "bg-white/[0.05] text-white"),
           )}
         >
           <GroupIcon
             data-module-icon={moduleId ?? "module"}
-            className={cn("h-5 w-5 shrink-0 transition-colors motion-reduce:transition-none", isActiveGroup ? "text-[#FF9A5C]" : "text-white/55")}
+            className={cn("h-5 w-5 shrink-0 transition-colors motion-reduce:transition-none", isActiveGroup ? staff ? "text-[#231A14]" : "text-[#FF9A5C]" : "text-white/55")}
             strokeWidth={1.75}
             aria-hidden="true"
           />
-          <span className="min-w-0 flex-1 truncate">{t(`groups.${group}`)}</span>
+          <span className="min-w-0 flex-1 truncate">{groupName(group)}</span>
           {!isOpen && groupHasBadge(group) && (
             <span data-testid="sidebar-group-badge" className="h-2 w-2 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
           )}
@@ -805,8 +843,8 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
         <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
           {/* «/» — the proxy sends it to this organization's own start page (lib/tenant-landing.ts): «/dashboard» is the
               CRM's, and an organization without the CRM (Contracts alone) got «module off» from its own logo (2026-12-03) */}
-          <Link href="/" aria-label="LeadDrive" className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
-            <Logo size="sm" sidebar />
+          <Link href="/" aria-label={staff ? "StaffDrive" : "LeadDrive"} className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
+            {staff ? <StaffDriveLogo className="text-white" /> : <Logo size="sm" sidebar />}
           </Link>
           <button
             type="button"
@@ -900,7 +938,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                     {/* Badge parity with the menu itself — searching for "tickets" must still surface unread counts. */}
                     {renderBadge(item.href)}
                     {/* the module the page belongs to, by its short name: the page's own name needs the room */}
-                    <span className="max-w-[40%] shrink-0 truncate text-[11px] text-white/40" title={t(`groups.${item.group}`)} data-testid="sidebar-search-result-module">
+                    <span className="max-w-[40%] shrink-0 truncate text-[11px] text-white/40" title={groupName(item.group)} data-testid="sidebar-search-result-module">
                       {shortGroupName(item.group)}
                     </span>
                   </Link>
@@ -913,10 +951,31 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
           // An icon opens its entries beside it.
           <div className="flex flex-col items-stretch gap-0.5" data-testid="sidebar-module-rail">
             {groups.map((group) => {
-              const name = t(`groups.${group}`)
+              const name = groupName(group)
               const isActiveGroup = group === activeGroup
               const moduleId = navGroupModuleId(group)
               const RailIcon = moduleLineIcon(moduleId)
+              // StaffDrive's menu is Personnel's own pages, folded too.
+              if (staff && group === "Personnel") return (sidebarItemsByGroup.get(group) ?? []).map((item) => {
+                const isActive = isItemActive(item)
+                const PageIcon = item.icon
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    prefetch={false}
+                    data-testid="sidebar-page-tile"
+                    aria-current={isActive ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-center text-[9px] font-semibold leading-tight tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none lg:text-[11px]",
+                      isActive ? STAFF_LIT : "text-white/70 hover:bg-white/[0.06] hover:text-white",
+                    )}
+                  >
+                    <PageIcon className="h-[21px] w-[21px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    {t(item.tKey)}
+                  </Link>
+                )
+              })
               return (
                 <Fragment key={group}>
                   {group === WALL_SETTINGS_GROUP && groups.length > 1 && <hr className="mx-2 my-1 border-white/10" />}
@@ -933,13 +992,13 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                     className={cn(
                       "relative flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none lg:text-[11px]",
                       isActiveGroup
-                        ? "bg-gradient-to-b from-[#FF7A2F]/25 to-[#FF7A2F]/[0.08] text-white ring-1 ring-inset ring-[#FF9A5C]/35"
+                        ? staff ? STAFF_LIT : "bg-gradient-to-b from-[#FF7A2F]/25 to-[#FF7A2F]/[0.08] text-white ring-1 ring-inset ring-[#FF9A5C]/35"
                         : cn("text-white/65 hover:bg-white/[0.06] hover:text-white", flyout?.group === group && "bg-white/[0.08] text-white"),
                     )}
                   >
                     <RailIcon
                       data-module-icon={moduleId ?? "module"}
-                      className={cn("h-[21px] w-[21px] shrink-0", isActiveGroup ? "text-[#FF9A5C]" : "text-white/60")}
+                      className={cn("h-[21px] w-[21px] shrink-0", isActiveGroup ? staff ? "text-[#231A14]" : "text-[#FF9A5C]" : "text-white/60")}
                       strokeWidth={1.75}
                       aria-hidden="true"
                     />
@@ -975,15 +1034,15 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
         <div
           ref={flyoutRef}
           role="menu"
-          aria-label={t(`groups.${flyout.group}`)}
+          aria-label={groupName(flyout.group)}
           data-testid="sidebar-module-flyout"
           data-group={flyout.group}
           className="bg-sidebar-bg fixed z-[70] w-64 overflow-y-auto rounded-xl border border-white/10 p-2 shadow-2xl"
           style={{ top: flyout.top, left: flyout.left, maxHeight: `calc(100vh - ${flyout.top + 8}px)` }}
         >
           <div className="mb-1 flex items-center gap-2.5 border-b border-white/[0.08] px-2.5 pb-2 pt-1.5">
-            <FlyoutIcon className={cn("h-5 w-5 shrink-0", flyout.group === activeGroup ? "text-[#FF9A5C]" : "text-white/60")} strokeWidth={1.75} aria-hidden="true" />
-            <b className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{t(`groups.${flyout.group}`)}</b>
+            <FlyoutIcon className={cn("h-5 w-5 shrink-0", flyout.group === activeGroup ? staff ? "text-[#FFC533]" : "text-[#FF9A5C]" : "text-white/60")} strokeWidth={1.75} aria-hidden="true" />
+            <b className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{groupName(flyout.group)}</b>
           </div>
           <div className="space-y-px">{(sidebarItemsByGroup.get(flyout.group) ?? []).map((item) => renderSidebarItem(item, true))}</div>
         </div>,

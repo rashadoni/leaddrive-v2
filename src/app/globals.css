@@ -86,6 +86,38 @@
   }
 }
 
+/* Under StaffDrive's name (html[data-brand], lib/brand.ts): its red for actions, warm paper instead of the grey
+   workspace. The menu is the same warm black. Approved mock: docs/mockups/staffdrive-name. */
+html[data-brand="staffdrive"],
+html[data-brand="staffdrive"] .force-light {
+  --primary: 11 75% 46%;
+  --ring: 11 75% 46%;
+}
+html[data-brand="staffdrive"]:not(.dark),
+html[data-brand="staffdrive"] .force-light {
+  --foreground: 24 27% 11%;
+  --card-foreground: 24 27% 11%;
+  --popover-foreground: 24 27% 11%;
+  --background: 40 100% 97%;
+  --secondary: 40 80% 95%;
+  --muted: 40 60% 94%;
+  --muted-foreground: 28 15% 34%;
+  --border: 38 54% 84%;
+  --input: 38 40% 78%;
+}
+html[data-brand="staffdrive"] [data-crm-workspace],
+html[data-brand="staffdrive"] [data-crm-workspace] .force-light {
+  --crm-action: 11 75% 46%;
+  --crm-action-hover: 11 78% 39%;
+  --crm-action-foreground: 0 0% 100%;
+}
+html[data-brand="staffdrive"]:not(.dark) [data-crm-workspace],
+html[data-brand="staffdrive"] [data-crm-workspace] .force-light {
+  --border: 38 50% 82%;
+  --input: 36 28% 64%;
+  --crm-accent-text: 11 75% 36%;
+}
+
 @layer components {
   /* Support uses named 4 px-step tokens so compactness is deliberate rather
      than a collection of page-local margins. Critical controls remain 44 px. */

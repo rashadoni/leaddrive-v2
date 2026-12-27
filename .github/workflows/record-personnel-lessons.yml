@@ -5,9 +5,13 @@ name: Record Personnel video lessons
 # for one place). The paid Azerbaijani voice is spoken first, on the host that has
 # its key (narrate-help-videos.yml); this run takes that sound and needs no key:
 #   narrate — the voice of every scene, and what speech recognition hears in it;
-#   film    — the site exactly as deployed, on this runner, with the invented
-#             company of scripts/help-video/personnel-film-seed.mjs, seeded again
-#             before every language. No secret and no client data in it.
+#   film    — the site exactly as deployed, on a few runners at once (film-plan.mjs),
+#             with the invented company of scripts/help-video/personnel-film-seed.mjs,
+#             made again before every lesson. No secret and no client data in it.
+#             The employee's phone in the frame is LeadDrive Time itself, at the
+#             commit of the version people download (time-phone/build.mjs), and the
+#             runner's clock is set to a working day: a lesson that begins with
+#             «Günü başlat» is filmed before nine in the morning whenever it is run.
 # The lessons of the warehouse go the same way (2026-12-26) with their own company
 # and their own books: scripts/help-video/warehouse-film-{db,seed}.mjs. One run
 # films one section; «warehouse-start» needs the first day of a company and is not
@@ -32,8 +36,13 @@ on:
         description: "Finished run of «Narrate help videos» with the Azerbaijani phrases of these lessons"
         required: false
         type: string
+      day:
+        description: "personnel: the working day the films are set on"
+        required: true
+        default: '2026-12-28'
+        type: string
       clock:
-        description: "Whose clock the company lives by: the films need 09:10–24:00 there"
+        description: "warehouse: whose clock the company lives by, 09:10–24:00 there"
         required: true
         default: Asia/Baku
         type: choice
@@ -58,12 +67,65 @@ env:
   SECTION: ${{ startsWith(inputs.lessons, 'warehouse-') && 'warehouse' || 'personnel' }}
 
 jobs:
+  plan:
+    name: Which machine films what, and the phone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      films: ${{ steps.plan.outputs.films }}
+      voices: ${{ steps.plan.outputs.voices }}
+    env:
+      AZ_RUN: ${{ inputs.az_run }}
+      DAY: ${{ inputs.day }}
+      REHEARSAL: ${{ inputs.rehearsal && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Check the request
+        id: plan
+        run: |
+          set -euo pipefail
+          [[ "$LESSONS" =~ ^(personnel-[a-z]+(\ personnel-[a-z]+)*|warehouse-[a-z-]+(\ warehouse-[a-z-]+)*)$ && " $LESSONS " != *" warehouse-start "* ]] || { echo "::error::lessons must be personnel-… names, or warehouse-… names without warehouse-start"; exit 1; }
+          [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
+          [[ -n "$REHEARSAL" || "$LANGUAGES" != *az* || "$AZ_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
+          [[ "$DAY" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$DAY" +%u)" -le 5 ]] || { echo "::error::the day of the films must be a working day, YYYY-MM-DD"; exit 1; }
+          echo "films=$(node scripts/help-video/film-plan.mjs "$LESSONS" "$LANGUAGES")" >> "$GITHUB_OUTPUT"
+          echo "voices=[\"${LANGUAGES//,/\",\"}\"]" >> "$GITHUB_OUTPUT"
+      - name: LeadDrive Time for the phone in the films
+        if: ${{ env.SECTION == 'personnel' }}
+        run: |
+          set -euo pipefail
+          sha="$(node -p "require('./src/lib/mtm/time-app-release-manifest.json').release.sourceSha")"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          app="$RUNNER_TEMP/time"; packages="$RUNNER_TEMP/packages"
+          git init -q "$app"
+          git -C "$app" fetch -q --depth 1 https://github.com/rashadoni/leaddrive-mtm.git "$sha"
+          git -C "$app" checkout -q FETCH_HEAD
+          npm ci --prefix "$app/MTMobileApp" --ignore-scripts --no-audit --no-fund
+          mkdir "$packages"; cp scripts/help-video/time-phone/package.json "$packages/"
+          npm install --prefix "$packages" --ignore-scripts --no-audit --no-fund
+          node scripts/help-video/time-phone/build.mjs "$app/MTMobileApp" "$packages" time-phone
+      - uses: actions/upload-artifact@v7
+        if: ${{ env.SECTION == 'personnel' }}
+        with:
+          name: time-phone
+          path: time-phone
+          if-no-files-found: error
+          retention-days: 30
+
   narrate:
-    name: Voice of every scene
+    name: Voice of every scene (${{ matrix.lang }})
+    needs: plan
     if: ${{ !inputs.rehearsal }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      matrix:
+        lang: ${{ fromJSON(needs.plan.outputs.voices) }}
     env:
+      VOICE: ${{ matrix.lang }}
       AZ_RUN: ${{ inputs.az_run }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -71,12 +133,6 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - name: Check the request
-        run: |
-          set -euo pipefail
-          [[ "$LESSONS" =~ ^(personnel-[a-z]+(\ personnel-[a-z]+)*|warehouse-[a-z-]+(\ warehouse-[a-z-]+)*)$ && " $LESSONS " != *" warehouse-start "* ]] || { echo "::error::lessons must be personnel-… names, or warehouse-… names without warehouse-start"; exit 1; }
-          [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
-          [[ "$LANGUAGES" != *az* || "$AZ_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
       - name: Tools
         run: |
           set -euo pipefail
@@ -88,30 +144,38 @@ jobs:
       - name: Narrate
         run: |
           read -ra lessons <<<"$LESSONS"
-          if [[ "$LANGUAGES" == *az* ]]; then
+          if [ "$VOICE" = az ]; then
             gh run download "$AZ_RUN" --name phrases-az --dir phrases-az
             node scripts/help-video/narrate.mjs --take phrases-az az "${lessons[@]}"
           fi
-          node scripts/help-video/narrate.mjs "$LANGUAGES" "${lessons[@]}"
+          node scripts/help-video/narrate.mjs "$VOICE" "${lessons[@]}"
       - name: What the voice says
         run: |
           read -ra lessons <<<"$LESSONS"
-          python3 scripts/help-video/hear-narration.py "$LANGUAGES" "${lessons[@]}"
+          python3 scripts/help-video/hear-narration.py "$VOICE" "${lessons[@]}"
       - uses: actions/upload-artifact@v7
         with:
-          name: narration
+          name: narration-${{ matrix.lang }}
           path: video/.tmp-guides/audio
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
 
   film:
-    name: Film on the deployed build
-    needs: narrate
-    if: ${{ !cancelled() && (needs.narrate.result == 'success' || needs.narrate.result == 'skipped') }}
+    name: Film ${{ matrix.name }}
+    needs: [plan, narrate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.narrate.result == 'success' || needs.narrate.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix: ${{ fromJSON(needs.plan.outputs.films) }}
     env:
+      FILM_LANGUAGE: ${{ matrix.lang }}
+      LESSONS: ${{ matrix.lessons }}
+      CLOCK: ${{ matrix.clock }}
+      DAY: ${{ inputs.day }}
       REHEARSAL: ${{ needs.narrate.result == 'skipped' && '1' || '' }}
       SITE: http://localhost:4551
       NEXT_TELEMETRY_DISABLED: '1'
@@ -135,11 +199,6 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - name: Check the request
-        run: |
-          set -euo pipefail
-          [[ "$LESSONS" =~ ^(personnel-[a-z]+(\ personnel-[a-z]+)*|warehouse-[a-z-]+(\ warehouse-[a-z-]+)*)$ && " $LESSONS " != *" warehouse-start "* ]] || { echo "::error::lessons must be personnel-… names, or warehouse-… names without warehouse-start"; exit 1; }
-          [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
       - run: npm ci
         env:
           PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
@@ -172,6 +231,27 @@ jobs:
           set -euo pipefail
           command -v ffmpeg >/dev/null || { sudo apt-get update -q; sudo apt-get install -yq ffmpeg; }
           npx playwright install --with-deps chromium
+          # The letters of a phone: without them the application in the frame is drawn in the runner's own Arial.
+          sudo apt-get install -yq fonts-roboto fonts-inter
+      - uses: actions/download-artifact@v7
+        if: ${{ env.REHEARSAL == '' }}
+        with:
+          name: narration-${{ matrix.lang }}
+          path: video/.tmp-guides/audio
+      - uses: actions/download-artifact@v7
+        if: ${{ env.SECTION == 'personnel' }}
+        with:
+          name: time-phone
+          path: time-phone
+      - name: The day of the films
+        if: ${{ env.CLOCK != '' }}
+        run: |
+          set -euo pipefail
+          # Set back before anything is uploaded: GitHub believes nobody whose clock is wrong.
+          echo "BOOTED=$(($(date +%s) - $(cut -d. -f1 /proc/uptime)))" >> "$GITHUB_ENV"
+          sudo timedatectl set-ntp false
+          sudo systemctl stop chrony systemd-timesyncd 2>/dev/null || true
+          sudo date -s "TZ=\"Asia/Baku\" $DAY $CLOCK"
       - name: Start the stand
         run: |
           set -euo pipefail
@@ -202,54 +282,61 @@ jobs:
             echo "RESEND_API_KEY=film"
             echo "EMAIL_FROM_ADDRESS=imza@numune.example"
           } > "$RUNNER_TEMP/stand.env"
+          [ "$SECTION" != personnel ] || echo "TIME_PHONE_DIR=$GITHUB_WORKSPACE/time-phone" >> "$RUNNER_TEMP/stand.env"
           cat "$RUNNER_TEMP/stand.env" >> "$GITHUB_ENV"
+          # A key nobody knows: the site signs its notifications with it, and the stand keeps them for the phone in the frame.
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$RUNNER_TEMP/push.pem" 2>/dev/null
+          MTM_PUSH_SERVICE_ACCOUNT="$(node -e 'console.log(JSON.stringify({ project_id: "film", client_email: "film@film.example", private_key: require("fs").readFileSync(process.argv[1], "utf8") }))' "$RUNNER_TEMP/push.pem")"
+          export MTM_PUSH_SERVICE_ACCOUNT
           set -a; source "$RUNNER_TEMP/stand.env"; set +a
           cd "$SITE_DIR"
           NODE_OPTIONS="--require $GITHUB_WORKSPACE/scripts/help-video/events-surveys-film-net.cjs" NODE_ENV=production PORT=4551 HOSTNAME=127.0.0.1 nohup node server.js > "$RUNNER_TEMP/site.log" 2>&1 &
           for _ in $(seq 60); do curl -fsS --max-time 5 "$SITE/api/v1/ping" >/dev/null 2>&1 && exit 0; sleep 2; done
           tail -40 "$RUNNER_TEMP/site.log"; echo "::error::the site did not start"; exit 1
-      - uses: actions/download-artifact@v7
-        if: ${{ env.REHEARSAL == '' }}
-        with:
-          name: narration
-          path: video/.tmp-guides/audio
       - name: Film
         env:
           HELP_VIDEO_EMAIL: ${{ env.SECTION == 'warehouse' && 'anbar@numune.example' || 'nergiz@numune.example' }}
           HELP_VIDEO_ORG_SLUG: ${{ env.SECTION == 'warehouse' && 'numune-ticaret' || 'demo' }}
-          FILM_TZ: ${{ inputs.clock }}
-          GUIDE_TIMEZONE: ${{ inputs.clock }}
+          FILM_TZ: ${{ env.SECTION == 'warehouse' && inputs.clock || 'Asia/Baku' }}
+          GUIDE_TIMEZONE: ${{ env.SECTION == 'warehouse' && inputs.clock || 'Asia/Baku' }}
           GUIDE_TIGHT: '1'
           FORCE: '1'
         run: |
           set -euo pipefail
           export GUIDE_OUT_DIR=films
           if [ -n "$REHEARSAL" ]; then export TTS_ENGINE=rehearsal; else export TTS_ENGINE=prerecorded; fi
-          declare -A locale=([az]=az-AZ [ru]=ru-RU [en]=en-US)
+          # Times as «09:00» and dates as «28/12/2026» in every language: Chromium has no Azerbaijani of its own, and the
+          # fields of a day and an hour are drawn by the language of the machine, not of the page.
+          export LANG=en_GB.UTF-8 LANGUAGE=en_GB
+          export GUIDE_VIDEO_W=1920 GUIDE_VIDEO_H=1080 GUIDE_DEVICE_SCALE=1.3333333 GUIDE_TIGHT_GRACE=1800 GUIDE_BROWSER_LOCALE=en-GB
           read -ra lessons <<<"$LESSONS"
           if [ "$SECTION" = warehouse ]; then
-            # The size and the dates («23/12/2026») of the section's other films. Its films press real buttons, so the
-            # books go back to what the example made before every one of them.
-            export GUIDE_VIDEO_W=1920 GUIDE_VIDEO_H=1080 GUIDE_DEVICE_SCALE=1.3333333 GUIDE_TIGHT_GRACE=1800 GUIDE_BROWSER_LOCALE=en-GB
+            # Its films press real buttons, so the books go back to what the example made before every one of them.
             node scripts/help-video/warehouse-film-seed.mjs "$SITE" month
             server="${DATABASE_URL%/*}/postgres"
             copy() { psql "$server" -X -q -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('film', 'film_ready') AND pid <> pg_backend_pid()" -c "DROP DATABASE IF EXISTS $2 WITH (FORCE)" -c "CREATE DATABASE $2 TEMPLATE $1" > /dev/null; }
             copy film film_ready
-            for lang in ${LANGUAGES//,/ }; do
-              for lesson in "${lessons[@]}"; do
-                copy film_ready film
-                # The site finds its old connections closed, one question each: a public page that reads the company asks
-                # enough of them before the film signs in (three sign-ins of four failed without it).
-                seq 40 | xargs -P 10 -I{} curl -s -o /dev/null --max-time 10 "$SITE/kabinet/numune-ticaret" || true
-                node scripts/produce-guides.mjs "$SITE" "$lang" "$lesson"
-              done
+            for lesson in "${lessons[@]}"; do
+              copy film_ready film
+              # The site finds its old connections closed, one question each: a public page that reads the company asks
+              # enough of them before the film signs in (three sign-ins of four failed without it).
+              seq 40 | xargs -P 10 -I{} curl -s -o /dev/null --max-time 10 "$SITE/kabinet/numune-ticaret" || true
+              node scripts/produce-guides.mjs "$SITE" "$FILM_LANGUAGE" "$lesson"
             done
             exit 0
           fi
-          for lang in ${LANGUAGES//,/ }; do
-            node scripts/help-video/personnel-film-seed.mjs
-            GUIDE_BROWSER_LOCALE="${locale[$lang]}" node scripts/produce-guides.mjs "$SITE" "$lang" "${lessons[@]}"
+          # A take approves, sends and signs: every lesson begins with the company as the example made it. One that begins
+          # before nine has a morning of its own, so the clock only ever goes forward.
+          morning="$DAY"
+          for lesson in "${lessons[@]}"; do
+            seed="$(node scripts/help-video/film-plan.mjs --seed "$lesson")"
+            if [ -n "$seed" ]; then sudo date -s "TZ=\"Asia/Baku\" $morning $CLOCK" >/dev/null; morning="$(date -u -d "$morning + 1 day" +%F)"; fi
+            node scripts/help-video/personnel-film-seed.mjs ${seed:+"$seed"}
+            node scripts/produce-guides.mjs "$SITE" "$FILM_LANGUAGE" "$lesson"
           done
+      - name: The clock as it was
+        if: ${{ always() && env.BOOTED != '' }}
+        run: sudo date -s "@$((BOOTED + $(cut -d. -f1 /proc/uptime)))"
       - name: The site's own words, if it failed
         if: ${{ failure() }}
         run: tail -60 "$RUNNER_TEMP/site.log" || true
@@ -257,9 +344,28 @@ jobs:
         run: bash scripts/help-video/review-films.sh films ${{ env.REHEARSAL && '--silent' || '' }}
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.REHEARSAL && 'rehearsal' || 'films' }}
+          name: part-${{ matrix.name }}
           path: |
             films/*.VOICE.mp4
             films/*.poster.jpg
+          if-no-files-found: error
+          retention-days: 30
+
+  films:
+    name: All the films of this run
+    needs: film
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: part-*
+          path: films
+          merge-multiple: true
+      - run: ls -l films
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.rehearsal && 'rehearsal' || 'films' }}
+          path: films
           if-no-files-found: error
           retention-days: 30

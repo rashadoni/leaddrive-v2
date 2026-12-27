@@ -259,6 +259,7 @@ function isAppHostedMarketingPath(pathname: string): boolean {
 // The helper + reserved list live in src/lib/tenant-domain.ts so the
 // login form parses subdomains identically (F-36).
 import { getOrgSubdomain } from "@/lib/tenant-domain"
+import { isStaffDriveHost, withSessionCookieOfHost } from "@/lib/brand"
 
 // Paths that should be rate-limited more aggressively
 const RATE_LIMITED_PATHS = ["/api/auth", "/login", "/forgot-password", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/2fa", "/api/v1/auth/totp", "/api/v1/auth/verify-2fa", "/api/v1/auth/verify-sms-2fa", "/api/v1/auth/resend-sms-2fa", "/api/v1/auth/sms-otp", "/api/v1/auth/sms-2fa"]
@@ -483,7 +484,9 @@ const authMiddleware = auth(async (req) => {
 
   // Tenant subdomain routing: {slug}.leaddrivecrm.org → treat as app host with tenant context
   const tenantSlug = getOrgSubdomain(host)
-  const isTenantSubdomain = !!tenantSlug
+  // Redirects stay on the address the person opened. Auth.js rewrites req.url to NEXTAUTH_URL (the app host), so a
+  // company's address, and any StaffDrive one — where the app host's session does not exist — is rebuilt from Host.
+  const here = tenantSlug || isStaffDriveHost(host) ? `${req.headers.get("x-forwarded-proto") || "https"}://${host}` : req.url
 
   // CSP is ENFORCED everywhere except the marketing host, which stays
   // Report-Only: Cloudflare Email Obfuscation parser-injects
@@ -1130,13 +1133,11 @@ const authMiddleware = auth(async (req) => {
     // For tenant subdomains, build redirect URL from Host header (not req.url which NextAuth
     // overrides with NEXTAUTH_URL). This keeps users on zeytunpharm.leaddrivecrm.org/login
     // instead of redirecting to app.leaddrivecrm.org/login.
-    const proto = req.headers.get("x-forwarded-proto") || "https"
-    const baseUrl = isTenantSubdomain ? `${proto}://${host}` : req.url
 
     if (pathname === "/") {
-      return withCspHeaders(NextResponse.redirect(new URL("/login", baseUrl)), nonce)
+      return withCspHeaders(NextResponse.redirect(new URL("/login", here)), nonce)
     }
-    const loginUrl = new URL("/login", baseUrl)
+    const loginUrl = new URL("/login", here)
     // A page keeps its query: `?task=<id>` is which card a colleague's link opens.
     loginUrl.searchParams.set("callbackUrl", pathname.startsWith("/api/") ? pathname : `${pathname}${req.nextUrl.search}`)
     return withCspHeaders(NextResponse.redirect(loginUrl), nonce)
@@ -1145,10 +1146,10 @@ const authMiddleware = auth(async (req) => {
   // 2FA enforcement — redirect to verify/setup if needed
   const session2fa = req.auth as any
   if (session2fa?.user?.needs2fa && !pathname.startsWith("/login/verify-2fa") && !pathname.startsWith("/api/")) {
-    return withCspHeaders(NextResponse.redirect(new URL("/login/verify-2fa", req.url)), nonce)
+    return withCspHeaders(NextResponse.redirect(new URL("/login/verify-2fa", here)), nonce)
   }
   if (session2fa?.user?.needsSetup2fa && !pathname.startsWith("/login/setup-2fa") && !pathname.startsWith("/api/")) {
-    return withCspHeaders(NextResponse.redirect(new URL("/login/setup-2fa", req.url)), nonce)
+    return withCspHeaders(NextResponse.redirect(new URL("/login/setup-2fa", here)), nonce)
   }
 
   // A company whose self-registered trial is over (src/lib/trial): the CRM is closed to it — every
@@ -1158,7 +1159,7 @@ const authMiddleware = auth(async (req) => {
     return withCspHeaders(
       pathname.startsWith("/api/")
         ? NextResponse.json({ error: "The trial is over", code: TRIAL_ENDED_CODE }, { status: 403 })
-        : NextResponse.redirect(new URL(TRIAL_ENDED_PATH, req.url)),
+        : NextResponse.redirect(new URL(TRIAL_ENDED_PATH, here)),
       nonce,
     )
   }
@@ -1169,8 +1170,6 @@ const authMiddleware = auth(async (req) => {
   // own subdomain onto the main app host. Rebuild the base URL from the Host
   // header so the client stays on {tenant}.leaddrivecrm.org/dashboard.
   if (pathname === "/") {
-    const proto = req.headers.get("x-forwarded-proto") || "https"
-    const baseUrl = isTenantSubdomain ? `${proto}://${host}` : req.url
     // Куда именно — решает стартовая страница тенанта: заданная суперадмином
     // либо первый доступный пункт меню. Жёсткий /dashboard упирался в гейт у
     // тенантов без модуля `crm` (напр. чистый соцмониторинг).
@@ -1183,8 +1182,8 @@ const authMiddleware = auth(async (req) => {
       // without the list here, the landing could be a page the layout refuses.
       hiddenModules: (req.auth as any)?.user?.hiddenModules,
       landingPath: (req.auth as any)?.user?.landingPath,
-    })
-    return withCspHeaders(NextResponse.redirect(new URL(landing, baseUrl)), nonce)
+    }, isStaffDriveHost(host))
+    return withCspHeaders(NextResponse.redirect(new URL(landing, here)), nonce)
   }
 
   // Inject organization context + nonce into headers for server components
@@ -1213,7 +1212,7 @@ const authMiddleware = auth(async (req) => {
   // Admin-only settings routes (security-sensitive)
   const ADMIN_ONLY_SETTINGS = ["/settings/roles", "/settings/security", "/settings/billing"]
   if (ADMIN_ONLY_SETTINGS.some((p) => pathname === p || pathname.startsWith(p + "/")) && role !== "admin" && role !== "superadmin") {
-    return withCspHeaders(NextResponse.redirect(new URL("/", req.url)), nonce)
+    return withCspHeaders(NextResponse.redirect(new URL("/", here)), nonce)
   }
 
   // An outside reviewer under NDA (src/lib/reviewer-access.ts): read-only, no
@@ -1233,7 +1232,7 @@ const authMiddleware = auth(async (req) => {
       return withCspHeaders(
         pathname.startsWith("/api/")
           ? NextResponse.json({ error: "Unauthorized", code: SESSION_EXPIRED_CODE }, { status: 401 })
-          : NextResponse.redirect(new URL("/login", req.url)),
+          : NextResponse.redirect(new URL("/login", here)),
         nonce,
       )
     }
@@ -1241,7 +1240,7 @@ const authMiddleware = auth(async (req) => {
       return withCspHeaders(
         pathname.startsWith("/api/") || pathname.startsWith("/uploads/")
           ? NextResponse.json({ error: "Forbidden", message: "Not available to a reviewer" }, { status: 403 })
-          : NextResponse.redirect(new URL("/", req.url)),
+          : NextResponse.redirect(new URL("/", here)),
         nonce,
       )
     }
@@ -1354,10 +1353,13 @@ function platformAdminProxy(req: NextRequest): NextResponse {
  * which runs it anyway (lib/auth-refresh-scope). Pages and auth endpoints keep the full refresh.
  */
 export default function proxy(req: NextRequest, ...rest: unknown[]) {
-  if (isPlatformAdminHost(req.headers.get("host"))) return platformAdminProxy(req)
-  return proxyDefersSessionRefresh(req.nextUrl.pathname)
+  const host = req.headers.get("host")
+  if (isPlatformAdminHost(host)) return platformAdminProxy(req)
+  const answer = proxyDefersSessionRefresh(req.nextUrl.pathname)
     ? withSessionRefreshDeferred(() => authMiddleware(req, ...rest))
     : authMiddleware(req, ...rest)
+  // The session is renewed on every request, so its cookie leaves from here too (lib/brand.ts).
+  return isStaffDriveHost(host) ? Promise.resolve(answer).then((response) => response instanceof Response ? withSessionCookieOfHost(response, host) : response) : answer
 }
 
 export const config = {

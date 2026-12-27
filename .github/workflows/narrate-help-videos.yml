@@ -5,6 +5,9 @@ name: Narrate help videos
 # speaks: the phrases go there, raw sound comes back, the key goes nowhere and is
 # printed nowhere. Then start record-personnel-lessons.yml with this run's id.
 #
+# A phrase an earlier run has said is taken from it by its text (`spoken_runs`), so
+# a lesson filmed again costs only its new words.
+#
 # Two or three minutes in the deploy's own queue, where one place waits: start it
 # only when no release is waiting there, or that release is pushed out.
 
@@ -22,9 +25,14 @@ on:
         default: gemini-3.8-flash-tts
         type: choice
         options: [gemini-3.8-flash-tts, gemini-3.8-flash-lite-tts]
+      spoken_runs:
+        description: "Earlier runs of this workflow to take unchanged phrases from, separated by spaces, the newest first"
+        required: false
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: production-deploy
@@ -39,6 +47,7 @@ jobs:
     env:
       LESSONS: ${{ inputs.lessons }}
       MODEL: ${{ inputs.model }}
+      SPOKEN: ${{ inputs.spoken_runs }}
     steps:
       - uses: actions/checkout@v6
       - name: Require independently protected production environment
@@ -49,6 +58,8 @@ jobs:
         with:
           node-version: '24'
       - name: The phrases
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::the host speaks what is on main only"; exit 1; }
@@ -56,14 +67,27 @@ jobs:
           [[ "$MODEL" =~ ^gemini-[a-z0-9.-]+-tts$ ]] || { echo "::error::unknown voice"; exit 1; }
           read -ra lessons <<<"$LESSONS"
           node scripts/help-video/narrate.mjs --phrases az "${lessons[@]}" > phrases.json
-          node -e 'const all = Object.entries(JSON.parse(require("fs").readFileSync("phrases.json", "utf8"))); if (all.length > 80) throw new Error("too many phrases for a day"); for (const [name, text] of all) console.log(name, "|", text)'
+          [[ -z "$SPOKEN" || "$SPOKEN" =~ ^[0-9]{6,20}(\ [0-9]{6,20}){0,9}$ ]] || { echo "::error::spoken_runs must be runs' numbers"; exit 1; }
+          old=()
+          for run in $SPOKEN; do
+            read -r path branch conclusion sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.path, .head_branch, .conclusion, .head_sha] | join(" ")')
+            [ "$path $branch $conclusion" = ".github/workflows/narrate-help-videos.yml main success" ] || { echo "::error::$run is not a finished narration from main"; exit 1; }
+            gh run download "$run" --name phrases-az --dir "$RUNNER_TEMP/spoken/$run/sound"
+            git fetch -q --depth 1 origin "$sha"
+            git worktree add -q --detach "$RUNNER_TEMP/spoken/$run/repo" "$sha"
+            old+=("$RUNNER_TEMP/spoken/$run/sound=$RUNNER_TEMP/spoken/$run/repo")
+          done
+          node scripts/help-video/already-spoken.mjs phrases.json phrases-az "${old[@]}"
+          node -e 'const all = Object.entries(JSON.parse(require("fs").readFileSync("phrases.json", "utf8"))); if (all.length > 80) throw new Error("too many phrases for a day"); for (const [name, text] of all) console.log(name, "|", text); console.log(`LEFT=${all.length}`); require("fs").appendFileSync(process.env.GITHUB_ENV, `LEFT=${all.length}\n`)'
       - name: Setup pinned production SSH
+        if: ${{ env.LEFT != '0' }}
         uses: ./.github/actions/setup-production-ssh
         with:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
           server-host: ${{ secrets.SERVER_HOST }}
           known-hosts: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
       - name: Speak on the host
+        if: ${{ env.LEFT != '0' }}
         env:
           HOST: ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}
         run: |
@@ -87,8 +111,9 @@ jobs:
           export GEMINI_API_KEY GEMINI_TTS_MODEL="$2"
           nice -n 19 node "$stage/bundle/scripts/help-video/gemini-voice.mjs" "$stage/bundle/phrases.json" "$stage/out"
           REMOTE
-          scp -q -r "${options[@]}" "$HOST:$stage/out" phrases-az
-          ls -l phrases-az
+          scp -q -r "${options[@]}" "$HOST:$stage/out" said
+          mv said/*.pcm phrases-az/
+      - run: ls -l phrases-az
       - uses: actions/upload-artifact@v7
         with:
           name: phrases-az

@@ -1,0 +1,12 @@
+{
+  "name": "time-phone-for-films",
+  "private": true,
+  "description": "Packages build.mjs needs beside the application's own; installed into a folder of their own, never into the CRM",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "jsqr": "1.4.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native-web": "0.21.4"
+  }
+}

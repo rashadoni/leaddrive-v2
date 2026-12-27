@@ -1,3 +1,4 @@
+import { isStaffDriveHost } from "@/lib/brand"
 import { defaultCache } from "@serwist/next/worker"
 import { Serwist, NetworkOnly } from "serwist"
 // Relative, not the `@/` alias: the service worker is compiled by serwist in a
@@ -60,12 +61,14 @@ self.addEventListener("push", (event: any) => {
   try {
     data = event.data ? event.data.json() : {}
   } catch {
-    try { data = { title: "LeadDrive", body: event.data?.text?.() || "New activity" } } catch {}
+    try { data = { title: "", body: event.data?.text?.() || "New activity" } } catch {}
   }
-  const title = data.title || "LeadDrive"
+  // Opened at a StaffDrive address, the program is StaffDrive (lib/brand.ts): its name and icon on the notice too.
+  const staff = isStaffDriveHost(self.location.host)
+  const title = data.title || (staff ? "StaffDrive" : "LeadDrive")
   const options = {
     body: data.body || "",
-    icon: data.icon || "/favicon.ico",
+    icon: staff ? "/icons/staffdrive-192.png" : data.icon || "/favicon.ico",
     tag: data.tag || "ld-push",
     data: { url: data.url || "/" },
     requireInteraction: false,

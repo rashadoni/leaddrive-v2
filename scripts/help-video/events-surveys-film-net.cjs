@@ -34,6 +34,14 @@ if (DIR && process.env.DATABASE_URL) {
       if (typeof init?.body === "string") { fs.mkdirSync(DIR, { recursive: true }); fs.appendFileSync(path.join(DIR, "whatsapp.jsonl"), init.body + "\n") }
       return json({ messaging_product: "whatsapp", id: `film-media-${Date.now()}`, messages: [{ id: `wamid.film.${Date.now()}` }], success: true })
     }
+    // A notification to an employee's phone: Google is not asked, the words are kept in <FILM_DIR>/push.jsonl and the phone
+    // of the film shows them (time-phone/phone.mjs).
+    if (url === "https://oauth2.googleapis.com/token") return json({ access_token: "film" })
+    if (url.startsWith("https://fcm.googleapis.com/")) {
+      fs.mkdirSync(DIR, { recursive: true })
+      fs.appendFileSync(path.join(DIR, "push.jsonl"), init.body + "\n")
+      return json({ name: `film/${Date.now()}` })
+    }
     let host = ""
     try { host = new URL(url).hostname } catch { /* a relative address stays inside */ }
     if (host && !LOCAL.includes(host)) return json({ error: "the film's stand has no outside" }, 503)
