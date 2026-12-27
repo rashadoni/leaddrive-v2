@@ -132,7 +132,7 @@ def languages(model, sound: np.ndarray, lang: str) -> dict[str, float]:
     return {one: known.get(one, 0.0) for one in (lang, NEIGHBOUR.get(lang, "tr"))}
 
 
-def table(name: str, lang: str, model, parts: list[np.ndarray], texts: list[str], alike: list[float] | None = None) -> list[str]:
+def table(name: str, lang: str, model, parts: list[np.ndarray], texts: list[str], alike: list[float] | None = None) -> tuple[list[str], float]:
     rows = []
     for part, text in zip(parts, texts):
         length = len(part) / RATE
@@ -146,7 +146,17 @@ def table(name: str, lang: str, model, parts: list[np.ndarray], texts: list[str]
         print(f"{name} scene {n}: {length:.1f} s, {fast:.1f} letters a second, {stands:.0f} Hz, {' '.join(f'{k} {v:.2f}' for k, v in sounds.items())}{said} {' '.join(marks)}", flush=True)
         odd += [f"{name} scene {n}: {mark}" for mark in marks]
     print(f"{name}: {sum(row[0] for row in rows):.0f} s, {pace:.1f} letters a second, {high:.0f} Hz", flush=True)
-    return odd
+    return odd, float(high)
+
+
+def apart(heights: dict[str, float], limit: float = 0.12) -> list[str]:
+    """Lessons whose voice stands higher or lower than in the rest of the same language: to a listener another person."""
+    out = []
+    for lang in sorted({name.split(".")[1] for name in heights}):
+        own = {name: high for name, high in heights.items() if name.endswith(f".{lang}") and high}
+        middle = np.median(list(own.values())) if own else 0
+        out += [f"{name}: {high:.0f} Hz of {middle:.0f}" for name, high in own.items() if abs(high / middle - 1) > limit]
+    return out
 
 
 def main() -> None:
@@ -155,6 +165,7 @@ def main() -> None:
     lessons, sounds, out = json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[2]), Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
     model, bad, odd = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8"), [], []
+    heights: dict[str, float] = {}
     for name, texts in lessons.items():
         lang = name.split(".")[1]
         sound = np.frombuffer((sounds / f"{name}.pcm").read_bytes(), dtype="<i2")
@@ -167,9 +178,11 @@ def main() -> None:
             print(f"!! {name}: {length:.0f} s cannot be cut into its {len(texts)} scenes ({', '.join(f'{a:.0%}' for a in alike)})\n   heard: {' '.join(word for *_, word in heard)[:1500]}", flush=True)
             continue
         scenes = [trimmed(sound, a, b) for a, b in places]
-        odd += table(name, lang, model, scenes, texts, alike)
+        marks, heights[name] = table(name, lang, model, scenes, texts, alike)
+        odd += marks
         for n, scene in enumerate(scenes, 1):
             (out / f"{name}.scene-{n:02d}.pcm").write_bytes(scene.astype("<i2").tobytes())
+    odd += [f"{one} — APART from the other lessons" for one in apart(heights)]
     print("\n".join(["TO HEAR AGAIN:", *odd]) if odd else "every scene is even", flush=True)
     if bad:
         sys.exit(f"::error::not cut: {', '.join(bad)}")

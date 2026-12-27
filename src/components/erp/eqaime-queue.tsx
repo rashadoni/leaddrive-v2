@@ -14,7 +14,7 @@ import { useDocument } from "@/components/erp/document-state"
 import { EqaimeReportPage } from "@/components/erp/eqaime-report"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
-import { erpRequest, useErpProblem } from "@/components/erp/request"
+import { erpRequest, useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { HEADS } from "@/components/erp/stock-documents"
 import { Badge, Block, BLOCK, KIND_PICTURE, LookSwitch, Picture, Pill, Tag, useDays, useLook } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { MissingEqaime, MissingEqaimeList } from "@/lib/erp/eqaime-store"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { BOOK_PAGES, isWarehouseKind, type DocumentKind } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { cn } from "@/lib/utils"
 
@@ -35,7 +35,9 @@ export function EqaimePage({ filter }: { /** «Организация:» (rule A
   return <Queue filter={filter} looks={looks} ready={look !== null} onSheet={() => setLook("sheet")} />
 }
 
-type Side = "all" | "sale" | "receipt"
+type Side = "all" | "sale" | "receipt" | "after"
+/** Returns, corrections and invoices of advances stand on a side of their own (card 040). */
+const isOf = (one: MissingEqaime, side: Side) => side === "all" || (side === "after" ? one.kind !== "sale" && one.kind !== "receipt" : one.kind === side)
 
 function Queue({ filter, looks, ready, onSheet }: { filter?: ReactNode; looks: ReactNode; ready: boolean; onSheet: () => void }) {
   const t = useTranslations("erpWork.eqaime")
@@ -60,13 +62,13 @@ function Queue({ filter, looks, ready, onSheet }: { filter?: ReactNode; looks: R
     const left = (list?.documents ?? []).filter((one) => !written.has(one.id))
     return { left, turn: [...left.filter((one) => !later.includes(one.id)), ...later.flatMap((id) => left.filter((one) => one.id === id))] }
   }, [done, later, list])
-  const mine = waiting.turn.filter((one) => side === "all" || one.kind === side)
+  const mine = waiting.turn.filter((one) => isOf(one, side))
   const [picked, setPicked] = useState("")
   /** The page scrolls inside the CRM's own frame, not the window. */
   const page = useRef<HTMLDivElement>(null)
   const now = mine.find((one) => one.id === picked) ?? mine[0]
   const next = mine.filter((one) => one.id !== now?.id)
-  const amount = (kind: Side) => waiting.left.filter((one) => kind === "all" || one.kind === kind).length
+  const amount = (kind: Side) => waiting.left.filter((one) => isOf(one, kind)).length
   return (
     <div ref={page} className="@container flex-1 space-y-4 p-4 md:p-6" data-testid="eqaime-queue">
       <div className="flex items-center justify-between gap-3">
@@ -79,7 +81,7 @@ function Queue({ filter, looks, ready, onSheet }: { filter?: ReactNode; looks: R
       </div>
       <GuidePanel guide={guide} />
       <div className="flex flex-wrap items-center gap-2">
-        {list && (["all", "sale", "receipt"] as const).map((one) => <Pill key={one} on={side === one} onPress={() => { setSide(one); setPicked("") }} testId={`eqaime-${one}`}>{t(`sides.${one}`)} · {amount(one)}</Pill>)}
+        {list && (["all", "sale", "receipt", "after"] as const).filter((one) => one !== "after" || side === "after" || amount("after") > 0).map((one) => <Pill key={one} on={side === one} onPress={() => { setSide(one); setPicked("") }} testId={`eqaime-${one}`}>{t(`sides.${one}`)} · {amount(one)}</Pill>)}
         {filter && <span className="ml-auto max-sm:ml-0">{filter}</span>}
       </div>
       {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="eqaime-failed">{failed}</p>}
@@ -112,20 +114,54 @@ function Row({ one, number, onPress }: { one: MissingEqaime; number?: string; on
   const inside = (
     <>
       <Picture name={KIND_PICTURE[one.kind]} size="sm" />
-      <span className="min-w-0 flex-1"><b className="block break-words leading-snug">{one.counterpartyName || one.number}</b><span className="block text-sm text-muted-foreground">{number ?? `${t(`kinds.${one.kind === "sale" ? "sale" : "receipt"}`)}, ${moment(one.date)}`}</span></span>
+      <span className="min-w-0 flex-1"><b className="block break-words leading-snug">{one.counterpartyName || one.number}</b><span className="block text-sm text-muted-foreground">{number ?? `${t(`kinds.${one.kind}` as never)}, ${moment(one.date)}`}</span></span>
       <span className="text-right"><b className="block whitespace-nowrap tabular-nums">{formatFigure(one.total, SCALE.money)} ₼</b>{!number && one.late && <Tag tone="hot">{t("late")}</Tag>}</span>
     </>
   )
   const className = "flex w-full items-center gap-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-  return <li>{onPress ? <button type="button" className={cn(className, "hover:bg-muted/50")} onClick={onPress} data-testid={`turn-${one.id}`}>{inside}</button> : <Link href={`${DOCUMENT_PAGES[one.kind]}/${one.id}`} className={className}>{inside}</Link>}</li>
+  return <li>{onPress ? <button type="button" className={cn(className, "hover:bg-muted/50")} onClick={onPress} data-testid={`turn-${one.id}`}>{inside}</button> : <Link href={`${BOOK_PAGES[one.kind]}/${one.id}`} className={className}>{inside}</Link>}</li>
+}
+
+interface Turn { one: MissingEqaime; left: number; last: boolean; onWritten: (number: string) => void; onLater: () => void }
+function One(turn: Turn) {
+  const { kind } = turn.one
+  return isWarehouseKind(kind) ? <OfDocument {...turn} kind={kind} /> : <OfNumber {...turn} />
+}
+/** A receipt or a sale is written as from its own page, with the paper of it beside. */
+function OfDocument({ kind, ...turn }: Turn & { kind: DocumentKind }) {
+  const work = useDocument({ kind, id: turn.one.id, back: { href: "/accounting/eqaime", label: "" }, fields: HEADS[kind] })
+  const { form, failed, busy, editable, change, write } = work
+  return (
+    <Digits {...turn} ready={form !== null} editable={editable} busy={busy} failed={failed} date={form?.incomingDate ?? ""} goods={(form?.lines ?? []).slice(0, 3).map((line) => line.itemName).join(", ")}
+      onNumber={(incomingNumber) => change({ incomingNumber })} onDate={(incomingDate) => change({ incomingDate })} onSave={async () => Boolean(await write("write"))} aside={<DocumentPaper work={work} />} />
+  )
+}
+/** Of a return, a correction or an invoice of an advance the number is written by itself. */
+function OfNumber(turn: Turn) {
+  const problemText = useErpProblem()
+  const [form, setForm] = useState({ incomingNumber: "", incomingDate: "" })
+  const [failed, setFailed] = useState("")
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    setBusy(true)
+    setFailed("")
+    try {
+      await warehouseRequest(`/eqaime/numbers/${encodeURIComponent(turn.one.id)}`, { method: "PATCH", body: { incomingNumber: form.incomingNumber, incomingDate: form.incomingDate || null } })
+      return true
+    } catch (error) { setFailed(problemText(error)); return false } finally { setBusy(false) }
+  }
+  return (
+    <Digits {...turn} ready editable busy={busy} failed={failed} date={form.incomingDate} goods=""
+      onNumber={(incomingNumber) => setForm((before) => ({ ...before, incomingNumber }))} onDate={(incomingDate) => setForm((before) => ({ ...before, incomingDate }))} onSave={save} aside={null} />
+  )
 }
 
 /** The document whose turn it is: twelve digits, «MT» stands already. */
-function One({ one, left, last, onWritten, onLater }: { one: MissingEqaime; left: number; last: boolean; onWritten: (number: string) => void; onLater: () => void }) {
+function Digits({ one, left, last, onWritten, onLater, ready, editable, busy, failed, date, goods, onNumber, onDate, onSave, aside }: Turn & {
+  ready: boolean; editable: boolean; busy: boolean; failed: string; date: string; goods: string; onNumber: (number: string) => void; onDate: (day: string) => void; onSave: () => Promise<boolean>; aside: ReactNode
+}) {
   const t = useTranslations("erpWork.eqaime")
   const { moment } = useDays()
-  const work = useDocument({ kind: one.kind, id: one.id, back: { href: "/accounting/eqaime", label: "" }, fields: HEADS[one.kind] })
-  const { form, failed, busy, editable, change, write } = work
   const [digits, setDigits] = useState("")
   const [asked, setAsked] = useState(false)
   /** The document itself lacks something: it is filled in on its own page. */
@@ -133,24 +169,23 @@ function One({ one, left, last, onWritten, onLater }: { one: MissingEqaime; left
   const type = (text: string) => {
     const kept = text.replace(/\D/g, "").slice(0, DIGITS)
     setDigits(kept)
-    change({ incomingNumber: kept ? `MT${kept}` : "" })
+    onNumber(kept ? `MT${kept}` : "")
   }
   const whole = digits.length === DIGITS
   const save = async (event: FormEvent) => {
     event.preventDefault()
     setAsked(true)
     if (!whole) return
-    if (await write("write")) onWritten(`MT${digits}`)
+    if (await onSave()) onWritten(`MT${digits}`)
     else setStopped(true)
   }
-  const goods = (form?.lines ?? []).slice(0, 3).map((line) => line.itemName).join(", ")
   return (
-    <div className="grid items-start gap-4 @[60rem]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+    <div className={cn("grid items-start gap-4", aside && "@[60rem]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]")}>
       <form className={cn(BLOCK, "space-y-5")} onSubmit={(event) => void save(event)} data-testid="eqaime-one">
         <div className="flex items-center gap-3.5"><Picture name="eqaime" /><div className="min-w-0"><h2 className="text-xl font-extrabold leading-tight sm:text-2xl">{t("question")}</h2><p className="text-sm text-muted-foreground">{t("left", { count: left })}</p></div></div>
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted/60 p-3">
           <Badge name={one.counterpartyName || "?"} />
-          <span className="min-w-0 flex-1 basis-48"><b className="block break-words text-lg leading-snug">{one.counterpartyName || one.number}</b><span className="block text-sm leading-snug text-muted-foreground">{t(`kinds.${one.kind === "sale" ? "sale" : "receipt"}`)}, {moment(one.date)}{goods ? ` · ${goods}` : ""}</span></span>
+          <span className="min-w-0 flex-1 basis-48"><b className="block break-words text-lg leading-snug">{one.counterpartyName || one.number}</b><span className="block text-sm leading-snug text-muted-foreground">{t(`kinds.${one.kind}` as never)}, {moment(one.date)}{goods ? ` · ${goods}` : ""}</span></span>
           <span className="flex flex-col items-end gap-1 max-sm:w-full max-sm:flex-row max-sm:items-center max-sm:justify-between"><b className="whitespace-nowrap text-lg tabular-nums">{formatFigure(one.total, SCALE.money)} ₼</b>{one.late && <Tag tone="hot">{t("late")}</Tag>}</span>
         </div>
         <div>
@@ -161,22 +196,22 @@ function One({ one, left, last, onWritten, onLater }: { one: MissingEqaime; left
               {["M", "T"].map((letter) => <span key={letter} className="grid h-11 place-items-center rounded-lg bg-muted text-base font-bold text-muted-foreground sm:h-12 sm:text-lg">{letter}</span>)}
               {Array.from({ length: DIGITS }, (_, index) => <span key={index} className={cn("grid h-11 place-items-center rounded-lg border-2 text-base font-bold tabular-nums sm:h-12 sm:text-lg", digits[index] ? "border-primary/40 bg-primary/8" : index === digits.length ? "border-primary bg-card" : "border-border bg-card", asked && !whole && !digits[index] && "border-destructive/60")}>{digits[index] ?? ""}</span>)}
             </div>
-            <input id="eqaime-digits" value={digits} onChange={(event) => type(event.target.value)} onPaste={(event) => { event.preventDefault(); type(event.clipboardData.getData("text")) }} inputMode="numeric" autoComplete="off" autoFocus disabled={!form || !editable}
+            <input id="eqaime-digits" value={digits} onChange={(event) => type(event.target.value)} onPaste={(event) => { event.preventDefault(); type(event.clipboardData.getData("text")) }} inputMode="numeric" autoComplete="off" autoFocus disabled={!ready || !editable}
               className="absolute inset-0 size-full cursor-text rounded-lg bg-transparent text-transparent caret-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4" data-testid="eqaime-digits" />
           </div>
           {asked && !whole && <p className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300" role="alert" data-testid="eqaime-short">{t("short", { count: DIGITS - digits.length })}</p>}
         </div>
-        <div className="max-w-56"><Label htmlFor="eqaime-date">{t("date")}</Label><Input id="eqaime-date" type="date" value={form?.incomingDate ?? ""} disabled={!form || !editable} onChange={(event) => change({ incomingDate: event.target.value })} className="mt-1.5 h-11 rounded-xl tabular-nums" data-testid="eqaime-date" /></div>
+        <div className="max-w-56"><Label htmlFor="eqaime-date">{t("date")}</Label><Input id="eqaime-date" type="date" value={date} disabled={!ready || !editable} onChange={(event) => onDate(event.target.value)} className="mt-1.5 h-11 rounded-xl tabular-nums" data-testid="eqaime-date" /></div>
         {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>}
         {stopped && !failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="eqaime-stopped">{t("stopped")}</p>}
-        {form && !editable && <p className="rounded-xl bg-muted/60 px-4 py-3 text-muted-foreground" data-testid="eqaime-reader">{t("reader")}</p>}
+        {ready && !editable && <p className="rounded-xl bg-muted/60 px-4 py-3 text-muted-foreground" data-testid="eqaime-reader">{t("reader")}</p>}
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button type="submit" className="min-h-12 px-7 text-base font-semibold max-sm:grow" disabled={busy || !form || !editable} data-testid="eqaime-write">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />}{t(last ? "writeLast" : "write")}</Button>
+          <Button type="submit" className="min-h-12 px-7 text-base font-semibold max-sm:grow" disabled={busy || !ready || !editable} data-testid="eqaime-write">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />}{t(last ? "writeLast" : "write")}</Button>
           {!last && <Button type="button" variant="outline" className="min-h-12 px-5" onClick={onLater} disabled={busy} data-testid="eqaime-later">{t("later")}</Button>}
-          <Button asChild variant="ghost" className="min-h-12 px-4 text-orange-800 dark:text-orange-300"><Link href={`${DOCUMENT_PAGES[one.kind]}/${one.id}`}>{t("open")}</Link></Button>
+          <Button asChild variant="ghost" className="min-h-12 px-4 text-orange-800 dark:text-orange-300"><Link href={`${BOOK_PAGES[one.kind]}/${one.id}`}>{t("open")}</Link></Button>
         </div>
       </form>
-      <aside className="min-w-0"><DocumentPaper work={work} /></aside>
+      {aside && <aside className="min-w-0">{aside}</aside>}
     </div>
   )
 }

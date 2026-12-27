@@ -25,7 +25,7 @@ const session = { data: { user: { organizationId: "org-1", role: "manager" } }, 
 const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 const searchParams = new URLSearchParams()
 vi.mock("next-auth/react", () => ({ useSession: () => session }))
-vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => searchParams }))
+vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => searchParams, usePathname: () => "/invoices/create" }))
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 
 import CreateInvoicePage from "@/app/(dashboard)/invoices/create/page"
@@ -80,8 +80,10 @@ const press = async (words: string) => {
   expect(button, words).toBeTruthy()
   await act(async () => button!.click())
 }
-/** The names written in the rows of goods. */
-const names = () => Array.from(container.querySelectorAll<HTMLInputElement>("tbody input")).filter((input) => input.placeholder === az.invoices.itemNamePlaceholder).map((input) => input.value)
+const words = az.invoiceBoard.form
+/** The names written in the lines. */
+const names = () => Array.from(container.querySelectorAll<HTMLInputElement>('[data-testid="form-line"] input')).filter((input) => input.placeholder === words.linePlaceholder).map((input) => input.value)
+const byId = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 
 async function type(element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
   await act(async () => {
@@ -94,22 +96,43 @@ describe("a new invoice", () => {
   beforeEach(() => draw())
 
   it("shows the number it is going to get", () => {
-    expect(Array.from(container.querySelectorAll("input")).map((input) => input.value)).toContain("INV-2026-00007")
+    expect(byId("invoice-sheet")!.textContent).toContain("INV-2026-00007")
   })
 
   it("speaks Azerbaijani on an Azerbaijani screen", () => {
-    for (const english of ["Column", "advanced fields", "optional", "No contracts", "Select company"]) expect(container.textContent).not.toContain(english)
-    expect(container.textContent).toContain("Əlavə sahələr: VÖEN, imzalayan, müqavilə, dil")
+    for (const english of ["Column", "advanced fields", "optional", "No contracts", "Select company", "form."]) expect(container.textContent).not.toContain(english)
+    expect(container.textContent).toContain("Nə vaxta qədər ödəsin?")
   })
 
-  it("puts the first product into the empty row the form opens with, the next one under it", async () => {
+  it("a product of the catalogue takes the empty row, the next one stands under it", async () => {
+    expect(names()).toEqual([])
+    await press(words.blankLine)
     expect(names()).toEqual([""])
-    await press(az.invoices.fromProducts)
     await press("Qəhvə dənəli 1 kq")
     expect(names()).toEqual(["Qəhvə dənəli 1 kq"])
-    await press(az.invoices.fromProducts)
     await press("Yaşıl çay 100 q")
     expect(names()).toEqual(["Qəhvə dənəli 1 kq", "Yaşıl çay 100 q"])
+    // The document beside the form says the same sum.
+    expect(byId("form-total")!.textContent).toBe("23,10\u00a0₼")
+    expect(byId("sheet-total")!.textContent).toBe("23,10\u00a0₼")
+  })
+
+  it("names what is missing and sends nothing", async () => {
+    expect(byId("form-missing")!.textContent).toContain(words.need.company)
+    await press(words.keepDraft)
+    expect(sent).toEqual([])
+    expect(Array.from(container.querySelectorAll('[data-testid="field-problem"]')).map((one) => one.textContent)).toEqual([words.problem.company, words.problem.lines])
+  })
+
+  it("a price that is not a figure is said at its line", async () => {
+    await press("Qəhvə dənəli 1 kq")
+    const price = Array.from(container.querySelectorAll<HTMLInputElement>('[data-testid="form-line"] input')).find((input) => input.getAttribute("aria-label") === words.price)!
+    await type(price, "on manat")
+    await press(words.keepDraft)
+    expect(container.textContent).toContain(words.problem.price)
+    await type(price, "1 200,50")
+    expect(container.textContent).not.toContain(words.problem.price)
+    expect(byId("form-total")!.textContent).toBe("1\u00a0200,50\u00a0₼")
   })
 })
 
@@ -130,7 +153,6 @@ describe("saving a new invoice", () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
     await act(async () => { container.querySelector('[data-testid="company-picker-option"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })) })
     await settle()
-    await press(az.invoices.fromProducts)
     await press("Qəhvə dənəli 1 kq")
     await settle()
   }
@@ -138,9 +160,7 @@ describe("saving a new invoice", () => {
   it("«Save and send» keeps a draft and opens the letter: «sent» is the mail's word", async () => {
     await draw()
     await fill()
-    const button = Array.from(container.querySelectorAll("button")).filter((one) => one.textContent?.trim() === az.invoices.saveAndSend).at(-1)
-    expect(button).toBeTruthy()
-    await act(async () => button!.click())
+    await press(words.checkAndSend)
     await settle()
     expect(sent.map((one) => one.path)).toEqual(["/api/v1/invoices"])
     expect(sent[0].body).toMatchObject({ status: "draft", companyId: "c-1", paymentTerms: "net15" })
@@ -149,12 +169,24 @@ describe("saving a new invoice", () => {
 
   it("starts from the company's own days to pay and VAT", async () => {
     await draw()
-    expect(Array.from(container.querySelectorAll("select")).map((select) => select.value)).toContain("net15")
+    expect(container.querySelector('[data-choice="net15"]')!.getAttribute("aria-pressed")).toBe("true")
+    expect(container.textContent).toContain("ƏDV 10%")
+  })
+
+  it("«every month» makes the schedule from the next month, as drafts", async () => {
+    await draw()
+    await fill()
+    await act(async () => { container.querySelector<HTMLElement>("#form-monthly")!.click() })
+    await press(words.keepDraft)
+    await settle()
+    expect(sent.map((one) => one.path)).toEqual(["/api/v1/invoices", "/api/v1/recurring-invoices"])
+    expect(sent[1].body).toMatchObject({ companyId: "c-1", frequency: "monthly", autoSend: false, items: [expect.objectContaining({ name: "Qəhvə dənəli 1 kq", unitPrice: 19.9 })] })
+    expect(String(sent[1].body.startDate) > new Date().toLocaleDateString("en-CA")).toBe(true)
   })
 
   it("a seller reads why there is no form", async () => {
     await draw("sales")
     expect(container.textContent).toContain(az.invoices.readOnly)
-    expect(container.querySelector("tbody input")).toBeNull()
+    expect(byId("invoice-form")).toBeNull()
   })
 })

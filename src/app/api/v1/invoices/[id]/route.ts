@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { organizationHasModule } from "@/lib/org-module-check"
 import { invoiceInBooks } from "@/lib/invoices/books-link"
+import { loadCardExtras } from "@/lib/invoices/screen-data"
 import { calculateItemTotal, calculateInvoiceTotals, calculateBalance } from "@/lib/invoice-calculations"
 import { normalPaymentTerms } from "@/lib/invoices/payment-terms"
 import { decimalToNumber, normalizeInvoiceRow, normalizeInvoiceItemRow, normalizeInvoicePaymentRow } from "@/lib/prisma-decimal"
@@ -63,6 +64,8 @@ const updateSchema = z.object({
   contractNumber: z.string().optional().nullable(),
   contractDate: z.string().optional().nullable(),
   documentLanguage: z.string().optional(),
+  /** The company's own columns of the rows: their cells come with the items. */
+  customColumns: z.array(z.object({ key: z.string().min(1).max(64), label: z.string().trim().min(1).max(80) })).max(12).optional(),
   items: z.array(itemSchema).optional(),
 })
 
@@ -90,6 +93,7 @@ export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise
         ...normalized,
         items: invoice.items.map(normalizeInvoiceItemRow),
         payments: invoice.payments.map(normalizeInvoicePaymentRow),
+        ...(await loadCardExtras(orgId, invoice)),
       },
     })
   } catch (e) {

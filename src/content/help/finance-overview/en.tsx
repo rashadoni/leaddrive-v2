@@ -33,9 +33,9 @@ export default function FinanceoverviewHelpEn() {
       <HelpSection title="What's on the page">
         <p>
           The header shows <HelpKey>Finance</HelpKey> with tour-replay and help buttons next to it.
-          Below it sit five tabs: <HelpKey>Overview</HelpKey>, <HelpKey>Receivables (A/R)</HelpKey>,{" "}
-          <HelpKey>Payables (A/P)</HelpKey>, <HelpKey>Funds</HelpKey> and{" "}
-          <HelpKey>Payments</HelpKey>. This article covers only the <strong>Overview</strong> tab. At
+          Below it sit the sections: <HelpKey>Overview</HelpKey>, <HelpKey>Payables (A/P)</HelpKey>,{" "}
+          <HelpKey>Bank</HelpKey>, <HelpKey>Funds</HelpKey>, <HelpKey>Payments</HelpKey> and others. Who owes you is in{" "}
+          <HelpKey>Invoices</HelpKey> → <HelpKey>Customers</HelpKey>. This article covers only the <strong>Overview</strong> tab. At
           the top of Overview is the <strong>Financial Overview</strong> heading and the selected period
           (e.g. "Key metrics and trends for 2026", or a date range); on the right are the period controls
           and the <HelpKey>Export Excel</HelpKey> button. Below that — if any — an alerts strip, then five
@@ -129,7 +129,7 @@ export default function FinanceoverviewHelpEn() {
             If an alert has an <HelpKey>Open</HelpKey> link, click it.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            It takes you to the page that issue belongs to (e.g. the Receivables tab for overdue
+            It takes you to the page that issue belongs to (e.g. the list of customers who owe for overdue
             invoices) so you can act directly from there. Not every alert has this link.
           </HelpCallout>
         </HelpStep>

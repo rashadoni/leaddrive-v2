@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { invoiceDiscountError } from "@/lib/validation/numeric"
+import { planForNewInvoice } from "@/lib/invoices/reminder-default"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
@@ -56,6 +57,7 @@ export const POST = withRls(async (req, { orgId }) => {
 
     const invoice = await prisma.invoice.create({
       data: {
+        reminderPlan: await planForNewInvoice(orgId),
         organizationId: orgId,
         invoiceNumber,
         title: offer.title,

@@ -27,7 +27,7 @@ import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { InvoiceDifference } from "@/components/erp/sale-invoice-field"
 import { FillMenu } from "@/components/erp/fill-menu"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
-import { useMayPay } from "@/components/erp/use-may-write"
+import { useMayPay, useMayWriteKind } from "@/components/erp/use-may-write"
 import { OpeningFile } from "@/components/erp/opening-file"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { Button } from "@/components/ui/button"
@@ -35,7 +35,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { fromUnits, PRICE_MODES, readNumber, SCALE, toUnits, VAT_RATES, type VatRate } from "@/lib/erp/document-math"
-import { deviationOf, DOCUMENT_LIMITS, documentDateText, hasSums, paymentsOf, type DocumentKind } from "@/lib/erp/documents"
+import { deviationOf, DOCUMENT_LIMITS, documentDateText, hasSums, paymentsOf, returnsOf, type DocumentKind } from "@/lib/erp/documents"
 import type { DocumentHead } from "@/lib/erp/documents-store"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { printFormOf } from "@/lib/erp/print-forms"
@@ -88,6 +88,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
   } = work
   const mayPay = useMayPay()
   const payments = mayPay && card && posted ? paymentsOf(kind, card.id) : []
+  const mayWrite = useMayWriteKind()
+  const returns = card && posted && !work.services && commands.includes("write") ? returnsOf(kind, card.id).filter((one) => mayWrite(one.kind)) : []
   const [picking, setPicking] = useState(false)
   const [basedOpen, setBasedOpen] = useState(false)
   const [linkedOpen, setLinkedOpen] = useState(false)
@@ -150,7 +152,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
               <Undo2 className="size-4" aria-hidden /> {t("commands.unpost")}
             </Button>
           )}
-          {(commands.includes("basedOn") || payments.length > 0) && card && (
+          {(commands.includes("basedOn") || payments.length > 0 || returns.length > 0) && card && (
             <div className="relative">
               <Button variant="outline" onClick={() => setBasedOpen((open) => !open)} disabled={busy} aria-expanded={basedOpen} data-testid="command-basedOn">
                 {t("commands.basedOn")} <ChevronDown className="size-4" aria-hidden />
@@ -165,6 +167,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                     </li>
                   ))}
                   {payments.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid={`based-on-${one.kind}`}>{t(`kinds.${one.kind}`)}</Link></li>)}
+                  {returns.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid={`based-on-${one.kind}`}>{t(`kinds.${one.kind}`)}</Link></li>)}
                 </ul>
               )}
             </div>

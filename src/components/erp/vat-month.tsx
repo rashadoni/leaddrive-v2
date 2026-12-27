@@ -187,6 +187,8 @@ function Line({ work, line, now }: { work: VatWork; line: DraftRow; now: string 
   // One that has just been added has no sum yet: it opens to be given one.
   const [open, setOpen] = useState(!line.typed.amount)
   const row = line.row!
+  /** Goods of it went back after its VAT had been taken: the sum returns to what is owed (card 040). */
+  const below = row.returned === true && line.typed.amount.startsWith("-")
   const wrong = work.has(line.key, "amount") || work.has(line.key, "document")
   const shown = open || wrong
   const vat = (sum: string, tax: string) => t("withVat", { sum: figure(sum), vat: figure(tax) })
@@ -195,12 +197,12 @@ function Line({ work, line, now }: { work: VatWork; line: DraftRow; now: string 
       <button type="button" aria-expanded={shown} onClick={() => setOpen((before) => !before)} className="flex w-full flex-wrap items-center gap-x-3.5 gap-y-2 rounded-2xl p-2.5 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[52rem]:grid @[52rem]:grid-cols-[2.75rem_minmax(0,1.4fr)_minmax(0,1fr)_9.5rem_8rem]">
         <Badge name={row.counterpartyName} />
         <span className="min-w-0 flex-1 basis-24"><b className="block break-words leading-snug">{row.counterpartyName}</b><span className="block text-sm text-muted-foreground">{nameOf(row.document)}{row.services ? ` · ${t(row.goods ? "goodsAndService" : "service")}` : ""}</span></span>
-        <span className="min-w-0 @max-[52rem]:order-3 @max-[52rem]:w-full @max-[52rem]:pl-[3.6rem]">
+        {below ? <span className="min-w-0 text-sm leading-snug text-muted-foreground @max-[52rem]:order-3 @max-[52rem]:w-full @max-[52rem]:pl-[3.6rem]" data-testid={`vat-returned-${line.key}`}>{t("returnedText")}</span> : <span className="min-w-0 @max-[52rem]:order-3 @max-[52rem]:w-full @max-[52rem]:pl-[3.6rem]">
           <span className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-border/70" aria-hidden><span className="block h-full rounded-full bg-emerald-600" style={{ width: `${paidPart(row)}%` }} /></span>
           <span className="mt-1 block text-sm tabular-nums text-muted-foreground">{t("paidOf", { paid: figure(row.settled), total: figure(row.total) })}</span>
-        </span>
-        <span className="@max-[52rem]:order-2 @max-[52rem]:w-full @max-[52rem]:pl-[3.6rem] @[52rem]:text-right"><PaidTag row={row} /></span>
-        <b className="whitespace-nowrap text-right text-lg font-extrabold tabular-nums @max-[52rem]:ml-auto" data-testid={`vat-amount-${line.key}`}>{line.typed.amount || "0,00"} ₼</b>
+        </span>}
+        <span className="@max-[52rem]:order-2 @max-[52rem]:w-full @max-[52rem]:pl-[3.6rem] @[52rem]:text-right">{below ? <Tag tone="hot">{t("returnedTag")}</Tag> : <PaidTag row={row} />}</span>
+        <b className="whitespace-nowrap text-right text-lg font-extrabold tabular-nums @max-[52rem]:ml-auto" data-testid={`vat-amount-${line.key}`}>{(line.typed.amount || "0,00").replace("-", "−")} ₼</b>
       </button>
       {shown && (
         <div className="grid gap-x-6 gap-y-3 px-3.5 pb-3.5 pt-1 @[36rem]:grid-cols-2 @[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] @[52rem]:items-end @[52rem]:pl-[4.1rem]" data-testid={`vat-open-${line.key}`}>
@@ -279,6 +281,11 @@ function Late({ work, now }: { work: VatWork; now: string }) {
   )
 }
 
+/** What a line wrote: the VAT taken, or — of goods that went back — given back to what is owed. */
+function Entry({ debit, credit }: { debit: string | null; credit: string | null }) {
+  const t = useTranslations("erpWork.vatMonth")
+  return <span className="flex items-center gap-2" aria-label={t("entry", { debit: debit ?? "—", credit: credit ?? "—" })}><span className={ACCOUNT}>{debit ?? "—"}</span><span className={GO} aria-hidden>←</span><span className={ACCOUNT}>{credit ?? "—"}</span></span>
+}
 const ACCOUNT = "rounded-lg border bg-card px-2 py-0.5 text-sm font-semibold tabular-nums"
 /** «Зачёт проведён»: each invoice with the account its VAT came off (rules P-05, P-08). */
 function Done({ work, now, onEdit }: { work: VatWork; now: string; onEdit: () => void }) {
@@ -299,8 +306,8 @@ function Done({ work, now, onEdit }: { work: VatWork; now: string; onEdit: () =>
         return (
           <li key={`${one.settlementDocumentId}|${one.account}`} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-2xl bg-muted/60 p-3" data-testid={`vat-written-${one.settlementDocumentId}`}>
             <Badge name={row?.counterpartyName ?? ""} />
-            <span className="min-w-0 flex-1 basis-44"><b className="block break-words leading-snug">{row?.counterpartyName}</b><span className="block text-sm text-muted-foreground">{row && nameOf(row.document)}{row?.byAdvance ? ` · ${t("byAdvance")}` : row && paidPart(row) < 100 ? ` · ${t("paidPart", { part: paidPart(row) })}` : ""}</span></span>
-            <span className="flex items-center gap-2" aria-label={t("entry", { debit: "521.02", credit: one.account ?? "—" })}><span className={ACCOUNT}>521.02</span><span className={GO} aria-hidden>←</span><span className={ACCOUNT}>{one.account ?? "—"}</span></span>
+            <span className="min-w-0 flex-1 basis-44"><b className="block break-words leading-snug">{row?.counterpartyName}</b><span className="block text-sm text-muted-foreground">{row && nameOf(row.document)}{row?.byAdvance ? ` · ${t("byAdvance")}` : one.amount.startsWith("-") ? ` · ${t("returnedTag")}` : row && paidPart(row) < 100 ? ` · ${t("paidPart", { part: paidPart(row) })}` : ""}</span></span>
+            <Entry debit={one.amount.startsWith("-") ? one.account : "521.02"} credit={one.amount.startsWith("-") ? "521.02" : one.account} />
             <b className="ml-auto min-w-28 whitespace-nowrap text-right text-lg font-extrabold tabular-nums">{manat(one.amount)}</b>
           </li>
         )

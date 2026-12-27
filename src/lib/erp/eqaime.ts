@@ -3,9 +3,12 @@
  * it is due by the tax authority's rules. The number itself is given in the tax cabinet; the program keeps it.
  */
 
-/** What the document hands over: goods are invoiced the day they leave, services within five days. Returns and advances come with card 040. */
-export type Handed = "goods" | "services"
-export const EQAIME_DAYS: Record<Handed, number> = { goods: 0, services: 5 }
+/**
+ * What the document hands over: goods are invoiced the day they leave, services within five days, a return and a correction within three, an
+ * advance before its money comes (card 040).
+ */
+export type Handed = "goods" | "services" | "return" | "advance"
+export const EQAIME_DAYS: Record<Handed, number> = { goods: 0, services: 5, return: 3, advance: 0 }
 
 /** «Срок»: the last day the e-qaimə of a document of this day may be given. */
 export function eqaimeDue(handed: Handed, documentDate: string): string {

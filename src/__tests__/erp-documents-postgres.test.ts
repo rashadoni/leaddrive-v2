@@ -147,6 +147,7 @@ ${readFileSync("prisma/migrations/20270403150000_erp_statement_lines/migration.s
 ${readFileSync("prisma/migrations/20270404090000_erp_advance_offset/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270405090000_erp_crm_invoices_adjustment/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270406090000_erp_vat_offset/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270407090000_erp_returns/migration.sql", "utf8")}
 ${CONTRACTS_STAND_BY_THEMSELVES}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 

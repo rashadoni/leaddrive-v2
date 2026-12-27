@@ -5,7 +5,7 @@
 import { prisma } from "@/lib/prisma"
 import { bankAccountNames } from "@/lib/erp/bank-accounts-store"
 import { readContracts } from "@/lib/erp/contracts-store"
-import type { BookKind } from "@/lib/erp/documents"
+import { RETURN_KINDS, type BookKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { VAT_RATES } from "@/lib/erp/nomenclature"
 import { MONEY_KINDS } from "@/lib/erp/money-documents"
@@ -18,7 +18,7 @@ export interface AboutChoice { id?: string; text: string; document?: AboutDocume
 
 /** Which documents a kind of analytics is about. */
 const DOCUMENTS: Partial<Record<ListedAbout, readonly BookKind[]>> = {
-  batches: ["receipt", "surplus", "opening"], settlementDocuments: ["receipt", "sale", ...MONEY_KINDS], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
+  batches: ["receipt", "surplus", "opening"], settlementDocuments: ["receipt", "sale", "customer_return", "receipt_correction", ...MONEY_KINDS], issuedInvoices: ["sale"], receivedInvoices: ["receipt"], salesDocuments: ["sale"],
 }
 /**
  * «Банковские счета» and «Статьи движения денежных средств» have a list since card 031, and the payments name them by it. A
@@ -54,8 +54,9 @@ async function listOf(orgId: string, kind: ListedAbout, ids?: readonly string[],
     default: {
       const rows: { id: string; kind: string; number: string; date: Date }[] = await prisma.erpDocument.findMany({
         where: {
-          // The VAT of an advance waits under the payment itself: it is named there, and not offered as an invoice (rule C-06).
-          ...where, kind: { in: [...(DOCUMENTS[kind] ?? []), ...(ids ? MONEY_KINDS : [])] },
+          // The VAT of an advance waits under the payment itself: it is named there, and not offered as an invoice (rule C-06). So is the VAT of
+          // goods a buyer brought back: under his invoice or under the return (rule V-01b).
+          ...where, kind: { in: [...new Set([...(DOCUMENTS[kind] ?? []), ...(ids ? [...MONEY_KINDS, ...RETURN_KINDS, "sale" as const] : [])])] },
           ...(ids ? {} : { state: "posted", ...(asked.legalEntityId ? { legalEntityId: asked.legalEntityId } : {}), ...(asked.counterpartyId && kind !== "batches" ? { counterpartyId: asked.counterpartyId } : {}) }),
         },
         select: { id: true, kind: true, number: true, date: true }, orderBy: [{ date: "desc" }, { number: "desc" }], take: MOST,

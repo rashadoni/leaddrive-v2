@@ -138,7 +138,7 @@ export async function closeAttendanceEmployment(tx: Prisma.TransactionClient, ac
  * account's CREDENTIAL_CHANGED by the person, or the legacy card's
  * MOBILE_PASSWORD_SET_BY_CODE), or they signed in (MOBILE_LOGIN).
  */
-async function firstAppSignIns(tx: Prisma.TransactionClient, organizationId: string, cards: ReadonlyArray<{ id: string; userId: string | null }>) {
+export async function firstAppSignIns(tx: Pick<Prisma.TransactionClient, "$queryRaw">, organizationId: string, cards: ReadonlyArray<{ id: string; userId: string | null }>) {
   const result = new Map<string, string>()
   if (!cards.length) return result
   const keep = (agentId: string, at: Date) => { const iso = at.toISOString(), seen = result.get(agentId); if (!seen || iso < seen) result.set(agentId, iso) }

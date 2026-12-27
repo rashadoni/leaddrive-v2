@@ -78,7 +78,7 @@ export function usualAccount(start: Pick<PaymentStart, "accounts">, legalEntityI
   return ours.find((one) => one.id === asked)?.id ?? (ours.find((one) => one.kind !== "vat_deposit") ?? ours[0])?.id ?? null
 }
 
-export interface Asked { organization: string; operation: string; account: string; counterpartyId: string; counterpartyName: string }
+export interface Asked { organization: string; operation: string; account: string; counterpartyId: string; counterpartyName: string; /** Of a return: what is still to be given back, when its page asks for that much. */ rest?: string }
 function formOf(kind: MoneyKind, start: PaymentStart, saved: PaymentCard | null, asked: Asked): PaymentForm {
   if (saved) {
     return {
@@ -91,7 +91,7 @@ function formOf(kind: MoneyKind, start: PaymentStart, saved: PaymentCard | null,
   const operation = offeredOperations(kind, start.accounts.length).find((one) => one === asked.operation) ?? null
   return {
     legalEntityId, date: line?.date ?? (crm?.takes ? `${crm.takes.date}T12:00:00` : start.now), invoice: crm?.invoice ?? null, operation, counterpartyId: based?.counterpartyId ?? line?.counterpartyId ?? crm?.invoice.counterpartyId ?? (asked.counterpartyId || null), counterpartyName: based?.counterpartyName ?? crm?.invoice.counterpartyName ?? (line?.counterpartyName || asked.counterpartyName), bankAccountId: line ? line.bankAccountId : isBank(kind) ? usualAccount(start, legalEntityId, asked.account) : null,
-    otherBankAccountId: operation && OPERATION_FORMS[operation].other === "bank" ? usualAccount(start, legalEntityId) : null, amount: line ? typed(line.amount) : "", lines: based ? based.lines.map((line) => ({ ...freshLine(), ...line, amount: typed(line.amount), vatAmount: line.vatAmount === vatInside(line.amount, line.vatRate) ? null : typed(line.vatAmount), repay: "document" as RepayWay, settlementDocumentId: based.documentId }))
+    otherBankAccountId: operation && OPERATION_FORMS[operation].other === "bank" ? usualAccount(start, legalEntityId) : null, amount: line ? typed(line.amount) : "", lines: based && based.lines.length === 1 && asked.rest && isSum(readSum(asked.rest)) ? [{ ...freshLine(), ...based.lines[0], amount: typed(readSum(asked.rest)!), vatAmount: null }] : based ? based.lines.map((line) => ({ ...freshLine(), ...line, amount: typed(line.amount), vatAmount: line.vatAmount === vatInside(line.amount, line.vatRate) ? null : typed(line.vatAmount), repay: "document" as RepayWay, settlementDocumentId: based.documentId }))
       // What is left of the invoice and of its VAT, to the kopeck: 120,00 and 18,30 after 80,00 of 200,00 (rule CH-04a).
       : [{ ...freshLine(), ...(line ? { amount: typed(line.amount) } : crm ? { amount: typed(crm.line.amount), vatRate: crm.line.vatRate, vatAmount: crm.line.vatAmount === vatInside(crm.line.amount, crm.line.vatRate) ? null : typed(crm.line.vatAmount) || "0" } : {}) }], paperNumber: line?.paperNumber ?? "", paperDate: line?.day ?? "", purpose: line?.purpose || null, comment: "", cashFlowItemId: undefined,
     moneyAccount: null, costAccount: (operation && COUNTER_ACCOUNT[operation]) ?? null, costItemId: null, vatDue: false, vatPayment: false, vatFromDeposit: false, bankConfirmed: Boolean(line), orderWords: { person: "", basis: "", attached: "" },

@@ -9,6 +9,7 @@
  * such a contract the pack makes the first «at signing» share's invoice — a draft, as everything the pack makes, and
  * held from the client until the contract takes effect (src/lib/clm/invoice-hold.ts).
  */
+import { planForNewInvoice } from "@/lib/invoices/reminder-default"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
@@ -282,7 +283,7 @@ export async function makeAdvanceInvoice(
     const share = shares[advanceIndex]
     if (!share || share.totalAmount <= 0) return { refused: "NOTHING_TO_INVOICE" as const }
     const invoice = await tx.invoice.create({
-      data: shareInvoiceData({
+      data: { reminderPlan: await planForNewInvoice(orgId), ...shareInvoiceData({
         orgId,
         contract,
         invoiceNumber: await generateInvoiceNumber(orgId, tx),
@@ -292,7 +293,7 @@ export async function makeAdvanceInvoice(
         vatRate: toNumber(protocol.vatRate) ?? 0,
         paymentDays: protocol.paymentDays,
         issueDate,
-      }),
+      }) },
       select: { id: true, invoiceNumber: true, totalAmount: true, currency: true, dueDate: true },
     })
     await tx.contractPaymentStage.updateMany({ where: { id: stages[advanceIndex].id, organizationId: orgId }, data: { invoiceId: invoice.id } })

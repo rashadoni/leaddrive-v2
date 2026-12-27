@@ -17,7 +17,7 @@ import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen
 import { Badge, Block, BLOCK, Picture, Pill, PlacesBar, PlacesLegend, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DOCUMENT_PAGES, type DocumentKind } from "@/lib/erp/documents"
+import { BOOK_PAGES, type DocumentKind } from "@/lib/erp/documents"
 import { movesByDay, plainQuantity, weekOf, type DocumentGlance, type StockGlance, type WarehouseSummary } from "@/lib/erp/warehouse-work"
 import { useMayWriteKind } from "@/components/erp/use-may-write"
 import { cn } from "@/lib/utils"
@@ -30,7 +30,7 @@ export const WAREHOUSE_WALL = [
 const OPENS_NEW: Partial<Record<string, DocumentKind>> = { receive: "receipt", sale: "sale", transfer: "transfer", count: "stocktaking", own: "requisition", writeoff: "writeoff" }
 /** Rarer jobs, with their drawings. */
 export const WAREHOUSE_MORE = [
-  ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
+  ["reversal", "/warehouse/returns"], ["surplus", "/warehouse/surpluses"], ["opening", "/warehouse/opening-stock"], ["turnover", "/warehouse/reports/turnover"], ["negative", "/warehouse/reports/negative"],
   ["cost", "/warehouse/reports/movement"], ["chart", "/warehouse/reports/check"],
 ] as const
 /** The directories and the settings, by the name the menu gives them. */
@@ -167,7 +167,7 @@ function Waiting({ data }: { data: WarehouseSummary }) {
         {late > 0 && row("eqaime", "eqaime", t("eqaime", { count: late }), lateNames.join(", "), "/warehouse/documents?shelf=eqaime", t("writeNumber"), true)}
         {late === 0 && missing > 0 && row("eqaime", "eqaime", t("eqaimeToday", { count: missing }), t("eqaimeTodayText"), "/warehouse/documents?shelf=eqaime", t("writeNumber"))}
         {data.negative > 0 && row("negative", "negative", t("negative", { count: data.negative }), t("negativeText"), "/warehouse/reports/negative", t("look"))}
-        {data.drafts.first.map((one) => row(`draft-${one.id}`, one.kind === "stocktaking" ? "count" : "draft", draftName(one), t("draftText", { day: day(one.date) }), `${DOCUMENT_PAGES[one.kind]}/${one.id}`, t("continue")))}
+        {data.drafts.first.map((one) => row(`draft-${one.id}`, one.kind === "stocktaking" ? "count" : "draft", draftName(one), t("draftText", { day: day(one.date) }), `${BOOK_PAGES[one.kind]}/${one.id}`, t("continue")))}
         {missing === 0 && fine("eqaime", "eqaime", t("eqaimeFine"))}
         {data.negative === 0 && fine("negative", "stock", t("negativeFine"))}
         {data.drafts.count === 0 && fine("drafts", "draft", t("draftsFine"))}

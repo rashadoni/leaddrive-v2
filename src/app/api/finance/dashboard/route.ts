@@ -81,7 +81,7 @@ function alertsOf(figures: readonly OverviewFigures[]): FinanceAlert[] {
     alerts.push({
       id: "ar-overdue", type: "overdue_invoice", severity: invoices.count > 5 ? "critical" : "warning",
       message: `${invoices.count} overdue invoice(s) — ${invoices.amount}`, messageKey: "alertMsg.overdueInvoices", params: invoices,
-      link: "/finance?tab=receivables",
+      link: "/invoices?view=customers",
     })
   }
   const bills = late("payables")

@@ -1649,3 +1649,7 @@ main .lucide-search:has(+ input:not(.ai-search-input)) {
 html[data-board-tree="on"] [data-board-tabs] {
   display: none !important;
 }
+
+/* The first steps of a new company fill «Bu gün» (attendance-first-steps.tsx): the section's second menu and its films
+   wait until the questions are answered. */
+body:has([data-first-steps]) :is([data-testid="attendance-section-tabs"], aside[data-help-video-widget], [data-testid="help-video-first-visit"]) { display: none; }

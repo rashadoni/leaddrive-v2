@@ -65,7 +65,9 @@ const isScope = (scope: string): scope is ErpScope => scope === "warehouse" || s
 const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/warehouse\/documents\/sale(\/|$)/, "sell"],
   [/^\/api\/v1\/warehouse\/invoices(\/|$)/, "sell"],
-  [/^\/api\/v1\/warehouse\/(documents|eqaime)(\/|$)/, "stock"],
+  // What follows an invoice (card 040): a buyer's goods are taken back by whoever sells.
+  [/^\/api\/v1\/warehouse\/returns\/customer_return(\/|$)/, "sell"],
+  [/^\/api\/v1\/warehouse\/(documents|eqaime|returns)(\/|$)/, "stock"],
   [/^\/api\/v1\/warehouse\/(nomenclature|nomenclature-groups|units|counterparties|contracts|warehouses|cost-items|other-income-expenses)(\/|$)/, "directories"],
   [/^\/api\/v1\/warehouse\/(file-load|posting-settings)(\/|$)/, "settings"],
   [/^\/api\/v1\/accounting\/(accounts|account-rules)(\/|$)/, "accounts"],

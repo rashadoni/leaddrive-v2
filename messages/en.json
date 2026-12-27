@@ -791,7 +791,8 @@
     "accountingMoneyFlow": "Cash balances and cash flow by articles",
     "accountingUnpaid": "Whom to remind; the cash book and printing are here too",
     "accountingCashBook": "A sheet for every day, two copies in the PDF",
-    "accountingVat": "How much VAT to pay and which VAT to take off"
+    "accountingVat": "How much VAT to pay and which VAT to take off",
+    "warehouseReturns": "A buyer brought goods back, goods go back to a supplier, or the price changed"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1451,7 +1452,8 @@
     "accountingMoneyFlow": "Where the money came from and went",
     "accountingUnpaid": "Unpaid customer invoices",
     "accountingCashBook": "Cash book",
-    "accountingVat": "VAT of the month"
+    "accountingVat": "VAT of the month",
+    "warehouseReturns": "Returns and price changes"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -8197,7 +8199,7 @@
     "invJourneyCta": "Configure",
     "finAgingTitle": "Aging 90+ days = write-off risk",
     "finAgingDesc": "Focus collection efforts on 90+ day receivables first — they're at highest risk.",
-    "finAgingCta": "View AR",
+    "finAgingCta": "See who owes",
     "finApprTitle": "Payment orders need approval",
     "finApprDesc": "Create → Submit → Approve → Execute. Telegram notification on execution.",
     "finApprCta": "Configure alerts",
@@ -8471,12 +8473,12 @@
       "listDesc": "Contact count updates in real-time for dynamic segments. Shrinking? Engagement is dropping — time for a re-engagement campaign."
     },
     "invoices": {
-      "statsTitle": "Cash Flow at a Glance",
-      "statsDesc": "Watch 'Overdue' — that's money you should have. Click it to filter overdue invoices and send payment reminders.",
-      "newTitle": "Link to Deals",
-      "newDesc": "Always link invoices to deals — tracks revenue per deal and feeds profitability reports. Set net30/net60 to auto-calculate due dates.",
-      "listTitle": "Follow the Money",
-      "listDesc": "Red rows = overdue. Click to send reminders or record payments. AI auto-enrolls overdue invoices in payment reminder journeys."
+      "statsTitle": "What customers owe",
+      "statsDesc": "The whole debt on top, how many days late it is under it. Press a column and only those invoices stay in the list.",
+      "newTitle": "A new invoice — three questions",
+      "newDesc": "For whom, what for, by when. The document itself stands on the right, so you check it before it goes.",
+      "listTitle": "The late ones stand first",
+      "listDesc": "Every row has one button: remind of a late one, send a draft, record a payment. Press the name to open the invoice."
     },
     "finance": {
       "figuresTitle": "Three figures",
@@ -40836,42 +40838,6 @@
     "addEmployeeUserLimit": "The plan's user limit is reached. Free a seat or extend the plan.",
     "addEmployeeInvalid": "Check the name, number and email.",
     "addEmployeeFailed": "Couldn't add. Check the connection and try again.",
-    "setupTitle": "Attendance setup: {done} of {total} done",
-    "setupHint": "Until these steps are done, reports are wrong: days without rules read as absences, leave has no norm. Go through them in order — each takes a couple of minutes.",
-    "setupDo": "Set up",
-    "setupOpen": "Open",
-    "setupSteps": {
-      "hours": {
-        "title": "Working hours",
-        "todo": "When the day starts and when lateness counts",
-        "done": "Set"
-      },
-      "holidays": {
-        "title": "Holidays {year}",
-        "todo": "Enter the public holidays and moved days",
-        "done": "Days entered: {count}"
-      },
-      "branches": {
-        "title": "Branches",
-        "todo": "The office address — for the entrance QR code",
-        "done": "Branches: {count}"
-      },
-      "leave": {
-        "title": "Leave balances",
-        "todo": "Enter the employees' hire dates — the balance is counted from them",
-        "done": "Hire date recorded: {count} of {total}"
-      },
-      "employees": {
-        "title": "Employees",
-        "todo": "Add the people who mark arrival and departure",
-        "done": "Tracked: {count}"
-      },
-      "app": {
-        "title": "LeadDrive Time app",
-        "todo": "Nobody has marked in the app in the last 30 days",
-        "done": "Marking in the app: {count} of {total}"
-      }
-    },
     "preparation": {
       "title": "Employee preparation",
       "hint": "Settings for {date}. These are configuration facts, not confirmation that the phone works.",
@@ -44661,6 +44627,21 @@
           "text": "The VAT paid to suppliers is taken off the VAT on sales. Press any figure to see where it comes from."
         },
         "trouble": "Posted by mistake? Press «Change», or open «More» and unpost it."
+      },
+      "returns": {
+        "one": {
+          "name": "Choose what happened and the invoice",
+          "text": "The program takes the prices, the VAT and the contract from that invoice."
+        },
+        "two": {
+          "name": "Say how much came back",
+          "text": "Below you see at once how the stock, the debt and the VAT will change. Nothing is written yet."
+        },
+        "three": {
+          "name": "The money and the e-qaimə",
+          "text": "If the invoice was paid, the document says who gives the money back. The e-qaimə has to be confirmed by the end of the month."
+        },
+        "trouble": "Made a mistake? Press «Change», or open «More» and unpost it: everything is as it was."
       }
     },
     "start": {
@@ -44709,7 +44690,10 @@
       "writeoff": "Written off: {count, plural, one {# item} other {# items}}",
       "surplus": "Surplus entered: {count, plural, one {# item} other {# items}}",
       "opening": "Opening stock: {count, plural, one {# item} other {# items}}",
-      "stocktaking": "{place}: {count, plural, one {# item} other {# items}} counted"
+      "stocktaking": "{place}: {count, plural, one {# item} other {# items}} counted",
+      "customer_return": "{party} brought back {count, plural, one {# item} other {# items}}",
+      "supplier_return": "{count, plural, one {# item} other {# items}} returned to {party}",
+      "receipt_correction": "{party}: the price changed"
     },
     "kinds": {
       "receipt": {
@@ -44921,7 +44905,10 @@
         "surplus": "Found extra",
         "opening": "Opening stock",
         "stocktaking": "Counted",
-        "operation": "Reversed: {party}"
+        "operation": "Reversed: {party}",
+        "customer_return": "Brought back: {party}",
+        "supplier_return": "Returned to {party}",
+        "receipt_correction": "Price changed: {party}"
       },
       "movesPlain": {
         "receipt": "Came",
@@ -44932,7 +44919,10 @@
         "surplus": "Found extra",
         "opening": "Opening stock",
         "stocktaking": "Counted",
-        "operation": "Reversed"
+        "operation": "Reversed",
+        "customer_return": "Brought back",
+        "supplier_return": "Returned to the supplier",
+        "receipt_correction": "Price changed"
       }
     },
     "steps": {
@@ -45042,12 +45032,17 @@
         "writeoff": "Write off the shortage",
         "pay": "Pay the supplier",
         "paid": "The customer paid",
-        "paidCash": "The customer paid in cash"
+        "paidCash": "The customer paid in cash",
+        "customer_return": "The buyer brought goods back",
+        "supplier_return": "Return to the supplier",
+        "receipt_correction": "The supplier changed the price"
       },
       "wholeInvoice": "A payment for the whole invoice opens, the sum can be changed",
       "serviceSaid": "{party} provided a service",
       "serviceDone": "The service is in the books",
-      "serviceAnother": "Another service"
+      "serviceAnother": "Another service",
+      "howMuchBack": "You say how much came back",
+      "newPrice": "You write the new price"
     },
     "feed": {
       "title": "Documents",
@@ -45201,6 +45196,10 @@
         "chart": {
           "name": "Do the warehouse and the books agree",
           "text": "Whether the pieces are the same"
+        },
+        "reversal": {
+          "name": "Returns",
+          "text": "Goods came back or the price changed"
         }
       }
     },
@@ -45384,7 +45383,8 @@
       "sides": {
         "all": "All",
         "sale": "Sales",
-        "receipt": "Purchases"
+        "receipt": "Purchases",
+        "after": "Returns and advances"
       },
       "allDone": "All written",
       "allDoneText": "No document is left without a number.",
@@ -45393,7 +45393,11 @@
       "written": "Written just now",
       "kinds": {
         "sale": "Sale",
-        "receipt": "Purchase"
+        "receipt": "Purchase",
+        "customer_return": "Return from a buyer",
+        "supplier_return": "Return to a supplier",
+        "receipt_correction": "New price",
+        "advance_invoice": "Invoice of an advance"
       },
       "late": "late",
       "question": "What is the e-qaimə number?",
@@ -45907,7 +45911,9 @@
         "advanceOut": "the account of advances to suppliers",
         "advanceIn": "the account of customer advances",
         "budgetVat": "the account of VAT to the budget",
-        "counter": "the account of the expense or income in the document itself"
+        "counter": "the account of the expense or income in the document itself",
+        "claim": "claims account",
+        "returnVat": "VAT account of the return, in the document"
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "All documents: {account}",
@@ -45926,7 +45932,10 @@
         "cash_in": "cash receipt",
         "cash_out": "cash payment",
         "debt_adjustment": "debt adjustment",
-        "vat_offset": "VAT offset"
+        "vat_offset": "VAT offset",
+        "customer_return": "return from a buyer",
+        "supplier_return": "return to a supplier",
+        "receipt_correction": "price change"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46186,7 +46195,10 @@
         "writeoff": "{count, plural, one {# write-off} other {# write-offs}}",
         "requisition": "{count, plural, one {# own-use issue} other {# own-use issues}}",
         "opening": "{count, plural, one {# opening stock} other {# opening stocks}}",
-        "stocktaking": "{count, plural, one {# stocktaking} other {# stocktakings}}"
+        "stocktaking": "{count, plural, one {# stocktaking} other {# stocktakings}}",
+        "customer_return": "{count, plural, one {# return from a buyer} other {# returns from buyers}}",
+        "supplier_return": "{count, plural, one {# return to a supplier} other {# returns to suppliers}}",
+        "receipt_correction": "{count, plural, one {# price change} other {# price changes}}"
       }
     },
     "openingSums": {
@@ -46237,7 +46249,10 @@
         "advance_invoice": "What did the invoice for an advance write to the books?",
         "debt_adjustment": "What did this adjustment write to the books?",
         "reconciliation": "What did this act write to the books?",
-        "vat_offset": "What did this offset write to the books?"
+        "vat_offset": "What did this offset write to the books?",
+        "customer_return": "What did this return write to the books?",
+        "supplier_return": "What did this return write to the books?",
+        "receipt_correction": "What did the new price write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46256,7 +46271,10 @@
         "advance_invoice": "Invoice for an advance",
         "debt_adjustment": "Debt adjustment",
         "reconciliation": "Reconciliation act",
-        "vat_offset": "VAT offset"
+        "vat_offset": "VAT offset",
+        "customer_return": "Return from a buyer",
+        "supplier_return": "Return to a supplier",
+        "receipt_correction": "Price change"
       },
       "groups": {
         "sale_revenue": {
@@ -46423,6 +46441,56 @@
           "name": "VAT taken off",
           "short": "offset",
           "means": "the VAT paid to the supplier made the debt to the budget smaller"
+        },
+        "return_vat": {
+          "name": "VAT of the return",
+          "short": "VAT",
+          "means": "the debt to the budget stays"
+        },
+        "return_vatExpense": {
+          "name": "VAT of the return",
+          "short": "VAT",
+          "means": "taken off the cost of what was sold"
+        },
+        "return_owed": {
+          "name": "The buyer’s money is with us",
+          "short": "our debt",
+          "means": "our debt until we give it back"
+        },
+        "return_cost": {
+          "name": "The goods went to the supplier",
+          "short": "goods",
+          "means": "at the cost it had in stock"
+        },
+        "return_supplierVat": {
+          "name": "VAT of the return",
+          "short": "VAT",
+          "means": "less is taken off"
+        },
+        "return_difference": {
+          "name": "Price difference",
+          "short": "difference",
+          "means": "the invoice price is not the cost of the goods"
+        },
+        "return_debt": {
+          "name": "What we owe the supplier",
+          "short": "debt",
+          "means": "fell by the unpaid part"
+        },
+        "return_advance": {
+          "name": "Advance at the supplier",
+          "short": "advance",
+          "means": "we paid more than the goods cost now"
+        },
+        "return_restore": {
+          "name": "VAT returned to the debt",
+          "short": "VAT to the budget",
+          "means": "cheaper goods, less VAT taken off"
+        },
+        "vat_restore": {
+          "name": "VAT returned to the debt",
+          "short": "returned VAT",
+          "means": "the goods went back after their VAT was taken off"
         }
       },
       "budget": {
@@ -46456,7 +46524,9 @@
         "paidAhead": "Advances to suppliers",
         "gotAhead": "Customer advances",
         "taxes": "Taxes",
-        "vatDeposit": "VAT deposit account"
+        "vatDeposit": "VAT deposit account",
+        "claims": "Claim on a supplier",
+        "vatCost": "VAT in the cost"
       },
       "roles": {
         "stock": "account of the goods",
@@ -46473,7 +46543,9 @@
         "advanceOut": "the account of advances to suppliers",
         "advanceIn": "the account of customer advances",
         "budgetVat": "the account of VAT to the budget",
-        "counter": "the account of the expense or income: choose it in the document"
+        "counter": "the account of the expense or income: choose it in the document",
+        "claim": "claims account",
+        "returnVat": "VAT account of the return: choose it in the document"
       },
       "content": {
         "sale_revenue": "Sale of goods",
@@ -46511,7 +46583,18 @@
         "adjust_advanceOut": "Зачет аванса поставщику",
         "adjust_debts": "Зачет задолженности",
         "adjust_writeoff": "Списание задолженности",
-        "vat_offset": "VAT offset"
+        "vat_offset": "VAT offset",
+        "return_goods": "Return of goods",
+        "return_vat": "VAT of the return",
+        "return_vatExpense": "VAT of the return",
+        "return_owed": "Owed to the buyer for the return",
+        "return_cost": "Return of goods to the supplier",
+        "return_supplierVat": "VAT of the return to the supplier",
+        "return_difference": "Difference on the return",
+        "return_debt": "Debt closed by the return",
+        "return_advance": "Advance by the correction",
+        "return_restore": "VAT restored",
+        "vat_restore": "VAT restored"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -46525,7 +46608,8 @@
         "due": "Owed by debtors",
         "vatOffsets": "VAT offsets",
         "saleVat": "VAT Sales",
-        "saleSettlements": "VAT Separate settlements with customers"
+        "saleSettlements": "VAT Separate settlements with customers",
+        "vatPresented": "VAT presented"
       },
       "columns": {
         "n": "N",
@@ -46565,14 +46649,44 @@
         "vatOnly": "VAT",
         "payNumber": "Number of the payment document",
         "payDate": "Date of the payment document",
-        "operationCode": "Code of the operation"
+        "operationCode": "Code of the operation",
+        "vatAccount": "VAT account"
       },
       "contractOf": "Contract {name}",
       "withoutContract": "No contract",
       "takenBack": "taken out of the books",
       "emptySide": "no second account",
       "emptyTwin": "This document writes nothing to the books: its pair has already moved the money.",
-      "goes": "Out"
+      "goes": "Out",
+      "ofReturns": {
+        "customer_return": {
+          "sale_revenue": {
+            "name": "Sales became less",
+            "short": "income",
+            "means": "the buyer’s debt and our income fell"
+          },
+          "sale_cost": {
+            "name": "The goods are back in stock",
+            "short": "cost",
+            "means": "at the cost it left with"
+          }
+        },
+        "receipt_correction": {
+          "purchase_goods": {
+            "name": "Cost of the goods",
+            "short": "goods",
+            "means": "changed by the difference in price"
+          },
+          "purchase_vat": {
+            "name": "Supplier’s VAT",
+            "short": "VAT",
+            "means": "changed with the price"
+          }
+        }
+      },
+      "between": "{debit} ← {credit}",
+      "returnedGoods": "Return",
+      "presented": "VAT presented by the supplier"
     },
     "own": {
       "ask": {
@@ -46785,7 +46899,10 @@
         "cash_in": "Cash receipt reversed",
         "cash_out": "Cash payment reversed",
         "debt_adjustment": "Debt adjustment reversed",
-        "vat_offset": "VAT offset taken back"
+        "vat_offset": "VAT offset taken back",
+        "customer_return": "Return from a buyer reversed",
+        "supplier_return": "Return to a supplier reversed",
+        "receipt_correction": "Price change reversed"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -46801,7 +46918,10 @@
         "cash_in": "Cash receipt reversed: {party}",
         "cash_out": "Cash payment reversed: {party}",
         "debt_adjustment": "Debt adjustment reversed: {party}",
-        "vat_offset": "VAT offset taken back: {party}"
+        "vat_offset": "VAT offset taken back: {party}",
+        "customer_return": "Return from {party} reversed",
+        "supplier_return": "Return to {party} reversed",
+        "receipt_correction": "Price change reversed: {party}"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -47097,7 +47217,10 @@
         "cash_in": "money came to the cash desk",
         "cash_out": "paid from the cash desk",
         "debt_adjustment": "debt adjusted",
-        "vat_offset": "VAT was taken off"
+        "vat_offset": "VAT was taken off",
+        "customer_return": "a buyer brought goods back",
+        "supplier_return": "goods returned to the supplier",
+        "receipt_correction": "the supplier changed the price"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -47730,7 +47853,9 @@
         "receipt": "Receipt {number}, {day}",
         "sale": "Sale {number}, {day}",
         "payment": "Payment {number}, {day}",
-        "operation": "Manual entry {number}, {day}"
+        "operation": "Manual entry {number}, {day}",
+        "return": "Return {number}, {day}",
+        "correction": "New price {number}, {day}"
       },
       "purpose": {
         "went": "Payment for goods",
@@ -47846,7 +47971,9 @@
         "total": "Invoice amount {total}",
         "clear": "Without the invoice",
         "name": "Invoice"
-      }
+      },
+      "returnLeft": "{left} of this return is left. If you keep the whole sum, the extra opens a new debt.",
+      "returnNone": "Nothing is left of this return: the payment opens a new debt."
     },
     "advance": {
       "paidUs": "The customer paid ahead",
@@ -48675,6 +48802,272 @@
           "paidVat": "Paid VAT",
           "amount": "Sum to offset"
         }
+      },
+      "returnedText": "The goods went back or became cheaper after their VAT was taken off: the sum returns to the debt.",
+      "returnedTag": "returns to the debt"
+    },
+    "returns": {
+      "back": "Warehouse",
+      "title": "Returns and price changes",
+      "titleText": "What buyers brought back, what went back to suppliers and where the price changed.",
+      "what": "What happened?",
+      "noKind": "There is no such document.",
+      "jobs": {
+        "customer_return": {
+          "name": "A buyer brought goods back",
+          "text": "The goods come to the warehouse, the debt falls"
+        },
+        "supplier_return": {
+          "name": "We return goods to a supplier",
+          "text": "The goods leave the warehouse, our debt falls"
+        },
+        "receipt_correction": {
+          "name": "A supplier changed the price",
+          "text": "The goods stay, only the sum changes"
+        }
+      },
+      "all": "All returns",
+      "last": "Latest returns",
+      "showAll": "All",
+      "nothing": "Nothing has been returned yet.",
+      "most": "The latest {count} documents are shown.",
+      "waits": {
+        "weOwe": "money to give back",
+        "theyOwe": "waiting for money",
+        "eqaime": "e-qaimə not confirmed",
+        "done": "done"
+      },
+      "rows": {
+        "customer_return": "brought back by the buyer",
+        "supplier_return": "returned to the supplier",
+        "receipt_correction": "the supplier changed the price"
+      },
+      "which": {
+        "customer_return": "Which sale is it from?",
+        "supplier_return": "Which receipt is it from?",
+        "receipt_correction": "Which receipt has the new price?"
+      },
+      "whichText": "The program takes the rest from this invoice.",
+      "find": {
+        "customer": "Buyer or invoice number",
+        "supplier": "Supplier or invoice number"
+      },
+      "notFound": "No such invoice.",
+      "none": {
+        "sale": "There are no posted sales yet.",
+        "receipt": "There are no posted receipts yet."
+      },
+      "invoice": {
+        "sale": "sale No. {number} · {day} · {count, plural, one {# item} other {# items}}",
+        "receipt": "receipt No. {number} · {day} · {count, plural, one {# item} other {# items}}"
+      },
+      "hadReturn": "partly returned or repriced already",
+      "paid": {
+        "whole": "paid",
+        "none": "not paid",
+        "part": "{sum} unpaid"
+      },
+      "choose": "Choose",
+      "chooseOf": "Choose: {party}, No. {number}",
+      "of": {
+        "sale": "sale No. {number} of {day}",
+        "receipt": "receipt No. {number} of {day}",
+        "saleShort": "Sale No. {number}",
+        "receiptShort": "Receipt No. {number}"
+      },
+      "ask": {
+        "customer_return": "What came back?",
+        "supplier_return": "What do we return?",
+        "receipt_correction": "What is the price now?"
+      },
+      "everything": {
+        "customer_return": "All came back",
+        "supplier_return": "Return all"
+      },
+      "oldStays": "The old invoice stays as it is, the difference is a document of its own.",
+      "withVat": "With VAT",
+      "difference": "Difference with VAT",
+      "stop": "Leave as it was",
+      "draft": "Save a draft",
+      "post": "Post the return: {sum}",
+      "postPlain": "Post the return",
+      "postPrice": "Post the new price: {sum}",
+      "postPricePlain": "Post the new price",
+      "change": "Change",
+      "day": "Date",
+      "warehouse": "Warehouse",
+      "chooseWarehouse": "Choose a warehouse",
+      "problems": {
+        "lines": "Say how much of at least one item",
+        "date": "Not before the day of the invoice",
+        "warehouseId": "Choose a warehouse",
+        "quantity": "Write the quantity as a number",
+        "price": "Write the price as a number",
+        "tooMuch": "No more than {left} {unit}"
+      },
+      "had": {
+        "sale": "{quantity} {unit} sold at {price}",
+        "salePlain": "{quantity} {unit} sold",
+        "receipt": "{quantity} {unit} came at {price}",
+        "receiptPlain": "{quantity} {unit} came"
+      },
+      "allBack": "all of it was returned",
+      "inStock": "{quantity} in stock",
+      "howMany": "How many",
+      "allThere": "all there is: {quantity}",
+      "allSold": "all {quantity}",
+      "allCame": "all {quantity}",
+      "was": "Was",
+      "became": "Now",
+      "vatAccount": {
+        "title": "Which account does the VAT of the return leave?",
+        "without": "Without it the document is not posted.",
+        "chosen": "It leaves account {account}.",
+        "own": "{account}, as in the invoice",
+        "other": "Another account",
+        "which": "Choose an account",
+        "problem": "Choose the VAT account"
+      },
+      "eqaime": {
+        "title": "Invoice of the return (e-qaimə)",
+        "text": "It is issued within 3 days. If it is not confirmed by the end of the month, the tax authority cancels it.",
+        "number": "Number",
+        "day": "Date",
+        "confirmedByBuyer": "When did the buyer confirm it?",
+        "confirmedBySupplier": "When did the supplier confirm it?",
+        "wrong": "«MT» and twelve digits, or leave it empty",
+        "confirmed": "confirmed",
+        "late": "too late",
+        "left": "{count, plural, one {# day left} other {# days left}}",
+        "save": "Save",
+        "titlePrice": "Invoice with the new price (e-qaimə)"
+      },
+      "written": {
+        "return": "Return No. {number}",
+        "returnPosted": "Return No. {number} is posted",
+        "price": "New price No. {number}",
+        "pricePosted": "New price No. {number} is posted"
+      },
+      "done": {
+        "customer_return": "The goods are back in the warehouse",
+        "supplier_return": "The goods went to the supplier",
+        "receipt_correction": "The new price is written"
+      },
+      "each": "at {price}",
+      "priceChanged": "{quantity} {unit}: was {was}, now {now}",
+      "whatWritten": "What was written?",
+      "edit": "Change",
+      "more": "More",
+      "money": {
+        "customer_return": {
+          "title": "You owe the buyer {sum}",
+          "text": "This invoice was paid.",
+          "textVat": "This invoice was paid. On the day you give the money back, what you owe the budget falls by {vat} too.",
+          "press": "Give the money back: {sum}",
+          "done": "The buyer has the money back"
+        },
+        "supplier_return": {
+          "title": "The supplier owes you {sum}",
+          "text": "You paid this invoice, now the money has to come back.",
+          "press": "The money came: {sum}",
+          "done": "The supplier gave the money back"
+        },
+        "receipt_correction": {
+          "title": "The supplier holds an advance of yours: {sum}",
+          "text": "The invoice was paid and the goods became cheaper. The next invoice takes this advance by itself.",
+          "done": "The advance went to a later invoice"
+        },
+        "cash": "In cash"
+      },
+      "effects": {
+        "title": "What will change?",
+        "stock": "Warehouse",
+        "stockIn": "The goods come to «{warehouse}» at the cost they left with.",
+        "stockOut": "The oldest goods leave first: {batches}.",
+        "batch": "{quantity} {unit} of {day}",
+        "stockOutPlain": "The goods leave «{warehouse}».",
+        "rest": "and {count} more",
+        "debtBuyer": "{party} owes us",
+        "debtSupplier": "We owe {party}",
+        "dearer": "The goods are dearer, you pay the supplier {sum} more.",
+        "unpaid": {
+          "customer_return": "No money came yet, there is nothing to give back.",
+          "supplier_return": "The invoice is not paid, the debt falls by itself.",
+          "receipt_correction": "The invoice is not paid, the debt falls by itself."
+        },
+        "paid": {
+          "customer_return": "The invoice was paid, the money goes back to the buyer.",
+          "supplier_return": "We paid the invoice, the supplier gives the money back.",
+          "receipt_correction": "The invoice is paid in full, the extra becomes an advance. The next invoice takes it by itself."
+        },
+        "half": {
+          "customer_return": "{sum} paid already goes back to the buyer.",
+          "supplier_return": "{sum} we paid already comes back to us.",
+          "receipt_correction": "{sum} we paid already becomes an advance."
+        },
+        "back": {
+          "customer_return": "to give back",
+          "supplier_return": "comes back to us",
+          "receipt_correction": "advance"
+        },
+        "vat": "VAT",
+        "vatBuyer": "It goes to account {account}. The debt to the budget stays, the monthly offset does not take it.",
+        "vatBuyerCost": "It goes to account {account} and lowers the cost of what was sold. The debt to the budget stays.",
+        "vatOffset": "VAT to take off",
+        "vatLess": "Less VAT of this invoice will be taken off.",
+        "vatTaken": "This VAT was taken off already. In the VAT of the month it returns to what you owe.",
+        "vatMore": "It is taken off once we pay.",
+        "budget": "Owed to the budget",
+        "restored": "This VAT was taken off already, it returns to the debt.",
+        "restoredEarly": "This VAT was not taken off yet, but it is still added to the debt. If you do not need that, clear the tick.",
+        "restore": "Return the VAT to the debt",
+        "cost": "Cost of the goods",
+        "cheaper": "The goods in stock become cheaper. What was sold is not counted again.",
+        "costMore": "The goods in stock become dearer. What was sold is not counted again."
+      },
+      "sheet": {
+        "all": "All",
+        "date": "Date",
+        "number": "Number",
+        "kind": "Document",
+        "counterparty": "Counterparty",
+        "source": "Source document",
+        "total": "Total",
+        "eqaime": "E-qaimə No.",
+        "confirmed": "Confirmed on",
+        "organization": "Organization",
+        "creating": "{kind} (new)",
+        "saleDocument": "Sale document",
+        "receiptDocument": "Receipt document",
+        "claimAccount": "Claims account",
+        "confirmedOn": "Confirmed on",
+        "vatAccount": "VAT account",
+        "vatAccountEmpty": "«VAT account» is not filled in",
+        "restoreVat": "Restore VAT in the sales book",
+        "goods": "Goods",
+        "fillBySale": "Fill from the sale",
+        "fillByReceipt": "Fill from the receipt",
+        "add": "Add",
+        "item": "Item",
+        "quantity": "Quantity",
+        "price": "Price",
+        "priceBefore": "Price before",
+        "priceAfter": "Price after",
+        "amount": "Amount",
+        "rate": "VAT %",
+        "vat": "VAT",
+        "totalBefore": "Total before",
+        "totalAfter": "Total after",
+        "cost": "Cost",
+        "accounts": {
+          "stock": "Goods account",
+          "income": "Income account",
+          "expense": "Expense account",
+          "vat": "VAT account"
+        },
+        "noLines": "No lines. Fill them with the button above.",
+        "remove": "Remove the line: {item}",
+        "whole": "Total"
       }
     }
   },
@@ -52794,7 +53187,12 @@
       "REPORT_SUBKONTO": "Choose a kind of analytics.",
       "SUMS_CLOSED": "This report is in amounts, and your profile does not show them.",
       "COST_NOT_KEPT": "Costs are not kept yet. Choose the month in “Cost of goods”.",
-      "SETTINGS_NOT_FOUND": "These settings are gone."
+      "SETTINGS_NOT_FOUND": "These settings are gone.",
+      "RETURN_SOURCE_NOT_FOUND": "This invoice was not found.",
+      "RETURN_SOURCE_NOT_POSTED": "The invoice is not posted. Post it first.",
+      "RETURN_BEFORE_SOURCE": "A return cannot be before its invoice. Change the date.",
+      "RETURN_TOO_MUCH": "The invoice does not have that much left. Check the quantity.",
+      "RETURN_LINE": "There is a mistake in a line. Check the number."
     }
   },
   "erpReports": {
@@ -52932,7 +53330,10 @@
       "advance_invoice": "Invoice issued",
       "debt_adjustment": "Debt adjustment",
       "reconciliation": "Reconciliation act",
-      "vat_offset": "VAT offset"
+      "vat_offset": "VAT offset",
+      "customer_return": "Return from a buyer",
+      "supplier_return": "Return to a supplier",
+      "receipt_correction": "Receipt correction"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -52997,7 +53398,18 @@
       "adjust_advanceOut": "Зачет аванса поставщику",
       "adjust_debts": "Зачет задолженности",
       "adjust_writeoff": "Списание задолженности",
-      "vat_offset": "VAT offset"
+      "vat_offset": "VAT offset",
+      "return_goods": "Return of goods",
+      "return_vat": "VAT of the return",
+      "return_vatExpense": "VAT of the return",
+      "return_owed": "Owed to the buyer for the return",
+      "return_cost": "Return of goods to the supplier",
+      "return_supplierVat": "VAT of the return to the supplier",
+      "return_difference": "Difference on the return",
+      "return_debt": "Debt closed by the return",
+      "return_advance": "Advance by the correction",
+      "return_restore": "VAT restored",
+      "vat_restore": "VAT restored"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -53272,7 +53684,10 @@
       "advance_invoice": "Invoice issued",
       "debt_adjustment": "Debt adjustment",
       "reconciliation": "Reconciliation act",
-      "vat_offset": "VAT offset"
+      "vat_offset": "VAT offset",
+      "customer_return": "Return of goods from a buyer",
+      "supplier_return": "Return of goods to a supplier",
+      "receipt_correction": "Receipt correction"
     },
     "operations": {
       "goods": "Goods (invoice)",
@@ -55921,6 +56336,180 @@
       "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "On the certificate’s date the employee has not started yet."
     }
   },
+  "attendanceFirst": {
+    "welcome": "Welcome, {name}!",
+    "welcomeNoName": "Welcome!",
+    "promise": "{count, plural, one {One question, and it works} other {# questions, and it works}}",
+    "now": "Now",
+    "then": "Later",
+    "done": "Done",
+    "next": "Next",
+    "skip": "I'll do it later",
+    "saving": "Saving…",
+    "failed": "Not saved. Try again.",
+    "loading": "Loading…",
+    "steps": {
+      "company": "Company",
+      "hours": "Hours",
+      "employees": "People",
+      "marking": "Marking",
+      "app": "App"
+    },
+    "company": {
+      "title": "What is your company's VÖEN?",
+      "text": "We take the name, address and director from the tax register.",
+      "find": "Find",
+      "finding": "Looking…",
+      "edit": "Edit",
+      "name": "Name",
+      "address": "Address",
+      "director": "Director",
+      "confirm": "Correct, next",
+      "byHand": "If the register did not find it, type it in.",
+      "needName": "Type the company's name.",
+      "live": "This is how your orders will look",
+      "order": "ORDER No. 1-K on hiring",
+      "orderText": "Aysel Nümunəvi is to be hired as a manager.",
+      "full": "No blanks left.",
+      "blank": "Type the VÖEN and the blanks fill in."
+    },
+    "hours": {
+      "title": "When does the working day start?",
+      "text": "Anyone on another schedule gets their own hours later.",
+      "days": "Which days do you work?",
+      "d5": "5 days",
+      "d5t": "Mon – Fri",
+      "d6": "6 days",
+      "d6t": "Mon – Sat",
+      "d7": "Every day",
+      "d7t": "Set shifts up later",
+      "start": "Starts",
+      "end": "Ends",
+      "minus30": "−30 min",
+      "plus30": "+30 min",
+      "earlier": "{what}: 30 minutes earlier",
+      "later": "{what}: 30 minutes later",
+      "grace": "How many minutes late is fine?",
+      "none": "None",
+      "minutes": "{count} minutes",
+      "holidays": "Add the {year} holidays",
+      "holidaysText": "The fixed ones now, Ramadan and Gurban once the government decides",
+      "holidaysFailed": "The hours are saved, the holidays are not. Add them in Settings.",
+      "live": "This is how it will count",
+      "came": "arrived {time}",
+      "onTime": "On time",
+      "lateWord": "Late",
+      "lunch": "Lunch {from}–{to} is not working time.",
+      "from": "Counted from {date}."
+    },
+    "employees": {
+      "title": "Who works for you?",
+      "text": "Start with two or three, add the rest later.",
+      "name": "Name",
+      "phone": "WhatsApp number",
+      "add": "Add",
+      "adding": "Adding…",
+      "needName": "Type the name.",
+      "open": "Open the People page",
+      "excel": "Have a list in Excel?",
+      "live": "Your team: {count}",
+      "empty": "Empty so far. Add the first person.",
+      "more": "and {count} more",
+      "seats": "People do not take user seats of your plan."
+    },
+    "marking": {
+      "title": "How should they mark arriving?",
+      "text": "Each on their own phone. You can change it later.",
+      "button": "Just a button",
+      "buttonText": "The simplest. Where it was pressed is not checked",
+      "qr": "QR at the door",
+      "qrText": "Scans the code on a tablet at the door",
+      "double": "QR and the phone's place",
+      "doubleText": "The strictest. The person gives consent",
+      "where": "Where is your office?",
+      "pick": "Show on the map",
+      "change": "Change the place",
+      "radius": "{meters} m around this point",
+      "needPlace": "Show the office on the map.",
+      "onMap": "The office is on the map.",
+      "office": "Office",
+      "pointOnly": "The point chosen on the map",
+      "afterQr": "You connect the tablet at the door later. Until then arrivals are recorded without the place confirmed.",
+      "afterDouble": "The phone's place is checked once you approve the consent text in Settings.",
+      "live": "This is what the person sees. Press it",
+      "came": "I'm here",
+      "scan": "Scan QR",
+      "marked": "Marked",
+      "idle": "Day not started",
+      "noPlace": "place not checked",
+      "inOffice": "at the office"
+    },
+    "app": {
+      "title": "Hand the app out",
+      "text": "Each signs in with their number; the code comes by WhatsApp.",
+      "message": "Hello! We mark arriving and leaving on the phone.\n1. Get the LeadDrive Time app: {url}\n2. Type your number, the code comes by WhatsApp\n3. Mark when you get to work",
+      "send": "Open the text in WhatsApp",
+      "sendText": "You choose the group and send it",
+      "print": "Print the leaflet",
+      "printText": "A QR and the steps, for the wall",
+      "finish": "Done",
+      "live": "In the app: {count} / {total}",
+      "in": "In",
+      "wait": "Waiting",
+      "self": "The list updates itself. No need to wait.",
+      "nobody": "Add people first."
+    },
+    "back": {
+      "title": "Next step: {step}",
+      "text": "{done} of {total} done, what you typed is kept",
+      "go": "Continue",
+      "empty": "You will see here who came today",
+      "emptyText": "As soon as the first person is added."
+    },
+    "ready": "All set. Waiting for the first mark.",
+    "works": "It works. First mark: {name}, {time}",
+    "worksText": "You can change the settings at any time.",
+    "laterTitle": "When you have time",
+    "open": "Open",
+    "laterItems": {
+      "company": {
+        "title": "Company details",
+        "text": "So orders have no blanks"
+      },
+      "hours": {
+        "title": "Working hours",
+        "text": "When the day starts and what counts as late"
+      },
+      "holidays": {
+        "title": "Holidays",
+        "text": "Without them a holiday counts as an absence"
+      },
+      "marking": {
+        "title": "The office's place",
+        "text": "For the QR code at the door"
+      },
+      "screen": {
+        "title": "The screen at the door",
+        "text": "Connect a tablet: it shows the QR code"
+      },
+      "consent": {
+        "title": "The consent text",
+        "text": "Approve it and the phone's place is checked"
+      },
+      "leave": {
+        "title": "Leave balances",
+        "text": "Type the hire dates and the balance counts itself"
+      },
+      "contracts": {
+        "title": "Labour contracts",
+        "text": "Made from the card, signed on the phone"
+      },
+      "pay": {
+        "title": "The first payroll",
+        "text": "Type the salaries; the month is counted from the timesheet"
+      }
+    }
+  },
   "personnelCompany": {
     "pageTitle": "Company details",
     "managersOnly": "Company details are seen by those who run Personnel and by an administrator.",
@@ -56258,6 +56847,409 @@
         "answered": "Answered",
         "solved": "Solved"
       }
+    }
+  },
+  "invoiceBoard": {
+    "title": "Invoices",
+    "new": "New invoice",
+    "search": "Customer, number or title",
+    "loading": "Loading…",
+    "failed": "The invoices could not be read.",
+    "again": "Try again",
+    "back": "Back",
+    "close": "Close",
+    "edit": "Edit",
+    "undo": "Undo",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "groups": "State of the invoices",
+    "bills": "{count, plural, one {# invoice} other {# invoices}}",
+    "showMore": "Show {count, plural, one {# more invoice} other {# more invoices}}",
+    "leftOf": "of {total}",
+    "noCustomer": "No customer named",
+    "nothingFound": "Nothing found",
+    "reset": "Show all invoices",
+    "truncated": "There are more than 10,000 unpaid invoices: the sums do not cover all of them.",
+    "view": {
+      "bills": "Invoices",
+      "customers": "Customers",
+      "monthly": "Every month",
+      "figures": "Figures"
+    },
+    "group": {
+      "all": "All",
+      "late": "Late",
+      "wait": "Awaiting payment",
+      "draft": "Drafts",
+      "paid": "Paid",
+      "off": "Cancelled",
+      "paidThisMonth": "Paid this month"
+    },
+    "act": {
+      "remind": "Remind",
+      "pay": "Paid",
+      "send": "Send",
+      "open": "Open"
+    },
+    "age": {
+      "0": "Not due yet",
+      "1": "1–30 days late",
+      "2": "31–60 days",
+      "3": "Over 60 days"
+    },
+    "state": {
+      "late": "{days, plural, one {# day} other {# days}} late",
+      "today": "Due today",
+      "left": "{days, plural, one {# day} other {# days}} left",
+      "noDay": "No due day",
+      "notReminded": "Not reminded yet",
+      "reminded": "{day}: letter sent",
+      "remindedWhatsapp": "{day}: reminded in WhatsApp",
+      "opened": "Customer opened it: {day}",
+      "notOpened": "The customer has not opened it",
+      "paid": "Paid",
+      "paidBy": "{day}, {how}",
+      "cancelled": "Cancelled",
+      "refunded": "Refunded",
+      "notSent": "Not sent",
+      "bySchedule": "Made by its schedule",
+      "written": "Written: {day}"
+    },
+    "method": {
+      "bank_transfer": "Bank transfer",
+      "cash": "Cash",
+      "card": "Card",
+      "check": "Cheque",
+      "other": "Other"
+    },
+    "hero": {
+      "owe": "Customers owe you",
+      "late": "<b>{sum}</b> of it is late, {count, plural, one {# invoice} other {# invoices}}.",
+      "noLate": "No payment is late.",
+      "other": "And separately: {sum}.",
+      "remind": "Remind the late ones",
+      "allReminded": "Everyone late was reminded today",
+      "nothing": "Nobody owes you",
+      "nothingWhy": "A sent invoice stands here as a debt until it is paid.",
+      "ages": "How long it has been owed"
+    },
+    "bulk": {
+      "who": "Whom to remind?",
+      "what": "Each gets one letter with the link and the PDF of the invoice.",
+      "noEmail": "no e-mail: open the invoice and write in WhatsApp",
+      "go": "Send",
+      "done": "Reminder sent to {count, plural, one {# customer} other {# customers}}",
+      "some": "{sent} sent, {failed} not sent. Those are still in the list."
+    },
+    "customers": {
+      "none": "Nobody owes",
+      "worst": "The oldest is {days, plural, one {# day} other {# days}} late",
+      "open": "{count, plural, one {# unpaid invoice} other {# unpaid invoices}}",
+      "show": "Invoices",
+      "more": "There are {count, plural, one {# more customer} other {# more customers}}: find them by search."
+    },
+    "monthly": {
+      "none": "If you write the same invoice every month, the CRM can make it by itself.",
+      "add": "Add a repeating invoice",
+      "next": "Next: {day}",
+      "over": "Finished",
+      "stopped": "Stopped",
+      "sends": "Goes to the customer at once",
+      "drafts": "A draft is made, you send it",
+      "resume": "Switch it on and it goes on from today",
+      "change": "Change",
+      "switch": "{name}: make the invoice by itself",
+      "every": "every {count} {unit, select, daily {days} weekly {weeks} monthly {months} quarterly {quarters} other {years}}",
+      "per": {
+        "daily": "every day",
+        "weekly": "every week",
+        "monthly": "every month",
+        "quarterly": "every quarter",
+        "yearly": "every year"
+      }
+    },
+    "guide": {
+      "name": "How does it work?",
+      "write": "1. Write the invoice",
+      "writeText": "To whom, for what, by which day. Your details and stamp are put in for you.",
+      "send": "2. Send it",
+      "sendText": "By letter or in WhatsApp. You will see here when the customer opened it.",
+      "paid": "3. Watch the money",
+      "paidText": "A late invoice rises to the top and one button reminds. When the money comes, press «Paid»."
+    },
+    "first": {
+      "title": "Write your first invoice",
+      "text": "Answer three questions and the document is ready. Your company's details come from «Invoice Settings».",
+      "readOnly": "Invoices are written by an administrator, a manager or finance.",
+      "sample": "Sample",
+      "sampleSeller": "Your Company LLC",
+      "sampleCustomer": "Sample Cafe LLC",
+      "sampleLine": "Equipment maintenance"
+    },
+    "pay": {
+      "much": "How much came?",
+      "when": "When?",
+      "how": "How was it paid?",
+      "otherDay": "Another day",
+      "reference": "Payment number, if there is one",
+      "go": "Record the payment",
+      "sumNeeded": "Write how much came.",
+      "tooMuch": "{left} is left on this invoice. More cannot be recorded.",
+      "whole": "{number} is paid in full",
+      "part": "{sum} recorded, {left} left",
+      "takenOff": "The payment was taken back"
+    },
+    "write": {
+      "howRemind": "How to remind?",
+      "howSend": "How to send it?",
+      "email": "Letter",
+      "to": "To",
+      "toPerson": "To: {name}",
+      "text": "Text",
+      "textOptional": "Your own words, if you like",
+      "textPlaceholder": "For example: it was a pleasure working with you",
+      "withFile": "The link and the PDF of the invoice are added to the letter.",
+      "withLink": "The link to the invoice is added under the text.",
+      "goRemind": "Send the reminder",
+      "goSend": "Send the invoice",
+      "openWhatsapp": "Open WhatsApp",
+      "reminded": "Reminder sent: {email}",
+      "sent": "Invoice sent: {email}",
+      "opened": "WhatsApp is open with the text ready: send it there"
+    },
+    "refused": {
+      "NOT_OPEN": "Nothing is owed on this invoice.",
+      "NO_EMAIL": "Write the customer's e-mail.",
+      "NO_PHONE": "Write the customer's number with the country code: +994 50 …",
+      "MAIL_NOT_CONNECTED": "The company's mail is not connected. An administrator connects it in «Settings → Company mail».",
+      "MAIL_FAILED": "The mail did not take the letter. Check the address and send it again.",
+      "CONTRACT_NOT_SIGNED": "Contract {number} is not signed yet. The invoice can go to the customer once it is.",
+      "INVOICE_IN_BOOKS": "The money of this invoice is kept in «Accounting». Refresh the page.",
+      "PAYMENT_IN_BOOKS": "This payment came from a document of «Accounting»: cancel it there.",
+      "INVOICE_IN_POSTED_SALE": "A posted sale stands on this invoice, so it cannot be deleted.",
+      "right": "You do not have the right to do this.",
+      "other": "It did not work. Try again a little later."
+    },
+    "stage": {
+      "draft": "Draft",
+      "sent": "Sent",
+      "opened": "Opened",
+      "paid": "Paid"
+    },
+    "card": {
+      "none": "There is no such invoice. It may have been deleted.",
+      "late": "Payment is {days, plural, one {# day} other {# days}} late",
+      "left": "{days, plural, one {# day} other {# days}} left to pay",
+      "today": "Today is the last day to pay",
+      "noDay": "Awaiting payment",
+      "head": {
+        "draft": "A draft: the customer does not see it",
+        "paid": "Paid in full",
+        "off": "The invoice is cancelled",
+        "refunded": "The money was refunded"
+      },
+      "lateSince": "It was due {day}.",
+      "lastReminder": "Last reminder: {day}.",
+      "neverReminded": "Not reminded yet.",
+      "openedOn": "The customer opened it: {day}.",
+      "notOpened": "The customer has not opened it yet.",
+      "lastPayment": "Last payment: {day}.",
+      "offText": "It is not a debt and stays in the list.",
+      "draftText": "Check it and send it. It becomes a debt once sent.",
+      "call": "Call",
+      "copyLink": "Copy link",
+      "change": "Change",
+      "makeAct": "Make the act",
+      "duplicate": "Make a copy",
+      "restore": "Restore the invoice",
+      "restored": "The invoice is restored",
+      "gaveMyself": "Gave it to the customer yourself?",
+      "markSent": "Mark it as sent",
+      "markedSent": "The invoice is marked as sent",
+      "rest": "Left to pay",
+      "sum": "Invoice amount",
+      "paidSum": "Paid",
+      "paid": "Paid",
+      "whole": "Invoice total",
+      "way": "The way of the invoice",
+      "sheet": "The document"
+    },
+    "payments": {
+      "title": "Payments",
+      "add": "Record",
+      "none": "No payments yet. Load a statement in «Finance → Bank» and the CRM will find the payment and offer it.",
+      "draft": "Payments will stand here once the invoice is sent.",
+      "takeOff": "Take back",
+      "takeOffAsk": "Take back the payment of {sum}?",
+      "takeOffText": "The balance is counted again. If it came from a bank statement, that line waits for a decision again."
+    },
+    "plan": {
+      "title": "The CRM reminds by itself",
+      "off": "Off: only you write to the customer.",
+      "before": "{days, plural, one {# day} other {# days}} before the due day",
+      "onDay": "On the due day",
+      "after": "{days, plural, one {# day} other {# days}} after the due day",
+      "went": "letter sent",
+      "failed": "letter not sent",
+      "noDue": "The invoice has no due day",
+      "stops": "By letter. Stops once it is paid.",
+      "change": "Change the days",
+      "add": "Add a day",
+      "remove": "Remove",
+      "done": "Save",
+      "earlier": "A day earlier",
+      "later": "A day later",
+      "noEmail": "The customer has no e-mail: no letter will go.",
+      "chainRuns": "The old chain of letters is running on this invoice, so the CRM does not write by this list.",
+      "forNew": "Do the same for every new invoice",
+      "stopForNew": "Switch it off for new invoices too",
+      "forNewDone": "The CRM will remind of new invoices by itself",
+      "forNewOff": "Reminders are off for new invoices"
+    },
+    "link": {
+      "title": "The customer's link",
+      "card": "The customer opens the invoice on a phone, downloads the PDF and pays by card.",
+      "plain": "The customer opens the invoice on a phone and downloads the PDF.",
+      "held": "The link appears once contract {number} is signed.",
+      "copy": "Copy the link",
+      "copied": "Link copied",
+      "failed": "The link could not be read. Refresh the page."
+    },
+    "more": {
+      "duplicate": "Make a copy",
+      "duplicateText": "A new draft with the same lines",
+      "bare": "PDF without the stamp",
+      "bareText": "To stamp it on paper",
+      "act": "Acceptance act",
+      "actText": "From the lines of this invoice",
+      "actContract": "Becomes a document of the contract",
+      "chain": "Chain of letters",
+      "chainText": "Reminders set up before",
+      "cancel": "Cancel the invoice",
+      "cancelText": "Leaves the debt, stays in the list",
+      "cancelAsk": "Cancel invoice {number}?",
+      "cancelWhat": "It will not count as a debt or in reports. It can be restored at any time.",
+      "cancelled": "The invoice is cancelled",
+      "delete": "Delete the invoice",
+      "deleteDraft": "Delete the draft",
+      "deleteText": "It cannot be restored"
+    },
+    "facts": {
+      "contact": "Contact",
+      "phone": "Phone",
+      "email": "E-mail",
+      "deal": "Deal",
+      "contract": "Contract",
+      "terms": "Payment term",
+      "ownTerms": "Set separately"
+    },
+    "history": {
+      "title": "History",
+      "made": "Invoice created",
+      "sent": "Sent to the customer",
+      "opened": "The customer opened it",
+      "paid": "{sum} paid",
+      "reminder": "Reminder sent",
+      "reminderWhatsapp": "Reminder opened in WhatsApp",
+      "reminderFailed": "The reminder did not go",
+      "byItself": "sent by the CRM itself"
+    },
+    "file": {
+      "number": "Number",
+      "customer": "Customer",
+      "for": "For",
+      "issued": "Date",
+      "due": "Due day",
+      "state": "State",
+      "late": "Days late",
+      "total": "Amount",
+      "paid": "Paid",
+      "left": "Left",
+      "currency": "Currency"
+    },
+    "form": {
+      "newTitle": "New invoice",
+      "editTitle": "Edit invoice {number}",
+      "who": "For whom?",
+      "what": "What for?",
+      "when": "To be paid by when?",
+      "findCompany": "Start typing the company's name",
+      "another": "Change",
+      "lineName": "Name of the line",
+      "linePlaceholder": "What did you do or sell?",
+      "quantity": "Quantity",
+      "price": "Price",
+      "less": "Less",
+      "more": "More",
+      "removeLine": "Remove the line",
+      "fromCatalogue": "Add from the catalogue",
+      "findProduct": "Search the catalogue",
+      "byAgreement": "by agreement",
+      "blankLine": "Blank line",
+      "vat": "Add {rate}% VAT",
+      "vatText": "Prices are written without VAT",
+      "atOnce": "At once",
+      "days": "{days, plural, one {# day} other {# days}}",
+      "otherDay": "Another day",
+      "lastDay": "Last day to pay",
+      "lastDayIs": "Last day: {day}",
+      "monthly": "Repeat every month",
+      "monthlyText": "Next month's invoice appears by itself, as a draft",
+      "monthlyMade": "From next month the invoice appears by itself: change it under «Every month»",
+      "monthlyFailed": "The invoice is saved but the repeat is not. Set it up under «Every month».",
+      "toPay": "To pay",
+      "keepDraft": "Keep as draft",
+      "checkAndSend": "Check and send",
+      "save": "Save",
+      "failed": "The invoice was not saved. What you wrote is still here: try again.",
+      "left": "Still needed: {what}",
+      "need": {
+        "company": "the customer",
+        "lines": "a line with a price"
+      },
+      "problem": {
+        "company": "Choose the customer.",
+        "lines": "Add at least one line.",
+        "name": "Write the name of the line.",
+        "quantity": "Write the quantity in figures.",
+        "price": "Write the price in figures.",
+        "discount": "A line's discount is from 0 to 100%.",
+        "wholeDiscount": "The discount cannot be more than the invoice.",
+        "due": "The last day cannot be before the invoice's date."
+      },
+      "extra": "More details",
+      "extraText": "Contact, contract, discount, language, note",
+      "extraFilled": "{count, plural, one {# field} other {# fields}} filled in",
+      "notChosen": "Not chosen",
+      "chosenBefore": "Chosen before",
+      "customerFirst": "Choose the customer first",
+      "contactId": "Contact",
+      "dealId": "Deal",
+      "contractId": "Contract",
+      "contractNumber": "Contract number",
+      "contractDate": "Contract date",
+      "recipientEmail": "E-mail to send it to",
+      "title": "Title of the invoice",
+      "titlePlaceholder": "If left empty: Invoice {day}",
+      "discountWhole": "Discount on the whole invoice",
+      "discountKind": "Discount in",
+      "currency": "Currency",
+      "issueDate": "Invoice date",
+      "voen": "Customer's VÖEN",
+      "language": "Language of the document",
+      "signerName": "Who signs",
+      "signerPlaceholder": "If left empty, the person from «Invoice Settings»",
+      "signerTitle": "Signer's position",
+      "columns": "Your own columns",
+      "columnName": "Column name",
+      "addColumn": "Add a column",
+      "removeColumn": "Remove the column",
+      "notes": "Note to the customer",
+      "termsAndConditions": "Payment conditions",
+      "footerNote": "Words at the end of the invoice",
+      "lineText": "Details: what is included, dates",
+      "lineDiscount": "Discount, %",
+      "lineMore": "Add details or a discount"
     }
   }
 }

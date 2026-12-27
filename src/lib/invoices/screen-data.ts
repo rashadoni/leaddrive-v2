@@ -1,0 +1,56 @@
+/**
+ * What the card of an invoice and its form are drawn with beside the invoice itself: the company's requisites as the
+ * document prints them, what was sent to the customer, and what a form offers to press — the last customers and the
+ * products most often invoiced. Runs inside the tenant scope of the route.
+ */
+import type { Prisma } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import { companySigner } from "@/lib/company-signer"
+import { readReminderPlan } from "@/lib/invoices/reminder-plan"
+import { organizationToday } from "@/lib/finance/today"
+
+/** Who the document is from (`settings.invoice`): what stands on the sheet, never the stamp or the file names. */
+export interface InvoiceSeller { name: string; voen: string; address: string; bank: string; account: string; signer: string; signerTitle: string; logo: string }
+
+export interface SentReminder { id: string; at: string; channel: string; status: string; byItself: boolean; recipient: string | null; planDay: number | null; dueOn: string | null }
+
+const word = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+
+export function sellerOf(organizationName: string | null | undefined, settings: unknown): InvoiceSeller {
+  const invoice = ((settings ?? {}) as { invoice?: Record<string, unknown> }).invoice ?? {}
+  const signer = companySigner(invoice)
+  const logo = word(invoice.companyLogoUrl)
+  return {
+    name: word(invoice.companyName) || word(organizationName), voen: word(invoice.companyVoen), address: word(invoice.companyAddress), bank: word(invoice.bankName), account: word(invoice.bankAccount),
+    signer: signer.name ?? "", signerTitle: signer.title ?? "", logo: /^(https:\/\/|\/)/.test(logo) ? logo : "",
+  }
+}
+
+export async function loadCardExtras(orgId: string, invoice: { id: string; chainJourneyId: string | null }) {
+  const [org, reminders, chain] = await Promise.all([
+    prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } }) as Promise<{ name: string; settings: unknown } | null>,
+    prisma.invoiceReminder.findMany({ where: { organizationId: orgId, invoiceId: invoice.id, status: { in: ["sent", "opened", "failed"] } }, orderBy: { createdAt: "desc" }, take: 50 }) as Promise<{ id: string; createdAt: Date; channel: string; status: string; planDay: number | null; dueOn: Date | null; recipient: string | null }[]>,
+    invoice.chainJourneyId ? prisma.journeyEnrollment.count({ where: { organizationId: orgId, journeyId: invoice.chainJourneyId, status: "active" } }) as Promise<number> : null,
+  ])
+  return {
+    seller: sellerOf(org?.name, org?.settings),
+    /** Whether every new invoice starts with «CRM özü xatırladır» on. */
+    planForNew: readReminderPlan(((org?.settings ?? {}) as { invoice?: { reminderPlan?: unknown } }).invoice?.reminderPlan).on,
+    today: organizationToday(org?.settings, new Date()).today.toISOString().slice(0, 10),
+    reminders: reminders.map((row): SentReminder => ({ id: row.id, at: row.createdAt.toISOString(), channel: row.channel, status: row.status, byItself: row.planDay !== null, recipient: row.recipient, planDay: row.planDay, dueOn: row.dueOn?.toISOString().slice(0, 10) ?? null })),
+    /** The old chain of letters: shown only where it was set up; while it runs the plan above is silent. */
+    chain: chain === null ? null : { active: chain > 0 },
+  }
+}
+
+export interface FormOffer { recentCompanies: { id: string; name: string }[]; usedProducts: string[] }
+
+export async function loadFormOffer(orgId: string): Promise<FormOffer> {
+  const [companies, products] = await Promise.all([
+    prisma.invoice.findMany({ where: { organizationId: orgId, companyId: { not: null } }, orderBy: { createdAt: "desc" }, take: 60, select: { company: { select: { id: true, name: true } } } }) as Promise<{ company: { id: string; name: string } | null }[]>,
+    prisma.invoiceItem.groupBy({ by: ["productId"], where: { productId: { not: null }, invoice: { organizationId: orgId } }, _count: { productId: true }, orderBy: { _count: { productId: "desc" } }, take: 6 } satisfies Prisma.InvoiceItemGroupByArgs) as unknown as Promise<{ productId: string }[]>,
+  ])
+  const recent = new Map<string, { id: string; name: string }>()
+  for (const { company } of companies) if (company && recent.size < 6) recent.set(company.id, company)
+  return { recentCompanies: [...recent.values()], usedProducts: products.map((row) => row.productId) }
+}

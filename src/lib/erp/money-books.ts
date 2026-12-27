@@ -21,7 +21,11 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   // «Корректировка долга» (card 036): an advance set against a debt, two debts that meet, a debt written off.
   | "adjust.advance" | "adjust.advanceOut" | "adjust.debts" | "adjust.writeoff"
   // «Взаимозачет НДС» (card 039): the paid VAT of a supplier's invoice off the account it waits on; `itemId` — goods of that account.
-  | "vat.offset"
+  // `vat.restore` — taken once, it comes back: the goods of the invoice went back since (card 040, rule V-04).
+  | "vat.offset" | "vat.restore"
+  // What follows an invoice (card 040): of a buyer's return — its VAT and the money we owe him; of a return to a supplier — the goods through
+  // «Претензии», their VAT, the debt that falls and the difference with the cost; of a correction — the advance and the VAT back in the budget.
+  | "return.vat" | "return.vatExpense" | "return.owed" | "return.cost" | "return.supplierVat" | "return.debt" | "return.difference" | "return.advance" | "return.restore"
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
@@ -30,7 +34,7 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
 export interface FactLine { legalEntityId: string; kind: FactKind; date: string; itemId: string; layerId: string; account: string; costItemId: string; vatRate: string; rulesDay: string; quantity: string; amount: string
   /** Of money: our place it left or came to and the account named for it, the other place of a transfer, what it was paid under and for, the article. */
   placeId: string; placeAccount: string; otherPlaceId: string; contractId: string; settlementDocumentId: string; cashFlowItemId: string
-  /** Of a correction of debts: the settlement of its second side. */
+  /** Of a correction of debts and of a return: the settlement of its second side. */
   otherContractId: string; otherDocumentId: string
 }
 export const factOf = (fact: Pick<FactLine, "legalEntityId" | "kind" | "date" | "itemId" | "amount"> & Partial<FactLine>): FactLine => ({ layerId: "", account: "", costItemId: "", vatRate: "", rulesDay: "", quantity: "0", placeId: "", placeAccount: "", otherPlaceId: "", contractId: "", settlementDocumentId: "", cashFlowItemId: "", otherContractId: "", otherDocumentId: "", ...fact })
@@ -276,7 +280,8 @@ export async function writeMoney(tx: Tx, orgId: string, postingId: string, docum
 
 /**
  * What stands on the earlier payments of a counterparty at the moment of an invoice (rules R-03a, R-04), the earliest first, without the invoice
- * itself: the advances of its contract, the VAT of each that is in the budget, and the cost and VAT settled ahead.
+ * itself: the advances of its contract, the VAT of each that is in the budget, and the cost and VAT settled ahead. A supplier's claim for the
+ * goods we returned is no advance: he gives the money back (rule D-19).
  */
 export async function advancesAt(tx: Tx, orgId: string, side: "supplier" | "customer", head: InvoiceHead & { number: string }): Promise<{ advances: StandingAdvance[]; vat: StandingVat[] }> {
   /** The line was written before the invoice: its document is of an earlier moment, or of the same one with a smaller number. */
@@ -287,7 +292,7 @@ export async function advancesAt(tx: Tx, orgId: string, side: "supplier" | "cust
               FROM "erp_settlements" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId"
              WHERE l."organizationId" = ${orgId} AND l."side" = ${side} AND l."debtKind" = 'advance' AND l."legalEntityId" = ${head.legalEntityId} AND l."counterpartyId" = ${head.counterpartyId} AND l."contractId" = ${head.contractId} AND ${before}
              GROUP BY 1 HAVING SUM(l."amount") > 0) a
-      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = a."documentId"
+      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = a."documentId" AND d."kind" <> 'supplier_return'
       LEFT JOIN (SELECT l."settlementDocumentId" AS "documentId", SUM(CASE l."kind" WHEN 'vat.due' THEN l."amount" ELSE -l."amount" END) AS "vat"
                    FROM "erp_facts" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId"
                   WHERE l."organizationId" = ${orgId} AND l."kind" IN ('vat.due', 'vat.back', 'advance.vat') AND ${before} GROUP BY 1) v ON v."documentId" = a."documentId"
@@ -299,7 +304,7 @@ export async function advancesAt(tx: Tx, orgId: string, side: "supplier" | "cust
               FROM "erp_vat_events" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId"
              WHERE l."organizationId" = ${orgId} AND l."side" = ${side === "customer" ? "sale" : "purchase"} AND l."event" IN ('charged', ${side === "customer" ? "paid" : "settled"}) AND l."legalEntityId" = ${head.legalEntityId} AND l."counterpartyId" = ${head.counterpartyId} AND ${before}
              GROUP BY 1 HAVING SUM(CASE l."event" WHEN 'charged' THEN -l."amount" ELSE l."amount" END) > 0 OR SUM(CASE l."event" WHEN 'charged' THEN -l."vat" ELSE l."vat" END) > 0) s
-      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = s."documentId" AND d."kind" IN ('bank_in', 'bank_out', 'cash_in', 'cash_out')
+      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = s."documentId" AND d."kind" IN ('bank_in', 'bank_out', 'cash_in', 'cash_out', 'customer_return', 'receipt_correction')
      ORDER BY d."date", d."number"`) as StandingVat[]
   return { advances: rates ? advances.map((one) => ({ ...one, bankRate: rates.get(one.documentId) ?? null })) : advances, vat }
 }
@@ -311,7 +316,15 @@ export async function bankRatesOf(tx: Tx, orgId: string, payments: readonly { do
     SELECT DISTINCT ON (l."documentId", l."contractId") l."documentId", l."contractId", l."vatRate" FROM "erp_payment_lines" l
       JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId" AND d."kind" = 'bank_out'
      WHERE l."organizationId" = ${orgId} AND l."documentId" IN (${Prisma.join(payments.map((one) => one.documentId))}) ORDER BY l."documentId", l."contractId", l."lineNo"`) as { documentId: string; contractId: string; vatRate: VatRate }[]
-  return new Map(rows.filter((row) => payments.some((one) => one.documentId === row.documentId && one.contractId === row.contractId)).map((row) => [row.documentId, row.vatRate]))
+  const found = new Map(rows.filter((row) => payments.some((one) => one.documentId === row.documentId && one.contractId === row.contractId)).map((row) => [row.documentId, row.vatRate]))
+  // What a cheaper invoice left as an advance was paid as the invoice was: from the bank, its VAT may be taken again (card 040, rule B-475).
+  const over = (await tx.$queryRaw`
+    SELECT d."id", MIN(l."vatRate") FILTER (WHERE l."total" <> l."totalBefore") AS "vatRate" FROM "erp_documents" d JOIN "erp_document_lines" l ON l."organizationId" = d."organizationId" AND l."documentId" = d."id"
+     WHERE d."organizationId" = ${orgId} AND d."kind" = 'receipt_correction' AND d."id" IN (${Prisma.join(payments.map((one) => one.documentId))})
+       AND EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."settlementDocumentId" = d."basedOnId" AND v."side" = 'purchase' AND v."event" = 'paid' HAVING SUM(v."amount") > 0)
+     GROUP BY d."id"`) as { id: string; vatRate: VatRate | null }[]
+  for (const row of over) if (row.vatRate) found.set(row.id, row.vatRate)
+  return found
 }
 
 /** What an invoice has still to be paid of its cost and of its VAT, by the settlements with the counterparty (rule D-26v). */
