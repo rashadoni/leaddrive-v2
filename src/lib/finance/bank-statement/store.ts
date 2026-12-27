@@ -12,16 +12,19 @@
  */
 import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
+import { loadAccountsNow, loadCashNow } from "@/lib/finance/accounts-now"
 import { BillNotFoundError, BillPaymentRefused } from "@/lib/finance/bill-payment"
 import { recordBillPaymentInTx, removeBillPaymentInTx } from "@/lib/finance/bill-store"
 import { OPEN_BILL_STATUSES, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { executePaymentOrderInTx, OrderNoLongerApprovedError, unexecutePaymentOrderInTx } from "@/lib/finance/payment-order-execution"
+import { organizationToday } from "@/lib/finance/today"
 import { invoiceInBooks } from "@/lib/invoices/books-link"
 import { recordInvoicePaymentInTx, removeInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
 import { readSavedColumns, type ColumnMap } from "./columns"
 import { removeStatementFiles, storeStatementFile } from "./files"
-import { DAY_WINDOW, isSure, suggestionsFor, type Candidate, type CandidateKind, type MatchLine, type Suggestion, withoutBillsOfOrders } from "./match"
+import { DAY_WINDOW, isSure, RECORDED, suggestionsFor, type Candidate, type CandidateKind, type MatchLine, type Suggestion, withoutBillsOfOrders } from "./match"
 import { lineKeys } from "./line-key"
+import { rememberedAnswer, type PastAnswer } from "./memory"
 import { AZ_IBAN, compactAccount, StatementReadError } from "./model"
 import { readStatementFile } from "./read"
 
@@ -50,6 +53,8 @@ export type BankRefusal =
   /** A statement whose lines are decided is not deleted: undo the decisions first. */
   | "STATEMENT_DECIDED"
   | "STATEMENT_NOT_FOUND"
+  /** Ten minutes have passed, or somebody else answered: an administrator takes it back. */
+  | "UNDO_LATE"
 
 export class BankError extends Error {
   constructor(readonly code: BankRefusal, readonly details: Record<string, unknown> = {}) {
@@ -176,7 +181,8 @@ export async function deleteStatement(orgId: string, userId: string | null, stat
 
 // ─── What the tab shows ──────────────────────────────────────────────────────
 
-export interface CandidateView extends Candidate { title: string }
+/** `about` — what the document is for, in its own words. */
+export interface CandidateView extends Candidate { title: string; about: string | null }
 
 type LineRow = Prisma.BankStatementLineGetPayload<Record<string, never>>
 const matchLine = (line: LineRow): MatchLine => ({
@@ -204,22 +210,22 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
   const [invoices, invoicePayments, bills, billPayments, orders] = await Promise.all([
     wantIn ? prisma.invoice.findMany({
       where: { organizationId: orgId, status: { in: OPEN_INVOICE_STATUSES }, currency: { in: currencies } },
-      select: { id: true, invoiceNumber: true, recipientName: true, voen: true, balanceDue: true, currency: true, company },
+      select: { id: true, invoiceNumber: true, title: true, recipientName: true, voen: true, balanceDue: true, currency: true, company },
       take: 2000,
     }) : [],
     wantIn ? prisma.invoicePayment.findMany({
       where: { organizationId: orgId, bankLine: { is: null }, paymentDate: { gte: from, lt: to }, currency: { in: currencies } },
-      select: { id: true, amount: true, currency: true, paymentDate: true, invoice: { select: { invoiceNumber: true, recipientName: true, voen: true, company } } },
+      select: { id: true, amount: true, currency: true, paymentDate: true, invoice: { select: { invoiceNumber: true, title: true, recipientName: true, voen: true, company } } },
       take: 2000,
     }) : [],
     wantOut ? prisma.bill.findMany({
       where: { organizationId: orgId, status: { in: OPEN_BILL_STATUSES }, currency: { in: currencies } },
-      select: { id: true, billNumber: true, vendorName: true, balanceDue: true, currency: true, vendor: company },
+      select: { id: true, billNumber: true, title: true, vendorName: true, balanceDue: true, currency: true, vendor: company },
       take: 2000,
     }) : [],
     wantOut ? prisma.billPayment.findMany({
       where: { organizationId: orgId, bankLine: { is: null }, paymentDate: { gte: from, lt: to }, currency: { in: currencies } },
-      select: { id: true, amount: true, currency: true, paymentDate: true, bill: { select: { billNumber: true, vendorName: true, vendor: company } } },
+      select: { id: true, amount: true, currency: true, paymentDate: true, bill: { select: { billNumber: true, title: true, vendorName: true, vendor: company } } },
       take: 2000,
     }) : [],
     wantOut ? prisma.paymentOrder.findMany({
@@ -227,7 +233,7 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
         organizationId: orgId, currency: { in: currencies }, bankLine: { is: null },
         OR: [{ status: "approved" }, { status: "executed", executedAt: { gte: from, lt: to } }],
       },
-      select: { id: true, orderNumber: true, counterpartyName: true, counterpartyId: true, amount: true, currency: true, status: true, executedAt: true, bankDetails: true, billId: true },
+      select: { id: true, orderNumber: true, counterpartyName: true, counterpartyId: true, amount: true, currency: true, status: true, executedAt: true, bankDetails: true, billId: true, purpose: true },
       take: 2000,
     }) : [],
   ])
@@ -250,19 +256,19 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
     }
   }
   const out: CandidateView[] = []
-  for (const row of invoices as Array<{ id: string; invoiceNumber: string; recipientName: string | null; voen: string | null; balanceDue: unknown; currency: string; company: Co }>) {
-    out.push({ kind: "invoice", id: row.id, number: row.invoiceNumber, party: row.company?.name ?? row.recipientName, partyTaxId: row.voen ?? row.company?.voen ?? null, partyAccount: row.company?.bankAccount ?? null, amount: toNumber(row.balanceDue), currency: row.currency, day: null, title: row.invoiceNumber })
+  for (const row of invoices as Array<{ id: string; invoiceNumber: string; title: string | null; recipientName: string | null; voen: string | null; balanceDue: unknown; currency: string; company: Co }>) {
+    out.push({ kind: "invoice", id: row.id, number: row.invoiceNumber, party: row.company?.name ?? row.recipientName, partyTaxId: row.voen ?? row.company?.voen ?? null, partyAccount: row.company?.bankAccount ?? null, amount: toNumber(row.balanceDue), currency: row.currency, day: null, title: row.invoiceNumber, about: row.title })
   }
-  for (const row of invoicePayments as Array<{ id: string; amount: unknown; currency: string; paymentDate: Date; invoice: { invoiceNumber: string; recipientName: string | null; voen: string | null; company: Co } }>) {
-    out.push({ kind: "invoicePayment", id: row.id, number: row.invoice.invoiceNumber, party: row.invoice.company?.name ?? row.invoice.recipientName, partyTaxId: row.invoice.voen ?? row.invoice.company?.voen ?? null, partyAccount: row.invoice.company?.bankAccount ?? null, amount: toNumber(row.amount), currency: row.currency, day: day(row.paymentDate), title: row.invoice.invoiceNumber })
+  for (const row of invoicePayments as Array<{ id: string; amount: unknown; currency: string; paymentDate: Date; invoice: { invoiceNumber: string; title: string | null; recipientName: string | null; voen: string | null; company: Co } }>) {
+    out.push({ kind: "invoicePayment", id: row.id, number: row.invoice.invoiceNumber, party: row.invoice.company?.name ?? row.invoice.recipientName, partyTaxId: row.invoice.voen ?? row.invoice.company?.voen ?? null, partyAccount: row.invoice.company?.bankAccount ?? null, amount: toNumber(row.amount), currency: row.currency, day: day(row.paymentDate), title: row.invoice.invoiceNumber, about: row.invoice.title })
   }
-  for (const row of bills as Array<{ id: string; billNumber: string; vendorName: string; balanceDue: unknown; currency: string; vendor: Co }>) {
-    out.push({ kind: "bill", id: row.id, number: row.billNumber, party: row.vendorName, partyTaxId: row.vendor?.voen ?? null, partyAccount: row.vendor?.bankAccount ?? null, amount: toNumber(row.balanceDue), currency: row.currency, day: null, title: row.billNumber })
+  for (const row of bills as Array<{ id: string; billNumber: string; title: string | null; vendorName: string; balanceDue: unknown; currency: string; vendor: Co }>) {
+    out.push({ kind: "bill", id: row.id, number: row.billNumber, party: row.vendorName, partyTaxId: row.vendor?.voen ?? null, partyAccount: row.vendor?.bankAccount ?? null, amount: toNumber(row.balanceDue), currency: row.currency, day: null, title: row.billNumber, about: row.title })
   }
-  for (const row of billPayments as Array<{ id: string; amount: unknown; currency: string; paymentDate: Date; bill: { billNumber: string; vendorName: string; vendor: Co } }>) {
-    out.push({ kind: "billPayment", id: row.id, number: row.bill.billNumber, party: row.bill.vendorName, partyTaxId: row.bill.vendor?.voen ?? null, partyAccount: row.bill.vendor?.bankAccount ?? null, amount: toNumber(row.amount), currency: row.currency, day: day(row.paymentDate), title: row.bill.billNumber })
+  for (const row of billPayments as Array<{ id: string; amount: unknown; currency: string; paymentDate: Date; bill: { billNumber: string; title: string | null; vendorName: string; vendor: Co } }>) {
+    out.push({ kind: "billPayment", id: row.id, number: row.bill.billNumber, party: row.bill.vendorName, partyTaxId: row.bill.vendor?.voen ?? null, partyAccount: row.bill.vendor?.bankAccount ?? null, amount: toNumber(row.amount), currency: row.currency, day: day(row.paymentDate), title: row.bill.billNumber, about: row.bill.title })
   }
-  for (const row of orders as Array<{ id: string; orderNumber: string; counterpartyName: string; counterpartyId: string | null; amount: number; currency: string; status: string; executedAt: Date | null; bankDetails: string | null; billId: string | null }>) {
+  for (const row of orders as Array<{ id: string; orderNumber: string; counterpartyName: string; counterpartyId: string | null; amount: number; currency: string; status: string; executedAt: Date | null; bankDetails: string | null; billId: string | null; purpose: string | null }>) {
     const card = row.counterpartyId ? orderCompanies.get(row.counterpartyId) : undefined
     const bill = row.billId ? orderBills.get(row.billId) : undefined
     // An order for a bill knows its supplier through the bill when it names no company of its own.
@@ -270,11 +276,51 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
     out.push({
       kind: row.status === "approved" ? "order" : "executedOrder", id: row.id, number: row.orderNumber, party: row.counterpartyName,
       partyTaxId: card?.voen ?? vendor?.voen ?? null, partyAccount: card?.bankAccount ?? vendor?.bankAccount ?? AZ_IBAN.exec(compactAccount(row.bankDetails))?.[0] ?? null,
-      amount: row.amount, currency: row.currency, day: row.executedAt ? day(row.executedAt) : null, title: row.orderNumber,
+      amount: row.amount, currency: row.currency, day: row.executedAt ? day(row.executedAt) : null, title: row.orderNumber, about: row.purpose,
       billId: row.billId, billNumber: bill?.billNumber ?? null,
     })
   }
   return out
+}
+
+/** How far back an answer to the same movement is looked for. */
+const MEMORY_DAYS = 400
+
+/** What was answered before to movements with the same other parties, the newest first (./memory.ts). */
+async function pastAnswers(orgId: string, lines: readonly LineRow[]): Promise<PastAnswer[]> {
+  if (lines.length === 0) return []
+  const of = (key: "counterpartyTaxId" | "counterpartyAccount" | "counterpartyName") => [...new Set(lines.flatMap((line) => line[key] ?? []))]
+  const nameless = lines.some((line) => !line.counterpartyTaxId && !line.counterpartyAccount && !line.counterpartyName)
+  const rows = await prisma.bankStatementLine.findMany({
+    where: {
+      organizationId: orgId, status: "done", outcome: "other", category: { not: null }, bookedAt: { gte: new Date(Date.now() - MEMORY_DAYS * 86_400_000) },
+      OR: [
+        { counterpartyTaxId: { in: of("counterpartyTaxId") } }, { counterpartyAccount: { in: of("counterpartyAccount") } }, { counterpartyName: { in: of("counterpartyName") } },
+        ...(nameless ? [{ counterpartyTaxId: null, counterpartyAccount: null, counterpartyName: null }] : []),
+      ],
+    },
+    orderBy: [{ bookedAt: "desc" }, { decidedAt: "desc" }], take: 1000,
+    select: { direction: true, counterpartyName: true, counterpartyTaxId: true, counterpartyAccount: true, purpose: true, category: true, bookedAt: true },
+  }) as (Omit<PastAnswer, "category" | "bookedAt"> & { category: string; bookedAt: Date })[]
+  return rows.filter((row) => (OTHER_CATEGORIES as readonly string[]).includes(row.category)).map((row) => ({ ...row, category: row.category as OtherCategory, bookedAt: day(row.bookedAt) }))
+}
+
+/**
+ * The lines nobody has answered yet, of a range of days: the bank says the money moved, so it is money (overview-store).
+ * `recorded` — the payment already written down by hand that this line most likely is: that money is counted by it.
+ */
+export interface UncheckedLine { id: string; bankAccountId: string; on: Date; direction: "in" | "out"; amount: number; currency: string; who: string | null; what: string | null; sure: boolean; recorded: { kind: CandidateKind; id: string } | null }
+
+export async function uncheckedLines(orgId: string, within: { gte: Date; lte: Date }): Promise<UncheckedLine[]> {
+  const lines = await prisma.bankStatementLine.findMany({ where: { organizationId: orgId, status: "new", bookedAt: within }, orderBy: [{ bookedAt: "asc" }, { createdAt: "asc" }], select: LINE_SELECT }) as LineRow[]
+  const pool = await candidatesFor(orgId, lines)
+  return lines.map((line) => {
+    const found = suggestionsFor(matchLine(line), pool)
+    return {
+      id: line.id, bankAccountId: line.bankAccountId, on: line.bookedAt, direction: line.direction as "in" | "out", amount: toNumber(line.amount), currency: line.currency,
+      who: line.counterpartyName, what: line.purpose, sure: isSure(found), recorded: found[0] && RECORDED.includes(found[0].kind) ? { kind: found[0].kind, id: found[0].id } : null,
+    }
+  })
 }
 
 const LINE_SELECT = {
@@ -291,7 +337,9 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
     orderBy: [{ isDefault: "desc" }, { accountName: "asc" }],
     select: { id: true, accountName: true, bankName: true, accountNumber: true, currency: true },
   })
-  const [balances, todo, statements] = await Promise.all([
+  const [now, org, balances, todo, statements] = await Promise.all([
+    loadAccountsNow(orgId),
+    prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }) as Promise<{ settings: unknown } | null>,
     Promise.all(accounts.map((account: { id: string }) => prisma.bankStatement.findFirst({
       where: { organizationId: orgId, bankAccountId: account.id, closingBalance: { not: null } },
       orderBy: [{ periodTo: "desc" }, { createdAt: "desc" }],
@@ -301,7 +349,7 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
     prisma.bankStatement.findMany({
       where: { organizationId: orgId, ...(accountId ? { bankAccountId: accountId } : {}) },
       orderBy: { createdAt: "desc" },
-      take: 10,
+      take: 30,
       select: { id: true, bankAccountId: true, fileName: true, format: true, periodFrom: true, periodTo: true, lineCount: true, addedCount: true, createdAt: true, lines: { where: { status: { not: "new" } }, select: { id: true }, take: 1 } },
     }),
   ])
@@ -313,16 +361,21 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
     take: view === "todo" ? 300 : 100,
     select: LINE_SELECT,
   })
-  const pool = view === "todo" ? await candidatesFor(orgId, lines as LineRow[]) : []
+  const [pool, past] = view === "todo" ? await Promise.all([candidatesFor(orgId, lines as LineRow[]), pastAnswers(orgId, lines as LineRow[])]) : [[], []]
   const byKey = new Map(pool.map((candidate) => [`${candidate.kind}:${candidate.id}`, candidate]))
 
+  const desk = await loadCashNow(orgId, org?.settings, (at) => organizationToday(org?.settings, at).today)
   const decidedWith = view === "done" ? await decidedTargets(orgId, lines as LineRow[]) : new Map<string, string>()
   return {
+    /** Counted by a person, with what was paid in cash since; null — nobody has counted it. */
+    desk,
     accounts: accounts.map((account: { id: string; accountName: string; bankName: string; accountNumber: string | null; currency: string }, index: number) => {
       const balance = balances[index]
       return {
         ...account,
         balance: balance ? toNumber(balance.closingBalance) : null,
+        /** The balance less what was written down as paid after that day: the sum every other screen names. */
+        amount: now.find((one) => one.id === account.id)?.amount ?? null,
         balanceOn: balance ? day(balance.periodTo ?? balance.createdAt) : null,
         waiting: waiting.get(account.id) ?? 0,
       }
@@ -352,6 +405,8 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
         decidedAt: line.decidedAt?.toISOString() ?? null,
         decidedWith: decidedWith.get(line.id) ?? null,
         sure: isSure(found),
+        /** The answer given to the same movement before; offered where no document is found. */
+        remembered: found.length === 0 && view === "todo" ? rememberedAnswer(line, past) : null,
         suggestions: found.map((one: Suggestion) => ({ ...one, candidate: byKey.get(`${one.kind}:${one.id}`)! })),
       }
     }),
@@ -543,12 +598,16 @@ export async function decideLine(orgId: string, userId: string | null, lineId: s
   for (const step of after) await Promise.resolve(step()).catch((error) => console.error("[bank line] after decision", error instanceof Error ? error.message : error))
 }
 
+/** For how long the person who answered takes the answer back without the administrator. */
+const OWN_UNDO_MS = 10 * 60_000
+
 /** What the line did, taken back: the payment it recorded, the order it carried out, the registry row it wrote. */
-export async function undoLine(orgId: string, userId: string | null, lineId: string) {
+export async function undoLine(orgId: string, userId: string | null, lineId: string, { ownOnly = false }: { ownOnly?: boolean } = {}) {
   const after: After[] = []
   await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const line = await lockedLine(tx, orgId, lineId)
     if (line.status === "new") throw new BankError("NOT_DECIDED")
+    if (ownOnly && (!userId || line.decidedBy !== userId || !line.decidedAt || Date.now() - line.decidedAt.getTime() > OWN_UNDO_MS)) throw new BankError("UNDO_LATE")
     switch (line.outcome) {
       case "invoice_payment": {
         const payment = line.invoicePaymentId ? await tx.invoicePayment.findFirst({ where: { id: line.invoicePaymentId, organizationId: orgId }, select: { invoiceId: true, erpDocumentId: true } }) : null
@@ -589,14 +648,14 @@ export async function undoLine(orgId: string, userId: string | null, lineId: str
 export async function confirmSure(orgId: string, userId: string | null, lineIds: readonly string[]) {
   const lines = await prisma.bankStatementLine.findMany({ where: { organizationId: orgId, id: { in: [...lineIds] }, status: "new" }, select: LINE_SELECT })
   let pool = await candidatesFor(orgId, lines as LineRow[])
-  let done = 0
+  const confirmed: string[] = []
   const skipped: string[] = []
   for (const line of lines as LineRow[]) {
     const found = suggestionsFor(matchLine(line), pool)
     if (!isSure(found)) { skipped.push(line.id); continue }
     try {
       await decideLine(orgId, userId, line.id, { kind: found[0].kind, id: found[0].id })
-      done += 1
+      confirmed.push(line.id)
       // A document taken by one line is not offered to the next as if nothing had been paid on it.
       pool = pool.filter((candidate) => !(candidate.kind === found[0].kind && candidate.id === found[0].id))
     } catch (error) {
@@ -604,7 +663,7 @@ export async function confirmSure(orgId: string, userId: string | null, lineIds:
       skipped.push(line.id)
     }
   }
-  return { done, skipped }
+  return { done: confirmed.length, confirmed, skipped }
 }
 
 export { StatementReadError }
