@@ -27604,6 +27604,62 @@ model ErpOpeningLine {
   @@map("erp_opening_lines")
 }
 
+/// What the previous program says of an account on the evening before the books begin: the debit less the credit (ERP card 042a, rule A-76).
+model ErpOpeningCheck {
+  organizationId String
+  legalEntityId  String
+  account        String
+  name           String   @default("")
+  balance        Decimal  @db.Decimal(18, 2)
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, legalEntityId, account])
+  @@map("erp_opening_checks")
+}
+
+/// «Остатки сверены», «Сбросить пробные данные», «Начать работу» of an organization (card 042a, rules A-03, A-76): who and when. Append-only.
+model ErpTrialStep {
+  organizationId String
+  id             String    @default(cuid())
+  legalEntityId  String
+  /// "checked" | "erased" | "started"
+  step           String
+  openingOn      DateTime? @db.Date
+  /// Of the balances that were signed: changed since — the signature does not hold.
+  fingerprint    String    @default("")
+  compared       Int       @default(0)
+  differences    Int       @default(0)
+  reason         String    @default("")
+  documents      Int       @default(0)
+  authorId       String    @default("")
+  authorName     String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, legalEntityId, createdAt(sort: Desc)], map: "erp_trial_steps_entity_idx")
+  @@map("erp_trial_steps")
+}
+
+/// The VAT of the previous program a person decides on (card 042a, rule I-09): taken into a month, or in a declaration already.
+model ErpVatDecision {
+  organizationId       String
+  id                   String    @default(cuid())
+  legalEntityId        String
+  /// The card of the invoice, or the account a difference stands on.
+  settlementDocumentId String?
+  account              String?
+  amount               Decimal   @db.Decimal(18, 2)
+  /// "take" | "filed"
+  decision             String
+  month                DateTime? @db.Date
+  authorId             String    @default("")
+  authorName           String    @default("")
+  createdAt            DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_vat_decisions")
+}
+
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.
 model ErpAdjustmentLine {
   organizationId       String

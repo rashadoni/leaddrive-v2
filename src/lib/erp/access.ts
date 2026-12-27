@@ -71,6 +71,8 @@ const NEEDS: readonly (readonly [RegExp, ErpSwitch])[] = [
   [/^\/api\/v1\/warehouse\/(nomenclature|nomenclature-groups|units|counterparties|contracts|warehouses|cost-items|other-income-expenses)(\/|$)/, "directories"],
   [/^\/api\/v1\/warehouse\/(file-load|posting-settings)(\/|$)/, "settings"],
   [/^\/api\/v1\/accounting\/(accounts|account-rules)(\/|$)/, "accounts"],
+  // «Остатки сверены», the word about the old VAT, the trial erased and the work begun are the chief accountant's (card 042a, rules A-03, A-76, I-09).
+  [/^\/api\/v1\/accounting\/opening\/(sign|vat-decision|trial)(\/|$)/, "settings"],
   // «Сохранить настройки…» of a report is for whoever keeps the books; reading them needs nothing. So are «Взаимозачет НДС» of a month (card 039) and the opening balances (card 042).
   [/^\/api\/v1\/accounting\/(operations|reports|adjustments|reconciliations|vat|opening)(\/|$)/, "operations"],
   // Our bank accounts, the articles of the cash flow and the payments are for who pays (cards 031, 032); how long a debt may wait — for who keeps the settings.
