@@ -2,7 +2,7 @@
 
 /** The company's own accounts with what is on them, the cash desk a person counts, and the statements uploaded. */
 import { useState } from "react"
-import { ArrowDownToLine, CreditCard, EllipsisVertical, FileText, Loader2, Pencil, Plus, Power, Star, Trash2 } from "lucide-react"
+import { CreditCard, EllipsisVertical, FileText, Loader2, Pencil, Plus, Power, Star, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { rowClass, ROW_BUTTON } from "@/components/invoices/board/invoice-row"
@@ -98,7 +98,7 @@ export function AccountsView({ data, canWrite, canDelete, onUpload, onAccount }:
             <div className="order-2 min-w-0 flex-[1_1_calc(100%-176px)] @[760px]:order-none"><b className="block text-[14.5px] font-semibold">{one.periodFrom ? `${day(one.periodFrom)} – ${day(one.periodTo)}` : day(one.uploadedAt)}</b><span className="block text-[13.5px] text-muted-foreground">{t("acc.lines", { count: one.lineCount })}</span></div>
             <span className="hidden @[760px]:block" />
             <div className="order-3 flex min-w-0 items-center gap-1 @[760px]:order-none">
-              <Button asChild variant="outline" className={cn(ROW_BUTTON, "min-w-0 flex-1 px-2")}><a href={`/api/finance/bank/statements/${one.id}/export`} aria-label={`${t("acc.file")}: ${one.fileName}`} data-testid="statement-download"><ArrowDownToLine aria-hidden />{t("acc.download")}</a></Button>
+              <Button asChild variant="outline" className={cn(ROW_BUTTON, "min-w-0 flex-1 px-2")}><a href={`/api/finance/bank/statements/${one.id}/export`} aria-label={`${t("acc.file")}: ${one.fileName}`} data-testid="statement-download">{t("acc.download")}</a></Button>
               {canDelete && one.deletable && <Button variant="ghost" size="icon" className="h-10 w-9 shrink-0 !rounded-xl" aria-label={`${t("acc.removeFile")}: ${one.fileName}`} data-testid="statement-remove" onClick={() => setFile(one)}><Trash2 aria-hidden /></Button>}
             </div>
           </div>

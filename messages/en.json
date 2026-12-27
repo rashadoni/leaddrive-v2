@@ -56779,7 +56779,7 @@
       "inStatement": "In the bank statement",
       "fresh": "{count, plural, one {# new movement} other {# new movements}}",
       "found": "The CRM found {count} of them itself, you confirm.",
-      "asks": "Questions left: {count}.",
+      "asks": "Questions left: {count}.",
       "check": "Look and confirm",
       "answer": "Answer the questions",
       "statement": "Bank statement",
