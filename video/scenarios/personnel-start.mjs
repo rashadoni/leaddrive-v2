@@ -182,7 +182,7 @@ export default {
         "Switch the rule on. The branches appear below. If a branch cannot have a screen — a building site, for example — choose «GPS only»: the place of the phone will confirm the arrival."),
         do: async (p, l, h) => { await press(p, h, `${tid("attendance-qr-rule")} button`); await waitFor(p, tid("attendance-qr-branch")); await h.holdUntil(0.55); await show(p, h, `${tid("attendance-qr-branch")} >> nth=0 >> ${tid("attendance-qr-branch-method-GPS_ONLY")}`); } },
       { voice: v(
-        "Ofis üçün «Ekranı qoş» basırıq. Proqram ünvan və birdəfəlik kod verir. Onları girişdəki planşetdə yazırsınız. Planşetdə proqrama girmək lazım deyil.",
+        "Ofis üçün «Ekranı qoş» düyməsini basırıq. Proqram sizə ünvan və birdəfəlik kod verir. Onları girişdəki planşetdə yazırsınız. Orada proqrama girmək lazım deyil.",
         "Для офиса нажимаем «Подключить экран». Программа даёт адрес и одноразовый код. Их вводят на планшете у входа. Входить в программу на планшете не нужно.",
         "For the office press «Connect a screen». The program gives an address and a one-time code. They are typed on the tablet at the door. Nobody has to sign in to the program there."),
         do: async (p, l, h) => { await press(p, h, `${tid("attendance-qr-branch")}:has-text('Baş ofis') button:has-text('${beat(l, "Ekranı qoş", "Подключить экран", "Connect")}')`); await waitFor(p, tid("attendance-qr-pairing-code")); phones.pair = (await p.locator(tid("attendance-qr-pairing-code")).first().innerText().catch(() => "")).trim(); await h.holdUntil(0.45); await show(p, h, tid("attendance-qr-pairing-code")); } },
