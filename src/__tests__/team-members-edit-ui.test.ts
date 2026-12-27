@@ -46,11 +46,11 @@ let calls: string[] = []
 let renameAnswer: { status: number; body: unknown } = { status: 200, body: { success: true } }
 const people = [
   { id: "nazrin", name: "Nazrin Misal", isActive: true },
-  { id: "dinara", name: "Dinara Mehdiyeva", isActive: true },
+  { id: "dinara", name: "Dinara Misal", isActive: true },
   { id: "elvira", name: "Elvira Misal", isActive: true },
-  { id: "turkan", name: "Turkan Gurbanova", isActive: true },
+  { id: "turkan", name: "Turkan Misal", isActive: true },
   { id: "sabina", name: "Sabina Misal", isActive: true },
-  { id: "aytan", name: "Aytan Musayeva", isActive: true },
+  { id: "aytan", name: "Aytan Misal", isActive: true },
   { id: "gone", name: "Old Employee", isActive: false },
   // The boards are hidden in her user card: not a person to add to a board team (owner, 2026-12-02).
   { id: "field", name: "Field Agent", isActive: true, role: "sales", hiddenModules: ["boards", "crm"] },
@@ -147,7 +147,7 @@ describe("a team's «Üzvlər» tab", () => {
     const add = q('[data-testid="team-member-add"]') as HTMLSelectElement
     expect(q('[data-testid="team-members-tab"]').textContent).toContain("Komandaya əlavə et")
     expect([...add.options].map((o) => o.textContent)).toEqual([
-      "Əməkdaş seçin", "Sabina Misal", "Aytan Musayeva",
+      "Əməkdaş seçin", "Sabina Misal", "Aytan Misal",
     ])
     await choose(add, "aytan")
     expect(calls).toEqual(['PUT /api/v1/tasks/teams/members {"userId":"aytan","teamId":"trad"}'])
