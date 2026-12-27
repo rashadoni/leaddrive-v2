@@ -65,8 +65,9 @@ const admin = () => as("pos-admin", "admin"), hr = () => as("pos-hr", "manager")
 const json = async (response: Response) => ({ status: response.status, body: await response.json() })
 /** A sealed value is letters and digits of its own: a number is not looked for in it, its form is what is checked (2026-12-24). */
 const SEALED = /^v2:\d+:[A-Za-z0-9+/]+=*$/
-/** What rows say, without their ids and times: a cuid minted at «…14» with the counter «0009» reads as «1400». */
-const saidIn = (rows: unknown) => JSON.stringify(rows, (key, value) => (/^id$|Id$|At$/.test(key) ? undefined : value))
+/** What rows say, without their ids, times and file hashes: a cuid minted at «…14» with the counter «0009» reads as
+ *  «1400», and so did the hash «…2621400a6c…» of a paper that names no salary (deploy 52154681552, 2026-12-27). */
+const saidIn = (rows: unknown) => JSON.stringify(rows, (key, value) => (/^id$|Id$|At$|Hash$/.test(key) ? undefined : value))
 const pgDescribe = adminUrl ? describe : describe.skip
 /** A day of Baku, counted from today: the routes read the real clock. */
 const day = (offset: number) => new Date(Date.now() + 4 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10)
