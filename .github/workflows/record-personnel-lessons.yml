@@ -169,7 +169,9 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 9
+      # The account has twenty machines for every repository and every session: nine of them here held somebody's release
+      # and this workflow's own pull request in the queue (2026-12-27).
+      max-parallel: 5
       matrix: ${{ fromJSON(needs.plan.outputs.films) }}
     env:
       FILM_LANGUAGE: ${{ matrix.lang }}

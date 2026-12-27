@@ -158,7 +158,7 @@ export default {
         "Telefonunu dəyişib və ya şifrəni unudub? Sizi gözləmir. Tətbiqdə nömrəsini yazır, WhatsApp-dan kod alır və yeni şifrə qoyur. Tətbiq «Bu nömrə şirkətdə yoxdur» deyirsə, onun kartındakı nömrəni düzəldin.",
         "Сменил телефон или забыл пароль? Вас ждать не нужно. Он пишет в приложении свой номер, получает код в WhatsApp и ставит новый пароль. Если приложение говорит «Такого номера нет в компании», исправьте номер в его карточке.",
         "A new phone, or a forgotten password? Nobody has to wait for you. The number goes into the app, a code comes to WhatsApp, and a new password is set. If the app says «This number is not in the company», correct the number on the employee's card."),
-        do: async (p, l, h) => { await phones.time.away(); const phone = await phoneOf(p, h, l, "tural", { place: "middle", fresh: true }); await phone.come(); await company(phone); await h.holdUntil(0.45); await phone.type("login-code-phone", "500009999", 60); await phone.press("login-code-send"); await phone.waitFor("login-code-error"); await h.holdUntil(0.75); await phone.see("login-code-error"); phones.lost = phone; } },
+        do: async (p, l, h) => { await phones.time.away(); const phone = await phoneOf(p, h, l, "tural", { place: "middle", fresh: true }); await phone.come(); await company(phone); await h.holdUntil(0.45); await phone.type("login-code-phone", "500009999", 60); await phone.press("login-code-send"); await phone.waitFor(`text=${beat(l, "Bu nömrə şirkətdə yoxdur", "Такого номера нет в компании", "This number is not in the company")}`); await h.holdUntil(0.75); await phone.see("login-code-error"); phones.lost = phone; } },
       { voice: v(
         "Time Android telefonlar üçündür. iPhone-u olan əməkdaş eyni nömrə ilə brauzerdən «Kabinetim»ə girir: məzuniyyət, sənədlər və maaş orada da var. Onun günlərini isə siz yazırsınız: tabeldə günə basın və «Günü düzəlt» seçin.",
         "Time работает на телефонах Android. Сотрудник с iPhone входит с тем же номером в «Мой кабинет» через браузер: отпуск, документы и зарплата есть и там. А его дни записываете вы: в табеле нажмите на день и выберите «Исправить день».",
@@ -182,7 +182,7 @@ export default {
         "Switch the rule on. The branches appear below. If a branch cannot have a screen — a building site, for example — choose «GPS only»: the place of the phone will confirm the arrival."),
         do: async (p, l, h) => { await press(p, h, `${tid("attendance-qr-rule")} button`); await waitFor(p, tid("attendance-qr-branch")); await h.holdUntil(0.55); await show(p, h, `${tid("attendance-qr-branch")} >> nth=0 >> ${tid("attendance-qr-branch-method-GPS_ONLY")}`); } },
       { voice: v(
-        "Ofis üçün «Ekranı qoş» basırıq. Proqram ünvan və birdəfəlik kod verir. Onları girişdəki planşetdə yazırsınız. Planşetdə proqrama girmək lazım deyil.",
+        "Ofis üçün «Ekranı qoş» düyməsini basırıq. Proqram sizə ünvan və birdəfəlik kod verir. Onları girişdəki planşetdə yazırsınız. Orada proqrama girmək lazım deyil.",
         "Для офиса нажимаем «Подключить экран». Программа даёт адрес и одноразовый код. Их вводят на планшете у входа. Входить в программу на планшете не нужно.",
         "For the office press «Connect a screen». The program gives an address and a one-time code. They are typed on the tablet at the door. Nobody has to sign in to the program there."),
         do: async (p, l, h) => { await press(p, h, `${tid("attendance-qr-branch")}:has-text('Baş ofis') button:has-text('${beat(l, "Ekranı qoş", "Подключить экран", "Connect")}')`); await waitFor(p, tid("attendance-qr-pairing-code")); phones.pair = (await p.locator(tid("attendance-qr-pairing-code")).first().innerText().catch(() => "")).trim(); await h.holdUntil(0.45); await show(p, h, tid("attendance-qr-pairing-code")); } },
@@ -259,7 +259,7 @@ export default {
         "Hamısını əllə yazmaq lazım deyil. VÖEN-i yazıb «Vergidən doldur» basın: ad, ünvan və direktor vergi reyestrindən gələcək. Yoxlayıb yadda saxlayın.",
         "Писать всё руками не нужно. Введите VÖEN и нажмите «Заполнить из налоговой»: название, адрес и директор придут из налогового реестра. Проверьте и сохраните.",
         "There is no need to type it all. Enter the tax number and press «Fill from the tax register»: the name, the address and the director come from there. Check them and save."),
-        do: async (p, l, h) => { await h.hover([`${tid("attendance-company")} input >> nth=0`]); await h.holdUntil(0.4); await show(p, h, tid("company-find")); await h.holdUntil(0.85); await show(p, h, tid("company-save")); } },
+        do: async (p, l, h) => { await h.hover([`${tid("attendance-company")} input >> nth=0`]); await h.holdUntil(0.4); await show(p, h, tid("company-find")); await h.holdUntil(0.85); await show(p, h, `${tid("company-save")} >> xpath=..`); } },
       { voice: v(
         "Aşağıda imza və möhür. Ağ kağızda imza atın, möhür vurun, telefonla şəklini çəkib bura yükləyin. Onlar fayl kimi verdiyiniz arayışa özü qoyulur, və arayışı çap etmədən verə bilirsiniz.",
         "Ниже подпись и печать. Распишитесь и поставьте печать на белой бумаге, сфотографируйте телефоном и загрузите сюда. Они сами встанут на справку, которую вы выдаёте файлом, и печатать её не придётся.",
@@ -292,7 +292,7 @@ export default {
         "Sizdə isə qərar üçün hər şey bir yerdədir: hansı günlər, indi neçə günü var, təsdiqdən sonra neçə qalacaq və həmin günlərdə şöbədən başqa kim yoxdur. «Təsdiqlə» basırıq, və cavab dərhal Aynurun telefonundadır.",
         "А у вас всё для решения в одном месте: какие дни, сколько у неё сейчас, сколько останется после одобрения и кого ещё из отдела не будет в эти дни. Нажимаем «Одобрить» — и ответ сразу в телефоне Айнур.",
         "And you have everything for the decision in one place: which days, how many she has now, how many will be left once approved, and who else from the department is away. Press «Approve», and the answer is on Aynur's phone at once."),
-        do: async (p, l, h) => { await show(p, h, `${LEAVE} >> ${tid("leave-request-balance")}`); await h.holdUntil(0.62); await press(p, h, `${LEAVE} button >> nth=0`); await phones.leave.come(); await phones.leave.push(); await h.holdUntil(0.97); await phones.leave.noteAway(); await phones.leave.away(); } },
+        do: async (p, l, h) => { await show(p, h, `${LEAVE} >> ${tid("leave-request-balance")}`); await h.holdUntil(0.62); await press(p, h, `${LEAVE} button >> nth=0`); await phones.leave.come(); await phones.leave.push(); await h.holdUntil(0.8); await phones.leave.tapPush(); await phones.leave.see("[data-testid^='attendance-request-status-']"); await h.holdUntil(0.98); await phones.leave.away(); } },
       { voice: v(
         "Təqvimdə hər kəsin yoxluğu öz rəngindədir: məzuniyyət, xəstəlik, ezamiyyət. Kimlərin günləri üst-üstə düşdüyü əvvəlcədən görünür. Telefonu olmayan əməkdaş üçün müraciəti özünüz yazırsınız: «Əməkdaş üçün yaz».",
         "В календаре отсутствие каждого своего цвета: отпуск, больничный, командировка. Заранее видно, у кого дни совпали. За сотрудника без телефона заявку пишете вы сами: «Записать за сотрудника».",

@@ -36,11 +36,8 @@ export const password = async (phone, person) => {
   for (const field of ["newPassword", "repeatPassword"]) await phone.type(`login-code-${field}`, "Numune-2026!", 26);
 };
 
-// The stand answers on localhost; people read the address of the live CRM.
-export async function kabinetAddress(p) {
-  await waitFor(p, tid("attendance-kabinet-link"));
-  await p.evaluate(() => { const a = document.querySelector("[data-testid='attendance-kabinet-link'] a"); if (a) a.textContent = a.textContent.replace(/^https?:\/\/[^/]+/, "https://app.leaddrivecrm.org"); }).catch(() => {});
-}
+/** The kabinet's address comes with an answer of its own, a moment after the page. */
+export const kabinetAddress = (p) => waitFor(p, tid("attendance-kabinet-link"));
 
 /** A paper on the way: the WhatsApp message with its link, the paper itself on the phone, the name, the code, the signature. */
 const INVITED = { // the words of src/lib/esign/signing-templates.ts, up to the button
