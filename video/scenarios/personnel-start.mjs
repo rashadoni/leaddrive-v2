@@ -259,7 +259,7 @@ export default {
         "Hamısını əllə yazmaq lazım deyil. VÖEN-i yazıb «Vergidən doldur» basın: ad, ünvan və direktor vergi reyestrindən gələcək. Yoxlayıb yadda saxlayın.",
         "Писать всё руками не нужно. Введите VÖEN и нажмите «Заполнить из налоговой»: название, адрес и директор придут из налогового реестра. Проверьте и сохраните.",
         "There is no need to type it all. Enter the tax number and press «Fill from the tax register»: the name, the address and the director come from there. Check them and save."),
-        do: async (p, l, h) => { await h.hover([`${tid("attendance-company")} input >> nth=0`]); await h.holdUntil(0.4); await show(p, h, tid("company-find")); await h.holdUntil(0.85); await show(p, h, tid("company-save")); } },
+        do: async (p, l, h) => { await h.hover([`${tid("attendance-company")} input >> nth=0`]); await h.holdUntil(0.4); await show(p, h, tid("company-find")); await h.holdUntil(0.85); await show(p, h, `${tid("company-save")} >> xpath=..`); } },
       { voice: v(
         "Aşağıda imza və möhür. Ağ kağızda imza atın, möhür vurun, telefonla şəklini çəkib bura yükləyin. Onlar fayl kimi verdiyiniz arayışa özü qoyulur, və arayışı çap etmədən verə bilirsiniz.",
         "Ниже подпись и печать. Распишитесь и поставьте печать на белой бумаге, сфотографируйте телефоном и загрузите сюда. Они сами встанут на справку, которую вы выдаёте файлом, и печатать её не придётся.",
