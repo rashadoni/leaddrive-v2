@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -186,6 +186,18 @@ export default function RecurringInvoicesPage() {
     setStartProblem(null)
     setDialogOpen(true)
   }
+
+  // «Hər ay» of the invoices opens this page on one schedule, or on a new one; asked once, then the address forgets it.
+  const params = useSearchParams()
+  const [asked, setAsked] = useState(() => ({ id: params?.get("edit") ?? null, fresh: params?.get("new") === "1" }))
+  useEffect(() => {
+    if (loading || !canWrite || (!asked.id && !asked.fresh)) return
+    const rule = rules.find((one) => one.id === asked.id)
+    if (rule) openEdit(rule)
+    else if (asked.fresh) openNew()
+    setAsked({ id: null, fresh: false })
+    window.history.replaceState(null, "", window.location.pathname)
+  }, [loading, rules, asked, canWrite]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSave = async () => {
     // The server needs the first day; without it the press did nothing and said nothing.
@@ -391,7 +403,7 @@ export default function RecurringInvoicesPage() {
       <div className="border-b border-border bg-card px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" onClick={() => router.push("/invoices")} className="text-muted-foreground hover:text-foreground hover:bg-muted">
+            <Button variant="ghost" size="sm" onClick={() => router.push("/invoices?view=monthly")} className="text-muted-foreground hover:text-foreground hover:bg-muted">
               <ArrowLeft className="h-4 w-4 mr-1" /> {t("backToList")}
             </Button>
             <div>

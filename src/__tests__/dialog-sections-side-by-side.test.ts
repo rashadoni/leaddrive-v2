@@ -108,7 +108,7 @@ describe("no window of the CRM nests its header or its footer in its content", (
       "src/components/mtm/contact-dictionary-assignment-panel.tsx",
       "src/components/deals/send-offer-dialog.tsx",
       "src/app/(dashboard)/contracts/[id]/page.tsx",
-      "src/app/(dashboard)/invoices/[id]/page.tsx",
+      "src/components/invoices/invoice-chain.tsx",
       "src/app/(dashboard)/settings/channels/page.tsx",
       "src/app/(dashboard)/settings/snippets/page.tsx",
       "src/app/(dashboard)/social-monitoring/page.tsx",

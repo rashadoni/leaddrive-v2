@@ -2,7 +2,11 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { withRls } from "@/lib/with-rls"
 import { heldText } from "@/lib/clm/invoice-hold"
+import { openInvoiceInWhatsapp } from "@/lib/invoices/remind"
 import { InvoiceMailRefusedError, sendInvoiceToClient } from "@/lib/invoices/send-invoice"
+
+/** In WhatsApp of the person who presses: the answer is the address to open (src/lib/invoices/remind.ts). */
+const whatsappSchema = z.object({ channel: z.literal("whatsapp"), to: z.string().trim().max(200).optional(), message: z.string().trim().max(2000).optional() }).strict()
 
 const sendSchema = z.object({
   recipientEmail: z.string().email(),
@@ -15,6 +19,12 @@ export const POST = withRls(async (req, { orgId }, { params }: { params: Promise
   const { id } = await params
 
   const body = await req.json()
+  const chat = whatsappSchema.safeParse(body)
+  if (chat.success) {
+    const outcome = await openInvoiceInWhatsapp(orgId, id, chat.data)
+    if (outcome.ok) return NextResponse.json({ success: true, data: { whatsappUrl: outcome.whatsappUrl } })
+    return NextResponse.json({ error: "The invoice was not opened in WhatsApp", code: outcome.code, contractNumber: outcome.contractNumber }, { status: outcome.code === "NOT_FOUND" ? 404 : outcome.code === "NO_PHONE" ? 422 : 409 })
+  }
   const parsed = sendSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })

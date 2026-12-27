@@ -1402,9 +1402,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   invoices: {
     title: { en: "Invoices", ru: "Счета", az: "Fakturalar" },
     subtitle: {
-      en: "Bill a one-off invoice, take payment, and chase the late ones.",
-      ru: "Выставьте разовый счёт, примите оплату и догоните просроченные.",
-      az: "Birdəfəlik faktura kəsin, ödəniş qəbul edin və gecikənləri qovun.",
+      en: "Who owes how much, how late it is, and how to remind them.",
+      ru: "Кто сколько должен, на сколько просрочил и как напомнить.",
+      az: "Kim nə qədər borcludur, nə qədər gecikib və necə xatırlatmalı.",
     },
     content: {
       en: lazy(() => import("./invoices/en")),
@@ -2547,9 +2547,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "invoice-create": {
     title: { en: "Create Invoice", ru: "Создать счёт", az: "Hesab-faktura yarat" },
     subtitle: {
-      en: "Pick the company, add line items, set discount/VAT and terms, then save a draft or send.",
-      ru: "Выберите компанию, добавьте позиции, задайте скидку/НДС и условия, сохраните черновик или отправьте.",
-      az: "Şirkəti seçin, mövqelər, endirim/ƏDV və şərtləri təyin edin, qaralama saxlayın və ya göndərin.",
+      en: "Three questions: for whom, what for, by when — then check and send.",
+      ru: "Три вопроса: кому, за что, до какого дня — и отправить.",
+      az: "Üç sual: kimə, nəyə görə, nə vaxta qədər — sonra yoxlayıb göndərin.",
     },
     content: {
       en: lazy(() => import("./invoice-create/en")),
@@ -2742,9 +2742,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "invoice-detail": {
     title: { en: "Invoice detail", ru: "Карточка счёта", az: "Hesab-faktura kartı" },
     subtitle: {
-      en: "Send an invoice, record payment, and set up an automatic reminder chain.",
-      ru: "Отправьте счёт, запишите платёж и настройте цепочку автонапоминаний.",
-      az: "Bir fakturanı göndərin, ödənişi qeyd edin və avtomatik xatırlatma zənciri qurun.",
+      en: "Send the invoice, record a payment, let the CRM remind by itself.",
+      ru: "Отправьте счёт, запишите оплату, включите напоминания CRM.",
+      az: "Hesabı göndərin, ödənişi yazın, CRM-in xatırlatmasını yandırın.",
     },
     content: {
       en: lazy(() => import("./invoice-detail/en")),

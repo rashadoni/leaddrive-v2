@@ -31,7 +31,6 @@ vi.mock("next-auth/react", () => ({ useSession: () => session }))
 vi.mock("next/navigation", () => ({ useRouter: () => router, useParams: () => params, useSearchParams: () => query, usePathname: () => "/invoices/inv-1" }))
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 vi.mock("@/components/ai/advisor-record-widget", () => ({ AdvisorRecordWidget: () => null }))
-vi.mock("@/components/invoices/invoice-pay-link-button", () => ({ InvoicePayLinkButton: () => null }))
 /** «Бухгалтерия» of the company: null — it has none, and the card changes the status itself. */
 let books: unknown = null
 vi.mock("@/components/invoices/invoice-shipment", () => ({
@@ -72,6 +71,7 @@ beforeEach(() => {
     const special = answer(method, pathname)
     if (special) return new Response(JSON.stringify(special.body), { status: special.status, headers: { "content-type": "application/json" } })
     const data = pathname === "/api/v1/invoices/inv-1" ? invoice : pathname === "/api/v1/recurring-invoices" ? schedules
+      : pathname.endsWith("/pay-link") ? { url: "https://app.example/i/token", onlinePayment: { available: false, reason: "not_configured" } }
       : pathname === "/api/v1/organization/default-currency" ? { defaultCurrency: "AZN" } : []
     return new Response(JSON.stringify({ success: true, data }), { status: 200, headers: { "content-type": "application/json" } })
   }))
@@ -98,41 +98,55 @@ async function type(element: HTMLInputElement | HTMLTextAreaElement, value: stri
   })
 }
 
+const menu = async () => press(byId("record-more"))
+const board = ru.invoiceBoard
+
 describe("the invoice's card", () => {
-  it("shows the discount, the VÖEN and the days to pay in words", async () => {
+  it("shows the discount, the VÖEN, the VAT and the days to pay in words", async () => {
     await show(InvoicePage)
     expect(container.textContent).toContain("1234567891")
     expect(container.textContent).not.toContain("due_on_receipt")
-    // The tab of goods: the discount row was never drawn, and 8 % of VAT read «0.08%».
-    const goods = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent?.includes(words.items))!
-    await act(async () => { goods.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })) })
-    await settle()
-    expect(container.textContent).toContain("-50 ")
-    expect(container.textContent).toContain("8%")
-    expect(container.textContent).not.toContain("0.08%")
+    const sheet = byId("invoice-sheet")!.textContent!
+    expect(sheet).toContain("−50,00")
+    expect(sheet).toContain("8%")
+    expect(byId("sheet-total")!.textContent).toBe("1\u00a0026,00\u00a0₼")
   })
 
-  it("an invoice without a day to pay is not overdue since 1970", async () => {
+  it("an invoice without a day to pay is not late since 1970", async () => {
     invoice = invoiceOf({ dueDate: null })
     await show(InvoicePage)
-    expect(container.textContent).not.toMatch(/20\s?\d{3}|1970/)
+    expect(byId("card-state")!.textContent).toBe(board.card.noDay)
+    expect(container.textContent).not.toMatch(/20\s?\d{3} дн|1970/)
   })
 
-  it("«Duplicate» opens the copy", async () => {
+  it("says how late the payment is and offers to remind first", async () => {
+    invoice = invoiceOf({ dueDate: "2026-12-15T00:00:00.000Z", today: "2026-12-27", viewedAt: "2026-12-03T10:00:00.000Z" })
+    await show(InvoicePage)
+    expect(byId("card-state")!.textContent).toBe("Оплата опаздывает на 12 дней")
+    await press(byId("card-remind"))
+    const text = document.body.querySelector<HTMLTextAreaElement>('[data-testid="write-text"]')!
+    // The customer reads it in the language of the document, and it names what is left.
+    expect(text.value).toContain("INV-2026-00014")
+    await press(byId("write-go"))
+    expect(sent).toEqual([{ method: "POST", path: "/api/v1/invoices/inv-1/remind", body: { channel: "email", message: text.value } }])
+  })
+
+  it("«Make a copy» opens the copy", async () => {
     answer = (method, path) => (path.endsWith("/duplicate") && method === "POST" ? { status: 201, body: { success: true, data: { id: "inv-2" } } } : null)
     await show(InvoicePage)
-    await press(button(words.duplicate))
+    await menu()
+    await press(all().find((one) => one.textContent?.includes(board.more.duplicate)))
     expect(router.push).toHaveBeenCalledWith("/invoices/inv-2")
   })
 
-  it.each([["MAIL_NOT_CONNECTED", 422, words.mailNotConnected], ["MAIL_FAILED", 502, words.mailFailed]])("a letter that did not go says why: %s", async (code, status, text) => {
+  it.each([["MAIL_NOT_CONNECTED", 422, board.refused.MAIL_NOT_CONNECTED], ["MAIL_FAILED", 502, board.refused.MAIL_FAILED]])("a letter that did not go says why: %s", async (code, status, text) => {
+    invoice = invoiceOf({ status: "draft", sentAt: null })
     query = new URLSearchParams("send=1")
     answer = (_method, path) => (path.endsWith("/send") ? { status, body: { error: code, code } } : null)
     await show(InvoicePage)
-    // The window is open already: «Save and send» of the form leads here.
-    const go = all().filter((one) => one.textContent?.includes(words.send) && one.closest('[role="dialog"], [data-dialog], .fixed')).at(-1)
-    await press(go)
-    expect(byId("send-error")!.textContent).toBe(text)
+    // The form is open already: «Check and send» of a new invoice leads here.
+    await press(byId("write-go"))
+    expect(byId("field-problem")!.textContent).toBe(text)
   })
 
   it("an invoice given by hand is marked sent without a letter", async () => {
@@ -145,9 +159,10 @@ describe("the invoice's card", () => {
 
   it("is cancelled after a question, and brought back", async () => {
     await show(InvoicePage)
+    await menu()
     await press(byId("invoice-cancel"))
     expect(sent).toEqual([])
-    await press(all().filter((one) => one.textContent?.trim() === words.cancelInvoice).at(-1))
+    await press(all().filter((one) => one.textContent?.trim() === board.more.cancel).at(-1))
     expect(sent.at(-1)).toEqual({ method: "PUT", path: "/api/v1/invoices/inv-1", body: { status: "cancelled" } })
     invoice = invoiceOf({ status: "cancelled" })
     await act(async () => { root.unmount() }); root = createRoot(container)
@@ -156,33 +171,70 @@ describe("the invoice's card", () => {
     expect(sent.at(-1)!.body).toEqual({ status: "sent" })
   })
 
-  it("with «Бухгалтерия» the status is changed in its own block, not twice", async () => {
+  it("with «Бухгалтерия» neither the status nor a payment is written here", async () => {
     books = { work: { inBooks: true } }
     await show(InvoicePage)
     expect(container.textContent).toContain("BOOKS")
+    expect(byId("card-pay")).toBeNull()
+    expect(byId("payments-add")).toBeNull()
+    await menu()
     expect(byId("invoice-cancel")).toBeNull()
+  })
+
+  it("a payment is taken off only by who may, after a question", async () => {
+    invoice = invoiceOf({ paidAmount: 26, balanceDue: 1000, status: "partially_paid", payments: [{ id: "p-1", amount: 26, paymentMethod: "check", paymentDate: "2026-12-05T00:00:00.000Z", reference: null, notes: null, createdAt: "2026-12-05T09:00:00.000Z" }] })
+    await show(InvoicePage)
+    // «Чек» is not offered any more, but a payment recorded so is still named.
+    expect(byId("card-payments")!.textContent).toContain(board.method.check)
+    await press(byId("remove-payment"))
+    expect(sent).toEqual([])
+    await press(all().filter((one) => one.textContent?.trim() === board.payments.takeOff).at(-1))
+    expect(sent).toEqual([{ method: "DELETE", path: "/api/v1/invoices/inv-1/payments/p-1", body: null }])
+    session.data.user.role = "manager"
+    await act(async () => { root.unmount() }); root = createRoot(container)
+    await show(InvoicePage)
+    expect(byId("remove-payment")).toBeNull()
+  })
+
+  it("«the CRM reminds by itself» is off until it is pressed, and then keeps its days", async () => {
+    await show(InvoicePage)
+    expect(byId("plan-switch")!.getAttribute("aria-checked")).toBe("false")
+    await press(byId("plan-switch"))
+    expect(sent).toEqual([{ method: "PUT", path: "/api/v1/invoices/inv-1/reminder-plan", body: { on: true, days: [-3, 3, 14] } }])
+  })
+
+  it("the old chain of letters is reached only where one was set up", async () => {
+    await show(InvoicePage)
+    await menu()
+    expect(byId("more-chain")).toBeNull()
+    invoice = invoiceOf({ chain: { active: true } })
+    await act(async () => { root.unmount() }); root = createRoot(container)
+    await show(InvoicePage)
+    await menu()
+    expect(byId("more-chain")).toBeTruthy()
   })
 
   it("a seller reads the invoice and is offered nothing the server would refuse", async () => {
     session.data.user.role = "sales"
     await show(InvoicePage)
-    for (const text of [ru.common.edit, ru.common.delete, words.duplicate, words.send, words.cancelInvoice]) expect(button(text), text).toBeUndefined()
-    expect(button(words.downloadPdf)).toBeTruthy()
+    for (const id of ["card-pay", "card-remind", "card-send", "payments-add", "card-edit", "plan-for-new"]) expect(byId(id), id).toBeNull()
+    expect(byId("plan-switch")!.hasAttribute("disabled")).toBe(true)
+    await menu()
+    for (const id of ["invoice-cancel", "invoice-delete", "more-chain"]) expect(byId(id), id).toBeNull()
+    expect([...container.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toContain("/api/v1/invoices/inv-1/pdf?format=pdf&stamp=true")
   })
 })
 
 describe("correcting an invoice", () => {
   it("keeps its own VAT rate and columns, and an emptied field is emptied", async () => {
     await show(EditInvoicePage)
-    const notes = [...container.querySelectorAll("textarea")].find((one) => one.value === "Köhnə qeyd")
-    if (notes) await type(notes, "")
-    else {
-      await press(all().find((one) => one.textContent?.includes(words.notes)))
-      await type([...container.querySelectorAll("textarea")].find((one) => one.value === "Köhnə qeyd")!, "")
-    }
-    await press(all().find((one) => one.textContent?.trim() === ru.common.save))
+    await press(byId("form-extra-open"))
+    await type([...container.querySelectorAll("textarea")].find((one) => one.value === "Köhnə qeyd")!, "")
+    await press(byId("form-save"))
     expect(sent[0]).toMatchObject({ method: "PUT", path: "/api/v1/invoices/inv-1" })
-    expect(sent[0].body).toMatchObject({ taxRate: 0.08, notes: null, items: [expect.objectContaining({ customFields: { unit: "ədəd" } })] })
+    expect(sent[0].body).toMatchObject({ taxRate: 0.08, notes: null, discountType: "fixed", discountValue: 50, companyId: "c-1", contactId: "k-1", items: [expect.objectContaining({ quantity: 1, unitPrice: 1000, customFields: { unit: "ədəd" } })] })
+    expect(sent[0].body).not.toHaveProperty("status")
+    expect(router.push).toHaveBeenCalledWith("/invoices/inv-1")
   })
 })
 
