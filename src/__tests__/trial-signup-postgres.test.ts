@@ -11,9 +11,14 @@
  *    code gets; one solved check lets one number in.
  *  - The code goes to the number in WhatsApp: only an HMAC of the number's key and of the code is stored, a wrong code
  *    costs a try, the right one works once and gives a ticket.
- *  - The ticket, an e-mail and a password make the company: the plan, the trial's limits, what the person ticked in
- *    the menu and nothing more, fourteen days in its settings, an administrator who signs in with that password —
- *    and a lead in LeadDrive's own CRM.
+ *  - Before the paid code the company is checked at the tax registry by its VÖEN (owner 2026-12-27; mockup
+ *    docs/mockups/demo-gate): none, a closed one or a made-up one goes no further; of the registry's answer only the name is kept.
+ *  - The ticket and an e-mail bring the registration to the owner, once: a letter with «allow» and «refuse», and
+ *    nothing open. Opening the letter's address does nothing. «Allow» mails the person an invite, «refuse» a polite no;
+ *    two presses are one decision; an access closed before it was used opens nothing.
+ *  - The invite and a password make the company: the plan, the trial's limits, what the person ticked in the menu and
+ *    nothing more, fourteen days in its settings, an administrator who signs in with that password — and a lead in
+ *    LeadDrive's own CRM.
  *  - One number — one company; two presses of the last button — one company; an e-mail already used — none.
  *  - The day's cap sends people to the request form and tells the owner once.
  *  - The company sees its trial, only its administrator asks for a plan, the asking gives three more days once, and
@@ -93,6 +98,37 @@ vi.mock("@/lib/notifications", () => ({
   }),
 }))
 
+/** Every letter that would leave, whole: the owner's with his two buttons, the person's with their link. */
+const post = vi.hoisted(() => ({ sent: [] as Array<{ to: string; subject: string; html: string; oneTimeLink?: boolean; fromName?: string }>, down: false }))
+vi.mock("@/lib/email", async (original) => ({
+  ...(await original<typeof import("@/lib/email")>()),
+  sendEmail: vi.fn(async (letter: { to: string; subject: string; html: string; oneTimeLink?: boolean; fromName?: string }) => {
+    if (post.down) return { success: false, error: "mail is down" }
+    post.sent.push(letter)
+    return { success: true, messageId: `mail-${post.sent.length}` }
+  }),
+}))
+
+/** The tax registry behind the station: the companies this suite has registered there, answered in the registry's own shape. */
+const registry = vi.hoisted(() => ({ companies: new Map<string, { name: string; active: boolean }>(), asked: [] as string[], down: false }))
+vi.mock("@/lib/voip/fanum-pbx-control-transport", () => ({
+  secureFanumPbxControlFetch: vi.fn(async (_url: string, init: { body: string }) => {
+    if (registry.down) throw new Error("EHOSTUNREACH")
+    const voen = (JSON.parse(init.body) as { tin: string }).tin
+    registry.asked.push(voen)
+    const found = registry.companies.get(voen)
+    if (!found) return new Response(JSON.stringify({ debug: "tax_payer_not_found" }), { status: 404 })
+    return new Response(JSON.stringify({ taxpayers: [{ tin: voen, active: found.active, vatPayer: true, legalTaxpayerStatus: { name: found.name, legalAddress: "BAKI ŞƏHƏRİ, NÜMUNƏ KÜÇƏSİ 12", legitimate: "ORXAN NÜMUNƏLİ" } }] }), { status: 200 })
+  }),
+}))
+/** The VÖEN a company of this suite has at the registry; a new one is registered there. */
+function voenOf(company: string): string {
+  for (const [voen, row] of registry.companies) if (row.name === company) return voen
+  const voen = String(9_900_000_001 + registry.companies.size)
+  registry.companies.set(voen, { name: company, active: true })
+  return voen
+}
+
 /* ─── Meta, stood in ─────────────────────────────────────────────────── */
 
 const meta = vi.hoisted(() => ({
@@ -155,6 +191,13 @@ function migrationRules(): string {
   if (from < 0) throw new Error("the migration's CHECKs and policy were not found")
   const rules = text.slice(from)
   if ((rules.match(/_check" CHECK \(/g) ?? []).length !== 2 || !rules.includes("FORCE ROW LEVEL SECURITY")) throw new Error("the migration's rules have changed shape")
+  return `${rules}\n${gateRules("20270408100000_trial_company_gate", 4)}\n${gateRules("20270408090000_demo_company_gate", 2)}`
+}
+/** The CHECKs of the gate's own migrations: the last statement of each. */
+function gateRules(migration: string, count: number): string {
+  const text = readFileSync(path.join(ROOT, "prisma/migrations", migration, "migration.sql"), "utf8")
+  const rules = text.slice(text.lastIndexOf("ALTER TABLE"))
+  if ((rules.match(/_check" CHECK \(/g) ?? []).length !== count) throw new Error(`the rules of ${migration} have changed shape`)
   return rules
 }
 
@@ -184,6 +227,9 @@ async function solvedCheck() {
   let ownerTrials!: typeof import("@/lib/trial/owner-trials")
   let codeRoute!: typeof import("@/app/api/v1/public/trial/code/route")
   let verifyRoute!: typeof import("@/app/api/v1/public/trial/verify/route")
+  let askOwnerRoute!: typeof import("@/app/api/v1/public/trial/ask/route")
+  let decisionRoute!: typeof import("@/app/api/v1/public/access-decision/route")
+  let checkRoute!: typeof import("@/app/api/v1/public/company-check/route")
   let finishRoute!: typeof import("@/app/api/v1/public/trial/finish/route")
   let trialRoute!: typeof import("@/app/api/v1/trial/route")
   let askRoute!: typeof import("@/app/api/v1/trial/plan-request/route")
@@ -211,9 +257,31 @@ async function solvedCheck() {
     return { status: res.status, body: type.includes("json") ? await res.json() : null, raw: res }
   }
   const askCode = async (fields: Record<string, unknown>, check?: unknown) =>
-    call(codeRoute.POST as never, "POST", "/api/v1/public/trial/code", { locale: "az", challenge: check === undefined ? await solvedCheck() : check, ...fields })
+    call(codeRoute.POST as never, "POST", "/api/v1/public/trial/code", {
+      locale: "az", noCopy: true, challenge: check === undefined ? await solvedCheck() : check,
+      ...(typeof fields.company === "string" ? { voen: voenOf(fields.company) } : {}), ...fields,
+    })
   const verify = (phone: string, code: string) => call(verifyRoute.POST as never, "POST", "/api/v1/public/trial/verify", { phone, code })
-  const finish = (ticket: string, email: string, password: string, from?: string) => call(finishRoute.POST as never, "POST", "/api/v1/public/trial/finish", { ticket, email, password, ...(from ? { from } : {}) })
+  const askOwner = (ticket: string, email: string, from?: string) => call(askOwnerRoute.POST as never, "POST", "/api/v1/public/trial/ask", { ticket, email, ...(from ? { from } : {}) })
+  const setPassword = (invite: string, password: string) => call(finishRoute.POST as never, "POST", "/api/v1/public/trial/finish", { invite, password })
+  const decide = (token: string, decision?: string) => call(decisionRoute.POST as never, "POST", "/api/v1/public/access-decision", { token, ...(decision ? { decision } : {}) })
+  const lettersTo = (to: string) => post.sent.filter((letter) => letter.to === to)
+  const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((found) => found[1].replaceAll("&amp;", "&"))
+  /** The owner's letter about this company: the token of its buttons. */
+  const ownersToken = (company: string) => {
+    const letter = lettersTo("info@leaddrivecrm.org").filter((item) => item.subject.includes(company)).at(-1)
+    return decodeURIComponent(hrefs(letter!.html).find((href) => href.includes("/allow/"))!.split("/allow/")[1])
+  }
+  /** The link of the «access is open» letter, as the person presses it. */
+  const inviteOf = (email: string) => new URL(hrefs(lettersTo(email).at(-1)!.html).find((href) => href.includes("/start?"))!)
+  /** From the ticket to the company: the registration goes to the owner, he allows it, the person sets the password. */
+  async function finish(ticket: string, email: string, password: string, from?: string) {
+    const company = (await bypass(() => prisma.trialSignup.findUnique({ where: { id: ticket.split(".")[0] } })))?.companyName ?? ""
+    const asked = await askOwner(ticket, email, from)
+    if (asked.status !== 200) return asked
+    expect((await decide(ownersToken(company), "allow")).status).toBe(200)
+    return await setPassword(inviteOf(email).searchParams.get("go")!, password)
+  }
   const ownTrial = () => call(trialRoute.GET as never, "GET", "/api/v1/trial")
   const askPlan = (plan: unknown) => call(askRoute.POST as never, "POST", "/api/v1/trial/plan-request", { plan })
   const ownerDoes = (id: string, body: unknown) => call(adminRoute.POST as never, "POST", `/api/v1/admin/trials/${id}`, body, { id })
@@ -260,6 +328,9 @@ async function solvedCheck() {
     ownerTrials = await import("@/lib/trial/owner-trials")
     codeRoute = await import("@/app/api/v1/public/trial/code/route")
     verifyRoute = await import("@/app/api/v1/public/trial/verify/route")
+    askOwnerRoute = await import("@/app/api/v1/public/trial/ask/route")
+    decisionRoute = await import("@/app/api/v1/public/access-decision/route")
+    checkRoute = await import("@/app/api/v1/public/company-check/route")
     finishRoute = await import("@/app/api/v1/public/trial/finish/route")
     trialRoute = await import("@/app/api/v1/trial/route")
     askRoute = await import("@/app/api/v1/trial/plan-request/route")
@@ -317,7 +388,8 @@ async function solvedCheck() {
   })
 
   it("what a person types wrong is named by its field, before anything is sent", async () => {
-    expect((await askCode({ company: "X", name: FIRST.name, phone: FIRST.phone })).body).toMatchObject({ code: "BAD_COMPANY", field: "company" })
+    expect((await askCode({ voen: "12345", name: FIRST.name, phone: FIRST.phone })).body).toMatchObject({ code: "VOEN_REQUIRED", field: "voen" })
+    expect((await askCode({ company: FIRST.company, name: FIRST.name, phone: FIRST.phone, noCopy: false })).body).toMatchObject({ code: "CONSENT_REQUIRED", field: "noCopy" })
     expect((await askCode({ company: FIRST.company, name: "<b>A</b>", phone: FIRST.phone })).body).toMatchObject({ code: "BAD_NAME", field: "name" })
     expect((await askCode({ company: FIRST.company, name: FIRST.name, phone: "12345" })).body).toMatchObject({ code: "BAD_PHONE", field: "phone" })
     expect(meta.sent).toHaveLength(0)
@@ -336,7 +408,10 @@ async function solvedCheck() {
     expect(row.phoneKey).not.toContain("994500000001")
     expect(row.codeHash).toMatch(/^[0-9a-f]{64}$/)
     expect(JSON.stringify(row)).not.toContain(code)
-    expect(row).toMatchObject({ companyName: FIRST.company, personName: FIRST.name, wants: ["sales", "docs"], locale: "az", madeOrganizationId: null })
+    expect(row).toMatchObject({ companyName: FIRST.company, personName: FIRST.name, wants: ["sales", "docs"], locale: "az", madeOrganizationId: null, voen: voenOf(FIRST.company), registryState: "active", askedAt: null, decision: null })
+    expect(row.noCopyAt).toBeInstanceOf(Date)
+    // Of the registry's answer the name alone: nobody's address, nobody's director.
+    expect(JSON.stringify(row)).not.toMatch(/NÜMUNƏ KÜÇƏSİ|NÜMUNƏLİ/i)
 
     // One code a minute to a number.
     const again = await askCode({ company: FIRST.company, name: FIRST.name, phone: FIRST.phone })
@@ -353,21 +428,149 @@ async function solvedCheck() {
     // Spent: the same code gives no second ticket.
     expect((await verify(FIRST.phone, code)).status).toBe(400)
 
-    // What the last step refuses, it refuses before a company exists.
+    // The e-mail the answer goes to: named wrong or somebody's login already — nothing reaches the owner.
     const ticket = right.body.ticket as string
-    expect((await finish(ticket, "not-an-email", PASSWORD)).body).toMatchObject({ code: "BAD_EMAIL", field: "email" })
-    expect((await finish(ticket, FIRST.email, "qisa1")).body).toMatchObject({ code: "PASSWORD_SHORT", field: "password" })
-    expect((await finish(ticket, FIRST.email, "yalnizherflerdir")).body).toMatchObject({ code: "PASSWORD_WEAK", field: "password" })
-    const taken = await finish(ticket, OWNER_EMAIL, PASSWORD)
+    expect((await askOwner(ticket, "not-an-email")).body).toMatchObject({ code: "BAD_EMAIL", field: "email" })
+    const taken = await askOwner(ticket, OWNER_EMAIL)
     expect(taken.status).toBe(409)
     expect(taken.body).toMatchObject({ code: "EMAIL_TAKEN", field: "email" })
-    expect((await finish(`${ticket}x`, FIRST.email, PASSWORD)).status).toBe(401)
-    expect(await orgNamed(FIRST.company)).toHaveLength(0)
+    expect((await askOwner(`${ticket}x`, FIRST.email)).status).toBe(401)
+    expect(post.sent).toHaveLength(0)
 
-    const made = await finish(ticket, FIRST.email, PASSWORD)
+    const sent = await askOwner(ticket, "sehv@numune.test")
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200)
+    // Corrected while it waits: the same registration, and the owner is not written to again.
+    expect((await askOwner(ticket, FIRST.email)).body).toEqual({ success: true, email: FIRST.email })
+    expect(post.sent).toHaveLength(1)
+    // And nothing is open: the ticket is no invite.
+    expect((await setPassword(ticket, PASSWORD)).status).toBe(401)
+    expect(await orgNamed(FIRST.company)).toHaveLength(0)
+  }, 120_000)
+
+  it("the owner gets one letter: who asks, how to reach them, and two buttons — opening their address does nothing", async () => {
+    const [letter] = lettersTo("info@leaddrivecrm.org")
+    expect(letter).toMatchObject({ subject: `Просят пробный доступ: ${FIRST.company}`, oneTimeLink: true })
+    for (const said of [FIRST.name, FIRST.e164, "Есть в налоговой, работает", "Номер подтверждён кодом", "Почта компании", "Продажи, Договоры"]) expect(letter.html, said).toContain(said)
+    // The owner asked for no tax data beyond «is it a real company».
+    expect(letter.html).not.toContain(voenOf(FIRST.company))
+    const buttons = hrefs(letter.html)
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]).toMatch(/^https:\/\/app\.test\/allow\/trial\./)
+    expect(buttons[1]).toBe(`${buttons[0]}?no=1`)
+
+    const token = ownersToken(FIRST.company)
+    const seen = await decide(token)
+    expect(seen.body.view).toMatchObject({ kind: "trial", state: "waiting", company: FIRST.company, checked: true, person: FIRST.name, email: FIRST.email, freeMail: false, phone: FIRST.e164, phoneProven: true, wants: ["Продажи", "Договоры"], earlier: { count: 0, openNow: false } })
+    expect((await signupOf(FIRST.e164)).decision).toBeNull()
+    // A token of somebody's own making, one changed by a letter, and a press from another site.
+    const id = (await signupOf(FIRST.e164)).id
+    for (const made of [`trial.${id}.${Date.now() + DAY}.x`, `${token.slice(0, -1)}${token.endsWith("A") ? "B" : "A"}`, token.replace(/^trial/, "demo")]) expect((await decide(made, "allow")).status).toBe(404)
+    const foreign = await decisionRoute.POST(new NextRequest("http://localhost:3000/api/v1/public/access-decision", { method: "POST", headers: { "content-type": "application/json", "sec-fetch-site": "cross-site", "x-real-ip": "10.9.9.9" }, body: JSON.stringify({ token, decision: "allow" }) }))
+    expect(foreign.status).toBe(403)
+    expect((await signupOf(FIRST.e164)).decision).toBeNull()
+  })
+
+  it("«allow» that could not write to the person allows nothing; pressed twice it is one decision and one letter", async () => {
+    const token = ownersToken(FIRST.company)
+    post.down = true
+    const failed = await decide(token, "allow")
+    post.down = false
+    expect(failed.status).toBe(502)
+    expect(failed.body).toMatchObject({ code: "LETTER_FAILED", view: { state: "waiting" } })
+
+    const both = await Promise.all([decide(token, "allow"), decide(token, "allow")])
+    expect(both.map((answer) => answer.status).sort()).toEqual([200, 409])
+    expect(both.every((answer) => answer.body.view.state === "allowed")).toBe(true)
+    const letters = lettersTo(FIRST.email)
+    expect(letters).toHaveLength(1)
+    expect(letters[0]).toMatchObject({ subject: "LeadDrive: sınaq girişiniz açıqdır", oneTimeLink: true })
+    expect(inviteOf(FIRST.email).origin + inviteOf(FIRST.email).pathname).toBe("https://app.test/start")
+    // Closed again before it was used: the letter's link opens nothing. And allowed once more.
+    const old = inviteOf(FIRST.email).searchParams.get("go")!
+    expect((await decide(token, "close")).body.view.state).toBe("refused")
+    const { readTrialInvite } = await import("@/lib/trial/signup-store")
+    expect(await readTrialInvite(old)).toBeNull()
+    expect((await setPassword(old, PASSWORD)).status).toBe(401)
+    // «Close» is not a refusal: the person got no letter about it.
+    expect(lettersTo(FIRST.email)).toHaveLength(1)
+    expect((await decide(token, "allow")).body.view.state).toBe("allowed")
+    expect(await readTrialInvite(inviteOf(FIRST.email).searchParams.get("go"))).toMatchObject({ company: FIRST.company, email: FIRST.email, used: false })
+  })
+
+  it("the invite and a good password make the company", async () => {
+    const invite = inviteOf(FIRST.email).searchParams.get("go")!
+    expect((await setPassword(invite, "qisa1")).body).toMatchObject({ code: "PASSWORD_SHORT", field: "password" })
+    expect((await setPassword(invite, "yalnizherflerdir")).body).toMatchObject({ code: "PASSWORD_WEAK", field: "password" })
+    expect(await orgNamed(FIRST.company)).toHaveLength(0)
+    const made = await setPassword(invite, PASSWORD)
     expect(made.status, JSON.stringify(made.body)).toBe(200)
     expect(made.body).toEqual({ success: true, email: FIRST.email })
+    // Used once; and the owner's page says the client is inside, with nothing left to press.
+    expect((await setPassword(invite, PASSWORD)).status).toBe(409)
+    const after = await decide(ownersToken(FIRST.company), "close")
+    expect(after.status).toBe(409)
+    expect(after.body.view.state).toBe("opened")
   }, 120_000)
+
+  it("a refused registration: a polite letter, nothing open, and the number is told so", async () => {
+    const input = { company: "«Nümunə Rəqib» MMC", name: "Samir Nümunəli", phone: "050 000 00 21", email: "samir@gmail.com" }
+    expect((await askCode({ company: input.company, name: input.name, phone: input.phone, locale: "ru" })).status).toBe(200)
+    const ticket = (await verify(input.phone, codeFor("+994500000021"))).body.ticket as string
+    expect((await askOwner(ticket, input.email, "staffdrive")).status).toBe(200)
+    const letter = lettersTo("info@leaddrivecrm.org").at(-1)!
+    expect(letter.html).toContain("Почта личная, не компании")
+    expect(letter.html).toContain("с сайта staffdrive.app")
+
+    // Proved again while it waits: it waits, and the e-mail may still be corrected.
+    const again = async () => {
+      await bypass(() => prisma.trialSignup.updateMany({ where: { phone: "+994500000021" }, data: { codeSentAt: new Date(Date.now() - 5 * 60_000) } }))
+      // Another company typed the second time does not replace the one the owner has read.
+      expect((await askCode({ company: "«Nümunə Başqa» MMC", name: "Başqa Ad", phone: input.phone })).status).toBe(200)
+      return await verify(input.phone, codeFor("+994500000021"))
+    }
+    expect((await again()).body).toMatchObject({ success: true, waiting: true, email: input.email })
+    expect(await signupOf("+994500000021")).toMatchObject({ companyName: input.company, personName: input.name })
+
+    expect((await decide(ownersToken(input.company), "refuse")).body.view.state).toBe("refused")
+    expect(lettersTo(input.email).map((item) => item.subject)).toEqual(["О вашей заявке"])
+    expect(await again()).toMatchObject({ status: 409, body: { code: "REFUSED" } })
+
+    // He changed his mind: the letter with the link goes, from StaffDrive's name and to its address; proved again, it goes again.
+    expect((await decide(ownersToken(input.company), "allow")).body.view.state).toBe("allowed")
+    expect(lettersTo(input.email).at(-1)).toMatchObject({ subject: "StaffDrive: пробный доступ открыт", fromName: "StaffDrive" })
+    expect(inviteOf(input.email).host).toBe("app.staffdrive.app")
+    expect((await again()).body).toMatchObject({ success: true, allowed: true, email: input.email })
+    expect(lettersTo(input.email)).toHaveLength(3)
+    expect(await orgNamed(input.company)).toHaveLength(0)
+    await bypass(() => prisma.trialSignup.deleteMany({ where: { phone: "+994500000021" } }))
+  }, 120_000)
+
+  it("the registry decides before the paid code: a closed company, a made-up one and no answer", async () => {
+    const before = meta.sent.length
+    const fields = { name: FIRST.name, phone: "050 000 00 22" }
+    registry.companies.set("9911111111", { name: "\"BAĞLI\" MƏHDUD MƏSULİYYƏTLİ CƏMİYYƏTİ", active: false })
+    expect((await askCode({ ...fields, voen: "9911111111", company: "Mənim şirkətim" })).body).toMatchObject({ code: "COMPANY_CLOSED", field: "voen" })
+    expect((await askCode({ ...fields, voen: "9922222222", company: "Mənim şirkətim" })).body).toMatchObject({ code: "VOEN_NOT_FOUND", field: "voen" })
+    expect(meta.sent).toHaveLength(before)
+
+    // What the page is told while the digits are typed: the name and one word, nothing else — and the registry is asked once.
+    const ask = (voen: unknown) => call(checkRoute.POST as never, "POST", "/api/v1/public/company-check", { voen })
+    expect((await ask("9911111111")).body).toEqual({ success: true, state: "closed", name: "\"BAĞLI\" MMC" })
+    expect((await ask("99 11 111 111")).body).toMatchObject({ state: "closed" })
+    expect(registry.asked.filter((voen) => voen === "9911111111")).toHaveLength(1)
+    expect((await ask("123")).body).toMatchObject({ code: "VOEN_REQUIRED" })
+
+    // The registry is silent: the name is the typed one, and the owner is told that nobody checked it.
+    registry.down = true
+    expect((await ask("9933333333")).body).toEqual({ success: true, state: "unchecked", name: null })
+    expect((await askCode({ ...fields, voen: "9933333333" })).body).toMatchObject({ code: "BAD_COMPANY", field: "company" })
+    expect((await askCode({ ...fields, voen: "9933333333", company: "Nümunə Yoxlanmamış" })).status).toBe(200)
+    registry.down = false
+    const ticket = (await verify(fields.phone, codeFor("+994500000022"))).body.ticket as string
+    expect((await askOwner(ticket, "yoxlanmamis@numune.test")).status).toBe(200)
+    expect(lettersTo("info@leaddrivecrm.org").at(-1)!.html).toContain("Налоговая не ответила, компания не проверена")
+    await bypass(() => prisma.trialSignup.deleteMany({ where: { phone: "+994500000022" } }))
+  })
 
   it("the company is the trial's: the plan, its limits, what was ticked and nothing more, fourteen days, an administrator who signs in", async () => {
     const organizations = await orgNamed(FIRST.company)
@@ -448,7 +651,10 @@ async function solvedCheck() {
     const input = { company: "«Nümunə Dizayn» MMC", name: "Kamran Əliyev", phone: "+994 50 100 00 02", email: "kamran@numune.test", wants: ["chat", "tasks"] }
     expect((await askCode({ company: input.company, name: input.name, phone: input.phone, wants: input.wants })).status).toBe(200)
     const ticket = (await verify(input.phone, codeFor("+994501000002"))).body.ticket as string
-    const both = await Promise.all([finish(ticket, input.email, PASSWORD), finish(ticket, input.email, PASSWORD)])
+    expect((await askOwner(ticket, input.email)).status).toBe(200)
+    expect((await decide(ownersToken(input.company), "allow")).status).toBe(200)
+    const invite = inviteOf(input.email).searchParams.get("go")!
+    const both = await Promise.all([setPassword(invite, PASSWORD), setPassword(invite, PASSWORD)])
     expect(both.map((answer) => answer.status).sort()).toEqual([200, 409])
     const organizations = await orgNamed(input.company)
     expect(organizations).toHaveLength(1)
@@ -542,7 +748,7 @@ async function solvedCheck() {
       await prisma.tenantProvisioningStep.deleteMany({ where: { organizationId: made.id } })
       await prisma.tenantProvisioningRun.deleteMany({ where: { organizationId: made.id } })
     })
-    const again = await finish(ticket, input.email, PASSWORD)
+    const again = await setPassword(inviteOf(input.email).searchParams.get("go")!, PASSWORD)
     expect(again.status, JSON.stringify(again.body)).toBe(200)
     expect(again.body).toEqual({ success: true, email: input.email })
     expect(await orgNamed(input.company)).toHaveLength(1)

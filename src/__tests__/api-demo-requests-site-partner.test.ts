@@ -9,23 +9,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   findOrganization: vi.fn(),
-  sendOwner: vi.fn(),
   sendPartner: vi.fn(),
-  autoIssue: vi.fn(),
+  tellOwner: vi.fn(),
 }))
 
 vi.mock("@/lib/prisma", () => ({
-  prisma: { demoRequest: { create: mocks.create }, organization: { findFirst: mocks.findOrganization } },
+  prisma: { demoRequest: { create: mocks.create, findFirst: vi.fn(async () => null) }, organization: { findFirst: mocks.findOrganization } },
 }))
 vi.mock("@/lib/rls-context", () => ({
   runWithRlsBypass: (operation: () => unknown) => Promise.resolve().then(operation),
 }))
 vi.mock("@/lib/demo-center/email", () => ({
-  sendDemoRequestNotification: mocks.sendOwner,
   sendDemoRequestPartnerNotification: mocks.sendPartner,
 }))
-vi.mock("@/lib/demo-center/auto-issue", () => ({ autoIssueDemoGrant: mocks.autoIssue }))
-vi.mock("@/lib/constants", () => ({ COMPANY_EMAIL: "owner@example.test" }))
+vi.mock("@/lib/access-gate/asks", () => ({ tellOwnerOfAsk: mocks.tellOwner }))
+vi.mock("@/lib/access-gate/company", () => ({ checkCompany: vi.fn(async () => ({ voen: "9900000001", state: "active", name: "Nar Klinika" })) }))
 
 import { POST } from "@/app/api/v1/public/demo-requests/route"
 import { issueDemoFormChallenge } from "@/lib/demo-center/form-challenge"
@@ -57,6 +55,7 @@ const created = {
 
 function payload(extra: Record<string, unknown> = {}) {
   return {
+    voen: "9900000001",
     name: created.name,
     company: created.company,
     jobTitle: created.jobTitle,
@@ -66,6 +65,7 @@ function payload(extra: Record<string, unknown> = {}) {
     requestedModules: created.requestedModules,
     locale: "az",
     consent: true,
+    noCopy: true,
     challenge: solvedChallenge(),
     ...extra,
   }
@@ -87,8 +87,7 @@ beforeEach(() => {
   vi.stubEnv("VOICE_AGENT_ORGANIZATION_ID", "")
   mocks.create.mockResolvedValue(created)
   mocks.sendPartner.mockResolvedValue({ success: true })
-  mocks.sendOwner.mockResolvedValue(undefined)
-  mocks.autoIssue.mockResolvedValue("issued")
+  mocks.tellOwner.mockResolvedValue(true)
   partnerIs(PARTNER)
 })
 
@@ -113,8 +112,8 @@ describe("demo request from a partner site", () => {
     })
     // the address is read from the sales organisation, nowhere else
     expect(mocks.findOrganization).toHaveBeenCalledWith(expect.objectContaining({ where: { id: SALES_ORG, isActive: true } }))
-    // the prospect's own link goes out as before
-    expect(mocks.autoIssue).toHaveBeenCalledTimes(1)
+    // the owner is asked as for any other request
+    expect(mocks.tellOwner).toHaveBeenCalledTimes(1)
   })
 
   it("remembers the partner's site as the request's source — it names whose demo this is", async () => {
@@ -182,8 +181,8 @@ describe("demo request from a partner site", () => {
     const response = await post("https://biznesdoktoru.az")
 
     expect(response.status).toBe(201)
-    await expect(response.json()).resolves.toMatchObject({ success: true, requestId: created.id, invitation: "issued" })
-    expect(mocks.autoIssue).toHaveBeenCalledTimes(1)
+    await expect(response.json()).resolves.toMatchObject({ success: true, requestId: created.id, waiting: true })
+    expect(mocks.tellOwner).toHaveBeenCalledTimes(1)
     expect(errors).toHaveBeenCalled()
     errors.mockRestore()
   })
