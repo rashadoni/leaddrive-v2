@@ -90,6 +90,18 @@ export default function FinanceBankHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="If Accounting works too">
+        <HelpStep n={1}>
+          <p>When the books keep an account, its statement is answered only in Accounting, so one movement is never written twice. <HelpKey>Open the statement</HelpKey> takes you there. All the money that came and went is still seen here.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>The <HelpKey>Not in the books</HelpKey> filter shows customers&apos; payments written here that the books do not have, a card payment for example. <HelpKey>Bring in</HelpKey> opens a document that is already filled in.</p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Accounts the books do not keep, a dollar one for example, are checked here as before.</p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <ul className="list-disc space-y-1 pl-5">
           <li>Uploading the same statement again makes no duplicates: the CRM knows the lines it already has.</li>

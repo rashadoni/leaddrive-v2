@@ -90,6 +90,18 @@ export default function FinanceBankHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="«Mühasibat» da işləyirsə">
+        <HelpStep n={1}>
+          <p>Hesabı uçot aparırsa, onun çıxarışına yalnız «Mühasibat»da cavab verilir: eyni əməliyyat iki dəfə yazılmır. <HelpKey>Çıxarışı aç</HelpKey> düyməsi ora aparır. Burada bütün gələn və gedən pul yenə görünür.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Uçota düşməyib</HelpKey> filtri müştərinin burada yazılmış, amma uçota düşməmiş ödənişlərini göstərir, məsələn, kartla ödənişi. <HelpKey>Uçota gətir</HelpKey> düyməsi hazır doldurulmuş sənədi açır.</p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Uçotun aparmadığı hesablar, məsələn, dollar hesabı, əvvəlki kimi burada yoxlanılır.</p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <ul className="list-disc space-y-1 pl-5">
           <li>Eyni çıxarışı yenidən yükləmək dublikat yaratmır: CRM olan sətirləri tanıyır.</li>

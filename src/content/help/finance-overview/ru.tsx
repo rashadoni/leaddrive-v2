@@ -64,6 +64,15 @@ export default function FinanceoverviewHelpRu() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Если работает и «Бухгалтерия»">
+        <HelpStep n={1}>
+          <p>Деньги, записанные в учёте, входят в эти цифры один раз, повторять ничего не нужно. Строка <HelpKey>Что осталось в «Бухгалтерии»</HelpKey> говорит, что там ждёт ответа и какие долги видны только там.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Кнопка <HelpKey>Открыть выписку</HelpKey> ведёт к операциям, которые ждут ответа, <HelpKey>Открыть долги</HelpKey> — к долгам.</p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <ul className="list-disc space-y-1 pl-5">
           <li>Курсов в CRM нет, поэтому разные валюты не складываются: другая валюта написана рядом, нажмите на неё — панель перейдёт к ней.</li>
