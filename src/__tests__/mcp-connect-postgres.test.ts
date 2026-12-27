@@ -58,6 +58,7 @@ vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).m
 
 import { MCP_MODULES } from "@/lib/mcp/company-modules"
 import { MODULE_SECTIONS } from "@/lib/mcp/section-list"
+import { madeThrough } from "@/lib/mcp/made-through"
 import { GROUP_MODULE_IDS } from "@/lib/modules"
 
 const ROOT = process.cwd()
@@ -1016,6 +1017,15 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
         const comment = await write(access_token, "add_task_comment", { id, text: "Leyla, look please", mention: ["leyla"] })
         expect(comment.shown).toMatchObject({ comment: "Leyla, look please", mentioned: "leyla" })
         expect(await one("taskComment", { taskId: id })).toMatchObject({ userId: `rauf-${ORG}`, content: "Leyla, look please", mentions: [`leyla-${ORG}`] })
+
+        // The badge of the card: what was created there, by whom of the assistants; a comment does not make a task its own.
+        const badge = (org: string, type: string, record: string) => rls.runWithTenant(org, async () => madeThrough(org, type, record))
+        expect(await badge(ORG, "task", id)).toBe("claude")
+        expect(await badge(OTHER, "task", id)).toBeNull()
+        expect(await badge(ORG, "deal", id)).toBeNull()
+        const byHand = await bypass(() => prisma.task.create({ data: { organizationId: ORG, title: "Made by hand", createdBy: `rauf-${ORG}`, assignedTo: `rauf-${ORG}` } }))
+        await write(access_token, "add_task_comment", { id: byHand.id, text: "Seen" })
+        expect(await badge(ORG, "task", byHand.id)).toBeNull()
 
         const list = await write(access_token, "add_checklist_items", { id, items: ["Buy a lamp", "Print the sign"] })
         expect(list.shown).toMatchObject({ "item 1": "Buy a lamp", "item 2": "Print the sign" })
