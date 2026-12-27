@@ -2,7 +2,7 @@
  * The words a person reads when a campaign is refused. The server answers with
  * a code (`SEGMENT_MISSING`, `SOURCE_MISSING`, `UNFILLED_FIELDS`,
  * `CAMPAIGN_STARTED`, `MAIL_NOT_CONNECTED`, `LETTER_EMPTY`, `NO_RECIPIENTS`,
- * `CHANNEL_NOT_CONNECTED`, `AUDIENCE_TOO_LARGE`) and an English sentence for API clients; the screen
+ * `CHANNEL_NOT_CONNECTED`, `AUDIENCE_TOO_LARGE`, `WHATSAPP_QUALITY_RED`, `WHATSAPP_OVER_LIMIT`) and an English sentence for API clients; the screen
  * shows the code in the person's language, and the server's sentence only for
  * a refusal it does not know.
  */
@@ -19,6 +19,8 @@ const CODE_KEYS: Record<string, string> = {
   NO_RECIPIENTS: "refusedNoRecipients",
   CHANNEL_NOT_CONNECTED: "refusedChannelNotConnected",
   AUDIENCE_TOO_LARGE: "refusedAudienceTooLarge",
+  WHATSAPP_QUALITY_RED: "refusedWhatsappQualityRed",
+  WHATSAPP_OVER_LIMIT: "refusedWhatsappOverLimit",
 }
 
 export function campaignRefusalText(body: unknown, t: Translate, fallback: string): string {

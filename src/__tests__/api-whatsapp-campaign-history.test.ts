@@ -8,7 +8,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
   campaign: { findFirst: mocks.find, updateMany: mocks.update, deleteMany: mocks.remove },
   whatsAppCampaignDelivery: { findMany: mocks.deliveries, count: mocks.count, updateMany: mocks.skip },
 } }))
-vi.mock("@/lib/campaigns/whatsapp-dispatch", () => ({ getWhatsAppCampaignProgress: mocks.progress }))
+vi.mock("@/lib/campaigns/whatsapp-dispatch", () => ({ getWhatsAppCampaignProgress: mocks.progress, getWhatsAppCampaignPace: vi.fn(async () => null) }))
 vi.mock("@/lib/with-rls", () => ({ withRlsAuth: (_module: string, _permission: string, handler: (req: NextRequest, auth: { orgId: string }, params: unknown) => unknown) =>
   (req: NextRequest, params: unknown) => handler(req, { orgId: "org1" }, params),
 }))

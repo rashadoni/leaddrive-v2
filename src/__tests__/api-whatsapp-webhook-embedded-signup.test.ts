@@ -116,7 +116,7 @@ describe("WhatsApp webhook — Embedded Signup numbers behind the shared callbac
     const body = statusFor("444555666")
     expect((await POST(req(body, sign(body, SHARED)))).status).toBe(200)
     expect(state.messageLookups).toEqual(["org_customer"])
-    expect(recordCampaignStatus).toHaveBeenCalledWith("org_customer", expect.any(String), "delivered", undefined)
+    expect(recordCampaignStatus).toHaveBeenCalledWith("org_customer", expect.any(String), "delivered", undefined, undefined)
   })
 
   it("still routes LeadDrive's own number to LeadDrive", async () => {
