@@ -85,6 +85,7 @@ import { GEMINI_TTS_SUCCESSOR, geminiTtsModelRetired, geminiTtsPcm, geminiTtsReq
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, request } from "playwright";
 import { requireHelpVideoAuth } from "./help-video/auth-config.mjs";
+import { forgetPhones, servePhone } from "./help-video/time-phone/phone.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..");
@@ -364,6 +365,9 @@ async function produceLanguage(lang) {
     // Without these two, headless glyph hinting packs letters together («ASANxidmət», «Təcilihalda»).
     args: [
       "--font-render-hinting=none", "--enable-font-subpixel-positioning",
+      // The paper an employee signs stands in the phone's frame without the site's own headers: to Chromium such a page comes
+      // from nowhere, and it may not ask this computer for anything.
+      ...(process.env.TIME_PHONE_DIR ? ["--disable-features=LocalNetworkAccessChecks"] : []),
       ...(deviceScale > 1 ? [`--force-device-scale-factor=${deviceScale}`, `--window-size=${viewport.width},${viewport.height}`, "--hide-scrollbars"] : []),
     ],
   });
@@ -376,7 +380,12 @@ async function produceLanguage(lang) {
     serviceWorkers: "block",
     ...(process.env.GUIDE_TIMEZONE ? { timezoneId: process.env.GUIDE_TIMEZONE } : {}),
     ...(process.env.GUIDE_BROWSER_LOCALE ? { locale: process.env.GUIDE_BROWSER_LOCALE } : {}),
+    // The «Kadr uçotu» films hold an employee's phone over the page (time-phone/phone.mjs): the CRM's own rules let no
+    // frame in, and the screen at the office door shows its code only when the browser says it stands there.
+    ...(process.env.TIME_PHONE_DIR ? { bypassCSP: true, permissions: ["geolocation"], geolocation: { latitude: 40.4093, longitude: 49.8671, accuracy: 12 } } : {}),
   });
+  forgetPhones(); // a new browser: nobody has signed in on a phone in it yet
+  await servePhone(context);
   await context.addCookies([{ name: "NEXT_LOCALE", value: lang, url: baseUrl }]);
   await installInitScripts(context, lang, userId);
   // A film taken anew already has its «first time in this section» window, and it would stand over the whole take:
@@ -664,8 +673,12 @@ function muxSection(webm, audio, offsetsMs, out, cues = [], endsMs = []) {
   }
   const post = `scale=${videoSize.width}:${videoSize.height},format=yuv420p,tpad=stop_mode=clone:stop_duration=${outSec}${subsFilter}[v]`;
   if (segments) {
-    const cut = segments.map((sg, k) => `[0:v]trim=start=${(sg.src / 1000).toFixed(3)}:end=${(sg.end / 1000).toFixed(3)},setpts=PTS-STARTPTS[s${k}]`);
-    filters.unshift(...cut, `${segments.map((_, k) => `[s${k}]`).join("")}concat=n=${segments.length}:v=1:a=0,${post}`);
+    // One pass over the film: a `trim` for every piece reads the recording as many times over, and ffmpeg keeps the frames
+    // the later pieces have not asked for — 13 GB for four minutes of 1920×1080 (2026-12-26, killed for memory).
+    const at = (ms) => (ms / 1000).toFixed(3);
+    let end = 0;
+    const jumps = segments.map((sg) => { const gap = sg.src - end; end = sg.end; return `gte(T,${at(sg.src)})*${at(gap)}`; });
+    filters.unshift(`[0:v]select='${segments.map((sg) => `gte(t,${at(sg.src)})*lt(t,${at(sg.end)})`).join("+")}',setpts='PTS-(${jumps.join("+")})/TB',${post}`);
   } else {
     filters.unshift(`[0:v]${post}`);
   }
