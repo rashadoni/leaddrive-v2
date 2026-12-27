@@ -278,7 +278,7 @@ jobs:
         # только статус passed в этом отчёте. Пока таких тестов нет, шаг
         # проходит пустым. Адрес настоящей базы тест берёт только отсюда;
         # тест, пропущенный без неё, получает skipped и отметку не даёт.
-        run: npx vitest run src/__tests__/erp- --reporter=json --outputFile=erp-tests.json --passWithNoTests
+        run: npx vitest run src/__tests__/erp- --reporter=default --reporter=json --outputFile=erp-tests.json --passWithNoTests
         env:
           ERP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
 
