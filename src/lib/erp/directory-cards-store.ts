@@ -10,6 +10,7 @@ import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import type { AccountingSummary, PartnerCard, PartnerCards, PartnerView, PlaceCards } from "@/lib/erp/directory-cards"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
+import { firstMonthOf } from "@/lib/erp/vat-month-store"
 import { readWarehouses } from "@/lib/erp/warehouses-store"
 import { foldForSearch } from "@/lib/products/picker-groups"
 
@@ -105,7 +106,8 @@ export async function readPartnerCards(orgId: string, role: string, asked: { vie
 const moneyOf = (places: readonly { amount: unknown }[]) => fromUnits(places.reduce((sum, one) => sum + toUnits(String(one.amount), SCALE.money), 0n), SCALE.money)
 /** The accountant's panel: the e-qaimə, the month, and whether the rules of the books are said. */
 export async function readAccountingSummary(orgId: string, { legalEntityId }: { /** «Организация:» over the panel (rule A-04). */ legalEntityId?: string } = {}): Promise<AccountingSummary> {
-  const today = (await organizationNow(orgId)).slice(0, 10)
+  const now = await organizationNow(orgId)
+  const today = now.slice(0, 10)
   const month = `${today.slice(0, 7)}-01T00:00:00`
   const monthAgo = new Date(new Date(`${today}T00:00:00.000Z`).getTime() - 30 * 86_400_000)
   const ofOne = legalEntityId ? { legalEntityId } : {}
@@ -121,7 +123,7 @@ export async function readAccountingSummary(orgId: string, { legalEntityId }: { 
         FROM "erp_documents" d LEFT JOIN "erp_document_lines" l ON l."organizationId" = ${orgId} AND l."documentId" = d."id"
        WHERE d."organizationId" = ${orgId} AND (${legalEntityId ?? ""} = '' OR d."legalEntityId" = ${legalEntityId ?? ""}) AND d."state" = 'posted' AND d."kind" IN ('receipt', 'sale') AND d."date" >= ${month}::timestamp AND d."date" <= ${`${today}T23:59:59`}::timestamp
        GROUP BY d."kind"` as Promise<{ kind: string; documents: number; total: string; vat: string }[]>,
-    prisma.erpLegalEntity.findMany({ where: { organizationId: orgId, ...(legalEntityId ? { id: legalEntityId } : {}) }, select: { shortName: true, name: true, voen: true }, orderBy: { createdAt: "asc" } }) as Promise<{ shortName: string; name: string; voen: string | null }[]>,
+    prisma.erpLegalEntity.findMany({ where: { organizationId: orgId, ...(legalEntityId ? { id: legalEntityId } : {}) }, select: { id: true, shortName: true, name: true, voen: true }, orderBy: { createdAt: "asc" } }) as Promise<{ id: string; shortName: string; name: string; voen: string | null }[]>,
     prisma.erpAccountingPolicy.findMany({ where: { organizationId: orgId, ...ofOne }, select: { stockValuation: true }, orderBy: { validFrom: "desc" }, take: 1 }) as Promise<{ stockValuation: "average" | "fifo" }[]>,
     prisma.erpTaxSetting.findMany({ where: { organizationId: orgId, ...ofOne, page: "vat" }, select: { vatExempt: true }, orderBy: { validFrom: "desc" }, take: 1 }) as Promise<{ vatExempt: boolean | null }[]>,
     prisma.erpAccount.count({ where: { organizationId: orgId } }) as Promise<number>,
@@ -130,8 +132,10 @@ export async function readAccountingSummary(orgId: string, { legalEntityId }: { 
     prisma.erpCashBalance.findMany({ where: { organizationId: orgId, ...ofOne }, select: { bankAccountId: true, amount: true } }) as Promise<{ bankAccountId: string; amount: unknown }[]>,
   ])
   const of = (kind: string) => sums.find((one) => one.kind === kind)
+  // The organization whose month waits, or the first one: a few are asked, a panel is not a report.
+  const months = await Promise.all(entities.slice(0, 5).map(async (one) => ({ legalEntityId: one.id, ...(await firstMonthOf(orgId, one.id, now)) })))
   return {
-    today, eqaime: { missing, late, withNumber }, debt, waiting, cancelled,
+    today, eqaime: { missing, late, withNumber }, vatMonth: months.find((one) => one.waits) ?? months[0] ?? null, debt, waiting, cancelled,
     money: { bank: moneyOf(places.filter((one) => one.bankAccountId)), cash: moneyOf(places.filter((one) => !one.bankAccountId)) },
     month: { bought: money(of("receipt")?.total), sold: money(of("sale")?.total), vat: money(of("sale")?.vat), documents: sums.reduce((sum, one) => sum + one.documents, 0) },
     rules: {

@@ -32,7 +32,7 @@ export async function nextNumber(tx: Tx, orgId: string, legalEntityId: string, k
     select: { last: true },
   })
   if (counter.last > 999999) throw new ErpRefusal("NUMBERS_RUN_OUT", 409)
-  return documentNumber(entity.prefix, counter.last)
+  return documentNumber(entity.prefix, counter.last, kind)
 }
 
 /** A press of the same key gets the same answer: the document as that press left it. */

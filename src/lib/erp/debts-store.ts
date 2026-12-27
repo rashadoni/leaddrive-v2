@@ -117,7 +117,8 @@ export async function readPartyDebts(orgId: string, side: ContractKind, counterp
 
 /**
  * The posted documents that have something to say to the books of money and say nothing: they were posted before the cards 024 and
- * 026 — and the payments that said nothing of the VAT of their invoices, posted before card 034.
+ * 026 — the payments that said nothing of the VAT of their invoices, posted before card 034, and the invoices closed by an advance of the
+ * bank that did not say so for «Взаимозачет НДС» (card 039).
  */
 async function uncountedOf(orgId: string): Promise<{ id: string; kind: DocumentKind | MoneyKind }[]> {
   return (await prisma.$queryRaw`
@@ -131,6 +132,12 @@ async function uncountedOf(orgId: string): Promise<{ id: string; kind: DocumentK
     SELECT d."id", d."kind", d."date", d."number" FROM "erp_documents" d
      WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."operation" IN ('customer_payment', 'supplier_payment') AND d."kind" IN (${Prisma.join([...MONEY_KINDS])}) AND d."amount" > 0
        AND NOT EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."documentId" = d."id")
+    UNION ALL
+    SELECT d."id", d."kind", d."date", d."number" FROM "erp_documents" d
+     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."kind" = 'receipt'
+       AND EXISTS (SELECT 1 FROM "erp_facts" f JOIN "erp_documents" p ON p."organizationId" = f."organizationId" AND p."id" = f."settlementDocumentId" AND p."kind" = 'bank_out'
+                    WHERE f."organizationId" = d."organizationId" AND f."documentId" = d."id" AND f."kind" = 'advance.supplier' HAVING SUM(f."amount") <> 0)
+       AND NOT EXISTS (SELECT 1 FROM "erp_vat_events" v WHERE v."organizationId" = d."organizationId" AND v."documentId" = d."id" AND v."event" = 'paid')
      ORDER BY "date", "number"`) as { id: string; kind: DocumentKind | MoneyKind }[]
 }
 const AT_ONCE = 100
