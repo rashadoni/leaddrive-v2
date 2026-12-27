@@ -2,13 +2,17 @@
 
 /** Debts and advances from a table (ERP card 042, rules A-79, A-82): the blank, the filled file read into rows of the screen, and the rows that were not read — with their number and the reason. */
 import { useState, type ChangeEvent } from "react"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Download, FileUp, Loader2, X } from "lucide-react"
 import { asksVat, newRow, typed, type OpeningWork } from "@/components/erp/opening-state"
+import { GO } from "@/components/erp/payment-parts"
 import { accountingUpload, ErpError, useErpProblem } from "@/components/erp/request"
 import { Button } from "@/components/ui/button"
+import { useOrgModules } from "@/lib/client/use-org-modules"
 import type { DebtRow } from "@/lib/erp/opening-debts"
 import type { BadRow } from "@/lib/erp/opening-stock"
+import { cn } from "@/lib/utils"
 
 const BAD_SHOWN = 50
 
@@ -16,6 +20,7 @@ export function OpeningLoad({ work, onClose }: { work: OpeningWork; onClose: () 
   const t = useTranslations("erpWork.opening.load")
   const problems = useTranslations("erpNomenclature.load")
   const problemText = useErpProblem()
+  const modules = useOrgModules()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState("")
   const [read, setRead] = useState<{ lines: number; bad: BadRow[] } | null>(null)
@@ -59,6 +64,7 @@ export function OpeningLoad({ work, onClose }: { work: OpeningWork; onClose: () 
         <div className="space-y-2 text-sm" role="status" data-testid="load-read">
           <p className="font-semibold">{t("taken", { count: read.lines })}</p>
           {read.bad.length > 0 && <div className="rounded-xl border bg-card"><p className="border-b px-3 py-2 font-semibold">{t("bad", { count: read.bad.length })}</p><ul className="divide-y" data-testid="load-bad">{read.bad.slice(0, BAD_SHOWN).flatMap((row) => row.problems.map((problem, index) => <li key={`${row.row}-${index}`} className="flex flex-wrap gap-x-4 px-3 py-1.5"><span className="tabular-nums">{problems("row")} {row.row}</span><span>{problem.column}</span><span className="text-destructive">{problems(`problems.${problem.problem}`)}</span></li>))}</ul></div>}
+          {read.bad.some((row) => row.problems.some((one) => one.problem === "unknownParty")) && <p data-testid="load-no-party">{t("noParty")} <Link href={modules.has("warehouse") ? "/warehouse/counterparties" : "/companies"} className={cn("font-semibold hover:underline", GO)}>{t("parties")}</Link></p>}
         </div>
       )}
     </div>

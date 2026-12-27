@@ -49498,7 +49498,9 @@
         "blank": "Nümunə fayl",
         "pick": "Fayl yüklə",
         "taken": "{count, plural, =0 {Heç bir sətir oxunmadı} other {# sətir oxundu}}",
-        "bad": "{count} sətir oxunmadı"
+        "bad": "{count} sətir oxunmadı",
+        "noParty": "Şirkət yoxdur? Onu əlavə edin və faylı yenidən yükləyin.",
+        "parties": "Kontragentləri aç"
       },
       "money": {
         "title": "Nə qədər pul var idi?",

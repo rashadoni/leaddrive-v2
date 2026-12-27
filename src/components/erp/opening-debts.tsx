@@ -135,8 +135,8 @@ function DebtRow({ work, row, card, open, onOpen }: { work: OpeningWork; row: Dr
       )}
       {opened && editable && (
         <div className="col-span-full grid gap-3 rounded-2xl bg-muted/60 p-3.5 @[40rem]:grid-cols-3" data-testid="debt-form">
-          <div className="@[40rem]:col-span-3"><Label htmlFor="document-counterparty">{t(suppliers ? "supplier" : "buyer")}</Label>
-            <CounterpartyPicker form={{ counterpartyName: row.counterpartyName }} disabled={row.used || Boolean(row.takesPaymentId)} invalid={Boolean(who)} onPick={(party) => work.change(row.key, { counterpartyId: party.id, counterpartyName: party.name, contractId: null, contractName: "", asksContract: false })} />
+          <div className="@[40rem]:col-span-3"><Label htmlFor={`${id}-party`}>{t(suppliers ? "supplier" : "buyer")}</Label>
+            <CounterpartyPicker id={`${id}-party`} form={{ counterpartyName: row.counterpartyName }} disabled={row.used || Boolean(row.takesPaymentId)} invalid={Boolean(who)} onPick={(party) => work.change(row.key, { counterpartyId: party.id, counterpartyName: party.name, contractId: null, contractName: "", asksContract: false })} />
             {who && <FieldProblem text={t(suppliers ? "problems.supplier" : "problems.buyer")} testId="problem-counterpartyId" />}
           </div>
           <div><Label htmlFor={`${id}-number`}>{t(row.debtKind === "advance" ? "advanceNumber" : "number")}</Label><Input id={`${id}-number`} value={row.paperNumber} maxLength={40} autoComplete="off" onChange={(event) => work.change(row.key, { paperNumber: event.target.value })} className="mt-1.5" data-testid="debt-number" /></div>

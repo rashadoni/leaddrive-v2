@@ -49502,7 +49502,9 @@
         "blank": "Sample file",
         "pick": "Load a file",
         "taken": "{count, plural, =0 {No row was read} one {# row read} other {# rows read}}",
-        "bad": "{count, plural, one {# row was not read} other {# rows were not read}}"
+        "bad": "{count, plural, one {# row was not read} other {# rows were not read}}",
+        "noParty": "No such company? Add it and load the file again.",
+        "parties": "Open the counterparties"
       },
       "money": {
         "title": "How much money was there?",
