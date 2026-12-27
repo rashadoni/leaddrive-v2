@@ -979,4 +979,178 @@ pgDescribe("campaign sends on a real Postgres", () => {
       expect((await signature({ companyName: "x", companyAddress: "y" })).status).toBe(403)
     })
   })
+
+  describe("a WhatsApp campaign: the check before it, daily portions, and the stop", () => {
+    const WA = "org-wa"
+    const DAY = 24 * 60 * 60 * 1000
+    const meta = { quality: "GREEN" as string, limit: "TIER_250" as string | null, refuse: null as number | null, sent: [] as string[], oldFieldOnly: false }
+    let runDispatch!: typeof import("@/lib/campaigns/whatsapp-dispatch").runWhatsAppCampaignDispatch
+    let record!: typeof import("@/lib/campaigns/whatsapp-dispatch").recordWhatsAppCampaignStatus
+    let forget!: typeof import("@/lib/campaigns/whatsapp-number-health").forgetNumberHealth
+    let check!: typeof import("@/app/api/v1/campaigns/[id]/whatsapp-check/route").GET
+    let resume!: typeof import("@/app/api/v1/campaigns/[id]/whatsapp-resume/route").POST
+    let read!: typeof import("@/app/api/v1/campaigns/[id]/route").GET
+    let seq = 0
+
+    async function fakeMeta(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+      const url = new URL(String(input))
+      if (url.origin !== "https://graph.facebook.com") throw new Error(`unexpected fetch ${url.href}`)
+      if ((init?.method || "GET") === "GET") {
+        const fields = url.searchParams.get("fields") ?? ""
+        const modern = fields.includes("whatsapp_business_manager_messaging_limit")
+        if (modern && meta.oldFieldOnly) return json(400, { error: { code: 100 } })
+        return json(200, {
+          quality_rating: meta.quality,
+          ...(modern && meta.limit ? { whatsapp_business_manager_messaging_limit: meta.limit } : {}),
+          ...(fields.includes("messaging_limit_tier") && meta.limit ? { messaging_limit_tier: meta.limit } : {}),
+        })
+      }
+      if (meta.refuse) return json(400, { error: { code: meta.refuse } })
+      const to = (JSON.parse(String(init?.body)) as { to: string }).to
+      meta.sent.push(to)
+      return json(200, { messages: [{ id: `wamid.${++seq}` }] })
+    }
+
+    beforeAll(async () => {
+      const dispatch = await import("@/lib/campaigns/whatsapp-dispatch")
+      runDispatch = dispatch.runWhatsAppCampaignDispatch
+      record = dispatch.recordWhatsAppCampaignStatus
+      forget = (await import("@/lib/campaigns/whatsapp-number-health")).forgetNumberHealth
+      check = (await import("@/app/api/v1/campaigns/[id]/whatsapp-check/route")).GET
+      resume = (await import("@/app/api/v1/campaigns/[id]/whatsapp-resume/route")).POST
+      read = (await import("@/app/api/v1/campaigns/[id]/route")).GET
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id: WA, name: "Çay Evi", slug: "cay-wa", modules: { crm: true, marketing: true } } })
+        await prisma.user.create({ data: { id: "user-wa", organizationId: WA, email: "wa@cay.test", name: "Nigar", passwordHash: "-", role: "admin" } })
+        await prisma.channelConfig.create({ data: { id: "wa-1", organizationId: WA, channelType: "whatsapp", configName: "WA", isActive: true, accessToken: "token", phoneNumberId: "111" } as never })
+        await prisma.whatsAppTemplate.create({ data: { organizationId: WA, channelConfigId: "wa-1", name: "promo", language: "az", status: "APPROVED", category: "MARKETING", bodyText: "Salam", variables: [] } as never })
+        await prisma.contact.createMany({ data: Array.from({ length: 5 }, (_, i) => ({ id: `wa-c${i}`, organizationId: WA, fullName: `Müştəri ${i}`, phone: `+99450000000${i}` })) })
+        // Only the last one ever wrote to the shop.
+        await prisma.channelMessage.create({ data: { organizationId: WA, channelConfigId: "wa-1", channelType: "whatsapp", direction: "inbound", from: "994500000004", to: "111", body: "Salam", status: "received" } as never })
+      })
+    }, 60_000)
+
+    beforeEach(async () => {
+      Object.assign(meta, { quality: "GREEN", limit: "TIER_250", refuse: null, sent: [], oldFieldOnly: false })
+      forget()
+      vi.stubGlobal("fetch", vi.fn(fakeMeta))
+      session.current = { user: { id: "user-wa", organizationId: WA, role: "admin", email: "wa@cay.test", name: "Nigar" } }
+      // Yesterday's tests do not count into today's limit.
+      await bypass(() => prisma.whatsAppCampaignDelivery.deleteMany({ where: { organizationId: WA } }))
+    })
+
+    const make = () => campaign({ organizationId: WA, type: "whatsapp", templateId: null, createdBy: "user-wa", recipientMode: "contacts", flowData: { whatsappChannelConfigId: "wa-1", whatsappTemplate: { name: "promo", languageCode: "az" } } })
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) })
+    const start = (id: string, body?: unknown) => send(request("POST", `/api/v1/campaigns/${id}/send`, body), ctx(id))
+    const goOn = (id: string) => resume(request("POST", `/api/v1/campaigns/${id}/whatsapp-resume`), ctx(id))
+    const rows = (id: string) => bypass(() => prisma.whatsAppCampaignDelivery.findMany({ where: { campaignId: id }, orderBy: [{ nextAttemptAt: "asc" }, { id: "asc" }] })) as Promise<Array<{ recipientPhone: string; status: string; nextAttemptAt: Date; attempts: number }>>
+    const soon = () => new Date(Date.now() + 1_000)
+
+    it("the check names the quality, the limit and the people who never wrote — and changes nothing", async () => {
+      const row = await make()
+      const res = await check(request("GET", `/api/v1/campaigns/${row.id}/whatsapp-check`), ctx(row.id))
+      expect((await res.json()).data).toEqual({ people: 5, neverWrote: 4, health: { quality: "GREEN", limit: 250 }, usedToday: 0, suggestedPerDay: 200 })
+      expect(await statusOf(row.id)).toBe("draft")
+
+      forget(); meta.oldFieldOnly = true
+      const old = await check(request("GET", `/api/v1/campaigns/${row.id}/whatsapp-check`), ctx(row.id))
+      expect((await old.json()).data.health).toEqual({ quality: "GREEN", limit: 250 })
+
+      session.current = { user: { id: "user-leyla", organizationId: ORG, role: "admin", email: "leyla@kafe.test", name: "Leyla" } }
+      expect((await check(request("GET", `/api/v1/campaigns/${row.id}/whatsapp-check`), ctx(row.id))).status).toBe(404)
+    })
+
+    it("two a day: whoever wrote goes first, the rest waits exactly a day, and nobody gets it twice", async () => {
+      const row = await make()
+      const res = await start(row.id, { perDay: 2, consent: true })
+      expect(res.status).toBe(202)
+      expect((await res.json()).data).toMatchObject({ queued: 5, perDay: 2, days: 3 })
+      expect((await bypass(() => prisma.campaign.findFirst({ where: { id: row.id } })))!.flowData).toMatchObject({ whatsappTemplate: { name: "promo" }, whatsappPace: { perDay: 2, quality: "GREEN", consentBy: "user-wa" } })
+
+      await runDispatch(soon())
+      expect(meta.sent).toHaveLength(2)
+      expect(meta.sent).toContain("994500000004")
+      await runDispatch(soon())
+      expect(meta.sent).toHaveLength(2)
+      const waiting = (await rows(row.id)).filter((one) => one.status === "pending")
+      expect(waiting.map((one) => Math.round((one.nextAttemptAt.getTime() - Date.now()) / DAY))).toEqual([1, 1, 2])
+      const shown = (await (await read(request("GET", `/api/v1/campaigns/${row.id}`), ctx(row.id))).json()).data
+      expect(shown.whatsappPace).toMatchObject({ perDay: 2, reason: null })
+      expect(new Date(shown.whatsappPace.nextAt).getTime()).toBe(waiting[0].nextAttemptAt.getTime())
+    })
+
+    it("portions that came due together do not go together", async () => {
+      const row = await make()
+      await start(row.id, { perDay: 2 })
+      // The dispatcher stood still for three days.
+      await bypass(() => prisma.whatsAppCampaignDelivery.updateMany({ where: { campaignId: row.id }, data: { nextAttemptAt: new Date(Date.now() - 60_000) } }))
+      await runDispatch(soon())
+      await runDispatch(soon())
+      expect(meta.sent).toHaveLength(2)
+      expect((await rows(row.id)).filter((one) => one.status === "pending").map((one) => Math.round((one.nextAttemptAt.getTime() - Date.now()) / DAY))).toEqual([1, 1, 2])
+    })
+
+    it("a fallen quality stops the rest, tells the team once, and a person goes on", async () => {
+      const row = await make()
+      await start(row.id, { perDay: null })
+      meta.quality = "YELLOW"; forget()
+      await runDispatch(soon())
+      await runDispatch(soon())
+      expect(meta.sent).toEqual([])
+      expect(await statusOf(row.id)).toBe("paused")
+      expect(notices.list.filter((one) => one.entityType === "campaign")).toHaveLength(1)
+
+      meta.quality = "RED"
+      expect((await goOn(row.id)).status).toBe(409)
+      expect(await statusOf(row.id)).toBe("paused")
+
+      meta.quality = "YELLOW"; forget()
+      expect((await goOn(row.id)).status).toBe(200)
+      await runDispatch(soon())
+      // The same «medium» it was resumed with is not a new fall.
+      expect(new Set(meta.sent).size).toBe(5)
+      expect(meta.sent).toHaveLength(5)
+      expect(await statusOf(row.id)).toBe("sent")
+    })
+
+    it("Meta's «too many complaints» stops the campaign with its people still waiting", async () => {
+      const row = await make()
+      await start(row.id, { perDay: null })
+      meta.refuse = 131048
+      await runDispatch(soon())
+      expect(await statusOf(row.id)).toBe("paused")
+      expect((await rows(row.id)).map((one) => [one.status, one.attempts])).toEqual(Array(5).fill(["pending", 0]))
+      // Cancelled instead of resumed: nobody is left in the queue.
+      expect((await update(request("PUT", `/api/v1/campaigns/${row.id}`, { status: "cancelled" }), ctx(row.id))).status).toBe(200)
+      expect((await rows(row.id)).every((one) => one.status === "skipped")).toBe(true)
+    })
+
+    it("the same complaint arriving later, by the webhook, stops it too — and the resumed day counts who already got it", async () => {
+      const row = await make()
+      await start(row.id, { perDay: 2 })
+      await runDispatch(soon())
+      const first = (await bypass(() => prisma.whatsAppCampaignDelivery.findFirst({ where: { campaignId: row.id, status: "accepted" } })))!
+      await bypass(() => record(WA, first.externalId!, "failed", undefined, 131048))
+      expect(await statusOf(row.id)).toBe("paused")
+      expect((await goOn(row.id)).status).toBe(200)
+      await runDispatch(soon())
+      expect(meta.sent).toHaveLength(2)
+      expect((await rows(row.id)).filter((one) => one.status === "pending").map((one) => Math.round((one.nextAttemptAt.getTime() - Date.now()) / DAY))).toEqual([1, 1, 2])
+    })
+
+    it("refuses a low number and more than the limit, before the first message; a send nobody asked about splits itself", async () => {
+      const row = await make()
+      meta.quality = "RED"
+      const red = await start(row.id, { perDay: 1 })
+      expect([red.status, (await red.json()).code]).toEqual([422, "WHATSAPP_QUALITY_RED"])
+      meta.quality = "GREEN"; meta.limit = "TIER_4"
+      const over = await start(row.id, { perDay: null })
+      expect(await over.json()).toMatchObject({ code: "WHATSAPP_OVER_LIMIT", limit: 4 })
+      expect((await start(row.id, { perDay: 5 })).status).toBe(422)
+      expect(await statusOf(row.id)).toBe("draft")
+      expect(await rows(row.id)).toEqual([])
+      const plain = await start(row.id)
+      expect((await plain.json()).data).toMatchObject({ queued: 5, perDay: 3, days: 2 })
+    })
+  })
 })

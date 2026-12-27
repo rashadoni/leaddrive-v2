@@ -902,8 +902,7 @@
     "u3-P-08",
     "u3-I-07a"
    ],
-   "steps": 0,
-   "detail": "outline",
+   "steps": 9,
    "held": [
     {
      "rule": "u3-I-02",
@@ -928,8 +927,8 @@
   {
    "number": "040",
    "slice": 4,
-   "slug": "returns-deposit-account-vat-writeoff",
-   "title": "Возвраты товара, оплата через депозитный счёт НДС, «Списание НДС»",
+   "slug": "goods-returns-and-receipt-correction",
+   "title": "Возвраты товара и «Корректировка поступления»",
    "kind": "work",
    "after": [
     "039"
@@ -943,17 +942,30 @@
     "u3-V-04a",
     "u2-B-474",
     "u3-E-09",
+    "u2-B-475"
+   ],
+   "steps": 9
+  },
+  {
+   "number": "040a",
+   "slice": 4,
+   "slug": "vat-deposit-account-and-vat-writeoff",
+   "title": "Оплата через депозитный счёт НДС, «Списание НДС»",
+   "kind": "work",
+   "after": [
+    "040"
+   ],
+   "parallel_ok": false,
+   "rules": [
     "u3-D-30",
     "u3-D-31",
     "u3-D-31b",
     "u3-D-31v",
     "u3-P-13",
     "u3-P-14",
-    "u3-P-14a",
-    "u2-B-475"
+    "u3-P-14a"
    ],
-   "steps": 0,
-   "detail": "outline"
+   "steps": 8
   },
   {
    "number": "041",
@@ -962,14 +974,13 @@
    "title": "Ворота среза 4: НДС за месяц",
    "kind": "gate",
    "after": [
-    "040"
+    "040a"
    ],
    "parallel_ok": false,
    "rules": [],
    "who": [
     "owner"
-   ],
-   "detail": "outline"
+   ]
   },
   {
    "number": "042",

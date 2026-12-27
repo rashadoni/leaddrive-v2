@@ -11,16 +11,22 @@ import type { McpCaller } from "./tools"
 import { openSigned, signed } from "./tokens"
 import { Refused, type Made, type Prepared, type WriteToolDefinition } from "./write-kit"
 import { MEETING_TOOLS } from "./write-meetings"
+import { PROCUREMENT_TOOLS } from "./write-procurement"
+import { PRODUCTION_TOOLS } from "./write-production"
 import { RECORD_TOOLS } from "./write-records"
 import { ROUTE_TOOLS } from "./write-routes"
 import { SALES_TOOLS } from "./write-sales"
 import { STOCK_DRAFTS, STOCK_TOOLS } from "./write-stock"
+import { TASK_WORK_TOOLS } from "./write-task-work"
 import { TICKET_TOOLS } from "./write-tickets"
 
 /**
  * What a connected assistant may write (owner, 2026-12-23: «давай, начинай вторую версию», then «делай всё»): records,
  * meetings, and quotes, invoices and contracts as drafts; since 2026-12-25 («начинай») tickets, stock documents and field
- * routes, the last two as drafts too: goods move and an employee is told only from the CRM. Nothing here deletes, sends to a customer or signs: the
+ * routes, the last two as drafts too: goods move and an employee is told only from the CRM; since 2026-12-26 («давай») a
+ * task's comments and checklist, purchases (an order to a supplier as a draft), services and results of meetings, and
+ * the workshop. Money and staff are never written from here (owner, 2026-12-26: «деньги и кадры… не включай, думаю рискованно»):
+ * no payments, accounting, cash desk, deposits or personnel. Nothing here deletes, sends to a customer or signs: the
  * server cannot tell the person's «yes» from the assistant's own, so what cannot be taken back keeps its button in the
  * CRM. A new kind needs its own decision by the owner.
  *
@@ -31,10 +37,13 @@ import { TICKET_TOOLS } from "./write-tickets"
  *
  * None of it spends the company's AI budget: the thinking is done by the person's own Claude or ChatGPT.
  */
-const TOOLS: Record<string, WriteToolDefinition> = { ...RECORD_TOOLS, ...MEETING_TOOLS, ...SALES_TOOLS, ...TICKET_TOOLS, ...STOCK_TOOLS, ...ROUTE_TOOLS }
+const TOOLS: Record<string, WriteToolDefinition> = {
+  ...RECORD_TOOLS, ...MEETING_TOOLS, ...SALES_TOOLS, ...TICKET_TOOLS, ...STOCK_TOOLS, ...ROUTE_TOOLS,
+  ...TASK_WORK_TOOLS, ...PROCUREMENT_TOOLS, ...PRODUCTION_TOOLS,
+}
 export const WRITE_TOOL_NAMES = Object.keys(TOOLS)
 export const isWriteTool = (name: string) => Object.hasOwn(TOOLS, name)
-const isEdit = (name: string) => /^(update|move)_/.test(name)
+const isEdit = (name: string) => /^(update|move|cancel)_/.test(name)
 
 const CONFIRM = { type: "string", description: "Leave out on the first call. On the second, the confirmation the first one answered with — only after the person said yes to what it showed." }
 const TWO_STEPS = " Two steps: without `confirmation` it only answers what would be written."
@@ -107,6 +116,8 @@ const HREF: Record<string, (id: string) => string> = {
   task: (id) => `/tasks/${id}`, lead: (id) => `/leads/${id}`, deal: (id) => `/deals/${id}`, contact: (id) => `/contacts/${id}`, company: (id) => `/companies/${id}`,
   quote: (id) => `/quotes/${id}`, invoice: (id) => `/invoices/${id}`, contract: (id) => `/contracts/${id}`, booking: (id) => `/meetings?booking=${id}`,
   ticket: (id) => `/tickets/${id}`, ticket_comment: () => "/tickets", mtm_route: () => "/mtm/routes",
+  purchase_request: (id) => `/procurement/requests/${id}`, purchase_order: (id) => `/procurement/orders/${id}`, supplier: () => "/procurement/suppliers",
+  production_order: (id) => `/manufacturing/orders/${id}`, booking_page: () => "/meetings/services",
   ...Object.fromEntries(STOCK_DRAFTS.map(({ type, page }) => [type, (id: string) => `${page}/${id}`])),
 }
 const done = (name: string, made: Made, again: boolean): Answer =>

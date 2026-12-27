@@ -8,12 +8,17 @@ import { createStoredBooking } from "@/lib/booking/create"
 import { dayAvailability } from "@/lib/booking/day-availability"
 import { isGroupService } from "@/lib/booking/group-service"
 import { listBookings } from "@/lib/booking/queries"
+import { bookingPageSchema, slugTaken } from "@/lib/booking/page-input"
+import { bookingHostWhere } from "@/lib/booking/access"
+import { defaultWeeklyHours, parseWeeklyHours } from "@/lib/booking/availability"
+import { freeBookingSlug } from "@/lib/booking/first-steps"
+import { bookingSlug } from "@/lib/booking/service"
 import { hasModule } from "@/lib/modules"
 import { checkPermission } from "@/lib/permissions"
 import { localDateTimeToUtc } from "@/lib/timezone"
 import { z } from "zod"
 import type { McpPerson } from "./person"
-import { Refused, day, defineTool, line, lines, pickNamed, recordOf, text } from "./write-kit"
+import { Refused, changesOf, day, defineTool, line, lines, pickNamed, recordOf, sendAsPerson, text } from "./write-kit"
 
 /**
  * Meetings («Görüşlər»): what there is, when somebody is free, and booking or moving one. The customer is told nothing
@@ -211,4 +216,163 @@ const moveMeeting = defineTool({
   },
 })
 
-export const MEETING_TOOLS = { create_meeting: createMeeting, move_meeting: moveMeeting }
+type Visit = { id: string; name: string; startsAt: Date; endsAt: Date; hostUserId: string; version: number; status: string; depositStatus: string | null; bookingPage: { title: string } }
+async function visitOf(person: McpPerson, access: BookingAccess, visitId: string): Promise<Visit> {
+  const row: Visit | null = await prisma.booking.findFirst({
+    where: { AND: [bookingScope(access, true), { id: visitId }] },
+    select: { id: true, name: true, startsAt: true, endsAt: true, hostUserId: true, version: true, status: true, depositStatus: true, bookingPage: { select: { title: true } } },
+  })
+  if (!row) throw new Refused("RECORD_NOT_FOUND")
+  return row
+}
+
+const cancelMeeting = defineTool({
+  title: "Cancel a meeting", needs: { permission: "bookings", section: "booking" }, offered: mayBook,
+  description: "Cancel a meeting that is still ahead: its time becomes free. The customer is not told from here. One with a deposit is cancelled in the CRM.",
+  input: z.strictObject({ id, reason: line(500).optional() }),
+  properties: { id: text("The meeting's id, from list_meetings"), reason: text("Why, for the colleagues") },
+  required: ["id"],
+  prepare: async (person, input) => {
+    const [access, { timezone }] = await Promise.all([accessOf(person), orgContext(person.orgId)])
+    const row = await visitOf(person, access, input.id)
+    if (row.status !== "confirmed" || row.startsAt <= new Date()) throw new Refused("This meeting cannot be cancelled any more: it is over or already cancelled.")
+    if (row.depositStatus) throw new Refused("There is a deposit on this meeting: what becomes of the money is decided in the CRM.")
+    return {
+      shown: lines({ meeting: row.bookingPage.title, customer: row.name, when: `${clock(row.startsAt, timezone)} (${timezone})`, state: "confirmed → cancelled", reason: input.reason }),
+      warning: "The customer is NOT told from here: the person tells them, or cancels the meeting in the CRM, which writes to them. A cancelled meeting is not brought back, only booked anew.",
+      version: String(row.version),
+      payload: { id: row.id, reason: input.reason },
+      make: async (_actor, press) => {
+        await booked(() => runBookingCommand(access, row.id, { operation: "cancel", version: row.version, idempotencyKey: `mcp_${press}`, note: "", reason: input.reason ?? "", notifyCustomer: false }))
+        return { type: "booking", id: row.id, href: `/meetings?booking=${row.id}` }
+      },
+    }
+  },
+})
+
+const updateMeetingResult = defineTool({
+  title: "Say how a meeting ended", needs: { permission: "bookings", section: "booking" }, offered: mayBook,
+  description: "Mark a meeting that is over: the customer came (completed) or did not (no_show), with a note. Correcting a result already given is done in the CRM.",
+  input: z.strictObject({ id, result: z.enum(["completed", "no_show"]), note: line(2000).optional() }),
+  properties: { id: text("The meeting's id, from list_meetings"), result: { type: "string", enum: ["completed", "no_show"] }, note: text("What came of it, for the colleagues") },
+  required: ["id", "result"],
+  prepare: async (person, input) => {
+    const [access, { timezone }] = await Promise.all([accessOf(person), orgContext(person.orgId)])
+    const row = await visitOf(person, access, input.id)
+    if (row.status !== "confirmed") throw new Refused("This meeting is cancelled or already has a result: it is corrected in the CRM.")
+    if (row.endsAt > new Date()) throw new Refused("This meeting is not over yet.")
+    return {
+      shown: lines({ meeting: row.bookingPage.title, customer: row.name, when: `${clock(row.startsAt, timezone)} (${timezone})`, result: input.result, note: input.note }),
+      version: String(row.version),
+      payload: { id: row.id, result: input.result, note: input.note },
+      make: async (_actor, press) => {
+        await booked(() => runBookingCommand(access, row.id, { operation: "outcome", outcome: input.result, version: row.version, idempotencyKey: `mcp_${press}`, note: input.note ?? "", reason: "", notifyCustomer: false }))
+        return { type: "booking", id: row.id, href: `/meetings?booking=${row.id}` }
+      },
+    }
+  },
+})
+
+// ── Services ─────────────────────────────────────────────────────────────
+
+/** Services are the administrator's, as on their screen. Money customers leave ahead (deposits) is set up there. */
+const mayServe = (person: McpPerson) => mayBook(person) && (person.role === "admin" || person.role === "superadmin")
+const SERVICE_WORDS: Record<string, string> = {
+  HOSTS_REQUIRED: "Somebody who gave this service no longer takes meetings. Ask who gives it now and pass their names as with.",
+  RESOURCES_REQUIRED: "A room of this service is switched off: it is changed in the CRM.",
+  SLUG_TAKEN: "The service's link was taken at this very moment. Call again without `confirmation`.",
+}
+const serviceFields = {
+  title: line(120), minutes: z.number().int().min(5).max(480), price: z.number().min(0).max(1_000_000_000), description: line(2000), category: line(60),
+  with: z.array(line(200)).min(1).max(20), bookable: z.boolean(),
+}
+const SERVICE = {
+  title: text("The service's name"), minutes: { type: "integer", description: "How long it takes" }, price: { type: "number", description: "What it costs, in the company's currency" }, description: text("What customers read about it"),
+  category: text("Its group in the list"), with: { type: "array", minItems: 1, maxItems: 20, items: { type: "string" }, description: "Everybody who gives it, by name" },
+  bookable: { type: "boolean", description: "true — customers can book it by the company's link" },
+}
+type Host = { id: string; name: string | null }
+const hostsOf = (person: McpPerson): Promise<Host[]> => prisma.user.findMany({ where: bookingHostWhere(person.orgId), select: { id: true, name: true }, orderBy: { name: "asc" } })
+const chosen = (hosts: Host[], wanted: string[]) => {
+  const found = wanted.map((name) => pickNamed(hosts, name, (one) => [one.name, one.id], "who takes meetings", (one) => one.name ?? one.id))
+  return [...new Map(found.map((one) => [one.id, one])).values()]
+}
+const online = (on: boolean) => on ? "customers can book it" : "switched off"
+const servicePage = (serviceId: string) => ({ type: "booking_page", id: serviceId, href: "/meetings/services" })
+
+const createService = defineTool({
+  title: "Create a service", needs: { permission: "bookings", section: "booking" }, offered: mayServe,
+  description: "Add a service customers are booked for: its name, length, price and who gives it. It is switched off until bookable is true. Working hours are taken from the company's other services.",
+  input: z.strictObject({ ...serviceFields, price: serviceFields.price.optional(), description: serviceFields.description.optional(), category: serviceFields.category.optional(), bookable: serviceFields.bookable.optional() }),
+  properties: SERVICE, required: ["title", "minutes", "with"],
+  prepare: async (person, input) => {
+    if (!mayServe(person)) throw new Refused("Services are changed by the company's administrator.")
+    const [people, sibling, same] = await Promise.all([
+      hostsOf(person), prisma.bookingPage.findFirst({ where: { organizationId: person.orgId, isActive: true }, orderBy: { createdAt: "asc" }, select: { weekly: true } }),
+      prisma.bookingPage.findFirst({ where: { organizationId: person.orgId, title: { equals: input.title.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } }, select: { id: true } }),
+    ])
+    const hosts = chosen(people, input.with)
+    const body = {
+      title: input.title, description: input.description ?? null, durationMinutes: input.minutes, price: input.price ?? null, category: input.category ?? null, hostIds: hosts.map((one) => one.id), isActive: input.bookable === true,
+      bufferMinutes: 0, minNoticeMinutes: 120, maxDaysAhead: 14, locationType: "office", locationText: null, resourceIds: [], weekly: parseWeeklyHours(sibling?.weekly) ?? defaultWeeklyHours(),
+    }
+    return {
+      shown: lines({ service: input.title, takes: `${input.minutes} min`, price: input.price === undefined ? "not set" : String(input.price), "given by": hosts.map((one) => one.name).join(", "), group: input.category, description: input.description, state: online(body.isActive) }),
+      warning: same ? "There is already a service with this name. Ask whether a second one is really wanted." : undefined,
+      payload: body,
+      make: async () => {
+        // The link names no company, so it is chosen among everybody's at the very moment of writing.
+        const slug = await freeBookingSlug(bookingSlug(input.title), (candidate) => slugTaken(candidate), () => randomBytes(4).toString("hex").slice(0, 6))
+        const { data } = await sendAsPerson(person, "POST", "/api/v1/booking-pages", async () => (await import("@/app/api/v1/booking-pages/route")).POST, { body: { ...body, slug }, words: SERVICE_WORDS }) as { data: { id: string } }
+        return servicePage(data.id)
+      },
+    }
+  },
+})
+
+const updateService = defineTool({
+  title: "Change a service", needs: { permission: "bookings", section: "booking" }, offered: mayServe,
+  description: "Change a service customers are booked for: name, length, price, description, group, who gives it, or switch it on and off. Meetings already booked stay as they are.",
+  input: z.strictObject({ service: line(200), ...z.object(serviceFields).partial().shape }).refine((input) => Object.keys(input).length > 1, "Name at least one thing to change"),
+  properties: { service: text("The service: its name now, or its id"), ...SERVICE }, required: ["service"],
+  prepare: async (person, input) => {
+    if (!mayServe(person)) throw new Refused("Services are changed by the company's administrator.")
+    const rows = await prisma.bookingPage.findMany({ where: { organizationId: person.orgId }, orderBy: { title: "asc" } })
+    const row: (typeof rows)[number] = pickNamed<(typeof rows)[number]>(rows, input.service, (one) => [one.title, one.id], "service", (one) => one.title)
+    const people = await hostsOf(person)
+    const hosts = input.with ? chosen(people, input.with) : null
+    const names = (ids: string[]) => ids.map((one) => people.find((host) => host.id === one)?.name ?? "—").join(", ")
+    const amount = (value: unknown) => value === null || value === undefined ? null : Number(value)
+    // The screen saves a service whole, so everything not asked about goes back exactly as it stands.
+    const read = bookingPageSchema.safeParse({
+      slug: row.slug, bufferMinutes: row.bufferMinutes, minNoticeMinutes: row.minNoticeMinutes, maxDaysAhead: row.maxDaysAhead, locationType: row.locationType, locationText: row.locationText,
+      resourceIds: row.resourceIds, hostVariants: row.hostVariants, depositAmount: amount(row.depositAmount), depositPercent: row.depositPercent, depositFreeHours: row.depositFreeHours, capacity: row.capacity,
+      photoUrl: row.photoUrl, addOns: row.addOns, repeatCycleDays: row.repeatCycleDays, weekly: row.weekly,
+      title: input.title ?? row.title, description: input.description ?? row.description, durationMinutes: input.minutes ?? row.durationMinutes, price: input.price ?? amount(row.price), category: input.category ?? row.category,
+      hostIds: hosts?.map((one) => one.id) ?? row.hostIds, isActive: input.bookable ?? row.isActive,
+    })
+    if (!read.success) throw new Refused("This service is set up in a way that is changed only in the CRM.")
+    const body = read.data
+    const price = amount(row.price)
+    return {
+      shown: {
+        service: row.title,
+        ...changesOf({
+          title: [row.title, input.title], takes: [`${row.durationMinutes} min`, input.minutes === undefined ? undefined : `${input.minutes} min`],
+          price: [price === null ? null : String(price), input.price === undefined ? undefined : String(input.price)], group: [row.category, input.category], description: [row.description, input.description],
+          "given by": [names(row.hostIds), hosts ? names(body.hostIds) : undefined], state: [online(row.isActive), input.bookable === undefined ? undefined : online(input.bookable)],
+        }),
+      },
+      version: `${row.version}.${row.updatedAt.toISOString()}`,
+      payload: { service: row.id, ...body },
+      make: async () => {
+        await sendAsPerson(person, "PATCH", `/api/v1/booking-pages/${row.id}`, async () => (await import("@/app/api/v1/booking-pages/[id]/route")).PATCH, { params: { id: row.id }, body, words: SERVICE_WORDS })
+        return servicePage(row.id)
+      },
+    }
+  },
+})
+
+export const MEETING_TOOLS = {
+  create_meeting: createMeeting, move_meeting: moveMeeting, cancel_meeting: cancelMeeting, update_meeting_result: updateMeetingResult, create_service: createService, update_service: updateService,
+}

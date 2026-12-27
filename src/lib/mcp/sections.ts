@@ -64,7 +64,7 @@ export function moduleOpen(person: McpPerson, module: SectionModule): boolean {
  * What the site's entrance (src/proxy.ts) refuses by the address alone, before a route is reached. A read from here does
  * not pass the entrance, and `withRls` routes leave the module to it, so the same questions are asked here.
  */
-function addressOpen(person: McpPerson, url: string): boolean {
+export function addressOpen(person: McpPerson, url: string): boolean {
   if (isWithdrawnCrmPath(url)) return false
   const hidden = hideableIdForUngatedApiPath(url)
   if (hidden && person.session.hiddenModules.includes(hidden)) return false

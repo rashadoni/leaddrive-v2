@@ -240,6 +240,14 @@ export default function CampaigndetailHelpEn() {
         </HelpCallout>
       </HelpSection>
 
+      <HelpSection title="WhatsApp: the check before sending, and daily portions">
+        <p>In a WhatsApp campaign, <HelpKey>Send Campaign</HelpKey> first opens a check: how Meta rates your number, how many new people you may write to in 24 hours, and which recipients have never written to you.</p>
+        <p>For a large list choose “In daily portions”: people who have written to you get the message first, and the rest wait for the following days.</p>
+        <HelpCallout kind="warning">
+          <p>If the number’s quality drops or Meta limits the sending, the campaign stops by itself and you get a notification. The reason is on the campaign’s page; <HelpKey>Continue</HelpKey> resumes sending to the rest. This lowers the risk of a block but does not guarantee against it: Meta decides.</p>
+        </HelpCallout>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <p>
           The <HelpKey>Compose</HelpKey> tab and the <HelpKey>Send Campaign</HelpKey> button only
