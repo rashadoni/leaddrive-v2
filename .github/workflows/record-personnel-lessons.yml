@@ -231,6 +231,8 @@ jobs:
           set -euo pipefail
           command -v ffmpeg >/dev/null || { sudo apt-get update -q; sudo apt-get install -yq ffmpeg; }
           npx playwright install --with-deps chromium
+          # The letters of a phone: without them the application in the frame is drawn in the runner's own Arial.
+          sudo apt-get install -yq fonts-roboto fonts-inter
       - uses: actions/download-artifact@v7
         if: ${{ env.REHEARSAL == '' }}
         with:

@@ -26,7 +26,7 @@
  *   GUIDE_RULES_PDF        a demo PDF «Daxili intizam qaydaları» (the documents film saves it as a template)
  *   GUIDE_FIN              the FİN typed into the file         (default «1ABCD2E», shown back as ••••D2E)
  */
-import { phoneOf } from "./personnel-kit.mjs";
+import { kabinetAddress, phoneOf } from "./personnel-kit.mjs";
 
 const env = (name, fallback = "") => process.env[name] || fallback;
 const EMPLOYEE = env("GUIDE_EMPLOYEE", "Aynur Məmmədova");
@@ -44,7 +44,7 @@ const waitFor = (p, selector, ms = 15000) => p.locator(selector).first().waitFor
 const clickIf = async (p, h, selector) => { if (await visible(p, selector)) await h.click([selector]); };
 // Date inputs: Playwright's fill takes ISO whatever the browser's locale shows.
 const setValue = async (p, h, selector, value) => { await h.moveTo([selector]); await p.locator(selector).first().fill(value).catch(() => {}); };
-const choose = async (p, h, selector, option) => { await h.moveTo([selector]); await p.locator(selector).first().selectOption(option).catch(() => {}); };
+const choose = async (p, h, selector, option) => { await h.moveTo([selector]); await p.locator(selector).first().selectOption(option, { timeout: 4000 }).catch(() => console.log(`    ! not in the list: ${JSON.stringify(option)}`)); };
 const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center" }), null, { timeout: 4000 }).catch(() => {});
 // The recorder re-injects its cursor only when a scene's `route` differs from the page it is on, so every page
 // change is a scene with a route. A route that depends on the take (the kabinet's language, the signing link
@@ -156,23 +156,23 @@ const NEWS = {
   az: {
     title: "Yeni il tətili: 31 dekabr – 4 yanvar",
     body: "31 dekabrdan 4 yanvaradək ofis bağlıdır. Təcili sual olsa, kadrlar şöbəsinə yazın.",
-    sales: "Satış: ilin yekun hesabatı 30 dekabradək",
-    salesBody: "Dekabr satışlarının yekununu 30 dekabradək rəhbərinizə göndərin.",
+    store: "Anbar: illik sayım 30 dekabrda",
+    storeBody: "30 dekabrda saat 10:00-da anbarda illik sayım başlayır. Hamı yerində olsun.",
   },
   ru: {
     title: "Новогодние выходные: 31 декабря – 4 января",
     body: "С 31 декабря по 4 января офис закрыт. Срочный вопрос — пишите в отдел кадров.",
-    sales: "Продажи: итоговый отчёт за год до 30 декабря",
-    salesBody: "Итоги продаж за декабрь отправьте руководителю до 30 декабря.",
+    store: "Склад: годовая инвентаризация 30 декабря",
+    storeBody: "30 декабря в 10:00 на складе начинается годовая инвентаризация. Нужны все.",
   },
   en: {
     title: "New Year days off: 31 December – 4 January",
     body: "The office is closed from 31 December to 4 January. Anything urgent — write to HR.",
-    sales: "Sales: the year's closing report by 30 December",
-    salesBody: "Send your December sales results to your manager by 30 December.",
+    store: "Warehouse: yearly stocktaking on 30 December",
+    storeBody: "The yearly stocktaking of the warehouse starts on 30 December at 10:00. Everybody is needed.",
   },
 };
-const SALES_UNTIL = "2026-12-30";
+const STORE_UNTIL = "2026-12-30";
 const phones = {}; // the phone of the scene before, while its page still stands
 
 export default {
@@ -329,7 +329,7 @@ export default {
           remember(l);
           // The lesson filmed before this one leaves its employee signed in: the voice tells how she signs in, so nobody is.
           await p.context().clearCookies({ name: "ld_kabinet" }).catch(() => {});
-          await centre(p, tid("attendance-kabinet-link")); await h.holdUntil(0.15); await centre(p, tid("attendance-kabinet-link")); await h.hover([tid("attendance-kabinet-link")]);
+          await kabinetAddress(p); await centre(p, tid("attendance-kabinet-link")); await h.holdUntil(0.15); await centre(p, tid("attendance-kabinet-link")); await h.hover([tid("attendance-kabinet-link")]);
         },
       },
       {
@@ -507,7 +507,7 @@ export default {
           await h.holdUntil(0.6);
           await h.click([tid("announcement-pinned")]);
           await h.holdUntil(0.8);
-          await h.click([tid("announcement-notify")]);
+          await h.hover([tid("announcement-notify")]); // ticked already: a press would switch it off
         },
       },
       {
@@ -520,19 +520,21 @@ export default {
       },
       {
         voice: {
-          az: "İkinci elan yalnız Satış şöbəsinə: ilin yekun hesabatı barədə. Son göstərilmə günü — otuz dekabr; ondan sonra elan özü gizlənir. Bu dəfə bildirişsiz.",
-          ru: "Второе объявление — только отделу продаж: об итоговом отчёте за год. Последний день показа — тридцатое декабря, после него объявление скроется само. В этот раз без уведомления.",
-          en: "A second announcement goes to Sales only, about the year's closing report. The last day shown is the thirtieth of December; after that it hides itself. No notification this time.",
+          az: "İkinci elan yalnız Logistikaya, anbar üçün: illik sayım barədə. Son göstərilmə günü — otuz dekabr; ondan sonra elan özü gizlənir. Bu dəfə bildirişsiz.",
+          ru: "Второе объявление — только Логистике, для склада: о годовой инвентаризации. Последний день показа — тридцатое декабря, после него объявление скроется само. В этот раз без уведомления.",
+          en: "A second announcement goes to Logistics only, for the warehouse: about the yearly stocktaking. The last day shown is the thirtieth of December; after that it hides itself. No notification this time.",
         },
         do: async (p, l, h) => {
           const words = NEWS[l] ?? NEWS.az;
           await h.click([tid("announcement-new")]);
           await waitFor(p, tid("announcement-form"));
-          await h.fill([tid("announcement-title")], words.sales);
-          await put(p, h, tid("announcement-body"), words.salesBody);
-          await choose(p, h, tid("announcement-department"), { label: "Satış" });
-          await setValue(p, h, tid("announcement-until"), SALES_UNTIL);
-          await h.holdUntil(0.8);
+          await h.fill([tid("announcement-title")], words.store);
+          await put(p, h, tid("announcement-body"), words.storeBody);
+          await choose(p, h, tid("announcement-department"), { label: "Logistika" });
+          await setValue(p, h, tid("announcement-until"), STORE_UNTIL);
+          await h.holdUntil(0.72);
+          await h.click([tid("announcement-notify")]); // «this time without a notification»
+          await h.holdUntil(0.86);
           await h.click([tid("announcement-save")]);
         },
       },
@@ -546,9 +548,9 @@ export default {
       },
       {
         voice: {
-          az: "Aynurun telefonunda elanlar ilk səhifədə, plitələrin altındadır: sabitlənmiş elan birinci, yanında yaxın ad günləri. Satış şöbəsinin elanını Aynur görmür — o, marketinqdədir.",
-          ru: "В телефоне Айнур объявления на первой странице, под плитками: закреплённое первым, рядом ближайшие дни рождения. Объявление отдела продаж Айнур не видит — она в маркетинге.",
-          en: "On Aynur's phone the announcements are on the first page, under the tiles: the pinned one first, the coming birthdays beside it. She does not see the Sales announcement — she is in Marketing.",
+          az: "Aynurun telefonunda elanlar ilk səhifədə, plitələrin altındadır: sabitlənmiş elan birinci, yanında yaxın ad günləri. Anbarın elanını Aynur görmür — o, marketinqdədir.",
+          ru: "В телефоне Айнур объявления на первой странице, под плитками: закреплённое первым, рядом ближайшие дни рождения. Объявление для склада Айнур не видит — она в маркетинге.",
+          en: "On Aynur's phone the announcements are on the first page, under the tiles: the pinned one first, the coming birthdays beside it. She does not see the one for the warehouse — she is in Marketing.",
         },
         do: async (p, l, h) => {
           const phone = phones.news = await phoneOf(p, h, l, "aynur");
