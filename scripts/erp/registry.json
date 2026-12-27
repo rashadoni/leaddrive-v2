@@ -5175,7 +5175,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9576bd58dd9bc57ec71d07a1ec8991132cf68ad1a69d502631fcafdcf46622f6",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9576bd58dd9bc57ec71d07a1ec8991132cf68ad1a69d502631fcafdcf46622f6",
+    "date": "2026-12-27",
+    "card": "040a",
+    "branch": "erp/040a-vat-deposit-account-and-vat-writeoff",
+    "kind": "tests",
+    "tests": [
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-D-30: the three ticks are of «Списание с расчетного счета» alone; in another kind of payment the deposit account keeps its mone",
+     "a payment from two accounts u3-D-30: nobody without a deposit account is asked, nor is a payment that is not a supplier's; the program's form keeps the tick and says how much leaves 224.04.1"
+    ],
+    "run_id": "52149092133",
+    "sha": "41aa5ee39e85bc435f267218bb30a66c14ffaed2"
+   }
   },
   {
    "id": "Д-31",
@@ -5186,7 +5199,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7b02dd36f2e7910995bff2c8f1e833a82d8658d79f4b6b79c9076af03fe82af3",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "7b02dd36f2e7910995bff2c8f1e833a82d8658d79f4b6b79c9076af03fe82af3",
+    "date": "2026-12-27",
+    "card": "040a",
+    "branch": "erp/040a-vat-deposit-account-and-vat-writeoff",
+    "kind": "tests",
+    "tests": [
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-D-31: with «Это оплата НДС» the whole payment is VAT in the settlements with the supplier; the offset does not hear of it",
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-D-31: which deposit account it is — the only one by itself, of two a person says, of none the payment waits",
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-D-31: the payment stands in both accounts of the journal by its part, in both statements by its line, and leaves both when it i",
+     "a payment from two accounts u3-D-31: short of money on the deposit account, the payment waits as a draft while it is filled, and may be posted as it is"
+    ],
+    "run_id": "52149092133",
+    "sha": "41aa5ee39e85bc435f267218bb30a66c14ffaed2"
+   }
   },
   {
    "id": "Д-31а",
@@ -5208,7 +5236,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "556f1c871325ff8027aa00b1a5d65ebacdb2e2af44cc4be7559d2e1244811d8b",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "556f1c871325ff8027aa00b1a5d65ebacdb2e2af44cc4be7559d2e1244811d8b",
+    "date": "2026-12-27",
+    "card": "040a",
+    "branch": "erp/040a-vat-deposit-account-and-vat-writeoff",
+    "kind": "tests",
+    "tests": [
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-D-31b: 18/118 of the sum leaves the deposit account — neither «Сумма НДС» nor «Это оплата НДС» nor the rate changes it",
+     "a payment from two accounts u3-D-31b: another sum is divided anew by the same 18/118, whatever is said of its VAT"
+    ],
+    "run_id": "52149092133",
+    "sha": "41aa5ee39e85bc435f267218bb30a66c14ffaed2"
+   }
   },
   {
    "id": "Д-31в",
@@ -5219,7 +5260,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9efeac47a8dec07738722c41d94dabefd0e32c3ace381b9cf9bfb30b628c285c",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9efeac47a8dec07738722c41d94dabefd0e32c3ace381b9cf9bfb30b628c285c",
+    "date": "2026-12-27",
+    "card": "040a",
+    "branch": "erp/040a-vat-deposit-account-and-vat-writeoff",
+    "kind": "tests",
+    "tests": [
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-D-31v: an invoice paid by one payment of 11 800,00 — 10 000,00 from the bank account, 1 800,00 from the deposit one",
+     "a payment from two accounts u3-D-31v: the program divides 11 800,00 by itself — 10 000,00 from the bank account, 1 800,00 from the deposit one — and says what changes",
+     "a payment from two accounts u3-D-31v: a posted payment shows both accounts and its two entries in words"
+    ],
+    "run_id": "52149092133",
+    "sha": "41aa5ee39e85bc435f267218bb30a66c14ffaed2"
+   }
   },
   {
    "id": "Д-34",
@@ -6182,7 +6237,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "94211ef651fb83aea231c264f4657ded73fc84a2c6fb7eeddcc5f2ac25488df8",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "94211ef651fb83aea231c264f4657ded73fc84a2c6fb7eeddcc5f2ac25488df8",
+    "date": "2026-12-27",
+    "card": "040a",
+    "branch": "erp/040a-vat-deposit-account-and-vat-writeoff",
+    "kind": "tests",
+    "tests": [
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-P-13: «Списание НДС» is made from a receipt by the accountant's decision; the program writes none by itself, and what is writte",
+     "«Bu ƏDV-ni əvəzləşdirmirik» u3-P-13: it is made from a receipt alone; nothing left — nothing to write off; the month names what was written off and leads there"
+    ],
+    "run_id": "52149092133",
+    "sha": "41aa5ee39e85bc435f267218bb30a66c14ffaed2"
+   }
   },
   {
    "id": "П-14",
@@ -6193,7 +6261,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "222067ac3851f11607f02f639c3464877275e07678b3dbbad9306d0d6a7e81fa",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "222067ac3851f11607f02f639c3464877275e07678b3dbbad9306d0d6a7e81fa",
+    "date": "2026-12-27",
+    "card": "040a",
+    "branch": "erp/040a-vat-deposit-account-and-vat-writeoff",
+    "kind": "tests",
+    "tests": [
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-P-14: the table of the document — the supplier, the receipt, the kind of value, the account, the sum, the rate, the VAT, the da",
+     "«Bu ƏDV-ni əvəzləşdirmirik» u3-P-14: a written document reads as text with its entries; it is taken back and marked under «Ещё», and «Изменить» opens it",
+     "«Bu ƏDV-ni əvəzləşdirmirik» u3-P-14: «Таблица» — the program's own form: the supplier, the receipt, the kind of value, the account, the sum, the rate, the VAT, the day; the total and the tab of the ac"
+    ],
+    "run_id": "52149092133",
+    "sha": "41aa5ee39e85bc435f267218bb30a66c14ffaed2"
+   }
   },
   {
    "id": "П-14а",
@@ -6204,7 +6286,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "63f4b72574c5ce6038f202c6b1bee769949036a181fb27c27b8b02d72328df37",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "63f4b72574c5ce6038f202c6b1bee769949036a181fb27c27b8b02d72328df37",
+    "date": "2026-12-27",
+    "card": "040a",
+    "branch": "erp/040a-vat-deposit-account-and-vat-writeoff",
+    "kind": "tests",
+    "tests": [
+     "the deposit account of the VAT and «Списание НДС», on a real Postgres u3-P-14a: Дт 731.10 Кт 241.03 «Списан НДС» 1 800,00 with its article; the accountant puts another account of the sections 1, 2 and",
+     "«Bu ƏDV-ni əvəzləşdirmirik» u3-P-14a: the row and the account stand by themselves; one button writes the VAT off, and the page says what changes",
+     "«Bu ƏDV-ni əvəzləşdirmirik» u3-P-14a: of an invoice part of whose VAT is taken the rows are what is left, by the same shares to the kopeck"
+    ],
+    "run_id": "52149092133",
+    "sha": "41aa5ee39e85bc435f267218bb30a66c14ffaed2"
+   }
   },
   {
    "id": "С-01",
