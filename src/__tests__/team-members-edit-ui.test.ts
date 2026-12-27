@@ -45,11 +45,11 @@ let canManage = true
 let calls: string[] = []
 let renameAnswer: { status: number; body: unknown } = { status: 200, body: { success: true } }
 const people = [
-  { id: "nazrin", name: "Nazrin Shirinova", isActive: true },
+  { id: "nazrin", name: "Nazrin Misal", isActive: true },
   { id: "dinara", name: "Dinara Mehdiyeva", isActive: true },
-  { id: "elvira", name: "Elvira Hasanova", isActive: true },
+  { id: "elvira", name: "Elvira Misal", isActive: true },
   { id: "turkan", name: "Turkan Gurbanova", isActive: true },
-  { id: "sabina", name: "Sabina Hasanova", isActive: true },
+  { id: "sabina", name: "Sabina Misal", isActive: true },
   { id: "aytan", name: "Aytan Musayeva", isActive: true },
   { id: "gone", name: "Old Employee", isActive: false },
   // The boards are hidden in her user card: not a person to add to a board team (owner, 2026-12-02).
@@ -147,7 +147,7 @@ describe("a team's «Üzvlər» tab", () => {
     const add = q('[data-testid="team-member-add"]') as HTMLSelectElement
     expect(q('[data-testid="team-members-tab"]').textContent).toContain("Komandaya əlavə et")
     expect([...add.options].map((o) => o.textContent)).toEqual([
-      "Əməkdaş seçin", "Sabina Hasanova", "Aytan Musayeva",
+      "Əməkdaş seçin", "Sabina Misal", "Aytan Musayeva",
     ])
     await choose(add, "aytan")
     expect(calls).toEqual(['PUT /api/v1/tasks/teams/members {"userId":"aytan","teamId":"trad"}'])
@@ -184,11 +184,11 @@ describe("a team's «Üzvlər» tab", () => {
     await openMembers()
     await click(row("elvira").querySelector('[data-testid="team-member-rename"]'))
     const input = q('[data-testid="team-member-name-input"]') as HTMLInputElement
-    expect(input.value).toBe("Elvira Hasanova")
-    await type(input, "Elvira Həsənova")
+    expect(input.value).toBe("Elvira Misal")
+    await type(input, "Elvira Misallı")
     await enter(input)
     await flush()
-    expect(calls).toEqual(['PUT /api/v1/users/elvira {"name":"Elvira Həsənova"}'])
+    expect(calls).toEqual(['PUT /api/v1/users/elvira {"name":"Elvira Misallı"}'])
   })
 
   it("renames the team; a name another team has is said in words", async () => {
@@ -213,15 +213,15 @@ describe("a team's «Üzvlər» tab", () => {
     await click(q('[data-testid="team-member-new"]'))
     expect(q('[data-testid="teams-new-user-team"]')).toBeTruthy()
     expect((q('[data-testid="teams-new-user-team"]') as HTMLSelectElement).value).toBe("trad")
-    await type(q('[data-testid="teams-new-user-name"]') as HTMLInputElement, "Sabina F. Hasanova")
-    await type(q('[data-testid="teams-new-user-email"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
+    await type(q('[data-testid="teams-new-user-name"]') as HTMLInputElement, "Sabina F. Misal")
+    await type(q('[data-testid="teams-new-user-email"]') as HTMLInputElement, "sabina.f.misal@client-a.example")
     await type(q('[data-testid="teams-new-user-password"]') as HTMLInputElement, "S3cret-pass!")
     expect(q('[data-testid="teams-new-user-save"]').textContent?.trim()).toBe("Yarat")
     await click(q('[data-testid="teams-new-user-save"]'))
     // Made, then put in the team, then the team read again — three answers in a row.
     for (let i = 0; i < 4; i += 1) await flush()
     const made = calls.find((c) => c.startsWith("POST /api/v1/users "))!
-    expect(JSON.parse(made.slice("POST /api/v1/users ".length))).toMatchObject({ name: "Sabina F. Hasanova", email: "sabina.f.hasanova@zeytunpharma.az", role: "sales" })
+    expect(JSON.parse(made.slice("POST /api/v1/users ".length))).toMatchObject({ name: "Sabina F. Misal", email: "sabina.f.misal@client-a.example", role: "sales" })
     expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"new-1","teamId":"trad"}')
     expect(names()).toContain("new-1")
     expect(q('[data-testid="teams-new-user-name"]')).toBeNull()
@@ -230,8 +230,8 @@ describe("a team's «Üzvlər» tab", () => {
   it("an e-mail is no name: not in the new person's name, not with the pencil", async () => {
     await openMembers()
     await click(q('[data-testid="team-member-new"]'))
-    await type(q('[data-testid="teams-new-user-name"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
-    await type(q('[data-testid="teams-new-user-email"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
+    await type(q('[data-testid="teams-new-user-name"]') as HTMLInputElement, "sabina.f.misal@client-a.example")
+    await type(q('[data-testid="teams-new-user-email"]') as HTMLInputElement, "sabina.f.misal@client-a.example")
     await type(q('[data-testid="teams-new-user-password"]') as HTMLInputElement, "S3cret-pass!")
     expect((q('[data-testid="teams-new-user-save"]') as HTMLButtonElement).disabled).toBe(true)
     expect(container.textContent).toContain("Bura adı yazın, e-poçtu aşağıdakı sahəyə.")
@@ -239,7 +239,7 @@ describe("a team's «Üzvlər» tab", () => {
 
     // The pencil, as on 2 December: the colleague keeps her name, nothing is sent.
     await click(row("elvira").querySelector('[data-testid="team-member-rename"]'))
-    await type(q('[data-testid="team-member-name-input"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
+    await type(q('[data-testid="team-member-name-input"]') as HTMLInputElement, "sabina.f.misal@client-a.example")
     await click(q('[data-testid="team-member-name-save"]'))
     expect(calls).toEqual([])
     expect(container.textContent).toContain("Ada e-poçt yazmaq olmaz. Yeni işçini «Yeni istifadəçi yarat» ilə yaradın")

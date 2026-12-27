@@ -55,29 +55,29 @@ const put = async (body: unknown) => {
 
 beforeEach(() => {
   state.updates = []
-  state.target = { id: "gullu", organizationId: "org_1", name: "Gullu Alekberova", email: "gulu.alakbarova@zeytunpharma.az", role: "sales", isActive: true, anonymizedAt: null }
+  state.target = { id: "gullu", organizationId: "org_1", name: "Gullu Misal", email: "gullu.misal@client-a.example", role: "sales", isActive: true, anonymizedAt: null }
 })
 
 describe("a person's name is not an e-mail address", () => {
   it("renaming a person to an address is refused and nothing is written", async () => {
-    const res = await put({ name: "sabina.f.hasanova@zeytunpharma.az" })
+    const res = await put({ name: "sabina.f.misal@client-a.example" })
     expect(res.status).toBe(400)
     expect(res.body.code).toBe("NAME_IS_EMAIL")
     expect(state.updates).toEqual([])
   })
 
   it("a card already named by an address is saved for its other fields, and takes its real name back", async () => {
-    state.target!.name = "sabina.f.hasanova@zeytunpharma.az"
-    expect((await put({ name: "sabina.f.hasanova@zeytunpharma.az", boardReportsHidden: true })).status).toBe(200)
-    const back = await put({ name: "Gullu Alekberova" })
+    state.target!.name = "sabina.f.misal@client-a.example"
+    expect((await put({ name: "sabina.f.misal@client-a.example", boardReportsHidden: true })).status).toBe(200)
+    const back = await put({ name: "Gullu Misal" })
     expect(back.status).toBe(200)
-    expect(state.updates.at(-1)).toMatchObject({ name: "Gullu Alekberova" })
+    expect(state.updates.at(-1)).toMatchObject({ name: "Gullu Misal" })
   })
 
   it("a new person named by an address is refused before anything is made", async () => {
     const res = await POST(new NextRequest("https://example.com/api/v1/users", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "sabina.f.hasanova@zeytunpharma.az", email: "sabina.f.hasanova@zeytunpharma.az", password: "S3cret-pass!", role: "sales" }),
+      body: JSON.stringify({ name: "sabina.f.misal@client-a.example", email: "sabina.f.misal@client-a.example", password: "S3cret-pass!", role: "sales" }),
     }))
     expect(res.status).toBe(400)
     expect((await res.json()).error).toBe("A name cannot be an e-mail address")

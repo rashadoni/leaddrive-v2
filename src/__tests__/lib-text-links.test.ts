@@ -26,12 +26,12 @@ describe("the links in a task's text", () => {
   })
 
   it("opens www, a bare site and its page as https, and an e-mail as mail", () => {
-    expect(links("Sayt www.pharmastore.az, instagram.com/zeytun_pharma və e-poçt info@zeytunpharma.az")).toEqual([
+    expect(links("Sayt www.pharmastore.az, instagram.com/zeytun_pharma və e-poçt info@example.com")).toEqual([
       ["www.pharmastore.az", "https://www.pharmastore.az"],
       ["instagram.com/zeytun_pharma", "https://instagram.com/zeytun_pharma"],
-      ["info@zeytunpharma.az", "mailto:info@zeytunpharma.az"],
+      ["info@example.com", "mailto:info@example.com"],
     ])
-    expect(links("@Sabina Hasanova bax zeytun.az/ru/")).toEqual([["zeytun.az/ru/", "https://zeytun.az/ru/"]])
+    expect(links("@Sabina Misal bax zeytun.az/ru/")).toEqual([["zeytun.az/ru/", "https://zeytun.az/ru/"]])
   })
 
   it("leaves file names, versions, numbers and initials as words", () => {
