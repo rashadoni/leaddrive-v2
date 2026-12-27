@@ -113,6 +113,8 @@ ${readFileSync("prisma/migrations/20270303090000_erp_accounts/migration.sql", "u
 ${readFileSync("prisma/migrations/20270304090000_erp_accounting_settings/migration.sql", "utf8")}
 -- The flag of card 031 (rule N-10), as its migration adds it.
 ALTER TABLE "erp_accounting_policies" ADD COLUMN "moneyInTransit" BOOLEAN NOT NULL DEFAULT false;
+-- The day of the opening balances (card 042).
+ALTER TABLE "erp_legal_entities" ADD COLUMN "openingOn" DATE;
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
