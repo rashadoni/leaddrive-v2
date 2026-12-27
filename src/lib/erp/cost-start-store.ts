@@ -5,20 +5,15 @@
  */
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { postDocument } from "@/lib/erp/documents-store"
-import { isReturnKind, STOCK_DIRECTION, type StockKind } from "@/lib/erp/documents"
-import { pressReturn } from "@/lib/erp/returns-store"
-import { repeatReversalsOf } from "@/lib/erp/operations-store"
+import type { StockKind } from "@/lib/erp/documents"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
+import { COSTED_KINDS, postAgain, type CountedTo } from "@/lib/erp/post-again"
 
-const KINDS: StockKind[] = [...(Object.keys(STOCK_DIRECTION) as StockKind[]), "receipt_correction"]
-const AT_ONCE = 25
 const NAMED = 5
 
-/** Where the count has come to: the last document counted. */
-export interface CountedTo { date: string; takes: boolean; id: string }
+export type { CountedTo } from "@/lib/erp/post-again"
 export interface CostStart {
   from: string | null
   /** The month to offer first: the earliest a document stands in, so nothing on the shelves is left without a cost. */
@@ -41,7 +36,7 @@ export async function readCostStart(orgId: string, asked?: string): Promise<Cost
     // An opening stock is written on the last day before the start: the start is the day after it.
     prisma.$queryRaw`
       SELECT to_char(MIN(CASE WHEN "kind" = 'opening' THEN "date" + interval '1 day' ELSE "date" END), 'YYYY-MM-DD') AS "day"
-        FROM "erp_documents" WHERE "organizationId" = ${orgId} AND "state" = 'posted' AND "kind" IN (${Prisma.join(KINDS)})` as Promise<{ day: string | null }[]>,
+        FROM "erp_documents" WHERE "organizationId" = ${orgId} AND "state" = 'posted' AND "kind" IN (${Prisma.join([...COSTED_KINDS])})` as Promise<{ day: string | null }[]>,
   ])
   const today = now.slice(0, 10)
   const offered = monthOf(first[0]?.day ?? today)
@@ -50,7 +45,7 @@ export async function readCostStart(orgId: string, asked?: string): Promise<Cost
   const [documents, unknown, unpriced] = await Promise.all([
     prisma.$queryRaw`
       SELECT "kind", COUNT(*)::int AS "count" FROM "erp_documents"
-       WHERE "organizationId" = ${orgId} AND "state" = 'posted' AND "kind" IN (${Prisma.join(KINDS)})
+       WHERE "organizationId" = ${orgId} AND "state" = 'posted' AND "kind" IN (${Prisma.join([...COSTED_KINDS])})
          AND ("date" >= ${month}::date OR ("kind" = 'opening' AND "date" >= ${eve}::date))
        GROUP BY "kind" ORDER BY "count" DESC, "kind"` as Promise<{ kind: StockKind; count: number }[]>,
     prisma.$queryRaw`
@@ -86,30 +81,7 @@ export async function writeCostFrom(orgId: string, userId: string, from: string)
 export async function countCost(orgId: string, userId: string, after: CountedTo | null): Promise<{ done: number; left: number; next: CountedTo | null; failed: { id: string; kind: StockKind; number: string }[] }> {
   const from = await readCostFrom(prisma, orgId)
   if (!from) throw new ErpRefusal("COST_NOT_STARTED", 409)
-  // Of one second, what brings goods is before what takes them.
-  const takes = Prisma.sql`(d."kind" NOT IN ('receipt', 'surplus', 'opening'))`
   // What carries a cost by the setting, and what carries one written under an earlier month that is no longer kept.
-  const rows = (await prisma.$queryRaw`
-    SELECT d."id", d."kind", d."number", to_char(d."date", 'YYYY-MM-DD"T"HH24:MI:SS') AS "date", ${takes} AS "takes" FROM "erp_documents" d
-     WHERE d."organizationId" = ${orgId} AND d."state" = 'posted' AND d."kind" IN (${Prisma.join(KINDS)})
-       AND (d."date" >= ${dayBefore(from)}::date OR EXISTS (SELECT 1 FROM "wh_value_entries" e WHERE e."organizationId" = d."organizationId" AND e."documentId" = d."id"))
-       ${after ? Prisma.sql`AND (d."date", ${takes}, d."id") > (${after.date}::timestamp, ${after.takes}::boolean, ${after.id})` : Prisma.empty}
-     ORDER BY d."date", ${takes}, d."id"`) as { id: string; kind: StockKind; number: string; date: string; takes: boolean }[]
-  const now = rows.slice(0, AT_ONCE)
-  const failed: { id: string; kind: StockKind; number: string }[] = []
-  for (const row of now) {
-    try {
-      if (isReturnKind(row.kind)) await pressReturn(orgId, userId, row.kind, row.id, "post")
-      else await postDocument(orgId, userId, row.kind, row.id)
-      // Its storno takes back what the document has now.
-      await repeatReversalsOf(orgId, userId, row.id)
-    } catch (error) {
-      // One document the books refuse today does not hold the others: it is named, and its cost stays as it was.
-      if (!(error instanceof ErpRefusal)) throw error
-      failed.push({ id: row.id, kind: row.kind, number: row.number })
-    }
-  }
-  const last = now[now.length - 1]
-  const left = rows.length - now.length
-  return { done: now.length, left, next: left > 0 && last ? { date: last.date, takes: last.takes, id: last.id } : null, failed }
+  const { done, left, next, failed } = await postAgain(orgId, userId, Prisma.sql`(d."date" >= ${dayBefore(from)}::date OR EXISTS (SELECT 1 FROM "wh_value_entries" e WHERE e."organizationId" = d."organizationId" AND e."documentId" = d."id"))`, after)
+  return { done, left, next, failed: failed.map(({ id, kind, number }) => ({ id, kind, number })) }
 }

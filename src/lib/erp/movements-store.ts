@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { wallClock } from "@/lib/erp/document-writes"
-import { ADJUSTMENT_KIND, isReturnKind, OPENING_BALANCE_KIND, SETTLEMENT_KIND, isWarehouseKind, RECONCILIATION_KIND, STOCK_DIRECTION, VAT_OFFSET_KIND, VAT_WRITEOFF_KIND, type BookKind, type ReturnKind } from "@/lib/erp/documents"
+import { ADJUSTMENT_KIND, isReturnKind, MONTH_OPERATION_KIND, OPENING_BALANCE_KIND, SETTLEMENT_KIND, isWarehouseKind, RECONCILIATION_KIND, STOCK_DIRECTION, VAT_OFFSET_KIND, VAT_WRITEOFF_KIND, type BookKind, type ReturnKind } from "@/lib/erp/documents"
 import { readEntries, type BookSide, type EntryKind } from "@/lib/erp/entries-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { ItemKind } from "@/lib/erp/nomenclature"
@@ -81,7 +81,8 @@ export async function readMovements(orgId: string, documentId: string): Promise<
     document: { ...itself, legalEntityName: head.legalEntityName, counterpartyName: head.counterpartyName, reversed }, entries: [], owed: [], due: [], vatOffsets: [], saleVat: [], saleSettlements: [], vatPresented: [],
   }
   // «ДтКт» is a command of a posted document; one that moves nothing — a count — has no entries at all (rule B-433).
-  if (head.state !== "posted") throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
+  // «Регламентная операция не выполнена»: a cancelled one has no entries to show (rule D-5.9).
+  if (head.state !== "posted") throw new ErpRefusal(head.kind === MONTH_OPERATION_KIND ? "MONTH_OPERATION_NOT_DONE" : "DOCUMENT_NOT_POSTED", 409)
   if (isWarehouseKind(head.kind) ? !STOCK_DIRECTION[head.kind] : head.kind === RECONCILIATION_KIND || head.kind === SETTLEMENT_KIND) return empty
   // The twin of a transfer moves no money: the other document of the two wrote it (rules D-21–D-23a).
   if (isMoneyKind(head.kind) && !OPERATION_FORMS[head.operation as MoneyOperation].moves) return { ...empty, twin: true }

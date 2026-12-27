@@ -9,6 +9,7 @@ import { readChart } from "@/lib/erp/chart-store"
 import { afterInvoiceEffects, syncInvoicePayment, type InvoiceEffect } from "@/lib/erp/crm-invoice-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { inTransaction } from "@/lib/erp/document-writes"
+import { MONTH_OPERATION_KIND } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { dayAfter } from "@/lib/erp/opening-balances"
 import {
@@ -76,10 +77,11 @@ interface StepRow { step: string; openingOn: Date | null; fingerprint: string; c
 const lastStep = (orgId: string, legalEntityId: string, step: "checked" | "erased" | "started"): Promise<StepRow | null> =>
   prisma.erpTrialStep.findFirst({ where: { organizationId: orgId, legalEntityId, step }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] })
 
+/** «Регламентная операция» is not among them: the person wrote none of it, and it goes with the trial. */
 async function countTrial(orgId: string, legalEntityId: string, openingOn: string, db: Tx = prisma): Promise<TrialCount> {
   const rows = (await db.$queryRaw`
     SELECT "kind", COUNT(*)::int AS "count", COUNT(*) FILTER (WHERE "state" = 'posted' AND "date" < ${dayAfter(openingOn)}::date)::int AS "earlier" FROM "erp_documents"
-     WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${legalEntityId} AND "kind" NOT IN (${Prisma.join([...OPENING_KINDS])}) GROUP BY 1`) as { kind: string; count: number; earlier: number }[]
+     WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${legalEntityId} AND "kind" NOT IN (${Prisma.join([...OPENING_KINDS, MONTH_OPERATION_KIND])}) GROUP BY 1`) as { kind: string; count: number; earlier: number }[]
   const sum = (some: readonly { count: number }[]) => some.reduce((all, one) => all + one.count, 0)
   return {
     total: sum(rows), earlier: rows.reduce((all, one) => all + one.earlier, 0),
