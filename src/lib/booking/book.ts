@@ -12,7 +12,7 @@
  * the meeting is visible independently of their completion.
  */
 import { createHash } from "crypto"
-import { hasModule, moduleRecordFromOrgFields } from "@/lib/modules"
+import { BOOKING_MODULE_ID, hasModule, moduleRecordFromOrgFields } from "@/lib/modules"
 import { bookingDb as prisma } from "./db"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
@@ -65,13 +65,19 @@ export function bookingCancelUrl(token: string): string {
   return `${appBaseUrl()}/book/cancel/${encodeURIComponent(token)}`
 }
 
-/** The organization and page behind a public link; inactive pages are not found. */
+/**
+ * The organization and page behind a public link; inactive pages are not found.
+ *
+ * Asks for Meetings, not Sales: until 2026-12-26 a salon that bought Meetings alone had no public page
+ * at all. A record written before the split says nothing about booking and still follows `sales`
+ * (hasModule); Meetings switched off closes the page, for nobody there could see who had booked.
+ */
 export async function findBookingPageBySlug(slug: string, includeInactive = false): Promise<{ orgId: string; pageId: string } | null> {
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) return null
   const row = await runWithRlsBypass(() =>
     prisma.bookingPage.findUnique({ where: { slug }, select: { id: true, organizationId: true, isActive: true, organization: { select: { isActive: true, plan: true, addons: true, modules: true, features: true } } } }),
   )
-  return row && (row.isActive || includeInactive) && row.organization.isActive && hasModule({ plan: row.organization.plan, addons: Array.isArray(row.organization.addons) ? row.organization.addons.filter((value): value is string => typeof value === "string") : [], modules: moduleRecordFromOrgFields(row.organization) }, "sales") ? { orgId: row.organizationId, pageId: row.id } : null
+  return row && (row.isActive || includeInactive) && row.organization.isActive && hasModule({ plan: row.organization.plan, addons: Array.isArray(row.organization.addons) ? row.organization.addons.filter((value): value is string => typeof value === "string") : [], modules: moduleRecordFromOrgFields(row.organization) }, BOOKING_MODULE_ID) ? { orgId: row.organizationId, pageId: row.id } : null
 }
 
 export async function findBookingByToken(token: string): Promise<{ orgId: string; bookingId: string } | null> {

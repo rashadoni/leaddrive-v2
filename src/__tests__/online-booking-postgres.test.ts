@@ -2558,6 +2558,67 @@ pgDescribe("online booking on a real Postgres", () => {
     })
   })
 
+  describe("an organisation that bought Meetings and nothing else", () => {
+    // A salon has no deals and no «Sales»: until 2026-12-26 its public page answered 404, because the page
+    // asked for `sales`, where the section lived before Meetings became a module of their own (2026-11-10).
+    const SALON = "org-booking-only"
+    const MASTER = "user-salon-master"
+
+    beforeAll(() => bypass(async () => {
+      await prisma.organization.create({ data: { id: SALON, name: "Salon", slug: SALON, modules: { booking: true, settings: true }, settings: { timezone: "Asia/Baku" } } })
+      await prisma.user.createMany({ data: [
+        { id: `user-admin-${SALON}`, organizationId: SALON, email: "salon-admin@example.test", name: "Nigar", passwordHash: "-", role: "admin" },
+        // «Sales» hidden in the card of a master who works in Meetings: she still takes clients.
+        { id: MASTER, organizationId: SALON, email: "salon-master@example.test", name: "Aytən", passwordHash: "-", role: "manager", hiddenModules: ["sales"] },
+      ] })
+    }))
+    beforeEach(() => signIn("admin", SALON))
+
+    const salonPage = () => newPage({ title: "Manikür", durationMinutes: 30, hostIds: [MASTER], maxDaysAhead: 2 })
+    const setModules = (modules: Record<string, boolean>) => bypass(() => prisma.organization.update({ where: { id: SALON }, data: { modules } }))
+
+    it("opens its page to clients, books them and lets them cancel by their link", async () => {
+      const slug = await salonPage()
+      expect((await view(slug)).status).toBe(200)
+
+      const startsAt = await slotWithin(slug, 19 * 3600_000, 23 * 3600_000)
+      const booked = await pagePost(json("POST", `/api/v1/public/booking/${slug}`, {
+        idempotencyKey: randomUUID(), recoverySecret: randomUUID(), startsAt, name: "Günel", phone: "+994 50 765 43 21", email: "salon-client@example.test", note: "",
+      }), slugParams(slug))
+      expect(booked.status, await booked.clone().text()).toBe(201)
+      await bypass(() => drain(SALON, 50))
+      const row = await bypass(() => prisma.booking.findFirstOrThrow({ where: { organizationId: SALON, bookingPage: { slug } } }))
+      expect(row).toMatchObject({ hostUserId: MASTER, status: "confirmed" })
+      // Both the client and the master with «Sales» hidden are written to.
+      expect(mail.sent.map((message) => message.to)).toEqual(expect.arrayContaining(["salon-client@example.test", "salon-master@example.test"]))
+
+      const token = decodeURIComponent(((await booked.json()).data.cancelUrl as string).split("/").at(-1)!)
+      expect((await cancelGet(json("GET", `/api/v1/public/booking/cancel/${token}`), tokenParams(token))).status).toBe(200)
+      expect((await cancelPost(json("POST", `/api/v1/public/booking/cancel/${token}`), tokenParams(token))).status).toBe(200)
+      expect((await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id: row.id } }))).status).toBe("cancelled")
+    })
+
+    it("follows Meetings alone: off closes the page even beside Sales, and a record older than the split follows Sales", async () => {
+      const slug = await salonPage()
+      try {
+        await setModules({ crm: true, sales: true, booking: false, settings: true })
+        expect((await view(slug)).status).toBe(404)
+        await setModules({ crm: true, sales: true, settings: true })
+        expect((await view(slug)).status).toBe(200)
+      } finally {
+        await setModules({ booking: true, settings: true })
+      }
+    })
+
+    it("offers as masters the people Meetings is open to", async () => {
+      const closed = "user-salon-closed"
+      await bypass(() => prisma.user.create({ data: { id: closed, organizationId: SALON, email: "salon-closed@example.test", name: "Kamran", passwordHash: "-", role: "manager", hiddenModules: ["booking"] } }))
+      const { bookingHostWhere } = await import("@/lib/booking/access")
+      const hosts = await bypass(() => prisma.user.findMany({ where: bookingHostWhere(SALON), select: { id: true } }))
+      expect(hosts.map((host: { id: string }) => host.id).sort()).toEqual([`user-admin-${SALON}`, MASTER].sort())
+    })
+  })
+
   describe("who takes the client, and the first steps of a new organisation", () => {
     // Owner, 2026-12-02, on the «İlk addımlar» mockup: «для салона красоты или
     // для клиник может быть такой вариант что выбрать после услуги мастера или

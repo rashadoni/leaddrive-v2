@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { isAbroadOnly, ownNames } from "@/lib/social/news-watch/abroad"
 import { isNewsWatchSettings, NEWS_PLACES } from "@/lib/social/news-watch/places"
 import { forgetPlaces, readPlace, readSiteFeed, readTelegramPage } from "@/lib/social/news-watch/read"
+import { readReprints, sameStory, storyWords } from "@/lib/social/news-watch/story"
+import { chosenPlaces, findNewsPlace, readChosen } from "@/lib/social/news-watch/list"
 import { mentionsPhrase } from "@/lib/social/subject-relevance"
+
+const net = vi.hoisted(() => ({ get: vi.fn() }))
+vi.mock("@/lib/prisma", () => ({ prisma: {}, logAudit: vi.fn() }))
+vi.mock("@/lib/integrations/webhook-url-guard", () => ({ downloadOutboundResource: net.get }))
 
 const channel = NEWS_PLACES.find((place) => place.host === "apa_az")!
 const report = NEWS_PLACES.find((place) => place.name === "Report")!
@@ -42,6 +48,54 @@ describe("news watch", () => {
     expect(answers).toHaveBeenCalledTimes(2)
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>changed</html>")))
     await expect(readPlace(report)).rejects.toThrow("nothing to read")
+  })
+
+  it("reads Atom as it reads RSS, and an hour of Baku called Greenwich is not the future", () => {
+    const now = Date.parse("2026-12-26T10:00:00Z")
+    const atom = `<feed><entry><title>Atom xəbəri</title><link rel="alternate" href="https://report.az/b" /><updated>2026-12-26T09:00:00Z</updated></entry></feed>`
+    expect(readSiteFeed(atom, report, now).map((item) => [item.url, item.title])).toEqual([["https://report.az/b", "Atom xəbəri"]])
+    const ahead = `<rss><item><title>Saat</title><link>https://report.az/c</link><pubDate>Sat, 26 Dec 2026 13:50:00 GMT</pubDate></item></rss>`
+    expect(readSiteFeed(ahead, report, now)[0].publishedAt.toISOString()).toBe("2026-12-26T09:50:00.000Z")
+  })
+
+  it("a place silent three times running rests for an hour", async () => {
+    const answers = vi.fn(async () => new Response("no", { status: 500 }))
+    vi.stubGlobal("fetch", answers)
+    for (let i = 0; i < 5; i += 1) await expect(readPlace(report, i * 60_000)).rejects.toThrow("HTTP 500")
+    expect(answers).toHaveBeenCalledTimes(3)
+    await expect(readPlace(report, 3 * 60 * 60_000)).rejects.toThrow()
+    expect(answers).toHaveBeenCalledTimes(4)
+  })
+
+  it("one story in the words of several sites is one; other figures, other places and a few words are not", () => {
+    const same = (a: string, b: string) => sameStory(storyWords(a), storyWords(b))
+    expect(same("Hikmət Hacıyev İranda Seyid Abbas Ərağçi ilə görüşüb", "Hikmət Hacıyev İranda Seyid Abbas Əraqçi ilə görüşdü - FOTO")).toBe(true)
+    expect(same("Naxçıvanda iki nəfər dəm qazından zəhərlənib", "Gəncədə ana və iki övladı dəm qazından zəhərləndi")).toBe(false)
+    expect(same("Şəkidə qəzada 3 nəfər xəsarət alıb", "Şəkidə qəzada 5 nəfər xəsarət alıb")).toBe(false)
+    expect(same("Bakıda yanğın", "Bakıda yanğın")).toBe(false)
+    expect(readReprints({ reprints: [{ name: "APA", url: "https://apa.az/1" }, { name: "x", url: "javascript:1" }, 5] })).toEqual([{ name: "APA", url: "https://apa.az/1" }])
+  })
+
+  it("a company's list: ours less those switched off, and its own", () => {
+    const mine = { kind: "site", name: "Mənim", host: "menim.az", url: "https://menim.az/rss" }
+    const list = chosenPlaces(readChosen({ socialNewsPlaces: { off: [report.url], added: [mine, { ...mine, url: "http://menim.az" }, null] } }))
+    expect([list.length, list.some((one) => one.url === report.url), list.at(-1)]).toEqual([NEWS_PLACES.length, false, { ...mine, added: true }])
+    expect(chosenPlaces(readChosen(null))).toHaveLength(NEWS_PLACES.length)
+  })
+
+  it("finds the feed behind the address a person writes, and says why when there is none", async () => {
+    const day = new Date().toUTCString()
+    const feed = (link: string, when = day) => `<rss><channel><title>Yeni Sayt - xəbərlər</title><item><title>Xəbər</title><link>${link}</link><pubDate>${when}</pubDate></item></channel></rss>`
+    const pages: Record<string, string> = {
+      "https://yeni.az/": `<html><link rel="alternate" type="application/rss+xml" href="/lent.xml"></html>`, "https://yeni.az/lent.xml": feed("https://www.yeni.az/1"),
+      "https://sakit.az/": "<html></html>", "https://kohne.az/": "<html></html>", "https://kohne.az/rss": feed("https://kohne.az/1", "Mon, 01 Jan 2024 10:00:00 GMT"),
+      "https://t.me/s/apa_az": `<meta property="og:title" content="APA xəbər">${PAGE.replaceAll("2026-12-25T17:40:11+00:00", new Date().toISOString())}`,
+    }
+    net.get.mockImplementation(async (url: string) => { if (!pages[url]) return { ok: false, status: 404, bodyBytes: new Uint8Array() }; return { ok: true, status: 200, bodyBytes: Buffer.from(pages[url]) } })
+    expect(await findNewsPlace(" yeni.az ")).toEqual({ kind: "site", name: "Yeni Sayt", host: "yeni.az", url: "https://yeni.az/lent.xml", added: true })
+    for (const written of ["@apa_az", "t.me/apa_az", "https://t.me/s/apa_az?x=1"]) expect(await findNewsPlace(written)).toMatchObject({ kind: "telegram", name: "APA xəbər", host: "apa_az", url: "https://t.me/s/apa_az" })
+    expect(await Promise.all(["sakit.az", "kohne.az", "yoxdur.az", "t.me/bagli_kanal", "söz", "https://127.0.0.1/", "https://facebook.com/x", "https://a:b@yeni.az/"].map(findNewsPlace)))
+      .toEqual(["NO_FEED", "NO_FRESH", "NOT_OPEN", "NOT_OPEN", "BAD_ADDRESS", "BAD_ADDRESS", "BAD_ADDRESS", "BAD_ADDRESS"])
   })
 
   it("only the scenario's mark opens the route", () => {

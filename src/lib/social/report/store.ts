@@ -43,7 +43,7 @@ export async function loadReport(organizationId: string, ask: ReportAsk, viewer:
   const of = new Map(shown.map((one) => [one.fact.id, one]))
   const posts = views.map((view): ReportPost => ({
     id: view.id, place: view.place, tone: view.tone, brands: view.brands.flatMap((id) => nameOf.get(id) ?? []), author: view.author, handle: view.handle, at: view.at,
-    found: of.get(view.id)?.fact.at.getTime() === of.get(view.id)?.fact.createdAt.getTime(), reactions: of.get(view.id)?.fact.reactions ?? 0, views: of.get(view.id)?.fact.views ?? 0, alike: of.get(view.id)?.alike ?? 0,
+    found: of.get(view.id)?.fact.at.getTime() === of.get(view.id)?.fact.createdAt.getTime(), reactions: of.get(view.id)?.fact.reactions ?? 0, views: of.get(view.id)?.fact.views ?? 0, alike: of.get(view.id)?.alike ?? 0, reprints: view.reprints.length,
     text: view.title ? [view.title, view.text].filter(Boolean).join(". ") : view.text, url: view.url, decision: view.decision?.kind ?? null,
   }))
   return {

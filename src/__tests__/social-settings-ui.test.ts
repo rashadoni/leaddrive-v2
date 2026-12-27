@@ -33,7 +33,7 @@ const PAGE = {
 }
 
 describe("«Parametrlər»", () => {
-  let root: Root | null = null, host: HTMLDivElement, data: Json, fails: boolean
+  let root: Root | null = null, host: HTMLDivElement, data: Json, news: Json[], fails: boolean
   let sent: Array<{ address: string; method: string; body: Json }>
   const settle = async () => { for (let i = 0; i < 4; i += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) }) }
   const find = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`)
@@ -48,7 +48,17 @@ describe("«Parametrlər»", () => {
   beforeEach(() => {
     data = structuredClone(PAGE); sent = []; fails = false
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+    news = [{ kind: "site", name: "Oxu.az", address: "oxu.az", url: "https://oxu.az/feed", on: true, own: false, silent: true }, { kind: "telegram", name: "Mənim kanal", address: "t.me/menim", url: "https://t.me/s/menim", on: true, own: true, silent: false }]
     vi.stubGlobal("fetch", vi.fn(async (address: string, init?: RequestInit) => {
+      if (address === "/api/v1/social/news-places") {
+        const body = init?.body ? JSON.parse(String(init.body)) : null
+        if (body) sent.push({ address, method: init!.method!, body })
+        if (body?.add === "sakit.az") return new Response(JSON.stringify({ code: "NO_FEED" }), { status: 422 })
+        if (body?.add) news = [{ kind: "site", name: "Yeni", address: "yeni.az", url: "https://yeni.az/rss", on: true, own: true, silent: false }, ...news]
+        if (body?.remove) news = news.filter((place) => place.url !== body.url)
+        if (body && "on" in body) news = news.map((place) => (place.url === body.url ? { ...place, on: body.on } : place))
+        return new Response(JSON.stringify({ data: news }))
+      }
       if (fails) return new Response("{}", { status: 500 })
       if (init?.method) {
         const body = JSON.parse(String(init.body)); sent.push({ address, method: init.method, body })
@@ -119,5 +129,21 @@ describe("«Parametrlər»", () => {
   it("the pages for a specialist are one press away", async () => {
     await open()
     expect(["sources", "media", "agent", "advanced"].map((view) => el(`expert-${view}`).getAttribute("href"))).toEqual(["sources", "media", "agent", "advanced"].map((view) => `/social-monitoring?scope=all&view=${view}`))
+  })
+
+  it("the news places: switched off, added after a check, deleted when they are the company's own", async () => {
+    await open("&open=where"); await press("news-open")
+    const names = () => [...host.querySelectorAll('[data-testid="news-place"] b')].map((one) => one.textContent)
+    const type = async (id: string, value: string) => { await act(async () => { const input = el(id) as HTMLInputElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })) }) }
+    expect([names(), find("news-remove"), el("news-silent").textContent]).toEqual([["Oxu.az"], null, "Son dəfə oxunmadı"])
+    await press("news-switch"); expect(sent.at(-1)!.body).toEqual({ url: "https://oxu.az/feed", on: false })
+    expect([el("news-kind-site").textContent, find("news-silent")]).toEqual(["Saytlar: 0", null])
+    await type("news-address", "sakit.az"); await press("news-add")
+    expect([el("news-said").textContent, (el("news-address") as HTMLInputElement).value]).toEqual(["Saytda xəbər lenti (RSS) tapılmadı, ona görə oxuya bilmirik.", "sakit.az"])
+    await type("news-address", "yeni.az"); await press("news-add")
+    expect([el("news-said").textContent, names()]).toEqual(["Əlavə olundu: Yeni", ["Yeni", "Oxu.az"]])
+    await press("news-kind-telegram"); await press("news-edit"); await type("news-edit-name", "Başqa ad"); await press("news-keep")
+    expect(sent.at(-1)!.body).toEqual({ url: "https://t.me/s/menim", name: "Başqa ad" })
+    await press("news-remove"); expect([sent.at(-1)!.body, names()]).toEqual([{ url: "https://t.me/s/menim", remove: true }, []])
   })
 })

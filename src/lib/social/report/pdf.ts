@@ -121,7 +121,7 @@ export function reportPdf(report: SocialReport, words: ReportWords, now = new Da
       const head = wrap(`${index + 1}. ${words.place(post.place)}, ${post.found ? t("found", { when }) : when}`, 9.5, true, inner)
       const who = wrap([post.author, post.handle && `@${post.handle}`, ...(report.brand ? [] : post.brands)].filter(Boolean).join(" · "), 9, false, inner).filter(Boolean)
       const body = wrap(shortText(post.text, 420), 9.5, false, inner)
-      const facts = [post.views ? `${t("views")}: ${figure(post.views)}` : "", post.reactions ? `${t("reactions")}: ${figure(post.reactions)}` : "", post.alike ? t("alike", { n: post.alike }) : ""].filter(Boolean).join("   ")
+      const facts = [post.views ? `${t("views")}: ${figure(post.views)}` : "", post.reactions ? `${t("reactions")}: ${figure(post.reactions)}` : "", post.alike + post.reprints ? t("alike", { n: post.alike + post.reprints }) : ""].filter(Boolean).join("   ")
       const tall = 6 + head.length * 4.56 + who.length * 4.32 + 1.5 + body.length * 4.56 + (facts ? 5 : 0) + 6
       if (!index) heading(t("attention"), tall)
       else room(tall)
