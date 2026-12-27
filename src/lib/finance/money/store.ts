@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma"
 import { loadAccountsNow, loadCashNow } from "@/lib/finance/accounts-now"
 import { cents, chooseCurrency, codeOf, currenciesOf } from "@/lib/finance/open-items"
 import { loadMovements, type NamedMovement } from "@/lib/finance/overview-store"
+import { paymentsBooksWaitFor } from "@/lib/invoices/books-link"
+import { BOOKS_PLACES } from "@/lib/finance/books-places"
 import { organizationToday } from "@/lib/finance/today"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { decimalToNumber } from "@/lib/prisma-decimal"
@@ -32,7 +34,7 @@ function isCovered(coverage: Coverage, account: string | null, currency: string,
   return could.length > 0 && could.every((one) => covers(one.id))
 }
 
-function toRow(row: NamedMovement, side: 1 | -1, own: string, coverage: Coverage): MoneyRow {
+function toRow(row: NamedMovement, side: 1 | -1, own: string, coverage: Coverage, toTake: ReadonlyMap<string, string>): MoneyRow {
   const { source } = row
   const currency = codeOf(row, own)
   const on = dayOf(row.on)
@@ -42,6 +44,8 @@ function toRow(row: NamedMovement, side: 1 | -1, own: string, coverage: Coverage
   const state: MoneyState = source.kind === "undated" ? "nodate" : waits ? "new" : source.line ? "bank" : cash ? "cash"
     // A card, a cheque or money of the accounting reaches the bank in a sum of its own: only a transfer is looked for there.
     : source.kind !== "line" && !source.inBooks && (source.method ?? "bank_transfer") === "bank_transfer" && isCovered(coverage, account, currency, on) ? "missing" : "hand"
+  // What the books wrote is changed there; a line they are to answer is not asked about here.
+  const theirs = source.kind === "books" || !!waits?.elsewhere
   const undo: MoneyUndo | null = source.kind === "undated" || source.inBooks || waits ? null
     : source.line ? { kind: "line", id: source.line.id }
       : source.kind === "invoicePayment" || source.kind === "billPayment" ? { kind: source.kind, id: source.id, of: source.of! }
@@ -50,7 +54,9 @@ function toRow(row: NamedMovement, side: 1 | -1, own: string, coverage: Coverage
   return {
     key: `${source.kind}:${row.id}`, on, amount: side * cents(row.amount), currency, who: row.who, what: source.about ?? null,
     doc: source.docKind && number ? { kind: source.docKind, number, href: row.href } : null,
-    category: row.category || null, account, state, counted: true, line: waits ? { id: source.line!.id, sure: waits.sure } : null, by: source.line?.by ?? source.by ?? null, undo,
+    category: row.category || null, account, state, counted: true, line: waits && !theirs ? { id: source.line!.id, sure: waits.sure } : null, by: source.line?.by ?? source.by ?? null, undo,
+    books: source.kind === "books" ? { wants: null, href: row.href } : waits?.elsewhere ? { wants: "answer", href: BOOKS_PLACES.statement }
+      : source.kind === "invoicePayment" && toTake.has(source.id) ? { wants: "take", href: toTake.get(source.id)! } : null,
   }
 }
 
@@ -62,14 +68,15 @@ async function quietLines(orgId: string, within: { gte: Date; lte: Date }): Prom
   }) as { id: string; bankAccountId: string; bookedAt: Date; direction: string; amount: unknown; currency: string; counterpartyName: string | null; purpose: string | null; status: string; decidedBy: string | null }[]
   return lines.map((line) => ({
     key: `quiet:${line.id}`, on: dayOf(line.bookedAt), amount: (line.direction === "in" ? 1 : -1) * decimalToNumber(line.amount), currency: line.currency.toUpperCase(), who: line.counterpartyName, what: line.purpose, doc: null,
-    category: line.status === "ignored" ? null : "bank:transfer", account: line.bankAccountId, state: line.status === "ignored" ? "skipped" : "bank", counted: false, line: null, by: line.decidedBy, undo: { kind: "line", id: line.id },
+    category: line.status === "ignored" ? null : "bank:transfer", account: line.bankAccountId, state: line.status === "ignored" ? "skipped" : "bank", counted: false, line: null, by: line.decidedBy, undo: { kind: "line", id: line.id }, books: null,
   }))
 }
 
 /** Every movement of a range of days, the newest first. `by` is still a person's id. */
 export async function loadMoneyRows(orgId: string, within: { gte: Date; lte: Date }, own: string): Promise<MoneyRow[]> {
-  const [moved, quiet, coverage] = await Promise.all([loadMovements(orgId, within), quietLines(orgId, within), loadCoverage(orgId)])
-  return [...moved.received.map((row) => toRow(row, 1, own, coverage)), ...moved.paid.map((row) => toRow(row, -1, own, coverage)), ...quiet]
+  const [moved, quiet, coverage, toTake] = await Promise.all([loadMovements(orgId, within), quietLines(orgId, within), loadCoverage(orgId), paymentsBooksWaitFor(orgId)])
+  const between = moved.between.map((row) => ({ ...toRow(row, row.direction === "in" ? 1 : -1, own, coverage, toTake), counted: false }))
+  return [...moved.received.map((row) => toRow(row, 1, own, coverage, toTake)), ...moved.paid.map((row) => toRow(row, -1, own, coverage, toTake)), ...between, ...quiet]
     .sort((a, b) => (a.on === b.on ? (a.key < b.key ? -1 : 1) : a.on < b.on ? 1 : -1))
 }
 
@@ -82,6 +89,8 @@ export interface MoneyList {
   accounts: { id: string; name: string | null; currency: string }[]
   figures: { came: number; went: number; left: number }
   missing: number
+  /** Payments a customer made here that the books have not taken yet. */
+  take: number
   rows: MoneyRow[]
   total: number
 }
@@ -109,7 +118,7 @@ export async function loadMoneyList(orgId: string, asked: MoneyQuestion, now = n
   const people: { id: string; name: string | null; email: string }[] = ids.length ? await prisma.user.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, name: true, email: true } }) : []
   const names = new Map(people.map((one) => [one.id, one.name || one.email]))
   return {
-    today: dayOf(today), period: period.id, periods: periodChips(today, period.id), currency, currencies, accounts: places, figures: moneyOf(found), missing: found.filter((row) => row.state === "missing").length,
+    today: dayOf(today), period: period.id, periods: periodChips(today, period.id), currency, currencies, accounts: places, figures: moneyOf(found), missing: found.filter((row) => row.state === "missing").length, take: found.filter((row) => row.books?.wants === "take").length,
     rows: page.map((row) => ({ ...row, by: row.by ? names.get(row.by) ?? null : null })), total: shown.length,
   }
 }

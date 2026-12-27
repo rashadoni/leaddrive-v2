@@ -22,6 +22,7 @@ import { financeTelegramTarget, readFinanceNotifSettings, type FinanceNotifCateg
 import { notifyOverdueBills, notifyOverdueInvoices, notifyUpcomingDeadlines } from "@/lib/finance/telegram-notify"
 import type { FinanceDue } from "@/lib/notifications/crm-notice-text"
 import { organizationToday } from "@/lib/finance/today"
+import { billsInBooks, stillOwed } from "@/lib/invoices/books-link"
 
 /** Six hours, as long as the job's own step: whatever the zone and the season, exactly one run of the day falls in. */
 const FIRST_HOUR = 8
@@ -52,27 +53,29 @@ const OWED = {
 const utc = (moment: Date) => Prisma.sql`(${moment}::timestamptz AT TIME ZONE 'UTC')`
 
 /** The ids of what is due in the window and not told of yet — from here on told. */
-async function take(table: keyof typeof OWED, told: Told, orgId: string, { from, before }: Window): Promise<string[]> {
+async function take(table: keyof typeof OWED, told: Told, orgId: string, { from, before }: Window, except: readonly string[] = []): Promise<string[]> {
   const mark = Prisma.raw(`"${told}"`)
   const rows = (await prisma.$queryRaw`
     UPDATE ${Prisma.raw(`"${table}"`)} SET ${mark} = "dueDate"
     WHERE "organizationId" = ${orgId} AND "status" IN (${Prisma.join(OWED[table])}) AND "balanceDue" > 0
       ${table === "bills" ? Prisma.sql`AND "refusedAt" IS NULL` : Prisma.empty}
       AND "dueDate" < ${utc(before)} ${from ? Prisma.sql`AND "dueDate" >= ${utc(from)}` : Prisma.empty}
-      AND ${mark} IS DISTINCT FROM "dueDate"
+      AND ${mark} IS DISTINCT FROM "dueDate" ${except.length > 0 ? Prisma.sql`AND "id" NOT IN (${Prisma.join([...except])})` : Prisma.empty}
     RETURNING "id"`) as Array<{ id: string }>
   return rows.map((row) => row.id)
 }
 
 async function takeBills(told: Told, orgId: string, window: Window): Promise<FinanceDue[]> {
-  const ids = await take("bills", told, orgId, window)
+  // One paid in «Бухгалтерия» is owed no more, whatever its own row says (lib/invoices/books-link.ts).
+  const books = await billsInBooks(orgId)
+  const ids = await take("bills", told, orgId, window, [...books].flatMap(([id, one]) => (one.left <= 0 ? [id] : [])))
   if (ids.length === 0) return []
-  const bills: Array<{ billNumber: string; vendorName: string; balanceDue: unknown; currency: string; dueDate: Date }> = await prisma.bill.findMany({
+  const bills: Array<{ id: string; billNumber: string; vendorName: string; balanceDue: unknown; currency: string; dueDate: Date }> = await prisma.bill.findMany({
     where: { organizationId: orgId, id: { in: ids } },
-    select: { billNumber: true, vendorName: true, balanceDue: true, currency: true, dueDate: true },
+    select: { id: true, billNumber: true, vendorName: true, balanceDue: true, currency: true, dueDate: true },
     orderBy: [{ dueDate: "asc" }, { billNumber: "asc" }],
   })
-  return bills.map((bill) => ({ number: bill.billNumber, party: bill.vendorName, amount: decimalToNumber(bill.balanceDue), currency: bill.currency, dueDate: bill.dueDate }))
+  return bills.map((bill) => ({ number: bill.billNumber, party: bill.vendorName, amount: stillOwed(decimalToNumber(bill.balanceDue), books.get(bill.id)), currency: bill.currency, dueDate: bill.dueDate }))
 }
 
 async function takeInvoices(told: Told, orgId: string, window: Window): Promise<FinanceDue[]> {

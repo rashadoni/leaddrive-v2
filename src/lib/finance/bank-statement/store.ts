@@ -18,7 +18,7 @@ import { recordBillPaymentInTx, removeBillPaymentInTx } from "@/lib/finance/bill
 import { OPEN_BILL_STATUSES, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { executePaymentOrderInTx, OrderNoLongerApprovedError, unexecutePaymentOrderInTx } from "@/lib/finance/payment-order-execution"
 import { organizationToday } from "@/lib/finance/today"
-import { invoiceInBooks } from "@/lib/invoices/books-link"
+import { accountsInBooks, billsInBooks, booksMoney, invoiceInBooks, linesTaken, unansweredLines, type BooksMove } from "@/lib/invoices/books-link"
 import { recordInvoicePaymentInTx, removeInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
 import { readSavedColumns, type ColumnMap } from "./columns"
 import { removeStatementFiles, storeStatementFile } from "./files"
@@ -49,7 +49,10 @@ export type BankRefusal =
   | "SUM_TOO_BIG"
   /** The debt of the invoice lives in «Бухгалтерия»: its money comes there (ERP card 036). */
   | "INVOICE_IN_BOOKS"
+  | "BILL_IN_BOOKS"
   | "PAYMENT_IN_BOOKS"
+  /** The account's statement is worked out in «Бухгалтерия», or a payment there stands on this very line: it is answered there. */
+  | "LINE_IN_BOOKS"
   /** A statement whose lines are decided is not deleted: undo the decisions first. */
   | "STATEMENT_DECIDED"
   | "STATEMENT_NOT_FOUND"
@@ -207,7 +210,7 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
   const wantOut = lines.some((line) => line.direction === "out")
   const company = { select: { name: true, voen: true, bankAccount: true } } as const
 
-  const [invoices, invoicePayments, bills, billPayments, orders] = await Promise.all([
+  const [invoices, invoicePayments, openBills, billPayments, orders] = await Promise.all([
     wantIn ? prisma.invoice.findMany({
       where: { organizationId: orgId, status: { in: OPEN_INVOICE_STATUSES }, currency: { in: currencies } },
       select: { id: true, invoiceNumber: true, title: true, recipientName: true, voen: true, balanceDue: true, currency: true, company },
@@ -237,6 +240,10 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
       take: 2000,
     }) : [],
   ])
+
+  // One whose debt is kept in the books is paid there.
+  const theirs = openBills.length > 0 ? await billsInBooks(orgId) : new Map()
+  const bills = openBills.filter((bill: { id: string }) => !theirs.has(bill.id))
 
   const orderCompanies = new Map<string, { voen: string | null; bankAccount: string | null }>()
   const ids = [...new Set(orders.flatMap((order: { counterpartyId: string | null }) => order.counterpartyId ?? []))]
@@ -306,21 +313,55 @@ async function pastAnswers(orgId: string, lines: readonly LineRow[]): Promise<Pa
 }
 
 /**
- * The lines nobody has answered yet, of a range of days: the bank says the money moved, so it is money (overview-store).
- * `recorded` — the payment already written down by hand that this line most likely is: that money is counted by it.
+ * Money of a range of days nobody has answered for in «Finance»: the bank says it moved, or the books do, so it is money
+ * (overview-store).
+ *
+ * - `recorded` — the payment already written down by hand that this movement most likely is: the money is counted by it,
+ *   and one payment stands for one movement;
+ * - `books` — the payment of the books behind it: what it was is said there;
+ * - `line` — the bank's line it is; null — only the books have it. `elsewhere` — it is answered in the books, not here.
  */
-export interface UncheckedLine { id: string; bankAccountId: string; on: Date; direction: "in" | "out"; amount: number; currency: string; who: string | null; what: string | null; sure: boolean; recorded: { kind: CandidateKind; id: string } | null }
+export interface UncheckedMove {
+  id: string
+  line: { id: string; bankAccountId: string } | null
+  on: Date
+  direction: "in" | "out"
+  amount: number
+  currency: string
+  who: string | null
+  what: string | null
+  sure: boolean
+  recorded: { kind: CandidateKind; id: string } | null
+  books: BooksMove | null
+  elsewhere: boolean
+}
 
-export async function uncheckedLines(orgId: string, within: { gte: Date; lte: Date }): Promise<UncheckedLine[]> {
-  const lines = await prisma.bankStatementLine.findMany({ where: { organizationId: orgId, status: "new", bookedAt: within }, orderBy: [{ bookedAt: "asc" }, { createdAt: "asc" }], select: LINE_SELECT }) as LineRow[]
-  const pool = await candidatesFor(orgId, lines)
-  return lines.map((line) => {
-    const found = suggestionsFor(matchLine(line), pool)
+export async function uncheckedMoves(orgId: string, within: { gte: Date; lte: Date }): Promise<UncheckedMove[]> {
+  const [lines, books, theirs] = await Promise.all([
+    prisma.bankStatementLine.findMany({ where: { organizationId: orgId, status: "new", bookedAt: within }, orderBy: [{ bookedAt: "asc" }, { createdAt: "asc" }], select: LINE_SELECT }) as Promise<LineRow[]>,
+    booksMoney(orgId, within),
+    accountsInBooks(orgId),
+  ])
+  const alone = books.alone.map((move, index) => ({
+    move, row: { id: `books:${move.documentId}:${index}`, bookedAt: move.on, direction: move.direction, amount: move.amount, currency: "AZN", counterpartyName: move.who, counterpartyTaxId: move.taxId, counterpartyAccount: null, purpose: move.about } as unknown as LineRow,
+  }))
+  const pool = await candidatesFor(orgId, [...lines, ...alone.filter(({ move }) => !move.crmPaymentId && !move.transfer).map(({ row }) => row)])
+  // A payment of the CRM a document of the books stands for is that document's; of two alike each movement takes its own.
+  const taken = new Set([...books.lines.values(), ...books.alone].flatMap((move) => (move.crmPaymentId ? [`invoicePayment:${move.crmPaymentId}`] : [])))
+  const of = (row: LineRow, move: BooksMove | null, line: UncheckedMove["line"]): UncheckedMove => {
+    const found = move?.transfer ? [] : suggestionsFor(matchLine(row), pool)
+    const best = found[0] && RECORDED.includes(found[0].kind) ? found.find((one) => one.score === found[0].score && RECORDED.includes(one.kind) && !taken.has(`${one.kind}:${one.id}`)) : undefined
+    const recorded = move?.crmPaymentId ? { kind: "invoicePayment" as const, id: move.crmPaymentId } : best ? { kind: best.kind, id: best.id } : null
+    if (recorded) taken.add(`${recorded.kind}:${recorded.id}`)
     return {
-      id: line.id, bankAccountId: line.bankAccountId, on: line.bookedAt, direction: line.direction as "in" | "out", amount: toNumber(line.amount), currency: line.currency,
-      who: line.counterpartyName, what: line.purpose, sure: isSure(found), recorded: found[0] && RECORDED.includes(found[0].kind) ? { kind: found[0].kind, id: found[0].id } : null,
+      id: row.id, line, on: row.bookedAt, direction: row.direction as "in" | "out", amount: toNumber(row.amount), currency: row.currency, who: move?.who ?? row.counterpartyName, what: move?.about ?? row.purpose,
+      sure: isSure(found), recorded, books: move, elsewhere: !!move || (!!line && theirs.has(line.bankAccountId)),
     }
-  })
+  }
+  return [
+    ...lines.map((line) => of(line, books.lines.get(line.id) ?? null, { id: line.id, bankAccountId: line.bankAccountId })),
+    ...alone.map(({ row, move }) => of(row, move, null)),
+  ]
 }
 
 const LINE_SELECT = {
@@ -337,7 +378,9 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
     orderBy: [{ isDefault: "desc" }, { accountName: "asc" }],
     select: { id: true, accountName: true, bankName: true, accountNumber: true, currency: true },
   })
-  const [now, org, balances, todo, statements] = await Promise.all([
+  // Lines of an account the books keep are answered there: here they are neither asked about nor counted as waiting.
+  const theirs = await accountsInBooks(orgId)
+  const [now, org, balances, todo, unanswered, statements] = await Promise.all([
     loadAccountsNow(orgId),
     prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }) as Promise<{ settings: unknown } | null>,
     Promise.all(accounts.map((account: { id: string }) => prisma.bankStatement.findFirst({
@@ -346,6 +389,7 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
       select: { closingBalance: true, periodTo: true, createdAt: true },
     }))),
     prisma.bankStatementLine.groupBy({ by: ["bankAccountId"], where: { organizationId: orgId, status: "new" }, _count: { _all: true } }),
+    unansweredLines(orgId),
     prisma.bankStatement.findMany({
       where: { organizationId: orgId, ...(accountId ? { bankAccountId: accountId } : {}) },
       orderBy: { createdAt: "desc" },
@@ -353,14 +397,17 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
       select: { id: true, bankAccountId: true, fileName: true, format: true, periodFrom: true, periodTo: true, lineCount: true, addedCount: true, createdAt: true, lines: { where: { status: { not: "new" } }, select: { id: true }, take: 1 } },
     }),
   ])
-  const waiting = new Map((todo as Array<{ bankAccountId: string; _count: { _all: number } }>).map((row) => [row.bankAccountId, row._count._all]))
+  const waiting = unanswered ?? new Map((todo as Array<{ bankAccountId: string; _count: { _all: number } }>).map((row) => [row.bankAccountId, row._count._all]))
 
-  const lines = await prisma.bankStatementLine.findMany({
-    where: { organizationId: orgId, ...(accountId ? { bankAccountId: accountId } : {}), status: view === "todo" ? "new" : { not: "new" } },
+  const found = await prisma.bankStatementLine.findMany({
+    where: { organizationId: orgId, bankAccountId: { ...(accountId ? { equals: accountId } : {}), ...(view === "todo" && theirs.size > 0 ? { notIn: [...theirs] } : {}) }, status: view === "todo" ? "new" : { not: "new" } },
     orderBy: view === "todo" ? [{ bookedAt: "asc" }, { createdAt: "asc" }] : [{ decidedAt: "desc" }],
     take: view === "todo" ? 300 : 100,
     select: LINE_SELECT,
-  })
+  }) as LineRow[]
+  // An account the books kept and closed: what they took of it is still theirs.
+  const held = view === "todo" && unanswered ? await linesTaken(orgId, found.map((line) => line.id)) : null
+  const lines = held ? found.filter((line) => !held.has(line.id)) : found
   const [pool, past] = view === "todo" ? await Promise.all([candidatesFor(orgId, lines as LineRow[]), pastAnswers(orgId, lines as LineRow[])]) : [[], []]
   const byKey = new Map(pool.map((candidate) => [`${candidate.kind}:${candidate.id}`, candidate]))
 
@@ -377,9 +424,13 @@ export async function loadBank(orgId: string, view: BankView, accountId: string 
         /** The balance less what was written down as paid after that day: the sum every other screen names. */
         amount: now.find((one) => one.id === account.id)?.amount ?? null,
         balanceOn: balance ? day(balance.periodTo ?? balance.createdAt) : null,
-        waiting: waiting.get(account.id) ?? 0,
+        waiting: theirs.has(account.id) ? 0 : waiting.get(account.id) ?? 0,
+        /** Its statement is worked out in «Бухгалтерия». */
+        inBooks: theirs.has(account.id),
       }
     }),
+    /** What waits for an answer in the books; null — no account of ours is kept there. */
+    books: theirs.size > 0 ? { waiting: [...theirs].reduce((sum, id) => sum + (waiting.get(id) ?? 0), 0) } : null,
     statements: statements.map((statement: { id: string; bankAccountId: string; fileName: string; format: string; periodFrom: Date | null; periodTo: Date | null; lineCount: number; addedCount: number; createdAt: Date; lines: Array<{ id: string }> }) => ({
       id: statement.id, bankAccountId: statement.bankAccountId, fileName: statement.fileName, format: statement.format,
       periodFrom: statement.periodFrom ? day(statement.periodFrom) : null, periodTo: statement.periodTo ? day(statement.periodTo) : null,
@@ -471,10 +522,12 @@ const reference = (line: { bankReference: string | null }) => line.bankReference
 
 export async function decideLine(orgId: string, userId: string | null, lineId: string, decision: Decision) {
   const after: After[] = []
+  const theirs = await accountsInBooks(orgId)
   try {
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const line = await lockedLine(tx, orgId, lineId)
       if (line.status !== "new") throw new BankError("ALREADY_DECIDED")
+      if (theirs.has(line.bankAccountId) || (await linesTaken(orgId, [line.id], tx)).size > 0) throw new BankError("LINE_IN_BOOKS")
       const amount = new Prisma.Decimal(String(line.amount))
       const bookedAt = line.bookedAt
       const decided = { status: "done", decidedBy: userId, decidedAt: new Date() }
@@ -590,7 +643,7 @@ export async function decideLine(orgId: string, userId: string | null, lineId: s
     // The bill moved since the line was offered it, or an order asks more than is left on its bill (bill-payment.ts).
     if (error instanceof BillPaymentRefused) {
       if (error.code === "OVER_BALANCE") throw new BankError("SUM_TOO_BIG", { owed: error.details.left })
-      throw new BankError(error.code === "CURRENCY_DIFFERS" ? "CURRENCY_MISMATCH" : "TARGET_GONE")
+      throw new BankError(error.code === "CURRENCY_DIFFERS" ? "CURRENCY_MISMATCH" : error.code === "BILL_IN_BOOKS" ? "BILL_IN_BOOKS" : "TARGET_GONE")
     }
     if (error instanceof BillNotFoundError) throw new BankError("TARGET_GONE")
     throw error
