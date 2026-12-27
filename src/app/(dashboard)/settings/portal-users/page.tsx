@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDateTime } from "@/lib/format-date"
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type Ref } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
@@ -374,7 +375,7 @@ export default function PortalUsersPage() {
   }
 
   const formatDate = useCallback((value: string | null) => value
-    ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+    ? formatDateTime(value, locale)
     : "—", [locale])
 
   const stateLabel = (contact: PortalContactRecord) => {

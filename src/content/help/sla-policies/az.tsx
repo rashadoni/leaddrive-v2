@@ -5,7 +5,7 @@
  * Yalnız Tənzimləmələr → SLA Siyasətləri səhifəsini əhatə edir
  * (siyasət siyahısı / cədvəl, yeni siyasət yaratma, cavab və həll
  * müddəti hədəfləri, prioritet, yalnız iş saatları, aktiv/qeyri-aktiv,
- * redaktə və silmə). Biletlərin özü bura DAXİL DEYİL.
+ * redaktə və silmə). Müraciətlərin özü bura DAXİL DEYİL.
  */
 import {
   HelpScenario,
@@ -21,18 +21,18 @@ export default function SlaPoliciesHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Dəstək rəhbəri və ya əməliyyat administratorusunuz"
-        goal="Biletlər üçün cavab və həll müddəti hədəfləri qoyub onları prioritetə görə bölmək"
+        goal="Müraciətlər üçün cavab və həll müddəti hədəfləri qoyub onları prioritetə görə bölmək"
       >
         Səhifəyə <HelpKey>Tənzimləmələr</HelpKey> → <HelpKey>SLA Siyasətləri</HelpKey> yolu ilə
         çatırsınız. Bütün siyasətlər yalnız sizin təşkilatınız üçündür. Hər siyasət bir prioritet
         səviyyəsi (kritik, yüksək, orta, aşağı) üçün iki hədəf saxlayır: komandanın <strong>ilk cavab
-        verməsi</strong> üçün vaxt və biletin <strong>tam həll olunması</strong> üçün vaxt.
+        verməsi</strong> üçün vaxt və müraciətin <strong>tam həll olunması</strong> üçün vaxt.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda saat ikonası ilə <HelpKey>SLA Siyasətləri</HelpKey> adı, altında «Cavab və həll
-          müddəti hədəfləri» izahı və «Cavab müddətləri (SLA): biletlər üçün cavab və həll vaxtı hədəflərini
+          müddəti hədəfləri» izahı və «Cavab müddətləri (SLA): müraciətlər üçün cavab və həll vaxtı hədəflərini
           müəyyən edin» ipucusu var. Sağ yuxarıda <HelpKey>Əlavə et Policy</HelpKey> düyməsi durur.
           Altda <HelpKey>SLA Siyasətləri</HelpKey> başlıqlı kart gəlir və onun içində siyasətlər
           cədvəli yerləşir. Hələ heç bir siyasət yoxdursa, cədvəlin yerində «Məlumat yoxdur» sətri
@@ -44,9 +44,9 @@ export default function SlaPoliciesHelpAz() {
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Siyasət adı">Siyasətin adı (məs. «Kritik SLA»).</HelpDef>
-          <HelpDef term="Prioritet">Rəngli nişan — <strong>Kritik</strong> (qırmızı), <strong>Yüksək</strong> (narıncı), <strong>Orta</strong> (sarı), <strong>Aşağı</strong> (yaşıl). Bu siyasətin hansı prioritetli biletlərə aid olduğunu göstərir.</HelpDef>
-          <HelpDef term="İlk cavab">Komandanın biletə ilk dəfə cavab verməsi üçün hədəf vaxt, «4s 30d» formatında (saat və dəqiqə).</HelpDef>
-          <HelpDef term="Həll">Biletin tam bağlanması üçün hədəf vaxt, eyni «saat dəqiqə» formatında.</HelpDef>
+          <HelpDef term="Prioritet">Rəngli nişan — <strong>Kritik</strong> (qırmızı), <strong>Yüksək</strong> (narıncı), <strong>Orta</strong> (sarı), <strong>Aşağı</strong> (yaşıl). Bu siyasətin hansı prioritetli müraciətlərə aid olduğunu göstərir.</HelpDef>
+          <HelpDef term="İlk cavab">Komandanın müraciətə ilk dəfə cavab verməsi üçün hədəf vaxt, «4s 30d» formatında (saat və dəqiqə).</HelpDef>
+          <HelpDef term="Həll">Müraciətin tam bağlanması üçün hədəf vaxt, eyni «saat dəqiqə» formatında.</HelpDef>
           <HelpDef term="İş saatları">Saxlanmış iş təqvimi və aktiv seçim olduqda yalnız iş intervalları sayılır. Təqvim seçilməyibsə, müddətlər fasiləsiz təqvim vaxtı ilə hesablanır.</HelpDef>
           <HelpDef term="Status">Siyasətin <strong>Aktiv</strong> (mavi nişan) və ya <strong>Qeyri-aktiv</strong> (boz nişan) olması.</HelpDef>
         </dl>
@@ -159,8 +159,8 @@ export default function SlaPoliciesHelpAz() {
 
       <HelpCallout kind="tip">
         <p>
-          Adətən hər prioritet üçün bir siyasət qurulur: kritik biletlərə qısa cavab/həll hədəfi, aşağı
-          prioritetli biletlərə daha geniş. Təqvim surəti yalnız yeni hesablamalara aiddir. Mövcud müraciət və mərhələ müddətləri dəyişmir; gözləmə statusu saatı dayandırmır.
+          Adətən hər prioritet üçün bir siyasət qurulur: kritik müraciətlərə qısa cavab/həll hədəfi, aşağı
+          prioritetli müraciətlərə daha geniş. Təqvim surəti yalnız yeni hesablamalara aiddir. Mövcud müraciət və mərhələ müddətləri dəyişmir; gözləmə statusu saatı dayandırmır.
         </p>
       </HelpCallout>
 

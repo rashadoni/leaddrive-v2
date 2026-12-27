@@ -70,6 +70,23 @@ function optionItems(payload: unknown, collectionKey: string | null, labelKeys: 
   })
 }
 
+/** The categories every company has: the server knows them by these words. */
+const BUILT_IN_CATEGORIES = ["general", "technical", "billing", "feature_request", "complaint"]
+
+interface OwnCategory {
+  id: string
+  name: string
+  slug: string
+}
+
+/** The company's own categories: chosen by name, sent by id (the server takes only the built-in ones by word). */
+function ownCategoriesOf(payload: unknown): OwnCategory[] {
+  const list = (payload as { data?: { categories?: unknown } } | null)?.data?.categories
+  if (!Array.isArray(list)) return []
+  return (list as Array<Partial<OwnCategory> & { scope?: string }>).flatMap(({ id, name, slug, scope }) =>
+    id && name && slug && scope !== "complaint" && !BUILT_IN_CATEGORIES.includes(slug) ? [{ id, name, slug }] : [])
+}
+
 export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: TicketFormProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
@@ -105,6 +122,7 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
   const [companyText, setCompanyText] = useState("")
   const [contacts, setContacts] = useState<OptionItem[]>([])
   const [users, setUsers] = useState<OptionItem[]>([])
+  const [ownCategories, setOwnCategories] = useState<OwnCategory[]>([])
   const [aiCategorizing, setAiCategorizing] = useState(false)
   const aiCategorizedRef = useRef(false)
   const {
@@ -179,12 +197,14 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
     if (orgId) headers["x-organization-id"] = orgId
 
     try {
-      const [contactsRes, usersRes] = await Promise.all([
+      const [contactsRes, usersRes, categoriesRes] = await Promise.all([
         fetch("/api/v1/contacts?limit=200", { headers }).then(async r => await r.json() as unknown).catch(() => null),
         fetch("/api/v1/skill-routing/agents", { headers }).then(async r => await r.json() as unknown).catch(() => null),
+        fetch("/api/v1/ticket-categories?flat=true", { headers }).then(async r => await r.json() as unknown).catch(() => null),
       ])
 
       setContacts(optionItems(contactsRes, "contacts", ["fullName", "email"]))
+      setOwnCategories(ownCategoriesOf(categoriesRes))
       setUsers(optionItems(usersRes, null, ["name", "fullName", "email"]))
     } catch {
       // Ignore — dropdowns will just be empty
@@ -201,8 +221,11 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
         subject: form.subject,
         description: form.description,
         priority: form.priority,
-        category: form.category,
       }
+      const ownCategory = ownCategories.find((item) => item.slug === form.category)
+      if (ownCategory) payload.categoryId = ownCategory.id
+      // A category the form does not know (its list did not load) stays on the ticket as it is.
+      else if (BUILT_IN_CATEGORIES.includes(form.category)) payload.category = form.category
       if (isEdit) payload.status = form.status
       if (form.contactId) payload.contactId = form.contactId
       if (form.companyId) payload.companyId = form.companyId
@@ -210,7 +233,10 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
       else if (isEdit && initialData?.companyId) payload.companyId = ""
       if (form.assignedTo) payload.assignedTo = form.assignedTo
 
-      if (!isEdit && asComplaint) payload.category = "complaint"
+      if (!isEdit && asComplaint) {
+        payload.category = "complaint"
+        delete payload.categoryId
+      }
 
       const res = await fetch(url, {
         method: isEdit ? "PUT" : "POST",
@@ -262,7 +288,7 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
             <div><Label htmlFor={`${fieldPrefix}-subject`}>{tc("subject")} *</Label><Input id={`${fieldPrefix}-subject`} className="h-11 sm:h-9" value={form.subject} onChange={e => u("subject", e.target.value)} onBlur={tryAiCategorize} required />{aiCategorizing && <p className="mt-1 animate-pulse text-[10px] text-muted-foreground motion-reduce:animate-none">{ta("aiClassifying")}</p>}</div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div><Label htmlFor={`${fieldPrefix}-priority`}>{tc("priority")}</Label><Select data-testid="ticket-form-priority" id={`${fieldPrefix}-priority`} className="h-11 sm:h-9" value={form.priority} onChange={e => u("priority", e.target.value)}><option value="low">{tc("priorityLow")}</option><option value="medium">{tc("priorityMedium")}</option><option value="high">{tc("priorityHigh")}</option><option value="critical">{tc("priorityCritical")}</option></Select></div>
-              <div><Label htmlFor={`${fieldPrefix}-category`}>{tc("category")}</Label><Select id={`${fieldPrefix}-category`} className="h-11 sm:h-9" value={form.category} onChange={e => u("category", e.target.value)} disabled={asComplaint || !!initialData?.complaintMeta}><option value="general">{tt("categoryGeneral")}</option><option value="technical">{tt("categoryTechnical")}</option><option value="billing">{tt("categoryBilling")}</option><option value="feature_request">{tt("categoryFeatureRequest")}</option>{(asComplaint || initialData?.category === "complaint") && <option value="complaint">{tt("categoryComplaint")}</option>}</Select></div>
+              <div><Label htmlFor={`${fieldPrefix}-category`}>{tc("category")}</Label><Select id={`${fieldPrefix}-category`} className="h-11 sm:h-9" value={form.category} onChange={e => u("category", e.target.value)} disabled={asComplaint || !!initialData?.complaintMeta}><option value="general">{tt("categoryGeneral")}</option><option value="technical">{tt("categoryTechnical")}</option><option value="billing">{tt("categoryBilling")}</option><option value="feature_request">{tt("categoryFeatureRequest")}</option>{(asComplaint || initialData?.category === "complaint") && <option value="complaint">{tt("categoryComplaint")}</option>}{ownCategories.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}</Select></div>
             </div>
             {!isEdit && (
               <label className="flex items-start gap-2 text-sm cursor-pointer p-2 -mx-2 rounded hover:bg-muted/40">

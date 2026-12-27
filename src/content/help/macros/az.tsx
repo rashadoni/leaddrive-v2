@@ -16,14 +16,14 @@ export default function MacrosHelpAz() {
     <div className="space-y-6">
       <HelpSection title="Makro nə edir">
         <p>
-          <strong>Makro</strong> — bir kliklə tiketə tətbiq etdiyiniz yadda saxlanmış
+          <strong>Makro</strong> — bir kliklə müraciətə tətbiq etdiyiniz yadda saxlanmış
           əməliyyatlar ardıcıllığıdır. Hər dəfə{" "}
           <em>statusu dəyiş → prioriteti dəyiş → yenidən təyin et → cavab əlavə et → teq</em>{" "}
           addımlarını ayrıca etmək əvəzinə, bir makro işə salırsınız və bütün zəncir
           atomar şəkildə icra olunur.
         </p>
         <p>
-          Təkrarlanan iş axını ilə yüksək tiket axınında çalışan support / ops komandaları
+          Təkrarlanan iş axını ilə yüksək müraciət axınında çalışan support / ops komandaları
           üçün hazırlanıb: <em>&laquo;billing kimi triaj et&raquo;</em>,{" "}
           <em>&laquo;tier-2-yə eskalasiya et&raquo;</em>, <em>&laquo;dublikat kimi bağla&raquo;</em>.
         </p>
@@ -50,7 +50,7 @@ export default function MacrosHelpAz() {
           <dl className="rounded-md border p-3 mt-2">
             <HelpDef term="set_status">Statusu dəyiş: new / in_progress / waiting / resolved / closed.</HelpDef>
             <HelpDef term="set_priority">Prioriteti dəyiş: low / medium / high / critical.</HelpDef>
-            <HelpDef term="set_assignee">Tiketi istifadəçiyə yenidən təyin et.</HelpDef>
+            <HelpDef term="set_assignee">Müraciəti istifadəçiyə yenidən təyin et.</HelpDef>
             <HelpDef term="add_comment">Publik cavab əlavə et (müştəriyə görünür).</HelpDef>
             <HelpDef term="add_internal_note">Şəxsi qeyd əlavə et (yalnız daxili).</HelpDef>
             <HelpDef term="add_tag">Teq əlavə et.</HelpDef>
@@ -60,23 +60,23 @@ export default function MacrosHelpAz() {
         <HelpStep n={4}>
           <p>
             İstəyə bağlı — <strong>qaynar klaviş</strong> (məsələn <code>cmd+shift+1</code>),
-            beləliklə makronu istənilən tiketdən menyunu açmadan işə salasınız.{" "}
+            beləliklə makronu istənilən müraciətdən menyunu açmadan işə salasınız.{" "}
             <em>Active</em> aktiv olaraq yadda saxlayın.
           </p>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Tiketdə makronu işə sal">
+      <HelpSection title="Müraciətdə makronu işə sal">
         <HelpStep n={1}>
           <p>
-            Tiketin detal səhifəsini açın. Makro işəsalıcısını tapın{" "}
+            Müraciətin detal səhifəsini açın. Makro işəsalıcısını tapın{" "}
             (<HelpKey>Macros</HelpKey> ikonu/düyməsi alətlər panelində).
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Makronu adına görə seçin və ya tiket səhifəsinin istənilən yerindən onun qaynar
-            klavişinə basın. Bütün əməliyyatlar növbə ilə icra olunur, tiket tətbiq edilmiş
+            Makronu adına görə seçin və ya müraciət səhifəsinin istənilən yerindən onun qaynar
+            klavişinə basın. Bütün əməliyyatlar növbə ilə icra olunur, müraciət tətbiq edilmiş
             dəyişikliklərlə yenidən render olunur.
           </p>
         </HelpStep>
@@ -125,7 +125,7 @@ export default function MacrosHelpAz() {
           <p>
             Makroları geri qaytarmaq olmaz. &laquo;undo macro&raquo; düyməsi yoxdur. Əgər makro
             səhv işləsə (səhv müştəri, səhv teq) — hər əməliyyatı əl ilə geri alın. Riskli
-            makrolar üçün test tiketində sınaqdan keçirməyincə <em>Active</em>-i söndürülmüş
+            makrolar üçün test müraciətində sınaqdan keçirməyincə <em>Active</em>-i söndürülmüş
             saxlayın.
           </p>
         </HelpCallout>
@@ -133,8 +133,8 @@ export default function MacrosHelpAz() {
           <p>
             Makro <strong>çağıran istifadəçinin sessiyasında</strong> icra olunur — makronun
             özünün daxilində imtiyaz sərhədi yoxdur. Makronun effekti = həmin istifadəçinin
-            tiketi əl ilə redaktə edərək edə biləcəyi şeydir, sadəcə bir klikə paketlənmişdir.
-            Ümumi makroları kimin yaratdığına şüurlu yanaşın: tiketləri bağlayan makronu ümumiyyətlə
+            müraciəti əl ilə redaktə edərək edə biləcəyi şeydir, sadəcə bir klikə paketlənmişdir.
+            Ümumi makroları kimin yaratdığına şüurlu yanaşın: müraciətləri bağlayan makronu ümumiyyətlə
             makro işə salmaq hüququ olan istənilən şəxs işə sala bilər.
           </p>
         </HelpCallout>
