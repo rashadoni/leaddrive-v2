@@ -588,7 +588,8 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
         await mention("w-bad", { sentiment: "negative", publishedAt: ago(1), authorName: "Aytən <b>", text: "Nümunə Çay pisdir 😡 𝗯𝗮𝗵𝗮" })
         await mention("w-done", { sentiment: "negative", publishedAt: ago(3), status: "replied" })
         await mention("w-good", { sentiment: "positive", publishedAt: ago(4), platform: "youtube" }, "brand-b")
-        await mention("w-late", { sentiment: "negative", publishedAt: ago(0, 3) })
+        // Never ahead of the clock: from Monday's midnight to seven in Baku it lay in the future, and every PR and deploy went red.
+        await mention("w-late", { sentiment: "negative", publishedAt: new Date(Math.min(ago(0, 3).getTime(), Date.now())) })
         await mention("w-before", { sentiment: "negative", publishedAt: ago(9) })
         await mention("w-older", { publishedAt: ago(16) })
       })
