@@ -1,42 +1,50 @@
 /** What the «Finance» panel shows (lib/finance/panel.ts). Sums are in the currency's own units, as the overview's. */
-import type { MonthState, VatQuestion } from "@/lib/finance/vat/types"
+import type { MonthState } from "@/lib/finance/vat/types"
 
-export type AttentionKind = "late" | "pay" | "vat" | "bank"
+export interface Sum { currency: string; amount: number }
 
-export type AttentionRow =
-  | { kind: "late"; id: string; number: string; name: string; amount: number; currency: string; days: number }
-  | { kind: "pay"; id: string; number: string; name: string; amount: number; currency: string; due: string; days: number }
-  | { kind: "vat"; id: string; month: string; days: number; question: VatQuestion }
-  | { kind: "bank"; id: string; name: string; purpose: string; amount: number; currency: string; direction: "in" | "out"; sure: boolean }
+/**
+ * What waits for a person today: one row a kind, however many of them there are — the list itself is in its section
+ * (owner 2026-12-21: «завтра список длинный — что будет?»).
+ */
+export type TodoItem =
+  /** The bank's movements nobody has answered; `sure` — those the CRM found the payment for. */
+  | { kind: "bank"; count: number; sure: number }
+  /** `count` — customers, not invoices; `top` — who owes the most of it. */
+  | { kind: "late"; count: number; sums: Sum[]; top: string | null }
+  /** Due within a week; `late` of them are past their day. */
+  | { kind: "pay"; count: number; late: number; sums: Sum[]; top: string | null }
+  | { kind: "agree"; count: number; sums: Sum[]; top: string | null }
+  | { kind: "vat"; count: number; month: string; days: number }
 
-export interface AttentionGroup {
-  kind: AttentionKind
-  /** Everything of this kind that waits, not only the rows sent. */
-  count: number
-  /** The most urgent of them, never more than `ATTENTION_ROWS`: the whole list lives in its own section. */
-  rows: AttentionRow[]
-  /** What can be settled at one press: the bank lines the CRM is sure of, the VAT payments that name their invoice. */
-  sure: string[]
+export interface PanelFigures {
+  currency: string
+  /** In the bank and in the cash desk; null — no statement was uploaded and nobody counted the desk. */
+  cash: number | null
+  owed: { total: number; late: number }
+  owe: { total: number; late: number }
 }
-
-export const ATTENTION_ROWS = 6
 
 export interface FinancePanel {
   today: string
   currency: string
-  currencies: string[]
-  cash: { amount: number | null; on: string | null; unknown: number } | null
-  receivables: { total: number; overdueTotal: number; overdueCount: number }
-  payables: { total: number; overdueTotal: number; overdueCount: number; dueSoon: number }
-  attention: AttentionGroup[]
+  figures: PanelFigures
+  /** Money and debts in the other currencies: said beside, never added. */
+  others: PanelFigures[]
+  /** The newest statement's day; accounts no statement speaks for; is the cash desk in the sum. */
+  statement: { on: string | null; unknown: number; desk: boolean }
+  todo: TodoItem[]
   tiles: {
-    bank: { waiting: number; accounts: number }
-    payments: { thisMonth: number }
-    funds: { count: number; total: number }
-    eqaime: { count: number; readAt: string | null }
-    orders: { pending: number }
+    receivables: { open: number }
     recurring: { count: number }
+    payables: { open: number }
+    monthly: { count: number }
+    bank: { accounts: number; desk: boolean }
+    funds: { count: number; sums: Sum[] }
+    eqaime: { count: number; unchecked: number; readAt: string | null }
     /** Null — the tab is not on for this organization. */
     vat: { month: string | null; sum: number; state: MonthState | null; questions: number; due: string | null; setUp: boolean } | null
   }
+  /** Nothing of money was ever entered here: the screen says where to begin. */
+  empty: boolean
 }

@@ -1392,7 +1392,7 @@ export function buildOverdueBillSignals(
           fact("Vendor", bill.vendorName),
           fact("Category", bill.category),
         ],
-        sources: [source(bill.billNumber, "bill", bill.id, `/finance?tab=payables&billId=${bill.id}`)],
+        sources: [source(bill.billNumber, "bill", bill.id, `/finance/pay/bill-${bill.id}`)],
         recommendedActions: [
           createAlertAction(`Review overdue payable ${bill.billNumber}`, "Payable is overdue and may affect vendor commitments or cash-flow planning.", "bill", bill.id),
           createTaskAction(`Resolve overdue payable ${bill.billNumber}`, `Confirm payment plan for ${bill.vendorName} and update bill status.`, "bill", bill.id, bill.createdBy),
@@ -1432,7 +1432,7 @@ export function buildPaymentOrderSignals(
         fact("Waiting days", waitingDays),
         fact("Purpose", order.purpose),
       ],
-      sources: [source(order.orderNumber, "payment_order", order.id, `/finance?tab=payments&paymentOrderId=${order.id}`)],
+      sources: [source(order.orderNumber, "payment_order", order.id, `/finance/pay/order-${order.id}`)],
       recommendedActions: [
         createAlertAction(`Review payment order ${order.orderNumber}`, "Payment order is stuck in the approval or execution flow.", "payment_order", order.id),
         createTaskAction(`Unblock payment order ${order.orderNumber}`, "Confirm approval, bank execution status and owner accountability.", "payment_order", order.id, isExecutionRisk ? order.approvedBy : order.createdBy),

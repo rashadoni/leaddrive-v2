@@ -309,8 +309,8 @@ describe("Advisor record widget placement", () => {
       ["src/components/invoices/card/invoice-card.tsx", 'entityType="invoice"'],
       ["src/app/(dashboard)/offers/[id]/page.tsx", 'entityType="offer"'],
       ["src/app/(dashboard)/quotes/[id]/page.tsx", 'entityType="quote"'],
-      ["src/components/finance/ap-dashboard.tsx", 'entityType="bill"'],
-      ["src/components/finance/payments-dashboard.tsx", 'entityType="payment_order"'],
+      ["src/components/finance/pay/pay-card.tsx", 'entityType="bill"'],
+      ["src/components/finance/pay/pay-card.tsx", 'entityType="payment_order"'],
       ["src/app/(dashboard)/mtm/visits/page.tsx", 'entityType="mtm_visit"'],
       ["src/app/(dashboard)/mtm/photos/page.tsx", 'entityType="mtm_photo"'],
     ]
@@ -658,7 +658,7 @@ describe("Advisor payment order signals", () => {
     expect(signals[0]?.sources[0]).toMatchObject({
       entityType: "payment_order",
       entityId: "po-1",
-      href: "/finance?tab=payments&paymentOrderId=po-1",
+      href: "/finance/pay/order-po-1",
     })
     expect(signals[0]?.recommendedActions.map((action) => action.actionType)).toEqual(["create_alert", "create_task"])
   })
@@ -767,7 +767,7 @@ describe("Advisor overdue bill signals", () => {
     expect(signals[0]?.sources[0]).toMatchObject({
       entityType: "bill",
       entityId: "bill-1",
-      href: "/finance?tab=payables&billId=bill-1",
+      href: "/finance/pay/bill-bill-1",
     })
     expect(signals[0]?.recommendedActions.map((action) => action.actionType)).toEqual(["create_alert", "create_task"])
   })

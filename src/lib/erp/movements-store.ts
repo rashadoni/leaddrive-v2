@@ -8,7 +8,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import { ADJUSTMENT_KIND, isReturnKind, isWarehouseKind, RECONCILIATION_KIND, STOCK_DIRECTION, VAT_OFFSET_KIND, type BookKind, type ReturnKind } from "@/lib/erp/documents"
+import { ADJUSTMENT_KIND, isReturnKind, isWarehouseKind, RECONCILIATION_KIND, STOCK_DIRECTION, VAT_OFFSET_KIND, VAT_WRITEOFF_KIND, type BookKind, type ReturnKind } from "@/lib/erp/documents"
 import { readEntries, type BookSide, type EntryKind } from "@/lib/erp/entries-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { ItemKind } from "@/lib/erp/nomenclature"
@@ -100,6 +100,8 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   const place = (id: string): DocumentGlance => (id === head.id ? itself : papers.get(id) ?? base)
   // «Взаимозачет НДС» takes one pair of figures off «начислено» and off «оплачено» of each invoice (rules P-05, P-07).
   if (base.kind === VAT_OFFSET_KIND) return { ...empty, entries, vatOffsets: vat.map(({ documentId: id, party, taken, takenVat, contract: under }) => ({ out: true, party, contract: under, document: place(id), charged: taken, chargedVat: takenVat, paid: taken, paidVat: takenVat })) }
+  // «Списание НДС»: what is written off leaves «начислено» of its receipt, and no month waits for it (rule P-14a).
+  if (base.kind === VAT_WRITEOFF_KIND) return { ...empty, entries, vatOffsets: vat.map(({ documentId: id, party, written, writtenVat }) => ({ out: true, party, contract, document: place(id), charged: written, chargedVat: writtenVat, paid: "0.00", paidVat: "0.00" })) }
   if (isReturnKind(base.kind)) return { ...empty, entries, ...returnMoves(base.kind, vat, await linesOf(orgId, base.id), { contract, place, itself: base, date: head.date, party: head.counterpartyName, sign: reversed ? -1n : 1n }) }
   if (isMoneyKind(base.kind)) return { ...empty, entries, ...paymentMoves(vat, await ratesOf(orgId, base.id), { contract: (id) => contractOf.get((settlements.find((row) => row.documentId === id) ?? settlements[0])?.contractId ?? "") ?? "", place, itself }) }
 
@@ -231,13 +233,14 @@ async function vatOf(orgId: string, documentId: string) {
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'paid'), 0)::text AS "paid", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'paid'), 0)::text AS "paidVat",
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = CASE v."side" WHEN 'sale' THEN 'paid' ELSE 'settled' END), 0)::text AS "settled", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = CASE v."side" WHEN 'sale' THEN 'paid' ELSE 'settled' END), 0)::text AS "settledVat",
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'recognized'), 0)::text AS "taken", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'recognized'), 0)::text AS "takenVat", COALESCE(MAX(k."name"), '') AS "contract",
+           COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'written'), 0)::text AS "written", COALESCE(SUM(v."vat") FILTER (WHERE v."event" = 'written'), 0)::text AS "writtenVat",
            COALESCE(SUM(v."amount") FILTER (WHERE v."event" = 'recognized'), 0) <> 0 AS "recognized", COALESCE(b."advanceMode" = 'none', false) AS "unsettled"
       FROM "erp_vat_events" v LEFT JOIN "companies" c ON c."organizationId" = v."organizationId" AND c."id" = v."counterpartyId"
       LEFT JOIN "erp_documents" b ON b."organizationId" = v."organizationId" AND b."id" = v."settlementDocumentId"
       LEFT JOIN "erp_contracts" k ON k."organizationId" = v."organizationId" AND k."id" = b."contractId"
      WHERE v."organizationId" = ${orgId} AND v."documentId" = ${documentId}
      GROUP BY v."side", v."settlementDocumentId", c."name", b."advanceMode", b."date", b."number" HAVING SUM(v."amount") <> 0 OR SUM(v."vat") <> 0
-     ORDER BY b."date", b."number"`) as { side: string; documentId: string; party: string; charged: string; chargedVat: string; paid: string; paidVat: string; settled: string; settledVat: string; taken: string; takenVat: string; contract: string; recognized: boolean; unsettled: boolean }[]
+     ORDER BY b."date", b."number"`) as { side: string; documentId: string; party: string; charged: string; chargedVat: string; paid: string; paidVat: string; settled: string; settledVat: string; taken: string; takenVat: string; written: string; writtenVat: string; contract: string; recognized: boolean; unsettled: boolean }[]
   const text = (value: string) => money(units(value))
-  return rows.map((row) => ({ ...row, charged: text(row.charged), chargedVat: text(row.chargedVat), paid: text(row.paid), paidVat: text(row.paidVat), settled: text(row.settled), settledVat: text(row.settledVat), taken: text(row.taken), takenVat: text(row.takenVat) }))
+  return rows.map((row) => ({ ...row, charged: text(row.charged), chargedVat: text(row.chargedVat), paid: text(row.paid), paidVat: text(row.paidVat), settled: text(row.settled), settledVat: text(row.settledVat), taken: text(row.taken), takenVat: text(row.takenVat), written: text(row.written), writtenVat: text(row.writtenVat) }))
 }

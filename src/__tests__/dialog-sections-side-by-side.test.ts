@@ -104,7 +104,7 @@ describe("no window of the CRM nests its header or its footer in its content", (
     expect(windows.length).toBeGreaterThan(100)
     expect(windows).toEqual(expect.arrayContaining([
       "src/components/inbox/bulk-close-dialog.tsx",
-      "src/components/finance/payments-dashboard.tsx",
+      "src/components/finance/pay/similar-bills.tsx",
       "src/components/mtm/contact-dictionary-assignment-panel.tsx",
       "src/components/deals/send-offer-dialog.tsx",
       "src/app/(dashboard)/contracts/[id]/page.tsx",

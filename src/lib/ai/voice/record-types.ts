@@ -104,6 +104,8 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "cobrowse/[id]": "internal",
   "marketplace/demo/[id]": "internal",
   "forms/[id]": "config",
+  // «Мы платим»: a supplier's bill, an old payment order or an e-qaimə — the id names which (bill-, order-, eqaime-).
+  "finance/pay/[id]": "pending",
   // A contract template being written (src/components/contracts/template-page.tsx) — settings, not a record.
   "contracts/templates/[id]": "config",
   // An organization the books are kept for: its requisites and signatures.
@@ -113,6 +115,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "accounting/advance-invoices/[id]": "pending",
   // «Взаимозачет НДС» of a month (ERP card 039).
   "accounting/vat/[id]": "pending",
+  "accounting/vat/writeoff/[id]": "pending",
   // A correction of debts and an act of the settlements (ERP card 036).
   "accounting/adjustments/[id]": "pending",
   "accounting/reconciliations/[id]": "pending",

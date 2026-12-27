@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { getLocale, getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
-import { ArrowRight, Building2, Clock3, Eye, Inbox, ShieldCheck } from "lucide-react"
+import { ArrowRight, Building2, Clock3, Eye, Inbox, KeyRound, ShieldCheck } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { isSuperAdminSession } from "@/lib/superadmin-guard"
 import { DEMO_PARTNER_SITES, getSitePartnerSetting, type DemoPartnerSite } from "@/lib/demo-center/site-partner"
+import { waitingAsks } from "@/lib/access-gate/asks"
 import { SitePartnerForm } from "./site-partner-form"
 
 const statusStyle: Record<string, string> = {
@@ -40,6 +41,7 @@ export default async function DemoRequestsPage() {
     ),
     demoCenterCounters(),
   ])
+  const waiting = await waitingAsks().catch(() => [])
   const partnerSites = Object.keys(DEMO_PARTNER_SITES) as DemoPartnerSite[]
   const partners = await Promise.all(partnerSites.map(async (site) => ({ site, setting: await getSitePartnerSetting(site) })))
 
@@ -79,6 +81,25 @@ export default async function DemoRequestsPage() {
           )
         })}
       </section>
+
+      {waiting.length > 0 && (
+        <section className="rounded-xl border border-orange-300 bg-orange-50/60 p-5 dark:border-orange-900 dark:bg-orange-950/20" aria-labelledby="waiting-asks-title" data-testid="waiting-asks">
+          <h2 id="waiting-asks-title" className="flex items-center gap-2 text-base font-semibold text-zinc-950 dark:text-zinc-50"><KeyRound className="h-5 w-5 text-orange-700" />{t("waitingTitle", { count: waiting.length })}</h2>
+          <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">{t("waitingBody")}</p>
+          <ul className="mt-4 divide-y divide-orange-200 dark:divide-orange-900/60">
+            {waiting.map((ask) => (
+              <li key={`${ask.kind}-${ask.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-zinc-950 dark:text-zinc-50">{ask.company}</p>
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">{t(ask.kind === "demo" ? "waitingDemo" : "waitingTrial")} · {ask.person} · {ask.askedAt.toLocaleDateString(locale)}</p>
+                </div>
+                {/* The owner's page stands on the CRM's own address, not on the administration's. */}
+                <Button asChild size="sm"><a href={ask.url} target="_blank" rel="noopener noreferrer">{t("waitingAnswer")}</a></Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="site-partner-title">
         <h2 id="site-partner-title" className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{t("sitePartnerTitle")}</h2>

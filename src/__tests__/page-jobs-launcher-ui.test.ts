@@ -84,13 +84,13 @@ describe("Da Vinci's button in the header", () => {
   it("opening a job is going to the screen that does it", async () => {
     await open()
     await act(async () => { document.querySelector<HTMLButtonElement>('[data-job="bill-file"]')!.click() })
-    expect(state.pushed).toEqual(["/finance?tab=payables&job=bill-file"])
+    expect(state.pushed).toEqual(["/finance/pay?job=bill-file"])
     // the window closes: the screen is what the person looks at now
     expect(panel()).toBeNull()
   })
 
   it("puts the page's own job first", async () => {
-    state.search = "tab=bank"
+    state.path = "/finance/bank"
     await open()
     expect(jobs()).toEqual(["bank-statement", "bill-file"])
   })

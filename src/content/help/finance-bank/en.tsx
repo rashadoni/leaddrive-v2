@@ -1,69 +1,104 @@
 "use client"
 
-/** Finance → Bank: the statement uploaded, its lines sorted out, a mistake undone (2026-12-15). */
-import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey } from "@/components/help/help-content"
+/** Finance → Bank: the statement, the questions, came and went, the cash desk (rewritten 2026-12-27 with the screen). */
+import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey, HelpDef } from "@/components/help/help-content"
 
 export default function FinanceBankHelpEn() {
   return (
     <div className="space-y-6">
-      <HelpScenario persona="You are an accountant or the owner" goal="Know how much money is on the accounts, and stop marking payments by hand">
-        Open <HelpKey>Finance</HelpKey> and the <HelpKey>Bank</HelpKey> tab. The statement from your internet bank goes here: the CRM shows the balance of each account and finds which customer invoices and supplier bills are paid.
+      <HelpScenario persona="You are an accountant or run the business" goal="Know how much is on the accounts and in cash, and stop recording payments by hand">
+        Open <HelpKey>Bank</HelpKey> in the menu. You upload a statement from the internet bank: the CRM shows the balance, finds which invoices were paid and asks you about the rest.
       </HelpScenario>
 
-      <HelpSection title="Upload a statement">
+      <HelpSection title="How to upload a statement">
         <HelpStep n={1}>
-          <p>If there are no accounts yet, add one: the name, the bank, the account number (IBAN) and the currency.</p>
-          <HelpCallout kind="see" label="What you will see">An account card saying «The balance appears after the first statement».</HelpCallout>
+          <p>If there is no account yet, press <HelpKey>Add an account</HelpKey>: a name, the bank and the currency are enough.</p>
+          <HelpCallout kind="see" label="What you will see">The account appears at the top, beside the balances.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>In your internet bank, export the statement for the days you need as Excel (.xlsx), CSV, MT940 or the file for 1C. A PDF will not do.</p>
-          <HelpCallout kind="see" label="What you will see">The file on your computer.</HelpCallout>
+          <p>Download the statement for the days you need from the internet bank: Excel (.xlsx), CSV, MT940 or a 1C file. PDF will not do.</p>
+          <HelpCallout kind="see" label="What you will see">The file is on your computer. The CRM is not connected to the bank itself.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Press <HelpKey>Upload a statement</HelpKey>, choose the account and the file, then <HelpKey>Read</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you will see">A message with how many lines were read and how many are new. The account card shows the balance on the statement’s last day.</HelpCallout>
+          <p>Press <HelpKey>Upload a statement</HelpKey>, pick the account, then <HelpKey>Choose a file</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">It says how many lines were read and how many are new, and the balance is updated.</HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
-          <p>If the CRM did not recognize the columns, it shows the table. Above each column choose what it holds: date, in, out, purpose. Press <HelpKey>Read the statement</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you will see">The CRM remembers the answer: the next statement of this bank is read by itself.</HelpCallout>
+          <p>If the CRM sees such a table for the first time it shows the columns. Check what each of them is and press <HelpKey>Correct, read it</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">The answer is remembered: it will not ask about this bank’s next statement.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Sort out the lines">
+      <HelpSection title="Confirm what the CRM found">
         <HelpStep n={1}>
-          <p>Open <HelpKey>To sort out</HelpKey>. Under each line the CRM writes what it looks like and why: the number in the purpose, the same VÖEN, the same sum.</p>
-          <HelpCallout kind="see" label="What you will see">When the CRM is sure, a «Confirm all» button appears on top.</HelpCallout>
+          <p>Press <HelpKey>Look and confirm</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">Each line says which invoice was paid and why the CRM thinks so: the number, the VÖEN, the sum.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Press <HelpKey>Yes, that’s it</HelpKey> if the suggestion is right. If not, <HelpKey>Choose a customer invoice</HelpKey> or <HelpKey>Choose a supplier bill</HelpKey> and find the right one.</p>
-          <HelpCallout kind="see" label="What you will see">The payment is recorded on the document with the statement’s day. The document becomes paid or partly paid.</HelpCallout>
+          <p>Untick what looks wrong and press <HelpKey>Confirm</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">The payments are written with the bank’s day and the debts go down. What you unticked becomes a question.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Answer the questions">
+        <HelpStep n={1}>
+          <p>In <HelpKey>Questions</HelpKey> there is one question: what the bank wrote and what the CRM thinks. If it is right, press <HelpKey>Yes, it is</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">The payment is written. If the money is less than the invoice, it says in advance how much will still be owed.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>If it is something else, choose beside it: <HelpKey>Bank fee</HelpKey>, <HelpKey>Salaries</HelpKey>, <HelpKey>Taxes</HelpKey>, <HelpKey>To our own account</HelpKey>, or <HelpKey>Another invoice</HelpKey> and <HelpKey>A supplier&apos;s bill</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">A transfer between your own accounts is neither income nor expense. When the same movement comes again, the CRM offers your earlier answer.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Mark a bank fee, salaries, taxes or a transfer between your own accounts with <HelpKey>Other…</HelpKey>. What is not to be counted — <HelpKey>Skip</HelpKey>.</p>
-          <HelpCallout kind="see" label="What you will see">The line moves to «Sorted out». A transfer between your own accounts is neither income nor expense.</HelpCallout>
+          <p>If you do not know, <HelpKey>I don&apos;t know, later</HelpKey>. If nothing should be written, <HelpKey>Leave this line out</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">The next question opens. The one you skipped stays in the list.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Correct a mistake">
+      <HelpSection title="Money in and out">
         <HelpStep n={1}>
-          <p>Open <HelpKey>Sorted out</HelpKey> and press <HelpKey>Undo</HelpKey> on the line.</p>
-          <HelpCallout kind="see" label="What you will see">The line waits for a decision again. The payment it recorded is taken off the document.</HelpCallout>
+          <p>Open <HelpKey>Money in and out</HelpKey> and pick a month, an account or the cash desk.</p>
+          <HelpCallout kind="see" label="What you will see">The three figures at the top are the sum of the list below. Press <HelpKey>Came in</HelpKey> or <HelpKey>Went out</HelpKey> and only that side stays.</HelpCallout>
+        </HelpStep>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Confirmed by the bank">The money is in the statement and somebody has said what it is.</HelpDef>
+          <HelpDef term="Not checked">The money is in the statement and nobody has said what it is yet. It is in the total.</HelpDef>
+          <HelpDef term="Not in the statement">The payment was written by hand but the statement of that day does not have it. Check it: the money may not have gone.</HelpDef>
+          <HelpDef term="The day is unknown">The invoice is marked paid but the payment itself was never written. It stands on the invoice’s own day.</HelpDef>
+        </dl>
+      </HelpSection>
+
+      <HelpSection title="The accounts and the cash desk">
+        <HelpStep n={1}>
+          <p>In <HelpKey>Accounts</HelpKey> press <HelpKey>Count it</HelpKey> beside the cash desk and write how much is in it.</p>
+          <HelpCallout kind="see" label="What you will see">The cash desk appears beside the balances. Cash payments written later change it by themselves.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>A statement uploaded by mistake can be deleted in «Uploaded statements» while none of its lines is sorted out.</p>
-          <HelpCallout kind="see" label="What you will see">The statement and its lines are gone.</HelpCallout>
+          <p>The files you uploaded are below: <HelpKey>Download</HelpKey> gives the file back.</p>
+          <HelpCallout kind="see" label="What you will see">If none of its lines has been answered, the administrator can delete the statement.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="How to fix a mistake">
+        <HelpStep n={1}>
+          <p>Right after the answer press <HelpKey>Undo</HelpKey> in the message at the bottom of the screen.</p>
+          <HelpCallout kind="see" label="What you will see">The line waits for an answer again and the payment it wrote is removed.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Later the administrator does it: opens the payment in <HelpKey>Money in and out</HelpKey> and presses <HelpKey>It is wrong, check again</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you will see">For a payment written by hand the button is called <HelpKey>Take the payment back</HelpKey>.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Uploading the same statement again, or one for overlapping days, makes no duplicates: the CRM knows the lines it has.</li>
-          <li>If the payment was recorded by hand already, the CRM offers to link the line to it instead of recording it twice.</li>
-          <li>The balance on the Overview is the sum of all accounts in the chosen currency by their latest statements.</li>
+          <li>Uploading the same statement again makes no duplicates: the CRM knows the lines it already has.</li>
+          <li>If the payment was already written by hand, the CRM ties the bank’s line to it instead of writing it twice.</li>
+          <li>When a statement is more than a week old, it says so beside the account.</li>
         </ul>
       </HelpCallout>
 
-      <HelpCallout kind="security">The statement and its file are seen by people with access to Finance. The file is stored encrypted. Lines are sorted out by those who may record payments.</HelpCallout>
+      <HelpCallout kind="security">The statement is seen by the staff who have Finance. The file is kept encrypted. The questions are answered by those who may record payments.</HelpCallout>
     </div>
   )
 }

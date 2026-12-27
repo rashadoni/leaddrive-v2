@@ -31,6 +31,7 @@ export function PaymentPage({ journal }: { journal: MoneyJournalName }) {
   const id = params?.id && params.id !== "new" ? params.id : null
   const asked: Asked = {
     organization: query?.get(ORGANIZATION_PARAM) ?? "", operation: query?.get("operation") ?? "", account: query?.get("account") ?? "", counterpartyId: query?.get("counterparty") ?? "", counterpartyName: query?.get("name") ?? "", rest: query?.get("rest") ?? "",
+    to: query?.get("to") ?? "", sum: query?.get("sum") ?? "", then: query?.get("then") ?? "",
   }
   const { data, failed, take } = usePaymentStart(kind ?? "bank_out", id, asked.organization, id ? {} : { invoice: query?.get("invoice") ?? "", line: query?.get("line") ?? "", crmInvoice: query?.get("crmInvoice") ?? "", crmPayment: query?.get("crmPayment") ?? "" })
   if (!kind || !data || !look) {
@@ -57,6 +58,8 @@ function PaymentOpen({ journal, kind, start, saved, asked, look, setLook, fresh,
   const done = (id: string, posted: boolean) => {
     // A new one is opened on its own page; a draft is put away, as in the warehouse.
     if (!posted) router.push(page)
+    // The deposit account was filled for a payment that waits: back to it (card 040a).
+    else if (!saved && asked.then) router.push(paymentPage("bank_out", asked.then))
     else if (saved) { setEditing(false); router.replace(`${paymentPage(kind, id)}?posted=1`) }
     else router.replace(`${paymentPage(kind, id)}?posted=1`)
   }

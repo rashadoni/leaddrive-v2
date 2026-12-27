@@ -30,6 +30,7 @@ import type { ExitPage } from "@/lib/mtm/employment-exits-store"
 import type { SettlementPage } from "@/lib/mtm/final-settlement-store"
 import { calculateSettlement, readSettlementInput } from "@/lib/mtm/final-settlement"
 import { payText } from "@/lib/mtm/positions"
+import { withoutIds } from "./helpers/without-ids"
 
 const adminUrl = process.env.MTM_ATTENDANCE_TEST_DATABASE_URL
 if (!adminUrl && process.env.MTM_ATTENDANCE_DB_GATE === "required") throw new Error("MTM_ATTENDANCE_TEST_DATABASE_URL is required")
@@ -366,7 +367,7 @@ const { saveLeaveEntitlement } = await import("@/lib/mtm/leave-store")
     expect(await save({ clear: true, version })).toMatchObject({ status: 200, body: { data: { version: null, net: null } } })
     expect((await page("exit-nigar")).exit!.settled).toBeNull()
     const journal = await bypass(() => prisma.mtmAuditLog.findMany({ where: { entityId: id, action: { startsWith: "MTM_ATTENDANCE_SETTLEMENT" } }, orderBy: { createdAt: "asc" }, select: { action: true, newData: true } }))
-    expect(journal.map((one: { action: string }) => one.action.slice(26))).toEqual(["SAVED", "SAVED", "CLEARED"]); expect(JSON.stringify(journal)).not.toMatch(/1300|1400|net|cents/)
+    expect(journal.map((one: { action: string }) => one.action.slice(26))).toEqual(["SAVED", "SAVED", "CLEARED"]); expect(withoutIds(journal)).not.toMatch(/1300|1400|net|cents/)
     expect((await act("exit-nigar", id, { action: "cancel", reason: "Qalır" })).status).toBe(200)
     expect(await save({ draft, version: null })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_EXIT_CANCELLED" } })
     as("exit-foreign", "admin", "exit-b"); expect((await read()).status).toBe(404)

@@ -119,11 +119,16 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   personnel: [
     { id: "day", work: ["personnelToday", "personnelTimesheet", "personnelLeave", "personnelExplanations"] },
-    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelPayroll", "personnelDocuments", "personnelProperty", "personnelAnnouncements", "personnelReports"], setup: ["personnelCompany", "personnelSettings"] },
+    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelPayroll", "personnelDocuments", "personnelProperty", "personnelAnnouncements", "personnelAnalytics", "personnelReports"], setup: ["personnelCompany", "personnelSettings"] },
   ],
   hrm: [
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
     { id: "results", work: ["workforceTimesheet", "workforceReports", "workforceSiteTransitions", "workforceEvidence"] },
+  ],
+  // «Финансы»: the panel and where money is, then who pays whom (owner 2026-12-27, docs/mockups/finance-bank).
+  finance: [
+    { id: "money", work: ["finance", "financeBank"], setup: ["financeNotificationsNav"] },
+    { id: "bills", work: ["invoices", "wePay"], setup: ["invoiceSettingsNav"] },
   ],
   // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
   warehouse: [

@@ -7,7 +7,7 @@ import { SCALE, fromUnits, toUnits, type VatRate } from "@/lib/erp/document-math
 import { BUDGET_VAT, factOf, type FactLine, type OpenVat, type VatLine } from "@/lib/erp/money-books"
 import type { MoneyKind, MoneyOperation } from "@/lib/erp/money-documents"
 import { CLAIM_ACCOUNT } from "@/lib/erp/returns"
-import { OPERATION_FORMS, settlementSide, vatDueOfParts, vatInside, vatOfParts, type RepaidByLine } from "@/lib/erp/payments"
+import { DEPOSIT_VAT_ACCOUNT, depositShare, OPERATION_FORMS, settlementSide, takesFromDeposit, vatDueOfParts, vatInside, vatOfParts, type RepaidByLine } from "@/lib/erp/payments"
 
 const toMoney = (text: string) => toUnits(text, SCALE.money)
 const positive = (text: string) => text.replace("-", "")
@@ -15,6 +15,8 @@ const positive = (text: string) => text.replace("-", "")
 export interface PaymentFactsAsked {
   kind: MoneyKind; operation: MoneyOperation; id: string; legalEntityId: string; date: string; amount: string
   bankAccountId: string | null; otherBankAccountId: string | null; moneyAccount: string | null; costAccount: string | null; costItemId: string | null; cashFlowItemId: string | null; vatDue: boolean
+  /** «Списать НДС с депозитного счета», «Это оплата НДС» (rule D-31). */
+  vatFromDeposit?: boolean; vatPayment?: boolean
   lines: readonly { contractId: string | null; amount: string; vatRate: VatRate; vatAmount: string; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null; settlementDocumentId?: string | null }[]
 }
 /** «Выделение НДС из дохода» of the policy of the payment's month. */
@@ -65,14 +67,23 @@ export function paymentFacts(asked: PaymentFactsAsked, repaid: readonly RepaidBy
   if (form.counter) return [factOf({ ...of, ...at, kind: into ? "receipt.income" : "payment.expense", amount: asked.amount, account: asked.costAccount ?? "", costItemId: asked.costItemId ?? "", cashFlowItemId: asked.cashFlowItemId ?? "" })]
   const side = settlementSide(form.settles!)
   const plain = operation === "customer_payment" && asked.vatDue && !mode.split
-  const facts = repaid.map((one) => {
+  // The VAT of what each invoice takes leaves the deposit account, the rest the payment's own: one payment, two entries (rules D-31, D-31b).
+  const shares = new Map<RepaidByLine, string>()
+  if (takesFromDeposit(asked)) for (const [index, line] of asked.lines.entries()) {
+    const parts = repaid.filter((one) => one.line === index)
+    vatOfParts(depositShare([line]), "18", parts.map((one) => positive(one.amount))).forEach((share, nth) => shares.set(parts[nth], share))
+  }
+  const facts = repaid.flatMap((one) => {
     const line = asked.lines[one.line]
     const advance = one.debtKind === "advance" && !plain
-    return factOf({
+    const whole = factOf({
       ...of, ...at, kind: `${into ? "receipt" : "payment"}.${side}${advance ? "Advance" : ""}`, amount: positive(one.amount), account: (advance ? line.advanceAccount ?? (claims.has(one.documentId ?? "") ? CLAIM_ACCOUNT : null) : line.debtAccount) ?? "",
       contractId: one.contractId, vatRate: line.vatRate, settlementDocumentId: plain ? "" : one.documentId ?? asked.id, cashFlowItemId: line.cashFlowItemId ?? asked.cashFlowItemId ?? "",
     })
-  })
+    const share = shares.get(one)
+    if (!share || toMoney(share) === 0n) return [whole]
+    return [{ ...whole, amount: fromUnits(toMoney(whole.amount) - toMoney(share), SCALE.money) }, { ...whole, amount: share, placeId: asked.otherBankAccountId ?? "", placeAccount: DEPOSIT_VAT_ACCOUNT }]
+  }).filter((fact) => toMoney(fact.amount) !== 0n)
   const budget = (kindOf: "vat.due" | "vat.back", rows: ReturnType<typeof dueToBudget>) => rows.map((one) => factOf({ ...of, kind: kindOf, amount: one.vat, account: BUDGET_VAT, vatRate: one.rate, contractId: one.contractId, settlementDocumentId: one.documentId }))
   return [...facts, ...budget("vat.due", dueToBudget(asked, repaid, mode)), ...budget("vat.back", backFromBudget(asked, repaid, mode))]
 }
@@ -99,7 +110,8 @@ export function paymentVat(asked: PaymentFactsAsked & { counterpartyId: string }
   const left = new Map([...open].map(([id, one]) => [id, { net: above(toMoney(one.net)), vat: above(toMoney(one.vat)) }]))
   for (const [index, line] of asked.lines.entries()) {
     const parts = repaid.filter((one) => one.line === index)
-    const shares = vatOfParts(line.vatAmount, line.vatRate, parts.map((one) => positive(one.amount)))
+    // «Это оплата НДС»: with the supplier the whole payment is VAT; the register of the offsets does not hear of it (rules D-31, D-26v).
+    const shares = operation === "supplier_payment" && asked.vatPayment ? parts.map((one) => positive(one.amount)) : vatOfParts(line.vatAmount, line.vatRate, parts.map((one) => positive(one.amount)))
     if (back) {
       // What was settled is open again, on the document it was settled by.
       parts.forEach((part, at) => say(side === "sale" ? "paid" : "settled", part.documentId ?? asked.id, toMoney(shares[at]) - toMoney(positive(part.amount)), -toMoney(shares[at])))

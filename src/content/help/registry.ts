@@ -1439,11 +1439,11 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "finance-bank": {
-    title: { en: "Bank statements", ru: "Банковская выписка", az: "Bank çıxarışı" },
+    title: { en: "Bank", ru: "Банк", az: "Bank" },
     subtitle: {
-      en: "Upload the bank's statement, see the money on the accounts, sort out what was paid.",
-      ru: "Загрузите выписку банка, увидьте остаток на счетах, разберите оплаты.",
-      az: "Bank çıxarışını yükləyin, hesablardakı qalığı görün, ödənişlərə baxın.",
+      en: "Upload the bank's statement, confirm what was paid, see every payment and the cash desk.",
+      ru: "Загрузите выписку, подтвердите оплаты, смотрите приход и расход, счета и кассу.",
+      az: "Çıxarışı yükləyin, ödənişləri təsdiqləyin, gələn və gedən pula, hesablara və kassaya baxın.",
     },
     content: {
       en: lazy(() => import("./finance-bank/en")),
@@ -1452,11 +1452,11 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "finance-overview": {
-    title: { en: "Financial Overview", ru: "Финансовый обзор", az: "Maliyyə icmalı" },
+    title: { en: "Finance panel", ru: "Панель финансов", az: "Maliyyə paneli" },
     subtitle: {
-      en: "Pick a period, read KPI cards, charts and the financial summary, export to Excel.",
-      ru: "Выберите период, читайте KPI, графики и финансовую сводку, экспортируйте в Excel.",
-      az: "Dövr seçin, KPI kartlarını, qrafikləri və maliyyə xülasəsini oxuyun, Excel-ə ixrac edin.",
+      en: "How much money there is, what waits today, the months and what the money went on.",
+      ru: "Сколько денег, что ждёт сегодня, месяцы и на что ушли деньги.",
+      az: "Nə qədər pul var, bu gün nə gözləyir, aylar və pulun nəyə getdiyi.",
     },
     content: {
       en: lazy(() => import("./finance-overview/en")),
