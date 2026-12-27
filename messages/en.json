@@ -793,7 +793,8 @@
     "accountingCashBook": "A sheet for every day, two copies in the PDF",
     "accountingVat": "How much VAT to pay and which VAT to take off",
     "warehouseReturns": "A buyer brought goods back, goods go back to a supplier, or the price changed",
-    "wePay": "Whom, when and how much to pay, and whether the money is enough"
+    "wePay": "Whom, when and how much to pay, and whether the money is enough",
+    "accountingOpening": "Bring balances and debts over from the previous program"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1456,7 +1457,8 @@
     "accountingVat": "VAT of the month",
     "warehouseReturns": "Returns and price changes",
     "wePay": "We pay",
-    "wePayFormer": "Payables, payment orders"
+    "wePayFormer": "Payables, payment orders",
+    "accountingOpening": "Opening balances"
   },
   "auth": {
     "privacyPolicy": "Privacy policy",
@@ -44564,6 +44566,96 @@
           "text": "The debt to the supplier stays the same: you pay it with the VAT."
         },
         "trouble": "Written off by mistake? Open the document, press “More” and undo the posting: the VAT can be taken off again."
+      },
+      "opening": {
+        "one": {
+          "name": "Choose the day",
+          "text": "The balances are of the last day of a month. From the next morning you work here."
+        },
+        "two": {
+          "name": "Enter six things",
+          "text": "Goods, money, debts, VAT and the debt to the budget. In any order, part by part."
+        },
+        "three": {
+          "name": "Check with the previous program",
+          "text": "The sums here and there on that day must be the same."
+        },
+        "trouble": "Entered it wrong? Open the section, correct it and save again: the books follow."
+      },
+      "openingSuppliers": {
+        "one": {
+          "name": "Each invoice on its own",
+          "text": "Enter only what is not paid yet, VAT included."
+        },
+        "two": {
+          "name": "VAT inside the sum",
+          "text": "If the invoice has VAT, it is taken out by itself. Choose «No VAT» when the invoice has none."
+        },
+        "three": {
+          "name": "«VAT is not taken off yet»",
+          "text": "On: the VAT is taken off when you pay. Turn it off if it was taken off in the previous program."
+        },
+        "trouble": "A mistake? Correct the row and press «Save the changes». An invoice that is being paid cannot be removed until the payment is undone."
+      },
+      "openingCustomers": {
+        "one": {
+          "name": "Each sale on its own",
+          "text": "Enter only what is not paid to you yet."
+        },
+        "two": {
+          "name": "Who paid ahead",
+          "text": "Enter that money as an advance: it comes off the first sale."
+        },
+        "three": {
+          "name": "VAT on the advance",
+          "text": "If it was charged in the previous program, leave the mark on."
+        },
+        "trouble": "A mistake? Correct the row and press «Save the changes»."
+      },
+      "openingMoney": {
+        "one": {
+          "name": "Take the bank statement",
+          "text": "You need the closing balance of that day for each account."
+        },
+        "two": {
+          "name": "Count the cash desk",
+          "text": "Enter the cash that was there in the evening."
+        },
+        "three": {
+          "name": "VAT deposit account apart",
+          "text": "The money there is yours too, but it pays only VAT."
+        },
+        "trouble": "An account is missing? Add it in «Money settings» and come back."
+      },
+      "openingBudget": {
+        "one": {
+          "name": "Open the last VAT declaration",
+          "text": "See how much is to be paid and how much you have paid."
+        },
+        "two": {
+          "name": "Enter the difference",
+          "text": "Not paid: «We owe». Paid more: «We overpaid»."
+        },
+        "three": {
+          "name": "The first month starts from it",
+          "text": "«VAT of the month» adds the new VAT to it."
+        },
+        "trouble": "Interest and fines are entered in the «Table» look: they have rows of their own there."
+      },
+      "openingVat": {
+        "one": {
+          "name": "This list gathers itself",
+          "text": "The VAT comes here from suppliers’ invoices and customers’ advances."
+        },
+        "two": {
+          "name": "It is changed in the debts",
+          "text": "Open the invoice and turn «VAT is not taken off yet» on or off."
+        },
+        "three": {
+          "name": "Taken off in the month of payment",
+          "text": "The invoice is paid through the bank, and its VAT is in «VAT of the month»."
+        },
+        "trouble": "Another rate or VAT account? Open the «Table» look."
       }
     },
     "start": {
@@ -45258,12 +45350,12 @@
           "form": "See the accounts"
         },
         "opening": {
-          "name": "Opening stock",
-          "done": "Written",
-          "waits": "Not written yet",
+          "name": "Opening balances",
+          "done": "Entered",
+          "waits": "Not entered yet",
           "question": "What do you start the books with?",
-          "text": "The goods on your shelves on the first day: which warehouse, how many and at what cost. Without them the first sale takes the balance below zero. Loaded once from a table.",
-          "form": "Write the opening stock"
+          "text": "Goods, money, debts, VAT and the debt to the budget at the end of the day before you start. They are brought over from the previous program once.",
+          "form": "Open the balances"
         }
       },
       "debts": {
@@ -45860,7 +45952,9 @@
         "customer_return": "return from a buyer",
         "supplier_return": "return to a supplier",
         "receipt_correction": "price change",
-        "vat_writeoff": "VAT write-off"
+        "vat_writeoff": "VAT write-off",
+        "opening_balance": "opening balances",
+        "settlement": "an old debt"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46178,7 +46272,9 @@
         "customer_return": "What did this return write to the books?",
         "supplier_return": "What did this return write to the books?",
         "receipt_correction": "What did the new price write to the books?",
-        "vat_writeoff": "What did the VAT write-off write to the books?"
+        "vat_writeoff": "What did the VAT write-off write to the books?",
+        "opening_balance": "What did the opening balances write into the books?",
+        "settlement": "What did this invoice write into the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46201,7 +46297,9 @@
         "customer_return": "Return from a buyer",
         "supplier_return": "Return to a supplier",
         "receipt_correction": "Price change",
-        "vat_writeoff": "VAT write-off"
+        "vat_writeoff": "VAT write-off",
+        "opening_balance": "Opening balances",
+        "settlement": "An invoice before the books began"
       },
       "groups": {
         "sale_revenue": {
@@ -46423,6 +46521,51 @@
           "name": "VAT written off",
           "short": "VAT written off",
           "means": "this VAT will not be taken off, it went to expenses"
+        },
+        "opening_supplier": {
+          "name": "Debt to suppliers",
+          "short": "debt",
+          "means": "we have not paid these invoices yet"
+        },
+        "opening_supplierAdvance": {
+          "name": "Our advances",
+          "short": "advance",
+          "means": "we paid ahead, the goods have not come yet"
+        },
+        "opening_customer": {
+          "name": "Debt of customers",
+          "short": "debt",
+          "means": "these sales are not paid to us yet"
+        },
+        "opening_customerAdvance": {
+          "name": "Customers’ advances",
+          "short": "advance",
+          "means": "they paid us ahead, the goods are not sold yet"
+        },
+        "opening_inputVat": {
+          "name": "VAT of suppliers",
+          "short": "VAT",
+          "means": "we take it off when we pay"
+        },
+        "opening_splitVat": {
+          "name": "VAT on advances",
+          "short": "VAT on the advance",
+          "means": "already charged to the budget"
+        },
+        "opening_money": {
+          "name": "Money",
+          "short": "balance",
+          "means": "the journal starts from this sum"
+        },
+        "opening_budget": {
+          "name": "Debt to the budget",
+          "short": "debt",
+          "means": "VAT of past months, not paid yet"
+        },
+        "opening_budgetOver": {
+          "name": "Overpaid to the budget",
+          "short": "overpayment",
+          "means": "makes the next month smaller"
         }
       },
       "budget": {
@@ -46528,7 +46671,16 @@
         "return_advance": "Advance by the correction",
         "return_restore": "VAT restored",
         "vat_restore": "VAT restored",
-        "vat_writeoff": "VAT written off"
+        "vat_writeoff": "VAT written off",
+        "opening_supplier": "Balances of the section: Settlements with suppliers",
+        "opening_supplierAdvance": "Balances of the section: Settlements with suppliers",
+        "opening_customer": "Balances of the section: Settlements with customers",
+        "opening_customerAdvance": "Balances of the section: Settlements with customers",
+        "opening_inputVat": "Balances of the section: VAT on purchases",
+        "opening_splitVat": "Balances of the section: VAT on advances received",
+        "opening_money": "Balances of the section: Money",
+        "opening_budget": "Balances of the section: VAT settlements with the budget",
+        "opening_budgetOver": "Balances of the section: VAT settlements with the budget"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -46859,7 +47011,9 @@
         "customer_return": "Return from a buyer reversed",
         "supplier_return": "Return to a supplier reversed",
         "receipt_correction": "Price change reversed",
-        "vat_writeoff": "VAT write-off taken back"
+        "vat_writeoff": "VAT write-off taken back",
+        "opening_balance": "Opening balances taken back",
+        "settlement": "An old debt taken back"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -46879,7 +47033,9 @@
         "customer_return": "Return from {party} reversed",
         "supplier_return": "Return to {party} reversed",
         "receipt_correction": "Price change reversed: {party}",
-        "vat_writeoff": "VAT write-off taken back: {party}"
+        "vat_writeoff": "VAT write-off taken back: {party}",
+        "opening_balance": "Opening balances taken back",
+        "settlement": "An old debt taken back: {party}"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -47179,7 +47335,9 @@
         "customer_return": "a buyer brought goods back",
         "supplier_return": "goods returned to the supplier",
         "receipt_correction": "the supplier changed the price",
-        "vat_writeoff": "VAT was written off to expenses"
+        "vat_writeoff": "VAT was written off to expenses",
+        "opening_balance": "opening balances entered",
+        "settlement": "an invoice before the books began"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -49125,6 +49283,385 @@
         "debit": "Debit account",
         "article": "Article"
       }
+    },
+    "opening": {
+      "title": "Opening balances",
+      "backToBooks": "Accounting",
+      "organization": "Organization",
+      "noOrganization": "Add your organization first.",
+      "addOrganization": "Add an organization",
+      "changeDay": "Change the day",
+      "readOnly": "The accountant enters the balances.",
+      "noDay": "First choose the day your books begin.",
+      "chooseDay": "Choose the day",
+      "entered": "entered",
+      "drafted": "draft",
+      "notEntered": "not entered",
+      "enter": "Enter",
+      "open": "Open",
+      "uncosted": "The quantities are in, the cost is not: the month the cost is counted from is not chosen yet.",
+      "uncostedLink": "Choose the month",
+      "paymentsWait": "{count, plural, one {# payment was taken in the CRM before this day and is not entered yet.} other {# payments were taken in the CRM before this day and are not entered yet.}}",
+      "writes": "What goes into the books?",
+      "next": "What happens next?",
+      "debit": "Debit",
+      "credit": "Credit",
+      "wrong": "{count, plural, one {# place is left to fill in, it is marked.} other {# places are left to fill in, they are marked.}}",
+      "draft": "Save a draft",
+      "saveChanges": "Save the changes",
+      "day": {
+        "title": "Which day do the books begin?",
+        "text": "What was before that day you bring over from your previous program.",
+        "other": "Another month",
+        "otherText": "the 1st",
+        "balancesOn": "We enter the balances of this day",
+        "balancesText": "{day}, end of the day",
+        "workFrom": "We start working here",
+        "workText": "{day}, in the morning",
+        "why": "The books always begin on the 1st: VAT is counted by the month. Change the day later, and the balances you entered move with it.",
+        "begin": "Begin on 1 {month}",
+        "move": "Move to 1 {month}",
+        "keep": "Leave as it is"
+      },
+      "prepare": {
+        "title": "What to have ready?",
+        "text": "All of it is in your previous program",
+        "goods": "Stock of goods",
+        "goodsText": "warehouse, quantity, cost",
+        "debts": "Unpaid invoices",
+        "debtsText": "your debts and your customers’ debts",
+        "money": "Bank and cash desk",
+        "moneyText": "how much money at the end of the day",
+        "vat": "VAT",
+        "vatText": "not taken off and not paid yet"
+      },
+      "things": {
+        "goods": "Goods in stock",
+        "money": "Money in the bank and cash desk",
+        "customers": "Owed to us",
+        "suppliers": "We owe",
+        "vat": "VAT not taken off yet",
+        "budget": "Debt to the budget",
+        "goodsText": "{items, plural, one {# item} other {# items}}, {places, plural, one {# warehouse} other {# warehouses}}",
+        "goodsNone": "warehouse, quantity, cost",
+        "places": "{count, plural, one {# place} other {# places}}",
+        "moneyNone": "accounts and the cash desk",
+        "customersNone": "each unpaid sale on its own",
+        "suppliersNone": "each unpaid invoice on its own",
+        "vatNone": "entered together with the debts",
+        "budgetText": "VAT of past months, not paid yet",
+        "invoices": "{count, plural, one {# invoice} other {# invoices}}",
+        "advances": {
+          "ours": "{count, plural, one {# advance paid} other {# advances paid}}",
+          "theirs": "{count, plural, one {# advance received} other {# advances received}}",
+          "plain": "{count, plural, one {# advance} other {# advances}}"
+        }
+      },
+      "balance": {
+        "title": "What we have and what we owe?",
+        "has": "We have",
+        "owes": "We owe",
+        "difference": "Difference",
+        "text": "If everything is entered, this is the company’s own money. The difference does not stop the work.",
+        "less": "You owe more than you have. Check that everything is entered. The difference does not stop the work."
+      },
+      "excel": {
+        "title": "All at once from Excel",
+        "text": "Put the goods and debts into the sample file, the program reads it itself.",
+        "goods": "Goods",
+        "suppliers": "What we owe",
+        "customers": "What we are owed"
+      },
+      "assistant": {
+        "title": "Opening balances assistant",
+        "organization": "Organization",
+        "day": "Date of the balances",
+        "enterSales": "Enter VAT on sales",
+        "state": "State",
+        "net": "Amount without VAT",
+        "allVat": "VAT on sales",
+        "salesText": "Sales whose VAT is not charged yet. They give no entries, the row is only for counting the VAT.",
+        "enter": "Enter the balance of the account",
+        "find": "Account or name",
+        "whole": "The whole chart",
+        "noSection": "This account has no form of its own. Its balance is entered by hand against account 000.",
+        "byHand": "Enter by hand",
+        "account": "Account",
+        "name": "Name",
+        "debit": "Balance Dr",
+        "credit": "Balance Cr",
+        "nothing": "Nothing found",
+        "total": "Total (balance)",
+        "difference": "The difference is {sum}. It does not stop the work.",
+        "tabs": {
+          "accounts": "Main accounts of the chart",
+          "sales": "VAT on sales"
+        }
+      },
+      "debts": {
+        "file": "Load from Excel",
+        "post": "Enter the balances: {sum}",
+        "postPlain": "Enter the balances",
+        "nobody": "No company chosen",
+        "edit": "Change",
+        "used": "is being paid already: cannot be removed",
+        "remove": "Remove",
+        "leftToPay": "Left to pay",
+        "leftToGet": "Left to receive",
+        "advanceSum": "Advance",
+        "vatInside": "VAT inside",
+        "vat18Plain": "VAT 18%",
+        "vatNone": "No VAT",
+        "vatWhole": "All of it is VAT",
+        "vatWaits": "VAT is not taken off yet",
+        "vatInBudget": "VAT on the advance is already charged",
+        "supplier": "Supplier",
+        "buyer": "Customer",
+        "number": "Invoice No.",
+        "advanceNumber": "Payment No.",
+        "date": "Dated",
+        "contract": "Contract",
+        "pickContract": "Choose a contract",
+        "done": "Done",
+        "paper": {
+          "invoice": "no invoice number",
+          "invoiceNumber": "invoice No. {number}",
+          "invoiceDay": "invoice of {day}",
+          "invoiceNumberDay": "invoice No. {number} of {day}",
+          "advance": "advance",
+          "advanceNumber": "advance No. {number}",
+          "advanceDay": "advance of {day}",
+          "advanceNumberDay": "advance No. {number} of {day}"
+        },
+        "problems": {
+          "number": "Type a number, for example 1,200.50",
+          "amount": "Type the amount",
+          "supplier": "Choose the supplier",
+          "buyer": "Choose the customer",
+          "contract": "There are several contracts: choose which",
+          "later": "The date is after the day of the balances"
+        },
+        "suppliers": {
+          "title": "Whom do we owe?",
+          "text": "each unpaid invoice on its own",
+          "empty": "Add each invoice you have not paid in full. If you paid a supplier ahead, add the advance.",
+          "debts": "We will pay",
+          "advances": "We paid ahead",
+          "addDebt": "Add an invoice",
+          "addAdvance": "We paid ahead",
+          "total": "We owe in all",
+          "next": {
+            "pay": "You pay the invoice",
+            "payText": "It closes the debt of No. {number} exactly.",
+            "payPlain": "Each payment finds its own invoice.",
+            "vat": "The VAT is taken off by itself",
+            "vatText": "In the month of the payment {sum} goes to the offset.",
+            "vatPlain": "In the month of the payment it goes to the offset, if «VAT is not taken off yet» is on.",
+            "advance": "The advance goes to the receipt",
+            "advanceText": "Receive goods from {party}, and {sum} comes off the debt."
+          },
+          "writes": {
+            "debts": "Debt to suppliers",
+            "advances": "Our advances",
+            "vat": "VAT to take off"
+          }
+        },
+        "customers": {
+          "title": "Who owes us?",
+          "text": "each unpaid sale on its own",
+          "empty": "Add each sale that is not paid in full. If a customer paid ahead, add the advance.",
+          "debts": "They will pay us",
+          "advances": "Paid us ahead",
+          "addDebt": "Add a sale",
+          "addAdvance": "Add an advance",
+          "total": "Owed to us in all",
+          "next": {
+            "pay": "The money comes, the debt closes",
+            "payText": "Each payment finds its own invoice.",
+            "advance": "The advance goes to the sale by itself",
+            "advanceText": "Sell goods to {party}, and {sum} comes off.",
+            "advancePlain": "Sell goods to that customer, and the advance comes off."
+          },
+          "writes": {
+            "debts": "Debt of customers",
+            "advances": "Advance received",
+            "vat": "VAT on the advance"
+          }
+        }
+      },
+      "crm": {
+        "title": "Payments taken in the CRM before this day",
+        "text": "The goods of these invoices are not sold in the books yet. Enter the payment as an advance, and the first sale by the invoice takes it off.",
+        "of": "by invoice {number}, {day}",
+        "take": "Enter as an advance"
+      },
+      "load": {
+        "title": "Debts from an Excel table",
+        "text": "Download the sample, fill in the debts and advances, load the file. The rows come to this screen, you check them and press «Enter the balances».",
+        "close": "Close",
+        "blank": "Sample file",
+        "pick": "Load a file",
+        "taken": "{count, plural, =0 {No row was read} one {# row read} other {# rows read}}",
+        "bad": "{count, plural, one {# row was not read} other {# rows were not read}}"
+      },
+      "money": {
+        "title": "How much money was there?",
+        "text": "on each account and in the cash desk at the end of the day",
+        "bank": "Bank",
+        "account": "bank account",
+        "deposit": "VAT deposit account",
+        "cash": "Cash desk",
+        "cashText": "cash",
+        "more": "An account is missing?",
+        "none": "There is no bank account here yet.",
+        "addAccount": "Add a bank account",
+        "post": "Enter the balances: {sum}",
+        "postPlain": "Enter the balances",
+        "total": "Money in all",
+        "next": {
+          "journal": "The money journal starts from this sum",
+          "journalText": "What comes in is added to it and what is paid is taken off.",
+          "check": "Check with the bank statement",
+          "checkText": "The balance here must be the bank’s balance of that day."
+        },
+        "writes": {
+          "bank": "Money in the bank",
+          "deposit": "VAT deposit account",
+          "cash": "Money in the cash desk"
+        },
+        "problems": {
+          "number": "Type a number, for example 1,200.50",
+          "amount": "Type the amount"
+        }
+      },
+      "budget": {
+        "title": "How much do we owe the budget?",
+        "text": "VAT of the past months",
+        "which": "A debt or an overpayment",
+        "owed": "We owe",
+        "overpaid": "We overpaid",
+        "owedText": "VAT of the past months’ declarations that you have not paid yet.",
+        "overpaidText": "You paid the budget more than you owed. This sum makes the next month smaller.",
+        "sum": "Amount",
+        "others": "{count, plural, one {# more row is entered in the table: interest or a fine.} other {# more rows are entered in the table: interest or a fine.}}",
+        "post": "Enter the balance: {sum}",
+        "postPlain": "Enter the balance",
+        "next": {
+          "month": "Goes into «VAT of the month»",
+          "monthText": "The first month starts from this sum.",
+          "pay": "Pay the tax, the debt closes",
+          "payText": "A payment to the budget comes off this debt."
+        },
+        "problems": {
+          "number": "Type a number, for example 1,200.50",
+          "amount": "Type the amount"
+        }
+      },
+      "vat": {
+        "title": "Which VAT is not taken off yet?",
+        "text": "it is entered together with the debts",
+        "input": {
+          "title": "VAT of suppliers",
+          "text": "It is taken off in the month you pay the invoice through the bank.",
+          "none": "Nothing yet. Turn on «VAT is not taken off yet» at a supplier’s invoice, and its VAT comes here.",
+          "open": "Open «Whom do we owe?»"
+        },
+        "advances": {
+          "title": "VAT on customers’ advances",
+          "text": "It is charged already. When you sell the goods, it is not charged again.",
+          "none": "There are no advances with VAT.",
+          "open": "Open «Who owes us?»"
+        },
+        "next": {
+          "month": "Goes to the offset of the month",
+          "monthText": "«VAT of the month» finds the invoice as soon as you pay it.",
+          "sale": "You sell goods to a customer with an advance",
+          "saleText": "The VAT of the advance moves to that sale."
+        },
+        "writes": {
+          "input": "VAT to take off",
+          "advances": "VAT on advances"
+        }
+      },
+      "sheet": {
+        "nothing": "No rows yet",
+        "cardLater": "the program makes it",
+        "noContract": "Without a contract",
+        "cash": "Cash desk",
+        "sections": {
+          "suppliers": "Settlements with suppliers",
+          "customers": "Settlements with customers",
+          "vat": "VAT on purchases",
+          "advances_vat": "VAT on advances received",
+          "sales_vat": "VAT on sales",
+          "money": "Money",
+          "budget": "VAT settlements with the budget"
+        },
+        "notes": {
+          "sales_vat": "Sales whose VAT is not charged yet. The row gives no entries: it is only for counting the VAT. The balance of account 217.АВ of such sales is entered by hand.",
+          "advances_vat": "VAT already charged on customers’ advances. The VAT of unpaid sales on account 217.АВ is not here: it is entered by hand."
+        },
+        "add": {
+          "suppliers": {
+            "debt": "Debt (531)",
+            "advance": "Advance (243)"
+          },
+          "customers": {
+            "debt": "Debt (211)",
+            "advance": "Advance (543)"
+          }
+        },
+        "columns": {
+          "account": "Account",
+          "counterparty": "Counterparty",
+          "contract": "Contract",
+          "settlement": "Settlement document",
+          "paperNumber": "Number",
+          "paperDate": "Date",
+          "vatKind": "VAT of the payment",
+          "debit": "Balance Dr",
+          "credit": "Balance Cr",
+          "includesVat": "Includes VAT (18%)",
+          "wholeVat": "This is the whole VAT",
+          "itemKind": "Kind of goods",
+          "vatAccount": "VAT account",
+          "net": "Amount without VAT",
+          "vatRate": "VAT %",
+          "vat": "VAT",
+          "advance": "Advance",
+          "advanceVat": "VAT 18/118",
+          "place": "Where the money is",
+          "sum": "Amount",
+          "budgetKind": "Kind of payment",
+          "way": "Debt or overpayment"
+        },
+        "total": {
+          "debit": "Total Dr",
+          "credit": "Total Cr",
+          "sum": "Total"
+        },
+        "vatKinds": {
+          "vat18": "With VAT 18%",
+          "vat0": "With VAT 0%",
+          "exempt": "Exempt from VAT"
+        },
+        "budgetKinds": {
+          "tax": "Tax",
+          "interest": "Interest",
+          "fine": "Fine"
+        },
+        "ways": {
+          "owed": "Debt",
+          "overpaid": "Overpayment"
+        },
+        "problems": {
+          "required": "Fill in",
+          "later": "After the day of the balances",
+          "twice": "This place is in the table already",
+          "whole": "Check the amount",
+          "number": "Type a number"
+        }
+      }
     }
   },
   "erpSettings": {
@@ -49619,7 +50156,12 @@
       "VAT_OFFSET_EXISTS": "This month has its offset already. Refresh the page.",
       "VAT_OFFSET_TWICE": "One invoice stands in the table twice.",
       "VAT_OFFSET_NO_VAT": "The books have no VAT of this invoice: it was taken back. Leave it out of the table.",
-      "SOURCE_NOT_POSTED": "The receipt is not posted. Post it first."
+      "SOURCE_NOT_POSTED": "The receipt is not posted. Post it first.",
+      "OPENING_DAY_REQUIRED": "First choose the day of the balances.",
+      "OPENING_ROW": "Fill in the marked places.",
+      "OPENING_ROW_USED": "This invoice is being paid or closed by another document. Undo that document first.",
+      "CRM_PAYMENT_LATER": "This payment was taken after the day of the balances. It is entered as a payment, not as a balance.",
+      "OPENING_EMPTY": "It is empty so far. Add at least one row."
     }
   },
   "dealFiles": {
@@ -53160,7 +53702,10 @@
         "badBankCode": "The bank code is wrong",
         "badSwift": "The SWIFT code is wrong",
         "badDate": "The date is wrong: write it as 25.12.2026",
-        "onlyManats": "Only manat accounts for now"
+        "onlyManats": "Only manat accounts for now",
+        "unknownParty": "There is no such company among the counterparties",
+        "unknownDebtKind": "Write «debt» or «advance»",
+        "yesOrNo": "Write «yes» or «no»"
       },
       "missingColumns": "The table has no required columns: {columns}"
     },
@@ -53391,7 +53936,9 @@
       "customer_return": "Return from a buyer",
       "supplier_return": "Return to a supplier",
       "receipt_correction": "Receipt correction",
-      "vat_writeoff": "VAT write-off"
+      "vat_writeoff": "VAT write-off",
+      "opening_balance": "Opening balances",
+      "settlement": "Settlement document"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -53468,7 +54015,16 @@
       "return_advance": "Advance by the correction",
       "return_restore": "VAT restored",
       "vat_restore": "VAT restored",
-      "vat_writeoff": "VAT written off"
+      "vat_writeoff": "VAT written off",
+      "opening_supplier": "Balances of the section: Settlements with suppliers",
+      "opening_supplierAdvance": "Balances of the section: Settlements with suppliers",
+      "opening_customer": "Balances of the section: Settlements with customers",
+      "opening_customerAdvance": "Balances of the section: Settlements with customers",
+      "opening_inputVat": "Balances of the section: VAT on purchases",
+      "opening_splitVat": "Balances of the section: VAT on advances received",
+      "opening_money": "Balances of the section: Money",
+      "opening_budget": "Balances of the section: VAT settlements with the budget",
+      "opening_budgetOver": "Balances of the section: VAT settlements with the budget"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -53747,7 +54303,9 @@
       "customer_return": "Return of goods from a buyer",
       "supplier_return": "Return of goods to a supplier",
       "receipt_correction": "Receipt correction",
-      "vat_writeoff": "VAT write-off"
+      "vat_writeoff": "VAT write-off",
+      "opening_balance": "Opening balances",
+      "settlement": "Settlement document"
     },
     "operations": {
       "goods": "Goods (invoice)",

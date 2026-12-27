@@ -37,19 +37,21 @@ export async function bankAccountNames(orgId: string, asked: { ids?: readonly st
   return rows.map((row) => ({ id: row.id, text: [row.accountNumber, row.bankName].filter(Boolean).join(", ") || row.accountName }))
 }
 export async function readBankAccounts(orgId: string, legalEntityId?: string): Promise<BankAccountRow[]> {
-  const [rows, entities, balances, used]: [Kept[], Entity[], { bankAccountId: string; amount: unknown }[], { bankAccountId: string | null; otherBankAccountId: string | null }[]] = await Promise.all([
+  const [rows, entities, balances, used, opened]: [Kept[], Entity[], { bankAccountId: string; amount: unknown }[], { bankAccountId: string | null; otherBankAccountId: string | null }[], { bankAccountId: string | null }[]] = await Promise.all([
     prisma.bankAccount.findMany({ where: { organizationId: orgId, isActive: true }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], select: SELECT }),
     entitiesOf(orgId),
     prisma.erpCashBalance.findMany({ where: { organizationId: orgId, bankAccountId: { not: "" } }, select: { bankAccountId: true, amount: true } }),
     prisma.erpDocument.findMany({
       where: { organizationId: orgId, OR: [{ bankAccountId: { not: null } }, { otherBankAccountId: { not: null } }] }, distinct: ["bankAccountId", "otherBankAccountId"], select: { bankAccountId: true, otherBankAccountId: true },
     }),
+    // The balance the account began with names it too (card 042).
+    prisma.erpOpeningLine.findMany({ where: { organizationId: orgId, bankAccountId: { not: null } }, distinct: ["bankAccountId"], select: { bankAccountId: true } }),
   ])
   const only = entities.length === 1 ? entities[0].id : null
   const name = new Map(entities.map((one) => [one.id, one.name]))
   const onIt = new Map<string, bigint>()
   for (const one of balances) onIt.set(one.bankAccountId, (onIt.get(one.bankAccountId) ?? 0n) + toUnits(money(one.amount), SCALE.money))
-  const inUse = new Set(used.flatMap((one) => [one.bankAccountId, one.otherBankAccountId]))
+  const inUse = new Set([...used.flatMap((one) => [one.bankAccountId, one.otherBankAccountId]), ...opened.map((one) => one.bankAccountId)])
   return rows.map((row) => {
     const entity = row.legalEntityId ?? only
     return {

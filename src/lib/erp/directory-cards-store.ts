@@ -7,6 +7,7 @@ import { countNotReflected } from "@/lib/erp/reflection-store"
 import { prisma } from "@/lib/prisma"
 import { hiddenFields } from "@/lib/erp/counterparties-store"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
+import { OPENING_BALANCE_KIND } from "@/lib/erp/documents"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import type { AccountingSummary, PartnerCard, PartnerCards, PartnerView, PlaceCards } from "@/lib/erp/directory-cards"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
@@ -127,7 +128,7 @@ export async function readAccountingSummary(orgId: string, { legalEntityId }: { 
     prisma.erpAccountingPolicy.findMany({ where: { organizationId: orgId, ...ofOne }, select: { stockValuation: true }, orderBy: { validFrom: "desc" }, take: 1 }) as Promise<{ stockValuation: "average" | "fifo" }[]>,
     prisma.erpTaxSetting.findMany({ where: { organizationId: orgId, ...ofOne, page: "vat" }, select: { vatExempt: true }, orderBy: { validFrom: "desc" }, take: 1 }) as Promise<{ vatExempt: boolean | null }[]>,
     prisma.erpAccount.count({ where: { organizationId: orgId } }) as Promise<number>,
-    prisma.erpDocument.count({ where: { organizationId: orgId, ...ofOne, kind: "opening", state: "posted" } }) as Promise<number>,
+    prisma.erpDocument.count({ where: { organizationId: orgId, ...ofOne, kind: { in: ["opening", OPENING_BALANCE_KIND] }, state: "posted" } }) as Promise<number>,
     owedToSuppliers(orgId, legalEntityId), cancelledAfter(orgId, legalEntityId), readCostFrom(prisma, orgId),
     prisma.erpCashBalance.findMany({ where: { organizationId: orgId, ...ofOne }, select: { bankAccountId: true, amount: true } }) as Promise<{ bankAccountId: string; amount: unknown }[]>,
   ])
