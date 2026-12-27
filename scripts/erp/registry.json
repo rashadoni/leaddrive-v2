@@ -76,7 +76,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "008": {
      "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
@@ -88,7 +88,30 @@
      ],
      "run_id": "50788131287",
      "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+    },
+    "042a": {
+     "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
+     "date": "2026-12-28",
+     "card": "042a",
+     "branch": "erp/042a-opening-check-and-trial-reset",
+     "tests": [
+      "the balances beside the previous program, on a real Postgres u1-A-03#042a: «Сбросить пробные данные» takes the documents and all they wrote; the directories, the rules and the policy stay, and an invo",
+      "the balances beside the previous program, on a real Postgres u1-A-03#042a: the work begins once, after the signature — with the trial erased or kept — and nothing erases the books of a working organiz"
+     ],
+     "run_id": "52185912435",
+     "sha": "c07ca6a54e7e41ad06d12e637a598dcf2e2277d3"
     }
+   },
+   "done": {
+    "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
+    "date": "2026-12-28",
+    "card": "042a",
+    "branch": "erp/042a-opening-check-and-trial-reset",
+    "kind": "parts",
+    "parts": [
+     "008",
+     "042a"
+    ]
    }
   },
   {
@@ -2067,7 +2090,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f258dbdb618d0ab196355a1a7118ee170fef2698a3816b6bcc4c38d104a8e70a",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f258dbdb618d0ab196355a1a7118ee170fef2698a3816b6bcc4c38d104a8e70a",
+    "date": "2026-12-28",
+    "card": "042a",
+    "branch": "erp/042a-opening-check-and-trial-reset",
+    "kind": "tests",
+    "tests": [
+     "the balances beside the previous program, on a real Postgres u1-A-76: each account of the previous program stands beside what was entered; the program evens nothing, and an account it does not keep is",
+     "the balances beside the previous program, on a real Postgres u1-A-76: without a signature the work does not begin; it says who and when, asks why of a difference, and falls with the first change",
+     "the balances beside the previous program, on a real Postgres u1-A-76: the turnover sheet of the previous program is read by its closing balances; another table says what it lacks, and the comparison i"
+    ],
+    "run_id": "52185912435",
+    "sha": "c07ca6a54e7e41ad06d12e637a598dcf2e2277d3"
+   }
   },
   {
    "id": "А-77",
@@ -7128,7 +7165,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "50dbc50e5a5ce6d04a08a60bf629843897648ad01287182b43cfb2340b7c6955",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "50dbc50e5a5ce6d04a08a60bf629843897648ad01287182b43cfb2340b7c6955",
+    "date": "2026-12-28",
+    "card": "042a",
+    "branch": "erp/042a-opening-check-and-trial-reset",
+    "kind": "tests",
+    "tests": [
+     "the balances beside the previous program, on a real Postgres u3-I-09: of each sum a person says «зачесть в этом месяце» or «уже подано»; the first month takes it once, and what was filed is never offe"
+    ],
+    "run_id": "52185912435",
+    "sha": "c07ca6a54e7e41ad06d12e637a598dcf2e2277d3"
+   }
   },
   {
    "id": "О-03",
@@ -7139,7 +7188,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6bfb11c7d5e98f5d350ad30719819e28a9814c37071fef8c7c5ea2406d79cc35",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "6bfb11c7d5e98f5d350ad30719819e28a9814c37071fef8c7c5ea2406d79cc35",
+    "date": "2026-12-28",
+    "card": "042a",
+    "branch": "erp/042a-opening-check-and-trial-reset",
+    "kind": "tests",
+    "tests": [
+     "the balances beside the previous program, on a real Postgres u3-O-03: the balances of 241.03, 241.04 and 217.АВ the invoices make are compared with those of the accounts, and what differs waits for a "
+    ],
+    "run_id": "52185912435",
+    "sha": "c07ca6a54e7e41ad06d12e637a598dcf2e2277d3"
+   }
   },
   {
    "id": "К-01",
