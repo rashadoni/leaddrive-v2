@@ -44357,7 +44357,6 @@
         "trouble": "Başqa dərəcə və ya başqa ƏDV hesabı lazımdır? «Cədvəl» görünüşünü açın."
       },
       "openingCheck": {
-        "trouble": "Düz gəlmir və səbəbini bilirsiniz? Fərqlə imzalayın və səbəbini yazın.",
         "one": {
           "name": "Köhnə proqramın cədvəlini açın",
           "text": "Qalıqlar günü üçün dövriyyə-saldo cədvəli lazımdır. Rəqəmləri yazın və ya Excel yükləyin."
@@ -44369,10 +44368,10 @@
         "three": {
           "name": "İmzalayın",
           "text": "Proqram kimin nə vaxt yoxladığını yadda saxlayacaq."
-        }
+        },
+        "trouble": "Düz gəlmir və səbəbini bilirsiniz? Fərqlə imzalayın və səbəbini yazın."
       },
       "openingQuestions": {
-        "trouble": "Səhv etdiniz? Cavabın altında «Geri götür» basın və yenidən seçin.",
         "one": {
           "name": "Qaiməyə baxın",
           "text": "O, burada işə başlamazdan əvvəl ödənilib, ƏDV-si isə əvəzləşməmiş qalıb."
@@ -44384,10 +44383,10 @@
         "three": {
           "name": "Cavabı basın",
           "text": "Proqram məbləği özü əvəzləşdirəcək və ya bir daha soruşmayacaq."
-        }
+        },
+        "trouble": "Səhv etdiniz? Cavabın altında «Geri götür» basın və yenidən seçin."
       },
       "openingStart": {
-        "trouble": "Hələ öyrənirsiniz? Tələsməyin: istədiyiniz qədər sınaya bilərsiniz.",
         "one": {
           "name": "Sınaq sənədləri ilə nə edəcəyinizi seçin",
           "text": "Silmək və ya saxlamaq: proqram özü seçmir."
@@ -44399,7 +44398,8 @@
         "three": {
           "name": "İşə başlayın",
           "text": "Bu gündən bütün sənədlər əsldir."
-        }
+        },
+        "trouble": "Hələ öyrənirsiniz? Tələsməyin: istədiyiniz qədər sınaya bilərsiniz."
       }
     },
     "start": {

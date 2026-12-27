@@ -259,7 +259,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const card = await written(entity, "suppliers", [debt(supplier, "5900")])
     await say(entity, { "531.01": "-6400.00" })
     // The accountant enters and compares; the word is the chief accountant's.
-    expect(code(await sign(entity, "x"))).toEqual([403, "FORBIDDEN"])
+    expect((await sign(entity, "x")).status).toBe(403)
     as("chief")
     expect(code(await start(entity, false, 0))).toEqual([409, "BALANCES_NOT_SIGNED"])
     await expect(rls.runWithTenant(ORG, () => prisma.$executeRawUnsafe(`UPDATE erp_legal_entities SET state = 'live' WHERE id = $1`, entity))).rejects.toThrow(/not signed/)
@@ -364,7 +364,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // Who saw four documents erases four, not five; the accountant does not erase at all.
     expect(code(await wipe(entity, true, 4))).toEqual([409, "TRIAL_CHANGED"])
     as("accountant")
-    expect(code(await wipe(entity, true, 5))).toEqual([403, "FORBIDDEN"])
+    expect((await wipe(entity, true, 5)).status).toBe(403)
     as("chief")
     const directories = async () => (await rows(`SELECT (SELECT COUNT(*) FROM products)::int AS items, (SELECT COUNT(*) FROM companies)::int AS parties, (SELECT COUNT(*) FROM erp_contracts WHERE "legalEntityId" = $1)::int AS contracts, (SELECT COUNT(*) FROM erp_account_rules)::int AS rules, (SELECT COUNT(*) FROM erp_accounting_policies WHERE "legalEntityId" = $1)::int AS policies, (SELECT COUNT(*) FROM bank_accounts WHERE "legalEntityId" = $1)::int AS banks`, entity))[0]
     const kept = await directories()

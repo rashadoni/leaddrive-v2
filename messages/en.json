@@ -44361,7 +44361,6 @@
         "trouble": "Another rate or VAT account? Open the «Sheet» look."
       },
       "openingCheck": {
-        "trouble": "It does not agree and you know why? Sign with the difference and say why.",
         "one": {
           "name": "Open the trial balance of the old program",
           "text": "You need the trial balance of the day of the balances. Write the figures or load the Excel file."
@@ -44373,10 +44372,10 @@
         "three": {
           "name": "Sign",
           "text": "The program remembers who checked and when."
-        }
+        },
+        "trouble": "It does not agree and you know why? Sign with the difference and say why."
       },
       "openingQuestions": {
-        "trouble": "A mistake? Press “Undo” under the answer and choose again.",
         "one": {
           "name": "Look at the invoice",
           "text": "It was paid before the work here began, and its VAT was not taken."
@@ -44388,10 +44387,10 @@
         "three": {
           "name": "Press the answer",
           "text": "The program takes the sum itself or asks about it no more."
-        }
+        },
+        "trouble": "A mistake? Press “Undo” under the answer and choose again."
       },
       "openingStart": {
-        "trouble": "Still learning? Take your time: you may try as long as you like.",
         "one": {
           "name": "Decide about the trial documents",
           "text": "Erase them or keep them: the program does not choose."
@@ -44403,7 +44402,8 @@
         "three": {
           "name": "Begin to work",
           "text": "From this day every document is real."
-        }
+        },
+        "trouble": "Still learning? Take your time: you may try as long as you like."
       }
     },
     "start": {
