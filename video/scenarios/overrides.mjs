@@ -56,6 +56,7 @@ import inboxMaterials from "./inbox-materials.mjs";
 import analytics from "./analytics.mjs";
 import serviceDesk from "./service-desk.mjs";
 import socialMonitoring from "./social-monitoring.mjs";
+import mcpConnect from "./mcp-connect.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1067,6 +1068,7 @@ export default {
   ...personnelSections,
   ...personnelPapers,
   ...personnelStart,
+  ...mcpConnect,
   ...inboxSections,
   ...warehouseAccounting,
   ...eventsSurveys,

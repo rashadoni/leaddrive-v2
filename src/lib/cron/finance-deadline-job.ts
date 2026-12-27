@@ -16,6 +16,8 @@ import { terminateScheduledContracts } from "@/lib/contract-lifecycle/terminate-
 import { issueMonthlyContractInvoices } from "@/lib/clm/contract-billing"
 import { issueRecurringInvoices } from "@/lib/invoices/recurring-issue"
 import { runFundRules } from "@/lib/finance/fund-rules"
+import { issueMonthlyBills } from "@/lib/finance/pay/monthly"
+import { tellOfMonthly } from "@/lib/finance/pay/actions"
 import { orgFieldsHaveModule } from "@/lib/org-module-check"
 import { endingSoonWhere } from "@/lib/contract-lifecycle/list-stats"
 
@@ -31,6 +33,8 @@ export interface FinanceDeadlineSummary {
   monthlyContractInvoices: number
   /** Invoices of recurring schedules whose day came (src/lib/invoices/recurring-issue.ts). */
   recurringInvoices: number
+  /** The company's own monthly payments whose day is a week away (src/lib/finance/pay/monthly.ts). */
+  monthlyBills: number
   /** What funds took by their own rules, and gave back for payments deleted (src/lib/finance/fund-rules.ts). */
   fundDeposits: number
   fundTakenBack: number
@@ -52,6 +56,7 @@ async function executeFinanceDeadlineJob(now: Date): Promise<FinanceDeadlineSumm
     autoRenewedContracts: 0,
     monthlyContractInvoices: 0,
     recurringInvoices: 0,
+    monthlyBills: 0,
     fundDeposits: 0,
     fundTakenBack: 0,
     toldOverdue: 0,
@@ -71,7 +76,7 @@ async function executeFinanceDeadlineJob(now: Date): Promise<FinanceDeadlineSumm
   }
 
   console.log(
-    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, monthly contract invoices=${summary.monthlyContractInvoices}, recurring invoices=${summary.recurringInvoices}, fund deposits=${summary.fundDeposits}, fund taken back=${summary.fundTakenBack}, expiring contracts=${summary.expiringContracts}, told overdue=${summary.toldOverdue}, told due soon=${summary.toldDueSoon}, failed organizations=${summary.failedOrganizations}`,
+    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, monthly contract invoices=${summary.monthlyContractInvoices}, recurring invoices=${summary.recurringInvoices}, monthly bills=${summary.monthlyBills}, fund deposits=${summary.fundDeposits}, fund taken back=${summary.fundTakenBack}, expiring contracts=${summary.expiringContracts}, told overdue=${summary.toldOverdue}, told due soon=${summary.toldDueSoon}, failed organizations=${summary.failedOrganizations}`,
   )
   return summary
 }
@@ -104,6 +109,9 @@ async function runOrganization(org: JobOrganization, now: Date, summary: Finance
   // Recurring invoices whose day came, and what funds take by their own rules — the module's own.
   if (orgFieldsHaveModule(org, "finance")) {
     summary.recurringInvoices += (await issueRecurringInvoices(org.id, now)).length
+    const monthly = await issueMonthlyBills(org.id, now)
+    summary.monthlyBills += monthly.length
+    await tellOfMonthly(org.id, monthly)
     const funds = await runFundRules(org.id, now)
     summary.fundDeposits += funds.deposits
     summary.fundTakenBack += funds.takenBack

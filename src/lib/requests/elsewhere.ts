@@ -83,7 +83,7 @@ async function paymentOrders(auth: Reader) {
     select: { id: true, orderNumber: true, counterpartyName: true, amount: true, currency: true, createdBy: true, updatedAt: true },
   })) as Array<{ id: string; orderNumber: string; counterpartyName: string; amount: number; currency: string; createdBy: string | null; updatedAt: Date }>
   return rows.filter((row) => !isOwnOrderToApprove(row, auth)).map((row) => ({
-    kind: "payment_order" as const, id: row.id, number: row.orderNumber, about: row.counterpartyName, amount: row.amount, currency: row.currency, authorId: row.createdBy, at: row.updatedAt.toISOString(), href: "/finance?tab=payments",
+    kind: "payment_order" as const, id: row.id, number: row.orderNumber, about: row.counterpartyName, amount: row.amount, currency: row.currency, authorId: row.createdBy, at: row.updatedAt.toISOString(), href: `/finance/pay/order-${row.id}`,
   }))
 }
 

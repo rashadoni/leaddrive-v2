@@ -25,7 +25,7 @@ import { NO_MONEY, openVatOf, vatOfInvoices, type CashLine, type MoneyLines, typ
 import { cashItemOf, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import {
-  asksParty, cashMoves, hasOperation, isBank, OPERATION_FORMS, paymentCommands, paymentProblems, paymentTotal, repayByLine, settlementSide, vatInside,
+  asksParty, cashMoves, hasOperation, isBank, OPERATION_FORMS, paymentCommands, paymentProblems, paymentTotal, repayByLine, settlementSide, partOn, takesFromDeposit, vatInside,
   type OpenSum, type PaidSum, type PaymentCommand, type PaymentInput, type Repaid, type RepaidByLine, type RepayWay, type Standing, type VatKind,
 } from "@/lib/erp/payments"
 import { paymentFacts, paymentVat } from "@/lib/erp/payment-facts"
@@ -141,6 +141,8 @@ export interface PaymentCard {
   vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean
   /** The line of the bank's statement it was made from, or tied to. */
   statementLineId: string | null
+  /** The line of the deposit account's own statement: the VAT of this payment (card 040a). */
+  depositLineId: string | null
   /** «Счет на оплату»: the CRM invoice the money came for (rule CH-04); `takes` — it is a payment the CRM had already. */
   invoice: (InvoiceGlance & { takes: boolean }) | null
   orderWords: { person: string; basis: string; attached: string }
@@ -154,7 +156,7 @@ export interface PaymentCard {
 interface Head {
   id: string; kind: MoneyKind; legalEntityId: string; number: string; date: Date; state: DocumentState; operation: MoneyOperation; amount: unknown; counterpartyId: string | null; bankAccountId: string | null
   otherBankAccountId: string | null; paperNumber: string; paperDate: Date | null; purpose: string; comment: string; cashFlowItemId: string | null; moneyAccount: string | null; costAccount: string | null
-  costItemId: string | null; vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean; orderWords: { person?: string; basis?: string; attached?: string }; statementLineId: string | null; invoiceId: string | null; takesPaymentId: string | null; authorId: string; updatedAt: Date; postingNo: number
+  costItemId: string | null; vatDue: boolean; vatPayment: boolean; vatFromDeposit: boolean; bankConfirmed: boolean; orderWords: { person?: string; basis?: string; attached?: string }; statementLineId: string | null; depositLineId: string | null; invoiceId: string | null; takesPaymentId: string | null; authorId: string; updatedAt: Date; postingNo: number
 }
 interface LineRow {
   lineNo: number; contractId: string | null; amount: unknown; vatRate: string; vatKind: string; vatAmount: unknown; repay: string; settlementDocumentId: string | null; debtAccount: string | null; advanceAccount: string | null; cashFlowItemId: string | null
@@ -188,7 +190,7 @@ export async function readPayment(orgId: string, kind: MoneyKind, id: string): P
     id: head.id, kind, legalEntityId: head.legalEntityId, legalEntityName: entity?.name ?? "", number: head.number, date: wallClock(head.date), state: head.state, operation: head.operation, amount: money(head.amount),
     counterpartyId: head.counterpartyId, counterpartyName: party?.name ?? "", bankAccountId: head.bankAccountId, otherBankAccountId: head.otherBankAccountId, paperNumber: head.paperNumber, paperDate: isoDay(head.paperDate),
     purpose: head.purpose, comment: head.comment, cashFlowItemId: head.cashFlowItemId, moneyAccount: head.moneyAccount, costAccount: head.costAccount, costItemId: head.costItemId,
-    vatDue: head.vatDue, vatPayment: head.vatPayment, vatFromDeposit: head.vatFromDeposit, bankConfirmed: head.bankConfirmed, statementLineId: head.statementLineId, invoice: invoice && { ...invoice, takes: head.takesPaymentId !== null }, orderWords: { person: words.person ?? "", basis: words.basis ?? "", attached: words.attached ?? "" },
+    vatDue: head.vatDue, vatPayment: head.vatPayment, vatFromDeposit: head.vatFromDeposit, bankConfirmed: head.bankConfirmed, statementLineId: head.statementLineId, depositLineId: head.depositLineId, invoice: invoice && { ...invoice, takes: head.takesPaymentId !== null }, orderWords: { person: words.person ?? "", basis: words.basis ?? "", attached: words.attached ?? "" },
     lines: lines.map((line) => ({
       lineNo: line.lineNo, contractId: line.contractId, contractName: line.contractId ? nameOf.get(line.contractId) ?? "" : "", amount: money(line.amount), vatRate: line.vatRate as VatRate, vatKind: (line.vatKind || null) as VatKind | null,
       vatAmount: money(line.vatAmount), repay: line.repay as RepayWay, settlementDocumentId: line.settlementDocumentId, settlementDocument: line.settlementDocumentId ? glances.get(line.settlementDocumentId) ?? null : null,
@@ -282,7 +284,7 @@ export async function holdStatementLine(tx: Tx, orgId: string, lineId: string, d
   const [line] = (await tx.$queryRaw`
     SELECT "bankAccountId", "direction", "amount"::text AS "amount" FROM "bank_statement_lines" WHERE "organizationId" = ${orgId} AND "id" = ${lineId} FOR UPDATE`) as StatementHold[]
   if (!line) throw new ErpRefusal("STATEMENT_LINE_NOT_FOUND", 404)
-  const taken: { id: string } | null = await tx.erpDocument.findFirst({ where: { organizationId: orgId, statementLineId: lineId, state: { not: "marked" }, ...(documentId ? { id: { not: documentId } } : {}) }, select: { id: true } })
+  const taken: { id: string } | null = await tx.erpDocument.findFirst({ where: { organizationId: orgId, OR: [{ statementLineId: lineId }, { depositLineId: lineId }], state: { not: "marked" }, ...(documentId ? { id: { not: documentId } } : {}) }, select: { id: true } })
   if (taken) throw new ErpRefusal("STATEMENT_LINE_TAKEN", 409, { payment: taken.id })
   return line
 }
@@ -304,6 +306,11 @@ async function checked(orgId: string, kind: MoneyKind, input: PaymentInput, id?:
   const form = OPERATION_FORMS[operation]
   const { legalEntityId } = input
   const counterpartyId = asksParty(operation) ? input.counterpartyId : null
+  const fromDeposit = takesFromDeposit({ ...input, kind, operation })
+  // The deposit account of the VAT is one of an organization, and then the program puts it itself; of two the person says which.
+  const deposits = fromDeposit ? (await readBankAccounts(orgId, legalEntityId)).filter((one) => one.kind === "vat_deposit" && one.currency === BOOKS_CURRENCY && one.id !== input.bankAccountId) : []
+  const depositId = input.otherBankAccountId ?? (deposits.length === 1 ? deposits[0].id : null)
+  if (fromDeposit && depositId && !deposits.some((one) => one.id === depositId)) throw new ErpRefusal("BANK_ACCOUNT_NOT_FOUND", 404, { field: "otherBankAccountId" })
   const bankIds = [isBank(kind) ? input.bankAccountId : null, form.other ? input.otherBankAccountId : null].filter((one): one is string => Boolean(one))
   const codes = [...new Set([input.moneyAccount, form.counter || form.other ? input.costAccount : null, ...input.lines.flatMap((line) => [line.debtAccount, line.advanceAccount])].filter((one): one is string => Boolean(one)))]
   const documents = [...new Set(input.lines.flatMap((line) => (line.repay === "document" && line.settlementDocumentId ? [line.settlementDocumentId] : [])))]
@@ -336,7 +343,7 @@ async function checked(orgId: string, kind: MoneyKind, input: PaymentInput, id?:
   lines.forEach((line, index) => {
     if (line.repay === "document" && line.settlementDocumentId && !found.has(line.settlementDocumentId)) throw new ErpRefusal("SETTLEMENT_DOCUMENT_NOT_FOUND", 404, { field: "settlementDocumentId", line: index + 1 })
   })
-  return { operation, form, lines, counterpartyId, amount: paymentTotal(operation, { amount: input.amount, lines }), cashFlowItemId: input.cashFlowItemId === undefined ? suppliedItemId(cashItemOf(operation)) : input.cashFlowItemId }
+  return { operation, form, lines, counterpartyId, amount: paymentTotal(operation, { amount: input.amount, lines }), cashFlowItemId: input.cashFlowItemId === undefined ? suppliedItemId(cashItemOf(operation)) : input.cashFlowItemId, otherBankAccountId: fromDeposit ? depositId : form.other ? input.otherBankAccountId : null }
 }
 /** «Договор» of each line (rule A-59): the named one, or the only open one of the kind; «Прочие расчеты» take no «Без договора» (rule D-25). */
 async function contractsOf(orgId: string, kind: ContractKind, place: { legalEntityId: string; counterpartyId: string }, input: PaymentInput, stood: readonly LineRow[]) {
@@ -367,7 +374,7 @@ async function postLocked(tx: Tx, orgId: string, userId: string, kind: MoneyKind
     repaid = repayByLine(head.operation, kind.endsWith("_in"), lines.map((line) => ({ ...line, contractId: line.contractId as string })), standing)
     settlements = repaid.map((one) => ({ ...place, contractId: one.contractId, settlementDocumentId: one.documentId ?? id, debtKind: one.debtKind, date, amount: one.amount }))
   }
-  const cash: CashLine[] = cashMoves(kind, head.operation, head, money(head.amount)).map((move) => ({ legalEntityId: head.legalEntityId, date, ...move }))
+  const cash: CashLine[] = cashMoves(kind, head.operation, head, money(head.amount), lines).map((move) => ({ legalEntityId: head.legalEntityId, date, ...move }))
   const asked = {
     ...head, kind, id, date, amount: money(head.amount),
     lines: rows.map((row) => ({ contractId: row.contractId, amount: money(row.amount), vatRate: row.vatRate as VatRate, vatAmount: money(row.vatAmount), debtAccount: row.debtAccount, advanceAccount: row.advanceAccount, cashFlowItemId: row.cashFlowItemId, settlementDocumentId: row.settlementDocumentId })),
@@ -401,7 +408,7 @@ async function invoiceOf(orgId: string, operation: MoneyOperation, counterpartyI
 export async function writePayment(orgId: string, userId: string, kind: MoneyKind, input: PaymentInput & { updatedAt?: string }, id?: string): Promise<PaymentCard> {
   const before = await pressedBefore(orgId, input.key)
   if (before) return readPayment(orgId, kind, before.documentId)
-  const { operation, form, lines, counterpartyId, amount, cashFlowItemId } = await checked(orgId, kind, input, id)
+  const { operation, form, lines, counterpartyId, amount, cashFlowItemId, otherBankAccountId } = await checked(orgId, kind, input, id)
   const now = await organizationNow(orgId)
   const date = input.date ?? now
   const year = Number(date.slice(0, 4))
@@ -409,7 +416,7 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
   // A draft of a bank document stands on an account from the first writing: without one it has no journal to stand in.
   if (bank && !input.bankAccountId) throw new ErpRefusal("PAYMENT_FIELD", 400, { field: "bankAccountId", problem: "required" })
   const fields = {
-    date: asWallClock(date), operation, amount, counterpartyId, bankAccountId: bank ? input.bankAccountId : null, otherBankAccountId: form.other ? input.otherBankAccountId : null,
+    date: asWallClock(date), operation, amount, counterpartyId, bankAccountId: bank ? input.bankAccountId : null, otherBankAccountId,
     paperNumber: input.paperNumber, paperDate: input.paperDate ? new Date(`${input.paperDate}T00:00:00.000Z`) : null, purpose: input.purpose, comment: input.comment, cashFlowItemId, moneyAccount: input.moneyAccount,
     costAccount: form.counter || form.other ? input.costAccount : null, costItemId: form.counter ? input.costItemId : null,
     vatDue: bank && input.vatDue, vatPayment: bank && input.vatPayment, vatFromDeposit: bank && input.vatFromDeposit, bankConfirmed: bank && input.bankConfirmed,
@@ -423,7 +430,10 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
   const tooMuch = data("").findIndex((line) => toUnits(line.vatAmount, SCALE.money) > toUnits(line.amount, SCALE.money))
   if (tooMuch >= 0) throw new ErpRefusal("PAYMENT_FIELD", 400, { field: "vatAmount", problem: "tooMuch", line: tooMuch + 1 })
   const stood = id ? await readPayment(orgId, kind, id) : null
-  const said = { kind, bankAccountId: fields.bankAccountId, amount }
+  // What the bank's line of the payment's own account says of it: without the VAT that leaves the deposit one.
+  const whole = { kind, operation, vatFromDeposit: fields.vatFromDeposit, otherBankAccountId, amount }
+  const said = { kind, bankAccountId: fields.bankAccountId, amount: partOn(fields.bankAccountId, whole, lines) }
+  const ofDeposit = takesFromDeposit(whole) && otherBankAccountId ? { kind, bankAccountId: otherBankAccountId, amount: partOn(otherBankAccountId, whole, lines) } : null
   const own: { invoiceId: string | null; takesPaymentId: string | null } | null = id ? await prisma.erpDocument.findFirst({ where: { organizationId: orgId, id }, select: { invoiceId: true, takesPaymentId: true } }) : null
   const invoice = await invoiceOf(orgId, operation, counterpartyId, amount, { invoiceId: input.invoiceId === undefined ? own?.invoiceId ?? null : input.invoiceId, takesPaymentId: own ? own.takesPaymentId : input.takesPaymentId ?? null }, id)
 
@@ -444,7 +454,8 @@ export async function writePayment(orgId: string, userId: string, kind: MoneyKin
         if (locked.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
         state = locked.state
         const renumber = locked.legalEntityId === input.legalEntityId ? {} : { legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year }
-        await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, ...fields, ...invoice, statementLineId: await lineOf(tx, orgId, input.statementLineId, stood?.statementLineId ?? null, id, said), updatedAt: new Date() } })
+        const depositLineId = ofDeposit ? await lineOf(tx, orgId, undefined, stood?.depositLineId ?? null, id, ofDeposit) : null
+        await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, ...fields, ...invoice, statementLineId: await lineOf(tx, orgId, input.statementLineId, stood?.statementLineId ?? null, id, said), depositLineId, updatedAt: new Date() } })
         await tx.erpPaymentLine.deleteMany({ where: { organizationId: orgId, documentId: id } })
         documentId = id
       }
@@ -494,7 +505,10 @@ export async function pressPayment(orgId: string, userId: string, kind: MoneyKin
         // Its line of the statement may have become another payment meanwhile: this one comes back without it.
         await tx.$executeRaw`
           UPDATE "erp_documents" d SET "statementLineId" = NULL WHERE d."organizationId" = ${orgId} AND d."id" = ${id} AND d."statementLineId" IS NOT NULL
-             AND EXISTS (SELECT 1 FROM "erp_documents" o WHERE o."organizationId" = d."organizationId" AND o."statementLineId" = d."statementLineId" AND o."id" <> d."id" AND o."state" <> 'marked')`
+             AND EXISTS (SELECT 1 FROM "erp_documents" o WHERE o."organizationId" = d."organizationId" AND d."statementLineId" IN (o."statementLineId", o."depositLineId") AND o."id" <> d."id" AND o."state" <> 'marked')`
+        await tx.$executeRaw`
+          UPDATE "erp_documents" d SET "depositLineId" = NULL WHERE d."organizationId" = ${orgId} AND d."id" = ${id} AND d."depositLineId" IS NOT NULL
+             AND EXISTS (SELECT 1 FROM "erp_documents" o WHERE o."organizationId" = d."organizationId" AND d."depositLineId" IN (o."statementLineId", o."depositLineId") AND o."id" <> d."id" AND o."state" <> 'marked')`
         // The payment of the CRM it took may be behind another document by now.
         await tx.$executeRaw`
           UPDATE "erp_documents" d SET "takesPaymentId" = NULL, "invoiceId" = NULL WHERE d."organizationId" = ${orgId} AND d."id" = ${id} AND d."takesPaymentId" IS NOT NULL

@@ -161,7 +161,7 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
     const late = attention[0].rows as Extract<import("@/lib/finance/panel-types").AttentionRow, { kind: "late" }>[]
     expect(late.slice(0, 3).map((row) => [row.id, row.days, row.name])).toEqual([["late-8", 100, "Müştəri MMC"], ["late-7", 8, "Müştəri MMC"], ["late-6", 7, "Müştəri MMC"]])
     expect(attention[1].rows.map((row) => [row.id, "days" in row && row.days])).toEqual([["b-late", -2], ["b-soon", 3]])
-    expect(tiles).toMatchObject({ bank: { waiting: 250, accounts: 1 }, funds: { count: 2, total: 1200 }, orders: { pending: 0 }, eqaime: { count: 0, readAt: null } })
+    expect(tiles).toMatchObject({ bank: { waiting: 250, accounts: 1 }, funds: { count: 2, total: 1200 }, pay: { toAgree: 0, monthly: 0 }, eqaime: { count: 0, readAt: null } })
   })
 
   it("names the bank lines one press settles, and the press settles exactly them", async () => {

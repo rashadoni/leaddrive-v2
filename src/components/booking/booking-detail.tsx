@@ -13,6 +13,7 @@
 import { CalendarDays, CheckCircle2, Clock3, MapPin, MessageCircle, Phone, Send, Tag, TriangleAlert, UserRound, Wallet } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { useBookingWords } from "./booking-words"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { Button } from "@/components/ui/button"
 import { CrmSection } from "@/components/ui/crm-section"
 import { formatDate, formatTime } from "@/lib/format-date"
@@ -90,6 +91,7 @@ export function BookingDetail({ booking, context, identity, schedule, onSaved, o
       <Button variant="ghost" size="sm" className="-mr-2 -mt-1 shrink-0" onClick={onClose}>{t("close")}</Button>
     </div> : null}
 
+    <MadeThrough type="booking" id={booking.id} className="mb-3" />
     {/* When, with whom, where — the block someone reads out on the phone. */}
     <div className="rounded-2xl bg-muted/60 p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-4">

@@ -14,7 +14,7 @@ import type { Contract } from "@/lib/erp/contracts"
 import { formatFigure, fromUnits, readNumber, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
 import { comesIn, MONEY_JOURNALS, type MoneyJournalName, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
 import {
-  asksParty, cashMoves, COUNTER_ACCOUNT, isBank, linesFor, OPERATION_FORMS, offeredOperations, payForOf, paymentCommands, paymentProblems, paymentTotal, RATE_OF_KIND, VAT_KINDS, repay, settlementChange, settlementSide, vatInside,
+  asksParty, cashMoves, COUNTER_ACCOUNT, isBank, linesFor, OPERATION_FORMS, offeredOperations, payForOf, paymentCommands, paymentProblems, paymentTotal, RATE_OF_KIND, VAT_KINDS, repay, repayByLine, settlementChange, settlementSide, takesFromDeposit, vatInside,
   type PayFor, type PaymentField, type RepayWay, type VatKind,
 } from "@/lib/erp/payments"
 import type { InvoiceBasis } from "@/lib/erp/crm-invoice-store"
@@ -70,7 +70,9 @@ export const readSum = (text: string): string | null => { const read = text.trim
 export const isSum = (text: string | null | undefined) => /[1-9]/.test(text ?? "")
 const typed = (sum: string) => (isSum(sum) ? formatFigure(sum, SCALE.money) : "")
 export const freshLine = (): DraftLine => ({ key: pressKey(), contractId: null, amount: "", vatRate: "none", vatKind: null, vatAmount: null, repay: "auto", settlementDocumentId: null, debtAccount: null, advanceAccount: null, cashFlowItemId: null })
-const NO_OPEN: OpenSums & { contracts: Contract[] } = { debts: [], advances: [], paid: [], contracts: [] }
+/** `toTake` — of a payment to a supplier: the VAT the month of its day may take by now. */
+type OpenOf = OpenSums & { contracts: Contract[]; toTake?: string | null }
+const NO_OPEN: OpenOf = { debts: [], advances: [], paid: [], contracts: [] }
 
 /** The account a payment starts from: the asked one, or the only one, or the first of ours that is not the deposit of VAT. */
 export function usualAccount(start: Pick<PaymentStart, "accounts">, legalEntityId: string, asked = ""): string | null {
@@ -78,7 +80,11 @@ export function usualAccount(start: Pick<PaymentStart, "accounts">, legalEntityI
   return ours.find((one) => one.id === asked)?.id ?? (ours.find((one) => one.kind !== "vat_deposit") ?? ours[0])?.id ?? null
 }
 
-export interface Asked { organization: string; operation: string; account: string; counterpartyId: string; counterpartyName: string; /** Of a return: what is still to be given back, when its page asks for that much. */ rest?: string }
+/** The deposit accounts of the VAT a payment may take its VAT from: none, and nothing is asked of it (rules D-30, D-31). */
+export const depositsOf = (start: Pick<PaymentStart, "accounts">, legalEntityId: string, without: string | null = null) =>
+  start.accounts.filter((one) => one.kind === "vat_deposit" && one.id !== without && (one.legalEntityId ?? legalEntityId) === legalEntityId && one.currency === BOOKS_CURRENCY && !one.closedOn)
+
+export interface Asked { /** Of a transfer: the account the money is to come to, how much is short there, and the draft it is short for. */ to?: string; sum?: string; then?: string; organization: string; operation: string; account: string; counterpartyId: string; counterpartyName: string; /** Of a return: what is still to be given back, when its page asks for that much. */ rest?: string }
 function formOf(kind: MoneyKind, start: PaymentStart, saved: PaymentCard | null, asked: Asked): PaymentForm {
   if (saved) {
     return {
@@ -91,7 +97,7 @@ function formOf(kind: MoneyKind, start: PaymentStart, saved: PaymentCard | null,
   const operation = offeredOperations(kind, start.accounts.length).find((one) => one === asked.operation) ?? null
   return {
     legalEntityId, date: line?.date ?? (crm?.takes ? `${crm.takes.date}T12:00:00` : start.now), invoice: crm?.invoice ?? null, operation, counterpartyId: based?.counterpartyId ?? line?.counterpartyId ?? crm?.invoice.counterpartyId ?? (asked.counterpartyId || null), counterpartyName: based?.counterpartyName ?? crm?.invoice.counterpartyName ?? (line?.counterpartyName || asked.counterpartyName), bankAccountId: line ? line.bankAccountId : isBank(kind) ? usualAccount(start, legalEntityId, asked.account) : null,
-    otherBankAccountId: operation && OPERATION_FORMS[operation].other === "bank" ? usualAccount(start, legalEntityId) : null, amount: line ? typed(line.amount) : "", lines: based && based.lines.length === 1 && asked.rest && isSum(readSum(asked.rest)) ? [{ ...freshLine(), ...based.lines[0], amount: typed(readSum(asked.rest)!), vatAmount: null }] : based ? based.lines.map((line) => ({ ...freshLine(), ...line, amount: typed(line.amount), vatAmount: line.vatAmount === vatInside(line.amount, line.vatRate) ? null : typed(line.vatAmount), repay: "document" as RepayWay, settlementDocumentId: based.documentId }))
+    otherBankAccountId: operation && OPERATION_FORMS[operation].other === "bank" ? usualAccount(start, legalEntityId) : operation === "own_transfer" && start.accounts.some((one) => one.id === asked.to) ? asked.to! : null, amount: line ? typed(line.amount) : operation === "own_transfer" ? typed(readSum(asked.sum ?? "") ?? "") : "", lines: based && based.lines.length === 1 && asked.rest && isSum(readSum(asked.rest)) ? [{ ...freshLine(), ...based.lines[0], amount: typed(readSum(asked.rest)!), vatAmount: null }] : based ? based.lines.map((line) => ({ ...freshLine(), ...line, amount: typed(line.amount), vatAmount: line.vatAmount === vatInside(line.amount, line.vatRate) ? null : typed(line.vatAmount), repay: "document" as RepayWay, settlementDocumentId: based.documentId }))
       // What is left of the invoice and of its VAT, to the kopeck: 120,00 and 18,30 after 80,00 of 200,00 (rule CH-04a).
       : [{ ...freshLine(), ...(line ? { amount: typed(line.amount) } : crm ? { amount: typed(crm.line.amount), vatRate: crm.line.vatRate, vatAmount: crm.line.vatAmount === vatInside(crm.line.amount, crm.line.vatRate) ? null : typed(crm.line.vatAmount) || "0" } : {}) }], paperNumber: line?.paperNumber ?? "", paperDate: line?.day ?? "", purpose: line?.purpose || null, comment: "", cashFlowItemId: undefined,
     moneyAccount: null, costAccount: (operation && COUNTER_ACCOUNT[operation]) ?? null, costItemId: null, vatDue: false, vatPayment: false, vatFromDeposit: false, bankConfirmed: Boolean(line), orderWords: { person: "", basis: "", attached: "" },
@@ -118,12 +124,12 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
 
   // What is open with the counterparty on this day
   const place = settles && form.counterpartyId && form.legalEntityId ? new URLSearchParams({ side: settles, organization: form.legalEntityId, counterparty: form.counterpartyId, at: form.date, ...(saved ? { without: saved.id } : {}) }).toString() : ""
-  const [read, setRead] = useState<{ of: string; open: OpenSums & { contracts: Contract[] } } | null>(null)
+  const [read, setRead] = useState<{ of: string; open: OpenOf } | null>(null)
   const [again, setAgain] = useState(0)
   useEffect(() => {
     if (!place) return
     let live = true
-    erpRequest<OpenSums & { contracts: Contract[] }>(`/payments/open?${place}`).then((open) => { if (live) setRead({ of: place, open }) }).catch((error) => { if (live) setFailed(problemText(error)) })
+    erpRequest<OpenOf>(`/payments/open?${place}`).then((open) => { if (live) setRead({ of: place, open }) }).catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [again, place, problemText])
   const open = read && read.of === place ? read.open : null
@@ -148,7 +154,7 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
       const lines = now.settles ? (keepsParty ? before.lines.map((line) => ({ ...line, repay: "auto" as RepayWay, settlementDocumentId: null })) : [{ ...freshLine(), amount: before.lines[0]?.amount || before.amount }]) : [freshLine()]
       return {
         ...before, operation: next, cashFlowItemId: undefined, costAccount: COUNTER_ACCOUNT[next] ?? null, costItemId: null, lines, amount: now.settles ? "" : before.amount || typed(paymentTotal("customer_payment", { lines: before.lines.map((line) => ({ amount: readSum(line.amount) ?? "0" })) })),
-        otherBankAccountId: now.other === "bank" ? before.otherBankAccountId ?? usualAccount(start, before.legalEntityId) : null, ...(keepsParty ? {} : { counterpartyId: null, counterpartyName: "" }),
+        otherBankAccountId: now.other === "bank" ? before.otherBankAccountId ?? usualAccount(start, before.legalEntityId) : null, vatFromDeposit: false, ...(keepsParty ? {} : { counterpartyId: null, counterpartyName: "" }),
       }
     })
   }
@@ -156,10 +162,16 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
     touched()
     forget("legalEntityId", "bankAccountId", "otherBankAccountId")
     setForm((before) => ({
-      ...before, legalEntityId, bankAccountId: isBank(kind) ? usualAccount(start, legalEntityId) : null, otherBankAccountId: op?.other === "bank" ? usualAccount(start, legalEntityId) : null,
+      ...before, legalEntityId, bankAccountId: isBank(kind) ? usualAccount(start, legalEntityId) : null, otherBankAccountId: op?.other === "bank" ? usualAccount(start, legalEntityId) : before.vatFromDeposit ? depositsOf(start, legalEntityId)[0]?.id ?? null : null,
       // The contracts and the invoices are of the organization.
       lines: before.lines.map((line) => ({ ...line, contractId: null, settlementDocumentId: null, repay: line.repay === "document" ? "auto" : line.repay })),
     }))
+  }
+  /** «Списать НДС с депозитного счета»: the only deposit account stands by itself, of two the first is offered (rule D-31). */
+  const takeFromDeposit = (vatFromDeposit: boolean) => {
+    touched()
+    forget("otherBankAccountId")
+    setForm((before) => ({ ...before, vatFromDeposit, ...(before.operation === "supplier_payment" ? { otherBankAccountId: vatFromDeposit ? depositsOf(start, before.legalEntityId, before.bankAccountId)[0]?.id ?? null : null } : {}) }))
   }
   const chooseParty = (party: { id: string; name: string } | null) => {
     touched()
@@ -226,14 +238,23 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
   /** Our places before this payment and after it: what a posted one has already moved is put back first. */
   const places = useMemo(() => {
     if (!operation || total === null) return []
-    const moves = cashMoves(kind, operation, form, total)
-    const stood = saved?.state === "posted" ? cashMoves(kind, saved.operation, saved, saved.amount) : []
+    const moves = cashMoves(kind, operation, form, total, form.lines.map((line) => ({ amount: readSum(line.amount) ?? "0" })))
+    const stood = saved?.state === "posted" ? cashMoves(kind, saved.operation, saved, saved.amount, saved.lines) : []
     const signed = (rows: typeof moves, id: string) => rows.filter((one) => one.bankAccountId === id).reduce((all, one) => all + (one.direction === "in" ? 1n : -1n) * toUnits(one.amount, SCALE.money), 0n)
-    return moves.map(({ bankAccountId }) => {
+    return moves.map(({ bankAccountId, amount }) => {
       const before = toUnits(start.places[bankAccountId] ?? "0", SCALE.money) - signed(stood, bankAccountId)
-      return { id: bankAccountId, before: fromUnits(before, SCALE.money), after: fromUnits(before + signed(moves, bankAccountId), SCALE.money) }
+      return { id: bankAccountId, amount, before: fromUnits(before, SCALE.money), after: fromUnits(before + signed(moves, bankAccountId), SCALE.money) }
     })
   }, [form, kind, operation, saved, start.places, total])
+  /** The payment leaves two of our accounts: the goods one, the VAT the other (rules D-31, D-31b). */
+  const divided = operation !== null && takesFromDeposit({ kind, operation, vatFromDeposit: form.vatFromDeposit })
+  /** What the month may take after it (rules P-04, D-26v): by the sum and the rate of what each invoice gets. A posted payment is in that figure already. */
+  const taken = useMemo(() => {
+    if (kind !== "bank_out" || operation !== "supplier_payment" || posted || !open?.toTake) return null
+    const parts = repayByLine(operation, false, form.lines.map((line) => ({ contractId: line.contractId ?? "", amount: readSum(line.amount) ?? "0", repay: line.repay, settlementDocumentId: line.settlementDocumentId })), open)
+    const more = parts.reduce((all, one) => all + (one.debtKind === "debt" ? toUnits(vatInside(one.amount.replace("-", ""), form.lines[one.line]?.vatRate ?? "none"), SCALE.money) : 0n), 0n)
+    return more > 0n ? { before: open.toTake, after: fromUnits(toUnits(open.toTake, SCALE.money) + more, SCALE.money) } : null
+  }, [form.lines, kind, open, operation, posted])
   const contractName = form.lines.length ? contracts.find((one) => one.id === form.lines[0].contractId && !one.without)?.name ?? "" : ""
   /** «Назначение платежа» in the program's own words, until a person writes their own. */
   const suggested = () => {
@@ -347,8 +368,8 @@ export function usePayment({ kind, start, saved, asked, onSaved }: { kind: Money
   return {
     kind, start, saved, form, operation, op, settles, side: settles ? settlementSide(settles) : null, posted, marked, busy, failed, dirty, wrong, has, problemOf, editable: start.mayWrite && !marked,
     commands: start.mayWrite ? paymentCommands(saved?.state ?? null) : [], operations: offeredOperations(kind, start.accounts.length),
-    open: open ?? (place ? null : NO_OPEN), reread: () => setAgain((times) => times + 1), contracts, usual, payFor, picked, total, typedTotal, vat, lineVat, repaid, debtNow, advanceNow, moved, places, purpose,
-    change, changeLine, chooseOperation, chooseOrganization, chooseParty, chooseVat, confirmRates, mixed, say, check, setWrong, write, press, addContract,
+    open: open ?? (place ? null : NO_OPEN), reread: () => setAgain((times) => times + 1), contracts, usual, payFor, picked, total, typedTotal, vat, lineVat, repaid, debtNow, advanceNow, moved, places, purpose, divided, taken, deposits: depositsOf(start, form.legalEntityId, form.bankAccountId),
+    change, takeFromDeposit, changeLine, chooseOperation, chooseOrganization, chooseParty, chooseVat, confirmRates, mixed, say, check, setWrong, write, press, addContract,
     addLine: () => { touched(); setForm((before) => ({ ...before, lines: [...before.lines, { ...freshLine(), contractId: usual, vatKind: before.lines[0]?.vatKind ?? null, vatRate: before.lines[0]?.vatRate ?? "none" }] })) },
     removeLine: (line: string) => { touched(); setWrong([]); setForm((before) => { const left = before.lines.filter((one) => one.key !== line); return { ...before, lines: left.length ? left : [freshLine()] } }) },
   }

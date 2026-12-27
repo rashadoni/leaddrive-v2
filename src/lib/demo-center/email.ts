@@ -3,8 +3,9 @@ import { sendEmail } from "@/lib/email"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { demoBrandOf, demoBrandText, type DemoBrand } from "./brand"
+import { letterLocale, letterMoment } from "./letter-words"
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -13,13 +14,13 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;")
 }
 
-function singleLine(value: string): string {
+export function singleLine(value: string): string {
   return value.replace(/[\r\n]+/gu, " ").trim()
 }
 
 const DEFAULT_FOOTER = "Bu məktub yalnız sizin korporativ ünvanınıza göndərilib. Linki paylaşmayın."
 
-function emailFrame(content: string, { footer = DEFAULT_FOOTER, brand = null }: { footer?: string; brand?: DemoBrand | null } = {}): string {
+export function emailFrame(content: string, { footer = DEFAULT_FOOTER, brand = null }: { footer?: string; brand?: DemoBrand | null } = {}): string {
   return `
     <div style="background:#f5f3ee;padding:32px 16px;font-family:Arial,sans-serif;color:#17221d">
       <div style="max-width:600px;margin:0 auto;background:#fffdf8;border:1px solid #dfddd4;border-radius:18px;overflow:hidden">
@@ -38,7 +39,7 @@ function emailFrame(content: string, { footer = DEFAULT_FOOTER, brand = null }: 
  * («Настройки → Почта компании», src/lib/company-mail — one domain belongs to
  * one organisation). Until then the address is the platform's shared one.
  */
-async function partnerSender(brand: DemoBrand | null): Promise<{ fromName?: string; organizationId?: string }> {
+export async function partnerSender(brand: DemoBrand | null): Promise<{ fromName?: string; organizationId?: string }> {
   if (!brand) return {}
   const mail = await runWithRlsBypass(() =>
     prisma.orgMailDomain.findFirst({
@@ -49,10 +50,44 @@ async function partnerSender(brand: DemoBrand | null): Promise<{ fromName?: stri
   return { fromName: brand.company, ...(mail ? { organizationId: mail.organizationId } : {}) }
 }
 
+const ACCESS_WORDS = {
+  az: {
+    subject: "LeadDrive demosu sizin üçün açıqdır",
+    forCompany: (company: string) => `${company} üçün hazırlanıb`,
+    title: "Demo sizin üçün açıqdır",
+    hello: (name: string) => `Salam, ${name}.`,
+    text: "Sorğunuza baxdıq və LeadDrive demosunu açdıq. Demoda sizi gözləyir:",
+    button: "Demonu aç",
+    rules: (until: string) => `Link şəxsidir: ${until} tarixinədək işləyir və demo onu açdığınız brauzerdə qalır. Linki paylaşmayın, ekranı yazmayın — hər ekranda şirkətinizin adı var. Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın.`,
+    footer: "Bu məktub yalnız sizin ünvanınıza göndərilib. Linki paylaşmayın.",
+  },
+  ru: {
+    subject: "Демо LeadDrive открыто для вас",
+    forCompany: (company: string) => `Подготовлено для ${company}`,
+    title: "Демо открыто для вас",
+    hello: (name: string) => `Здравствуйте, ${name}.`,
+    text: "Мы посмотрели вашу заявку и открыли демо LeadDrive. В демо вас ждёт:",
+    button: "Открыть демо",
+    rules: (until: string) => `Ссылка личная: работает до ${until}, и демо остаётся в том браузере, где вы её открыли. Не передавайте ссылку и не записывайте экран — на каждом экране стоит название вашей компании. Если заявку отправляли не вы, просто не отвечайте на письмо.`,
+    footer: "Это письмо отправлено только на ваш адрес. Не передавайте ссылку.",
+  },
+  en: {
+    subject: "Your LeadDrive demo is open",
+    forCompany: (company: string) => `Prepared for ${company}`,
+    title: "Your demo is open",
+    hello: (name: string) => `Hello, ${name}.`,
+    text: "We have looked at your request and opened the LeadDrive demo. Inside the demo:",
+    button: "Open the demo",
+    rules: (until: string) => `The link is personal: it works until ${until}, and the demo stays in the browser you open it in. Do not share the link or record the screen — your company's name is on every screen. If you did not send this request, ignore this letter.`,
+    footer: "This letter was sent to your address only. Do not share the link.",
+  },
+} as const
+
 /**
- * The one email a prospect gets: confirm the address and the demo opens.
- * Pressing the button on the page the link opens is the confirmation
- * (`demo-access/[token]/confirm`) — no second email with a code.
+ * The letter that opens the demo — sent only after the owner has allowed it
+ * (src/lib/access-gate; owner, 2026-12-27). The link goes to the one address
+ * on the request, and pressing the button on the page it opens proves that
+ * address (`demo-access/[token]/confirm`) — there is no second email.
  */
 export async function sendDemoAccessEmail(input: {
   to: string
@@ -61,86 +96,73 @@ export async function sendDemoAccessEmail(input: {
   token: string
   moduleNames: string[]
   linkExpiresAt: Date
+  locale?: string | null
   /** The partner whose demo this is (brand.ts); absent — LeadDrive's own. */
   brand?: DemoBrand | null
 }) {
   const brand = input.brand ?? null
   const say = (text: string) => demoBrandText(text, brand)
+  const words = ACCESS_WORDS[letterLocale(input.locale)]
   const demoUrl = `${APP_URL.replace(/\/$/, "")}/demo-access/${encodeURIComponent(input.token)}`
-  const safeName = escapeHtml(input.name)
-  const safeCompany = escapeHtml(input.company)
-  const safeUrl = escapeHtml(demoUrl)
   const modules = input.moduleNames.map((name) => `<li style="margin:7px 0">${escapeHtml(name)}</li>`).join("")
-  const expiry = new Intl.DateTimeFormat("az-AZ", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Baku" })
-    .format(input.linkExpiresAt)
+  const rules = words.rules(letterMoment(input.linkExpiresAt))
 
   return sendEmail({
     to: input.to,
     ...(await partnerSender(brand)),
-    subject: say("LeadDrive demo — e-poçtunuzu təsdiqləyin"),
+    subject: say(words.subject),
     transactional: true,
     // The link opens the demo for whoever presses it: a mail log keeps that the letter went, not the link.
     oneTimeLink: true,
     html: emailFrame(`
-      <p style="margin:0 0 8px;font-size:14px;color:#667069">${safeCompany} üçün hazırlanıb</p>
-      <h1 style="margin:0 0 16px;font-size:28px;line-height:1.2;color:#17221d">E-poçtunuzu təsdiqləyin — demo açılacaq</h1>
-      <p style="margin:0 0 20px;font-size:15px;line-height:1.7">Salam, ${safeName}. ${say("LeadDrive demosunu istədiyiniz üçün təşəkkür edirik.")} Demoda sizi gözləyir:</p>
+      <p style="margin:0 0 8px;font-size:14px;color:#667069">${escapeHtml(words.forCompany(input.company))}</p>
+      <h1 style="margin:0 0 16px;font-size:28px;line-height:1.2;color:#17221d">${words.title}</h1>
+      <p style="margin:0 0 20px;font-size:15px;line-height:1.7">${escapeHtml(words.hello(input.name))} ${say(words.text)}</p>
       <ul style="margin:0 0 24px;padding-left:22px;font-size:14px;line-height:1.5">${modules}</ul>
-      <a href="${safeUrl}" style="display:inline-block;background:#d45420;color:#fff7ef;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:999px">E-poçtu təsdiqlə və demonu aç</a>
-      <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#667069">Linkə keçin və səhifədəki düyməni basın — e-poçtunuz təsdiqlənəcək və demo həmin brauzerdə açılacaq. Link ${escapeHtml(expiry)} tarixinədək işləyir. Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: təsdiq olmadan demo açılmır.</p>
-    `, { brand }),
+      <a href="${escapeHtml(demoUrl)}" style="display:inline-block;background:#d45420;color:#fff7ef;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:999px">${words.button}</a>
+      <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#667069">${escapeHtml(rules)}</p>
+    `, { brand, footer: words.footer }),
     text: [
-      `Salam, ${input.name}.`,
-      say("LeadDrive demosunu açmaq üçün e-poçtunuzu təsdiqləyin."),
-      `Demoda: ${input.moduleNames.join(", ")}`,
-      `Linkə keçin və səhifədəki düyməni basın: ${demoUrl}`,
-      `Link ${expiry} tarixinədək işləyir.`,
-      "Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: təsdiq olmadan demo açılmır.",
+      words.hello(input.name),
+      say(words.text),
+      input.moduleNames.join(", "),
+      `${words.button}: ${demoUrl}`,
+      rules,
     ].join("\n\n"),
   })
 }
 
 /**
- * The owner's «Yeni demo sorğusu». `confirmed`: the prospect opened the link
- * and confirmed the address (src/lib/demo-center/email-confirmation.ts).
- * `link_not_sent`: the link could not go out, so nobody can confirm, and the
- * request would otherwise wait unseen.
+ * «Demo açıldı»: the prospect the owner had allowed opened the link and confirmed the address
+ * (src/lib/demo-center/email-confirmation.ts). The request itself reached him before, with the
+ * buttons (src/lib/access-gate/letters.ts) — this one only says that the demo is being looked at.
  */
-export async function sendDemoRequestNotification(input: {
+export async function sendDemoOpenedNotification(input: {
   to: string
-  confirmation: "confirmed" | "link_not_sent"
   requestId: string
   name: string
   company: string
   email: string
   phone?: string | null
-  jobTitle?: string | null
-  message?: string | null
-  requestedModuleNames: string[]
 }) {
   const adminUrl = `${APP_URL.replace(/\/$/, "")}/admin/demo-requests/${encodeURIComponent(input.requestId)}`
   const row = (label: string, value: string) => `<tr><td style="padding:6px 14px 6px 0;color:#667069">${label}</td><td style="padding:6px 0;font-weight:600">${escapeHtml(value)}</td></tr>`
   return sendEmail({
     to: input.to,
-    subject: `Yeni demo sorğusu — ${singleLine(input.company)}`,
+    subject: `Демо открыли: ${singleLine(input.company)}`,
     transactional: true,
     replyTo: input.email,
     html: emailFrame(`
-      <h1 style="margin:0 0 12px;font-size:24px">Yeni demo sorğusu</h1>
-      ${input.confirmation === "confirmed"
-        ? `<p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#1f6b45;font-weight:700">E-poçt təsdiqləndi: müştəri məktubdakı linkə keçib demonu açdı.</p>`
-        : `<p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#a33a1a;font-weight:700">Demo linkini göndərə bilmədik, e-poçt təsdiqlənməyib. Müştəri ilə özünüz əlaqə saxlayın.</p>`}
+      <h1 style="margin:0 0 12px;font-size:24px">Клиент открыл демо</h1>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#1f6b45;font-weight:700">Почта подтверждена: он перешёл по ссылке из письма. Хорошее время позвонить.</p>
       <table style="border-collapse:collapse;font-size:14px">
-        ${row("Ad", input.name)}
-        ${row("Şirkət", input.company)}
-        ${row("Vəzifə", input.jobTitle || "—")}
-        ${row("E-poçt", input.email)}
-        ${row("Telefon", input.phone || "—")}
-        ${row("Maraqlandığı modullar", input.requestedModuleNames.join(", ") || "Göstərilməyib")}
-        ${row("Mesaj", input.message || "—")}
+        ${row("Компания", input.company)}
+        ${row("Имя", input.name)}
+        ${row("Телефон", input.phone || "—")}
+        ${row("Почта", input.email)}
       </table>
-      <p style="margin:24px 0 0"><a href="${escapeHtml(adminUrl)}" style="color:#c84b1b;font-weight:700">Sorğunu Demo Center-də aç</a></p>
-    `),
+      <p style="margin:24px 0 0"><a href="${escapeHtml(adminUrl)}" style="color:#c84b1b;font-weight:700">Что он смотрит — в Demo Center</a></p>
+    `, { footer: "Это письмо отправлено вам, потому что вы разрешили это демо." }),
   })
 }
 

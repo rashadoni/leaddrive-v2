@@ -9,16 +9,20 @@ const optionalText = (max: number) => z.string().trim().max(max).optional().or(z
 /**
  * What the marketing site's own form lets through must pass here too: a
  * refusal it did not predict reaches the prospect only as «Göndərmək
- * alınmadı». The site requires name and company to be non-empty (a one-letter
+ * alınmadı». The site requires the name to be non-empty (a one-letter
  * initial is a real answer) and appends ~150 characters of language, page and
  * consent time to the message, so the message cap leaves room for both.
  */
 export const demoRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  company: z.string().trim().min(1).max(160),
+  // Whose name the request goes in comes from the tax registry by the VÖEN
+  // (src/lib/access-gate, owner 2026-12-27); a typed one is read only when the
+  // registry does not answer.
+  voen: z.string().max(40).default(""),
+  company: optionalText(160),
   jobTitle: optionalText(120),
   email: z.string().trim().email().max(254).transform(normalizeEmail),
-  phone: optionalText(40),
+  phone: z.string().trim().min(5).max(40),
   message: optionalText(4_000),
   // The guided demo's modules the prospect ticked (journey/modules.ts), or a
   // catalog module from an older form; anything else is dropped.
@@ -26,6 +30,8 @@ export const demoRequestSchema = z.object({
     .transform((values) => [...new Set(values.filter((value) => isDemoJourneyModuleId(value) || isDemoModuleId(value)))]),
   locale: z.enum(["az", "ru", "en"]).default("az"),
   consent: z.literal(true),
+  // «I will not copy the program, record the screen or pass the access on»: kept with its moment.
+  noCopy: z.literal(true),
   // Honeypot input is intentionally accepted here so bots receive the same
   // generic success response instead of learning which anti-spam check fired.
   website: z.string().max(500).optional(),

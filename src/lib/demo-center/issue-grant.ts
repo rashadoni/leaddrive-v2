@@ -4,12 +4,12 @@ import { getDemoModules } from "./catalog"
 import { demoBrandOf, demoBrandText } from "./brand"
 import { sendDemoAccessEmail } from "./email"
 import { getDemoJourneyScenario } from "./journey"
+import { letterMoment } from "./letter-words"
 import { issueCapabilityToken } from "./security"
 
 /**
- * Issuing a demo link — one path, used by the admin screen and by the public
- * form (owner, 2026-09-23: the invitation must be in the prospect's inbox by
- * the time the form's «check your email» is read).
+ * Issuing a demo link — one path, used by the admin screen and by the owner's
+ * «allow» on the request's own page (src/lib/access-gate, owner 2026-12-27).
  *
  * The delicate part is the order, and it is the reason this is shared rather
  * than copied: the request row is claimed first, older grants for it are
@@ -48,7 +48,7 @@ export async function issueDemoGrant(params: {
   /** `source` says whose demo it is (brand.ts): the letter, the page and what is live in it follow. */
   request: { id: string; name: string; company: string; email: string; source: string }
   options: DemoGrantOptions
-  /** Who the grant is issued on behalf of — an admin, or the sales manager the public form issues as. */
+  /** Who the grant is issued on behalf of — an admin, or the sales manager the owner's letter allows as. */
   actorUserId: string
   now?: Date
 }): Promise<IssueDemoGrantResult> {
@@ -125,7 +125,8 @@ export async function issueDemoGrant(params: {
         // server's Meta app must exist as well before anything is offered.
         liveSocialEnabled,
         locale: options.locale,
-        watermark: `${params.request.company} • ${params.request.email}`,
+        // Over every screen of the demo: a picture of it that turns up somewhere names who took it.
+        watermark: `${params.request.company} • ${params.request.email} • ${letterMoment(now).slice(0, 10)}`,
         linkExpiresAt,
         sessionDurationMinutes: options.sessionDurationMinutes,
         inactivityMinutes: options.inactivityMinutes,
@@ -161,6 +162,7 @@ export async function issueDemoGrant(params: {
     token: issued.token,
     moduleNames: (scenario ? [scenario.title] : moduleManifests.map((module) => module.title)).map((title) => demoBrandText(title, brand)),
     linkExpiresAt,
+    locale: options.locale,
     brand,
   })
 

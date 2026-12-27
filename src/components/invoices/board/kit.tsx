@@ -70,7 +70,7 @@ export const fieldClass = (dark?: boolean, wrong?: boolean) => cn(FIELD, dark &&
 
 export function Labelled({ label, dark, children, problem, htmlFor }: { label: ReactNode; dark?: boolean; children: ReactNode; problem?: string | null; htmlFor?: string }) {
   return (
-    <div className="grid content-start gap-1.5">
+    <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-1.5">
       <label htmlFor={htmlFor} className={cn("text-sm font-medium", dark ? "text-[#dcc9ba]" : "text-muted-foreground")}>{label}</label>
       {children}
       {problem && <p role="alert" data-testid="field-problem" className={cn("text-sm font-medium", dark ? "text-[#ffb3a8]" : "text-red-700 dark:text-red-400")}>{problem}</p>}

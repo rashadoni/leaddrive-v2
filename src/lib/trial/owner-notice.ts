@@ -7,6 +7,7 @@ import type { CrmCommandActorContext } from "@/lib/crm-commands/actor-context"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { trialPlanAskedNotice } from "@/lib/notifications/crm-notice-text"
 import type { TrialWant } from "./trial"
+import { TRIAL_WANT_LEAD_WORDS } from "./want-words"
 
 /**
  * How LeadDrive hears of a trial: the registration becomes a lead in LeadDrive's own CRM — the same
@@ -19,10 +20,6 @@ import type { TrialWant } from "./trial"
 
 export const TRIAL_LEAD_SOURCE = "trial"
 
-const WANT_WORDS: Record<TrialWant, string> = {
-  sales: "satış", chat: "yazışmalar", docs: "müqavilələr", fin: "maliyyə", hr: "kadr uçotu", meet: "görüşlər", tasks: "tapşırıqlar",
-}
-
 export async function tellOwnerOfTrial(input: {
   signupId: string
   organizationId: string
@@ -32,7 +29,7 @@ export async function tellOwnerOfTrial(input: {
   email: string
   wants: readonly TrialWant[]
 }): Promise<void> {
-  const chosen = input.wants.map((want) => WANT_WORDS[want]).join(", ")
+  const chosen = input.wants.map((want) => TRIAL_WANT_LEAD_WORDS[want]).join(", ")
   // The lead's own rule knows Azerbaijani mobile numbers; a number WhatsApp has just confirmed may be
   // a landline or a foreign one it refuses. The owner hears either way: the number is in the note.
   const phone = isPlausibleLeadPhone(input.phone) ? input.phone : undefined

@@ -5,7 +5,7 @@
  * Split out of the old shared "budgeting" article: covers ONLY the
  * Finance → Overview tab (year/date-range picker, Excel export, alerts,
  * 5 cards, money by month, what it went on, aging, financial summary).
- * The Receivables/Payables/Funds/Payments tabs are separate and NOT here.
+ * The We pay/Funds/Payments sections are separate and NOT here.
  */
 import {
   HelpScenario,
@@ -33,7 +33,7 @@ export default function FinanceoverviewHelpEn() {
       <HelpSection title="What's on the page">
         <p>
           The header shows <HelpKey>Finance</HelpKey> with tour-replay and help buttons next to it.
-          Below it sit the sections: <HelpKey>Overview</HelpKey>, <HelpKey>Payables (A/P)</HelpKey>,{" "}
+          Below it sit the sections: <HelpKey>Overview</HelpKey>, <HelpKey>We pay</HelpKey>,{" "}
           <HelpKey>Bank</HelpKey>, <HelpKey>Funds</HelpKey>, <HelpKey>Payments</HelpKey> and others. Who owes you is in{" "}
           <HelpKey>Invoices</HelpKey> → <HelpKey>Customers</HelpKey>. This article covers only the <strong>Overview</strong> tab. At
           the top of Overview is the <strong>Financial Overview</strong> heading and the selected period

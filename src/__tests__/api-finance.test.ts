@@ -14,7 +14,7 @@ vi.mock("@/lib/prisma", () => ({
       updateMany: vi.fn(),
     },
     bankStatement: { count: vi.fn() },
-    paymentOrder: { count: vi.fn() },
+    paymentOrder: { count: vi.fn(), findMany: vi.fn(async () => []) },
     bankAccount: {
       findMany: vi.fn(),
       findFirst: vi.fn(),

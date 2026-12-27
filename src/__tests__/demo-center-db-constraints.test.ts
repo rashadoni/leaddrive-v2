@@ -9,10 +9,11 @@
  * one of them mocks Prisma — a mock accepts any row, a CHECK does not.
  *
  * Here every demo migration is replayed into a scratch database and the REAL
- * issuing path runs against it: the public form's `autoIssueDemoGrant`, which
- * calls `issueDemoGrant`, which writes the request claim, the grant, and its
- * ISSUED and SENT events. Only the e-mail provider and the sales-organisation
- * lookup (tables outside the demo migrations) are stubbed.
+ * issuing path runs against it: the public form's request, the owner's «allow»
+ * on it (src/lib/access-gate, 2026-12-27), and `issueDemoGrant`, which writes
+ * the request claim, the grant, and its ISSUED and SENT events. Only the
+ * e-mail provider, the tax registry and the sales-organisation lookup (tables
+ * outside the demo migrations) are stubbed.
  *
  * Runs in CI's `static-checks` («Demo Center database constraints gate»),
  * where `DEMO_CENTER_TEST_DATABASE_URL` points at the job's Postgres service.
@@ -44,15 +45,27 @@ const scratch = vi.hoisted(() => {
   return { name, url: url.toString() }
 })
 
-const mail = vi.hoisted(() => ({
-  sendDemoAccessEmail: vi.fn<(input: { to: string; token: string; brand?: unknown }) => Promise<{ success: boolean; messageId: string }>>(
-    async () => ({ success: true, messageId: "ci-message" }),
-  ),
-  sendDemoRequestNotification: vi.fn<(input: { requestId: string }) => Promise<{ success: boolean; messageId: string }>>(
-    async () => ({ success: true, messageId: "ci-owner" }),
-  ),
+type Letter = { to: string; subject: string; html: string }
+/** Every letter that would leave: the owner's with his buttons, the prospect's with the link. */
+const mail = vi.hoisted(() => ({ sent: [] as Letter[], down: false }))
+vi.mock("@/lib/email", () => ({
+  sendEmail: vi.fn(async (letter: Letter) => {
+    if (mail.down) return { success: false, error: "mail is down" }
+    mail.sent.push(letter)
+    return { success: true, messageId: `ci-${mail.sent.length}` }
+  }),
 }))
-vi.mock("@/lib/demo-center/email", () => mail)
+const registry = vi.hoisted(() => ({ companies: new Map<string, { name: string; active: boolean }>([["9900000001", { name: "«NÜMUNƏ LOGİSTİKA» MƏHDUD MƏSULİYYƏTLİ CƏMİYYƏTİ", active: true }], ["9900000002", { name: "«BAĞLI» MMC", active: false }]]), down: false }))
+vi.mock("@/lib/voip/fanum-pbx-control-transport", () => ({
+  secureFanumPbxControlFetch: vi.fn(async (_url: string, init: { body: string }) => {
+    if (registry.down) throw new Error("EHOSTUNREACH")
+    const voen = (JSON.parse(init.body) as { tin: string }).tin
+    const found = registry.companies.get(voen)
+    return found
+      ? new Response(JSON.stringify({ taxpayers: [{ tin: voen, active: found.active, legalTaxpayerStatus: { name: found.name, legitimate: "ORXAN NÜMUNƏLİ", legalAddress: "BAKI" } }] }))
+      : new Response(JSON.stringify({ debug: "tax_payer_not_found" }), { status: 404 })
+  }),
+}))
 // The issuer lives in the sales organisation's users table, which is not a
 // demo table; the grant only records the id.
 vi.mock("@/lib/demo-center/sales-org", () => ({
@@ -61,8 +74,10 @@ vi.mock("@/lib/demo-center/sales-org", () => ({
   resolveDemoSalesOrganization: async () => null,
 }))
 
+process.env.NEXTAUTH_SECRET = "demo-center-test-secret-0123456789" // gitleaks:allow — synthetic test key
+
 const ROOT = process.cwd()
-const DEMO_TABLES = ['"demo_requests"', '"demo_grants"', '"demo_access_events"', '"demo_phone_verifications"', '"demo_whatsapp_threads"', '"demo_social_connections"']
+const DEMO_TABLES = ['"demo_requests"', '"demo_grants"', '"demo_access_events"', '"demo_phone_verifications"', '"demo_whatsapp_threads"', '"demo_social_connections"', '"trial_signups"']
 
 // Resolved like any import, so it works from a git worktree without its own node_modules.
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
@@ -130,20 +145,127 @@ pgDescribe("demo tables on a real Postgres", () => {
     )
   }
 
-  it("issues the link the public form sends by itself: grant, ISSUED and SENT stored, request fulfilled", async () => {
-    const { autoIssueDemoGrant } = await import("@/lib/demo-center/auto-issue")
-    const request = await storedRequest("form@example.az")
+  const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((found) => found[1].replaceAll("&amp;", "&"))
+  const lettersTo = (to: string) => mail.sent.filter((letter) => letter.to === to)
+  const OWNER_MAIL = "info@leaddrivecrm.org"
 
-    expect(await autoIssueDemoGrant({ request })).toBe("issued")
+  /** What the form sends, with its bot check solved. */
+  async function submit(fields: Record<string, unknown>) {
+    const { createHash } = await import("node:crypto")
+    const { POST } = await import("@/app/api/v1/public/demo-requests/route")
+    const { issueDemoFormChallenge } = await import("@/lib/demo-center/form-challenge")
+    const challenge = issueDemoFormChallenge(Date.now() - 30_000)
+    let number = 0
+    while (createHash("sha256").update(`${challenge.salt}${number}`).digest("hex") !== challenge.challenge) number += 1
+    const response = await POST(new Request("http://localhost:3000/api/v1/public/demo-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        voen: "9900000001", name: "Nigar Əliyeva", jobTitle: "Satış direktoru", phone: "+994500000001", requestedModules: ["deals"],
+        locale: "az", consent: true, noCopy: true, challenge: { ...challenge, number }, ...fields,
+      }),
+    }))
+    return { status: response.status, body: await response.json() }
+  }
+  async function decide(id: string, decision?: "allow" | "refuse" | "close") {
+    const { decisionToken } = await import("@/lib/access-gate/link")
+    const { decideAsk, readAsk } = await import("@/lib/access-gate/asks")
+    const token = decisionToken("demo", id)
+    return decision ? await decideAsk(token, decision) : { kind: "seen" as const, view: await readAsk(token) }
+  }
+  const grantsOf = (requestId: string) => bypass(() => prisma.demoGrant.findMany({ where: { requestId }, orderBy: { createdAt: "asc" } }))
+  const requestOf = (id: string) => bypass(() => prisma.demoRequest.findUniqueOrThrow({ where: { id } }))
+  const linkIn = (to: string) => hrefs(lettersTo(to).at(-1)!.html).find((href) => href.includes("/demo-access/"))!.split("/demo-access/")[1]
 
-    const grants = await bypass(() => prisma.demoGrant.findMany({ where: { requestId: request.id } }))
+  it("asks for a demo only in a working company's name, and keeps of the registry's answer the name alone", async () => {
+    for (const [fields, code] of [
+      [{ voen: undefined }, "VOEN_REQUIRED"],
+      [{ voen: "12345" }, "VOEN_REQUIRED"],
+      [{ voen: "9900000002" }, "COMPANY_CLOSED"],
+      [{ voen: "9955555555", company: "Uydurma" }, "VOEN_NOT_FOUND"],
+    ] as const) expect(await submit({ email: "kim@example.az", ...fields })).toMatchObject({ status: 400, body: { success: false, code } })
+    // Not promising to keep it to himself is no request either, and neither is one without a phone.
+    expect((await submit({ email: "kim@example.az", noCopy: false })).status).toBe(400)
+    expect((await submit({ email: "kim@example.az", phone: "" })).status).toBe(400)
+    expect(await bypass(() => prisma.demoRequest.count({ where: { emailNormalized: "kim@example.az" } }))).toBe(0)
+    expect(mail.sent).toHaveLength(0)
+
+    const sent = await submit({ email: "gate@numune.example", company: "Başqasının adı" })
+    expect(sent).toMatchObject({ status: 201, body: { success: true, waiting: true } })
+    const row = await requestOf(sent.body.requestId)
+    expect(row).toMatchObject({ company: "«NÜMUNƏ LOGİSTİKA» MMC", voen: "9900000001", registryState: "active", status: "SUBMITTED" })
+    expect(row.noCopyAt).toBeInstanceOf(Date)
+    expect(JSON.stringify(row)).not.toContain("ORXAN")
+
+    // Nothing opened, nothing went to the person; the owner has the request with his two buttons.
+    expect(await grantsOf(row.id)).toHaveLength(0)
+    expect(lettersTo("gate@numune.example")).toHaveLength(0)
+    const [letter] = lettersTo(OWNER_MAIL)
+    expect(letter.subject).toBe("Просят демо: «NÜMUNƏ LOGİSTİKA» MMC")
+    for (const said of ["Nigar Əliyeva", "Satış direktoru", "+994500000001", "gate@numune.example", "Есть в налоговой, работает", "Разрешить демо", "Отказать"]) expect(letter.html, said).toContain(said)
+
+    // Pressed again while it waits: the same request, and the owner is not written to twice.
+    expect((await submit({ email: "gate@numune.example" })).body.requestId).toBe(row.id)
+    expect(lettersTo(OWNER_MAIL)).toHaveLength(1)
+  })
+
+  it("the owner's «allow» issues the link once: grant, ISSUED and SENT stored, request fulfilled, the mark names who", async () => {
+    const request = await bypass(() => prisma.demoRequest.findFirstOrThrow({ where: { emailNormalized: "gate@numune.example" } }))
+    expect(await decide(request.id)).toMatchObject({ view: { kind: "demo", state: "waiting", checked: true, freeMail: false } })
+    expect((await requestOf(request.id)).status).toBe("SUBMITTED")
+
+    // The letter that did not go opens nothing, and the button is there again.
+    mail.down = true
+    expect((await decide(request.id, "allow")).kind).toBe("letter_failed")
+    mail.down = false
+    expect((await requestOf(request.id)).status).toBe("SUBMITTED")
+
+    const both = await Promise.all([decide(request.id, "allow"), decide(request.id, "allow")])
+    expect(both.map((outcome) => outcome.kind).sort()).toEqual(["already", "done"])
+    const grants = (await grantsOf(request.id)).filter((grant) => grant.status === "SENT")
     expect(grants).toHaveLength(1)
-    expect(grants[0]).toMatchObject({ status: "SENT", moduleIds: [], liveCallEnabled: false })
+    expect(grants[0]).toMatchObject({ moduleIds: [], liveCallEnabled: false, liveSocialEnabled: false, createdBy: "user-manager" })
     expect(grants[0].scenarioId).toBeTruthy()
+    // Three days, and the company, the address and the day on every screen.
+    expect(Math.round((grants[0].linkExpiresAt.getTime() - Date.now()) / 86_400_000)).toBe(3)
+    expect(grants[0].watermark).toMatch(/^«NÜMUNƏ LOGİSTİKA» MMC • gate@numune\.example • \d\d\.\d\d\.\d{4}$/)
     const events = await bypass(() => prisma.demoAccessEvent.findMany({ where: { grantId: grants[0].id }, orderBy: { occurredAt: "asc" } }))
     expect(events.map((event) => event.eventType)).toEqual(["ISSUED", "SENT"])
-    const stored = await bypass(() => prisma.demoRequest.findUniqueOrThrow({ where: { id: request.id } }))
-    expect(stored.status).toBe("FULFILLED")
+    expect((await requestOf(request.id)).status).toBe("FULFILLED")
+    expect(lettersTo("gate@numune.example")).toHaveLength(1)
+  })
+
+  it("one open demo per company: the next allowed request closes the first; refusing writes a polite letter, closing does not", async () => {
+    const first = await bypass(() => prisma.demoRequest.findFirstOrThrow({ where: { emailNormalized: "gate@numune.example" } }))
+    const second = (await submit({ email: "ikinci@gmail.com", locale: "ru" })).body.requestId as string
+    expect(await decide(second)).toMatchObject({ view: { freeMail: true, earlier: { count: 1, openNow: true } } })
+    expect(lettersTo(OWNER_MAIL).at(-1)!.html).toContain("У этой компании доступ уже открыт")
+    expect((await decide(second, "allow")).kind).toBe("done")
+    expect((await grantsOf(first.id)).filter((grant) => ["SENT", "ACTIVE", "OTP_VERIFIED"].includes(grant.status))).toHaveLength(0)
+    expect(lettersTo("ikinci@gmail.com").at(-1)!.subject).toBe("Демо LeadDrive открыто для вас")
+
+    expect((await decide(second, "refuse")).kind).toBe("already")
+    const closed = await decide(second, "close")
+    expect(closed).toMatchObject({ kind: "done", view: { state: "refused" } })
+    expect((await grantsOf(second)).at(-1)!.status).toBe("REVOKED")
+    expect(lettersTo("ikinci@gmail.com")).toHaveLength(1)
+
+    const third = (await submit({ email: "ucuncu@numune.example", locale: "en" })).body.requestId as string
+    expect((await decide(third, "refuse")).kind).toBe("done")
+    expect(lettersTo("ucuncu@numune.example").map((letter) => letter.subject)).toEqual(["About your request"])
+    expect(await grantsOf(third)).toHaveLength(0)
+    // A refusal is not for ever: the owner may allow it after all.
+    expect((await decide(third, "allow")).kind).toBe("done")
+    expect((await requestOf(third)).status).toBe("FULFILLED")
+  })
+
+  it("takes a request the silent registry could not check, with the typed name, and says so to the owner", async () => {
+    registry.down = true
+    expect(await submit({ voen: "9944444444", email: "sus@numune.example" })).toMatchObject({ status: 400, body: { code: "COMPANY_REQUIRED" } })
+    const sent = await submit({ voen: "9944444444", company: "Nümunə Yoxlanmamış", email: "sus@numune.example" })
+    registry.down = false
+    expect(await requestOf(sent.body.requestId)).toMatchObject({ company: "Nümunə Yoxlanmamış", registryState: "unchecked" })
+    expect(lettersTo(OWNER_MAIL).at(-1)!.html).toContain("Налоговая не ответила, компания не проверена")
   })
 
   it("issues a module playlist the admin picks, and a re-issue revokes the earlier link", async () => {
@@ -163,21 +285,18 @@ pgDescribe("demo tables on a real Postgres", () => {
   })
 
   it("confirms an address once: the button marks the request and the owner hears about it a single time", async () => {
-    // Owner, 2026-10-18: the demo opens after the prospect follows the link
-    // mailed to the request's address, and only then is he told about it.
-    const { autoIssueDemoGrant } = await import("@/lib/demo-center/auto-issue")
+    // The demo opens after the prospect follows the link the owner's «allow»
+    // mailed, and he is told that it is being looked at.
     const { POST: confirm } = await import("@/app/api/v1/public/demo-access/[token]/confirm/route")
     const request = await storedRequest("confirm@example.az")
-    expect(await autoIssueDemoGrant({ request })).toBe("issued")
-    const mailed = mail.sendDemoAccessEmail.mock.calls.find(([input]) => input.to === "confirm@example.az")
-    if (!mailed) throw new Error("no link was mailed")
-    const token = mailed[0].token
+    expect((await decide(request.id, "allow")).kind).toBe("done")
+    const token = linkIn("confirm@example.az")
 
     const press = () => confirm(
       new NextRequest(`http://localhost:3000/api/v1/public/demo-access/${token}/confirm`, { method: "POST" }),
       { params: Promise.resolve({ token }) },
     )
-    const toldOwner = () => mail.sendDemoRequestNotification.mock.calls.filter(([input]) => input.requestId === request.id).length
+    const toldOwner = () => lettersTo(OWNER_MAIL).filter((letter) => letter.subject === "Демо открыли: Xəzər Logistika MMC").length
 
     expect(toldOwner()).toBe(0)
     expect((await press()).status).toBe(200)
@@ -203,7 +322,9 @@ pgDescribe("demo tables on a real Postgres", () => {
     while (createHash("sha256").update(`${challenge.salt}${number}`).digest("hex") !== challenge.challenge) number += 1
     const body = JSON.stringify({
       name: "Nigar Əliyeva",
-      company: "Xəzər Logistika MMC",
+      voen: "9900000001",
+      phone: "+994500000001",
+      noCopy: true,
       email: "replay@example.az",
       locale: "az",
       consent: true,
@@ -264,16 +385,19 @@ pgDescribe("demo tables on a real Postgres", () => {
   })
 
   it("keeps LeadDrive's own number and Meta app out of a partner's demo, whoever issues it", async () => {
-    const { autoIssueDemoGrant } = await import("@/lib/demo-center/auto-issue")
     const { issueDemoGrant } = await import("@/lib/demo-center/issue-grant")
     const { PROSPECT_TO_CLOSED_WON } = await import("@/lib/demo-center/journey")
     const live = { liveCallEnabled: true, liveWhatsAppEnabled: true, liveSocialEnabled: true }
     const off = { liveCallEnabled: false, liveWhatsAppEnabled: false, liveSocialEnabled: false }
 
     const request = await storedRequest("partner@example.az", "biznesdoktoru.az")
-    expect(await autoIssueDemoGrant({ request })).toBe("issued")
+    expect((await decide(request.id, "allow")).kind).toBe("done")
     expect(await bypass(() => prisma.demoGrant.findFirstOrThrow({ where: { requestId: request.id } }))).toMatchObject({ ...off, status: "SENT" })
-    expect(mail.sendDemoAccessEmail).toHaveBeenLastCalledWith(expect.objectContaining({ brand: expect.objectContaining({ company: "Biznes Doktoru" }) }))
+    // The partner's letter: its name over it, and LeadDrive nowhere in what is read.
+    const letter = lettersTo("partner@example.az").at(-1)!
+    expect(letter.subject).toBe("AI CRM demosu sizin üçün açıqdır")
+    expect(letter.html).toContain("Biznes Doktoru")
+    expect(letter.html.replace(/href="[^"]*"/g, "")).not.toMatch(/leaddrive/i)
 
     const options = { moduleIds: [], scenarioId: PROSPECT_TO_CLOSED_WON.scenarioId, linkValidDays: 7, sessionDurationMinutes: 120, inactivityMinutes: 30, locale: "az", liveCallEnabled: true, liveSocialEnabled: true }
     const grantOf = async (from: typeof request) => {
@@ -291,9 +415,8 @@ pgDescribe("demo tables on a real Postgres", () => {
   it("stores every event type the demo code writes", async () => {
     const { REPORTED_JOURNEY_EVENTS } = await import("@/lib/demo-center/journey")
     const { writtenDemoEventTypes } = await import("./helpers/demo-event-types")
-    const { autoIssueDemoGrant } = await import("@/lib/demo-center/auto-issue")
     const request = await storedRequest("events@example.az")
-    await autoIssueDemoGrant({ request })
+    await decide(request.id, "allow")
     const grant = await bypass(() => prisma.demoGrant.findFirstOrThrow({ where: { requestId: request.id } }))
 
     const types = new Set([...writtenDemoEventTypes(), ...REPORTED_JOURNEY_EVENTS])
@@ -478,9 +601,8 @@ pgDescribe("demo tables on a real Postgres", () => {
   })
 
   it("stores the Page connection's events in the access trail", async () => {
-    const { autoIssueDemoGrant } = await import("@/lib/demo-center/auto-issue")
     const request = await storedRequest("social-events@example.az")
-    await autoIssueDemoGrant({ request })
+    await decide(request.id, "allow")
     const grant = await bypass(() => prisma.demoGrant.findFirstOrThrow({ where: { requestId: request.id } }))
     for (const eventType of ["SOCIAL_CONNECTED", "SOCIAL_PROVEN", "SOCIAL_AI_REPLIED", "SOCIAL_RELEASED", "SOCIAL_RELEASE_INCOMPLETE"]) {
       await bypass(() => prisma.demoAccessEvent.create({ data: { grantId: grant.id, eventType } }))

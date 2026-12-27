@@ -1,6 +1,7 @@
 "use client"
 
 import { formatDateTime } from "@/lib/format-date"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -1131,6 +1132,7 @@ export default function TicketDetailPage() {
                 : t("handleTimerMinutesSeconds", { minutes: Math.floor(handleTimer / 60), seconds: (handleTimer % 60).toString().padStart(2, "0") })}
             </span>
             {ticket.category && <Badge variant="outline" className="text-xs">{categoryLabel(ticket.category)}</Badge>}
+            <MadeThrough type="ticket" id={ticket.id} />
           </span>}
       actions={done
         ? <Button type="button" variant="outline" data-testid="case-reopen" disabled={updatingStatus} onClick={() => void handleReopen()} className={DESK_BUTTON}><RefreshCw aria-hidden />{td("case.reopen")}</Button>

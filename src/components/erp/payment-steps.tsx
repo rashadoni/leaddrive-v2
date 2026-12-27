@@ -10,10 +10,10 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Loader2, Pencil, Search, Trash2, Undo2 } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
-import { AccountPills, ChartChoice, GO, manat, OPERATION_DRAWING, PaymentChange, PaymentContract, PaymentPaper, figure, useGlance, usePlaceName } from "@/components/erp/payment-parts"
+import { AccountPills, AccountWays, ChartChoice, DepositHint, GO, manat, OPERATION_DRAWING, PaymentChange, PaymentContract, PaymentPaper, PlaceShare, figure, useGlance, usePlaceName } from "@/components/erp/payment-parts"
 import { isSum, paymentPage, type FormField, type PaymentWork } from "@/components/erp/payment-state"
 import { useContractText } from "@/components/erp/document-contract"
-import { EntriesOfDocument } from "@/components/erp/document-entries"
+import { EntriesInPlace, EntriesOfDocument, entriesAddress } from "@/components/erp/document-entries"
 import { erpRequest } from "@/components/erp/request"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
 import { PrintCommand } from "@/components/erp/print-parts"
@@ -25,7 +25,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
 import { documentDateText } from "@/lib/erp/documents"
 import { comesIn, type MoneyKind, type MoneyOperation } from "@/lib/erp/money-documents"
-import { asksParty, isBank, PURPOSE_MAX, VAT_KINDS, vatDueOfParts, type PaymentCommand } from "@/lib/erp/payments"
+import { asksParty, cashMoves, isBank, PURPOSE_MAX, takesFromDeposit, VAT_KINDS, vatDueOfParts, type PaymentCommand } from "@/lib/erp/payments"
 import type { OwedParty, PaymentAction } from "@/lib/erp/payments-store"
 import { cn } from "@/lib/utils"
 
@@ -122,7 +122,7 @@ export function PaymentSteps({ work, looks, onDone }: { work: PaymentWork; looks
           </>
         )}
       </section>
-      {wide && start && <aside className="grid min-w-0 gap-4"><PaymentPaper work={work} /><PaymentChange work={work} /></aside>}
+      {wide && start && <aside className="grid min-w-0 gap-4"><PaymentPaper work={work} /><PaymentChange work={work} /><DepositHint work={work} /></aside>}
     </div>
   )
 }
@@ -184,7 +184,7 @@ function ForStep({ work }: { work: PaymentWork }) {
         {chosen && <PaymentContract work={work} />}
         {chosen && (op.back || settles === "other"
           ? <><SumAndVat work={work} />{op.back && <Returned work={work} />}</>
-          : into ? <><SumAndVat work={work} /><Invoices work={work} /><VatDue work={work} /></> : <><Invoices work={work} /><SumAndVat work={work} /></>)}
+          : into ? <><SumAndVat work={work} /><Invoices work={work} /><VatDue work={work} /></> : <><Invoices work={work} /><AccountWays work={work} /><SumAndVat work={work} /></>)}
       </>
     )
   }
@@ -446,7 +446,7 @@ function Taxes({ work }: { work: PaymentWork }) {
 function CheckStep({ work, onGo }: { work: PaymentWork; onGo: (step: PayStep) => void }) {
   const t = useTranslations("erpWork.payment")
   const steps = useTranslations("erpWork.steps")
-  const { kind, start, form, operation, settles, repaid, open, total, vat, purpose } = work
+  const { kind, start, form, operation, settles, repaid, open, total, vat, purpose, divided, places } = work
   const today = start.now.slice(0, 10)
   const { day } = useDays(today, true)
   const glance = useGlance(today)
@@ -471,7 +471,7 @@ function CheckStep({ work, onGo }: { work: PaymentWork; onGo: (step: PayStep) =>
         {settles && settles !== "other" && repaid.length > 0 && fact(t("whatFor"), repaid.map((one) => { const document = documentOf(one.documentId); return <span key={`${one.documentId}-${one.debtKind}`} className="block">{one.documentId === null ? t(one.debtKind === "advance" ? "advance" : "openDebt") : document ? glance(document) : "—"}: {manat(one.amount.replace("-", ""))}</span> }), true, "fact-for")}
         {counter && work.op?.counter && fact(t(into ? "whatFrom" : "whatFor"), `${counter.code} · ${counter.name}`, true, "fact-counter")}
         {fact(t("sum"), <>{manat(total ?? "0")}{isSum(vat) && <span className="block font-normal text-muted-foreground">{t("vatOf", { sum: figure(vat) })}</span>}</>, true, "fact-sum")}
-        {fact(t(form.otherBankAccountId ? "way" : isBank(kind) ? "account" : "desk"), form.otherBankAccountId ? [placeName(form.bankAccountId), placeName(form.otherBankAccountId)][into ? "reverse" : "slice"]().join(" → ") : placeName(isBank(kind) ? form.bankAccountId : null), true, "fact-place")}
+        {divided && places.length === 2 ? fact(t("ways.title"), places.map((one) => <span key={one.id} className="flex flex-wrap justify-between gap-x-3"><span>{placeName(one.id)}</span><span className="whitespace-nowrap tabular-nums">{manat(one.amount)}</span></span>), true, "fact-place") : fact(t(form.otherBankAccountId ? "way" : isBank(kind) ? "account" : "desk"), form.otherBankAccountId ? [placeName(form.bankAccountId), placeName(form.otherBankAccountId)][into ? "reverse" : "slice"]().join(" → ") : placeName(isBank(kind) ? form.bankAccountId : null), true, "fact-place")}
         {fact(t("day"), day(form.date), true, "fact-day")}
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1 py-3">
           <dt className="w-36 shrink-0 pt-2 text-muted-foreground max-sm:w-full max-sm:text-sm"><Label htmlFor="payment-purpose" className="text-base font-normal">{t("purposeName")}</Label></dt>
@@ -510,6 +510,8 @@ export function PaymentText({ work, looks, fresh, onEdit }: { work: PaymentWork;
   const placeName = usePlaceName(start.accounts)
   const [more, setMore] = useState(false)
   if (!saved) return null
+  /** The goods from one account, the VAT from the other: two sums of one payment (card 040a). */
+  const two = takesFromDeposit(saved) ? cashMoves(kind, saved.operation, saved, saved.amount, saved.lines) : []
   const into = comesIn(kind), quiet = commands.filter((one): one is PaymentAction & PaymentCommand => one === "unpost" || one === "mark" || one === "unmark")
   const [folder, name] = OPERATION_DRAWING[saved.operation]
   const line = (key: string, title: string, under: string, sum: string) => <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5"><span className="min-w-0 flex-1 basis-44"><b className="block break-words leading-snug">{title}</b>{under && <span className="block break-words text-sm leading-snug text-muted-foreground">{under}</span>}</span><b className="ml-auto whitespace-nowrap text-lg tabular-nums">{manat(sum.replace("-", ""))}</b></li>
@@ -533,7 +535,7 @@ export function PaymentText({ work, looks, fresh, onEdit }: { work: PaymentWork;
           {marked && <p className="mb-3 rounded-xl bg-muted/60 px-4 py-3 text-muted-foreground">{words("markedHint")}</p>}
           {!work.op?.moves && <p className="mb-3 rounded-xl bg-muted/60 px-4 py-3 text-muted-foreground" data-testid="moves-nothing">{t(`twins.${saved.operation}` as never)}</p>}
           <p className={cn("text-4xl font-extrabold leading-tight tabular-nums", !posted ? "text-muted-foreground" : into && "text-emerald-700 dark:text-emerald-300")} data-testid="payment-sum">{into ? "+" : "−"}{manat(saved.amount)}</p>
-          <p className="text-muted-foreground">{saved.otherBankAccountId ? [placeName(saved.bankAccountId), placeName(saved.otherBankAccountId)][into ? "reverse" : "slice"]().join(" → ") : placeName(isBank(kind) ? saved.bankAccountId : null)}</p>
+          {two.length === 2 ? <div className="mt-3 grid gap-2.5 @[40rem]:grid-cols-2" data-testid="paid-from">{two.map((one) => <PlaceShare key={one.bankAccountId} part={one.bankAccountId === saved.otherBankAccountId ? "vat" : "goods"} name={placeName(one.bankAccountId)} amount={one.amount} />)}</div> : <p className="text-muted-foreground">{saved.otherBankAccountId ? [placeName(saved.bankAccountId), placeName(saved.otherBankAccountId)][into ? "reverse" : "slice"]().join(" → ") : placeName(isBank(kind) ? saved.bankAccountId : null)}</p>}
           {saved.invoice && <p className="mt-1" data-testid="payment-of-invoice"><Link href={`/invoices/${saved.invoice.id}`} className={cn("font-semibold hover:underline", GO)}>{t("crm.of", { number: saved.invoice.number })}</Link></p>}
           {saved.repaid.length > 0 && work.settles !== "other" && <ul className="mt-3 divide-y border-t" data-testid="payment-repaid">{saved.repaid.map((one) => line(`${one.documentId}-${one.debtKind}`, one.own ? t(one.debtKind === "advance" ? "advance" : "openDebt") : one.document ? glance(one.document) : "—", one.own ? (one.debtKind === "advance" ? t(into ? "restAdvanceIn" : "restAdvanceOut") : "") : t(one.debtKind === "advance" ? "advanceTaken" : one.amount.startsWith("-") ? "paidPart" : "debtOpens"), one.amount))}</ul>}
           {saved.vat && (
@@ -553,7 +555,9 @@ export function PaymentText({ work, looks, fresh, onEdit }: { work: PaymentWork;
           {more && <div className="mt-3 rounded-2xl bg-muted/60 p-3.5" data-testid="payment-quiet"><div className="flex flex-wrap gap-2">{quiet.map((one) => <Button key={one} variant="outline" className="min-h-10" onClick={() => void work.press(one)} disabled={busy} data-testid={`command-${one}`}>{one === "mark" ? <Trash2 className="size-4" aria-hidden /> : <Undo2 className="size-4" aria-hidden />} {words(`commands.${one}`)}</Button>)}</div>{posted && <p className="mt-3 text-sm text-muted-foreground">{t("unpostText")}</p>}</div>}
         </section>
         {/* Posted, it says what it wrote (rule D-1.1); the twin of a transfer writes nothing. */}
-        {posted && work.op?.moves && <EntriesOfDocument id={saved.id} version={saved.updatedAt} />}
+        {posted && work.op?.moves && (two.length === 2
+          ? <EntriesInPlace id={saved.id} version={saved.updatedAt} title={t("written")} side={<Link href={entriesAddress(saved.id)} className={cn("font-semibold hover:underline", GO)} data-testid="document-entries">{t("inBooks")}</Link>} />
+          : <EntriesOfDocument id={saved.id} version={saved.updatedAt} />)}
       </div>
       <aside className="min-w-0"><PaymentPaper work={work} /></aside>
     </div>

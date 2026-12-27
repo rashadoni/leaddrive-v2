@@ -1,11 +1,21 @@
 /**
- * Where a finance notice opens. A bill and a payment order have no page of their own: each opens the tab of «Finance»
- * it is worked on in. `finance` is the notice about coming deadlines, where bills and invoices stand together.
+ * Where a finance notice opens. A bill and a payment order have a page on «Biz ödəyirik» (src/lib/finance/pay); a notice
+ * about several of them opens its list. `finance` is the notice about coming deadlines, where bills and invoices stand
+ * together.
  */
 export const FINANCE_NOTICE_PATHS = {
-  bill: "/finance?tab=payables",
-  payment_order: "/finance?tab=payments",
-  finance: "/finance?tab=payments",
+  bill: "/finance/pay",
+  payment_order: "/finance/pay",
+  finance: "/finance/pay",
 } as const
 
 export type FinanceNoticeEntity = keyof typeof FINANCE_NOTICE_PATHS
+
+const PAGE: Partial<Record<FinanceNoticeEntity, string>> = { bill: "bill", payment_order: "order" }
+
+/** null — not a finance notice. */
+export function financeNoticePath(entityType: string | null | undefined, entityId?: string | null): string | null {
+  if (!entityType || !Object.hasOwn(FINANCE_NOTICE_PATHS, entityType)) return null
+  const page = PAGE[entityType as FinanceNoticeEntity]
+  return page && entityId ? `/finance/pay/${page}-${encodeURIComponent(entityId)}` : FINANCE_NOTICE_PATHS[entityType as FinanceNoticeEntity]
+}

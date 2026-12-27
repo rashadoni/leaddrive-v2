@@ -13,7 +13,7 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { useSession } from "next-auth/react"
 import {
-  ArrowDownToLine, ArrowUpFromLine, Banknote, BarChart3, Check, ClipboardCheck, FileSpreadsheet, Landmark, PiggyBank, Receipt, RefreshCw, ShieldCheck,
+  ArrowDownToLine, ArrowUpFromLine, Banknote, BarChart3, Check, FileSpreadsheet, Landmark, PiggyBank, Repeat, Receipt, RefreshCw, ShieldCheck,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -188,7 +188,7 @@ function Row({ row, onOpen }: { row: AttentionRow; onOpen: (section: string) => 
     title = t("row.payTitle", { name: row.name, number: row.number })
     sub = t("row.paySub", { sum: sum(row.amount, row.currency) })
     pill = left(row.days)
-    action = <Button size="sm" variant="outline" asChild><Link href={`/finance?tab=payables&billId=${row.id}`}>{t("open")}</Link></Button>
+    action = <Button size="sm" variant="outline" asChild><Link href={`/finance/pay/bill-${row.id}`}>{t("open")}</Link></Button>
   } else if (row.kind === "vat") {
     title = vatTitle(row.question, row.month)
     sub = t("row.vatSub", { month: tv(`months.${Number(row.month.slice(5))}`) })
@@ -244,11 +244,10 @@ function Wall({ data, onOpen, sum, day }: { data: PanelData; onOpen: (section: s
       ...(checkPermission(role, "invoices", "read") ? [{ id: "recurring", icon: RefreshCw, tone: "calm" as const, href: "/invoices/recurring", note: t("fig.recurring", { count: tiles.recurring.count }) }] : []),
     ]],
     ["out", [
-      { id: "payables", icon: ArrowUpFromLine, tone: "orange", figure: sum(data.payables.total), note: data.payables.dueSoon ? warm(t("fig.dueSoon", { count: data.payables.dueSoon })) : t("fig.noDue") },
-      { id: "orders", icon: ClipboardCheck, tone: "calm", note: tiles.orders.pending ? warm(t("fig.orders", { count: tiles.orders.pending })) : t("fig.noOrders") },
+      { id: "payables", icon: ArrowUpFromLine, tone: "orange", figure: sum(data.payables.total), href: "/finance/pay", note: tiles.pay.toAgree ? warm(t("fig.toAgree", { count: tiles.pay.toAgree })) : data.payables.dueSoon ? warm(t("fig.dueSoon", { count: data.payables.dueSoon })) : t("fig.noDue") },
+      { id: "monthly", icon: Repeat, tone: "calm", href: "/finance/pay?view=monthly", note: tiles.pay.monthly ? t("fig.monthly", { count: tiles.pay.monthly }) : t("fig.noMonthly") },
     ]],
   ]
-  const SECTION: Record<string, string> = { orders: "payments" }
   const tile = (one: Tile) => {
     const key = one.id === "e-qaime" ? "eqaime" : one.id
     const body = (
@@ -267,7 +266,7 @@ function Wall({ data, onOpen, sum, day }: { data: PanelData; onOpen: (section: s
     const look = "grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-primary sm:grid-cols-[auto_minmax(0,1fr)_auto]"
     return one.href
       ? <Link key={one.id} href={one.href} className={look} data-testid={`panel-tile-${one.id}`}>{body}</Link>
-      : <button key={one.id} type="button" className={look} data-testid={`panel-tile-${one.id}`} onClick={() => onOpen(SECTION[one.id] ?? one.id)}>{body}</button>
+      : <button key={one.id} type="button" className={look} data-testid={`panel-tile-${one.id}`} onClick={() => onOpen(one.id)}>{body}</button>
   }
   return (
     <div className="grid gap-4 lg:grid-cols-2" data-tour-id="finance-wall" data-testid="panel-wall">

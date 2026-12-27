@@ -232,7 +232,7 @@ describe("after the approval, and what waits elsewhere", () => {
     root = createRoot(container)
     session.user = { id: "u-me", role: "admin", modules: { approvals: true, finance: true } }
     await show(createElement(RequestPage, { id: "r1" }))
-    expect(q("request-outcome")?.querySelector("a")?.getAttribute("href")).toBe("/finance?tab=payments")
+    expect(q("request-outcome")?.querySelector("a")?.getAttribute("href")).toBe("/finance/pay/order-p1")
   })
 
   it("«İmzaya göndər» opens the document it made", async () => {

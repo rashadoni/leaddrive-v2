@@ -33,7 +33,7 @@ export interface PageJob {
 }
 
 export const PAGE_JOBS: Record<PageJobId, PageJob> = {
-  "bill-file": { id: "bill-file", module: "finance", scope: "finance", action: "write", href: "/finance?tab=payables&job=bill-file", feature: "bill.from-file" },
+  "bill-file": { id: "bill-file", module: "finance", scope: "finance", action: "write", href: "/finance/pay?job=bill-file", feature: "bill.from-file" },
   "bank-statement": { id: "bank-statement", module: "finance", scope: "finance", action: "write", href: "/finance?tab=bank&job=bank-statement" },
   // «Наши реквизиты» are the organization's settings: the page saves them with the right to change settings.
   "requisites-file": { id: "requisites-file", module: "contracts", scope: "settings", action: "write", href: "/contracts/requisites?job=requisites-file" },

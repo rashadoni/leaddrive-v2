@@ -1,0 +1,44 @@
+/* The owner's page of one request (src/lib/access-gate): its own quiet look, not the CRM's theme — it opens from a
+   letter, on a phone, without signing in. Every class starts with `ag-`. */
+.ag{--ground:#eef1f5;--card:#fff;--ink:#001e3c;--soft:#54677c;--line:#d5dde6;--go:#d14a0c;--ok:#0b7a4b;--okbg:#e3f5ec;--no:#b3261e;--nobg:#fdeceb;--warn:#8a5a00;--warnbg:#fff3d6;
+  min-height:100dvh;display:grid;place-items:start center;padding:clamp(14px,4vw,48px) 14px;background:var(--ground);color:var(--ink);font-size:16px;line-height:1.5}
+@media (prefers-color-scheme:dark){.ag{--ground:#0c1622;--card:#142130;--ink:#eaf1f8;--soft:#9db0c4;--line:#2a3b4e;--go:#ff7a33;--ok:#58d39b;--okbg:#12352a;--no:#ff9a92;--nobg:#3b1b1b;--warn:#f5c869;--warnbg:#3a2d10}.ag .ag-btn.go{color:#1b0c03}}
+.ag *{box-sizing:border-box;min-width:0}
+.ag-card{width:100%;max-width:620px;background:var(--card);border-radius:22px;padding:clamp(18px,4.4vw,34px);display:grid;gap:16px}
+.ag-card h1,.ag-card p,.ag-card ul,.ag-card blockquote{margin:0}
+.ag-wait{display:flex;align-items:center;gap:12px;color:var(--soft)}
+.ag-spin{animation:ag-turn 1s linear infinite}
+@keyframes ag-turn{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.ag-spin{animation:none}}
+.ag-card header{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
+.ag-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:linear-gradient(160deg,#ff9a5c,#d14a0c);color:#fff}
+.ag-mark svg{width:26px;height:26px}
+.ag-kind{color:var(--soft);font-size:15px}
+.ag-card h1{font-size:clamp(21px,5vw,28px);line-height:1.2;letter-spacing:-.02em;font-weight:750;overflow-wrap:anywhere}
+.ag-tags{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}
+.ag-tags li{border-radius:99px;padding:5px 13px;font-size:14px;font-weight:650}
+.ag-tags .good{background:var(--okbg);color:var(--ok)}
+.ag-tags .warn{background:var(--warnbg);color:var(--warn)}
+.ag-who{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.ag-line{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:13px 16px;min-height:58px;color:inherit;text-decoration:none}
+.ag-line+.ag-line{border-top:1px solid var(--line)}
+.ag-line svg{width:21px;height:21px;color:var(--soft)}
+.ag-line b{display:block;font-weight:650;overflow-wrap:anywhere}
+.ag-line small{display:block;color:var(--soft);font-size:14px}
+a.ag-line:hover{background:color-mix(in srgb,var(--line) 32%,transparent)}
+.ag-small{color:var(--soft);font-size:15px}
+.ag-card blockquote{border-radius:14px;padding:12px 16px;background:color-mix(in srgb,var(--line) 32%,transparent);white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+.ag-ask{font-weight:650}
+.ag-acts{display:flex;flex-wrap:wrap;gap:12px}
+.ag-btn{flex:1 1 200px;font:inherit;font-weight:700;min-height:56px;padding:12px 22px;border-radius:99px;border:2px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.ag-btn.go{background:var(--go);border-color:var(--go);color:#fff}
+.ag-btn.no{background:var(--no);border-color:var(--no);color:var(--card)}
+.ag-btn:disabled{opacity:.55;cursor:default}
+.ag :focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.ag-done{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;border-radius:16px;padding:16px;background:color-mix(in srgb,var(--line) 32%,transparent)}
+.ag-done svg{width:28px;height:28px}
+.ag-done.good{background:var(--okbg);color:var(--ok)}
+.ag-done b,.ag-done span{display:block}
+.ag-done span{color:var(--soft);font-size:15px}
+.ag-said{border-radius:14px;padding:12px 16px;background:var(--okbg);color:var(--ok);font-weight:600}
+.ag-said.bad{background:var(--nobg);color:var(--no)}
