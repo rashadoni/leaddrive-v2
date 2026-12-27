@@ -350,6 +350,29 @@ describe("the other sections", () => {
     expect(at<HTMLInputElement>("sheet-vat-1").value).toBe("")
   })
 
+  it("a row of the VAT stands on the document of its debt: the one named brings whose it is, its paper and the VAT inside", async () => {
+    sheet()
+    respond = books({ start: { vat: blank("vat") } })
+    await section("vat", "ru")
+    await press("sheet-add")
+    expect([...at<HTMLSelectElement>("sheet-settlement-1").options].map((one) => one.text)).toEqual(["создаст программа", "№ 214 · Kofe İdxal MMC · 11 800,00", "№ 87 · Qablaşdırma Servis MMC · 5 900,00"])
+    await choose("sheet-settlement-1", "d8")
+    expect([at<HTMLInputElement>("sheet-net-1").value, at<HTMLInputElement>("sheet-vat-1").value, at<HTMLInputElement>("sheet-paperNumber-1").value]).toEqual(["10 000,00", "1 800,00", "214"])
+    await press("command-post")
+    expect((sent("PUT")!.body as { lines: OpeningLine[] }).lines).toMatchObject([{ settlementDocumentId: "d8", counterpartyId: "supplier", itemKind: "goods", vatRate: "18", amount: "10000.00", vat: "1800.00" }])
+  })
+
+  it("the other look keeps what is typed, and the answer about the VAT goes with it", async () => {
+    respond = books()
+    await section("suppliers")
+    await nth("debt-amount", 1, "7080")
+    await press("debt-waits")
+    await press("look-sheet")
+    expect(at<HTMLInputElement>("sheet-credit-2").value).toBe("7080")
+    await press("command-post")
+    expect((sent("PUT")!.body as { lines: OpeningLine[] }).lines.map((one) => [one.amount, one.vatWaits])).toEqual([["11800.00", false], ["7080.00", undefined]])
+  })
+
   it("the VAT of sales is the accountant's form in both looks", async () => {
     respond = books()
     await section("sales_vat", "ru")

@@ -35,7 +35,7 @@ function Read({ section, organization, look, setLook, file, card }: { section: O
   if (!start || !look) return <Page><BackToOpening organization={organization} />{failed ? <Failed text={failed.text} /> : <Waiting />}</Page>
   // The VAT of sales is the accountant's alone: it has no simple look, for it moves nothing.
   const simple = look === "simple" && section !== "sales_vat"
-  return <Opened key={`${start.document.id ?? "new"}|${start.document.updatedAt}|${simple}`} start={start} simple={simple} look={look} setLook={setLook} reread={reread} file={file} card={card} />
+  return <Opened key={`${start.document.id ?? "new"}|${start.document.updatedAt}`} start={start} simple={simple} look={look} setLook={setLook} reread={reread} file={file} card={card} />
 }
 
 function Opened({ start, simple, look, setLook, reread, file, card }: { start: SectionStart; simple: boolean; look: Look; setLook: (look: Look) => void; reread: () => void; file: boolean; card: string }) {

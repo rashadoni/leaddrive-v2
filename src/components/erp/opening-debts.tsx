@@ -130,7 +130,7 @@ function DebtRow({ work, row, card, open, onOpen }: { work: OpeningWork; row: Dr
       </div></div>
       {waits && (
         <label className="col-span-3 flex min-h-8 cursor-pointer items-center gap-2.5 text-[0.95rem] font-semibold leading-snug @[40rem]:col-span-2 @[40rem]:col-start-3">
-          <Switch checked={row.vatWaits === true} disabled={!editable} onCheckedChange={(on) => work.change(row.key, { vatWaits: on })} data-testid="debt-waits" /> {t(suppliers ? "vatWaits" : "vatInBudget")}
+          <Switch checked={row.vatWaits === true} disabled={!editable} onCheckedChange={(on) => work.change(row.key, { vatWaits: on, vatSaid: true })} data-testid="debt-waits" /> {t(suppliers ? "vatWaits" : "vatInBudget")}
         </label>
       )}
       {opened && editable && (

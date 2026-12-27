@@ -66,7 +66,7 @@ export function useSectionStart(section: OpeningSection, organization: string) {
 }
 
 /** A row as it is typed. */
-export interface DraftRow extends Omit<ShownLine, "amount" | "vat"> { key: string; amount: string; vat: string; /** Several contracts stand, and the server asks which. */ asksContract?: boolean }
+export interface DraftRow extends Omit<ShownLine, "amount" | "vat"> { key: string; amount: string; vat: string; /** Several contracts stand, and the server asks which. */ asksContract?: boolean; /** A person answered about the VAT of this debt: it is said in the other look too. */ vatSaid?: boolean }
 const draftOf = (line: ShownLine): DraftRow => ({ ...line, key: pressKey(), amount: typed(line.amount), vat: typed(line.vat) })
 const NOBODY = { counterpartyName: "", contractName: "", cardNumber: "", used: false }
 export const newRow = (section: OpeningSection, more: Partial<DraftRow> = {}): DraftRow => ({
@@ -105,7 +105,7 @@ export function useOpeningSection({ start, simple, onSaved }: { start: SectionSt
   const add = (...more: DraftRow[]) => { touched(); setRows((before) => [...before, ...more]) }
   const remove = (row: string) => { touched(); setWrong((before) => before.filter((one) => one.key !== row)); setRows((before) => before.filter((one) => one.key !== row)) }
   /** «В том числе НДС» of the simple look; the VAT that is inside is still to be taken until a person says it was. */
-  const setVat = (row: DraftRow, mode: VatMode) => change(row.key, { includesVat: mode === "inside", wholeVat: mode === "whole", vatKind: mode === "none" ? "exempt" : "vat18", ...(asksVat(section, row.debtKind) ? { vatWaits: mode !== "none" } : {}) })
+  const setVat = (row: DraftRow, mode: VatMode) => change(row.key, { includesVat: mode === "inside", wholeVat: mode === "whole", vatKind: mode === "none" ? "exempt" : "vat18", ...(asksVat(section, row.debtKind) ? { vatWaits: mode !== "none", vatSaid: true } : {}) })
 
   /** The rows as the books take them; a sum that is not a number is null and stops the press. */
   const read = useMemo(() => rows.map((row) => {
@@ -138,7 +138,7 @@ export function useOpeningSection({ start, simple, onSaved }: { start: SectionSt
       const { settlementDocumentId, debtKind, counterpartyId, contractId, paperNumber, paperDate, vatKind, includesVat, wholeVat, itemKind, vatAccount, vatRate, place, bankAccountId, budgetKind, takesPaymentId } = row
       return {
         settlementDocumentId, debtKind, counterpartyId, contractId, paperNumber, paperDate, vatKind, includesVat, wholeVat, itemKind, vatAccount, vatRate, amount: line.amount, vat: line.vat, place, bankAccountId, budgetKind, takesPaymentId,
-        ...(simple && asksVat(section, debtKind) ? { vatWaits: row.vatWaits === true } : {}),
+        ...((simple || row.vatSaid) && asksVat(section, debtKind) ? { vatWaits: row.vatWaits === true } : {}),
       }
     })
     try {

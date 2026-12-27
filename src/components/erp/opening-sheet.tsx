@@ -4,7 +4,7 @@
  * «Ввод остатков» of one section in the program's form (ERP card 042; rules A-79, A-81, A-83–A-85): the head and every column of its table. The VAT of the debts is
  * written here in its own section; the number of the document of settlement is the program's.
  */
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Check, Loader2, NotebookText, Plus, Save, Trash2, Undo2, X } from "lucide-react"
@@ -12,7 +12,8 @@ import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-proble
 import { entriesAddress } from "@/components/erp/document-entries"
 import { CounterpartyPicker } from "@/components/erp/document-pickers"
 import { useContractsOf } from "@/components/erp/opening-debts"
-import { homePage, newRow, typed, type DraftRow, type OpeningWork } from "@/components/erp/opening-state"
+import { OpeningLoad } from "@/components/erp/opening-load"
+import { homePage, newRow, typed, useSectionStart, type DraftRow, type OpeningWork } from "@/components/erp/opening-state"
 import { figure } from "@/components/erp/payment-parts"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { Tag } from "@/components/erp/work-parts"
@@ -22,10 +23,13 @@ import { Label } from "@/components/ui/label"
 import { VAT_RATES } from "@/lib/erp/document-math"
 import { DOCUMENT_LIMITS, documentDateText } from "@/lib/erp/documents"
 import { ITEM_KINDS, type ItemKind } from "@/lib/erp/nomenclature"
-import { BUDGET_ACCOUNT, BUDGET_KINDS, enteredSide, isDebtSection, openingMoment, sideOfSection, type BudgetKind, type LineField, type OpeningSection } from "@/lib/erp/opening-balances"
+import { BUDGET_ACCOUNT, BUDGET_KINDS, enteredSide, isDebtSection, openingMoment, sideOfSection, vatOfBalance, type BudgetKind, type LineField, type OpeningSection } from "@/lib/erp/opening-balances"
+import type { ShownLine } from "@/lib/erp/opening-balances-store"
 import { VAT_KINDS, type VatKind } from "@/lib/erp/payments"
 import { cn } from "@/lib/utils"
 
+/** A row of the VAT stands on the document of settlement of its debt (rules A-83–A-85): of a supplier's invoice, of a buyer's advance, of a buyer's debt. */
+const DEBTS_OF: Partial<Record<OpeningSection, { section: "suppliers" | "customers"; kind: "debt" | "advance" }>> = { vat: { section: "suppliers", kind: "debt" }, advances_vat: { section: "customers", kind: "advance" }, sales_vat: { section: "customers", kind: "debt" } }
 const SELECT = "h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-60"
 const TH = "px-3 py-2 align-bottom"
 const TD = "px-3 py-2 align-top"
@@ -37,7 +41,7 @@ const COLUMNS: Readonly<Record<OpeningSection, readonly Column[]>> = {
   money: ["account", "place", "sum"], budget: ["account", "budgetKind", "way", "sum"],
 }
 const RIGHT: ReadonlySet<Column> = new Set(["debit", "credit", "net", "vat", "advance", "advanceVat", "sum"])
-const WIDE: Partial<Record<Column, string>> = { counterparty: "min-w-52", contract: "min-w-44", settlement: "min-w-32", paperNumber: "min-w-28", vatKind: "min-w-44", itemKind: "min-w-36", vatAccount: "min-w-28", vatRate: "min-w-28", place: "min-w-56", budgetKind: "min-w-44", way: "min-w-36" }
+const WIDE: Partial<Record<Column, string>> = { counterparty: "min-w-52", contract: "min-w-44", settlement: "min-w-52", paperNumber: "min-w-28", vatKind: "min-w-44", itemKind: "min-w-36", vatAccount: "min-w-28", vatRate: "min-w-28", place: "min-w-56", budgetKind: "min-w-44", way: "min-w-36" }
 
 export function OpeningSheet({ work, looks, card, onSaved }: { work: OpeningWork; looks: ReactNode; card: string; onSaved: () => void }) {
   const t = useTranslations("erpWork.opening")
@@ -46,6 +50,10 @@ export function OpeningSheet({ work, looks, card, onSaved }: { work: OpeningWork
   const { section, document, rows, editable, commands, busy, posted, totals } = work
   const can = (one: (typeof commands)[number]) => commands.includes(one)
   const columns = COLUMNS[section]
+  const debtsOf = DEBTS_OF[section]
+  const others = useSectionStart(debtsOf?.section ?? "suppliers", debtsOf ? work.legalEntityId : "")
+  const cards = (others.start?.document.lines ?? []).filter((one) => one.debtKind === debtsOf?.kind && one.settlementDocumentId)
+  const [loading, setLoading] = useState(false)
   const write = async (how: "write" | "post") => { if (await work.write(how)) onSaved() }
   const press = async (action: "unpost" | "mark") => { if (await work.press(action)) onSaved() }
   const name = s(`sections.${section}`)
@@ -72,14 +80,15 @@ export function OpeningSheet({ work, looks, card, onSaved }: { work: OpeningWork
       <section className="rounded-xl border bg-card" data-testid="opening-lines">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3"><h2 className="font-semibold">{name}</h2>
           {editable && (debts ? (
-            <div className="flex flex-wrap gap-2">{(["debt", "advance"] as const).map((kind) => <Button key={kind} size="sm" variant="outline" onClick={() => work.add(newRow(section, { debtKind: kind, vatKind: null }))} data-testid={`sheet-add-${kind}`}><Plus className="size-4" aria-hidden /> {s(`add.${section}.${kind}`)}</Button>)}</div>
-          ) : <Button size="sm" variant="outline" onClick={() => work.add(newRow(section))} data-testid="sheet-add"><Plus className="size-4" aria-hidden /> {words("lines.add")}</Button>)}
+            <div className="flex flex-wrap gap-2">{(["debt", "advance"] as const).map((kind) => <Button key={kind} size="sm" variant="outline" onClick={() => work.add(newRow(section, { debtKind: kind, vatKind: null }))} data-testid={`sheet-add-${kind}`}><Plus className="size-4" aria-hidden /> {s(`add.${section}.${kind}`)}</Button>)}{!loading && <Button size="sm" variant="outline" onClick={() => setLoading(true)} data-testid="open-file">{t("debts.file")}</Button>}</div>
+          ) : <Button size="sm" variant="outline" onClick={() => work.add(newRow(section, section === "vat" ? { vatAccount: work.choice.inputVat.goods } : {}))} data-testid="sheet-add"><Plus className="size-4" aria-hidden /> {words("lines.add")}</Button>)}
         </div>
+        {loading && editable && <div className="border-b p-3"><OpeningLoad work={work} onClose={() => setLoading(false)} /></div>}
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold text-muted-foreground"><th className={TH}>N</th>{columns.map((one) => <th key={one} className={cn(TH, RIGHT.has(one) && "text-right")}>{s(`columns.${one}`)}</th>)}{editable && <th className="w-10" />}</tr></thead>
           <tbody>
             {!rows.length && <tr><td colSpan={columns.length + 2} className="px-3 py-8 text-center text-muted-foreground" data-testid="sheet-no-lines">{s("nothing")}</td></tr>}
-            {rows.map((row, index) => <SheetRow key={row.key} work={work} row={row} no={index + 1} columns={columns} card={card} />)}
+            {rows.map((row, index) => <SheetRow key={row.key} work={work} row={row} no={index + 1} columns={columns} card={card} cards={cards} />)}
           </tbody>
         </table></div>
         <div className="flex flex-wrap justify-end gap-x-8 gap-y-1 border-t p-3 text-sm" data-testid="sheet-totals">
@@ -92,7 +101,7 @@ export function OpeningSheet({ work, looks, card, onSaved }: { work: OpeningWork
   )
 }
 
-function SheetRow({ work, row, no, columns, card }: { work: OpeningWork; row: DraftRow; no: number; columns: readonly Column[]; card: string }) {
+function SheetRow({ work, row, no, columns, card, cards }: { work: OpeningWork; row: DraftRow; no: number; columns: readonly Column[]; card: string; /** The debts this row may be the VAT of. */ cards: readonly ShownLine[] }) {
   const s = useTranslations("erpWork.opening.sheet")
   const words = useTranslations("erpDocuments")
   const kinds = useTranslations("erpWork.rules.kinds")
@@ -116,6 +125,16 @@ function SheetRow({ work, row, no, columns, card }: { work: OpeningWork; row: Dr
     return row.place === "cash" ? choice.accounts.cash : row.bankAccountId ? choice.bankAccountCodes[row.bankAccountId] ?? "" : ""
   }
   const withVat = (vatRate: string | null, text = row.amount): Partial<DraftRow> => ({ amount: text, vatRate, vat: work.vatOn(text, vatRate) })
+  /** The debt named brings whose it is, its paper and — into empty sums — the VAT inside it. */
+  const take = (id: string) => {
+    const debt = cards.find((one) => one.settlementDocumentId === id)
+    if (!debt) { change({ settlementDocumentId: null, cardNumber: "" }); return }
+    const { net, vat } = vatOfBalance({ amount: debt.amount, includesVat: true, wholeVat: false })
+    change({
+      settlementDocumentId: id, cardNumber: debt.cardNumber, counterpartyId: debt.counterpartyId, counterpartyName: debt.counterpartyName, contractId: debt.contractId, contractName: debt.contractName, paperNumber: debt.paperNumber, paperDate: debt.paperDate,
+      ...(row.amount.trim() ? {} : section === "advances_vat" ? { amount: typed(debt.amount) } : { amount: typed(net), vat: typed(vat), vatRate: "18" }),
+    })
+  }
   const tick = (field: "includesVat" | "wholeVat") => (
     <input type="checkbox" checked={row[field]} disabled={!editable} aria-label={s(`columns.${field}`)} onChange={(event) => change({ includesVat: false, wholeVat: false, [field]: event.target.checked })} className="mt-2.5 size-4 accent-primary" data-testid={`sheet-${field}-${no}`} />
   )
@@ -124,7 +143,12 @@ function SheetRow({ work, row, no, columns, card }: { work: OpeningWork; row: Dr
       case "account": return <span className="inline-block pt-2 font-semibold tabular-nums" data-testid={`sheet-account-${no}`}>{accountOf()}</span>
       case "counterparty": return <div className="-mt-1.5"><CounterpartyPicker id={`party-${row.key}`} label={s("columns.counterparty")} form={{ counterpartyName: row.counterpartyName }} disabled={!editable || row.used || fixed} invalid={Boolean(work.wrongOf(row.key, "counterpartyId"))} onPick={(party) => change({ counterpartyId: party.id, counterpartyName: party.name, contractId: null, contractName: "", asksContract: false })} />{problem("counterpartyId")}</div>
       case "contract": return <><Contract work={work} row={row} no={no} className={bad("contractId")} />{problem("contractId")}</>
-      case "settlement": return <span className="inline-block break-words pt-2 text-muted-foreground tabular-nums">{row.cardNumber || s("cardLater")}</span>
+      case "settlement": if (DEBTS_OF[section]) return (
+        <select value={row.settlementDocumentId ?? ""} disabled={!editable} aria-label={s("columns.settlement")} onChange={(event) => take(event.target.value)} className={SELECT} data-testid={`sheet-settlement-${no}`}>
+          <option value="">{s("cardLater")}</option>{row.settlementDocumentId && !cards.some((one) => one.settlementDocumentId === row.settlementDocumentId) && <option value={row.settlementDocumentId}>{row.cardNumber}</option>}
+          {cards.map((one) => <option key={one.settlementDocumentId} value={one.settlementDocumentId ?? ""}>{[one.paperNumber ? `№ ${one.paperNumber}` : one.cardNumber, one.counterpartyName, typed(one.amount)].join(" · ")}</option>)}
+        </select>
+      ); return <span className="inline-block break-words pt-2 text-muted-foreground tabular-nums">{row.cardNumber || s("cardLater")}</span>
       case "paperNumber": return <><Input value={row.paperNumber} maxLength={40} autoComplete="off" disabled={!editable} aria-label={s("columns.paperNumber")} onChange={(event) => change({ paperNumber: event.target.value })} className={cn("h-9", bad("paperNumber"))} data-testid={`sheet-paperNumber-${no}`} />{problem("paperNumber")}</>
       case "paperDate": return <><Input type="date" value={row.paperDate ?? ""} max={work.openingOn} disabled={!editable} aria-label={s("columns.paperDate")} onChange={(event) => change({ paperDate: event.target.value || null })} className={cn("h-9 w-40 tabular-nums", bad("paperDate"))} data-testid={`sheet-paperDate-${no}`} />{problem("paperDate")}</>
       case "vatKind": return <><select value={row.vatKind ?? ""} disabled={!editable} aria-label={s("columns.vatKind")} onChange={(event) => change({ vatKind: (event.target.value || null) as VatKind | null })} className={cn(SELECT, bad("vatKind"))} data-testid={`sheet-vatKind-${no}`}><option value="" />{VAT_KINDS.map((one) => <option key={one} value={one}>{s(`vatKinds.${one}`)}</option>)}</select>{problem("vatKind")}</>
