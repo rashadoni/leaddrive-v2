@@ -40834,42 +40834,6 @@
     "addEmployeeUserLimit": "Tarif üzrə istifadəçi limiti dolub. Yer boşaldın və ya tarifi genişləndirin.",
     "addEmployeeInvalid": "Adı, nömrəni və emaili yoxlayın.",
     "addEmployeeFailed": "Əlavə etmək alınmadı. Bağlantını yoxlayıb yenidən cəhd edin.",
-    "setupTitle": "Uçotun qurulması: {total} addımdan {done} hazırdır",
-    "setupHint": "Addımlar keçilməyənə qədər hesabatlar səhv sayır: qaydasız günlər gəlməmə kimi görünür, məzuniyyət normasızdır. Onları ardıcıl keçin — hər biri bir neçə dəqiqə çəkir.",
-    "setupDo": "Qur",
-    "setupOpen": "Aç",
-    "setupSteps": {
-      "hours": {
-        "title": "İş vaxtı",
-        "todo": "Gün nə vaxt başlayır və gecikmə nə vaxt sayılır",
-        "done": "Təyin edilib"
-      },
-      "holidays": {
-        "title": "{year} bayramları",
-        "todo": "Rəsmi bayramları və köçürmələri daxil edin",
-        "done": "Daxil edilib: {count} gün"
-      },
-      "branches": {
-        "title": "Filiallar",
-        "todo": "Ofisin ünvanı — girişdəki QR-kod üçün",
-        "done": "Filiallar: {count}"
-      },
-      "leave": {
-        "title": "Məzuniyyət qalıqları",
-        "todo": "Əməkdaşların işə qəbul tarixini yazın — qalıq ondan hesablanır",
-        "done": "İşə qəbul tarixi yazılıb: {total} nəfərdən {count}"
-      },
-      "employees": {
-        "title": "Əməkdaşlar",
-        "todo": "Gəliş və gedişi qeyd edənləri əlavə edin",
-        "done": "Uçotda: {count}"
-      },
-      "app": {
-        "title": "LeadDrive Time tətbiqi",
-        "todo": "Son 30 gündə tətbiqdə heç kim qeyd olunmayıb",
-        "done": "Tətbiqdə qeyd olunur: {total} nəfərdən {count}"
-      }
-    },
     "preparation": {
       "title": "Əməkdaşın işə hazırlığı",
       "hint": "{date} tarixinə olan parametrlər. Bu, telefonun işlədiyinin təsdiqi deyil, məlumatların yoxlanmasıdır.",
@@ -56366,6 +56330,180 @@
       "MTM_ATTENDANCE_DOCUMENTS_OWN": "Öz arayışınızı administrator verir.",
       "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşı yalnız administrator görür.",
       "MTM_ATTENDANCE_CERTIFICATE_NOT_STARTED": "Arayışın tarixində əməkdaş hələ işə başlamayıb."
+    }
+  },
+  "attendanceFirst": {
+    "welcome": "Xoş gəlmisiniz, {name}!",
+    "welcomeNoName": "Xoş gəlmisiniz!",
+    "promise": "{count, plural, one {Bir sual, və uçot işləyir} other {# sual, və uçot işləyir}}",
+    "now": "İndi",
+    "then": "Sonra",
+    "done": "Hazırdır",
+    "next": "Davam et",
+    "skip": "Sonra edərəm",
+    "saving": "Yazılır…",
+    "failed": "Yadda saxlanmadı. Yenidən cəhd edin.",
+    "loading": "Yüklənir…",
+    "steps": {
+      "company": "Şirkət",
+      "hours": "İş vaxtı",
+      "employees": "Əməkdaşlar",
+      "marking": "Qeydiyyat",
+      "app": "Tətbiq"
+    },
+    "company": {
+      "title": "Şirkətinizin VÖEN-i neçədir?",
+      "text": "Ad, ünvan və direktoru vergi reyestrindən özümüz götürürük.",
+      "find": "Tap",
+      "finding": "Axtarırıq…",
+      "edit": "Düzəliş et",
+      "name": "Ad",
+      "address": "Ünvan",
+      "director": "Direktor",
+      "confirm": "Düzdür, davam et",
+      "byHand": "Reyestr tapmadısa, özünüz yazın.",
+      "needName": "Şirkətin adını yazın.",
+      "live": "Əmrləriniz belə çıxacaq",
+      "order": "İşə qəbul haqqında ƏMR № 1-K",
+      "orderText": "Aysel Nümunəvi menecer vəzifəsinə qəbul edilsin.",
+      "full": "Boş yer qalmadı.",
+      "blank": "VÖEN-i yazın: boş yerlər özü dolacaq."
+    },
+    "hours": {
+      "title": "İş günü nə vaxt başlayır?",
+      "text": "Ayrı qrafiki olanlara sonra öz vaxtını verərsiniz.",
+      "days": "Hansı günlər işləyirsiniz?",
+      "d5": "5 gün",
+      "d5t": "B.e. – Cümə",
+      "d6": "6 gün",
+      "d6t": "B.e. – Şənbə",
+      "d7": "Hər gün",
+      "d7t": "Növbələri sonra qurarsınız",
+      "start": "Başlayır",
+      "end": "Bitir",
+      "minus30": "−30 dəq",
+      "plus30": "+30 dəq",
+      "earlier": "{what}: 30 dəqiqə əvvəl",
+      "later": "{what}: 30 dəqiqə sonra",
+      "grace": "Neçə dəqiqə gecikməyə göz yumulur?",
+      "none": "Heç",
+      "minutes": "{count} dəqiqə",
+      "holidays": "{year} bayramları əlavə olunsun",
+      "holidaysText": "Daimi bayramlar indi, Ramazan və Qurban hökumətin qərarından sonra",
+      "holidaysFailed": "İş vaxtı yazıldı, bayramlar yox. Onları Parametrlərdə əlavə edin.",
+      "live": "Sistem belə sayacaq",
+      "came": "{time} gəldi",
+      "onTime": "Vaxtında",
+      "lateWord": "Gecikib",
+      "lunch": "Nahar {from}–{to} iş vaxtına düşmür.",
+      "from": "{date} tarixindən sayılır."
+    },
+    "employees": {
+      "title": "Kim işləyir?",
+      "text": "İki-üç nəfərlə başlayın, qalanını sonra əlavə edərsiniz.",
+      "name": "Ad, soyad",
+      "phone": "WhatsApp nömrəsi",
+      "add": "Əlavə et",
+      "adding": "Əlavə edirik…",
+      "needName": "Ad və soyadı yazın.",
+      "open": "Əməkdaşlar səhifəsində aç",
+      "excel": "Excel siyahınız var?",
+      "live": "Komandanız: {count}",
+      "empty": "Hələ boşdur. Birinci əməkdaşı əlavə edin.",
+      "more": "və daha {count}",
+      "seats": "Əməkdaşlar tarifdə istifadəçi yeri tutmur."
+    },
+    "marking": {
+      "title": "Gəldiklərini necə qeyd etsinlər?",
+      "text": "Hamısı öz telefonu ilə. Sonra dəyişmək olar.",
+      "button": "Sadəcə düymə",
+      "buttonText": "Ən sadəsi. Harada basdığını yoxlamır",
+      "qr": "Girişdə QR",
+      "qrText": "Girişdəki planşetdən kodu oxudur",
+      "double": "QR və telefonun yeri",
+      "doubleText": "Ən ciddisi. Əməkdaş razılıq verir",
+      "where": "Ofisiniz haradadır?",
+      "pick": "Xəritədə göstər",
+      "change": "Yeri dəyiş",
+      "radius": "Bu nöqtədən {meters} m",
+      "needPlace": "Ofisi xəritədə göstərin.",
+      "onMap": "Ofis xəritədə var.",
+      "office": "Ofis",
+      "pointOnly": "Xəritədə seçilmiş nöqtə",
+      "afterQr": "Girişdəki planşeti sonra qoşacaqsınız. O vaxta qədər gəliş yerin təsdiqi olmadan yazılır.",
+      "afterDouble": "Telefonun yeri razılıq mətnini Parametrlərdə təsdiqləyəndən sonra yoxlanır.",
+      "live": "Əməkdaş bunu görəcək. Basın",
+      "came": "Gəldim",
+      "scan": "QR-ı oxut",
+      "marked": "Qeyd olundu",
+      "idle": "İş günü başlamayıb",
+      "noPlace": "yer yoxlanmayıb",
+      "inOffice": "ofisdə"
+    },
+    "app": {
+      "title": "Tətbiqi əməkdaşlara verin",
+      "text": "Hərəsi öz nömrəsi ilə girir, kod WhatsApp-a gəlir.",
+      "message": "Salam! Gəliş-gedişi telefonda qeyd edirik.\n1. LeadDrive Time tətbiqini yükləyin: {url}\n2. Öz nömrənizi yazın, kod WhatsApp-a gələcək\n3. İşə çatanda qeyd edin",
+      "send": "Mətni WhatsApp-da aç",
+      "sendText": "Qrupu özünüz seçib göndərirsiniz",
+      "print": "Vərəqəni çap et",
+      "printText": "QR və addımlar, divara asmaq üçün",
+      "finish": "Hazırdır",
+      "live": "Tətbiqə girdi: {count} / {total}",
+      "in": "Girdi",
+      "wait": "Gözləyirik",
+      "self": "Siyahı özü yenilənir. Gözləmək lazım deyil.",
+      "nobody": "Əvvəl əməkdaşları əlavə edin."
+    },
+    "back": {
+      "title": "Növbəti addım: {step}",
+      "text": "{total} addımdan {done} hazırdır, yazdıqlarınız qalıb",
+      "go": "Davam et",
+      "empty": "Burada bu gün kimin gəldiyi görünəcək",
+      "emptyText": "Birinci əməkdaş əlavə olunan kimi."
+    },
+    "ready": "Hər şey hazırdır. İlk qeydi gözləyirik.",
+    "works": "Uçot işləyir. İlk qeyd: {name}, {time}",
+    "worksText": "Parametrləri istənilən vaxt dəyişə bilərsiniz.",
+    "laterTitle": "Vaxtınız olanda",
+    "open": "Aç",
+    "laterItems": {
+      "company": {
+        "title": "Şirkət məlumatları",
+        "text": "Əmrlərdə ad və direktor boş qalmasın"
+      },
+      "hours": {
+        "title": "İş vaxtı",
+        "text": "Gün nə vaxt başlayır və gecikmə nə vaxt sayılır"
+      },
+      "holidays": {
+        "title": "Bayramlar",
+        "text": "Yoxdursa, bayram günü gəlməmə sayılır"
+      },
+      "marking": {
+        "title": "Ofisin yeri",
+        "text": "Girişdəki QR-kod üçün"
+      },
+      "screen": {
+        "title": "Girişdəki ekran",
+        "text": "Planşeti qoşun, QR-kodu o göstərir"
+      },
+      "consent": {
+        "title": "Razılıq mətni",
+        "text": "Təsdiqləyin, telefonun yeri yoxlansın"
+      },
+      "leave": {
+        "title": "Məzuniyyət qalıqları",
+        "text": "İşə qəbul tarixlərini yazın, qalıq özü hesablanacaq"
+      },
+      "contracts": {
+        "title": "Əmək müqavilələri",
+        "text": "Karta əsasən hazırlanır, telefonda imzalanır"
+      },
+      "pay": {
+        "title": "İlk əmək haqqı",
+        "text": "Maaşları yazın, ay tabeldən hesablanacaq"
+      }
     }
   },
   "personnelCompany": {
