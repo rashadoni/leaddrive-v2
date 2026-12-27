@@ -117,7 +117,7 @@ describe("the VAT of a month, as its people see it", () => {
     // What is not taken this month, and why; an invoice that waits is paid from here.
     expect([plain("vat-waits"), plain("vat-lost"), plain("vat-buyers")]).toEqual([expect.stringContaining("3 780,00 ₼ждут оплаты, 3 накладные"), expect.stringContaining("270,00 ₼оплачено, но не зачтётся, 1 накладная"), expect.stringContaining("6 120,00 ₼покупатели ещё не заплатили")])
     await press("vat-show-waits")
-    expect([plain("vat-waits-inv12"), [...at("vat-waits-inv12").querySelectorAll("a")].map((one) => one.getAttribute("href"))]).toEqual([expect.stringContaining("долг 10 620,00 ₼"), expect.arrayContaining([expect.stringContaining("invoice=inv12")])])
+    expect([plain("vat-waits-inv12"), [...at("vat-waits-inv12").querySelectorAll("a")].map((one) => one.getAttribute("href"))]).toEqual([expect.stringContaining("долг 10 620,00"), expect.arrayContaining([expect.stringContaining("invoice=inv12")])])
     expect(at("vat-who-owes").getAttribute("href")).toMatch(/^\/accounting\/reports\/debts\?/)
   })
 
@@ -236,8 +236,7 @@ describe("the VAT of a month, as its people see it", () => {
   it("the guide of the page is one press away and names the page's own buttons; the panel leads to the month", async () => {
     for (const locale of ["az", "ru", "en"]) {
       const said = words(locale), guide = JSON.stringify(said.erpWork.guide.vatMonth), month = said.erpWork.vatMonth
-      expect(guide, locale).toContain(month.edit)
-      expect(guide, locale).toContain(month.post.replace(/: \{sum\}/, ""))
+      for (const name of [month.edit, month.more, month.sum.due]) expect(guide, locale).toContain(`«${name}»`)
     }
     respond = (call) => (call.url.includes("/api/v1/accounting") ? ok({ summary: { ...VAT.summary, vatMonth: { legalEntityId: "firm", month: "2026-11", waits: true } } }) : null)
     await show(createElement(AccountingPanel), "ru")

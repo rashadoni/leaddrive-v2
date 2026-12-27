@@ -44532,14 +44532,14 @@
           "text": "Təchizatçının ƏDV-si yalnız ödənişdən sonra əvəzləşir. Kassadan ödəniş sayılmır."
         },
         "two": {
-          "name": "Ayın sonunda «Əvəzləşdirməni keçir»",
+          "name": "Ayın sonunda əvəzləşdirməni keçirin",
           "text": "Siyahını proqram özü yığır. Baxın, lazım deyilsə, qaiməni çıxarın və düyməni basın."
         },
         "three": {
           "name": "«Ödəniləcək»: büdcəyə borcunuz",
           "text": "Satışın ƏDV-sindən təchizatçıya ödədiyiniz ƏDV çıxılır. Hər rəqəmə basıb haradan gəldiyini görün."
         },
-        "trouble": "Səhv etdiniz? «Dəyiş» düyməsini basın və ya «Daha çox» → «Keçirilməni ləğv et»."
+        "trouble": "Səhv etdiniz? «Dəyiş» düyməsini basın və ya «Daha çox» açıb keçirilməni ləğv edin."
       }
     },
     "start": {

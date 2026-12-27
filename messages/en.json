@@ -44536,14 +44536,14 @@
           "text": "A supplier’s VAT is taken off only after the payment. Payment from the cash desk does not count."
         },
         "two": {
-          "name": "At the end of the month «Post the offset»",
+          "name": "At the end of the month post the offset",
           "text": "The program gathers the list. Look through it, leave out what you do not need and press the button."
         },
         "three": {
           "name": "«To pay»: what you owe to the budget",
           "text": "The VAT paid to suppliers is taken off the VAT on sales. Press any figure to see where it comes from."
         },
-        "trouble": "Posted by mistake? Press «Change», or «More» → «Unpost»."
+        "trouble": "Posted by mistake? Press «Change», or open «More» and unpost it."
       }
     },
     "start": {

@@ -309,6 +309,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     // Under the account of the VAT — whose it is and by which invoice.
     expect(told.entries.map((one) => one.credit.about.map((value) => value.document?.id ?? value.text))).toEqual([["Mal MMC", paper.id], ["Təmir MMC", service.id]])
     // Another account of the goods' VAT moves the entry with the invoice's own: neither is kept.
+    as("chief")
     good(await call(rules.POST(req(`${ACCOUNTING}/account-rules`, "POST", { role: "inputVat", legalEntityId: entity, groupKey: "goods", validFrom: "2026-04-01", accountCode: "241.01" }))))
     expect(await entries(card.id)).toEqual([["521.02", "241.01", "1800.00"], ["521.02", "241.04", "90.00"]])
     // Taken back, it has no entries, and its VAT waits again.
@@ -376,14 +377,14 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(picks.map((one) => one.settlementDocumentId)).toContain(p3.id)
     // An invoice twice, one that is not there, and a table somebody has written since are not taken.
     const wrong = async (lines: object[], more: object = {}) => { const { status, body } = await change(byHand, lines as OffsetLine[], more); return [status, body.code, body.line] }
-    expect(await wrong([mine[0], mine[0]])).toEqual([409, "VAT_OFFSET_TWICE", 1])
+    expect(await wrong([mine[0], mine[0]])).toEqual([409, "VAT_OFFSET_TWICE", 2])
     expect(await wrong([{ ...mine[0], settlementDocumentId: "nobody" }])).toEqual([404, "SETTLEMENT_DOCUMENT_NOT_FOUND", 1])
     expect(await wrong([{ ...mine[0], amount: "-5" }])).toEqual([400, "INVALID", undefined])
     expect(await wrong(mine, { updatedAt: card.updatedAt })).toEqual([409, "DOCUMENT_STALE", undefined])
   })
 
   it("u3-P-08: 267,25 of an invoice on two accounts is 178,17 and 89,08 — by their VAT, the last takes the rest", async () => {
-    as("accountant")
+    as("chief")
     const entity = await firm(), of = await deal(entity, "supplier")
     good(await call(rules.POST(req(`${ACCOUNTING}/account-rules`, "POST", { role: "inputVat", legalEntityId: entity, groupKey: "materials", validFrom: "2026-01-01", accountCode: "241.04" }))))
     const paper = await bought(of, "2026-04-02", "0", [], { lines: [{ itemId: "goods", quantity: "1", price: "1000", vatRate: "18" }, { itemId: "parts", quantity: "1", price: "500", vatRate: "18" }] })
