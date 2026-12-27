@@ -137,7 +137,7 @@ async function notifyOverdue(of: "bills" | "invoices", rows: FinanceDue[], orgId
     category: (settings) => settings.overdue,
     letter: overduePaymentsLetter({ of, rows }),
     icon: "🔴",
-    path: bills ? FINANCE_NOTICE_PATHS.bill : "/finance?tab=receivables",
+    path: bills ? FINANCE_NOTICE_PATHS.bill : "/invoices?view=customers",
     bell: {
       text: overduePaymentsNotice({ of, rows }),
       type: "warning", kind: bills ? "bill.overdue" : "invoice.overdue", entityType: bills ? "bill" : "invoice",

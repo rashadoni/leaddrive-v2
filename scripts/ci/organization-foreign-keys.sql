@@ -276,6 +276,7 @@ BEGIN
     'insurance_service_team_members',
     'intent_signal_config',
     'invoice_payments',
+    'invoice_reminders',
     'invoices',
     'journey_enrollments',
     'journeys',

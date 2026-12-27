@@ -15,6 +15,7 @@
  * (src/app/api/v1/contracts/[id]/create-invoice), so two presses — or a press and the job — do
  * not make two invoices for one share or one month.
  */
+import { planForNewInvoice } from "@/lib/invoices/reminder-default"
 import crypto from "crypto"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
@@ -176,7 +177,7 @@ export async function invoiceStage(
     if (!fresh) return { refused: "NOT_FOUND" as const }
     if (fresh.invoice && !["cancelled", "refunded"].includes(fresh.invoice.status)) return { refused: "STAGE_INVOICED" as const }
     const invoice = await tx.invoice.create({
-      data: shareInvoiceData({ orgId, contract, invoiceNumber: await generateInvoiceNumber(orgId, tx), share, percent, services, vatRate, paymentDays: doc.paymentDays, issueDate }),
+      data: { reminderPlan: await planForNewInvoice(orgId), ...shareInvoiceData({ orgId, contract, invoiceNumber: await generateInvoiceNumber(orgId, tx), share, percent, services, vatRate, paymentDays: doc.paymentDays, issueDate }) },
       select: { id: true, invoiceNumber: true },
     })
     const event = stage.trigger === "event" && !stage.eventAt ? { eventAt: issueDate, eventBy: input.userId } : {}
@@ -341,6 +342,7 @@ async function issueMonth(orgId: string, documentId: string, contractId: string,
     const invoiceNumber = await generateInvoiceNumber(orgId, tx)
     return tx.invoice.create({
       data: {
+        reminderPlan: await planForNewInvoice(orgId),
         organizationId: orgId,
         invoiceNumber,
         title: `${contract.title} — ${monthLabel(month)}`,

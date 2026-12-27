@@ -4029,6 +4029,23 @@ has expired», и об этом не сказал никто: нашли слу�
 - Стерегут `finance-bill-payment-postgres.test.ts` (гейт «Finance bill payment database gate»), `finance-api-authorization.test.ts`,
   `finance-payment-orders-role-ui.test.ts`, `finance-bill-dialog-ui.test.ts`, `invoice-card-actions-ui.test.ts`.
 
+## «Счета клиентам» — `src/lib/invoices/board.ts`, `remind.ts`, `src/components/invoices/{board,card,form}` (2026-12-27)
+
+Владелец по макету `docs/mockups/invoices` — «Давай, строй» (шаг 3 аудита «Финансов»). Список, должники («По клиентам» — бывшая вкладка
+«Дебиторка», её адреса ведут сюда), «Каждый месяц», карточка и форма из трёх вопросов.
+
+- **Группу счёта, его долг и возраст долга решает `board.ts`** для экрана, Excel и напоминаний. Новая цифра — туда и в `lib-invoice-board.test.ts`.
+  Валюты не складываются.
+- **Напоминание — только через `remind.ts`**: строка `invoice_reminders`, состояние счёта не меняется. «Напомнить просрочившим» пропускает тех, кому
+  сегодня уже писали. WhatsApp открывается у человека с текстом и хранится как «открыт», а не «отправлен».
+- **«CRM напоминает сама» выключено, пока человек не включил** у счёта (`Invoice.reminderPlan`) или администратор — для всех новых
+  (`settings.invoice.reminderPlan`). Один день плана — одно письмо (уникальный индекс, строка пишется до отправки), с 9 до 18 по часам компании;
+  нечем отправить — день возвращается. Счёт, который ведёт прежняя цепочка, план пропускает. **Новый `invoice.create` берёт `planForNewInvoice`.**
+- **«Клиент открыл» пишет публичная страница счёта** при первом открытии не сотрудником. До 27.12 это поле не заполнял никто.
+- Не сделано: отправка напоминаний WhatsApp самим сервером (нужен шаблон Meta). Видеоуроки счетов сняты на прежних экранах.
+- Стерегут `invoice-board-postgres.test.ts` (шаг «Finance open items database gate»), `lib-invoice-board.test.ts`, `invoice-board-ui.test.ts`,
+  `invoice-card-actions-ui.test.ts`, `invoice-create-form-ui.test.ts`.
+
 ## Счёт поставщика: внести, исправить, приложить файл — `src/lib/finance/bill-store.ts` (2026-12-14)
 
 Владелец: «Да, начни» на второй шаг разбора «Финансов». Счёт можно было только внести, и ошибка в нём оставалась навсегда:

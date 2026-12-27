@@ -22,6 +22,7 @@ import { runPersonnelDeadlines } from "@/lib/mtm/personnel-deadlines-store"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { inboxMemoryTick, isInboxMemoryMinute } from "@/lib/inbox/ai-memory-summary-tick"
 import { followUpsTick, isFollowUpsMinute } from "@/lib/inbox/follow-ups-tick"
+import { invoiceRemindersTick, isInvoiceReminderMinute } from "@/lib/invoices/reminders-tick"
 import { isSocialReportMinute, socialReportTick } from "@/lib/social/report/mail-tick"
 import { isWeeklyReportMinute, weeklyReportTick } from "@/lib/call-quality/weekly-report-run"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
@@ -176,6 +177,8 @@ function analyseCallsAfterTheAnswer(now: Date) {
   // Once an hour, on a minute of its own: does Meta still accept every WhatsApp number's key, and does the
   // number LeadDrive writes from hold its signing templates (lib/whatsapp-upkeep-tick).
   const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick
+    // Invoices whose customers the CRM itself reminds (lib/invoices/remind): minutes 25 and 55, two of the report's six.
+    : isInvoiceReminderMinute(now) ? invoiceRemindersTick
     // Monday morning: the weekly report on calls to the people who lead (lib/call-quality/weekly-report-run).
     : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : isWeeklyReportMinute(now) ? weeklyReportTick
     // Monday morning: the weekly report on the brands (lib/social/report/mail).

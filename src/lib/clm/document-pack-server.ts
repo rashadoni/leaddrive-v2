@@ -9,6 +9,7 @@
  * The invoice is not pushed to an ERP here, as a payment share's invoice is not: it is a draft made before the
  * contract may be signed, and it reaches nobody until a person sends it.
  */
+import { planForNewInvoice } from "@/lib/invoices/reminder-default"
 import crypto from "crypto"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
@@ -238,6 +239,7 @@ export async function makeDocumentPack(
       const issueDate = new Date(now)
       invoice = await tx.invoice.create({
         data: {
+          reminderPlan: await planForNewInvoice(orgId),
           organizationId: orgId,
           invoiceNumber: await generateInvoiceNumber(orgId, tx),
           title: contract.title,

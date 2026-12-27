@@ -5,7 +5,7 @@
  * Köhnə birgə "budgeting" məqaləsindən ayrılıb: yalnız
  * Maliyyə → İcmal tabını əhatə edir (il/dövr seçimi, Excel ixracı,
  * xəbərdarlıqlar, 5 kart, trend/struktur/yaş qrafikləri,
- * maliyyə xülasəsi). Debitor/Kreditor/Fondlar/Ödənişlər tabları
+ * maliyyə xülasəsi). Kreditor/Fondlar/Ödənişlər tabları
  * AYRI səhifələrdir və bura DAXİL DEYİL.
  */
 import {
@@ -34,9 +34,9 @@ export default function FinanceoverviewHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda <HelpKey>Maliyyə</HelpKey> adı, yanında tur təkrarı və kömək düymələri var.
-          Altında beş tab durur: <HelpKey>İcmal</HelpKey>, <HelpKey>Debitor (A/R)</HelpKey>,{" "}
-          <HelpKey>Kreditor (A/P)</HelpKey>, <HelpKey>Fondlar</HelpKey> və{" "}
-          <HelpKey>Ödənişlər</HelpKey>. Bu məqalə yalnız <strong>İcmal</strong> tabını izah edir.
+          Altında bölmələr durur: <HelpKey>İcmal</HelpKey>, <HelpKey>Kreditor (A/P)</HelpKey>,{" "}
+          <HelpKey>Bank</HelpKey>, <HelpKey>Fondlar</HelpKey>, <HelpKey>Ödənişlər</HelpKey> və başqaları. Sizə kim borcludur —{" "}
+          <HelpKey>Hesab-fakturalar</HelpKey> → <HelpKey>Müştərilər</HelpKey> görünüşündədir. Bu məqalə yalnız <strong>İcmal</strong> tabını izah edir.
           İcmal tabının yuxarısında <strong>Maliyyə icmalı</strong> başlığı və seçilmiş dövr (məs.
           «2026 ili üçün əsas göstəricilər» və ya tarix aralığı) yazılır; sağda dövr idarəetmələri və{" "}
           <HelpKey>Excel ixrac</HelpKey> düyməsi var. Altda — varsa — xəbərdarlıqlar zolağı, sonra beş
@@ -128,7 +128,7 @@ export default function FinanceoverviewHelpAz() {
             Xəbərdarlıqda <HelpKey>Aç</HelpKey> keçidi varsa onu basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sizi həmin problemin aid olduğu səhifəyə (məs. gecikmiş fakturalar üçün Debitor tabına)
+            Sizi həmin problemin aid olduğu səhifəyə (məs. gecikmiş hesablar üçün borclu müştərilərin siyahısına)
             keçirir ki, oradan birbaşa hərəkət edə biləsiniz. Hər xəbərdarlıqda bu keçid olmaya da bilər.
           </HelpCallout>
         </HelpStep>
