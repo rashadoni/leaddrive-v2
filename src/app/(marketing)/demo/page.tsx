@@ -274,7 +274,7 @@ export default function DemoPage() {
 
       {/* Product story — the same scenario vignettes the landing uses.
           The old gallery rendered public/marketing/*.png, which were captured
-          on the live «Güvən Technology» tenant and leaked client names, phone
+          on the live tenant and leaked client names, phone
           numbers and the company's own P&L to anonymous visitors
           (docs/isms/evidence/2026-08-31-marketing-screenshots-data-exposure.md).
           Scenes carry the same story with nothing real in them; real captures

@@ -100,7 +100,7 @@ beforeEach(() => {
   state.lastUpdate = null
   state.lastCreate = null
   state.user = {
-    id: "u1", organizationId: "org_1", name: "Mehriban", email: "m@azmade.az", role: "viewer", isActive: true,
+    id: "u1", organizationId: "org_1", name: "Mehriban", email: "m@client-b.example", role: "viewer", isActive: true,
   }
   vi.clearAllMocks()
 })
@@ -152,7 +152,7 @@ describe("PUT /api/v1/users/[id] — role validation", () => {
       "user_deactivated",
       "user",
       "u1",
-      "m@azmade.az",
+      "m@client-b.example",
       expect.objectContaining({
         userId: "admin_1",
         oldValue: expect.objectContaining({ isActive: true }),
@@ -295,7 +295,7 @@ describe("module access (hiddenModules)", () => {
     // Catalog order, not the order the form sent.
     expect(state.lastUpdate.data.hiddenModules).toEqual(["marketing", "finance"])
     expect(logAudit).toHaveBeenCalledWith(
-      "org_1", "user_updated", "user", "u1", "m@azmade.az",
+      "org_1", "user_updated", "user", "u1", "m@client-b.example",
       expect.objectContaining({
         oldValue: expect.objectContaining({ hiddenModules: [] }),
         newValue: expect.objectContaining({ hiddenModules: ["marketing", "finance"] }),
