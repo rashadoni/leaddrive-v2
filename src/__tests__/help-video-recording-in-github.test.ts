@@ -3,14 +3,15 @@
  * and the master set a release pulls is the committed one with only the new films changed.
  */
 import { execFileSync } from "node:child_process"
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
 import { filmPlan, MORNING } from "../../scripts/help-video/film-plan.mjs"
-import { phrasesOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
+import { lessonText, narratorStyle } from "../../scripts/help-video/gemini-voice.mjs"
+import { lessonsOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
 
 const A = "a".repeat(64), B = "b".repeat(64), C = "c".repeat(64)
 const line = (digest: string, name: string) => `${digest}  ${name}\n`
@@ -80,11 +81,29 @@ describe("the narration", () => {
     expect(said.filter(([, text]) => /\bnigar/i.test(text)).map(([where]) => where)).toEqual([])
   })
 
-  it("hands the Azerbaijani phrases to the host by scene and takes its key from nowhere else", () => {
-    const scenario = { scenes: [{ voice: { az: "Salam" } }, { voice: { az: "Sağ olun" } }] }
-    expect(phrasesOf({ "personnel-x": scenario }, "az", ["personnel-x"])).toEqual({ "personnel-x.az.scene-01": "Salam", "personnel-x.az.scene-02": "Sağ olun" })
+  // The owner heard «CRM» in the lessons of a program that is StaffDrive for its own clients (2026-12-27).
+  it("calls the program a program in every lesson of the section", async () => {
+    const scenarios = (await import("../../video/scenarios/overrides.mjs")).default as Record<string, { scenes?: unknown[] }>
+    const lessons = lessonsOf(scenarios, ["az", "ru", "en"], Object.keys(scenarios).filter((name) => name.startsWith("personnel-"))) as Record<string, string[]>
+    expect(Object.keys(lessons).length).toBeGreaterThan(60)
+    expect(Object.entries(lessons).flatMap(([name, texts]) => texts.filter((text) => /CRM/i.test(text)).map(() => name))).toEqual([])
+  })
+
+  // Asked for a phrase alone, the voice guessed the language and the manner from it: some came out Turkish, some flat (2026-12-27).
+  it("tells the voice its language and one manner, and gives it the lesson whole", () => {
+    expect(narratorStyle("az")).toMatch(/^always Azerbaijani as spoken in Baku, never Turkish/)
+    const manner = (lang: string) => narratorStyle(lang).split("; ").slice(1).join("; ")
+    expect(new Set(["az", "ru", "en"].map(manner)).size).toBe(1)
+    expect(() => narratorStyle("de")).toThrow('no manner is written for "de"')
+    expect(lessonText(["Salam.", "Sağ olun."], "<long pause>")).toBe("Salam.\n\n<long pause>\n\nSağ olun.")
+    expect(lessonText("Salam.")).toBe("Salam.")
+  })
+
+  it("hands the lessons to the host whole and takes its key from nowhere else", () => {
+    const scenario = { scenes: [{ voice: { az: "Salam", ru: "Привет" } }, { voice: { az: "Sağ olun", ru: "Спасибо" } }] }
+    expect(lessonsOf({ "personnel-x": scenario }, ["az", "ru"], ["personnel-x"])).toEqual({ "personnel-x.az": ["Salam", "Sağ olun"], "personnel-x.ru": ["Привет", "Спасибо"] })
     bin = mkdtempSync(join(tmpdir(), "phrases-"))
-    writeFileSync(join(bin, "phrases.json"), JSON.stringify({ "personnel-x.az.scene-01": "Salam" }))
+    writeFileSync(join(bin, "phrases.json"), JSON.stringify({ "personnel-x.az": ["Salam"] }))
     let said = ""
     try {
       execFileSync(process.execPath, ["scripts/help-video/gemini-voice.mjs", join(bin, "phrases.json"), join(bin, "out")], { env: { NODE_ENV: "test", PATH: "/nowhere" }, encoding: "utf8", stdio: "pipe" })
@@ -150,20 +169,33 @@ describe("who films what", () => {
   })
 })
 
-describe("a phrase that has been spoken", () => {
+describe("a lesson that has been spoken", () => {
   let dir = ""
   afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }) })
+  const run = (name: string, said: Record<string, unknown>, files: string[]) => {
+    const at = join(dir, name)
+    mkdirSync(at)
+    writeFileSync(join(at, "said.json"), JSON.stringify(said))
+    for (const file of files) writeFileSync(join(at, file), `${name} ${file}`)
+    return at
+  }
 
-  it("is taken by its text wherever it stands now, and only what is new is left to say", async () => {
+  it("is taken with the same words, voice and model, and anything else is left to say", () => {
     dir = mkdtempSync(join(tmpdir(), "spoken-"))
-    const old = (await import("../../video/scenarios/overrides.mjs")).default as Record<string, { scenes: { voice: { az: string } }[] }>
-    const [first, second] = sceneTexts(old["personnel-reports"], "personnel-reports", "az")
-    writeFileSync(join(dir, "personnel-reports.az.scene-01.pcm"), "one")
-    writeFileSync(join(dir, "personnel-reports.az.scene-02.pcm"), "two")
-    writeFileSync(join(dir, "personnel-gone.az.scene-01.pcm"), "a lesson that is no more")
-    const left = await takeSpoken({ "x.az.scene-01": "Bu cümlə yenidir.", "x.az.scene-02": second, "x.az.scene-03": first }, join(dir, "out"), [`${dir}=${process.cwd()}`])
-    expect(left).toEqual({ "x.az.scene-01": "Bu cümlə yenidir." })
-    expect(readdirSync(join(dir, "out")).sort()).toEqual(["x.az.scene-02.pcm", "x.az.scene-03.pcm"])
-    expect(readFileSync(join(dir, "out", "x.az.scene-02.pcm"), "utf8")).toBe("two")
+    const words = { "personnel-a.az": ["bir", "iki"], "personnel-b.az": ["üç"], "personnel-c.az": ["dörd"] }
+    const old = run("old", { "personnel-a.az": { voice: "Kore", model: "m", texts: ["bir", "iki"] }, "personnel-b.az": { voice: "Kore", model: "m", texts: ["başqa"] }, "personnel-c.az": { voice: "Kore", model: "lite", texts: ["dörd"] } },
+      ["personnel-a.az.scene-01.pcm", "personnel-a.az.scene-02.pcm", "personnel-b.az.scene-01.pcm", "personnel-c.az.scene-01.pcm"])
+    const out = join(dir, "out")
+    expect(takeSpoken(words, out, "Kore", "m", [old])).toEqual({ "personnel-b.az": ["üç"], "personnel-c.az": ["dörd"] })
+    expect(readdirSync(out).sort()).toEqual(["personnel-a.az.scene-01.pcm", "personnel-a.az.scene-02.pcm", "said.json"])
+    expect(Object.keys(takeSpoken(words, join(dir, "other"), "Sulafat", "m", [old]))).toEqual(Object.keys(words))
+  })
+
+  it("is not laid over a film with words the scenario no longer says", () => {
+    dir = mkdtempSync(join(tmpdir(), "spoken-"))
+    const old = run("old", { "personnel-reports.az": { voice: "Kore", model: "m", texts: ["köhnə söz"] } }, [])
+    const take = (lang: string) => { try { execFileSync(process.execPath, ["scripts/help-video/narrate.mjs", "--take", old, lang, "personnel-reports"], { encoding: "utf8", stdio: "pipe" }); return "taken" } catch (error) { return (error as { stderr: string }).stderr } }
+    expect(take("az")).toContain("personnel-reports.az was spoken with other words")
+    expect(take("ru")).toContain("personnel-reports.ru is not in that run")
   })
 })

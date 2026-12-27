@@ -1,15 +1,22 @@
 name: Narrate help videos
 
-# The Azerbaijani phrases of the lessons in the voice the owner chose (Gemini,
-# «Kore»). The key of that voice is only on the production host, so the host
-# speaks: the phrases go there, raw sound comes back, the key goes nowhere and is
-# printed nowhere. Then start record-personnel-lessons.yml with this run's id.
+# The lessons in the voice the owner chose (Gemini). The key of that voice is only
+# on the production host, so the host speaks: the words go there, raw sound comes
+# back, the key goes nowhere and is printed nowhere. Every lesson is said in one
+# breath and cut into its scenes here (scripts/help-video/split-narration.py), and
+# the log says how even it is and what language it sounds like. Then start
+# record-personnel-lessons.yml with this run's id.
 #
-# A phrase an earlier run has said is taken from it by its text (`spoken_runs`), so
-# a lesson filmed again costs only its new words.
+# A lesson an earlier run has said with the same words and voice is taken from it
+# (`spoken_runs`), so a lesson filmed again costs nothing.
 #
-# Two or three minutes in the deploy's own queue, where one place waits: start it
-# only when no release is waiting there, or that release is pushed out.
+# `scenes` other than 0: only that many first scenes of every lesson, printed into
+# the log as sound, for the owner to choose the voice by ear. Such a run is not
+# for filming.
+#
+# It stands in the deploy's own queue, where one place waits: start it only when
+# no release is waiting there, or that release is pushed out. Seven lessons in
+# three languages take about ten minutes; more is another run.
 
 on:
   workflow_dispatch:
@@ -19,14 +26,37 @@ on:
         required: true
         default: personnel-reports
         type: string
+      languages:
+        description: "Languages, separated by commas"
+        required: true
+        default: az,ru,en
+        type: string
+      voice:
+        description: "One voice for every lesson of a section"
+        required: true
+        default: Kore
+        type: choice
+        options: [Kore, Sulafat, Aoede, Achernar, Leda, Vindemiatrix]
       model:
-        description: "The lite model has the same voice and its own daily limit"
+        description: "One model for every lesson of a section: the lite one speaks in another tone"
         required: true
         default: gemini-3.8-flash-tts
         type: choice
         options: [gemini-3.8-flash-tts, gemini-3.8-flash-lite-tts]
+      pause:
+        description: "What stands between the scenes"
+        required: true
+        default: long pause
+        type: choice
+        options: [long pause, short pause, empty line]
+      scenes:
+        description: "0 — the whole lessons; otherwise a sample of so many scenes, printed as sound"
+        required: true
+        default: '0'
+        type: choice
+        options: ['0', '1', '2', '3']
       spoken_runs:
-        description: "Earlier runs of this workflow to take unchanged phrases from, separated by spaces, the newest first"
+        description: "Earlier runs of this workflow to take unchanged lessons from, separated by spaces, the newest first"
         required: false
         type: string
 
@@ -34,20 +64,25 @@ permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: production-deploy
-  cancel-in-progress: false
+env:
+  LESSONS: ${{ inputs.lessons }}
+  LANGUAGES: ${{ inputs.languages }}
+  VOICE: ${{ inputs.voice }}
+  MODEL: ${{ inputs.model }}
+  PAUSE: ${{ inputs.pause != 'empty line' && format('<{0}>', inputs.pause) || '' }}
+  SCENES: ${{ inputs.scenes }}
+  SPOKEN: ${{ inputs.spoken_runs }}
 
 jobs:
-  narrate:
-    name: Azerbaijani phrases
+  speak:
+    name: The voice of the lessons
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production
-    env:
-      LESSONS: ${{ inputs.lessons }}
-      MODEL: ${{ inputs.model }}
-      SPOKEN: ${{ inputs.spoken_runs }}
+    # Only the speaking stands in the queue of releases; cutting takes longer and needs nothing of the host.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
       - name: Require independently protected production environment
@@ -57,28 +92,28 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - name: The phrases
+      - name: The words
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::the host speaks what is on main only"; exit 1; }
           [[ "$LESSONS" =~ ^[a-z]+(-[a-z]+)*(\ [a-z]+(-[a-z]+)*)*$ ]] || { echo "::error::lessons must be their names"; exit 1; }
-          [[ "$MODEL" =~ ^gemini-[a-z0-9.-]+-tts$ ]] || { echo "::error::unknown voice"; exit 1; }
-          read -ra lessons <<<"$LESSONS"
-          node scripts/help-video/narrate.mjs --phrases az "${lessons[@]}" > phrases.json
+          [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
+          [[ "$MODEL" =~ ^gemini-[a-z0-9.-]+-tts$ && "$VOICE" =~ ^[A-Z][a-z]+$ && "$PAUSE" =~ ^(\<(long|short)\ pause\>)?$ && "$SCENES" =~ ^[0-3]$ ]] || { echo "::error::unknown voice"; exit 1; }
           [[ -z "$SPOKEN" || "$SPOKEN" =~ ^[0-9]{6,20}(\ [0-9]{6,20}){0,9}$ ]] || { echo "::error::spoken_runs must be runs' numbers"; exit 1; }
+          read -ra lessons <<<"$LESSONS"
+          node scripts/help-video/narrate.mjs --lessons "$LANGUAGES" "${lessons[@]}" > lessons.json
+          [ "$SCENES" = 0 ] || node -e 'const fs = require("fs"), all = JSON.parse(fs.readFileSync("lessons.json", "utf8")); fs.writeFileSync("lessons.json", JSON.stringify(Object.fromEntries(Object.entries(all).map(([name, texts]) => [name, texts.slice(0, Number(process.env.SCENES))]))))'
           old=()
           for run in $SPOKEN; do
-            read -r path branch conclusion sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.path, .head_branch, .conclusion, .head_sha] | join(" ")')
-            [ "$path $branch $conclusion" = ".github/workflows/narrate-help-videos.yml main success" ] || { echo "::error::$run is not a finished narration from main"; exit 1; }
-            gh run download "$run" --name phrases-az --dir "$RUNNER_TEMP/spoken/$run/sound"
-            git fetch -q --depth 1 origin "$sha"
-            git worktree add -q --detach "$RUNNER_TEMP/spoken/$run/repo" "$sha"
-            old+=("$RUNNER_TEMP/spoken/$run/sound=$RUNNER_TEMP/spoken/$run/repo")
+            read -r path branch status < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.path, .head_branch, .status] | join(" ")')
+            [ "$path $branch $status" = ".github/workflows/narrate-help-videos.yml main completed" ] || { echo "::error::$run is not a finished narration from main"; exit 1; }
+            gh run download "$run" --name narration --dir "$RUNNER_TEMP/spoken/$run"
+            old+=("$RUNNER_TEMP/spoken/$run")
           done
-          node scripts/help-video/already-spoken.mjs phrases.json phrases-az "${old[@]}"
-          node -e 'const all = Object.entries(JSON.parse(require("fs").readFileSync("phrases.json", "utf8"))); if (all.length > 80) throw new Error("too many phrases for a day"); for (const [name, text] of all) console.log(name, "|", text); console.log(`LEFT=${all.length}`); require("fs").appendFileSync(process.env.GITHUB_ENV, `LEFT=${all.length}\n`)'
+          node scripts/help-video/already-spoken.mjs lessons.json narration "$VOICE" "$MODEL" "${old[@]}"
+          node -e 'const all = Object.keys(JSON.parse(require("fs").readFileSync("lessons.json", "utf8"))); if (all.length > 30) throw new Error("too much for one stand in the queue of releases: divide the lessons"); console.log(all.join("\n")); require("fs").appendFileSync(process.env.GITHUB_ENV, `LEFT=${all.length}\n`)'
       - name: Setup pinned production SSH
         if: ${{ env.LEFT != '0' }}
         uses: ./.github/actions/setup-production-ssh
@@ -99,24 +134,60 @@ jobs:
           mkdir -p bundle/scripts/help-video bundle/scripts/lib
           cp scripts/help-video/gemini-voice.mjs bundle/scripts/help-video/
           cp scripts/lib/gemini-tts.mjs bundle/scripts/lib/
-          cp phrases.json bundle/
+          cp lessons.json bundle/
           scp -q -r "${options[@]}" bundle "$HOST:$stage/"
-          ssh -T "${options[@]}" "$HOST" 'bash -s' -- "$stage" "$MODEL" <<'REMOTE'
+          ssh -T "${options[@]}" "$HOST" 'bash -s' -- "$stage" "$MODEL" "$VOICE" "'$PAUSE'" <<'REMOTE'
           set -euo pipefail
           stage="$1"
           # One line of the environment file and nothing else of it.
           GEMINI_API_KEY="$(sed -n 's/^GEMINI_API_KEY=//p' /etc/leaddrive/app.env | tail -n 1)"
           GEMINI_API_KEY="${GEMINI_API_KEY#[\"\']}"; GEMINI_API_KEY="${GEMINI_API_KEY%[\"\']}"
           [ -n "$GEMINI_API_KEY" ] || { echo "::error::the host has no Gemini key"; exit 1; }
-          export GEMINI_API_KEY GEMINI_TTS_MODEL="$2"
-          nice -n 19 node "$stage/bundle/scripts/help-video/gemini-voice.mjs" "$stage/bundle/phrases.json" "$stage/out"
+          export GEMINI_API_KEY GEMINI_TTS_MODEL="$2" GEMINI_TTS_VOICE="$3" GEMINI_TTS_PAUSE="$4"
+          nice -n 19 node "$stage/bundle/scripts/help-video/gemini-voice.mjs" "$stage/bundle/lessons.json" "$stage/out"
           REMOTE
           scp -q -r "${options[@]}" "$HOST:$stage/out" said
-          mv said/*.pcm phrases-az/
-      - run: ls -l phrases-az
+      - run: mkdir -p said; mv lessons.json narration said/
       - uses: actions/upload-artifact@v7
         with:
-          name: phrases-az
-          path: phrases-az
+          name: said
+          path: said
+          if-no-files-found: error
+          retention-days: 3
+
+  cut:
+    name: Scene by scene, and how it sounds
+    needs: speak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: said
+          path: said
+      - name: Cut and listen
+        run: |
+          set -euo pipefail
+          mv said/lessons.json said/narration .
+          python3 -m venv "$RUNNER_TEMP/voice"
+          # PyAV 17 dropped an argument faster-whisper still passes: every sound failed to open (2026-12-23).
+          "$RUNNER_TEMP/voice/bin/pip" install -q faster-whisper numpy "av<17"
+          [ "$SCENES" = 0 ] || for file in said/*.pcm; do
+            echo "SOUND $(basename "$file" .pcm) $VOICE"
+            ffmpeg -v error -f s16le -ar 24000 -ac 1 -i "$file" -codec:a libmp3lame -b:a 48k -f mp3 - | base64 -w 30000
+            echo "END OF SOUND"
+          done
+          status=0; "$RUNNER_TEMP/voice/bin/python" scripts/help-video/split-narration.py lessons.json said narration || status=$?
+          node -e 'const fs = require("fs"), dir = "narration", said = JSON.parse(fs.readFileSync(`${dir}/said.json`, "utf8")); for (const [name, texts] of Object.entries(JSON.parse(fs.readFileSync("lessons.json", "utf8")))) if (fs.existsSync(`${dir}/${name}.scene-01.pcm`)) said[name] = { voice: process.env.VOICE, model: process.env.MODEL, texts }; fs.writeFileSync(`${dir}/said.json`, JSON.stringify(said))'
+          exit "$status"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && env.SCENES == '0' }}
+        with:
+          name: narration
+          path: narration
           if-no-files-found: error
           retention-days: 30

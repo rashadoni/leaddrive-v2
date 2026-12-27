@@ -32,8 +32,8 @@ on:
         required: true
         default: az,ru,en
         type: string
-      az_run:
-        description: "Finished run of «Narrate help videos» with the Azerbaijani phrases of these lessons"
+      voice_run:
+        description: "Finished run of «Narrate help videos» that spoke these lessons: Azerbaijani always, the other languages if it has them"
         required: false
         type: string
       day:
@@ -74,7 +74,7 @@ jobs:
     outputs:
       films: ${{ steps.plan.outputs.films }}
     env:
-      AZ_RUN: ${{ inputs.az_run }}
+      VOICE_RUN: ${{ inputs.voice_run }}
       DAY: ${{ inputs.day }}
       REHEARSAL: ${{ inputs.rehearsal && '1' || '' }}
     steps:
@@ -88,7 +88,7 @@ jobs:
           set -euo pipefail
           [[ "$LESSONS" =~ ^(personnel-[a-z]+(\ personnel-[a-z]+)*|warehouse-[a-z-]+(\ warehouse-[a-z-]+)*)$ && " $LESSONS " != *" warehouse-start "* ]] || { echo "::error::lessons must be personnel-… names, or warehouse-… names without warehouse-start"; exit 1; }
           [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
-          [[ -n "$REHEARSAL" || "$LANGUAGES" != *az* || "$AZ_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
+          [[ -n "$REHEARSAL" || "$LANGUAGES" != *az* || "$VOICE_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
           [[ "$DAY" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$DAY" +%u)" -le 5 ]] || { echo "::error::the day of the films must be a working day, YYYY-MM-DD"; exit 1; }
           echo "films=$(node scripts/help-video/film-plan.mjs "$LESSONS" "$LANGUAGES")" >> "$GITHUB_OUTPUT"
       - name: LeadDrive Time for the phone in the films
@@ -127,7 +127,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.films) }}
     env:
       VOICE: ${{ matrix.lang }}
-      AZ_RUN: ${{ inputs.az_run }}
+      VOICE_RUN: ${{ inputs.voice_run }}
       GH_TOKEN: ${{ github.token }}
       LESSONS: ${{ matrix.lessons }}
     steps:
@@ -146,9 +146,11 @@ jobs:
       - name: Narrate
         run: |
           read -ra lessons <<<"$LESSONS"
-          if [ "$VOICE" = az ]; then
-            gh run download "$AZ_RUN" --name phrases-az --dir phrases-az
-            node scripts/help-video/narrate.mjs --take phrases-az az "${lessons[@]}"
+          mkdir narration
+          [ -z "$VOICE_RUN" ] || gh run download "$VOICE_RUN" --name narration --dir narration
+          # A language that run speaks is taken from it whole or not at all: one section, one voice.
+          if [ "$VOICE" = az ] || { [ -f narration/said.json ] && jq -e --arg end ".$VOICE" 'keys | any(endswith($end))' narration/said.json >/dev/null; }; then
+            node scripts/help-video/narrate.mjs --take narration "$VOICE" "${lessons[@]}"
           fi
           node scripts/help-video/narrate.mjs "$VOICE" "${lessons[@]}"
       - name: What the voice says

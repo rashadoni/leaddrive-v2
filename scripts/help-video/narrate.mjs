@@ -9,14 +9,15 @@
  * Whose voice speaks is the owner's decision (AGENTS.md, «Help videos and voiceover»): Azerbaijani — the paid Gemini
  * voice (GEMINI_API_KEY, GEMINI_TTS_MODEL, GEMINI_TTS_VOICE), Russian and English — the free Microsoft neural voices
  * through `edge-tts` at +25 %. A voice that fails stops the run: no phrase is ever finished by another engine.
- * A phrase already on disk is kept, so a broken run goes on from where it stopped — and the Azerbaijani phrases may be
- * made elsewhere first: `--phrases az <slug…>` prints them as {"<slug>.az.scene-01": text} for gemini-voice.mjs, and
- * `--take <dir> az <slug…>` puts the sound it made where the recorder looks for it.
+ * A phrase already on disk is kept, so a broken run goes on from where it stopped — and the paid voice may speak elsewhere
+ * first: `--lessons az,ru <slug…>` prints {"<slug>.az": [text of every scene]} for gemini-voice.mjs, and `--take <dir> az
+ * <slug…>` puts the scenes cut from its sound where the recorder looks for them, if they say today's words.
  */
 import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { said } from "./already-spoken.mjs"
 import { geminiPcm } from "./gemini-voice.mjs"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..")
@@ -42,8 +43,8 @@ export function pcmToMp3(pcm, file) {
   execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-codec:a", "libmp3lame", "-q:a", "3", "-f", "mp3", file], { input: pcm, maxBuffer: 1 << 28 })
 }
 
-async function gemini(text, file) {
-  pcmToMp3(await geminiPcm(text), `${file}.part`)
+async function gemini(lang, text, file) {
+  pcmToMp3(await geminiPcm(text, lang), `${file}.part`)
 }
 
 async function free(lang, text, file) {
@@ -65,22 +66,25 @@ async function free(lang, text, file) {
 const audioDir = (slug, lang) => resolve(ROOT, "video/.tmp-guides/audio", `${slug}.${lang}`)
 const sceneName = (i) => `scene-${String(i + 1).padStart(2, "0")}`
 
-/** The phrases of these lessons by name, for a voice that speaks somewhere else. */
-export function phrasesOf(scenarios, lang, slugs) {
-  return Object.fromEntries(slugs.flatMap((slug) => sceneTexts(scenarios[slug], slug, lang).map((text, i) => [`${slug}.${lang}.${sceneName(i)}`, text])))
+/** The words of these lessons, scene by scene, for a voice that speaks somewhere else. */
+export function lessonsOf(scenarios, langs, slugs) {
+  return Object.fromEntries(langs.flatMap((lang) => slugs.map((slug) => [`${slug}.${lang}`, sceneTexts(scenarios[slug], slug, lang)])))
 }
 
 async function main(args) {
   const [mode, from] = args
-  if (mode === "--phrases" || mode === "--take") {
-    const [lang, ...slugs] = args.slice(mode === "--take" ? 2 : 1)
-    if (!lang || !slugs.length) throw new Error("usage: narrate.mjs --phrases <lang> <slug…> | --take <dir> <lang> <slug…>")
-    const phrases = phrasesOf((await import(pathToFileURL(resolve(ROOT, "video/scenarios/overrides.mjs")).href)).default, lang, slugs)
-    if (mode === "--phrases") { process.stdout.write(`${JSON.stringify(phrases)}\n`); return }
-    for (const name of Object.keys(phrases)) {
-      const [slug, , scene] = name.split("."), dir = audioDir(slug, lang)
+  if (mode === "--lessons" || mode === "--take") {
+    const [langs, ...slugs] = args.slice(mode === "--take" ? 2 : 1)
+    if (!langs || !slugs.length) throw new Error("usage: narrate.mjs --lessons <az,ru,en> <slug…> | --take <dir> <lang> <slug…>")
+    const lessons = lessonsOf((await import(pathToFileURL(resolve(ROOT, "video/scenarios/overrides.mjs")).href)).default, langs.split(","), slugs)
+    if (mode === "--lessons") { process.stdout.write(`${JSON.stringify(lessons)}\n`); return }
+    const spoken = said(from)
+    for (const [name, texts] of Object.entries(lessons)) {
+      if (!spoken[name]) throw new Error(`${name} is not in that run: speak it first`)
+      if (JSON.stringify(spoken[name].texts) !== JSON.stringify(texts)) throw new Error(`${name} was spoken with other words: speak it again`)
+      const [slug, lang] = name.split("."), dir = audioDir(slug, lang)
       mkdirSync(dir, { recursive: true })
-      pcmToMp3(readFileSync(join(from, `${name}.pcm`)), join(dir, `${scene}.mp3`))
+      for (const i of texts.keys()) pcmToMp3(readFileSync(join(from, `${name}.${sceneName(i)}.pcm`)), join(dir, `${sceneName(i)}.mp3`))
     }
     return
   }
@@ -96,7 +100,7 @@ async function main(args) {
       for (const [i, text] of sceneTexts(scenarios[slug], slug, lang).entries()) {
         const file = join(dir, `${sceneName(i)}.mp3`)
         if (!existsSync(file)) {
-          if (lang === "az") await gemini(text, file)
+          if (lang === "az") await gemini(lang, text, file)
           else await free(lang, text, file)
           renameSync(`${file}.part`, file)
         }

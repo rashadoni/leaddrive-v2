@@ -289,14 +289,14 @@ export default {
         "Elchin is leaving. We open his card; «Leaving» is under «More». The order, the handover list and the sheet for the accountant are all prepared in one place."),
         ready: [tid("employee-row")], do: async (p, l, h) => { await openCard(p, h, "Elçin"); await press(p, h, tid("employee-more")); await h.holdUntil(0.5); await press(p, h, tid("employee-more-exit")); await waitFor(p, tid("exit-reason-own")); } },
       { voice: v(
-        "Birinci sual: niyə çıxır? Hər səbəbin altında nəyə diqqət etmək yazılıb. Elçin özü istəyir, ərizəsini saxlamaq lazımdır. Sınaq, ixtisar və ya pozuntu seçsəniz, CRM əsasını da soruşacaq.",
-        "Первый вопрос: почему уходит? Под каждой причиной написано, на что обратить внимание. Эльчин уходит сам, его заявление нужно сохранить. Если выбрать испытание, сокращение или нарушение, CRM спросит и основание.",
-        "The first question: why is he leaving? Under each reason it says what to mind. Elchin leaves by his own wish, so his application must be kept. Choose a failed trial, a redundancy or a breach, and the CRM will ask for the ground as well."),
+        "Birinci sual: niyə çıxır? Hər səbəbin altında nəyə diqqət etmək yazılıb. Elçin özü istəyir, ərizəsini saxlamaq lazımdır. Sınaq, ixtisar və ya pozuntu seçsəniz, proqram əsasını da soruşacaq.",
+        "Первый вопрос: почему уходит? Под каждой причиной написано, на что обратить внимание. Эльчин уходит сам, его заявление нужно сохранить. Если выбрать испытание, сокращение или нарушение, программа спросит и основание.",
+        "The first question: why is he leaving? Under each reason it says what to mind. Elchin leaves by his own wish, so his application must be kept. Choose a failed trial, a redundancy or a breach, and the program will ask for the ground as well."),
         do: async (p, l, h) => { await show(p, h, tid("exit-reason-cut")); await h.holdUntil(0.45); await press(p, h, tid("exit-reason-own")); await waitFor(p, "#exit-lastDay"); await h.holdUntil(0.72); await day(p, h, "#exit-noticeOn", 0); } },
       { voice: v(
-        "Son iş gününü yazırıq: həmin gün hələ işləyir. Aşağıda nəyi təhvil verəcəyi artıq siyahıdadır. Noutbuk və giriş kartı onun üzərində idi, CRM onları özü əlavə edib.",
-        "Пишем последний рабочий день: в этот день он ещё работает. Ниже уже стоит список того, что он сдаёт. Ноутбук и пропуск числились за ним, CRM добавила их сама.",
-        "We write the last working day: on that day he still works. Below is the list of what he hands over, already filled in. The laptop and the pass were his, and the CRM added them by itself."),
+        "Son iş gününü yazırıq: həmin gün hələ işləyir. Aşağıda nəyi təhvil verəcəyi artıq siyahıdadır. Noutbuk və giriş kartı onun üzərində idi, proqram onları özü əlavə edib.",
+        "Пишем последний рабочий день: в этот день он ещё работает. Ниже уже стоит список того, что он сдаёт. Ноутбук и пропуск числились за ним, программа добавила их сама.",
+        "We write the last working day: on that day he still works. Below is the list of what he hands over, already filled in. The laptop and the pass were his, and the program added them by itself."),
         do: async (p, l, h) => {
           await day(p, h, "#exit-lastDay", 28); await h.holdUntil(0.45); await show(p, h, tid("exit-property")); await h.holdUntil(0.75); await show(p, h, "#exit-items"); } },
       { voice: v(
@@ -305,19 +305,19 @@ export default {
         "On the right is the order itself. Two more papers will be ready with it: the final settlement sheet and the handover list. The order can be sent for signature by a link; we will sign it on paper."),
         do: async (p, l, h) => { await show(p, h, tid("document-paper")); await h.holdUntil(0.35); await show(p, h, tid("exit-papers")); await h.holdUntil(0.78); await show(p, h, tid("exit-submit-paper")); await h.holdUntil(0.9); await press(p, h, tid("exit-submit-paper")); await waitFor(p, tid("exit-order-state"), 20000); } },
       { voice: v(
-        "Əmri çap edib imzalayırsınız, sonra «Kağızda imzalanıb» basıb tarixi qeyd edirsiniz. Müqavilənin ləğvini ƏMAS-da da yazın: CRM ora heç nə göndərmir.",
-        "Приказ печатаете и подписываете, потом нажимаете «Подписано на бумаге» и отмечаете дату. Прекращение договора запишите и в государственной системе: CRM туда ничего не отправляет.",
-        "You print the order and sign it, then press «Signed on paper» and give the date. Record the end of the contract in the state system as well: the CRM sends nothing there."),
+        "Əmri çap edib imzalayırsınız, sonra «Kağızda imzalanıb» basıb tarixi qeyd edirsiniz. Müqavilənin ləğvini ƏMAS-da da yazın: proqram ora heç nə göndərmir.",
+        "Приказ печатаете и подписываете, потом нажимаете «Подписано на бумаге» и отмечаете дату. Прекращение договора запишите и в государственной системе: программа туда ничего не отправляет.",
+        "You print the order and sign it, then press «Signed on paper» and give the date. Record the end of the contract in the state system as well: the program sends nothing there."),
         do: async (p, l, h) => { await show(p, h, tid("exit-file-order")); await h.holdUntil(0.25); await press(p, h, tid("exit-paper")); await waitFor(p, tid("exit-ask-yes")); await h.holdUntil(0.55); await press(p, h, tid("exit-ask-yes")); await p.waitForTimeout(900); await show(p, h, tid("exit-order-state")); } },
       { voice: v(
-        "İndi «Son haqq-hesab». «Hesabla» basırıq: solda CRM-in nə götürdüyü sözlə yazılıb. Son ayda neçə gün işləyib, neçə gün məzuniyyəti qalıb. Sağda isə çek: hər sətrin yanında necə çıxdığı da var.",
-        "Теперь «Последний расчёт». Нажимаем «Рассчитать»: слева словами написано, что взяла CRM. Сколько дней отработано в последнем месяце, сколько отпуска осталось. А справа чек: у каждой строки видно, как она получилась.",
-        "Now the final settlement. We press «Calculate»: on the left it says in words what the CRM took. How many days were worked in the last month, how much leave is left. On the right is the receipt, and every line shows how it came out."),
+        "İndi «Son haqq-hesab». «Hesabla» basırıq: solda proqramın nə götürdüyü sözlə yazılıb. Son ayda neçə gün işləyib, neçə gün məzuniyyəti qalıb. Sağda isə çek: hər sətrin yanında necə çıxdığı da var.",
+        "Теперь «Последний расчёт». Нажимаем «Рассчитать»: слева словами написано, что взяла программа. Сколько дней отработано в последнем месяце, сколько отпуска осталось. А справа чек: у каждой строки видно, как она получилась.",
+        "Now the final settlement. We press «Calculate»: on the left it says in words what the program took. How many days were worked in the last month, how much leave is left. On the right is the receipt, and every line shows how it came out."),
         do: async (p, l, h) => { await press(p, h, tid("exit-count")); await waitFor(p, tid("settlement-receipt")); await h.holdUntil(0.3); await show(p, h, tid("settlement-month")); await h.holdUntil(0.58); await show(p, h, tid("settlement-leave")); await h.holdUntil(0.76); await show(p, h, tid("settlement-line-salary")); } },
       { voice: v(
-        "CRM bilmədiyini təxmin etmir, soruşur. Bir neçə ayın maaşı kartda yoxdur: onları bir düymə ilə doldururuq. Elçinə iki yüz manat avans verilib, onu da əlavə edirik. Məbləğ dərhal yenidən hesablanır.",
-        "Чего CRM не знает, она не угадывает, а спрашивает. За несколько месяцев оклада в карточке нет: заполняем их одной кнопкой. Эльчину выдали аванс двести манатов, добавляем и его. Сумма сразу пересчитывается.",
-        "What the CRM does not know it does not guess: it asks. The salary of a few months is not on the card, and one button fills them in. Elchin was given an advance of two hundred manats, so we add that too. The sum is counted again at once."),
+        "Proqram bilmədiyini təxmin etmir, soruşur. Bir neçə ayın maaşı kartda yoxdur: onları bir düymə ilə doldururuq. Elçinə iki yüz manat avans verilib, onu da əlavə edirik. Məbləğ dərhal yenidən hesablanır.",
+        "Чего программа не знает, она не угадывает, а спрашивает. За несколько месяцев оклада в карточке нет: заполняем их одной кнопкой. Эльчину выдали аванс двести манатов, добавляем и его. Сумма сразу пересчитывается.",
+        "What the program does not know it does not guess: it asks. The salary of a few months is not on the card, and one button fills them in. Elchin was given an advance of two hundred manats, so we add that too. The sum is counted again at once."),
         do: async (p, l, h) => {
           await press(p, h, tid("settlement-average-change")); await waitFor(p, tid("settlement-average-month")); await h.holdUntil(0.36); await press(p, h, tid("settlement-fill")); await h.holdUntil(0.52); await press(p, h, tid("settlement-average-change"));
           await press(p, h, tid("settlement-other-change")); await press(p, h, tid("settlement-add-advance")); await type(p, h, "#settle-held-0-cents", "200"); await h.holdUntil(0.86); await show(p, h, tid("settlement-net")); } },
