@@ -504,7 +504,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([(await press("unpost")).state, (await sourceOf("customer_return", sale.id)).debt]).toEqual(["draft", "23600.00"])
     expect([(await press("mark")).state, (await press("unmark")).state, (await press("post")).state]).toEqual(["marked", "draft", "posted"])
     // «Сторно документа» takes it back on a day of its own.
-    const storno = good<{ operation: { id: string } }>(await call(operations.POST(req(`${ACCOUNTING}/operations`, "POST", { legalEntityId: x.entity, date: "2026-06-12T12:00:00", content: "", comment: "", reversedId: card.id, lines: [], post: true })))).operation
+    const storno = good<{ operation: { id: string } }>(await call(operations.POST(req(`${ACCOUNTING}/operations`, "POST", { legalEntityId: x.entity, date: "2026-06-12T12:00:00", reversedId: card.id })))).operation
     expect((await entries(storno.id)).map((one) => one[2]).sort()).toEqual(["2000.00", "4000.00", "720.00"])
     // Kopecks by parts: what is left of a line takes what is left of its sums.
     const odd = await invoice("sale", x.buyer, "2026-06-20", [["3", "33.33"]])
