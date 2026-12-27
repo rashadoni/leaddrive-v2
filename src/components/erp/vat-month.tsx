@@ -5,15 +5,16 @@
  * line; which of the suppliers' VAT is taken off it, gathered by the program; what will not be taken and why. «Таблица» is
  * «Взаимозачет НДС» of the program with its columns.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Loader2, NotebookText, Plus, Trash2, Undo2 } from "lucide-react"
+import { ArrowLeft, ChevronDown, Loader2, NotebookText, Plus, Trash2, Undo2 } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { DEBTS_PAGE } from "@/components/erp/debt-report"
 import { entriesAddress } from "@/components/erp/document-entries"
 import { ledgerAddress } from "@/components/erp/ledger-state"
+import { MonthStrip } from "@/components/erp/month-strip"
 import { figure, GO, manat } from "@/components/erp/payment-parts"
 import { isSum } from "@/components/erp/payment-state"
 import { GuideButton, GuidePanel, useScreenGuide } from "@/components/erp/screen-guide"
@@ -112,31 +113,7 @@ const STATE_TONE: Record<MonthState, string> = { posted: "text-emerald-700 dark:
 /** The strip of months: where the offset is posted, and where it waits. */
 function Months({ month, now, onPick }: { month: VatMonth; now: string; onPick: (month: string) => void }) {
   const t = useTranslations("erpWork.vatMonth")
-  const word = useMonthWords(now)
-  const strip = useRef<HTMLDivElement>(null)
-  // On a phone the strip is wider than the screen: the open month is brought into it.
-  useEffect(() => {
-    const box = strip.current, on = box?.querySelector<HTMLElement>("[aria-pressed=true]")
-    if (box && on) box.scrollLeft = on.offsetLeft - box.offsetLeft - 56
-  }, [])
-  const first = month.months[0].month, last = month.months[month.months.length - 1].month
-  const arrow = (to: string, name: "earlier" | "later", icon: ReactNode) => <button type="button" onClick={() => onPick(to)} className={cn("inline-flex min-h-8 items-center gap-1 rounded-lg text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", GO)} data-testid={`vat-${name}`}>{icon}</button>
-  return (
-    <div>
-      <div ref={strip} className="flex gap-2.5 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1" data-testid="vat-months">
-        {month.months.map((one) => (
-          <button key={one.month} type="button" aria-pressed={one.month === month.month} onClick={() => { if (one.month !== month.month) onPick(one.month) }} data-testid={`month-${one.month}`} data-state={one.state}
-            className={cn("min-h-16 min-w-0 flex-1 rounded-2xl border-2 px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-w-32", one.month === month.month ? "border-primary bg-primary/8" : "border-transparent bg-muted/60 hover:border-border")}>
-            <b className="block break-words leading-snug">{word(one.month, "name", true)}</b><span className={cn("text-sm font-semibold", STATE_TONE[one.state])}>{t(`states.${one.state}`)}</span>
-          </button>
-        ))}
-      </div>
-      <div className="mt-1.5 flex justify-between gap-3">
-        {arrow(monthBy(first, -1), "earlier", <><ChevronLeft className="size-4" aria-hidden /> {t("earlier")}</>)}
-        {last < now.slice(0, 7) && arrow(monthBy(last, 1), "later", <>{t("later")} <ChevronRight className="size-4" aria-hidden /></>)}
-      </div>
-    </div>
-  )
+  return <MonthStrip months={month.months.map((one) => ({ month: one.month, state: one.state, text: t(`states.${one.state}`), tone: STATE_TONE[one.state] }))} month={month.month} now={now} onPick={onPick} testId="vat" />
 }
 
 const reportOf = (month: VatMonth, report: AccountReport, account: string) => ledgerAddress(report, { from: `${month.month}-01`, to: month.on, organization: month.legalEntityId, settings: { ...NO_SETTINGS, account } })

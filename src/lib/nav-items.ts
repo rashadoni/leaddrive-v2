@@ -514,6 +514,8 @@ export const navItems: NavItem[] = [
   { module: "accounting", href: "/accounting/cash", icon: Wallet, tKey: "accountingCash", group: "Accounting", permissionScope: "accounting" },
   // ERP card 039: how much VAT a month owes, and «Взаимозачет НДС» of it.
   { module: "accounting", href: "/accounting/vat", icon: Percent, tKey: "accountingVat", group: "Accounting", permissionScope: "accounting" },
+  // ERP card 044: «Закрытие месяца».
+  { module: "accounting", href: "/accounting/month", icon: CalendarCheck, tKey: "accountingMonth", group: "Accounting", permissionScope: "accounting" },
   // ERP card 034a: the bank's file; opened from «Bank».
   { module: "accounting", href: "/accounting/bank/statement", icon: Upload, tKey: "accountingStatement", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/bank" },
   // ERP card 035: the invoices of the money that came ahead; opened from «Bank».

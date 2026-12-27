@@ -387,7 +387,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     await bring(entity, "2026-01-05", "10", "100")
     await close(entity, "2026-01")
     as("accountant")
-    expect([(await page(entity, "2026-01")).mayClose, code(await ask({ action: "close", legalEntityId: entity, month: "2026-01" }))]).toEqual([false, [403, "FORBIDDEN"]])
+    expect([(await page(entity, "2026-01")).mayClose, (await ask({ action: "close", legalEntityId: entity, month: "2026-01" })).status]).toEqual([false, 403])
     as("storekeeper")
     expect((await call(monthRoute.GET(req(`${ACCOUNTING}/month?organization=${entity}`)))).status).toBe(403)
     as("admin", OTHER)

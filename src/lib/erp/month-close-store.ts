@@ -32,6 +32,8 @@ export interface MonthRun { month: string; authorName: string; mine: boolean; do
 export interface MonthClose {
   legalEntityId: string; legalEntityName: string; month: string; months: { month: string; state: OperationState }[]
   state: OperationState; operations: MonthOperationRow[]; counts: Record<OperationState, number>
+  /** The first month the books have; before it there is nothing to close. Null — nothing is written yet. */
+  begins: string | null
   /** «Требуется пересчет начиная с периода …»: the first month something was entered in late. */
   recountFrom: string | null
   /** What «Закрыть» will go through, the asked month among them. */
@@ -124,7 +126,7 @@ export async function readMonthClose(orgId: string, entity: { id: string; name: 
   return {
     legalEntityId: entity.id, legalEntityName: entity.name, month,
     months: monthsAround(month, now).map((one) => ({ month: one, state: states.find((state) => state.month === one)?.state ?? monthStateOf(operationsOf(one, begins, kept, clock)) })),
-    state: monthStateOf(operations), operations, counts: countsOf(operations), recountFrom: changed?.slice(0, 7) ?? null,
+    state: monthStateOf(operations), operations, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
     toClose: month > now.slice(0, 7) ? [] : monthsToClose(states.length && states[0].month <= month ? states : [...statesThrough(month, begins, kept, clock)], month),
     run: run?.stands ? { month: run.month, authorName: run.authorName, mine: run.authorId === userId, done: run.done, total: run.total } : null,
   }

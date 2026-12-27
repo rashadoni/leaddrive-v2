@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
 import { formatFigure, fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
-import { BOOK_PAGES, documentDateText, ofAccounting } from "@/lib/erp/documents"
+import { BOOK_PAGES, documentDateText, MONTH_OPERATION_KIND, ofAccounting } from "@/lib/erp/documents"
 import { contentWord } from "@/lib/erp/entry-analytics"
 import { isMoneyKind } from "@/lib/erp/money-documents"
 import { DEPOSIT_VAT_ACCOUNT } from "@/lib/erp/payments"
@@ -318,7 +318,7 @@ export function DocumentEntriesPage() {
             </div>
             <LookSwitch look={look} onChange={setLook} />
           </div>
-          {data.entries.length === 0 ? <p className="rounded-2xl bg-muted/60 p-4 text-muted-foreground" data-testid="entries-empty">{t(document.kind === "stocktaking" ? "emptyCount" : data.twin ? "emptyTwin" : "empty")}</p> : sheet ? <SheetEntries data={data} /> : <SimpleEntries data={data} />}
+          {data.entries.length === 0 ? <p className="rounded-2xl bg-muted/60 p-4 text-muted-foreground" data-testid="entries-empty">{t(document.kind === "stocktaking" ? "emptyCount" : document.kind === MONTH_OPERATION_KIND ? "emptyMonth" : data.twin ? "emptyTwin" : "empty")}</p> : sheet ? <SheetEntries data={data} /> : <SimpleEntries data={data} />}
           {missing.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-primary/10 p-4" data-testid="entries-wait">
               <p className="min-w-0 flex-1 basis-56 leading-snug"><b>{t("waitTitle")}</b> {t("waitText")}</p>
