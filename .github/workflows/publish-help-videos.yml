@@ -11,6 +11,11 @@ name: Publish recorded help videos
 # already holds, checked against the manifest and uploaded. The directory the
 # site serves from is only read.
 #
+# A film made outside «Record Personnel video lessons» (one with a conversation in
+# it, say) comes from a draft release: only people who can write to the repository
+# see a draft, so the film stays behind the login. What may come that way is named
+# beforehand, byte for byte, in scripts/help-videos/brought-films.sha256 on main.
+#
 # It stands in the deploy's own queue, so the set cannot change under it. One
 # place waits in that queue: start it only when no release is waiting there, or
 # that release is pushed out.
@@ -19,8 +24,14 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Finished run of «Record Personnel video lessons», or several separated by spaces: one set of all their films"
-        required: true
+        description: "Finished run of «Record Personnel video lessons», or several separated by spaces: one set of all their films. Leave empty for brought films"
+        required: false
+        default: ""
+        type: string
+      brought_release:
+        description: "Tag of the draft release with the films of scripts/help-videos/brought-films.sha256, instead of run_id"
+        required: false
+        default: ""
         type: string
       version:
         description: "New HELP_VIDEO_ASSET_VERSION, e.g. 20261223-personnel-reports"
@@ -28,7 +39,8 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # Write, because GitHub shows a draft release to nothing less. Nothing here writes to the repository.
+  contents: write
   actions: read
 
 concurrency:
@@ -43,10 +55,13 @@ jobs:
     environment: production
     env:
       RUN_ID: ${{ inputs.run_id }}
+      BROUGHT: ${{ inputs.brought_release }}
       VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Require independently protected production environment
         uses: ./.github/actions/assert-production-environment-protection
         with:
@@ -55,7 +70,12 @@ jobs:
         run: |
           set -euo pipefail
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::films are published from main only"; exit 1; }
-          [[ "$RUN_ID" =~ ^[0-9]{6,20}(\ [0-9]{6,20}){0,4}$ ]] || { echo "::error::run_id must be a number, or up to five of them"; exit 1; }
+          if [ -n "$BROUGHT" ]; then
+            [ -z "$RUN_ID" ] || { echo "::error::either run_id or brought_release, not both"; exit 1; }
+            [[ "$BROUGHT" =~ ^films-[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::brought_release must look like films-name"; exit 1; }
+          else
+            [[ "$RUN_ID" =~ ^[0-9]{6,20}(\ [0-9]{6,20}){0,4}$ ]] || { echo "::error::run_id must be a number, or up to five of them"; exit 1; }
+          fi
           [[ "$VERSION" =~ ^20[0-9]{6}-[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::version must look like 20261223-name"; exit 1; }
           ! grep -qF "\"$VERSION\"" src/content/help/video-assets.ts || { echo "::error::the site already uses this version"; exit 1; }
           for run in $RUN_ID; do
@@ -66,6 +86,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir films
+          if [ -n "$BROUGHT" ]; then
+            [ "$(gh release view "$BROUGHT" --json isDraft --jq .isDraft)" = true ] || { echo "::error::$BROUGHT is not a draft: a published release would show the films to everyone"; exit 1; }
+            gh release download "$BROUGHT" --dir films
+            node scripts/help-videos/brought-films.mjs films
+          fi
           for run in $RUN_ID; do
             gh run download "$run" --name films --dir "films-$run"
             # The same film in two runs is a question for a person, not for this script.
