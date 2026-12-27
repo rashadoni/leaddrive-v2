@@ -96,11 +96,11 @@ export default {
         "And the most important button. In the morning, on arriving at work, the employee opens «Day» and presses «Start day». That is all: the arrival is on record."),
         do: async (p, l, h) => { const phone = phones.start; await h.holdUntil(0.15); await phone.press("time-tab-OwnWorkday"); await h.holdUntil(0.55); await phone.press("office-workday-action"); await h.holdUntil(0.97); } },
       { route: `${BASE}?day=1`, voice: v(
-        "Baxın: «Bu gün» səhifəsində Səbinə artıq işdədir, saatı da yazılıb. Axşam «Günü bitir» basacaq, gün bağlanacaq və tabel özü dolacaq. Addımların çoxu da artıq hazırdır.",
-        "Смотрите: на странице «Сегодня» Сабина уже на работе, и время записано. Вечером она нажмёт «Завершить день», день закроется, и табель заполнится сам. И почти все шаги уже готовы.",
-        "Look: on the «Today» page Sabina is already at work, and the time is written down. In the evening «Finish day» closes the day, and the timesheet fills itself. Most of the steps are ready too."),
+        "Baxın: «Bu gün» səhifəsində Səbinə artıq işdədir, saatı da yazılıb. Axşam «Günü bitir» basacaq, gün bağlanacaq və tabel özü dolacaq. Altı addımın hamısı hazırdır, ona görə siyahı özü yox olub.",
+        "Смотрите: на странице «Сегодня» Сабина уже на работе, и время записано. Вечером она нажмёт «Завершить день», день закроется, и табель заполнится сам. Все шесть шагов готовы, поэтому их список исчез сам.",
+        "Look: on the «Today» page Sabina is already at work, and the time is written down. In the evening «Finish day» closes the day, and the timesheet fills itself. All six steps are done, so their list has gone by itself."),
         ready: [ROW("Səbinə Məlikova")],
-        do: async (p, l, h) => { await show(p, h, ROW("Səbinə Məlikova")); await h.holdUntil(0.75); await show(p, h, tid("attendance-setup-checklist")); } },
+        do: async (p, l, h) => { await show(p, h, ROW("Səbinə Məlikova")); await h.holdUntil(0.72); await top(p); } },
       { voice: v(
         "Bundan sonra iş belə gedir. Hər səhər «Bu gün»: kim gəlib, kim gecikib, kim cavab gözləyir. Ay ərzində məzuniyyət, sənədlər və izahatlar öz bölmələrində. Ayın sonunda «Tabel» bağlanır və «Əmək haqqı» hesablanır.",
         "Дальше работа идёт так. Каждое утро «Сегодня»: кто пришёл, кто опоздал, кто ждёт ответа. В течение месяца отпуска, документы и объяснительные — в своих разделах. В конце месяца закрывается «Табель» и считается «Зарплата».",
@@ -200,12 +200,12 @@ export default {
           const phone = await phoneOf(p, h, l, "aynur"); const seen = await p.locator(`${tid("branch-screen")} img`).last().screenshot().catch(() => null); if (seen) await phone.camera(`data:image/png;base64,${seen.toString("base64")}`);
           await phone.come(); await phone.press("time-tab-OwnWorkday"); await phone.press("office-workday-qr"); await phone.waitFor("attendance-qr-confirm", 9000); await h.holdUntil(0.72); await phone.press("attendance-qr-confirm"); await phone.waitFor("office-workday-break", 9000);
         } },
-      { route: `${BASE}?door=1`, voice: v(
-        "CRM-də Aynurun gününü açırıq: gəlişin yanında filialın QR ilə təsdiqləndiyi yazılıb. Kod oxunmayıbsa, vaxt yenə saxlanılır, sadəcə təsdiq olmur. Belə qeydləri ayrıca görürsünüz və özünüz qərar verirsiniz.",
-        "В CRM открываем день Айнур: рядом с приходом написано, что филиал подтверждён по QR. Если код не считан, время всё равно сохраняется, просто нет подтверждения. Такие отметки видны отдельно, и решаете вы сами.",
-        "In the CRM we open Aynur's day: next to the arrival it says the branch was confirmed by QR. If no code was read, the time is still kept, only without the confirmation. Such marks are shown apart, and the decision is yours."),
-        ready: [ROW("Aynur Məmmədova")],
-        do: async (p, l, h) => { await press(p, h, ROW("Aynur Məmmədova")); await waitFor(p, tid("attendance-board-tab-summary")); await h.holdUntil(0.2); await press(p, h, `[role=dialog] [role=tab] >> nth=1`); await h.holdUntil(0.45); await show(p, h, `[role=dialog] :text('QR')`); } },
+      { route: `${BASE}/timesheet`, voice: v(
+        "CRM-də «Tabel»i açırıq, «Daha çox», sonra «Filiallar». Aynurun gəlişi Baş ofisin sətrindədir, çünki QR ilə təsdiqlənib. Kod oxunmayıbsa, vaxt yenə saxlanılır, sadəcə filial təsdiqlənmir. Belə qeydlər ayrı sətirdə görünür, qərarı isə siz verirsiniz.",
+        "В CRM открываем «Табель», «Ещё», затем «Филиалы». Приход Айнур стоит в строке главного офиса, потому что подтверждён по QR. Если код не считан, время всё равно сохраняется, просто филиал не подтверждён. Такие отметки стоят отдельной строкой, а решаете вы.",
+        "In the CRM open the «Timesheet», «More», then «Branches». Aynur's arrival stands in the row of the head office, because it was confirmed by QR. If no code was read, the time is still kept, only the branch is not confirmed. Such marks stand in a row of their own, and the decision is yours."),
+        ready: [tid("attendance-timesheet-more")],
+        do: async (p, l, h) => { await press(p, h, tid("attendance-timesheet-more")); await h.holdUntil(0.17); await press(p, h, "[role=menuitem][href*='view=branches']"); await waitFor(p, tid("attendance-branch-row")); await show(p, h, tid("attendance-branch-row")); } },
     ],
   },
 
@@ -270,7 +270,7 @@ export default {
         "Посмотрим, что получилось. Выбираем «Справка с места работы», затем Айнур. Название компании, директор, подпись и печать уже на месте. А отправленные документы потом не меняются: какими подписаны, такими и останутся.",
         "Let us see the result. Choose «Certificate of employment», then Aynur. The company's name, the director, the signature and the stamp are already in place. Papers that have been sent do not change afterwards: they stay as they were signed."),
         ready: [tid("document-wall")],
-        do: async (p, l, h) => { await press(p, h, tid("document-tile-certificate-work")); await waitFor(p, tid("certificate-search"), 6000); await type(p, h, tid("certificate-search"), "Aynur"); await press(p, h, `${tid("certificate-person")}:has-text('Aynur')`); await waitFor(p, tid("certificate-sheet")); await h.holdUntil(0.4); await show(p, h, tid("certificate-sheet")); await h.holdUntil(0.6); await show(p, h, `${tid("certificate-sheet")} img`); } },
+        do: async (p, l, h) => { await press(p, h, tid("document-tile-certificate-work")); await waitFor(p, tid("certificate-search"), 6000); await type(p, h, tid("certificate-search"), "Aynur"); await press(p, h, `${tid("certificate-person")}:has-text('Aynur')`); await waitFor(p, tid("certificate-sheet")); await h.holdUntil(0.4); await show(p, h, tid("certificate-sheet")); await h.holdUntil(0.6); await show(p, h, `${tid("certificate-sheet")} span.text-right`); } },
     ],
   },
 

@@ -75,7 +75,7 @@ const TIME_ICON = `<svg viewBox="0 0 108 108"><rect width="108" height="108" rx=
 const CHAT_ICON = `<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="#25D366"/><path d="M24 11a13 13 0 0 0-11.2 19.6L11 37l6.6-1.7A13 13 0 1 0 24 11Z" fill="none" stroke="#fff" stroke-width="3"/><path d="M19.5 18.5c-1.6 1.6-.6 4.6 2 7.3s5.9 3.9 7.5 2.3l-2.3-3-2 .9c-1.3-.6-2.5-1.8-3.1-3.1l.9-2Z" fill="#fff"/></svg>`
 const CSS = `
 #ld-phone-veil{position:fixed;inset:0;z-index:2147482000;background:linear-gradient(90deg,rgba(9,14,24,.16),rgba(9,14,24,.5) 72%);opacity:0;transition:opacity .45s;pointer-events:none}
-#ld-phone,#ld-phone *{box-sizing:border-box}#ld-phone{position:fixed;z-index:2147482001;right:56px;top:50%;width:380px;height:768px;margin-top:-384px;padding:10px;border-radius:46px;background:#0d1117;box-shadow:0 0 0 2px #3a4250,0 40px 90px rgba(5,9,18,.55);transform:translateX(480px);transition:transform .55s cubic-bezier(.2,.8,.25,1);font-family:Inter,Roboto,system-ui,sans-serif}
+#ld-phone,#ld-phone *{box-sizing:border-box}#ld-phone{pointer-events:auto;position:fixed;z-index:2147482001;right:56px;top:50%;width:380px;height:768px;margin-top:-384px;padding:10px;border-radius:46px;background:#0d1117;box-shadow:0 0 0 2px #3a4250,0 40px 90px rgba(5,9,18,.55);transform:translateX(480px);transition:transform .55s cubic-bezier(.2,.8,.25,1);font-family:Inter,Roboto,system-ui,sans-serif}
 #ld-phone[data-place=middle]{right:calc(50% - 190px);transform:translateX(calc(50vw + 260px))}
 #ld-phone.here,#ld-phone[data-place=middle].here{transform:none}#ld-phone-veil.here{opacity:1}
 #ld-phone .screen{position:relative;width:360px;height:748px;border-radius:37px;overflow:hidden;background:#F0F4F1}
@@ -140,7 +140,7 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
       const at = inside(what)
       if (!(await at.waitFor({ state: "visible", timeout }).then(() => true).catch(() => false))) return missing(what)
       await at.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "nearest" }), null, { timeout: 2000 }).catch(() => {}); await upright(at)
-      await touch(at); await at.click({ timeout: 5000 }).catch((e) => console.log(`    ! ${person}'s phone did not take a press on ${what}: ${e.message.split("\n")[0]}`))
+      await touch(at); await at.click({ timeout: 5000 }).catch((e) => console.log(`    ! ${person}'s phone did not take a press on ${what}: ${e.message.split("\n").slice(0, process.env.PHONE_WHY ? 14 : 1).join(" / ")}`))
       await page.waitForTimeout(420); return true
     },
     async type(what, text, delay = 42) {
