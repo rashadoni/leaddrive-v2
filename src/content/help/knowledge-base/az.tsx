@@ -5,7 +5,7 @@
  * Köhnə birgə "support" məqaləsindən ayrılıb: yalnız
  * Bilik bazası səhifəsini əhatə edir (məqalə yaratma/redaktə,
  * nəşr/qaralama statusu, kateqoriya idarəetməsi, axtarış və
- * filtrlər, qruplaşdırılmış cədvəl). Tiketlər/dəstək hissəsi
+ * filtrlər, qruplaşdırılmış cədvəl). Müraciətlər/dəstək hissəsi
  * bura DAXİL DEYİL.
  */
 import {

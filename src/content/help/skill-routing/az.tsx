@@ -2,8 +2,8 @@
 
 /**
  * Skill Routing (Bacarıq marşrutlaşdırması) — help article (Azerbaijani).
- * Dəstək modulundakı vahid hub: agent bacarıqları + tiket növbələri bir səhifədə,
- * gələn tiketi kateqoriyasına görə düzgün agentə yönəltmək üçün.
+ * Dəstək modulundakı vahid hub: agent bacarıqları + müraciət növbələri bir səhifədə,
+ * gələn müraciəti kateqoriyasına görə düzgün agentə yönəltmək üçün.
  */
 import {
   HelpScenario,
@@ -19,10 +19,10 @@ export default function SkillRoutingHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Dəstək rəhbəri"
-        goal="Hansı agentin hansı tiketi götürəcəyini bir səhifədən qur"
+        goal="Hansı agentin hansı müraciəti götürəcəyini bir səhifədən qur"
       >
         Səhifə iki bölmədən ibarətdir: yuxarıda <strong>Agent bacarıqları</strong>{" "}
-        (hər agent və onun bacarıqları), aşağıda <strong>Tiket Növbələri</strong>{" "}
+        (hər agent və onun bacarıqları), aşağıda <strong>Müraciət Növbələri</strong>{" "}
         (kateqoriyaları agentlərə yönləndirən qaydalar). Yalnız öz təşkilatınızın
         agentləri və növbələri görünür.
       </HelpScenario>
@@ -36,28 +36,28 @@ export default function SkillRoutingHelpAz() {
           saxlanır.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Bacarıq">Agentin götürə bildiyi tiket kateqoriyası (məs. technical, complaint).</HelpDef>
+          <HelpDef term="Bacarıq">Agentin götürə bildiyi müraciət kateqoriyası (məs. technical, complaint).</HelpDef>
           <HelpDef term="Növbə">Bir və ya bir neçə bacarığı bir araya gətirən yönləndirmə qaydası.</HelpDef>
-          <HelpDef term="Universal növbə">Bacarığı olmayan növbə — uyğun xüsusi növbə tapılmasa, tiketi tutur.</HelpDef>
-          <HelpDef term="Metod">Ən Az Yüklü (ən az açıq tiketi olan agent) və ya Round Robin (növbə ilə).</HelpDef>
+          <HelpDef term="Universal növbə">Bacarığı olmayan növbə — uyğun xüsusi növbə tapılmasa, müraciəti tutur.</HelpDef>
+          <HelpDef term="Metod">Ən Az Yüklü (ən az açıq müraciəti olan agent) və ya Round Robin (növbə ilə).</HelpDef>
         </dl>
       </HelpSection>
 
       <HelpSection title="Necə işləyir: marşrutlaşdırma">
-        <p>Yeni tiket gələndə sistem bu zənciri keçir:</p>
+        <p>Yeni müraciət gələndə sistem bu zənciri keçir:</p>
         <ol className="list-decimal space-y-1 pl-5">
-          <li>Tiketin <strong>kateqoriyası</strong> götürülür (məs. technical).</li>
+          <li>Müraciətin <strong>kateqoriyası</strong> götürülür (məs. technical).</li>
           <li>Bacarıqlarında bu kateqoriya olan <strong>növbə</strong> tapılır.</li>
-          <li>Həmin növbə ilə üst-üstə düşən, <strong>əlçatan</strong> (mövcud, tiket limitini keçməmiş) agentlər seçilir.</li>
+          <li>Həmin növbə ilə üst-üstə düşən, <strong>əlçatan</strong> (mövcud, müraciət limitini keçməmiş) agentlər seçilir.</li>
           <li>Növbənin <strong>metoduna</strong> görə biri təyin olunur.</li>
         </ol>
         <p>
-          Heç bir bacarıq-növbəsi uyğun gəlməsə, tiket <strong>universal növbəyə</strong>{" "}
+          Heç bir bacarıq-növbəsi uyğun gəlməsə, müraciət <strong>universal növbəyə</strong>{" "}
           düşür və ən az yüklü agentə gedir.
         </p>
         <HelpCallout kind="warning" label="Tələ">
           Agentin bacarığı boşdursa, o, bacarıq-növbələrinə heç vaxt düşmür —
-          yalnız universal növbədən tiket alır. Marşrutlaşdırmanın işləməsi üçün{" "}
+          yalnız universal növbədən müraciət alır. Marşrutlaşdırmanın işləməsi üçün{" "}
           <strong>həm növbədə bacarıq, həm də agentdə həmin bacarıq</strong> olmalıdır.
         </HelpCallout>
       </HelpSection>
@@ -65,19 +65,19 @@ export default function SkillRoutingHelpAz() {
       <HelpSection title="Addım-addım: növbə qur">
         <HelpStep n={1}>
           <p>
-            Aşağıdakı <strong>Tiket Növbələri</strong> bölməsində{" "}
+            Aşağıdakı <strong>Müraciət Növbələri</strong> bölməsində{" "}
             <HelpKey>Yeni Növbə</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <strong>Tiket Növbəsi Yarat</strong> pəncərəsi açılır: Növbə Adı,
-            Bacarıqlar, Prioritet, Təyinat Metodu və «Tiketləri avtomatik təyin et» seçimi.
+            <strong>Müraciət Növbəsi Yarat</strong> pəncərəsi açılır: Növbə Adı,
+            Bacarıqlar, Prioritet, Təyinat Metodu və «Müraciətləri avtomatik təyin et» seçimi.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
             <HelpKey>Bacarıqlar</HelpKey> sahəsində mövcud çipləri seçin; yeni
             bacarıq lazımdırsa «Add a skill…» sətrində yazıb əlavə edin. Bacarıq
-            tiket kateqoriyası ilə eyni olmalıdır (məs. <em>technical</em>,{" "}
+            müraciət kateqoriyası ilə eyni olmalıdır (məs. <em>technical</em>,{" "}
             <em>complaint</em>). Universal növbə üçün bu sahəni boş buraxın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -89,7 +89,7 @@ export default function SkillRoutingHelpAz() {
           <p>
             <HelpKey>Prioritet</HelpKey> (yüksək = üstünlük) və{" "}
             <HelpKey>Təyinat Metodu</HelpKey> (<strong>Ən Az Yüklü</strong> və ya{" "}
-            <strong>Round Robin</strong>) seçin. <HelpKey>Tiketləri avtomatik təyin et</HelpKey>{" "}
+            <strong>Round Robin</strong>) seçin. <HelpKey>Müraciətləri avtomatik təyin et</HelpKey>{" "}
             qutusu defolt olaraq seçilidir (lazım deyilsə söndürün), sonra{" "}
             <HelpKey>Növbə Yarat</HelpKey> basın.
           </p>
@@ -135,9 +135,9 @@ export default function SkillRoutingHelpAz() {
       </HelpCallout>
 
       <HelpCallout kind="next" label="Növbəti">
-        Bacarıqlar və növbələr qurulandan sonra gələn WhatsApp/veb tiketləri
+        Bacarıqlar və növbələr qurulandan sonra gələn WhatsApp/veb müraciətləri
         kateqoriyasına görə avtomatik düzgün agentə düşür — nəticəni{" "}
-        <strong>Tiketlər</strong> və <strong>Operatorun iş yeri</strong> bölmələrində izləyin.
+        <strong>Müraciətlər</strong> və <strong>Operatorun iş yeri</strong> bölmələrində izləyin.
       </HelpCallout>
     </div>
   )

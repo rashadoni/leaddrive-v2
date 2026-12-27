@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDateTime } from "@/lib/format-date"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
@@ -193,7 +194,7 @@ function RuleFormDialog({ open, mode, sourceRule, rules, onOpenChange, onSaved }
               <p className="mt-2 text-sm"><RuleSentence draft={draft} /></p>
               <p className="mt-1 text-xs text-muted-foreground">{t("orderBehavior")}</p>
               <div className="mt-3 space-y-1"><Label htmlFor="sample-deadline" className="flex items-center gap-2"><FlaskConical className="h-4 w-4" />{t("sampleDeadline")}</Label><Input id="sample-deadline" type="datetime-local" value={sampleDeadline} onChange={(event) => setSampleDeadline(event.target.value)} className="min-h-11" /></div>
-              {simulated && <p className="mt-2 text-sm font-medium">{t("simulationResult", { time: simulated.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) })}</p>}
+              {simulated && <p className="mt-2 text-sm font-medium">{t("simulationResult", { time: formatDateTime(simulated, locale) })}</p>}
             </section>
             {conflict && <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 p-3 text-sm" data-testid="escalation-rule-conflict"><AlertTriangle className="mt-0.5 h-4 w-4 text-destructive" />{t("conflictWarning", { name: conflict.name })}</p>}
           </div>

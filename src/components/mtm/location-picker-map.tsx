@@ -35,6 +35,7 @@ const markerIcon = L.divIcon({
 
 const DEFAULT_CENTER: [number, number] = [40.4093, 49.8671]
 const PIN_ZOOM = 17
+const SEARCH = "/api/v1/mtm/geocode"
 
 interface Props {
   latitude: number | null
@@ -48,6 +49,8 @@ interface Props {
    * manager sets here — by search, by «my location», by a click or a drag.
    */
   onAddress?: (place: PinAddress) => void
+  /** Whose address search answers: each section has its own door to it (lib/mtm/geocode-http.ts). */
+  search?: string
 }
 
 export type PinAddress = { address: string; district: string; city: string; label: string }
@@ -120,7 +123,8 @@ function FlyTo({ target }: { target: { latitude: number; longitude: number; seq:
   return null
 }
 
-function FullScreenMap({ latitude, longitude, onChange, onClose, address, onAddress }: Props & { onClose: () => void }) {
+/** The map itself, for a screen that draws its own button to it. */
+export function LocationPickerDialog({ latitude, longitude, onChange, onClose, address, onAddress, search: searchUrl = SEARCH }: Props & { onClose: () => void }) {
   const t = useTranslations("mtmLocationPicker")
   const locale = useLocale()
   const hasPosition = latitude != null && longitude != null && latitude !== 0 && longitude !== 0
@@ -166,7 +170,7 @@ function FullScreenMap({ latitude, longitude, onChange, onClose, address, onAddr
     // The pin is dragged in steps; ask once it has rested.
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ lat: String(latitude), lng: String(longitude), lang: locale })
-      fetch(`/api/v1/mtm/geocode/reverse?${params.toString()}`, { headers: { Accept: "application/json" } })
+      fetch(`${searchUrl}/reverse?${params.toString()}`, { headers: { Accept: "application/json" } })
         .then(async (response) => (response.ok ? await response.json().catch(() => null) : null))
         .then((body) => {
           if (cancelled || !body?.data) return
@@ -214,7 +218,7 @@ function FullScreenMap({ latitude, longitude, onChange, onClose, address, onAddr
         lat: String(centerRef.current[0]),
         lng: String(centerRef.current[1]),
       })
-      const response = await fetch(`/api/v1/mtm/geocode?${params.toString()}`, { headers: { Accept: "application/json" } })
+      const response = await fetch(`${searchUrl}?${params.toString()}`, { headers: { Accept: "application/json" } })
       const body = await response.json().catch(() => null)
       if (response.status === 429) {
         setNotice({ tone: "problem", text: t("rateLimited") })
@@ -400,7 +404,7 @@ function FullScreenMap({ latitude, longitude, onChange, onClose, address, onAddr
   )
 }
 
-export default function LocationPickerMap({ latitude, longitude, onChange, address, onAddress }: Props) {
+export default function LocationPickerMap({ latitude, longitude, onChange, address, onAddress, search }: Props) {
   const t = useTranslations("mtmLocationPicker")
   const [expanded, setExpanded] = useState(false)
   const hasPosition = latitude != null && longitude != null && latitude !== 0 && longitude !== 0
@@ -429,12 +433,13 @@ export default function LocationPickerMap({ latitude, longitude, onChange, addre
 
       {/* Full screen map modal */}
       {expanded && (
-        <FullScreenMap
+        <LocationPickerDialog
           latitude={latitude}
           longitude={longitude}
           onChange={onChange}
           address={address}
           onAddress={onAddress}
+          search={search}
           onClose={() => setExpanded(false)}
         />
       )}

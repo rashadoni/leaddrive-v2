@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDateTime } from "@/lib/format-date"
 import { use, useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -316,7 +317,7 @@ export default function ComplaintDetailPage({ params }: { params: Promise<{ id: 
 
       <section className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl border bg-card p-3 lg:grid-cols-4" aria-label={t("caseOverview")}>
         <Overview icon={<UserRound className="h-4 w-4" />} label={t("fieldAssignee")} value={data.assigneeName || t("unassigned")} />
-        <Overview icon={<Clock className="h-4 w-4" />} label={t("deadline")} value={deadline ? deadline.toLocaleString(dateLocale) : t("noDeadline")} alert={overdue} />
+        <Overview icon={<Clock className="h-4 w-4" />} label={t("deadline")} value={deadline ? formatDateTime(deadline, dateLocale) : t("noDeadline")} alert={overdue} />
         <Overview label={t("fieldDepartment")} value={meta?.responsibleDepartment || "—"} />
         <Overview label={t("fieldPriority")} value={priorityLabel(data.priority)} />
         <div className="col-span-2 flex gap-2 lg:col-span-4">
@@ -329,7 +330,7 @@ export default function ComplaintDetailPage({ params }: { params: Promise<{ id: 
       <section className="rounded-xl border bg-card p-4" aria-labelledby="complaint-conversation-title">
         <div className="mb-3 flex items-center justify-between gap-2"><h2 id="complaint-conversation-title" className="flex items-center gap-2 text-sm font-semibold"><MessageSquare className="h-4 w-4" />{t("cardResponse", { count: publicComments.length })}</h2><span className="text-xs text-muted-foreground">{t("evidenceCount", { count: attachmentCount })}</span></div>
         <div className="space-y-2">
-          {publicComments.map(comment => <article key={comment.id} className="rounded-lg border p-3 text-sm"><div className="mb-1 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground"><span>{comment.userName || t("timelineSystem")}</span><time>{new Date(comment.createdAt).toLocaleString(dateLocale)}</time></div><p className="whitespace-pre-wrap">{comment.comment}</p>{comment.attachments?.map(file => <a key={file.id} href={`/uploads/tickets/${encodeURIComponent(file.fileName)}`} target="_blank" rel="noreferrer" className="mt-2 flex min-h-11 max-w-sm items-center gap-2 rounded-md border px-3 py-2 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"><Paperclip className="h-3.5 w-3.5" /><span className="min-w-0 flex-1 truncate">{file.originalName}</span><span className="text-muted-foreground">{formatFileSize(file.fileSize, locale)}</span></a>)}</article>)}
+          {publicComments.map(comment => <article key={comment.id} className="rounded-lg border p-3 text-sm"><div className="mb-1 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground"><span>{comment.userName || t("timelineSystem")}</span><time>{formatDateTime(comment.createdAt, dateLocale)}</time></div><p className="whitespace-pre-wrap">{comment.comment}</p>{comment.attachments?.map(file => <a key={file.id} href={`/uploads/tickets/${encodeURIComponent(file.fileName)}`} target="_blank" rel="noreferrer" className="mt-2 flex min-h-11 max-w-sm items-center gap-2 rounded-md border px-3 py-2 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"><Paperclip className="h-3.5 w-3.5" /><span className="min-w-0 flex-1 truncate">{file.originalName}</span><span className="text-muted-foreground">{formatFileSize(file.fileSize, locale)}</span></a>)}</article>)}
           {publicComments.length === 0 && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{t("noResponses")}</p>}
         </div>
         <div className="mt-3 space-y-2 border-t pt-3">
@@ -344,13 +345,13 @@ export default function ComplaintDetailPage({ params }: { params: Promise<{ id: 
         <summary className="min-h-11 cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">{t("caseDetails")}</summary>
         <div className="grid gap-4 border-t p-4 sm:grid-cols-2">
           <InfoGroup title={t("cardCustomer")} rows={[[t("fieldFullName"), data.contact?.fullName], [t("fieldPhone"), data.contact?.phone], [t("fieldEmail"), data.contact?.email]]} />
-          <InfoGroup title={t("cardRequest")} rows={[[t("fieldSource"), sourceLabel(data.source)], [t("fieldDate"), new Date(data.createdAt).toLocaleString(dateLocale)], [t("fieldContent"), data.description]]} />
+          <InfoGroup title={t("cardRequest")} rows={[[t("fieldSource"), sourceLabel(data.source)], [t("fieldDate"), formatDateTime(data.createdAt, dateLocale)], [t("fieldContent"), data.description]]} />
           <InfoGroup title={t("cardProduct")} rows={[[t("fieldBrand"), meta?.brand], [t("fieldProductionArea"), meta?.productionArea], [t("fieldCategory"), meta?.productCategory], [t("fieldObject"), meta?.complaintObject], [t("fieldObjectDetail"), meta?.complaintObjectDetail]]} />
-          <InfoGroup title={t("cardAssignment")} rows={[[t("fieldRiskLevel"), meta?.riskLevel ? riskLabel(meta.riskLevel) : null], [t("fieldDepartment"), meta?.responsibleDepartment], [t("updatedLabel"), new Date(data.updatedAt).toLocaleString(dateLocale)]]} />
+          <InfoGroup title={t("cardAssignment")} rows={[[t("fieldRiskLevel"), meta?.riskLevel ? riskLabel(meta.riskLevel) : null], [t("fieldDepartment"), meta?.responsibleDepartment], [t("updatedLabel"), formatDateTime(data.updatedAt, dateLocale)]]} />
         </div>
       </details>
 
-      {data.timeline && data.timeline.length > 0 && <details className="rounded-xl border bg-card"><summary className="min-h-11 cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">{t("cardHistory", { count: data.timeline.length })}</summary><ol className="space-y-2 border-t p-4 text-xs">{data.timeline.map(event => <li key={event.id} className="grid gap-1 rounded-md border p-2 sm:grid-cols-[10rem_1fr]"><time className="text-muted-foreground">{new Date(event.createdAt).toLocaleString(dateLocale)}</time><span><strong>{event.actor}</strong> {event.action === "create" ? t("timelineCreated") : t("timelineUpdated")}</span></li>)}</ol></details>}
+      {data.timeline && data.timeline.length > 0 && <details className="rounded-xl border bg-card"><summary className="min-h-11 cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">{t("cardHistory", { count: data.timeline.length })}</summary><ol className="space-y-2 border-t p-4 text-xs">{data.timeline.map(event => <li key={event.id} className="grid gap-1 rounded-md border p-2 sm:grid-cols-[10rem_1fr]"><time className="text-muted-foreground">{formatDateTime(event.createdAt, dateLocale)}</time><span><strong>{event.actor}</strong> {event.action === "create" ? t("timelineCreated") : t("timelineUpdated")}</span></li>)}</ol></details>}
 
       <ConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} title={t("deleteComplaint")} description={t("deleteConfirm")} confirmLabel={t("deleteComplaint")} confirmVariant="destructive" onConfirm={handleDelete} />
     </SupportPageShell>

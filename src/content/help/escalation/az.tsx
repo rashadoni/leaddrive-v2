@@ -3,7 +3,7 @@
 /**
  * Escalation Rules — help article (Azerbaijani).
  * Tənzimləmələr → Eskalasiya Qaydaları səhifəsini əhatə edir:
- * SLA müddətləri pozulduqda (və ya pozulmamışdan əvvəl) tiketləri
+ * SLA müddətləri pozulduqda (və ya pozulmamışdan əvvəl) müraciətləri
  * avtomatik eskalə edən qaydaların yaradılması, aktiv/deaktiv
  * vəziyyəti və silinməsi. Real UI: başlıq + «Yeni Qayda» düyməsi,
  * boş vəziyyət, qayda cədvəli (Səviyyə/Qayda Adı/Tetikleyici/
@@ -23,11 +23,11 @@ export default function EscalationHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Dəstək rəhbəri və ya əməliyyat administratorusunuz"
-        goal="SLA müddətləri pozulduqda (və ya pozulmamışdan əvvəl) tiketlərin avtomatik eskalə olunması üçün qaydalar qurmaq — menecerlərə bildiriş, prioritetin artırılması və ya tiketin yenidən təyini"
+        goal="SLA müddətləri pozulduqda (və ya pozulmamışdan əvvəl) müraciətlərin avtomatik eskalə olunması üçün qaydalar qurmaq — menecerlərə bildiriş, prioritetin artırılması və ya müraciətin yenidən təyini"
       >
         Səhifəyə <HelpKey>Tənzimləmələr</HelpKey> → <HelpKey>Eskalasiya Qaydaları</HelpKey> yolu ilə
         çatırsınız. Bütün qaydalar yalnız sizin təşkilatınız üçündür. Bu qaydalar SLA (xidmət
-        səviyyəsi razılaşması) müddətlərinə bağlıdır — yəni əvvəlcədən tiket SLA-larınızın qurulmuş
+        səviyyəsi razılaşması) müddətlərinə bağlıdır — yəni əvvəlcədən müraciət SLA-larınızın qurulmuş
         olması nəzərdə tutulur, bu səhifə isə həmin müddətlər pozulanda nə baş verəcəyini təyin edir.
       </HelpScenario>
 
@@ -42,10 +42,10 @@ export default function EscalationHelpAz() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Səviyyə">Eskalasiyanın dərinliyi — 1-dən 5-ə qədər. Cədvəldə rəngli nişanla göstərilir (məs. L1 sarı, L3 və yuxarısı qırmızı çalarlarda).</HelpDef>
           <HelpDef term="Tetikleyici (Tetikleyici Növ)">Qaydanı işə salan hadisə: İlk Cavab Pozuntusu, Həll Pozuntusu və ya Həll Xəbərdarlığı.</HelpDef>
-          <HelpDef term="İlk Cavab Pozuntusu">Tiketə vaxtında ilk cavab verilmədikdə işə düşür.</HelpDef>
-          <HelpDef term="Həll Pozuntusu">Tiket SLA həll müddəti ərzində bağlanmadıqda işə düşür.</HelpDef>
+          <HelpDef term="İlk Cavab Pozuntusu">Müraciətə vaxtında ilk cavab verilmədikdə işə düşür.</HelpDef>
+          <HelpDef term="Həll Pozuntusu">Müraciət SLA həll müddəti ərzində bağlanmadıqda işə düşür.</HelpDef>
           <HelpDef term="Həll Xəbərdarlığı">Həll müddəti POZULMAMIŞDAN əvvəl, profilaktik olaraq işə düşür.</HelpDef>
-          <HelpDef term="Əməliyyatlar">Qayda işə düşəndə görüləcək iş: Bildiriş, Prioriteti Artır və ya Tiketi Yenidən Təyin Et.</HelpDef>
+          <HelpDef term="Əməliyyatlar">Qayda işə düşəndə görüləcək iş: Bildiriş, Prioriteti Artır və ya Müraciəti Yenidən Təyin Et.</HelpDef>
           <HelpDef term="Status">Qaydanın Aktiv / Deaktiv vəziyyəti — cədvəldə nişana klikləməklə dəyişir.</HelpDef>
         </dl>
         <p>
@@ -104,13 +104,13 @@ export default function EscalationHelpAz() {
         <HelpStep n={5}>
           <p>
             <strong>Əməliyyat</strong> seçin: <HelpKey>Bildiriş</HelpKey>, <HelpKey>Prioriteti Artır</HelpKey>{" "}
-            və ya <HelpKey>Tiketi Yenidən Təyin Et</HelpKey>. <HelpKey>Bildiriş</HelpKey> seçsəniz, yanında
+            və ya <HelpKey>Müraciəti Yenidən Təyin Et</HelpKey>. <HelpKey>Bildiriş</HelpKey> seçsəniz, yanında
             <strong> Kimə bildiriş</strong> açılan siyahısı görünür — <HelpKey>Menecerlər</HelpKey> və ya{" "}
             <HelpKey>Yalnız Adminlər</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Kimə bildiriş» sahəsi yalnız əməliyyat <strong>Bildiriş</strong> olduqda peyda olur;
-            <strong> Prioriteti Artır</strong> və ya <strong>Tiketi Yenidən Təyin Et</strong> seçəndə
+            <strong> Prioriteti Artır</strong> və ya <strong>Müraciəti Yenidən Təyin Et</strong> seçəndə
             o sahə yox olur.
           </HelpCallout>
         </HelpStep>
