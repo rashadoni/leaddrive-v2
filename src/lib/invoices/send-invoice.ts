@@ -21,6 +21,8 @@ import { invoiceSettingsWithStamp } from "@/lib/company-marks"
 import { assertSafeMailHeaderValue, createSecureSmtpTransport } from "@/lib/secure-smtp"
 import { ensureInvoiceViewToken, invoicePageUrl, onlinePaymentAvailability } from "@/lib/payments/kapitalbank/invoice-checkout"
 import { invoiceHeldByContract } from "@/lib/clm/invoice-hold"
+import { reminderLocale, reminderSubject, reminderText } from "@/lib/invoices/reminder-words"
+import { decimalToNumber } from "@/lib/prisma-decimal"
 
 export type SendInvoiceOutcome =
   | { sent: true }
@@ -36,7 +38,12 @@ export interface SendInvoiceInput {
   recipientEmail: string
   subject?: string
   message?: string
+  /** «Xatırlat» (src/lib/invoices/remind.ts): the letter says what is left to pay, and the invoice stays in the state it is in. */
+  reminder?: boolean
 }
+
+/** What a person typed is words, never markup. */
+const asHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\r?\n/g, "<br>")
 
 /** Throws only when the mail server refused or could not be reached; every reason known before that is an outcome. */
 export async function sendInvoiceToClient(orgId: string, invoiceId: string, input: SendInvoiceInput): Promise<SendInvoiceOutcome> {
@@ -86,17 +93,23 @@ export async function sendInvoiceToClient(orgId: string, invoiceId: string, inpu
 
   // The e-mail in the document's language, with the organization's own templates if it has them.
   const customEmailTemplates = (invoiceSettings.emailTemplates as Record<string, Record<string, string>>) || undefined
+  const words = reminderLocale(lang)
+  const reminder = input.reminder ? { subject: reminderSubject(invoice.invoiceNumber, words), body: asHtml((input.message?.trim() || reminderText({
+    number: invoice.invoiceNumber, balance: decimalToNumber(invoice.balanceDue), currency: invoice.currency,
+    dueDate: invoice.dueDate?.toISOString().slice(0, 10) ?? null, late: !!invoice.dueDate && invoice.dueDate.getTime() < Date.now() - 86_400_000,
+  // The letter greets by itself.
+  }, words)).replace(/^(?:Salam|Здравствуйте|Hello)!\s*/, "")) } : null
   const emailData = getEmailTemplate(lang, {
     orgName: fromName,
     invoiceNumber: invoice.invoiceNumber || "",
-    total: formatMoney(invoice.totalAmount),
+    total: formatMoney(reminder ? invoice.balanceDue : invoice.totalAmount),
     currency: (invoice.currency as string) || DEFAULT_CURRENCY,
     dueDate: formatDate(invoice.dueDate),
-    customMessage: input.message || undefined,
+    customMessage: !reminder && input.message ? asHtml(input.message) : undefined,
     payUrl,
-  }, customEmailTemplates)
+  }, reminder ? { [lang]: { ...customEmailTemplates?.[lang], body: reminder.body } } : customEmailTemplates)
 
-  const subject = assertSafeMailHeaderValue("Subject", input.subject || emailData.subject)
+  const subject = assertSafeMailHeaderValue("Subject", input.subject || reminder?.subject || emailData.subject)
   const to = assertSafeMailHeaderValue("Recipient", input.recipientEmail)
   const pdf = Buffer.from(generateInvoicePdf({
     invoice: invoice as unknown as Parameters<typeof generateInvoicePdf>[0]["invoice"], orgName: org?.name || "", settings: await invoiceSettingsWithStamp(orgId, invoiceSettings),
@@ -128,6 +141,7 @@ export async function sendInvoiceToClient(orgId: string, invoiceId: string, inpu
     }
   }
 
+  if (reminder) return { sent: true }
   await prisma.invoice.updateMany({
     where: { id: invoiceId, organizationId: orgId },
     data: { status: invoice.status === "draft" ? "sent" : invoice.status, sentAt: new Date(), recipientEmail: input.recipientEmail },
