@@ -272,6 +272,16 @@ export default {
         "The month is closed. The list for the bank and the sheet signed by those who are paid in cash are ready, and the payslips are already with the employees. If a mistake is found later, or a certificate comes late, this month does not change: the difference is paid separately in the next one."),
         do: async (p, l, h) => { await top(p); await show(p, h, `${tid("payroll-bank")}, ${tid("payroll-bank-none")}`); await h.holdUntil(0.22); await show(p, h, tid("payroll-sheet")); await h.holdUntil(0.42); await show(p, h, tid("payroll-slips-out")); await h.holdUntil(0.7); await show(p, h, tid("payroll-path")); } },
       { voice: v(
+        "Mühasib üçün də fayl hazırdır: sonuncu qutunu açırıq. Proqram bir dəfə soruşur, hər şöbə nə ilə məşğuldur: satır, istehsal edir, yoxsa ofisdədir. Sonra şirkətin xərcini, əməkdaşlara və dövlətə borcu göstərir və Excel faylını verir. İlk dəfə yükləməzdən əvvəl faylı mühasibə göstərin.",
+        "Для бухгалтера тоже готов файл: открываем последнюю плитку. Программа один раз спрашивает, чем занимается каждый отдел: продаёт, производит или работает в офисе. Потом показывает расход компании, долг сотрудникам и государству и даёт файл Excel. Перед первой загрузкой покажите файл бухгалтеру.",
+        "There is a file for the accountant too: open the last tile. The program asks once what each department does: sells, makes things or works in the office. Then it shows the cost to the company, what is owed to the employees and to the state, and gives an Excel file. Show the file to your accountant before the first load."),
+        do: async (p, l, h) => {
+          await press(p, h, tid("payroll-books")); await waitFor(p, tid("books-ask"));
+          // One question for every department, in the page's own order: the commercial one sells, the other two keep the office.
+          for (const at of [0.26, 0.38, 0.48]) { await h.holdUntil(at); const sells = /Kommersiya/.test(await p.locator(`${tid("books-ask")} h3`).first().textContent().catch(() => "")); await press(p, h, tid(`books-kind-${sells ? "sales" : "office"}`)); await p.waitForTimeout(700); }
+          await waitFor(p, tid("books-ready")); await h.holdUntil(0.56); await show(p, h, tid("books-totals")); await h.holdUntil(0.76); await show(p, h, tid("books-file"));
+        } },
+      { voice: v(
         "Aynurun telefonuna bildiriş gəlib. Ona basır və «Maaşım»da eyni vərəqəni görür: nə üçün nə qədər. Başqasının maaşını burada heç kim görmür. İstəsə, vərəqəni PDF kimi açır. Kompüterdə bu, «Kabinetim»dədir.",
         "На телефон Айнур пришло уведомление. Она нажимает на него и видит в «Моей зарплате» тот же лист: за что и сколько. Чужую зарплату здесь не видит никто. При желании лист открывается в PDF. На компьютере это в «Моём кабинете».",
         "A notification has come to Aynur's phone. She taps it and sees the same slip in «My pay»: how much, and what for. Nobody sees another person's pay here. If she wishes, she opens the slip as a PDF. On a computer it is in «My kabinet»."),
