@@ -614,6 +614,8 @@ export const navItems: NavItem[] = [
   { tenantCapability: "personnel", href: "/mtm/attendance/announcements", icon: Megaphone, tKey: "personnelAnnouncements", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Explanations for being late or absent, all in one place (owner, 2026-11-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/explanations", icon: MessageSquareText, tKey: "personnelExplanations", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // The company's people in figures (owner, 2026-12-27, docs/mockups/people-analytics).
+  { tenantCapability: "personnel", href: "/mtm/attendance/analytics", icon: PieChart, tKey: "personnelAnalytics", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/reports", icon: BarChart3, tKey: "personnelReports", group: "Personnel", orgSetting: "attendanceEnabled" },
   // The company's name, VÖEN, director, signature and stamp for its papers (owner, 2026-12-25, docs/mockups/staffdrive-inside).
   { tenantCapability: "personnel", href: "/mtm/attendance/company", icon: Building2, tKey: "personnelCompany", group: "Personnel", orgSetting: "attendanceEnabled" },
