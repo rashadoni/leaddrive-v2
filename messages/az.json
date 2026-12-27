@@ -56047,5 +56047,102 @@
     "undo": "Geri qaytar",
     "showAll": "Hamısı ({count})",
     "failed": "Alınmadı. Səhifəni yeniləyin."
+  },
+  "serviceDesk": {
+    "how": "Necə işləyir?",
+    "someone": "Müştəri",
+    "nobody": "Hələ heç kim baxmır",
+    "view": {
+      "cards": "Kartlar"
+    },
+    "time": {
+      "days": "{n} gün",
+      "hours": "{n} saat",
+      "minutes": "{n} dəq",
+      "left": "{time} qalıb",
+      "over": "Vaxt keçib: {time}",
+      "done": "Həll olundu",
+      "none": "Müddət qoyulmayıb"
+    },
+    "home": {
+      "main": "Əsas iş",
+      "answer": "Cavab yaz",
+      "takeMine": "Mən götürürəm",
+      "take": "Götür",
+      "yours": "Sizdədir",
+      "next": "Sonrakı",
+      "calm": "Hər şey qaydasındadır",
+      "nobodyWaits": "Cavab gözləyən müştəri yoxdur",
+      "promise": "Söz verdiyimiz vaxt",
+      "noOpen": "Açıq müraciət yoxdur.",
+      "keptLabel": "Açıq {open} müraciətdən {kept}-i vaxtındadır",
+      "kept": "Vaxtında gedənlər: {kept}.",
+      "late": "Gecikənlər: {n}.",
+      "search": "Müraciət, müştəri və ya nömrə",
+      "found": "Tapıldı: {n}",
+      "notFound": "Belə müraciət tapılmadı.",
+      "empty": "Burada heç nə yoxdur.",
+      "clear": "Axtarışı sil",
+      "open": "Aç",
+      "edit": "{number}: dəyiş",
+      "more": "Daha {n} müraciət",
+      "team": "Komanda",
+      "holds": "{n, plural, =0 {boşdur} other {# müraciət}}",
+      "whoDoesWhat": "Kim nəyə baxır"
+    },
+    "shelf": {
+      "first": "Əvvəlcə bunlar",
+      "us": "Bizdən cavab gözləyir",
+      "them": "Müştərinin cavabını gözləyirik",
+      "done": "Həll olunub"
+    },
+    "channel": {
+      "agent": "Əməkdaş yazıb",
+      "email": "E-poçt",
+      "portal": "Portal",
+      "whatsapp": "WhatsApp",
+      "web_chat": "Saytın çatı",
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "telegram": "Telegram",
+      "hotline": "Zəng"
+    },
+    "case": {
+      "path": "Müraciətin yolu",
+      "step": {
+        "came": "Gəldi",
+        "taken": "Kimsə baxır",
+        "answered": "Cavab verildi",
+        "solved": "Həll olundu"
+      },
+      "solve": "Həll olundu",
+      "reopen": "Yenidən aç",
+      "noWords": "Müştəri təfərrüat yazmayıb.",
+      "system": "Sistem",
+      "onlyTeam": "Yalnız komanda görür",
+      "toCustomer": "Müştəriyə",
+      "toTeam": "Komandaya qeyd",
+      "send": "Göndər",
+      "saveNote": "Qeydi saxla",
+      "letDraft": "Da Vinci yazsın",
+      "time": "Vaxt",
+      "timeSays": {
+        "good": "Həllə bu qədər vaxt qalıb.",
+        "warn": "Az qalıb. İndi cavab verin.",
+        "bad": "Söz verdiyimiz vaxt keçib.",
+        "done": "İş bitib.",
+        "none": "Bu müraciətə müddət qoyulmayıb."
+      },
+      "who": "Kim baxır",
+      "find": "Uyğun adamı tap",
+      "tellShort": "Qısaca danış",
+      "whatNext": "Nə edim?",
+      "customer": "Müştəri",
+      "before": "Əvvəlki müraciətləri",
+      "quick": "Bir düymə ilə",
+      "asComplaint": "Şikayət kimi qeyd et",
+      "asComplaintHint": "Reyestrə düşür, riskini seçirsiniz",
+      "more": "Daha çox"
+    }
   }
 }
