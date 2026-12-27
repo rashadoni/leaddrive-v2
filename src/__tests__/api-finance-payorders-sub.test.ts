@@ -12,19 +12,15 @@ vi.mock("@/lib/prisma", () => ({
       update: vi.fn(),
       delete: vi.fn(),
       count: vi.fn(),
-      aggregate: vi.fn(),
+      groupBy: vi.fn(),
     },
     bill: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     billPayment: { create: vi.fn() },
     paymentRegistryEntry: { create: vi.fn() },
     invoice: { findMany: vi.fn(), updateMany: vi.fn() },
     organization: { findUnique: vi.fn(), update: vi.fn() },
-    $transaction: vi.fn((cb: any) => cb({
-      paymentOrder: { update: vi.fn().mockResolvedValue({ id: "po-1", status: "executed" }) },
-      bill: { findUnique: vi.fn().mockResolvedValue(null), update: vi.fn() },
-      billPayment: { create: vi.fn() },
-      paymentRegistryEntry: { create: vi.fn() },
-    })),
+    $executeRaw: vi.fn(),
+    $transaction: vi.fn(),
   },
 }))
 // The routes are built with withRlsAuth, which asks `requireAuth` who is calling.
@@ -70,7 +66,10 @@ function makeReq(url = "http://localhost/api/finance/payment-orders/po-1", metho
 
 const params = (id = "po-1") => Promise.resolve({ id })
 
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(prisma.$transaction).mockImplementation(((work: (tx: unknown) => unknown) => work(prisma)) as never)
+})
 
 /* ================================================================== */
 /*  [id] route — GET / PUT / DELETE                                    */
@@ -103,18 +102,18 @@ describe("GET /api/finance/payment-orders/[id]", () => {
 })
 
 describe("PUT /api/finance/payment-orders/[id]", () => {
-  it("returns 400 when order is not in draft/pending_approval", async () => {
+  it("refuses an order that is already executed", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
     vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue({ id: "po-1", status: "executed" } as any)
     const res = await PUT(makeReq("http://localhost/x", "PUT", { purpose: "New" }), { params: params() })
-    expect(res.status).toBe(400)
-    const json = await res.json()
-    expect(json.error).toContain("Cannot edit")
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ code: "STATUS_CHANGED", details: { status: "executed" } })
+    expect(prisma.paymentOrder.update).not.toHaveBeenCalled()
   })
 
   it("updates a draft order successfully", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue({ id: "po-1", status: "draft" } as any)
+    vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue({ id: "po-1", status: "draft", amount: 100, currency: "AZN", billId: null, bankAccountId: null } as any)
     const updated = { id: "po-1", purpose: "Updated purpose" }
     vi.mocked(prisma.paymentOrder.update).mockResolvedValue(updated as any)
     const res = await PUT(makeReq("http://localhost/x", "PUT", { purpose: "Updated purpose" }), { params: params() })
@@ -151,13 +150,12 @@ describe("DELETE /api/finance/payment-orders/[id]", () => {
 import { POST as submitPost } from "@/app/api/finance/payment-orders/[id]/submit/route"
 
 describe("POST /api/finance/payment-orders/[id]/submit", () => {
-  it("returns 400 when status is not draft", async () => {
+  it("refuses what is not a draft", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
     vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue({ id: "po-1", status: "approved" } as any)
     const res = await submitPost(makeReq("http://localhost/x", "POST"), { params: params() })
-    expect(res.status).toBe(400)
-    const json = await res.json()
-    expect(json.error).toContain("drafts")
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("STATUS_CHANGED")
   })
 
   it("transitions draft → pending_approval", async () => {
@@ -307,24 +305,21 @@ describe("GET /api/finance/payment-orders/next-number", () => {
 import { GET as statsGet } from "@/app/api/finance/payment-orders/stats/route"
 
 describe("GET /api/finance/payment-orders/stats", () => {
-  it("returns aggregated stats", async () => {
+  it("counts the orders and keeps each currency on its own, without drafts and rejected ones", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.count)
-      .mockResolvedValueOnce(3 as any)   // draft
-      .mockResolvedValueOnce(2 as any)   // pending
-      .mockResolvedValueOnce(1 as any)   // approved
-      .mockResolvedValueOnce(5 as any)   // executed
-    vi.mocked(prisma.paymentOrder.aggregate)
-      .mockResolvedValueOnce({ _sum: { amount: 10000 } } as any)
-      .mockResolvedValueOnce({ _sum: { amount: 5000 } } as any)
+    const row = (status: string, currency: string, count: number, amount: number) => ({ status, currency, _count: { _all: count }, _sum: { amount } })
+    vi.mocked(prisma.paymentOrder.groupBy).mockResolvedValue([
+      row("draft", "AZN", 3, 900), row("pending_approval", "AZN", 2, 100.1), row("approved", "AZN", 1, 200.2), row("executed", "AZN", 4, 5000),
+      row("executed", "USD", 1, 70), row("rejected", "USD", 1, 999),
+    ] as never)
 
     const res = await statsGet(makeReq("http://localhost/api/finance/payment-orders/stats"))
     expect(res.status).toBe(200)
     const json = await res.json()
-    expect(json.data.totalDraft).toBe(3)
-    expect(json.data.totalExecuted).toBe(5)
-    expect(json.data.totalAmount).toBe(10000)
-    expect(json.data.executedAmount).toBe(5000)
+    expect(json.data).toEqual({
+      totalDraft: 3, totalPending: 2, totalApproved: 1, totalExecuted: 5,
+      byCurrency: [{ currency: "AZN", toPay: 300.3, executed: 5000 }, { currency: "USD", toPay: 0, executed: 70 }],
+    })
   })
 })
 

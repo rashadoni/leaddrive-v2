@@ -62,6 +62,9 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
     if (dateTo) where.paymentDate.lte = new Date(dateTo + "T23:59:59Z")
   }
 
+  // The cards count what the list shows, less the transfers between the company's own accounts: they are neither money
+  // in nor money out, and with them the cards never met the overview (lib/finance/overview-store).
+  const counted = { AND: [where, { OR: [{ category: null }, { category: { not: "bank:transfer" } }] }] }
   const [entries, total, sums, own, pendingOrders] = await Promise.all([
     prisma.paymentRegistryEntry.findMany({
       where,
@@ -70,7 +73,7 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
       take: limit,
     }),
     prisma.paymentRegistryEntry.count({ where }),
-    prisma.paymentRegistryEntry.groupBy({ by: ["direction", "currency"], where: { organizationId: orgId }, _sum: { amount: true } }) as unknown as Promise<CurrencySum[]>,
+    prisma.paymentRegistryEntry.groupBy({ by: ["direction", "currency"], where: counted, _sum: { amount: true } }) as unknown as Promise<CurrencySum[]>,
     resolveOrgDefaultCurrency(orgId),
     prisma.paymentOrder.count({
       where: { organizationId: orgId, status: { in: ["pending_approval", "approved"] } },

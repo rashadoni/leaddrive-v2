@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    company: { findMany: vi.fn() },
     recurringInvoice: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -112,13 +113,18 @@ describe("GET /api/v1/recurring-invoices", () => {
   })
 
   it("returns recurring invoices with items", async () => {
-    const data = [{ id: "ri1", title: "Monthly", items: [], _count: { invoices: 2 } }]
+    const data = [
+      { id: "ri1", title: "Monthly", companyId: "c1", items: [], _count: { invoices: 2 } },
+      { id: "ri2", title: "Weekly", companyId: null, items: [], _count: { invoices: 0 } },
+    ]
     vi.mocked(prisma.recurringInvoice.findMany).mockResolvedValue(data as never)
+    vi.mocked(prisma.company.findMany).mockResolvedValue([{ id: "c1", name: "Nümunə MMC" }] as never)
     const res = await GET_RECURRING(makeReq("http://localhost/api/v1/recurring-invoices"))
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.success).toBe(true)
-    expect(json.data).toEqual(data)
+    // By name: the list showed and searched a company nobody sent it.
+    expect(json.data).toEqual([{ ...data[0], company: { id: "c1", name: "Nümunə MMC" } }, { ...data[1], company: null }])
   })
 })
 

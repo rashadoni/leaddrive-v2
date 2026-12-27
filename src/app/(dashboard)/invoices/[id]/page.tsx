@@ -2,7 +2,7 @@
 
 import { invoicePaymentBody } from "@/lib/invoices/payment-request"
 import { useEffect, useState, useCallback } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
@@ -20,12 +20,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select } from "@/components/ui/select"
-import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
+import { ConfirmDialog, DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { toast } from "sonner"
 import { Hint } from "@/components/hint"
 import { InvoiceProtocolCheck } from "@/components/contracts/invoice-protocol-check"
 import {
   ArrowLeft,
+  Ban,
+  RotateCcw,
   FileSpreadsheet,
   FileText,
   Send,
@@ -36,7 +38,6 @@ import {
   DollarSign,
   Calendar,
   Building2,
-  User,
   Clock,
   Eye,
   Pencil,
@@ -44,22 +45,19 @@ import {
   Play,
   Square,
   Mail,
-  MessageSquare,
-  MessageCircle,
   Smartphone,
   Heart,
-  Settings,
   GitBranch,
   Plus,
   Loader2,
-  X,
 } from "lucide-react"
-import { CURRENCY_SYMBOLS } from "@/lib/constants"
-import { defaultCurrencyCode } from "@/lib/currency"
 import { invoiceWord } from "@/lib/invoices/default-title"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-button"
+import { paymentTermsKey } from "@/lib/invoices/payment-terms"
+import { useInvoiceAccess } from "@/lib/invoices/use-invoice-access"
+import { vatPercent } from "@/lib/invoices/vat-rate"
 import { InvoiceBooks, InvoiceShipment, useInvoiceWork } from "@/components/invoices/invoice-shipment"
 
 // ---------- Types ----------
@@ -122,12 +120,11 @@ interface Invoice {
   title: string | null
   status: string
   issueDate: string
-  dueDate: string
-  paidDate: string | null
+  dueDate: string | null
   paymentTerms: string | null
   currency: string
   subtotal: number
-  discountTotal: number
+  discountAmount: number
   taxRate: number
   taxAmount: number
   totalAmount: number
@@ -135,13 +132,13 @@ interface Invoice {
   balanceDue: number
   notes: string | null
   recipientEmail: string | null
-  recipientVoen: string | null
+  voen: string | null
   sentAt: string | null
   viewedAt: string | null
   paidAt: string | null
   createdAt: string
   updatedAt: string
-  company: { id: string; name: string } | null
+  company: { id: string; name: string; email?: string | null } | null
   contact: {
     id: string
     fullName: string
@@ -254,13 +251,14 @@ function KpiCards({
   t,
 }: {
   invoice: Invoice
-  t: (key: string) => string
+  t: (key: string, values?: Record<string, string | number>) => string
 }) {
-  const daysUntilDue = Math.ceil(
+  // An invoice without a day to pay is not late: `new Date(null)` is 1970, and a copy stood here «20 800 days overdue».
+  const daysUntilDue = invoice.dueDate ? Math.ceil(
     (new Date(invoice.dueDate).getTime() - Date.now()) / 86400000
-  )
+  ) : null
   const isOverdue =
-    daysUntilDue < 0 &&
+    daysUntilDue !== null && daysUntilDue < 0 &&
     invoice.status !== "paid" &&
     invoice.status !== "cancelled" &&
     invoice.status !== "refunded"
@@ -273,14 +271,14 @@ function KpiCards({
         <CardContent className="pt-4 pb-3 px-4">
           <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
             <DollarSign className="h-3.5 w-3.5" />
-            Ara cəm (ƏDV-siz)
+            {t("kpiNet")}
           </div>
           <p className="text-lg font-bold">
             {fmt(invoice.subtotal)} {invoice.currency}
           </p>
           {invoice.taxAmount > 0 && (
             <p className="text-xs text-muted-foreground mt-0.5">
-              ƏDV ({invoice.taxRate <= 1 ? Math.round(invoice.taxRate * 100) : Math.round(invoice.taxRate)}%): {fmt(invoice.taxAmount)}
+              {t("vat")} ({vatPercent(invoice.taxRate)}%): {fmt(invoice.taxAmount)}
             </p>
           )}
         </CardContent>
@@ -289,7 +287,7 @@ function KpiCards({
         <CardContent className="pt-4 pb-3 px-4">
           <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
             <DollarSign className="h-3.5 w-3.5" />
-            {t("totalAmount")} (ƏDV daxil)
+            {t(invoice.taxAmount > 0 ? "kpiGross" : "totalAmount")}
           </div>
           <p className="text-xl font-bold text-cyan-700 dark:text-cyan-400">
             {fmt(invoice.totalAmount)} {invoice.currency}
@@ -329,9 +327,11 @@ function KpiCards({
           <p
             className={`text-lg font-bold ${isOverdue ? "text-red-600" : ""}`}
           >
-            {isOverdue
-              ? `${Math.abs(daysUntilDue)} ${t("daysOverdue")}`
-              : `${daysUntilDue} ${t("days")}`}
+            {daysUntilDue === null
+              ? "—"
+              : isOverdue
+                ? `${Math.abs(daysUntilDue)} ${t("daysOverdue")}`
+                : `${daysUntilDue} ${t("days")}`}
           </p>
         </CardContent>
       </Card>
@@ -355,6 +355,10 @@ export default function InvoiceDetailPage() {
   const orgId = (session?.user as { organizationId?: string })?.organizationId
   const invoiceId = params.id as string
   const books = useInvoiceWork(invoiceId)
+  const { canWrite, canDelete } = useInvoiceAccess()
+  const searchParams = useSearchParams()
+  // «Сохранить и отправить» of the form lands here: the invoice is a draft until its letter is taken by the mail.
+  const [sendAsked, setSendAsked] = useState(searchParams?.get("send") === "1")
 
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [loading, setLoading] = useState(true)
@@ -384,21 +388,9 @@ export default function InvoiceDetailPage() {
   })
   const [sendLoading, setSendLoading] = useState(false)
   const [sendError, setSendError] = useState("")
-
-  // Edit dialog
-  const [showEditDialog, setShowEditDialog] = useState(false)
-  const [editForm, setEditForm] = useState({
-    title: "",
-    issueDate: "",
-    dueDate: "",
-    paymentTerms: "",
-    currency: "",
-    voen: "",
-    recipientEmail: "",
-    notes: "",
-  })
-  const [editLoading, setEditLoading] = useState(false)
-  const [editError, setEditError] = useState("")
+  const [statusBusy, setStatusBusy] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [removingPayment, setRemovingPayment] = useState<Payment | null>(null)
 
   // Audit log
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([])
@@ -437,7 +429,7 @@ export default function InvoiceDetailPage() {
       // Pre-fill send form
       setSendForm((prev) => ({
         ...prev,
-        email: data.recipientEmail || data.contact?.email || "",
+        email: data.recipientEmail || data.contact?.email || data.company?.email || "",
         subject: `${invoiceWord(data.documentLanguage)} ${data.invoiceNumber}`,
       }))
       // Pre-fill payment amount
@@ -475,6 +467,14 @@ export default function InvoiceDetailPage() {
     fetchInvoice()
   }, [fetchInvoice])
 
+  // Asked once: the address forgets it, or a reload would open the window again.
+  useEffect(() => {
+    if (!sendAsked || !invoice) return
+    setSendAsked(false)
+    if (canWrite) setShowSendDialog(true)
+    window.history.replaceState(null, "", window.location.pathname)
+  }, [sendAsked, invoice, canWrite])
+
   const fetchChain = useCallback(async () => {
     if (!orgId) return
     setChainLoading(true)
@@ -488,7 +488,7 @@ export default function InvoiceDetailPage() {
       if (res.ok) {
         const ct = res.headers.get("content-type") || ""
         if (!ct.includes("application/json")) {
-          setChainError("Sessiya bitib. Səhifəni yeniləyin.")
+          setChainError(t("sessionOver"))
           return
         }
         const json = await res.json()
@@ -530,12 +530,12 @@ export default function InvoiceDetailPage() {
 
   // Invoice condition recipes — one click, no confusion
   const invoiceConditionRecipes = [
-    { id: "unpaid_restart", label: "Ödənilməyibsə → təkrarla", description: "Ödəniş gəlməyibsə zənciri əvvəldən başla", icon: "🔄", field: "invoice_status", operator: "equals", value: "sent", onTrue: "restart", onFalse: "stop" },
-    { id: "paid_stop", label: "Ödənilibsə → dayandır", description: "Ödəniş gəlibsə zənciri dayandır", icon: "✅", field: "invoice_status", operator: "equals", value: "paid", onTrue: "stop", onFalse: "continue" },
-    { id: "overdue_restart", label: "Gecikibsə → təkrarla", description: "Gecikmiş ödəniş — zənciri təkrarla", icon: "⏰", field: "invoice_status", operator: "equals", value: "overdue", onTrue: "restart", onFalse: "stop" },
-    { id: "unpaid_continue", label: "Ödənilməyibsə → davam et", description: "Ödəniş gəlməyibsə növbəti addıma keç", icon: "➡️", field: "invoice_status", operator: "equals", value: "sent", onTrue: "continue", onFalse: "stop" },
-    { id: "has_email", label: "Email varsa → davam et", description: "Email boş deyilsə növbəti addıma keç", icon: "📧", field: "email", operator: "not_empty", value: "", onTrue: "continue", onFalse: "stop" },
-    { id: "has_phone", label: "Telefon varsa → davam et", description: "Telefon boş deyilsə növbəti addıma keç", icon: "📱", field: "phone", operator: "not_empty", value: "", onTrue: "continue", onFalse: "stop" },
+    { id: "unpaid_restart", label: t("chainRecipes.unpaidRestart.name"), description: t("chainRecipes.unpaidRestart.what"), icon: "🔄", field: "invoice_status", operator: "equals", value: "sent", onTrue: "restart", onFalse: "stop" },
+    { id: "paid_stop", label: t("chainRecipes.paidStop.name"), description: t("chainRecipes.paidStop.what"), icon: "✅", field: "invoice_status", operator: "equals", value: "paid", onTrue: "stop", onFalse: "continue" },
+    { id: "overdue_restart", label: t("chainRecipes.overdueRestart.name"), description: t("chainRecipes.overdueRestart.what"), icon: "⏰", field: "invoice_status", operator: "equals", value: "overdue", onTrue: "restart", onFalse: "stop" },
+    { id: "unpaid_continue", label: t("chainRecipes.unpaidContinue.name"), description: t("chainRecipes.unpaidContinue.what"), icon: "➡️", field: "invoice_status", operator: "equals", value: "sent", onTrue: "continue", onFalse: "stop" },
+    { id: "has_email", label: t("chainRecipes.hasEmail.name"), description: t("chainRecipes.hasEmail.what"), icon: "📧", field: "email", operator: "not_empty", value: "", onTrue: "continue", onFalse: "stop" },
+    { id: "has_phone", label: t("chainRecipes.hasPhone.name"), description: t("chainRecipes.hasPhone.what"), icon: "📱", field: "phone", operator: "not_empty", value: "", onTrue: "continue", onFalse: "stop" },
   ]
 
   function getChainStepSummary(step: any): string {
@@ -570,7 +570,7 @@ export default function InvoiceDetailPage() {
       }
       const ct = res.headers.get("content-type") || ""
       if (!ct.includes("application/json")) {
-        throw new Error("Sessiya bitib. Səhifəni yeniləyin.")
+        throw new Error(t("sessionOver"))
       }
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || tc("errorUpdateFailed"))
@@ -587,7 +587,7 @@ export default function InvoiceDetailPage() {
     if (!chainData?.journey) return
     setSavingSteps(true)
     try {
-      await fetch(`/api/v1/journeys/${chainData.journey.id}`, {
+      const res = await fetch(`/api/v1/journeys/${chainData.journey.id}`, {
         method: "PUT",
         headers,
         body: JSON.stringify({
@@ -595,10 +595,12 @@ export default function InvoiceDetailPage() {
           steps: chainSteps.map((s, i) => ({ stepType: s.stepType, stepOrder: i + 1, config: s.config })),
         }),
       })
+      // Refused (no «Marketing», no right to its chains): what was typed stays on the screen, and it says so.
+      if (!res.ok) throw new Error(t(res.status === 403 ? "chainSaveClosed" : "chainSaveFailed"))
       await fetchChain()
       setUnsavedChainChanges(false)
-    } catch {
-      // ignore
+    } catch (err) {
+      setChainError(err instanceof Error ? err.message : t("chainSaveFailed"))
     } finally {
       setSavingSteps(false)
     }
@@ -619,7 +621,7 @@ export default function InvoiceDetailPage() {
       }
       const ct = res.headers.get("content-type") || ""
       if (!ct.includes("application/json")) {
-        throw new Error("Sessiya bitib. Səhifəni yeniləyin.")
+        throw new Error(t("sessionOver"))
       }
       const json = await res.json()
       if (!res.ok) throw new Error(json.code === "CONTRACT_NOT_SIGNED" ? t("contractNotSigned", { number: json.contractNumber ?? "" }) : json.error || tc("errorUpdateFailed"))
@@ -734,59 +736,45 @@ export default function InvoiceDetailPage() {
       method: "POST",
       headers,
     })
-    if (res.ok) {
-      const data = await res.json()
-      router.push(`/invoices/${data.id}`)
-    }
+    const body = await res.json().catch(() => null) as { data?: { id?: string } } | null
+    if (res.ok && body?.data?.id) router.push(`/invoices/${body.data.id}`)
+    else toast.error(t("duplicateFailed"))
   }
 
-  function openEditDialog() {
-    if (!invoice) return
-    setEditForm({
-      title: invoice.title || "",
-      issueDate: invoice.issueDate ? invoice.issueDate.split("T")[0] : "",
-      dueDate: invoice.dueDate ? invoice.dueDate.split("T")[0] : "",
-      paymentTerms: invoice.paymentTerms || "",
-      currency: invoice.currency || defaultCurrencyCode(),
-      voen: invoice.recipientVoen || "",
-      recipientEmail: invoice.recipientEmail || "",
-      notes: invoice.notes || "",
-    })
-    setEditError("")
-    setShowEditDialog(true)
-  }
-
-  async function handleSaveEdit() {
-    setEditLoading(true)
-    setEditError("")
+  /** «Отправлен» without a letter (paper, WhatsApp), «Отменён» and back: the status alone, while no payment stands on it. */
+  async function changeStatus(status: "draft" | "sent" | "cancelled") {
+    setStatusBusy(true)
     try {
-      const res = await fetch(`/api/v1/invoices/${invoiceId}`, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({
-          title: editForm.title || null,
-          issueDate: editForm.issueDate,
-          dueDate: editForm.dueDate || null,
-          paymentTerms: editForm.paymentTerms || null,
-          currency: editForm.currency,
-          voen: editForm.voen || null,
-          recipientEmail: editForm.recipientEmail || null,
-          notes: editForm.notes || null,
-        }),
-      })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || tc("errorUpdateFailed"))
-      setShowEditDialog(false)
+      const res = await fetch(`/api/v1/invoices/${invoiceId}`, { method: "PUT", headers, body: JSON.stringify({ status }) })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { code?: string }
+        throw new Error(body.code === "INVOICE_IN_BOOKS" ? t("books.paidThere") : tc("errorUpdateFailed"))
+      }
+      setShowSendDialog(false)
+      setConfirmCancel(false)
       fetchInvoice()
-    } catch (err: any) {
-      setEditError(err.message)
+      return true
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : tc("errorUpdateFailed"))
+      return false
     } finally {
-      setEditLoading(false)
+      setStatusBusy(false)
     }
+  }
+
+  async function handleRemovePayment() {
+    if (!removingPayment) return
+    const res = await fetch(`/api/v1/invoices/${invoiceId}/payments/${removingPayment.id}`, { method: "DELETE", headers })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({})) as { code?: string }
+      throw new Error(body.code === "PAYMENT_IN_BOOKS" || body.code === "INVOICE_IN_BOOKS" ? t("removePaymentInBooks") : tc("errorDeleteFailed"))
+    }
+    setRemovingPayment(null)
+    fetchInvoice()
   }
 
   function handleDownloadPdf(withStamp = false) {
-    const url = `/api/v1/invoices/${invoiceId}/pdf${withStamp ? "?stamp=true" : ""}`
+    const url = `/api/v1/invoices/${invoiceId}/pdf?format=pdf${withStamp ? "&stamp=true" : ""}`
     window.open(url, "_blank")
   }
 
@@ -855,9 +843,11 @@ export default function InvoiceDetailPage() {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
         // an invoice of a contract not signed yet stays with us (src/lib/clm/invoice-hold.ts)
-        throw new Error(body.code === "CONTRACT_NOT_SIGNED" ? t("contractNotSigned", { number: body.contractNumber ?? "" }) : body.error || tc("errorUpdateFailed"))
+        throw new Error(body.code === "CONTRACT_NOT_SIGNED" ? t("contractNotSigned", { number: body.contractNumber ?? "" })
+          : body.code === "MAIL_NOT_CONNECTED" ? t("mailNotConnected") : body.code === "MAIL_FAILED" ? t("mailFailed") : tc("errorUpdateFailed"))
       }
       setShowSendDialog(false)
+      toast.success(t("sentToCustomer", { email: sendForm.email }))
       fetchInvoice()
     } catch (err: any) {
       setSendError(err.message)
@@ -921,23 +911,19 @@ export default function InvoiceDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push(`/invoices/${invoiceId}/edit`)}
-          >
-            <Pencil className="h-4 w-4 mr-1" />
-            {tc("edit")}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowSendDialog(true)}
-          >
-            <Send className="h-4 w-4 mr-1" />
-            {t("send")}
-          </Button>
-          <InvoicePayLinkButton invoiceId={invoiceId} refreshKey={invoice?.balanceDue} />
+          {canWrite && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => router.push(`/invoices/${invoiceId}/edit`)}>
+                <Pencil className="h-4 w-4 mr-1" />
+                {tc("edit")}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowSendDialog(true)}>
+                <Send className="h-4 w-4 mr-1" />
+                {t("send")}
+              </Button>
+              <InvoicePayLinkButton invoiceId={invoiceId} refreshKey={invoice?.balanceDue} />
+            </>
+          )}
           <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(true)}>
             <Download className="h-4 w-4 mr-1" />
             {t("downloadPdf")}
@@ -949,22 +935,34 @@ export default function InvoiceDetailPage() {
           <Hint text={invoice.contract ? tdoc("invoiceActHint") : null}>
             <Button variant="outline" size="sm" onClick={handleDownloadAct} data-testid="invoice-act">
               <FileText className="h-4 w-4 mr-1" />
-              {invoice.contract ? tdoc("invoiceAct") : "Akt"}
+              {t("act")}
             </Button>
           </Hint>
-          <Button variant="outline" size="sm" onClick={handleDuplicate}>
-            <Copy className="h-4 w-4 mr-1" />
-            {t("duplicate")}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-destructive hover:text-destructive"
-            onClick={() => setShowDeleteDialog(true)}
-          >
-            <Trash2 className="h-4 w-4 mr-1" />
-            {tc("delete")}
-          </Button>
+          {canWrite && (
+            <Button variant="outline" size="sm" onClick={handleDuplicate}>
+              <Copy className="h-4 w-4 mr-1" />
+              {t("duplicate")}
+            </Button>
+          )}
+          {/* With «Бухгалтерия» the status is set in its own block below (ERP card 036). */}
+          {canWrite && !books.data && invoice.status === "cancelled" && (
+            <Button variant="outline" size="sm" disabled={statusBusy} onClick={() => void changeStatus(invoice.sentAt ? "sent" : "draft")} data-testid="invoice-restore">
+              <RotateCcw className="h-4 w-4 mr-1" />
+              {t("restoreInvoice")}
+            </Button>
+          )}
+          {canWrite && !books.data && invoice.paidAmount <= 0 && ["sent", "viewed", "overdue"].includes(invoice.status) && (
+            <Button variant="outline" size="sm" onClick={() => setConfirmCancel(true)} data-testid="invoice-cancel">
+              <Ban className="h-4 w-4 mr-1" />
+              {t("cancelInvoice")}
+            </Button>
+          )}
+          {canDelete && (
+            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setShowDeleteDialog(true)}>
+              <Trash2 className="h-4 w-4 mr-1" />
+              {tc("delete")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -977,7 +975,7 @@ export default function InvoiceDetailPage() {
       {/* The books know both: what came for it and what was shipped (ERP card 036); without them — the shipment alone */}
       {books.data ? <InvoiceBooks invoiceId={invoice.id} books={books.data} state={invoice.status} onChanged={() => { fetchInvoice(); void books.read() }} /> : books.without && <InvoiceShipment invoiceId={invoice.id} />}
 
-      <AdvisorRecordWidget entityType="invoice" entityId={invoice.id} orgId={orgId} title="Advisor risk" />
+      <AdvisorRecordWidget entityType="invoice" entityId={invoice.id} orgId={orgId} />
 
       {invoice.contract && (
         <InvoiceProtocolCheck
@@ -1033,16 +1031,16 @@ export default function InvoiceDetailPage() {
                     {t("dueDate")}
                   </span>
                   <span>
-                    {new Date(invoice.dueDate).toLocaleDateString()}
+                    {invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : "—"}
                   </span>
                 </div>
-                {invoice.paidDate && (
+                {invoice.paidAt && invoice.status === "paid" && (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">
                       {t("paidDate")}
                     </span>
                     <span>
-                      {new Date(invoice.paidDate).toLocaleDateString()}
+                      {new Date(invoice.paidAt).toLocaleDateString()}
                     </span>
                   </div>
                 )}
@@ -1051,7 +1049,7 @@ export default function InvoiceDetailPage() {
                     <span className="text-muted-foreground">
                       {t("paymentTerms")}
                     </span>
-                    <span>{t(invoice.paymentTerms as any)}</span>
+                    <span>{t(paymentTermsKey(invoice.paymentTerms))}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
@@ -1143,10 +1141,10 @@ export default function InvoiceDetailPage() {
                     <span>{invoice.recipientEmail}</span>
                   </div>
                 )}
-                {invoice.recipientVoen && (
+                {invoice.voen && (
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">VOEN</span>
-                    <span>{invoice.recipientVoen}</span>
+                    <span className="text-muted-foreground">VÖEN</span>
+                    <span>{invoice.voen}</span>
                   </div>
                 )}
               </CardContent>
@@ -1247,13 +1245,13 @@ export default function InvoiceDetailPage() {
                       {invoice.subtotal.toLocaleString()} {invoice.currency}
                     </span>
                   </div>
-                  {invoice.discountTotal > 0 && (
+                  {invoice.discountAmount > 0 && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">
                         {t("discountTotal")}
                       </span>
                       <span className="text-red-600">
-                        -{invoice.discountTotal.toLocaleString()}{" "}
+                        -{invoice.discountAmount.toLocaleString()}{" "}
                         {invoice.currency}
                       </span>
                     </div>
@@ -1261,7 +1259,7 @@ export default function InvoiceDetailPage() {
                   {invoice.taxAmount > 0 && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">
-                        {t("tax")} ({invoice.taxRate}%)
+                        {t("tax")} ({vatPercent(invoice.taxRate)}%)
                       </span>
                       <span>
                         {invoice.taxAmount.toLocaleString()} {invoice.currency}
@@ -1284,7 +1282,7 @@ export default function InvoiceDetailPage() {
         <TabsContent value="payments" className="space-y-4">
           <div className="flex justify-between items-center">
             <h3 className="text-sm font-medium">{t("paymentHistory")}</h3>
-            {invoice.balanceDue > 0 && !books.data?.work.inBooks && (
+            {canWrite && invoice.balanceDue > 0 && !books.data?.work.inBooks && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -1324,13 +1322,14 @@ export default function InvoiceDetailPage() {
                       <th className="pb-2 font-medium text-muted-foreground">
                         {t("notes")}
                       </th>
+                      {canDelete && <th className="pb-2" />}
                     </tr>
                   </thead>
                   <tbody>
                     {invoice.payments.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={5}
+                          colSpan={canDelete ? 6 : 5}
                           className="text-center text-muted-foreground py-8"
                         >
                           {t("noPayments")}
@@ -1362,6 +1361,13 @@ export default function InvoiceDetailPage() {
                           <td className="py-2.5 text-muted-foreground">
                             {payment.notes || "—"}
                           </td>
+                          {canDelete && (
+                            <td className="py-2.5 text-right">
+                              <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive hover:text-destructive" onClick={() => setRemovingPayment(payment)} data-testid="remove-payment">
+                                {t("removePayment")}
+                              </Button>
+                            </td>
+                          )}
                         </tr>
                       ))
                     )}
@@ -1773,7 +1779,7 @@ export default function InvoiceDetailPage() {
               )}
               {newStepType === "condition" && (
                 <div className="space-y-3">
-                  <Label className="text-xs text-muted-foreground mb-1 block">Nə etməli? Birini seçin:</Label>
+                  <Label className="text-xs text-muted-foreground mb-1 block">{t("chainRecipes.ask")}</Label>
                   <div className="grid grid-cols-2 gap-2">
                     {invoiceConditionRecipes.map(recipe => {
                       const isSelected = newStepConfig._recipe === recipe.id
@@ -1950,112 +1956,23 @@ export default function InvoiceDetailPage() {
         </DialogFooter>
       </Dialog>
 
-      {/* ===== Edit Invoice Dialog ===== */}
-      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog} widthClassName="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Pencil className="h-5 w-5" />
-            {tc("edit")}
-          </DialogTitle>
-        </DialogHeader>
-        <DialogContent>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>{t("title")}</Label>
-              <Input
-                value={editForm.title}
-                onChange={(e) => setEditForm((p) => ({ ...p, title: e.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>{t("issueDate")}</Label>
-                <Input
-                  type="date"
-                  value={editForm.issueDate}
-                  onChange={(e) => setEditForm((p) => ({ ...p, issueDate: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>{t("dueDate")}</Label>
-                <Input
-                  type="date"
-                  value={editForm.dueDate}
-                  onChange={(e) => setEditForm((p) => ({ ...p, dueDate: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>{t("paymentTerms")}</Label>
-                <Select
-                  value={editForm.paymentTerms}
-                  onChange={(e) => setEditForm((p) => ({ ...p, paymentTerms: e.target.value }))}
-                >
-                  <option value="">{tc("select")}</option>
-                  <option value="dueOnReceipt">{t("dueOnReceipt")}</option>
-                  <option value="net15">{t("net15")}</option>
-                  <option value="net30">{t("net30")}</option>
-                  <option value="net45">{t("net45")}</option>
-                  <option value="net60">{t("net60")}</option>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>{t("currency")}</Label>
-                <Select
-                  value={editForm.currency}
-                  onChange={(e) => setEditForm((p) => ({ ...p, currency: e.target.value }))}
-                >
-                  {Object.entries(CURRENCY_SYMBOLS).map(([code, sym]) => (
-                    <option key={code} value={code}>{code} {sym}</option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>{t("recipientEmail")}</Label>
-              <Input
-                type="email"
-                value={editForm.recipientEmail}
-                onChange={(e) => setEditForm((p) => ({ ...p, recipientEmail: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>VÖEN</Label>
-              <Input
-                value={editForm.voen}
-                onChange={(e) => setEditForm((p) => ({ ...p, voen: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>{t("notes")}</Label>
-              <Textarea
-                value={editForm.notes}
-                onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))}
-                rows={3}
-              />
-            </div>
-            {editError && (
-              <p className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded">
-                {editError}
-              </p>
-            )}
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setShowEditDialog(false)} disabled={editLoading}>
-            {tc("cancel")}
-          </Button>
-          <Button onClick={handleSaveEdit} disabled={editLoading}>
-            {editLoading ? (
-              <span className="flex items-center gap-2">
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
-                {tc("saving")}
-              </span>
-            ) : tc("save")}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      {/* ===== Cancel, and a payment taken off ===== */}
+      <ConfirmDialog
+        open={confirmCancel}
+        onOpenChange={setConfirmCancel}
+        onConfirm={async () => { if (!(await changeStatus("cancelled"))) throw new Error(tc("errorUpdateFailed")) }}
+        title={t("cancelInvoiceAsk", { number: invoice.invoiceNumber })}
+        description={t("cancelInvoiceText")}
+        confirmLabel={t("cancelInvoice")}
+      />
+      <ConfirmDialog
+        open={!!removingPayment}
+        onOpenChange={(open) => { if (!open) setRemovingPayment(null) }}
+        onConfirm={handleRemovePayment}
+        title={t("removePaymentAsk", { amount: `${removingPayment?.amount.toLocaleString() ?? ""} ${invoice.currency}` })}
+        description={t("removePaymentText")}
+        confirmLabel={t("removePayment")}
+      />
 
       {/* ===== Send Invoice Dialog ===== */}
       <Dialog open={showSendDialog} onOpenChange={setShowSendDialog}>
@@ -2107,9 +2024,17 @@ export default function InvoiceDetailPage() {
               />
             </div>
             {sendError && (
-              <p className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded">
+              <p className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded" role="alert" data-testid="send-error">
                 {sendError}
               </p>
+            )}
+            {invoice.status === "draft" && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                <p className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">{t("markSentHint")}</p>
+                <Button type="button" variant="outline" size="sm" disabled={statusBusy || sendLoading} onClick={() => void changeStatus("sent")} data-testid="mark-sent">
+                  {t("markSent")}
+                </Button>
+              </div>
             )}
           </div>
         </DialogContent>
@@ -2121,7 +2046,7 @@ export default function InvoiceDetailPage() {
           >
             {tc("cancel")}
           </Button>
-          <Button onClick={handleSendInvoice} disabled={sendLoading}>
+          <Button onClick={handleSendInvoice} disabled={sendLoading || !sendForm.email.trim()}>
             {sendLoading ? (
               <span className="flex items-center gap-2">
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />

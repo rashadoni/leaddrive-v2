@@ -372,6 +372,29 @@ describe("PUT /api/v1/invoices/:id", () => {
     expect(res.status).toBe(200)
   })
 
+  it("empties what the form emptied and keeps the rows' own columns", async () => {
+    vi.mocked(prisma.invoice.findFirst)
+      .mockResolvedValueOnce({ ...sampleInvoice, payments: [], paidAmount: 0 } as never)
+      .mockResolvedValueOnce(sampleInvoice as never)
+    vi.mocked(prisma.invoice.updateMany).mockClear()
+    vi.mocked(prisma.invoiceItem.createMany).mockClear()
+    vi.mocked(prisma.invoice.updateMany).mockResolvedValue({ count: 1 } as never)
+    const emptied = { contactId: null, dealId: null, contractId: null, contractNumber: null, contractDate: null, dueDate: null, voen: null, recipientEmail: null, notes: null, termsAndConditions: null, footerNote: null }
+
+    const res = await PUT(
+      makeReq("http://localhost:3000/api/v1/invoices/inv-1", {
+        method: "PUT",
+        body: JSON.stringify({ ...emptied, paymentTerms: "dueOnReceipt", items: [{ name: "Quraşdırma", quantity: 1, unitPrice: 100, customFields: { unit: "ədəd" } }] }),
+      }),
+      idParams("inv-1")
+    )
+
+    expect(res.status).toBe(200)
+    const written = Object.assign({}, ...vi.mocked(prisma.invoice.updateMany).mock.calls.map(([call]) => (call as { data: object }).data))
+    expect(written).toMatchObject({ notes: null, contactId: null, voen: null, dueDate: null, termsAndConditions: null, paymentTerms: "due_on_receipt" })
+    expect((vi.mocked(prisma.invoiceItem.createMany).mock.calls[0][0] as { data: unknown[] }).data[0]).toMatchObject({ name: "Quraşdırma", customFields: { unit: "ədəd" } })
+  })
+
   it("recalculates totals when items are provided", async () => {
     vi.mocked(prisma.invoice.findFirst)
       .mockResolvedValueOnce({ ...sampleInvoice, payments: [], paidAmount: 0 } as never)

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
+import { calculateDueDate } from "@/lib/invoice-calculations"
 import crypto from "crypto"
 import { normalizeInvoiceRow, normalizeInvoiceItemRow } from "@/lib/prisma-decimal"
 
@@ -16,6 +17,7 @@ export const POST = withRls(async (_req, { orgId }, { params }: { params: Promis
     if (!original) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
     const invoiceNumber = await generateInvoiceNumber(orgId)
+    const issueDate = new Date()
 
     const invoice = await prisma.invoice.create({
       data: {
@@ -41,7 +43,9 @@ export const POST = withRls(async (_req, { orgId }, { params }: { params: Promis
         includeVat: original.includeVat,
         voen: original.voen,
         sellerVoen: original.sellerVoen,
-        issueDate: new Date(),
+        issueDate,
+        // A copy is a new invoice: its day to pay counts from today, by the terms of the one it is made from.
+        dueDate: calculateDueDate(issueDate, original.paymentTerms, original.paymentTermsDays),
         paymentTerms: original.paymentTerms,
         paymentTermsDays: original.paymentTermsDays,
         recipientEmail: original.recipientEmail,
@@ -50,6 +54,12 @@ export const POST = withRls(async (_req, { orgId }, { params }: { params: Promis
         notes: original.notes,
         termsAndConditions: original.termsAndConditions,
         footerNote: original.footerNote,
+        signerName: original.signerName,
+        signerTitle: original.signerTitle,
+        contractNumber: original.contractNumber,
+        contractDate: original.contractDate,
+        documentLanguage: original.documentLanguage,
+        customColumns: original.customColumns ?? undefined,
         viewToken: crypto.randomUUID(),
         items: {
           create: original.items.map((oi: any) => ({
@@ -62,6 +72,7 @@ export const POST = withRls(async (_req, { orgId }, { params }: { params: Promis
             taxRate: oi.taxRate,
             total: oi.total,
             sortOrder: oi.sortOrder,
+            customFields: oi.customFields ?? undefined,
           })),
         },
       },

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
 import { calculateItemTotal, calculateInvoiceTotals, calculateDueDate } from "@/lib/invoice-calculations"
+import { normalPaymentTerms } from "@/lib/invoices/payment-terms"
 import { normalizeInvoiceRow, normalizeInvoiceItemRow } from "@/lib/prisma-decimal"
 import { invoiceDiscountError, nonNegativeFinancialAmountSchema, normalizeTaxRate, taxRateSchema } from "@/lib/validation/numeric"
 
@@ -42,7 +43,7 @@ const createSchema = z.object({
   sellerVoen: z.string().optional().nullable(),
   issueDate: z.string().optional(),
   dueDate: z.string().optional().nullable(),
-  paymentTerms: z.string().default("net30"),
+  paymentTerms: z.string().default("net30").transform(normalPaymentTerms),
   paymentTermsDays: z.number().optional().nullable(),
   recipientEmail: z.string().optional().nullable(),
   recipientName: z.string().optional().nullable(),

@@ -3,8 +3,8 @@ import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { notifyPaymentOrderExecuted } from "@/lib/finance/telegram-notify"
-import { BillNotFoundError } from "@/lib/finance/bill-payment"
-import { executePaymentOrderInTx, OrderNoLongerApprovedError } from "@/lib/finance/payment-order-execution"
+import { executePaymentOrderInTx } from "@/lib/finance/payment-order-execution"
+import { orderRefused } from "@/lib/finance/payment-orders"
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -25,13 +25,7 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (_req, a
       return tx.paymentOrder.findFirst({ where: { id, organizationId: orgId } })
     })
   } catch (e) {
-    if (e instanceof OrderNoLongerApprovedError) {
-      return NextResponse.json({ error: "The order was changed by someone else. Reload and try again." }, { status: 409 })
-    }
-    if (e instanceof BillNotFoundError) {
-      return NextResponse.json({ error: "The bill this order pays no longer exists" }, { status: 409 })
-    }
-    throw e
+    return orderRefused(e)
   }
 
   // After the commit: the chat, the letter and the bell, as the organization set them up.

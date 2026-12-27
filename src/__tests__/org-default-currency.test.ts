@@ -26,7 +26,7 @@ vi.mock("next-intl", () => ({
   useLocale: () => "en",
 }))
 // Stable objects: components re-run effects when these change identity.
-const session = { data: { user: { organizationId: "org-1" } }, status: "authenticated" }
+const session = { data: { user: { organizationId: "org-1", role: "admin" } }, status: "authenticated" }
 const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 const searchParams = new URLSearchParams()
 vi.mock("next-auth/react", () => ({ useSession: () => session }))

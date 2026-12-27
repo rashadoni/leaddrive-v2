@@ -1,3 +1,5 @@
+import { normalPaymentTerms } from "@/lib/invoices/payment-terms"
+
 export interface InvoiceItemInput {
   quantity: number
   unitPrice: number
@@ -51,7 +53,7 @@ export function calculateBalance(totalAmount: number, paidAmount: number): numbe
 }
 
 export function getPaymentTermsDays(paymentTerms: string, customDays?: number | null): number {
-  switch (paymentTerms) {
+  switch (normalPaymentTerms(paymentTerms)) {
     case "due_on_receipt": return 0
     case "net15": return 15
     case "net30": return 30

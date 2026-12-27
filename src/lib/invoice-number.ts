@@ -1,7 +1,9 @@
+import { invoiceDefaults } from "@/lib/invoices/defaults"
 import { prisma } from "@/lib/prisma"
 
 /**
- * The next invoice number of an organization this year: `INV-<year>-` and the highest number after it, plus one.
+ * The next invoice number of an organization this year: `INV-<year>-` — or the prefix «Настройки → Счета» names — and the
+ * highest number after it, plus one. Another prefix starts its own count.
  *
  * «Highest» is by number, not by text. Until 2026-12-15 the last invoice was the first by text order, and one number
  * written differently — fewer digits («INV-2026-0042»), letters («INV-2026-abc») — stood first: every next number was
@@ -15,10 +17,11 @@ import { prisma } from "@/lib/prisma"
  */
 export async function generateInvoiceNumber(
   organizationId: string,
-  client: { invoice: { findMany: typeof prisma.invoice.findMany } } = prisma,
+  client: { invoice: { findMany: typeof prisma.invoice.findMany }; organization?: { findUnique: typeof prisma.organization.findUnique } } = prisma,
 ): Promise<string> {
   const year = new Date().getFullYear()
-  const prefix = `INV-${year}-`
+  const org = await client.organization?.findUnique?.({ where: { id: organizationId }, select: { settings: true } }) as { settings: unknown } | null | undefined
+  const prefix = `${invoiceDefaults(org?.settings).numberPrefix}${year}-`
 
   const taken = await client.invoice.findMany({
     where: { organizationId, invoiceNumber: { startsWith: prefix } },

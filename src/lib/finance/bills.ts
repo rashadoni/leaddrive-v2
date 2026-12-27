@@ -38,6 +38,8 @@ export type BillRefusal =
   | "CURRENCY_HAS_PAYMENTS"
   /** Less than what was already paid. */
   | "TOTAL_BELOW_PAID"
+  /** Money is recorded on it: a cancelled bill would take it out of the debts and keep it among the payments. */
+  | "HAS_PAYMENTS"
   | "SUPPLIER_NOT_FOUND"
   | "AMOUNT_INVALID"
   | "DATE_INVALID"

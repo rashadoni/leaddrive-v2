@@ -45,7 +45,7 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
       select: { id: true, billNumber: true, vendorName: true, balanceDue: true, currency: true, dueDate: true },
     }),
     prisma.bill.count({ where: payWhere }),
-    prisma.fund.findMany({ where: { organizationId: orgId }, select: { currentBalance: true, currency: true } }),
+    prisma.fund.findMany({ where: { organizationId: orgId, isActive: true }, select: { currentBalance: true, currency: true } }),
     prisma.eQaimeInvoice.aggregate({ where: { organizationId: orgId }, _count: { _all: true }, _max: { portalSyncedAt: true } }),
     prisma.paymentOrder.count({ where: { organizationId: orgId, status: "pending_approval" } }),
     prisma.recurringInvoice.count({ where: { organizationId: orgId } }),

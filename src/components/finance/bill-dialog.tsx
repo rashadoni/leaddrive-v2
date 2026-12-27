@@ -22,13 +22,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { typedNumber } from "@/lib/clm/contract-documents"
 import { CURRENCY_SYMBOLS, getCurrencySymbol } from "@/lib/currency"
 import { BILL_FILE_ACCEPT, BILL_FILES_MAX, REFUSED_FIELD, billFileRefusal, type BillRefusal } from "@/lib/finance/bills"
-import { FinanceApiError, useAddBillFile, useCreateBill, useCreateBillPayment, useReadBillFile, useRemoveBillFile, useUpdateBill, type BillFileRead } from "@/lib/finance/hooks"
+import { FinanceApiError, useAddBillFile, useCreateBill, useCreateBillPayment, useRemoveBillPayment, useReadBillFile, useRemoveBillFile, useUpdateBill, type BillFileRead } from "@/lib/finance/hooks"
 import type { Bill, BillFile, BillInput } from "@/lib/finance/types"
 import { formatDate } from "@/lib/format-date"
 import { formatFileSize } from "@/lib/format-file-size"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { BillFieldMarkPill, BillFilePreview, BillFileReader, billReadRefusal, type BillFieldMark, type BillReadState } from "./bill-file-reader"
 import { money } from "./finance-shared"
+import { usePayRefusal } from "./pay-refusal"
 
 type Field = "vendor" | "billNumber" | "title" | "totalAmount" | "currency" | "issueDate" | "dueDate"
 const FIELD_ORDER: Field[] = ["vendor", "billNumber", "title", "totalAmount", "currency", "issueDate", "dueDate"]
@@ -60,7 +61,7 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, fromFil
   readOnly: boolean
   /** A new bill opened to be read from the supplier's file (Da Vinci's job on the page). */
   fromFile?: boolean
-  /** A file already stored goes only by the hand of who may delete in «Finance». */
+  /** A file already stored, and a payment, go only by the hand of who may delete in «Finance». */
   mayRemoveFiles: boolean
   /** Categories already used: «Аренда» and «аренда » would be two slices of the overview. */
   categories: string[]
@@ -73,6 +74,8 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, fromFil
   const addFile = useAddBillFile()
   const removeFile = useRemoveBillFile()
   const readFile = useReadBillFile()
+  const removePayment = useRemoveBillPayment()
+  const payRefusal = usePayRefusal()
   const { currency, setCurrency } = useCurrencyField(bill?.currency)
 
   const [start, setStart] = useState(() => formOf(bill))
@@ -405,6 +408,15 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, fromFil
                   <span className="w-24 shrink-0 text-muted-foreground">{formatDate(payment.paymentDate, locale, { timeZone: "UTC" })}</span>
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">{payment.reference}</span>
                   <span className="shrink-0 font-medium tabular-nums">{money(payment.amount, payment.currency)}</span>
+                  {mayRemoveFiles && !readOnly && (
+                    <Button
+                      type="button" size="sm" variant="ghost" className="h-7 shrink-0 text-xs text-destructive" disabled={removePayment.isPending} data-testid="bill-payment-off"
+                      onClick={() => {
+                        if (!bill || !confirm(t("confirmPaymentOff", { sum: money(payment.amount, payment.currency) }))) return
+                        removePayment.mutate({ billId: bill.id, paymentId: payment.id }, { onSuccess: () => { toast.success(t("paymentOff")) }, onError: (error) => { toast.error(payRefusal(error)) } })
+                      }}
+                    >{t("paymentOffBtn")}</Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -432,10 +444,13 @@ export function BillPaymentDialog({ bill, onClose }: { bill: Bill; onClose: () =
   const [tried, setTried] = useState(false)
   const value = typedNumber(amount)
   const wrong = value === null || Number.isNaN(value) || value <= 0
+  // More than is left is refused by the server too: a second payment of a paid bill used to be recorded.
+  const over = !wrong && value > bill.balanceDue
+  const refusal = usePayRefusal()
 
   const submit = () => {
     setTried(true)
-    if (wrong) { jumpToProblem("bill-payment-amount"); return }
+    if (wrong || over) { jumpToProblem("bill-payment-amount"); return }
     if (!day) { jumpToProblem("bill-payment-day"); return }
     pay.mutate({ billId: bill.id, amount: value, paymentDate: day, reference: reference.trim() || undefined }, {
       onSuccess: () => { toast.success(t("paymentSaved")); onClose() },
@@ -450,8 +465,8 @@ export function BillPaymentDialog({ bill, onClose }: { bill: Bill; onClose: () =
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="bill-payment-amount">{t("paymentAmount", { currency: bill.currency })} *</Label>
-            <Input id="bill-payment-amount" inputMode="decimal" value={amount} className={tried && wrong ? PROBLEM_FIELD : undefined} onChange={(e) => setAmount(e.target.value)} />
-            {tried && wrong ? <FieldProblem text={t("needAmount")} /> : !wrong && value > bill.balanceDue && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t("paymentOver")}</p>}
+            <Input id="bill-payment-amount" inputMode="decimal" value={amount} className={over || (tried && wrong) ? PROBLEM_FIELD : undefined} onChange={(e) => setAmount(e.target.value)} />
+            {over ? <FieldProblem text={t("paymentOver")} testId="payment-over" /> : tried && wrong && <FieldProblem text={t("needAmount")} />}
           </div>
           <div>
             <Label htmlFor="bill-payment-day">{t("paymentDay")} *</Label>
@@ -463,7 +478,7 @@ export function BillPaymentDialog({ bill, onClose }: { bill: Bill; onClose: () =
             <Input id="bill-payment-reference" value={reference} maxLength={200} placeholder={t("paymentRefPlaceholder")} onChange={(e) => setReference(e.target.value)} />
           </div>
         </div>
-        {pay.isError && <div className="mt-3"><FieldProblem text={t("saveFailed")} testId="payment-refused" /></div>}
+        {pay.isError && <div className="mt-3"><FieldProblem text={refusal(pay.error)} testId="payment-refused" /></div>}
       </DialogContent>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>{t("cancel")}</Button>

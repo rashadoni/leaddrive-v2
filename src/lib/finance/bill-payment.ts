@@ -52,6 +52,25 @@ export class BillNotFoundError extends Error {
   }
 }
 
+/** Why a payment on a supplier's bill is not taken. Said in words by the screen (`finance.ap.payRefused`). */
+export type BillPaymentRefusal =
+  | "BILL_PAID"
+  | "BILL_CANCELLED"
+  /** More than is left on the bill: `details.left`. */
+  | "OVER_BALANCE"
+  /** `details.currency` — the bill's own. */
+  | "CURRENCY_DIFFERS"
+  /** A payment order for this money is on its way: `details.orderNumber`. */
+  | "ORDER_WAITS"
+  /** The payment was made by an order and is taken back with it. */
+  | "PAYMENT_OF_ORDER"
+
+export class BillPaymentRefused extends Error {
+  constructor(readonly code: BillPaymentRefusal, readonly details: Record<string, unknown> = {}) {
+    super(code)
+  }
+}
+
 export interface BillPaymentInput {
   organizationId: string
   billId: string
@@ -79,28 +98,41 @@ export interface AppliedBillPayment {
   balanceDue: Prisma.Decimal
 }
 
+/** The bill with its row locked and what is still to be paid on it; a closed one is refused. NO KEY: see bill-store.ts. */
+export async function payableBill(tx: Prisma.TransactionClient, organizationId: string, billId: string) {
+  await tx.$executeRaw`SELECT 1 FROM "bills" WHERE "id" = ${billId} AND "organizationId" = ${organizationId} FOR NO KEY UPDATE`
+  const row = await tx.bill.findFirst({
+    where: { id: billId, organizationId },
+    select: { id: true, billNumber: true, vendorName: true, vendorId: true, category: true, currency: true, status: true, totalAmount: true, paidAmount: true },
+  })
+  if (!row) throw new BillNotFoundError()
+  const { status, totalAmount, paidAmount, ...bill } = row
+  if (status === "cancelled") throw new BillPaymentRefused("BILL_CANCELLED")
+  const left = new Prisma.Decimal(String(totalAmount)).minus(String(paidAmount))
+  if (status === "paid" || left.lte(0)) throw new BillPaymentRefused("BILL_PAID")
+  return { ...bill, left }
+}
+
 /**
  * Record one payment against a vendor bill and bring the bill's totals up to
  * date. Must be called inside a transaction: the payment row and the bill it
  * pays either both change or neither does.
  *
- * The bill's `paidAmount` is raised with an atomic increment rather than
- * computed from a value read earlier. Two payments recorded at the same moment
- * used to read the same `paidAmount` and each write back its own sum, so one of
- * them vanished from the total while its row stayed in the list. The increment
- * also takes the row lock, and holds it until the transaction ends, so the
- * balance derived from the returned row cannot be stale by the time it is
- * written.
+ * The bill's row is locked first and held until the transaction ends. Two
+ * payments recorded at the same moment used to read the same `paidAmount` and
+ * each write back its own sum, so one of them vanished from the total; and
+ * until 2026-12-27 nobody asked what was left, so a bill could be paid twice —
+ * by its order and by hand. What is more than the balance, in another currency
+ * or on a closed bill is refused here, whoever pays: the button, an order or a
+ * statement's line.
  */
 export async function applyBillPayment(
   tx: Prisma.TransactionClient,
   input: BillPaymentInput,
 ): Promise<AppliedBillPayment> {
-  const bill = await tx.bill.findFirst({
-    where: { id: input.billId, organizationId: input.organizationId },
-    select: { id: true, billNumber: true, vendorName: true, vendorId: true, category: true, currency: true },
-  })
-  if (!bill) throw new BillNotFoundError()
+  const { left, ...bill } = await payableBill(tx, input.organizationId, input.billId)
+  if (input.currency && input.currency !== bill.currency) throw new BillPaymentRefused("CURRENCY_DIFFERS", { currency: bill.currency })
+  if (input.amount.gt(left)) throw new BillPaymentRefused("OVER_BALANCE", { left: left.toNumber(), currency: bill.currency })
 
   const payment = await tx.billPayment.create({
     data: {

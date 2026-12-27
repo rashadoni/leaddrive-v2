@@ -45,8 +45,8 @@ export default function InvoiceCreateHelpAz() {
           <HelpDef term="Mövqe">Cədvəldəki bir sətir — məhsul/xidmət adı, miqdarı, qiyməti və sətir cəmi.</HelpDef>
           <HelpDef term="Ara cəm">Bütün mövqe cəmlərinin toplamı (sətir endirimlərindən sonra, ümumi endirim və ƏDV-dən əvvəl).</HelpDef>
           <HelpDef term="Ödəniş şərtləri">«Dərhal / 15 / 30 / 45 / 60 gün» — seçdikcə Ödəniş tarixi avtomatik hesablanır.</HelpDef>
-          <HelpDef term="ƏDV">18% dərəcə — qeyd qutusunu işarələdikdə endirimdən sonrakı məbləğə əlavə olunur.</HelpDef>
-          <HelpDef term="Qaralama / Göndər">İki yadda saxlama rejimi — qaralama (qaralama statusu) və ya saxla-və-göndər (göndərildi statusu).</HelpDef>
+          <HelpDef term="ƏDV">«Parametrlər → Hesab-fakturalar» bölməsindəki dərəcə (adətən 18%) — qeyd qutusunu işarələdikdə endirimdən sonrakı məbləğə əlavə olunur.</HelpDef>
+          <HelpDef term="Qaralama / Göndər">Qaralama sizdə qalır. «Saxla və göndər» də qaralama saxlayır və dərhal məktub pəncərəsini açır: hesab yalnız məktub gedəndə «Göndərilib» olur.</HelpDef>
         </dl>
         <p>
           <strong>Detallar</strong> kartının altında «Qabaqcıl sahələri göstər (VÖEN, imzalayan,

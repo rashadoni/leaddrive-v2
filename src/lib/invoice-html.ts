@@ -2,6 +2,7 @@
  * Shared invoice HTML generator — used by both PDF route and Send route
  */
 import { companySigner } from "@/lib/company-signer"
+import { paymentTermsKey } from "@/lib/invoices/payment-terms"
 
 type InvoiceData = Record<string, unknown> & {
   items: Array<Record<string, unknown>>
@@ -89,7 +90,7 @@ export function generateInvoiceHtml(
   const formatDate = (d: unknown) => d ? new Date(d as string).toLocaleDateString(locale) : "—"
   const formatMoney = (n: unknown) => Number(n || 0).toLocaleString(locale, { minimumFractionDigits: 2 })
   const L = LABELS[lang] || LABELS.az
-  const formatPaymentTerms = (t: unknown) => t ? (L.paymentTerms[t as string] || String(t)) : ""
+  const formatPaymentTerms = (t: unknown) => t ? (L.paymentTerms[paymentTermsKey(String(t))] || String(t)) : ""
   const hasDiscounts = invoice.items.some(item => Number(item.discount) > 0)
 
   return `<!DOCTYPE html>

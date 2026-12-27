@@ -49,7 +49,8 @@ export const GET = withRlsAuth(
   "read",
   async (_req, auth) => {
     const funds = await prisma.fund.findMany({
-      where: { organizationId: auth.orgId },
+      // «Delete» archives a fund: it used to stay on the screen and in the total.
+      where: { organizationId: auth.orgId, isActive: true },
       include: { rules: true },
       orderBy: { createdAt: "asc" },
     })

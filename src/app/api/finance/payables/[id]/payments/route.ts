@@ -4,11 +4,9 @@ import { z, ZodError } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { notifyBillPaymentRecorded } from "@/lib/finance/telegram-notify"
-import {
-  parseMoneyAmount,
-  BillNotFoundError,
-  type AppliedBillPayment,
-} from "@/lib/finance/bill-payment"
+import { parseMoneyAmount, type AppliedBillPayment } from "@/lib/finance/bill-payment"
+import { billRefused } from "@/lib/finance/bill-http"
+import { refuseMoneyOfWaitingOrders } from "@/lib/finance/payment-orders"
 import { recordBillPaymentInTx } from "@/lib/finance/bill-store"
 import { normalizeBillPaymentRow } from "@/lib/prisma-decimal"
 
@@ -75,7 +73,8 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
   let applied: AppliedBillPayment
   try {
     applied = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const result = await recordBillPaymentInTx(tx, orgId, {
+      await refuseMoneyOfWaitingOrders(tx, orgId, billId, amount)
+      return recordBillPaymentInTx(tx, orgId, {
         billId,
         amount,
         currency: data.currency || null,
@@ -85,12 +84,9 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
         notes: data.notes || null,
         createdBy: auth.userId || null,
       })
-
-      return result
     })
   } catch (e) {
-    if (e instanceof BillNotFoundError) return NextResponse.json({ error: "Not found" }, { status: 404 })
-    throw e
+    return billRefused(e)
   }
 
   // After the commit, and never part of it: a Telegram outage must not undo a payment.
