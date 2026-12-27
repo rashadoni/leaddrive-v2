@@ -56837,7 +56837,9 @@
         "billing": "Ödəniş",
         "feature_request": "Təklif",
         "complaint": "Şikayət"
-      }
+      },
+      "no_queue": "Bu işi bilən var, amma belə müraciətlər üçün növbə yoxdur. Ona görə işdə olanlardan ən boşuna gedəcək.",
+      "makeQueue": "Növbə yarat, bilən adama getsin"
     },
     "portal": {
       "hello": "Salam, {name}!",

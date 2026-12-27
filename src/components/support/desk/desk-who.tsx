@@ -7,16 +7,17 @@
  */
 import { useEffect, useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
-import { ArrowRight, Check, Loader2 } from "lucide-react"
+import { ArrowRight, Check, Loader2, Plus } from "lucide-react"
 import { Chip } from "@/components/person-card/kit"
+import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import { Face, PANEL, Picture } from "@/components/support/desk/parts"
+import { DESK_BUTTON, Face, PANEL, Picture } from "@/components/support/desk/parts"
 import { applyBulkSkillChange, normalizeRoutingSkills, type RoutingAgent, type RoutingQueue } from "@/lib/skill-routing/presentation"
 import { whoTakes } from "@/lib/skill-routing/who-takes"
 import { kindPicture } from "@/lib/ticketing/desk"
 import { cn } from "@/lib/utils"
 
-export function WhoTakes({ queues, agents, kinds, mayWrite, onAgents }: { queues: RoutingQueue[]; agents: RoutingAgent[]; kinds: string[]; mayWrite: boolean; onAgents: (agents: RoutingAgent[]) => void }) {
+export function WhoTakes({ queues, agents, kinds, mayWrite, onAgents, onQueue }: { queues: RoutingQueue[]; agents: RoutingAgent[]; kinds: string[]; mayWrite: boolean; onAgents: (agents: RoutingAgent[]) => void; onQueue: () => Promise<void> | void }) {
   const t = useTranslations("serviceDesk.who")
   const [names, setNames] = useState<Record<string, string>>({})
   const [held, setHeld] = useState<Record<string, number> | null>(null)
@@ -57,6 +58,14 @@ export function WhoTakes({ queues, agents, kinds, mayWrite, onAgents }: { queues
     setAsked(skill)
     void press(agent, { ...agent, skills: applyBulkSkillChange(agent.skills, [skill], mode) }, () => fetch("/api/v1/skill-routing/agents", json("PATCH", { agentIds: [agent.id], skills: [skill], mode })))
   }
+  const makeQueue = async (made: string) => {
+    setSaving(QUEUE)
+    setFailed(false)
+    const response = await fetch("/api/v1/ticket-queues", json("POST", { name: kindName(made), skills: [made], autoAssign: true, isActive: true })).catch(() => null)
+    if (response?.ok) await onQueue()
+    else setFailed(true)
+    setSaving(null)
+  }
   const come = (agent: RoutingAgent) => void press(agent, { ...agent, isAvailable: !agent.isAvailable }, () => fetch("/api/v1/skill-routing/agents", json("PUT", { agentId: agent.id, isAvailable: !agent.isAvailable })))
 
   return (
@@ -70,7 +79,8 @@ export function WhoTakes({ queues, agents, kinds, mayWrite, onAgents }: { queues
             <ArrowRight aria-hidden className="h-5 w-5 shrink-0 text-orange-800 dark:text-orange-300" />
             {answer.outcome === "nobody" || answer.outcome === "by_hand" ? <b className="text-lg text-red-700 dark:text-red-300">{t(answer.outcome)}</b> : answer.people.slice(0, 5).map((agent) => <span key={agent.id} className="flex items-center gap-2 text-lg font-bold"><Face name={agent.name} size="sm" />{agent.name}</span>)}
           </div>
-          {(answer.outcome === "one_of" && answer.people.length > 1) || answer.outcome === "anybody" ? <p className="text-sm text-muted-foreground">{t(answer.outcome)}</p> : null}
+          {(answer.outcome === "one_of" && answer.people.length > 1) || answer.outcome === "anybody" || answer.outcome === "no_queue" ? <p className="text-sm text-muted-foreground">{t(answer.outcome)}</p> : null}
+          {answer.outcome === "no_queue" && mayWrite && <Button type="button" data-testid="who-make-queue" disabled={saving !== null} onClick={() => void makeQueue(kind)} className={cn(DESK_BUTTON, "justify-self-start")}>{saving === QUEUE ? <Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" /> : <Plus aria-hidden />}{t("makeQueue")}</Button>}
         </section>
       )}
       {failed && <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">{t("failed")}</p>}
@@ -97,4 +107,6 @@ export function WhoTakes({ queues, agents, kinds, mayWrite, onAgents }: { queues
   )
 }
 
+/** In `saving`: a queue is being made, not somebody's mark. */
+const QUEUE = "queue"
 type Category = { slug: string; name: string }

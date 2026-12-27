@@ -84,7 +84,9 @@ describe("whose a request becomes", () => {
     // The more important queue answers, and the queue for everything only when no queue names the kind.
     expect(ask("delivery", [queue("all", [], { priority: 9 }), queue("q", ["delivery"])])).toEqual(["one_of", "a"])
     expect(ask("refund", [queue("all", [])])).toEqual(["one_of", "a", "b"])
-    expect(ask("delivery", [queue("off", ["delivery"], { isActive: false })])).toEqual(["anybody", "a", "b"])
+    // A mark without a queue is never read by the server, and the page says so.
+    expect(ask("delivery", [queue("off", ["delivery"], { isActive: false })])).toEqual(["no_queue", "a", "b"])
+    expect(ask("refund", [])).toEqual(["anybody", "a", "b"])
     expect(ask("warranty", [queue("q", ["warranty"])])).toEqual(["anybody", "a", "b"])
     expect(ask("delivery", [queue("q", ["delivery"], { autoAssign: false })])).toEqual(["by_hand"])
     expect(ask("delivery", [queue("q", ["delivery"])], [agent("a", ["delivery"], { isAvailable: false })])).toEqual(["nobody"])

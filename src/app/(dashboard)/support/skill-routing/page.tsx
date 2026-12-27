@@ -112,6 +112,10 @@ export default function SkillRoutingPage() {
     ? currentStep === 1 ? "queues" : "agents"
     : preferredMobileView
 
+  // Once shown it stays while the queues are read again: a question asked there must not be forgotten.
+  const [ready, setReady] = useState(false)
+  useEffect(() => { if (!queuesLoading && !agentsLoading) setReady(true) }, [agentsLoading, queuesLoading])
+
   // The tour points at the queues and the skills inside the fold.
   const [more, setMore] = useState(false)
   useEffect(() => { if (activeTour === "skillRouting" && currentStep > 0) setMore(true) }, [activeTour, currentStep])
@@ -135,7 +139,7 @@ export default function SkillRoutingPage() {
 
       {!queueCanWrite && !agentCanWrite && !queuesLoading && !agentsLoading && !queuesError && !agentsError && <p className="rounded-lg border p-3 text-sm text-muted-foreground" data-testid="skill-routing-read-only">{t("readOnlyHint")}</p>}
 
-      {!queuesLoading && !agentsLoading && !queuesError && !agentsError && agents.length > 0 && <WhoTakes queues={queues} agents={agents} kinds={availableSkills} mayWrite={agentCanWrite} onAgents={setAgents} />}
+      {ready && !queuesError && !agentsError && agents.length > 0 && <WhoTakes queues={queues} agents={agents} kinds={availableSkills} mayWrite={agentCanWrite} onAgents={setAgents} onQueue={loadQueues} />}
 
       <details data-testid="skill-routing-more" open={more || Boolean(queuesError || agentsError) || (!agentsLoading && agents.length === 0)} onToggle={(event) => setMore(event.currentTarget.open)} className="group rounded-[22px] border bg-card">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[22px] px-5 py-4 text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">{td("more")}<ChevronDown aria-hidden className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" /></summary>

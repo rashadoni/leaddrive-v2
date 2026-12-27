@@ -160,7 +160,8 @@ describe("deadlines", () => {
 describe("who takes what", () => {
   const agents = [{ id: "a", name: "Orxan", role: "support", skills: ["delivery"], isAvailable: true, isActive: true }, { id: "b", name: "Nigar", role: "support", skills: [], isAvailable: true, isActive: true }]
   const queues = [{ id: "q", name: "Q", skills: ["delivery"], priority: 1, autoAssign: true, assignMethod: "least_loaded", isActive: true, createdAt: "" }]
-  function Page() { const [people, setPeople] = useState(agents); return createElement(WhoTakes, { queues, agents: people, kinds: ["billing", "delivery"], mayWrite: true, onAgents: setPeople }) }
+  const queued = vi.fn()
+  function Page() { const [people, setPeople] = useState(agents); return createElement(WhoTakes, { queues, agents: people, kinds: ["billing", "delivery"], mayWrite: true, onAgents: setPeople, onQueue: queued }) }
   it("answers the question from the marks below and takes a refused mark back", async () => {
     answers["GET /api/v1/ticket-categories"] = () => ({ body: { data: { categories: [{ slug: "delivery", name: "Çatdırılma" }] } } })
     answers["PATCH /api/v1/skill-routing/agents"] = () => ({ body: { success: true } })
@@ -173,6 +174,14 @@ describe("who takes what", () => {
     await press("who-knows-b-delivery")
     expect(sent.at(-1)).toEqual({ method: "PATCH", path: "/api/v1/skill-routing/agents", body: { agentIds: ["b"], skills: ["delivery"], mode: "add" } })
     expect(at("who-answer")!.textContent).toContain("Nigar")
+    // Marked, but no queue: the page says why the mark does not work and makes the queue.
+    await press("who-knows-b-billing")
+    expect(at("who-asks")!.getAttribute("data-outcome")).toBe("no_queue")
+    answers["POST /api/v1/ticket-queues"] = () => ({ status: 201, body: { success: true } })
+    await press("who-make-queue")
+    expect(sent.at(-1)).toMatchObject({ method: "POST", body: { name: "Ödəniş", skills: ["billing"], autoAssign: true } })
+    expect(queued).toHaveBeenCalledTimes(1)
+    await press("who-kind-delivery")
     await press("who-here-a")
     expect(sent.at(-1)!.body).toEqual({ agentId: "a", isAvailable: false })
     expect(host.textContent).toContain("Dəyişiklik saxlanmadı")

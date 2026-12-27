@@ -56841,7 +56841,9 @@
         "billing": "Payment",
         "feature_request": "A suggestion",
         "complaint": "A complaint"
-      }
+      },
+      "no_queue": "Somebody knows this, but there is no queue for such requests, so it goes to the freest one at work.",
+      "makeQueue": "Make a queue, so that it goes to them"
     },
     "portal": {
       "hello": "Hello, {name}!",
