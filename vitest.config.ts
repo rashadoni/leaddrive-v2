@@ -14,7 +14,7 @@ export default defineConfig({
     maxWorkers,
     globals: true,
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
     exclude: ["node_modules", ".next"],
     setupFiles: ["./src/__tests__/setup-env.ts"],
     // Sized for where the suite actually runs, not for an idle laptop.
