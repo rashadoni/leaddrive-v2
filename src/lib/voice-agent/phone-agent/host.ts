@@ -10,7 +10,7 @@
  */
 import type { Prisma } from "@prisma/client"
 
-import { hasModule } from "@/lib/modules"
+import { BOOKING_MODULE_ID, hasModule, moduleRecordFromOrgFields } from "@/lib/modules"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { orgContext } from "@/lib/booking/book"
@@ -77,13 +77,13 @@ export function createPhoneAgentHost(options: {
     async loadBooking(organizationId) {
       return runWithTenant(organizationId, async () => {
         const org = await prisma.organization.findUnique({
-          where: { id: organizationId }, select: { isActive: true, plan: true, addons: true, modules: true } })
+          where: { id: organizationId }, select: { isActive: true, plan: true, addons: true, modules: true, features: true } })
         if (!org?.isActive) return null
         const addons = Array.isArray(org.addons) ? org.addons.filter((value: unknown): value is string => typeof value === "string") : []
-        const modules = org.modules && typeof org.modules === "object" && !Array.isArray(org.modules)
-          ? org.modules as Record<string, boolean> : {}
+        // Both columns, as everywhere else: a tenant's modules may be ticked in `features` alone.
+        const modules = moduleRecordFromOrgFields(org)
         // Read here and now, and closed when unreadable: orgHasModule answers "yes" when it cannot tell.
-        if (!hasModule({ plan: org.plan, addons, modules }, "booking")) return null
+        if (!hasModule({ plan: org.plan, addons, modules }, BOOKING_MODULE_ID)) return null
         const services = await loadPhoneServices(organizationId)
         return services.length ? { services, timezone: (await orgContext(organizationId)).timezone } : null
       })

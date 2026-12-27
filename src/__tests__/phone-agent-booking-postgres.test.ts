@@ -250,7 +250,9 @@ except module.ZeytunPilotUnavailable:
 
     await bypass(async () => {
       for (const id of [CLINIC, SALON, QUIET]) {
-        await prisma.organization.create({ data: { id, name: id, slug: id, modules: { crm: true, sales: true, booking: true }, settings: { timezone: "Asia/Baku" } } })
+        // The salon bought Meetings and nothing else, ticked in `features` alone: the agent must read both columns.
+        const bought = id === SALON ? { features: ["booking"], modules: {} } : { modules: { crm: true, sales: true, booking: true } }
+        await prisma.organization.create({ data: { id, name: id, slug: id, ...bought, settings: { timezone: "Asia/Baku" } } })
         await prisma.user.create({ data: { id: `admin-${id}`, organizationId: id, email: `admin@${id}.test`, name: `Həkim ${id}`, passwordHash: "-", role: "admin" } })
       }
       await prisma.channelConfig.createMany({ data: [
