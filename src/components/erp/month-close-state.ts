@@ -32,14 +32,11 @@ export function useMonthClose(document?: string) {
   const live = useRef(true)
   useEffect(() => { live.current = true; return () => { live.current = false } }, [])
   const words = new URLSearchParams(asked).toString()
-  const read = useCallback(async () => {
+  /** The latest question is the one that is answered; the promise is over when the page has it. */
+  const read = useCallback(() => {
     const own = ++turn.current
-    try {
-      const next = await erpRequest<MonthAnswer>(`/month${words ? `?${words}` : ""}`)
-      if (own === turn.current && live.current) setAnswer(next)
-    } catch (error) {
-      if (own === turn.current && live.current) setFailed(problemText(error))
-    }
+    const mine = () => own === turn.current && live.current
+    return erpRequest<MonthAnswer>(`/month${words ? `?${words}` : ""}`).then((next) => { if (mine()) setAnswer(next) }, (error) => { if (mine()) setFailed(problemText(error)) })
   }, [words, problemText])
   useEffect(() => { void read() }, [read])
   const choose = (next: { month?: string; organization?: string }) => {
