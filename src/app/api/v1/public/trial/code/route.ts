@@ -1,8 +1,9 @@
 /**
- * POST /api/v1/public/trial/code  body: { company, name, phone, wants?, locale?, challenge, website? }
+ * POST /api/v1/public/trial/code  body: { voen, company?, name, phone, noCopy, wants?, locale?, challenge, website? }
  *
- * The first step of registering a company for a trial (src/lib/trial): the code that proves the
- * phone number, sent in WhatsApp from LeadDrive's own number.
+ * The first step of registering a company for a trial (src/lib/trial): the company is checked at the
+ * tax registry by its VÖEN (`company` is read only when the registry does not answer), and the code
+ * that proves the phone number is sent in WhatsApp from LeadDrive's own number.
  *
  * Each code is a paid message to a number a stranger typed, so four things stand before it: the bot
  * check the page solved, this address (five in ten minutes), the number (one a minute, five an hour —
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic"
 const PER_ADDRESS = { maxRequests: 5, windowSeconds: 10 * 60 }
 const PER_PLATFORM = { maxRequests: 200, windowSeconds: 24 * 60 * 60 }
 
-type Body = { company?: unknown; name?: unknown; phone?: unknown; wants?: unknown; locale?: unknown; challenge?: unknown; website?: unknown }
+type Body = { voen?: unknown; noCopy?: unknown; company?: unknown; name?: unknown; phone?: unknown; wants?: unknown; locale?: unknown; challenge?: unknown; website?: unknown }
 
 /** What a script gets, whichever check stopped it: the answer a sent code gets, and nothing sent. */
 const quietlyDropped = () => trialAnswer(200, { success: true, sentTo: "", expiresInSeconds: 600, resendInSeconds: 60 })
@@ -47,8 +48,16 @@ export async function POST(req: NextRequest) {
   if (!everyone.allowed) return trialAnswer(503, { success: false, code: "FULL" })
 
   try {
-    const outcome = await requestTrialCode({ company: body.company, name: body.name, phone: body.phone, wants: body.wants, locale: body.locale, challengeSalt })
+    const outcome = await requestTrialCode({ voen: body.voen, noCopy: body.noCopy, company: body.company, name: body.name, phone: body.phone, wants: body.wants, locale: body.locale, challengeSalt })
     switch (outcome.kind) {
+      case "bad_voen":
+        return trialAnswer(400, { success: false, code: "VOEN_REQUIRED", field: "voen" })
+      case "company_missing":
+        return trialAnswer(400, { success: false, code: "VOEN_NOT_FOUND", field: "voen" })
+      case "company_closed":
+        return trialAnswer(400, { success: false, code: "COMPANY_CLOSED", field: "voen" })
+      case "no_consent":
+        return trialAnswer(400, { success: false, code: "CONSENT_REQUIRED", field: "noCopy" })
       case "bad_company":
         return trialAnswer(400, { success: false, code: "BAD_COMPANY", field: "company" })
       case "bad_name":

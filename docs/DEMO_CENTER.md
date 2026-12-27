@@ -10,21 +10,26 @@ progress, and a terminal completion screen.
 
 ## Operator workflow
 
-1. A prospect submits the public form (leaddrivecrm.org or `/demo`) with an
-   email and consent. The guided demo link goes to that address by itself
-   (`src/lib/demo-center/auto-issue.ts`); the owner is **not** told yet —
-   anyone can type any address.
-2. The prospect opens the link and presses **Təsdiqlə və demonu aç**. That
-   press confirms the address (`demo-access/[token]/confirm`), sets
-   `DemoRequest.emailConfirmedAt`, and only then sends the owner his
-   «Yeni demo sorğusu» — once per request (owner, 2026-10-18). A request whose
-   link could not be sent is reported to him straight away, marked as not
-   confirmed, because nobody could confirm it.
+1. A prospect submits the public form (leaddrivecrm.org, biznesdoktoru.az or
+   `/demo`) with the company's VÖEN, a phone, an email, consent and the promise
+   not to copy. The company is checked at the tax registry
+   (`src/lib/access-gate/company.ts`): a missing or a closed one is refused, and
+   of the registry's answer only the name is kept. Nothing opens (owner,
+   2026-12-27; until then the link went out by itself).
+2. The owner gets a letter with the request and two buttons. They open
+   `/allow/<token>` — a signed address, no sign-in — and a press there allows or
+   refuses it (`src/lib/access-gate/asks.ts`). «Allow» closes whatever demo the
+   same company had open and mails a link for three days; «refuse» mails a polite
+   no. What still waits stands on top of **Admin → Demo Center**.
+   The prospect opens the link and presses the button. That press confirms the
+   address (`demo-access/[token]/confirm`), sets `DemoRequest.emailConfirmedAt`,
+   and tells the owner that the demo is being looked at — once per request.
    The form also carries a solved bot check: a signed proof of work the
    visitor's browser solves while they type, refused when missing, forged,
    unsolved, younger than three seconds or already spent on another request
    (`src/lib/demo-center/form-challenge.ts`; owner, 2026-10-18).
-3. A superadmin opens **Admin → Demo Center** and reviews the request.
+3. Instead of the letter, a superadmin may open **Admin → Demo Center** and
+   review the request there.
 4. The superadmin selects and orders any of the 19 approved module demos, then
    sets link validity, absolute session duration, and inactivity timeout.
 5. **Preview selected** opens the current playlist in the same synthetic player

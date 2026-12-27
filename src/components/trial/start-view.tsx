@@ -2,16 +2,17 @@
 
 /**
  * `/start` — a company registers itself for a trial (src/lib/trial; the mockup —
- * docs/mockups/trial-and-pos, «Sınaq: qeydiyyat»): the company, a name and a WhatsApp number → the
- * code sent to that number → an e-mail and a password → the CRM. No manager, no card.
+ * docs/mockups/trial-and-pos, «Sınaq: qeydiyyat»): the company's VÖEN, a name and a WhatsApp number →
+ * the code sent to that number → the e-mail the answer goes to. No card.
  *
- * Everything comes from /api/v1/public/trial/*. The page signs in with the e-mail and password the
- * person has just set, so nobody is sent a temporary password.
+ * There the page stops: since 2026-12-27 the owner allows each registration (src/lib/access-gate;
+ * mockup — docs/mockups/demo-gate). His «allow» mails a link back here with an `invite`; the person sets
+ * a password and the page signs them in with it, so nobody is sent a temporary password.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
-  ArrowRight, CalendarCheck, Check, CircleAlert, FileText, Handshake, IdCard, LayoutGrid, ListTodo, MessagesSquare, Rocket, ShieldCheck, Wallet,
+  ArrowRight, BadgeCheck, Building2, CalendarCheck, Check, CircleAlert, FileText, Handshake, Hourglass, IdCard, LayoutGrid, ListTodo, LoaderCircle, MailCheck, MessagesSquare, ShieldCheck, Wallet,
 } from "lucide-react"
 import { signIn } from "@/lib/auth-signin"
 import { REMEMBER_ME_FIELD } from "@/lib/auth-session-lifetime"
@@ -19,6 +20,9 @@ import { enterSignedInApp } from "@/lib/enter-signed-in-app"
 import { prepareDemoFormSolution, type DemoFormSolutionPayload } from "@/lib/demo-center/form-challenge-client"
 import { TRIAL_DAYS, TRIAL_KEPT_DAYS, TRIAL_WANTS, onlyPersonnel, trialPasswordProblem, type TrialWant } from "@/lib/trial/trial"
 import type { CameFrom } from "@/lib/came-from"
+import { useCompanyCheck } from "@/components/access-gate/use-company-check"
+import { COMPANY_REFUSALS } from "@/lib/access-gate/rules"
+import { COMPANY_EMAIL } from "@/lib/constants"
 import "./trial.css"
 
 const CHALLENGE = "/api/v1/public/trial/challenge"
@@ -28,10 +32,13 @@ const WANT_ICON: Record<TrialWant, typeof Handshake> = {
   sales: Handshake, chat: MessagesSquare, docs: FileText, fin: Wallet, hr: IdCard, meet: CalendarCheck, tasks: ListTodo,
 }
 
-type Step = "company" | "code" | "password" | "ready"
-type Field = "company" | "name" | "phone" | "code" | "email" | "password"
+type Step = "company" | "code" | "email" | "waiting" | "allowed" | "password" | "ready"
+type Field = "voen" | "company" | "name" | "phone" | "noCopy" | "code" | "email" | "password"
 /** Something the page says instead of the form's next step, with a way out. */
-type Said = "full" | "unavailable" | "used" | "signIn" | null
+type Said = "full" | "unavailable" | "used" | "signIn" | "refused" | "inviteOver" | "inviteUsed" | null
+
+/** Who opened the page by the link of the «access is open» letter; `state` says whether the link still works. */
+export type StartInvite = { token: string; state: "good" | "over" | "used"; company: string; email: string }
 
 type Answer = {
   success?: boolean
@@ -44,6 +51,8 @@ type Answer = {
   noWhatsApp?: boolean
   ticket?: string
   email?: string
+  waiting?: boolean
+  allowed?: boolean
 }
 
 async function post(path: string, body: unknown): Promise<Answer> {
@@ -55,24 +64,27 @@ async function post(path: string, body: unknown): Promise<Answer> {
   }
 }
 
-export function StartView({ initialWants = ["sales"], from = null }: { initialWants?: TrialWant[]; from?: CameFrom | null }) {
+export function StartView({ initialWants = ["sales"], from = null, invite = null }: { initialWants?: TrialWant[]; from?: CameFrom | null; invite?: StartInvite | null }) {
   const t = useTranslations("trial.start")
+  const g = useTranslations("accessGate")
   const locale = useLocale()
-  const [step, setStep] = useState<Step>("company")
-  const [company, setCompany] = useState("")
+  const invited = invite?.state === "good" ? invite : null
+  const [step, setStep] = useState<Step>(invited ? "password" : "company")
+  const company = useCompanyCheck()
+  const [noCopy, setNoCopy] = useState(false)
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
   const [wants, setWants] = useState<TrialWant[]>(initialWants)
   const [website, setWebsite] = useState("")
   const [code, setCode] = useState("")
-  const [email, setEmail] = useState("")
+  const [email, setEmail] = useState(invited?.email ?? "")
   const [password, setPassword] = useState("")
   const [shown, setShown] = useState(false)
   const [sentTo, setSentTo] = useState("")
   const [ticket, setTicket] = useState("")
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<{ field: Field | null; text: string } | null>(null)
-  const [said, setSaid] = useState<Said>(null)
+  const [said, setSaid] = useState<Said>(invite?.state === "over" ? "inviteOver" : invite?.state === "used" ? "inviteUsed" : null)
   const [resendAt, setResendAt] = useState(0)
   const [now, setNow] = useState(0)
   const solution = useRef<Promise<DemoFormSolutionPayload | null> | null>(null)
@@ -102,17 +114,25 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
   const staff = sd || onlyPersonnel(wants)
   const offered = sd ? TRIAL_WANTS.filter((want) => want === "hr" || want === "docs" || initialWants.includes(want)) : TRIAL_WANTS
   const steps = useMemo(() => ["company", "code", "password"] as const, [])
-  const at = step === "ready" ? 3 : steps.indexOf(step)
+  const at = step === "company" ? 0 : step === "code" ? 1 : step === "email" ? 2 : 3
+  /** The registration's three steps; the letter's link opens past them. */
+  const registering = step === "company" || step === "code" || step === "email"
 
   function refused(answer: Answer): void {
     const key = answer.code ?? "ERROR"
     if (key === "FULL") return setSaid("full")
     if (key === "CODE_UNAVAILABLE") return setSaid("unavailable")
     if (key === "NUMBER_USED") return setSaid("used")
+    if (key === "REFUSED") return setSaid("refused")
+    if (key === "INVITE_OVER") return setSaid("inviteOver")
+    const ofCompany = COMPANY_REFUSALS.find((code) => code === key)
+    if (ofCompany && ofCompany !== "VOEN_REQUIRED") return company.refuse(ofCompany)
     const seconds = answer.retryAfterSeconds ?? 60
     const text = (() => {
       switch (key) {
-        case "BAD_COMPANY": return t("errors.company")
+        case "VOEN_REQUIRED": return g("required")
+        case "BAD_COMPANY": return g("nameRequired")
+        case "CONSENT_REQUIRED": return g("noCopyRequired")
         case "BAD_NAME": return t("errors.name")
         case "BAD_PHONE": return t("errors.phone")
         case "CODE_NOT_SENT": return answer.noWhatsApp ? t("errors.noWhatsApp") : t("errors.notSent")
@@ -146,17 +166,21 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
   async function sendCode(): Promise<boolean> {
     setProblem(null)
     setSaid(null)
-    if (company.trim().length < 2) { setProblem({ field: "company", text: t("errors.company") }); return false }
+    if (company.state === null) { setProblem({ field: "voen", text: company.asking ? g("checking") : g("required") }); return false }
+    if (company.state === "missing" || company.state === "closed") return false
+    if (!company.ready) { setProblem({ field: "company", text: g("nameRequired") }); return false }
     if (name.trim().length < 2) { setProblem({ field: "name", text: t("errors.name") }); return false }
     if (phone.replace(/\D/g, "").length < 9) { setProblem({ field: "phone", text: t("errors.phone") }); return false }
+    if (!noCopy) { setProblem({ field: "noCopy", text: g("noCopyRequired") }); return false }
     setBusy(true)
+    const asked = { voen: company.voen, company: company.name, name, phone, wants, locale, noCopy, website }
     let challenge = await solution.current
-    let answer = await post("/api/v1/public/trial/code", { company, name, phone, wants, locale, challenge, website })
+    let answer = await post("/api/v1/public/trial/code", { ...asked, challenge })
     if (answer.code === "CHECK_AGAIN") {
       // The check did not load, or the tab sat open for hours: one fresh one, then the person is told.
       solution.current = prepareDemoFormSolution(CHALLENGE)
       challenge = await solution.current
-      answer = await post("/api/v1/public/trial/code", { company, name, phone, wants, locale, challenge, website })
+      answer = await post("/api/v1/public/trial/code", { ...asked, challenge })
     }
     setBusy(false)
     if (!answer.success) { refused(answer); return false }
@@ -174,18 +198,30 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
     setBusy(true)
     const answer = await post("/api/v1/public/trial/verify", { phone, code })
     setBusy(false)
+    if (answer.success && answer.email) setEmail(answer.email)
+    // The owner has allowed it already: the letter with the link has just gone again.
+    if (answer.success && answer.allowed) return setStep("allowed")
     if (!answer.success || !answer.ticket) return refused(answer)
     setTicket(answer.ticket)
-    setStep("password")
+    setStep(answer.waiting ? "waiting" : "email")
+  }
+
+  async function send() {
+    setProblem(null)
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setProblem({ field: "email", text: t("errors.email") })
+    setBusy(true)
+    const answer = await post("/api/v1/public/trial/ask", { ticket, email: email.trim(), ...(from ? { from } : {}) })
+    setBusy(false)
+    if (!answer.success) return refused(answer)
+    setStep("waiting")
   }
 
   async function finish() {
     setProblem(null)
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setProblem({ field: "email", text: t("errors.email") })
     const weak = trialPasswordProblem(password)
     if (weak) return setProblem({ field: "password", text: t(weak === "short" ? "errors.passwordShort" : weak === "long" ? "errors.passwordLong" : "errors.passwordWeak") })
     setBusy(true)
-    const answer = await post("/api/v1/public/trial/finish", { ticket, email: email.trim(), password, ...(from ? { from } : {}) })
+    const answer = await post("/api/v1/public/trial/finish", { invite: invited?.token, password })
     if (!answer.success) { setBusy(false); return refused(answer) }
     setStep("ready")
     // The CRM opens in the language the person registered in.
@@ -204,9 +240,10 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
   }
 
   /** A field being corrected is no longer marked wrong: its message goes with the first keystroke. */
+  const corrected = (field: Field) => setProblem((current) => (current?.field === field ? null : current))
   const edit = (field: Field, set: (value: string) => void) => (event: { target: { value: string } }) => {
     set(field === "code" ? event.target.value.replace(/\D/g, "").slice(0, 6) : event.target.value)
-    setProblem((current) => (current?.field === field ? null : current))
+    corrected(field)
   }
 
   const fieldError = (field: Field) => (problem?.field === field ? <span className="tr-err" role="alert" data-testid={`start-error-${field}`}>{problem.text}</span> : null)
@@ -219,7 +256,7 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
           : <a className="tr-brand" href="/start"><i aria-hidden>L</i>LeadDrive</a>}
         <nav className="tr-lang" aria-label={t("language")}>
           {LOCALES.map((item) => (
-            <a key={item} href={`/start?lang=${item}${staff ? "&for=hr" : ""}${from ? `&from=${from}` : ""}`} aria-current={item === locale ? "true" : undefined}>{item.toUpperCase()}</a>
+            <a key={item} href={`/start?lang=${item}${staff ? "&for=hr" : ""}${from ? `&from=${from}` : ""}${invited ? `&go=${encodeURIComponent(invited.token)}` : ""}`} aria-current={item === locale ? "true" : undefined}>{item.toUpperCase()}</a>
           ))}
         </nav>
       </header>
@@ -230,44 +267,68 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
             <h1>{t.rich("headline", { days: TRIAL_DAYS, em: (chunks) => <em>{chunks}</em> })}</h1>
             <p>{t(staff ? "staff.lead" : "lead")}</p>
             <ul className="tr-prom">
-              <li><span className="tr-it o"><Rocket aria-hidden /></span><b>{t("promises.now")}</b><small>{t(staff ? "staff.nowText" : "promises.nowText")}</small></li>
+              <li><span className="tr-it o"><Building2 aria-hidden /></span><b>{t("promises.now")}</b><small>{t(staff ? "staff.nowText" : "promises.nowText")}</small></li>
               <li><span className="tr-it a"><LayoutGrid aria-hidden /></span><b>{t("promises.only")}</b><small>{t("promises.onlyText")}</small></li>
               <li><span className="tr-it g"><ShieldCheck aria-hidden /></span><b>{t("promises.kept", { days: TRIAL_DAYS })}</b><small>{t("promises.keptText", { days: TRIAL_KEPT_DAYS })}</small></li>
             </ul>
           </div>
 
           <div className="tr-form">
-            <ol className="tr-steps" aria-label={t("stepsLabel")}>
-              {steps.map((item, index) => (
-                <FragmentStep key={item} line={index > 0} state={index < at ? "ok" : index === at ? "on" : ""} number={index + 1} label={t(`steps.${item}`)} />
-              ))}
-            </ol>
+            {(registering || step === "waiting") && (
+              <ol className="tr-steps" aria-label={t("stepsLabel")}>
+                {steps.map((item, index) => (
+                  <FragmentStep key={item} line={index > 0} state={index < at ? "ok" : index === at ? "on" : ""} number={index + 1} label={t(`steps.${item}`)} />
+                ))}
+              </ol>
+            )}
 
             {said && (
               <div className="tr-said" role="alert" data-testid={`start-said-${said}`}>
                 <CircleAlert aria-hidden />
                 <div>
                   <b>{t(`said.${said}.title`)}</b>
-                  <span>{t(`said.${said}.text`)}</span>
-                  <div className="tr-acts">
-                    {said === "used" || said === "signIn"
-                      ? <a className="tr-btn pri" href="/login">{t("said.toSignIn")}</a>
-                      : <a className="tr-btn pri" href="/demo">{t("said.toRequest")}</a>}
-                  </div>
+                  <span>{t(`said.${said}.text`, { email: COMPANY_EMAIL })}</span>
+                  {said !== "refused" && said !== "inviteOver" && (
+                    <div className="tr-acts">
+                      {said === "used" || said === "signIn" || said === "inviteUsed"
+                        ? <a className="tr-btn pri" href="/login">{t("said.toSignIn")}</a>
+                        : <a className="tr-btn pri" href="/demo">{t("said.toRequest")}</a>}
+                    </div>
+                  )}
+                  {said === "inviteOver" && step === "password" && (
+                    <div className="tr-acts"><button type="button" className="tr-btn pri" onClick={() => { setSaid(null); setStep("company") }}>{t("said.again")}</button></div>
+                  )}
                 </div>
               </div>
             )}
 
-            {step === "company" && (
+            {step === "company" && said !== "inviteUsed" && (
               <form className="tr-fields" noValidate onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
                 <div>
                   <h2>{t("company.title")}</h2>
                   <p>{t("company.text")}</p>
                 </div>
-                <label className="tr-f">{t("company.name")}
-                  <input ref={first} value={company} onChange={edit("company", setCompany)} maxLength={120} autoComplete="organization" placeholder={t("company.namePlaceholder")} aria-invalid={problem?.field === "company"} data-testid="start-company" />
-                  {fieldError("company")}
-                </label>
+                <div className="tr-voen">
+                  <label className="tr-f">{g("voen")}
+                    <input ref={first} className="voen" value={company.voen} onChange={(event) => { company.type(event.target.value); corrected("voen") }} inputMode="numeric" autoComplete="off" placeholder={g("voenPlaceholder")} aria-invalid={problem?.field === "voen" || company.state === "missing" || company.state === "closed"} aria-describedby="start-voen-said" data-testid="start-voen" />
+                    {fieldError("voen")}
+                  </label>
+                  <div id="start-voen-said" aria-live="polite">
+                    {company.asking && <span className="tr-hintline tr-asking"><LoaderCircle aria-hidden />{g("checking")}</span>}
+                    {!company.asking && !company.state && !problem && <span className="tr-hintline">{g("voenHint")}</span>}
+                    {company.state === "active" && <p className="tr-found" data-testid="start-company-found"><BadgeCheck aria-hidden /><span><b>{company.name}</b><small>{g("active")}</small></span></p>}
+                    {(company.state === "missing" || company.state === "closed") && (
+                      <p className="tr-refused" role="alert" data-testid="start-company-refused"><b>{g(company.state)}</b>{company.state === "missing" && <span>{g.rich("missingHelp", { email: COMPANY_EMAIL, a: (chunks) => <a href={`mailto:${COMPANY_EMAIL}`}>{chunks}</a> })}</span>}</p>
+                    )}
+                    {company.state === "unchecked" && <p className="tr-unchecked">{g("unchecked")}</p>}
+                  </div>
+                </div>
+                {company.state === "unchecked" && (
+                  <label className="tr-f">{g("companyName")}
+                    <input value={company.name} onChange={(event) => { company.typeName(event.target.value); corrected("company") }} maxLength={120} autoComplete="organization" aria-invalid={problem?.field === "company"} data-testid="start-company" />
+                    {fieldError("company")}
+                  </label>
+                )}
                 <div className="tr-pair">
                   <label className="tr-f">{t("company.person")}
                     <input value={name} onChange={edit("name", setName)} maxLength={80} autoComplete="name" placeholder={t("company.personPlaceholder")} aria-invalid={problem?.field === "name"} data-testid="start-name" />
@@ -302,6 +363,10 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
                     })}
                   </div>
                 </div>
+                <label className="tr-check">
+                  <input type="checkbox" checked={noCopy} onChange={(event) => { setNoCopy(event.target.checked); corrected("noCopy") }} data-testid="start-no-copy" />
+                  <span>{g("noCopy")}{fieldError("noCopy")}</span>
+                </label>
                 {problem && !problem.field && <span className="tr-err" role="alert" data-testid="start-error">{problem.text}</span>}
                 <div className="tr-acts">
                   <button type="submit" className="tr-btn pri big" disabled={busy} data-testid="start-send">
@@ -345,19 +410,50 @@ export function StartView({ initialWants = ["sales"], from = null }: { initialWa
               </form>
             )}
 
+            {step === "email" && (
+              <form className="tr-fields" noValidate onSubmit={(event) => { event.preventDefault(); void send() }}>
+                <div>
+                  <h2>{t("ask.title")}</h2>
+                  <p>{t("ask.text")}</p>
+                </div>
+                <label className="tr-f">{t("ask.email")}
+                  <input ref={first} type="email" value={email} onChange={edit("email", setEmail)} maxLength={254} autoComplete="email" placeholder="ad@sirket.az" aria-invalid={problem?.field === "email"} data-testid="start-email" />
+                  {fieldError("email")}
+                </label>
+                {problem && !problem.field && <span className="tr-err" role="alert" data-testid="start-error">{problem.text}</span>}
+                <div className="tr-acts">
+                  <button type="submit" className="tr-btn pri big" disabled={busy} data-testid="start-ask">
+                    {busy ? t("sending") : t("ask.send")}<span className="arr" aria-hidden><ArrowRight /></span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {(step === "waiting" || step === "allowed") && (
+              <div className="tr-fields tr-wait" data-testid={`start-${step}`}>
+                <span className="tr-it o" aria-hidden>{step === "waiting" ? <Hourglass /> : <MailCheck />}</span>
+                <div>
+                  <h2>{t(`${step}.title`)}</h2>
+                  <p>{t(`${step}.text`, { email })}</p>
+                  <p>{t("waiting.spam")}</p>
+                </div>
+                {step === "waiting" && <button type="button" className="tr-link" onClick={() => { setProblem(null); setStep("email") }} data-testid="start-fix-email">{t("waiting.fix")}</button>}
+              </div>
+            )}
+
             {step === "password" && (
               <form className="tr-fields" noValidate onSubmit={(event) => { event.preventDefault(); void finish() }}>
                 <div>
-                  <h2>{t("password.title")}</h2>
-                  <p>{t(staff ? "staff.passwordText" : "password.text")}</p>
+                  <h2>{t("invited.title")}</h2>
+                  <p>{t("invited.text", { company: invited?.company ?? "" })}</p>
                 </div>
                 <label className="tr-f">{t("password.email")}
-                  <input ref={first} type="email" value={email} onChange={edit("email", setEmail)} maxLength={254} autoComplete="username" placeholder="ad@sirket.az" aria-invalid={problem?.field === "email"} data-testid="start-email" />
-                  {fieldError("email") ?? <span className="tr-hintline">{t("password.emailHint")}</span>}
+                  <input type="email" value={email} readOnly autoComplete="username" data-testid="start-login" />
+                  <span className="tr-hintline">{t("password.emailHint")}</span>
                 </label>
                 <label className="tr-f">{t("password.password")}
                   <span className="tr-pw">
-                    <input type={shown ? "text" : "password"} value={password} onChange={edit("password", setPassword)} maxLength={72} autoComplete="new-password" aria-invalid={problem?.field === "password"} data-testid="start-password" />
+                    <input ref={first} type={shown ? "text" : "password"} value={password} onChange={edit("password", setPassword)} maxLength={72} autoComplete="new-password" aria-invalid={problem?.field === "password"} data-testid="start-password" />
                     <button type="button" onClick={() => setShown((value) => !value)}>{shown ? t("password.hide") : t("password.show")}</button>
                   </span>
                   {fieldError("password") ?? <span className="tr-hintline">{t("password.rule")}</span>}
