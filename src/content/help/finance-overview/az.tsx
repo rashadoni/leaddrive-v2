@@ -64,6 +64,15 @@ export default function FinanceoverviewHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="«Mühasibat» da işləyirsə">
+        <HelpStep n={1}>
+          <p>Uçotda yazılan pul bu rəqəmlərə bir dəfə daxil olur, heç nəyi təkrar yazmaq lazım deyil. <HelpKey>«Mühasibat»da qalan işlər</HelpKey> sətri orada nəyin cavab gözlədiyini və yalnız orada görünən borcları deyir.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p><HelpKey>Çıxarışı aç</HelpKey> düyməsi cavab gözləyən əməliyyatlara, <HelpKey>Borcları aç</HelpKey> borclara aparır.</p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <ul className="list-disc space-y-1 pl-5">
           <li>CRM-də məzənnə yoxdur, ona görə fərqli valyutalar toplanmır: o biri valyuta yanda yazılır, üstünə basanda panel ona keçir.</li>
