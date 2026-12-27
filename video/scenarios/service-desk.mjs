@@ -87,7 +87,7 @@ export default {
         do: async (p, l, h) => {
           const view = (n) => `main [data-tour-id='tickets-kanban-toggle'] button >> nth=${n}`;
           await h.holdUntil(0.15); await press(p, h, view(1)); await h.holdUntil(0.45); await press(p, h, view(2)); await waitFor(p, T("tickets-kanban-viewport"));
-          await h.holdUntil(0.65); await h.moveTo([`${T("tickets-kanban-viewport")} >> text=TK-0137`]); await h.holdUntil(0.95); await press(p, h, view(0));
+          await h.holdUntil(0.62); await h.moveTo([`${T("tickets-kanban-viewport")} >> text=TK-0137`]); await h.holdUntil(0.86); await press(p, h, view(0));
         },
       },
       {
@@ -106,7 +106,7 @@ export default {
           "«Yarat» basın. Müraciət rəfinə düşür, həll müddəti isə özü hesablanır.",
           "Нажмите «Создать». Обращение встаёт на свою полку, а срок решения считается сам.",
           "Press «Create». The request goes to its shelf, and its deadline is counted by itself."),
-        do: async (p, l, h) => { await press(p, h, D("ticket-form-submit")); const made = `main [data-testid='desk-card']:has-text(${JSON.stringify(FRIDGE[l])})`; await waitFor(p, made); await h.holdUntil(0.55); await show(p, h, made); },
+        do: async (p, l, h) => { await press(p, h, D("ticket-form-submit")); const made = `main [data-testid='desk-card']:has-text(${JSON.stringify(FRIDGE[l])})`; await p.locator(DIALOG).first().waitFor({ state: "hidden", timeout: 15000 }).catch(() => {}); await press(p, h, T("desk-shelf-us")); await waitFor(p, made); await h.holdUntil(0.6); await show(p, h, made); },
       },
     ],
   },
@@ -156,21 +156,21 @@ export default {
           "«Komandaya qeyd» sarı rəngdədir. Onu yalnız əməkdaşlar görür, müştəriyə getmir.",
           "«Заметка команде» жёлтая. Её видят только сотрудники, клиенту она не уходит.",
           "«A note to the team» is yellow. Only colleagues see it, it does not go to the customer."),
-        do: async (p, l, h) => { await toastGone(p); await press(p, h, T("ticket-compose-internal")); await write(p, h, T("ticket-comment-composer"), NOTE[l], 0.65); await press(p, h, T("ticket-send-message")); },
+        do: async (p, l, h) => { await press(p, h, T("ticket-compose-internal")); await write(p, h, T("ticket-comment-composer"), NOTE[l], 0.5); await press(p, h, T("ticket-send-message")); },
       },
       {
         voice: v(
           "Tez-tez təkrarlanan işlər plitələrdədir. «Kuryerə verildi» basın: CRM əvvəlcə nə dəyişəcəyini göstərir, sonra təsdiq edirsiniz.",
           "Частые действия собраны плитками. Нажмите «Передано курьеру»: CRM сначала покажет, что изменится, потом вы подтвердите.",
           "Things you do often are tiles. Press «Handed to the courier»: the CRM first shows what will change, then you confirm."),
-        do: async (p, l, h) => { await toastGone(p); await h.holdUntil(0.3); await press(p, h, `${MACRO} >> nth=0`); await waitFor(p, DIALOG); await h.holdUntil(0.86); await press(p, h, `${DIALOG} button:has-text(${quoted(say(l, "macrosPage.confirmApply"))})`); },
+        do: async (p, l, h) => { await h.holdUntil(0.3); await press(p, h, `${MACRO} >> nth=0`); await waitFor(p, DIALOG); await h.holdUntil(0.72); await press(p, h, `${DIALOG} button:has-text(${quoted(say(l, "macrosPage.confirmApply"))})`); },
       },
       {
         voice: v(
           "Problem həll olunanda yuxarıda «Həll olundu» basın. Müştəri yenə yazsa, müraciəti yenidən açmaq olar.",
           "Когда вопрос решён, нажмите наверху «Решено». Если клиент напишет снова, обращение можно открыть ещё раз.",
           "When the problem is solved, press «Solved» at the top. If the customer writes again, the request can be opened again."),
-        do: async (p, l, h) => { await toastGone(p); await p.evaluate(() => document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" })); await h.holdUntil(0.3); await press(p, h, T("case-solve")); await waitFor(p, T("case-reopen")); await h.holdUntil(0.7); await h.moveTo([T("case-reopen")]); },
+        do: async (p, l, h) => { await p.locator(DIALOG).first().waitFor({ state: "hidden", timeout: 15000 }).catch(() => {}); await p.evaluate(() => document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" })); await p.waitForTimeout(500); await toastGone(p); await press(p, h, T("case-solve")); await waitFor(p, T("case-reopen")); await h.holdUntil(0.7); await h.moveTo([T("case-reopen")]); },
       },
     ],
   },
@@ -200,14 +200,14 @@ export default {
           "Yeni şikayət üç sualdır. Birinci: nə baş verib? Müştərinin adını və sözlərini olduğu kimi yazın.",
           "Новая жалоба это три вопроса. Первый: что случилось? Впишите имя клиента и его слова как есть.",
           "A new complaint is three questions. The first: what happened? Write the customer's name and their words as they are."),
-        do: async (p, l, h) => { await write(p, h, T("complaint-new-customer"), "Rauf Kərimov", 0.45); await write(p, h, T("complaint-new-content"), RUDE[l], 0.93); await press(p, h, T("complaint-new-submit")); },
+        do: async (p, l, h) => { await write(p, h, T("complaint-new-customer"), "Rauf Kərimov", 0.45); await write(p, h, T("complaint-new-content"), RUDE[l], 0.86); await press(p, h, T("complaint-new-submit")); },
       },
       {
         voice: v(
           "İkinci: nə dərəcədə ciddidir? Sağlamlıq, yanğın və qanun yüksək riskdir, pul və gecikmə orta.",
           "Второй: насколько это серьёзно? Здоровье, пожар и закон это высокий риск, деньги и задержка средний.",
           "The second: how serious is it? Health, fire and the law are a high risk, money and a delay are medium."),
-        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([T("complaint-risk-high")]); await h.holdUntil(0.7); await press(p, h, T("complaint-risk-medium")); await h.holdUntil(0.95); await press(p, h, T("complaint-new-submit")); },
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([T("complaint-risk-high")]); await h.holdUntil(0.66); await press(p, h, T("complaint-risk-medium")); await h.holdUntil(0.88); await press(p, h, T("complaint-new-submit")); },
       },
       {
         voice: v(
@@ -222,14 +222,14 @@ export default {
           "Şikayət həll olunubsa, kartda «Həll olundu» basın. Özünüz qərar verə bilmirsinizsə, «Rəhbərə ötür»: status dəyişir və bu, hamıya görünür.",
           "Если жалоба решена, нажмите на карточке «Решено». Не можете решить сами, «Передать руководителю»: статус изменится, и это увидят все.",
           "If a complaint is solved, press «Solved» on its card. If you cannot decide it yourself, «Pass to a manager»: the status changes, and everyone sees it."),
-        do: async (p, l, h) => { await h.holdUntil(0.2); await show(p, h, T("complaint-solve-film-sd-ticket-120")); await h.holdUntil(0.6); await press(p, h, T("complaint-raise-film-sd-ticket-120")); },
+        do: async (p, l, h) => { await h.holdUntil(0.15); await show(p, h, T("complaint-solve-film-sd-ticket-120")); await h.holdUntil(0.5); await press(p, h, T("complaint-raise-film-sd-ticket-120")); },
       },
       {
         voice: v(
           "Bütün sütunlar və filtrlər «Cədvəl» görünüşündədir. Reyestri Excel faylı kimi yükləmək də olar.",
           "Все столбцы и фильтры есть в виде «Таблица». Реестр можно выгрузить и в Excel.",
           "All the columns and filters are in the «Table» view. The register can also be saved as an Excel file."),
-        do: async (p, l, h) => { await toastGone(p); await press(p, h, `main button:text-is(${quoted(say(l, "serviceDesk.complaints.table"))})`); await h.holdUntil(0.6); await press(p, h, T("complaints-secondary-actions")); await h.holdUntil(0.8); await h.moveTo(["[data-testid='complaints-export']"]); await h.holdUntil(0.97); await p.keyboard.press("Escape"); },
+        do: async (p, l, h) => { await press(p, h, `main button:text-is(${quoted(say(l, "serviceDesk.complaints.table"))})`); await h.holdUntil(0.5); await toastGone(p); await press(p, h, T("complaints-secondary-actions")); await h.holdUntil(0.8); await h.moveTo(["[data-testid='complaints-export']"]); await h.holdUntil(0.97); await p.keyboard.press("Escape"); },
       },
     ],
   },
@@ -304,7 +304,7 @@ export default {
         voice: v(
           "Hər adamın kartında bildiyi işlər qeyd olunub. Nigara da çatdırılmanı verək: bir dəfə basın. Yadda saxlamaq lazım deyil.",
           "На карточке каждого отмечено, чем он занимается. Дадим доставку и Нигяр: одно нажатие. Сохранять отдельно не нужно.",
-          "Each person's card is marked with what they do. Let us give delivery to Nigar too: one press. There is nothing else to save."),
+          "Each person's card is marked with what they do. Let us give delivery to this colleague too: one press. There is nothing else to save."),
         do: async (p, l, h) => { const nigar = `${T("who-person")}:has-text("Nigar")`; await h.holdUntil(0.25); await show(p, h, nigar); await h.holdUntil(0.6); await press(p, h, `${nigar} [data-testid$='-delivery']`); await h.holdUntil(0.85); await show(p, h, T("who-answer")); },
       },
       {
