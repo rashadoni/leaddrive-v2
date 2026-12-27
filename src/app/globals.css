@@ -86,16 +86,6 @@
   }
 }
 
-/* StaffDrive's sign-in page continues its yellow site. Inside, the program looks the same under every product's name
-   (owner, 2026-12-27: «дизайн один в один… и чтоб было у всех проектов»): only the mark and the name differ. */
-.staffdrive-door {
-  --primary: 11 75% 46%;
-  --ring: 11 75% 46%;
-  --foreground: 24 27% 11%;
-  --card-foreground: 24 27% 11%;
-  --muted-foreground: 28 15% 34%;
-}
-
 @layer components {
   /* Support uses named 4 px-step tokens so compactness is deliberate rather
      than a collection of page-local margins. Critical controls remain 44 px. */
