@@ -6,6 +6,6 @@ describe("sidebar route prefetch", () => {
     const source = readFileSync("src/components/sidebar.tsx", "utf8")
     const itemLinks = source.match(/key=\{item\.href\}[\s\S]{0,160}?prefetch=\{false\}/g) ?? []
 
-    expect(itemLinks).toHaveLength(2)
+    expect(itemLinks).toHaveLength(4)
   })
 })

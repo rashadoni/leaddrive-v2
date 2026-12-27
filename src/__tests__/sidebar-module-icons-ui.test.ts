@@ -38,6 +38,7 @@ vi.mock("@/contexts/ticket-badge-context", () => ({
 vi.mock("@/lib/push-client", () => ({ registerPush: async () => ({ ok: true }) }))
 
 import { Sidebar } from "@/components/sidebar"
+import { BrandProvider } from "@/components/brand-context"
 import { navItems } from "@/lib/nav-items"
 import { WALL_BLOCK_ORDER, WALL_MODULES, navGroupModuleId } from "@/lib/module-wall"
 
@@ -287,5 +288,33 @@ describe("the top of the folded sidebar opens it (owner 2026-12-20: «нажим
     state.pathname = "/leads"
     await render()
     expect($("aside")!.getAttribute("data-drawer")).toBeNull()
+  })
+})
+
+describe("under StaffDrive's name (src/lib/brand.ts)", () => {
+  const org = () => orgFromSession({ ...session.user, modules: { crm: true, sales: true, personnel: true } })
+  const draw = async (personnelOnly: boolean) => {
+    state.pathname = "/mtm/attendance/leave"
+    const nav = { ...org(), orgSettings: { attendanceEnabled: true } }
+    await act(async () => { root.render(createElement(BrandProvider, { value: { brand: "staffdrive" as const, personnelOnly } }, createElement(Sidebar, { org: nav, sessionLoaded: true } as never))) })
+    return [...container.querySelectorAll('[data-testid="sidebar-nav-item"]')].map((link) => link.getAttribute("href"))
+  }
+  it("draws Personnel's pages as the menu itself, with the page you are on lit", async () => {
+    const hrefs = await draw(true)
+    expect(hrefs[0]).toBe("/mtm/attendance")
+    expect(hrefs.every((href) => href?.startsWith("/mtm/attendance"))).toBe(true)
+    expect(container.querySelector('[data-nav-active="true"]')?.getAttribute("href")).toBe("/mtm/attendance/leave")
+    expect(container.querySelector('a[aria-label="StaffDrive"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="sidebar-group-toggle"]')).toBeNull()
+  })
+  it("keeps the rest of the menu for StaffDrive's own client", async () => {
+    await draw(false)
+    expect([...container.querySelectorAll('[data-testid="sidebar-group-toggle"]')].map((button) => button.getAttribute("data-group"))).toContain("Sales")
+  })
+  it("folded, is the same pages under their icons", async () => {
+    state.narrow = true
+    await draw(true)
+    expect(container.querySelectorAll('[data-testid="sidebar-page-tile"]').length).toBeGreaterThan(8)
+    expect(container.querySelector('[data-testid="sidebar-page-tile"][aria-current="page"]')?.getAttribute("href")).toBe("/mtm/attendance/leave")
   })
 })

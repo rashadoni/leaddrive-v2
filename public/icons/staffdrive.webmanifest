@@ -1,0 +1,17 @@
+{
+  "name": "StaffDrive",
+  "short_name": "StaffDrive",
+  "description": "İş vaxtı, məzuniyyət, əmrlər və əmək haqqı bir yerdə",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFAF0",
+  "theme_color": "#211812",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/icons/staffdrive-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/staffdrive-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/staffdrive-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

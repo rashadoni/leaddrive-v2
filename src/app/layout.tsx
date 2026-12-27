@@ -1,3 +1,6 @@
+import { cache } from "react"
+import { BRAND_NAME, isStaffDriveHost } from "@/lib/brand"
+import type { PageBrand } from "@/components/brand-context"
 import type { Metadata, Viewport } from "next"
 import { headers } from "next/headers"
 import type { AbstractIntlMessages } from "next-intl"
@@ -10,13 +13,13 @@ import { readSessionForDocument } from "@/lib/session-seed"
 import { Toaster } from "sonner"
 import "./globals.css"
 
-export const metadata: Metadata = {
+const LEADDRIVE_METADATA: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL ||
       process.env.NEXTAUTH_URL ||
       "https://app.leaddrivecrm.org",
   ),
-  title: "LeadDrive CRM",
+  title: BRAND_NAME.leaddrive,
   description: "SaaS CRM for IT Outsourcing Companies",
   manifest: "/manifest.json",
   icons: {
@@ -33,10 +36,43 @@ export const metadata: Metadata = {
   },
 }
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: "#001E3C",
+const STAFFDRIVE_METADATA: Metadata = {
+  metadataBase: LEADDRIVE_METADATA.metadataBase,
+  title: BRAND_NAME.staffdrive,
+  description: "İş vaxtı, məzuniyyət, əmrlər və əmək haqqı bir yerdə",
+  manifest: "/icons/staffdrive.webmanifest",
+  icons: { icon: [{ url: "/icons/staffdrive.svg", type: "image/svg+xml" }], apple: "/icons/staffdrive-180.png" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: BRAND_NAME.staffdrive },
+}
+
+/**
+ * Who is signed in and under whose name the page stands (lib/brand.ts) — read once per document, for its head and its
+ * body: the address decides, and StaffDrive's own client reads StaffDrive at either address.
+ */
+const readDocument = cache(async () => {
+  const hdrs = await headers()
+  const session = await readSessionForDocument(hdrs.get("x-request-pathname"))
+  const orgId = (session?.user as { organizationId?: string } | undefined)?.organizationId
+  const staffAddress = isStaffDriveHost(hdrs.get("host"))
+  // Loaded only with a session, like auth() in session-seed: the sign-in and portal pages never get this far.
+  const line = orgId ? (await import("@/lib/company-brand").then((m) => m.readCompanyBrand(orgId), () => null))?.brand ?? "leaddrive" : null
+  const page: PageBrand = {
+    brand: staffAddress || line === "staffdrive" ? "staffdrive" : "leaddrive",
+    personnelOnly: staffAddress && line === "leaddrive",
+  }
+  return { session, orgId, page }
+})
+
+export async function generateMetadata(): Promise<Metadata> {
+  return (await readDocument()).page.brand === "staffdrive" ? STAFFDRIVE_METADATA : LEADDRIVE_METADATA
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    width: "device-width",
+    initialScale: 1,
+    themeColor: (await readDocument()).page.brand === "staffdrive" ? "#211812" : "#001E3C",
+  }
 }
 
 const PUBLIC_AUTH_PATHS = new Set([
@@ -101,7 +137,7 @@ export default async function RootLayout({
   // the page had loaded, and every page waited for that answer before asking
   // for anything of its own (lib/session-seed.ts). Started here so the read
   // runs beside the catalog's; it never rejects.
-  const sessionRead = readSessionForDocument(hdrs.get("x-request-pathname"))
+  const documentRead = readDocument()
   const locale = await getLocale()
   // next-intl's server provider used to fill this in by itself; the client
   // provider is told it, so dates on screen stay in the same zone.
@@ -111,10 +147,9 @@ export default async function RootLayout({
     await getMessages() as AbstractIntlMessages,
   )
   const nonce = hdrs.get("x-nonce") ?? undefined
-  const session = await sessionRead
+  const { session, orgId: sessionOrgId, page } = await documentRead
   // The organisation's currency travels with the page too: an amount whose record names no currency (a lead's
   // value, a forecast, a quota) is shown in it rather than in the build's dollar (lib/currency.ts).
-  const sessionOrgId = (session?.user as { organizationId?: string } | undefined)?.organizationId
   // Loaded only with a session, like auth() in session-seed: the sign-in and portal pages never get this far.
   const orgCurrency = sessionOrgId
     ? await import("@/lib/org-default-currency").then((m) => m.readOrgCurrencyForDocument(sessionOrgId), () => null)
@@ -135,15 +170,15 @@ export default async function RootLayout({
   // not open /boards at all. The CRM is translated by its own language switch.
 
   return (
-    <html lang={locale} translate="no" suppressHydrationWarning>
+    <html lang={locale} translate="no" data-brand={page.brand} suppressHydrationWarning>
       <head>
         <meta name="google" content="notranslate" />
         {basemapProvider ? <meta name={BASEMAP_PROVIDER_META} content={basemapProvider} /> : null}
       </head>
       <body className="font-sans antialiased">
         {/* src/i18n/request.ts only ever answers with one of the locales. */}
-        <IntlCatalogProvider locale={locale as Locale} timeZone={timeZone} messages={messages}>
-          <Providers nonce={nonce} session={session} orgCurrency={orgCurrency}>{children}</Providers>
+        <IntlCatalogProvider locale={locale as Locale} timeZone={timeZone} messages={messages} brand={page.brand}>
+          <Providers nonce={nonce} session={session} orgCurrency={orgCurrency} page={page}>{children}</Providers>
           {/* Below the 56-px header (header.tsx, h-14): a pop-up must never sit
               on the bell or the profile it is about (Zeytun, 2026-12-03). */}
           <Toaster richColors position="top-right" offset={{ top: 64 }} mobileOffset={{ top: 64 }} />

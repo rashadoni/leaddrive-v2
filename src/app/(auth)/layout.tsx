@@ -1,3 +1,5 @@
+import { BRAND_NAME, brandOfHost, isStaffDriveHost } from "@/lib/brand"
+import { dashboardFont } from "@/lib/fonts/dashboard-font"
 import { headers } from "next/headers"
 import Link from "next/link"
 import { getLocale, getTranslations } from "next-intl/server"
@@ -29,6 +31,18 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
     }
   }
 
+  // A StaffDrive address signs people in on StaffDrive's own page (lib/brand.ts), light at any theme.
+  if (isStaffDriveHost(host)) {
+    return (
+      <div className={`${dashboardFont.variable} force-light flex min-h-dvh items-center justify-center bg-[linear-gradient(#ffc02a,#ffdc84)] p-4 text-[#231a14] [font-family:var(--font-dashboard),system-ui,sans-serif]`} data-testid="staffdrive-sign-in">
+        <div className="w-full max-w-md [&_.rounded-xl]:rounded-[18px] [&_.rounded-xl]:border-0 [&_.rounded-xl]:bg-white [&_.rounded-xl]:shadow-[0_18px_40px_#7a4a0040] [&_.text-muted-foreground]:text-[#66584c] [&_button[type=submit]]:h-12 [&_button[type=submit]]:rounded-xl [&_button[type=submit]]:font-bold [&_input:not([type=checkbox])]:h-12 [&_input:not([type=checkbox])]:rounded-[10px] [&_input:not([type=checkbox])]:border-2 [&_input:not([type=checkbox])]:border-[#ecdcc0] [&_input:not([type=checkbox])]:bg-white [&_input:not([type=checkbox])]:text-[#231a14]">
+          {tenantMissing ? <TenantNotFound /> : children}
+          <LegalLinks light />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
       {/* Always show the default wallpaper video on login */}
@@ -54,15 +68,18 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   )
 }
 
-async function LegalLinks() {
+async function LegalLinks({ light = false }: { light?: boolean }) {
   const t = await getTranslations("marketing")
+  const auth = await getTranslations("auth")
   const locale = legalLocale(await getLocale())
 
   return (
     <nav aria-label={t("footer.legal")} className="mt-4 flex justify-center">
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 rounded-2xl bg-black/40 px-4 py-2 text-center text-xs backdrop-blur-md">
+      <div className={`flex flex-wrap justify-center gap-x-4 gap-y-1.5 px-4 py-2 text-center text-xs ${light ? "[&_a]:text-[#231a14] [&_a:hover]:text-black [&_a:hover]:underline" : "rounded-2xl bg-black/40 backdrop-blur-md"}`}>
         <Link href={`/legal/privacy?lang=${locale}`} className="text-white/90 hover:text-white">
-          {t("footer.privacy")}
+          {light
+            ? auth("privacyPolicy")
+            : <>{t("footer.privacy")}</>}
         </Link>
         <Link href={`/legal/terms?lang=${locale}`} className="text-white/90 hover:text-white">
           {t("footer.terms")}
@@ -83,7 +100,7 @@ async function TenantNotFound() {
         <CardTitle className="text-2xl">{t("tenantNotFoundTitle")}</CardTitle>
         <CardDescription>{t("tenantNotFoundDesc")}</CardDescription>
       </CardHeader>
-      <CardContent className="text-center text-sm text-muted-foreground">LeadDrive CRM</CardContent>
+      <CardContent className="text-center text-sm text-muted-foreground">{BRAND_NAME[brandOfHost((await headers()).get("host"))]}</CardContent>
     </Card>
   )
 }

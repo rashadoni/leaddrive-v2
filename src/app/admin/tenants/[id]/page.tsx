@@ -1,3 +1,4 @@
+import { companyAddress } from "@/lib/brand"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { headers } from "next/headers"
@@ -88,8 +89,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
 
   if (!tenant) notFound()
 
-  const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.org"
-  const tenantUrl = `https://${tenant.slug}.${baseDomain}`
+  const tenantUrl = companyAddress(tenant.slug, productLineOf(tenant))
 
   const stats = [
     { label: t("users"), value: tenant._count.users, icon: Users },

@@ -1,3 +1,5 @@
+import { companyAddress, type Brand } from "@/lib/brand"
+import { productLineOf } from "@/lib/product-line"
 import { switchAttendanceOn } from "@/lib/mtm/attendance-feature"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
@@ -125,6 +127,8 @@ export interface ProvisionResult {
   user: { id: string; email: string; name: string }
   tempPassword: string
   url: string
+  /** Whose client the company is, read once it was made (lib/product-line.ts). */
+  brand: Brand
   provisioning: {
     id: string
     status: string
@@ -239,7 +243,8 @@ async function resumeIncompleteTenant(input: TenantInput, organization: {
     runId: provisioningRun.id,
   })
   const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.org"
-  const url = `https://${updatedOrganization.slug}.${baseDomain}`
+  const brand: Brand = productLineOf(updatedOrganization)
+  const url = companyAddress(updatedOrganization.slug, brand)
   updateRegistry(updatedOrganization.slug, updatedOrganization.name, updatedOrganization.plan, baseDomain)
 
   return {
@@ -256,6 +261,7 @@ async function resumeIncompleteTenant(input: TenantInput, organization: {
     },
     tempPassword,
     url,
+    brand,
     provisioning: {
       id: provisioning.id,
       status: provisioning.status,
@@ -417,7 +423,8 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
   }
 
   const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.org"
-  const url = `https://${input.slug}.${baseDomain}`
+  const brand: Brand = productLineOf(result.organization)
+  const url = companyAddress(input.slug, brand)
 
   // Core identity and login are now durable. Every following initializer is
   // additive and independently retryable; it does not send messages or start
@@ -465,6 +472,7 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
     },
     tempPassword,
     url,
+    brand,
     provisioning: {
       id: provisioning.id,
       status: provisioning.status,

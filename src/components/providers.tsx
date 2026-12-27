@@ -4,6 +4,7 @@ import type { Session } from "next-auth"
 import { SessionProvider } from "next-auth/react"
 import { createContext, useContext } from "react"
 import { SessionSeedGate } from "@/components/session-seed-gate"
+import { BrandProvider, type PageBrand } from "@/components/brand-context"
 import { rememberOrgCurrency } from "@/lib/currency"
 import { seedOrgDefaultCurrency } from "@/lib/use-org-default-currency"
 
@@ -18,7 +19,7 @@ export function useCspNonce(): string | undefined {
   return useContext(NonceContext)
 }
 
-export function Providers({ children, nonce, session, orgCurrency }: { children: React.ReactNode; nonce?: string; session?: Session | null; orgCurrency?: string | null }) {
+export function Providers({ children, nonce, session, orgCurrency, page }: { children: React.ReactNode; nonce?: string; session?: Session | null; orgCurrency?: string | null; page?: PageBrand }) {
   // Before any page renders: the organisation's currency came with the document (lib/currency.ts). In the
   // browser only — the call does nothing on the server, which renders documents for every organisation.
   if (orgCurrency) {
@@ -46,11 +47,12 @@ export function Providers({ children, nonce, session, orgCurrency }: { children:
   // provider asks `/api/auth/session` itself, as it always did: `undefined`,
   // never `null`, which next-auth would take for «nobody is signed in».
   const seeded = session ?? undefined
-  return (
+  const tree = (
     <NonceContext.Provider value={nonce}>
       <SessionProvider session={seeded} refetchOnWindowFocus={false} refetchInterval={15 * 60}>
         <SessionSeedGate seeded={!!seeded}>{children}</SessionSeedGate>
       </SessionProvider>
     </NonceContext.Provider>
   )
+  return page ? <BrandProvider value={page}>{tree}</BrandProvider> : tree
 }

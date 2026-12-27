@@ -1,3 +1,5 @@
+import { headers } from "next/headers"
+import { isStaffDriveHost } from "@/lib/brand"
 import type { Metadata } from "next"
 import { StartView } from "@/components/trial/start-view"
 import { dashboardFont } from "@/lib/fonts/dashboard-font"
@@ -9,9 +11,14 @@ export const dynamic = "force-dynamic"
 type Search = Promise<{ for?: string | string[]; from?: string | string[] }>
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
-  return readCameFrom((await searchParams).from) === "staffdrive"
+  return (await cameFrom((await searchParams).from)) === "staffdrive"
     ? { title: "StaffDrive — 14 gün pulsuz", description: "Kadr uçotunu 14 gün pulsuz sınayın: kart lazım deyil, menecer gözləmədən." }
     : { title: "LeadDrive — 14 gün pulsuz", description: "CRM-i 14 gün pulsuz sınayın: kart lazım deyil, menecer gözləmədən." }
+}
+
+/** Which site sent the person; a StaffDrive address (lib/brand.ts) says it without the link's help. */
+async function cameFrom(from: string | string[] | undefined) {
+  return isStaffDriveHost((await headers()).get("host")) ? "staffdrive" as const : readCameFrom(from)
 }
 
 /**
@@ -25,7 +32,7 @@ export default async function StartPage({ searchParams }: { searchParams: Search
   // The font is staffdrive.app's too; the page takes it only for a person sent by that site (trial.css).
   return (
     <div className={dashboardFont.variable}>
-      <StartView initialWants={readTrialWants([asked].flat())} from={readCameFrom(from)} />
+      <StartView initialWants={readTrialWants([asked].flat())} from={await cameFrom(from)} />
     </div>
   )
 }

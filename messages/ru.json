@@ -1426,6 +1426,7 @@
     "warehouseEqaime": "Приём по накладной",
     "accountingCost": "Себестоимость",
     "personnelCompany": "Данные компании",
+    "staffDriveAccount": "Аккаунт",
     "personnelProperty": "Имущество",
     "accountingEntries": "Что документ записал в учёт",
     "accountingOperations": "Записано вручную",
@@ -1451,6 +1452,7 @@
     "accountingCashBook": "Кассовая книга"
   },
   "auth": {
+    "privacyPolicy": "Политика конфиденциальности",
     "resetNoSeat": "Свободных мест для входа в программу нет. Обратитесь к администратору вашей компании.",
     "crossTenantTitle": "Вход сделан в другую организацию",
     "crossTenantBody": "Эта вкладка открыта в {host}, а браузер вошёл в {session}. Один браузер работает с одной организацией, поэтому на этой странице ничего не загрузится.",
