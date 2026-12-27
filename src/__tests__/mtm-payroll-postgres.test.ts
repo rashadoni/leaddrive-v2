@@ -291,6 +291,31 @@ pgDescribe("Personnel → a month of pay on real PostgreSQL", () => {
       ["İşsizlikdən sığorta fondu", line("unemployment") + company("unemployment"), "draft"], ["İcbari tibbi sığorta", line("medical") + company("medical"), "draft"], ["İcra sənədləri üzrə", 24_400, "draft"]])
   })
 
+  it("gives the accountant the month as lines that close on what is still to be paid, once the units are known", async () => {
+    hr()
+    const books = await import("@/app/api/v1/mtm/attendance/payroll/books/route"), look = async () => json(await books.GET(request("payroll/books?month=2026-12"), none as never)), write = async (body: unknown) => json(await books.PUT(request("payroll/books", "PUT", body), none as never))
+    const first = (await look()).body.data as import("@/lib/mtm/payroll-books-store").PayrollBooksView, page = await read()
+    expect(first.book).toBeNull(); expect(first.units.reduce((sum, one) => sum + one.people, 0)).toBe(page.people.length)
+    expect((await take("month=2026-12&what=books")).status).toBe(409)
+    for (const wrong of [{}, { units: { x: "bank" } }, { accounts: { people: "abc" } }, { accounts: { nothing: "533" } }]) expect((await write(wrong)).status).toBe(400)
+    // Two units answered at the same moment: neither loses the other's answer.
+    expect((await Promise.all(first.units.map((one, index) => write({ units: { [one.unit]: index ? "office" : "sales" } })))).every(one => one.status === 200)).toBe(true)
+    expect((await write({ accounts: { people: "533" } })).status).toBe(200)
+    const { book, accounts } = (await look()).body.data as import("@/lib/mtm/payroll-books-store").PayrollBooksView, total = page.totals[0], sum = (pick: (line: { debit: string; credit: string }) => boolean) => book!.lines.filter(pick).reduce((all, line) => all + line.cents, 0)
+    expect(accounts).toMatchObject({ people: "533", incomeTax: "521.01" })
+    expect(book!.totals).toMatchObject([{ currency: "AZN", expense: total.gross + total.employer!, people: total.pay + total.given, held: total.held }])
+    expect(sum(line => line.credit === "533") - sum(line => line.debit === "533")).toBe(total.pay + total.given)
+    // The file is those lines and nothing else on its first sheet; names only when they are asked for.
+    const open = async (query: string) => { const file = await take(`month=2026-12&what=books${query}`), workbook = new ExcelJS.Workbook(); expect(file.status).toBe(200); await workbook.xlsx.load(file.bytes as unknown as ArrayBuffer); return { workbook, text: JSON.stringify(workbook.worksheets.map(sheet => sheet.getSheetValues())) } }
+    const plain = await open(""), named = await open("&names=1"), rows: unknown[][] = []
+    plain.workbook.worksheets[0].eachRow(row => rows.push((row.values as unknown[]).slice(1)))
+    expect(rows[0]).toEqual(["Tarix", "Debet", "Kredit", "Məbləğ", "Valyuta", "Şöbə", "Açıqlama"])
+    expect(rows.slice(1).map(row => [row[0], row[1], row[2], Math.round(Number(row[3]) * 100)])).toEqual(book!.lines.map(line => ["31.12.2026", line.debit, line.credit, line.cents]))
+    expect(plain.text).not.toContain("Elçin"); expect(named.text).toContain("Elçin Babayev"); expect(named.workbook.worksheets).toHaveLength(3)
+    as("pay-foreign", "admin", "pay-b"); expect((await look()).status).toBe(409)
+    as("pay-seller", "sales"); expect((await look()).status).toBeGreaterThanOrEqual(403)
+  })
+
   it("pays what an approved month should have been as a difference, by its own rates and once", async () => {
     // A salary written wrong: December had to be 1 100.
     admin()

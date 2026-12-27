@@ -54439,6 +54439,77 @@
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "The job description’s file could not be opened."
     }
   },
+  "payrollBooks": {
+    "loading": "Loading…",
+    "failed": "It did not open.",
+    "retry": "Try again",
+    "notSaved": "Not saved. Try again.",
+    "noUnit": "No department",
+    "left": "{count, plural, one {Asked once. # department left} other {Asked once. # departments left}}",
+    "ask": "What does this department do: {unit}?",
+    "askAbout": "It decides which expense the department's pay goes to. You can change it later.",
+    "kind": {
+      "sales": "Sells",
+      "making": "Makes things",
+      "office": "Runs the company, office work"
+    },
+    "expense": {
+      "sales": "Selling expense",
+      "making": "Production cost",
+      "office": "Administrative expense"
+    },
+    "totals": {
+      "expense": "Cost to the company with insurance",
+      "people": "Owed to employees, with what was given before",
+      "state": "Owed to the state: tax and insurance"
+    },
+    "companyUnknown": "{count, plural, one {For # person the accountant counts the company's insurance} other {For # people the accountant counts the company's insurance}}. It is not in these lines.",
+    "fileAbout": "The first sheet holds the lines to load, the second the sums to check. Show the file to your accountant before the first load into 1C.",
+    "names": "Add a sheet with each employee",
+    "namesWarn": "The file will show salaries. Give it only to the accountant.",
+    "download": "Download the Excel file",
+    "linesShow": "Show the lines",
+    "linesHide": "Hide the lines",
+    "unitsAgain": "Change departments",
+    "accounts": "Change accounts",
+    "accountsAbout": "The accounts are from the standard chart. If your accountant uses others, write them here. An empty field brings the standard one back.",
+    "accountWrong": "An account is written like 533 or 533.01",
+    "save": "Save accounts",
+    "cancel": "Cancel",
+    "table": {
+      "debit": "Debit",
+      "credit": "Credit",
+      "what": "For what",
+      "sum": "Sum"
+    },
+    "line": {
+      "pay": "Pay charged",
+      "socialCompany": "Social insurance, company",
+      "unemploymentCompany": "Unemployment insurance, company",
+      "medicalCompany": "Medical insurance, company",
+      "incomeTax": "Income tax",
+      "socialPeople": "Social insurance, employees",
+      "unemploymentPeople": "Unemployment insurance, employees",
+      "medicalPeople": "Medical insurance, employees",
+      "held": "Other deductions from employees"
+    },
+    "account": {
+      "salesPay": "Pay of those who sell",
+      "salesInsurance": "Insurance of those who sell",
+      "makingPay": "Production pay",
+      "makingInsurance": "Production insurance",
+      "officePay": "Office pay",
+      "officeInsurance": "Office insurance",
+      "people": "Owed to employees",
+      "incomeTax": "Income tax",
+      "social": "Social insurance",
+      "unemploymentPeople": "Unemployment, employees",
+      "unemploymentCompany": "Unemployment, company",
+      "medicalPeople": "Medical, employees",
+      "medicalCompany": "Medical, company",
+      "held": "Other deductions"
+    }
+  },
   "personnelPayroll": {
     "pageTitle": "Pay",
     "managersOnly": "This page is for HR and administrators.",
@@ -54580,6 +54651,8 @@
       "done": "Approved: {month}. The slips are with the employees."
     },
     "payout": {
+      "books": "For the books and 1C",
+      "booksAbout": "Ready lines, an Excel file",
       "title": "Approved: {month}. Now the money and the papers",
       "by": "{name}, {date}",
       "bank": "The bank’s list",

@@ -54435,6 +54435,77 @@
       "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "Vəzifə təlimatının faylını açmaq alınmadı."
     }
   },
+  "payrollBooks": {
+    "loading": "Yüklənir…",
+    "failed": "Açılmadı.",
+    "retry": "Yenidən cəhd edin",
+    "notSaved": "Yadda qalmadı. Yenidən cəhd edin.",
+    "noUnit": "Şöbəsi yazılmayıb",
+    "left": "Bir dəfə soruşulur. Qalıb: {count} şöbə",
+    "ask": "Bu şöbə nə ilə məşğuldur: {unit}?",
+    "askAbout": "Bundan asılıdır, şöbənin maaşı hansı xərcə yazılacaq. Sonra dəyişmək olar.",
+    "kind": {
+      "sales": "Satır",
+      "making": "İstehsal edir",
+      "office": "İdarə edir, ofisdədir"
+    },
+    "expense": {
+      "sales": "Kommersiya xərci",
+      "making": "İstehsal xərci",
+      "office": "İnzibati xərc"
+    },
+    "totals": {
+      "expense": "Şirkətin xərci, sığorta ilə",
+      "people": "Əməkdaşlara borc, əvvəl verilən daxil",
+      "state": "Dövlətə borc: vergi və sığorta"
+    },
+    "companyUnknown": "{count} nəfərin sığortasının şirkət payını mühasib hesablayır. Bu sətirlərdə o yoxdur.",
+    "fileAbout": "Birinci vərəqdə yükləmək üçün sətirlər, ikincidə yoxlama məbləğləri var. 1C-yə ilk dəfə yükləməzdən əvvəl faylı mühasibə göstərin.",
+    "names": "Hər əməkdaş üzrə vərəq əlavə et",
+    "namesWarn": "Faylda maaşlar görünəcək. Yalnız mühasibə verin.",
+    "download": "Excel faylını yüklə",
+    "linesShow": "Sətirləri göstər",
+    "linesHide": "Sətirləri gizlət",
+    "unitsAgain": "Şöbələri dəyiş",
+    "accounts": "Hesabları dəyiş",
+    "accountsAbout": "Hesablar tipik hesablar planındandır. Mühasibinizdə başqadırsa, onları yazın. Boş xana əvvəlki hesabı qaytarır.",
+    "accountWrong": "Hesab belə yazılır: 533 və ya 533.01",
+    "save": "Hesabları yadda saxla",
+    "cancel": "Ləğv et",
+    "table": {
+      "debit": "Debet",
+      "credit": "Kredit",
+      "what": "Nə üçün",
+      "sum": "Məbləğ"
+    },
+    "line": {
+      "pay": "Hesablanmış əmək haqqı",
+      "socialCompany": "DSMF, şirkətin payı",
+      "unemploymentCompany": "İşsizlik, şirkətin payı",
+      "medicalCompany": "Tibbi sığorta, şirkətin payı",
+      "incomeTax": "Gəlir vergisi",
+      "socialPeople": "DSMF, əməkdaşlardan",
+      "unemploymentPeople": "İşsizlik, əməkdaşlardan",
+      "medicalPeople": "Tibbi sığorta, əməkdaşlardan",
+      "held": "Əməkdaşlardan digər tutulmalar"
+    },
+    "account": {
+      "salesPay": "Satanların maaşı",
+      "salesInsurance": "Satanların sığortası",
+      "makingPay": "İstehsalatın maaşı",
+      "makingInsurance": "İstehsalatın sığortası",
+      "officePay": "Ofisin maaşı",
+      "officeInsurance": "Ofisin sığortası",
+      "people": "Əməkdaşlara borc",
+      "incomeTax": "Gəlir vergisi",
+      "social": "DSMF",
+      "unemploymentPeople": "İşsizlik, əməkdaşlardan",
+      "unemploymentCompany": "İşsizlik, şirkətin payı",
+      "medicalPeople": "Tibbi sığorta, əməkdaşlardan",
+      "medicalCompany": "Tibbi sığorta, şirkətin payı",
+      "held": "Digər tutulmalar"
+    }
+  },
   "personnelPayroll": {
     "pageTitle": "Əmək haqqı",
     "managersOnly": "Bu səhifəni kadrlar və administrator görür.",
@@ -54576,6 +54647,8 @@
       "done": "Təsdiqləndi: {month}. Vərəqələr əməkdaşlara göndərildi."
     },
     "payout": {
+      "books": "Mühasibat və 1C üçün",
+      "booksAbout": "Hazır sətirlər, Excel faylı",
       "title": "Təsdiqlənib: {month}. İndi pul və sənədlər",
       "by": "{name}, {date}",
       "bank": "Bank siyahısı",

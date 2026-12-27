@@ -4649,6 +4649,18 @@ Vaxtım» (`/boards/my-time`), полоса идущего таймера и «V
   на часть дня не засчитывается. Новый вид дня, который надо засчитать, — в `AttendanceNormCreditKind` и `NORM_CREDITS`.
 - Стерегут `attendance-hr-reports.test.ts` и случаи «an approved … owes no hours» в `mtm-attendance-requests-postgres.test.ts`.
 
+## Зарплата для бухгалтерии и 1С — `src/lib/mtm/payroll-books.ts`, `payroll-books-store.ts` (2026-12-27)
+
+Владелец по макету `docs/mockups/payroll-to-accounting` — «оба» (вопросы бухгалтеру и файл). Плитка «Mühasibat və 1C üçün» у утверждённого
+месяца: чем занят отдел спрашивается один раз, дальше строки «дебет — кредит» и файл Excel.
+
+- **Строки считает одна `payrollBook`** из замороженных листов; остаток на счёте сотрудников = к выдаче + выданное раньше. Выплату она
+  не пишет: это документ банка.
+- **Счета — типовые, бухгалтером не подтверждены**; он меняет их на экране (`personnelPayrollBooks`). Загрузку в живую 1С не пробовали.
+- Имён и окладов в файле нет, пока не отметили «по каждому сотруднику». На первом листе только строки: его читает программа.
+- **Запись в нашу «Бухгалтерию» не сделана**: она идёт карточкой ERP (`scripts/erp/next_card.py`), не отсюда.
+- Стерегут случай «gives the accountant the month as lines» в `mtm-payroll-postgres.test.ts`, `lib-payroll-books.test.ts`, `payroll-books-ui.test.ts`.
+
 ## «Analitika» кадров — `src/lib/mtm/people-analytics.ts`, `people-analytics-store.ts` (2026-12-27)
 
 Владелец по макету `docs/mockups/people-analytics` — «Давай, строй»: `/mtm/attendance/analytics` в «Kadr uçotu» и блок «İnsanlar» на
