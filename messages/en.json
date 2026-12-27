@@ -54473,6 +54473,7 @@
     "unitsAgain": "Change departments",
     "accounts": "Change accounts",
     "accountsAbout": "The accounts are from the standard chart. If your accountant uses others, write them here. An empty field brings the standard one back.",
+    "accountName": "1C calls this account: {name}",
     "accountWrong": "An account is written like 533 or 533.01",
     "save": "Save accounts",
     "cancel": "Cancel",
@@ -54483,7 +54484,19 @@
       "sum": "Sum"
     },
     "line": {
-      "pay": "Pay charged",
+      "salary": "Salary",
+      "addition": "Stand-in addition",
+      "leave": "Leave pay",
+      "sick": "Sick pay, company's part",
+      "other": "Other paid absence",
+      "trip": "Business trip days",
+      "overtime": "Overtime",
+      "offday": "Work on a day off",
+      "night": "Night work",
+      "bonus": "Bonus",
+      "extra": "Other pay",
+      "adjust": "Correction of an earlier month",
+      "writ": "Deductions by writ",
       "socialCompany": "Social insurance, company",
       "unemploymentCompany": "Unemployment insurance, company",
       "medicalCompany": "Medical insurance, company",
@@ -54507,6 +54520,7 @@
       "unemploymentCompany": "Unemployment, company",
       "medicalPeople": "Medical, employees",
       "medicalCompany": "Medical, company",
+      "writ": "Writs, alimony",
       "held": "Other deductions"
     }
   },

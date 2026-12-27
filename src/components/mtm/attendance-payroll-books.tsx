@@ -15,7 +15,7 @@ import { Notice } from "@/components/mtm/attendance-document-parts"
 import { PAYROLL_API as API } from "@/components/mtm/attendance-payroll-slip"
 import { usePayslipWords } from "@/components/mtm/payslip-words"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
-import { ACCOUNT_KEYS, DEFAULT_ACCOUNTS, isAccount, UNIT_KINDS, type AccountKey, type UnitKind } from "@/lib/mtm/payroll-books"
+import { ACCOUNT_KEYS, ACCOUNT_NAMES, DEFAULT_ACCOUNTS, isAccount, UNIT_KINDS, type AccountKey, type UnitKind } from "@/lib/mtm/payroll-books"
 import type { PayrollBooksView } from "@/lib/mtm/payroll-books-store"
 import { cn } from "@/lib/utils"
 
@@ -57,7 +57,7 @@ export function PayrollBooks({ month }: { month: string }) {
       <tbody>{book.lines.map((line, index) => <tr key={index} className="border-t"><td className="whitespace-nowrap px-1.5 py-2 tabular-nums @[34rem]:px-3">{line.debit}</td><td className="whitespace-nowrap px-1.5 py-2 tabular-nums @[34rem]:px-3">{line.credit}</td><td className="px-1.5 py-2 @[34rem]:px-3">{t(`line.${line.key}`)}{line.named ? `: ${unitName(line.unit)}` : ""}</td><td className="whitespace-nowrap px-1.5 py-2 text-right tabular-nums @[34rem]:px-3">{words.money(line.cents, line.currency)}</td></tr>)}</tbody></table></div> : null}
     {draft ? <form className="mt-3 rounded-2xl border p-4" data-testid="books-accounts" onSubmit={(event) => { event.preventDefault(); if (!wrong.length) void save({ accounts: Object.fromEntries(ACCOUNT_KEYS.map((key) => [key, draft[key].trim()])) }).then((ok) => { if (ok) setDraft(null) }); else document.getElementById(`books-${wrong[0]}`)?.focus() }}>
       <p className="max-w-prose text-sm text-muted-foreground">{t("accountsAbout")}</p>
-      <div className="mt-3 grid gap-3 @[34rem]:grid-cols-2 @[60rem]:grid-cols-3">{ACCOUNT_KEYS.map((key) => <div key={key} className="min-w-0"><label htmlFor={`books-${key}`} className="block text-sm font-semibold">{t(`account.${key}`)}</label><Input id={`books-${key}`} inputMode="decimal" maxLength={16} placeholder={DEFAULT_ACCOUNTS[key]} value={draft[key]} disabled={busy} className={cn("mt-1 min-h-12 rounded-xl text-base tabular-nums", wrong.includes(key) && PROBLEM_FIELD)} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />{wrong.includes(key) ? <FieldProblem text={t("accountWrong")} /> : null}</div>)}</div>
+      <div className="mt-3 grid gap-3 @[34rem]:grid-cols-2 @[60rem]:grid-cols-3">{ACCOUNT_KEYS.map((key) => <div key={key} className="min-w-0"><label htmlFor={`books-${key}`} className="block text-sm font-semibold">{t(`account.${key}`)}</label><Input id={`books-${key}`} inputMode="decimal" maxLength={16} placeholder={DEFAULT_ACCOUNTS[key]} value={draft[key]} disabled={busy} className={cn("mt-1 min-h-12 rounded-xl text-base tabular-nums", wrong.includes(key) && PROBLEM_FIELD)} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />{wrong.includes(key) ? <FieldProblem text={t("accountWrong")} /> : (draft[key].trim() || DEFAULT_ACCOUNTS[key]) === DEFAULT_ACCOUNTS[key] ? <p className="mt-1 text-xs text-muted-foreground">{t("accountName", { name: ACCOUNT_NAMES[key] })}</p> : null}</div>)}</div>
       <div className="mt-4 flex flex-wrap gap-2"><Button type="submit" variant="outline" className={ROUND} disabled={busy} data-testid="books-accounts-save">{t("save")}</Button><Button type="button" variant="ghost" className={ROUND} disabled={busy} onClick={() => setDraft(null)}>{t("cancel")}</Button></div></form> : null}{problem}
   </div>
 }

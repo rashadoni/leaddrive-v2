@@ -15,7 +15,7 @@ import { requirePayAccess } from "@/lib/mtm/pay-store"
 import { payMonthEnd } from "@/lib/mtm/payroll"
 import { lockApprovedRun, payMonthName, type ApprovedRun } from "@/lib/mtm/payroll-store"
 import {
-  ACCOUNT_KEYS, DEFAULT_ACCOUNTS, isAccount, payrollBook, readBooksSetting, slipSums, unitKey, UNIT_KINDS, unknownUnits,
+  ACCOUNT_KEYS, DEFAULT_ACCOUNTS, groupOf, isAccount, OPERATION, payrollBook, readBooksSetting, slipSums, unitKey, UNIT_KINDS, unknownUnits,
   type BookAccounts, type BookLine, type BookLineKey, type PayrollBook, type PayrollBooksSetting, type UnitKind,
 } from "@/lib/mtm/payroll-books"
 
@@ -65,28 +65,55 @@ export async function savePayrollBooks(actor: AttendanceReviewer, raw: unknown):
 // ── The file ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 const WORDS: Record<BookLineKey, string> = {
-  pay: "Hesablanmış əmək haqqı", socialCompany: "DSMF, işəgötürən", unemploymentCompany: "İşsizlikdən sığorta, işəgötürən", medicalCompany: "İcbari tibbi sığorta, işəgötürən",
-  incomeTax: "Gəlir vergisi", socialPeople: "DSMF, işçilərdən", unemploymentPeople: "İşsizlikdən sığorta, işçilərdən", medicalPeople: "İcbari tibbi sığorta, işçilərdən", held: "İşçilərdən digər tutulmalar",
+  salary: "Maaş", addition: "Əvəzetmə əlavəsi", leave: "Məzuniyyət haqqı", sick: "Xəstəlik, işəgötürənin payı", other: "Digər ödənişli buraxılış", trip: "Ezamiyyət günləri", overtime: "Artıq iş", offday: "İstirahət və bayram günü iş", night: "Gecə işi", bonus: "Mükafat", extra: "Digər hesablama", adjust: "Əvvəlki ayın düzəlişi",
+  socialCompany: "DSMF, işəgötürən", unemploymentCompany: "İşsizlikdən sığorta, işəgötürən", medicalCompany: "İcbari tibbi sığorta, işəgötürən",
+  incomeTax: "Gəlir vergisi", socialPeople: "DSMF, işçilərdən", unemploymentPeople: "İşsizlikdən sığorta, işçilərdən", medicalPeople: "İcbari tibbi sığorta, işçilərdən", writ: "İcra sənədləri üzrə tutulma", held: "İşçilərdən digər tutulmalar",
 }
-const NO_UNIT = "Şöbəsi yazılmayıb"
+const NO_UNIT = "Şöbəsi yazılmayıb", IMPORT = "1C_Import"
 const textOf = (line: BookLine, month: string) => `${WORDS[line.key]}${line.named ? `: ${line.unit || NO_UNIT}` : ""}, ${month}`
 
-/** Lines on the first sheet — nothing else on it, so a program reads it from the second row down; the check beside it. */
+/**
+ * Lines on the first sheet and nothing else, so a program reads it from the second row down. «Yoxlama» counts them by
+ * formulas against the approved slips: a sum changed in Excel shows its difference. The same operation of the same month
+ * keeps its id in every file; by itself that does not stop 1C from taking it twice.
+ */
 export async function buildBooksFile(run: ApprovedRun, setting: PayrollBooksSetting, names: boolean): Promise<{ bytes: Buffer; fileName: string }> {
   const slips = slipsOf(run)
   if (unknownUnits(slips, setting).length) throw new AttendanceRequestError("MTM_ATTENDANCE_PAYROLL_BOOKS_UNITS", 409)
   const { buildXlsxWorkbook } = await import("@/lib/export/tabular")
-  const { lines, totals } = payrollBook(slips, setting), month = `${payMonthName(run.month, "az").toLocaleLowerCase("az")} ${run.month.slice(0, 4)}`, on = payMonthEnd(run.month).split("-").reverse().join(".")
+  const { lines, totals } = payrollBook(slips, setting), month = `${payMonthName(run.month, "az").toLocaleLowerCase("az")} ${run.month.slice(0, 4)}`, pack = `EH-${run.month}`, last = lines.length + 1
+  const unitOf = (line: BookLine) => (line.named ? line.unit || NO_UNIT : ""), units = [...new Set(lines.flatMap((line) => (line.named ? [`${line.currency}|${line.unit}`] : [])))]
   const book = buildXlsxWorkbook([
-    { name: "Müxabirləşmələr", headers: ["Tarix", "Debet", "Kredit", "Məbləğ", "Valyuta", "Şöbə", "Açıqlama"], rows: lines.map((line) => [on, line.debit, line.credit, line.cents / 100, line.currency, protectMtmExcelText(line.named ? line.unit || NO_UNIT : ""), protectMtmExcelText(textOf(line, month))]) },
-    { name: "Yoxlama", headers: ["Göstərici", "Məbləğ", "Valyuta"], rows: totals.flatMap((one) => [["Dövriyyə: bütün sətirlərin cəmi", one.turnover / 100, one.currency], ["Şirkətin xərci", one.expense / 100, one.currency], ["Əməkdaşlara borc (avans daxil)", one.people / 100, one.currency], ["Büdcəyə və fondlara borc", one.state / 100, one.currency], ["Digər tutulmalar", one.held / 100, one.currency]]) },
+    { name: IMPORT, headers: ["Tarix", "Dövr", "Debet", "Kredit", "Məbləğ", "Valyuta", "Şöbə", "Əməliyyat kodu", "Qrup", "Açıqlama", "Paket ID", "Sətir ID"],
+      rows: lines.map((line) => ["", run.month, line.debit, line.credit, line.cents / 100, line.currency, protectMtmExcelText(unitOf(line)), OPERATION[line.key], groupOf(line.key), protectMtmExcelText(textOf(line, month)), pack, protectMtmExcelText(`${pack}/${line.currency}/${OPERATION[line.key]}${line.named ? `/${unitOf(line)}` : ""}`)]) },
+    { name: "Yoxlama", headers: ["Göstərici", "Sətirlərdən", "Təsdiqlənmiş vərəqələrdən", "Fərq", "Valyuta"], rows: [] },
+    { name: "Şöbələr", headers: ["Şöbə", "Hesablanıb", "Şirkətin DSMF payı", "İşsizlik", "Tibbi sığorta", "Şirkətin xərci", "Valyuta"],
+      rows: units.map((id) => { const [currency, ...rest] = id.split("|"), unit = rest.join("|"), own = lines.filter((line) => line.named && line.currency === currency && line.unit === unit), sum = (pick: (line: BookLine) => boolean) => own.reduce((all, line) => all + (pick(line) ? line.cents : 0), 0) / 100
+        return [protectMtmExcelText(unit || NO_UNIT), sum((line) => groupOf(line.key) === "PAY"), sum((line) => line.key === "socialCompany"), sum((line) => line.key === "unemploymentCompany"), sum((line) => line.key === "medicalCompany"), sum(() => true), currency] }) },
     ...(names ? [{
-      name: "Əməkdaşlar", headers: ["Ad, soyad", "Şöbə", "Hesablanıb", "Gəlir vergisi", "DSMF", "İşsizlik", "Tibbi sığorta", "Digər tutulmalar", "Əvvəl verilib", "Əlinə çatır", "Valyuta"],
+      name: "Əməkdaşlar", headers: ["Ad, soyad", "Şöbə", "Hesablanıb", "Gəlir vergisi", "DSMF", "İşsizlik", "Tibbi sığorta", "Tutulmalar", "Əvvəl verilib", "Ödəniləcək", "Valyuta"],
       rows: slips.map((slip) => { const one = slipSums(slip); return [protectMtmExcelText(slip.person.name), protectMtmExcelText(slip.person.unit ?? ""), ...[one.gross, one.incomeTax, one.socialPeople, one.unemploymentPeople, one.medicalPeople, one.held, one.given, one.pay].map((cents) => cents / 100), slip.currency] }),
     }] : []),
   ])
-  book.worksheets[0].getColumn(4).numFmt = "0.00"; book.worksheets[1].getColumn(2).numFmt = "0.00"
-  if (names) for (let column = 3; column <= 10; column += 1) book.worksheets[2].getColumn(column).numFmt = "0.00"
+  const [load, check, byUnit, people] = book.worksheets, on = new Date(`${payMonthEnd(run.month)}T00:00:00.000Z`), of = (column: string) => `'${IMPORT}'!$${column}$2:$${column}$${last}`
+  for (let row = 2; row <= last; row += 1) load.getCell(row, 1).value = on
+  load.getColumn(1).numFmt = "dd.mm.yyyy"; load.getColumn(5).numFmt = "0.00"
+  // From the slips themselves, not from the lines they are compared with.
+  for (const one of totals) {
+    const own = slips.filter((slip) => slip.currency === one.currency).map(slipSums), all = (pick: (sums: ReturnType<typeof slipSums>) => number) => own.reduce((sum, slip) => sum + pick(slip), 0)
+    const company = all((sums) => sums.socialCompany + sums.unemploymentCompany + sums.medicalCompany), taken = all((sums) => sums.incomeTax + sums.socialPeople + sums.unemploymentPeople + sums.medicalPeople), gross = all((sums) => sums.gross), held = all((sums) => sums.held)
+    const sum = (group: string) => `SUMIFS(${of("E")},${of("I")},"${group}",${of("F")},"${one.currency}")`
+    for (const [name, formula, cents] of [
+      ["Bütün sətirlərin cəmi", `SUMIFS(${of("E")},${of("F")},"${one.currency}")`, gross + company + taken + held], ["Hesablanıb", sum("PAY"), gross], ["Şirkətin sığorta payı", sum("EMPLOYER"), company], ["Şirkətin xərci", `${sum("PAY")}+${sum("EMPLOYER")}`, gross + company],
+      ["Büdcəyə və fondlara", `${sum("STATE")}+${sum("EMPLOYER")}`, taken + company], ["İşçilərdən digər tutulmalar", sum("DEDUCTION"), held], ["Əməkdaşlara, əvvəl verilən daxil", `${sum("PAY")}-${sum("STATE")}-${sum("DEDUCTION")}`, gross - taken - held],
+    ] as const) { const row = check.rowCount + 1; check.addRow([name, { formula: `ROUND(${formula},2)`, result: cents / 100 }, cents / 100, { formula: `ROUND(B${row}-C${row},2)`, result: 0 }, one.currency]) }
+  }
+  const sums = check.rowCount
+  check.addRow(["Boş məcburi xana", { formula: `SUMPRODUCT(--(${of("A")}=""))+SUMPRODUCT(--(${of("C")}=""))+SUMPRODUCT(--(${of("D")}=""))+SUMPRODUCT(--(${of("E")}=""))+SUMPRODUCT(--(${of("H")}=""))`, result: 0 }, 0, { formula: `B${sums + 1}-C${sums + 1}`, result: 0 }, ""])
+  check.addRow(["Təkrarlanan sətir ID", { formula: `SUMPRODUCT(--(COUNTIF(${of("L")},${of("L")})>1))`, result: 0 }, 0, { formula: `B${sums + 2}-C${sums + 2}`, result: 0 }, ""])
+  check.addRow(["Nəticə", { formula: `IF(SUMPRODUCT(--(D2:D${sums + 2}<>0))=0,"Düz gəlir","Fərq var, yükləməyin")`, result: "Düz gəlir" }, "", "", ""])
+  for (const [sheet, from, to] of [[check, 2, 4], [byUnit, 2, 6], ...(people ? [[people, 3, 10] as const] : [])] as const) for (let column = from; column <= to; column += 1) sheet.getColumn(column).numFmt = "0.00"
+  for (const sheet of book.worksheets) sheet.columns.forEach((column, index) => { column.width = sheet === load ? [12, 10, 10, 10, 12, 9, 20, 24, 12, 52, 14, 46][index] : index ? 20 : 34 })
   return { bytes: Buffer.from(await book.xlsx.writeBuffer()), fileName: `Əmək haqqı mühasibat ${run.month}${names ? " adlarla" : ""}.xlsx` }
 }
 export const readPayrollBooksSetting = (organizationId: string): Promise<PayrollBooksSetting> => prisma.$transaction((tx: Tx) => readSetting(tx, organizationId)) as Promise<PayrollBooksSetting>

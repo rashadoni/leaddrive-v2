@@ -54469,6 +54469,7 @@
     "unitsAgain": "Şöbələri dəyiş",
     "accounts": "Hesabları dəyiş",
     "accountsAbout": "Hesablar tipik hesablar planındandır. Mühasibinizdə başqadırsa, onları yazın. Boş xana əvvəlki hesabı qaytarır.",
+    "accountName": "1C-də bu hesabın adı: {name}",
     "accountWrong": "Hesab belə yazılır: 533 və ya 533.01",
     "save": "Hesabları yadda saxla",
     "cancel": "Ləğv et",
@@ -54479,7 +54480,19 @@
       "sum": "Məbləğ"
     },
     "line": {
-      "pay": "Hesablanmış əmək haqqı",
+      "salary": "Maaş",
+      "addition": "Əvəzetmə əlavəsi",
+      "leave": "Məzuniyyət haqqı",
+      "sick": "Xəstəlik, şirkətin payı",
+      "other": "Digər ödənişli buraxılış",
+      "trip": "Ezamiyyət günləri",
+      "overtime": "Artıq iş",
+      "offday": "İstirahət günü iş",
+      "night": "Gecə işi",
+      "bonus": "Mükafat",
+      "extra": "Digər hesablama",
+      "adjust": "Əvvəlki ayın düzəlişi",
+      "writ": "İcra sənədləri üzrə tutulma",
       "socialCompany": "DSMF, şirkətin payı",
       "unemploymentCompany": "İşsizlik, şirkətin payı",
       "medicalCompany": "Tibbi sığorta, şirkətin payı",
@@ -54503,6 +54516,7 @@
       "unemploymentCompany": "İşsizlik, şirkətin payı",
       "medicalPeople": "Tibbi sığorta, əməkdaşlardan",
       "medicalCompany": "Tibbi sığorta, şirkətin payı",
+      "writ": "İcra sənədləri, aliment",
       "held": "Digər tutulmalar"
     }
   },
