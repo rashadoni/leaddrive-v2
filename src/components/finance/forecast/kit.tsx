@@ -2,7 +2,7 @@
 
 /** The small parts «Pul proqnozu» is made of (docs/mockups/owner-money). The band and the fields are those of «Biz ödəyirik». */
 import { useLocale, useTranslations } from "next-intl"
-import { sumText, dayText } from "@/components/invoices/board/kit"
+import { dayText, sumText } from "@/lib/finance/forecast/letter-text"
 import { isoDay, type ForecastItem, type WeekSpan } from "@/lib/finance/forecast/weeks"
 import { cn } from "@/lib/utils"
 
@@ -11,11 +11,12 @@ export const FORECAST_API = "/api/finance/forecast"
 export function useForecastWords() {
   const t = useTranslations("cashForecast")
   const locale = useLocale()
+  // No year: everything here is within thirteen weeks.
   const day = (value: string) => dayText(value, locale)
   return {
     t, locale, day,
     /** Whole sums lose their zeros: thirteen columns of «,00» are noise. */
-    money: (amount: number, currency: string) => sumText(amount, currency, locale).replace(/[.,]00(?=\u00a0)/, ""),
+    money: (amount: number, currency: string) => sumText(amount, currency, locale),
     week: (span: WeekSpan) => (span.from === span.to ? day(span.from) : t("weekSpan", { from: day(span.from), to: day(span.to) })),
     /** Whose money it is and what for: of an expected one the program's own words. */
     item: (item: ForecastItem) => ({

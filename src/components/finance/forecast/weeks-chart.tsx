@@ -36,7 +36,7 @@ export function WeeksChart({ forecast, cash, reserve, currency, week, onWeek }: 
             >
               <b className={cn("hidden whitespace-nowrap text-[13px] font-semibold leading-[18px] tracking-tight tabular-nums @[760px]:block", state === "low" && "text-[#ffc46b]", state === "short" && "text-[#ffa294]")}>{money(Math.round(one.end), currency).replace(/\u00a0[^\u00a0]*$/, "")}</b>
               <span className={plot}>
-                <i className="absolute inset-x-[12%] rounded-[6px] transition-[height,bottom] duration-500 motion-reduce:transition-none" style={{ bottom: `${at(Math.min(one.end, 0))}%`, height: `max(${(Math.abs(one.end) / size) * 100}%, 4px)`, background: FILL[state] } as CSSProperties} />
+                <i className="absolute inset-x-[12%] min-h-1 rounded-[6px] transition-[height,bottom] duration-500 motion-reduce:transition-none" style={{ bottom: `${at(Math.min(one.end, 0))}%`, height: `${(Math.abs(one.end) / size) * 100}%`, background: FILL[state] } as CSSProperties} />
                 <i className="absolute -inset-x-0.5 h-0.5 bg-white/35" style={{ bottom: `${at(0)}%` }} />
               </span>
               <span className="min-h-[2.4em] text-[12.5px] leading-tight text-[#dcc9ba]">{label.day}{label.month && <b className="block text-[11.5px] font-semibold text-[#fff8f2] @[760px]:text-[12.5px]">{label.month}</b>}</span>
