@@ -26,6 +26,8 @@
  *   GUIDE_RULES_PDF        a demo PDF «Daxili intizam qaydaları» (the documents film saves it as a template)
  *   GUIDE_FIN              the FİN typed into the file         (default «1ABCD2E», shown back as ••••D2E)
  */
+import { phoneOf } from "./personnel-kit.mjs";
+
 const env = (name, fallback = "") => process.env[name] || fallback;
 const EMPLOYEE = env("GUIDE_EMPLOYEE", "Aynur Məmmədova");
 const EMPTY_EMPLOYEE = env("GUIDE_EMPTY_EMPLOYEE", "Rauf Əliyev");
@@ -154,23 +156,24 @@ const NEWS = {
   az: {
     title: "Yeni il tətili: 31 dekabr – 4 yanvar",
     body: "31 dekabrdan 4 yanvaradək ofis bağlıdır. Təcili sual olsa, kadrlar şöbəsinə yazın.",
-    sales: "Satış: ilin yekun hesabatı 27 dekabradək",
-    salesBody: "Dekabr satışlarının yekununu 27 dekabradək rəhbərinizə göndərin.",
+    sales: "Satış: ilin yekun hesabatı 30 dekabradək",
+    salesBody: "Dekabr satışlarının yekununu 30 dekabradək rəhbərinizə göndərin.",
   },
   ru: {
     title: "Новогодние выходные: 31 декабря – 4 января",
     body: "С 31 декабря по 4 января офис закрыт. Срочный вопрос — пишите в отдел кадров.",
-    sales: "Продажи: итоговый отчёт за год до 27 декабря",
-    salesBody: "Итоги продаж за декабрь отправьте руководителю до 27 декабря.",
+    sales: "Продажи: итоговый отчёт за год до 30 декабря",
+    salesBody: "Итоги продаж за декабрь отправьте руководителю до 30 декабря.",
   },
   en: {
     title: "New Year days off: 31 December – 4 January",
     body: "The office is closed from 31 December to 4 January. Anything urgent — write to HR.",
-    sales: "Sales: the year's closing report by 27 December",
-    salesBody: "Send your December sales results to your manager by 27 December.",
+    sales: "Sales: the year's closing report by 30 December",
+    salesBody: "Send your December sales results to your manager by 30 December.",
   },
 };
-const SALES_UNTIL = "2026-12-27";
+const SALES_UNTIL = "2026-12-30";
+const phones = {}; // the phone of the scene before, while its page still stands
 
 export default {
   // ════════════════════════════════════════════════════════════════════════
@@ -296,11 +299,11 @@ export default {
       },
       {
         voice: {
-          az: "Şəxsi iş şirkətin açarı ilə şifrələnmiş saxlanılır. Onu kadrlar şöbəsi və administrator aparır; öz şəxsi işinizi isə siz yox, administrator dəyişir. Əməkdaş öz məlumatlarını «Kabinetim»də, «Mənim məlumatlarım» bölməsində görür — gizli nömrələr orada da nöqtələrlədir.",
-          ru: "Личное дело хранится зашифрованным ключом компании. Его ведут отдел кадров и администратор, а своё личное дело меняете не вы, а администратор. Сотрудник видит свои данные в «Моём кабинете», в разделе «Мои данные», — скрытые номера там тоже точками.",
-          en: "The personal file is kept encrypted with the company's key. HR and administrators keep it; your own file is changed by an administrator, not by you. The employee sees their details in «My kabinet» under «My details» — the hidden numbers are dots there too.",
+          az: "Şəxsi iş şirkətin açarı ilə şifrələnmiş saxlanılır. Onu kadrlar şöbəsi və administrator aparır; öz şəxsi işinizi isə siz yox, administrator dəyişir. Əməkdaş öz məlumatlarını telefonunda, «Mənim məlumatlarım» bölməsində görür — gizli nömrələr orada da nöqtələrlədir.",
+          ru: "Личное дело хранится зашифрованным ключом компании. Его ведут отдел кадров и администратор, а своё личное дело меняете не вы, а администратор. Сотрудник видит свои данные в телефоне, в разделе «Мои данные», — скрытые номера там тоже точками.",
+          en: "The personal file is kept encrypted with the company's key. HR and administrators keep it; your own file is changed by an administrator, not by you. The employee sees their details on the phone, under «My details» — the hidden numbers are dots there too.",
         },
-        do: async (p, l, h) => { await h.hover([CARD_TILE("person")]); await h.holdUntil(0.5); await h.hover([SUMMARY]); },
+        do: async (p, l, h) => { await h.hover([CARD_TILE("person")]); await h.holdUntil(0.48); const phone = await phoneOf(p, h, l, "aynur"); await phone.come(); await phone.press("kabinet-tile-me"); await phone.waitFor("[data-testid^='kabinet-my-data']"); await h.holdUntil(0.97); await phone.away(); },
       },
     ],
   },
@@ -441,9 +444,9 @@ export default {
       },
       {
         voice: {
-          az: "İndi rəhbər — Kamran Hüseynov — öz kabinetinə daxil olur. Onda üçüncü blok da var: «Rəhbərlər üçün». «Təsdiq gözləyənlər»də Aynurun ərizəsi: günlər və qalıq. «Təsdiqlə» — və Aynur bildiriş alır. CRM və Time-dakı ilə eyni növbədir: harada həll etsə, hər yerdə həll olunub.",
-          ru: "Теперь в свой кабинет входит руководитель — Камран Гусейнов. У него есть третий блок: «Для руководителей». В «Ждут решения» — заявление Айнур: дни и остаток. «Одобрить» — и Айнур получит уведомление. Это та же очередь, что в CRM и в Time: решил в одном месте — решено везде.",
-          en: "Now the manager, Kamran Hüseynov, signs in to his kabinet. He has a third block: «For managers». «Waiting for you» holds Aynur's application: the days and the balance. «Approve» — and Aynur gets a notification. It is the same queue as in the CRM and in Time: decided in one place, decided everywhere.",
+          az: "İndi rəhbər — Kamran Hüseynov — öz kabinetinə daxil olur. Onda üçüncü blok da var: «Rəhbərlər üçün». «Təsdiq gözləyənlər»də Aynurun ərizəsi: günlər və qalıq. «Təsdiqlə» — və bildiriş dərhal Aynurun telefonundadır. CRM və Time-dakı ilə eyni növbədir: harada həll etsə, hər yerdə həll olunub.",
+          ru: "Теперь в свой кабинет входит руководитель — Камран Гусейнов. У него есть третий блок: «Для руководителей». В «Ждут решения» — заявление Айнур: дни и остаток. «Одобрить» — и уведомление сразу в телефоне Айнур. Это та же очередь, что в CRM и в Time: решил в одном месте — решено везде.",
+          en: "Now the manager, Kamran Hüseynov, signs in to his kabinet. He has a third block: «For managers». «Waiting for you» holds Aynur's application: the days and the balance. «Approve» — and the notification is on Aynur's phone at once. It is the same queue as in the CRM and in Time: decided in one place, decided everywhere.",
         },
         do: async (p, l, h) => {
           await signIn(p, h, ...LEAD_IN);
@@ -451,8 +454,13 @@ export default {
           await h.holdUntil(0.3);
           await openTile(p, h, "approvals");
           await h.hover(["[data-testid^='kabinet-approval-']"]);
-          await h.holdUntil(0.7);
+          await h.holdUntil(0.55);
+          const phone = await phoneOf(p, h, l, "aynur");
           await h.click(["[data-testid^='kabinet-approve-']"]);
+          await phone.come();
+          await phone.push();
+          await h.holdUntil(0.97);
+          await phone.away();
         },
       },
       {
@@ -504,17 +512,17 @@ export default {
       },
       {
         voice: {
-          az: "«Dərc et». Elan dərc olundu və əməkdaşlara bildiriş getdi — bir dəfə. Elanı sonra dəyişmək olar, bildiriş isə ikinci dəfə getmir.",
-          ru: "«Опубликовать». Объявление опубликовано, сотрудникам ушло уведомление — один раз. Объявление потом можно изменить, но уведомление второй раз не уйдёт.",
-          en: "«Publish». The announcement is out and employees were notified — once. You can change it later, but the notification does not go out a second time.",
+          az: "«Dərc et» — və elanın başlığı dərhal əməkdaşların telefonundadır, budur Aynurun ekranı. Bildiriş bir dəfə gedir: elanı sonra dəyişsəniz, ikinci dəfə getmir.",
+          ru: "«Опубликовать» — и заголовок сразу в телефонах сотрудников, вот экран Айнур. Уведомление уходит один раз: если потом изменить объявление, второго не будет.",
+          en: "«Publish» — and the title is on the employees' phones at once; here is Aynur's screen. The notification goes out once: change the announcement later, and there is no second one.",
         },
-        do: async (p, l, h) => { await h.click([tid("announcement-save")]); await waitFor(p, tid("announcements-notice"), 8000); await h.hover([tid("announcement-row")]); },
+        do: async (p, l, h) => { const phone = await phoneOf(p, h, l, "aynur"); await h.click([tid("announcement-save")]); await waitFor(p, tid("announcements-notice"), 8000); await phone.come(); await phone.push(); await h.holdUntil(0.8); await phone.away(); await h.hover([tid("announcement-row")]); },
       },
       {
         voice: {
-          az: "İkinci elan yalnız Satış şöbəsinə: ilin yekun hesabatı barədə. Son göstərilmə günü — iyirmi yeddi dekabr; ondan sonra elan özü gizlənir. Bu dəfə bildirişsiz.",
-          ru: "Второе объявление — только отделу продаж: об итоговом отчёте за год. Последний день показа — двадцать седьмое декабря, после него объявление скроется само. В этот раз без уведомления.",
-          en: "A second announcement goes to Sales only, about the year's closing report. The last day shown is the twenty-seventh of December; after that it hides itself. No notification this time.",
+          az: "İkinci elan yalnız Satış şöbəsinə: ilin yekun hesabatı barədə. Son göstərilmə günü — otuz dekabr; ondan sonra elan özü gizlənir. Bu dəfə bildirişsiz.",
+          ru: "Второе объявление — только отделу продаж: об итоговом отчёте за год. Последний день показа — тридцатое декабря, после него объявление скроется само. В этот раз без уведомления.",
+          en: "A second announcement goes to Sales only, about the year's closing report. The last day shown is the thirtieth of December; after that it hides itself. No notification this time.",
         },
         do: async (p, l, h) => {
           const words = NEWS[l] ?? NEWS.az;
@@ -538,34 +546,34 @@ export default {
       },
       {
         voice: {
-          az: "Aynurun kabinetində elanlar paneldədir: sabitlənmiş elan yuxarıda, yanında yaxın ad günləri. Satış şöbəsinin elanını Aynur görmür — o, marketinqdədir.",
-          ru: "В кабинете Айнур объявления прямо на панели: закреплённое наверху, рядом ближайшие дни рождения. Объявление отдела продаж Айнур не видит — она в маркетинге.",
-          en: "In Aynur's kabinet the announcements are right on the panel: the pinned one at the top, the coming birthdays beside it. She does not see the Sales announcement — she is in Marketing.",
+          az: "Aynurun telefonunda elanlar ilk səhifədə, plitələrin altındadır: sabitlənmiş elan birinci, yanında yaxın ad günləri. Satış şöbəsinin elanını Aynur görmür — o, marketinqdədir.",
+          ru: "В телефоне Айнур объявления на первой странице, под плитками: закреплённое первым, рядом ближайшие дни рождения. Объявление отдела продаж Айнур не видит — она в маркетинге.",
+          en: "On Aynur's phone the announcements are on the first page, under the tiles: the pinned one first, the coming birthdays beside it. She does not see the Sales announcement — she is in Marketing.",
         },
-        get route() { return KABINET(takeLang); },
-        ready: [SIGN_IN, PANEL],
         do: async (p, l, h) => {
-          await signIn(p, h, ...EMPLOYEE_IN);
-          await centre(p, tid("kabinet-news"));
-          await h.hover([tid("kabinet-announcements")]);
-          await h.holdUntil(0.7);
-          await h.hover([tid("kabinet-birthdays")]);
+          const phone = phones.news = await phoneOf(p, h, l, "aynur");
+          await phone.come();
+          await phone.see("[data-testid^='kabinet-tile-news-']");
+          await h.holdUntil(0.62);
+          await phone.see("[data-testid^='kabinet-tile-birthday-']");
         },
       },
       {
         voice: {
-          az: "«Bütün elanlar»da hamısı bir yerdədir. Əməkdaş öz ad gününü iş yoldaşlarından gizlədə bilər — «Gizlət»; fikrini dəyişsə, «Göstər». Kadrlar şöbəsi tarixi şəxsi işdə görməyə davam edir.",
-          ru: "В «Все объявления» — всё в одном месте. Сотрудник может скрыть свой день рождения от коллег — «Скрыть»; передумает — «Показать». Отдел кадров по-прежнему видит дату в личном деле.",
-          en: "«All announcements» has them all in one place. An employee can hide their own birthday from colleagues — «Hide»; changed their mind — «Show». HR still sees the date in the personal file.",
+          az: "Elana basanda hamısı bir yerdə açılır. Əməkdaş öz ad gününü iş yoldaşlarından gizlədə bilər — «Gizlət»; fikrini dəyişsə, «Göstər». Kadrlar şöbəsi tarixi şəxsi işdə görməyə davam edir.",
+          ru: "Нажмите на объявление — и всё откроется в одном месте. Сотрудник может скрыть свой день рождения от коллег — «Скрыть»; передумает — «Показать». Отдел кадров по-прежнему видит дату в личном деле.",
+          en: "Tap an announcement, and they all open in one place. An employee can hide their own birthday from colleagues — «Hide»; changed their mind — «Show». HR still sees the date in the personal file.",
         },
         do: async (p, l, h) => {
-          await h.click([tid("kabinet-news-all")]);
-          await waitFor(p, tid("kabinet-own-birthday"), 8000);
-          await h.hover([tid("kabinet-own-birthday")]);
-          await h.holdUntil(0.5);
-          await h.click([tid("kabinet-own-birthday-toggle")]);
-          await h.holdUntil(0.8);
-          await h.click([tid("kabinet-own-birthday-toggle")]);
+          const phone = phones.news;
+          await phone.press("[data-testid^='kabinet-tile-news-']");
+          await phone.waitFor("kabinet-news");
+          await h.holdUntil(0.3);
+          await phone.see("kabinet-own-birthday");
+          await h.holdUntil(0.48);
+          await phone.press("kabinet-own-birthday-toggle");
+          await h.holdUntil(0.75);
+          await phone.press("kabinet-own-birthday-toggle");
         },
       },
     ],
