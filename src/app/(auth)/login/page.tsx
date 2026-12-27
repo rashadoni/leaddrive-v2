@@ -133,7 +133,7 @@ export default function LoginPage() {
   return (
     <Card>
       <CardHeader className="text-center">
-        {staff && <StaffDriveLogo size="md" className="mx-auto mb-3" />}
+        {staff && <StaffDriveLogo size="md" className="mx-auto mb-1 text-white" />}
         {tenantBranding?.logo && (
           <img src={tenantBranding.logo} alt={tenantBranding.name} className="h-10 mx-auto mb-2 object-contain" />
         )}

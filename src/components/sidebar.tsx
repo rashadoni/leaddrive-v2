@@ -92,8 +92,8 @@ function notifyWebChat(delta: number) {
   } catch {}
 }
 
-/** The page (or module) you are on, in StaffDrive's menu. */
-const STAFF_LIT = "bg-[#FFC533] font-semibold text-[#231A14]"
+/** The page you are on where pages are the menu itself (StaffDrive): lit as a module is in every other menu. */
+const PAGE_LIT = "bg-gradient-to-r from-[#FF7A2F]/25 to-[#FF7A2F]/[0.07] font-bold text-white ring-1 ring-inset ring-[#FF9A5C]/35"
 
 export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const pathname = usePathname()
@@ -674,7 +674,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
         className={cn(
           "relative flex min-h-9 items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13.5px] leading-tight transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
           isActive ? "bg-white/[0.09] font-semibold text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white",
-          isActive && !inFlyout && "before:absolute before:-left-[16.5px] before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rounded-full", isActive && !inFlyout && (staff ? "before:bg-[#FFC533]" : "before:bg-[#FF9A5C]"),
+          isActive && !inFlyout && "before:absolute before:-left-[16.5px] before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rounded-full before:bg-[#FF9A5C]",
         )}
       >
         <span className="min-w-0 flex-1">{t(item.tKey)}</span>
@@ -698,10 +698,10 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
         aria-current={isActive ? "page" : undefined}
         className={cn(
           "flex min-h-10 items-center gap-3 rounded-[11px] px-3 text-sm transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
-          isActive ? STAFF_LIT : "text-white/80 hover:bg-white/[0.06] hover:text-white",
+          isActive ? PAGE_LIT : "text-white/80 hover:bg-white/[0.06] hover:text-white",
         )}
       >
-        <ItemIcon className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <ItemIcon className={cn("h-5 w-5 shrink-0", isActive ? "text-[#FF9A5C]" : "text-white/55")} strokeWidth={1.75} aria-hidden="true" />
         <span className="min-w-0 flex-1">{t(item.tKey)}</span>
         {renderBadge(item.href)}
       </Link>
@@ -728,13 +728,13 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
           className={cn(
             "flex min-h-10 w-full select-none items-center gap-3 rounded-[11px] px-3 text-left text-sm transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
             isActiveGroup
-              ? staff ? STAFF_LIT : "bg-gradient-to-r from-[#FF7A2F]/25 to-[#FF7A2F]/[0.07] font-bold text-white ring-1 ring-inset ring-[#FF9A5C]/35"
+              ? "bg-gradient-to-r from-[#FF7A2F]/25 to-[#FF7A2F]/[0.07] font-bold text-white ring-1 ring-inset ring-[#FF9A5C]/35"
               : cn("font-medium text-white/80 hover:bg-white/[0.06] hover:text-white", isOpen && "bg-white/[0.05] text-white"),
           )}
         >
           <GroupIcon
             data-module-icon={moduleId ?? "module"}
-            className={cn("h-5 w-5 shrink-0 transition-colors motion-reduce:transition-none", isActiveGroup ? staff ? "text-[#231A14]" : "text-[#FF9A5C]" : "text-white/55")}
+            className={cn("h-5 w-5 shrink-0 transition-colors motion-reduce:transition-none", isActiveGroup ? "text-[#FF9A5C]" : "text-white/55")}
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -967,11 +967,11 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                     data-testid="sidebar-page-tile"
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-center text-[9px] font-semibold leading-tight tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none lg:text-[11px]",
-                      isActive ? STAFF_LIT : "text-white/70 hover:bg-white/[0.06] hover:text-white",
+                      "flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-center text-[9px] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none lg:text-[10px]",
+                      isActive ? PAGE_LIT : "text-white/70 hover:bg-white/[0.06] hover:text-white",
                     )}
                   >
-                    <PageIcon className="h-[21px] w-[21px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <PageIcon className={cn("h-[21px] w-[21px] shrink-0", isActive ? "text-[#FF9A5C]" : "text-white/60")} strokeWidth={1.75} aria-hidden="true" />
                     {t(item.tKey)}
                   </Link>
                 )
@@ -992,13 +992,13 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                     className={cn(
                       "relative flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none lg:text-[11px]",
                       isActiveGroup
-                        ? staff ? STAFF_LIT : "bg-gradient-to-b from-[#FF7A2F]/25 to-[#FF7A2F]/[0.08] text-white ring-1 ring-inset ring-[#FF9A5C]/35"
+                        ? "bg-gradient-to-b from-[#FF7A2F]/25 to-[#FF7A2F]/[0.08] text-white ring-1 ring-inset ring-[#FF9A5C]/35"
                         : cn("text-white/65 hover:bg-white/[0.06] hover:text-white", flyout?.group === group && "bg-white/[0.08] text-white"),
                     )}
                   >
                     <RailIcon
                       data-module-icon={moduleId ?? "module"}
-                      className={cn("h-[21px] w-[21px] shrink-0", isActiveGroup ? staff ? "text-[#231A14]" : "text-[#FF9A5C]" : "text-white/60")}
+                      className={cn("h-[21px] w-[21px] shrink-0", isActiveGroup ? "text-[#FF9A5C]" : "text-white/60")}
                       strokeWidth={1.75}
                       aria-hidden="true"
                     />
@@ -1041,7 +1041,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
           style={{ top: flyout.top, left: flyout.left, maxHeight: `calc(100vh - ${flyout.top + 8}px)` }}
         >
           <div className="mb-1 flex items-center gap-2.5 border-b border-white/[0.08] px-2.5 pb-2 pt-1.5">
-            <FlyoutIcon className={cn("h-5 w-5 shrink-0", flyout.group === activeGroup ? staff ? "text-[#FFC533]" : "text-[#FF9A5C]" : "text-white/60")} strokeWidth={1.75} aria-hidden="true" />
+            <FlyoutIcon className={cn("h-5 w-5 shrink-0", flyout.group === activeGroup ? "text-[#FF9A5C]" : "text-white/60")} strokeWidth={1.75} aria-hidden="true" />
             <b className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{groupName(flyout.group)}</b>
           </div>
           <div className="space-y-px">{(sidebarItemsByGroup.get(flyout.group) ?? []).map((item) => renderSidebarItem(item, true))}</div>
