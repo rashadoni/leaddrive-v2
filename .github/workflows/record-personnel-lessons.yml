@@ -335,6 +335,8 @@ jobs:
           if [ "$SECTION" != personnel ]; then
             # Their films press real buttons, so the books go back to what the example made before every one of them.
             if [ "$SECTION" = warehouse ]; then node scripts/help-video/warehouse-film-seed.mjs "$SITE" month; else node scripts/help-video/finance-film-seed.mjs "$SITE"; fi
+            more="$(node scripts/help-video/film-plan.mjs --more "${lessons[0]}")"
+            [ -z "$more" ] || node scripts/help-video/owner-money-film-seed.mjs "$SITE" "$more"
             server="${DATABASE_URL%/*}/postgres"
             copy() { psql "$server" -X -q -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('film', 'film_ready') AND pid <> pg_backend_pid()" -c "DROP DATABASE IF EXISTS $2 WITH (FORCE)" -c "CREATE DATABASE $2 TEMPLATE $1" > /dev/null; }
             copy film film_ready

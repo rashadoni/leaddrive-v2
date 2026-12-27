@@ -9,7 +9,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
-import { EVENING, filmPlan, MORNING, sectionOf } from "../../scripts/help-video/film-plan.mjs"
+import { EVENING, filmPlan, MORNING, OWNER_MONEY, sectionOf } from "../../scripts/help-video/film-plan.mjs"
 import { lessonText, narratorStyle } from "../../scripts/help-video/gemini-voice.mjs"
 import { lessonsOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
 
@@ -160,7 +160,7 @@ describe("who films what", () => {
   // «Maliyyə» (2026-12-27): its company lives by the day the films are set on, so its machines are given the hour too.
   it("films the lessons of the finances with their own company, in the middle of the day, and never beside another section", async () => {
     const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
-    const lessons = all.filter((name) => sectionOf(name) === "finance")
+    const lessons = all.filter((name) => sectionOf(name) === "finance" && !OWNER_MONEY.includes(name))
     expect([...lessons].sort()).toEqual(["finance", "finance-bank", "finance-bills", "finance-cycle-client", "finance-cycle-supplier", "finance-funds", "finance-payment-orders", "finance-receivables", "finance-recurring", "invoices"])
     const { include } = filmPlan(lessons.join(" "), "az,ru,en")
     expect(include.map((one) => one.lessons.split(" ").length)).toEqual([5, 5, 5, 5, 5, 5])
@@ -175,6 +175,18 @@ describe("who films what", () => {
 
   // «Günü başlat» pressed at half past two is a lesson about being five hours late.
   // Read at half past two, a report says that everybody is hours short of today.
+  // The forecast, the letter, the expenses, the discount and the profit (owner 2026-12-27) add to an example what its other films must not find there.
+  it("films the owner's money in a run of its own, with what its films add to the example", async () => {
+    const all = Object.keys((await import("../../video/scenarios/overrides.mjs")).default)
+    for (const slug of OWNER_MONEY) expect(all).toContain(slug)
+    const five = OWNER_MONEY.filter((slug) => sectionOf(slug) === "finance")
+    expect(filmPlan(five.join(" "), "az,ru,en").include.map((one) => one.lessons)).toEqual(Array(3).fill(five.join(" ")))
+    expect(filmPlan("warehouse-profit", "az").include).toHaveLength(1)
+    expect(() => filmPlan("finance finance-forecast", "az")).toThrow("run of their own")
+    const more = (lesson: string) => execFileSync(process.execPath, ["scripts/help-video/film-plan.mjs", "--more", lesson], { encoding: "utf8" }).trim()
+    expect(["finance-letter", "warehouse-profit", "finance", "warehouse-sale"].map(more)).toEqual(["finance", "warehouse", "", ""])
+  })
+
   it("films the lessons that begin the day before nine, the reports after six, and the rest in the middle of the day", async () => {
     const lessons = await every()
     for (const slug of Object.keys(MORNING)) expect(lessons).toContain(slug)
