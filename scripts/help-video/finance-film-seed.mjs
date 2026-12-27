@@ -53,6 +53,9 @@ const OUR_ACCOUNT = iban("NMBA", "38010001944000004821");
 
 async function company() {
   if (await db.organization.findUnique({ where: { id: ORG }, select: { id: true } })) throw new Error("the company is already there: give the stand an empty database");
+  // The events of a fund take their ids from the database, as the migrations made their tables: the schema's own default is the client's.
+  await db.$executeRawUnsafe("CREATE EXTENSION IF NOT EXISTS pgcrypto");
+  for (const table of ["fund_balance_projections", "domain_events", "event_aggregate_heads", "event_outbox"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ALTER COLUMN "id" SET DEFAULT public.gen_random_uuid()`);
   const modules = Object.fromEntries(["crm", "sales", "finance", "settings"].map((one) => [one, true]));
   await db.organization.create({ data: {
     id: ORG, name: OWN, slug: SLUG, plan: "enterprise", maxUsers: 50, features: Object.keys(modules), modules,
