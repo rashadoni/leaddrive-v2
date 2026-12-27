@@ -139,8 +139,8 @@ beforeEach(() => {
       if (body.name && world.refuseName) return new Response(JSON.stringify({ error: "refused", code: world.refuseName.code }), { status: world.refuseName.status })
       if (body.stage && world.refuseStage) return json(null, 422, { validationErrors: world.refuseStage })
       Object.assign(world.deal, body)
-      if (body.assignedTo) world.deal.assignedToName = "Nazrin Shirinova"
-      if (body.contactId) world.deal.contact = { id: String(body.contactId), fullName: "Aysel Mammadova", position: "Satınalma", email: "aysel@zeytun.az", phone: "+994501112233", avatar: null }
+      if (body.assignedTo) world.deal.assignedToName = "Nazrin Misal"
+      if (body.contactId) world.deal.contact = { id: String(body.contactId), fullName: "Aysel Mammadova", position: "Satınalma", email: "aysel@client-a.example", phone: "+994501112233", avatar: null }
       return json(world.deal)
     }
     if (url === "/api/v1/deals/deal-1") return json({ ...world.deal, stageStepTicks: world.ticks })
@@ -170,7 +170,7 @@ beforeEach(() => {
       return json({})
     }
     if (url.startsWith("/api/v1/tasks?")) return url.includes("status=completed") ? json({ tasks: [], total: 0 }) : json({ tasks: world.tasks, total: world.tasks.length })
-    if (url.startsWith("/api/v1/users")) return json({ users: [{ id: "u-nazrin", name: "Nazrin Shirinova", email: "n@x.az" }, { id: "u-leyla", name: "Leyla", email: "l@x.az" }] })
+    if (url.startsWith("/api/v1/users")) return json({ users: [{ id: "u-nazrin", name: "Nazrin Misal", email: "n@x.az" }, { id: "u-leyla", name: "Leyla", email: "l@x.az" }] })
     if (url === "/api/v1/contacts" && method === "POST") return json({ id: "ct-new", fullName: body.fullName }, 201)
     if (url.includes("/discussion")) return json({ unread: 0, total: 0, me: { id: "u-leyla", name: "Leyla" }, messages: [], older: false, firstUnreadId: null, following: false, followers: [] })
     if (url.startsWith("/api/v1/contracts?")) return json({ contracts: world.dealContracts, total: world.dealContracts.length })
@@ -280,10 +280,10 @@ describe("what to do now is done on the spot", () => {
   it("the owner tile opens the choice of a person; the choice is saved and the step is ticked", async () => {
     await open()
     await press(container.querySelector('[data-testid="deal-tile-owner"]'))
-    await press(button("NNazrin Shirinova", todo()))
+    await press(button("NNazrin Misal", todo()))
     expect(sent).toEqual([{ method: "PUT", url: "/api/v1/deals/deal-1", body: { assignedTo: "u-nazrin" } }])
-    expect(text('[data-testid="deal-tile-owner"]')).toContain("Nazrin Shirinova")
-    expect(todo().textContent).toContain("Ответственный: Nazrin Shirinova")
+    expect(text('[data-testid="deal-tile-owner"]')).toContain("Nazrin Misal")
+    expect(todo().textContent).toContain("Ответственный: Nazrin Misal")
     expect(todo().textContent).toContain("1 из 3")
   })
 
@@ -305,7 +305,7 @@ describe("what to do now is done on the spot", () => {
   })
 
   it("when everything is done the list folds into one line", async () => {
-    world.deal.assignedTo = "u-nazrin"; world.deal.assignedToName = "Nazrin Shirinova"; world.deal.contactId = "ct-aysel"
+    world.deal.assignedTo = "u-nazrin"; world.deal.assignedToName = "Nazrin Misal"; world.deal.contactId = "ct-aysel"
     world.deal.contact = { id: "ct-aysel", fullName: "Aysel Mammadova", position: null, email: null, phone: null, avatar: null }
     Object.assign(world.invoices[0], { status: "paid", paidAmount: 4130, balanceDue: 0 })
     await open()
@@ -621,12 +621,12 @@ describe("from the deal to its quote and its contact (owner 2026-12-14)", () => 
   it("a person who is not in the CRM is made on the spot, in the deal's company, and becomes the deal's contact", async () => {
     await open()
     await press(button(copy.add, todo().querySelector('[data-step="contact"]')!))
-    await type(todo().querySelector('[data-step="contact"] input'), "Nazmiyə Mikayılova")
+    await type(todo().querySelector('[data-step="contact"] input'), "Nazmiyə Misal")
     world.contacts = []
     await settleSearch()
     await pickDown(todo().querySelector('[data-testid="contact-picker-create"]'))
     expect(sent).toEqual([
-      { method: "POST", url: "/api/v1/contacts", body: { fullName: "Nazmiyə Mikayılova", companyId: "c-zeytun" } },
+      { method: "POST", url: "/api/v1/contacts", body: { fullName: "Nazmiyə Misal", companyId: "c-zeytun" } },
       { method: "PUT", url: "/api/v1/deals/deal-1", body: { contactId: "ct-new" } },
     ])
   })

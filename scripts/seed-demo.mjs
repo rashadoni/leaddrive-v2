@@ -90,18 +90,18 @@ async function main() {
 
   // ─── Companies ───
   const companies = [
-    { name: "Azercell Telekom MMC", industry: "Telekommunikasiya", website: "azercell.com", phone: "+994 50 200 0000", email: "info@azercell.com", city: "Baki", country: "Azerbaycan", employeeCount: 1500, annualRevenue: 450000, status: "active", category: "client" },
-    { name: "SOCAR Trading", industry: "Neft ve Qaz", website: "socar.az", phone: "+994 12 521 0000", email: "info@socar.az", city: "Baki", country: "Azerbaycan", employeeCount: 5000, annualRevenue: 2500000, status: "active", category: "client" },
-    { name: "Pasha Holding", industry: "Maliyye", website: "pashaholding.az", phone: "+994 12 496 5000", email: "info@pashaholding.az", city: "Baki", country: "Azerbaycan", employeeCount: 3000, annualRevenue: 1200000, status: "active", category: "client" },
-    { name: "Kapital Bank", industry: "Bankcilik", website: "kapitalbank.az", phone: "+994 12 310 0000", email: "info@kapitalbank.az", city: "Baki", country: "Azerbaycan", employeeCount: 2000, annualRevenue: 800000, status: "active", category: "client" },
-    { name: "ABB Sigorta", industry: "Sigorta", website: "abbsigorta.az", phone: "+994 12 404 4040", email: "info@abbsigorta.az", city: "Baki", country: "Azerbaycan", employeeCount: 400, annualRevenue: 350000, status: "active", category: "prospect" },
-    { name: "AzerGold QSC", industry: "Madencilik", website: "azergold.az", phone: "+994 12 598 0000", email: "info@azergold.az", city: "Baki", country: "Azerbaycan", employeeCount: 800, annualRevenue: 600000, status: "active", category: "client" },
-    { name: "Bravo Supermarket", industry: "Pereknde", website: "bravo.az", phone: "+994 12 555 0000", email: "info@bravo.az", city: "Baki", country: "Azerbaycan", employeeCount: 1200, annualRevenue: 500000, status: "active", category: "prospect" },
-    { name: "Azersun Holding", industry: "FMCG", website: "azersun.com", phone: "+994 12 404 5050", email: "info@azersun.com", city: "Baki", country: "Azerbaycan", employeeCount: 2500, annualRevenue: 900000, status: "active", category: "client" },
-    { name: "ASAN Xidmet", industry: "Dovlet", website: "asan.gov.az", phone: "+994 12 130", email: "info@asan.gov.az", city: "Baki", country: "Azerbaycan", employeeCount: 600, annualRevenue: 0, status: "active", category: "partner" },
-    { name: "Bakcell MMC", industry: "Telekommunikasiya", website: "bakcell.com", phone: "+994 55 000 0000", email: "info@bakcell.com", city: "Baki", country: "Azerbaycan", employeeCount: 900, annualRevenue: 380000, status: "active", category: "prospect" },
-    { name: "Port of Baku", industry: "Logistika", website: "portofbaku.com", phone: "+994 12 525 0000", email: "info@portofbaku.com", city: "Baki", country: "Azerbaycan", employeeCount: 700, annualRevenue: 450000, status: "active", category: "client" },
-    { name: "Silk Way Airlines", industry: "Aviasiya", website: "silkwayairlines.com", phone: "+994 12 437 0000", email: "info@silkwayairlines.com", city: "Baki", country: "Azerbaycan", employeeCount: 400, annualRevenue: 700000, status: "active", category: "client" },
+    { name: "Azercell Telekom MMC", industry: "Telekommunikasiya", website: "azercell.com", phone: "+994 50 200 0000", email: "info@azercell.example", city: "Baki", country: "Azerbaycan", employeeCount: 1500, annualRevenue: 450000, status: "active", category: "client" },
+    { name: "SOCAR Trading", industry: "Neft ve Qaz", website: "socar.az", phone: "+994 12 521 0000", email: "info@socar.example", city: "Baki", country: "Azerbaycan", employeeCount: 5000, annualRevenue: 2500000, status: "active", category: "client" },
+    { name: "Pasha Holding", industry: "Maliyye", website: "pashaholding.az", phone: "+994 12 496 5000", email: "info@pashaholding.example", city: "Baki", country: "Azerbaycan", employeeCount: 3000, annualRevenue: 1200000, status: "active", category: "client" },
+    { name: "Kapital Bank", industry: "Bankcilik", website: "kapitalbank.az", phone: "+994 12 310 0000", email: "info@kapitalbank.example", city: "Baki", country: "Azerbaycan", employeeCount: 2000, annualRevenue: 800000, status: "active", category: "client" },
+    { name: "ABB Sigorta", industry: "Sigorta", website: "abbsigorta.az", phone: "+994 12 404 4040", email: "info@abbsigorta.example", city: "Baki", country: "Azerbaycan", employeeCount: 400, annualRevenue: 350000, status: "active", category: "prospect" },
+    { name: "AzerGold QSC", industry: "Madencilik", website: "azergold.az", phone: "+994 12 598 0000", email: "info@azergold.example", city: "Baki", country: "Azerbaycan", employeeCount: 800, annualRevenue: 600000, status: "active", category: "client" },
+    { name: "Bravo Supermarket", industry: "Pereknde", website: "bravo.az", phone: "+994 12 555 0000", email: "info@bravo.example", city: "Baki", country: "Azerbaycan", employeeCount: 1200, annualRevenue: 500000, status: "active", category: "prospect" },
+    { name: "Azersun Holding", industry: "FMCG", website: "azersun.com", phone: "+994 12 404 5050", email: "info@azersun.example", city: "Baki", country: "Azerbaycan", employeeCount: 2500, annualRevenue: 900000, status: "active", category: "client" },
+    { name: "ASAN Xidmet", industry: "Dovlet", website: "asan.gov.az", phone: "+994 12 130", email: "info@asan.example", city: "Baki", country: "Azerbaycan", employeeCount: 600, annualRevenue: 0, status: "active", category: "partner" },
+    { name: "Bakcell MMC", industry: "Telekommunikasiya", website: "bakcell.com", phone: "+994 55 000 0000", email: "info@bakcell.example", city: "Baki", country: "Azerbaycan", employeeCount: 900, annualRevenue: 380000, status: "active", category: "prospect" },
+    { name: "Port of Baku", industry: "Logistika", website: "portofbaku.com", phone: "+994 12 525 0000", email: "info@portofbaku.example", city: "Baki", country: "Azerbaycan", employeeCount: 700, annualRevenue: 450000, status: "active", category: "client" },
+    { name: "Silk Way Airlines", industry: "Aviasiya", website: "silkwayairlines.com", phone: "+994 12 437 0000", email: "info@silkwayairlines.example", city: "Baki", country: "Azerbaycan", employeeCount: 400, annualRevenue: 700000, status: "active", category: "client" },
   ]
 
   const createdCompanies = []
@@ -118,26 +118,27 @@ async function main() {
 
   // ─── Contacts ───
   const contacts = [
-    { fullName: "Elvin Mammadov", email: "elvin@azercell.com", phone: "+994 50 200 1234", position: "IT Direktor", department: "IT", companyIdx: 0, engagementScore: 85 },
-    { fullName: "Kamala Hesenova", email: "kamala@socar.az", phone: "+994 55 300 5678", position: "CTO", department: "Texnologiya", companyIdx: 1, engagementScore: 92 },
-    { fullName: "Tural Aliyev", email: "tural@pashaholding.az", phone: "+994 50 400 9012", position: "VP of Sales", department: "Satis", companyIdx: 2, engagementScore: 78 },
-    { fullName: "Nigar Babayeva", email: "nigar@kapitalbank.az", phone: "+994 55 500 3456", position: "COO", department: "Emeliyyatlar", companyIdx: 3, engagementScore: 88 },
-    { fullName: "Rashad Veliyev", email: "rashad@abbsigorta.az", phone: "+994 50 600 7890", position: "CEO", department: "Rehberlik", companyIdx: 4, engagementScore: 65 },
-    { fullName: "Sevda Alizada", email: "sevda@azergold.az", phone: "+994 55 700 1234", position: "CFO", department: "Maliyye", companyIdx: 5, engagementScore: 72 },
-    { fullName: "Farid Huseynov", email: "farid@bravo.az", phone: "+994 50 800 5678", position: "IT Manager", department: "IT", companyIdx: 6, engagementScore: 55 },
-    { fullName: "Leyla Quliyeva", email: "leyla@azersun.com", phone: "+994 55 900 9012", position: "Marketing Director", department: "Marketinq", companyIdx: 7, engagementScore: 80 },
-    { fullName: "Orxan Ismayilov", email: "orxan@asan.gov.az", phone: "+994 50 100 3456", position: "Layihe Meneceri", department: "Layiheler", companyIdx: 8, engagementScore: 70 },
-    { fullName: "Gunay Mehdiyeva", email: "gunay@bakcell.com", phone: "+994 55 200 7890", position: "HR Director", department: "HR", companyIdx: 9, engagementScore: 60 },
-    { fullName: "Samir Kazimov", email: "samir@portofbaku.com", phone: "+994 50 300 1234", position: "CIO", department: "IT", companyIdx: 10, engagementScore: 75 },
-    { fullName: "Aysel Nuriyeva", email: "aysel@silkwayairlines.com", phone: "+994 55 400 5678", position: "VP Operations", department: "Emeliyyatlar", companyIdx: 11, engagementScore: 82 },
-    { fullName: "Vuqar Hasanov", email: "vuqar@azercell.com", phone: "+994 50 201 0000", position: "Sales Manager", department: "Satis", companyIdx: 0, engagementScore: 68 },
-    { fullName: "Nazrin Mammadova", email: "nazrin@socar.az", phone: "+994 55 301 0000", position: "Project Lead", department: "Layiheler", companyIdx: 1, engagementScore: 77 },
-    { fullName: "Emin Aghayev", email: "emin@pashaholding.az", phone: "+994 50 401 0000", position: "DevOps Engineer", department: "IT", companyIdx: 2, engagementScore: 50 },
+    { fullName: "Elvin Mammadov", email: "elvin@azercell.example", phone: "+994 50 200 1234", position: "IT Direktor", department: "IT", companyIdx: 0, engagementScore: 85 },
+    { fullName: "Kamala Hesenova", email: "kamala@socar.example", phone: "+994 55 300 5678", position: "CTO", department: "Texnologiya", companyIdx: 1, engagementScore: 92 },
+    { fullName: "Tural Aliyev", email: "tural@pashaholding.example", phone: "+994 50 400 9012", position: "VP of Sales", department: "Satis", companyIdx: 2, engagementScore: 78 },
+    { fullName: "Nigar Babayeva", email: "nigar@kapitalbank.example", phone: "+994 55 500 3456", position: "COO", department: "Emeliyyatlar", companyIdx: 3, engagementScore: 88 },
+    { fullName: "Rashad Veliyev", email: "rashad@abbsigorta.example", phone: "+994 50 600 7890", position: "CEO", department: "Rehberlik", companyIdx: 4, engagementScore: 65 },
+    { fullName: "Sevda Alizada", email: "sevda@azergold.example", phone: "+994 55 700 1234", position: "CFO", department: "Maliyye", companyIdx: 5, engagementScore: 72 },
+    { fullName: "Farid Huseynov", email: "farid@bravo.example", phone: "+994 50 800 5678", position: "IT Manager", department: "IT", companyIdx: 6, engagementScore: 55 },
+    { fullName: "Leyla Quliyeva", email: "leyla@azersun.example", phone: "+994 55 900 9012", position: "Marketing Director", department: "Marketinq", companyIdx: 7, engagementScore: 80 },
+    { fullName: "Orxan Ismayilov", email: "orxan@asan.example", phone: "+994 50 100 3456", position: "Layihe Meneceri", department: "Layiheler", companyIdx: 8, engagementScore: 70 },
+    { fullName: "Gunay Mehdiyeva", email: "gunay@bakcell.example", phone: "+994 55 200 7890", position: "HR Director", department: "HR", companyIdx: 9, engagementScore: 60 },
+    { fullName: "Samir Kazimov", email: "samir@portofbaku.example", phone: "+994 50 300 1234", position: "CIO", department: "IT", companyIdx: 10, engagementScore: 75 },
+    { fullName: "Aysel Nuriyeva", email: "aysel@silkwayairlines.example", phone: "+994 55 400 5678", position: "VP Operations", department: "Emeliyyatlar", companyIdx: 11, engagementScore: 82 },
+    { fullName: "Vuqar Hasanov", email: "vuqar@azercell.example", phone: "+994 50 201 0000", position: "Sales Manager", department: "Satis", companyIdx: 0, engagementScore: 68 },
+    { fullName: "Nazrin Mammadova", email: "nazrin@socar.example", phone: "+994 55 301 0000", position: "Project Lead", department: "Layiheler", companyIdx: 1, engagementScore: 77 },
+    { fullName: "Emin Aghayev", email: "emin@pashaholding.example", phone: "+994 50 401 0000", position: "DevOps Engineer", department: "IT", companyIdx: 2, engagementScore: 50 },
   ]
 
   const createdContacts = []
   for (const c of contacts) {
-    const existing = await prisma.contact.findFirst({ where: { organizationId: orgId, email: c.email } })
+    // By name as well: a stand filled before the addresses moved to .example must not get a second person.
+    const existing = await prisma.contact.findFirst({ where: { organizationId: orgId, OR: [{ email: c.email }, { fullName: c.fullName }] } })
     if (existing) {
       createdContacts.push(existing)
     } else {
@@ -196,18 +197,18 @@ async function main() {
 
   // ─── Leads ───
   const leads = [
-    { contactName: "Ali Hasanov", companyName: "TechVision MMC", email: "ali@techvision.az", phone: "+994 50 111 2233", source: "website", status: "new", priority: "high", score: 85, estimatedValue: 45000 },
-    { contactName: "Gunel Rzayeva", companyName: "DataPro LLC", email: "gunel@datapro.az", phone: "+994 55 222 3344", source: "referral", status: "contacted", priority: "high", score: 78, estimatedValue: 67000 },
-    { contactName: "Murad Ahmadov", companyName: "CloudAz", email: "murad@cloudaz.com", phone: "+994 50 333 4455", source: "linkedin", status: "qualified", priority: "medium", score: 72, estimatedValue: 34000 },
-    { contactName: "Narmin Aliyeva", companyName: "InnoTech Baku", email: "narmin@innotech.az", phone: "+994 55 444 5566", source: "exhibition", status: "new", priority: "medium", score: 65, estimatedValue: 28000 },
-    { contactName: "Ilkin Mammadov", companyName: "DigiServ", email: "ilkin@digiserv.az", phone: "+994 50 555 6677", source: "cold_call", status: "contacted", priority: "low", score: 45, estimatedValue: 15000 },
-    { contactName: "Sevinc Huseynli", companyName: "AzNet Solutions", email: "sevinc@aznet.az", phone: "+994 55 666 7788", source: "website", status: "new", priority: "high", score: 90, estimatedValue: 89000 },
-    { contactName: "Fuad Ibrahimov", companyName: "SmartBaku LLC", email: "fuad@smartbaku.az", phone: "+994 50 777 8899", source: "partner", status: "qualified", priority: "medium", score: 68, estimatedValue: 52000 },
-    { contactName: "Lala Mammadzada", companyName: "GreenTech AZ", email: "lala@greentech.az", phone: "+994 55 888 9900", source: "webinar", status: "contacted", priority: "high", score: 82, estimatedValue: 73000 },
+    { contactName: "Ali Hasanov", companyName: "TechVision MMC", email: "ali@techvision.example", phone: "+994 50 111 2233", source: "website", status: "new", priority: "high", score: 85, estimatedValue: 45000 },
+    { contactName: "Gunel Rzayeva", companyName: "DataPro LLC", email: "gunel@datapro.example", phone: "+994 55 222 3344", source: "referral", status: "contacted", priority: "high", score: 78, estimatedValue: 67000 },
+    { contactName: "Murad Ahmadov", companyName: "CloudAz", email: "murad@cloudaz.example", phone: "+994 50 333 4455", source: "linkedin", status: "qualified", priority: "medium", score: 72, estimatedValue: 34000 },
+    { contactName: "Narmin Aliyeva", companyName: "InnoTech Baku", email: "narmin@innotech.example", phone: "+994 55 444 5566", source: "exhibition", status: "new", priority: "medium", score: 65, estimatedValue: 28000 },
+    { contactName: "Ilkin Mammadov", companyName: "DigiServ", email: "ilkin@digiserv.example", phone: "+994 50 555 6677", source: "cold_call", status: "contacted", priority: "low", score: 45, estimatedValue: 15000 },
+    { contactName: "Sevinc Huseynli", companyName: "AzNet Solutions", email: "sevinc@aznet.example", phone: "+994 55 666 7788", source: "website", status: "new", priority: "high", score: 90, estimatedValue: 89000 },
+    { contactName: "Fuad Ibrahimov", companyName: "SmartBaku LLC", email: "fuad@smartbaku.example", phone: "+994 50 777 8899", source: "partner", status: "qualified", priority: "medium", score: 68, estimatedValue: 52000 },
+    { contactName: "Lala Mammadzada", companyName: "GreenTech AZ", email: "lala@greentech.example", phone: "+994 55 888 9900", source: "webinar", status: "contacted", priority: "high", score: 82, estimatedValue: 73000 },
   ]
 
   for (const l of leads) {
-    const existing = await prisma.lead.findFirst({ where: { organizationId: orgId, email: l.email } })
+    const existing = await prisma.lead.findFirst({ where: { organizationId: orgId, OR: [{ email: l.email }, { contactName: l.contactName, companyName: l.companyName }] } })
     if (!existing) {
       await prisma.lead.create({
         data: { ...l, organizationId: orgId, assignedTo: user.id },

@@ -254,7 +254,7 @@ export function contactDisplayName(input: {
  * scope, and every workplace of a doctor he has himself.
  *
  * Zeytun, 2026-12-24: the doctors were given to the agents on 1 December, the
- * clinics were not (Elnur Dostuyev — 207 doctors, 0 clinics). His own doctors
+ * clinics were not (one agent — 207 doctors, 0 clinics). His own doctors
  * stood in «Həkimlər» without a clinic and the clinic's name found nothing, so
  * he asked for «Sevil Həmidova, 23 saylı poliklinika» as a new doctor — she was
  * his, at that very clinic. The route planner already offers the clinics of his

@@ -43,8 +43,8 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
   const url = new URL(String(input), "https://crm.test")
   if (url.pathname === "/api/v1/mtm/operations") {
     return json({ success: true, data: {
-      agents: [{ id: "a1", name: "Seymur Məmmədov", role: "AGENT" }],
-      threads: [{ id: "t1", type: "BROADCAST", subject: "Test", lastMessageAt: "2026-10-08T11:57:00.000Z", participants: [{ role: "RECIPIENT", agent: { id: "a1", name: "Seymur Məmmədov", role: "AGENT" } }], lastMessage: { id: "m1", senderName: "Togrul", body: "port bakuda gorsuhe gelin", sentAt: "2026-10-08T11:57:00.000Z", acknowledgementRequired: false }, acknowledgement: null }],
+      agents: [{ id: "a1", name: "Seymur Misal", role: "AGENT" }],
+      threads: [{ id: "t1", type: "BROADCAST", subject: "Test", lastMessageAt: "2026-10-08T11:57:00.000Z", participants: [{ role: "RECIPIENT", agent: { id: "a1", name: "Seymur Misal", role: "AGENT" } }], lastMessage: { id: "m1", senderName: "Togrul", body: "port bakuda gorsuhe gelin", sentAt: "2026-10-08T11:57:00.000Z", acknowledgementRequired: false }, acknowledgement: null }],
       documents: [], hrmRequests: [], counts,
       capabilities: { canReviewHrm: true, privateStorage: true, externalCloudStorage: false },
     } })
@@ -58,7 +58,7 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     }
     reportCalls.push(type)
     return json({ success: true, data: { summary: [{ labelKey: "sum.activeAgents", value: 2, kind: "number" }], series: [], total: 2, reportData: [
-      { id: "a1", name: "Seymur Məmmədov", role: "AGENT", visits: 1, tasks: 0, photos: 0 },
+      { id: "a1", name: "Seymur Misal", role: "AGENT", visits: 1, tasks: 0, photos: 0 },
       { id: "a2", name: "Rashad Rahimov", role: "AGENT", visits: 0, tasks: 0, photos: 0 },
     ] } })
   }
@@ -132,8 +132,8 @@ describe("«Связь с командой»", () => {
 describe("«Агент за период»", () => {
   const team = [
     { id: "rashad", name: "Rashad Rahimov", role: "AGENT", status: "ACTIVE", lastSignalAt: null },
-    { id: "saida", name: "Saida Qojayeva", role: "MANAGER", status: "ACTIVE", lastSignalAt: "2026-10-16T08:00:00.000Z" },
-    { id: "seymur", name: "Seymur Məmmədov", role: "AGENT", status: "ACTIVE", lastSignalAt: "2026-10-13T06:10:00.000Z" },
+    { id: "saida", name: "Saida Misal", role: "MANAGER", status: "ACTIVE", lastSignalAt: "2026-10-16T08:00:00.000Z" },
+    { id: "seymur", name: "Seymur Misal", role: "AGENT", status: "ACTIVE", lastSignalAt: "2026-10-13T06:10:00.000Z" },
     { id: "gone", name: "Former", role: "AGENT", status: "INACTIVE", lastSignalAt: "2026-10-15T06:10:00.000Z" },
   ]
 
@@ -159,7 +159,7 @@ describe("«Отчёты»", () => {
     expect(byTestId("mtm-report-type-agent").textContent).toBe("Производительность агентов2")
     expect(byTestId("mtm-report-type-photo").textContent).toBe("Фотоотчёт0")
     expect(reportCalls).toEqual(["agent"])
-    expect(container.textContent).toContain("Seymur Məmmədov")
+    expect(container.textContent).toContain("Seymur Misal")
     // No menu of tiles and no «назад к отчётам».
     expect(container.textContent).not.toContain("записей")
   })

@@ -36,21 +36,21 @@ const ORG_SLUG = process.env.DEMO_ORG_SLUG || "demo";
 
 // ── Shared structural base (proper nouns / numbers — same across languages) ──
 const COMPANIES = [
-  { name: "Azercell Telekom MMC", industry: { az: "Telekommunikasiya", ru: "Телеком", en: "Telecom" }, website: "azercell.com", phone: "+994 50 200 0000", email: "info@azercell.com", employeeCount: 1500, annualRevenue: 450000, category: "client" },
-  { name: "SOCAR Trading", industry: { az: "Neft və Qaz", ru: "Нефть и газ", en: "Oil & Gas" }, website: "socar.az", phone: "+994 12 521 0000", email: "info@socar.az", employeeCount: 5000, annualRevenue: 2500000, category: "client" },
-  { name: "Pasha Holding", industry: { az: "Maliyyə", ru: "Финансы", en: "Finance" }, website: "pashaholding.az", phone: "+994 12 496 5000", email: "info@pashaholding.az", employeeCount: 3000, annualRevenue: 1200000, category: "client" },
-  { name: "Kapital Bank", industry: { az: "Bankçılıq", ru: "Банкинг", en: "Banking" }, website: "kapitalbank.az", phone: "+994 12 310 0000", email: "info@kapitalbank.az", employeeCount: 2000, annualRevenue: 800000, category: "client" },
-  { name: "ABB Sığorta", industry: { az: "Sığorta", ru: "Страхование", en: "Insurance" }, website: "abbsigorta.az", phone: "+994 12 404 4040", email: "info@abbsigorta.az", employeeCount: 400, annualRevenue: 350000, category: "prospect" },
-  { name: "Bravo Supermarket", industry: { az: "Pərakəndə", ru: "Ритейл", en: "Retail" }, website: "bravo.az", phone: "+994 12 555 0000", email: "info@bravo.az", employeeCount: 1200, annualRevenue: 500000, category: "prospect" },
+  { name: "Azercell Telekom MMC", industry: { az: "Telekommunikasiya", ru: "Телеком", en: "Telecom" }, website: "azercell.com", phone: "+994 50 200 0000", email: "info@azercell.example", employeeCount: 1500, annualRevenue: 450000, category: "client" },
+  { name: "SOCAR Trading", industry: { az: "Neft və Qaz", ru: "Нефть и газ", en: "Oil & Gas" }, website: "socar.az", phone: "+994 12 521 0000", email: "info@socar.example", employeeCount: 5000, annualRevenue: 2500000, category: "client" },
+  { name: "Pasha Holding", industry: { az: "Maliyyə", ru: "Финансы", en: "Finance" }, website: "pashaholding.az", phone: "+994 12 496 5000", email: "info@pashaholding.example", employeeCount: 3000, annualRevenue: 1200000, category: "client" },
+  { name: "Kapital Bank", industry: { az: "Bankçılıq", ru: "Банкинг", en: "Banking" }, website: "kapitalbank.az", phone: "+994 12 310 0000", email: "info@kapitalbank.example", employeeCount: 2000, annualRevenue: 800000, category: "client" },
+  { name: "ABB Sığorta", industry: { az: "Sığorta", ru: "Страхование", en: "Insurance" }, website: "abbsigorta.az", phone: "+994 12 404 4040", email: "info@abbsigorta.example", employeeCount: 400, annualRevenue: 350000, category: "prospect" },
+  { name: "Bravo Supermarket", industry: { az: "Pərakəndə", ru: "Ритейл", en: "Retail" }, website: "bravo.az", phone: "+994 12 555 0000", email: "info@bravo.example", employeeCount: 1200, annualRevenue: 500000, category: "prospect" },
 ];
 
 const CONTACTS = [
-  { fullName: "Elvin Məmmədov", email: "elvin@azercell.com", phone: "+994 50 200 1234", position: { az: "IT Direktor", ru: "ИТ-директор", en: "IT Director" }, companyIdx: 0, engagementScore: 85 },
-  { fullName: "Kamalə Həsənova", email: "kamala@socar.az", phone: "+994 55 300 5678", position: { az: "CTO", ru: "Технический директор", en: "CTO" }, companyIdx: 1, engagementScore: 92 },
-  { fullName: "Tural Əliyev", email: "tural@pashaholding.az", phone: "+994 50 400 9012", position: { az: "Satış üzrə VP", ru: "VP по продажам", en: "VP of Sales" }, companyIdx: 2, engagementScore: 78 },
-  { fullName: "Nigar Babayeva", email: "nigar@kapitalbank.az", phone: "+994 55 500 3456", position: { az: "COO", ru: "Операционный директор", en: "COO" }, companyIdx: 3, engagementScore: 88 },
-  { fullName: "Rəşad Vəliyev", email: "rashad@abbsigorta.az", phone: "+994 50 600 7890", position: { az: "CEO", ru: "Генеральный директор", en: "CEO" }, companyIdx: 4, engagementScore: 65 },
-  { fullName: "Fərid Hüseynov", email: "farid@bravo.az", phone: "+994 50 800 5678", position: { az: "IT Menecer", ru: "ИТ-менеджер", en: "IT Manager" }, companyIdx: 5, engagementScore: 55 },
+  { fullName: "Elvin Məmmədov", email: "elvin@azercell.example", phone: "+994 50 200 1234", position: { az: "IT Direktor", ru: "ИТ-директор", en: "IT Director" }, companyIdx: 0, engagementScore: 85 },
+  { fullName: "Kamalə Həsənova", email: "kamala@socar.example", phone: "+994 55 300 5678", position: { az: "CTO", ru: "Технический директор", en: "CTO" }, companyIdx: 1, engagementScore: 92 },
+  { fullName: "Tural Əliyev", email: "tural@pashaholding.example", phone: "+994 50 400 9012", position: { az: "Satış üzrə VP", ru: "VP по продажам", en: "VP of Sales" }, companyIdx: 2, engagementScore: 78 },
+  { fullName: "Nigar Babayeva", email: "nigar@kapitalbank.example", phone: "+994 55 500 3456", position: { az: "COO", ru: "Операционный директор", en: "COO" }, companyIdx: 3, engagementScore: 88 },
+  { fullName: "Rəşad Vəliyev", email: "rashad@abbsigorta.example", phone: "+994 50 600 7890", position: { az: "CEO", ru: "Генеральный директор", en: "CEO" }, companyIdx: 4, engagementScore: 65 },
+  { fullName: "Fərid Hüseynov", email: "farid@bravo.example", phone: "+994 50 800 5678", position: { az: "IT Menecer", ru: "ИТ-менеджер", en: "IT Manager" }, companyIdx: 5, engagementScore: 55 },
 ];
 
 // Deals — structural (company/contact/stage/value) shared, name localized.
@@ -64,10 +64,10 @@ const DEALS = [
 ];
 
 const LEADS = [
-  { contactName: { az: "Əli Həsənov", ru: "Али Гасанов", en: "Ali Hasanov" }, companyName: "TechVision MMC", email: "ali@techvision.az", phone: "+994 50 111 2233", source: "website", status: "new", priority: "high", score: 85, estimatedValue: 45000 },
-  { contactName: { az: "Günel Rzayeva", ru: "Гюнель Рзаева", en: "Gunel Rzayeva" }, companyName: "DataPro LLC", email: "gunel@datapro.az", phone: "+994 55 222 3344", source: "referral", status: "contacted", priority: "high", score: 78, estimatedValue: 67000 },
-  { contactName: { az: "Murad Əhmədov", ru: "Мурад Ахмедов", en: "Murad Ahmadov" }, companyName: "CloudAz", email: "murad@cloudaz.com", phone: "+994 50 333 4455", source: "linkedin", status: "qualified", priority: "medium", score: 72, estimatedValue: 34000 },
-  { contactName: { az: "Nərmin Əliyeva", ru: "Нармин Алиева", en: "Narmin Aliyeva" }, companyName: "InnoTech Baku", email: "narmin@innotech.az", phone: "+994 55 444 5566", source: "exhibition", status: "new", priority: "medium", score: 65, estimatedValue: 28000 },
+  { contactName: { az: "Əli Həsənov", ru: "Али Гасанов", en: "Ali Hasanov" }, companyName: "TechVision MMC", email: "ali@techvision.example", phone: "+994 50 111 2233", source: "website", status: "new", priority: "high", score: 85, estimatedValue: 45000 },
+  { contactName: { az: "Günel Rzayeva", ru: "Гюнель Рзаева", en: "Gunel Rzayeva" }, companyName: "DataPro LLC", email: "gunel@datapro.example", phone: "+994 55 222 3344", source: "referral", status: "contacted", priority: "high", score: 78, estimatedValue: 67000 },
+  { contactName: { az: "Murad Əhmədov", ru: "Мурад Ахмедов", en: "Murad Ahmadov" }, companyName: "CloudAz", email: "murad@cloudaz.example", phone: "+994 50 333 4455", source: "linkedin", status: "qualified", priority: "medium", score: 72, estimatedValue: 34000 },
+  { contactName: { az: "Nərmin Əliyeva", ru: "Нармин Алиева", en: "Narmin Aliyeva" }, companyName: "InnoTech Baku", email: "narmin@innotech.example", phone: "+994 55 444 5566", source: "exhibition", status: "new", priority: "medium", score: 65, estimatedValue: 28000 },
 ];
 
 const TASKS = [
@@ -132,7 +132,8 @@ async function main() {
 
   const contactIds = [];
   for (const c of CONTACTS) {
-    const found = await prisma.contact.findFirst({ where: { organizationId: orgId, email: c.email } });
+    // By name as well: a stand filled before the addresses moved to .example must not get a second person.
+    const found = await prisma.contact.findFirst({ where: { organizationId: orgId, OR: [{ email: c.email }, { fullName: c.fullName }] } });
     const row = found || await prisma.contact.create({
       data: {
         organizationId: orgId, fullName: c.fullName, email: c.email, phone: c.phone,
@@ -161,7 +162,7 @@ async function main() {
 
   n = 0;
   for (const l of LEADS) {
-    if (await prisma.lead.findFirst({ where: { organizationId: orgId, email: l.email } })) continue;
+    if (await prisma.lead.findFirst({ where: { organizationId: orgId, OR: [{ email: l.email }, { contactName: t(l.contactName), companyName: l.companyName }] } })) continue;
     await prisma.lead.create({
       data: {
         organizationId: orgId, contactName: t(l.contactName), companyName: l.companyName, email: l.email,

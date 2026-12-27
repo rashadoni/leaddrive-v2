@@ -298,7 +298,7 @@ function migrationChecks(): string[] {
       const deal = await prisma.deal.create({ data: { organizationId: ORG, name: "Numune — kameralar", stage: "PROPOSAL", companyId, contactId: contact.id, assignedTo: SELLER } })
       dealId = deal.id
       shopId = (await prisma.company.create({ data: { organizationId: ORG, name: "Oyuncaq mağazası" } })).id
-      azadId = (await prisma.contact.create({ data: { organizationId: ORG, fullName: "Azad Gülmuradov", phone: "+994554757547", companyId: shopId } })).id
+      azadId = (await prisma.contact.create({ data: { organizationId: ORG, fullName: "Azad Misal", phone: "+994550007547", companyId: shopId } })).id
       leylaId = (await prisma.contact.create({ data: { organizationId: ORG, fullName: "Leyla Kərimova", email: "leyla@example.test", phone: "+994701112233" } })).id
       foreignCompanyId = (await prisma.company.create({ data: { organizationId: OTHER, name: "Oyuncaq dünyası (digər)" } })).id
       foreignPersonId = (await prisma.contact.create({ data: { organizationId: OTHER, fullName: "Azad Digərov", companyId: foreignCompanyId } })).id
@@ -754,7 +754,7 @@ function migrationChecks(): string[] {
     expect(shop.status, JSON.stringify(shop.body)).toBe(200)
     expect(shop.body.data.companies).toEqual([{ id: shopId, name: "Oyuncaq mağazası" }])
     // A person is found by their own name and by their company's.
-    expect(shop.body.data.people).toEqual([{ id: azadId, fullName: "Azad Gülmuradov", company: { id: shopId, name: "Oyuncaq mağazası" } }])
+    expect(shop.body.data.people).toEqual([{ id: azadId, fullName: "Azad Misal", company: { id: shopId, name: "Oyuncaq mağazası" } }])
     expect(shop.body.data.deals).toEqual([])
 
     const azad = await find("AZAD")
@@ -771,12 +771,12 @@ function migrationChecks(): string[] {
     const everything = await find("")
     const seen = JSON.stringify(everything.body.data)
     expect(everything.body.data.companies.map((company: { id: string }) => company.id).sort()).toEqual([companyId, shopId].sort())
-    expect(everything.body.data.people.map((person: { fullName: string }) => person.fullName).sort()).toEqual(["Aynur Həsənova", "Azad Gülmuradov", "Leyla Kərimova"])
+    expect(everything.body.data.people.map((person: { fullName: string }) => person.fullName).sort()).toEqual(["Aynur Həsənova", "Azad Misal", "Leyla Kərimova"])
     expect(seen).not.toContain("digər")
     expect(seen).not.toContain(foreignCompanyId)
     expect(seen).not.toContain(foreignPersonId)
     // No phone, no e-mail: the list is names only.
-    expect(seen).not.toContain("994554757547")
+    expect(seen).not.toContain("994550007547")
     expect(seen).not.toContain("leyla@example.test")
 
     as(OUTSIDER)
@@ -794,7 +794,7 @@ function migrationChecks(): string[] {
     expect([card.body.quote.company, card.body.quote.contact, card.body.quote.deal]).toEqual([{ id: shopId, name: "Oyuncaq mağazası" }, null, null])
     // The send panel has somebody to write to: the company's only person, with their number.
     const form = await sendForm(made.id)
-    expect(form.body.data.person).toEqual({ name: "Azad Gülmuradov", email: null, phone: "+994554757547" })
+    expect(form.body.data.person).toEqual({ name: "Azad Misal", email: null, phone: "+994550007547" })
     expect(form.body.data.whatsappMessage).toContain("Azad")
     // The list names the customer, not «no deal».
     const list = await answer(await quotes.GET(request("/api/v1/quotes?limit=200", "GET"), undefined as never))
@@ -813,7 +813,7 @@ function migrationChecks(): string[] {
     const toPerson = await patch(made.id, { dealId: null, contactId: azadId, companyId: null })
     expect(toPerson.status, JSON.stringify(toPerson.body)).toBe(200)
     expect(await links(made.id)).toEqual([null, shopId, azadId])
-    expect([toPerson.body.quote.company.name, toPerson.body.quote.contact.fullName]).toEqual(["Oyuncaq mağazası", "Azad Gülmuradov"])
+    expect([toPerson.body.quote.company.name, toPerson.body.quote.contact.fullName]).toEqual(["Oyuncaq mağazası", "Azad Misal"])
 
     // To a private person: the person alone, and the page names them.
     expect((await patch(made.id, { dealId: null, contactId: leylaId, companyId: null })).status).toBe(200)

@@ -5,7 +5,7 @@ import { withRlsAuth } from "@/lib/with-rls"
 // Returns distinct values for cascading selects on the complaint form.
 // Query params narrow downstream facets:
 //   /facets                                   → all brands
-//   /facets?brand=Çörəkçi                     → productionAreas for that brand
+//   /facets?brand=Nümunə                     → productionAreas for that brand
 //   /facets?brand=X&productionArea=Y          → productCategories
 //   /facets?brand=X&productionArea=Y&productCategory=Z → complaintObjects
 //

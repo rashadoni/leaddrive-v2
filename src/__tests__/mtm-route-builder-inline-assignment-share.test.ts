@@ -29,7 +29,7 @@ const IntlProvider = NextIntlClientProvider as FunctionComponent<
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const ROUTE_AGENT = { id: "agent-leyla", name: "Leyla Həsənova" }
-const OTHER = { id: "agent-seymur", name: "Seymur Məmmədov" }
+const OTHER = { id: "agent-seymur", name: "Seymur Misal" }
 const place = { id: "org-1", name: "Mərkəzi Klinika", address: "Nizami 5", city: "Bakı" } as RouteBuilderInlineAssignable["customer"]
 
 function candidate(subjectType: "CONTACT" | "ORGANIZATION", name: string, owner: typeof OTHER | null): RouteBuilderInlineAssignable {

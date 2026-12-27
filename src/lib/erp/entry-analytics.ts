@@ -29,8 +29,11 @@ export interface EntryFacts {
   otherContractId?: string
   otherDocumentId?: string
 }
-/** Which side of a correction is the second one: the debt an advance closes, the buyer's debt that meets ours. */
-const SECOND: Readonly<Record<string, string>> = { "adjust.advance": "customer", "adjust.advanceOut": "supplier", "adjust.debts": "customer" }
+/**
+ * Which side of a correction is the second one: the debt an advance closes, the buyer's debt that meets ours. Of a return (card 040): the VAT, which
+ * stands on the return itself when the invoice was paid (rule V-01b), and the invoice whose paid part it takes over.
+ */
+const SECOND: Readonly<Record<string, string>> = { "adjust.advance": "customer", "adjust.advanceOut": "supplier", "adjust.debts": "customer", "return.vat": "returnVat", "return.owed": "customer", "return.advance": "supplier" }
 /** What brings a batch of its own: the document itself is «партия». */
 export const OWN_BATCH: readonly string[] = ["purchase.goods"]
 
@@ -66,5 +69,6 @@ export function analyticsOf(kinds: readonly { kind: string }[], facts: EntryFact
 export function contentWord(kind: string, document: string): string {
   const cash = document === "cash_in" || document === "cash_out"
   if (cash && (kind === "vat.due" || kind === "transfer.money")) return `${kind.replace(".", "_")}_${document}`
+  if (document === "customer_return" && (kind === "sale.cost" || kind === "sale.revenue")) return "return_goods"
   return kind.replace(".", "_")
 }

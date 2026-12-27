@@ -94,7 +94,7 @@ evidence), scheduler/cron, устойчивость очереди, readiness-з
 
 ### Параллельные изменения владельца (зафиксировано, сессией не производилось)
 
-- Тестовые субъекты «Bəhruz Şiraliyev» и «Brend qorunması» удалены (status
+- Тестовые субъекты «Bəhruz Misal» и «Brend qorunması» удалены (status
   `deleted`, 11:38 UTC) — **по решению владельца** (запрет снят, см. guardrails;
   механика — #440 direct-delete). PharmOnline → paused. В тенанте остаются 4
   активных субъекта: Araz Supermarket, Bravo Supermarket, PharmaStore, Zeytun
@@ -177,7 +177,7 @@ Ping 200 `{"ok":true,"db":"ok","orgCount":6}`. Скриншоты ключевы
 - Неавторизованный запрос к `/api/v1/*` возвращает **HTML логина с HTTP 200**
   (redirect middleware) — в скриптах проверять `content-type: application/json`,
   а не только `res.ok()`.
-- Осиротевшие web-источники удалённого субъекта «Bəhruz Şiraliyev» (16 шт.,
+- Осиротевшие web-источники удалённого субъекта «Bəhruz Misal» (16 шт.,
   `lastCheckedAt=null`) всё ещё в списке источников — кандидаты на чистку,
   сессией №4 не трогались (мутация вне явного разрешения).
 
@@ -284,7 +284,7 @@ DISCOVER 33 → ENRICH → **EXTRACT recv=18, acc=1** — впервые FB-ко
 
 ## Ограничения / guardrails
 
-- Субъекты «Bəhruz Şiraliyev» и «Brend qorunması» — тестовые, владелец разрешил
+- Субъекты «Bəhruz Misal» и «Brend qorunması» — тестовые, владелец разрешил
   их удаление (2026-07-19); удалены. Для E2E достаточно оставшихся живых
   субъектов; лучше вести реальный бренд/персону.
 - Google-пароль/OAuth-токены **не запрашивать и не выводить**; тест-credentials

@@ -289,6 +289,15 @@ describe("the form of «Daxil olma»", () => {
     expect(nav.pushed).toEqual(["/warehouse/transfers/t1"])
   })
 
+  it("u2-B-405#040: it leads to «Tədarükçüyə malların qaytarılması» and «Daxil olmanın düzəlişi», each made from this receipt", async () => {
+    respond = (call) => (call.url === "/api/v1/warehouse/documents/receipt/r1" ? ok({ document: { ...CARD, state: "posted", commands: commandsOf("posted") }, legalEntities: ENTITIES, mayWrite: true }) : null)
+    await show(page("r1"))
+    await press(at('[data-testid="command-basedOn"]'))
+    expect(["supplier_return", "receipt_correction"].map((kind) => [text(`[data-testid="based-on-${kind}"]`), at(`[data-testid="based-on-${kind}"]`).getAttribute("href")])).toEqual([
+      ["Tədarükçüyə malların qaytarılması", "/warehouse/returns/supplier_return/new?source=r1"], ["Daxil olmanın düzəlişi", "/warehouse/returns/receipt_correction/new?source=r1"],
+    ])
+  })
+
   it("u2-B-405#015: the transfer made on its basis is a document of its own section", async () => {
     respond = (call) => (call.url === "/api/v1/warehouse/documents/transfer/t1"
       ? ok({ document: { ...CARD, id: "t1", kind: "transfer", counterpartyId: null, counterpartyName: "", operation: null, commands: commandsOf("draft", "transfer"), basedOn: ["requisition"] }, legalEntities: ENTITIES, mayWrite: true })

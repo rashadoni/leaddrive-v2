@@ -8,8 +8,8 @@ import { messageAuthor } from "@/lib/inbox/message-author"
  */
 describe("who wrote an outbound message", () => {
   it("a reply sent from the CRM names the person who was signed in", () => {
-    const meta = { sentVia: "leaddrive_inbox", authorType: "operator", authorUserId: "u1", authorName: "Narmin Bağırlı" }
-    expect(messageAuthor(meta, "instagram")).toEqual({ kind: "person", name: "Narmin Bağırlı" })
+    const meta = { sentVia: "leaddrive_inbox", authorType: "operator", authorUserId: "u1", authorName: "Narmin Misal" }
+    expect(messageAuthor(meta, "instagram")).toEqual({ kind: "person", name: "Narmin Misal" })
   })
 
   it("a reply typed in the Instagram app says so, instead of «author not recorded»", () => {

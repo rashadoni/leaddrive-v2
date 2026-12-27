@@ -1,7 +1,7 @@
 import { checkPermission, type Role } from "@/lib/permissions"
 import { orgRoleAccess } from "@/lib/role-access-server"
 import { effectiveProfile, erpRights, type ErpRights } from "@/lib/erp/access"
-import type { BookKind, DocumentKind } from "@/lib/erp/documents"
+import type { BookKind, DocumentKind, ReturnKind } from "@/lib/erp/documents"
 
 /** Whoever asks, as a route has them: the profile of «Склад» and «Бухгалтерия» comes with the session. */
 export interface ErpAsker { orgId: string; role: string; erpProfile?: string | null }
@@ -11,8 +11,10 @@ export const rightsOf = ({ orgId, role, erpProfile }: ErpAsker): ErpRights => er
 
 /** Which documents these rights write: «Реализация» — whoever sells, the others — whoever keeps the stock. */
 export const mayWriteKind = (may: ErpRights, kind: DocumentKind): boolean => (kind === "sale" ? may.sell : may.stock)
+/** What follows an invoice (card 040): goods a buyer brings back are taken by whoever sells, and a new price is written by whoever sees prices. */
+export const mayWriteReturn = (may: ErpRights, kind: ReturnKind): boolean => (kind === "customer_return" ? may.sell : kind === "supplier_return" ? may.stock : may.stock && may.cost)
 /** Whether the sums of a document are shown: what was sold for, or what was bought for. */
-export const seesSums = (may: ErpRights, kind: BookKind): boolean => (kind === "sale" ? may.salePrices : may.cost)
+export const seesSums = (may: ErpRights, kind: BookKind): boolean => (kind === "sale" || kind === "customer_return" ? may.salePrices : may.cost)
 
 /** Whether a new line of this kind may be offered the price of the item's card: the sale price, or what it is bought for. */
 export const seesPrice = (asker: ErpAsker, kind: DocumentKind): boolean => (kind === "sale" ? rightsOf(asker).salePrices : rights(asker).seesCost)

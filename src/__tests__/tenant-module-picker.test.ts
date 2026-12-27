@@ -4,6 +4,7 @@ import { act, createElement, type ReactNode, type ComponentProps, type FunctionC
 import { createRoot, type Root } from "react-dom/client"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { productLineOf } from "@/lib/product-line"
 import { TenantModulesCard } from "@/app/admin/tenants/[id]/tenant-modules-card"
 import TenantEditPage from "@/app/admin/tenants/[id]/edit/page"
 import { TENANT_MODULE_SECTIONS } from "@/lib/admin-sidebar-catalog"
@@ -67,9 +68,9 @@ async function mount(element: ReactNode, locale = "ru") {
   await act(async () => root.render(createElement(IntlProvider, { locale, messages: messages(locale), timeZone: "UTC", onError: errors }, element)))
   expect(errors).not.toHaveBeenCalled()
 }
-const card = (fields: TenantModuleFields, { locale = "ru", requests = [] as string[] } = {}) => {
+const card = (fields: TenantModuleFields, { locale = "ru", requests = [] as string[], fromStaffDrive = false } = {}) => {
   row = fields
-  return mount(createElement(TenantModulesCard, { tenantId: "tenant-a", initial: readTenantModules(fields), initialAi: readTenantAi(fields), requests }), locale)
+  return mount(createElement(TenantModulesCard, { tenantId: "tenant-a", slug: "numune", fromStaffDrive, initial: readTenantModules(fields), initialAi: readTenantAi(fields), requests }), locale)
 }
 // By value, not by selector: jsdom's engine trips over the «&» in a group's name.
 const byData = (key: string) => Array.from(container.querySelectorAll<HTMLElement>("*")).filter((item) => item.dataset[key])
@@ -387,5 +388,36 @@ describe("the tenant editor next to it", () => {
     const body = sent().at(-1)![2]
     expect(body.addons).toEqual([...ZEYTUN.addons as string[], "loyalty"])
     for (const key of ["features", "flagChanges", "capabilityChanges"]) expect(body).not.toHaveProperty(key)
+  })
+})
+
+describe("what the client sees at each address (src/lib/brand.ts)", () => {
+  const link = () => container.querySelector("[data-client-address]")?.getAttribute("href")
+  const note = () => container.querySelector("[data-address-note]")?.textContent
+  const shownAddresses = () => byData("address").map((item) => item.dataset.address)
+  it("draws both menus of a client with sales and Personnel", async () => {
+    await card({ plan: "enterprise", features: ["crm", "sales", "personnel"], modules: { crm: true, sales: true, personnel: true } })
+    expect(shownAddresses()).toEqual(["leaddrive", "staffdrive"])
+    expect(link()).toBe("https://numune.leaddrivecrm.org")
+    expect(menu()).toEqual(expect.arrayContaining(["Sales", "Personnel"]))
+    await click(one("address", "staffdrive"))
+    expect(link()).toBe("https://numune.staffdrive.app")
+    expect(menu()).toEqual(["Personnel"])
+    expect(note()).toBe(words.address.personnelOnly)
+  })
+  it("has one address for a client with one side only, and follows the switches", async () => {
+    await card({ plan: "starter", features: ["personnel"], modules: { personnel: true } })
+    expect(productLineOf(row)).toBe("staffdrive")
+    expect(shownAddresses()).toEqual(["staffdrive"])
+    expect(note()).toBe(words.address.staffClient)
+    await click(moduleSwitch("Contracts Control"))
+    expect(shownAddresses()).toEqual(["leaddrive", "staffdrive"])
+    await click(moduleSwitch("Personnel"))
+    expect(shownAddresses()).toEqual(["leaddrive"])
+  })
+  it("keeps StaffDrive's name for whoever registered on its site", async () => {
+    await card({ plan: "starter", features: ["contracts", "personnel"], modules: { contracts: true, personnel: true } }, { fromStaffDrive: true })
+    expect(shownAddresses()).toEqual(["staffdrive"])
+    expect(menu()).toEqual(expect.arrayContaining(["Contracts Control", "Personnel"]))
   })
 })

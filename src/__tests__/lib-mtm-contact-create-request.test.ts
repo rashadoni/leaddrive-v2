@@ -20,11 +20,11 @@ describe("contact create request helpers", () => {
     expect(splitContactName("Aydin Aliyev")).toEqual({ firstName: "Aydin", lastName: "Aliyev" })
     expect(splitContactName("Aydin")).toEqual({ firstName: "Aydin", lastName: "—" })
     // An agent types the surname first as often as not (Zeytun, 2026-12).
-    expect(splitContactName("Abbasova Ülviyyə")).toEqual({ firstName: "Ülviyyə", lastName: "Abbasova" })
+    expect(splitContactName("Misalova Ülviyyə")).toEqual({ firstName: "Ülviyyə", lastName: "Misalova" })
   })
 
   it("knows the same doctor written in the other order", () => {
-    expect(rankContactDuplicates({ displayName: "Abbasova Rəna" }, [{ id: "c1", displayName: "Rəna Abbasova" }]))
+    expect(rankContactDuplicates({ displayName: "Misalova Rəna" }, [{ id: "c1", displayName: "Rəna Misalova" }]))
       .toEqual([expect.objectContaining({ id: "c1", exact: true })])
   })
 

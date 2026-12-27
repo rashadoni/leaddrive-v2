@@ -15,6 +15,15 @@ import { isMoneyKind, type MoneyKind } from "@/lib/erp/money-documents"
  */
 export const DOCUMENT_KINDS = ["receipt", "sale", "transfer", "surplus", "writeoff", "requisition", "opening", "stocktaking"] as const
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
+/**
+ * What follows an invoice (card 040, rule V-01): the goods a buyer brings back, the goods that go back to a supplier, a price the supplier
+ * changed. Each is made from one invoice and takes everything but the quantities or the new prices from it (`lib/erp/returns.ts`).
+ */
+export const RETURN_KINDS = ["customer_return", "supplier_return", "receipt_correction"] as const
+export type ReturnKind = (typeof RETURN_KINDS)[number]
+export const isReturnKind = (kind: string): kind is ReturnKind => (RETURN_KINDS as readonly string[]).includes(kind)
+/** Everything the warehouse sees among its documents. */
+export type StockKind = DocumentKind | ReturnKind
 /** The kinds that live in «Склад»: their routes ask the warehouse's right. */
 export const WAREHOUSE_DOCUMENT_KINDS: readonly DocumentKind[] = DOCUMENT_KINDS
 export const isWarehouseKind = (kind: string): kind is DocumentKind => (WAREHOUSE_DOCUMENT_KINDS as readonly string[]).includes(kind)
@@ -26,8 +35,8 @@ export const WITHOUT_MOVES: readonly DocumentKind[] = ["stocktaking"]
  * Which way a posted document moves the goods of its lines: «Приход» or «Расход». «Перемещение» does both at once — off
  * the warehouse it leaves, onto the one it goes to (rule B-422).
  */
-export const STOCK_DIRECTION: Partial<Record<DocumentKind, "in" | "out">> = {
-  receipt: "in", sale: "out", transfer: "out", surplus: "in", writeoff: "out", requisition: "out", opening: "in",
+export const STOCK_DIRECTION: Partial<Record<StockKind, "in" | "out">> = {
+  receipt: "in", sale: "out", transfer: "out", surplus: "in", writeoff: "out", requisition: "out", opening: "in", customer_return: "in", supplier_return: "out",
 }
 /** The kinds made with «Вид операции» (rules B-401, B-411). */
 export const OPERATION_KINDS: readonly DocumentKind[] = ["receipt", "sale"]
@@ -42,7 +51,7 @@ export const LINE_FORM: Record<DocumentKind, LineForm> = {
   receipt: "vat", sale: "vat", transfer: "quantity", surplus: "price", writeoff: "quantity", requisition: "quantity", opening: "cost", stocktaking: "count",
 }
 /** The kinds whose lines have sums. */
-export const hasSums = (kind: DocumentKind): boolean => LINE_FORM[kind] !== "quantity" && LINE_FORM[kind] !== "count"
+export const hasSums = (kind: StockKind): boolean => isReturnKind(kind) || (LINE_FORM[kind] !== "quantity" && LINE_FORM[kind] !== "count")
 /** Where a document of each kind is opened. */
 export const DOCUMENT_PAGES: Record<DocumentKind, string> = {
   receipt: "/warehouse/receipts", sale: "/warehouse/sales", transfer: "/warehouse/transfers",
@@ -63,26 +72,40 @@ export const ADJUSTMENT_KIND = "debt_adjustment"
 export const RECONCILIATION_KIND = "reconciliation"
 /** «Взаимозачет НДС» (card 039, rule P-03): one of an organization a month, on its last day. */
 export const VAT_OFFSET_KIND = "vat_offset"
+export const RETURNS_PAGE = "/warehouse/returns"
+/** «Создать на основании» → what follows this invoice (rules B-405, B-415): opened to be looked at, not written at once. */
+export const returnsOf = (kind: DocumentKind, id: string): { kind: ReturnKind; href: string }[] => {
+  const open = (one: ReturnKind) => ({ kind: one, href: `${BOOK_PAGES[one]}/new?source=${encodeURIComponent(id)}` })
+  return kind === "receipt" ? [open("supplier_return"), open("receipt_correction")] : kind === "sale" ? [open("customer_return")] : []
+}
 const OF_ACCOUNTING = [OPERATION_KIND, ADVANCE_INVOICE_KIND, ADJUSTMENT_KIND, RECONCILIATION_KIND, VAT_OFFSET_KIND] as const
 type AccountingKind = (typeof OF_ACCOUNTING)[number] | MoneyKind
-export type BookKind = DocumentKind | AccountingKind
+export type BookKind = StockKind | AccountingKind
 export const BOOK_PAGES: Record<BookKind, string> = {
-  ...DOCUMENT_PAGES, operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", vat_offset: "/accounting/vat", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
+  ...DOCUMENT_PAGES, customer_return: `${RETURNS_PAGE}/customer_return`, supplier_return: `${RETURNS_PAGE}/supplier_return`, receipt_correction: `${RETURNS_PAGE}/receipt_correction`,
+  operation: "/accounting/operations", advance_invoice: "/accounting/advance-invoices", debt_adjustment: "/accounting/adjustments", reconciliation: "/accounting/reconciliations", vat_offset: "/accounting/vat", bank_in: "/accounting/bank/in", bank_out: "/accounting/bank/out", cash_in: "/accounting/cash/in", cash_out: "/accounting/cash/out",
 }
 /** The documents that open in «Бухгалтерия» itself: a person without «Склад» opens them too. */
 export const ofAccounting = (kind: BookKind): kind is AccountingKind => (OF_ACCOUNTING as readonly string[]).includes(kind) || isMoneyKind(kind)
 /**
- * «Создать на основании»: what a document makes, in the program's order (rules B-405, B-425, B-434). The return to the
- * supplier — 040. The payment is not in the list: it is opened to be looked at, not written at once (`paymentsOf`).
+ * «Создать на основании»: what a document makes, in the program's order (rules B-405, B-425, B-434). The payment and what
+ * follows an invoice are not in the list: they are opened to be looked at, not written at once (`paymentsOf`, `returnsOf`).
  */
 export const BASED_ON: Record<DocumentKind, readonly DocumentKind[]> = {
   receipt: ["transfer", "sale"], sale: [], transfer: ["requisition"], surplus: [], writeoff: [], requisition: [], opening: [],
   stocktaking: ["surplus", "writeoff"],
 }
 /** «Создать на основании» → the payments of an invoice (rules B-405, B-415, D-28b): by the bank, and money for a sale by the cash desk too. */
-export const paymentsOf = (kind: DocumentKind, id: string): { kind: MoneyKind; href: string }[] => {
+export const paymentsOf = (kind: StockKind, id: string): { kind: MoneyKind; href: string }[] => {
   const open = (money: MoneyKind, operation: string) => ({ kind: money, href: `${BOOK_PAGES[money]}/new?operation=${operation}&invoice=${encodeURIComponent(id)}` })
-  return kind === "receipt" ? [open("bank_out", "supplier_payment")] : kind === "sale" ? [open("bank_in", "customer_payment"), open("cash_in", "customer_payment")] : []
+  switch (kind) {
+    case "receipt": return [open("bank_out", "supplier_payment")]
+    case "sale": return [open("bank_in", "customer_payment"), open("cash_in", "customer_payment")]
+    // The money of a return goes the other way (rules D-19, D-19a).
+    case "customer_return": return [open("bank_out", "customer_refund"), open("cash_out", "customer_refund")]
+    case "supplier_return": return [open("bank_in", "supplier_refund")]
+    default: return []
+  }
 }
 /**
  * «Вид операции», chosen when the document is made (rules B-401, B-411, CH-09): «Товары (накладная)», and of a «Поступление» — «Услуги (акт)»,

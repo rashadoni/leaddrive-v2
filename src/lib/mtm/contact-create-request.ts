@@ -84,7 +84,7 @@ export function rankContactDuplicates(
  * to tell whether it is the same person: the specialty, where the doctor works
  * now and which employees already have the doctor.
  *
- * Owner 2026-12-24, from a picture: «Təsdiq et» on «Aysel Kərimova» answered an
+ * Owner 2026-12-24, from a picture: «Təsdiq et» on «Aysel Misal» answered an
  * English «A matching contact already exists» and nothing more — the request
  * could only be refused. The card now names the doctor of the base and lets
  * the manager attach the agent to them, or create the new doctor all the same.

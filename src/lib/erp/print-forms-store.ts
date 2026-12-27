@@ -9,6 +9,8 @@ import type { DocumentCard } from "@/lib/erp/documents-store"
 import { readPrintSigners } from "@/lib/erp/legal-entity-store"
 import type { PaymentCard } from "@/lib/erp/payments-store"
 import { cashOrderSheet, goodsSheet, printFormOf, type CashOrderSheet, type GoodsSheet, type PrintForm, type PrintParty } from "@/lib/erp/print-forms"
+import type { ReturnCard } from "@/lib/erp/returns-store"
+import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { readParties, type SheetParty } from "@/lib/erp/settlement-sheets"
 import type { PrintLanguage } from "@/lib/erp/sum-words"
 
@@ -27,6 +29,12 @@ export async function readCashOrderSheet(orgId: string, card: PaymentCard, langu
 export async function readGoodsSheet(orgId: string, card: DocumentCard, sums: boolean, language: PrintLanguage): Promise<GoodsSheet> {
   const { ours, theirs } = await readParties(orgId, card.legalEntityId, card.counterpartyId ?? "", card.date.slice(0, 10))
   return goodsSheet(card, asParty(ours), asParty(theirs), sums, language)
+}
+
+export async function readReturnSheet(orgId: string, card: ReturnCard, sums: boolean, language: PrintLanguage): Promise<GoodsSheet> {
+  const { ours, theirs } = await readParties(orgId, card.legalEntityId, card.counterpartyId, card.date.slice(0, 10))
+  const amount = fromUnits(card.lines.reduce((sum, line) => sum + toUnits(line.amount, SCALE.money), 0n), SCALE.money)
+  return goodsSheet({ kind: card.kind, number: card.number, date: card.date, lines: card.lines, totals: { amount, vat: card.totals.vat, total: card.totals.total } }, asParty(ours), asParty(theirs), sums, language)
 }
 
 export interface PrintedLast { id: string; kind: BookKind; number: string; date: string; party: string }

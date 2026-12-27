@@ -117,6 +117,18 @@ describe("«Realizasiya»", () => {
     expect(at('[data-testid="document-create"] a, a[data-testid="document-create"]').getAttribute("href")).toBe("/warehouse/sales/new")
   })
 
+  it("u2-B-415#040: a posted sale leads to «Возврат товаров от покупателя», a draft does not", async () => {
+    respond = (call) => (call.url === `${SALE}/s1` ? ok({ document: { ...CARD, state: "posted", commands: commandsOf("posted", "sale") }, legalEntities: [{ id: "ld", name: "LD TEST MMC" }], mayWrite: true }) : null)
+    await show(page("s1"), "ru")
+    await press(at('[data-testid="command-basedOn"]'))
+    expect([text('[data-testid="based-on-customer_return"]'), at('[data-testid="based-on-customer_return"]').getAttribute("href")]).toEqual(["Возврат товаров от покупателя", "/warehouse/returns/customer_return/new?source=s1"])
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    respond = (call) => (call.url === `${SALE}/s1` ? opened() : null)
+    await show(page("s1"), "ru")
+    expect(maybe('[data-testid="command-basedOn"]')).toBeNull()
+  })
+
   it("u2-B-412: the head — invoice number and day, number, counterparty, contract, «Счет на оплату», organization, warehouse, bank account, «Расчеты»", async () => {
     respond = (call) => (call.url === `${SALE}/s1` ? opened() : null)
     await show(page("s1"), "ru")

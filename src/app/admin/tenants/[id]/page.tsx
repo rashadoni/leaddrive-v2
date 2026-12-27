@@ -1,3 +1,4 @@
+import { CAME_FROM_SETTING, readCameFrom } from "@/lib/came-from"
 import { companyAddress } from "@/lib/brand"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -150,6 +151,8 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       <TenantModulesCard
         key={tenant.id}
         tenantId={tenant.id}
+        slug={tenant.slug}
+        fromStaffDrive={readCameFrom((tenant.settings as Record<string, unknown> | null)?.[CAME_FROM_SETTING]) === "staffdrive"}
         initial={readTenantModules(tenant)}
         initialAi={readTenantAi(tenant)}
         requests={openTenantRequests(tenant)}

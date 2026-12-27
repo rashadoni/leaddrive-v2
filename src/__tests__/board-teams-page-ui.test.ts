@@ -37,15 +37,15 @@ let canManage = true
 let users: ReturnType<typeof USERS> = []
 let watcherId: string | null = null
 const TEAMS = () => [
-  { id: "t-trad", name: "Traditional Marketing", members: [{ userId: "nazrin", name: "Nazrin Şirinova", avatar: null, role: "leader" }, { userId: "elvira", name: "Elvira Həsənova", avatar: null, role: "member" }] },
+  { id: "t-trad", name: "Traditional Marketing", members: [{ userId: "nazrin", name: "Nazrin Misal", avatar: null, role: "leader" }, { userId: "elvira", name: "Elvira Misal", avatar: null, role: "member" }] },
   // Nazrin leads Traditional and is also in Digital (Zeytun, 2026-12-02: a person may be in several teams).
-  { id: "t-dig", name: "Digital Marketing", members: [{ userId: "xayala", name: "Xəyalə Xankişiyeva", avatar: null, role: "member" }, { userId: "nazrin", name: "Nazrin Şirinova", avatar: null, role: "member" }] },
+  { id: "t-dig", name: "Digital Marketing", members: [{ userId: "xayala", name: "Xəyalə Misal", avatar: null, role: "member" }, { userId: "nazrin", name: "Nazrin Misal", avatar: null, role: "member" }] },
 ]
 const USERS = () => [
   { id: "boss", name: "Toğrul", email: "boss@z.az", role: "admin", isActive: true, boardReportsHidden: false },
-  { id: "nazrin", name: "Nazrin Şirinova", email: "nazrin@z.az", role: "manager", isActive: true, boardReportsHidden: false },
-  { id: "elvira", name: "Elvira Həsənova", email: "elvira@z.az", role: "sales", isActive: true, boardReportsHidden: true },
-  { id: "xayala", name: "Xəyalə Xankişiyeva", email: "xayala@z.az", role: "sales", isActive: true, boardReportsHidden: false },
+  { id: "nazrin", name: "Nazrin Misal", email: "nazrin@z.az", role: "manager", isActive: true, boardReportsHidden: false },
+  { id: "elvira", name: "Elvira Misal", email: "elvira@z.az", role: "sales", isActive: true, boardReportsHidden: true },
+  { id: "xayala", name: "Xəyalə Misal", email: "xayala@z.az", role: "sales", isActive: true, boardReportsHidden: false },
   { id: "gone", name: "Faxir", email: "faxir@z.az", role: "sales", isActive: false, boardReportsHidden: false },
   // The boards hidden in their user cards (owner, 2026-12-02: «не имеют отношение к модулю доски… надо их ограничить»).
   { id: "field", name: "Rauf", email: "rauf@z.az", role: "sales", isActive: true, boardReportsHidden: false, hiddenModules: ["boards", "crm"] },
@@ -162,7 +162,7 @@ describe("Komandalar və istifadəçilər", () => {
     // A team picked: an existing person goes into it from the header, without making a new one (owner, 2026-12-02).
     await click(container.querySelector('[data-testid="teams-team"][data-team="t-trad"] button'))
     const intoTeam = container.querySelector('[data-testid="teams-add-existing"]') as HTMLSelectElement
-    expect([...intoTeam.options].map((o) => o.textContent)).toEqual(["+ Komandaya əlavə et", "Toğrul", "Xəyalə Xankişiyeva", "Leyla"])
+    expect([...intoTeam.options].map((o) => o.textContent)).toEqual(["+ Komandaya əlavə et", "Toğrul", "Xəyalə Misal", "Leyla"])
     await pick(intoTeam, "boss")
     expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"boss","teamId":"t-trad"}')
     await click(container.querySelector('[data-testid="teams-list"] button'))
@@ -188,14 +188,14 @@ describe("Komandalar və istifadəçilər", () => {
     expect(calls).toContain('POST /api/v1/tasks/teams {"name":"Cust-Serv/MX"}')
 
     await click(container.querySelector('[data-testid="teams-add-user"]'))
-    await type(container.querySelector('[data-testid="teams-new-user-name"]') as HTMLInputElement, "Rəşidə Məmmədova")
+    await type(container.querySelector('[data-testid="teams-new-user-name"]') as HTMLInputElement, "Rəşidə Misal")
     await type(container.querySelector('[data-testid="teams-new-user-email"]') as HTMLInputElement, "rashida@z.az")
     await type(container.querySelector('[data-testid="teams-new-user-password"]') as HTMLInputElement, "S3cret-pass!")
     await pick(container.querySelector('[data-testid="teams-new-user-team"]') as HTMLSelectElement, "t-dig")
     await click(container.querySelector('[data-testid="teams-new-user-save"]'))
     const made = calls.find((c) => c.startsWith("POST /api/v1/users "))!
     const body = JSON.parse(made.slice("POST /api/v1/users ".length))
-    expect(body).toMatchObject({ name: "Rəşidə Məmmədova", email: "rashida@z.az", role: "sales" })
+    expect(body).toMatchObject({ name: "Rəşidə Misal", email: "rashida@z.az", role: "sales" })
     // Everything the organization has but the boards is closed for the new person.
     expect(body.hiddenModules).toContain("crm")
     expect(body.hiddenModules).not.toContain("boards")
@@ -207,7 +207,7 @@ describe("Komandalar və istifadəçilər", () => {
   it("the password box says the server's rules while typing, shows the password, and makes up one the server takes", async () => {
     await render()
     await click(container.querySelector('[data-testid="teams-add-user"]'))
-    await type(container.querySelector('[data-testid="teams-new-user-name"]') as HTMLInputElement, "Rəşidə Məmmədova")
+    await type(container.querySelector('[data-testid="teams-new-user-name"]') as HTMLInputElement, "Rəşidə Misal")
     await type(container.querySelector('[data-testid="teams-new-user-email"]') as HTMLInputElement, "rashida@z.az")
     const box = () => container.querySelector('[data-testid="teams-new-user-password"]') as HTMLInputElement
     const save = () => container.querySelector('[data-testid="teams-new-user-save"]') as HTMLButtonElement
@@ -243,36 +243,36 @@ describe("Komandalar və istifadəçilər", () => {
     await render()
     const edit = person("elvira").querySelector('[data-testid="teams-person-edit"]') as HTMLButtonElement
     expect(edit.textContent?.trim()).toBe("Redaktə et")
-    expect(edit.getAttribute("aria-label")).toBe("Elvira Həsənova istifadəçisini redaktə et")
+    expect(edit.getAttribute("aria-label")).toBe("Elvira Misal istifadəçisini redaktə et")
     expect(document.querySelector("form")).toBeNull()
 
     await click(edit)
     expect(document.querySelector("[role=dialog] h2")?.textContent).toBe("İstifadəçini redaktə et")
     const name = document.querySelector("#name") as HTMLInputElement
-    expect(name.value).toBe("Elvira Həsənova")
+    expect(name.value).toBe("Elvira Misal")
     expect((document.querySelector("#email") as HTMLInputElement).value).toBe("elvira@z.az")
     // The edit card sets no password: that is the reset window's job, as in settings.
     expect(document.querySelector("#password")).toBeNull()
 
-    await type(name, "Elvira Həsənli")
+    await type(name, "Elvira Misallı")
     await act(async () => { document.querySelector("form")!.requestSubmit() })
     await flush()
     const put = calls.find((c) => c.startsWith("PUT /api/v1/users/elvira "))!
-    expect(JSON.parse(put.slice("PUT /api/v1/users/elvira ".length))).toMatchObject({ name: "Elvira Həsənli", email: "elvira@z.az", role: "sales" })
+    expect(JSON.parse(put.slice("PUT /api/v1/users/elvira ".length))).toMatchObject({ name: "Elvira Misallı", email: "elvira@z.az", role: "sales" })
     expect(calls.filter((c) => c.startsWith("PUT /api/v1/users/")).length).toBe(1)
     // Closed, and the row reads the saved name back from the server.
     expect(document.querySelector("form")).toBeNull()
-    expect(person("elvira").textContent).toContain("Elvira Həsənli")
+    expect(person("elvira").textContent).toContain("Elvira Misallı")
   })
 
   it("«Şifrəni sıfırla» opens the reset window on that person, and the new password goes to their reset route only", async () => {
     await render()
     const reset = person("xayala").querySelector('[data-testid="teams-person-password"]') as HTMLButtonElement
     expect(reset.textContent?.trim()).toBe("Şifrəni sıfırla")
-    expect(reset.getAttribute("aria-label")).toBe("Xəyalə Xankişiyeva istifadəçisinin şifrəsini sıfırla")
+    expect(reset.getAttribute("aria-label")).toBe("Xəyalə Misal istifadəçisinin şifrəsini sıfırla")
 
     await click(reset)
-    expect(document.querySelector("[role=dialog] h2")?.textContent).toBe("Xəyalə Xankişiyeva üçün şifrəni sıfırla")
+    expect(document.querySelector("[role=dialog] h2")?.textContent).toBe("Xəyalə Misal üçün şifrəni sıfırla")
     const submit = () => [...document.querySelectorAll("form button[type=submit]")].pop() as HTMLButtonElement
     // Not before the admin ticks that the person's sessions will be closed.
     expect(submit().disabled).toBe(true)

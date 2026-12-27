@@ -38,7 +38,7 @@ const ru = JSON.parse(readFileSync("messages/ru.json", "utf8"))
 
 const HOUR = 3_600_000
 const now = Date.now()
-const SEYMUR = { id: "agent-seymur", name: "Seymur Məmmədov" }
+const SEYMUR = { id: "agent-seymur", name: "Seymur Misal" }
 const CLINIC = { id: "org-clinic", name: "Milli Onkologiya Mərkəzi" }
 const AYDIN = { id: "contact-aydin", displayName: "Abbasov Aydın" }
 
@@ -144,7 +144,7 @@ describe("the doctor's card", () => {
     await mount(createElement(MtmContactDetail, { contactId: AYDIN.id }))
 
     const last = byTestId("mtm-client-visit-last").textContent
-    expect(last).toContain("· Seymur Məmmədov")
+    expect(last).toContain("· Seymur Misal")
     // On the doctor's card the place is said, not the doctor.
     expect(last).toContain("Milli Onkologiya Mərkəzi · показал «Forlaks» · 7 стр. · 1 фото · подпись")
 
@@ -205,7 +205,7 @@ describe("the institution's card", () => {
     await mount(createElement(MtmOrganizationDetail, { organizationId: CLINIC.id }))
 
     const next = byTestId("mtm-client-visit-next")
-    expect(next.textContent).toContain("20 окт. · Seymur Məmmədov")
+    expect(next.textContent).toContain("20 окт. · Seymur Misal")
     expect(next.querySelector("a")?.getAttribute("href")).toBe("/mtm/routes?routeId=route-9")
     expect(container.querySelector('[data-testid="mtm-client-visit-plan"]')).toBeNull()
     expect(byTestId("mtm-client-visit-clients").textContent).toMatch(/все с визитом за/)

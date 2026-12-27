@@ -791,7 +791,8 @@
     "accountingMoneyFlow": "Pul vəsaitlərinin qalıqları və hərəkəti maddələr üzrə",
     "accountingUnpaid": "Kimə xatırlatmaq lazımdır; kassa kitabı və çap da buradadır",
     "accountingCashBook": "Hər günün vərəqi, PDF-də iki nüsxədə",
-    "accountingVat": "Büdcəyə nə qədər ƏDV ödəməli və hansı ƏDV əvəzləşir"
+    "accountingVat": "Büdcəyə nə qədər ƏDV ödəməli və hansı ƏDV əvəzləşir",
+    "warehouseReturns": "Alıcı malı qaytarıb, təchizatçıya mal qaytarırıq və ya qiymət dəyişib"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1451,7 +1452,8 @@
     "accountingMoneyFlow": "Pul haradan gəlib, haraya gedib",
     "accountingUnpaid": "Ödənilməmiş hesablar",
     "accountingCashBook": "Kassa kitabı",
-    "accountingVat": "Ayın ƏDV-si"
+    "accountingVat": "Ayın ƏDV-si",
+    "warehouseReturns": "Qaytarma və qiymət dəyişikliyi"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -19784,6 +19786,11 @@
         "lead-scoring-template": "Hazır lid qiymətləndirməsi"
       },
       "menuTitle": "Müştəri menyunu belə görür",
+      "address": {
+        "everything": "Bu ünvanda müştəri qoşulmuş hər şeyi görür.",
+        "personnelOnly": "Bu ünvanda müştəri yalnız kadrları görür. Giriş və məlumatlar eynidir.",
+        "staffClient": "Bu, StaffDrive müştərisidir: StaffDrive adını və qoşulmuş hər şeyi görür."
+      },
       "count": "{count} modul və parametrlər",
       "nothing": "«{query}» üzrə heç nə tapılmadı.",
       "allOn": "Söndürülmüş modul yoxdur.",
@@ -24022,7 +24029,7 @@
     "breakKind_lunch": "Nahar",
     "breakKind_personal": "Şəxsi",
     "breakKindNone": "Fasilə",
-    "pairHint": "Kodu administrator CRM-də verir: Kadr uçotu → Parametrlər → Filial QR → «Ekranı qoş».",
+    "pairHint": "Kodu administrator proqramda verir: Kadr uçotu → Parametrlər → Filial QR → «Ekranı qoş».",
     "pairCode": "Qoşulma kodu",
     "pairButton": "Qoş",
     "pairRefused": "Kod uyğun gəlmədi. O birdəfəlikdir və 10 dəqiqə etibarlıdır — yenisini istəyin.",
@@ -24030,7 +24037,7 @@
     "qrAlt": "Gəliş və çıxış qeydi üçün filial QR kodu",
     "scanHint": "Tətbiqdə gəlişi və ya çıxışı qeyd edin: «Filial QR ilə başla»",
     "countdown": "Kod {seconds} san sonra yenilənəcək",
-    "qrOff": "Filialın QR ilə təsdiqi söndürülüb. Onu administrator CRM-də aktiv edir.",
+    "qrOff": "Filialın QR ilə təsdiqi söndürülüb. Onu administrator proqramda aktiv edir.",
     "branchUnavailable": "Bu filial söndürülüb və ya silinib. Ekranı başqa filiala qoşun.",
     "offline": "Serverlə əlaqə yoxdur. Əlaqə bərpa olunan kimi kod görünəcək."
   },
@@ -24230,7 +24237,7 @@
     "qrStateREUSED": "Bu qeyd növü üçün QR artıq istifadə olunub",
     "qrStateNO_PHONE_FIX": "QR oxundu, lakin telefonun filialda olduğu məkan yoxdur; filial təsdiqlənmir",
     "qrStateAWAY_FROM_BRANCH": "QR oxunub, amma telefon filialdan {meters} m aralıda idi; filial təsdiqlənməyib",
-    "qrScreenIntro": "Filialın QR kodunu yalnız həmin filiala qoşulmuş ekran göstərir — məsələn, girişdəki planşet. Adi CRM girişində kod yoxdur.",
+    "qrScreenIntro": "Filialın QR kodunu yalnız həmin filiala qoşulmuş ekran göstərir — məsələn, girişdəki planşet. Adi proqram girişində kod yoxdur.",
     "qrScreensTitle": "Filial ekranları",
     "qrScreenPair": "Ekranı qoş",
     "qrScreenNone": "Ekran qoşulmayıb — burada filial QR ilə təsdiqlənməyəcək",
@@ -24287,7 +24294,7 @@
     "qrScreenRevokeYes": "Bəli, ayır",
     "qrScreenRevokeNo": "Ləğv et",
     "qrScreenPairOpen": "Filialdakı planşetdə {url} ünvanını açın və kodu daxil edin:",
-    "qrScreenPairHint": "Kod birdəfəlikdir və {time}-dək etibarlıdır. Planşetdə CRM-ə daxil olmaq lazım deyil.",
+    "qrScreenPairHint": "Kod birdəfəlikdir və {time}-dək etibarlıdır. Planşetdə proqrama daxil olmaq lazım deyil.",
     "qrScreenPairClose": "Bağla",
     "qrScreenJustPaired": "Ekran qoşuldu və kodu göstərir",
     "qrScreenError": "Əməliyyat alınmadı. Əlaqəni yoxlayın və təkrar edin.",
@@ -25043,7 +25050,7 @@
     "hrClose": "HR girişini bağla",
     "hrTitle": "HR girişi",
     "hrPermission": "Bütün əməkdaşların iş vaxtı uçotunu görə bilir",
-    "hrIntro": "Bu uçota baxış hüququnu konkret istifadəçiyə verin. Onun digər CRM hüquqları dəyişmir.",
+    "hrIntro": "Bu uçota baxış hüququnu konkret istifadəçiyə verin. Onun digər proqram hüquqları dəyişmir.",
     "hrAdmins": "Administratorlar artıq bütün əməkdaşları görür və bu siyahıda göstərilmir.",
     "hrSearchForm": "Uçota giriş üçün istifadəçi axtarışı",
     "hrSearchLabel": "Ada görə axtarış",
@@ -25139,9 +25146,9 @@
     "branchesAssignNamed": "Filialı yadda saxla: {name}",
     "branchesNoEmployees": "İcazə verilən əhatədə əməkdaş tapılmadı.",
     "employeesTitle": "Əməkdaşlar və iş günü",
-    "employeesIntro": "Burada kadr uçotuna əlavə edilmiş əməkdaşlar göstərilir. CRM istifadəçiləri bu siyahıya avtomatik daxil edilmir.",
+    "employeesIntro": "Burada kadr uçotuna əlavə edilmiş əməkdaşlar göstərilir. Proqram istifadəçiləri bu siyahıya avtomatik daxil edilmir.",
     "employeesAutomaticHint": "Qeyd etməli olmayan əməkdaş üçün uçotu açarla söndürün — bu gündən. Hesab saxlanılır.",
-    "employeesAutomaticFooter": "Yeni əməkdaşları «Əməkdaş əlavə et» düyməsi ilə əlavə edin. Şirkət parametrlərində əlavə olunan CRM istifadəçiləri də bura avtomatik düşür. Vəzifə, şöbə, rəhbər, işə qəbul və işdən çıxma tarixləri — «Kart» bölməsində.",
+    "employeesAutomaticFooter": "Yeni əməkdaşları «Əməkdaş əlavə et» düyməsi ilə əlavə edin. Şirkət parametrlərində əlavə olunan proqram istifadəçiləri də bura avtomatik düşür. Vəzifə, şöbə, rəhbər, işə qəbul və işdən çıxma tarixləri — «Kart» bölməsində.",
     "employeesParticipationFilter": "Uçotda iştirak",
     "employeesParticipation": "İş gününü uçota al",
     "employeesParticipationNamed": "İş gününü uçota al: {name}",
@@ -40661,7 +40668,7 @@
     "removeConfirm": "{name} həmişəlik silinsin? Tətbiqə giriş bağlanacaq.",
     "removeConfirmButton": "Həmişəlik sil",
     "removeBusy": "Gözləyin…",
-    "removeCrmUser": "Bu CRM istifadəçisidir, «Kadr uçotu»ndan silinmir. Qeyd etməməsi üçün «Daha çox» → «Qeyd və tətbiq» bölməsində «İş gününü uçota al» söndürün; hesab Parametrlər → İstifadəçilər bölməsində dəyişdirilir.",
+    "removeCrmUser": "Bu proqram istifadəçisidir, «Kadr uçotu»ndan silinmir. Qeyd etməməsi üçün «Daha çox» → «Qeyd və tətbiq» bölməsində «İş gününü uçota al» söndürün; hesab Parametrlər → İstifadəçilər bölməsində dəyişdirilir.",
     "removeDismissedAlready": "Əməkdaş işdən azad edilib: tətbiqə giriş bağlıdır, qeydlər tabeldə saxlanılır.",
     "removeFailed": "Alınmadı. Səhifəni yeniləyin və yenidən cəhd edin.",
     "employeesFilterDismissed": "İşdən azad edilənlər",
@@ -40758,7 +40765,7 @@
     "employeeCardSaved": "Yadda saxlanıldı",
     "employeeCardHistory": "Əmək tarixçəsi",
     "addEmployeeHireHint": "Boş saxlamaq və sonra kartda qeyd etmək olar.",
-    "addEmployeeEmailTaken": "Bu email artıq istifadə olunur — CRM istifadəçisi və ya MTM agenti.",
+    "addEmployeeEmailTaken": "Bu email artıq istifadə olunur — proqram istifadəçisi və ya MTM agenti.",
     "addEmployeePhoneTaken": "Nömrə artıq mövcud hesabda istifadə olunur. Əməkdaş əlavə etməzdən əvvəl həmin hesabı yoxlamaq lazımdır.",
     "addEmployeePhoneProfile": "Nömrə «{name}» profilində göstərilib.",
     "addEmployeeIdentityTimeHint": "Bu həmin şəxsdirsə, «{name}» profilini Time-a qoşun. Formadakı vəzifə, departament, şöbə və işə qəbul tarixi ayrıca əməkdaş kartında saxlanacaq. Parol onun tətbiqləri üçün ümumi qalacaq.",
@@ -40768,29 +40775,29 @@
     "addEmployeeIdentityPending": "Time bağlantısı artıq hazırlanıb. Əməkdaş tətbiqdə nömrəsini təsdiqləyib parol yarada bilər. Müddət bitibsə və ya kadr məlumatları dəyişməlidirsə, bu hazırlığı ləğv edib bağlantını yenidən təsdiqləyin.",
     "addEmployeeIdentityCancelReview": "Bağlantı hazırlığını ləğv et",
     "identitySetupPhoneInvalid": "WhatsApp nömrəsini ölkə kodu ilə tam daxil edin. Nömrə + ilə başlamalıdır.",
-    "identitySetupPhoneMismatch": "CRM profilinizdə və ya əlaqəli kartda başqa nömrə saxlanılıb. Profilinizdəki nömrəni yoxlayın. Köhnədirsə, təsdiqləmədən əvvəl düzəldilməlidir.",
+    "identitySetupPhoneMismatch": "Proqram profilinizdə və ya əlaqəli kartda başqa nömrə saxlanılıb. Profilinizdəki nömrəni yoxlayın. Köhnədirsə, təsdiqləmədən əvvəl düzəldilməlidir.",
     "identitySetupPhoneConflict": "Bu nömrə şirkətdə başqa profilə bağlıdır. Əvvəlcə həmin kartın kimə aid olduğunu yoxlamaq lazımdır. Kod hələ göndərilməyib.",
     "identitySetupConflictsHint": "Bu nömrə ilə aşağıdakı profillər tapıldı. Onları yeni vərəqdə açıb kimə aid olduqlarını yoxlayın. Bu yoxlama əlaqələri və giriş hüquqlarını dəyişmir.",
-    "identitySetupConflictCrm": "CRM istifadəçisi",
+    "identitySetupConflictCrm": "Proqram istifadəçisi",
     "identitySetupConflictTime": "Time kartı",
     "identitySetupConflictField": "«Marşrut və sahə» kartı",
     "identitySetupConflictInactive": "Aktiv deyil",
-    "identitySetupConflictUnlinked": "Kart CRM istifadəçisinə bağlı deyil.",
-    "identitySetupConflictOwner": "Bağlı CRM istifadəçisi: {name}",
-    "identitySetupConflictOpenUsers": "CRM istifadəçilərini aç",
+    "identitySetupConflictUnlinked": "Kart proqram istifadəçisinə bağlı deyil.",
+    "identitySetupConflictOwner": "Bağlı proqram istifadəçisi: {name}",
+    "identitySetupConflictOpenUsers": "Proqram istifadəçilərini aç",
     "identitySetupConflictOpenCard": "Kartı aç",
     "identitySetupConflictMore": "İlk 6 uyğunluq göstərilir. Tam siyahını müvafiq modullarda yoxlamaq lazımdır.",
     "identitySetupTenantAdminRequired": "Bu hesab platforma administratoruna aiddir. Bu addım üçün şirkət administratorunun hesabına daxil olun.",
     "identitySetupCardReviewRequired": "Hesabınıza bağlı kartları yoxlamaq lazımdır. Dəstəyə müraciət edin: nömrə təsdiqlənməzdən əvvəl profillərin əlaqəsi yoxlanılmalıdır.",
     "identitySetupApplicationUnavailable": "Hesabınıza bağlı modullardan biri şirkət üçün əlçatan deyil. Nömrə təsdiqlənməzdən əvvəl modullara giriş yoxlanılmalıdır.",
     "identitySetupUnavailable": "Ortaq girişi təsdiqləmək şirkət üçün hələ əlçatan deyil. Dəstəyə müraciət edin.",
-    "identitySetupSessionRequired": "Bu sessiyada hesabı təsdiqləmək mümkün deyil. Şirkət administratoru kimi CRM-ə yenidən daxil olun və tələb olunarsa iki mərhələli yoxlamanı tamamlayın.",
-    "identitySetupTitle": "CRM hesabınızın nömrəsini təsdiqləyin",
-    "identitySetupHint": "Burada CRM-ə daxil olduğunuz hesabın sahibinin WhatsApp nömrəsi lazımdır. Əlavə etdiyiniz əməkdaşın nömrəsi yuxarıdakı formada qalır. Əvvəlcə profilinizi yoxlayacağıq, sonra kod göndərməyi təklif edəcəyik.",
+    "identitySetupSessionRequired": "Bu sessiyada hesabı təsdiqləmək mümkün deyil. Şirkət administratoru kimi proqrama yenidən daxil olun və tələb olunarsa iki mərhələli yoxlamanı tamamlayın.",
+    "identitySetupTitle": "Proqram hesabınızın nömrəsini təsdiqləyin",
+    "identitySetupHint": "Burada proqrama daxil olduğunuz hesabın sahibinin WhatsApp nömrəsi lazımdır. Əlavə etdiyiniz əməkdaşın nömrəsi yuxarıdakı formada qalır. Əvvəlcə profilinizi yoxlayacağıq, sonra kod göndərməyi təklif edəcəyik.",
     "identitySetupOwnPhone": "Sizin WhatsApp nömrəniz",
     "identitySetupReview": "Hesabımı yoxla",
     "identitySetupPerson": "Öz profilinizi təsdiqləyirsiniz: {name}, {phone}. Saxlanılacaq tətbiqlər:",
-    "identitySetupCrm": "CRM — {role}",
+    "identitySetupCrm": "Proqram — {role}",
     "identitySetupTime": "Time — {role}",
     "identitySetupField": "Sahə modulu — {role}",
     "identitySetupSend": "Bu mənim profilimdir — kod al",
@@ -40798,22 +40805,22 @@
     "identitySetupCode": "WhatsApp kodu",
     "identitySetupConfirm": "Nömrəni təsdiqlə",
     "identitySetupRestart": "Yeni kod istə",
-    "identitySetupPasswordHint": "Ortaq parol yaradın. Sonra CRM-ə bu parolla yenidən daxil olmalısınız; MFA aktivdirsə, tələb olunmağa davam edəcək. Ən azı 12 simvol, böyük və kiçik hərflər, rəqəm və xüsusi simvol istifadə edin.",
+    "identitySetupPasswordHint": "Ortaq parol yaradın. Sonra proqrama bu parolla yenidən daxil olmalısınız; MFA aktivdirsə, tələb olunmağa davam edəcək. Ən azı 12 simvol, böyük və kiçik hərflər, rəqəm və xüsusi simvol istifadə edin.",
     "identitySetupPassword": "Yeni ortaq parol",
     "identitySetupPasswordRepeat": "Parolu təkrarlayın",
     "identitySetupFinish": "Ortaq parolu saxla",
-    "identitySetupDone": "Girişiniz yeniləndi. CRM-ə yeni parolla daxil olun, sonra əməkdaşı Time-da yenidən rəsmiləşdirin.",
+    "identitySetupDone": "Girişiniz yeniləndi. Proqrama yeni parolla daxil olun, sonra əməkdaşı Time-da yenidən rəsmiləşdirin.",
     "identitySetupLogin": "Yeni parolla daxil ol",
     "identitySetupPasswordMismatch": "Parollar uyğun gəlmir.",
     "identitySetupPasswordWeak": "Parol tələblərə cavab vermir.",
     "identitySetupCodeInvalid": "Kod yanlışdır və ya vaxtı bitib. Kodu yoxlayın və ya yenisini istəyin.",
     "identitySetupRateLimit": "Sorğu sayı çoxdur. Daha sonra yenidən cəhd edin.",
-    "identitySetupFailed": "Bu addımı tamamlamaq mümkün olmadı. Yenidən cəhd edin. Ortaq parolu artıq saxlamısınızsa, CRM-ə yenidən daxil olun.",
+    "identitySetupFailed": "Bu addımı tamamlamaq mümkün olmadı. Yenidən cəhd edin. Ortaq parolu artıq saxlamısınızsa, proqrama yenidən daxil olun.",
     "identitySetupDeliveryFailed": "Xidmət kodu göndərə bilmədi. Bir dəqiqədən sonra yeni kod istəyin.",
     "addEmployeeIdentityFieldReview": "Bu şəxsin sahə modulunda profili var. Time bağlantısı həmin profili və iş tarixçəsini saxlayacaq, Time üçün ayrıca profil yaradılacaq.",
     "addEmployeeIdentityCrmReview": "Mövcud istifadəçi tapıldı. Daxil etdiyiniz kadr məlumatları ilə ayrıca Time profili yaradılacaq.",
-    "addEmployeeIdentityPreserveCrm": "Hazırkı rolla CRM girişini saxla: {role}",
-    "addEmployeeIdentityNoCrm": "Nömrə təsdiqləndikdən sonra CRM-ə giriş mümkün olmayacaq. Mövcud sahə profili saxlanılacaq.",
+    "addEmployeeIdentityPreserveCrm": "Hazırkı rolla proqram girişini saxla: {role}",
+    "addEmployeeIdentityNoCrm": "Nömrə təsdiqləndikdən sonra proqrama giriş mümkün olmayacaq. Mövcud sahə profili saxlanılacaq.",
     "addEmployeeIdentityInviteHint": "Bunun eyni şəxs olduğunu təsdiqləyin. Time-a ilk girişdə WhatsApp kodu ilə nömrəsini təsdiqləyəcək və tətbiqləri üçün ortaq parol yaradacaq. Daxil edilən vəzifə, şöbə və işə qəbul tarixi Time-da saxlanılacaq.",
     "addEmployeeIdentityInviteSubmit": "Eyni şəxsdir — Time-a qoş",
     "addEmployeeIdentityInviteReady": "Bağlantı 7 gün üçün hazırlanıb. Əməkdaş LeadDrive Time tətbiqini açmalı, şirkəti seçməli və bu nömrəni WhatsApp kodu ilə təsdiqləməlidir. Ortaq parol yaradıldıqdan sonra Time profili görünəcək. Hələ mesaj göndərilməyib.",
@@ -44652,6 +44659,21 @@
           "text": "Satışın ƏDV-sindən təchizatçıya ödədiyiniz ƏDV çıxılır. Hər rəqəmə basıb haradan gəldiyini görün."
         },
         "trouble": "Səhv etdiniz? «Dəyiş» düyməsini basın və ya «Daha çox» açıb keçirilməni ləğv edin."
+      },
+      "returns": {
+        "one": {
+          "name": "Nə baş verdiyini və qaiməni seçin",
+          "text": "Qiymətləri, ƏDV-ni və müqaviləni proqram həmin qaimədən özü götürür."
+        },
+        "two": {
+          "name": "Neçəsinin qayıtdığını yazın",
+          "text": "Aşağıda dərhal görünür: anbar, borc və ƏDV necə dəyişəcək. Hələ heç nə yazılmayıb."
+        },
+        "three": {
+          "name": "Pul və e-qaimə",
+          "text": "Qaimə ödənilmişdisə, sənəd pulu kimin qaytarmalı olduğunu deyir. E-qaimə ayın sonuna qədər təsdiqlənməlidir."
+        },
+        "trouble": "Səhv etdiniz? «Dəyiş» düyməsini basın və ya «Daha çox» açıb keçirilməni ləğv edin: hər şey əvvəlki kimi olacaq."
       }
     },
     "start": {
@@ -44700,7 +44722,10 @@
       "writeoff": "{count} mal silindi",
       "surplus": "Artıq çıxan {count} mal yazıldı",
       "opening": "İlk qalıqlar: {count} mal",
-      "stocktaking": "{place}: {count} mal sayıldı"
+      "stocktaking": "{place}: {count} mal sayıldı",
+      "customer_return": "{party} qaytarıb: {count, plural, one {# mal} other {# mal}}",
+      "supplier_return": "{party} üçün qaytarılıb: {count, plural, one {# mal} other {# mal}}",
+      "receipt_correction": "{party}: qiymət dəyişib"
     },
     "kinds": {
       "receipt": {
@@ -44912,7 +44937,10 @@
         "surplus": "Artıq çıxdı",
         "opening": "İlk qalıq",
         "stocktaking": "Sayıldı",
-        "operation": "Ləğv olundu: {party}"
+        "operation": "Ləğv olundu: {party}",
+        "customer_return": "Qaytarılıb: {party}",
+        "supplier_return": "Təchizatçıya qaytarılıb: {party}",
+        "receipt_correction": "Qiymət dəyişib: {party}"
       },
       "movesPlain": {
         "receipt": "Gəldi",
@@ -44923,7 +44951,10 @@
         "surplus": "Artıq çıxdı",
         "opening": "İlk qalıq",
         "stocktaking": "Sayıldı",
-        "operation": "Ləğv olundu"
+        "operation": "Ləğv olundu",
+        "customer_return": "Qaytarılıb",
+        "supplier_return": "Təchizatçıya qaytarılıb",
+        "receipt_correction": "Qiymət dəyişib"
       }
     },
     "steps": {
@@ -45033,12 +45064,17 @@
         "writeoff": "Çatışmayanı sil",
         "pay": "Təchizatçıya ödə",
         "paid": "Alıcı ödədi",
-        "paidCash": "Alıcı nağd ödədi"
+        "paidCash": "Alıcı nağd ödədi",
+        "customer_return": "Alıcı malı qaytarıb",
+        "supplier_return": "Təchizatçıya qaytar",
+        "receipt_correction": "Təchizatçı qiyməti dəyişib"
       },
       "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar",
       "serviceSaid": "{party} xidmət göstərib",
       "serviceDone": "Xidmət uçota düşdü",
-      "serviceAnother": "Daha bir xidmət"
+      "serviceAnother": "Daha bir xidmət",
+      "howMuchBack": "Neçəsinin qayıtdığını yazacaqsınız",
+      "newPrice": "Yalnız yeni qiyməti yazacaqsınız"
     },
     "feed": {
       "title": "Sənədlər",
@@ -45192,6 +45228,10 @@
         "chart": {
           "name": "Anbar və uçot uyğundurmu",
           "text": "Say hər iki yerdə eynidirmi"
+        },
+        "reversal": {
+          "name": "Qaytarma",
+          "text": "Mal qayıdıb və ya qiymət dəyişib"
         }
       }
     },
@@ -45375,7 +45415,8 @@
       "sides": {
         "all": "Hamısı",
         "sale": "Satışlar",
-        "receipt": "Alışlar"
+        "receipt": "Alışlar",
+        "after": "Qaytarmalar və avanslar"
       },
       "allDone": "Hamısı yazılıb",
       "allDoneText": "Nömrəsiz sənəd qalmayıb.",
@@ -45384,7 +45425,11 @@
       "written": "İndi yazdıqlarınız",
       "kinds": {
         "sale": "Satış",
-        "receipt": "Alış"
+        "receipt": "Alış",
+        "customer_return": "Alıcının qaytarması",
+        "supplier_return": "Təchizatçıya qaytarma",
+        "receipt_correction": "Yeni qiymət",
+        "advance_invoice": "Avansa hesab-faktura"
       },
       "late": "gecikib",
       "question": "E-qaimənin nömrəsi neçədir?",
@@ -45898,7 +45943,9 @@
         "advanceOut": "təchizatçıya avans hesabı",
         "advanceIn": "alıcıdan avans hesabı",
         "budgetVat": "büdcəyə ƏDV hesabı",
-        "counter": "sənədin özündəki xərc və ya gəlir hesabı"
+        "counter": "sənədin özündəki xərc və ya gəlir hesabı",
+        "claim": "təchizatçıya iddia hesabı",
+        "returnVat": "sənədin özündə qaytarmanın ƏDV hesabı"
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "Bütün sənədlər: {account}",
@@ -45917,7 +45964,10 @@
         "cash_in": "kassaya gələn pul",
         "cash_out": "kassadan ödəniş",
         "debt_adjustment": "borcun düzəlişi",
-        "vat_offset": "ƏDV əvəzləşdirilməsi"
+        "vat_offset": "ƏDV əvəzləşdirilməsi",
+        "customer_return": "alıcıdan qaytarma",
+        "supplier_return": "təchizatçıya qaytarma",
+        "receipt_correction": "qiymət dəyişikliyi"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -46177,7 +46227,10 @@
         "writeoff": "{count, plural, one {# silinmə} other {# silinmə}}",
         "requisition": "{count, plural, one {# öz ehtiyacımıza} other {# öz ehtiyacımıza}}",
         "opening": "{count, plural, one {# başlanğıc qalıq} other {# başlanğıc qalıq}}",
-        "stocktaking": "{count, plural, one {# sayım} other {# sayım}}"
+        "stocktaking": "{count, plural, one {# sayım} other {# sayım}}",
+        "customer_return": "{count, plural, one {# alıcıdan qaytarma} other {# alıcıdan qaytarma}}",
+        "supplier_return": "{count, plural, one {# təchizatçıya qaytarma} other {# təchizatçıya qaytarma}}",
+        "receipt_correction": "{count, plural, one {# qiymət dəyişikliyi} other {# qiymət dəyişikliyi}}"
       }
     },
     "openingSums": {
@@ -46228,7 +46281,10 @@
         "advance_invoice": "Avans üçün hesab-faktura uçota nə yazdı?",
         "debt_adjustment": "Bu düzəliş uçota nə yazıb?",
         "reconciliation": "Bu akt uçota nə yazıb?",
-        "vat_offset": "Bu əvəzləşdirmə uçota nə yazdı?"
+        "vat_offset": "Bu əvəzləşdirmə uçota nə yazdı?",
+        "customer_return": "Bu qaytarma uçota nə yazıb?",
+        "supplier_return": "Bu qaytarma uçota nə yazıb?",
+        "receipt_correction": "Yeni qiymət uçota nə yazıb?"
       },
       "papers": {
         "sale": "Satış",
@@ -46247,7 +46303,10 @@
         "advance_invoice": "Avans üçün hesab-faktura",
         "debt_adjustment": "Borcun düzəlişi",
         "reconciliation": "Üzləşmə aktı",
-        "vat_offset": "ƏDV əvəzləşdirilməsi"
+        "vat_offset": "ƏDV əvəzləşdirilməsi",
+        "customer_return": "Alıcıdan qaytarma",
+        "supplier_return": "Təchizatçıya qaytarma",
+        "receipt_correction": "Qiymət dəyişikliyi"
       },
       "groups": {
         "sale_revenue": {
@@ -46414,6 +46473,56 @@
           "name": "Əvəzləşən ƏDV",
           "short": "əvəzləşmə",
           "means": "təchizatçıya ödənilən ƏDV büdcəyə borcu azaltdı"
+        },
+        "return_vat": {
+          "name": "Qaytarmanın ƏDV-si",
+          "short": "ƏDV",
+          "means": "büdcəyə borcu dəyişmir"
+        },
+        "return_vatExpense": {
+          "name": "Qaytarmanın ƏDV-si",
+          "short": "ƏDV",
+          "means": "satılanın maya dəyərindən çıxılıb"
+        },
+        "return_owed": {
+          "name": "Alıcının pulu bizdədir",
+          "short": "borcumuz",
+          "means": "qaytarana qədər borcumuzdur"
+        },
+        "return_cost": {
+          "name": "Mal təchizatçıya gedib",
+          "short": "mal",
+          "means": "anbardakı maya dəyəri ilə"
+        },
+        "return_supplierVat": {
+          "name": "Qaytarmanın ƏDV-si",
+          "short": "ƏDV",
+          "means": "daha az əvəzləşdiririk"
+        },
+        "return_difference": {
+          "name": "Qiymət fərqi",
+          "short": "fərq",
+          "means": "qaimədəki qiymət malın maya dəyərindən fərqlidir"
+        },
+        "return_debt": {
+          "name": "Təchizatçıya borcumuz",
+          "short": "borc",
+          "means": "ödənilməmiş hissə qədər azalıb"
+        },
+        "return_advance": {
+          "name": "Təchizatçıda avansımız",
+          "short": "avans",
+          "means": "malın yeni qiymətindən artıq ödəmişik"
+        },
+        "return_restore": {
+          "name": "ƏDV borca qayıdıb",
+          "short": "büdcəyə ƏDV",
+          "means": "mal ucuzlaşıb, əvəzləşən ƏDV də azalır"
+        },
+        "vat_restore": {
+          "name": "ƏDV borca qayıdıb",
+          "short": "qaytarılan ƏDV",
+          "means": "mal qaytarılıb, ƏDV-si isə artıq əvəzləşdirilmişdi"
         }
       },
       "budget": {
@@ -46447,7 +46556,9 @@
         "paidAhead": "Təchizatçılara avans",
         "gotAhead": "Alıcılardan avans",
         "taxes": "Vergilər",
-        "vatDeposit": "ƏDV depozit hesabı"
+        "vatDeposit": "ƏDV depozit hesabı",
+        "claims": "Təchizatçıya iddia",
+        "vatCost": "ƏDV maya dəyərində"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -46464,7 +46575,9 @@
         "advanceOut": "təchizatçıya avans hesabı",
         "advanceIn": "alıcıdan avans hesabı",
         "budgetVat": "büdcəyə ƏDV hesabı",
-        "counter": "xərc və ya gəlir hesabı: onu sənəddə seçin"
+        "counter": "xərc və ya gəlir hesabı: onu sənəddə seçin",
+        "claim": "təchizatçıya iddia hesabı",
+        "returnVat": "qaytarmanın ƏDV hesabı: onu sənəddə seçin"
       },
       "content": {
         "sale_revenue": "Malların satışı",
@@ -46502,7 +46615,18 @@
         "adjust_advanceOut": "Зачет аванса поставщику",
         "adjust_debts": "Зачет задолженности",
         "adjust_writeoff": "Списание задолженности",
-        "vat_offset": "ƏDV-nin əvəzləşdirilməsi"
+        "vat_offset": "ƏDV-nin əvəzləşdirilməsi",
+        "return_goods": "Malların qaytarılması",
+        "return_vat": "Qaytarmanın ƏDV-si",
+        "return_vatExpense": "Qaytarmanın ƏDV-si",
+        "return_owed": "Qaytarma üzrə alıcıya borc",
+        "return_cost": "Malların tədarükçüyə qaytarılması",
+        "return_supplierVat": "Qaytarmanın ƏDV-si",
+        "return_difference": "Qaytarmanın qiymət fərqi",
+        "return_debt": "İddianın bağlanması",
+        "return_advance": "Düzəliş üzrə avans",
+        "return_restore": "ƏDV-nin bərpası",
+        "vat_restore": "ƏDV-nin bərpası"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -46516,7 +46640,8 @@
         "due": "Debitor borcları",
         "vatOffsets": "ƏDV əvəzləşdirilmələri",
         "saleVat": "ƏDV Satışlar",
-        "saleSettlements": "ƏDV Alıcılarla bölünmüş qarşılıqlı hesablamalar"
+        "saleSettlements": "ƏDV Alıcılarla bölünmüş qarşılıqlı hesablamalar",
+        "vatPresented": "Təqdim edilmiş ƏDV"
       },
       "columns": {
         "n": "N",
@@ -46556,14 +46681,44 @@
         "vatOnly": "ƏDV",
         "payNumber": "Ödəniş sənədinin nömrəsi",
         "payDate": "Ödəniş sənədinin tarixi",
-        "operationCode": "Əməliyyat növünün kodu"
+        "operationCode": "Əməliyyat növünün kodu",
+        "vatAccount": "ƏDV hesabı"
       },
       "contractOf": "Müqavilə {name}",
       "withoutContract": "Müqaviləsiz",
       "takenBack": "uçotdan çıxılıb",
       "emptySide": "ikinci hesab yoxdur",
       "emptyTwin": "Bu sənəd uçotda heç nə yazmır: pulun yerini onun cütü olan sənəd artıq dəyişib.",
-      "goes": "Məxaric"
+      "goes": "Məxaric",
+      "ofReturns": {
+        "customer_return": {
+          "sale_revenue": {
+            "name": "Satış azalıb",
+            "short": "gəlir",
+            "means": "alıcının borcu və gəlirimiz azalıb"
+          },
+          "sale_cost": {
+            "name": "Mal anbara qayıdıb",
+            "short": "maya dəyəri",
+            "means": "satıldığı maya dəyəri ilə"
+          }
+        },
+        "receipt_correction": {
+          "purchase_goods": {
+            "name": "Malın maya dəyəri",
+            "short": "mal",
+            "means": "qiymət fərqi qədər dəyişib"
+          },
+          "purchase_vat": {
+            "name": "Təchizatçının ƏDV-si",
+            "short": "ƏDV",
+            "means": "qiymətlə birlikdə dəyişib"
+          }
+        }
+      },
+      "between": "{debit} ← {credit}",
+      "returnedGoods": "Qayıtma",
+      "presented": "Təchizatçı tərəfindən ƏDV təqdim edilib"
     },
     "own": {
       "ask": {
@@ -46776,7 +46931,10 @@
         "cash_in": "Kassaya gələn pul ləğv olunub",
         "cash_out": "Kassadan ödəniş ləğv olunub",
         "debt_adjustment": "Borcun düzəlişi ləğv edilib",
-        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub"
+        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub",
+        "customer_return": "Alıcının qaytarması ləğv olunub",
+        "supplier_return": "Təchizatçıya qaytarma ləğv olunub",
+        "receipt_correction": "Qiymət dəyişikliyi ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -46792,7 +46950,10 @@
         "cash_in": "Kassaya gələn pul ləğv olunub: {party}",
         "cash_out": "Kassadan ödəniş ləğv olunub: {party}",
         "debt_adjustment": "Borcun düzəlişi ləğv edilib: {party}",
-        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub: {party}"
+        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub: {party}",
+        "customer_return": "{party}: qaytarma ləğv olunub",
+        "supplier_return": "{party}: təchizatçıya qaytarma ləğv olunub",
+        "receipt_correction": "{party}: qiymət dəyişikliyi ləğv olunub"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -47088,7 +47249,10 @@
         "cash_in": "kassaya pul gəldi",
         "cash_out": "kassadan ödədik",
         "debt_adjustment": "borc düzəldilib",
-        "vat_offset": "ƏDV əvəzləşdirilib"
+        "vat_offset": "ƏDV əvəzləşdirilib",
+        "customer_return": "alıcı malı qaytarıb",
+        "supplier_return": "mal təchizatçıya qaytarılıb",
+        "receipt_correction": "təchizatçı qiyməti dəyişib"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -47721,7 +47885,9 @@
         "receipt": "Gəliş {number}, {day}",
         "sale": "Satış {number}, {day}",
         "payment": "Ödəniş {number}, {day}",
-        "operation": "Əl ilə yazı {number}, {day}"
+        "operation": "Əl ilə yazı {number}, {day}",
+        "return": "Qaytarma {number}, {day}",
+        "correction": "Yeni qiymət {number}, {day}"
       },
       "purpose": {
         "went": "Mala görə ödəniş",
@@ -47837,7 +48003,9 @@
         "total": "Hesabın məbləği {total}",
         "clear": "Hesabsız",
         "name": "Ödəniş hesabı"
-      }
+      },
+      "returnLeft": "Bu qaytarma üzrə {left} qalıb. Bütün məbləği saxlasanız, artığı yeni borc açacaq.",
+      "returnNone": "Bu qaytarma üzrə pul qalmayıb: ödəniş yeni borc açacaq."
     },
     "advance": {
       "paidUs": "Alıcı qabaqcadan ödəyib",
@@ -48666,6 +48834,272 @@
           "paidVat": "ƏDV ödənilib",
           "amount": "Əvəzləşdirmə üçün məbləğ"
         }
+      },
+      "returnedText": "Mal qaytarılıb və ya ucuzlaşıb, ƏDV-si isə artıq əvəzləşdirilib: borca qayıdır.",
+      "returnedTag": "borca qayıdır"
+    },
+    "returns": {
+      "back": "Anbar",
+      "title": "Qaytarma və qiymət dəyişikliyi",
+      "titleText": "Alıcının qaytardığı, təchizatçıya qaytarılan və qiyməti dəyişən mallar.",
+      "what": "Nə baş verib?",
+      "noKind": "Belə sənəd yoxdur.",
+      "jobs": {
+        "customer_return": {
+          "name": "Alıcı malı qaytarıb",
+          "text": "Mal anbara qayıdır, borc azalır"
+        },
+        "supplier_return": {
+          "name": "Təchizatçıya qaytarırıq",
+          "text": "Mal anbardan çıxır, borcumuz azalır"
+        },
+        "receipt_correction": {
+          "name": "Təchizatçı qiyməti dəyişib",
+          "text": "Mal qalır, yalnız məbləğ dəyişir"
+        }
+      },
+      "all": "Bütün qaytarmalar",
+      "last": "Son qaytarmalar",
+      "showAll": "Hamısı",
+      "nothing": "Hələ heç nə qaytarılmayıb.",
+      "most": "Ən son {count} sənəd göstərilir.",
+      "waits": {
+        "weOwe": "pulu qaytarmalısınız",
+        "theyOwe": "pulu gözləyirik",
+        "eqaime": "e-qaimə təsdiqlənməyib",
+        "done": "bitib"
+      },
+      "rows": {
+        "customer_return": "alıcı qaytarıb",
+        "supplier_return": "təchizatçıya qaytarmışıq",
+        "receipt_correction": "təchizatçı qiyməti dəyişib"
+      },
+      "which": {
+        "customer_return": "Hansı satışdan qaytarılıb?",
+        "supplier_return": "Hansı daxil olmanın malını qaytarırıq?",
+        "receipt_correction": "Hansı daxil olmada qiymət dəyişib?"
+      },
+      "whichText": "Qalanını proqram bu qaimədən özü götürəcək.",
+      "find": {
+        "customer": "Alıcının adı və ya qaimənin nömrəsi",
+        "supplier": "Təchizatçının adı və ya qaimənin nömrəsi"
+      },
+      "notFound": "Belə qaimə tapılmadı.",
+      "none": {
+        "sale": "Hələ keçirilmiş satış yoxdur.",
+        "receipt": "Hələ keçirilmiş daxil olma yoxdur."
+      },
+      "invoice": {
+        "sale": "satış № {number} · {day} · {count, plural, one {# mal} other {# mal}}",
+        "receipt": "daxil olma № {number} · {day} · {count, plural, one {# mal} other {# mal}}"
+      },
+      "hadReturn": "bir hissəsi artıq qaytarılıb və ya qiyməti dəyişib",
+      "paid": {
+        "whole": "ödənilib",
+        "none": "ödənilməyib",
+        "part": "qalıb {sum}"
+      },
+      "choose": "Seç",
+      "chooseOf": "Seç: {party}, № {number}",
+      "of": {
+        "sale": "satış № {number}, {day}",
+        "receipt": "daxil olma № {number}, {day}",
+        "saleShort": "Satış № {number}",
+        "receiptShort": "Daxil olma № {number}"
+      },
+      "ask": {
+        "customer_return": "Nə qaytarılıb?",
+        "supplier_return": "Nə qaytarırıq?",
+        "receipt_correction": "Yeni qiymət neçədir?"
+      },
+      "everything": {
+        "customer_return": "Hamısını qaytarıb",
+        "supplier_return": "Hamısını qaytar"
+      },
+      "oldStays": "Əvvəlki qaimə dəyişmir, fərq ayrıca sənədlə yazılır.",
+      "withVat": "ƏDV daxil",
+      "difference": "Fərq, ƏDV daxil",
+      "stop": "Dəyişmə",
+      "draft": "Qaralama saxla",
+      "post": "Qaytarmanı keçir: {sum}",
+      "postPlain": "Qaytarmanı keçir",
+      "postPrice": "Yeni qiyməti keçir: {sum}",
+      "postPricePlain": "Yeni qiyməti keçir",
+      "change": "Dəyiş",
+      "day": "Tarix",
+      "warehouse": "Anbar",
+      "chooseWarehouse": "Anbarı seçin",
+      "problems": {
+        "lines": "Heç olmasa bir malın sayını yazın",
+        "date": "Qaimənin tarixindən əvvəl ola bilməz",
+        "warehouseId": "Anbarı seçin",
+        "quantity": "Sayı rəqəmlə yazın",
+        "price": "Qiyməti rəqəmlə yazın",
+        "tooMuch": "Ən çoxu {left} {unit}"
+      },
+      "had": {
+        "sale": "satılıb {quantity} {unit}, biri {price}",
+        "salePlain": "satılıb {quantity} {unit}",
+        "receipt": "gəlib {quantity} {unit}, biri {price}",
+        "receiptPlain": "gəlib {quantity} {unit}"
+      },
+      "allBack": "hamısı artıq qaytarılıb",
+      "inStock": "anbarda {quantity}",
+      "howMany": "Neçə",
+      "allThere": "nə varsa: {quantity}",
+      "allSold": "hamısı: {quantity}",
+      "allCame": "hamısı: {quantity}",
+      "was": "Əvvəl",
+      "became": "İndi",
+      "vatAccount": {
+        "title": "Qaytarmanın ƏDV-si hansı hesabdan çıxsın?",
+        "without": "Bunsuz sənəd keçirilmir.",
+        "chosen": "{account} hesabından çıxacaq.",
+        "own": "{account}, qaimədəki kimi",
+        "other": "Başqa hesab",
+        "which": "Hesabı seçin",
+        "problem": "ƏDV hesabını seçin"
+      },
+      "eqaime": {
+        "title": "Qaytarma qaiməsi (e-qaimə)",
+        "text": "3 gün ərzində yazılır. Ayın sonuna qədər təsdiqlənməsə, vergi orqanı onu ləğv edir.",
+        "number": "Nömrə",
+        "day": "Tarix",
+        "confirmedByBuyer": "Alıcı nə vaxt təsdiqləyib?",
+        "confirmedBySupplier": "Təchizatçı nə vaxt təsdiqləyib?",
+        "wrong": "«MT» və on iki rəqəm, ya da boş saxlayın",
+        "confirmed": "təsdiqlənib",
+        "late": "müddət bitib",
+        "left": "{count, plural, one {# gün qalıb} other {# gün qalıb}}",
+        "save": "Yadda saxla",
+        "titlePrice": "Yeni qiymətin qaiməsi (e-qaimə)"
+      },
+      "written": {
+        "return": "Qaytarma № {number}",
+        "returnPosted": "Qaytarma № {number} keçirilib",
+        "price": "Yeni qiymət № {number}",
+        "pricePosted": "Yeni qiymət № {number} keçirilib"
+      },
+      "done": {
+        "customer_return": "Mal anbara qayıtdı",
+        "supplier_return": "Mal təchizatçıya qaytarıldı",
+        "receipt_correction": "Yeni qiymət yazıldı"
+      },
+      "each": "biri {price}",
+      "priceChanged": "{quantity} {unit}: {was} idi, {now} oldu",
+      "whatWritten": "Nə yazılıb?",
+      "edit": "Dəyiş",
+      "more": "Daha çox",
+      "money": {
+        "customer_return": {
+          "title": "Alıcıya {sum} qaytarmalısınız",
+          "text": "Bu qaimə ödənilmişdi.",
+          "textVat": "Bu qaimə ödənilmişdi. Pulu qaytardığınız gün büdcəyə borcunuz da {vat} azalacaq.",
+          "press": "Pulu qaytar: {sum}",
+          "done": "Pul alıcıya qaytarılıb"
+        },
+        "supplier_return": {
+          "title": "Təchizatçı sizə {sum} qaytarmalıdır",
+          "text": "Bu qaiməni ödəmişdiniz, indi pul sizə qayıtmalıdır.",
+          "press": "Pul gəlib: {sum}",
+          "done": "Təchizatçı pulu qaytarıb"
+        },
+        "receipt_correction": {
+          "title": "Təchizatçıda {sum} avansınız qalıb",
+          "text": "Qaiməni ödəmişdiniz, mal isə ucuzlaşıb. Növbəti qaimə bu avansı özü götürəcək.",
+          "done": "Avansı növbəti qaimə götürüb"
+        },
+        "cash": "Nağd"
+      },
+      "effects": {
+        "title": "Nə dəyişəcək?",
+        "stock": "Anbar",
+        "stockIn": "Mal «{warehouse}» anbarına satıldığı maya dəyəri ilə qayıdır.",
+        "stockOut": "Ən köhnə mal birinci çıxır: {batches}.",
+        "batch": "{quantity} {unit} {day} gələndən",
+        "stockOutPlain": "Mal «{warehouse}» anbarından çıxır.",
+        "rest": "və daha {count}",
+        "debtBuyer": "{party}: bizə borcu",
+        "debtSupplier": "{party}: borcumuz",
+        "dearer": "Mal bahalaşıb, təchizatçıya əlavə {sum} ödəyəcəksiniz.",
+        "unpaid": {
+          "customer_return": "Pul hələ gəlməmişdi, qaytarmağa ehtiyac yoxdur.",
+          "supplier_return": "Qaimə ödənilməyib, borc özü azalacaq.",
+          "receipt_correction": "Qaimə ödənilməyib, borc özü azalacaq."
+        },
+        "paid": {
+          "customer_return": "Bu qaimə ödənilib, pul alıcıya qayıtmalıdır.",
+          "supplier_return": "Bu qaiməni ödəmişik, pulu təchizatçı qaytarmalıdır.",
+          "receipt_correction": "Qaimə tam ödənilib, artıq pul avans olur. Növbəti qaimə onu özü götürəcək."
+        },
+        "half": {
+          "customer_return": "Artıq ödənilmiş {sum} alıcıya qayıtmalıdır.",
+          "supplier_return": "Artıq ödədiyimiz {sum} bizə qayıtmalıdır.",
+          "receipt_correction": "Artıq ödədiyimiz {sum} avans olacaq."
+        },
+        "back": {
+          "customer_return": "alıcıya qaytarılacaq",
+          "supplier_return": "bizə qayıdacaq",
+          "receipt_correction": "avans"
+        },
+        "vat": "ƏDV",
+        "vatBuyer": "{account} hesabına yazılacaq. Büdcəyə borcu dəyişmir, ayın əvəzləşdirilməsinə düşmür.",
+        "vatBuyerCost": "{account} hesabına yazılacaq və satılanın maya dəyərindən çıxılacaq. Büdcəyə borcu dəyişmir.",
+        "vatOffset": "Əvəzləşəcək ƏDV",
+        "vatLess": "Bu qaimədən daha az ƏDV əvəzləşəcək.",
+        "vatTaken": "Bu ƏDV artıq əvəzləşdirilib. Ayın ƏDV-sində o, büdcəyə borca qayıdacaq.",
+        "vatMore": "Ödəyəndən sonra əvəzləşəcək.",
+        "budget": "Büdcəyə borc",
+        "restored": "Bu ƏDV artıq əvəzləşdirilib, borca qayıdacaq.",
+        "restoredEarly": "Bu ƏDV hələ əvəzləşdirilməyib, amma borca yenə də yazılacaq. Lazım deyilsə, işarəni götürün.",
+        "restore": "ƏDV-ni borca qaytar",
+        "cost": "Malın maya dəyəri",
+        "cheaper": "Anbardakı mal ucuzlaşacaq. Artıq satılmış mal yenidən hesablanmır.",
+        "costMore": "Anbardakı mal bahalaşacaq. Artıq satılmış mal yenidən hesablanmır."
+      },
+      "sheet": {
+        "all": "Hamısı",
+        "date": "Tarix",
+        "number": "Nömrə",
+        "kind": "Sənəd",
+        "counterparty": "Kontragent",
+        "source": "Əsas sənəd",
+        "total": "Cəmi",
+        "eqaime": "E-qaimə №",
+        "confirmed": "Təsdiq tarixi",
+        "organization": "Təşkilat",
+        "creating": "{kind} (yaradılması)",
+        "saleDocument": "Realizasiya sənədi",
+        "receiptDocument": "Daxil olma sənədi",
+        "claimAccount": "İddialar üzrə hesab",
+        "confirmedOn": "Təsdiq tarixi",
+        "vatAccount": "ƏDV hesabı",
+        "vatAccountEmpty": "«ƏDV hesabı» sahəsi doldurulmayıb",
+        "restoreVat": "ƏDV-ni satış kitabında bərpa et",
+        "goods": "Mallar",
+        "fillBySale": "Realizasiya üzrə doldur",
+        "fillByReceipt": "Daxil olma üzrə doldur",
+        "add": "Əlavə et",
+        "item": "Nomenklatura",
+        "quantity": "Miqdar",
+        "price": "Qiymət",
+        "priceBefore": "Qiymət, dəyişiklikdən əvvəl",
+        "priceAfter": "Yeni qiymət",
+        "amount": "Məbləğ",
+        "rate": "% ƏDV",
+        "vat": "ƏDV",
+        "totalBefore": "Cəmi, dəyişiklikdən əvvəl",
+        "totalAfter": "Cəmi",
+        "cost": "Maya dəyəri",
+        "accounts": {
+          "stock": "Uçot hesabı",
+          "income": "Gəlir hesabı",
+          "expense": "Xərc hesabı",
+          "vat": "ƏDV hesabı"
+        },
+        "noLines": "Sətir yoxdur. Yuxarıdakı düymə ilə doldurun.",
+        "remove": "Sətri sil: {item}",
+        "whole": "Cəmi"
       }
     }
   },
@@ -51060,7 +51494,7 @@
     "linkLives": "Keçid {days} işləyir.",
     "moreOptions": "Müddəti dəyiş və ya qeyd yaz",
     "sendTo": "Göndər: {names}",
-    "paperCaption": "Belə görünəcək. Narıncı: CRM-in yazdıqları.",
+    "paperCaption": "Belə görünəcək. Narıncı: proqramın yazdıqları.",
     "fileCaption": "Faylın özünə heç nə yazılmır: sonuna imza səhifəsi əlavə olunur.",
     "templateRemove": "Şablonu sil",
     "templateKeep": "Şablonu saxla",
@@ -51119,7 +51553,7 @@
     "askThanks": "Nəyə görə təşəkkür edirik?",
     "askReprimand": "Nə baş verib?",
     "contractCaption": "Belə görünəcək. Hamısını oxumaq üçün aşağı çəkin.",
-    "contractEmas": "Müqaviləni ƏMAS-da şirkət özü qeyd edir: CRM bunu etmir.",
+    "contractEmas": "Müqaviləni ƏMAS-da şirkət özü qeyd edir: proqram bunu etmir.",
     "contractGaps": "Müqavilədə bunlar boş qalacaq:",
     "gapsPerson": "Kartda yazın",
     "gapsCompany": "«Şirkət məlumatları»nda yazılır",
@@ -52351,7 +52785,7 @@
       "onlyLeave": "Yalnız təsdiqlənmiş məzuniyyətlər görünür. Xəstəlik və digər səbəblər iş yoldaşlarına göstərilmir."
     },
     "approvals": {
-      "about": "Komandanızın sizdən qərar gözləyən müraciətləri — CRM və Time tətbiqindəki ilə eyni növbə.",
+      "about": "Komandanızın sizdən qərar gözləyən müraciətləri — proqram və Time tətbiqindəki ilə eyni növbə.",
       "approve": "Təsdiqlə",
       "reject": "Rədd et",
       "cancel": "Ləğv et",
@@ -52361,7 +52795,7 @@
       "rejected": "{name} — rədd edildi. Əməkdaş bildiriş alacaq.",
       "passedToHr": "{name} — sizin təsdiqiniz kadrlar şöbəsinə göndərildi.",
       "twoStep": "Təsdiqiniz kadrlar şöbəsinə gedəcək — son qərarı onlar verir.",
-      "attachments": "{count, plural, one {# fayl əlavə olunub — CRM-də baxın} other {# fayl əlavə olunub — CRM-də baxın}}",
+      "attachments": "{count, plural, one {# fayl əlavə olunub — proqramda baxın} other {# fayl əlavə olunub — proqramda baxın}}",
       "none": "Hazırda sizdən qərar gözləyən müraciət yoxdur.",
       "more": "Daha çox müraciət var — həll etdikcə növbəti 50 görünəcək."
     },
@@ -52384,7 +52818,7 @@
         "away": "İcazədə",
         "check": "Yoxlanılır"
       },
-      "howCounted": "Komandanız — CRM-də sizə tabe olan əməkdaşlar. Gecikmə iş rejiminin başlanğıc vaxtından sayılır."
+      "howCounted": "Komandanız — proqramda sizə tabe olan əməkdaşlar. Gecikmə iş rejiminin başlanğıc vaxtından sayılır."
     },
     "news": {
       "title": "Elanlar və ad günləri",
@@ -52785,7 +53219,12 @@
       "REPORT_SUBKONTO": "Subkonto növünü seçin.",
       "SUMS_CLOSED": "Bu hesabat məbləğdədir. Profiliniz məbləğləri göstərmir.",
       "COST_NOT_KEPT": "Maya dəyəri hələ hesablanmır. «Maya dəyəri» bölməsində ayı seçin.",
-      "SETTINGS_NOT_FOUND": "Bu tənzimləmələr artıq yoxdur."
+      "SETTINGS_NOT_FOUND": "Bu tənzimləmələr artıq yoxdur.",
+      "RETURN_SOURCE_NOT_FOUND": "Bu qaimə tapılmadı.",
+      "RETURN_SOURCE_NOT_POSTED": "Qaimə keçirilməyib. Əvvəlcə onu keçirin.",
+      "RETURN_BEFORE_SOURCE": "Qaytarma qaimədən əvvəl ola bilməz. Tarixi dəyişin.",
+      "RETURN_TOO_MUCH": "Qaimədə bu qədər mal qalmayıb. Sayı yoxlayın.",
+      "RETURN_LINE": "Sətirdə səhv var. Rəqəmi yoxlayın."
     }
   },
   "erpReports": {
@@ -52923,7 +53362,10 @@
       "advance_invoice": "Verilmiş hesab-faktura",
       "debt_adjustment": "Borcun düzəlişi",
       "reconciliation": "Hesablaşmaların yoxlanması aktı",
-      "vat_offset": "ƏDV əvəzləşdirilməsi"
+      "vat_offset": "ƏDV əvəzləşdirilməsi",
+      "customer_return": "Alıcıdan qaytarma",
+      "supplier_return": "Tədarükçüyə qaytarma",
+      "receipt_correction": "Daxil olmanın düzəlişi"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -52988,7 +53430,18 @@
       "adjust_advanceOut": "Зачет аванса поставщику",
       "adjust_debts": "Зачет задолженности",
       "adjust_writeoff": "Списание задолженности",
-      "vat_offset": "ƏDV-nin əvəzləşdirilməsi"
+      "vat_offset": "ƏDV-nin əvəzləşdirilməsi",
+      "return_goods": "Malların qaytarılması",
+      "return_vat": "Qaytarmanın ƏDV-si",
+      "return_vatExpense": "Qaytarmanın ƏDV-si",
+      "return_owed": "Qaytarma üzrə alıcıya borc",
+      "return_cost": "Malların tədarükçüyə qaytarılması",
+      "return_supplierVat": "Qaytarmanın ƏDV-si",
+      "return_difference": "Qaytarmanın qiymət fərqi",
+      "return_debt": "İddianın bağlanması",
+      "return_advance": "Düzəliş üzrə avans",
+      "return_restore": "ƏDV-nin bərpası",
+      "vat_restore": "ƏDV-nin bərpası"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -53263,7 +53716,10 @@
       "advance_invoice": "Verilmiş hesab-faktura",
       "debt_adjustment": "Borcun düzəlişi",
       "reconciliation": "Hesablaşmaların yoxlanması aktı",
-      "vat_offset": "ƏDV əvəzləşdirilməsi"
+      "vat_offset": "ƏDV əvəzləşdirilməsi",
+      "customer_return": "Alıcıdan malların qaytarılması",
+      "supplier_return": "Tədarükçüyə malların qaytarılması",
+      "receipt_correction": "Daxil olmanın düzəlişi"
     },
     "operations": {
       "goods": "Mallar (qaimə)",
@@ -53893,7 +54349,7 @@
     "sendToSign": "İmzaya göndər",
     "sending": "Göndərilir…",
     "willSignOnPaper": "Kağızda imzalanacaq",
-    "emas": "Dəyişikliyi ƏMAS-da da qeyd edin: CRM ora heç nə yazmır.",
+    "emas": "Dəyişikliyi ƏMAS-da da qeyd edin: proqram ora heç nə yazmır.",
     "paperCaption": "Əmr belə görünəcək",
     "papers": {
       "order": "Əmr",
@@ -54009,7 +54465,7 @@
     "pageTitle": "Əmək haqqı",
     "managersOnly": "Bu səhifəni kadrlar və administrator görür.",
     "title": "Əmək haqqı, {month}",
-    "about": "Günlər və saatlar tabeldən, məzuniyyət və mükafatlar əmrlərdən gəlir. Sizdən yalnız CRM-in bilmədiyi soruşulur.",
+    "about": "Günlər və saatlar tabeldən, məzuniyyət və mükafatlar əmrlərdən gəlir. Sizdən yalnız proqramın bilmədiyi soruşulur.",
     "monthBefore": "Əvvəlki ay",
     "monthAfter": "Növbəti ay",
     "loading": "Yüklənir…",
@@ -54033,8 +54489,8 @@
     },
     "sector": {
       "title": "Şirkətiniz özəl sektordadır?",
-      "about": "Vergi və sığorta dərəcələri sektordan asılıdır. CRM özəl, neft-qazdan kənar şirkətlərin 2026 və 2027-ci il dərəcələrini bilir. Bir dəfə soruşulur.",
-      "private": "Bəli, özəl: vergiləri CRM hesablasın",
+      "about": "Vergi və sığorta dərəcələri sektordan asılıdır. Proqram özəl, neft-qazdan kənar şirkətlərin 2026 və 2027-ci il dərəcələrini bilir. Bir dəfə soruşulur.",
+      "private": "Bəli, özəl: vergiləri proqram hesablasın",
       "hand": "Dövlət və ya neft-qaz: vergiləri mühasib yazacaq"
     },
     "question": {
@@ -54047,7 +54503,7 @@
       "salaryFirst": "Maaş yazılmayıb, ona görə məbləğ hesablanmır.",
       "salary": {
         "title": "{name}: maaş yazılmayıb. Ayda nə qədər alır?",
-        "about": "Bir dəfə yazılır və kartına düşür. Növbəti aylarda CRM soruşmayacaq.",
+        "about": "Bir dəfə yazılır və kartına düşür. Növbəti aylarda proqram soruşmayacaq.",
         "field": "Aylıq maaş"
       },
       "absent": {
@@ -54061,7 +54517,7 @@
       "leave": {
         "title": "{name}: məzuniyyət {days}. Pulu əvvəlcədən verilib?",
         "about": "{count, plural, other {# gün, orta aylıq {monthly}. Verilibsə, həmin məbləğ indiki ödənişdən çıxılacaq.}}",
-        "unknown": "Son 12 ayın orta maaşı CRM-də yoxdur, onu yazın.",
+        "unknown": "Son 12 ayın orta maaşı proqramda yoxdur, onu yazın.",
         "before": "Bəli, əvvəlcədən verilib",
         "with": "Xeyr, maaşla birlikdə verilsin",
         "change": "Orta maaşı dəyiş",
@@ -54072,7 +54528,7 @@
       },
       "sick": {
         "title": "{name}: xəstəlik {days}. Vərəqə gəlib?",
-        "about": "{count, plural, other {Gəlibsə, # günü şirkət ödəyir. Gəlməyibsə, günlər ödənişsiz qalır, vərəqə gələndə fərqi CRM ayrıca göstərəcək.}}",
+        "about": "{count, plural, other {Gəlibsə, # günü şirkət ödəyir. Gəlməyibsə, günlər ödənişsiz qalır, vərəqə gələndə fərqi proqram ayrıca göstərəcək.}}",
         "aboutState": "{count, plural, other {Şirkət ilk 14 günü ödəyir: bu ayda # gün. Qalan {state} günü DSMF ödəyir.}}",
         "before": "Xəstəlik 1 may 2026-dan əvvəl başlayıb: məbləği köhnə qayda ilə mühasib yazır.",
         "yes": "Bəli, ödə",
@@ -54276,7 +54732,7 @@
         "none": "Heç nə tutulmur"
       },
       "trip": "Ezamiyyət günlərinin məbləği",
-      "counted": "CRM hesablayır",
+      "counted": "Proqram hesablayır",
       "taxesTitle": "Vergi və sığorta",
       "taxesByHand": "Vergini özüm yazım"
     },
@@ -54294,7 +54750,7 @@
       "reliefHint": "Yalnız sənədi varsa. Bir neçəsi varsa, ən böyüyünü seçin",
       "dependents": "Himayəsində 3 və daha çox adam var: üstəlik 50 ₼",
       "until": "Sənəd hansı tarixədək etibarlıdır",
-      "untilHint": "Vaxtı bitəndə CRM güzəşti özü dayandırır. Müddətsizdirsə, boş saxlayın",
+      "untilHint": "Vaxtı bitəndə proqram güzəşti özü dayandırır. Müddətsizdirsə, boş saxlayın",
       "heldTitle": "Aliment və borclar",
       "heldKind": "Növü",
       "held": {
@@ -54307,7 +54763,7 @@
       "sum": "Ayda məbləğ",
       "orSum": "və ya sabit məbləğ",
       "heldEvery": "Hər ay özü tutulur, siz silənədək",
-      "heldAsk": "Boş saxlasanız, CRM hər ay məbləği soruşacaq",
+      "heldAsk": "Boş saxlasanız, proqram hər ay məbləği soruşacaq",
       "addHeld": "Əlavə et"
     },
     "settings": {
@@ -54321,7 +54777,7 @@
       },
       "days": "Hər ayın {pay}-i, {next, select, yes {növbəti ayda} other {həmin ayda}}. Avans yoxdur",
       "daysAdvance": "Avans: ayın {advance}-i, {percent} %. Qalanı: {next, select, yes {növbəti ayın} other {həmin ayın}} {pay}-i",
-      "taxes_private": "Özəl sektor, neft-qazdan kənar: CRM hesablayır",
+      "taxes_private": "Özəl sektor, neft-qazdan kənar: proqram hesablayır",
       "taxes_hand": "Mühasib özü yazır",
       "taxes_none": "Hələ seçilməyib",
       "people": "{count, plural, other {# nəfər}}",
@@ -54348,8 +54804,8 @@
         "long": "Çox uzundur.",
         "many": "Sətir çoxdur.",
         "date": "Tarixi yazın.",
-        "before": "1 may 2026-dan əvvəlki qayda CRM-də yoxdur: məbləği yazın.",
-        "limit": "Ödəniş həddi bu il üçün CRM-də yoxdur: məbləği yazın.",
+        "before": "1 may 2026-dan əvvəlki qayda proqramda yoxdur: məbləği yazın.",
+        "limit": "Ödəniş həddi bu il üçün proqramda yoxdur: məbləği yazın.",
         "noDays": "Sayılan gün qalmır: məbləği yazın."
       },
       "account": {
@@ -54512,7 +54968,7 @@
       "short": "{given, plural, other {Xəbərdarlıq {due} gün olmalıdır, # gün verilib.}}",
       "enough": "{due, plural, other {Xəbərdarlıq vaxtında edilib: ən azı # gün.}}",
       "average": "Müavinət üçün orta aylıq maaş",
-      "averageHint": "CRM son iki tam ayın ortasını götürüb. Qanunda bu hesab dəqiq yazılmayıb, mühasib təsdiqləsin.",
+      "averageHint": "Proqram son iki tam ayın ortasını götürüb. Qanunda bu hesab dəqiq yazılmayıb, mühasib təsdiqləsin.",
       "ask": "{count, plural, other {Xəbərdarlığın qalan # günü pulla ödənilir? İşçinin razılığı lazımdır.}}",
       "paid": "Bəli, razıdır",
       "notPaid": "Xeyr"
@@ -54537,10 +54993,10 @@
       "says": "Dərəcələr {year} il üzrədir: özəl qeyri-neft-qaz sektoru, {job}.",
       "main": "əsas iş yeri",
       "second": "əlavə iş yeri",
-      "yearUnknown": "{year} il üzrə dərəcələr CRM-də yoxdur: tutulmaları mühasib yazır.",
+      "yearUnknown": "{year} il üzrə dərəcələr proqramda yoxdur: tutulmaları mühasib yazır.",
       "currency": "Maaş manatla deyil: tutulmaları mühasib yazır.",
       "byHand": "Tutulmaları mühasib yazır.",
-      "private": "Özəl, qeyri-neft-qaz: CRM hesablayır",
+      "private": "Özəl, qeyri-neft-qaz: proqram hesablayır",
       "hand": "Başqa sektor: mühasib yazır",
       "paidOn": "Ödəniş günü",
       "paidOnHint": "Dərəcələr ödəniş ilinə görə götürülür.",
@@ -54570,14 +55026,14 @@
     "net": "Ödəniləcək",
     "byHand": "əl ilə yazılıb",
     "write": "{name}: məbləği özüm yazım",
-    "byItself": "{name}: CRM hesablasın",
+    "byItself": "{name}: proqram hesablasın",
     "notes": {
       "medicalTogether": "Cəmi 2 500 AZN-dən çoxdur. Tibbi sığortanın həddi bütün məbləğə bir dəfə tətbiq edilib, mühasib yoxlasın.",
       "severanceAverage": "Müavinət üçün orta aylıq maaşı mühasib təsdiqləsin.",
       "belowZero": "Tutulan məbləğ ödəniləcəkdən çoxdur.",
       "overLimit": "Tutulan məzuniyyət pulu maaşın 20%-indən çoxdur. Qanun, adətən, bundan artığına icazə vermir."
     },
-    "check": "Ödənişdən əvvəl mühasib yoxlasın: CRM qaydaları ümumi hal üçün hesablayır.",
+    "check": "Ödənişdən əvvəl mühasib yoxlasın: proqram qaydaları ümumi hal üçün hesablayır.",
     "keptBy": "Yadda saxlayıb: {name}, {date}",
     "print": "Vərəqi aç",
     "save": "Yadda saxla",
@@ -54629,8 +55085,8 @@
     "change": "Dəyiş",
     "done": "Hazır",
     "days": "{count, plural, other {# gün}}",
-    "waits": "Yeri və günləri yazın: CRM normanı özü tapır.",
-    "placeUnknown": "CRM bu yeri tanımadı. Haradır?",
+    "waits": "Yeri və günləri yazın: proqram normanı özü tapır.",
+    "placeUnknown": "Proqram bu yeri tanımadı. Haradır?",
     "dayMissing": "Bir günə nə qədər ödənildiyini yazın.",
     "byAccountant": "Məbləği mühasib hesablayır.",
     "where": "Haraya gedir?",
@@ -54653,7 +55109,7 @@
     "rate": "Bir günə ödənilir",
     "currency": "Valyuta",
     "over": "Normadan {sum} çoxdur. Sənədlə təsdiqlənməsə, bu hissədən vergi və sığorta tutulur.",
-    "noNorm": "Bu hal üçün norma CRM-də yoxdur, mühasib yoxlasın.",
+    "noNorm": "Bu hal üçün norma proqramda yoxdur, mühasib yoxlasın.",
     "places": {
       "baku": "Bakı",
       "nakhchivan": "Naxçıvan şəhəri",
@@ -54695,7 +55151,7 @@
     "own": "Öz işdən çıxmanızı siz yox, administrator yazır.",
     "hireMissing": "İşə qəbul tarixi yazılmayıb. Əmr və hesablama ondan başlayır.",
     "writeHire": "Tarixi yaz",
-    "leftByHand": "{date} tarixində işdən çıxıb. Əmr CRM-də yazılmayıb.",
+    "leftByHand": "{date} tarixində işdən çıxıb. Əmr proqramda yazılmayıb.",
     "leftUnknown": "Əməkdaşın girişi bağlıdır.",
     "why": "Niyə çıxır?",
     "reasons": {
@@ -54717,7 +55173,7 @@
       },
       "cut": {
         "name": "İxtisar",
-        "hint": "Əməkdaşa əvvəlcədən yazılı xəbərdarlıq edilir. Müavinəti CRM işlədiyi illərə görə hesablayır, mühasib yoxlayır."
+        "hint": "Əməkdaşa əvvəlcədən yazılı xəbərdarlıq edilir. Müavinəti proqram işlədiyi illərə görə hesablayır, mühasib yoxlayır."
       },
       "breach": {
         "name": "Kobud pozuntu",
@@ -54738,7 +55194,7 @@
     "groundOptional": "Əsas (istəyə görə)",
     "groundExample": "Məsələn, 22.12.2026 tarixli izahat vərəqi",
     "article": "Qanunun maddəsi (istəyə görə)",
-    "articleHint": "Hüquqşünasınız deyirsə, yazın. CRM maddəni özü seçmir.",
+    "articleHint": "Hüquqşünasınız deyirsə, yazın. Proqram maddəni özü seçmir.",
     "list": "Nəyi təhvil verir?",
     "listHint": "Hər sətirdə bir şey. Siyahı növbəti dəfə üçün yadda qalacaq.",
     "orderNumber": "Əmrin nömrəsi",
@@ -54753,7 +55209,7 @@
     "contractMissing": "Şəxsi işdə müqavilənin nömrəsi yoxdur, əmrdə boş xətt qalacaq.",
     "openContract": "Müqaviləni yaz",
     "unreachable": "Kartda nə mobil nömrə, nə e-poçt var: keçidi göndərmək olmur. Əmri kağızda imzalada bilərsiniz.",
-    "crmBefore": "Bu şəxs CRM-ə də daxil olur. Həmin girişi administrator «Parametrlər → İstifadəçilər»də bağlayır.",
+    "crmBefore": "Bu şəxs proqrama də daxil olur. Həmin girişi administrator «Parametrlər → İstifadəçilər»də bağlayır.",
     "paperCaption": "Əmr belə görünəcək",
     "preview": "Əmrə PDF kimi bax",
     "sample": "Mətn nümunədir: hüquqşünasınız oxusun.",
@@ -54766,7 +55222,7 @@
     "submit": "Əmri imzaya göndər",
     "sending": "Göndərilir…",
     "submitPaper": "Kağızda imzalanacaq",
-    "emas": "Müqavilənin ləğvini ƏMAS-da da qeyd edin: CRM ora heç nə yazmır.",
+    "emas": "Müqavilənin ləğvini ƏMAS-da da qeyd edin: proqram ora heç nə yazmır.",
     "sent": "Əmr yazıldı, imza üçün keçidi ilk {name} aldı.",
     "sentNoDelivery": "Əmr yazıldı, amma keçid {name} adlı şəxsə çatmadı. «Sənədlər»də «Xatırlat» basın.",
     "written": "Əmr yazıldı. Çap edin, imzalananda «Kağızda imzalanıb» basın.",
@@ -54783,7 +55239,7 @@
     "leaveUnknown": "yazılmayıb",
     "closesOn": "{date} tarixində əməkdaş siyahıdan çıxacaq və tətbiqə girişi özü bağlanacaq.",
     "closed": "Əməkdaş siyahıdan çıxarılıb, tətbiqə girişi bağlıdır. Qeydləri tabeldə qalır.",
-    "crmAfter": "CRM-ə girişi hələ açıqdır: administrator onu «Parametrlər → İstifadəçilər»də bağlasın.",
+    "crmAfter": "Proqrama girişi hələ açıqdır: administrator onu «Parametrlər → İstifadəçilər»də bağlasın.",
     "closeNow": "Girişi indi bağla",
     "closeNowAsk": "{name} bu gün işini bitirib? Girişi dərhal bağlanacaq.",
     "closeNowDone": "Giriş bağlandı.",
@@ -54805,7 +55261,7 @@
     },
     "settlement": {
       "title": "Son haqq-hesab",
-      "detail": "CRM son ayın maaşını, qalan məzuniyyəti və tutulmaları hesablayır. Mühasib yoxlayır.",
+      "detail": "Proqram son ayın maaşını, qalan məzuniyyəti və tutulmaları hesablayır. Mühasib yoxlayır.",
       "detailHidden": "Mühasib üçün bir vərəq: işlədiyi günlər və məzuniyyət qalığı. Məbləğləri mühasib yazır.",
       "count": "Hesabla",
       "view": "Hesablamaya bax",

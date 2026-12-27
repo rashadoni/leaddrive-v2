@@ -146,7 +146,7 @@ describe("the boards' list in Bordio's make", () => {
   })
 
   it("several people on a task are their faces in a row; one person keeps the name", async () => {
-    const people = [{ id: "u1", name: "Sabina Hasanova" }, { id: "u2", name: "Gullu Alekberova" }, { id: "u3", name: "Khayala Khankishiyeva" }]
+    const people = [{ id: "u1", name: "Sabina Misal" }, { id: "u2", name: "Gullu Misal" }, { id: "u3", name: "Khayala Misal" }]
     const many = { ...task("m", "Banner"), assignedTo: "u1", assignee: people[0], collaborators: people.slice(1) }
     const crowd = { ...task("x", "Stories"), assignedTo: "u1", assignee: people[0], collaborators: [1, 2, 3, 4, 5].map((n) => ({ id: `c${n}`, name: `Əməkdaş ${n}` })) }
     const one = { ...task("o", "Reels"), assignedTo: "u1", assignee: people[0], collaborators: [] }
@@ -169,8 +169,8 @@ describe("the boards' list in Bordio's make", () => {
     expect(cells).toHaveLength(3)
     // Three people: three faces, the primary first, no name beside them, the names on hover.
     const faces = cells[0].querySelector('[data-testid="assignee-faces"]')!
-    expect([...faces.children].map((f) => f.textContent)).toEqual(["SH", "GA", "KK"])
-    expect(cells[0].textContent).toBe("SHGAKK")
+    expect([...faces.children].map((f) => f.textContent)).toEqual(["SM", "GM", "KM"])
+    expect(cells[0].textContent).toBe("SMGMKM")
     // A face is a filled circle — it has to cover the one under it and be seen on a light page.
     expect((faces.children[1] as HTMLElement).className).toContain("bg-zinc-200")
     // Two letters fit only if the next face covers 3px, not 6: at 6 «GA» read as «G» on the live board.
@@ -178,12 +178,12 @@ describe("the boards' list in Bordio's make", () => {
     expect((faces.children[0] as HTMLElement).className).not.toContain("-ml-")
     // A face sizes itself; the look's rule for single avatars (11px letters) does not reach it.
     expect(faces.querySelector("[data-avatar]")).toBeNull()
-    expect(cells[0].querySelector("[data-assignee-trigger]")?.getAttribute("title")).toBe("Sabina Hasanova, Gullu Alekberova, Khayala Khankishiyeva")
+    expect(cells[0].querySelector("[data-assignee-trigger]")?.getAttribute("title")).toBe("Sabina Misal, Gullu Misal, Khayala Misal")
     // Six people: four faces and how many more.
-    expect([...cells[1].querySelector('[data-testid="assignee-faces"]')!.children].map((f) => f.textContent)).toEqual(["SH", "Ə1", "Ə2", "Ə3", "+2"])
+    expect([...cells[1].querySelector('[data-testid="assignee-faces"]')!.children].map((f) => f.textContent)).toEqual(["SM", "Ə1", "Ə2", "Ə3", "+2"])
     // One person: the face and the name, as before.
     expect(cells[2].querySelector('[data-testid="assignee-faces"]')).toBeNull()
-    expect(cells[2].textContent).toBe("SSabina Hasanova")
+    expect(cells[2].textContent).toBe("SSabina Misal")
 
     // The CRM's own list is untouched: a name and «+N».
     act(() => root.unmount())
@@ -191,7 +191,7 @@ describe("the boards' list in Bordio's make", () => {
     await renderPeople()
     const own = container.querySelector('tr[data-row] td[data-col="assignee"]')!
     expect(own.querySelector('[data-testid="assignee-faces"]')).toBeNull()
-    expect(own.textContent).toBe("SSabina Hasanova+2")
+    expect(own.textContent).toBe("SSabina Misal+2")
     expect(container.querySelector('[data-testid="tasks-table-frame"]')!.className).toContain("rounded-xl")
   })
 

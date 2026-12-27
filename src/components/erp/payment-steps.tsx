@@ -386,9 +386,19 @@ function Returned({ work }: { work: PaymentWork }) {
   const glance = useGlance(start.now.slice(0, 10))
   if (!open || !repaid.length) return null
   const documentOf = (id: string | null) => [...open.advances, ...open.paid].find((one) => one.documentId === id)?.document
+  /** Made from a return, the payment offers the whole of it (rule D-19a): what of it is still to be given back is one press. */
+  const basis = work.saved ? null : start.based
+  const left = basis ? open.advances.find((one) => one.documentId === basis.documentId)?.left ?? "0.00" : ""
+  const over = basis && isSum(work.total) && toUnits(work.total!, SCALE.money) > toUnits(left, SCALE.money)
   return (
     <section className="mt-7" data-testid="payment-returned">
       <Question>{t("whatReturns")}</Question>
+      {over && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl bg-primary/10 p-3.5" data-testid="returned-over">
+          <p className="min-w-0 flex-1 basis-56 leading-snug">{isSum(left) ? t("returnLeft", { left: manat(left) }) : t("returnNone")}</p>
+          {isSum(left) && work.form.lines.length === 1 && <Button variant="outline" className="min-h-10 bg-card max-sm:w-full" onClick={() => work.changeLine(work.form.lines[0].key, { amount: figure(left), vatAmount: null })} data-testid="returned-rest">{t("payRest", { sum: manat(left) })}</Button>}
+        </div>
+      )}
       <ul className="grid gap-2.5">{repaid.map((one) => {
         const document = documentOf(one.documentId)
         return <li key={`${one.documentId}-${one.debtKind}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-muted/60 px-3.5 py-3"><span className="min-w-0 flex-1 basis-44"><b className="block break-words leading-snug">{document ? glance(document) : t("noDocument")}</b><span className="block text-sm leading-snug text-muted-foreground">{t(one.debtKind === "advance" ? "advanceTaken" : "debtOpens")}</span></span><b className="ml-auto whitespace-nowrap text-lg font-extrabold tabular-nums">{manat(one.amount.replace("-", ""))}</b></li>

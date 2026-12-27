@@ -50,12 +50,17 @@ async function statesOf(orgId: string, legalEntityId: string, months: readonly s
     where: { organizationId: orgId, kind: VAT_OFFSET_KIND, legalEntityId, state: { not: "marked" }, date: { in: months.map((month) => asWallClock(offsetMoment(month))) } }, select: { date: true, state: true },
   })
   const stateOf = new Map(documents.map((one) => [wallClock(one.date).slice(0, 7), one.state]))
+  const sum = (event: string, before: boolean) => Prisma.sql`COALESCE(SUM(v."vat") FILTER (WHERE v."event" = ${event} ${before ? Prisma.sql`AND v."date" < m."on" + 1` : Prisma.empty}), 0)`
+  // The same question «Заполнить» asks of each invoice (`lineLeft`).
   const left = (await prisma.$queryRaw`
     SELECT to_char(m."on", 'YYYY-MM') AS "month", EXISTS (
-             SELECT 1 FROM "erp_vat_events" v JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" = 'receipt'
-              WHERE v."organizationId" = ${orgId} AND v."legalEntityId" = ${legalEntityId} AND v."side" = 'purchase' AND v."event" IN ('paid', 'recognized')
-              GROUP BY v."settlementDocumentId"
-             HAVING COALESCE(SUM(CASE v."event" WHEN 'paid' THEN v."vat" ELSE -v."vat" END) FILTER (WHERE v."date" < m."on" + 1), 0) > 0 AND SUM(CASE v."event" WHEN 'paid' THEN v."vat" ELSE -v."vat" END) > 0) AS "left"
+             SELECT 1 FROM (
+               SELECT ${sum("paid", true)} AS "paid", ${sum("recognized", true)} AS "taken", ${sum("charged", true)} AS "charged", ${sum("paid", false)} AS "paidEver", ${sum("recognized", false)} AS "takenEver",
+                      COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < m."on" + 1), false) AS "changed"
+                 FROM "erp_vat_events" v JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" = 'receipt'
+                WHERE v."organizationId" = ${orgId} AND v."legalEntityId" = ${legalEntityId} AND v."side" = 'purchase' AND v."event" IN ('charged', 'paid', 'recognized')
+                GROUP BY v."settlementDocumentId") q
+              WHERE CASE WHEN q."changed" THEN LEAST(LEAST(q."paid", q."charged") - q."taken", LEAST(q."paidEver", q."charged") - q."takenEver") <> 0 ELSE q."paid" > q."taken" AND q."paidEver" > q."takenEver" END) AS "left"
       FROM unnest(ARRAY[${Prisma.join(months.map(lastDayOf))}]::date[]) m("on")`) as { month: string; left: boolean }[]
   const leftOf = new Map(left.map((one) => [one.month, one.left]))
   return months.map((month) => ({ month, state: monthState(month, now, { posted: stateOf.get(month) === "posted", written: stateOf.get(month) === "draft", left: leftOf.get(month) === true }) }))

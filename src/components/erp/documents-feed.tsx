@@ -12,7 +12,7 @@ import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Block, KIND_PICTURE, Picture, Pill, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { BOOK_PAGES } from "@/lib/erp/documents"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { isShelf, SHELVES, type DocumentGlance, type Shelf } from "@/lib/erp/warehouse-work"
 import { useMayWriteKind } from "@/components/erp/use-may-write"
@@ -25,7 +25,7 @@ export function DocumentRow({ one, today }: { one: DocumentGlance; today?: strin
   const { moment } = useDays(today)
   const marked = one.state === "marked"
   return (
-    <Link href={`${DOCUMENT_PAGES[one.kind]}/${one.id}`} className="group grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 border-t py-2.5 first:border-t-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:grid-cols-[2.5rem_minmax(0,1fr)]" data-document={one.number} data-state={one.state}>
+    <Link href={`${BOOK_PAGES[one.kind]}/${one.id}`} className="group grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 border-t py-2.5 first:border-t-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:grid-cols-[2.5rem_minmax(0,1fr)]" data-document={one.number} data-state={one.state}>
       <Picture name={KIND_PICTURE[one.kind]} size="sm" />
       <span className="min-w-0">
         <span className={cn("block break-words font-bold leading-snug group-hover:text-orange-800 dark:group-hover:text-orange-300", marked && "text-muted-foreground line-through")}>{say(one)}</span>

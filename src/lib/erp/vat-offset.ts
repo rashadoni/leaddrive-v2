@@ -41,26 +41,29 @@ export interface OffsetFigures { charged: string; chargedVat: string; paid: stri
 export interface OffsetLine extends OffsetFigures { settlementDocumentId: string }
 
 /** Everything the register knows of an invoice: up to the day asked, and at any time. */
-export interface RegisterSums { charged: string; chargedVat: string; paid: string; paidVat: string; taken: string; takenVat: string; paidVatEver: string; takenVatEver: string }
+export interface RegisterSums { charged: string; chargedVat: string; paid: string; paidVat: string; taken: string; takenVat: string; paidVatEver: string; takenVatEver: string; /** Goods of it went back, or its price was changed (card 040). */ changed?: boolean }
 /**
  * The line «Заполнить» makes of an invoice, or none (rules P-04, P-07): what was charged and paid less what was taken — by this document
  * too. An invoice more was taken of than was paid has no line, and no minus (rule I-07a). A payment a later month has already taken is
- * not offered to an earlier one: the VAT is not taken twice (rule I-06).
+ * not offered to an earlier one: the VAT is not taken twice (rule I-06). Of an invoice whose goods went back since, no more is taken than it is
+ * charged with now, and what was taken over that comes back with a minus, in a line of its own (rule V-04).
  */
 export function lineLeft(of: RegisterSums): OffsetFigures | null {
-  const amount = least(units(of.paidVat) - units(of.takenVat), units(of.paidVatEver) - units(of.takenVatEver))
-  if (amount <= 0n) return null
+  const mayTake = (paid: string) => (of.changed ? least(units(paid), units(of.chargedVat)) : units(paid))
+  const amount = least(mayTake(of.paidVat) - units(of.takenVat), mayTake(of.paidVatEver) - units(of.takenVatEver))
+  if (amount === 0n || (amount < 0n && !of.changed)) return null
   const left = (from: string, taken: string) => text(units(from) - units(taken))
   return { charged: left(of.charged, of.taken), chargedVat: left(of.chargedVat, of.takenVat), paid: left(of.paid, of.taken), paidVat: left(of.paidVat, of.takenVat), amount: text(amount) }
 }
 
 /** The sum without VAT that leaves the register with a VAT: VAT × 100 / 18 — 5 762,72 where 5 762,71 was paid; the kopeck stays there (rules P-07, K-02). */
-export const netOfTaken = (vat: string): string => text((units(vat) * 100n * 2n + 18n) / 36n)
+export const netOfTaken = (vat: string): string => { const sum = units(vat); return text(((sum < 0n ? -sum : sum) * 100n * 2n + 18n) / 36n * (sum < 0n ? -1n : 1n)) }
 
 /** «Сумма к зачету» between the accounts the invoice's VAT stands on, by their VAT; the last takes the rest (rule P-08). */
 export function divideOffset(amount: string, parts: readonly { vat: string }[]): string[] {
   const whole = parts.reduce((sum, one) => sum + units(one.vat), 0n)
   if (whole <= 0n) return parts.map(() => "0.00")
+  if (units(amount) < 0n) return divideOffset(text(-units(amount)), parts).map((share) => text(-units(share)))
   let left = units(amount)
   return parts.map((one, index) => {
     const share = index === parts.length - 1 ? left : least(left, (units(amount) * units(one.vat) * 2n + whole) / (whole * 2n))
@@ -128,7 +131,7 @@ export const offsetSchema = z.object({
   /** «Дата остатков»; not named — the last day of the month. */
   balancesOn: day.optional(),
   comment: z.string().max(DOCUMENT_LIMITS.comment).default(""),
-  lines: z.array(z.object({ settlementDocumentId: id, charged: sum, chargedVat: sum, paid: sum, paidVat: sum, amount: sum.refine((value) => !value.startsWith("-")) }).strict()).max(DOCUMENT_LIMITS.openingLines).default([]),
+  lines: z.array(z.object({ settlementDocumentId: id, charged: sum, chargedVat: sum, paid: sum, paidVat: sum, amount: sum }).strict()).max(DOCUMENT_LIMITS.openingLines).default([]),
   post: z.boolean().optional(),
   key: z.string().min(8).max(100).optional(),
 }).strict()

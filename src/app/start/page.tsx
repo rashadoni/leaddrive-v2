@@ -2,7 +2,6 @@ import { headers } from "next/headers"
 import { isStaffDriveHost } from "@/lib/brand"
 import type { Metadata } from "next"
 import { StartView } from "@/components/trial/start-view"
-import { dashboardFont } from "@/lib/fonts/dashboard-font"
 import { readCameFrom } from "@/lib/came-from"
 import { readTrialWants } from "@/lib/trial/trial"
 
@@ -29,10 +28,5 @@ async function cameFrom(from: string | string[] | undefined) {
  */
 export default async function StartPage({ searchParams }: { searchParams: Search }) {
   const { for: asked, from } = await searchParams
-  // The font is staffdrive.app's too; the page takes it only for a person sent by that site (trial.css).
-  return (
-    <div className={dashboardFont.variable}>
-      <StartView initialWants={readTrialWants([asked].flat())} from={await cameFrom(from)} />
-    </div>
-  )
+  return <StartView initialWants={readTrialWants([asked].flat())} from={await cameFrom(from)} />
 }

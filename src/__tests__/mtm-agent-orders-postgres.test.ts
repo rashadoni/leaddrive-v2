@@ -420,8 +420,9 @@ pgDescribe("an agent's order on a real Postgres, under the tenant policy", () =>
       const nearCard = await card(near.body.data.order.id)
       expect(nearCard.field.check).toMatchObject({ place: "at_client", missed: [] })
       expect(nearCard.field.photos).toMatchObject([{ url: "/uploads/mtm/shelf-1.jpg" }])
-      // Nobody's GPS reaches the bigger list.
-      expect(JSON.stringify((await call(route.office, "GET", "/pharmacy-orders?source=agent")).body.data)).not.toContain("40.42")
+      // Nobody's GPS reaches the bigger list. Its times are left out of the search: «16:06:40.420Z» is no latitude.
+      const list = JSON.stringify((await call(route.office, "GET", "/pharmacy-orders?source=agent")).body.data)
+      expect(list.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "")).not.toContain("40.42")
       await rules({ agentOrderAtClient: "off", agentOrderRouteDay: "off", agentOrderShelfPhoto: "off" })
     })
 

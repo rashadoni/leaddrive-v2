@@ -18,7 +18,8 @@ import { hasMoney, moneyInForce, negateMoney, NO_MONEY, sameMoney, summedMoney, 
 type Tx = any
 
 /** What a document's own posting is: an ordinary one, «Ввод остатков», «Операция», «Сторно документа». */
-export type PostingKind = "regular" | "opening" | "manual" | "document_storno"
+/** "return" — a document that follows an invoice (card 040): its lines may stand below zero. */
+export type PostingKind = "regular" | "opening" | "manual" | "document_storno" | "return"
 const ROWS_A_STATEMENT = 1000
 
 /** «Приход» — onto the warehouse, «Расход» — off it. */

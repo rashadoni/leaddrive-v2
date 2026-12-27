@@ -12,7 +12,7 @@ import { monitoringProfilePatchSchema } from "@/lib/social/monitoring-profile-sc
 type Context = { params: Promise<{ id: string }> }
 
 /**
- * Pause / resume / stop one profile. `resume` is the Bahruz Şiraliyev path: it
+ * Pause / resume / stop one profile. `resume` is the Bahruz Mişal path: it
  * rebuilds a collection plan from vocabulary the subject already holds, so the
  * operator retypes nothing and the archive is reused before any external
  * collection.

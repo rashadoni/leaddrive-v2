@@ -60,7 +60,7 @@ const ZEYTUN: Scenario = {
     today: "2026-10-11",
     generatedAt: "2026-10-11T14:54:00.000Z",
     // The director's and the office manager's cards are not field staff.
-    rows: [row({ agentId: "adm", name: "Togrul", role: "ADMIN" }), row({ agentId: "mgr", name: "Office Manager", role: "MANAGER" }), row({ agentId: "a1", name: "Seymur Məmmədov" })],
+    rows: [row({ agentId: "adm", name: "Togrul", role: "ADMIN" }), row({ agentId: "mgr", name: "Office Manager", role: "MANAGER" }), row({ agentId: "a1", name: "Seymur Misal" })],
     lastVisitAt: "2026-10-08T12:01:07.987Z",
     workdayEnabled: false,
   },
@@ -71,11 +71,11 @@ const ZEYTUN: Scenario = {
     todayIsWorkingDay: false,
     week: weekOf("2026-10-05"),
     items: [
-      { kind: "contactCreateRequests", count: 1, date: "2026-10-08", people: ["Seymur Məmmədov"], peopleCount: 1, types: [] },
+      { kind: "contactCreateRequests", count: 1, date: "2026-10-08", people: ["Seymur Misal"], peopleCount: 1, types: [] },
       { kind: "olderAlerts", count: 6, date: "2026-10-08", people: [], peopleCount: 0, types: [{ type: "OUT_OF_ZONE", count: 5 }, { type: "LONG_BREAK", count: 1 }] },
       { kind: "photosPendingReview", count: 2, date: "2026-10-07", people: [], peopleCount: 0, types: [] },
     ],
-    nextWorkday: { date: "2026-10-12", agents: 1, withoutRoute: 1, agentId: "a1", people: ["Seymur Məmmədov"] },
+    nextWorkday: { date: "2026-10-12", agents: 1, withoutRoute: 1, agentId: "a1", people: ["Seymur Misal"] },
   },
   plan: [...points("a1", "2026-10-07", 3, 1), ...points("a1", "2026-10-08", 4, 1)],
   visits: [...visits("a1", "2026-10-07", 1), ...visits("a1", "2026-10-08", 1)],
@@ -90,8 +90,8 @@ const ZEYTUN: Scenario = {
     quality: { visits: 2, atPlace: 2, awayFromPlace: 0, placeUnknown: 0, withPhoto: 2, tooLong: 1, tooShort: 1, longMinutes: 120, shortMinutes: 2 },
     setup: [{ kind: "customersWithoutPin", count: 69, total: 72 }, { kind: "contactsUnclassified", count: 321, total: 321 }, { kind: "noVisitNorms", count: 0, total: 0 }],
     recentVisits: [
-      { id: "v2", at: "2026-10-08T12:01:08.000Z", customerName: "Klinika 2", agentName: "Seymur Məmmədov", durationMinutes: 1, flag: "short" },
-      { id: "v1", at: "2026-10-07T18:14:51.000Z", customerName: "Klinika 1", agentName: "Seymur Məmmədov", durationMinutes: 798, flag: "long" },
+      { id: "v2", at: "2026-10-08T12:01:08.000Z", customerName: "Klinika 2", agentName: "Seymur Misal", durationMinutes: 1, flag: "short" },
+      { id: "v1", at: "2026-10-07T18:14:51.000Z", customerName: "Klinika 1", agentName: "Seymur Misal", durationMinutes: 798, flag: "long" },
     ],
   },
 }
@@ -106,7 +106,7 @@ const TUESDAY: Scenario = {
     generatedAt: "2026-10-13T07:42:00.000Z",
     rows: [
       row({ agentId: "adm", name: "Togrul", role: "ADMIN" }),
-      row({ agentId: "a1", name: "Seymur Məmmədov", route: { visited: 3, total: 8 }, lastGpsAt: "2026-10-13T07:40:00.000Z", visitCount: 3, visits: [open("Mərkəzi Klinika", "2026-10-13T07:31:00.000Z")], nextStop: { customerName: "Aptek 12", plannedAt: "2026-10-13T08:30:00.000Z" } }),
+      row({ agentId: "a1", name: "Seymur Misal", route: { visited: 3, total: 8 }, lastGpsAt: "2026-10-13T07:40:00.000Z", visitCount: 3, visits: [open("Mərkəzi Klinika", "2026-10-13T07:31:00.000Z")], nextStop: { customerName: "Aptek 12", plannedAt: "2026-10-13T08:30:00.000Z" } }),
       row({ agentId: "a2", name: "Leyla Həsənova", route: { visited: 1, total: 6 }, lastGpsAt: "2026-10-13T07:38:00.000Z", visitCount: 1, visits: [closed("Poliklinika 4", "2026-10-13T06:10:00.000Z", "2026-10-13T06:35:00.000Z")], nextStop: { customerName: "Hospital 2", plannedAt: "2026-10-13T08:00:00.000Z" } }),
       row({ agentId: "a3", name: "Aysel Quliyeva", route: { visited: 5, total: 7 }, lastGpsAt: "2026-10-13T07:41:00.000Z", visitCount: 5, visits: [open("Aptek 12", "2026-10-13T07:20:00.000Z")], nextStop: { customerName: "Klinika 7", plannedAt: null } }),
       row({ agentId: "a4", name: "Rauf Quliyev", route: { visited: 0, total: 5 }, nextStop: { customerName: "Aptek 3", plannedAt: "2026-10-13T06:00:00.000Z" }, openAlerts: 1 }),
@@ -140,7 +140,7 @@ const TUESDAY: Scenario = {
     base: { subject: "contacts", grouping: "class", total: 502, visited: 158, groups: [{ key: "VIP", total: 12, visited: 9 }, { key: "A", total: 80, visited: 41 }, { key: "B", total: 260, visited: 88 }, { key: "C", total: 150, visited: 20 }] },
     quality: { visits: 31, atPlace: 28, awayFromPlace: 2, placeUnknown: 1, withPhoto: 27, tooLong: 0, tooShort: 2, longMinutes: 120, shortMinutes: 2 },
     setup: [],
-    recentVisits: [{ id: "v9", at: "2026-10-13T07:31:00.000Z", customerName: "Mərkəzi Klinika", agentName: "Seymur Məmmədov", durationMinutes: null, flag: null }],
+    recentVisits: [{ id: "v9", at: "2026-10-13T07:31:00.000Z", customerName: "Mərkəzi Klinika", agentName: "Seymur Misal", durationMinutes: null, flag: null }],
   },
 }
 
@@ -259,7 +259,7 @@ describe("Zeytun Pharma, Sunday 11 October", () => {
     await render("ru", ZEYTUN)
     const request = attentionRow("contactCreateRequests")!
     expect(request.querySelector("p")?.textContent).toBe("Заявка на нового клиента")
-    expect(request.textContent).toContain("Seymur Məmmədov · ждёт с 8 окт.")
+    expect(request.textContent).toContain("Seymur Misal · ждёт с 8 окт.")
     expect(request.querySelector("a")?.textContent).toBe("Открыть заявку")
     // The request queue unfolded, not the list of existing clients (owner, 2026-10-20).
     expect(request.querySelector("a")?.getAttribute("href")).toBe("/mtm/contacts?requests=open")
@@ -276,7 +276,7 @@ describe("Zeytun Pharma, Sunday 11 October", () => {
 
     const next = attentionRow("next-workday")!
     expect(next.querySelector("p")?.textContent).toBe("На завтра нет маршрута")
-    expect(next.textContent).toContain("понедельник, 12 октября · без плана: Seymur Məmmədov")
+    expect(next.textContent).toContain("понедельник, 12 октября · без плана: Seymur Misal")
     expect(next.querySelector("a")?.getAttribute("href")).toBe("/mtm/routes?planAgentId=a1&planDate=2026-10-12")
 
     expect(Array.from(container.querySelectorAll("[data-testid='mtm-home-attention'] li")).map((item) => item.getAttribute("data-testid"))).toEqual([
@@ -348,7 +348,7 @@ describe("Zeytun Pharma, Sunday 11 October", () => {
     await render("ru", ZEYTUN)
     const rows = teamRows()
     expect(rows).toHaveLength(1)
-    expect(rows[0].textContent).toContain("Seymur Məmmədov")
+    expect(rows[0].textContent).toContain("Seymur Misal")
     expect(rows[0].textContent).toContain("активности нет")
     expect(cells(rows[0]).map((cell) => cell.getAttribute("data-tone"))).toEqual(["none", "none", "partial", "partial", "none", "off", "off"])
     expect(cells(rows[0]).map((cell) => cell.textContent)).toEqual(["–", "–", "1/3", "1/4", "–", "", ""])
@@ -446,7 +446,7 @@ describe("a working Tuesday with five agents", () => {
     serve(TUESDAY)
     await render("ru", TUESDAY)
     const rows = teamRows()
-    expect(rows.map((item) => item.querySelector("button")?.textContent)).toEqual(["Aysel Quliyeva", "Seymur Məmmədov", "Leyla Həsənova", "Rauf Quliyev", "Nigar Əliyeva"])
+    expect(rows.map((item) => item.querySelector("button")?.textContent)).toEqual(["Aysel Quliyeva", "Seymur Misal", "Leyla Həsənova", "Rauf Quliyev", "Nigar Əliyeva"])
     expect(rows[0].textContent).toContain("на визите")
     expect(rows[0].textContent).toContain("Aptek 12, с 11:20")
     expect(rows[2].textContent).toContain("в пути")
