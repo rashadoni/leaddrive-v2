@@ -74,7 +74,8 @@ async function finance() {
   form.set("file", new File([`\uFEFF${text}\r\n`], "cixaris-kart.csv", { type: "text/csv" }));
   const read = await api("POST", "/api/finance/bank/statements", null, form);
   if (read.kind !== "imported" || read.added !== spent.length) throw new Error(`the card's statement was not read: ${JSON.stringify(read).slice(0, 300)}`);
-  for (const line of (await api("GET", "/api/finance/bank")).lines) await api("POST", `/api/finance/bank/lines/${line.id}`, { kind: "other", category: "expense" });
+  const ours = new Set(spent.map((one) => one.who));
+  for (const line of (await api("GET", "/api/finance/bank")).lines.filter((one) => ours.has(one.counterpartyName))) await api("POST", `/api/finance/bank/lines/${line.id}`, { kind: "other", category: "expense" });
   const kinds = (await api("GET", "/api/finance/bank/expenses")).findings.map((one) => one.kind).sort();
   if (kinds.join() !== "dearer,double,monthly") throw new Error(`the expenses worth a look are ${kinds.join() || "none"}`);
 
@@ -107,7 +108,7 @@ async function warehouse() {
     after = counted.next;
   }
   // The promotion that went wrong: bought at 9.40, sold at 8.60.
-  const items = listOf(await api("GET", "/api/v1/warehouse/nomenclature"), "items", "nomenclature");
+  const items = listOf(await api("GET", `/api/v1/warehouse/nomenclature?search=${encodeURIComponent("Zeytun")}`), "items");
   const oil = items.find((one) => one.name === "Zeytun yağı 1 l");
   const sales = listOf(await api("GET", "/api/v1/warehouse/documents/sale"), "documents", "items");
   const like = await api("GET", `/api/v1/warehouse/documents/sale/${sales.find((one) => (one.counterpartyName ?? "").startsWith("Bağ Restoranı") && one.state === "posted").id}`);
