@@ -40,7 +40,8 @@ describe("two ERP modules, two switches", () => {
       const row = { ...TENANT, features: change.features, modules: change.modules }
       const opened = menuOf(row).filter((href) => !before.includes(href))
       expect(opened).toContain(`/${id}`)
-      expect(opened.filter((href) => href !== `/${id}` && !href.startsWith(`/${id}/`))).toEqual([])
+      // «Məhsul üzrə qazanc» stands in «Analytics», but its figures are the books' own: it comes and goes with them (owner 2026-12-27).
+      expect(opened.filter((href) => href !== `/${id}` && !href.startsWith(`/${id}/`))).toEqual(id === "accounting" ? ["/reports/products"] : [])
       expect(before.filter((href) => !menuOf(row).includes(href))).toEqual([])
       expect(readTenantModules(row).features).toContain(id)
 

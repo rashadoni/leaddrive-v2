@@ -91,7 +91,7 @@ beforeEach(() => {
   window.history.replaceState = (...args) => { replaceState(...args); window.dispatchEvent(new Event("address")) }
   sent = []; asked = []; refuse = null; said.length = 0; session.data.user.role = "admin"; session.data.user.modules = {}
   answers = {
-    "GET /api/finance/bank": bank(), "GET /api/finance/money": list(), "GET /api/finance/bank/lines/q1/choices": [PART.suggestions[0].candidate, { kind: "invoice", id: "i8", number: "INV-8", party: "Başqa MMC", amount: 1000, currency: "AZN", day: null, about: null }],
+    "GET /api/finance/bank": bank(), "GET /api/finance/money": list(), "GET /api/finance/bank/expenses": { findings: [], regular: [], read: true }, "GET /api/finance/bank/lines/q1/choices": [PART.suggestions[0].candidate, { kind: "invoice", id: "i8", number: "INV-8", party: "Başqa MMC", amount: 1000, currency: "AZN", day: null, about: null }],
     "GET /api/finance/bank-accounts": [{ id: "a1", accountName: "Hesab a1", bankName: "Nümunə Bank", accountNumber: "AZ21-a1", currency: "AZN", isDefault: true, isActive: true }, { id: "a9", accountName: "Köhnə", bankName: "Başqa Bank", currency: "AZN", isDefault: false, isActive: false }],
     "POST /api/finance/bank/lines/sure": { done: 1, confirmed: ["s1"], skipped: [] },
   }
@@ -339,6 +339,49 @@ describe("a statement", () => {
     await bring()
     expect(text("statement-problem")).toBe(az.finance.bank.refused.FILE_PDF)
     expect(find("choose-file")).toBeTruthy()
+  })
+})
+
+// «Xərclərə nəzər» (owner 2026-12-27, docs/mockups/owner-money): what is worth a look, and the answer to it.
+describe("the expense check", () => {
+  const paid = (id: string, on: string, amount: number, purpose = "Daşınma, hesab 311") => ({ id, on, amount, purpose })
+  const twice = { key: "double:a:b", kind: "double", name: "«Yol Logistika» MMC", currency: "AZN", amount: 1240, lines: [paid("a", "2026-12-03", 1240), paid("b", "2026-12-03", 1240)], answer: null as string | null }
+  const dearer = { key: "dearer:n:x:2026-12", kind: "dearer", name: "«Sürət Net» MMC", currency: "AZN", amount: 47, was: 130, now: 177, percent: 36, months: 4, lines: [paid("c", "2026-11-05", 130, "İnternet"), paid("d", "2026-12-05", 177, "İnternet")], answer: null }
+  const monthly = { key: "monthly:n:foto", kind: "monthly", name: "Foto Stok Pro", currency: "USD", amount: 89, months: 9, total: 801, dayOfMonth: 5, lines: [paid("e", "2026-12-05", 89, "Kart")], answer: null }
+  const regular = [{ key: "r1", name: "Plaza", purpose: "Icarə", currency: "AZN", amount: 2400, dayOfMonth: 1, months: 12 }, { key: "r2", name: "Foto Stok Pro", purpose: null, currency: "USD", amount: 89, dayOfMonth: 5, months: 9 }]
+  const path = "/api/finance/bank/expenses"
+  const has = (findings: unknown[]) => { answers[`GET ${path}`] = { findings, regular, read: true } }
+
+  it("counts them on its tab, says each in words, never adds currencies, and remembers the answer", async () => {
+    has([twice, dearer, monthly])
+    await show()
+    expect(text("look-count")).toBe("3")
+    await press(find("view-expenses"))
+    expect(window.location.search).toBe("?view=expenses")
+    expect(text("expenses-headline")).toBe("3 xərcə baxmaq lazımdır")
+    expect(text("expenses-monthly")).toBe("2 400 ₼ · 89 $")
+    const cards = all("expense").map((card) => card.textContent!.replace(/\s+/g, " "))
+    expect(cards[0]).toContain("3 dekabr eyni alana, eyni təyinatla eyni məbləğ iki dəfə çıxıb.")
+    expect(cards[1]).toContain("4 ay 130 ₼ idi, indi 177 ₼: 36% artıb. İldə 564 ₼ edir.")
+    expect(cards[2]).toContain("9 aydır hər ay çıxır, cəmi 801 $.")
+    has([{ ...twice, answer: "act" }, dearer, monthly])
+    await press(find("expense-act"))
+    expect(sent).toEqual([{ method: "PUT", path, body: { key: "double:a:b", answer: "act" } }])
+    expect([text("look-count"), text("expenses-back")]).toEqual(["2", "1 240 ₼"])
+    expect(text("expenses-answered")).toContain("Geri istəyəcəyəm")
+    await press(find("expense-undo"))
+    expect(sent[1].body).toEqual({ key: "double:a:b", answer: null })
+  })
+
+  it("a reader has no buttons, a refusal is said, and nothing found is said plainly", async () => {
+    has([twice]); refuse = { path, code: "x" }
+    await show("/finance/bank?view=expenses")
+    await press(find("expense-fine"))
+    expect(said.map((one) => one.text)).toEqual(["Cavab yadda qalmadı. Yenidən yoxlayın."])
+    await act(async () => { root.unmount() })
+    session.data.user.role = "viewer"; has([])
+    await show("/finance/bank?view=expenses")
+    expect([find("expense-act"), text("expenses-headline")]).toEqual([null, "Şübhəli xərc tapılmadı"])
   })
 })
 

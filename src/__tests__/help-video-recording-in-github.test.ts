@@ -7,6 +7,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
+import { checkBrought } from "../../scripts/help-videos/brought-films.mjs"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
 import { EVENING, filmPlan, MORNING, sectionOf } from "../../scripts/help-video/film-plan.mjs"
@@ -41,6 +42,28 @@ describe("the next master set", () => {
     expect(() => nextManifest(current, [])).toThrow(/no new films/)
     const same = nextManifest(current, film("personnel-reports.az", A))
     expect(() => nextManifest(same, film("personnel-reports.az", A))).toThrow(/already holds/)
+  })
+})
+
+describe("films made outside the recording workflow", () => {
+  const list = line(A, "x.az.VOICE.mp4") + line(B, "x.az.poster.jpg")
+
+  it("publishes exactly the files main names, and nothing swapped, missing or added", () => {
+    expect(() => checkBrought(list, [["x.az.VOICE.mp4", A], ["x.az.poster.jpg", B]])).not.toThrow()
+    expect(() => checkBrought(list, [["x.az.VOICE.mp4", C], ["x.az.poster.jpg", B]])).toThrow(/not the file the list names/)
+    expect(() => checkBrought(list, [["x.az.VOICE.mp4", A]])).toThrow("missing: x.az.poster.jpg")
+    expect(() => checkBrought(list, [["x.az.VOICE.mp4", A], ["x.az.poster.jpg", B], ["notes.jpg", C]])).toThrow(/not in the list/)
+    expect(() => checkBrought("", [])).toThrow(/no film is named/)
+    expect(() => checkBrought("oops\n", [])).toThrow(/cannot read/)
+  })
+
+  it("comes only from a draft, which people outside the repository cannot see", () => {
+    const workflow = readFileSync(".github/workflows/publish-help-videos.yml", "utf8")
+    const draft = workflow.indexOf("--json isDraft"), download = workflow.indexOf("gh release download"), check = workflow.indexOf("brought-films.mjs films")
+    expect(draft).toBeGreaterThan(0)
+    expect(download).toBeGreaterThan(draft)
+    expect(check).toBeGreaterThan(download)
+    expect(workflow).toContain("persist-credentials: false")
   })
 })
 
