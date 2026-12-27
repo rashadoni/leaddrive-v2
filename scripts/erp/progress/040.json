@@ -1,0 +1,15 @@
+{
+ "key": "040",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/040-goods-returns-and-receipt-correction",
+  "taken_at": "2026-12-27",
+  "history": [
+   {
+    "date": "2026-12-27",
+    "what": "take",
+    "branch": "erp/040-goods-returns-and-receipt-correction"
+   }
+  ]
+ }
+}
