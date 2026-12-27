@@ -76,8 +76,8 @@ const CHAT_ICON = `<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="11"
 const CSS = `
 #ld-phone-veil{position:fixed;inset:0;z-index:2147482000;background:linear-gradient(90deg,rgba(9,14,24,.16),rgba(9,14,24,.5) 72%);opacity:0;transition:opacity .45s;pointer-events:none}
 #ld-phone,#ld-phone *{box-sizing:border-box}#ld-phone{position:fixed;z-index:2147482001;right:56px;top:50%;width:380px;height:768px;margin-top:-384px;padding:10px;border-radius:46px;background:#0d1117;box-shadow:0 0 0 2px #3a4250,0 40px 90px rgba(5,9,18,.55);transform:translateX(480px);transition:transform .55s cubic-bezier(.2,.8,.25,1);font-family:Inter,Roboto,system-ui,sans-serif}
-#ld-phone[data-place=middle]{right:calc(50% - 190px)}
-#ld-phone.here{transform:none}#ld-phone-veil.here{opacity:1}
+#ld-phone[data-place=middle]{right:calc(50% - 190px);transform:translateX(calc(50vw + 260px))}
+#ld-phone.here,#ld-phone[data-place=middle].here{transform:none}#ld-phone-veil.here{opacity:1}
 #ld-phone .screen{position:relative;width:360px;height:748px;border-radius:37px;overflow:hidden;background:#F0F4F1}
 #ld-phone .bar{position:absolute;inset:0 0 auto;height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:13px;font-weight:600;color:#162E28;z-index:4;pointer-events:none}
 #ld-phone .bar i{display:inline-block;width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;margin-left:6px;vertical-align:-1px;background:linear-gradient(90deg,currentColor 72%,transparent 72%) content-box;padding:1.5px}
@@ -119,32 +119,34 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
   const everywhere = (on) => page.evaluate((on) => { for (const id of ["ld-phone", "ld-phone-veil", "ld-phone-whose"]) document.getElementById(id)?.classList.toggle("here", on); document.getElementById("ld-pilot-cursor")?.classList.toggle("finger", on) }, on)
   const homeScreen = (on) => page.evaluate((on) => { document.querySelector("#ld-phone .home").hidden = !on; document.querySelector("#ld-phone .bar").style.color = on ? "#fff" : "" }, on)
   const touch = async (at) => {
-    const box = await at.boundingBox().catch(() => null)
+    const box = await at.boundingBox({ timeout: 2000 }).catch(() => null)
     if (!box) return false
     await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 40), { steps: 14 })
     await page.waitForTimeout(220)
     return true
   }
   // A browser scrolls sideways what a phone never does: a clipped card slid out of its frame after a press on its field.
-  const upright = (at) => at.evaluate((el) => { for (let box = el.parentElement; box; box = box.parentElement) if (box.scrollLeft && getComputedStyle(box).overflowX === "hidden") box.scrollLeft = 0 }).catch(() => {})
+  const upright = (at) => at.evaluate((el) => { for (let box = el.parentElement; box; box = box.parentElement) if (box.scrollLeft && getComputedStyle(box).overflowX === "hidden") box.scrollLeft = 0 }, null, { timeout: 2000 }).catch(() => {})
   const missing = (what) => { console.log(`    ! not on ${person}'s phone: ${what}`); return false }
   const phone = {
     inside, frame,
     async come() { await everywhere(true); await page.waitForTimeout(650); return phone },
     async away() { await everywhere(false); await page.waitForTimeout(500) },
     waitFor: (what, timeout = 9000) => inside(what).waitFor({ state: "visible", timeout }).then(() => true).catch(() => { console.log(`    ! waited for in vain on ${person}'s phone: ${what}`); return false }),
-    async see(what) { const at = inside(what); await at.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" })).catch(() => {}); await page.waitForTimeout(450); return (await touch(at)) || missing(what) },
+    gone: (what, timeout = 12000) => inside(what).waitFor({ state: "hidden", timeout }).catch(() => console.log(`    ! still on ${person}'s phone: ${what}`)),
+    // A thing that is not there costs the scene three seconds, not the browser's thirty.
+    async see(what) { const at = inside(what); await at.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" }), null, { timeout: 3000 }).catch(() => {}); await page.waitForTimeout(450); return (await touch(at)) || missing(what) },
     async press(what, { timeout = 9000 } = {}) {
       const at = inside(what)
       if (!(await at.waitFor({ state: "visible", timeout }).then(() => true).catch(() => false))) return missing(what)
-      await at.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "nearest" })).catch(() => {}); await upright(at)
+      await at.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "nearest" }), null, { timeout: 2000 }).catch(() => {}); await upright(at)
       await touch(at); await at.click({ timeout: 5000 }).catch((e) => console.log(`    ! ${person}'s phone did not take a press on ${what}: ${e.message.split("\n")[0]}`))
       await page.waitForTimeout(420); return true
     },
     async type(what, text, delay = 42) {
       const at = inside(what)
       if (!(await at.waitFor({ state: "visible", timeout: 9000 }).then(() => true).catch(() => false))) return missing(what)
-      await touch(at); await at.click().catch(() => {}); await upright(at); await at.fill("").catch(() => {}); await at.pressSequentially(text, { delay }).catch(() => {}); return true
+      await touch(at); await at.click({ timeout: 3000 }).catch(() => {}); await upright(at); await at.fill("", { timeout: 3000 }).catch(() => {}); await at.pressSequentially(text, { delay }).catch(() => {}); return true
     },
     /** A notification over whatever is on the phone. */
     async note({ app = "time", title, body }) {

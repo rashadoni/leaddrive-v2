@@ -365,6 +365,9 @@ async function produceLanguage(lang) {
     // Without these two, headless glyph hinting packs letters together («ASANxidmət», «Təcilihalda»).
     args: [
       "--font-render-hinting=none", "--enable-font-subpixel-positioning",
+      // The paper an employee signs stands in the phone's frame without the site's own headers: to Chromium such a page comes
+      // from nowhere, and it may not ask this computer for anything.
+      ...(process.env.TIME_PHONE_DIR ? ["--disable-features=LocalNetworkAccessChecks"] : []),
       ...(deviceScale > 1 ? [`--force-device-scale-factor=${deviceScale}`, `--window-size=${viewport.width},${viewport.height}`, "--hide-scrollbars"] : []),
     ],
   });

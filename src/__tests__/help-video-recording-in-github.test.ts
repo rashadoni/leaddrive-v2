@@ -8,6 +8,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
+import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
+import { filmPlan, MORNING } from "../../scripts/help-video/film-plan.mjs"
 import { phrasesOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
 
 const A = "a".repeat(64), B = "b".repeat(64), C = "c".repeat(64)
@@ -110,5 +112,46 @@ describe("the narration", () => {
     expect(calls).toHaveLength(7)
     for (const call of calls) expect(call).toMatch(/^--voice ru-RU-SvetlanaNeural --rate=\+25% --file \S+scene-0\d\.mp3\.txt --write-media \S+scene-0\d\.mp3\.part$/)
     expect(readdirSync(made).sort()).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `scene-0${n}.mp3`))
+  })
+})
+
+describe("who films what", () => {
+  const every = async () => Object.keys((await import("../../video/scenarios/overrides.mjs")).default).filter((name) => name.startsWith("personnel-"))
+
+  it("gives every lesson of every language to one machine, and no machine more than it can film in an hour", async () => {
+    const lessons = await every(), { include } = filmPlan(lessons.join(" "), "az,ru,en")
+    for (const lang of ["az", "ru", "en"]) expect(include.filter((one) => one.lang === lang).flatMap((one) => one.lessons.split(" ")).sort()).toEqual([...lessons].sort())
+    expect(new Set(include.map((one) => one.name)).size).toBe(include.length)
+    for (const one of include) expect(one.lessons.split(" ").length).toBeLessThanOrEqual(5)
+    expect(() => filmPlan("personnel-today personnel-today", "az")).toThrow("twice")
+  })
+
+  // «Günü başlat» pressed at half past two is a lesson about being five hours late.
+  it("films the lessons that begin the day before nine, and the rest in the middle of it", async () => {
+    const lessons = await every()
+    for (const slug of Object.keys(MORNING)) expect(lessons).toContain(slug)
+    for (const one of filmPlan(lessons.join(" "), "az").include) {
+      const early = one.lessons.split(" ").map((slug) => slug in MORNING)
+      expect(new Set(early).size).toBe(1)
+      expect(one.clock < "09:00").toBe(early[0])
+    }
+  })
+})
+
+describe("a phrase that has been spoken", () => {
+  let dir = ""
+  afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }) })
+
+  it("is taken by its text wherever it stands now, and only what is new is left to say", async () => {
+    dir = mkdtempSync(join(tmpdir(), "spoken-"))
+    const old = (await import("../../video/scenarios/overrides.mjs")).default as Record<string, { scenes: { voice: { az: string } }[] }>
+    const [first, second] = sceneTexts(old["personnel-reports"], "personnel-reports", "az")
+    writeFileSync(join(dir, "personnel-reports.az.scene-01.pcm"), "one")
+    writeFileSync(join(dir, "personnel-reports.az.scene-02.pcm"), "two")
+    writeFileSync(join(dir, "personnel-gone.az.scene-01.pcm"), "a lesson that is no more")
+    const left = await takeSpoken({ "x.az.scene-01": "Bu cümlə yenidir.", "x.az.scene-02": second, "x.az.scene-03": first }, join(dir, "out"), [`${dir}=${process.cwd()}`])
+    expect(left).toEqual({ "x.az.scene-01": "Bu cümlə yenidir." })
+    expect(readdirSync(join(dir, "out")).sort()).toEqual(["x.az.scene-02.pcm", "x.az.scene-03.pcm"])
+    expect(readFileSync(join(dir, "out", "x.az.scene-02.pcm"), "utf8")).toBe("two")
   })
 })

@@ -114,7 +114,7 @@ export default {
         "В отправленных видно, что с каждым документом. Правила пожарной безопасности ушли шестерым, четверо подписали. Под «Ещё» пункт «Кто» показывает каждого, а «Напомнить» уходит только тем, кто не подписал.",
         "Among the sent papers you see where each one stands. The fire safety rules went to six people, and four have signed. Under «More», «People» shows each person, and «Remind» goes only to those who have not signed."),
         do: async (p, l, h) => {
-          const BATCH = tid("batch-row"); await waitFor(p, BATCH); await show(p, h, `${BATCH} ${tid("document-say")}`); await h.holdUntil(0.45);
+          const BATCH = `${tid("batch-row")}:has-text('Yanğın')`; await waitFor(p, BATCH); await show(p, h, `${BATCH} ${tid("document-say")}`); await h.holdUntil(0.45);
           await press(p, h, `${BATCH} ${tid("batch-more")} > button`); await press(p, h, `${BATCH} ${tid("batch-open")}`); await waitFor(p, tid("batch-copies"), 6000); await show(p, h, tid("batch-copies")); await h.holdUntil(0.82); await show(p, h, tid("batch-remind")); } },
       { voice: v(
         "Əməkdaş isə bunu görür. Zaurun WhatsApp-ına keçid gəlir. Sənədi telefonda oxuyur, adını yazır, gələn kodla təsdiqləyir, və imza qoyulub. Tətbiq yükləmək və ya CRM-ə girmək lazım deyil.",

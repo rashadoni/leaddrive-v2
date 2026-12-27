@@ -23,6 +23,12 @@ const ROW = (name) => `${tid("attendance-board-row")}:has-text('${name}')`;
 const QR = tid("attendance-qr-display");
 const LEAVE = "[data-testid^='leave-request-']:has-text('Aynur Məmmədova')";
 const SHIFT = "form:has(textarea):has(input[type=date])";
+/** A list writes more than the name — «Anbar · 3»: the line is found by its words. */
+const pickOption = async (p, list, words) => {
+  const value = await p.locator(`${list} >> option:has-text('${words}')`).first().getAttribute("value", { timeout: 3000 }).catch(() => null);
+  if (value === null) return console.log(`    ! no such line: ${words}`);
+  await p.locator(list).selectOption(value, { timeout: 3000 }).catch(() => console.log(`    ! not chosen: ${words}`));
+};
 const phones = {}; // the phone of the scene before, while its page still stands
 
 export default {
@@ -124,25 +130,25 @@ export default {
         "The first page is «My kabinet». At the top is today: whether the day has started and which document waits for a signature. Below are leave, the timesheet, pay, certificates and documents. Every tile says what is inside."),
         do: async (p, l, h) => { const phone = phones.time; await phone.see("kabinet-tile-day"); await h.holdUntil(0.32); await phone.see("kabinet-tile-toSign"); await h.holdUntil(0.5); await phone.see("kabinet-tile-leave"); await h.holdUntil(0.64); await phone.see("kabinet-tile-certificates"); await h.holdUntil(0.85); await phone.see("kabinet-tile-me"); } },
       { voice: v(
-        "Hər gün lazım olan səhifə «Gün»dür. Gələndə «Günü başlat» basır. Fasiləyə çıxanda «Fasilə ver», qayıdanda «Günə davam et». Gedəndə «Günü bitir».",
-        "Каждый день нужна страница «День». Пришёл — «Начать день». Ушёл на перерыв — «Перерыв», вернулся — «Продолжить день». Уходит домой — «Завершить день».",
-        "The page for every day is «Day». On arrival — «Start day». Off for a break — «Take a break»; back again — «Resume day». Going home — «Finish day»."),
-        do: async (p, l, h) => { const phone = phones.time; await phone.press("time-tab-OwnWorkday"); await h.holdUntil(0.3); await phone.press("office-workday-action"); await h.holdUntil(0.55); await phone.press("office-workday-break"); await phone.press("[data-testid^='attendance-break-kind-']", { timeout: 1500 }); await h.holdUntil(0.78); await phone.press("office-workday-action"); } },
+        "Hər gün lazım olan səhifə «Gün»dür. Gələndə «Günü başlat» basır. Fasiləyə çıxanda «Fasilə ver», qayıdanda «Günə davam et». Gedəndə «Günü bitir»: tətbiq bir də soruşur ki, təsadüfən basılmasın.",
+        "Каждый день нужна страница «День». Пришёл — «Начать день». Ушёл на перерыв — «Перерыв», вернулся — «Продолжить день». Уходит домой — «Завершить день»: приложение переспросит, чтобы не нажать случайно.",
+        "The page for every day is «Day». On arrival — «Start day». Off for a break — «Take a break»; back again — «Resume day». Going home — «Finish day»: the app asks once more, so that nobody presses it by accident."),
+        do: async (p, l, h) => { const phone = phones.time; await phone.press("time-tab-OwnWorkday"); await h.holdUntil(0.3); await phone.press("office-workday-action"); await h.holdUntil(0.52); await phone.press("office-workday-break"); await h.holdUntil(0.72); await phone.press("office-workday-break"); await h.holdUntil(0.88); await phone.press("office-workday-action"); } },
       { voice: v(
         "Ofisdə internet yoxdursa, narahat olmayın. Qeyd telefonda saxlanılır və əlaqə qayıdanda özü göndərilir. Tabelə düymənin basıldığı vaxt düşür, göndərildiyi vaxt yox.",
         "Нет интернета в офисе — не страшно. Отметка хранится в телефоне и уходит сама, когда связь вернётся. В табель попадает время нажатия, а не время отправки.",
         "No internet in the office? No worry. The mark is kept on the phone and goes by itself when the connection returns. The timesheet gets the time of the press, not the time of sending."),
-        do: async (p, l, h) => { const phone = phones.time; await phone.network(false); await h.holdUntil(0.25); await phone.press("office-workday-break"); await phone.press("[data-testid^='attendance-break-kind-']", { timeout: 1500 }); await h.holdUntil(0.5); await phone.see("office-workday-pending"); await h.holdUntil(0.6); await phone.network(true); } },
+        do: async (p, l, h) => { const phone = phones.time; await phone.press(`text=${beat(l, "Açıq saxla", "Оставить открытым", "Keep open")}`, { timeout: 2000 }); await phone.network(false); await h.holdUntil(0.18); await phone.press("office-workday-break"); await h.holdUntil(0.32); await phone.see("office-workday-pending"); await h.holdUntil(0.46); await phone.network(true); await phone.gone("office-workday-pending"); } },
       { voice: v(
         "Axşam «Günü bitir» basmağı unudubsa, gün açıq qalmır. «İş günümü düzəlt» basır, saatı və səbəbi yazır. Müraciət sizə gəlir, təsdiqləyirsiniz və tabel düzəlir.",
         "Забыл вечером нажать «Завершить день» — ничего страшного. Он нажимает «Исправить мой день», пишет время и причину. Заявка приходит вам, вы одобряете, и табель исправляется.",
         "If somebody forgot to press «Finish day», it is easily put right. «Correct my workday», then the time and the reason. The request comes to you, you approve it, and the timesheet is corrected."),
-        do: async (p, l, h) => { const phone = phones.time; await phone.see("office-workday-correct"); await h.holdUntil(0.35); await phone.press("office-workday-correct"); await h.holdUntil(0.7); await phone.see("[data-testid='attendance-form'], [data-testid='attendance-new']"); } },
+        do: async (p, l, h) => { const phone = phones.time; await phone.see("office-workday-correct"); await h.holdUntil(0.35); await phone.press("office-workday-correct"); await phone.waitFor("attendance-form"); await h.holdUntil(0.7); await phone.see("attendance-chosen-kind"); } },
       { voice: v(
         "İcazə, xəstəlik, ezamiyyət — hamısı «Sorğular»dadır. Növünü seçir, günü və səbəbi yazır, həkim kağızının şəklini əlavə edir. Qərarınız ona bildiriş kimi qayıdır.",
         "Отгул, больничный, командировка — всё в «Заявках». Выбирает вид, пишет день и причину, прикладывает снимок справки от врача. Ваше решение вернётся к нему уведомлением.",
         "Time off, sick leave, a business trip — all of it is in «Requests». Choose the kind, write the day and the reason, attach a picture of the doctor's note. Your decision comes back as a notification."),
-        do: async (p, l, h) => { const phone = phones.time; await phone.press("time-tab-OwnRequests"); await phone.press("attendance-new", { timeout: 3000 }); await h.holdUntil(0.35); await phone.see("attendance-kinds"); await h.holdUntil(0.5); await phone.press("[data-testid^='attendance-kind-']", { timeout: 2500 }); await h.holdUntil(0.75); await phone.see("[data-testid='attendance-form']"); } },
+        do: async (p, l, h) => { const phone = phones.time; await phone.press("attendance-close-form", { timeout: 1500 }); await phone.press("time-tab-OwnRequests"); await phone.press("attendance-new", { timeout: 3000 }); await phone.see("attendance-kinds"); await h.holdUntil(0.4); await phone.press("attendance-kind-SICK_LEAVE", { timeout: 2500 }); await h.holdUntil(0.75); await phone.see("attendance-approval"); } },
       { voice: v(
         "Sizə mütləq bu sualı verəcəklər: tətbiq məni izləyir? Xeyr. Time insanın harada gəzdiyini izləmir. Məkan yalnız şirkət bunu yandırıbsa, yalnız gəliş və gediş anında və yalnız əməkdaşın razılığı ilə götürülür.",
         "Вас обязательно спросят: приложение за мной следит? Нет. Time не отслеживает, где ходит человек. Место берётся, только если компания это включила, только в минуту прихода и ухода и только с согласия сотрудника.",
@@ -154,9 +160,9 @@ export default {
         "A new phone, or a forgotten password? Nobody has to wait for you. The number goes into the app, a code comes to WhatsApp, and a new password is set. If the app says «This number is not in the company», correct the number on the employee's card."),
         do: async (p, l, h) => { await phones.time.away(); const phone = await phoneOf(p, h, l, "tural", { place: "middle", fresh: true }); await phone.come(); await company(phone); await h.holdUntil(0.45); await phone.type("login-code-phone", "500009999", 60); await phone.press("login-code-send"); await phone.waitFor("login-code-error"); await h.holdUntil(0.75); await phone.see("login-code-error"); phones.lost = phone; } },
       { voice: v(
-        "Time Android telefonlar üçündür. iPhone-u olan əməkdaş eyni nömrə ilə brauzerdən «Kabinetim»ə girir: məzuniyyət, sənədlər və maaş orada da var. Onun iş gününü isə siz yazırsınız.",
-        "Time работает на телефонах Android. Сотрудник с iPhone входит с тем же номером в «Мой кабинет» через браузер: отпуск, документы и зарплата есть и там. А его рабочий день записываете вы.",
-        "Time is for Android phones. An employee with an iPhone signs in to «My kabinet» in the browser with the same number: leave, documents and pay are there as well. That person's working day is written down by you."),
+        "Time Android telefonlar üçündür. iPhone-u olan əməkdaş eyni nömrə ilə brauzerdən «Kabinetim»ə girir: məzuniyyət, sənədlər və maaş orada da var. Onun günlərini isə siz yazırsınız: tabeldə günə basın və «Günü düzəlt» seçin.",
+        "Time работает на телефонах Android. Сотрудник с iPhone входит с тем же номером в «Мой кабинет» через браузер: отпуск, документы и зарплата есть и там. А его дни записываете вы: в табеле нажмите на день и выберите «Исправить день».",
+        "Time is for Android phones. An employee with an iPhone signs in to «My kabinet» in the browser with the same number: leave, documents and pay are there as well. That person's days are written down by you: in the timesheet press the day and choose «Fix the day»."),
         do: async (p, l, h) => { await phones.lost?.away(); await kabinetAddress(p); await show(p, h, tid("attendance-kabinet-link")); await h.holdUntil(0.8); await show(p, h, tid("employee-row")); } },
     ],
   },
@@ -199,7 +205,7 @@ export default {
         "В CRM открываем день Айнур: рядом с приходом написано, что филиал подтверждён по QR. Если код не считан, время всё равно сохраняется, просто нет подтверждения. Такие отметки видны отдельно, и решаете вы сами.",
         "In the CRM we open Aynur's day: next to the arrival it says the branch was confirmed by QR. If no code was read, the time is still kept, only without the confirmation. Such marks are shown apart, and the decision is yours."),
         ready: [ROW("Aynur Məmmədova")],
-        do: async (p, l, h) => { await press(p, h, ROW("Aynur Məmmədova")); await waitFor(p, tid("attendance-board-tab-summary")); await h.holdUntil(0.2); await press(p, h, `[role=dialog] [role=tab] >> nth=1`); await h.holdUntil(0.45); const mark = `[role=dialog] :text('${beat(l, "QR ilə təsdiqlən", "Подтверждено QR", "QR")}')`; if (await visible(p, mark)) await show(p, h, mark); } },
+        do: async (p, l, h) => { await press(p, h, ROW("Aynur Məmmədova")); await waitFor(p, tid("attendance-board-tab-summary")); await h.holdUntil(0.2); await press(p, h, `[role=dialog] [role=tab] >> nth=1`); await h.holdUntil(0.45); await show(p, h, `[role=dialog] :text('QR')`); } },
     ],
   },
 
@@ -216,7 +222,7 @@ export default {
         "«Yeni qrafik» basırıq. Şöbəni seçirik — Anbar, sonra dövrü: yanvarın dördündən otuz birinə qədər. Qrafik yalnız gələcək günlər üçün yazılır, keçmiş tabel dəyişmir.",
         "Нажимаем «Новый график». Выбираем отдел — Склад, затем период: с четвёртого по тридцать первое января. График пишется только на будущие дни, прошлый табель не меняется.",
         "Press «New schedule». Choose the department — the warehouse — then the period: from the fourth to the thirty-first of January. A schedule is written for days ahead only; the timesheet behind does not change."),
-        do: async (p, l, h) => { await press(p, h, `${tid("attendance-shifts")} button:has-text('${beat(l, "Yeni qrafik", "Новый график", "New schedule")}')`); await waitFor(p, SHIFT); await h.holdUntil(0.2); await show(p, h, `${SHIFT} select >> nth=0`); await p.locator(`${SHIFT} select`).first().selectOption({ label: "Anbar" }).catch(() => console.log("    ! no such department: Anbar")); await h.holdUntil(0.4); await day(p, `${SHIFT} input[type=date] >> nth=0`, "2027-01-04"); await h.hover([`${SHIFT} input[type=date] >> nth=0`]); await h.holdUntil(0.55); await day(p, `${SHIFT} input[type=date] >> nth=1`, "2027-01-31"); await h.hover([`${SHIFT} input[type=date] >> nth=1`]); } },
+        do: async (p, l, h) => { await press(p, h, `${tid("attendance-shifts")} button:has-text('${beat(l, "Yeni qrafik", "Новый график", "New schedule")}')`); await waitFor(p, SHIFT); await h.holdUntil(0.2); await show(p, h, `${SHIFT} select >> nth=0`); await pickOption(p, `${SHIFT} select >> nth=0`, "Anbar"); await h.holdUntil(0.4); await day(p, `${SHIFT} input[type=date] >> nth=0`, "2027-01-04"); await h.hover([`${SHIFT} input[type=date] >> nth=0`]); await h.holdUntil(0.55); await day(p, `${SHIFT} input[type=date] >> nth=1`, "2027-01-31"); await h.hover([`${SHIFT} input[type=date] >> nth=1`]); } },
       { voice: v(
         "İndi təkrarlanan dövrə. Birinci gün iş günüdür: axşam səkkizdən səhər səkkizə qədər. «Növbəti gün bitir» işarələyirik: növbə bir gün başlayır, o biri gün bitir.",
         "Теперь повторяющийся цикл. Первый день — рабочий: с восьми вечера до восьми утра. Отмечаем «Окончание на следующий день»: смена начинается в один день, а заканчивается в другой.",
@@ -264,7 +270,7 @@ export default {
         "Посмотрим, что получилось. Выбираем «Справка с места работы», затем Айнур. Название компании, директор, подпись и печать уже на месте. А отправленные документы потом не меняются: какими подписаны, такими и останутся.",
         "Let us see the result. Choose «Certificate of employment», then Aynur. The company's name, the director, the signature and the stamp are already in place. Papers that have been sent do not change afterwards: they stay as they were signed."),
         ready: [tid("document-wall")],
-        do: async (p, l, h) => { await press(p, h, tid("document-tile-certificate-work")); await waitFor(p, "[role=dialog], [data-testid=certificate-who], [data-testid=send-who]", 5000); phones.who = await p.locator("[data-testid]").evaluateAll((all) => all.filter((e) => e.offsetParent).map((e) => e.dataset.testid).filter((x) => /certificate|send|who/.test(x))); } },
+        do: async (p, l, h) => { await press(p, h, tid("document-tile-certificate-work")); await waitFor(p, tid("certificate-search"), 6000); await type(p, h, tid("certificate-search"), "Aynur"); await press(p, h, `${tid("certificate-person")}:has-text('Aynur')`); await waitFor(p, tid("certificate-sheet")); await h.holdUntil(0.4); await show(p, h, tid("certificate-sheet")); await h.holdUntil(0.6); await show(p, h, `${tid("certificate-sheet")} img`); } },
     ],
   },
 
@@ -303,17 +309,17 @@ export default {
         "«Остатки» — у каждого положенные, использованные и оставшиеся дни за его рабочий год. Оранжевая строка предупреждает: у некоторых остаток не считается. CRM не знает, сколько дней они использовали раньше.",
         "«Balances» shows what each person is entitled to, has used and has left in their working year. The orange line is a warning: for some the balance is not counted. The CRM does not know how many days they used before."),
         ready: [tid("leave-balances")],
-        do: async (p, l, h) => { await show(p, h, "[data-testid^='leave-row-']"); await h.holdUntil(0.45); await top(p); await show(p, h, tid("leave-missing")); } },
+        do: async (p, l, h) => { await show(p, h, "[data-testid^='leave-row-']:has-text('Aynur Məmmədova')"); await h.holdUntil(0.45); await top(p); await show(p, h, tid("leave-missing")); } },
       { voice: v(
         "Bunu bir dəfə yazırsınız: bu iş ilində neçə gün istifadə edib və keçən illərdən neçə gün qalıb. Kamran on gün istifadə edib, üç günü qalıb. «Yadda saxla», və bundan sonra CRM özü sayır.",
         "Это пишут один раз: сколько дней использовано в этом рабочем году и сколько осталось с прошлых лет. Камран использовал десять дней, три осталось. «Сохранить» — и дальше CRM считает сама.",
         "This is written once: how many days were used this working year and how many are left from earlier years. Kamran used ten, three are left. «Save», and from now on the CRM counts by itself."),
-        do: async (p, l, h) => { const ROW_OF = `${tid("leave-missing")} :is(li,tr,form,div):has(> * :text-is('Kamran Hüseynov'))`; const ONE = "[data-testid^='leave-opening-']:has-text('Kamran Hüseynov')"; const at = await visible(p, ONE) ? ONE : ROW_OF; await h.holdUntil(0.4); await type(p, h, `${at} input >> nth=0`, "10"); await type(p, h, `${at} input >> nth=1`, "3"); await h.holdUntil(0.75); await press(p, h, `${at} button >> nth=0`); } },
+        do: async (p, l, h) => { const at = "[data-testid^='leave-row-']:has-text('Kamran Hüseynov')"; await show(p, h, at); await h.holdUntil(0.4); await type(p, h, `${at} input >> nth=0`, "10"); await type(p, h, `${at} input >> nth=1`, "3"); await h.holdUntil(0.75); await press(p, h, `${at} button >> nth=0`); } },
       { voice: v(
         "İllik norma iyirmi bir gündür, şirkət onu dəyişə bilər. Uşağa, staja və ya iş şəraitinə görə əlavə günlər əməkdaşın öz kartında yazılır. İş ili işə qəbul günündən başlayır, ona görə hər yanvarda yenidən heç nə doldurmursunuz.",
         "Норма в год — двадцать один день, компания может её изменить. Дополнительные дни за детей, стаж или условия труда пишутся в карточке самого сотрудника. Рабочий год начинается с даты приёма, поэтому каждый январь ничего заново заполнять не нужно.",
         "The yearly norm is twenty-one days, and the company can change it. Extra days for children, years of service or working conditions are written on the employee's own card. The working year starts on the hire date, so nothing has to be filled in again every January."),
-        do: async (p, l, h) => { await top(p); await show(p, h, tid("leave-norm")); await h.holdUntil(0.4); await show(p, h, "[data-testid^='leave-row-']"); } },
+        do: async (p, l, h) => { await top(p); await show(p, h, tid("leave-norm")); await h.holdUntil(0.4); await show(p, h, "[data-testid^='leave-row-']:has-text('Aynur Məmmədova')"); } },
     ],
   },
 };
