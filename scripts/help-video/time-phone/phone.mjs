@@ -168,7 +168,8 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
       const note = page.locator("#ld-phone .note"); await touch(note); await page.waitForTimeout(200)
       const data = phone.pushed?.data ?? {}, target = data.target ? `${data.target}${data.section ? `/${data.section}` : ""}` : null
       await phone.noteAway(); await homeScreen(false)
-      if (target) await page.frame("ld-phone").evaluate((to) => window.film.tap(to), target)
+      // A tap brings the application to the front, and it reads what has changed.
+      if (target) await page.frame("ld-phone").evaluate((to) => { window.film.tap(to); document.dispatchEvent(new Event("visibilitychange")) }, target)
       await page.waitForTimeout(700)
     },
     async home(on = true) { await homeScreen(on); await page.waitForTimeout(400) },
