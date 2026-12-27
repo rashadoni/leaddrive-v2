@@ -77,7 +77,9 @@ async function LegalLinks({ light = false }: { light?: boolean }) {
     <nav aria-label={t("footer.legal")} className="mt-4 flex justify-center">
       <div className={`flex flex-wrap justify-center gap-x-4 gap-y-1.5 px-4 py-2 text-center text-xs ${light ? "[&_a]:text-[#231a14] [&_a:hover]:text-black [&_a:hover]:underline" : "rounded-2xl bg-black/40 backdrop-blur-md"}`}>
         <Link href={`/legal/privacy?lang=${locale}`} className="text-white/90 hover:text-white">
-          {light ? auth("privacyPolicy") : t("footer.privacy")}
+          {light
+            ? auth("privacyPolicy")
+            : <>{t("footer.privacy")}</>}
         </Link>
         <Link href={`/legal/terms?lang=${locale}`} className="text-white/90 hover:text-white">
           {t("footer.terms")}
