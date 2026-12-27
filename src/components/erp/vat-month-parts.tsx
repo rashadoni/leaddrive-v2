@@ -23,11 +23,11 @@ export function useMonthWords(now: string) {
   }
 }
 
-/** «накладная № 36 · 4 ноября». */
+/** «накладная № 36 · 4 ноября»; a day and its month stay on one line. */
 export function useInvoiceName(now: string) {
   const t = useTranslations("erpWork.vatMonth")
   const { day } = useDays(now.slice(0, 10), true)
-  return (of: { number: string; date: string }) => t("invoice", { number: shortNumber(of.number), day: day(of.date) })
+  return (of: { number: string; date: string }) => t("invoice", { number: shortNumber(of.number), day: day(of.date).replace(/ /g, "\u00a0") })
 }
 
 /** «Добавить накладную»: a search among the invoices whose VAT is not taken yet. */
