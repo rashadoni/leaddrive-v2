@@ -9,7 +9,21 @@
     "date": "2026-12-27",
     "what": "take",
     "branch": "erp/039-vat-offset-and-month-vat"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 2
    }
+  ],
+  "steps_done": [
+   1,
+   2
   ]
  }
 }
