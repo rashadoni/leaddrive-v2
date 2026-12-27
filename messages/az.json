@@ -11603,18 +11603,17 @@
     "start": {
       "language": "Dil",
       "headline": "{days} gün <em>pulsuz.</em> Kart lazım deyil.",
-      "lead": "İki dəqiqəyə öz CRM-iniz açılır — menecer gözləmədən, zəngsiz.",
+      "lead": "VÖEN-i və WhatsApp nömrənizi yazın. Sorğuya baxıb girişi açırıq, cavab e-poçtunuza gəlir.",
       "staff": {
-        "lead": "İki dəqiqəyə şirkətinizin kadr uçotu açılır: gəliş-çıxış, məzuniyyət, əmrlər, əmək haqqı.",
-        "nowText": "Qeydiyyatdan sonra bölmə açıqdır: əməkdaşları əlavə edib başlayırsınız. Əməkdaşlar istifadəçi yeri tutmur.",
-        "passwordText": "Proqrama bu e-poçt və parolla daxil olacaqsınız.",
+        "lead": "VÖEN-i və WhatsApp nömrənizi yazın. Sorğuya baxıb kadr uçotunu açırıq: gəliş-çıxış, məzuniyyət, əmrlər, əmək haqqı.",
+        "nowText": "Hər sorğuya özümüz baxırıq. Giriş açılanda əməkdaşları əlavə edib başlayırsınız: onlar istifadəçi yeri tutmur.",
         "finish": "Proqrama keç",
         "readyTitle": "Kadr uçotunuz hazırlanır",
         "by": "StaffDrive LeadDrive məhsuludur. Kod LeadDrive nömrəsindən gələcək."
       },
       "promises": {
-        "now": "Dərhal işləyir",
-        "nowText": "Qeydiyyatdan sonra CRM açıqdır, siyahılarda nümunələr var.",
+        "now": "Real şirkətlər üçün",
+        "nowText": "Hər sorğuya özümüz baxırıq və cavabı e-poçta göndəririk.",
         "only": "Yalnız sizə lazım olan bölmələr",
         "onlyText": "Nəyi seçsəniz, menyuda o olacaq. Qalanını sonra əlavə etmək olar.",
         "kept": "{days} gündən sonra heç nə silinmir",
@@ -11624,13 +11623,11 @@
       "steps": {
         "company": "Şirkət",
         "code": "Kod",
-        "password": "Parol"
+        "password": "E-poçt"
       },
       "company": {
-        "title": "Şirkətinizi yazın",
-        "text": "Üç sahə — və kod WhatsApp-a gələcək.",
-        "name": "Şirkətin adı",
-        "namePlaceholder": "«Nümunə Ticarət» MMC",
+        "title": "Şirkətiniz",
+        "text": "VÖEN-i yazın, adı özümüz tapaq. Sonra WhatsApp-a kod gələcək.",
         "person": "Adınız",
         "personPlaceholder": "Ad və soyad",
         "phone": "WhatsApp nömrəniz",
@@ -11657,10 +11654,8 @@
         "resendIn": "Kodu yenidən göndərmək olar: {seconds} san."
       },
       "password": {
-        "title": "Giriş üçün e-poçt və parol",
-        "text": "CRM-ə bu e-poçt və parolla daxil olacaqsınız.",
         "email": "E-poçt",
-        "emailHint": "Giriş adınız olacaq. Təsdiq məktubu göndərmirik.",
+        "emailHint": "Giriş adınız.",
         "password": "Parol",
         "rule": "Ən azı 10 işarə, içində hərf və rəqəm.",
         "show": "Göstər",
@@ -11695,10 +11690,22 @@
           "text": "Avtomatik giriş alınmadı. Yazdığınız e-poçt və parolla daxil olun."
         },
         "toSignIn": "Daxil ol",
-        "toRequest": "Sorğu göndər"
+        "toRequest": "Sorğu göndər",
+        "refused": {
+          "title": "Bu sorğu üzrə giriş açılmayıb",
+          "text": "Sualınız varsa, bizə yazın: {email}"
+        },
+        "inviteOver": {
+          "title": "Link artıq işləmir",
+          "text": "Link 7 gün işləyir. Nömrənizi yenidən təsdiqləyin, məktubu təzədən göndərək."
+        },
+        "inviteUsed": {
+          "title": "Hesabınız artıq yaradılıb",
+          "text": "E-poçt və parolunuzla daxil olun. Parolu unutmusunuzsa, giriş səhifəsində bərpa edin."
+        },
+        "again": "Yenidən başla"
       },
       "errors": {
-        "company": "Şirkətin adını yazın (ən azı 2 hərf).",
         "name": "Adınızı yazın.",
         "phone": "Nömrəni tam yazın: +994 50 000 00 00.",
         "noWhatsApp": "Bu nömrədə WhatsApp yoxdur. WhatsApp olan nömrəni yazın.",
@@ -11720,6 +11727,26 @@
         "busy": "Şirkət artıq yaradılır. Bir neçə saniyə gözləyin.",
         "network": "İnternet bağlantısı yoxdur. Yenidən cəhd edin.",
         "other": "Alınmadı. Bir azdan yenidən cəhd edin."
+      },
+      "ask": {
+        "title": "Cavabı hara göndərək?",
+        "text": "Sorğuya baxandan sonra bu e-poçta məktub gələcək. Sonra o, giriş adınız olacaq.",
+        "email": "İş e-poçtu",
+        "send": "Sorğunu göndər"
+      },
+      "waiting": {
+        "title": "Sorğunuz bizdədir",
+        "text": "Baxıb cavabı {email} ünvanına göndərəcəyik. Giriş açılanda məktubda parol təyin etmək üçün link olacaq.",
+        "spam": "Məktub görünmürsə, Spam qovluğuna baxın.",
+        "fix": "E-poçtu düzəlt"
+      },
+      "allowed": {
+        "title": "Girişiniz artıq açıqdır",
+        "text": "Məktubu {email} ünvanına yenidən göndərdik. Linkə keçib parol təyin edin."
+      },
+      "invited": {
+        "title": "Girişiniz açıqdır",
+        "text": "{company} üçün hər şey hazırdır. Parol təyin edin və daxil olun."
       }
     },
     "chip": {
@@ -19495,6 +19522,14 @@
   },
   "admin": {
     "demoCenter": {
+      "waitingTitle": "Cavabınızı gözləyir: {count}",
+      "waitingBody": "İcazə verənə qədər müştəridə heç nə açıq deyil.",
+      "waitingDemo": "Demo",
+      "waitingTrial": "14 günlük sınaq",
+      "waitingAnswer": "Bax və cavab ver",
+      "companyCheck": "Vergi orqanı",
+      "companyChecked": "Şirkət var və fəaliyyətdədir",
+      "companyUnchecked": "Cavab vermədi, yoxlanılmayıb",
       "sitePartnerTitle": "Partnyor saytlarından sorğular",
       "sitePartnerBody": "Partnyor saytının formasından demo sorğusu gələndə bu ünvana dərhal məktub gedir: hansı sayt, hansı şirkət, nə vaxt, həm də müştərinin adı, telefonu və e-poçtu. Məktuba cavab müştəriyə çatmır.",
       "sitePartnerLabel": "{site} sorğuları kimə gəlsin",
@@ -25625,22 +25660,20 @@
     "badge": "Şəxsi demo",
     "heroTitle1": "LeadDrive CRM-i",
     "heroTitle2": "kəşf edin",
-    "heroDescription": "Maraqlandığınız LeadDrive modullarını təhlükəsiz, interaktiv və Azərbaycan dilində hazırlanmış şəxsi demoda araşdırın.",
-    "bullet1": "Yalnız sizin üçün seçilmiş modullar",
-    "bullet2": "E-poçt təsdiqi və birdəfəlik sessiya ilə qorunur",
-    "bullet3": "Tenantə və real müştəri məlumatlarına giriş verilmir",
+    "heroDescription": "Maraqlandığınız LeadDrive modullarını şəxsi interaktiv demoda, Azərbaycan dilində araşdırın.",
+    "bullet1": "Demo real şirkətlər üçündür: VÖEN-i yazın, adı özümüz tapaq",
+    "bullet2": "Sorğuya özümüz baxırıq və cavabı e-poçta göndəririk",
+    "bullet3": "Link şəxsidir: 3 gün, bir brauzerdə",
     "requestDemo": "Demo tələb et",
-    "formDescription": "Məlumatlarınızı göndərin — e-poçtunuza təsdiq linki gələcək. Demo linkə keçəndən sonra açılır.",
-    "formSubmitted": "Sorğunuz qəbul edildi!",
-    "formSubmittedDesc": "E-poçtunuza təsdiq məktubu göndərdik. Məktubdakı linkə keçin — e-poçt təsdiqlənəcək və demo açılacaq. Məktub görünmürsə, Spam qovluğuna baxın.",
+    "formDescription": "VÖEN-i yazın. Sorğuya baxıb cavabı e-poçtunuza göndərəcəyik.",
+    "formSubmitted": "Sorğunuz bizdədir",
+    "formSubmittedDesc": "Baxıb cavabı e-poçtunuza göndərəcəyik. Demo açılanda məktubda şəxsi link olacaq. Məktub görünmürsə, Spam qovluğuna baxın.",
     "labelName": "Ad, Soyad *",
     "placeholderName": "Adınız",
-    "labelCompany": "Şirkət *",
-    "placeholderCompany": "Şirkət adı",
     "labelJobTitle": "Vəzifə",
     "placeholderJobTitle": "Məsələn, Satış direktoru",
     "labelEmail": "E-poçt *",
-    "labelPhone": "Telefon",
+    "labelPhone": "Telefon *",
     "labelMessage": "Mesajınız",
     "placeholderMessage": "Bizə nə barədə danışmaq istərdiniz?",
     "consent": "Demo sorğusunun hazırlanması üçün təqdim etdiyim məlumatların emalına razıyam.",
@@ -25648,9 +25681,25 @@
     "sending": "Göndərilir...",
     "ctaTitle1": "Hazırsınız?",
     "ctaTitle2": "Başlayaq.",
-    "ctaDescription": "14 günlük pulsuz sınaq. Kredit kartı tələb olunmur.",
+    "ctaDescription": "14 günlük pulsuz sınaq real şirkətlər üçün. Kredit kartı tələb olunmur.",
     "viewPricing": "Qiymətlərə bax",
     "startTrial": "Pulsuz sınağa başla"
+  },
+  "accessGate": {
+    "voen": "Şirkətin VÖEN-i",
+    "voenPlaceholder": "10 rəqəm",
+    "voenHint": "Şirkətin adını özümüz tapacağıq.",
+    "checking": "Vergi orqanında yoxlayırıq…",
+    "active": "Şirkət tapıldı, fəaliyyətdədir",
+    "missing": "Bu VÖEN ilə şirkət tapılmadı. Rəqəmləri yoxlayın.",
+    "missingHelp": "Fərdi sahibkarsınızsa və ya şirkətiniz xaricdədirsə, bizə yazın: <a>{email}</a>",
+    "closed": "Bu şirkət fəaliyyətini dayandırıb. Fəaliyyətdə olan şirkətin VÖEN-ini yazın.",
+    "unchecked": "Vergi orqanı indi cavab vermir. Şirkətin adını özünüz yazın, sorğunu göndərmək olar.",
+    "companyName": "Şirkətin adı",
+    "noCopy": "Proqramı köçürməyəcəyəm, ekranı yazmayacağam və girişi başqasına verməyəcəyəm.",
+    "required": "VÖEN-i yazın: 10 rəqəm.",
+    "nameRequired": "Şirkətin adını yazın.",
+    "noCopyRequired": "Davam etmək üçün bunu təsdiqləyin."
   },
   "privacy": {
     "title": "Məxfilik Siyasəti",
