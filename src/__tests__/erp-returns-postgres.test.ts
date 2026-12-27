@@ -547,4 +547,31 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const paper = await print.GET(req(`${RETURNS}/supplier_return/${back.id}/print/export?lang=ru`), ctx({ kind: "supplier_return", id: back.id }))
     expect([paper.status, paper.headers.get("content-type"), Buffer.from(await paper.arrayBuffer()).subarray(0, 5).toString()]).toEqual([200, "application/pdf", "%PDF-"])
   })
+
+  it("«Məhsul üzrə qazanc» of «Analytics»: the sale without VAT whichever way it was posted, less its batches, less what came back", async () => {
+    as("admin")
+    const profit = await import("@/app/api/v1/accounting/product-profit/route")
+    const file = await import("@/app/api/v1/accounting/product-profit/export/route")
+    const { readProductProfit } = await import("@/lib/erp/product-profit-store")
+    // A year none of the cases above has: the report is the whole tenant's.
+    const report = (period: "month" | "last" | "year" = "year") => rls.runWithTenant(ORG, () => readProductProfit(ORG, period, "2028-03-20"))
+    for (const split of [true, false]) {
+      const entity = await firm(split), supplier = await deal(entity, "supplier"), buyer = await deal(entity, "customer")
+      await invoice("receipt", supplier, "2028-01-10", [["80", "100"]])
+      const sale = await invoice("sale", buyer, "2028-02-10", [["10", "200"]])
+      await returned("customer_return", sale.id, "2028-03-05", [["1", "4"]])
+    }
+    const year = await report()
+    expect(year.items).toMatchObject([{ itemId: "goods", quantity: 12, revenue: 2400, cost: 1200, profit: 1200 }])
+    expect([year.unknown, year.profit, year.losing]).toEqual([[], 1200, 0])
+    // The sale stands in its own month, what came back — in the month it came.
+    expect((await report("last")).items).toMatchObject([{ quantity: 20, revenue: 4000, cost: 2000 }])
+    expect((await report("month")).items).toMatchObject([{ quantity: -8, revenue: -1600, cost: -800 }])
+
+    const ask = (period: string) => call(profit.GET(req(`${ACCOUNTING}/product-profit?period=${period}`)))
+    expect((await ask("year")).status).toBe(200)
+    expect((await ask("day")).status).toBe(400)
+    expect((await file.GET(req(`${ACCOUNTING}/product-profit/export?period=year&lang=az`))).headers.get("content-type")).toContain("spreadsheetml")
+    for (const [who, status] of [["viewer", 200], ["sales", 403], ["storekeeper", 403]] as const) { as(who); expect([who, (await ask("year")).status]).toEqual([who, status]) }
+  })
 })

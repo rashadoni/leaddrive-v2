@@ -22,7 +22,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 import VAT from "./fixtures/erp-vat-month.json"
 import { AccountingPanel } from "@/components/erp/accounting-panel"
 import { DocumentEntriesPage } from "@/components/erp/document-entries"
-import { VatMonthPage } from "@/components/erp/vat-month"
+import { VatMonthPage, lineOfTiles } from "@/components/erp/vat-month"
 import { monthCase } from "@/lib/erp/month-cases"
 import { divideOffset, monthBy, offsetMoment } from "@/lib/erp/vat-offset"
 import type { OffsetCard } from "@/lib/erp/vat-offset-store"
@@ -119,6 +119,13 @@ describe("the VAT of a month, as its people see it", () => {
     await press("vat-show-waits")
     expect([plain("vat-waits-inv12"), [...at("vat-waits-inv12").querySelectorAll("a")].map((one) => one.getAttribute("href"))]).toEqual([expect.stringContaining("долг 10 620,00"), expect.arrayContaining([expect.stringContaining("invoice=inv12")])])
     expect(at("vat-who-owes").getAttribute("href")).toMatch(/^\/accounting\/reports\/debts\?/)
+  })
+
+  it("the figures stand in one line only where the page holds them, else one under another", () => {
+    // Four short figures on a laptop; a fifth one, and sums of six digits, ask for a wider page (gate 041, 2026-12-27).
+    expect(lineOfTiles(["2 520,00", "9 180,00", "5 040,00", "2 160,00"], "4 500,00 ₼").from).toBe(56)
+    expect(lineOfTiles(["−189,16", "3 600,00", "1 800,00", "3 600,00", "0,00"], "1 989,16 ₼").from).toBe(66)
+    expect(lineOfTiles(["−118 918,16", "236 000,00", "118 000,00", "136 000,00", "120 000,00"], "256 918,16 ₼").from).toBe(78)
   })
 
   it("u3-P-04: the list is gathered by the program, and one button posts it", async () => {
