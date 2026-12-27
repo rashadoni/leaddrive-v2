@@ -63,9 +63,9 @@ describe("the letter with the demo's link", () => {
 
     const mail = mocks.sendEmail.mock.calls[0][0]
     expect(mail.fromName).toBe("Biznes Doktoru")
-    expect(mail.subject).toBe("AI CRM demo — e-poçtunuzu təsdiqləyin")
+    expect(mail.subject).toBe("AI CRM demosu sizin üçün açıqdır")
     expect(mail.html).toContain(">Biznes Doktoru</div>")
-    expect(mail.html).toContain("AI CRM demosunu istədiyiniz üçün təşəkkür edirik.")
+    expect(mail.html).toContain("Sorğunuza baxdıq və AI CRM demosunu açdıq.")
     expect(mail.html).toContain("Leyla &lt;b&gt;Həsənova&lt;/b&gt;")
     expect(mail.html).toContain(`/demo-access/${letter.token}`)
     expect(words(mail)).not.toMatch(/lead\s?drive/iu)
@@ -93,9 +93,9 @@ describe("the letter with the demo's link", () => {
   it("is LeadDrive's own letter, word for word, without a partner", async () => {
     await sendDemoAccessEmail(letter)
     const mail = mocks.sendEmail.mock.calls[0][0]
-    expect(mail.subject).toBe("LeadDrive demo — e-poçtunuzu təsdiqləyin")
+    expect(mail.subject).toBe("LeadDrive demosu sizin üçün açıqdır")
     expect(mail.html).toContain(">LeadDrive</div>")
-    expect(mail.html).toContain("LeadDrive demosunu istədiyiniz üçün təşəkkür edirik.")
+    expect(mail.html).toContain("Sorğunuza baxdıq və LeadDrive demosunu açdıq.")
     expect(mail).not.toHaveProperty("fromName")
     expect(mocks.findDomain).not.toHaveBeenCalled()
   })

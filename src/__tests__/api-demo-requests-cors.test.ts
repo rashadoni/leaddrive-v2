@@ -3,29 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
-  sendNotification: vi.fn(),
-  autoIssue: vi.fn(),
+  findFirst: vi.fn(),
+  tellOwner: vi.fn(),
+  checkCompany: vi.fn(),
 }))
 
 vi.mock("@/lib/prisma", () => ({
-  prisma: { demoRequest: { create: mocks.create } },
+  prisma: { demoRequest: { create: mocks.create, findFirst: mocks.findFirst } },
 }))
 
 vi.mock("@/lib/rls-context", () => ({
   runWithRlsBypass: (operation: () => unknown) => Promise.resolve().then(operation),
 }))
 
-vi.mock("@/lib/demo-center/email", () => ({
-  sendDemoRequestNotification: mocks.sendNotification,
-}))
-
-vi.mock("@/lib/demo-center/auto-issue", () => ({
-  autoIssueDemoGrant: mocks.autoIssue,
-}))
-
-vi.mock("@/lib/constants", () => ({
-  COMPANY_EMAIL: "owner@example.test",
-}))
+vi.mock("@/lib/demo-center/email", () => ({ sendDemoRequestPartnerNotification: vi.fn() }))
+// Whose company it is and what the owner is told: on a real Postgres in demo-center-db-constraints.test.ts.
+vi.mock("@/lib/access-gate/asks", () => ({ tellOwnerOfAsk: mocks.tellOwner }))
+vi.mock("@/lib/access-gate/company", () => ({ checkCompany: mocks.checkCompany }))
 
 import { OPTIONS, POST } from "@/app/api/v1/public/demo-requests/route"
 import { issueDemoFormChallenge } from "@/lib/demo-center/form-challenge"
@@ -51,11 +45,14 @@ const ALLOWED_ORIGINS = [
 
 const validPayload = {
   name: "Nigar Əliyeva",
+  voen: "9900000001",
   company: "Xəzər Logistika MMC",
   email: "nigar@example.com",
+  phone: "+994500000001",
   requestedModules: ["crm"],
   locale: "az",
   consent: true,
+  noCopy: true,
   challenge: solvedChallenge(),
 }
 
@@ -88,8 +85,9 @@ function expectAllowedCors(response: Response, origin = CANONICAL_ORIGIN): void 
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.create.mockResolvedValue(createdRequest)
-  mocks.sendNotification.mockResolvedValue(undefined)
-  mocks.autoIssue.mockResolvedValue("issued")
+  mocks.findFirst.mockResolvedValue(null)
+  mocks.tellOwner.mockResolvedValue(true)
+  mocks.checkCompany.mockResolvedValue({ voen: "9900000001", state: "active", name: "«Xəzər Logistika» MMC" })
 })
 
 describe("demo request CORS preflight", () => {
@@ -131,7 +129,7 @@ describe("demo request POST outcomes", () => {
     await expect(response.json()).resolves.toMatchObject({
       success: true,
       requestId: createdRequest.id,
-      invitation: "issued",
+      waiting: true,
     })
   })
 
@@ -209,7 +207,7 @@ describe("the bot check", () => {
       await expect(response.json()).resolves.toEqual({ success: true, message: "Demo sorğusu qəbul edildi" })
     }
     expect(mocks.create).not.toHaveBeenCalled()
-    expect(mocks.autoIssue).not.toHaveBeenCalled()
+    expect(mocks.tellOwner).not.toHaveBeenCalled()
   })
 
   it("stores the solved challenge with the request, so it opens no second one", async () => {
@@ -221,55 +219,43 @@ describe("the bot check", () => {
 
     expect(replay.status).toBe(201)
     await expect(replay.json()).resolves.toEqual({ success: true, message: "Demo sorğusu qəbul edildi" })
-    expect(mocks.autoIssue).toHaveBeenCalledTimes(1)
+    expect(mocks.tellOwner).toHaveBeenCalledTimes(1)
   })
 })
 
-describe("who hears about a request, and when", () => {
-  // Owner, 2026-10-18: «Mms» from «Mdme», mzmdmmd@fmdm.ru, reached his inbox
-  // the moment the form was sent. Anyone can type any address; the owner now
-  // hears about a request when its address is confirmed
-  // (src/lib/demo-center/email-confirmation.ts), not when the form is sent.
-  it("stores the request and mails the link, and does not tell the owner yet", async () => {
+describe("a request in a real company's name", () => {
+  // Owner, 2026-12-27: «я хочу, чтоб без VÖEN они не могли запрашивать демо».
+  it.each([
+    [null, "VOEN_REQUIRED"],
+    [{ voen: "9900000001", state: "missing", name: null }, "VOEN_NOT_FOUND"],
+    [{ voen: "9900000001", state: "closed", name: "«Bağlı» MMC" }, "COMPANY_CLOSED"],
+  ])("stores nothing and says why, with CORS, when the registry's word is %o", async (answer, code) => {
+    mocks.checkCompany.mockResolvedValue(answer)
+    const response = await POST(request(CANONICAL_ORIGIN))
+
+    expect(response.status).toBe(400)
+    expectAllowedCors(response)
+    await expect(response.json()).resolves.toMatchObject({ success: false, code, field: "voen", error: expect.any(String) })
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.tellOwner).not.toHaveBeenCalled()
+  })
+
+  it("stores the registry's name, not the typed one, and asks the owner — nothing is opened", async () => {
     const response = await POST(request(CANONICAL_ORIGIN))
 
     expect(response.status).toBe(201)
-    expect(mocks.create).toHaveBeenCalledTimes(1)
-    expect(mocks.autoIssue).toHaveBeenCalledTimes(1)
-    expect(mocks.sendNotification).not.toHaveBeenCalled()
+    expect(mocks.create.mock.calls[0][0].data).toMatchObject({ company: "«Xəzər Logistika» MMC", voen: "9900000001", registryState: "active", noCopyAt: expect.any(Date) })
+    expect(mocks.tellOwner).toHaveBeenCalledExactlyOnceWith("demo", createdRequest.id)
   })
 
-  it("does not tell the owner about a second submission answered by the first link", async () => {
-    mocks.autoIssue.mockResolvedValueOnce("already_sent")
-
-    await POST(request(CANONICAL_ORIGIN))
-
-    expect(mocks.sendNotification).not.toHaveBeenCalled()
-  })
-
-  it.each(["failed", "unavailable"] as const)("tells the owner when no link went out (%s): nobody could confirm it", async (outcome) => {
-    mocks.autoIssue.mockResolvedValueOnce(outcome)
-
+  it("answers the same person of the same company with the request that waits already", async () => {
+    mocks.findFirst.mockResolvedValue({ id: "demo-request-0" })
     const response = await POST(request(CANONICAL_ORIGIN))
 
     expect(response.status).toBe(201)
-    expect(mocks.sendNotification).toHaveBeenCalledTimes(1)
-    expect(mocks.sendNotification.mock.calls[0][0]).toMatchObject({
-      to: "owner@example.test",
-      confirmation: "link_not_sent",
-      requestId: createdRequest.id,
-      email: validPayload.email,
-    })
-  })
-
-  it("keeps the request when that notification fails", async () => {
-    mocks.autoIssue.mockResolvedValueOnce("failed")
-    mocks.sendNotification.mockRejectedValueOnce(new Error("smtp down"))
-
-    const response = await POST(request(CANONICAL_ORIGIN))
-
-    expect(response.status).toBe(201)
-    await expect(response.json()).resolves.toMatchObject({ success: true, requestId: createdRequest.id })
+    await expect(response.json()).resolves.toMatchObject({ success: true, requestId: "demo-request-0", waiting: true })
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.tellOwner).not.toHaveBeenCalled()
   })
 })
 
@@ -279,11 +265,11 @@ describe("what the marketing site's own form lets through", () => {
   // it did not predict reaches the prospect only as «Göndərmək alınmadı».
   const siteSuffix = "\n\n— Dil / язык: az\n— Səhifə: https://leaddrivecrm.org/?utm_source=instagram&utm_campaign=autumn\n— Razılıq / согласие: 2026-09-27T08:00:00.000Z"
 
-  it("accepts a one-letter name and company, and a full message with the site's footer", async () => {
+  it("accepts a one-letter name, no company name, and a full message with the site's footer", async () => {
     const response = await POST(request(CANONICAL_ORIGIN, {
       ...validPayload,
       name: "R",
-      company: "X",
+      company: undefined,
       message: "a".repeat(2_000) + siteSuffix,
     }))
     expect(response.status).toBe(201)

@@ -11614,18 +11614,17 @@
     "start": {
       "language": "Language",
       "headline": "{days} days <em>free.</em> No card needed.",
-      "lead": "Your own CRM in two minutes — no manager, no call.",
+      "lead": "Enter the VÖEN and your WhatsApp number. We look at the request and open access; the answer comes by email.",
       "staff": {
-        "lead": "In two minutes your company’s personnel records open: attendance, leave, orders and pay.",
-        "nowText": "The section is open right after you register: add your employees and start. Employees take no user seats.",
-        "passwordText": "You will sign in to the program with this e-mail and password.",
+        "lead": "Enter the VÖEN and your WhatsApp number. We look at the request and open personnel records: attendance, leave, orders, pay.",
+        "nowText": "We look at every request ourselves. Once access is open, you add employees and start: they take no user seats.",
         "finish": "Go to the program",
         "readyTitle": "Your personnel records are being prepared",
         "by": "StaffDrive is a LeadDrive product. The code comes from LeadDrive’s number."
       },
       "promises": {
-        "now": "Works at once",
-        "nowText": "The CRM is open right after sign-up, with examples in the lists.",
+        "now": "For real companies",
+        "nowText": "We look at every request ourselves and answer by email.",
         "only": "Only the sections you need",
         "onlyText": "What you pick is what the menu shows. The rest can be added later.",
         "kept": "Nothing is deleted after {days} days",
@@ -11635,13 +11634,11 @@
       "steps": {
         "company": "Company",
         "code": "Code",
-        "password": "Password"
+        "password": "Email"
       },
       "company": {
-        "title": "Tell us your company",
-        "text": "Three fields — and a code arrives in WhatsApp.",
-        "name": "Company name",
-        "namePlaceholder": "Sample Trade LLC",
+        "title": "Your company",
+        "text": "Enter the VÖEN, we find the name. Then a code comes to WhatsApp.",
         "person": "Your name",
         "personPlaceholder": "First and last name",
         "phone": "Your WhatsApp number",
@@ -11668,10 +11665,8 @@
         "resendIn": "You can send it again in {seconds} s"
       },
       "password": {
-        "title": "E-mail and password to sign in",
-        "text": "You will sign in to the CRM with this e-mail and password.",
         "email": "E-mail",
-        "emailHint": "This is your login. We send no confirmation letter.",
+        "emailHint": "Your sign-in.",
         "password": "Password",
         "rule": "At least 10 characters, with a letter and a digit.",
         "show": "Show",
@@ -11706,10 +11701,22 @@
           "text": "Signing in automatically did not work. Sign in with the e-mail and password you have just set."
         },
         "toSignIn": "Sign in",
-        "toRequest": "Send a request"
+        "toRequest": "Send a request",
+        "refused": {
+          "title": "Access was not opened for this request",
+          "text": "If you have a question, write to us: {email}"
+        },
+        "inviteOver": {
+          "title": "The link no longer works",
+          "text": "It works for 7 days. Confirm your number again and we will send the letter once more."
+        },
+        "inviteUsed": {
+          "title": "Your account is already made",
+          "text": "Sign in with your email and password. If you forgot the password, restore it on the sign-in page."
+        },
+        "again": "Start again"
       },
       "errors": {
-        "company": "Write the company name (at least 2 letters).",
         "name": "Write your name.",
         "phone": "Write the whole number: +994 50 000 00 00.",
         "noWhatsApp": "This number has no WhatsApp. Give a number that has it.",
@@ -11731,6 +11738,26 @@
         "busy": "The company is already being created. Wait a few seconds.",
         "network": "No internet connection. Try again.",
         "other": "It did not work. Try again shortly."
+      },
+      "ask": {
+        "title": "Where should we send the answer?",
+        "text": "Once we have looked at the request, a letter comes to this address. Later it becomes your sign-in.",
+        "email": "Work email",
+        "send": "Send the request"
+      },
+      "waiting": {
+        "title": "We have your request",
+        "text": "We will look at it and answer at {email}. When access is open, the letter holds a link to set your password.",
+        "spam": "If the letter is not there, look in Spam.",
+        "fix": "Correct the email"
+      },
+      "allowed": {
+        "title": "Your access is already open",
+        "text": "We have sent the letter to {email} again. Follow the link and set a password."
+      },
+      "invited": {
+        "title": "Your access is open",
+        "text": "Everything is ready for {company}. Set a password and come in."
       }
     },
     "chip": {
@@ -19366,6 +19393,14 @@
   },
   "admin": {
     "demoCenter": {
+      "waitingTitle": "Waiting for your answer: {count}",
+      "waitingBody": "Until you allow it, nothing is open for the client.",
+      "waitingDemo": "Demo",
+      "waitingTrial": "14-day trial",
+      "waitingAnswer": "Look and answer",
+      "companyCheck": "Tax registry",
+      "companyChecked": "The company exists and is active",
+      "companyUnchecked": "Did not answer, not checked",
       "sitePartnerTitle": "Requests from partner sites",
       "sitePartnerBody": "When someone sends a demo request from a partner site's form, an email goes to this address at once: which site, which company, when, and the prospect's name, phone and email. A reply to it does not reach the prospect.",
       "sitePartnerLabel": "Who gets requests from {site}",
@@ -25494,24 +25529,22 @@
       "contracts": "Contracts"
     },
     "badge": "Private demo",
-    "heroTitle1": "Discover LeadDrive CRM",
-    "heroTitle2": "explore it",
-    "heroDescription": "Explore the LeadDrive modules relevant to you in a private, protected interactive demo prepared in Azerbaijani.",
-    "bullet1": "Only the modules selected for you",
-    "bullet2": "Protected by email verification and a one-time session",
-    "bullet3": "No tenant or real customer data access",
+    "heroTitle1": "See LeadDrive CRM",
+    "heroTitle2": "at work",
+    "heroDescription": "Explore the LeadDrive modules you are interested in, in a personal interactive demo in Azerbaijani.",
+    "bullet1": "The demo is for real companies: enter the VÖEN, we find the name",
+    "bullet2": "We look at every request ourselves and answer by email",
+    "bullet3": "The link is personal: 3 days, in one browser",
     "requestDemo": "Request Demo",
-    "formDescription": "Send your details — a confirmation link comes to your email. The demo opens once you follow it.",
-    "formSubmitted": "Your request has been received!",
-    "formSubmittedDesc": "We sent a confirmation email. Follow the link in it — your email is confirmed and the demo opens. If it is not there, check Spam.",
+    "formDescription": "Enter the VÖEN. We look at the request and answer by email.",
+    "formSubmitted": "We have your request",
+    "formSubmittedDesc": "We will look at it and answer by email. When the demo is open, the letter holds your personal link. If it is not there, look in Spam.",
     "labelName": "Full Name *",
     "placeholderName": "Your name",
-    "labelCompany": "Company *",
-    "placeholderCompany": "Company name",
     "labelJobTitle": "Job title",
     "placeholderJobTitle": "For example, Sales Director",
     "labelEmail": "Email *",
-    "labelPhone": "Phone",
+    "labelPhone": "Phone *",
     "labelMessage": "Your Message",
     "placeholderMessage": "What would you like to discuss?",
     "consent": "I agree to the processing of these details to prepare my demo.",
@@ -25519,9 +25552,25 @@
     "sending": "Sending...",
     "ctaTitle1": "Ready?",
     "ctaTitle2": "Let's go.",
-    "ctaDescription": "14-day free trial. No credit card required.",
+    "ctaDescription": "14 days free for real companies. No credit card needed.",
     "viewPricing": "View pricing",
     "startTrial": "Start free trial"
+  },
+  "accessGate": {
+    "voen": "Company VÖEN (tax ID)",
+    "voenPlaceholder": "10 digits",
+    "voenHint": "We find the company's name ourselves.",
+    "checking": "Checking with the tax registry…",
+    "active": "The company is found and active",
+    "missing": "There is no company with this VÖEN. Check the digits.",
+    "missingHelp": "If you are a sole trader or your company is registered outside Azerbaijan, write to us: <a>{email}</a>",
+    "closed": "This company is closed. Enter the VÖEN of a working company.",
+    "unchecked": "The tax registry is not answering now. Type the company's name yourself; the request can still be sent.",
+    "companyName": "Company name",
+    "noCopy": "I will not copy the program, record the screen or pass the access on.",
+    "required": "Enter the VÖEN: 10 digits.",
+    "nameRequired": "Enter the company's name.",
+    "noCopyRequired": "Confirm this to continue."
   },
   "privacy": {
     "title": "Privacy Policy",

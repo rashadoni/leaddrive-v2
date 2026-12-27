@@ -16,6 +16,8 @@ export const DEMO_REQUEST_PREFLIGHT_MAX_AGE_SECONDS = 86_400
 
 export function isDemoRequestApiPath(pathname: string): boolean {
   return pathname === "/api/v1/public/demo-requests" || pathname === "/api/v1/demo-request"
+    // The form's question about the company, asked while the VÖEN is typed (src/lib/access-gate).
+    || pathname === "/api/v1/public/company-check"
 }
 
 function varyByOrigin(headers: Headers): void {

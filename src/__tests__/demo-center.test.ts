@@ -64,31 +64,29 @@ describe("Demo Center catalog", () => {
 })
 
 describe("Demo Center request and credential security", () => {
-  it("requires consent, and takes the address as given", () => {
-    expect(demoRequestSchema.safeParse({
-      name: "Rəşad",
-      company: "LeadDrive",
-      email: "RASHAD@EXAMPLE.AZ ",
-      consent: true,
-    }).success).toBe(true)
+  const request = { voen: "9900000001", name: "Rəşad", email: "RASHAD@EXAMPLE.AZ ", phone: "+994500000001", consent: true, noCopy: true }
 
-    expect(demoRequestSchema.safeParse({
-      name: "Rəşad",
-      company: "LeadDrive",
-      email: "rashad@example.az",
-    }).success).toBe(false)
-  })
-
-  it("takes a personal address: the corporate-only rule is gone (owner, 2026-09-23)", () => {
-    const request = {
-      name: "Rəşad Rəhimov",
-      company: "LeadDrive",
-      email: "Rashad@Gmail.com ",
-      locale: "az" as const,
-      consent: true as const,
-    }
+  it("requires consent, the promise not to copy and a phone, and takes the address as given", () => {
     const parsed = demoRequestSchema.safeParse(request)
     expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues)).toBe(true)
+    expect(parsed.success && parsed.data.email).toBe("rashad@example.az")
+
+    for (const missing of ["consent", "noCopy", "phone", "name", "email"]) {
+      const without: Record<string, unknown> = { ...request }
+      delete without[missing]
+      expect(demoRequestSchema.safeParse(without).success, missing).toBe(false)
+    }
+  })
+
+  it("leaves the VÖEN to the route: a form without one is told so in words, not refused as broken", () => {
+    const without: Record<string, unknown> = { ...request }
+    delete without.voen
+    const parsed = demoRequestSchema.safeParse(without)
+    expect(parsed.success && parsed.data.voen).toBe("")
+  })
+
+  it("takes a personal address: the owner is told of it and decides (2026-12-27)", () => {
+    const parsed = demoRequestSchema.safeParse({ ...request, email: "Rashad@Gmail.com " })
     expect(parsed.success && parsed.data.email).toBe("rashad@gmail.com")
   })
 
