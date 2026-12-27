@@ -127,6 +127,11 @@ export function FindingCard({ finding, brands, can, open, always, onToggle, onCh
           </p>
           {finding.title && <h3 className="text-base font-semibold leading-snug [overflow-wrap:anywhere]"><Marked text={finding.title} words={finding.words} /></h3>}
           {finding.text && <p data-testid="finding-text" className={cn("max-w-[72ch] whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]", !shown && "line-clamp-3")}><Marked text={finding.text} words={finding.words} /></p>}
+          {finding.reprints.length > 0 && (
+            <details data-testid="finding-reprints" className="text-sm text-muted-foreground"><summary className="w-fit cursor-pointer font-semibold underline-offset-4 hover:underline">{t("reprints", { n: finding.reprints.length })}</summary>
+              <p className="flex max-w-[72ch] flex-wrap gap-x-4 gap-y-1 pt-1.5">{finding.reprints.map((one) => <a key={one.url} href={one.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{one.name}</a>)}</p>
+            </details>
+          )}
           {finding.decision && (
             <p data-testid="finding-decision" className="flex w-fit flex-wrap items-center gap-x-3 rounded-xl bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">
               <span className="inline-flex items-center gap-1.5"><Check aria-hidden className="h-4 w-4" />{t(`did.${finding.decision.kind}`)}{finding.decision.who ? `: ${finding.decision.who}` : ""}</span>

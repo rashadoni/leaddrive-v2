@@ -28,6 +28,8 @@ export interface ReportPost {
   views: number
   /** The same words from other pages, not shown one by one. */
   alike: number
+  /** News sites and channels that printed the same piece: kept on the finding, not counted as findings. */
+  reprints: number
   text: string
   url: string | null
   decision: FindingDecision | null

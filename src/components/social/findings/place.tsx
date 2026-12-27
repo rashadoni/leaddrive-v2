@@ -10,6 +10,7 @@ const LOOK: Record<string, { bg: string; sign: ReactNode }> = {
   facebook: { bg: "#3373d9", sign: <path d="M15 4h-1.5A3.5 3.5 0 0 0 10 7.5V21M7 12h7" /> },
   tiktok: { bg: "#2b2725", sign: <path d="M14 4v11a4 4 0 1 1-4-4M14 4c.5 3 2.5 4.500 5 4.500" /> },
   youtube: { bg: "#d1302a", sign: <path d="m9 6 9 6-9 6z" fill="currentColor" /> },
+  telegram: { bg: "#2483b8", sign: <path d="M21 4 3 11.500l5.500 2L18 7l-7 8.500V20l3-3.200 3.500 2.700z" /> },
   web: { bg: "#7a5a2e", sign: <path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5" /> },
 }
 const OTHER = { bg: "#5f5750", sign: <><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16" /></> }

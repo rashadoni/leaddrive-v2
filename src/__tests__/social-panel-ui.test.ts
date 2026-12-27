@@ -30,7 +30,7 @@ import { SocialPanel } from "@/components/social/findings/social-panel"
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const place = (name: string, over: Json = {}): Json => ({ place: name, total: 0, bad: 0, neu: 0, good: 0, state: "ok", at: "2026-12-20T10:00:00.000Z", missing: [], ...over })
-const FIRST = { id: "f1", shelf: "new", tone: "bad", place: "tiktok", kind: "video", brands: ["b1"], words: ["Nümunə"], author: "Aytən", handle: null, at: "2026-12-20T10:00:00.000Z", title: null, text: "Nümunə pisdir", url: "https://video.example/1", parentUrl: null, image: null, views: null, phone: null, wantsToBuy: false, decision: null, undo: false }
+const FIRST = { id: "f1", shelf: "new", tone: "bad", place: "tiktok", kind: "video", brands: ["b1"], words: ["Nümunə"], author: "Aytən", handle: null, at: "2026-12-20T10:00:00.000Z", title: null, text: "Nümunə pisdir", url: "https://video.example/1", parentUrl: null, image: null, views: null, reprints: [], phone: null, wantsToBuy: false, decision: null, undo: false }
 const full = (over: Json = {}): Json => ({
   brands: [{ id: "b1", name: "Nümunə Çay", active: true }, { id: "b2", name: "Nümunə Su", active: true }], any: true, tones: { bad: 3, neu: 5, good: 2 }, before: 1,
   places: [place("youtube", { total: 10, bad: 3, neu: 5, good: 2 }), place("web"), place("tiktok", { state: "paused" }), place("instagram", { state: "part", missing: ["Nümunə Su"], total: 1, neu: 1 })],

@@ -29,7 +29,7 @@ import { reportWords } from "@/lib/social/report/words"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const POST = { id: "p1", place: "tiktok", tone: "bad", brands: ["Nümunə Çay"], author: "Aytən", at: "2026-12-20T10:00:00.000Z", text: "Nümunə pisdir", url: "https://video.example/1", decision: null, handle: "ayten", found: false, reactions: 12, views: 3400, alike: 0 }
+const POST = { id: "p1", place: "tiktok", tone: "bad", brands: ["Nümunə Çay"], author: "Aytən", at: "2026-12-20T10:00:00.000Z", text: "Nümunə pisdir", url: "https://video.example/1", decision: null, handle: "ayten", found: false, reactions: 12, views: 3400, alike: 0, reprints: 0 }
 const REPORT = { brand: null, brands: ["Nümunə Çay", "Nümunə Su"], days: 7, first: "2026-12-19", last: "2026-12-25", zone: "Asia/Baku", total: 10, tones: { bad: 3, neu: 5, good: 2 }, before: 1, reactions: 320, views: 12400, byDay: ["19", "20", "21", "22", "23", "24", "25"].map((day, index) => ({ day: `2026-12-${day}`, total: [0, 4, 1, 2, 0, 1, 2][index], bad: [0, 2, 0, 1, 0, 0, 0][index] })), places: [{ place: "tiktok", total: 10, bad: 3 }, { place: "web", total: 0, bad: 0 }], silent: ["instagram", "web"], topic: "növbə", decided: 1, waiting: 2, posts: [POST, { ...POST, id: "p2", decision: "replied" }], capped: false }
 const MAIL = { enabled: false, chosen: [], people: [{ id: "u1", name: "Aynur" }, { id: "u2", name: "Kamran" }], gets: ["u1"], nextDay: "2026-12-28" }
 
