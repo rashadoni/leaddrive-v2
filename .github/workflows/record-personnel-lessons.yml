@@ -73,7 +73,6 @@ jobs:
     timeout-minutes: 15
     outputs:
       films: ${{ steps.plan.outputs.films }}
-      voices: ${{ steps.plan.outputs.voices }}
     env:
       AZ_RUN: ${{ inputs.az_run }}
       DAY: ${{ inputs.day }}
@@ -92,7 +91,6 @@ jobs:
           [[ -n "$REHEARSAL" || "$LANGUAGES" != *az* || "$AZ_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
           [[ "$DAY" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$DAY" +%u)" -le 5 ]] || { echo "::error::the day of the films must be a working day, YYYY-MM-DD"; exit 1; }
           echo "films=$(node scripts/help-video/film-plan.mjs "$LESSONS" "$LANGUAGES")" >> "$GITHUB_OUTPUT"
-          echo "voices=[\"${LANGUAGES//,/\",\"}\"]" >> "$GITHUB_OUTPUT"
       - name: LeadDrive Time for the phone in the films
         if: ${{ env.SECTION == 'personnel' }}
         run: |
@@ -116,18 +114,22 @@ jobs:
           retention-days: 30
 
   narrate:
-    name: Voice of every scene (${{ matrix.lang }})
+    name: Voice ${{ matrix.name }}
     needs: plan
     if: ${{ !inputs.rehearsal }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # The free Russian voice refuses every other phrase and asks to wait: 31 phrases took half an hour, all the lessons of the
+    # section would not fit one machine's time (2026-12-27). So every machine speaks the lessons one machine films.
+    timeout-minutes: 120
     strategy:
-      matrix:
-        lang: ${{ fromJSON(needs.plan.outputs.voices) }}
+      fail-fast: false
+      max-parallel: 5
+      matrix: ${{ fromJSON(needs.plan.outputs.films) }}
     env:
       VOICE: ${{ matrix.lang }}
       AZ_RUN: ${{ inputs.az_run }}
       GH_TOKEN: ${{ github.token }}
+      LESSONS: ${{ matrix.lessons }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -155,7 +157,7 @@ jobs:
           python3 scripts/help-video/hear-narration.py "$VOICE" "${lessons[@]}"
       - uses: actions/upload-artifact@v7
         with:
-          name: narration-${{ matrix.lang }}
+          name: narration-${{ matrix.name }}
           path: video/.tmp-guides/audio
           include-hidden-files: true
           if-no-files-found: error
@@ -238,7 +240,7 @@ jobs:
       - uses: actions/download-artifact@v7
         if: ${{ env.REHEARSAL == '' }}
         with:
-          name: narration-${{ matrix.lang }}
+          name: narration-${{ matrix.name }}
           path: video/.tmp-guides/audio
       - uses: actions/download-artifact@v7
         if: ${{ env.SECTION == 'personnel' }}
