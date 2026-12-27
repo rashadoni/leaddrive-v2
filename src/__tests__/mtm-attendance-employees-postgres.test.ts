@@ -33,6 +33,7 @@ vi.mock("@/lib/api-auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api-auth")>()
   return { ...actual,
     requireSessionAuth: async (...args: Parameters<typeof actual.requireSessionAuth>) => web.current ?? actual.requireSessionAuth(...args),
+    requireAuth: async (...args: Parameters<typeof actual.requireAuth>) => web.current ?? actual.requireAuth(...args),
     orgHasModule: async (...args: Parameters<typeof actual.orgHasModule>) => web.current ? true : actual.orgHasModule(...args) }
 })
 vi.mock("@/lib/mobile-auth", () => ({ resolveMobileAuth: async () => ({ ...identity, tenantCapabilities: { routeField: true, workforceHrm: false, personnel: true } }) }))

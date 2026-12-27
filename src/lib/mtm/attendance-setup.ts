@@ -61,7 +61,7 @@ export async function readAttendanceSetup(organizationId: string, timezone: stri
     prisma.$queryRaw<{ agentId: string }[]>`SELECT DISTINCT "agentId" FROM workforce_employment_events WHERE "organizationId" = ${organizationId} AND kind IN ('HIRE', 'REHIRE')`,
     prisma.mtmAgent.findMany({ where: { organizationId, status: "ACTIVE", attendanceExcluded: false, ...ATTENDANCE_TRACKED_CARD_WHERE }, select: { id: true, name: true, userId: true, user: { select: { role: true } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
     prisma.mtmAgentWorkday.findMany({ where: { organizationId, startedAt: { gte: monthAgo } }, select: { agentId: true }, distinct: ["agentId"] }),
-    prisma.mtmAgentWorkday.findFirst({ where: { organizationId, startedAt: { not: null }, agent: ATTENDANCE_TRACKED_CARD_WHERE }, orderBy: { startedAt: "asc" }, select: { startedAt: true, agent: { select: { name: true } } } }),
+    prisma.mtmAgentWorkday.findFirst({ where: { organizationId, agent: ATTENDANCE_TRACKED_CARD_WHERE }, orderBy: { startedAt: "asc" }, select: { startedAt: true, agent: { select: { name: true } } } }),
     prisma.mtmSetting.findMany({ where: { organizationId, key: { in: [ATTENDANCE_FIRST_STEPS_KEY, ATTENDANCE_QR_RULE_KEY] } }, select: { key: true, value: true } }),
     prisma.mtmAttendanceBranchScreen.count({ where: { organizationId, pairedAt: { not: null }, revokedAt: null } }),
     prisma.$queryRaw<{ enabled: boolean }[]>`SELECT enabled FROM mtm_attendance_location_policies WHERE "organizationId" = ${organizationId} ORDER BY version DESC LIMIT 1`,
@@ -86,7 +86,7 @@ export async function readAttendanceSetup(organizationId: string, timezone: stri
   }
   // The company's details belong to whoever changes settings: HR without that right is not asked for them.
   const steps = ATTENDANCE_FIRST_STEPS.filter(key => key !== "company" || options.canEditCompany).map(key => ({ key, done: answered[key] }))
-  const young = !first?.startedAt || first.startedAt >= monthAgo
+  const young = !first || first.startedAt >= monthAgo
   const later: Array<[AttendanceLater, boolean]> = [
     ["company", options.canEditCompany && !answered.company],
     ["hours", !answered.hours],
@@ -100,14 +100,14 @@ export async function readAttendanceSetup(organizationId: string, timezone: stri
     ["pay", young && payrolls === 0],
   ]
   const phase = running ? "running" as const : steps.every(step => step.done) ? "ready" as const : "first" as const
-  const news = running && first?.startedAt && currentDateKey(first.startedAt, timezone) >= addDateKeyDays(today, -1)
+  const news = running && first && currentDateKey(first.startedAt, timezone) >= addDateKeyDays(today, -1)
   return {
     phase, steps, hasBranch, employees: employees.length, inApp: signedIn.size,
     people: employees.slice(0, 5).map(card => ({ name: card.name, inApp: signedIn.has(card.id) })),
     // In «first» the questions themselves say what is missing.
     later: phase === "first" ? [] : later.filter(([, open]) => open).map(([key]) => key),
     marking: kept.marking ?? (hasBranch ? consent ? "double" : qr ? "qr" : "button" : null),
-    firstMark: news ? { name: first!.agent.name, at: first!.startedAt!.toISOString() } : null,
+    firstMark: news ? { name: first!.agent.name, at: first!.startedAt.toISOString() } : null,
   }
 }
 
