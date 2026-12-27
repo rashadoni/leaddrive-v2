@@ -607,6 +607,12 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
       expect(report).toMatchObject({ last, total: 3, tones: { bad: 2, neu: 0, good: 1 }, before: 1, decided: 1, waiting: 1 })
       expect(report.posts.map((post) => [post.id, post.decision])).toEqual([["w-bad", null], ["w-done", "replied"]])
       expect(report.silent).toContain("instagram")
+      // The same week by its two dates, one day of it, and periods that are none of ours.
+      const first = report.first
+      expect((await read(`from=${first}&to=${last}`)).report).toMatchObject({ first, last, days: 7, total: 3, before: 1 })
+      const single = (await read(`from=${last}&to=${last}`)).report
+      expect([single.first, single.last, single.days, single.byDay.length, single.total <= 3]).toEqual([last, last, 1, 1, true])
+      for (const wrong of [`from=${last}&to=${first}`, `from=${last}`, "from=2026-01-01&to=2026-12-31", `from=x&to=${last}`]) expect((await sheet.GET(request(`/x?${wrong}`), undefined as never)).status, wrong).toBe(400)
     })
 
     it("gives the same sheet as a PDF and every post of the period in Excel", async () => {
