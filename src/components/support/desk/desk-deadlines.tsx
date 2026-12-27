@@ -98,16 +98,11 @@ export function DeadlineTiles({ policies, mayWrite, priorityLabel, onSave }: { p
 /** A rule as one sentence: when, and what happens. */
 export function RuleSentence({ draft }: { draft: { triggerType: EscalationTriggerType; offsetValue: number; offsetUnit: EscalationOffsetUnit; level: number; actionType: EscalationActionType; actionTarget: EscalationTarget } }) {
   const t = useTranslations("escalationRules")
+  const say = useTranslations("serviceDesk.deadlines.rule")
   const duration = t(`duration.${draft.offsetUnit}`, { count: draft.offsetValue })
-  const trigger = draft.triggerType === "resolution_warning"
-    ? t("sentenceBefore", { duration })
-    : draft.triggerType === "first_response_breach"
-      ? t("sentenceAfterFirstResponse", { duration })
-      : t("sentenceAfterResolution", { duration })
-  const action = draft.actionType === "notify"
-    ? t("sentenceNotify", { target: t(`targets.${draft.actionTarget}`) })
-    : t(`sentenceActions.${draft.actionType}`)
-  return <span>{t("sentence", { trigger, action, level: draft.level })}</span>
+  const late = draft.triggerType === "first_response_breach" ? "first" : "solve"
+  const trigger = draft.triggerType === "resolution_warning" ? say("before", { duration }) : draft.offsetValue === 0 ? say(`${late}At`) : say(`${late}After`, { duration })
+  return <span>{say("whole", { trigger, action: draft.actionType === "notify" ? say("notify", { target: say(draft.actionTarget) }) : say(draft.actionType) })}</span>
 }
 
 export const RULE_PICTURE: Record<EscalationTriggerType, string> = { resolution_warning: "documents/waiting", first_response_breach: "modules/omni", resolution_breach: "documents/deadline" }

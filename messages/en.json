@@ -3657,7 +3657,7 @@
   },
   "tickets": {
     "title": "Requests",
-    "subtitle": "Support ticket management with SLA tracking",
+    "subtitle": "Who is waiting for an answer and how much time is left",
     "newTicket": "New request",
     "viewLabel": "Ticket workspace view",
     "statusFilters": "Filter tickets by status",
@@ -56804,7 +56804,20 @@
       "late": "What happens when it is late?",
       "lateNone": "Nothing yet. Write a rule, so that somebody hears of it.",
       "lateMore": "Change the rules",
-      "how": "Time runs at night and at weekends too. To count only working hours, choose a working calendar in the Table view. A new deadline is for new requests."
+      "how": "Time runs at night and at weekends too. To count only working hours, choose a working calendar in the Table view. A new deadline is for new requests.",
+      "rule": {
+        "before": "{duration} before the solution is due",
+        "firstAt": "When the first answer is late",
+        "firstAfter": "{duration} after the first answer was due",
+        "solveAt": "When the solution is late",
+        "solveAfter": "{duration} after the solution was due",
+        "notify": "{target} are told",
+        "manager": "the managers",
+        "admin": "the administrators",
+        "increase_priority": "the priority of the request goes up",
+        "reassign": "the request goes to another colleague",
+        "whole": "{trigger} — {action}."
+      }
     },
     "who": {
       "title": "Who does what?",

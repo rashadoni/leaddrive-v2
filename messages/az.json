@@ -3657,7 +3657,7 @@
   },
   "tickets": {
     "title": "Müraciətlər",
-    "subtitle": "SLA izləmə ilə dəstək müraciətlərini idarə et",
+    "subtitle": "Kim cavab gözləyir və nə qədər vaxt qalıb",
     "newTicket": "Yeni müraciət",
     "viewLabel": "Müraciət iş sahəsinin görünüşü",
     "statusFilters": "Müraciətləri statusa görə süz",
@@ -56800,7 +56800,20 @@
       "late": "Gecikəndə nə olur?",
       "lateNone": "Hələ heç nə. Qayda yazın ki, gecikəndə kimsə xəbər tutsun.",
       "lateMore": "Qaydaları dəyiş",
-      "how": "Vaxt gecə və həftəsonu da gedir. Yalnız iş saatlarını saymaq üçün «Cədvəl» görünüşündə iş təqvimini seçin. Yeni müddət yeni müraciətlərə aiddir."
+      "how": "Vaxt gecə və həftəsonu da gedir. Yalnız iş saatlarını saymaq üçün «Cədvəl» görünüşündə iş təqvimini seçin. Yeni müddət yeni müraciətlərə aiddir.",
+      "rule": {
+        "before": "Həll müddətinə {duration} qalanda",
+        "firstAt": "İlk cavab müddəti keçəndə",
+        "firstAfter": "İlk cavab müddəti keçəndən {duration} sonra",
+        "solveAt": "Həll müddəti keçəndə",
+        "solveAfter": "Həll müddəti keçəndən {duration} sonra",
+        "notify": "{target} xəbər tutur",
+        "manager": "menecerlər",
+        "admin": "administratorlar",
+        "increase_priority": "müraciətin prioriteti qalxır",
+        "reassign": "müraciət başqa əməkdaşa keçir",
+        "whole": "{trigger} — {action}."
+      }
     },
     "who": {
       "title": "Kim nəyə baxır?",

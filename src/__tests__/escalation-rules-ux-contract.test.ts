@@ -49,7 +49,7 @@ describe("escalation rules UX contract", () => {
 
   it("localizes actions targets and durations and explains destructive impact", () => {
     const page = source("src/app/(dashboard)/settings/escalation/page.tsx")
-    expect(sentence).toContain('t(`targets.${draft.actionTarget}`)')
+    expect(sentence).toContain("say(draft.actionTarget)")
     expect(sentence).toContain('t(`duration.${draft.offsetUnit}`')
     expect(page).toContain('t("deleteDescription"')
     expect(page).not.toContain("a.target")
