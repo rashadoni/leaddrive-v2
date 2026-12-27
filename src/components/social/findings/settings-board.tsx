@@ -16,6 +16,7 @@ import { RAW_LOCATION_CHANGE_EVENT } from "@/lib/nav-items"
 import { NOTICE_TIMES, REPLY_TONES } from "@/lib/social/settings/options"
 import type { SocialSettings } from "@/lib/social/settings/store"
 import { cn } from "@/lib/utils"
+import { NewsPlaces } from "./news-places"
 import { PlaceSign, usePlaceName } from "./place"
 
 type Page = SocialSettings & { write: boolean }
@@ -38,6 +39,7 @@ export function SettingsBoard({ search }: { search: string }) {
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null)
+  const [listed, setListed] = useState(false)
   const working = useRef(false)
 
   const reload = useCallback(async () => {
@@ -117,6 +119,10 @@ export function SettingsBoard({ search }: { search: string }) {
             {place.state === "ok" ? <Pill tone="good">{t("where.works")}</Pill> : null}
           </li>
         ))}</ul>
+        <div className="flex min-w-0 flex-col gap-4 rounded-xl border p-4">
+          <div className="flex flex-wrap items-center gap-3"><span className="min-w-0 flex-1 basis-56"><b className="block text-[15px] font-semibold">{t("news.title")}</b><span className="block text-sm leading-snug text-muted-foreground">{t("news.titleAbout")}</span></span><Button type="button" variant="outline" data-testid="news-open" aria-expanded={listed} onClick={() => setListed((now) => !now)} className="h-11 text-[15px]">{t(listed ? "news.hide" : "news.show")}</Button></div>
+          {listed && <NewsPlaces write={write} />}
+        </div>
         <p className="text-sm leading-relaxed text-muted-foreground">{t("where.about")}</p>
         <Button asChild variant="outline" className="h-11 w-fit text-[15px]"><Link href="/social-monitoring?view=monitors">{t("where.toBrands")}</Link></Button>
       </>

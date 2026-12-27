@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client"
 import { bookingDb as prisma } from "./db"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { BOOKING_MODULE_ID } from "@/lib/modules"
 import { isValidTimezone } from "@/lib/timezone"
 import { bookingScope, bookingHostWhere, isBookingOperator, type BookingAccess } from "./access"
 import { bookingPageUrl } from "./book"
@@ -60,7 +61,7 @@ export async function bookingContext(access: BookingAccess) {
     select: { id: true, title: true, hostIds: true, isActive: true, category: true, slug: true }, orderBy: { title: "asc" } }),
   ])
   const timezone = organizationTimezone(org?.settings)
-  return { writableHostIds: access.writableHostIds, timezone: isValidTimezone(timezone) ? timezone : "Asia/Baku", hosts: hosts.map(({ role, hiddenModules, ...host }) => ({ ...host, canReceiveBookings: isBookingOperator(role) && (["admin", "superadmin"].includes(role) || !hiddenModules.includes("sales")) })), pages: pages.map(({ slug, ...page }) => ({ ...page, url: bookingPageUrl(slug), hostIds: page.hostIds.filter((id) => access.writableHostIds === null || access.writableHostIds.includes(id)) })), canConfigure: access.administrator, canCoordinate: access.hostIds === null || access.hostIds.length > 1, userId: access.userId }
+  return { writableHostIds: access.writableHostIds, timezone: isValidTimezone(timezone) ? timezone : "Asia/Baku", hosts: hosts.map(({ role, hiddenModules, ...host }) => ({ ...host, canReceiveBookings: isBookingOperator(role) && (["admin", "superadmin"].includes(role) || !hiddenModules.includes(BOOKING_MODULE_ID)) })), pages: pages.map(({ slug, ...page }) => ({ ...page, url: bookingPageUrl(slug), hostIds: page.hostIds.filter((id) => access.writableHostIds === null || access.writableHostIds.includes(id)) })), canConfigure: access.administrator, canCoordinate: access.hostIds === null || access.hostIds.length > 1, userId: access.userId }
 }
 
 /** Reminder state for a page of meetings, keyed by meeting. */

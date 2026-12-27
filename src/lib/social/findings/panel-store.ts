@@ -65,7 +65,9 @@ export async function loadPlaces(organizationId: string, now = new Date()): Prom
   const [brands, sources] = await Promise.all([readBrands(organizationId), readSources(organizationId, now)])
   const active = brands.filter((brand) => brand.active)
   const nameOf = new Map(brands.map((brand) => [brand.id, brand.name]))
-  return MAIN_PLACES.map((place) => {
+  // Read together with the news sites: named on its own wherever that is on (owner 2026-12-26: «телеграм разве не подключал?»).
+  const places = sources.some((source) => source.place === "telegram") ? [...MAIN_PLACES, "telegram"] : [...MAIN_PLACES]
+  return places.map((place) => {
     const status = placeStatus(place, sources, (active.length ? active : brands).map((brand) => brand.id), now)
     return { place, ...status, missing: status.missing.map((id) => nameOf.get(id) ?? id) }
   })

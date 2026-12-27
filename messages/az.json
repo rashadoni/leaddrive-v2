@@ -25825,7 +25825,7 @@
     "whileStopped": "Brend izlənəndə burada axtarılacaq.",
     "needsLink": "Axtarış üçün link lazımdır.",
     "newsWatch": "Xəbər saytları və açıq Telegram kanalları",
-    "newsWatchAbout": "Azərbaycanın 12 saytı və 8 kanalı, təxminən 15 dəqiqədən bir. Pulsuzdur.",
+    "newsWatchAbout": "Azərbaycanın xəbər saytları və açıq kanalları, təxminən 15 dəqiqədən bir. Pulsuzdur. Siyahı: Parametrlər, Harada axtarırıq.",
     "newsHomeOnly": "Yalnız Azərbaycan",
     "newsHomeOnlyAbout": "Yalnız başqa ölkədən bəhs edən xəbərlər götürülmür. Azərbaycanda bir yer və ya brendin adı çəkilibsə, xəbər qalır.",
     "newsLink": "Google Alerts linki (RSS)",
@@ -25869,6 +25869,46 @@
     "not": "Bunlar sizin haqda deyil"
   },
   "socialSettings": {
+    "news": {
+      "title": "Xəbər saytları və Telegram kanalları",
+      "titleAbout": "Hansı saytları və açıq kanalları oxuyuruq. Söndürə, öz ünvanınızı əlavə edə bilərsiniz.",
+      "show": "Siyahını aç",
+      "hide": "Siyahını bağla",
+      "add": "Sayt və ya kanal əlavə et",
+      "addressHint": "oxu.az və ya t.me/apa_az",
+      "addButton": "Əlavə et",
+      "checking": "Yoxlanılır",
+      "addAbout": "Əvvəl ünvanı yoxlayırıq: oxunursa, siyahıya düşür.",
+      "added": "Əlavə olundu: {name}",
+      "kind": {
+        "site": "Saytlar: {n}",
+        "telegram": "Telegram: {n}"
+      },
+      "search": "Siyahıda axtar",
+      "nothing": "Belə ad tapılmadı.",
+      "name": "Ad",
+      "address": "Ünvan",
+      "save": "Yadda saxla",
+      "saving": "Yadda saxlanılır",
+      "cancel": "Ləğv et",
+      "silent": "Son dəfə oxunmadı",
+      "edit": "Dəyiş",
+      "remove": "Sil",
+      "read": "Oxunsun: {name}",
+      "all": "Hamısını göstər ({n})",
+      "about": "Siyahı bütün brendlər üçündür, təxminən 15 dəqiqədən bir oxunur, pulsuzdur. Bizim əlavə etdiyimiz ünvanlar silinmir, söndürülür. Bağlı kanallar və qruplar oxunmur.",
+      "notRead": "Siyahını yükləmək alınmadı.",
+      "problem": {
+        "BAD_ADDRESS": "Bu, sayt və ya Telegram kanalı ünvanı deyil. Nümunə: oxu.az, t.me/apa_az",
+        "NOT_OPEN": "Bu ünvan açılmır, ya da kanal bağlıdır.",
+        "NO_FEED": "Saytda xəbər lenti (RSS) tapılmadı, ona görə oxuya bilmirik.",
+        "NO_FRESH": "Burada son iki həftədə yeni xəbər yoxdur.",
+        "ALREADY": "Bu ünvan artıq siyahıdadır.",
+        "TOO_MANY": "Öz ünvanlarınız 100-ə çatıb. Əvvəl birini silin.",
+        "RATE_LIMITED": "Çox tez-tez əlavə edirsiniz. Bir az sonra yenə cəhd edin.",
+        "other": "Yadda saxlamaq alınmadı. Yenə cəhd edin."
+      }
+    },
     "title": "Parametrlər",
     "saving": "Yadda saxlanılır",
     "saved": "Yadda saxlandı.",
@@ -26093,6 +26133,7 @@
     "seeOwn": "Onlara bax"
   },
   "socialFindings": {
+    "reprints": "Eyni xəbər daha {n} yerdə",
     "pausedBrands": "Dayandırılıb:",
     "title": "Tapıntılar",
     "webPlace": "Xəbər saytları",
@@ -32830,7 +32871,7 @@
   },
   "mcpConnect": {
     "consent": {
-      "cannotChange": "Təklif, hesab, müqavilə, təchizatçı sifarişi, anbar sənədləri və marşrutları yalnız qaralama kimi hazırlayır. Silə, müştəriyə göndərə, imzalaya, anbar üzrə keçirə, pul və kadr məlumatlarını dəyişə bilmir.",
+      "cannotChange": "Təklif, hesab, müqavilə, kampaniya, təchizatçı sifarişi, anbar sənədləri və marşrutları yalnız qaralama kimi hazırlayır. Silə, müştəriyə göndərə, imzalaya, anbar üzrə keçirə, pul və kadr məlumatlarını dəyişə bilmir.",
       "write": "Qeydləri yaratmağa və dəyişməyə icazə ver",
       "writeHint": "Hər dəfə əvvəlcə nə yazacağını göstərir və sizdən soruşur. Seçməsəniz, yalnız oxuyacaq.",
       "title": "LeadDrive CRM-ə qoşulsun: {app}?",
@@ -32870,7 +32911,7 @@
       "modulesAll": "Hamısını aç",
       "settingsModule": "Parametrlər və jurnal",
       "write": "Qeydləri yaratmaq və dəyişmək",
-      "writeOn": "Qoşularkən bunu seçənlərə icazə var: müştərilər, sövdələşmələr, tapşırıqlar, görüşlər və xidmətlər, tiketlər, satınalma sorğuları, istehsalat, həmçinin təklif, hesab, müqavilə, təchizatçı sifarişi, anbar sənədi və marşrut qaralamaları. Silmək, müştəriyə göndərmək, anbar üzrə keçirmək, pul və kadr məlumatlarını dəyişmək olmur. Daha əvvəl qoşulanlar yenidən qoşulmalıdır.",
+      "writeOn": "Qoşularkən bunu seçənlərə icazə var: müştərilər, sövdələşmələr, tapşırıqlar, görüşlər və xidmətlər, tiketlər, satınalma sorğuları, istehsalat, seqmentlər, mükafatlar və sosial şəbəkə tapıntıları, həmçinin təklif, hesab, müqavilə, kampaniya, təchizatçı sifarişi, anbar sənədi və marşrut qaralamaları. Silmək, müştəriyə göndərmək, anbar üzrə keçirmək, pul və kadr məlumatlarını dəyişmək olmur. Daha əvvəl qoşulanlar yenidən qoşulmalıdır.",
       "writeOff": "İcazə yoxdur: köməkçilər yalnız oxuyur.",
       "mayWrite": "oxuyur və yazır",
       "readsOnly": "yalnız oxuyur",

@@ -63,7 +63,7 @@ describe("reading as a person already proven", () => {
     expect(await writeAsPerson(person, confirmed, async () => [actingPerson()?.id, actingMayWrite(confirmed), actingMayWrite(post())])).toEqual(["u", true, false])
     expect(await readAsPerson(person, new Request("https://crm.example/x"), async () => actingMayWrite(confirmed))).toBe(false)
     expect(actingMayWrite(confirmed)).toBe(false)
-    for (const method of ["GET", "DELETE", "PUT"]) expect(() => writeAsPerson(person, new Request("https://crm.example/x", { method }), async () => 1), method).toThrow()
+    for (const method of ["GET", "DELETE", "HEAD"]) expect(() => writeAsPerson(person, new Request("https://crm.example/x", { method }), async () => 1), method).toThrow()
     const { execFileSync } = await import("node:child_process")
     const users = (what: string) => execFileSync("grep", ["-rlE", what, "src/lib", "src/app"], { encoding: "utf8" }).trim().split("\n").sort()
     expect(users("writeAsPerson[<(]")).toEqual(["src/lib/acting-person.ts", "src/lib/mcp/write-kit.ts"])

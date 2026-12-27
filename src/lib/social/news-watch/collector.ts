@@ -6,13 +6,17 @@ import type { MonitoringCollectorResult, MonitoringSourceForRun } from "@/lib/so
 import { requiredMatchTermsForSource } from "@/lib/social/search-index-adapter"
 import { mentionsPhrase } from "@/lib/social/subject-relevance"
 import { isAbroadOnly, ownNames } from "./abroad"
-import { isHomeOnlySettings, NEWS_PLACES } from "./places"
+import { placesOf } from "./list"
+import { isHomeOnlySettings } from "./places"
 import { readPlace, type NewsItem } from "./read"
+import { readReprints, REPRINTS_KEPT, sameStory, storyWords, type Reprint } from "./story"
 
 export const NEWS_WATCH_VERSION = "news-watch-v1"
 /** A feed holds a day or two; what is older than this is not news any more. */
 const LOOKBACK_MS = 48 * 60 * 60_000
-const AT_ONCE = 5
+const AT_ONCE = 12
+/** The rest is read a quarter of an hour later. */
+const ENOUGH_MS = 90_000
 const MAX_NEW = 60
 
 /** What this process has already offered for these words: a refused article is not weighed again every quarter of an hour. */
@@ -33,14 +37,18 @@ export async function runNewsWatchCollector(source: MonitoringSourceForRun, now 
 
   const failed: Array<{ place: string; error: string }> = []
   const items: NewsItem[] = []
-  for (let from = 0; from < NEWS_PLACES.length; from += AT_ONCE) {
-    await Promise.all(NEWS_PLACES.slice(from, from + AT_ONCE).map(async (place) => {
+  const places = await placesOf(source.organizationId)
+  if (places.length === 0) return result("success", {}, null, { skippedReason: "no_places" })
+  const queue = [...places]
+  const started = Date.now()
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    for (let place = queue.shift(); place && Date.now() - started < ENOUGH_MS; place = queue.shift()) {
       try { items.push(...await readPlace(place)) }
       catch (error) { failed.push({ place: place.url, error: error instanceof Error ? error.message : "unreadable" }) }
-    }))
-  }
-  const stats = { places: NEWS_PLACES.length, failed, read: items.length }
-  if (failed.length === NEWS_PLACES.length) return result("failed", {}, "news_watch_unreachable", stats)
+    }
+  }))
+  const stats = { places: places.length, failed, read: items.length }
+  if (failed.length === places.length) return result("failed", {}, "news_watch_unreachable", stats)
 
   const since = now.getTime() - LOOKBACK_MS
   const until = now.getTime() + 5 * 60_000
@@ -67,9 +75,32 @@ export async function runNewsWatchCollector(source: MonitoringSourceForRun, now 
   const fresh = [...hits].filter(([id]) => !known.has(id) && !seen.has(id))
     .sort(([, a], [, b]) => b.item.publishedAt.getTime() - a.item.publishedAt.getTime()).slice(0, MAX_NEW)
 
+  // What this source has kept of the same two days: the first to print a story stands for it.
+  const told: Array<{ id: string; words: Set<string>; urls: Set<string> }> = fresh.length
+    ? (await prisma.socialMention.findMany({
+      where: { organizationId: source.organizationId, sourceProvider: "search_index", publishedAt: { gte: new Date(since) }, AND: [{ sourceMetadata: { path: ["collector"], equals: "news_watch" } }, { sourceMetadata: { path: ["monitoringSourceId"], equals: source.id } }] },
+      select: { id: true, url: true, sourceMetadata: true }, orderBy: { publishedAt: "desc" }, take: 500,
+    }) as Array<{ id: string; url: string | null; sourceMetadata: Record<string, unknown> | null }>).map((row) => ({ id: row.id, words: storyWords(String(row.sourceMetadata?.headline ?? "")), urls: new Set([row.url ?? "", ...readReprints(row.sourceMetadata).map((one) => one.url)]) }))
+    : []
+
   let added = 0
   let refused = 0
-  for (const [externalId, { item, term }] of fresh) {
+  let reprinted = 0
+  // The oldest first: whoever wrote it first is the one shown.
+  for (const [externalId, { item, term }] of fresh.reverse()) {
+    const words = storyWords(item.title)
+    const story = told.find((one) => sameStory(one.words, words))
+    if (story) {
+      if (!story.urls.has(item.url) && story.urls.size <= REPRINTS_KEPT) {
+        const reprint: Reprint = { name: item.place.name, url: item.url }
+        await prisma.$executeRaw`
+          UPDATE "social_mentions" SET "sourceMetadata" = jsonb_set(COALESCE("sourceMetadata", '{}'::jsonb), '{reprints}', COALESCE("sourceMetadata"->'reprints', '[]'::jsonb) || ${JSON.stringify([reprint])}::jsonb, true)
+           WHERE "id" = ${story.id} AND "organizationId" = ${source.organizationId}`
+        story.urls.add(item.url)
+      }
+      seen.add(externalId); reprinted++
+      continue
+    }
     const telegram = item.place.kind === "telegram"
     const kept = await ingestMentionWithResult({
       organizationId: source.organizationId, accountId: null,
@@ -89,7 +120,10 @@ export async function runNewsWatchCollector(source: MonitoringSourceForRun, now 
     })
     seen.add(externalId)
     if (kept.accepted === false) refused++
-    else if (kept.created) added++
+    else {
+      if (kept.created) added++
+      told.push({ id: kept.id, words, urls: new Set([item.url]) })
+    }
   }
-  return result("success", { found: hits.size, fresh: added, known: hits.size - fresh.length, refused }, null, { ...stats, abroad })
+  return result("success", { found: hits.size, fresh: added, known: hits.size - fresh.length, refused }, null, { ...stats, abroad, reprinted })
 }
