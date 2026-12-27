@@ -149,21 +149,21 @@ export default {
           "«Da Vinci yazsın» cavabın qaralamasını hazırlayır. O özü heç nə göndərmir: oxuyun, düzəldin və «Göndər» basın.",
           "«Пусть напишет Da Vinci» готовит черновик ответа. Сам он ничего не отправляет: прочитайте, поправьте и нажмите «Отправить».",
           "«Let Da Vinci write» prepares a draft. It sends nothing by itself: read it, correct it and press «Send»."),
-        do: async (p, l, h) => { await toastGone(p); await press(p, h, "main [data-tour-id='ticket-ai-draft']"); await h.holdUntil(0.55); await show(p, h, T("ticket-reply-composer")); await h.holdUntil(0.85); await press(p, h, T("ticket-send-message")); },
+        do: async (p, l, h) => { await toastGone(p); await press(p, h, "main [data-tour-id='ticket-ai-draft']"); await h.holdUntil(0.55); await show(p, h, T("ticket-comment-composer")); await h.holdUntil(0.85); await press(p, h, T("ticket-send-message")); },
       },
       {
         voice: v(
           "«Komandaya qeyd» sarı rəngdədir. Onu yalnız əməkdaşlar görür, müştəriyə getmir.",
           "«Заметка команде» жёлтая. Её видят только сотрудники, клиенту она не уходит.",
           "«A note to the team» is yellow. Only colleagues see it, it does not go to the customer."),
-        do: async (p, l, h) => { await toastGone(p); await press(p, h, T("ticket-compose-internal")); await write(p, h, T("ticket-reply-composer"), NOTE[l], 0.65); await press(p, h, T("ticket-send-message")); },
+        do: async (p, l, h) => { await toastGone(p); await press(p, h, T("ticket-compose-internal")); await write(p, h, T("ticket-comment-composer"), NOTE[l], 0.65); await press(p, h, T("ticket-send-message")); },
       },
       {
         voice: v(
           "Tez-tez təkrarlanan işlər plitələrdədir. «Kuryerə verildi» basın: CRM əvvəlcə nə dəyişəcəyini göstərir, sonra təsdiq edirsiniz.",
           "Частые действия собраны плитками. Нажмите «Передано курьеру»: CRM сначала покажет, что изменится, потом вы подтвердите.",
           "Things you do often are tiles. Press «Handed to the courier»: the CRM first shows what will change, then you confirm."),
-        do: async (p, l, h) => { await toastGone(p); await h.holdUntil(0.3); await press(p, h, `${MACRO} >> nth=0`); await waitFor(p, DIALOG); await h.holdUntil(0.86); await press(p, h, `${DIALOG} button >> nth=-1`); },
+        do: async (p, l, h) => { await toastGone(p); await h.holdUntil(0.3); await press(p, h, `${MACRO} >> nth=0`); await waitFor(p, DIALOG); await h.holdUntil(0.86); await press(p, h, `${DIALOG} button:has-text(${quoted(say(l, "macrosPage.confirmApply"))})`); },
       },
       {
         voice: v(
@@ -182,9 +182,9 @@ export default {
       {
         ready: T("complaint-card"),
         voice: v(
-          "Şikayət adi sualdan ağırdır, ona görə ayrıca reyestrdə durur. Hər birinin nömrəsi, riski və son vaxtı var. Ən təhlükəlisi yuxarıdadır.",
-          "Жалоба весомее обычного вопроса, поэтому стоит в отдельном реестре. У каждой есть номер, риск и срок. Самая опасная наверху.",
-          "A complaint weighs more than an ordinary question, so it stands in a register of its own. Each has a number, a risk and a deadline. The most dangerous one is on top."),
+          "Şikayət adi sualdan ağırdır, ona görə ayrıca reyestrdə durur. Hər birinin nömrəsi və riski var. Ən təhlükəlisi yuxarıdadır.",
+          "Жалоба весомее обычного вопроса, поэтому стоит в отдельном реестре. У каждой есть номер и риск. Самая опасная наверху.",
+          "A complaint weighs more than an ordinary question, so it stands in a register of its own. Each has a number and a risk. The most dangerous one is on top."),
         do: async (p, l, h) => { await h.holdUntil(0.45); await h.moveTo([`${T("complaint-card")} >> nth=0`]); },
       },
       {

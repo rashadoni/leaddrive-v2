@@ -7,7 +7,7 @@ export default function ComplaintsHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="Şikayətlərə cavab verən əməkdaş və ya keyfiyyət üzrə məsul" goal="Ən təhlükəli şikayəti birinci həll etmək və heç birini itirməmək">
-        <p>Hər şikayətin öz nömrəsi, riski və son vaxtı var.</p>
+        <p>Hər şikayətin öz nömrəsi və riski var. Son vaxt qoyulubsa, o da kartda görünür.</p>
       </HelpScenario>
       <HelpSection title="Kartlar">
         <HelpStep n={1}><p>Yüksək riskli şikayətlər yuxarıda durur. Rəfə basın ki, yalnız həmin riski görəsiniz, bir də basın ki, hamısı qayıtsın.</p></HelpStep>

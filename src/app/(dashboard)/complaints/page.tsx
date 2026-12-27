@@ -376,7 +376,7 @@ export default function ComplaintsPage() {
         <p className="text-sm text-muted-foreground" aria-label={t("registrySummary")}><strong className="text-foreground">{total}</strong> {t("statTotal")}{total > rows.length && <> · {t("shownCount", { count: rows.length })}</>}</p>
       </div>
 
-      <div className="sticky top-16 z-20 space-y-2 rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
+      <div className={look === "table" ? "sticky top-16 z-20 space-y-2 rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85" : "space-y-2"}>
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

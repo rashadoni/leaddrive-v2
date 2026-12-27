@@ -7,7 +7,7 @@ export default function ComplaintsHelpEn() {
   return (
     <div className="space-y-6">
       <HelpScenario persona="Whoever handles complaints, or is responsible for quality" goal="Solve the most dangerous complaint first and lose none">
-        <p>Every complaint has its own number, risk and deadline.</p>
+        <p>Every complaint has its own number and risk. If a deadline is set, it shows on the card too.</p>
       </HelpScenario>
       <HelpSection title="Cards">
         <HelpStep n={1}><p>High-risk complaints stand on top. Press a shelf to see only that risk; press it again and all come back.</p></HelpStep>
