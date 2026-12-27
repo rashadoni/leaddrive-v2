@@ -338,6 +338,10 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   "cdp_merge-queue": "surface",
   attribution_models: "surface",
   finance: "surface",
+  // «Мы платим» puts bills, old payment orders and new e-qaimə in one list; its bills are read as finance_bills.
+  finance_pay: "surface",
+  // The statement's lines, the payments that came and went and the accounts: worked out, not rows of one table.
+  finance_bank: "surface",
   // A tab of «Finance» behind the tenant's own switch; its figures are worked out, not rows to list.
   finance_vat: "surface",
   procurement_suppliers: "surface",
@@ -431,6 +435,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   mtm_attendance_announcements: "surface",
   mtm_attendance_company: "config",
   mtm_attendance_settings: "config",
+  mtm_attendance_analytics: "surface",
   mtm_attendance_reports: "surface",
   mtm_attendance_explanations: "surface",
   mtm_activity: "surface",

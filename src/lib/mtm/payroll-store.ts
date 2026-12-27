@@ -19,6 +19,7 @@ import { ibanValid } from "@/lib/clm/requisites-read"
 import { mtmAppLanguage } from "@/lib/mtm/agent-language"
 import { ATTENDANCE_TRACKED_CARD_WHERE } from "@/lib/mtm/attendance-tracking"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
+import type { PayMonth } from "@/lib/mtm/people-analytics"
 import type { AttendanceReviewer } from "@/lib/mtm/attendance-request-decision"
 import { attendanceEmployeeManager } from "@/lib/mtm/attendance-employee-store"
 import { requireAttendanceSelf, type AttendanceSelf } from "@/lib/mtm/attendance-self-access"
@@ -518,6 +519,33 @@ export async function openApprovedRun(actor: AttendanceReviewer, input: { month:
     await audit(tx, actor, input.agentId ?? null, "FILE", run.id, { month: run.month, kind: input.kind, file: input.file })
     return run
   }) as Promise<ApprovedRun>
+}
+/**
+ * What approved months cost before the taxes, for the figures of the company's people (people-analytics-store.ts): sums by
+ * month and unit, nobody's own. A month against the one before it: who appeared, who is gone, whose salary was raised.
+ */
+export async function readApprovedPay(actor: AttendanceReviewer, months: readonly string[], now = new Date()): Promise<{ currency: string; months: PayMonth[]; other: boolean }> {
+  const organizationId = actor.organizationId, currency = await resolveOrgDefaultCurrency(organizationId)
+  return prisma.$transaction(async (tx: Tx) => {
+    await enter(tx, actor, now)
+    const runs = await tx.mtmPayrollRun.findMany({ where: { organizationId, kind: "month", approvedAt: { not: null }, month: { in: months.map((month) => dateOf(`${month}-01`)) } }, select: RUN, orderBy: { month: "asc" } }) as Run[]
+    let other = false, before: { month: string; slips: Map<string, FrozenSlip> } | null = null
+    const found = runs.map((run): PayMonth => {
+      const month = dayOf(run.month).slice(0, 7), all = run.slips.flatMap((row) => (row.slip ? [[row.agentId, open<FrozenSlip>(organizationId, "slip", row.slip)] as const] : []))
+      const slips = new Map(all.filter(([, slip]) => slip.currency === currency))
+      if (slips.size < all.length) other = true
+      const units = new Map<string | null, number>(), last = before?.month === payMonthAfter(month, -1) ? before.slips : null
+      for (const slip of slips.values()) units.set(slip.person.unit, (units.get(slip.person.unit) ?? 0) + slip.result.gross)
+      before = { month, slips }
+      const raised = last ? [...slips].filter(([id, slip]) => (slip.facts?.salary ?? 0) > (last.get(id)?.facts?.salary ?? Infinity)).length : 0
+      return {
+        month, people: slips.size, gross: [...slips.values()].reduce((sum, slip) => sum + slip.result.gross, 0) / 100,
+        units: [...units].map(([unit, gross]) => ({ unit, gross: gross / 100 })).sort((a, b) => b.gross - a.gross),
+        joined: last ? [...slips.keys()].filter((id) => !last.has(id)).length : 0, left: last ? [...last.keys()].filter((id) => !slips.has(id)).length : 0, raised,
+      }
+    })
+    return { currency, months: found, other }
+  }, { timeout: 20_000 }) as Promise<{ currency: string; months: PayMonth[]; other: boolean }>
 }
 /** The run's lock and row, for the draft payment order (payroll-finance.ts). */
 export async function lockApprovedRun(tx: Tx, actor: AttendanceReviewer, rawMonth: unknown, now: Date): Promise<ApprovedRun> {

@@ -24,6 +24,8 @@ import { loadMovements, type NamedMovement } from "@/lib/finance/overview-store"
 import { organizationToday } from "@/lib/finance/today"
 import { hiddenChannelIdsFor, visibleChannelWhere } from "@/lib/inbox/channel-access"
 import { firstReplySql } from "@/lib/inbox/first-reply"
+import { countUnits, headcount, stepsIn, type DayMark } from "@/lib/mtm/people-analytics"
+import { openPeopleBook } from "@/lib/mtm/people-analytics-store"
 import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { scopedVisitWhere } from "@/lib/mtm/visit-scope"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
@@ -39,7 +41,7 @@ import { addDays, monthDays, periodDays, type DayRange, type HomePeriod } from "
 import { compareGroups, topTwo, type Group, type HomeWhy } from "./story"
 
 export type HomeKind = "money" | "count" | "minutes" | "hours"
-export type HomeBlock = "money" | "sales" | "customers" | "team" | "calls" | "till" | "field" | "contracts"
+export type HomeBlock = "money" | "sales" | "customers" | "team" | "calls" | "till" | "people" | "field" | "contracts"
 
 export interface HomeFigure {
   key: string
@@ -422,6 +424,38 @@ export async function homeContext(reader: HomeReader, options: { now: Date; curr
         return rows.map((row: { id: string; at: Date }) => ({ id: row.id, title: names.get(row.id) ?? null, note: null, on: dayOf(row.at), amount: null, href: may.contacts ? `/contacts/${row.id}` : "/pos/shift" }))
       },
     })
+  }
+
+  // ── The people of the company: the figures of «Personnel → Analytics», read by its own rules ──
+  const people = await openPeopleBook({ organizationId: orgId, userId, principalType: "session" }, now)
+  if (people) {
+    const cards = new Map(people.cards.map((card) => [card.id, card]))
+    const href = (id: string) => (people.manages ? `/mtm/attendance/people/${encodeURIComponent(id)}` : "/mtm/attendance/analytics")
+    const units = (rows: ReadonlyArray<{ unit: string | null }>): Group[] => countUnits(rows).flatMap(({ unit, count }) => (unit ? [{ name: unit, value: count }] : []))
+    const steps = (kind: "in" | "out", range: DayRange) => stepsIn(people.steps, kind, range).map((step) => ({ ...cards.get(step.agentId)!, on: step.on }))
+    sources.push({
+      key: "staffWorking", block: "people", kind: "count", good: 0, standing: true,
+      read: async () => headcount(people.cards, people.steps, today).length,
+      groups: async () => units(headcount(people.cards, people.steps, today)),
+      records: async () => headcount(people.cards, people.steps, today).slice(0, HOME_RECORDS).map((card) => ({ id: card.id, title: card.name, note: card.unit, on: null, amount: null, href: href(card.id) })),
+    })
+    for (const [key, kind, good] of [["staffJoined", "in", 0], ["staffLeft", "out", -1]] as const) sources.push({
+      key, block: "people", kind: "count", good,
+      read: async (range) => steps(kind, range).length,
+      groups: async (range) => units(steps(kind, range)),
+      records: async (range) => steps(kind, range).sort((a, b) => b.on.localeCompare(a.on)).slice(0, HOME_RECORDS).map((one) => ({ id: `${one.id}:${one.on}`, title: one.name, note: one.unit, on: one.on, amount: null, href: href(one.id) })),
+    })
+    if (people.firstDay) for (const [key, kind] of [["staffLate", "late"], ["staffAbsent", "absent"]] as const) {
+      const marks = async (range: DayRange) => (await people.marks(range)).filter((mark: DayMark) => mark.kind === kind)
+      sources.push({
+        key, block: "people", kind: "count", good: -1,
+        // Before the company began to mark there is nothing to compare with.
+        read: async (range) => (range.to < today && !people.comparable(range) ? null : (await marks(range)).length),
+        groups: async (range) => units(await marks(range)),
+        records: async (range) => (await marks(range)).sort((a, b) => b.on.localeCompare(a.on) || a.name.localeCompare(b.name, "az")).slice(0, HOME_RECORDS)
+          .map((mark) => ({ id: `${mark.agentId}:${mark.on}`, title: mark.name, note: mark.unit, on: mark.on, amount: null, href: href(mark.agentId) })),
+      })
+    }
   }
 
   // ── The field ──

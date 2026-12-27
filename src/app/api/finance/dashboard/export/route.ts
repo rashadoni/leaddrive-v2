@@ -3,7 +3,8 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { parseOverviewRange } from "@/lib/finance/date-range"
-import { daysOverdue, openBillsWhere, openInvoicesWhere } from "@/lib/finance/open-items"
+import { daysOverdue, openInvoicesWhere } from "@/lib/finance/open-items"
+import { loadOpenPayables } from "@/lib/finance/open-payables"
 import { loadFinanceOverview } from "@/lib/finance/overview-store"
 import ExcelJS from "exceljs"
 
@@ -22,7 +23,6 @@ const CURRENCY_FMT = '#,##0.00'
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 type InvoiceRow = { invoiceNumber: string; totalAmount: unknown; balanceDue: unknown; currency: string; dueDate: Date | null; status: string }
-type BillRow = { billNumber: string; vendorName: string; totalAmount: unknown; balanceDue: unknown; currency: string; dueDate: Date | null; status: string }
 
 function hdrStyle(argb: string = TEAL): Partial<ExcelJS.Style> {
   return {
@@ -70,7 +70,7 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
   const [overview, invoices, bills] = await Promise.all([
     loadFinanceOverview(orgId, range, now),
     prisma.invoice.findMany({ where: openInvoicesWhere(orgId, range.days), select: { invoiceNumber: true, ...owed }, orderBy: { dueDate: "asc" } }),
-    prisma.bill.findMany({ where: openBillsWhere(orgId, range.days), select: { billNumber: true, vendorName: true, ...owed }, orderBy: { dueDate: "asc" } }),
+    loadOpenPayables(orgId, range.days),
   ])
   const { figures, today } = overview
 
@@ -210,10 +210,10 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
     ]
     ws.getRow(1).eachCell((cell) => { cell.style = hdrStyle(RED) })
     ws.getRow(1).height = 22
-    ;(bills as BillRow[]).forEach((b) => {
-      const row = ws.addRow([b.billNumber, b.vendorName, b.currency, null, null, isoDate(b.dueDate), b.status, daysOverdue(b.dueDate, today) || ""])
-      setMoney(row.getCell(4), decimalToNumber(b.totalAmount))
-      setMoney(row.getCell(5), decimalToNumber(b.balanceDue))
+    bills.forEach((b) => {
+      const row = ws.addRow([b.number, b.party, b.currency, null, null, isoDate(b.dueDate), b.status, daysOverdue(b.dueDate, today) || ""])
+      setMoney(row.getCell(4), b.total)
+      setMoney(row.getCell(5), b.balance)
     })
   }
 

@@ -12,7 +12,7 @@ export interface FinanceAlert {
   severity: "warning" | "critical" | "info"
   /** English fallback string; UI prefers `messageKey` + `params` via next-intl. */
   message: string
-  /** i18n key under `finance.dash` for the localized alert text. */
+  /** What the alert is of, for a reader that has its own words. */
   messageKey?: string
   /** Interpolation values (counts + pre-formatted currency strings) for `messageKey`. */
   params?: Record<string, string | number>
@@ -245,46 +245,6 @@ export interface PayablesStats {
   topVendors: { vendorName: string; vendorId?: string; amount: number; billCount: number }[]
 }
 
-// Payment Registry types
-export type PaymentDirection = "incoming" | "outgoing"
-export type PaymentSourceType = "bill_payment" | "invoice_payment" | "fund_transaction" | "payment_order" | "bank_line" | "erp_payment"
-
-export interface PaymentRegistryEntry {
-  id: string
-  direction: PaymentDirection
-  amount: number
-  currency: string
-  counterpartyName: string
-  counterpartyId?: string | null
-  sourceType: PaymentSourceType
-  sourceId: string
-  billId?: string | null
-  invoiceId?: string | null
-  fundId?: string | null
-  category?: string | null
-  paymentDate: string
-  description?: string | null
-  /** What the row paid, named by the server: the screen says it in the reader's language. */
-  about?: { kind: "invoice" | "bill" | "order"; number: string } | null
-  createdBy?: string | null
-  createdAt: string
-}
-
-export interface PaymentRegistryFilters {
-  direction?: PaymentDirection
-  dateFrom?: string
-  dateTo?: string
-  category?: string
-  counterparty?: string
-  sourceType?: PaymentSourceType
-}
-
-export interface PaymentRegistryStats {
-  /** One row a currency, the organization's own first: amounts are never added across currencies. */
-  byCurrency: Array<{ currency: string; incoming: number; outgoing: number; net: number }>
-  pendingOrdersCount: number
-}
-
 // Payment Order types
 export type PaymentOrderStatus = "draft" | "pending_approval" | "approved" | "executed" | "rejected" | "cancelled"
 
@@ -369,6 +329,7 @@ export interface FundBalanceSourceState {
 // ─── Bank statements (lib/finance/bank-statement) ─────────────────────────────
 
 export type BankCandidateKind = "invoice" | "invoicePayment" | "bill" | "billPayment" | "order" | "executedOrder"
+export type BankOther = "fee" | "salary" | "tax" | "transfer" | "refund" | "income" | "expense"
 export type BankReason = "number" | "taxId" | "account" | "amount" | "name" | "day"
 
 export interface BankCandidate {
@@ -380,6 +341,8 @@ export interface BankCandidate {
   amount: number
   currency: string
   day: string | null
+  /** What the document is for, in its own words. */
+  about: string | null
   score?: number
 }
 
@@ -402,11 +365,15 @@ export interface BankLine {
   /** The number of the invoice, bill or order a decided line became. */
   decidedWith: string | null
   sure: boolean
+  /** The answer a person gave to the same movement before. */
+  remembered: { category: BankOther; on: string } | null
   suggestions: Array<{ kind: BankCandidateKind; id: string; score: number; reasons: BankReason[]; candidate: BankCandidate }>
 }
 
 export interface BankData {
-  accounts: Array<{ id: string; accountName: string; bankName: string; accountNumber: string | null; currency: string; balance: number | null; balanceOn: string | null; waiting: number }>
+  /** The cash desk as a person counted it, with what was paid in cash since. */
+  desk: { amount: number; currency: string; countedAt: string; counted: number } | null
+  accounts: Array<{ id: string; accountName: string; bankName: string; accountNumber: string | null; currency: string; balance: number | null; amount: number | null; balanceOn: string | null; waiting: number }>
   statements: Array<{ id: string; bankAccountId: string; fileName: string; format: string; periodFrom: string | null; periodTo: string | null; lineCount: number; addedCount: number; uploadedAt: string; deletable: boolean }>
   lines: BankLine[]
 }
@@ -420,5 +387,5 @@ export type BankUploadResult =
 
 export type BankDecision =
   | { kind: BankCandidateKind; id: string }
-  | { kind: "other"; category: "fee" | "salary" | "tax" | "transfer" | "refund" | "income" | "expense" }
+  | { kind: "other"; category: BankOther }
   | { kind: "ignore" }

@@ -1,20 +1,23 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { COMPANY_EMAIL } from "@/lib/constants"
-import { autoIssueDemoGrant } from "@/lib/demo-center/auto-issue"
-import { requestedModuleNames } from "@/lib/demo-center/requested-modules"
+import { tellOwnerOfAsk } from "@/lib/access-gate/asks"
+import { checkCompany } from "@/lib/access-gate/company"
+import type { CompanyRefusal } from "@/lib/access-gate/rules"
 import {
   DEMO_REQUEST_ALLOWED_HEADERS,
   DEMO_REQUEST_ALLOWED_METHODS,
   DEMO_REQUEST_PREFLIGHT_MAX_AGE_SECONDS,
   withDemoRequestCors,
 } from "@/lib/demo-request-cors"
-import { sendDemoRequestNotification, sendDemoRequestPartnerNotification } from "@/lib/demo-center/email"
+import { sendDemoRequestPartnerNotification } from "@/lib/demo-center/email"
 import { demoPartnerSiteForOrigin, getSitePartnerSetting } from "@/lib/demo-center/site-partner"
 import { verifyDemoFormSolution } from "@/lib/demo-center/form-challenge"
 import { emailDomain } from "@/lib/demo-center/security"
 import { demoRequestSchema } from "@/lib/demo-center/validation"
 import { runWithRlsBypass } from "@/lib/rls-context"
+
+/** How long a second press of the same person is answered by their first request. */
+const ASKED_ONCE_MS = 24 * 60 * 60_000
 
 function jsonResponse(request: Request, body: unknown, init?: ResponseInit) {
   return withDemoRequestCors(request, NextResponse.json(body, init))
@@ -79,6 +82,26 @@ export async function POST(request: Request) {
   }
   const challengeSalt = (parsed.data.challenge as { salt: string }).salt
 
+  // A demo is asked for in a real company's name (owner, 2026-12-27: «я хочу, чтоб без VÖEN они не
+  // могли запрашивать демо»). The registry silent today — the request goes with the name as typed,
+  // and the owner is told that it was not checked: he decides on every one.
+  const company = await checkCompany(parsed.data.voen)
+  if (!company) return companyRefused(request, "VOEN_REQUIRED", "VÖEN-i yazın: 10 rəqəm.")
+  if (company.state === "missing") return companyRefused(request, "VOEN_NOT_FOUND", "Vergi orqanında bu VÖEN ilə şirkət tapılmadı. Rəqəmləri yoxlayın.")
+  if (company.state === "closed") return companyRefused(request, "COMPANY_CLOSED", "Bu şirkət fəaliyyətini dayandırıb, demo açmaq olmur.")
+  const companyName = company.name ?? parsed.data.company
+  if (!companyName) return companyRefused(request, "COMPANY_REQUIRED", "Şirkətin adını yazın.")
+
+  // The same person of the same company asking again while the first request waits: one request, one
+  // letter to the owner, the same answer.
+  const waiting = await runWithRlsBypass(() =>
+    prisma.demoRequest.findFirst({
+      where: { voen: company.voen, emailNormalized: parsed.data.email, status: "SUBMITTED", createdAt: { gt: new Date(Date.now() - ASKED_ONCE_MS) } },
+      select: { id: true },
+    }),
+  ).catch(() => null)
+  if (waiting) return jsonResponse(request, { success: true, requestId: waiting.id, waiting: true, message: "Demo sorğusu qəbul edildi" }, { status: 201 })
+
   // The partner's own site the form sits on, from the browser's Origin. It is
   // stored as the request's source, and from there names whose demo this is
   // (src/lib/demo-center/brand.ts).
@@ -89,7 +112,9 @@ export async function POST(request: Request) {
       data: {
         ...(partnerSite ? { source: partnerSite } : {}),
         name: parsed.data.name,
-        company: parsed.data.company,
+        company: companyName,
+        voen: company.voen,
+        registryState: company.state,
         jobTitle: parsed.data.jobTitle || null,
         email: parsed.data.email,
         emailNormalized: parsed.data.email,
@@ -99,6 +124,7 @@ export async function POST(request: Request) {
         requestedModules: parsed.data.requestedModules,
         locale: parsed.data.locale,
         consentAt: new Date(),
+        noCopyAt: new Date(),
         formChallengeSalt: challengeSalt,
       },
       select: {
@@ -163,40 +189,21 @@ export async function POST(request: Request) {
     }
   }
 
-  // The owner is not told yet: anyone can type any address into the form.
-  // The link goes to that address (src/lib/demo-center/auto-issue.ts), and
-  // his «Yeni demo sorğusu» leaves only when the prospect opens it and
-  // confirms (src/lib/demo-center/email-confirmation.ts). A refusal here is
-  // not the prospect's problem: the request is stored, it is in Demo Center,
-  // and the answer stays the same.
-  const invitation = await autoIssueDemoGrant({ request: created }).catch((error) => {
-    console.error("[demo-request] auto-issue threw", { requestId: created.id }, error)
-    return "failed" as const
-  })
-
-  // No link went out, so nobody can confirm: without this the request would
-  // wait in Demo Center unseen. The owner hears about it now, marked as not
-  // confirmed. A notification outage still must not cost a stored request.
-  if (invitation === "failed" || invitation === "unavailable") {
-    await sendDemoRequestNotification({
-      to: COMPANY_EMAIL,
-      confirmation: "link_not_sent",
-      requestId: created.id,
-      name: created.name,
-      company: created.company,
-      email: created.email,
-      phone: created.phone,
-      jobTitle: created.jobTitle,
-      message: created.message,
-      requestedModuleNames: requestedModuleNames(created.requestedModules),
-    }).catch(() => undefined)
-  }
+  // Nothing opens here. The owner gets the request with «allow» and «refuse» (src/lib/access-gate),
+  // and the link leaves only after his «allow». A mail outage does not cost the request: it stands in
+  // Demo Center with the same two buttons.
+  await tellOwnerOfAsk("demo", created.id)
 
   return jsonResponse(
     request,
-    { success: true, requestId: created.id, invitation, message: "Demo sorğusu qəbul edildi" },
+    { success: true, requestId: created.id, waiting: true, message: "Demo sorğusu qəbul edildi" },
     { status: 201 },
   )
+}
+
+/** What the form shows at its VÖEN field: the code for a page with its own words, the text for one without. */
+function companyRefused(request: Request, code: CompanyRefusal, error: string) {
+  return jsonResponse(request, { success: false, code, field: code === "COMPANY_REQUIRED" ? "company" : "voen", error }, { status: 400 })
 }
 
 function quietlyDropped(request: Request) {

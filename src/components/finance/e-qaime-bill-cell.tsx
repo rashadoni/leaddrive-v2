@@ -27,7 +27,7 @@ export function EQaimeBillCell({ row }: { row: EQaimeRowView }) {
     return (
       <Hint text={t("openHint", { number: row.bill.number })}>
         <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" asChild>
-          <Link href={`/finance?tab=payables&billId=${row.bill.id}`} data-testid="bill-open"><CreditCard className="h-3 w-3" />{t(row.bill.status === "draft" ? "openDraft" : "open")}</Link>
+          <Link href={`/finance/pay/bill-${row.bill.id}`} data-testid="bill-open"><CreditCard className="h-3 w-3" />{t(row.bill.status === "draft" ? "openDraft" : "open")}</Link>
         </Button>
       </Hint>
     )

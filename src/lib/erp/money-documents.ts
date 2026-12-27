@@ -50,6 +50,8 @@ export interface MoneyRow {
   state: "draft" | "posted" | "marked"
   operation: MoneyOperation
   amount: string
+  /** Of a payment that left two of our accounts, in the journal of one: the whole of it; `amount` is what went through this one (card 040a). */
+  whole?: string
   purpose: string
   counterpartyId: string | null
   counterpartyName: string

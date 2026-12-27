@@ -27,7 +27,8 @@ import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { InvoiceDifference } from "@/components/erp/sale-invoice-field"
 import { FillMenu } from "@/components/erp/fill-menu"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
-import { useMayPay, useMayWriteKind } from "@/components/erp/use-may-write"
+import { useMayPay, useMayWriteKind, useMayWriteOff } from "@/components/erp/use-may-write"
+import { writeoffOf } from "@/components/erp/vat-writeoff-state"
 import { OpeningFile } from "@/components/erp/opening-file"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { Button } from "@/components/ui/button"
@@ -87,6 +88,8 @@ export function DocumentSheet({ work, title, extra, looks }: {
     isProblem, shownProblem, problemLine, change, changeLine, addLine, removeLine, priceAfter, takePicked, takeOpening, canPick, fillings, warehouses, invoice, left, write, pressOn, basedOn,
   } = work
   const mayPay = useMayPay()
+  const mayWriteOff = useMayWriteOff()
+  const writesOff = kind === "receipt" && posted && mayWriteOff && Boolean(card?.lines.some((line) => /[1-9]/.test(line.vat ?? "")))
   const payments = mayPay && card && posted ? paymentsOf(kind, card.id) : []
   const mayWrite = useMayWriteKind()
   const returns = card && posted && !work.services && commands.includes("write") ? returnsOf(kind, card.id).filter((one) => mayWrite(one.kind)) : []
@@ -152,7 +155,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
               <Undo2 className="size-4" aria-hidden /> {t("commands.unpost")}
             </Button>
           )}
-          {(commands.includes("basedOn") || payments.length > 0 || returns.length > 0) && card && (
+          {(commands.includes("basedOn") || payments.length > 0 || returns.length > 0 || writesOff) && card && (
             <div className="relative">
               <Button variant="outline" onClick={() => setBasedOpen((open) => !open)} disabled={busy} aria-expanded={basedOpen} data-testid="command-basedOn">
                 {t("commands.basedOn")} <ChevronDown className="size-4" aria-hidden />
@@ -167,6 +170,7 @@ export function DocumentSheet({ work, title, extra, looks }: {
                     </li>
                   ))}
                   {payments.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid={`based-on-${one.kind}`}>{t(`kinds.${one.kind}`)}</Link></li>)}
+                  {writesOff && <li><Link href={writeoffOf(card.id)} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid="based-on-vat_writeoff">{t("kinds.vat_writeoff")}</Link></li>}
                   {returns.map((one) => <li key={one.kind}><Link href={one.href} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" data-testid={`based-on-${one.kind}`}>{t(`kinds.${one.kind}`)}</Link></li>)}
                 </ul>
               )}

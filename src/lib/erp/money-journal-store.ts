@@ -10,6 +10,7 @@ import type { BankAccountRow } from "@/lib/erp/bank-accounts"
 import { wallClock } from "@/lib/erp/document-writes"
 import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
 import { dayFigures, MONEY_JOURNALS, type DayFigures, type MoneyJournal, type MoneyJournalName, type MoneyKind, type MoneyOperation, type MoneyRow } from "@/lib/erp/money-documents"
+import { partOn, takesFromDeposit } from "@/lib/erp/payments"
 import { organizationNow } from "@/lib/erp/organization-clock"
 
 const units = (value: unknown) => toUnits(String(value ?? "0"), SCALE.money)
@@ -43,7 +44,7 @@ function figuresOn(book: readonly BookDay[], asked: readonly string[]): DayFigur
 
 interface HeadRow {
   id: string; kind: string; number: string; date: Date; state: string; operation: string; amount: unknown; purpose: string; counterpartyId: string | null
-  paperNumber: string; paperDate: Date | null; bankAccountId: string | null; otherBankAccountId: string | null; legalEntityId: string
+  paperNumber: string; paperDate: Date | null; bankAccountId: string | null; otherBankAccountId: string | null; legalEntityId: string; vatFromDeposit: boolean
 }
 const nameOf = async (rows: Promise<{ id: string; name: string }[]>) => new Map((await rows).map((one) => [one.id, one.name]))
 
@@ -54,7 +55,7 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
       where: {
         organizationId: orgId, ...(filter.legalEntityId ? { legalEntityId: filter.legalEntityId } : {}),
         OR: [
-          ...(filter.bankAccountId ? [{ kind: { in: [...kinds] }, bankAccountId: filter.bankAccountId }, { kind: { in: [...kinds] }, otherBankAccountId: filter.bankAccountId, operation: "own_transfer" }] : [{ kind: { in: [...kinds] } }]),
+          ...(filter.bankAccountId ? [{ kind: { in: [...kinds] }, bankAccountId: filter.bankAccountId }, { kind: { in: [...kinds] }, otherBankAccountId: filter.bankAccountId, operation: "own_transfer" }, { kind: "bank_out", otherBankAccountId: filter.bankAccountId, operation: "supplier_payment", vatFromDeposit: true }] : [{ kind: { in: [...kinds] } }]),
           // Cash taken to the bank or from it moves the account too: without it the money of the day would not add up.
           ...(journal === "bank" ? [{ kind: { in: [...MONEY_JOURNALS.cash] }, operation: { in: ["from_bank", "to_bank"] }, otherBankAccountId: filter.bankAccountId ?? { not: null } }] : []),
         ],
@@ -62,7 +63,7 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
         ...(filter.day ? { date: { gte: new Date(`${filter.day}T00:00:00.000Z`), lte: new Date(`${filter.day}T23:59:59.000Z`) } } : {}),
       },
       orderBy: [{ date: "desc" }, { number: "desc" }], take: MONEY_LIST_LIMIT + 1,
-      select: { id: true, kind: true, number: true, date: true, state: true, operation: true, amount: true, purpose: true, counterpartyId: true, paperNumber: true, paperDate: true, bankAccountId: true, otherBankAccountId: true, legalEntityId: true },
+      select: { id: true, kind: true, number: true, date: true, state: true, operation: true, amount: true, purpose: true, counterpartyId: true, paperNumber: true, paperDate: true, bankAccountId: true, otherBankAccountId: true, legalEntityId: true, vatFromDeposit: true },
     }),
     bookDays(orgId, journal, filter),
     organizationNow(orgId),
@@ -70,12 +71,20 @@ export async function readMoneyJournal(orgId: string, journal: MoneyJournalName,
   ])
   const shown = found.slice(0, MONEY_LIST_LIMIT)
   const ids = (values: (string | null)[]) => [...new Set(values.filter((one): one is string => Boolean(one)))]
+  // A payment that takes its VAT from the deposit account left two of them: the journal of one shows what left that one (rule D-31).
+  const divided = shown.filter((row) => row.otherBankAccountId && takesFromDeposit({ kind: row.kind as MoneyKind, operation: row.operation as MoneyOperation, vatFromDeposit: row.vatFromDeposit }))
+  const lines: { documentId: string; amount: unknown }[] = filter.bankAccountId && divided.length ? await prisma.erpPaymentLine.findMany({ where: { organizationId: orgId, documentId: { in: divided.map((row) => row.id) } }, select: { documentId: true, amount: true } }) : []
+  const here = (row: HeadRow) => {
+    const whole = money(units(row.amount))
+    if (!filter.bankAccountId || !divided.includes(row)) return { amount: whole }
+    return { amount: partOn(filter.bankAccountId, { ...row, kind: row.kind as MoneyKind, amount: whole }, lines.filter((one) => one.documentId === row.id).map((one) => ({ amount: money(units(one.amount)) }))), whole }
+  }
   const [parties, entities] = await Promise.all([
     nameOf(prisma.company.findMany({ where: { organizationId: orgId, id: { in: ids(met.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } })),
     nameOf(prisma.erpLegalEntity.findMany({ where: { organizationId: orgId, id: { in: ids(shown.map((row) => row.legalEntityId)) } }, select: { id: true, name: true } })),
   ])
   const rows: MoneyRow[] = shown.map((row) => ({
-    id: row.id, kind: row.kind as MoneyKind, number: row.number, date: wallClock(row.date), state: row.state as MoneyRow["state"], operation: row.operation as MoneyOperation, amount: money(units(row.amount)),
+    id: row.id, kind: row.kind as MoneyKind, number: row.number, date: wallClock(row.date), state: row.state as MoneyRow["state"], operation: row.operation as MoneyOperation, ...here(row),
     purpose: row.purpose, counterpartyId: row.counterpartyId, counterpartyName: row.counterpartyId ? parties.get(row.counterpartyId) ?? "" : "", paperNumber: row.paperNumber, paperDate: isoDay(row.paperDate),
     bankAccountId: row.bankAccountId, otherBankAccountId: row.otherBankAccountId, legalEntityId: row.legalEntityId, legalEntityName: entities.get(row.legalEntityId) ?? "",
   }))

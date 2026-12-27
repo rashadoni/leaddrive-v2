@@ -419,6 +419,10 @@ export const navItems: NavItem[] = [
   { module: "support", href: "/settings/macros", icon: Keyboard, tKey: "macros", searchKeys: ["macrosFormer"], group: "Support", supportSection: "rules" },
   { module: "support", href: "/support/ai-settings", icon: Bot, tKey: "supportAiNav", group: "Support", addon: "ai", allowedRoles: ["admin", "superadmin"], supportSection: "rules" },
   { module: "finance", href: "/invoices", icon: FileSpreadsheet, tKey: "invoices", group: "Finance" },
+  // Suppliers' bills, payment orders and new e-qaimə in one list (owner 2026-12-27, docs/mockups/we-pay).
+  { module: "finance", href: "/finance/pay", icon: Banknote, tKey: "wePay", searchKeys: ["wePayFormer"], group: "Finance", permissionScope: "finance" },
+  // The statement, the payments that came and went, the accounts (owner 2026-12-27, docs/mockups/finance-bank).
+  { module: "finance", href: "/finance/bank", icon: Landmark, tKey: "financeBank", searchKeys: ["financeBankFormer"], group: "Finance", permissionScope: "finance" },
   // Out of the menu since 2026-12-27 (owner on the finance audit: «убирай лишние разделы», docs/module-plans/finance-audit.md):
   // subscriptions nobody can create, the profitability and the price list of one IT company, and the sales plan by
   // departments nobody can add. Their pages, data and gates stay; they open by address.
@@ -427,7 +431,7 @@ export const navItems: NavItem[] = [
   // (/api/finance → `finance`, /api/cost-model → `profitability`). Sales and
   // support have neither, and a menu entry whose every request is refused is
   // worse than no entry.
-  { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", group: "Finance", permissionScope: "finance" },
+  { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", searchKeys: ["financeFormer"], group: "Finance", permissionScope: "finance" },
   // A tab of «Finance» with a switch of its own in the tenant card: off for everyone until its figures match a sent declaration.
   { module: "finance", feature: "vat_declaration", href: "/finance/vat", icon: Receipt, tKey: "vatDeclaration", group: "Finance", permissionScope: "finance", partOf: "/finance" },
   { module: "finance", href: "/profitability", icon: Calculator, tKey: "profitability", group: "Finance", permissionScope: "profitability", menuHidden: true },
@@ -614,6 +618,8 @@ export const navItems: NavItem[] = [
   { tenantCapability: "personnel", href: "/mtm/attendance/announcements", icon: Megaphone, tKey: "personnelAnnouncements", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Explanations for being late or absent, all in one place (owner, 2026-11-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/explanations", icon: MessageSquareText, tKey: "personnelExplanations", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // The company's people in figures (owner, 2026-12-27, docs/mockups/people-analytics).
+  { tenantCapability: "personnel", href: "/mtm/attendance/analytics", icon: PieChart, tKey: "personnelAnalytics", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/reports", icon: BarChart3, tKey: "personnelReports", group: "Personnel", orgSetting: "attendanceEnabled" },
   // The company's name, VÖEN, director, signature and stamp for its papers (owner, 2026-12-25, docs/mockups/staffdrive-inside).
   { tenantCapability: "personnel", href: "/mtm/attendance/company", icon: Building2, tKey: "personnelCompany", group: "Personnel", orgSetting: "attendanceEnabled" },

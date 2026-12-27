@@ -7,7 +7,7 @@ import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { decimalToFixed } from "@/lib/prisma-decimal"
 import { BOOK_CURRENCY } from "@/lib/erp/sale-invoice"
 import { readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
-import { OPERATION_KIND, type BookKind, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
+import { OPERATION_KIND, VAT_WRITEOFF_KIND, type BookKind, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
 
 export interface LinkedDocument {
   /** "invoice" — the CRM invoice. */
@@ -67,6 +67,10 @@ export async function linkedDocuments(orgId: string, kind: DocumentKind, id: str
     by: ["documentId"], where: { organizationId: orgId, documentId: { in: [...known.keys()] } }, _sum: { total: true },
   })
   const totals = new Map(sums.map((one) => [one.documentId, decimalToFixed(one._sum.total ?? 0, 2)]))
+  // «Списание НДС» has no goods: what it says is the VAT of its rows (card 040a).
+  const off = [...known.values()].filter((row) => row.kind === VAT_WRITEOFF_KIND).map((row) => row.id)
+  const written: { documentId: string; _sum: { vat: unknown } }[] = off.length ? await prisma.erpVatWriteoffLine.groupBy({ by: ["documentId"], where: { organizationId: orgId, documentId: { in: off } }, _sum: { vat: true } }) : []
+  for (const one of written) totals.set(one.documentId, decimalToFixed(one._sum.vat ?? 0, 2))
   // Read as a tree: each document right under the one it was made from.
   const tree = (row: Row, depth: number): LinkedDocument[] => [{
     kind: row.kind as BookKind, id: row.id, number: row.number, date: row.date.toISOString().slice(0, 19), state: row.state as DocumentState,

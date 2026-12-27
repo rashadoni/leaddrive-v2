@@ -57,6 +57,7 @@ async function take(table: keyof typeof OWED, told: Told, orgId: string, { from,
   const rows = (await prisma.$queryRaw`
     UPDATE ${Prisma.raw(`"${table}"`)} SET ${mark} = "dueDate"
     WHERE "organizationId" = ${orgId} AND "status" IN (${Prisma.join(OWED[table])}) AND "balanceDue" > 0
+      ${table === "bills" ? Prisma.sql`AND "refusedAt" IS NULL` : Prisma.empty}
       AND "dueDate" < ${utc(before)} ${from ? Prisma.sql`AND "dueDate" >= ${utc(from)}` : Prisma.empty}
       AND ${mark} IS DISTINCT FROM "dueDate"
     RETURNING "id"`) as Array<{ id: string }>

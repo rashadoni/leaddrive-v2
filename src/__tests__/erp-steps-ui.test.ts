@@ -521,6 +521,8 @@ describe("a written document", () => {
     expect(text("document-state")).toBe("Keçirilib")
     expect(text("document-goods")).toContain("+20 ədəd")
     expect([text("based-on-transfer"), text("based-on-sale")].map((one) => one!.startsWith("Başqa anbara göndər") || one!.startsWith("Bu malı sat"))).toEqual([true, true])
+    // The VAT of this receipt may be left out of the offsets: the decision is made from here (card 040a).
+    expect(at("based-on-vat_writeoff").getAttribute("href")).toBe("/accounting/vat/writeoff/new?source=d1")
     expect(find("command-unpost")).toBeNull()
     await press("document-more")
     for (const command of ["unpost", "mark", "linked"]) expect(find(`command-${command}`), command).toBeTruthy()

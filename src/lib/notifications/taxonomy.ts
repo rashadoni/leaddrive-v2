@@ -291,6 +291,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // The treasury's own, sent to administrators when «In-app» is ticked in «Finance → Payment notifications».
     { kind: "bill.overdue",            entityType: "bill" },
     { kind: "bill.payment_recorded",   entityType: "bill" },
+    // The consent to pay (src/lib/finance/pay): asked of administrators, answered to whoever raised the payment.
+    { kind: "bill.consent_asked",      entityType: "bill" },
+    { kind: "bill.consent_answered",   entityType: "bill" },
     { kind: "finance.deadlines",       entityType: "finance" },
     { kind: "payment_order.pending",   entityType: "payment_order" },
     { kind: "payment_order.executed",  entityType: "payment_order" },

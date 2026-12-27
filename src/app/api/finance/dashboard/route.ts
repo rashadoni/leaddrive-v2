@@ -89,7 +89,7 @@ function alertsOf(figures: readonly OverviewFigures[]): FinanceAlert[] {
     alerts.push({
       id: "ap-overdue", type: "upcoming_payment", severity: "warning",
       message: `${bills.count} overdue payment(s) — ${bills.amount}`, messageKey: "alertMsg.overduePayments", params: bills,
-      link: "/finance?tab=payables",
+      link: "/finance/pay",
     })
   }
   return alerts

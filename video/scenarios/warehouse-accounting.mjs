@@ -312,65 +312,6 @@ export default {
     ],
   },
 
-  // ── The CRM's own invoice ────────────────────────────────────────────────
-  "invoices": {
-    route: "/invoices", title: v("Hesab-fakturalar", "Счета клиентам", "Invoices"),
-    posterAfterScene: 5,
-    scenes: [
-      {
-        ready: "[data-tour-id='invoices-list'] tbody tr, [data-tour-id='invoices-list']",
-        voice: v("Hesab-faktura müştərinin sizə nə qədər və nə vaxt ödəyəcəyini deyir. Siyahıda hamısı bir yerdədir: kimə, hansı məbləğə, ödənilib, yoxsa gecikib. Yenisini yaradaq.",
-          "Счёт говорит, сколько и когда клиент должен вам заплатить. В списке все сразу: кому, на какую сумму, оплачен или просрочен. Создадим новый.",
-          "An invoice says how much the customer owes you and when it is due. The list has them all: to whom, for how much, paid or overdue. Let's create a new one."),
-        do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo(["[data-tour-id='invoices-stats']"]); await h.holdUntil(0.55); await h.moveTo(["[data-tour-id='invoices-list'] tbody tr >> nth=0"]); await h.holdUntil(0.85); await h.click(["[data-tour-id='invoices-new']"]); },
-      },
-      {
-        ready: "#invoice-company",
-        voice: v("Əvvəlcə şirkəti tapırıq: adından bir neçə hərf yazmaq bəsdir. VÖEN onun kartından gəlir. Şirkət hələ yoxdursa, onu elə buradaca yaratmaq olar.",
-          "Сначала находим компанию: хватит нескольких букв названия. ВОЕН придёт из её карточки. Если компании ещё нет, её можно создать прямо здесь.",
-          "First we find the company: a few letters of its name are enough. Its tax number comes from its card. If the company is not there yet, you can create it right here."),
-        do: async (p, l, h) => { await h.holdUntil(0.1); await type(p, h, "#invoice-company", "Sahil", 0.45); await waitFor(p, tid("company-picker-option")); await h.click([`${tid("company-picker-option")}:has-text('Sahil')`]); },
-      },
-      {
-        voice: v("Malı «Məhsullardan» düyməsi ilə götürürük. Siyahıda kataloqdakı bütün mallar və xidmətlər var, adı və qiyməti özü yazılır. Bizə qalan miqdardır: on paket qəhvə. Məbləğ dərhal hesablanır.",
-          "Товар берём кнопкой «Из продуктов». В списке все товары и услуги каталога, название и цена встают сами. Нам остаётся количество: десять пачек кофе. Сумма считается сразу.",
-          "We take the goods with From Products. The list has every product and service of the catalogue; the name and the price are filled in for us. We only write the quantity: ten packs of coffee. The amount is counted at once."),
-        do: async (p, l, h) => { await h.click([BUTTON(l, { az: "Məhsullardan", ru: "Из продуктов", en: "From Products" })]); await h.holdUntil(0.3); await h.click(["[data-dropdown-products] button:has-text('Qəhvə dənəli')"]); await h.holdUntil(0.62); await type(p, h, "main table tbody tr:last-child input[type=number] >> nth=0", "10", 0.8); },
-      },
-      {
-        voice: v("Aşağıda yekun: ƏDV-ni daxil edirik, proqram on səkkiz faizi özü əlavə edir. Ödəniş müddəti də hesabdadır, onu yuxarıda dəyişmək olar.",
-          "Внизу итог: включаем НДС, и программа сама добавляет восемнадцать процентов. Срок оплаты тоже стоит в счёте, поменять его можно выше.",
-          "The total is at the bottom: we include VAT, and the program adds eighteen percent itself. The due date is in the invoice too; you can change it above."),
-        do: async (p, l, h) => { const vat = "main label:has-text('18%') input[type=checkbox]"; await show(p, h, vat); await h.holdUntil(0.3); if (!(await p.locator(vat).first().isChecked().catch(() => false))) await h.click([vat]); await h.holdUntil(0.6); await h.moveTo(["main label:has-text('18%')"]); },
-      },
-      {
-        voice: v("«Qaralama saxla» hesabı yazır, amma müştəriyə göndərmir: əvvəlcə özünüz baxırsınız, səhv varsa düzəldirsiniz.",
-          "«Сохранить черновик» записывает счёт, но клиенту не отправляет: сначала вы смотрите его сами и исправляете ошибки.",
-          "Save Draft keeps the invoice without sending it to the customer: first you look at it yourself and correct any mistakes."),
-        do: async (p, l, h) => { await h.holdUntil(0.35); await press(p, h, BUTTON(l, { az: "Qaralama saxla", ru: "Сохранить черновик", en: "Save Draft" })); await p.waitForURL(/\/invoices\/(?!create)/, { timeout: 15000 }).catch(() => missing("the saved invoice")); },
-      },
-      {
-        ready: "main [role=tab]",
-        voice: v("Hesabın öz səhifəsi var. Buradan onu PDF kimi yükləyir, dəyişir və «Göndər» ilə müştərinin e-poçtuna göndərirsiniz.",
-          "У счёта своя страница. Здесь вы скачиваете его в PDF, меняете и кнопкой «Отправить» шлёте клиенту на почту.",
-          "The invoice has a page of its own. Here you download it as a PDF, change it, and send it to the customer by email."),
-        do: async (p, l, h) => { await h.holdUntil(0.35); await h.moveTo([BUTTON(l, { az: "PDF yüklə", ru: "Скачать PDF", en: "Download PDF" })]); await h.holdUntil(0.7); await h.moveTo([BUTTON(l, { az: "Göndər", ru: "Отправить", en: "Send" })]); },
-      },
-      {
-        voice: v("Pul gələndə «Ödənişlər» vərəqində «Ödəniş qeyd et» basırsınız. Məbləğ hazır yazılıb, müştəri bir hissəsini verdisə, onu dəyişin.",
-          "Когда деньги пришли, на вкладке «Платежи» нажмите «Записать платёж». Сумма уже вписана; если клиент заплатил часть, измените её.",
-          "When the money comes, open the payments tab and press Record Payment. The amount is already there; if the customer paid a part, change it."),
-        do: async (p, l, h) => { await h.holdUntil(0.12); await press(p, h, "main [role=tab]:nth-of-type(3), main button[role=tab][value=payments], main [role=tab][id*=payments]"); await h.holdUntil(0.45); await press(p, h, BUTTON(l, { az: "Ödəniş qeyd et", ru: "Записать платёж", en: "Record Payment" })); await h.holdUntil(0.85); },
-      },
-      {
-        voice: v("Saxlayırıq: qalıq borc sıfırdır, hesab «Ödənilib» oldu. «Maliyyə» bölməsində bu pul artıq gəlir kimi görünür.",
-          "Сохраняем: остаток долга — ноль, счёт стал «Оплачен». В «Финансах» эти деньги уже видны как полученные.",
-          "We save it: the balance due is zero, and the invoice is now paid. In Finance this money is already shown as received."),
-        do: async (p, l, h) => { await h.holdUntil(0.08); await h.click(["[role=dialog] button:not([aria-label]) >> nth=-1", "div.fixed button >> nth=-1"]); await h.sleep(1600); await top(p); await h.holdUntil(0.6); await h.moveTo(["main h1"]); },
-      },
-    ],
-  },
-
   // ── From the CRM's invoice to «Realizasiya» ──────────────────────────────
   "invoice-shipment": {
     route: "/invoices", title: v("Hesabdan yükləməyə", "От счёта к отгрузке", "From Invoice to Shipment"),
@@ -381,7 +322,7 @@ export default {
         voice: v("Müştəriyə hesab göndərmisiniz. Bəs mal anbardan çıxıbmı? «Anbar» modulu olan şirkətdə bunu hesabın özü deyir: «Yüklənməyib».",
           "Вы отправили клиенту счёт. А товар со склада ушёл? В компании, где есть «Склад», об этом говорит сам счёт: «Не отгружен».",
           "You have sent the customer an invoice. But have the goods left? In a company that has the Warehouse, the invoice says so itself: not shipped."),
-        do: async (p, l, h) => { await h.holdUntil(0.45); await h.moveTo([tid("invoice-shipped")]); await h.holdUntil(0.88); await h.click(["main table tbody tr a:has-text('Dəniz')", "main table tbody tr:has-text('Dəniz') a", "main table tbody tr:has-text('Dəniz')"]); },
+        do: async (p, l, h) => { await h.holdUntil(0.45); await h.moveTo([tid("invoice-shipped")]); await h.holdUntil(0.88); await h.click([`${tid("invoice-row")}:has-text('Dəniz') a`]); },
       },
       {
         ready: tid("invoice-shipment"),

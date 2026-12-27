@@ -22,8 +22,8 @@ function pageFile(href: string): string {
 
 /** The screen that answers `?job=<id>`: the component that opens the job's own window. */
 const ANSWERED_BY: Record<string, string> = {
-  "bill-file": "src/components/finance/ap-dashboard.tsx",
-  "bank-statement": "src/components/finance/bank-dashboard.tsx",
+  "bill-file": "src/components/finance/pay/pay-board.tsx",
+  "bank-statement": "src/components/finance/bank/bank-board.tsx",
   "requisites-file": "src/components/contracts/our-requisites-form.tsx",
   "price-list": "src/components/inbox-learning/ai-training-screen.tsx",
 }
@@ -66,8 +66,8 @@ describe("Da Vinci's jobs on a page", () => {
 
   it("a page is offered the jobs of its own section, its own first", () => {
     expect(pageJobIds("/finance")).toEqual(["bill-file", "bank-statement"])
-    expect(pageJobIds("/finance", "payables")).toEqual(["bill-file", "bank-statement"])
-    expect(pageJobIds("/finance", "bank")).toEqual(["bank-statement", "bill-file"])
+    expect(pageJobIds("/finance/pay")).toEqual(["bill-file", "bank-statement"])
+    expect(pageJobIds("/finance/bank")).toEqual(["bank-statement", "bill-file"])
     expect(pageJobIds("/contracts")).toEqual(["template-word", "requisites-file"])
     expect(pageJobIds("/contracts/templates/new")).toEqual(["template-word", "requisites-file"])
     expect(pageJobIds("/contracts/requisites")).toEqual(["requisites-file", "template-word"])
