@@ -62,7 +62,7 @@ export default {
         voice: v("Ehtiyat sizin seçdiyiniz məbləğdir: hesabda bundan az qalmasın deyə. Artırdıqca hansı həftələrin saraldığını görürsünüz.",
           "Запас — это сумма, меньше которой вы не хотите оставлять на счёте. Увеличиваете её и видите, какие недели стали жёлтыми.",
           "The reserve is the sum you do not want to go below. Raise it and see which weeks turn yellow."),
-        do: async (p, l, h) => { await show(p, h, tid("reserve")); await h.holdUntil(0.35); for (let step = 0; step < 5; step += 1) { await press(p, h, tid("reserve-more")); await h.sleep(250); } await top(p); await h.holdUntil(0.95); },
+        do: async (p, l, h) => { await show(p, h, tid("reserve")); await h.holdUntil(0.3); await press(p, h, tid("reserve-more")); for (let step = 0; step < 4; step += 1) { await h.sleep(280); await p.locator(tid("reserve-more")).first().click({ timeout: 3000 }).catch(() => missing(tid("reserve-more"))); } await top(p); await h.holdUntil(0.95); },
       },
     ],
   },
