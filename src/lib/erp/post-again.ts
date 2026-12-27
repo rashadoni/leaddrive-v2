@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { postDocument } from "@/lib/erp/documents-store"
 import { isReturnKind, STOCK_DIRECTION, type StockKind } from "@/lib/erp/documents"
+import { asClosing } from "@/lib/erp/document-writes"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { repeatReversalsOf } from "@/lib/erp/operations-store"
 import { pressReturn } from "@/lib/erp/returns-store"
@@ -33,10 +34,12 @@ export async function postAgain(orgId: string, userId: string, where: Prisma.Sql
   const failed: Refused[] = []
   for (const row of now) {
     try {
-      if (isReturnKind(row.kind)) await pressReturn(orgId, userId, row.kind, row.id, "post")
-      else await postDocument(orgId, userId, row.kind, row.id)
-      // Its storno takes back what the document has now.
-      await repeatReversalsOf(orgId, userId, row.id)
+      await asClosing(async () => {
+        if (isReturnKind(row.kind)) await pressReturn(orgId, userId, row.kind, row.id, "post")
+        else await postDocument(orgId, userId, row.kind, row.id)
+        // Its storno takes back what the document has now.
+        await repeatReversalsOf(orgId, userId, row.id)
+      })
     } catch (error) {
       // One document the books refuse today does not hold the others: it is named, and its cost stays as it was.
       if (!(error instanceof ErpRefusal)) throw error

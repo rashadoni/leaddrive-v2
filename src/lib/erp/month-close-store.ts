@@ -11,11 +11,13 @@ import { asWallClock, inTransaction, nextNumber } from "@/lib/erp/document-write
 import { MONTH_OPERATION_KIND, type StockKind } from "@/lib/erp/documents"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { closingMoment, countsOf, MONTH_OPERATIONS, monthsBetween, monthStateOf, monthsToClose, stateOf, waits, type KeptState, type MonthOperation, type OperationState } from "@/lib/erp/month-close"
+import { BAN_OF_CHOICE, choiceOf, type BanChoice } from "@/lib/erp/change-ban"
+import { readBans } from "@/lib/erp/change-ban-store"
 import { stateWithChecks, type MonthCheck } from "@/lib/erp/month-checks"
-import { monthsWithoutAccounts, readMonthChecks } from "@/lib/erp/month-checks-store"
+import { booksDiffer, monthsWithoutAccounts, readMonthChecks } from "@/lib/erp/month-checks-store"
 import { organizationClock } from "@/lib/erp/organization-clock"
 import { postAgain, type CountedTo, type Refused } from "@/lib/erp/post-again"
-import { monthBy, monthsAround } from "@/lib/erp/vat-offset"
+import { lastDayOf, monthBy, monthsAround } from "@/lib/erp/vat-offset"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -42,6 +44,8 @@ export interface MonthClose {
   toClose: string[]
   /** Somebody is closing right now. */
   run: MonthRun | null
+  /** Who may still change the month (card 046); null — everyone. */
+  ban: { choice: BanChoice; until: string; setByName: string; setAt: string } | null
   /** What is looked at before the month is closed (card 045); null — of a month that has not begun, or before the books. */
   checks: MonthCheck[] | null
 }
@@ -129,15 +133,31 @@ export async function readMonthClose(orgId: string, entity: { id: string; name: 
   const checks = begins.books !== null && month >= begins.books && month <= now.slice(0, 7) ? await readMonthChecks(orgId, entity, month, now) : null
   const state = stateWithChecks(operations, checks ?? [])
   const changed = kept.flatMap((one) => one.changedFrom ?? []).sort()[0]
+  const bans = await readBans(orgId, entity.id), choice = choiceOf(bans, month)
+  const ban = choice && bans.find((one) => { const { section, scope } = BAN_OF_CHOICE[choice]; return one.scope === scope && (one.section === section || (choice === "nobody" && one.section === "accounting")) && one.until >= lastDayOf(month) })
   const around = monthsAround(month, now), unset = await monthsWithoutAccounts(orgId, entity.id, around)
   const stateIn = (one: string) => { const own = states.find((other) => other.month === one)?.state ?? monthStateOf(operationsOf(one, begins, kept, clock)); return own === "done" && unset.has(one) ? "failed" : own }
   return {
     legalEntityId: entity.id, legalEntityName: entity.name, month,
     months: around.map((one) => ({ month: one, state: one === month ? state : stateIn(one) })),
-    state, operations, checks, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
+    state, ban: ban && choice ? { choice, until: ban.until, setByName: ban.setByName, setAt: ban.setAt } : null, operations, checks, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
     toClose: month > now.slice(0, 7) ? [] : monthsToClose(states.length && states[0].month <= month ? states : [...statesThrough(month, begins, kept, clock)], month),
     run: run?.stands ? { month: run.month, authorName: run.authorName, mine: run.authorId === userId, done: run.done, total: run.total } : null,
   }
+}
+
+/** The first month up to `month` that is not «Выполнено», and what is wrong with it; null — all of them are (rule D-6.5a). */
+export async function whyNotDone(orgId: string, entity: { id: string; name: string }, month: string): Promise<{ month: string; why: "open" | "repeat" | "failed" | "accounts" | "books" } | null> {
+  const [clock, kept, begins] = await Promise.all([organizationClock(orgId), keptOf(prisma, orgId, entity.id), beginningsOf(prisma, orgId, entity.id)])
+  if (begins.books === null) return { month, why: "open" }
+  if (month < begins.books) return null
+  const unset = await monthsWithoutAccounts(orgId, entity.id, [begins.books, month])
+  for (const one of statesThrough(month, begins, kept, clock)) {
+    if (one.state !== "done") return { month: one.month, why: one.state === "repeat" || one.state === "failed" ? one.state : "open" }
+    if (unset.has(one.month)) return { month: one.month, why: "accounts" }
+  }
+  // The books stand beside the entries from the first day on: what differs in any month differs at the end of the last.
+  return (await booksDiffer(orgId, entity, month)) ? { month, why: "books" } : null
 }
 
 // The closing
