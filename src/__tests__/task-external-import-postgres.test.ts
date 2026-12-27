@@ -99,10 +99,10 @@ const OPEN = {
   brand: "Zeytun",
   dueDate: "2026-11-13T20:00:00.000Z",
   createdAt: "2026-10-30T09:15:00.000Z",
-  assigneeEmails: ["Gulu.Alakbarova@zeytunpharma.az", "aytan.mushkurova@zeytunpharma.az"],
-  creatorEmail: "nazrin.shirinova@zeytunpharma.az",
+  assigneeEmails: ["Gullu.Misal@client-a.example", "aytan.misal@client-a.example"],
+  creatorEmail: "nazrin.misal@client-a.example",
   checklist: [{ title: "Dizayn", completed: true }, { title: "Mətn", completed: false }],
-  comments: [{ authorEmail: "nazrin.shirinova@zeytunpharma.az", authorName: "Nazrin SHIRINOVA", createdAt: "2026-10-31T10:00:00.000Z", text: "Diabet loqosu ilə" }],
+  comments: [{ authorEmail: "nazrin.misal@client-a.example", authorName: "Nazrin MISAL", createdAt: "2026-10-31T10:00:00.000Z", text: "Diabet loqosu ilə" }],
 }
 const DONE = {
   externalId: "bordio-done-1",
@@ -114,8 +114,8 @@ const DONE = {
   brand: "Pharmastore",
   createdAt: "2026-10-27T08:24:36.114Z",
   completedAt: "2026-11-05T12:25:59.825Z",
-  assigneeEmails: ["aytan.mushkurova@zeytunpharma.az"],
-  comments: [{ authorEmail: "former.member@zeytunpharma.az", authorName: "Keçmiş İşçi", createdAt: "2026-11-05T05:36:29.659Z", text: "Faylı göndərdim" }],
+  assigneeEmails: ["aytan.misal@client-a.example"],
+  comments: [{ authorEmail: "former.member@client-a.example", authorName: "Keçmiş İşçi", createdAt: "2026-11-05T05:36:29.659Z", text: "Faylı göndərdim" }],
 }
 
 const pgDescribe = scratch ? describe : describe.skip
@@ -145,12 +145,12 @@ pgDescribe("tasks brought over from another tool, on a real Postgres", () => {
       }
       const people: Array<[string, string, string, string, boolean]> = [
         ["admin", ORG, "admin@zeytun.test", "admin", true],
-        ["gullu", ORG, "gulu.alakbarova@zeytunpharma.az", "manager", true],
-        ["aytan", ORG, "aytan.mushkurova@zeytunpharma.az", "viewer", true],
-        ["nazrin", ORG, "nazrin.shirinova@zeytunpharma.az", "viewer", true],
+        ["gullu", ORG, "gullu.misal@client-a.example", "manager", true],
+        ["aytan", ORG, "aytan.misal@client-a.example", "viewer", true],
+        ["nazrin", ORG, "nazrin.misal@client-a.example", "viewer", true],
         ["viewer", ORG, "viewer@zeytun.test", "manager", true],
         // Same e-mail in another organization: never matched here.
-        ["stranger", OTHER_ORG, "former.member@zeytunpharma.az", "admin", true],
+        ["stranger", OTHER_ORG, "former.member@client-a.example", "admin", true],
       ]
       for (const [id, organizationId, email, role, isActive] of people) {
         await prisma.user.create({ data: { id, organizationId, email, name: id, passwordHash: "-", role, isActive } })
@@ -193,7 +193,7 @@ pgDescribe("tasks brought over from another tool, on a real Postgres", () => {
       created: 2,
       updated: 0,
       moved: 0,
-      unmatchedEmails: { "former.member@zeytunpharma.az": 1 },
+      unmatchedEmails: { "former.member@client-a.example": 1 },
       newTaskTypes: ["digital_marketing", "traditional_marketing"],
       newBrands: ["Zeytun", "Pharmastore"],
     })
@@ -208,7 +208,7 @@ pgDescribe("tasks brought over from another tool, on a real Postgres", () => {
     session.current = { user: { id: "admin", organizationId: ORG, role: "admin", email: "admin@zeytun.test", name: "Admin" } }
     const department = await send({ source: "bordio", allowUnmatched: true, tasks: [OPEN] }, DEPARTMENT)
 
-    expect([refused.status, refused.body.detail]).toEqual([422, { unmatchedEmails: { "former.member@zeytunpharma.az": 1 } }])
+    expect([refused.status, refused.body.detail]).toEqual([422, { unmatchedEmails: { "former.member@client-a.example": 1 } }])
     expect(manager.status).toBe(403)
     expect(department.status).toBe(400)
     expect(await boardTasks()).toEqual([])
@@ -262,8 +262,8 @@ pgDescribe("tasks brought over from another tool, on a real Postgres", () => {
   })
 
   it("a second run updates the same tasks, without copies and without repeating comments", async () => {
-    const reopened = { ...DONE, status: "in_progress", completedAt: null, assigneeEmails: ["gulu.alakbarova@zeytunpharma.az"] }
-    const moved = { ...OPEN, dueDate: "2026-11-14T20:00:00.000Z", assigneeEmails: ["aytan.mushkurova@zeytunpharma.az"], brand: "Noreva - Buccotherm" }
+    const reopened = { ...DONE, status: "in_progress", completedAt: null, assigneeEmails: ["gullu.misal@client-a.example"] }
+    const moved = { ...OPEN, dueDate: "2026-11-14T20:00:00.000Z", assigneeEmails: ["aytan.misal@client-a.example"], brand: "Noreva - Buccotherm" }
     const res = await send({ source: "bordio", allowUnmatched: true, tasks: [moved, reopened] })
 
     expect([res.status, res.body.data.created, res.body.data.updated]).toEqual([200, 0, 2])
@@ -278,7 +278,7 @@ pgDescribe("tasks brought over from another tool, on a real Postgres", () => {
 
   // Owner, 2026-11-11: the day before the move people still wrote in Bordio.
   it("adds the messages written since to a task already brought over — each once, however often it runs", async () => {
-    const later = { authorEmail: "aytan.mushkurova@zeytunpharma.az", authorName: "Aytan", createdAt: "2026-11-11T08:30:00.123Z", text: "Yeni versiya hazırdır" }
+    const later = { authorEmail: "aytan.misal@client-a.example", authorName: "Aytan", createdAt: "2026-11-11T08:30:00.123Z", text: "Yeni versiya hazırdır" }
     const withNew = { ...OPEN, comments: [...OPEN.comments, later] }
     const first = await send({ source: "bordio", allowUnmatched: true, appendComments: true, tasks: [withNew] })
     const again = await send({ source: "bordio", allowUnmatched: true, appendComments: true, tasks: [withNew] })
@@ -355,18 +355,18 @@ pgDescribe("tasks brought over from another tool, on a real Postgres", () => {
 
     // As in Bordio: the same task on Friday for one, on Wednesday for another, in the third one's waiting list.
     const body = { source: "bordio", plans: [
-      { externalId: OPEN.externalId, userEmail: "gulu.alakbarova@zeytunpharma.az", day: "2026-11-06", rank: 17937701285 },
-      { externalId: OPEN.externalId, userEmail: "Aytan.Mushkurova@zeytunpharma.az", day: "2026-11-04" },
-      { externalId: OPEN.externalId, userEmail: "nazrin.shirinova@zeytunpharma.az", day: null },
-      { externalId: OPEN.externalId, userEmail: "former.member@zeytunpharma.az", day: "2026-11-05" },
-      { externalId: "bordio-never-imported", userEmail: "gulu.alakbarova@zeytunpharma.az", day: "2026-11-05" },
+      { externalId: OPEN.externalId, userEmail: "gullu.misal@client-a.example", day: "2026-11-06", rank: 17937701285 },
+      { externalId: OPEN.externalId, userEmail: "Aytan.Misal@client-a.example", day: "2026-11-04" },
+      { externalId: OPEN.externalId, userEmail: "nazrin.misal@client-a.example", day: null },
+      { externalId: OPEN.externalId, userEmail: "former.member@client-a.example", day: "2026-11-05" },
+      { externalId: "bordio-never-imported", userEmail: "gullu.misal@client-a.example", day: "2026-11-05" },
     ] }
     const dry = await sendPlans({ ...body, dryRun: true })
     expect(dry.status, JSON.stringify(dry.body)).toBe(200)
     expect(dry.body.data).toEqual({
       dryRun: true, created: 2, moved: 0, removed: 0, unchanged: 1,
       missingTasks: ["bordio-never-imported"], missingTaskCount: 1,
-      unmatchedEmails: { "former.member@zeytunpharma.az": 1 },
+      unmatchedEmails: { "former.member@client-a.example": 1 },
     })
     expect(await plans()).toEqual([])
 
@@ -386,7 +386,7 @@ pgDescribe("tasks brought over from another tool, on a real Postgres", () => {
     expect(await bypass(() => prisma.notification.count({ where: { organizationId: ORG } }))).toBe(0)
 
     // Each person moves only their own day — by the card's own route.
-    session.current = { user: { id: "gullu", organizationId: ORG, role: "manager", email: "gulu.alakbarova@zeytunpharma.az", name: "G" } }
+    session.current = { user: { id: "gullu", organizationId: ORG, role: "manager", email: "gullu.misal@client-a.example", name: "G" } }
     const moved = await planRoute(request("PUT", `/api/v1/tasks/${after!.id}/plan`, { day: "2026-11-10" }), { params: Promise.resolve({ id: after!.id }) })
     expect(moved.status).toBe(200)
     expect(await plans()).toEqual([[OPEN.externalId, "aytan", "2026-11-04"], [OPEN.externalId, "gullu", "2026-11-10"]])
@@ -409,7 +409,7 @@ pgDescribe("tasks brought over from another tool, on a real Postgres", () => {
     // Without her day it waits in her list — although a colleague planned it.
     const waiting = await (await listRoute(request("GET", "/api/v1/tasks?mine=1&unplanned=1&limit=50"))).json()
     expect(waiting.data.tasks.map((task: { id: string }) => task.id)).toContain(after!.id)
-    session.current = { user: { id: "aytan", organizationId: ORG, role: "viewer", email: "aytan.mushkurova@zeytunpharma.az", name: "A" } }
+    session.current = { user: { id: "aytan", organizationId: ORG, role: "viewer", email: "aytan.misal@client-a.example", name: "A" } }
     const hers = await (await listRoute(request("GET", "/api/v1/tasks?mine=1&unplanned=1&limit=50"))).json()
     expect(hers.data.tasks.map((task: { id: string }) => task.id)).not.toContain(after!.id)
     session.current = { user: { id: "admin", organizationId: ORG, role: "admin", email: "admin@zeytun.test", name: "Admin" } }
