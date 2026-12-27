@@ -20,12 +20,13 @@ export const ANSWERS = { in: ["income", "refund", "transfer"], out: ["salary", "
 export function useBankWords() {
   const t = useTranslations("bankBoard")
   const refused = useTranslations("finance.bank.refused")
+  const books = useTranslations("financeBooks")
   const ba = useTranslations("finance.ba")
   const payRefusal = usePayRefusal()
   const locale = useLocale()
   const money = (amount: number, currency: string) => sumText(amount, currency, locale)
   return {
-    t, ba, locale, money,
+    t, ba, books, locale, money,
     /** «+1 000,00 ₼»: which way it went is in the sign, not only in the colour. */
     signed: (amount: number, currency: string) => `${amount < 0 ? "−" : "+"}${money(Math.abs(amount), currency)}`,
     day: (value: string | null | undefined) => dayText(value, locale),
@@ -49,13 +50,15 @@ export type BankWords = ReturnType<typeof useBankWords>
 export const MONEY_TONE = { good: "text-emerald-700 dark:text-emerald-400", wait: "text-amber-800 dark:text-amber-300", off: "text-muted-foreground" } as const
 
 /** What the bank says of a movement, and the one thing worth adding to it. */
-export function moneyState(row: MoneyRow, { t }: BankWords, account: string | null): { tone: keyof typeof MONEY_TONE; title: string; sub: string } {
+export function moneyState(row: MoneyRow, { t, books }: BankWords, account: string | null): { tone: keyof typeof MONEY_TONE; title: string; sub: string } {
+  // The debt of its invoice is kept in the accounting, and the accounting has not heard of this payment.
+  if (row.books?.wants === "take") return { tone: "wait", title: books("money.notTaken"), sub: t(row.state === "bank" ? "state.bank" : "state.hand") }
   if (!row.counted && row.state === "bank") return { tone: "good", title: t("state.bank"), sub: t("state.own") }
   switch (row.state) {
     case "bank": return { tone: "good", title: t("state.bank"), sub: account ?? "" }
-    case "new": return { tone: "wait", title: t("state.new"), sub: t(row.line?.sure ? "state.found" : "state.waits") }
-    case "cash": return { tone: "good", title: t("state.cash"), sub: t("state.hand") }
-    case "hand": return { tone: "off", title: t("state.hand"), sub: t("state.handSub") }
+    case "new": return { tone: "wait", title: t("state.new"), sub: row.books ? books("money.waits") : t(row.line?.sure ? "state.found" : "state.waits") }
+    case "cash": return { tone: "good", title: t("state.cash"), sub: row.books ? books("money.written") : t("state.hand") }
+    case "hand": return { tone: "off", title: row.books ? books("money.written") : t("state.hand"), sub: t("state.handSub") }
     case "missing": return { tone: "wait", title: t("state.missing"), sub: t("state.hand") }
     case "nodate": return { tone: "wait", title: t("state.nodate"), sub: t("state.nodateSub") }
     case "skipped": return { tone: "off", title: t("state.skipped"), sub: account ?? "" }
