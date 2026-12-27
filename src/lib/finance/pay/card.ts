@@ -1,5 +1,6 @@
 /** One payment of «Biz ödəyirik» with everything its page shows (docs/mockups/we-pay). Inside the tenant scope of the route. */
 import { prisma } from "@/lib/prisma"
+import { loadAccountsNow } from "@/lib/finance/accounts-now"
 import { markOverdue } from "@/lib/finance/mark-overdue"
 import { cents } from "@/lib/finance/open-items"
 import { readKey, type PayRow } from "@/lib/finance/pay/board"
