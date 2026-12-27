@@ -152,7 +152,7 @@ export function CaseHelper({ loading, result, error, state, onSummary, onSteps, 
   const spin = <Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" />
   return (
     <section className={cn(PANEL, "grid gap-3")} data-testid="case-helper">
-      <h2 className="flex items-center gap-2.5 text-lg font-bold"><Picture name="modules/davinci" className="h-8 w-8" />Da Vinci</h2>
+      <h2 className="flex items-center gap-2.5 text-lg font-bold"><Picture name="modules/davinci" className="h-8 w-8" />{t("helper")}</h2>
       {state ?? (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" data-tour-id="ticket-ai-summary" disabled={loading !== null} onClick={onSummary} className={DESK_BUTTON}>{loading === "summary" ? spin : <FileText aria-hidden />}{t("tellShort")}</Button>
@@ -163,7 +163,7 @@ export function CaseHelper({ loading, result, error, state, onSummary, onSteps, 
       {result && (
         <div data-testid="case-helper-says" className="relative rounded-2xl bg-muted/60 py-3 pl-4 pr-12 text-[15px] leading-relaxed">
           <p className="whitespace-pre-wrap">{result.text}</p>
-          <button type="button" aria-label={tc("close")} onClick={onClose} className="absolute right-1 top-1 grid h-10 w-10 place-items-center rounded-xl text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X aria-hidden className="h-4 w-4" /></button>
+          <button type="button" aria-label={tc("close")} onClick={onClose} className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-xl text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X aria-hidden className="h-4 w-4" /></button>
         </div>
       )}
     </section>
@@ -196,7 +196,7 @@ export function CaseCustomer({ name, href, email, phone, company, before }: { na
 /** A step done by one press: what it is and what it will change, before the press. */
 export function QuickStep({ picture, title, hint, busy, onClick, testId, buttonRef }: { picture: string; title: string; hint: string; busy?: boolean; onClick: () => void; testId?: string; buttonRef?: React.Ref<HTMLButtonElement> }) {
   return (
-    <button ref={buttonRef} type="button" data-testid={testId} disabled={busy} onClick={onClick} className="flex min-h-[68px] items-center gap-3 rounded-2xl border bg-card px-3.5 py-2.5 text-left transition-colors hover:border-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+    <button ref={buttonRef} type="button" data-testid={testId} disabled={busy} onClick={onClick} className="flex min-h-11 items-center gap-3 rounded-2xl border bg-card px-3.5 py-3 text-left transition-colors motion-reduce:transition-none hover:border-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
       {busy ? <Loader2 aria-hidden className="h-6 w-6 shrink-0 animate-spin motion-reduce:animate-none" /> : <Picture name={picture} className="h-10 w-10" />}
       <span className="min-w-0"><span className="block font-bold leading-tight">{title}</span><span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{hint}</span></span>
     </button>

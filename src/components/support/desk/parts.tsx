@@ -77,7 +77,7 @@ export const DESK_BUTTON = "min-h-11 gap-2 rounded-xl px-4 text-[15px] font-semi
 /** A shelf: its picture, how many lie on it and what they are. Pressing it shows them. */
 export function Shelf({ picture, count, label, pressed, onClick, testId }: { picture: string; count: number; label: string; pressed: boolean; onClick: () => void; testId?: string }) {
   return (
-    <button type="button" data-crm-color-role="toggle" data-testid={testId} aria-pressed={pressed} onClick={onClick} className={cn("flex min-w-0 items-center gap-3 rounded-[20px] bg-card p-4 text-left shadow-[0_1px_2px_rgb(40_25_10/0.07),0_18px_34px_-26px_rgb(40_25_10/0.5)] transition-shadow hover:ring-2 hover:ring-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border dark:shadow-none max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:p-3.5", pressed && "ring-2 ring-orange-600 hover:ring-orange-600 dark:ring-orange-500")}>
+    <button type="button" data-crm-color-role="toggle" data-testid={testId} aria-pressed={pressed} onClick={onClick} className={cn("flex min-h-11 min-w-0 items-center gap-3 rounded-[20px] bg-card p-4 text-left shadow-[0_1px_2px_rgb(40_25_10/0.07),0_18px_34px_-26px_rgb(40_25_10/0.5)] transition-shadow motion-reduce:transition-none hover:ring-2 hover:ring-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border dark:shadow-none max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:p-3.5", pressed && "ring-2 ring-inset ring-orange-600 hover:ring-orange-600 dark:ring-orange-500")}>
       <Picture name={picture} className="max-sm:h-9 max-sm:w-9" />
       <span className="min-w-0"><span className="block text-[26px] font-extrabold leading-none tabular-nums">{count}</span><span className="mt-1 block text-[15px] font-semibold leading-tight">{label}</span></span>
     </button>
@@ -108,9 +108,9 @@ export function HowItWorks({ children }: { children: ReactNode }) {
 /** Two or three ways to look at the same things. */
 export function Segments<T extends string>({ value, options, onChange, label }: { value: T; options: ReadonlyArray<{ key: T; label: string; icon?: ReactNode }>; onChange: (key: T) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap gap-1 rounded-[14px] bg-muted/70 p-1">
+    <div role="group" aria-label={label} className="inline-flex w-fit max-w-full flex-wrap gap-1 rounded-[14px] bg-muted/70 p-1">
       {options.map((option) => (
-        <button key={option.key} type="button" data-crm-color-role="toggle" aria-pressed={value === option.key} onClick={() => onChange(option.key)} className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-[10px] px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:h-4 [&_svg]:w-4", value === option.key ? "bg-foreground text-background" : "hover:bg-card")}>{option.icon}{option.label}</button>
+        <button key={option.key} type="button" data-crm-color-role="toggle" aria-pressed={value === option.key} onClick={() => onChange(option.key)} className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-3.5 text-sm font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:h-4 [&_svg]:w-4", value === option.key ? "bg-foreground text-background" : "hover:bg-card")}>{option.icon}{option.label}</button>
       ))}
     </div>
   )

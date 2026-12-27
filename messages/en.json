@@ -3656,7 +3656,7 @@
   "tickets": {
     "title": "Requests",
     "subtitle": "Support ticket management with SLA tracking",
-    "newTicket": "New Ticket",
+    "newTicket": "New request",
     "viewLabel": "Ticket workspace view",
     "statusFilters": "Filter tickets by status",
     "newQueue": "New requests",
@@ -8391,28 +8391,28 @@
       "sidebarDesc": "Customer, Sale, Money and History stay closed until you need them. Each says what is inside, and a click opens it in place."
     },
     "tickets": {
-      "listTitle": "Priority Dashboard",
-      "listDesc": "Focus on red SLA badges first — those are breached. Then yellow. AI auto-assigns new tickets to the best available agent.",
-      "slaTitle": "Don't Let It Go Red",
-      "slaDesc": "Yellow = approaching. Red = breached, escalates to management. AI auto-responds at 50% SLA if nobody has.",
-      "kanbanTitle": "Your Workflow",
-      "kanbanDesc": "Kanban groups tickets by status. Too many in 'waiting'? Follow up with customers. Drag to change status.",
-      "newTitle": "AI Helps You Start",
-      "newDesc": "Type a subject like 'payment not working' — AI sets category to 'billing' and priority to 'high'. It's right 90% of the time."
+      "listTitle": "Start here",
+      "listDesc": "The customer who has waited longest is always first: what they wrote and how much time is left. Answer or take it with one press.",
+      "slaTitle": "Do we keep our word?",
+      "slaDesc": "The ring shows how many open requests are on time. A green bar: there is time, orange: under two hours, red: late.",
+      "kanbanTitle": "Three views",
+      "kanbanDesc": "Cards, the list and the board show the same requests. On the board, drag a card to change its status.",
+      "newTitle": "Did a customer call?",
+      "newDesc": "Write the request down yourself. Only the subject is required."
     },
     "ticketDetail": {
-      "headerTitle": "Time is Ticking",
-      "headerDesc": "SLA timer counts down to your deadline. If it goes red, the ticket auto-escalates to management. Respond now to reset the clock.",
-      "aiDraftTitle": "Don't Start from Scratch",
-      "aiDraftDesc": "AI drafts a reply from your KB + similar resolved tickets. Edit, personalize, send. Saves 5-10 min per ticket.",
-      "aiSummaryTitle": "Catch Up in Seconds",
-      "aiSummaryDesc": "Long conversation? Click for a 2-sentence summary instead of reading 20 messages. Perfect when picking up someone else's ticket.",
-      "aiStepsTitle": "Resolution Roadmap",
-      "aiStepsDesc": "AI suggests concrete steps: check settings, verify config, test from different browser. Follow the list to resolve systematically.",
-      "commentsTitle": "Public vs Private",
-      "commentsDesc": "IMPORTANT: Public comments go to the customer! Use Internal for team discussions. Wrong choice = customer sees internal notes.",
-      "macrosTitle": "One Click, Five Actions",
-      "macrosDesc": "'Escalate L2' = priority + reassign + note in one click. Set up yours in Settings > Macros."
+      "headerTitle": "Who it is and from where",
+      "headerDesc": "The number of the request, the customer and where they wrote from. The four steps below show where the matter stands.",
+      "aiDraftTitle": "Do not start from nothing",
+      "aiDraftDesc": "Da Vinci prepares a draft of the answer. Read it, correct it and send it yourself.",
+      "aiSummaryTitle": "A long conversation?",
+      "aiSummaryDesc": "Da Vinci tells it briefly. Handy when you take over somebody else's request.",
+      "aiStepsTitle": "What to do next?",
+      "aiStepsDesc": "Da Vinci suggests the next steps. The decision is yours.",
+      "commentsTitle": "What the customer sees",
+      "commentsDesc": "The customer sees what you write «To the customer». «A note to the team» is yellow and only for colleagues.",
+      "macrosTitle": "One press, several steps",
+      "macrosDesc": "Things you do often are tiles. A press first shows what will change."
     },
     "leads": {
       "listTitle": "Focus on What Converts",
@@ -8815,8 +8815,8 @@
       "newDesc": "Set role, skills, and max tickets. They'll receive daily AI briefings if admin/manager role."
     },
     "slaPolicies": {
-      "headerTitle": "Set Response Standards",
-      "headerDesc": "Define first response and resolution times per priority. Breaches trigger escalation rules (notifications, priority bump, reassignment)."
+      "headerTitle": "When we answer the customer",
+      "headerDesc": "Each priority has its own deadline. Change it with − and +, the example follows at once. Below is what happens when it is late."
     },
     "macros": {
       "headerTitle": "One-Click Actions",
@@ -8935,8 +8935,8 @@
       "kpisDesc": "Renewal reminders, overdue renewals, pending approval, and where approval waits most — the step holding the most contracts right now."
     },
     "skillRouting": {
-      "headerTitle": "Skill Routing",
-      "headerDesc": "Choose a queue and review the agents whose skills match it. On smaller screens, use the Queues and Agents tabs.",
+      "headerTitle": "Who does what",
+      "headerDesc": "Choose a kind of request and the page says who gets it. The cards of people are marked with what they do.",
       "agentsTitle": "Agent Skills",
       "agentsDesc": "Tick the chips for what each agent handles — it saves instantly. Chips come from the queue skills, so there's no free-text drift.",
       "queuesTitle": "Queues",
@@ -56146,7 +56146,118 @@
       "quick": "With one press",
       "asComplaint": "Record as a complaint",
       "asComplaintHint": "It goes to the register, you choose the risk",
-      "more": "More"
+      "more": "More",
+      "helper": "Da Vinci"
+    },
+    "complaints": {
+      "subtitle": "The most dangerous one is on top",
+      "look": "View",
+      "cards": "Cards",
+      "table": "Table",
+      "done": "Solved",
+      "empty": "There are no complaints here.",
+      "solve": "Solved",
+      "raise": "Pass to a manager",
+      "raised": "Passed to a manager",
+      "more": "{n} more",
+      "how": "Every complaint has a number, a risk and a deadline. The higher the risk, the higher it stands. The register can be saved as an Excel file.",
+      "shelf": {
+        "high": "High risk",
+        "medium": "Medium risk",
+        "low": "Low risk"
+      }
+    },
+    "complaint": {
+      "q1": "What happened?",
+      "q2": "How serious is it?",
+      "q3": "Who looks into it?",
+      "said": "Write it as the customer said it",
+      "product": "Which product is it about?",
+      "risk": {
+        "high": "Health, fire, the law",
+        "medium": "Damage, money, a delay",
+        "low": "Displeasure, a suggestion"
+      },
+      "department": "Department (optional)",
+      "otherDepartment": "Another department",
+      "back": "Back",
+      "next": "Continue",
+      "write": "Record the complaint"
+    },
+    "deadlines": {
+      "title": "When do we answer the customer?",
+      "subtitle": "Change a figure and the example follows at once",
+      "look": "View",
+      "tiles": "Simple",
+      "table": "Table",
+      "when": {
+        "critical": "Money is lost, there is danger",
+        "high": "The customer cannot wait",
+        "medium": "An ordinary question",
+        "low": "No hurry"
+      },
+      "none": "No deadline is set. Such a request has no time to be late for.",
+      "start": "Set a deadline",
+      "first": "First answer",
+      "solve": "Solution",
+      "less": "{what}: less",
+      "more": "{what}: more",
+      "order": "The solution cannot come before the first answer.",
+      "example": "Example: a request written at 10:00",
+      "wrote": "wrote",
+      "answered": "answer",
+      "solved": "solved",
+      "nextDay": "+{days} d, {clock}",
+      "workHours": "Only working hours are counted.",
+      "save": "Save",
+      "undo": "As it was",
+      "failed": "It was not saved. Try again.",
+      "late": "What happens when it is late?",
+      "lateNone": "Nothing yet. Write a rule, so that somebody hears of it.",
+      "lateMore": "Change the rules",
+      "how": "Time runs at night and at weekends too. To count only working hours, choose a working calendar in the Table view. A new deadline is for new requests."
+    },
+    "who": {
+      "title": "Who does what?",
+      "subtitle": "A request goes to the one who knows",
+      "try": "Try it",
+      "question": "Who gets a request like this?",
+      "one_of": "One of them: whoever has the time and has solved more of these.",
+      "anybody": "Nobody knows this, so it goes to the freest one at work. Below, mark who does it.",
+      "by_hand": "Nobody. In this queue you hand requests out yourself",
+      "nobody": "Nobody. There is no one at work now",
+      "failed": "The change was not saved.",
+      "now": "{n, plural, =0 {Free now} one {# request now} other {# requests now}}",
+      "here": "At work",
+      "away": "Away",
+      "switch": "{name}: at work",
+      "knowsNothing": "Nothing is marked yet",
+      "more": "Queues and detailed settings",
+      "kind": {
+        "general": "General",
+        "technical": "Technical",
+        "billing": "Payment",
+        "feature_request": "A suggestion",
+        "complaint": "A complaint"
+      }
+    },
+    "portal": {
+      "hello": "Hello, {name}!",
+      "helloNoName": "Hello!",
+      "what": "What can we help with?",
+      "back": "Back",
+      "ready": "The answer may be here",
+      "helped": "That helped, thank you",
+      "noAnswer": "Is the answer not here?",
+      "tell": "What happened?",
+      "placeholder": "Tell us in your own words what happened",
+      "path": "The way of your request",
+      "step": {
+        "sent": "Sent",
+        "looked": "Being looked at",
+        "answered": "Answered",
+        "solved": "Solved"
+      }
     }
   }
 }

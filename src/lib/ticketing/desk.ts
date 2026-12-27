@@ -90,3 +90,37 @@ export function stretch(ms: number): { days: number; hours: number; minutes: num
   const hours = Math.floor((minutes % 1440) / 60)
   return { days, hours, minutes: days ? 0 : minutes % 60 }
 }
+
+/** The hours people really promise: «−» and «+» walk along these. */
+export const HOUR_STEPS = [0.25, 0.5, 1, 2, 4, 8, 12, 16, 24, 36, 48, 72, 96, 120, 168, 240, 336, 720] as const
+
+/** The next promise in that direction; a figure of the company's own (1.5 h) steps to its neighbour. */
+export function stepHours(hours: number, direction: 1 | -1): number {
+  const near = 0.01
+  return direction === 1
+    ? HOUR_STEPS.find((step) => step > hours + near) ?? hours
+    : [...HOUR_STEPS].reverse().find((step) => step < hours - near) ?? hours
+}
+
+/** «Written at 10:00» — when it is answered and solved, as a clock and how many days later. */
+export function exampleClock(hours: number): { days: number; clock: string } {
+  const minutes = 10 * 60 + Math.round(hours * 60)
+  const day = minutes % 1440
+  return { days: Math.floor(minutes / 1440), clock: `${String(Math.floor(day / 60)).padStart(2, "0")}:${String(day % 60).padStart(2, "0")}` }
+}
+
+const PICTURES: ReadonlyArray<[RegExp, string]> = [
+  [/deliver|shipping|courier|logist|çatdır|catdir|kuryer|достав|курьер/i, "support/delivery"],
+  [/billing|payment|invoice|refund|ödəni|odeni|hesab|оплат|счет|счёт|возврат/i, "modules/finance"],
+  [/warrant|zəmanət|zemanet|гарант/i, "documents/certificate"],
+  [/repair|service|install|technical|təmir|temir|quraşd|qurasd|servis|texniki|ремонт|сервис|установ|техн/i, "documents/instruction"],
+  [/feature|idea|suggest|təklif|teklif|предлож|иде/i, "documents/bonus"],
+  [/complain|şikay|sikay|жалоб/i, "documents/reprimand"],
+  [/order|product|sifariş|sifaris|məhsul|mehsul|заказ|товар/i, "modules/pos"],
+]
+
+/** The picture of a kind of request, by its code or its name; a kind nobody foresaw gets the general one. */
+export function kindPicture(...names: Array<string | null | undefined>): string {
+  for (const name of names) for (const [word, picture] of PICTURES) if (name && word.test(name)) return picture
+  return "modules/omni"
+}

@@ -1196,7 +1196,7 @@ export default function TicketDetailPage() {
           <section data-tour-id="ticket-comments" className={cn(PANEL, "grid gap-4")}>
             <CaseChat customer={customerLabel} description={ticket.description} createdAt={ticket.createdAt} comments={filteredComments} />
             {sortedComments.some((comment) => comment.isInternal) && (
-              <button type="button" onClick={() => setShowInternal(!showInternal)} className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <button type="button" onClick={() => setShowInternal(!showInternal)} className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <Lock aria-hidden className="h-4 w-4" />{showInternal ? t("hideInternal") : t("showInternal")}
               </button>
             )}
@@ -1221,7 +1221,7 @@ export default function TicketDetailPage() {
                 aria-pressed={!isInternal}
                 onClick={() => setIsInternal(false)}
                 disabled={sending || ticket.status === "closed"}
-                className={`min-h-10 rounded-[10px] px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${!isInternal ? "crm-choice-selected" : "text-muted-foreground hover:bg-muted"}`}
+                className={`min-h-11 rounded-[10px] px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${!isInternal ? "crm-choice-selected" : "text-muted-foreground hover:bg-muted"}`}
               >
                 {td("case.toCustomer")}
               </button>
@@ -1231,7 +1231,7 @@ export default function TicketDetailPage() {
                 aria-pressed={isInternal}
                 onClick={() => setIsInternal(true)}
                 disabled={sending || ticket.status === "closed"}
-                className={`min-h-10 rounded-[10px] px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${isInternal ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200" : "text-muted-foreground hover:bg-muted"}`}
+                className={`min-h-11 rounded-[10px] px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${isInternal ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200" : "text-muted-foreground hover:bg-muted"}`}
               >
                 <Lock aria-hidden className="mr-1.5 inline h-4 w-4" />{td("case.toTeam")}
               </button>
@@ -1406,7 +1406,7 @@ export default function TicketDetailPage() {
           )}
 
           <details data-testid="case-more" className="group rounded-[22px] border bg-card">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-[22px] px-5 text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[22px] px-5 py-4 text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
               {td("case.more")}<ChevronDown aria-hidden className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
             </summary>
             <div className="grid gap-4 p-4 pt-0">

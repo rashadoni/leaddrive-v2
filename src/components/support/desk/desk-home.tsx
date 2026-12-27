@@ -69,7 +69,7 @@ export function DeskHome({ requests, found, query, onQuery, now, team, me, mayWr
   )
 
   return (
-    <div className="grid gap-4" data-testid="desk-home">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4" data-testid="desk-home">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         {main ? (
           <section data-testid="desk-main" data-tour-id="tickets-list" className="grid content-start gap-3 rounded-[22px] bg-orange-50 p-5 sm:p-6 dark:bg-orange-500/10">
@@ -94,7 +94,7 @@ export function DeskHome({ requests, found, query, onQuery, now, team, me, mayWr
             <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">{t("home.nobodyWaits")}</h2>
           </section>
         )}
-        <section className={cn(PANEL, "grid content-start gap-3")} data-testid="desk-promise">
+        <section className={cn(PANEL, "grid content-start gap-3")} data-testid="desk-promise" data-tour-id="tickets-sla">
           <h2 className="text-lg font-bold">{t("home.promise")}</h2>
           {promise.open === 0 ? <p className="text-[15px] text-muted-foreground">{t("home.noOpen")}</p> : (
             <div className="flex items-center gap-4">
@@ -116,7 +116,7 @@ export function DeskHome({ requests, found, query, onQuery, now, team, me, mayWr
           <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
           <input data-testid="desk-search" type="search" value={query} onChange={(event) => onQuery(event.target.value)} placeholder={t("home.search")} className="h-11 w-full rounded-xl border bg-card pl-10 pr-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         </label>
-        {switcher}
+        <div data-tour-id="tickets-kanban-toggle">{switcher}</div>
       </div>
 
       <div className={cn("grid items-start gap-4", team.length > 0 && "xl:grid-cols-[minmax(0,1fr)_300px]")}>
@@ -125,11 +125,11 @@ export function DeskHome({ requests, found, query, onQuery, now, team, me, mayWr
             <div className={cn(PANEL, "flex flex-wrap items-center gap-3 text-[15px] text-muted-foreground")}>{found ? t("home.notFound") : t("home.empty")}{found && <Button type="button" variant="outline" className={DESK_BUTTON} onClick={() => onQuery("")}><X aria-hidden />{t("home.clear")}</Button>}</div>
           )}
           {shown.map((item) => (
-            <article key={item.id} data-testid="desk-card" data-request={item.id} className={cn("relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-[20px] bg-card p-4 shadow-[0_1px_2px_rgb(40_25_10/0.07),0_18px_34px_-26px_rgb(40_25_10/0.5)] transition-shadow hover:ring-2 hover:ring-orange-200 dark:border dark:shadow-none md:grid-cols-[auto_minmax(0,1fr)_auto_auto]", newIds.has(item.id) && "ring-2 ring-orange-300 dark:ring-orange-500/60")}>
+            <article key={item.id} data-testid="desk-card" data-request={item.id} className={cn("relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-[20px] bg-card p-4 shadow-[0_1px_2px_rgb(40_25_10/0.07),0_18px_34px_-26px_rgb(40_25_10/0.5)] transition-shadow motion-reduce:transition-none hover:ring-2 hover:ring-orange-200 dark:border dark:shadow-none md:grid-cols-[auto_minmax(0,1fr)_auto_auto]", newIds.has(item.id) && "ring-2 ring-orange-300 dark:ring-orange-500/60")}>
               <Face name={who(item)} />
               <div className="min-w-0">
-                <button type="button" onClick={() => onOpen(item.id)} className="block w-full truncate rounded text-left text-base font-bold leading-snug after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">{item.subject}</button>
-                <p className="truncate text-sm text-muted-foreground"><span className="font-medium text-foreground/80">{who(item)}</span>{item.lastWord ? ` · ${item.lastWord}` : ` · ${item.ticketNumber}`}</p>
+                <button type="button" onClick={() => onOpen(item.id)} className="flex min-h-11 w-full items-center rounded text-left text-base font-bold leading-snug after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"><span className="truncate">{item.subject}</span></button>
+                <p className="-mt-2 truncate text-sm text-muted-foreground"><span className="font-medium text-foreground/80">{who(item)}</span>{item.lastWord ? ` · ${item.lastWord}` : ` · ${item.ticketNumber}`}</p>
               </div>
               <TimeLeft time={deskTime(item, now)} className="max-md:col-span-2" />
               <div className="relative z-10 flex items-center gap-2 max-md:col-span-2 max-md:[&>button:last-child]:flex-1">
@@ -158,11 +158,9 @@ function TeamLoad({ team, requests }: { team: Array<{ id: string; name: string }
       <h2 className="mb-1 text-lg font-bold">{t("home.team")}</h2>
       <ul className="divide-y">
         {rows.map((person) => (
-          <li key={person.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2.5">
-            <span className="row-span-2"><Face name={person.name} size="sm" /></span>
-            <span className="truncate font-semibold">{person.name}</span>
-            <span className="text-sm text-muted-foreground">{t("home.holds", { n: person.n })}</span>
-            <span className="col-span-2"><Bar percent={(person.n / busiest) * 100} className={person.n === busiest && person.n > 2 ? "bg-orange-600" : undefined} /></span>
+          <li key={person.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 py-2.5">
+            <Face name={person.name} size="sm" />
+            <span className="grid min-w-0 gap-1.5"><span className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="font-semibold leading-tight">{person.name}</span><span className="text-sm text-muted-foreground">{t("home.holds", { n: person.n })}</span></span><Bar percent={(person.n / busiest) * 100} className={person.n === busiest && person.n > 2 ? "bg-orange-600" : undefined} /></span>
           </li>
         ))}
       </ul>
