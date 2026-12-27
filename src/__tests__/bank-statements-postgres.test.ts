@@ -9,7 +9,10 @@
  *  - Undo takes back exactly what the line did. Two people pressing at once decide once.
  *  - The overview's money on the accounts is the latest closing balance; a named line is money in or out, a transfer
  *    between own accounts is not.
- *  - Another organization sees and decides nothing; the file is sealed on disk.
+ *  - «Bank» lists every movement once: a line nobody answered is money, a payment written down by hand that the line most
+ *    likely is stands for both, one the statement does not have is «missing». What the same movement was called before is
+ *    offered. The person who answered takes it back within ten minutes, anybody else's — the administrator.
+ *  - Another organization sees and decides nothing; the file is sealed on disk, and given back as it came.
  *
  * Set FINANCE_OPEN_ITEMS_TEST_DATABASE_URL to an admin connection (docker run --rm -e POSTGRES_PASSWORD=postgres -p
  * 127.0.0.1:55578:5432 postgres:16). CI runs it in «Finance open items database gate», where a missing URL is a failure.
@@ -97,6 +100,9 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
   let choices!: typeof import("@/app/api/finance/bank/lines/[id]/choices/route")
   let invoicePayment!: typeof import("@/app/api/v1/invoices/[id]/payments/[paymentId]/route")
   let overview!: typeof import("@/lib/finance/overview-store")
+  let ownUndo!: typeof import("@/app/api/finance/bank/lines/[id]/undo/route")
+  let file!: typeof import("@/app/api/finance/bank/statements/[id]/export/route")
+  let money!: typeof import("@/app/api/finance/money/route")
   let rls!: typeof import("@/lib/rls-context")
   let createdDb = false
   let createdRole = false
@@ -155,6 +161,9 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
     choices = await import("@/app/api/finance/bank/lines/[id]/choices/route")
     invoicePayment = await import("@/app/api/v1/invoices/[id]/payments/[paymentId]/route")
     overview = await import("@/lib/finance/overview-store")
+    ownUndo = await import("@/app/api/finance/bank/lines/[id]/undo/route")
+    file = await import("@/app/api/finance/bank/statements/[id]/export/route")
+    money = await import("@/app/api/finance/money/route")
     await inOrg(async () => {
       for (const id of [ORG, OTHER]) {
         await prisma.organization.create({ data: { id, name: id, slug: id, modules: { crm: false, finance: true }, settings: { invoice: { defaultCurrency: "AZN" } } } })
@@ -342,6 +351,83 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
     expect((await upload(account, "dec.sta", DECEMBER)).status).toBe(403)
     const raw = await rls.runWithTenant(OTHER, () => prisma.bankStatementLine.count())
     expect(raw).toBe(0)
+  })
+
+  describe("«Bank»", () => {
+    const december = async () => (await read(money.GET(req("/api/finance/money?period=2026-12&currency=AZN&limit=100")))).data
+    const takeBack = (id: string) => read(ownUndo.POST(req(`/api/finance/bank/lines/${id}/undo`, "POST"), p({ id })))
+    const states = (list: Json) => Object.fromEntries(list.rows.map((row: Json) => [row.what ?? row.doc?.number, row.state]))
+
+    it("lists every movement once, answered or not; a transfer between own accounts is there and in no sum", async () => {
+      const list = await december()
+      expect(list.figures).toEqual({ came: 1500 + 250 + 50, went: 497.5 + 2000 + 2.5 + 100, left: -800 })
+      expect(list.rows.filter((row: Json) => !row.counted).map((row: Json) => [row.amount, row.category])).toEqual([[-300, "bank:transfer"]])
+      expect(list.rows.filter((row: Json) => row.state === "new")).toHaveLength(5)
+      expect(list.rows.find((row: Json) => row.doc?.number === "INV-2026-00012")).toMatchObject({ state: "bank", account, amount: 1500, by: null, undo: { kind: "line" } })
+      expect(list.accounts.map((one: Json) => one.name)).toEqual(["Əsas hesab", "Dollar"])
+    })
+
+    it("a payment written down by hand that a waiting line most likely is stands once; one the statement does not have is «missing»", async () => {
+      await inOrg(async () => {
+        await prisma.paymentOrder.update({ where: { id: "po-1" }, data: { status: "cancelled" } })
+        await prisma.bill.update({ where: { id: "bill-ofis" }, data: { status: "paid", paidAmount: 2000, balanceDue: 0 } })
+        const by = { organizationId: ORG, currency: "AZN", paymentMethod: "bank_transfer" }
+        await prisma.billPayment.createMany({ data: [
+          { ...by, id: "pay-rent", billId: "bill-ofis", amount: 2000, paymentDate: new Date("2026-12-04") },
+          { ...by, id: "pay-lost", billId: "bill-77", amount: 33, paymentDate: new Date("2026-12-05"), bankAccountId: account },
+          { ...by, id: "pay-later", billId: "bill-77", amount: 20, paymentDate: new Date("2026-12-20") },
+          { ...by, id: "pay-cash", billId: "bill-77", amount: 7, paymentDate: new Date("2026-12-05"), paymentMethod: "cash" },
+        ] })
+      })
+      const list = await december()
+      // the two thousand are counted once
+      expect(list.figures.went).toBe(2600 + 33 + 20 + 7)
+      expect(list.missing).toBe(1)
+      const of = (id: string) => list.rows.find((row: Json) => row.key === `billPayment:${id}`)
+      expect(of("pay-rent")).toMatchObject({ state: "new", line: { id: (await lineWith("PO-2026-001")).id }, undo: null })
+      expect([of("pay-lost").state, of("pay-later").state, of("pay-cash").state]).toEqual(["missing", "hand", "cash"])
+      expect(of("pay-lost").undo).toEqual({ kind: "billPayment", id: "pay-lost", of: "bill-77" })
+      // answered — it is the bank's from now on, and still one
+      expect((await decide((await lineWith("PO-2026-001")).id, { kind: "billPayment", id: "pay-rent" })).status).toBe(200)
+      const after = await december()
+      expect(after.figures.went).toBe(list.figures.went)
+      expect(after.rows.find((row: Json) => row.key === "billPayment:pay-rent")).toMatchObject({ state: "bank", undo: { kind: "line" } })
+    })
+
+    it("offers what the same movement was called before; it writes nothing by itself", async () => {
+      expect((await decide((await lineWith("xidmət haqqı")).id, { kind: "other", category: "fee" })).status).toBe(200)
+      expect((await upload(account, "yanvar.sta", mt940("8700,00", [["270105", "D", "2,50", "F1", "Hesabın xidmət haqqı"], ["270106", "D", "9,00", "F2", "Başqa təyinat"]], "8688,50"))).status).toBe(201)
+      expect(await lineWith("xidmət haqqı")).toMatchObject({ status: "new", sure: false, remembered: { category: "fee", on: "2026-12-05" } })
+      expect((await lineWith("Başqa təyinat")).remembered).toBeNull()
+    })
+
+    it("the one who answered takes it back within ten minutes; later, and anybody else's, only the administrator", async () => {
+      const target = await lineWith("Başqa təyinat")
+      const answer = () => decide(target.id, { kind: "other", category: "expense" })
+      expect((await answer()).status).toBe(200)
+      expect((await takeBack(target.id)).status).toBe(200)
+      expect(await takeBack(target.id)).toMatchObject({ status: 409, code: "NOT_DECIDED" })
+      expect((await answer()).status).toBe(200)
+      as("admin")
+      expect(await takeBack(target.id)).toMatchObject({ status: 409, code: "UNDO_LATE" })
+      as("viewer")
+      expect((await takeBack(target.id)).status).toBe(403)
+      as("manager")
+      await inOrg(() => prisma.bankStatementLine.update({ where: { id: target.id }, data: { decidedAt: new Date(Date.now() - 11 * 60_000) } }))
+      expect(await takeBack(target.id)).toMatchObject({ status: 409, code: "UNDO_LATE" })
+      as("admin")
+      expect((await undo(target.id)).status).toBe(200)
+    })
+
+    it("gives the statement back as the bank wrote it, and to nobody else", async () => {
+      const first = (await view()).statements.find((one: Json) => one.fileName === "dec.sta")
+      const get = () => file.GET(req(`/api/finance/bank/statements/${first.id}/export`), p({ id: first.id }))
+      const answer = await get()
+      expect([answer.status, answer.headers.get("content-disposition"), await answer.text()]).toEqual([200, "attachment; filename*=UTF-8''dec.sta", DECEMBER])
+      as("admin", OTHER)
+      expect((await get()).status).toBe(404)
+      expect(states((await read(money.GET(req("/api/finance/money?period=2026-12")))).data)).toEqual({})
+    })
   })
 
   // Last: it adds months of lines to the account.

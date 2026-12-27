@@ -146,6 +146,23 @@ function resolveConversionStage(
   return pipeline?.stages[Math.min(1, Math.max(0, pipeline.stages.length - 1))] ?? null
 }
 
+/**
+ * What the lead became. The row is the only tie from a lead to his deal (src/lib/leads/converted-deal.ts), so it is
+ * written with the conversion, not after the answer: a card read at once used to say «converted» and name no deal.
+ */
+function recordConversion(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  actorUserId: string | null,
+  lead: Lead,
+  became: { dealId: string; contactId: string },
+): Promise<void> {
+  return logAudit(organizationId, "convert", "lead", lead.id, lead.contactName, {
+    newValue: { status: "converted", ...became },
+    userId: actorUserId ?? undefined,
+  }, tx)
+}
+
 function dispatchLeadConvertedEffects(
   organizationId: string,
   lead: Lead,
@@ -341,12 +358,7 @@ export async function convertLeadToDealCommand(
       where: { id: leadId, organizationId: orgId },
     })
     if (!convertedLead) throw notFoundError("Lead not found")
-    // Written with the conversion, not after it: this row is how the lead finds its deal (lib/leads/converted-deal), and a
-    // card opened at once used to say «converted» with no deal.
-    await logAudit(orgId, "convert", "lead", convertedLead.id, convertedLead.contactName, {
-      newValue: { status: "converted", dealId: deal.id, contactId: contact.id },
-      userId: userId ?? undefined,
-    }, tx)
+    await recordConversion(tx, orgId, userId, convertedLead, { dealId: deal.id, contactId: contact.id })
 
     return {
       result: {

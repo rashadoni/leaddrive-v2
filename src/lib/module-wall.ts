@@ -98,10 +98,6 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "watch", work: ["contractMilestonesNav", "contractLifecycle", "contractAnalyticsNav"] },
     { id: "texts", work: ["contractTemplatesNav", "ourRequisitesNav"] },
   ],
-  finance: [
-    { id: "money", work: ["finance", "cashForecast"], setup: ["financeNotificationsNav"] },
-    { id: "bills", work: ["invoices", "wePay"], setup: ["invoiceSettingsNav"] },
-  ],
   omni: [
     { id: "chat", work: ["inbox", "inboxCommentsNav", "inboxAnalyticsNav"], setup: ["snippets", "webChatNav"] },
     { id: "auto", work: ["aiAgentNav", "chatbotRulesNav", "inboxMaterialsNav", "businessHoursNav"] },
@@ -128,6 +124,11 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   hrm: [
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
     { id: "results", work: ["workforceTimesheet", "workforceReports", "workforceSiteTransitions", "workforceEvidence"] },
+  ],
+  // «Финансы»: the panel and where money is, then who pays whom (owner 2026-12-27, docs/mockups/finance-bank).
+  finance: [
+    { id: "money", work: ["finance", "financeBank", "cashForecast"], setup: ["financeNotificationsNav"] },
+    { id: "bills", work: ["invoices", "wePay"], setup: ["invoiceSettingsNav"] },
   ],
   // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
   warehouse: [

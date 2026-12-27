@@ -1,14 +1,14 @@
 "use client"
 
 /**
- * «Bank → Xərclərə nəzər» (owner 2026-12-27, docs/mockups/owner-money — «Давай, строй»): expenses of the last year worth a
+ * «Bank», the view «Xərclərə nəzər» (owner 2026-12-27, docs/mockups/owner-money — «Давай, строй»): expenses of the last year worth a
  * look. The program points at them, the person answers, and the answer is remembered; nothing is paid, cancelled or
  * asked back from here.
  */
 import { useLocale, useTranslations } from "next-intl"
 import { Copy, Repeat, RotateCcw, TrendingUp, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
-import { HERO, PANEL } from "@/components/invoices/board/kit"
+import { PANEL } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
 import { useAnswerExpense, useExpenses, useFinanceAccess } from "@/lib/finance/hooks"
 import type { ExpenseKind } from "@/lib/finance/bank-statement/expenses"
@@ -41,15 +41,15 @@ export function BankExpenses() {
   const back = data.findings.filter((one) => one.kind === "double" && one.answer === "act")
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @container" data-testid="bank-expenses">
-      <section className={cn(HERO, "grid items-center gap-5 p-5 @[760px]:p-7 @[860px]:grid-cols-[minmax(0,1fr)_auto] @[860px]:gap-8")}>
+      <section className={cn(PANEL, "grid items-center gap-5 p-5 @[760px]:p-7 @[860px]:grid-cols-[minmax(0,1fr)_auto] @[860px]:gap-8")}>
         <div className="grid gap-1.5">
-          <p className="text-[#dcc9ba]">{t("hero.over")}</p>
-          <strong className="text-[28px] font-bold leading-[1.15] tracking-tight [text-wrap:balance] @[760px]:text-[34px]" data-testid="expenses-headline">{open.length > 0 ? t("hero.look", { count: open.length }) : answered.length > 0 ? t("hero.done") : t("hero.clean")}</strong>
-          <p className="max-w-[62ch] text-[#dcc9ba]">{t("hero.yours")}</p>
+          <p className="text-muted-foreground">{t("hero.over")}</p>
+          <strong className="text-2xl font-bold leading-[1.15] tracking-tight [text-wrap:balance] @[760px]:text-[28px]" data-testid="expenses-headline">{open.length > 0 ? t("hero.look", { count: open.length }) : answered.length > 0 ? t("hero.done") : t("hero.clean")}</strong>
+          <p className="max-w-[62ch] text-muted-foreground">{t("hero.yours")}</p>
         </div>
-        <dl className="flex flex-wrap gap-x-7 gap-y-3 border-t border-white/15 pt-3.5 @[860px]:border-l @[860px]:border-t-0 @[860px]:pl-7 @[860px]:pt-0">
-          <div><dt className="text-sm text-[#dcc9ba]">{t("hero.monthly")}</dt><dd className="text-xl font-bold tracking-tight tabular-nums @[760px]:text-[25px]" data-testid="expenses-monthly">{perCurrency(data.regular, locale) ?? t("hero.none")}</dd><dd className="text-[13px] text-[#dcc9ba]">{t("hero.payments", { count: data.regular.length })}</dd></div>
-          {back.length > 0 && <div><dt className="text-sm text-[#dcc9ba]">{t("hero.back")}</dt><dd className="text-xl font-bold tracking-tight tabular-nums @[760px]:text-[25px]" data-testid="expenses-back">{perCurrency(back, locale)}</dd><dd className="text-[13px] text-[#dcc9ba]">{t("hero.asked", { count: back.length })}</dd></div>}
+        <dl className="flex flex-wrap gap-x-7 gap-y-3 border-t border-border pt-3.5 @[860px]:border-l @[860px]:border-t-0 @[860px]:pl-7 @[860px]:pt-0">
+          <div><dt className="text-sm text-muted-foreground">{t("hero.monthly")}</dt><dd className="text-xl font-bold tracking-tight tabular-nums @[760px]:text-[25px]" data-testid="expenses-monthly">{perCurrency(data.regular, locale) ?? t("hero.none")}</dd><dd className="text-[13px] text-muted-foreground">{t("hero.payments", { count: data.regular.length })}</dd></div>
+          {back.length > 0 && <div><dt className="text-sm text-muted-foreground">{t("hero.back")}</dt><dd className="text-xl font-bold tracking-tight tabular-nums @[760px]:text-[25px]" data-testid="expenses-back">{perCurrency(back, locale)}</dd><dd className="text-[13px] text-muted-foreground">{t("hero.asked", { count: back.length })}</dd></div>}
         </dl>
       </section>
 

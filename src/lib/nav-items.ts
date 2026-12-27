@@ -421,6 +421,8 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/invoices", icon: FileSpreadsheet, tKey: "invoices", group: "Finance" },
   // Suppliers' bills, payment orders and new e-qaimə in one list (owner 2026-12-27, docs/mockups/we-pay).
   { module: "finance", href: "/finance/pay", icon: Banknote, tKey: "wePay", searchKeys: ["wePayFormer"], group: "Finance", permissionScope: "finance" },
+  // The statement, the payments that came and went, the accounts (owner 2026-12-27, docs/mockups/finance-bank).
+  { module: "finance", href: "/finance/bank", icon: Landmark, tKey: "financeBank", searchKeys: ["financeBankFormer"], group: "Finance", permissionScope: "finance" },
   // Will the money last the next thirteen weeks (owner 2026-12-27, docs/mockups/owner-money).
   { module: "finance", href: "/finance/forecast", icon: TrendingUp, tKey: "cashForecast", group: "Finance", permissionScope: "finance" },
   // Out of the menu since 2026-12-27 (owner on the finance audit: «убирай лишние разделы», docs/module-plans/finance-audit.md):
@@ -431,7 +433,7 @@ export const navItems: NavItem[] = [
   // (/api/finance → `finance`, /api/cost-model → `profitability`). Sales and
   // support have neither, and a menu entry whose every request is refused is
   // worse than no entry.
-  { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", group: "Finance", permissionScope: "finance" },
+  { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", searchKeys: ["financeFormer"], group: "Finance", permissionScope: "finance" },
   // A tab of «Finance» with a switch of its own in the tenant card: off for everyone until its figures match a sent declaration.
   { module: "finance", feature: "vat_declaration", href: "/finance/vat", icon: Receipt, tKey: "vatDeclaration", group: "Finance", permissionScope: "finance", partOf: "/finance" },
   { module: "finance", href: "/profitability", icon: Calculator, tKey: "profitability", group: "Finance", permissionScope: "profitability", menuHidden: true },

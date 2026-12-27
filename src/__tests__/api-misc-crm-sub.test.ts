@@ -585,7 +585,7 @@ describe("Lead Convert", () => {
       expect.objectContaining({
         newValue: expect.objectContaining({ status: "converted", dealId: "d1", contactId: "c1" }),
       }),
-      // In the conversion's own transaction: the lead finds its deal by this row.
+      // In the conversion's own transaction: the row is the lead's only tie to the deal, and a card read at once needs it.
       expect.anything(),
     )
     expect(executeWorkflows).toHaveBeenCalledWith(

@@ -127,11 +127,20 @@ describe("«Pul proqnozu»", () => {
     answers.facts = facts({ cash: null, on: null })
     await show(ForecastPage)
     expect(at("forecast-hero")).toBeNull()
-    expect(at("forecast-no-bank")?.querySelector("a")?.getAttribute("href")).toBe("/finance?tab=bank")
+    expect(at("forecast-no-bank")?.querySelector("a")?.getAttribute("href")).toBe("/finance/bank")
     expect(host.textContent).not.toMatch(/₼/)
     answers.facts = facts({ on: "2026-11-26" })
     await act(async () => { root.render(createElement(ForecastPage, { key: "old" })) }); await settle()
     expect(words("forecast-stale")).toContain("26 noyabr")
+  })
+
+  it("two currencies: one at a time, chosen by a press", async () => {
+    answers.facts = facts({ currencies: ["AZN", "USD"] })
+    await show(ForecastPage)
+    answers.facts = facts({ currency: "USD", currencies: ["AZN", "USD"] })
+    await press("currency-USD")
+    expect([window.location.search, asked.at(-1)?.[1]]).toEqual(["?currency=USD", "/api/finance/forecast?currency=USD"])
+    expect([words("forecast-cash"), at("currency-USD")?.getAttribute("aria-pressed")]).toEqual(["14 650 $", "true"])
   })
 
   it("«Nə olar, əgər…» answers in three scenarios once the figures are typed", async () => {

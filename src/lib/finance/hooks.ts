@@ -10,8 +10,9 @@ import type { VatView } from "./vat/types"
 import type { AnalysisPeriod, EQaimeAnalysis } from "./e-qaime-analysis"
 import type { EQaimeRisks } from "./e-qaime-risks"
 import type { FinancePanel } from "./panel-types"
+import type { MoneyUndo } from "./money/money"
+import type { MoneyList, MoneyYearAnswer } from "./money/store"
 import type {
-  FinanceDashboardData,
   Fund,
   FundTransaction,
   FundTransactionMutationResult,
@@ -19,9 +20,6 @@ import type {
   CreateFundInput,
   CreateFundTransactionInput,
   CreateFundRuleInput,
-  PaymentRegistryEntry,
-  PaymentRegistryStats,
-  PaymentRegistryFilters,
   BankAccount,
   CreateBankAccountInput,
   FundBalanceSourceState,
@@ -78,26 +76,6 @@ async function apiFetch<T>(url: string, orgId: string, options?: RequestInit): P
   const json = await res.json()
   if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined, json.details)
   return json.data ?? json
-}
-
-// ─── Finance Dashboard ─────────────────────────────────────────────────────
-
-// `currency`: the figures are of one at a time; null is the organization's own. While another one loads, the previous
-// figures stay — they carry their own currency, so nothing on the screen is mislabelled meanwhile.
-export function useFinanceDashboard(year: number, dateRange?: { dateFrom?: string; dateTo?: string }, currency: string | null = null) {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "dashboard", year, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, currency, orgId],
-    queryFn: () => {
-      const qs = new URLSearchParams({ year: year.toString() })
-      if (dateRange?.dateFrom) qs.set("dateFrom", dateRange.dateFrom)
-      if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
-      if (currency) qs.set("currency", currency)
-      return apiFetch<FinanceDashboardData>(`/api/finance/dashboard?${qs}`, orgId)
-    },
-    enabled: !!orgId,
-    placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),
-  })
 }
 
 // ─── Payables (A/P) ────────────────────────────────────────────────────────
@@ -283,33 +261,6 @@ export function useDeleteFundRule() {
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["finance", "fund-rules", vars.fundId, orgId] })
     },
-  })
-}
-
-// ─── Payment Registry ──────────────────────────────────────────────────────
-
-export function usePaymentRegistry(filters?: PaymentRegistryFilters, page = 1) {
-  const orgId = useOrgId()
-  const qs = new URLSearchParams()
-  if (filters?.direction) qs.set("direction", filters.direction)
-  if (filters?.dateFrom) qs.set("dateFrom", filters.dateFrom)
-  if (filters?.dateTo) qs.set("dateTo", filters.dateTo)
-  if (filters?.category) qs.set("category", filters.category)
-  if (filters?.counterparty) qs.set("counterparty", filters.counterparty)
-  if (filters?.sourceType) qs.set("sourceType", filters.sourceType)
-  if (page > 1) qs.set("page", String(page))
-  const query = qs.toString()
-  return useQuery({
-    queryKey: ["finance", "registry", orgId, query],
-    queryFn: async () => {
-      const res = await fetch(`/api/finance/registry${query ? `?${query}` : ""}`, {
-        headers: { "Content-Type": "application/json", "x-organization-id": orgId },
-      })
-      const json = await res.json()
-      if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined)
-      return json as { data: PaymentRegistryEntry[]; stats: PaymentRegistryStats; total: number }
-    },
-    enabled: !!orgId,
   })
 }
 
@@ -553,12 +504,61 @@ export function useDecideBankLine() {
   })
 }
 
-export function useUndoBankLine() {
+/** The answers a person has just given, taken back by them; the lines wait for a word again. */
+export function useTakeBackAnswers() {
   const orgId = useOrgId()
   const refresh = useRefreshFinance()
   return useMutation({
-    mutationFn: (lineId: string) => apiFetch<void>(`/api/finance/bank/lines/${lineId}`, orgId, { method: "DELETE" }),
+    mutationFn: async (lineIds: string[]) => {
+      for (const id of lineIds) await apiFetch<void>(`/api/finance/bank/lines/${id}/undo`, orgId, { method: "POST" })
+    },
     onSettled: refresh,
+  })
+}
+
+/** A payment of the list taken back, whichever way it was written (administrators: each route says so itself). */
+export function useUndoMoney() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: (undo: MoneyUndo) => {
+      const [url, method] = undo.kind === "line" ? [`/api/finance/bank/lines/${undo.id}`, "DELETE"]
+        : undo.kind === "invoicePayment" ? [`/api/v1/invoices/${undo.of}/payments/${undo.id}`, "DELETE"]
+          : undo.kind === "billPayment" ? [`/api/finance/payables/${undo.of}/payments/${undo.id}`, "DELETE"] : [`/api/finance/payment-orders/${undo.id}/undo`, "POST"]
+      return apiFetch<void>(url, orgId, { method })
+    },
+    onSettled: refresh,
+  })
+}
+
+export function useSaveCashDesk() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: (input: { amount: number; currency: string }) => apiFetch<void>("/api/finance/bank/cash", orgId, { method: "PUT", body: JSON.stringify(input) }),
+    onSuccess: refresh,
+  })
+}
+
+/** What came and what went. While another question loads, the previous answer stays: it names its own period and currency. */
+export function useMoneyList(query: string) {
+  const orgId = useOrgId()
+  return useQuery({
+    queryKey: ["finance", "money", orgId, query],
+    queryFn: () => apiFetch<MoneyList>(`/api/finance/money${query ? `?${query}` : ""}`, orgId),
+    enabled: !!orgId,
+    placeholderData: (previous, last) => (last?.queryKey.includes(orgId) ? previous : undefined),
+  })
+}
+
+export function useMoneyYear(year: number | null, currency: string | null) {
+  const orgId = useOrgId()
+  const params = new URLSearchParams({ ...(year ? { year: String(year) } : {}), ...(currency ? { currency } : {}) }).toString()
+  return useQuery({
+    queryKey: ["finance", "money-year", orgId, params],
+    queryFn: () => apiFetch<MoneyYearAnswer>(`/api/finance/money/year${params ? `?${params}` : ""}`, orgId),
+    enabled: !!orgId,
+    placeholderData: (previous, last) => (last?.queryKey.includes(orgId) ? previous : undefined),
   })
 }
 
@@ -567,7 +567,7 @@ export function useConfirmSureLines() {
   const refresh = useRefreshFinance()
   return useMutation({
     mutationFn: (lineIds: string[]) =>
-      apiFetch<{ done: number; skipped: string[] }>("/api/finance/bank/lines/sure", orgId, { method: "POST", body: JSON.stringify({ lineIds }) }),
+      apiFetch<{ done: number; confirmed: string[]; skipped: string[] }>("/api/finance/bank/lines/sure", orgId, { method: "POST", body: JSON.stringify({ lineIds }) }),
     onSettled: refresh,
   })
 }

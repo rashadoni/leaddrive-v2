@@ -343,6 +343,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   // «Pul proqnozu»: thirteen weeks counted ahead, no records of its own.
   finance_forecast: "surface",
   reports_products: "surface",
+  // The statement's lines, the payments that came and went and the accounts: worked out, not rows of one table.
+  finance_bank: "surface",
   // A tab of «Finance» behind the tenant's own switch; its figures are worked out, not rows to list.
   finance_vat: "surface",
   procurement_suppliers: "surface",

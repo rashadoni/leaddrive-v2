@@ -78,7 +78,7 @@ export function LetterPage() {
           </section>
           {page.preview
             ? <iframe title={t("letter.title")} srcDoc={page.preview} sandbox="" className="h-[760px] w-full rounded-[22px] border-0 bg-[#f1f0ee]" data-testid="letter-preview" />
-            : <section className={cn(PANEL, "grid justify-items-start gap-3 p-6")} data-testid="letter-no-bank"><h2 className="text-xl font-bold tracking-tight">{t("noBank.title")}</h2><p className="text-muted-foreground">{t("noBank.why")}</p><Button asChild variant="outline" className="h-11 !rounded-xl"><Link href="/finance?tab=bank"><Landmark aria-hidden />{t("noBank.go")}</Link></Button></section>}
+            : <section className={cn(PANEL, "grid justify-items-start gap-3 p-6")} data-testid="letter-no-bank"><h2 className="text-xl font-bold tracking-tight">{t("noBank.title")}</h2><p className="text-muted-foreground">{t("noBank.why")}</p><Button asChild variant="outline" className="h-11 !rounded-xl"><Link href="/finance/bank"><Landmark aria-hidden />{t("noBank.go")}</Link></Button></section>}
         </div>
       )}
     </div>

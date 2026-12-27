@@ -13,7 +13,10 @@ vi.mock("@/lib/prisma", () => ({
       findMany: vi.fn(),
       updateMany: vi.fn(),
     },
-    bankStatement: { count: vi.fn() },
+    // The lines nobody answered are money too; what is made of them is proved on a real Postgres.
+    bankStatement: { count: vi.fn(async () => 0), findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) },
+    bankStatementLine: { count: vi.fn(async () => 0), findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) },
+    user: { findMany: vi.fn(async () => []) },
     paymentOrder: { count: vi.fn(), findMany: vi.fn(async () => []) },
     bankAccount: {
       findMany: vi.fn(),

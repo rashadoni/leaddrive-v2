@@ -11,11 +11,11 @@ import { useSearchParams } from "next/navigation"
 import { CircleHelp, Landmark, Minus, Plus, Send } from "lucide-react"
 import { toast } from "sonner"
 import { HelpButton } from "@/components/help/help-button"
-import { CurrencySwitch } from "@/components/finance/finance-shared"
 import { HERO, LIGHT, PANEL } from "@/components/invoices/board/kit"
 import { Button } from "@/components/ui/button"
 import { useFinanceAccess } from "@/lib/finance/hooks"
 import { forecastOf, isStale, NOTHING_TRIED, RESERVE_STEP, type ForecastFacts, type ForecastTry } from "@/lib/finance/forecast/weeks"
+import { getCurrencySymbol } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { FORECAST_API, useForecastWords } from "./kit"
 import { StepsCard, WeekCard } from "./week-view"
@@ -79,7 +79,11 @@ export function ForecastPage() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @container" data-testid="cash-forecast">
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight @max-[720px]:basis-full">{t("title")}<HelpButton slug="finance-forecast" variant="label" /></h1>
-        {facts && facts.currencies.length > 1 && <CurrencySwitch currencies={facts.currencies} value={facts.currency} onChange={(next) => go({ currency: next })} />}
+        {facts && facts.currencies.length > 1 && (
+          <div role="group" aria-label={t("currency")} className="inline-flex gap-1 rounded-[13px] bg-[#e4e1de] p-1 dark:bg-muted">{facts.currencies.map((code) => (
+            <button key={code} type="button" data-crm-color-role="toggle" data-testid={`currency-${code}`} aria-pressed={facts.currency === code} aria-label={code} onClick={() => go({ currency: code })} className={cn("min-h-9 min-w-10 rounded-[10px] px-3 text-[14.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", facts.currency === code ? "bg-card text-foreground shadow-sm dark:bg-white/15" : "text-muted-foreground hover:text-foreground")}>{getCurrencySymbol(code)}</button>
+          ))}</div>
+        )}
         <Button variant="ghost" className="h-11 !rounded-xl text-[15px]" aria-expanded={guide} data-testid="forecast-guide" onClick={() => setGuide(!guide)}><CircleHelp aria-hidden />{t("guide.name")}</Button>
         <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px]"><Link href="/finance/forecast/letter" data-testid="to-letter"><Send aria-hidden />{t("toLetter")}</Link></Button>
       </header>
@@ -92,7 +96,7 @@ export function ForecastPage() {
         <section className={HERO} data-testid="forecast-no-bank"><div className="grid justify-items-start gap-3 p-5 @[760px]:p-8">
           <h2 className="text-[28px] font-bold leading-tight tracking-tight">{t("noBank.title")}</h2>
           <p className="max-w-[60ch] text-[#dcc9ba]">{t("noBank.why")}</p>
-          <Link href="/finance?tab=bank" className={cn(LIGHT, "mt-1")}><Landmark aria-hidden />{t("noBank.go")}</Link>
+          <Link href="/finance/bank" className={cn(LIGHT, "mt-1")}><Landmark aria-hidden />{t("noBank.go")}</Link>
         </div></section>
       )}
 
@@ -112,7 +116,7 @@ export function ForecastPage() {
               <div><dt className="text-sm text-[#dcc9ba]">{t("hero.later")}</dt><dd className="whitespace-nowrap text-xl font-bold tracking-tight tabular-nums @[760px]:text-[25px]">{sum(forecast.weeks[12].end)}</dd><dd className="text-[13px] text-[#dcc9ba]">{day(forecast.weeks[12].to)}</dd></div>
             </dl>
           </div>
-          {isStale(facts) && <p className="mx-4 rounded-[13px] bg-[#7a4a00] px-3.5 py-2 text-[14.5px] font-semibold @[760px]:mx-7" data-testid="forecast-stale">{t("stale", { day: day(facts.on!) })} <Link href="/finance?tab=bank" className="underline underline-offset-4">{t("upload")}</Link></p>}
+          {isStale(facts) && <p className="mx-4 rounded-[13px] bg-[#7a4a00] px-3.5 py-2 text-[14.5px] font-semibold @[760px]:mx-7" data-testid="forecast-stale">{t("stale", { day: day(facts.on!) })} <Link href="/finance/bank" className="underline underline-offset-4">{t("upload")}</Link></p>}
           <WeeksChart forecast={forecast} cash={facts.cash!} reserve={facts.reserve} currency={facts.currency} week={week} onWeek={setPicked} />
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 text-[13.5px] text-[#dcc9ba] @[760px]:px-7">
             {([["#7fd0a4", "enough"], ...(facts.reserve > 0 ? [["#ffb84d", "low"]] : []), ["#e8503c", "short"]] as [string, string][]).map(([colour, id]) => <span key={id}><i aria-hidden className="mr-2 inline-block h-3 w-3 rounded align-[-1px]" style={{ background: colour }} />{t(`legend.${id}`)}</span>)}
