@@ -5,6 +5,7 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { filterEntityFields, getFieldPermissions } from "@/lib/field-filter"
+import { loadAccountsNow } from "@/lib/finance/accounts-now"
 import { billRefusalOf } from "@/lib/finance/e-qaime-analysis"
 import { billTitle } from "@/lib/finance/e-qaime-bill"
 import { markOverdue } from "@/lib/finance/mark-overdue"
@@ -153,43 +154,6 @@ export async function loadUnseenEQaime(orgId: string, today: Date, only?: string
   return rows.filter((row) => billRefusalOf(row) === null)
 }
 
-/**
- * What is on each account now: its newest statement's closing balance, less what was written down as paid after that day
- * and is in no statement yet, plus what came in the same way. A payment that names its account is held against that
- * account's own day; one that names none — against the newest statement of its currency.
- */
-export async function loadPayAccounts(orgId: string): Promise<PayAccount[]> {
-  const accounts: { id: string; accountName: string; currency: string; statements: { closingBalance: unknown; periodTo: Date | null; createdAt: Date }[] }[] = await prisma.bankAccount.findMany({
-    where: { organizationId: orgId, isActive: true }, orderBy: [{ isDefault: "desc" }, { accountName: "asc" }],
-    select: { id: true, accountName: true, currency: true, statements: { where: { closingBalance: { not: null } }, orderBy: [{ periodTo: "desc" }, { createdAt: "desc" }], take: 1, select: { closingBalance: true, periodTo: true, createdAt: true } } },
-  })
-  const known = accounts.flatMap((account) => (account.statements[0] ? [{ id: account.id, currency: account.currency.toUpperCase(), day: account.statements[0].periodTo ?? account.statements[0].createdAt }] : []))
-  const answer = accounts.map((account): PayAccount => ({
-    id: account.id, name: account.accountName, currency: account.currency.toUpperCase(),
-    amount: account.statements[0] ? decimalToNumber(account.statements[0].closingBalance) : null, on: account.statements[0] ? dayOf(account.statements[0].periodTo ?? account.statements[0].createdAt) : null,
-  }))
-  if (known.length === 0) return answer
-  const oldest = known.reduce((day, one) => (one.day < day ? one.day : day), known[0].day)
-  const after = { gt: oldest }
-  const [paid, carried, received] = await Promise.all([
-    prisma.billPayment.findMany({ where: { organizationId: orgId, paymentDate: after, bankLine: { is: null }, paymentMethod: { not: "cash" } }, select: { amount: true, currency: true, paymentDate: true, bankAccountId: true } }),
-    prisma.paymentOrder.findMany({ where: { organizationId: orgId, status: "executed", billId: null, executedAt: after, bankLine: { is: null }, paymentMethod: { not: "cash" } }, select: { amount: true, currency: true, executedAt: true, bankAccountId: true } }),
-    prisma.invoicePayment.findMany({ where: { organizationId: orgId, paymentDate: after, bankLine: { is: null }, paymentMethod: { not: "cash" } }, select: { amount: true, currency: true, paymentDate: true } }),
-  ]) as [{ amount: unknown; currency: string; paymentDate: Date; bankAccountId: string | null }[], { amount: number; currency: string; executedAt: Date; bankAccountId: string | null }[], { amount: unknown; currency: string; paymentDate: Date }[]]
-  const move = (amount: number, currency: string, at: Date, accountId: string | null) => {
-    const inCurrency = known.filter((one) => one.currency === currency.toUpperCase())
-    const target = inCurrency.find((one) => one.id === accountId) ?? (accountId ? undefined : inCurrency.reduce<(typeof known)[number] | undefined>((last, one) => (!last || one.day > last.day ? one : last), undefined))
-    // The statement's own day is in the statement.
-    if (!target || dayOf(at) <= dayOf(target.day)) return
-    const account = answer.find((one) => one.id === target.id)!
-    account.amount = cents(account.amount! + amount)
-  }
-  for (const row of paid) move(-decimalToNumber(row.amount), row.currency, row.paymentDate, row.bankAccountId)
-  for (const row of carried) move(-row.amount, row.currency, row.executedAt, row.bankAccountId)
-  for (const row of received) move(decimalToNumber(row.amount), row.currency, row.paymentDate, null)
-  return answer
-}
-
 export interface PayBoardAnswer {
   today: string
   currency: string
@@ -226,7 +190,7 @@ export async function loadPayBoard(reader: PayReader, options: { allPaid?: boole
     prisma.paymentOrder.findMany({ where: { organizationId: orgId, billId: null, status: "executed", ...(options.allPaid ? {} : { executedAt: { gte: month } }) }, select: ORDER_SELECT, orderBy: { executedAt: "desc" }, take: PAID_MAX }),
     loadUnseenEQaime(orgId, scene.today),
     prisma.paymentOrder.findMany({ where: { organizationId: orgId, billId: { not: null }, status: { in: ["pending_approval", "approved"] } }, select: { billId: true, status: true, approvedAt: true, approvedBy: true }, orderBy: { createdAt: "asc" } }),
-    loadPayAccounts(orgId),
+    loadAccountsNow(orgId),
     prisma.user.findMany({ where: { organizationId: orgId, role: "admin", isActive: true }, select: { id: true, name: true, email: true }, take: 2 }),
     options.allPaid ? Promise.resolve(null) : prisma.bill.findFirst({ where: { organizationId: orgId, status: "paid", NOT: paidNow }, select: { id: true } }),
   ]) as [StoredBill[], StoredBill[], StoredBill[], StoredOrder[], StoredOrder[], StoredEQaime[], Pending[], PayAccount[], { id: string; name: string | null; email: string }[], { id: string } | null]

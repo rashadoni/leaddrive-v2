@@ -4,7 +4,7 @@ import { markOverdue } from "@/lib/finance/mark-overdue"
 import { cents } from "@/lib/finance/open-items"
 import { readKey, type PayRow } from "@/lib/finance/pay/board"
 import {
-  BILL_SELECT, billRow, eQaimeRow, loadPayAccounts, loadRequisites, loadUnseenEQaime, nameThem, ORDER_SELECT, orderRow, payScene,
+  BILL_SELECT, billRow, eQaimeRow, loadRequisites, loadUnseenEQaime, nameThem, ORDER_SELECT, orderRow, payScene,
   type PayReader, type PayRequisites, type StoredBill, type StoredEQaime, type StoredOrder,
 } from "@/lib/finance/pay/store"
 import type { PayAccount, PayApproval } from "@/lib/finance/pay/board"
@@ -61,7 +61,7 @@ export async function loadPayCard(reader: PayReader, key: string, now = new Date
   const scene = await payScene(orgId, now)
   await markOverdue(orgId, scene.today)
   const admins: { id: string; name: string | null; email: string }[] = await prisma.user.findMany({ where: { organizationId: orgId, role: "admin", isActive: true }, select: { id: true, name: true, email: true }, take: 2 })
-  const base = { today: dayOf(scene.today), own: scene.own, rule: scene.rule, approver: admins.length === 1 ? admins[0].name || admins[0].email : null, accounts: await loadPayAccounts(orgId) }
+  const base = { today: dayOf(scene.today), own: scene.own, rule: scene.rule, approver: admins.length === 1 ? admins[0].name || admins[0].email : null, accounts: await loadAccountsNow(orgId) }
   const requisitesOf = async (party: PayRow["party"]) => [...(await loadRequisites(reader, [party])).values()][0]
   const yearStart = new Date(Date.UTC(scene.today.getUTCFullYear(), 0, 1))
   const toSupplier = async (row: PayRow, billId: string | null) => {
