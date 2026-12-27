@@ -13,6 +13,7 @@ import { readChart } from "@/lib/erp/chart-store"
 import { contractFor, createContract, readContracts } from "@/lib/erp/contracts-store"
 import { readCostFrom } from "@/lib/erp/cost-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
+import { countWaitingPayments, namedPayments, tiePayments } from "@/lib/erp/crm-invoice-store"
 import { asWallClock, inTransaction, isPrisma, keepReceipt, nextNumber, nextNumbers, pressedBefore, wallClock } from "@/lib/erp/document-writes"
 import { moveOpeningStock } from "@/lib/erp/documents-store"
 import { OPENING_BALANCE_KIND, SETTLEMENT_KIND, type DocumentState } from "@/lib/erp/documents"
@@ -175,7 +176,7 @@ export async function readOpeningHome(orgId: string, legalEntityId: string): Pro
     (heads.length ? prisma.erpOpeningLine.findMany({ where: { organizationId: orgId, documentId: { in: heads.map((one) => one.id) } }, select: { documentId: true, debtKind: true, amount: true, vat: true } }) : []) as Promise<{ documentId: string; debtKind: string | null; amount: unknown; vat: unknown }[]>,
     (goods.length ? prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: { in: goods.map((one) => one.id) } }, select: { documentId: true, itemId: true, warehouseId: true, total: true } }) : []) as Promise<{ documentId: string; itemId: string; warehouseId: string | null; total: unknown }[]>,
     enteredOf(orgId, [...heads, ...goods].filter((one) => one.state === "posted")),
-    openingOn ? prisma.invoicePayment.count({ where: waitingWhere(orgId, openingOn) }) as Promise<number> : 0,
+    openingOn ? countWaitingPayments(orgId, openingOn) : 0,
   ])
   const sections = heads.filter((one) => isOpeningSection(one.operation)).map((one): SectionGlance => {
     const section = one.operation as OpeningSection
@@ -204,38 +205,22 @@ export async function readDebtFile(orgId: string, rows: readonly { row: number; 
 
 // Payments of the CRM taken before the books begin
 
-const waitingWhere = (orgId: string, openingOn: string) => ({
-  organizationId: orgId, erpDocumentId: null, amount: { gt: 0 }, paymentDate: { lt: new Date(Date.parse(`${openingOn}T00:00:00Z`) + 86_400_000) }, invoice: { currency: BOOKS_CURRENCY, companyId: { not: null } },
-})
-export interface WaitingPayment { id: string; invoiceNumber: string; counterpartyId: string; counterpartyName: string; date: string; amount: string; includesVat: boolean }
-/** «Оплаты счёта CRM до первой «Реализации»» (rule CH-08): an advance of the buyer, if the goods were not given yet — a person says which. */
-export async function readWaitingPayments(orgId: string, openingOn: string): Promise<WaitingPayment[]> {
-  const rows: { id: string; amount: unknown; paymentDate: Date; invoice: { invoiceNumber: string; companyId: string; includeVat: boolean; taxAmount: unknown; company: { name: string } | null } }[] = await prisma.invoicePayment.findMany({
-    where: waitingWhere(orgId, openingOn), select: { id: true, amount: true, paymentDate: true, invoice: { select: { invoiceNumber: true, companyId: true, includeVat: true, taxAmount: true, company: { select: { name: true } } } } }, orderBy: { paymentDate: "desc" }, take: 200,
-  })
-  return rows.map((row) => ({
-    id: row.id, invoiceNumber: row.invoice.invoiceNumber, counterpartyId: row.invoice.companyId, counterpartyName: row.invoice.company?.name ?? "", date: dayOf(row.paymentDate)!, amount: money(row.amount), includesVat: row.invoice.includeVat && units(money(row.invoice.taxAmount)) > 0n,
-  }))
-}
+export { waitingPayments as readWaitingPayments, type WaitingPayment } from "@/lib/erp/crm-invoice-store"
 /** A row that takes a payment of the CRM names one of that buyer, of that sum, taken by the evening of the day and by no other document. */
 async function checkTaken(orgId: string, lines: readonly OpeningLine[], openingOn: string): Promise<Map<string, string>> {
   const asked = lines.flatMap((line) => line.takesPaymentId ?? [])
-  if (!asked.length) return new Map()
-  const rows: { id: string; amount: unknown; paymentDate: Date; invoiceId: string; erpDocumentId: string | null; invoice: { companyId: string | null } }[] = await prisma.invoicePayment.findMany({
-    where: { organizationId: orgId, id: { in: asked } }, select: { id: true, amount: true, paymentDate: true, invoiceId: true, erpDocumentId: true, invoice: { select: { companyId: true } } },
-  })
-  const found = new Map(rows.map((row) => [row.id, row]))
+  const found = new Map((await namedPayments(orgId, asked)).map((row) => [row.id, row]))
   lines.forEach((line, index) => {
     if (!line.takesPaymentId) return
     const row = found.get(line.takesPaymentId)
     const at = { line: index + 1 }
     if (!row || line.debtKind !== "advance") throw new ErpRefusal("CRM_PAYMENT_NOT_FOUND", 404, at)
-    if (row.erpDocumentId && row.erpDocumentId !== line.settlementDocumentId || asked.filter((one) => one === line.takesPaymentId).length > 1) throw new ErpRefusal("CRM_PAYMENT_TAKEN", 409, at)
-    if (row.invoice.companyId !== line.counterpartyId) throw new ErpRefusal("INVOICE_OTHER_PARTY", 409, { ...at, field: "counterpartyId" })
-    if (money(row.amount) !== line.amount) throw new ErpRefusal("CRM_PAYMENT_DIFFERS", 409, { ...at, field: "amount", amount: money(row.amount) })
-    if (dayOf(row.paymentDate)! > openingOn) throw new ErpRefusal("CRM_PAYMENT_LATER", 409, at)
+    if (row.documentId && row.documentId !== line.settlementDocumentId || asked.filter((one) => one === line.takesPaymentId).length > 1) throw new ErpRefusal("CRM_PAYMENT_TAKEN", 409, at)
+    if (row.counterpartyId !== line.counterpartyId) throw new ErpRefusal("INVOICE_OTHER_PARTY", 409, { ...at, field: "counterpartyId" })
+    if (row.amount !== line.amount) throw new ErpRefusal("CRM_PAYMENT_DIFFERS", 409, { ...at, field: "amount", amount: row.amount })
+    if (row.date > openingOn) throw new ErpRefusal("CRM_PAYMENT_LATER", 409, at)
   })
-  return new Map(rows.map((row) => [row.id, row.invoiceId]))
+  return new Map([...found.values()].map((row) => [row.id, row.invoiceId]))
 }
 
 // What it says to the books
@@ -351,8 +336,7 @@ async function writeSection(tx: Tx, at: Context, section: OpeningSection, lines:
 /** The payment of the CRM a posted row takes has its document of the books, and is let go with it (rule CH-08). */
 async function tieTaken(tx: Tx, orgId: string, documentId: string, lines: readonly OpeningLine[]) {
   const cards: { id: string }[] = await tx.erpDocument.findMany({ where: { organizationId: orgId, kind: SETTLEMENT_KIND, basedOnId: documentId }, select: { id: true } })
-  if (cards.length) await tx.invoicePayment.updateMany({ where: { organizationId: orgId, erpDocumentId: { in: cards.map((one) => one.id) } }, data: { erpDocumentId: null } })
-  for (const line of lines) if (line.takesPaymentId) await tx.invoicePayment.updateMany({ where: { organizationId: orgId, id: line.takesPaymentId }, data: { erpDocumentId: line.settlementDocumentId } })
+  await tiePayments(tx, orgId, cards.map((one) => one.id), lines.flatMap((line) => (line.takesPaymentId && line.settlementDocumentId ? [{ paymentId: line.takesPaymentId, documentId: line.settlementDocumentId }] : [])))
 }
 
 /** «Без договора» stands by itself where the counterparty has no contract, as in the program (28f); of two a person chooses. */
