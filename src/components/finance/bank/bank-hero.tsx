@@ -66,7 +66,7 @@ export function BankHero({ data, sure, asks, mode, canWrite, onMode, onAnswer, o
                 <p className="max-w-[52ch] text-[#dcc9ba]">{sure.length > 0 && t("hero.found", { count: sure.length })} {asks > 0 && t("hero.asks", { count: asks })}</p>
                 {canWrite && (
                   <div className="mt-2 flex w-full flex-wrap gap-2.5">
-                    {sure.length > 0 && <button type="button" className={cn(LIGHT, "max-[480px]:w-full")} data-testid="hero-check" onClick={() => onMode({ kind: "pick" })}><Check aria-hidden />{t("hero.check")}<span className={COUNT}>{sure.length}</span></button>}
+                    {sure.length > 0 && <button type="button" className={cn(LIGHT, "max-[480px]:w-full max-[480px]:px-3 max-[480px]:text-[15px]")} data-testid="hero-check" onClick={() => onMode({ kind: "pick" })}><Check aria-hidden />{t("hero.check")}<span className={COUNT}>{sure.length}</span></button>}
                     {asks > 0 && <button type="button" className={cn(sure.length > 0 ? QUIET : LIGHT, "max-[480px]:w-full")} data-testid="hero-answer" onClick={onAnswer}><CircleHelp aria-hidden />{t("hero.answer")}<span className={COUNT}>{asks}</span></button>}
                   </div>
                 )}

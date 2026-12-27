@@ -90,7 +90,7 @@ describe("Da Vinci's button in the header", () => {
   })
 
   it("puts the page's own job first", async () => {
-    state.search = "tab=bank"
+    state.path = "/finance/bank"
     await open()
     expect(jobs()).toEqual(["bank-statement", "bill-file"])
   })

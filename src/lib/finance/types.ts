@@ -12,7 +12,7 @@ export interface FinanceAlert {
   severity: "warning" | "critical" | "info"
   /** English fallback string; UI prefers `messageKey` + `params` via next-intl. */
   message: string
-  /** i18n key under `finance.dash` for the localized alert text. */
+  /** What the alert is of, for a reader that has its own words. */
   messageKey?: string
   /** Interpolation values (counts + pre-formatted currency strings) for `messageKey`. */
   params?: Record<string, string | number>

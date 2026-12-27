@@ -159,11 +159,11 @@ function Choices({ line, busy, onChoose, onBack }: { line: BankLine; busy: boole
       <h2 className="text-[22px] font-bold leading-tight tracking-tight">{t(line.direction === "in" ? "ask.whichInvoice" : "ask.whichBill")}</h2>
       {(data?.length ?? 0) > 6 && <label className={cn(fieldClass(), "flex items-center gap-2 py-0 @[760px]:max-w-[340px]")}><Search className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("ask.find")} aria-label={t("ask.find")} className="min-h-10 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground" /></label>}
       {data && shown.length === 0 && <p className="text-muted-foreground">{t("ask.none")}</p>}
-      <ul className="grid gap-2 @[760px]:grid-cols-2">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 @[760px]:grid-cols-2">
         {shown.slice(0, 12).map((one) => (
-          <li key={`${one.kind}:${one.id}`}>
+          <li key={`${one.kind}:${one.id}`} className="min-w-0">
             <button type="button" disabled={busy} data-testid="bank-choice" onClick={() => onChoose(one)} className="flex w-full items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 text-left transition-colors hover:border-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
-              <Face name={one.party} /><span className="min-w-0"><b className="block truncate font-semibold">{one.party ?? "—"}</b><small className="block text-[13.5px] leading-snug text-muted-foreground">{words.candidate(one)}, <span className="whitespace-nowrap">{money(one.amount, one.currency)}</span></small></span>
+              <Face name={one.party} /><span className="min-w-0 flex-1"><b className="block truncate font-semibold">{one.party ?? "—"}</b><small className="block text-[13.5px] leading-snug text-muted-foreground">{words.candidate(one)}, <span className="whitespace-nowrap">{money(one.amount, one.currency)}</span></small></span>
             </button>
           </li>
         ))}
