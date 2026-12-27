@@ -115,13 +115,16 @@ export function invoiceBody(form: FormState, correction: boolean): Record<string
   }
 }
 
-/** «Hər ay təkrarlansın»: the same lines from the same day of the next month, as drafts — the person sends them. */
+/**
+ * «Hər ay təkrarlansın»: the same lines from the same day of the next month, as drafts — the person sends them. An invoice nobody
+ * named is called by its first line: its own title carries today's date, and every later month would have carried it too.
+ */
 export function monthlyBody(form: FormState): Record<string, unknown> {
   const { items, title, companyId, contactId, dealId, contractId, currency, includeVat, taxRate, voen, notes, termsAndConditions, recipientEmail } = invoiceBody(form, false)
   const [year, month, day] = form.issueDate.split("-").map(Number)
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
   const startDate = new Date(Date.UTC(year, month, Math.min(day, last))).toISOString().slice(0, 10)
-  const named = form.title.trim()
+  const named = form.title.trim() || (items as { name?: string }[])[0]?.name || ""
   return {
     title: named || title, titleTemplate: named ? `${named} — {month} {year}` : undefined, companyId, contactId, dealId, contractId, frequency: "monthly", intervalCount: 1, startDate, dayOfMonth: day,
     currency, includeVat, taxRate, voen, notes, termsAndConditions, recipientEmail, paymentTerms: form.terms === "custom" ? "net30" : form.terms, autoSend: false,
