@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { checkBrought } from "../../scripts/help-videos/brought-films.mjs"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
-import { EVENING, filmPlan, MORNING, sectionOf } from "../../scripts/help-video/film-plan.mjs"
+import { EVENING, filmPlan, MORNING, SEEDS, sectionOf } from "../../scripts/help-video/film-plan.mjs"
 import { lessonText, narratorStyle } from "../../scripts/help-video/gemini-voice.mjs"
 import { lessonsOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
 
@@ -207,6 +207,9 @@ describe("who films what", () => {
       expect(parts.size).toBe(1)
       expect([one.clock < "09:00" ? "morning" : one.clock > "18:00" ? "evening" : "day"]).toEqual([...parts])
     }
+    // Only a morning sets the machine's clock back to a day of its own: the other companies are made at the hour it is.
+    const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8"), turned = /if \[\[ (.+?) \]\]; then sudo date/.exec(workflow)![1]
+    for (const [slug, seed] of Object.entries(SEEDS)) { expect(lessons).toContain(slug); expect(turned.includes(`"$seed" == ${seed}`), slug).toBe(slug in MORNING) }
   })
 })
 
