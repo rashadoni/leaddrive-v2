@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react"
 import { useTranslations, useLocale } from "next-intl"
 import { formatDate as formatDateI18n } from "@/lib/format-date"
 import Link from "next/link"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -1092,10 +1093,11 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex-1 min-w-0">
           <h1 className="text-lg font-bold flex items-center gap-2 min-w-0"><span className="truncate">{task.title}</span> <TourReplayButton tourId="taskDetail" /><HelpButton slug="task-detail" variant="label" className="shrink-0" /></h1>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex flex-wrap items-center gap-2 mt-1">
             <Badge className={statusStyle.className}>{STATUS_LABELS[task.status] || task.status}</Badge>
             <Badge className={priorityStyle.className}>{PRIORITY_LABELS[task.priority] || task.priority}</Badge>
             {task.relatedType && <Badge variant="outline" className="text-xs">{tc(task.relatedType)}</Badge>}
+            <MadeThrough type="task" id={task.id} />
             {/* Recurrence badge — Roadmap #22. Locale-aware via the
                 forms-namespace translator (architect P2). */}
             {task.recurrenceRule && (
