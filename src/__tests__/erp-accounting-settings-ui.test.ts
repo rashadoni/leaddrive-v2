@@ -604,6 +604,8 @@ describe("the «Organization» filter", () => {
       "accounting/cost": "the month the cost is kept from is one for the whole company",
       "accounting/advance-invoices": "«Təşkilat» is a field of the form itself, as in the program: the documents are made for one",
       "accounting/advance-invoices/[id]": "one of them, among the others of its month and organization",
+      "accounting/vat": "«Təşkilat» is a field of the form itself, as in the program: a month has one document of an organization",
+      "accounting/vat/[id]": "one of them, in its month and organization",
       "accounting/entries": "the entries of one document, opened from the document itself",
       "accounting/reports": "the questions; each report asks for the organization itself",
       "accounting/reports/balance": "«Təşkilat» is a field of the report's own head: what is chosen there is formed with the rest",

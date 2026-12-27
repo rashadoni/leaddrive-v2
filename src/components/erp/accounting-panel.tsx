@@ -19,6 +19,7 @@ import type { AccountingSummary } from "@/lib/erp/directory-cards"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { useMonthInside, useMonthName } from "@/components/erp/month-field"
+import { useMonthWords } from "@/components/erp/vat-month-parts"
 import { DOCUMENT_PAGES } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
@@ -56,6 +57,7 @@ export function AccountingPanel({ filter }: { /** «Организация:» (r
         <>
           <div className="grid gap-4 @[56rem]:grid-cols-2"><Eqaime data={data} href={`/accounting/eqaime${query}`} /><Month data={data} /></div>
           <Cancelled data={data} />
+          <VatOfMonth data={data} />
           <Money data={data} query={query} />
           <Debts data={data} query={query} />
           <Reports query={query} />
@@ -98,6 +100,21 @@ function Month({ data }: { data: AccountingSummary }) {
     <Block title={monthName(data.today.slice(0, 7))} side={<Tag>{t("documents", { count: data.month.documents })}</Tag>} testId="panel-month">
       <ul className="grid gap-2">{row("bought", "receive", data.month.bought)}{row("sold", "sale", data.month.sold)}{row("vat", "vat", data.month.vat)}</ul>
     </Block>
+  )
+}
+
+/** «НДС за месяц» (card 039): the month that waits for its offset, or the last one that is over. */
+function VatOfMonth({ data }: { data: AccountingSummary }) {
+  const t = useTranslations("erpWork.accounting.month")
+  const monthWord = useMonthWords(data.today)
+  if (!data.vatMonth) return null
+  const { month, waits, legalEntityId } = data.vatMonth
+  return (
+    <section className={cn(BLOCK, "flex flex-wrap items-center gap-4", waits && "border-primary/40")} data-testid="panel-vat" data-waits={waits}>
+      <Picture name="tax" from="accounting" />
+      <div className="min-w-0 flex-1 basis-60"><h2 className="text-lg font-bold leading-tight">{t("vatMonth", { month: monthWord(month, "of", true), plain: monthWord(month, "of") })}</h2><p className="text-muted-foreground">{t(waits ? "vatWaits" : "vatReady")}</p></div>
+      <Button asChild variant="outline" className="min-h-11 max-sm:w-full"><Link href={`/accounting/vat?month=${month}&organization=${encodeURIComponent(legalEntityId)}`} data-testid="panel-vat-open">{t(waits ? "vatCheck" : "vatOpen")}</Link></Button>
+    </section>
   )
 }
 

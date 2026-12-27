@@ -222,6 +222,7 @@ BEGIN
     'erp_tax_settings',
     'erp_units',
     'erp_vat_events',
+    'erp_vat_offset_lines',
     'erp_warehouse_responsibles',
     'erp_warehouses',
     'escalation_rules',

@@ -168,7 +168,8 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
       const note = page.locator("#ld-phone .note"); await touch(note); await page.waitForTimeout(200)
       const data = phone.pushed?.data ?? {}, target = data.target ? `${data.target}${data.section ? `/${data.section}` : ""}` : null
       await phone.noteAway(); await homeScreen(false)
-      if (target) await page.frame("ld-phone").evaluate((to) => window.film.tap(to), target)
+      // A tap brings the application to the front, and it reads what has changed.
+      if (target) await page.frame("ld-phone").evaluate((to) => { window.film.tap(to); document.dispatchEvent(new Event("visibilitychange")) }, target)
       await page.waitForTimeout(700)
     },
     async home(on = true) { await homeScreen(on); await page.waitForTimeout(400) },
@@ -177,7 +178,8 @@ export async function phoneOf(page, h, lang, person, { place = "right", fresh = 
     async browse(path) { await page.evaluate((path) => { document.querySelector("#ld-phone iframe").src = path }, path); await phone.noteAway(); await homeScreen(false); await page.waitForTimeout(900) },
     /** What the camera is held to: a picture with the code in it. */
     camera: (picture) => page.frame("ld-phone").evaluate((picture) => { window.film.qr = picture }, picture),
-    async network(on) { await page.frame("ld-phone").evaluate((on) => window.film.connect(on), on); await page.evaluate((on) => { const at = document.querySelector("#ld-phone .bar span:last-child"); at.firstChild.textContent = on ? "4G" : "✕" }, on); await page.waitForTimeout(300) },
+    // The day screen reads its queue again once a minute, or when the application comes to the front: a film has no minute to wait.
+    async network(on) { await page.frame("ld-phone").evaluate((on) => { clearInterval(window.film.again); window.film.connect(on); let n = 0; if (on) window.film.again = setInterval(() => { window.film.connect(true); document.dispatchEvent(new Event("visibilitychange")); if (++n > 5) clearInterval(window.film.again) }, 1500) }, on); await page.evaluate((on) => { const at = document.querySelector("#ld-phone .bar span:last-child"); at.firstChild.textContent = on ? "4G" : "✕" }, on); await page.waitForTimeout(300) },
   }
   return phone
 }

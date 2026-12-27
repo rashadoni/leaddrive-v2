@@ -85,6 +85,7 @@ import { GEMINI_TTS_SUCCESSOR, geminiTtsModelRetired, geminiTtsPcm, geminiTtsReq
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, request } from "playwright";
 import { requireHelpVideoAuth } from "./help-video/auth-config.mjs";
+import { showLiveAddress } from "./help-video/live-address.mjs";
 import { forgetPhones, servePhone } from "./help-video/time-phone/phone.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -386,6 +387,7 @@ async function produceLanguage(lang) {
   });
   forgetPhones(); // a new browser: nobody has signed in on a phone in it yet
   await servePhone(context);
+  await showLiveAddress(context);
   await context.addCookies([{ name: "NEXT_LOCALE", value: lang, url: baseUrl }]);
   await installInitScripts(context, lang, userId);
   // A film taken anew already has its «first time in this section» window, and it would stand over the whole take:

@@ -6,7 +6,8 @@
  */
 import { Prisma } from "@prisma/client"
 import { divideByAdvances, type StandingAdvance, type StandingVat, type TakenAdvance } from "@/lib/erp/advance-offset"
-import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
+import { SCALE, fromUnits, toUnits, type VatRate } from "@/lib/erp/document-math"
+import { vatInside } from "@/lib/erp/payments"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -19,6 +20,8 @@ export type FactKind = "purchase.goods" | "purchase.service" | "purchase.vat" | 
   | "advance.customer" | "advance.supplier" | "advance.vat" | "vat.back"
   // «Корректировка долга» (card 036): an advance set against a debt, two debts that meet, a debt written off.
   | "adjust.advance" | "adjust.advanceOut" | "adjust.debts" | "adjust.writeoff"
+  // «Взаимозачет НДС» (card 039): the paid VAT of a supplier's invoice off the account it waits on; `itemId` — goods of that account.
+  | "vat.offset"
 /**
  * `layerId`, `quantity` — of a cost: the batch it left and how much of it (rule B-508). `account` — the one the document
  * itself or the policy of its month names, with its article; "" — the rules of accounts say it, or nobody has yet.
@@ -60,6 +63,15 @@ export interface MoneyLines { facts: FactLine[]; settlements: SettlementLine[]; 
 export const NO_MONEY: MoneyLines = { facts: [], settlements: [], vat: [], value: [], entries: [], cash: [] }
 /** One posting's money from two hands: what the document says and what its goods cost. */
 export const withCost = (money: MoneyLines, cost: Pick<MoneyLines, "facts" | "value">): MoneyLines => ({ ...money, facts: [...money.facts, ...cost.facts], value: [...money.value, ...cost.value] })
+
+/** The part of an invoice an advance of the bank has closed is paid for the offset, by the sum and the rate of the money alone (rules P-12, D-26v). */
+export function paidByAdvance(of: Pick<VatLine, "legalEntityId" | "counterpartyId" | "date">, invoiceId: string, taken: readonly { amount: string; bankRate?: VatRate | null }[]): VatLine[] {
+  return taken.flatMap(({ amount, bankRate }): VatLine[] => {
+    if (!bankRate) return []
+    const vat = vatInside(amount, bankRate)
+    return [{ legalEntityId: of.legalEntityId, side: "purchase", counterpartyId: of.counterpartyId, settlementDocumentId: invoiceId, event: "paid", date: of.date, amount: fromUnits(toUnits(amount, SCALE.money) - toUnits(vat, SCALE.money), SCALE.money), vat }]
+  })
+}
 
 /** What an invoice finds on the earlier payments at its own moment (card 035): the advances it takes, and the cost and VAT that stand on them. */
 export interface AdvancesTaken { taken: readonly TakenAdvance[]; vat: readonly StandingVat[] }
@@ -106,7 +118,8 @@ export function purchaseMoney(
     ...NO_MONEY, facts: [...facts, ...offset.facts],
     settlements: [...offset.settlements, { legalEntityId, side: "supplier", counterpartyId, contractId: head.contractId, settlementDocumentId: head.id, debtKind: "debt", date, amount: fromUnits(goods + vat, SCALE.money) }],
     vat: [{ legalEntityId, side: "purchase", counterpartyId, settlementDocumentId: head.id, event: "charged", date, amount: fromUnits(goods, SCALE.money), vat: fromUnits(vat, SCALE.money) },
-      ...moved.map((one) => settled(one.documentId, -toUnits(one.net, SCALE.money), -toUnits(one.vat, SCALE.money))), settled(head.id, sumOf(moved.map((one) => one.net)), sumOf(moved.map((one) => one.vat)))],
+      ...moved.map((one) => settled(one.documentId, -toUnits(one.net, SCALE.money), -toUnits(one.vat, SCALE.money))), settled(head.id, sumOf(moved.map((one) => one.net)), sumOf(moved.map((one) => one.vat))),
+      ...paidByAdvance(head, head.id, advances.taken)],
   }
 }
 
@@ -279,6 +292,7 @@ export async function advancesAt(tx: Tx, orgId: string, side: "supplier" | "cust
                    FROM "erp_facts" l JOIN "erp_documents" w ON w."organizationId" = l."organizationId" AND w."id" = l."documentId"
                   WHERE l."organizationId" = ${orgId} AND l."kind" IN ('vat.due', 'vat.back', 'advance.vat') AND ${before} GROUP BY 1) v ON v."documentId" = a."documentId"
      ORDER BY d."date", d."number"`) as StandingAdvance[]
+  const rates = side === "supplier" ? await bankRatesOf(tx, orgId, advances.map((one) => ({ documentId: one.documentId, contractId: head.contractId }))) : null
   const vat = (await tx.$queryRaw`
     SELECT s."documentId", s."net"::text AS "net", s."vat"::text AS "vat"
       FROM (SELECT l."settlementDocumentId" AS "documentId", SUM(CASE l."event" WHEN 'charged' THEN -l."amount" ELSE l."amount" END) AS "net", SUM(CASE l."event" WHEN 'charged' THEN -l."vat" ELSE l."vat" END) AS "vat"
@@ -287,7 +301,17 @@ export async function advancesAt(tx: Tx, orgId: string, side: "supplier" | "cust
              GROUP BY 1 HAVING SUM(CASE l."event" WHEN 'charged' THEN -l."amount" ELSE l."amount" END) > 0 OR SUM(CASE l."event" WHEN 'charged' THEN -l."vat" ELSE l."vat" END) > 0) s
       JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = s."documentId" AND d."kind" IN ('bank_in', 'bank_out', 'cash_in', 'cash_out')
      ORDER BY d."date", d."number"`) as StandingVat[]
-  return { advances, vat }
+  return { advances: rates ? advances.map((one) => ({ ...one, bankRate: rates.get(one.documentId) ?? null })) : advances, vat }
+}
+
+/** «% НДС» of the money these payments sent to a supplier from the bank, by the contract; one of the cash desk is not among them (rule P-06a). */
+export async function bankRatesOf(tx: Tx, orgId: string, payments: readonly { documentId: string; contractId: string }[]): Promise<Map<string, VatRate>> {
+  if (!payments.length) return new Map()
+  const rows = (await tx.$queryRaw`
+    SELECT DISTINCT ON (l."documentId", l."contractId") l."documentId", l."contractId", l."vatRate" FROM "erp_payment_lines" l
+      JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId" AND d."kind" = 'bank_out'
+     WHERE l."organizationId" = ${orgId} AND l."documentId" IN (${Prisma.join(payments.map((one) => one.documentId))}) ORDER BY l."documentId", l."contractId", l."lineNo"`) as { documentId: string; contractId: string; vatRate: VatRate }[]
+  return new Map(rows.filter((row) => payments.some((one) => one.documentId === row.documentId && one.contractId === row.contractId)).map((row) => [row.documentId, row.vatRate]))
 }
 
 /** What an invoice has still to be paid of its cost and of its VAT, by the settlements with the counterparty (rule D-26v). */
