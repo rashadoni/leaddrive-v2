@@ -125,6 +125,11 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
     { id: "results", work: ["workforceTimesheet", "workforceReports", "workforceSiteTransitions", "workforceEvidence"] },
   ],
+  // «Финансы»: the panel and where money is, then who pays whom (owner 2026-12-27, docs/mockups/finance-bank).
+  finance: [
+    { id: "money", work: ["finance", "financeBank"], setup: ["financeNotificationsNav"] },
+    { id: "bills", work: ["invoices", "wePay"], setup: ["invoiceSettingsNav"] },
+  ],
   // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
   warehouse: [
     { id: "documents", work: ["warehousePanel", "warehouseEqaime", "warehouseReceipts", "warehouseSales", "warehouseReturns", "warehouseRequisitions", "warehouseTransfers"] },
