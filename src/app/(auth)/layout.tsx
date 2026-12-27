@@ -34,7 +34,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   // A StaffDrive address signs people in on StaffDrive's own page (lib/brand.ts), light at any theme.
   if (isStaffDriveHost(host)) {
     return (
-      <div className={`${dashboardFont.variable} force-light flex min-h-dvh items-center justify-center bg-[linear-gradient(#ffc02a,#ffdc84)] p-4 text-[#231a14] [font-family:var(--font-dashboard),system-ui,sans-serif]`} data-testid="staffdrive-sign-in">
+      <div className={`${dashboardFont.variable} force-light staffdrive-door flex min-h-dvh items-center justify-center bg-[linear-gradient(#ffc02a,#ffdc84)] p-4 text-[#231a14] [font-family:var(--font-dashboard),system-ui,sans-serif]`} data-testid="staffdrive-sign-in">
         <div className="w-full max-w-md [&_.rounded-xl]:rounded-[18px] [&_.rounded-xl]:border-0 [&_.rounded-xl]:bg-white [&_.rounded-xl]:shadow-[0_18px_40px_#7a4a0040] [&_.text-muted-foreground]:text-[#66584c] [&_button[type=submit]]:h-12 [&_button[type=submit]]:rounded-xl [&_button[type=submit]]:font-bold [&_input:not([type=checkbox])]:h-12 [&_input:not([type=checkbox])]:rounded-[10px] [&_input:not([type=checkbox])]:border-2 [&_input:not([type=checkbox])]:border-[#ecdcc0] [&_input:not([type=checkbox])]:bg-white [&_input:not([type=checkbox])]:text-[#231a14]">
           {tenantMissing ? <TenantNotFound /> : children}
           <LegalLinks light />
