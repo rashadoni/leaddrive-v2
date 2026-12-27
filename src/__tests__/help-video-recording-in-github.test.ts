@@ -9,7 +9,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { nextManifest } from "../../scripts/help-videos/next-manifest.mjs"
 import { takeSpoken } from "../../scripts/help-video/already-spoken.mjs"
-import { filmPlan, MORNING } from "../../scripts/help-video/film-plan.mjs"
+import { EVENING, filmPlan, MORNING } from "../../scripts/help-video/film-plan.mjs"
 import { lessonText, narratorStyle } from "../../scripts/help-video/gemini-voice.mjs"
 import { lessonsOf, sceneTexts } from "../../scripts/help-video/narrate.mjs"
 
@@ -158,13 +158,15 @@ describe("who films what", () => {
   })
 
   // «Günü başlat» pressed at half past two is a lesson about being five hours late.
-  it("films the lessons that begin the day before nine, and the rest in the middle of it", async () => {
+  // Read at half past two, a report says that everybody is hours short of today.
+  it("films the lessons that begin the day before nine, the reports after six, and the rest in the middle of the day", async () => {
     const lessons = await every()
     for (const slug of Object.keys(MORNING)) expect(lessons).toContain(slug)
     for (const one of filmPlan(lessons.join(" "), "az").include) {
-      const early = one.lessons.split(" ").map((slug) => slug in MORNING)
-      expect(new Set(early).size).toBe(1)
-      expect(one.clock < "09:00").toBe(early[0])
+      const part = (slug: string) => (slug in MORNING ? "morning" : EVENING.includes(slug) ? "evening" : "day")
+      const parts = new Set(one.lessons.split(" ").map(part))
+      expect(parts.size).toBe(1)
+      expect([one.clock < "09:00" ? "morning" : one.clock > "18:00" ? "evening" : "day"]).toEqual([...parts])
     }
   })
 })
