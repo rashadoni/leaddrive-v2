@@ -129,7 +129,8 @@ export default function ProductionOrderPage() {
             onFinish={(stageId) => void onStage(stageId, { action: "finish" })}
             onMaterials={() => setTab("materials")}
           />
-          <section className="rounded-xl border bg-card">
+          {/* Its rows fit themselves to this card, not to the window: the menu and the details beside it take their share. */}
+          <section className="@container rounded-xl border bg-card">
             <Tabs value={tab} onValueChange={setTab}>
               <div className="border-b p-2.5">
                 <TabsList className="justify-start">
@@ -290,16 +291,16 @@ function Stages({ card, people, busy, open, onStage }: {
         const mine = open && (may.manage || (!!me && stage.assigneeId === me))
         const known = people.some((person) => person.id === stage.assigneeId)
         return (
-          <li key={stage.id} data-testid="stage-row" className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[34px_minmax(0,1fr)_110px_200px_120px]">
+          <li key={stage.id} data-testid="stage-row" className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 @2xl:grid-cols-[34px_minmax(0,1fr)_110px_200px_120px]">
             <span className={cn("grid size-[30px] place-items-center rounded-full text-sm font-bold", stage.status === "done" ? "bg-emerald-700 text-white" : stage.status === "running" ? "bg-orange-600 text-white" : "bg-muted text-muted-foreground")}>
               {stage.status === "done" ? <Check className="size-4" aria-hidden /> : index + 1}
             </span>
             <b className="min-w-0 break-words">{stage.name}</b>
-            <span className="text-right text-[13px] leading-tight text-muted-foreground md:text-left">
+            <span className="text-right text-[13px] leading-tight text-muted-foreground @2xl:text-left">
               {stage.actualMinutes !== null && <b className={cn("block text-sm", stage.actualMinutes > stage.plannedMinutes && stage.plannedMinutes > 0 ? "text-amber-800 dark:text-amber-300" : "text-emerald-800 dark:text-emerald-300")}>{say.time(stage.actualMinutes)}</b>}
               {stage.plannedMinutes > 0 && t("plan", { time: say.time(stage.plannedMinutes) })}
             </span>
-            <span className={cn("min-w-0 max-md:col-start-2", may.manage && open && stage.status !== "done" && "max-md:col-span-2")}>
+            <span className={cn("min-w-0 @max-2xl:col-start-2", may.manage && open && stage.status !== "done" && "@max-2xl:col-span-2")}>
               {may.manage && open && stage.status !== "done" ? (
                 <Select
                   aria-label={t("who", { stage: stage.name })}
@@ -314,7 +315,7 @@ function Stages({ card, people, busy, open, onStage }: {
                 </Select>
               ) : <span className="text-sm">{stage.assigneeName ?? tc("nobody")}</span>}
             </span>
-            <span className="flex justify-end max-md:col-start-3 max-md:empty:hidden">
+            <span className="flex justify-end @max-2xl:col-start-3 @max-2xl:empty:hidden">
               {stage.status === "done" ? (
                 stage.canReopen && may.manage
                   ? <Hint text={t("reopen")}><Button size="sm" variant="ghost" disabled={busy} onClick={() => onStage(stage.id, { action: "reopen" })} aria-label={`${stage.name}: ${t("reopen")}`}><Undo2 />{tc("undo")}</Button></Hint>
@@ -345,12 +346,12 @@ function Materials({ card, busy, open, onState }: { card: Card; busy: boolean; o
     <>
       <ul className="divide-y">
         {order.materials.map((material) => (
-          <li key={material.id} data-testid="material-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_120px_210px_130px]">
+          <li key={material.id} data-testid="material-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_120px_210px_130px]">
             <div className="min-w-0">
               <b className="break-words">{material.name}</b>
               {material.wastePct > 0 && <span className="block text-[13px] text-muted-foreground">{t("withWaste", { amount: say.amount(material.needed, material.unit) })}</span>}
             </div>
-            <span className="text-right tabular-nums md:text-left">{say.amount(material.quantity, material.unit)}</span>
+            <span className="text-right tabular-nums @2xl:text-left">{say.amount(material.quantity, material.unit)}</span>
             <span className="flex flex-wrap items-center gap-2">
               {chip(material)}
               {material.request && material.state === "asked" && (may.openRequest
