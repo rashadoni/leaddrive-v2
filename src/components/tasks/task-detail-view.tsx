@@ -104,11 +104,13 @@ const CANONICAL_PIPE_STAGES = CANONICAL_STAGES.map((s) => ({ key: s, label: STAG
 // title + due date. The current task gets a primary outline so users
 // know where they are in the timeline.
 function SeriesRow({
-  task, isCurrent,
+  task, isCurrent, label,
 }: {
+  label: string
   task: { id: string; title: string; status: string; dueDate: string | null }
   isCurrent: boolean
 }) {
+  const { day } = useCardDays()
   const statusColor = task.status === "completed"
     ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
     : task.status === "cancelled"
@@ -120,17 +122,17 @@ function SeriesRow({
     <Link
       href={`/tasks/${task.id}`}
       className={cn(
-        "flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors group",
+        "group flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors",
         isCurrent
           ? "border border-primary/40 bg-primary/[0.04] cursor-default pointer-events-none"
           : "hover:bg-muted",
       )}
     >
       <span className={cn(
-        "text-[9px] uppercase tracking-wide font-semibold px-1 py-0.5 rounded shrink-0",
+        "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold",
         statusColor,
       )}>
-        {task.status === "in_progress" ? "wip" : task.status}
+        {label}
       </span>
       <span className={cn(
         "flex-1 truncate",
@@ -139,8 +141,8 @@ function SeriesRow({
         {task.title}
       </span>
       {task.dueDate && (
-        <span className="text-muted-foreground text-[10px] shrink-0">
-          {new Date(task.dueDate).toLocaleDateString()}
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {day(task.dueDate)}
         </span>
       )}
     </Link>
@@ -497,13 +499,13 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
                     {/* Parent first, then children (each row is clickable) */}
                     <SeriesRow
                       task={{ id: task.id, title: task.title, status: task.status, dueDate: task.dueDate }}
-                      isCurrent
+                      isCurrent label={STATUS_LABELS[task.status] ?? task.status}
                     />
                     {(task.recurrenceChildren ?? []).map((child) => (
                       <SeriesRow
                         key={child.id}
                         task={child}
-                        isCurrent={false}
+                        isCurrent={false} label={STATUS_LABELS[child.status] ?? child.status}
                       />
                     ))}
                   </>

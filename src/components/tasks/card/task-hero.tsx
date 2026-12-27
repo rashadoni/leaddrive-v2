@@ -59,7 +59,7 @@ export function TaskHero({ task, checklist, stages, stageLabel, link, repeats, b
   const finish = stageFor(stages, "done")
   const start = stageFor(stages, "in_progress")
   const back = stageBack(stages)
-  const quiet = cn(QUIET, "max-[480px]:flex-1 max-[480px]:px-3")
+  const quiet = cn(QUIET, "max-[480px]:flex-1 max-[480px]:gap-1.5 max-[480px]:px-1.5 max-[480px]:text-[14.5px]")
   const press = (id: string, icon: ReactNode, label: ReactNode, onClick: () => void, main: boolean) => (
     <button key={id} type="button" data-testid={`task-${id}`} disabled={busy} onClick={onClick} className={main ? cn(LIGHT, "max-[480px]:w-full") : quiet}>{main && busy ? <Loader2 className="animate-spin" aria-hidden /> : icon}{label}</button>
   )
