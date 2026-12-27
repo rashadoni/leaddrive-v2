@@ -4698,6 +4698,19 @@ Vaxtım» (`/boards/my-time`), полоса идущего таймера и «V
   на часть дня не засчитывается. Новый вид дня, который надо засчитать, — в `AttendanceNormCreditKind` и `NORM_CREDITS`.
 - Стерегут `attendance-hr-reports.test.ts` и случаи «an approved … owes no hours» в `mtm-attendance-requests-postgres.test.ts`.
 
+## «Analitika» кадров — `src/lib/mtm/people-analytics.ts`, `people-analytics-store.ts` (2026-12-27)
+
+Владелец по макету `docs/mockups/people-analytics` — «Давай, строй»: `/mtm/attendance/analytics` в «Kadr uçotu» и блок «İnsanlar» на
+«Şirkətin göstəriciləri». Шесть цифр, нажатая открывает график и имена, из которых сложилась.
+
+- **Обе страницы берут цифры из `openPeopleBook`**, своих подсчётов нет; опоздания и неявки — из того же табеля, что «Hesabatlar». Новая
+  цифра о людях — туда. Причин экран не называет.
+- **Пришёл и ушёл — по датам в карточках.** У кого даты приёма нет, стоит в каждом месяце и назван под графиком. Неявка с принятым
+  объяснением — не «без причины». «Было» пишется, только если компания тогда уже отмечалась (`comparable`).
+- **Зарплата — только утверждённые месяцы и только тем, кому видны оклады** (`readApprovedPay`); причины увольнения и сроки — HR.
+- Табель читается по месяцу за раз: год одним запросом занял бы процесс.
+- Стерегут случай «counts the company's people» в `personnel-demo-postgres.test.ts`, `lib-people-analytics.test.ts`, `people-analytics-ui.test.ts`.
+
 ## Личное дело сотрудника в Kadr uçotu — `src/lib/mtm/employee-dossier.ts`, `employee-dossier-store.ts` (2026-12-20)
 
 Владелец по макету «Панель, карточка сотрудника, SİMA» (`docs/module-plans/mockups/employee-portal-card-sima.html`,

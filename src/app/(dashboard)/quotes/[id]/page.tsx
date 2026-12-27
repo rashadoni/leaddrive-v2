@@ -23,6 +23,7 @@ import { useEffect, useRef, useState, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { QuoteVersions } from "@/components/cpq/quote-versions"
 import { QuoteSendPanel } from "@/components/cpq/quote-send-panel"
 import { QuoteDeliveryStrip, QuoteHistory, lastOf, type QuoteHistoryRow } from "@/components/cpq/quote-delivery"
@@ -382,6 +383,7 @@ export default function QuoteDetailPage() {
             <h1 className="text-2xl font-semibold">{quote.quoteNumber}</h1>
             {quote.version > 1 && <span className="text-muted-foreground">v{quote.version}</span>}
             <Badge className={STATUS_TINT[quote.status]}>{t(`status.${quote.status}` as never)}</Badge>
+            <MadeThrough type="quote" id={quote.id} />
           </div>
           {(buyer || quote.deal) && (
             <p className="text-sm text-muted-foreground mt-1">

@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import Link from "next/link"
 import { contractTypeLabel } from "@/lib/clm/contract-type-label"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -1732,6 +1733,7 @@ export default function ContractDetailPage() {
                   </Link>
                 )}
                 <Badge variant={statusColors[contract.status] || "secondary"}>{statusLabels[contract.status] || contract.status}</Badge>
+                <MadeThrough type="contract" id={contract.id} />
                 <HelpButton slug="contract-detail" variant="label" />
                 {canWriteContracts && (
                   <RecordEditButton

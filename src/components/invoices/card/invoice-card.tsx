@@ -11,6 +11,7 @@ import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Ban, Copy, Download, FileText, Pencil, Trash2, Workflow } from "lucide-react"
 import { toast } from "sonner"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoiceProtocolCheck } from "@/components/contracts/invoice-protocol-check"
 import { ConfirmDialog, DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
@@ -122,6 +123,7 @@ export function InvoiceCard() {
     <div className="grid gap-4 @container" data-testid="invoice-card">
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="ghost" className="mr-auto h-11 !rounded-xl px-2 text-[15px]"><Link href="/invoices" data-testid="card-back"><ArrowLeft aria-hidden /><span className="max-[640px]:hidden">{t("title")}</span><span className="min-[641px]:hidden">{t("back")}</span></Link></Button>
+        <MadeThrough type="invoice" id={invoice.id} />
         <HelpButton slug="invoice-detail" variant="label" />
         <span aria-hidden className="hidden basis-full max-[640px]:block" />
         <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:flex-1 max-[640px]:px-3"><a href={pdf(true)} target="_blank" rel="noreferrer"><Download aria-hidden />PDF</a></Button>

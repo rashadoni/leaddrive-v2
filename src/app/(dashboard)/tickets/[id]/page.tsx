@@ -1,6 +1,7 @@
 "use client"
 
 import { formatDateTime } from "@/lib/format-date"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
@@ -1116,6 +1117,7 @@ export default function TicketDetailPage() {
                 : t("handleTimerMinutesSeconds", { minutes: Math.floor(handleTimer / 60), seconds: (handleTimer % 60).toString().padStart(2, "0") })}
             </span>
             {ticket.category && <Badge variant="outline" className="text-xs">{categoryLabel(ticket.category)}</Badge>}
+            <MadeThrough type="ticket" id={ticket.id} />
           </span>}
       actions={<div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto pb-1 xl:w-auto xl:pb-0">
           {ticket.status !== "resolved" && ticket.status !== "closed" && (
