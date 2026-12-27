@@ -41,6 +41,8 @@ interface TicketData {
   status: string
   priority: string
   category: string
+  /** The company's own category; `category` is only its code. */
+  categoryName?: string | null
   contactId: string | null
   companyId: string | null
   assignedTo: string | null
@@ -1025,7 +1027,7 @@ export default function TicketDetailPage() {
   }
   const statusLabel = (value: string | null | undefined) => value ? STATUS_LABELS[value] || t("unknownStatus") : t("unknownStatus")
   const priorityLabel = (value: string | null | undefined) => value ? PRIORITY_LABELS[value] || t("unknownPriority") : t("unknownPriority")
-  const categoryLabel = (value: string | null | undefined) => value ? CATEGORY_LABELS[value] || t("unknownCategory") : t("unknownCategory")
+  const categoryLabel = (value: string | null | undefined) => (value && CATEGORY_LABELS[value]) || (ticket.categoryName !== value && ticket.categoryName) || t("unknownCategory")
   const supportLevelLabel = (value: string | null | undefined) => value ? ({
     basic: t("supportLevelBasic"),
     standard: t("supportLevelStandard"),

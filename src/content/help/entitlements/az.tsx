@@ -26,7 +26,7 @@ export default function EntitlementsHelpAz() {
           <p>Paneldə şirkət, səviyyə və status, SLA siyasəti, müddət, qaydaların sayı və mərhələlərin vəziyyəti göstərilir. Bitmə tarixi yoxdursa, şərt müddətsizdir. Aşağıda mərhələ qaydaları və doldurulmuş qeydlər yerləşir.</p>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Gecikmə sayı son 30 gündə vaxtı keçmiş açıq mərhələləri əhatə edir. Risk altında olan mərhələ isə növbəti 24 saatda tamamlanmalı olan açıq mərhələdir. Təkcə rəngə deyil, vəziyyət mətninə də baxın. Araşdırma üçün müştərinin əlaqəli tiketlərini və ya SLA ayarlarını açın.</p>
+          <p>Gecikmə sayı son 30 gündə vaxtı keçmiş açıq mərhələləri əhatə edir. Risk altında olan mərhələ isə növbəti 24 saatda tamamlanmalı olan açıq mərhələdir. Təkcə rəngə deyil, vəziyyət mətninə də baxın. Araşdırma üçün müştərinin əlaqəli müraciətlərini və ya SLA ayarlarını açın.</p>
         </HelpStep>
         <HelpStep n={3}>
           <p>Siyahıya qayıtmaq üçün paneli bağlayın. Təfərrüatlara baxmaq şərti dəyişmir.</p>
