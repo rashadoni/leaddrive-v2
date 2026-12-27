@@ -266,7 +266,7 @@ pgDescribe("booking a customer the CRM already has", () => {
 
     it("finds them by name and by e-mail, and answers nothing to one letter", async () => {
       expect(await names("elvin")).toContain("Elvin Əliyev")
-      expect(await names("elvin@zeytun")).toContain("Elvin Əliyev")
+      expect(await names("elvin@client-a")).toContain("Elvin Əliyev")
       expect(await search("E")).toEqual([])
     })
 
