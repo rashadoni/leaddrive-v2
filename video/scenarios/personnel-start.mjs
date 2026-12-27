@@ -37,15 +37,15 @@ export default {
     route: BASE, title: v("Haradan başlamalı", "С чего начать", "Where to start"),
     scenes: [
       { voice: v(
-        "Kadr uçotuna xoş gəldiniz. Burada iki yer birlikdə işləyir: siz kompüterdə, CRM-də, əməkdaşlar isə telefonda, LeadDrive Time tətbiqində. Əməkdaş telefonda nə edirsə, siz onu burada görürsünüz.",
-        "Добро пожаловать в кадровый учёт. Здесь вместе работают два места: вы за компьютером, в CRM, а сотрудники — в телефоне, в приложении LeadDrive Time. Что сотрудник делает в телефоне, то вы видите здесь.",
-        "Welcome to Personnel. Two places work together here: you at the computer, in the CRM, and the employees on the phone, in the LeadDrive Time app. Whatever an employee does on the phone, you see here."),
+        "Kadr uçotuna xoş gəldiniz. Burada iki yer birlikdə işləyir: siz kompüterdə, proqramda, əməkdaşlar isə telefonda, LeadDrive Time tətbiqində. Əməkdaş telefonda nə edirsə, siz onu burada görürsünüz.",
+        "Добро пожаловать в кадровый учёт. Здесь вместе работают два места: вы за компьютером, в программе, а сотрудники — в телефоне, в приложении LeadDrive Time. Что сотрудник делает в телефоне, то вы видите здесь.",
+        "Welcome to Personnel. Two places work together here: you at the computer, in the program, and the employees on the phone, in the LeadDrive Time app. Whatever an employee does on the phone, you see here."),
         ready: [tid("attendance-setup-checklist")],
         do: async (p, l, h) => { const phone = await phoneOf(p, h, l, "sebine", { fresh: true, home: true }); await h.holdUntil(0.42); await phone.come(); await h.holdUntil(0.93); await phone.away(); } },
       { voice: v(
-        "Nədən başlamaq lazım olduğunu CRM özü deyir: altı addım. Hazır olan addımı özü işarələyir, qara düymə isə növbəti addımı göstərir. Birincini açırıq — «Qur».",
-        "С чего начать, CRM подсказывает сама: шесть шагов. Готовый шаг она отмечает сама, а чёрная кнопка показывает следующий. Открываем первый — «Настроить».",
-        "The CRM itself tells you where to begin: six steps. It ticks off what is ready, and the black button shows the next step. Open the first one — «Set up»."),
+        "Nədən başlamaq lazım olduğunu proqram özü deyir: altı addım. Hazır olan addımı özü işarələyir, qara düymə isə növbəti addımı göstərir. Birincini açırıq — «Qur».",
+        "С чего начать, программа подсказывает сама: шесть шагов. Готовый шаг она отмечает сама, а чёрная кнопка показывает следующий. Открываем первый — «Настроить».",
+        "The program itself tells you where to begin: six steps. It ticks off what is ready, and the black button shows the next step. Open the first one — «Set up»."),
         do: async (p, l, h) => { await show(p, h, STEP("hours")); await h.holdUntil(0.3); await h.hover([STEP("branches")]); await h.holdUntil(0.45); await h.hover([STEP("app")]); await h.holdUntil(0.8); await press(p, h, `${STEP("hours")} a`); } },
       { route: `${BASE}/settings?tab=hours`, voice: v(
         "İş vaxtı: gün nə vaxt başlayır, nə vaxt bitir, nahar və istirahət günləri. Gecikmə güzəşti on dəqiqədir: doqquz ondan sonra gələn gecikmiş sayılır. Yoxlayırıq və yadda saxlayırıq.",
@@ -182,9 +182,9 @@ export default {
         "Switch the rule on. The branches appear below. If a branch cannot have a screen — a building site, for example — choose «GPS only»: the place of the phone will confirm the arrival."),
         do: async (p, l, h) => { await press(p, h, `${tid("attendance-qr-rule")} button`); await waitFor(p, tid("attendance-qr-branch")); await h.holdUntil(0.55); await show(p, h, `${tid("attendance-qr-branch")} >> nth=0 >> ${tid("attendance-qr-branch-method-GPS_ONLY")}`); } },
       { voice: v(
-        "Ofis üçün «Ekranı qoş» basırıq. CRM ünvan və birdəfəlik kod verir. Onları girişdəki planşetdə yazırsınız. Planşetdə CRM-ə girmək lazım deyil.",
-        "Для офиса нажимаем «Подключить экран». CRM даёт адрес и одноразовый код. Их вводят на планшете у входа. Входить в CRM на планшете не нужно.",
-        "For the office press «Connect a screen». The CRM gives an address and a one-time code. They are typed on the tablet at the door. Nobody has to sign in to the CRM there."),
+        "Ofis üçün «Ekranı qoş» basırıq. Proqram ünvan və birdəfəlik kod verir. Onları girişdəki planşetdə yazırsınız. Planşetdə proqrama girmək lazım deyil.",
+        "Для офиса нажимаем «Подключить экран». Программа даёт адрес и одноразовый код. Их вводят на планшете у входа. Входить в программу на планшете не нужно.",
+        "For the office press «Connect a screen». The program gives an address and a one-time code. They are typed on the tablet at the door. Nobody has to sign in to the program there."),
         do: async (p, l, h) => { await press(p, h, `${tid("attendance-qr-branch")}:has-text('Baş ofis') button:has-text('${beat(l, "Ekranı qoş", "Подключить экран", "Connect")}')`); await waitFor(p, tid("attendance-qr-pairing-code")); phones.pair = (await p.locator(tid("attendance-qr-pairing-code")).first().innerText().catch(() => "")).trim(); await h.holdUntil(0.45); await show(p, h, tid("attendance-qr-pairing-code")); } },
       { route: "/screen", voice: v(
         "Bu, girişdəki planşetdir. Ünvanı açırıq, kodu yazırıq — və QR ekrandadır. Planşetin özü də filialda olmalıdır: onu evə aparsalar, kod görünməyəcək.",
@@ -201,9 +201,9 @@ export default {
           await phone.come(); await phone.press("time-tab-OwnWorkday"); await phone.press("office-workday-qr"); await phone.waitFor("attendance-qr-confirm", 9000); await h.holdUntil(0.72); await phone.press("attendance-qr-confirm"); await phone.waitFor("office-workday-break", 9000);
         } },
       { route: `${BASE}/timesheet`, voice: v(
-        "CRM-də «Tabel»i açırıq, «Daha çox», sonra «Filiallar». Aynurun gəlişi Baş ofisin sətrindədir, çünki QR ilə təsdiqlənib. Kod oxunmayıbsa, vaxt yenə saxlanılır, sadəcə filial təsdiqlənmir. Belə qeydlər ayrı sətirdə görünür, qərarı isə siz verirsiniz.",
-        "В CRM открываем «Табель», «Ещё», затем «Филиалы». Приход Айнур стоит в строке главного офиса, потому что подтверждён по QR. Если код не считан, время всё равно сохраняется, просто филиал не подтверждён. Такие отметки стоят отдельной строкой, а решаете вы.",
-        "In the CRM open the «Timesheet», «More», then «Branches». Aynur's arrival stands in the row of the head office, because it was confirmed by QR. If no code was read, the time is still kept, only the branch is not confirmed. Such marks stand in a row of their own, and the decision is yours."),
+        "Proqramda «Tabel»i açırıq, «Daha çox», sonra «Filiallar». Aynurun gəlişi Baş ofisin sətrindədir, çünki QR ilə təsdiqlənib. Kod oxunmayıbsa, vaxt yenə saxlanılır, sadəcə filial təsdiqlənmir. Belə qeydlər ayrı sətirdə görünür, qərarı isə siz verirsiniz.",
+        "В программе открываем «Табель», «Ещё», затем «Филиалы». Приход Айнур стоит в строке главного офиса, потому что подтверждён по QR. Если код не считан, время всё равно сохраняется, просто филиал не подтверждён. Такие отметки стоят отдельной строкой, а решаете вы.",
+        "In the program open the «Timesheet», «More», then «Branches». Aynur's arrival stands in the row of the head office, because it was confirmed by QR. If no code was read, the time is still kept, only the branch is not confirmed. Such marks stand in a row of their own, and the decision is yours."),
         ready: [tid("attendance-timesheet-more")],
         do: async (p, l, h) => { await press(p, h, tid("attendance-timesheet-more")); await h.holdUntil(0.17); await press(p, h, "[role=menuitem][href*='view=branches']"); await waitFor(p, tid("attendance-branch-row")); await show(p, h, tid("attendance-branch-row")); } },
     ],
@@ -229,9 +229,9 @@ export default {
         "Now the repeating cycle. Day one is a working day: from eight in the evening to eight in the morning. Tick «Ends the following day»: the shift begins on one day and ends on the next."),
         do: async (p, l, h) => { await show(p, h, `${SHIFT} input[type=time] >> nth=0`); await h.holdUntil(0.3); await day(p, `${SHIFT} input[type=time] >> nth=0`, "20:00"); await h.holdUntil(0.45); await day(p, `${SHIFT} input[type=time] >> nth=1`, "08:00"); await h.hover([`${SHIFT} input[type=time] >> nth=1`]); await h.holdUntil(0.6); await press(p, h, `${SHIFT} label:has(input[type=checkbox]):has-text('${beat(l, "Növbəti gün", "следующий день", "following day")}') input`); } },
       { voice: v(
-        "«Gün əlavə et» — ikinci və üçüncü gün istirahətdir. Bir gecə iş, iki gün istirahət. CRM bu üç günü dövrün sonuna qədər özü təkrarlayır.",
-        "«Добавить день» — второй и третий дни выходные. Одна ночь работы, два дня отдыха. Эти три дня CRM сама повторяет до конца периода.",
-        "«Add day» — days two and three are days off. One night of work, two days of rest. The CRM repeats these three days by itself to the end of the period."),
+        "«Gün əlavə et» — ikinci və üçüncü gün istirahətdir. Bir gecə iş, iki gün istirahət. Proqram bu üç günü dövrün sonuna qədər özü təkrarlayır.",
+        "«Добавить день» — второй и третий дни выходные. Одна ночь работы, два дня отдыха. Эти три дня программа сама повторяет до конца периода.",
+        "«Add day» — days two and three are days off. One night of work, two days of rest. The program repeats these three days by itself to the end of the period."),
         do: async (p, l, h) => { const ADD = `${SHIFT} button:has-text('${beat(l, "Gün əlavə et", "Добавить день", "Add day")}')`; await press(p, h, ADD); await h.holdUntil(0.3); await press(p, h, ADD); await h.holdUntil(0.6); await show(p, h, `${SHIFT} h3 >> nth=1`); } },
       { voice: v(
         "Gecənin saatları hansı günə yazılsın: başladığı, ya bitdiyi günə? Adətən başladığı gün seçilir. Qrafikin səbəbini yazırıq və yadda saxlayırıq.",
@@ -305,15 +305,15 @@ export default {
         ready: [tid("leave-orders")],
         do: async (p, l, h) => { await press(p, h, "[data-testid^='leave-order-item-']:has-text('Aynur Məmmədova')"); await waitFor(p, tid("leave-order-paper")); await h.holdUntil(0.3); await show(p, h, tid("leave-order-paper")); await h.holdUntil(0.52); await press(p, h, `${tid("leave-order-form")} button`); } },
       { route: `${BASE}/leave?tab=balances`, voice: v(
-        "«Qalıqlar» — hər kəsin iş ili üzrə hüququ, istifadə etdiyi və qalan günləri. Narıncı yazı xəbərdar edir: bəzilərinin qalığı hesablanmır. CRM onların əvvəl neçə gün istifadə etdiyini bilmir.",
-        "«Остатки» — у каждого положенные, использованные и оставшиеся дни за его рабочий год. Оранжевая строка предупреждает: у некоторых остаток не считается. CRM не знает, сколько дней они использовали раньше.",
-        "«Balances» shows what each person is entitled to, has used and has left in their working year. The orange line is a warning: for some the balance is not counted. The CRM does not know how many days they used before."),
+        "«Qalıqlar» — hər kəsin iş ili üzrə hüququ, istifadə etdiyi və qalan günləri. Narıncı yazı xəbərdar edir: bəzilərinin qalığı hesablanmır. Proqram onların əvvəl neçə gün istifadə etdiyini bilmir.",
+        "«Остатки» — у каждого положенные, использованные и оставшиеся дни за его рабочий год. Оранжевая строка предупреждает: у некоторых остаток не считается. Программа не знает, сколько дней они использовали раньше.",
+        "«Balances» shows what each person is entitled to, has used and has left in their working year. The orange line is a warning: for some the balance is not counted. The program does not know how many days they used before."),
         ready: [tid("leave-balances")],
         do: async (p, l, h) => { await show(p, h, "[data-testid^='leave-row-']:has-text('Aynur Məmmədova')"); await h.holdUntil(0.45); await top(p); await show(p, h, tid("leave-missing")); } },
       { voice: v(
-        "Bunu bir dəfə yazırsınız: bu iş ilində neçə gün istifadə edib və keçən illərdən neçə gün qalıb. Kamran on gün istifadə edib, üç günü qalıb. «Yadda saxla», və bundan sonra CRM özü sayır.",
-        "Это пишут один раз: сколько дней использовано в этом рабочем году и сколько осталось с прошлых лет. Камран использовал десять дней, три осталось. «Сохранить» — и дальше CRM считает сама.",
-        "This is written once: how many days were used this working year and how many are left from earlier years. Kamran used ten, three are left. «Save», and from now on the CRM counts by itself."),
+        "Bunu bir dəfə yazırsınız: bu iş ilində neçə gün istifadə edib və keçən illərdən neçə gün qalıb. Kamran on gün istifadə edib, üç günü qalıb. «Yadda saxla», və bundan sonra proqram özü sayır.",
+        "Это пишут один раз: сколько дней использовано в этом рабочем году и сколько осталось с прошлых лет. Камран использовал десять дней, три осталось. «Сохранить» — и дальше программа считает сама.",
+        "This is written once: how many days were used this working year and how many are left from earlier years. Kamran used ten, three are left. «Save», and from now on the program counts by itself."),
         do: async (p, l, h) => { const at = "[data-testid^='leave-row-']:has-text('Kamran Hüseynov')"; await show(p, h, at); await h.holdUntil(0.4); await type(p, h, `${at} input >> nth=0`, "10"); await type(p, h, `${at} input >> nth=1`, "3"); await h.holdUntil(0.75); await press(p, h, `${at} button >> nth=0`); } },
       { voice: v(
         "İllik norma iyirmi bir gündür, şirkət onu dəyişə bilər. Uşağa, staja və ya iş şəraitinə görə əlavə günlər əməkdaşın öz kartında yazılır. İş ili işə qəbul günündən başlayır, ona görə hər yanvarda yenidən heç nə doldurmursunuz.",

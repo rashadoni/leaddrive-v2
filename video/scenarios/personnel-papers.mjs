@@ -66,8 +66,8 @@ export default {
         do: async (p, l, h) => { await top(p); await h.holdUntil(0.3); await press(p, h, DOC_TILE("template-contract")); await waitFor(p, tid("send-search")); await h.holdUntil(0.6); await type(p, h, tid("send-search"), "Fərid"); await press(p, h, PERSON("send-person", "Fərid")); await waitFor(p, tid("document-contract")); } },
       { voice: v(
         "Müqavilə artıq yazılıb: ad, vəzifə, maaş və işə başlama tarixi kartdan götürülüb. Nəsə çatmırsa, bunu da deyir: burada Fəridin ünvanı yazılmayıb, yanında kartına keçid var.",
-        "Договор уже написан: имя, должность, оклад и дата начала работы взяты из карточки. Если чего-то не хватает, CRM скажет и об этом: здесь не записан адрес Фарида, рядом — ссылка на его карточку.",
-        "The contract is already written: the name, the position, the salary and the first day come from the card. If something is missing, the CRM says so too: Farid's address is not written here, and a link to his card is beside it."),
+        "Договор уже написан: имя, должность, оклад и дата начала работы взяты из карточки. Если чего-то не хватает, программа скажет и об этом: здесь не записан адрес Фарида, рядом — ссылка на его карточку.",
+        "The contract is already written: the name, the position, the salary and the first day come from the card. If something is missing, the program says so too: Farid's address is not written here, and a link to his card is beside it."),
         do: async (p, l, h) => { await show(p, h, `${tid("document-contract")} [role=region]`); await h.holdUntil(0.55); await show(p, h, tid("contract-gaps")); } },
       { voice: v(
         "Şərtləri solda dəyişirsiniz: müddət, sınaq, həftəlik saat, məzuniyyət. İş yeri kimi anbarın ünvanını yazırıq, və müqavilənin mətni dərhal yenilənir.",
@@ -84,25 +84,25 @@ export default {
         "A contract is always signed by both sides: the director first, then the employee. The link goes to WhatsApp, and a code on the phone confirms the signature. We send it."),
         do: async (p, l, h) => { await press(p, h, NEXT); await waitFor(p, tid("send-signers")); await show(p, h, tid("send-signers")); await h.holdUntil(0.55); await show(p, h, tid("send-how")); await h.holdUntil(0.85); await press(p, h, tid("send-submit")); await waitFor(p, tid("documents-page-notice"), 20000); } },
       { voice: v(
-        "Mükafat əmrində CRM üç şey soruşur: nə qədər, hansı ayın maaşı ilə və nəyə görə. Aynura yüz əlli manat yazırıq. Əmrin nömrəsi, tarixi və mətni özü hazırdır.",
-        "В приказе о премии CRM спрашивает три вещи: сколько, с зарплатой за какой месяц и за что. Пишем Айнур сто пятьдесят манатов. Номер, дата и текст приказа уже готовы.",
-        "For a bonus order the CRM asks three things: how much, with which month's salary and what for. We write one hundred and fifty manats for Aynur. The order's number, date and text are ready by themselves."),
+        "Mükafat əmrində proqram üç şey soruşur: nə qədər, hansı ayın maaşı ilə və nəyə görə. Aynura yüz əlli manat yazırıq. Əmrin nömrəsi, tarixi və mətni özü hazırdır.",
+        "В приказе о премии программа спрашивает три вещи: сколько, с зарплатой за какой месяц и за что. Пишем Айнур сто пятьдесят манатов. Номер, дата и текст приказа уже готовы.",
+        "For a bonus order the program asks three things: how much, with which month's salary and what for. We write one hundred and fifty manats for Aynur. The order's number, date and text are ready by themselves."),
         do: async (p, l, h) => {
           await top(p); await press(p, h, DOC_TILE("template-bonus")); await waitFor(p, tid("send-search")); await type(p, h, tid("send-search"), "Aynur"); await press(p, h, PERSON("send-person", "Aynur"));
           await waitFor(p, "#template-amount"); await type(p, h, "#template-amount", "150"); await h.holdUntil(0.62);
           await type(p, h, "#template-reason", "yeni kampaniyanı vaxtında hazırlayıb"); await h.holdUntil(0.82); await show(p, h, tid("document-paper")); } },
       { voice: v(
-        "Orxan üç günlük Gəncəyə gedir. Yeri və günləri yazırıq, ezamiyyə normasını CRM özü tapır: mehmanxana və gündəlik xərclər birlikdə iki yüz səksən beş manat. Məbləğ dərhal əmrin mətninə yazılır.",
-        "Орхан едет в Гянджу на три дня. Пишем место и дни, а норму командировочных CRM находит сама: гостиница и суточные вместе — двести восемьдесят пять манатов. Сумма сразу встаёт в текст приказа.",
-        "Orkhan goes to Ganja for three days. We write the place and the days, and the CRM finds the travel norm by itself: the hotel and daily costs together are two hundred and eighty-five manats. The sum goes into the text of the order at once."),
+        "Orxan üç günlük Gəncəyə gedir. Yeri və günləri yazırıq, ezamiyyə normasını proqram özü tapır: mehmanxana və gündəlik xərclər birlikdə iki yüz səksən beş manat. Məbləğ dərhal əmrin mətninə yazılır.",
+        "Орхан едет в Гянджу на три дня. Пишем место и дни, а норму командировочных программа находит сама: гостиница и суточные вместе — двести восемьдесят пять манатов. Сумма сразу встаёт в текст приказа.",
+        "Orkhan goes to Ganja for three days. We write the place and the days, and the program finds the travel norm by itself: the hotel and daily costs together are two hundred and eighty-five manats. The sum goes into the text of the order at once."),
         do: async (p, l, h) => {
           await press(p, h, tid("send-cancel")); await waitFor(p, WALL); await press(p, h, DOC_TILE("template-trip")); await waitFor(p, tid("send-search")); await type(p, h, tid("send-search"), "Orxan"); await press(p, h, PERSON("send-person", "Orxan"));
           await waitFor(p, "#template-destination"); await type(p, h, "#template-destination", "Gəncə"); await nextWeek(p, h, "#template-from", 0); await nextWeek(p, h, "#template-to", 2); await type(p, h, "#template-purpose", "müştəri ilə görüş");
           await h.holdUntil(0.6); await show(p, h, tid("trip-allowance-sum")); await h.holdUntil(0.84); await show(p, h, tid("document-paper")); } },
       { voice: v(
-        "Mehmanxananı şirkət ödəyirsə və ya gündə başqa məbləğ verilirsə, «Dəyiş» basıb seçirsiniz. Normadan artıq veriləndə CRM bunu deyir. Tanımadığı yeri isə özü təxmin etmir, soruşur.",
-        "Если за гостиницу платит компания или за день дают другую сумму, нажмите «Изменить» и выберите. Когда даёте больше нормы, CRM об этом скажет. А незнакомое место она не угадывает, а спрашивает.",
-        "If the company pays for the hotel, or gives another sum a day, press «Change» and choose. When you give more than the norm, the CRM says so. And a place it does not know it does not guess: it asks."),
+        "Mehmanxananı şirkət ödəyirsə və ya gündə başqa məbləğ verilirsə, «Dəyiş» basıb seçirsiniz. Normadan artıq veriləndə proqram bunu deyir. Tanımadığı yeri isə özü təxmin etmir, soruşur.",
+        "Если за гостиницу платит компания или за день дают другую сумму, нажмите «Изменить» и выберите. Когда даёте больше нормы, программа об этом скажет. А незнакомое место она не угадывает, а спрашивает.",
+        "If the company pays for the hotel, or gives another sum a day, press «Change» and choose. When you give more than the norm, the program says so. And a place it does not know it does not guess: it asks."),
         do: async (p, l, h) => { await press(p, h, tid("trip-allowance-change")); await waitFor(p, tid("trip-hotel-company")); await show(p, h, tid("trip-hotel-company")); await h.holdUntil(0.4); await type(p, h, "#template-allowanceRate", "120"); await h.holdUntil(0.62); await show(p, h, tid("trip-allowance-over")); await h.holdUntil(0.82); await show(p, h, tid("trip-place-list")); } },
       { voice: v(
         "Təşəkkür və töhmət əmrləri də eyni qaydada yazılır. Tez-tez göndərdiyiniz PDF faylını isə şablon edin: o, ayrıca plitə olur və bir dəfəyə hamıya gedir, hər kəs öz nüsxəsini imzalayır.",
@@ -117,9 +117,9 @@ export default {
           const BATCH = `${tid("batch-row")}:has-text('Yanğın')`; await waitFor(p, BATCH); await show(p, h, `${BATCH} ${tid("document-say")}`); await h.holdUntil(0.45);
           await press(p, h, `${BATCH} ${tid("batch-more")} > button`); await press(p, h, `${BATCH} ${tid("batch-open")}`); await waitFor(p, tid("batch-copies"), 6000); await show(p, h, tid("batch-copies")); await h.holdUntil(0.82); await show(p, h, tid("batch-remind")); } },
       { voice: v(
-        "Əməkdaş isə bunu görür. Zaurun WhatsApp-ına keçid gəlir. Sənədi telefonda oxuyur, adını yazır, gələn kodla təsdiqləyir, və imza qoyulub. Tətbiq yükləmək və ya CRM-ə girmək lazım deyil.",
-        "А сотрудник видит вот что. Зауру приходит ссылка в WhatsApp. Он читает документ в телефоне, пишет своё имя, подтверждает кодом — и подпись поставлена. Ни приложения, ни входа в CRM для этого не нужно.",
-        "And this is what the employee sees. A link comes to Zaur on WhatsApp. He reads the paper on the phone, types his name, confirms with a code, and it is signed. No app to install, and no CRM to sign in to."),
+        "Əməkdaş isə bunu görür. Zaurun WhatsApp-ına keçid gəlir. Sənədi telefonda oxuyur, adını yazır, gələn kodla təsdiqləyir, və imza qoyulub. Tətbiq yükləmək və ya proqrama girmək lazım deyil.",
+        "А сотрудник видит вот что. Зауру приходит ссылка в WhatsApp. Он читает документ в телефоне, пишет своё имя, подтверждает кодом — и подпись поставлена. Ни приложения, ни входа в программу для этого не нужно.",
+        "And this is what the employee sees. A link comes to Zaur on WhatsApp. He reads the paper on the phone, types his name, confirms with a code, and it is signed. No app to install, and no program to sign in to."),
         do: async (p, l, h) => { const phone = await phoneOf(p, h, l, "zaur", { home: true }); await phone.come(); await invited(phone, l, "Yanğın təhlükəsizliyi qaydaları"); await h.holdUntil(0.22); await openPaper(phone, "zaur"); await h.holdUntil(0.38); await signPaper(phone, "zaur", l, "Zaur Nəbiyev"); await h.holdUntil(0.97); await phone.away(); } },
       { voice: v(
         "Özü imzalanmayacaq sənədlər «Sizin köməyiniz lazımdır» plitəsində toplanır: imtina, vaxtı bitmiş və ya çatmayan keçid. Rauf töhməti imzalamayıb və səbəbini yazıb.",
@@ -127,9 +127,9 @@ export default {
         "Papers that will not get signed by themselves gather in the tile «Needs your help»: a refusal, an expired term or a link that never arrived. Rauf did not sign the reprimand and wrote why."),
         do: async (p, l, h) => { await show(p, h, SHELF("help")); await h.holdUntil(0.35); await press(p, h, SHELF("help")); await waitFor(p, tid("document-row")); await h.holdUntil(0.65); await show(p, h, `${tid("document-row")} ${tid("document-say")}`); } },
       { voice: v(
-        "İmzalanmış nüsxə həm burada, həm də əməkdaşın kabinetində qalır. Hazır mətnlər nümunədir: göndərməzdən əvvəl hüquqşünasınıza göstərin. Müqaviləni ƏMAS-da da qeyd edin: CRM ora yazmır.",
-        "Подписанный экземпляр остаётся и здесь, и в кабинете сотрудника. Готовые тексты — образцы: перед отправкой покажите их своему юристу. И отметьте договор в государственной системе: CRM туда не пишет.",
-        "The signed copy stays both here and in the employee's own page. The ready texts are samples: show them to your lawyer before you send them. And record the contract in the state system as well: the CRM does not write there."),
+        "İmzalanmış nüsxə həm burada, həm də əməkdaşın kabinetində qalır. Hazır mətnlər nümunədir: göndərməzdən əvvəl hüquqşünasınıza göstərin. Müqaviləni ƏMAS-da da qeyd edin: proqram ora yazmır.",
+        "Подписанный экземпляр остаётся и здесь, и в кабинете сотрудника. Готовые тексты — образцы: перед отправкой покажите их своему юристу. И отметьте договор в государственной системе: программа туда не пишет.",
+        "The signed copy stays both here and in the employee's own page. The ready texts are samples: show them to your lawyer before you send them. And record the contract in the state system as well: the program does not write there."),
         do: async (p, l, h) => { await press(p, h, SHELF("signed")); await waitFor(p, tid("document-row")); await show(p, h, `${tid("document-row")} ${tid("document-pdf")}`); } },
     ],
   },
@@ -156,9 +156,9 @@ export default {
         "HR gets a notification, and the request stands at the very top of «Documents»: who, which certificate, for whom. We press «Make it»."),
         route: `${BASE}/documents?asked=1`, ready: [tid("certificates-waiting")], do: async (p, l, h) => { await waitFor(p, tid("certificates-waiting")); await h.hover([tid("certificates-waiting")]); await h.holdUntil(0.8); await press(p, h, tid("certificate-make")); await waitFor(p, tid("certificate-sheet")); } },
       { voice: v(
-        "Arayış artıq yazılıb. Vəzifə, işə qəbul tarixi və maaş kartdan götürülüb, nömrəni CRM qoyub. Heç nə yazmırıq, sadəcə baxırıq.",
-        "Справка уже написана. Должность, дата приёма и оклад взяты из карточки, номер поставила CRM. Писать ничего не нужно, только посмотреть.",
-        "The certificate is already written. The position, the hire date and the salary come from the card, and the CRM gave the number. Nothing to write, only to read."),
+        "Arayış artıq yazılıb. Vəzifə, işə qəbul tarixi və maaş kartdan götürülüb, nömrəni proqram qoyub. Heç nə yazmırıq, sadəcə baxırıq.",
+        "Справка уже написана. Должность, дата приёма и оклад взяты из карточки, номер поставила программа. Писать ничего не нужно, только посмотреть.",
+        "The certificate is already written. The position, the hire date and the salary come from the card, and the program gave the number. Nothing to write, only to read."),
         do: async (p, l, h) => { await show(p, h, tid("certificate-sheet")); } },
       { voice: v(
         "Necə verəcəyimizi seçirik. «Fayl kimi»: şirkətin imza və möhürü ilə, əməkdaş onu özü yükləyir. «Kağızda»: çap edib əllə imzalayırsınız. Faylı seçib göndəririk.",
@@ -198,9 +198,9 @@ export default {
         "We give Zaur a phone. We press «Give a thing», choose the employee, and «Property» opens on his card."),
         do: async (p, l, h) => { await top(p); await press(p, h, tid("property-page-give")); const WHO = `${tid("property-page-who")} input`; await waitFor(p, WHO); await h.holdUntil(0.35); await type(p, h, WHO, "Zaur"); await h.holdUntil(0.55); await press(p, h, PERSON("property-page-person", "Zaur")); await waitFor(p, tid("property-add"), 20000); await show(p, h, tid("employee-property")); } },
       { voice: v(
-        "Adi əşyalar hazır düymələrdir: «Telefon» basırıq, nömrəsini yazırıq, «Ver». Forma açıq qalır, dərhal ikinci əşyanı da yaza bilərsiniz. Eyni nömrə iki nəfərdə ola bilməz: CRM kimdə olduğunu deyəcək.",
-        "Обычные вещи стоят готовыми кнопками: нажимаем «Телефон», пишем номер, «Выдать». Форма остаётся открытой, можно сразу записать вторую вещь. Один номер у двоих быть не может: CRM скажет, у кого он.",
-        "Usual things are ready buttons: we press «Phone», write its number, «Give». The form stays open, so you can write a second thing at once. Two people cannot have the same number: the CRM will tell who has it."),
+        "Adi əşyalar hazır düymələrdir: «Telefon» basırıq, nömrəsini yazırıq, «Ver». Forma açıq qalır, dərhal ikinci əşyanı da yaza bilərsiniz. Eyni nömrə iki nəfərdə ola bilməz: proqram kimdə olduğunu deyəcək.",
+        "Обычные вещи стоят готовыми кнопками: нажимаем «Телефон», пишем номер, «Выдать». Форма остаётся открытой, можно сразу записать вторую вещь. Один номер у двоих быть не может: программа скажет, у кого он.",
+        "Usual things are ready buttons: we press «Phone», write its number, «Give». The form stays open, so you can write a second thing at once. Two people cannot have the same number: the program will tell who has it."),
         do: async (p, l, h) => { await press(p, h, tid("property-add")); await waitFor(p, tid("property-form")); await h.holdUntil(0.12); await press(p, h, `${tid("property-usual")}:has-text('Telefon')`); if (l !== "az" && !(await p.locator("#property-name").inputValue().catch(() => ""))) await press(p, h, `${tid("property-usual")} >> nth=1`); await type(p, h, "#property-number", "TL-08"); await h.holdUntil(0.4); await press(p, h, tid("property-give")); await waitFor(p, tid("property-row")); await h.holdUntil(0.62); await show(p, h, "#property-name"); } },
       { voice: v(
         "«Aktı imzaya göndər», və təhvil-təslim aktı hazırdır: üzərində olan hər şey siyahıdadır. Keçid dərhal Zaurun WhatsApp-ındadır, imzanı telefonda qoyur. Kağız doldurmaq lazım deyil.",
@@ -222,14 +222,14 @@ export default {
     route: `${BASE}/payroll`, title: v("Əmək haqqı", "Зарплата", "Pay"),
     scenes: [
       { voice: v(
-        "Ay bitir, maaşı hesablamaq vaxtıdır. «Əmək haqqı» bunu dörd addımda edir: tabel, suallar, yoxlama və ödəniş. Günləri, saatları, maaşları, məzuniyyətləri və mükafatları CRM artıq özü götürüb.",
-        "Месяц заканчивается, пора считать зарплату. Раздел «Зарплата» делает это за четыре шага: табель, вопросы, проверка и выплата. Дни, часы, оклады, отпуска и премии CRM уже взяла сама.",
-        "The month is ending, and it is time to count the pay. The «Pay» section does it in four steps: the timesheet, the questions, a look and the payment. The CRM has already taken the days, the hours, the salaries, the leave and the bonuses by itself."),
+        "Ay bitir, maaşı hesablamaq vaxtıdır. «Əmək haqqı» bunu dörd addımda edir: tabel, suallar, yoxlama və ödəniş. Günləri, saatları, maaşları, məzuniyyətləri və mükafatları proqram artıq özü götürüb.",
+        "Месяц заканчивается, пора считать зарплату. Раздел «Зарплата» делает это за четыре шага: табель, вопросы, проверка и выплата. Дни, часы, оклады, отпуска и премии программа уже взяла сама.",
+        "The month is ending, and it is time to count the pay. The «Pay» section does it in four steps: the timesheet, the questions, a look and the payment. The program has already taken the days, the hours, the salaries, the leave and the bonuses by itself."),
         ready: [tid("payroll-path")], do: async (p, l, h) => { await waitFor(p, tid("payroll-path")); for (const [at, step] of [[0.3, 1], [0.4, 2], [0.48, 3], [0.55, 4]]) { await h.holdUntil(at); await h.hover([`${tid("payroll-path")} li:nth-child(${step})`]); } } },
       { voice: v(
-        "CRM özü bilmədiyini sizdən soruşur, hər dəfə bir sual. Birincisi şirkət haqqındadır: özəldirsə, vergi və sığortanı CRM hesablayır. Bu sual bir dəfə verilir.",
-        "Вас спрашивают только о том, чего CRM не знает, по одному вопросу за раз. Первый — о компании: если она частная, налог и взносы считает CRM. Этот вопрос задаётся один раз.",
-        "You are asked only what the CRM does not know, one question at a time. The first is about the company: if it is private, the CRM counts the tax and the contributions. This question is asked once."),
+        "Proqram özü bilmədiyini sizdən soruşur, hər dəfə bir sual. Birincisi şirkət haqqındadır: özəldirsə, vergi və sığortanı proqram hesablayır. Bu sual bir dəfə verilir.",
+        "Вас спрашивают только о том, чего программа не знает, по одному вопросу за раз. Первый — о компании: если она частная, налог и взносы считает программа. Этот вопрос задаётся один раз.",
+        "You are asked only what the program does not know, one question at a time. The first is about the company: if it is private, the program counts the tax and the contributions. This question is asked once."),
         do: async (p, l, h) => { await show(p, h, tid("payroll-sector")); await h.holdUntil(0.68); await press(p, h, tid("payroll-sector-private")); await waitFor(p, tid("payroll-question")); } },
       { voice: v(
         "Fəridin bəzi günlərdə işarəsi yoxdur. İşləyib, amma qeyd etməyibsə, ödəyirik. Gəlməyibsə, həmin günlər maaşdan çıxılır. Tabeldə düzəliş lazımdırsa, keçid də buradadır. Turalın vəziyyəti eynidir.",
@@ -237,14 +237,14 @@ export default {
         "Farid has no mark on some days. If he worked but did not mark, we pay. If he did not come, those days leave the salary. If the timesheet needs correcting, the link is right here. It is the same with Tural."),
         do: async (p, l, h) => { await show(p, h, tid("payroll-answer-yes")); await h.holdUntil(0.38); await show(p, h, tid("payroll-answer-no")); await h.holdUntil(0.56); await press(p, h, tid("payroll-answer-no")); await p.waitForTimeout(1200); await h.holdUntil(0.86); await press(p, h, tid("payroll-answer-no")); await p.waitForTimeout(1200); } },
       { voice: v(
-        "Günel məzuniyyətdədir. Məzuniyyət pulu əvvəlcədən verilibsə, «Bəli» basırıq: CRM vergilərdən sonra nə qədər olduğunu özü yazır. Bu məbləğ indiki ödənişdən çıxılacaq. Nigara isə maaşla birlikdə verilir.",
-        "Гюнель в отпуске. Если отпускные выплачены заранее, нажимаем «Да»: CRM сама пишет, сколько это после налогов. Эта сумма вычтется из нынешней выплаты. А Нигяр получит их вместе с зарплатой.",
-        "Gunel is on leave. If the leave was paid before it began, we press «Yes»: the CRM itself writes how much that is after taxes. That sum comes off this payment. The next colleague gets hers with the salary."),
+        "Günel məzuniyyətdədir. Məzuniyyət pulu əvvəlcədən verilibsə, «Bəli» basırıq: proqram vergilərdən sonra nə qədər olduğunu özü yazır. Bu məbləğ indiki ödənişdən çıxılacaq. Nigara isə maaşla birlikdə verilir.",
+        "Гюнель в отпуске. Если отпускные выплачены заранее, нажимаем «Да»: программа сама пишет, сколько это после налогов. Эта сумма вычтется из нынешней выплаты. А Нигяр получит их вместе с зарплатой.",
+        "Gunel is on leave. If the leave was paid before it began, we press «Yes»: the program itself writes how much that is after taxes. That sum comes off this payment. The next colleague gets hers with the salary."),
         do: async (p, l, h) => { await h.holdUntil(0.2); await press(p, h, tid("payroll-answer-yes")); await waitFor(p, tid("payroll-answer-given")); await show(p, h, tid("payroll-field-given")); await h.holdUntil(0.64); await press(p, h, tid("payroll-answer-given")); await p.waitForTimeout(1200); await h.holdUntil(0.88); await press(p, h, tid("payroll-answer-no")); await p.waitForTimeout(1200); } },
       { voice: v(
-        "Elçin xəstə olub, vərəqəsi gəlib. Keçən ilin qazancı CRM-də yoxdur, ona görə soruşur: dörd rübdə nə qədər qazanıb. Yazırıq, və bir günün məbləği də, cəmi də dərhal görünür. İlk on dörd günü şirkət ödəyir.",
-        "Эльчин болел, больничный лист пришёл. Заработка за прошлый год в CRM нет, поэтому она спрашивает, сколько он заработал за четыре квартала. Пишем — и сразу видно, сколько стоит день и сколько всего. Первые четырнадцать дней оплачивает компания.",
-        "Elchin was ill, and his certificate has come. His earnings of last year are not in the CRM, so it asks how much he earned in four quarters. We write it, and at once it shows the sum for a day and in all. The company pays the first fourteen days."),
+        "Elçin xəstə olub, vərəqəsi gəlib. Keçən ilin qazancı proqramda yoxdur, ona görə soruşur: dörd rübdə nə qədər qazanıb. Yazırıq, və bir günün məbləği də, cəmi də dərhal görünür. İlk on dörd günü şirkət ödəyir.",
+        "Эльчин болел, больничный лист пришёл. Заработка за прошлый год в программе нет, поэтому она спрашивает, сколько он заработал за четыре квартала. Пишем — и сразу видно, сколько стоит день и сколько всего. Первые четырнадцать дней оплачивает компания.",
+        "Elchin was ill, and his certificate has come. His earnings of last year are not in the program, so it asks how much he earned in four quarters. We write it, and at once it shows the sum for a day and in all. The company pays the first fourteen days."),
         do: async (p, l, h) => { await h.holdUntil(0.1); await press(p, h, tid("payroll-answer-yes")); await waitFor(p, tid("payroll-field-earned")); await h.holdUntil(0.4); await type(p, h, tid("payroll-field-earned"), "9600"); await show(p, h, tid("payroll-counted")); await h.holdUntil(0.88); await press(p, h, tid("payroll-answer-sick")); await p.waitForTimeout(1200); } },
       { voice: v(
         "Vüsal qrafikdən artıq işləyib. Cavab verməzdən əvvəl məbləğ düymənin üstündə görünür. Artıq işdirsə, iki qat ödənilir. Zaur isə özü gec qalıb: ona ödənilmir.",

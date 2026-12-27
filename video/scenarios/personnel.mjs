@@ -204,9 +204,9 @@ export default {
       },
       {
         voice: {
-          az: "Hansı bölməyə yazmaq lazım olduğunu axtarmırıq — «İndi doldur» basırıq. CRM bir-bir soruşur və cavabı harada tapmağı deyir. FİN vəsiqənin üstündədir: yeddi işarə, latın hərfləri və rəqəmlər.",
-          ru: "Искать, в каком разделе это пишут, не нужно — нажимаем «Заполнить сейчас». CRM спрашивает по одному и подсказывает, где найти ответ. FİN — на удостоверении: семь знаков, латинские буквы и цифры.",
-          en: "No need to look for the right section — press «Fill in now». The CRM asks one question at a time and tells you where to find the answer. The FİN is on the identity card: seven characters, Latin letters and digits.",
+          az: "Hansı bölməyə yazmaq lazım olduğunu axtarmırıq — «İndi doldur» basırıq. Proqram bir-bir soruşur və cavabı harada tapmağı deyir. FİN vəsiqənin üstündədir: yeddi işarə, latın hərfləri və rəqəmlər.",
+          ru: "Искать, в каком разделе это пишут, не нужно — нажимаем «Заполнить сейчас». Программа спрашивает по одному и подсказывает, где найти ответ. FİN — на удостоверении: семь знаков, латинские буквы и цифры.",
+          en: "No need to look for the right section — press «Fill in now». The program asks one question at a time and tells you where to find the answer. The FİN is on the identity card: seven characters, Latin letters and digits.",
         },
         do: async (p, l, h) => { await h.click([tid("dossier-ask-start")]); await waitFor(p, ASK); await h.holdUntil(0.55); await h.fill([ANSWER], FIN); },
       },
@@ -288,9 +288,9 @@ export default {
       },
       {
         voice: {
-          az: "Satış şöbəsindən Rauf Əliyevin şəxsi işi isə hələ boşdur: doqquz məlumat çatmır. Hamısını bir gündə yazmaq lazım deyil. «İndi doldur» basın, bilmədiyiniz sualda «Sonra» deyin — CRM qalanını növbəti dəfə soruşacaq.",
-          ru: "А личное дело Рауфа Алиева из отдела продаж пока пустое: не хватает девяти полей. Заполнять всё за один день не нужно. Нажмите «Заполнить сейчас», а на вопросе без ответа — «Потом»: остальное CRM спросит в следующий раз.",
-          en: "Rauf Əliyev from Sales, on the other hand, has an empty file: nine details are missing. There's no need to fill it all in one day. Press «Fill in now», and on a question you cannot answer press «Later» — the CRM will ask the rest next time.",
+          az: "Satış şöbəsindən Rauf Əliyevin şəxsi işi isə hələ boşdur: doqquz məlumat çatmır. Hamısını bir gündə yazmaq lazım deyil. «İndi doldur» basın, bilmədiyiniz sualda «Sonra» deyin — proqram qalanını növbəti dəfə soruşacaq.",
+          ru: "А личное дело Рауфа Алиева из отдела продаж пока пустое: не хватает девяти полей. Заполнять всё за один день не нужно. Нажмите «Заполнить сейчас», а на вопросе без ответа — «Потом»: остальное программа спросит в следующий раз.",
+          en: "Rauf Əliyev from Sales, on the other hand, has an empty file: nine details are missing. There's no need to fill it all in one day. Press «Fill in now», and on a question you cannot answer press «Later» — the program will ask the rest next time.",
         },
         // Not EMPLOYEES itself: the recorder thinks it is still there (the card opened by a click), and would not move.
         route: `${EMPLOYEES}#rauf`,
@@ -444,9 +444,9 @@ export default {
       },
       {
         voice: {
-          az: "İndi rəhbər — Kamran Hüseynov — öz kabinetinə daxil olur. Onda üçüncü blok da var: «Rəhbərlər üçün». «Təsdiq gözləyənlər»də Aynurun ərizəsi: günlər və qalıq. «Təsdiqlə» — və bildiriş dərhal Aynurun telefonundadır. CRM və Time-dakı ilə eyni növbədir: harada həll etsə, hər yerdə həll olunub.",
-          ru: "Теперь в свой кабинет входит руководитель — Камран Гусейнов. У него есть третий блок: «Для руководителей». В «Ждут решения» — заявление Айнур: дни и остаток. «Одобрить» — и уведомление сразу в телефоне Айнур. Это та же очередь, что в CRM и в Time: решил в одном месте — решено везде.",
-          en: "Now the manager, Kamran Hüseynov, signs in to his kabinet. He has a third block: «For managers». «Waiting for you» holds Aynur's application: the days and the balance. «Approve» — and the notification is on Aynur's phone at once. It is the same queue as in the CRM and in Time: decided in one place, decided everywhere.",
+          az: "İndi rəhbər — Kamran Hüseynov — öz kabinetinə daxil olur. Onda üçüncü blok da var: «Rəhbərlər üçün». «Təsdiq gözləyənlər»də Aynurun ərizəsi: günlər və qalıq. «Təsdiqlə» — və bildiriş dərhal Aynurun telefonundadır. Proqramdakı və Time-dakı ilə eyni növbədir: harada həll etsə, hər yerdə həll olunub.",
+          ru: "Теперь в свой кабинет входит руководитель — Камран Гусейнов. У него есть третий блок: «Для руководителей». В «Ждут решения» — заявление Айнур: дни и остаток. «Одобрить» — и уведомление сразу в телефоне Айнур. Это та же очередь, что в программе и в Time: решил в одном месте — решено везде.",
+          en: "Now the manager, Kamran Hüseynov, signs in to his kabinet. He has a third block: «For managers». «Waiting for you» holds Aynur's application: the days and the balance. «Approve» — and the notification is on Aynur's phone at once. It is the same queue as in the program and in Time: decided in one place, decided everywhere.",
         },
         do: async (p, l, h) => {
           await signIn(p, h, ...LEAD_IN);

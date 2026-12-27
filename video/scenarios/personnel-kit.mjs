@@ -44,9 +44,9 @@ export async function kabinetAddress(p) {
 
 /** A paper on the way: the WhatsApp message with its link, the paper itself on the phone, the name, the code, the signature. */
 const INVITED = { // the words of src/lib/esign/signing-templates.ts, up to the button
-  az: (paper) => `Salam! LeadDrive Demo sizə imzalamaq üçün sənəd göndərib: ${paper}. Sənədi açmaq və imzalamaq üçün düyməni basın.`,
-  ru: (paper) => `Здравствуйте! LeadDrive Demo отправила вам документ на подпись: ${paper}. Чтобы открыть и подписать его, нажмите кнопку.`,
-  en: (paper) => `Hello! LeadDrive Demo has sent you a document to sign: ${paper}. Tap the button to open and sign it.`,
+  az: (paper) => `Salam! Nümunə MMC sizə imzalamaq üçün sənəd göndərib: ${paper}. Sənədi açmaq və imzalamaq üçün düyməni basın.`,
+  ru: (paper) => `Здравствуйте! Nümunə MMC отправила вам документ на подпись: ${paper}. Чтобы открыть и подписать его, нажмите кнопку.`,
+  en: (paper) => `Hello! Nümunə MMC has sent you a document to sign: ${paper}. Tap the button to open and sign it.`,
 };
 export const invited = (phone, l, paper) => phone.note({ app: "chat", title: "LeadDrive", body: INVITED[l](paper) });
 export const openPaper = async (phone, person) => { const link = lastLink(person); if (!link) return console.log(`    ! no link to sign came to ${person}`); await phone.browse(`/sign/${link}`); await phone.waitFor("sign-go"); };

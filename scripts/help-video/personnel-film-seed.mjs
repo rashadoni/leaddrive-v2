@@ -88,8 +88,8 @@ const hr = async (path, options) => { const r = await call(`/api/v1/mtm/attendan
 // An earlier run's company steps aside: its history tables refuse to be deleted.
 await sql(`UPDATE organizations SET slug = 'old-' || id, "isActive" = false WHERE slug = $1`, SLUG)
 const hash = await bcrypt.hash(PASSWORD, 10)
-await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, settings, "maxUsers", "maxContacts", "updatedAt") VALUES ($1, 'LeadDrive Demo', $2, 'enterprise', '["crm","mtm"]', '{"crm":true,"mtm":true,"route-field":true}', $3::jsonb, 100, 1000, now())`, ORG, SLUG,
-  JSON.stringify({ language: "az", timezone: TZ, invoice: { companyName: "LeadDrive Demo", defaultCurrency: "AZN", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
+await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, settings, "maxUsers", "maxContacts", "updatedAt") VALUES ($1, 'Nümunə MMC', $2, 'enterprise', '["crm","mtm"]', '{"crm":true,"mtm":true,"route-field":true}', $3::jsonb, 100, 1000, now())`, ORG, SLUG,
+  JSON.stringify({ language: "az", timezone: TZ, invoice: { companyName: "Nümunə MMC", defaultCurrency: "AZN", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
 const admin = `film-u-${randomUUID().slice(0, 8)}`
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, 'az', true, now())`, admin, ORG, LOGIN, hash)
 // The HR specialist whom «Tabeli kim görür» opens the whole company's timesheet to: a CRM login, not a tracked employee.
@@ -255,7 +255,7 @@ step("files")
 const picture = async (svg) => `data:image/png;base64,${(await sharp(Buffer.from(svg)).png().toBuffer()).toString("base64")}`
 const signature = await picture(`<svg xmlns="http://www.w3.org/2000/svg" width="420" height="160"><path d="M20 112c34-70 58-92 66-78 9 16-30 88-20 92 12 4 34-66 50-64 13 2-12 50 2 52 16 3 26-46 42-44 12 2-6 38 6 40 14 2 24-34 38-32 11 2-4 28 8 30 22 4 52-40 96-42 30-1 52 10 92 4" fill="none" stroke="#1d3a8a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`)
 const stamp = await picture(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" font-family="DejaVu Sans, Arial, sans-serif" fill="#1f4fa3" text-anchor="middle"><g fill="none" stroke="#1f4fa3"><circle cx="160" cy="160" r="150" stroke-width="7"/><circle cx="160" cy="160" r="104" stroke-width="3"/></g><path id="r" d="M160 160m-120 0a120 120 0 1 1 240 0a120 120 0 1 1-240 0" fill="none"/><text font-size="25" letter-spacing="5"><textPath href="#r" startOffset="25%">LEADDRIVE DEMO</textPath></text><text x="160" y="152" font-size="30" font-weight="bold">NÜMUNƏ</text><text x="160" y="188" font-size="22">Bakı</text></svg>`)
-await call("/api/v1/settings/invoice", { method: "PUT", body: { companyName: "LeadDrive Demo", companyVoen: "9900000001", companyAddress: "Bakı şəh., Nümunə küç. 12", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor", signerSignatureUrl: signature, companyStampUrl: stamp } })
+await call("/api/v1/settings/invoice", { method: "PUT", body: { companyName: "Nümunə MMC", companyVoen: "9900000001", companyAddress: "Bakı şəh., Nümunə küç. 12", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor", signerSignatureUrl: signature, companyStampUrl: stamp } })
 
 // ── What the company has given out ─────────────────────────────────────────────────────────────────────────
 for (const [name, ...items] of [

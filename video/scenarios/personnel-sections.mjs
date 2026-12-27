@@ -89,9 +89,9 @@ export default {
     route: `${BASE}/timesheet`, title: v("Tabel", "Табель", "Timesheet"),
     scenes: [
       { voice: v(
-        "Tabel özü yığılır. Əməkdaş səhər telefonda «Günü başlat», axşam «Günü bitir» basır, CRM isə ayı doldurur. Hər sətir — bir əməkdaş, hər sütun — bir gün.",
-        "Табель собирается сам. Утром сотрудник нажимает в телефоне «Начать день», вечером — «Завершить день», а CRM заполняет месяц. Каждая строка — сотрудник, каждый столбец — день.",
-        "The timesheet fills itself. In the morning the employee presses «Start day» on the phone, in the evening «Finish day», and the CRM fills the month. Every row is an employee, every column is a day."),
+        "Tabel özü yığılır. Əməkdaş səhər telefonda «Günü başlat», axşam «Günü bitir» basır, proqram isə ayı doldurur. Hər sətir — bir əməkdaş, hər sütun — bir gün.",
+        "Табель собирается сам. Утром сотрудник нажимает в телефоне «Начать день», вечером — «Завершить день», а программа заполняет месяц. Каждая строка — сотрудник, каждый столбец — день.",
+        "The timesheet fills itself. In the morning the employee presses «Start day» on the phone, in the evening «Finish day», and the program fills the month. Every row is an employee, every column is a day."),
         ready: [tid("attendance-month-grid")], do: async (p, l, h) => { await waitFor(p, tid("attendance-month-grid")); const phone = await phoneOf(p, h, l, "aynur"); await phone.come(); await phone.press("time-tab-OwnWorkday"); await phone.see("office-workday-action"); await h.holdUntil(0.58); await phone.away(); await h.hover([PERSON("Aynur Məmmədova")]); await h.holdUntil(0.8); await h.hover([CELL("Aynur Məmmədova", 14)]); } },
       { voice: v(
         "Hərflərin mənası cədvəlin altındadır: iş günü, istirahət, xəstəlik, məzuniyyət, ezamiyyət. Qırmızı hərf — adam gəlməyib və səbəb yazılmayıb, qırmızı nida işarəsi — çıxış qeyd olunmayıb.",
@@ -136,9 +136,9 @@ export default {
         "«Employees» is the list of people whose working time is tracked. Every row has the personnel number, the position, the hire date, when the person came today and whether they have signed in to the Time app."),
         ready: [tid("employee-row")], do: async (p, l, h) => { await kabinetAddress(p); await waitFor(p, tid("employee-row")); await show(p, h, `${tid("employee-row")}:has-text('Aynur Məmmədova')`); } },
       { voice: v(
-        "«Yaxınlaşan müddətlər» unutmağa qoymur: Turalın müqaviləsi, Zaurun isə vəsiqəsi bu ay bitir. CRM bir ay və bir həftə əvvəl bildiriş göndərir. Həll olunubsa, «Baxıldı» basın və sətir gedir.",
-        "«Подходят сроки» не дают забыть: в этом месяце кончается договор Турала и удостоверение Заура. CRM присылает уведомление за месяц и за неделю. Разобрались — нажмите «Разобрались», и строка уйдёт.",
-        "«Deadlines ahead» does not let you forget: this month Tural's contract and Zaur's identity card run out. The CRM sends a notification a month and a week ahead. Once that is done, press «Dealt with», and the line goes away."),
+        "«Yaxınlaşan müddətlər» unutmağa qoymur: Turalın müqaviləsi, Zaurun isə vəsiqəsi bu ay bitir. Proqram bir ay və bir həftə əvvəl bildiriş göndərir. Həll olunubsa, «Baxıldı» basın və sətir gedir.",
+        "«Подходят сроки» не дают забыть: в этом месяце кончается договор Турала и удостоверение Заура. Программа присылает уведомление за месяц и за неделю. Разобрались — нажмите «Разобрались», и строка уйдёт.",
+        "«Deadlines ahead» does not let you forget: this month Tural's contract and Zaur's identity card run out. The program sends a notification a month and a week ahead. Once that is done, press «Dealt with», and the line goes away."),
         do: async (p, l, h) => { const DAY = (kind) => `${tid("deadline-row")}[data-kind="${kind}"]`; await waitFor(p, tid("personnel-deadlines")); await show(p, h, DAY("contract")); await h.holdUntil(0.35); await show(p, h, DAY("document")); await h.holdUntil(0.75); await show(p, h, `${DAY("document")} ${tid("deadline-close")}`); await press(p, h, `${DAY("document")} ${tid("deadline-close")}`); } },
       { voice: v(
         "Yeni əməkdaş gəlib. «Əməkdaş əlavə et» — ad, WhatsApp nömrəsi, vəzifə və işə qəbul tarixi kifayətdir. Şifrə yazmaq lazım deyil: əməkdaş onu telefonuna gələn kodla özü qoyur.",
@@ -152,9 +152,9 @@ export default {
           await p.locator(`${f} input[type=date]`).first().fill(process.env.GUIDE_HIRE_DATE || "2026-12-21").catch(() => {});
         } },
       { voice: v(
-        "«Əlavə et» — və əməkdaş siyahıdadır, tabel nömrəsini CRM özü verib. Adamlar çoxdursa, onları Excel faylı ilə bir dəfəyə yükləmək olar: «Əməkdaşları yüklə».",
-        "«Добавить» — и сотрудник в списке, табельный номер CRM выдала сама. Если людей много, их можно загрузить разом из файла Excel: «Загрузить сотрудников».",
-        "«Add» — and the employee is in the list; the CRM issued the personnel number itself. If there are many people, load them all at once from an Excel file: «Load employees»."),
+        "«Əlavə et» — və əməkdaş siyahıdadır, tabel nömrəsini proqram özü verib. Adamlar çoxdursa, onları Excel faylı ilə bir dəfəyə yükləmək olar: «Əməkdaşları yüklə».",
+        "«Добавить» — и сотрудник в списке, табельный номер программа выдала сама. Если людей много, их можно загрузить разом из файла Excel: «Загрузить сотрудников».",
+        "«Add» — and the employee is in the list; the program issued the personnel number itself. If there are many people, load them all at once from an Excel file: «Load employees»."),
         do: async (p, l, h) => { await press(p, h, `${tid("attendance-add-employee-form")} button[type=submit]`); await waitFor(p, tid("attendance-employee-added"), 8000); await h.holdUntil(0.35); await show(p, h, tid("attendance-employee-added")); await h.holdUntil(0.7); await top(p); await h.hover([`button:has-text('${beat(l, "Əməkdaşları yüklə", "Загрузить сотрудников", "Load employees")}')`]); } },
       { voice: v(
         "«Kim artıq Time-dadır» şöbələr üzrə göstərir ki, tətbiqə hələ kim daxil olmayıb. Vərəqəni çap edib paylayın: orada QR-kod, şirkətin qısa adı və addımlar var. Səbinə telefonunda nömrəsini yazır, kodu alır və şifrəsini özü qoyur. iPhone-u olanlar isə brauzerdən «Kabinetim»ə girir.",
@@ -167,9 +167,9 @@ export default {
         "Find an employee by name, position or phone, or choose a department. The «Card» button opens everything about them: the personal file, the contract, leave and documents. The card has a lesson of its own."),
         do: async (p, l, h) => { await centre(p, "#employee-search"); await h.fill(["#employee-search"], "Rauf"); await h.holdUntil(0.5); await h.hover([`${tid("employee-row")} a`]); } },
       { voice: v(
-        "«Filiallar» — ofislərin ünvanı və radiusu. Əməkdaş girişdəki QR-kodu skan edəndə CRM bilir ki, o, həqiqətən bu filialdadır. İkinci bölmədə hər kəsin əsas filialı seçilir.",
-        "«Филиалы» — адреса офисов и радиус вокруг них. Когда сотрудник сканирует QR-код на входе, CRM знает, что он действительно в этом филиале. Во второй вкладке каждому выбирают основной филиал.",
-        "«Branches» are the offices' addresses and the radius around them. When an employee scans the QR code at the entrance, the CRM knows they really are at that branch. The second tab sets everyone's primary branch."),
+        "«Filiallar» — ofislərin ünvanı və radiusu. Əməkdaş girişdəki QR-kodu skan edəndə proqram bilir ki, o, həqiqətən bu filialdadır. İkinci bölmədə hər kəsin əsas filialı seçilir.",
+        "«Филиалы» — адреса офисов и радиус вокруг них. Когда сотрудник сканирует QR-код на входе, программа знает, что он действительно в этом филиале. Во второй вкладке каждому выбирают основной филиал.",
+        "«Branches» are the offices' addresses and the radius around them. When an employee scans the QR code at the entrance, the program knows they really are at that branch. The second tab sets everyone's primary branch."),
         route: `${BASE}/people?tab=branches`, ready: [tid("branch-row")],
         do: async (p, l, h) => { await waitFor(p, tid("branch-row")); await h.hover([`${tid("branch-row")} >> nth=1`]); await h.holdUntil(0.65); await h.click([`${tid("attendance-branches")} [role=group] button >> nth=1`]); await waitFor(p, tid("branch-employee")); await h.hover([tid("branch-employee")]); } },
       { voice: v(
