@@ -15,7 +15,7 @@ ALTER TABLE "bills"
   ADD COLUMN "monthlyBillId" TEXT,
   ADD COLUMN "monthlyOn" DATE,
   ADD CONSTRAINT "bills_one_answer_check" CHECK ("approvedAt" IS NULL OR "refusedAt" IS NULL),
-  ADD CONSTRAINT "bills_refusal_said_check" CHECK ("refusedAt" IS NULL OR ("refusedBy" IS NOT NULL AND length(btrim("refusalReason")) > 0));
+  ADD CONSTRAINT "bills_refusal_said_check" CHECK ("refusedAt" IS NULL OR ("refusedBy" IS NOT NULL AND "refusalReason" IS NOT NULL AND length(btrim("refusalReason")) > 0));
 CREATE UNIQUE INDEX "bills_monthlyBillId_monthlyOn_key" ON "bills"("monthlyBillId", "monthlyOn");
 
 -- From which of our accounts it was paid; empty — nobody said, or cash.
