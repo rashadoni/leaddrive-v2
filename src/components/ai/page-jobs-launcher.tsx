@@ -9,7 +9,7 @@
  * screen. The question goes to the same Da Vinci conversation as every other entry (`davinci:open`).
  */
 import { useState } from "react"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { ChevronRight, FileText, FileUp, ListPlus, ScanText, Send, Sparkles, type LucideIcon } from "lucide-react"
@@ -56,7 +56,6 @@ function JobRow({ job, onOpen }: { job: PageJob; onOpen: (job: PageJob) => void 
 export function PageJobsLauncher() {
   const t = useTranslations("pageJobs")
   const pathname = usePathname() ?? ""
-  const tab = useSearchParams()?.get("tab") ?? null
   const router = useRouter()
   const { data: session } = useSession()
   const { has } = useOrgModules()
@@ -65,7 +64,7 @@ export function PageJobsLauncher() {
   const mark = useNewMark("davinci.page")
 
   const role = ((session?.user as { role?: string } | undefined)?.role || "viewer") as Role
-  const jobs = pageJobIds(pathname, tab).map((id) => PAGE_JOBS[id]).filter((job) => (
+  const jobs = pageJobIds(pathname).map((id) => PAGE_JOBS[id]).filter((job) => (
     has(job.module) && (!job.needs || has(job.needs)) && (!job.adminOnly || isAdmin(role))
       && checkPermission(role, job.scope, job.action)
   ))

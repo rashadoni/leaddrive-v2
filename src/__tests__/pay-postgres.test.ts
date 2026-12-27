@@ -73,7 +73,7 @@ pgDescribe("«Biz ödəyirik» on a real Postgres", () => {
   let prisma!: typeof import("@/lib/prisma").prisma
   let bypass!: typeof import("@/lib/rls-context").runWithRlsBypass
   let issue!: typeof import("@/lib/finance/pay/monthly").issueMonthlyBills
-  let countAsked!: typeof import("@/lib/finance/pay/store").countAsked
+  let loadAsked!: typeof import("@/lib/finance/pay/store").loadAsked
   let route!: Routes
   let createdDb = false
   let createdRole = false
@@ -127,7 +127,7 @@ ALTER TABLE "bill_payments" DROP COLUMN "bankAccountId"; ALTER TABLE "e_qaime_in
     prisma = (await import("@/lib/prisma")).prisma
     bypass = (await import("@/lib/rls-context")).runWithRlsBypass
     issue = (await import("@/lib/finance/pay/monthly")).issueMonthlyBills
-    countAsked = (await import("@/lib/finance/pay/store")).countAsked
+    loadAsked = (await import("@/lib/finance/pay/store")).loadAsked
     const at = async (load: Promise<object>) => (await load) as Record<string, never>
     const [base, one, consent, payments, back, move, agreeMany, payMany, ruleRoute, monthly, monthlyOne, file, requisites, stats, byHand, bellRoute] = await Promise.all([
       at(import("@/app/api/finance/pay/route")), at(import("@/app/api/finance/pay/[id]/route")), at(import("@/app/api/finance/pay/[id]/consent/route")), at(import("@/app/api/finance/pay/[id]/payments/route")), at(import("@/app/api/finance/pay/[id]/payments/[paymentId]/route")),
@@ -211,7 +211,7 @@ ALTER TABLE "bill_payments" DROP COLUMN "bankAccountId"; ALTER TABLE "e_qaime_in
     // The API of before this screen asks the same.
     expect((await call("byHand", "POST", { id: big.slice(5) }, { amount: "2400" })).body.code).toBe("NEEDS_APPROVAL")
     // The panel's tile names as many as the list has in the group.
-    expect(await bypass(() => countAsked(ORG, new Date()))).toBe(1)
+    expect(await bypass(() => loadAsked(ORG, new Date()))).toHaveLength(1)
     const own = await call("consent", "POST", { id: big }, { answer: "yes" })
     expect([own.status, own.body.code]).toEqual([403, "OWN"])
     expect((await call("consent", "POST", { id: big }, { answer: "remind" })).body.code).toBe("TOO_SOON")
@@ -293,7 +293,7 @@ ALTER TABLE "bill_payments" DROP COLUMN "bankAccountId"; ALTER TABLE "e_qaime_in
     const agreed = await bill("agreed", { totalAmount: 200, balanceDue: 200 })
     await order("o-agreed", { billId: "agreed", approvedBy: `admin-${ORG}`, approvedAt: due(-1), amount: 200 })
     expect((await list()).rows.map((row) => row.key).sort()).toEqual(["bill-agreed", "bill-asked"])
-    expect(await bypass(() => countAsked(ORG, new Date()))).toBe(1)
+    expect(await bypass(() => loadAsked(ORG, new Date()))).toHaveLength(1)
     expect([(await rowOf(asked))!.group, (await rowOf(agreed))!.consent]).toMatchObject(["ask", { state: "given", by: "admin" }])
     as("admin")
     await call("consent", "POST", { id: asked }, { answer: "yes" })
