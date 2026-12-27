@@ -192,7 +192,7 @@ const mine = (token, path, body) => call(`/api/v2/mtm/mobile/route-field/attenda
 const next = (n) => { let d = TODAY; while (n) { d = add(d, 1); if (!OFF.includes(weekday(d))) n-- } return d }
 const aynur = await time("Aynur Məmmədova"), rauf = await time("Rauf Əliyev"), zaur = await time("Zaur Nəbiyev"), elchin = await time("Elçin Babayev")
 await mine(aynur, "/requests", { clientRequestId: randomUUID(), kind: "ANNUAL_LEAVE", unit: "DAYS", startDate: next(14), endDate: add(next(14), 6), reason: "Əmək məzuniyyəti", attachmentIds: [] })
-await mine(zaur, "/requests", { clientRequestId: randomUUID(), kind: "TIME_CORRECTION", unit: "HOURS", startDate: back(1), endDate: back(1), startTime: "08:55", endTime: "18:10", reason: "Dünən çıxışı qeyd etməyi unutdum", attachmentIds: [] })
+await mine(zaur, "/requests", { clientRequestId: randomUUID(), kind: "TIME_CORRECTION", unit: "HOURS", startDate: back(1), endDate: back(1), startTime: "08:55", endTime: "18:10", reason: "Çıxışı qeyd etməyi unutdum", attachmentIds: [] })
 await mine(elchin, "/requests", { clientRequestId: randomUUID(), kind: "HOURLY_ABSENCE", unit: "HOURS", startDate: next(1), endDate: next(1), startTime: "15:00", endTime: "17:00", reason: "Həkim qəbulu", attachmentIds: [] })
 
 step("requests")

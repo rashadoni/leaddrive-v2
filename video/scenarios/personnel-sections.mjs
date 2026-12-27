@@ -67,9 +67,9 @@ export default {
         "«Waiting for your decision» holds the employees' requests. Elçin asks for two hours tomorrow to see a doctor. «Approve» — the answer is on his phone at once, and the timesheet will not count those hours as absence."),
         do: async (p, l, h) => { await show(p, h, REQUEST("Elçin Babayev")); await h.holdUntil(0.45); const phone = await phoneOf(p, h, l, "elchin"); await press(p, h, `${REQUEST("Elçin Babayev")} button >> nth=0`); await phone.come(); await phone.push(); await h.holdUntil(0.97); await phone.away(); } },
       { voice: v(
-        "Zaur dünən çıxışı qeyd etməyi unudub və düzəliş istəyir: səkkiz əlli beşdən on səkkiz ona qədər. Təsdiqləyəndə onun günü tabeldə düzəlir, düzəlişin izi isə qalır.",
-        "Заур вчера забыл отметить уход и просит исправление: с восьми пятидесяти пяти до восемнадцати десяти. После одобрения его день в табеле исправится, а след исправления останется.",
-        "Yesterday Zaur forgot to mark when he left and asks for a correction: from eight fifty-five to six ten in the evening. Once approved, his day in the timesheet is put right, and the trace of the correction stays."),
+        "Zaur ötən iş günü çıxışı qeyd etməyi unudub və düzəliş istəyir: səkkiz əlli beşdən on səkkiz ona qədər. Təsdiqləyəndə onun günü tabeldə düzəlir, düzəlişin izi isə qalır.",
+        "Заур в прошлый рабочий день забыл отметить уход и просит исправление: с восьми пятидесяти пяти до восемнадцати десяти. После одобрения его день в табеле исправится, а след исправления останется.",
+        "On the last working day Zaur forgot to mark when he left and asks for a correction: from eight fifty-five to six ten in the evening. Once approved, his day in the timesheet is put right, and the trace of the correction stays."),
         do: async (p, l, h) => { await show(p, h, REQUEST("Zaur Nəbiyev")); await h.holdUntil(0.62); await press(p, h, `${REQUEST("Zaur Nəbiyev")} button >> nth=0`); } },
       { voice: v(
         "Yanında — «Diqqətinizi tələb edir»: bu gün gecikən və səbəbsiz gəlməyənlər. «Hamısını seç» — və bir düymə ilə hamısından izahat istəmək olar. Məzuniyyətdə və ya ezamiyyətdə olanlar bura düşmür.",
@@ -247,9 +247,9 @@ export default {
         "«Explanations» keeps the written answers about the month's late arrivals and absences in one place. No paper to collect: the employee writes the explanation on the phone, in the Time app."),
         ready: [tid("attendance-explanation-row")], do: async (p, l, h) => { await waitFor(p, tid("attendance-explanation-row")); await h.hover([tid("attendance-explanations")]); } },
       { voice: v(
-        "Birinci siyahı — «Qərar gözləyir». Rauf dünən iyirmi beş dəqiqə gecikib və yazıb: səhər müştəri ilə görüşüb, sonra ofisə gəlib. Kimin nə vaxt soruşduğu da görünür.",
-        "Первый список — «Ждут решения». Рауф вчера опоздал на двадцать пять минут и пишет: утром встречался с клиентом, потом приехал в офис. Видно и то, кто спросил.",
-        "The first list is «Waiting for a decision». Yesterday Rauf was twenty-five minutes late and writes that he met a customer in the morning and then came to the office. It also shows who asked."),
+        "Birinci siyahı — «Qərar gözləyir». Rauf ötən iş günü iyirmi beş dəqiqə gecikib və yazıb: səhər müştəri ilə görüşüb, sonra ofisə gəlib. Kimin nə vaxt soruşduğu da görünür.",
+        "Первый список — «Ждут решения». Рауф в прошлый рабочий день опоздал на двадцать пять минут и пишет: утром встречался с клиентом, потом приехал в офис. Видно и то, кто спросил.",
+        "The first list is «Waiting for a decision». On the last working day Rauf was twenty-five minutes late and writes that he met a customer in the morning and then came to the office. It also shows who asked."),
         do: async (p, l, h) => { await h.hover([tid("attendance-explanation-row")]); await h.holdUntil(0.45); await h.hover([tid("attendance-explanation-answer")]); } },
       { voice: v(
         "Səbəb üzrlüdürsə — «Qəbul et», deyilsə — «Qəbul etmə». Qərarınız dərhal Raufun telefonundadır. Gecikmə tabeldə qalır, yanında isə izahat və sizin qərarınız.",

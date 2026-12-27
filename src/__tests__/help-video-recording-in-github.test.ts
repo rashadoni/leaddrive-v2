@@ -43,6 +43,18 @@ describe("the next master set", () => {
   })
 })
 
+describe("the voice and the camera", () => {
+  it("each machine is given the voice of the very lessons it films", () => {
+    const workflow = readFileSync(".github/workflows/record-personnel-lessons.yml", "utf8")
+    const job = (name: string, next: string) => workflow.slice(workflow.indexOf(`\n  ${name}:`), workflow.indexOf(`\n  ${next}:`))
+    for (const text of [job("narrate", "film"), job("film", "films")]) {
+      expect(text).toContain("matrix: ${{ fromJSON(needs.plan.outputs.films) }}")
+      expect(text).toContain("LESSONS: ${{ matrix.lessons }}")
+      expect(text).toContain("name: narration-${{ matrix.name }}")
+    }
+  })
+})
+
 describe("the narration", () => {
   const made = "video/.tmp-guides/audio/personnel-reports.ru"
   let bin = ""
