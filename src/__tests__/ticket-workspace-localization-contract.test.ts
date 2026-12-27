@@ -102,7 +102,7 @@ describe("ticket workspace localization contract", () => {
   })
 
   it("keeps ordinary ticket-detail actions on shared button tokens", () => {
-    for (const testId of ["ticket-context-toggle", "ticket-send-message"]) {
+    for (const testId of ["ticket-escalate", "ticket-send-message"]) {
       const start = detailSource.indexOf(`data-testid="${testId}"`)
       expect(start).toBeGreaterThanOrEqual(0)
       expect(detailSource.slice(start, start + 500)).not.toContain("bg-orange-")

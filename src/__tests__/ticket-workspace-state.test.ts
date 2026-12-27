@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { safeTicketReturnTo, ticketDetailHref, ticketScrollStorageKey } from "@/lib/ticketing/workspace-state"
 
 const queueSource = readFileSync("src/app/(dashboard)/tickets/page.tsx", "utf8")
+const heroSource = readFileSync("src/components/tickets/card/ticket-hero.tsx", "utf8")
 const detailSource = readFileSync("src/app/(dashboard)/tickets/[id]/page.tsx", "utf8")
 const reportSource = readFileSync("src/components/tickets/ticketing-report.tsx", "utf8")
 const dataTableSource = readFileSync("src/components/data-table.tsx", "utf8")
@@ -80,13 +81,10 @@ describe("ticket workspace navigation state", () => {
 
   it("keeps queue and case work above narrow-screen overflow", () => {
     expect(queueSource).toContain('descriptionClassName="hidden sm:block"')
-    expect(detailSource).toContain('className="flex min-w-0 overflow-x-auto')
-    expect(detailSource).toContain('sm:grid sm:grid-cols-4 sm:overflow-hidden')
-    expect(detailSource).toContain("sm:grid-cols-4")
-    expect(detailSource).toContain("xl:grid-cols-7")
-    expect(detailSource).toContain('className="grid min-w-0 gap-4 lg:grid-cols-3"')
-    expect(detailSource).toContain('className="flex min-w-0 flex-col gap-4 lg:col-span-2"')
-    expect(detailSource).toContain('className="support-case-workspace"')
+    // The columns follow the card's own width, and the six stages scroll inside the band.
+    expect(detailSource).toContain("@[900px]:grid-cols-[minmax(0,1fr)_340px]")
+    expect(heroSource).toContain("overflow-x-auto")
+    expect(detailSource).toContain('className="support-case-workspace @container')
     expect(detailSource).toContain("max-w-full whitespace-normal")
   })
 

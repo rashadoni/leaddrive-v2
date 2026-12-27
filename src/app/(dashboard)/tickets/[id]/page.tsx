@@ -3,22 +3,24 @@
 import { formatDateTime } from "@/lib/format-date"
 import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { useState, useEffect, useCallback, useRef, useMemo } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PANEL } from "@/components/invoices/board/kit"
+import { Block, useCardDays } from "@/components/tasks/card/kit"
+import { MoreActions } from "@/components/record-actions/record-actions"
+import { TicketHero } from "@/components/tickets/card/ticket-hero"
+import { TicketMessage } from "@/components/tickets/card/ticket-message"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Select } from "@/components/ui/select"
-import { ArrowLeft, Clock, Send, Lock, Star, Loader2, Bot, FileText, Zap, UserCheck, RefreshCw, AlertTriangle, UserPlus, BookOpen, ChevronLeft, ChevronRight, Keyboard, Timer, Play, MessageSquareWarning, Pencil, CheckCircle2, Copy, ShieldCheck, Paperclip, X } from "lucide-react"
-import { parseChatDescription, ChatHistoryView, ChatBubble } from "@/components/tickets/chat-history-view"
-import { agentCommentView } from "@/lib/ticketing/chat-transcript"
-import { InfoHint } from "@/components/info-hint"
-import { useAutoTour } from "@/components/tour/tour-provider"
-import { TourReplayButton } from "@/components/tour/tour-replay-button"
+import { ArrowLeft, Send, Lock, Star, Loader2, Bot, FileText, Zap, UserCheck, RefreshCw, AlertTriangle, UserPlus, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Keyboard, Timer, Play, Route, MessageSquareWarning, Pencil, CheckCircle2, Copy, ShieldCheck, Paperclip, X } from "lucide-react"
+import { parseChatDescription, ChatHistoryView } from "@/components/tickets/chat-history-view"
+import { useAutoTour, useTour } from "@/components/tour/tour-provider"
 import { HelpButton } from "@/components/help/help-button"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { useTicketShortcuts, TICKET_SHORTCUTS } from "@/hooks/use-ticket-shortcuts"
@@ -34,6 +36,7 @@ import { toast } from "sonner"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { MacroAction } from "@/lib/ticket-macros/presentation"
 import { parseTicketReplyDraft, serializeTicketReplyDraft, ticketDraftStorageKey } from "@/lib/ticketing/ticket-draft"
+import { LinkedText } from "@/components/ui/linked-text"
 import { formatFileSize } from "@/lib/format-file-size"
 
 interface TicketData {
@@ -82,11 +85,6 @@ interface CommentData {
   createdAt: string
   userName?: string | null
   attachments?: TicketAttachmentData[]
-}
-
-/** Photos a browser draws: shown in the comment, not as a paperclip link. */
-function isInlineImage(mimeType: string | null | undefined): boolean {
-  return /^image\/(jpeg|png|webp|gif)$/i.test(mimeType ?? "")
 }
 
 interface TicketAttachmentData {
@@ -218,24 +216,10 @@ interface CustomerContextData {
   }>
 }
 
-const STATUS_STYLES: Record<string, { className: string }> = {
-  new: { className: "bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-300" },
-  open: { className: "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300" },
-  in_progress: { className: "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300" },
-  waiting: { className: "bg-muted text-muted-foreground" },
-  resolved: { className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300" },
-  closed: { className: "bg-muted text-foreground" },
-}
+/** The last words of a long talk are the ones to answer; the rest open by a press. */
+const MESSAGES_SHOWN = 8
 
 const STATUS_PIPELINE = ["new", "open", "in_progress", "waiting", "resolved", "closed"]
-const STATUS_PIPELINE_COLORS: Record<string, string> = {
-  new: "bg-orange-700 text-white",
-  open: "bg-blue-600 text-white",
-  in_progress: "bg-amber-500 text-white",
-  waiting: "bg-zinc-600 text-white",
-  resolved: "bg-emerald-600 text-white",
-  closed: "bg-zinc-700 text-white",
-}
 
 const PRIORITY_STYLES: Record<string, { className: string }> = {
   urgent: { className: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300" },
@@ -250,32 +234,13 @@ function formatDate(d: string | null, locale: string) {
   return formatDateTime(d, locale)
 }
 
-function getSlaTimeLeft(
-  slaDueAt: string | null,
-  status: string,
-  resolvedLabel: string,
-  breachedLabel: string,
-  hrAbbr = "h",
-  minAbbr = "m",
-  secAbbr = "s",
-): { text: string; breached: boolean; urgent: boolean } {
-  if (!slaDueAt) return { text: "—", breached: false, urgent: false }
-  if (status === "resolved" || status === "closed") return { text: resolvedLabel, breached: false, urgent: false }
-  const diff = new Date(slaDueAt).getTime() - Date.now()
-  if (diff <= 0) return { text: breachedLabel, breached: true, urgent: false }
-  const hours = Math.floor(diff / 3600000)
-  const minutes = Math.floor((diff % 3600000) / 60000)
-  const seconds = Math.floor((diff % 60000) / 1000)
-  const urgent = diff < 2 * 3600000 // less than 2 hours
-  const text = urgent
-    ? `${hours}${hrAbbr} ${minutes.toString().padStart(2, "0")}${minAbbr} ${seconds.toString().padStart(2, "0")}${secAbbr}`
-    : `${hours}${hrAbbr} ${minutes}${minAbbr}`
-  return { text, breached: false, urgent }
-}
-
-function getInitials(str: string | null): string {
-  if (!str) return "?"
-  return str.split(" ").map(w => w[0]).join("").toUpperCase().slice(0, 2)
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid min-h-12 grid-cols-[92px_minmax(0,1fr)] items-center gap-3 border-b py-1.5 last:border-b-0">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <div className="min-w-0 [overflow-wrap:anywhere]">{children}</div>
+    </div>
+  )
 }
 
 export default function TicketDetailPage() {
@@ -290,6 +255,8 @@ export default function TicketDetailPage() {
   const params = useParams()
   const searchParams = useSearchParams()
   useAutoTour("ticketDetail")
+  const { isTourCompleted, resetTour, startTour, activeTour } = useTour()
+  const { moment } = useCardDays()
   const { data: session } = useSession()
   const ticketId = params.id as string
   const returnTo = safeTicketReturnTo(searchParams.get("returnTo"))
@@ -300,6 +267,7 @@ export default function TicketDetailPage() {
   const [newComment, setNewComment] = useState("")
   const [isInternal, setIsInternal] = useState(false)
   const [showInternal, setShowInternal] = useState(true)
+  const [allMessages, setAllMessages] = useState(false)
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState("")
   const [attachments, setAttachments] = useState<TicketAttachmentData[]>([])
@@ -353,7 +321,6 @@ export default function TicketDetailPage() {
   const [contextError, setContextError] = useState(false)
   const [contextRetryKey, setContextRetryKey] = useState(0)
   const [ticketCalls, setTicketCalls] = useState<TicketCallLog[]>([])
-  const [showContext, setShowContext] = useState(true)
   const [context360Collapsed, setContext360Collapsed] = useState(false)
   const [macros, setMacros] = useState<TicketMacroData[]>([])
   const [handleTimer, setHandleTimer] = useState(0)
@@ -564,9 +531,9 @@ export default function TicketDetailPage() {
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onVisible) }
   }, [fetchTicket])
 
-  // Live SLA countdown — tick every second
+  // Live SLA countdown: the band says minutes
   useEffect(() => {
-    const interval = setInterval(() => setTick(t => t + 1), 1000)
+    const interval = setInterval(() => setTick(t => t + 1), 15_000)
     return () => clearInterval(interval)
   }, [])
 
@@ -617,7 +584,7 @@ export default function TicketDetailPage() {
 
   // Fetch Customer 360 context when toggled
   useEffect(() => {
-    if (showContext && !customerContext && ticketId) {
+    if (!customerContext && ticketId) {
       setContextLoading(true)
       setContextError(false)
       fetch(`/api/v1/tickets/${ticketId}/context`, { headers }).then(r => r.json()).then(j => {
@@ -625,7 +592,7 @@ export default function TicketDetailPage() {
         else setContextError(true)
       }).catch(() => setContextError(true)).finally(() => setContextLoading(false))
     }
-  }, [showContext, customerContext, ticketId, headers, contextRetryKey])
+  }, [customerContext, ticketId, headers, contextRetryKey])
 
   const fetchTicketCalls = useCallback(() => {
     if (!ticketId) return
@@ -830,11 +797,11 @@ export default function TicketDetailPage() {
     }
   }
 
-  const handleUpdateStatus = async () => {
-    if (!ticket || newStatus === ticket.status) return
+  const moveTo = async (status: string) => {
+    if (!ticket || status === ticket.status || updatingStatus) return
     setUpdatingStatus(true)
     try {
-      const json = await updateTicketFields({ status: newStatus }, t("statusUpdated"))
+      const json = await updateTicketFields({ status }, t("statusUpdated"))
       if (json?.closureRequest) {
         setRecentClosureRequest(json.closureRequest)
         setClosureLinkCopied(false)
@@ -842,6 +809,12 @@ export default function TicketDetailPage() {
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : t("actionFailed"))
     } finally { setUpdatingStatus(false) }
+  }
+
+  const compose = (internal: boolean) => {
+    setIsInternal(internal)
+    commentRef.current?.focus({ preventScroll: true })
+    commentRef.current?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
   }
 
   const handleCopyClosureLink = async (url: string) => {
@@ -993,16 +966,16 @@ export default function TicketDetailPage() {
     )
   }
 
-  const statusStyle = STATUS_STYLES[ticket.status] || STATUS_STYLES.new
   const priorityStyle = PRIORITY_STYLES[ticket.priority] || PRIORITY_STYLES.medium
   const comments = ticket.comments || []
   const sortedComments = [...comments].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
   const filteredComments = showInternal ? sortedComments : sortedComments.filter(c => !c.isInternal)
+  const earlier = allMessages ? 0 : Math.max(0, filteredComments.length - MESSAGES_SHOWN)
+  const finished = ticket.status === "resolved" || ticket.status === "closed"
   const composerAttachments = draftAttachmentIds
     .map(id => attachments.find(attachment => attachment.id === id))
     .filter((attachment): attachment is TicketAttachmentData => Boolean(attachment))
-  const sla = getSlaTimeLeft(ticket.slaDueAt, ticket.status, t("statusResolved"), t("slaBreached"), t("hrAbbr"), t("minAbbr"), t("secAbbr")) // recalculates every `tick`
-  void tick // ensure re-render on tick
+  void tick // the band counts the time left itself; a tick redraws it
   const channelLabels: Record<string, string> = {
     portal: t("channelPortal"),
     email: t("channelEmail"),
@@ -1072,8 +1045,8 @@ export default function TicketDetailPage() {
     <SupportPageShell
       data-testid="ticket-detail-workspace"
       width="fluid"
-      className="support-case-workspace"
-      title={ticket.subject}
+      className="support-case-workspace @container [&>header]:border-b-0 [&>header]:pb-0"
+      title={ticket.ticketNumber}
       titleSize="compact"
       leading={<>
         <Button data-testid="ticket-detail-back" variant="ghost" size="icon" className="h-11 w-11 sm:h-9 sm:w-9" aria-label={tc("back")} onClick={() => navigateSafely(returnTo)}>
@@ -1098,69 +1071,22 @@ export default function TicketDetailPage() {
             <ChevronRight className="h-4 w-4" />
           </Button>
       </>}
-      utilities={<>
-            <div className="hidden shrink-0 items-center gap-2 sm:flex">
-              <TourReplayButton tourId="ticketDetail" />
-              <HelpButton slug="ticket-detail" variant="label" className="shrink-0" />
-            </div>
-          <div className="flex min-h-11 items-center gap-2 sm:hidden">
-            <TourReplayButton tourId="ticketDetail" className="min-h-11 px-2" />
-            <HelpButton slug="ticket-detail" className="h-11 w-11 shrink-0" />
-          </div>
-      </>}
-      description={<span className="flex flex-wrap items-center gap-2">
-            <span data-tour-id="ticket-header-sla" className="text-xs text-muted-foreground font-mono">{ticket.ticketNumber}</span>
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Timer className="h-3 w-3" />
-              {handleTimer >= 3600
-                ? t("handleTimerHoursMinutes", { hours: Math.floor(handleTimer / 3600), minutes: Math.floor((handleTimer % 3600) / 60) })
-                : t("handleTimerMinutesSeconds", { minutes: Math.floor(handleTimer / 60), seconds: (handleTimer % 60).toString().padStart(2, "0") })}
-            </span>
-            {ticket.category && <Badge variant="outline" className="text-xs">{categoryLabel(ticket.category)}</Badge>}
-            <MadeThrough type="ticket" id={ticket.id} />
-          </span>}
-      actions={<div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto pb-1 xl:w-auto xl:pb-0">
-          {ticket.status !== "resolved" && ticket.status !== "closed" && (
-            <>
-              <Button
-                data-testid="ticket-escalate"
-                size="sm" variant="outline"
-                className="h-11 shrink-0 border-amber-300 text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/30 sm:h-9"
-                onClick={handleEscalate}
-                disabled={ticket.priority === "critical" || updatingStatus}
-              >
-                <AlertTriangle className="h-3.5 w-3.5 mr-1.5" /> {t("escalate")}
-              </Button>
-              <Button
-                size="sm" variant="outline"
-                className="h-11 shrink-0 sm:h-9"
-                onClick={handleAssignToMe}
-                disabled={updatingAssignee}
-              >
-                <UserPlus className="h-3.5 w-3.5 mr-1.5" /> {t("assignToMe")}
-              </Button>
-            </>
-          )}
-          {ticket.category !== "complaint" && (
-            <Button
-              size="sm" variant="outline"
-              className="h-11 shrink-0 border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-900/20 sm:h-9"
-              onClick={() => setConvertOpen(true)}
-              title={t("complaintsMoveFull")}
-            >
-              <MessageSquareWarning className="h-3.5 w-3.5 mr-1.5" /> {t("complaintsMove")}
-            </Button>
-          )}
-          {ticket.category === "complaint" && (
-              <Button size="sm" variant="outline" className="h-11 border-amber-300 text-amber-700 dark:border-amber-800 dark:text-amber-300 sm:h-9" onClick={() => navigateSafely(`/complaints/${ticketId}`)}>
-                <MessageSquareWarning className="h-3.5 w-3.5 mr-1.5" /> {t("inComplaints")}
-              </Button>
-          )}
+      utilities={<span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <span className="flex items-center gap-1 tabular-nums" title={t("card.timerHint")}>
+          <Timer className="h-3.5 w-3.5" aria-hidden />
+          {handleTimer >= 3600
+            ? t("handleTimerHoursMinutes", { hours: Math.floor(handleTimer / 3600), minutes: Math.floor((handleTimer % 3600) / 60) })
+            : t("handleTimerMinutesSeconds", { minutes: Math.floor(handleTimer / 60), seconds: (handleTimer % 60).toString().padStart(2, "0") })}
+        </span>
+        <MadeThrough type="ticket" id={ticket.id} />
+      </span>}
+      actions={<div className="flex w-full min-w-0 flex-wrap items-center gap-2 xl:w-auto">
+          <HelpButton slug="ticket-detail" variant="label" className="max-[640px]:h-11 max-[640px]:!rounded-xl max-[640px]:px-3 max-[640px]:[&_svg]:mr-1" />
           {/* Macros dropdown — click toggle */}
           {activeMacros.length > 0 && (
             <DropdownMenu modal={false} open={showMacrosMenu} onOpenChange={setShowMacrosMenu}>
               <DropdownMenuTrigger asChild>
-                <Button ref={macrosTriggerRef} data-tour-id="ticket-macros" size="sm" variant="outline" className="h-11 shrink-0 sm:h-9">
+                <Button ref={macrosTriggerRef} data-tour-id="ticket-macros" variant="outline" className="h-11 rounded-xl max-[640px]:flex-1 max-[640px]:px-3">
                   <Zap className="mr-1 h-3.5 w-3.5" /> {tc("macros")}
                 </Button>
               </DropdownMenuTrigger>
@@ -1175,14 +1101,17 @@ export default function TicketDetailPage() {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {/* Customer 360 toggle */}
-          <Button data-testid="ticket-context-toggle" size="sm" className="h-11 shrink-0 sm:h-9" variant={showContext ? "selected" : "outline"} onClick={() => setShowContext(!showContext)}>
-            <UserCheck className="h-3.5 w-3.5 mr-1" /> {t("customerContextAction")}
-          </Button>
-          {/* Shortcuts help */}
-          <Button aria-label={tsk("title")} size="icon" variant="ghost" className="h-11 w-11 shrink-0 sm:h-9 sm:w-9" onClick={() => setShowShortcuts(!showShortcuts)} title={tsk("title")}>
-            <Keyboard className="h-4 w-4" />
-          </Button>
+          <MoreActions
+            className="!flex-none" triggerClassName="min-h-11 whitespace-nowrap max-[640px]:px-3"
+            items={[
+              ...(ticket.assignedTo !== session?.user?.id && !finished ? [{ id: "take", icon: <UserPlus />, label: t("assignToMe"), sub: t("card.takeText"), onClick: () => void handleAssignToMe() }] : []),
+              ticket.category === "complaint"
+                ? { id: "complaint", icon: <MessageSquareWarning />, label: t("inComplaints"), sub: t("card.complaintOpen"), onClick: () => navigateSafely(`/complaints/${ticketId}`) }
+                : { id: "complaint", icon: <MessageSquareWarning />, label: t("complaintsMove"), sub: t("card.complaintText"), onClick: () => setConvertOpen(true) },
+              { id: "keys", icon: <Keyboard />, label: tsk("title"), sub: t("card.keysText"), onClick: () => setShowShortcuts((now) => !now) },
+              ...(isTourCompleted("ticketDetail") && !activeTour ? [{ id: "tour", icon: <Route />, label: tc("replayTour"), sub: t("card.tourText"), onClick: () => { resetTour("ticketDetail"); setTimeout(() => startTour("ticketDetail"), 50) } }] : []),
+            ]}
+          />
         </div>}
     >
 
@@ -1208,7 +1137,6 @@ export default function TicketDetailPage() {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground" data-testid="ticket-quick-actions-hint">{t("quickActionsSaveHint")}</p>
       <Dialog open={Boolean(macroPreview)} onOpenChange={(open) => { if (!open && !macroApplyInFlight.current) setMacroPreview(null) }}>
         <DialogHeader><DialogTitle>{tm("previewTitle")}{macroPreview ? ` — ${macroPreview.macro.name}` : ""}</DialogTitle><DialogDescription>{tm("confirmEffectsHint")}</DialogDescription></DialogHeader>
         <DialogContent className="space-y-3">
@@ -1232,67 +1160,20 @@ export default function TicketDetailPage() {
 
       {/* Customer 360 moved to sidebar below */}
 
-      {/* Status Pipeline */}
-      <div className="flex min-w-0 max-w-full overflow-x-auto rounded-lg border border-border bg-card p-1" aria-label={t("statusProgress")}>
-        {STATUS_PIPELINE.map((s, i) => {
-          const isCurrent = ticket.status === s
-          const currentIdx = STATUS_PIPELINE.indexOf(ticket.status)
-          const isPast = i < currentIdx
-          const color = STATUS_PIPELINE_COLORS[s]
-
-          return (
-            <button
-              key={s}
-              onClick={async () => {
-                if (s === ticket.status) return
-                setUpdatingStatus(true)
-                try {
-                  await updateTicketFields({ status: s }, t("statusUpdated"))
-                } catch (failure) {
-                  setActionError(failure instanceof Error ? failure.message : t("actionFailed"))
-                } finally { setUpdatingStatus(false) }
-              }}
-              aria-pressed={isCurrent}
-              className={`relative min-h-11 min-w-[7rem] flex-1 rounded-md px-2 py-2 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
-                isCurrent
-                  ? `${color} shadow-sm`
-                  : isPast
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:bg-muted/60"
-              }`}
-              disabled={updatingStatus}
-            >
-              {statusLabel(s)}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Stable case spine: the facts needed for the next action remain reachable on desktop. */}
-      <div className="flex min-w-0 overflow-x-auto rounded-xl border bg-card shadow-sm sm:grid sm:grid-cols-4 sm:overflow-hidden lg:sticky lg:top-2 lg:z-10 xl:grid-cols-7">
-        {[
-          { label: t("customerLabel"), value: customerLabel },
-          { label: t("channelLabel"), value: channelLabel(ticketChannel) },
-          { label: t("assignedLabel"), value: ticket.assigneeName || t("notAssigned") },
-          { label: t("statusLabel"), value: statusLabel(ticket.status) },
-          { label: t("priorityLabel"), value: priorityLabel(ticket.priority) },
-          { label: t("slaResolution"), value: sla.text },
-        ].map(item => (
-          <div key={item.label} className="w-32 shrink-0 border-b border-r p-2.5 sm:w-auto xl:border-b-0">
-            <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">{item.label}</span>
-            <span className="mt-1 block truncate text-xs font-semibold" title={item.value}>{item.value}</span>
-          </div>
-        ))}
-        <div className="flex w-36 shrink-0 items-center p-2 sm:col-span-2 sm:w-auto xl:col-span-1">
-          {ticket.status === "closed" ? (
-            <Button size="sm" variant="outline" className="h-11 w-full sm:h-9" disabled={updatingStatus} onClick={() => void handleReopen()}>{t("reopenTicket")}</Button>
-          ) : !ticket.assignedTo ? (
-            <Button data-testid="ticket-quick-assign-self" size="sm" className="h-11 w-full sm:h-9" disabled={updatingAssignee} onClick={() => void handleAssignToMe()}>{t("assignToMe")}</Button>
-          ) : (
-            <Button size="sm" className="h-11 w-full sm:h-9" onClick={() => { setIsInternal(false); commentRef.current?.focus() }}>{t("replyBtn")}</Button>
-          )}
-        </div>
-      </div>
+      <TicketHero
+        ticket={ticket}
+        from={[customerLabel, ticket.companyName !== customerLabel && ticket.companyName, channelLabel(ticketChannel)].filter(Boolean).join(" · ")}
+        stages={STATUS_PIPELINE.map((key) => ({ key, label: statusLabel(key) }))}
+        now={Date.now()}
+        busy={updatingStatus || updatingAssignee}
+        closesAt={closureIsPending ? closureRequest.dueAt : null}
+        onStatus={(status) => void moveTo(status)}
+        onReopen={() => void handleReopen()}
+        onReply={() => compose(false)}
+        onNote={() => compose(true)}
+        onTake={() => void handleAssignToMe()}
+        onAuto={() => void handleAutoAssign()}
+      />
 
       {actionError && (
         <div role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50/60 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300 sm:flex-row sm:items-center sm:justify-between">
@@ -1301,62 +1182,21 @@ export default function TicketDetailPage() {
         </div>
       )}
 
-      {/* SLA & Priority Warnings */}
-      {sla.breached && ticket.status !== "resolved" && ticket.status !== "closed" && (
-        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 flex items-center gap-3">
-          <Clock className="h-5 w-5 text-red-600 flex-shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-red-800 dark:text-red-300">{t("slaBreachedWarning")}</p>
-            <p className="text-xs text-red-700 dark:text-red-300">{t("slaDeadline")}: {formatDate(ticket.slaDueAt, locale)} · {t("priority")}: {priorityLabel(ticket.priority)}</p>
-          </div>
-          {!ticket.assignedTo && (
-            <Button size="sm" variant="destructive" className="h-11 sm:h-9" onClick={handleAutoAssign} disabled={updatingAssignee}>
-              <Zap className="h-3.5 w-3.5 mr-1" /> {t("assign")}
-            </Button>
-          )}
-        </div>
-      )}
-      {!sla.breached && ticket.slaDueAt && ticket.status !== "resolved" && ticket.status !== "closed" && (() => {
-        const hoursLeft = (new Date(ticket.slaDueAt).getTime() - Date.now()) / 3600000
-        if (hoursLeft > 0 && hoursLeft < 2) return (
-          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3 flex items-center gap-3">
-            <Clock className="h-5 w-5 text-yellow-600 flex-shrink-0" />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-yellow-800 dark:text-yellow-300">{t("slaExpiringWarning")}</p>
-              <p className="text-xs text-yellow-600 dark:text-yellow-400">{t("slaRemaining")}: {sla.text} · {t("priority")}: {priorityLabel(ticket.priority)}</p>
-            </div>
-          </div>
-        )
-        return null
-      })()}
-      {(ticket.priority === "critical" || ticket.priority === "high") && !ticket.assignedTo && ticket.status !== "resolved" && ticket.status !== "closed" && (
-        <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-lg p-3 flex items-center gap-3">
-          <RefreshCw className="h-5 w-5 text-orange-600 flex-shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-orange-800 dark:text-orange-300">{t("highPriorityUnassigned")}</p>
-            <p className="text-xs text-orange-600 dark:text-orange-400">{t("priority")}: {priorityLabel(ticket.priority)} · {t("requiresAssignment")}</p>
-          </div>
-          <Button size="sm" className="h-11 sm:h-9" onClick={handleAutoAssign} disabled={updatingAssignee}>
-            <Zap className="h-3.5 w-3.5 mr-1" /> {t("autoAssign")}
-          </Button>
-        </div>
-      )}
-
-      <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+      <div className="mt-2 grid min-w-0 items-start gap-4 @[900px]:grid-cols-[minmax(0,1fr)_340px]">
         {/* Main content */}
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+        <div className="grid min-w-0 gap-4">
           {/* Ticket info */}
-          <details className="order-2 rounded-xl border bg-card">
-            <summary className="flex min-h-11 cursor-pointer items-center justify-between rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
-              {t("requestDetails")}<span className="text-xs font-normal text-muted-foreground">{t("expandDetails")}</span>
-            </summary>
-          <Card className="border-0 shadow-none">
-            <CardHeader className="p-4">
+          <Block title={t("card.what")} testId="ticket-request" side={!editingSubject && !editingDesc && (
+            <span className="flex shrink-0 gap-x-3">
+              <button type="button" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" onClick={() => { setEditSubject(ticket.subject); setEditingSubject(true) }}><Pencil className="hidden h-3.5 w-3.5 @[640px]:block" aria-hidden />{tc("subject")}</button>
+              <button type="button" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300" onClick={() => { setEditDesc(ticket.description || ""); setEditingDesc(true) }}><Pencil className="hidden h-3.5 w-3.5 @[640px]:block" aria-hidden />{tc("description")}</button>
+            </span>
+          )}>
               {editingSubject ? (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     aria-label={tc("subject")}
-                    className="text-xl font-semibold bg-transparent border-b border-primary outline-none flex-1"
+                    className="min-h-11 min-w-0 flex-1 basis-60 rounded-xl border bg-card px-3 text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     value={editSubject}
                     onChange={e => setEditSubject(e.target.value)}
                     autoFocus
@@ -1370,24 +1210,7 @@ export default function TicketDetailPage() {
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => setEditingSubject(false)}>{tc("cancel")}</Button>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className="min-h-11 rounded-sm text-left text-base font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                  onClick={() => { setEditSubject(ticket.subject); setEditingSubject(true) }}
-                  title={tc("clickToEdit")}
-                >
-                  {ticket.subject}
-                </button>
-              )}
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span>{t("companyLabel")}: <strong>{ticket.companyName || "—"}</strong></span>
-                <span>{t("assignedLabel")}: <strong>{ticket.assigneeName || t("notAssigned")}</strong></span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span>{t("priorityLabel")}: <strong>{priorityLabel(ticket.priority)}</strong></span>
-                <span>{t("categoryLabel")}: <strong>{categoryLabel(ticket.category)}</strong></span>
-              </div>
+              ) : null}
               {editingDesc ? (
                 <div className="mt-3 space-y-2">
                   <Textarea
@@ -1409,156 +1232,25 @@ export default function TicketDetailPage() {
                 // Auto-generated WhatsApp / web-chat transcripts render as a styled chat (bubbles +
                 // platform & AI-engine badges); everything else keeps the plain click-to-edit text.
                 const parsedChat = parseChatDescription(ticket.description)
-                if (parsedChat) {
-                  return (
-                    <div className="mt-3">
-                      <div className="-mb-1 flex justify-end">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 gap-1 text-xs text-muted-foreground"
-                          onClick={() => { setEditDesc(ticket.description || ""); setEditingDesc(true) }}
-                        >
-                          <Pencil className="h-3 w-3" /> {tc("edit")}
-                        </Button>
-                      </div>
-                      <ChatHistoryView parsed={parsedChat} />
-                    </div>
-                  )
-                }
-                return (
-                  <button
-                    type="button"
-                    className="mt-3 min-h-11 w-full rounded-lg bg-muted/50 p-3 text-left hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                    onClick={() => { setEditDesc(ticket.description || ""); setEditingDesc(true) }}
-                    title={tc("clickToEdit")}
-                  >
-                    <p className="text-sm whitespace-pre-wrap">{ticket.description || tc("noDescription")}</p>
-                  </button>
-                )
+                if (parsedChat) return <ChatHistoryView parsed={parsedChat} />
+                return ticket.description
+                  ? <p className="max-w-[75ch] whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]"><LinkedText text={ticket.description} /></p>
+                  : <p className="text-muted-foreground">{tc("noDescription")}</p>
               })()}
-            </CardHeader>
-          </Card>
-          </details>
+          </Block>
 
           {/* Comments */}
-          <Card data-tour-id="ticket-comments" className="order-1">
-            <CardHeader className="flex flex-col items-start gap-2 p-4 pb-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-base">{t("comments")} ({filteredComments.length})</CardTitle>
-              <Button variant="ghost" size="sm" className="h-11 max-w-full whitespace-normal sm:h-9" onClick={() => setShowInternal(!showInternal)}>
-                <Lock className="h-3.5 w-3.5 mr-1" />
-                {showInternal ? t("hideInternal") : t("showInternal")}
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-4 px-4 pb-4">
-              {filteredComments.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-4">{t("noComments")}</p>
-              )}
-              {filteredComments.map(comment => {
-                // Who wrote it (chat-transcript.ts): synced WhatsApp/web chat comments
-                // ("[Клиент (WhatsApp)] …" / "[Da Vinci Bot] …") render as messenger bubbles to
-                // match the description chat view; agent replies, internal notes, email replies
-                // (a "via email" badge instead of their 📧 prefix) and what the product wrote
-                // itself (under «System», without its storage marker) keep the avatar layout.
-                const view = agentCommentView(comment)
-                const viaEmail = view.kind === "email"
-                const visibleText = view.text
-                if (view.kind === "chat") {
-                  return (
-                    <div key={comment.id} className="space-y-1.5">
-                      <ChatBubble
-                        sender={view.role === "customer" ? "customer" : "bot"}
-                        label={view.role === "customer"
-                          ? t("chatHistoryCustomer")
-                          : view.role === "operator"
-                            ? t("chatHistoryOperator")
-                            : t("chatHistoryAssistant")}
-                        channel={view.channel}
-                        text={view.text}
-                        footer={formatDate(comment.createdAt, locale)}
-                      />
-                      {comment.attachments?.map(attachment => isInlineImage(attachment.mimeType) ? (
-                        // A customer's photo shows itself, as in the inbox; a click opens it full size.
-                        <a
-                          key={attachment.id}
-                          href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="ml-11 mt-1 block w-fit max-w-sm overflow-hidden rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                          data-testid="ticket-comment-image"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`} alt={attachment.originalName} loading="lazy" decoding="async" className="max-h-60 object-contain" />
-                        </a>
-                      ) : (
-                        <a
-                          key={attachment.id}
-                          href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="ml-11 flex min-h-11 max-w-sm items-center gap-2 rounded-md border px-3 py-2 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                        >
-                          <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                          <span className="min-w-0 flex-1 truncate">{attachment.originalName}</span>
-                          <span className="shrink-0 text-muted-foreground">{formatFileSize(attachment.fileSize, locale)}</span>
-                        </a>
-                      ))}
-                    </div>
-                  )
-                }
-                return (
-                  <div key={comment.id} className={`flex gap-3 rounded-lg px-3 py-2 ${comment.isInternal ? "bg-amber-50/70 dark:bg-amber-950/20" : viaEmail ? "bg-blue-50/60 dark:bg-blue-950/20" : ""}`}>
-                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium flex-shrink-0">
-                      {getInitials(comment.userName || tc("system"))}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`text-sm font-medium ${comment.isInternal ? "text-amber-700 dark:text-amber-400" : viaEmail ? "text-sky-700 dark:text-sky-400" : ""}`}>
-                          {comment.userName || tc("system")}
-                        </span>
-                        <span className="text-xs text-muted-foreground">{formatDate(comment.createdAt, locale)}</span>
-                        {comment.isInternal && (
-                          <Badge variant="outline" className="text-xs h-4 border-amber-400 text-amber-600">
-                            <Lock className="h-2.5 w-2.5 mr-0.5" /> {t("internalBadge")}
-                          </Badge>
-                        )}
-                        {viaEmail && (
-                          <Badge variant="outline" className="text-xs h-4 border-sky-400 text-sky-600">
-                            ✉ {t("viaEmailBadge")}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-sm mt-1 text-muted-foreground whitespace-pre-wrap">{visibleText}</p>
-                      {comment.attachments?.map(attachment => isInlineImage(attachment.mimeType) ? (
-                        // A customer's photo shows itself, as in the inbox; a click opens it full size.
-                        <a
-                          key={attachment.id}
-                          href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-2 mt-1 block w-fit max-w-sm overflow-hidden rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                          data-testid="ticket-comment-image"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`} alt={attachment.originalName} loading="lazy" decoding="async" className="max-h-60 object-contain" />
-                        </a>
-                      ) : (
-                        <a
-                          key={attachment.id}
-                          href={`/uploads/tickets/${encodeURIComponent(attachment.fileName)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-2 flex min-h-11 max-w-sm items-center gap-2 rounded-md border px-3 py-2 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                        >
-                          <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                          <span className="min-w-0 flex-1 truncate">{attachment.originalName}</span>
-                          <span className="shrink-0 text-muted-foreground">{formatFileSize(attachment.fileSize, locale)}</span>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )
-              })}
+          <div data-tour-id="ticket-comments">
+          <Block title={t("card.talk")} testId="ticket-talk" side={comments.some((comment) => comment.isInternal) && (
+            <Button variant="ghost" size="sm" className="h-11 max-w-full whitespace-normal sm:h-9" onClick={() => setShowInternal(!showInternal)}>
+              <Lock className="h-3.5 w-3.5 mr-1" />
+              {showInternal ? t("hideInternal") : t("showInternal")}
+            </Button>
+          )}>
+              {earlier > 0 && <button type="button" onClick={() => setAllMessages(true)} className="mb-1 min-h-11 text-sm font-semibold text-orange-800 hover:underline dark:text-orange-300">{t("card.earlier", { count: earlier })}</button>}
+              {filteredComments.length > 0
+                ? <ul className="mb-4 grid gap-4">{filteredComments.slice(earlier).map((comment) => <TicketMessage key={comment.id} message={comment} />)}</ul>
+                : <p className="mb-4 text-muted-foreground">{t("card.talkEmpty")}</p>}
 
               {/* Comment input area */}
               <div className="space-y-3 border-t pt-4">
@@ -1807,16 +1499,16 @@ export default function TicketDetailPage() {
                   </div>
                 )}
               </div>
-            </CardContent>
-          </Card>
+          </Block>
+          </div>
+        </div>
 
-          {/* Inline actions: Status + Reassign */}
-          <Card className="order-3">
-            <CardContent className="space-y-3 p-4">
-              <p className="text-xs text-muted-foreground">{t("fullControlsSaveHint")}</p>
-              {/* Status change */}
+        <div className="grid min-w-0 gap-4">
+          <Block title={t("detailsCard")} testId="ticket-details">
+            <div className="grid text-[15px]">
+              <Row label={t("statusLabel")}>
               <div className="flex flex-wrap items-center gap-2">
-                <Select data-testid="ticket-status-select" disabled={updatingStatus || updatingAssignee} aria-label={tc("status")} value={newStatus} onChange={e => setNewStatus(e.target.value)} className="h-11 w-48 sm:h-9">
+                <Select data-testid="ticket-status-select" disabled={updatingStatus || updatingAssignee} aria-label={tc("status")} value={newStatus} onChange={e => setNewStatus(e.target.value)} className="h-11 w-48 sm:h-9 max-w-full flex-1">
                   <option value="new">{t("statusNew")}</option>
                   <option value="open">{t("statusOpen")}</option>
                   <option value="in_progress">{t("statusInProgress")}</option>
@@ -1827,18 +1519,18 @@ export default function TicketDetailPage() {
                 <Button
                   data-testid="ticket-status-submit"
                   data-state={updatingStatus ? "saving" : newStatus === ticket.status ? "synced" : "ready"}
-                  onClick={handleUpdateStatus}
+                  onClick={() => void moveTo(newStatus)}
                   disabled={updatingStatus || newStatus === ticket.status}
-                  className="h-11 sm:h-9"
+                  className="h-11 data-[state=synced]:hidden sm:h-9"
                 >
                   {updatingStatus ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <RefreshCw className="h-3.5 w-3.5 mr-1" />}
                   {t("updateStatus")}
                 </Button>
               </div>
-
-              {/* Reassign */}
+              </Row>
+              <Row label={t("card.answers")}>
               <div className="flex flex-wrap items-center gap-2">
-                <Select data-testid="ticket-assignee-select" disabled={updatingStatus || updatingAssignee} aria-label={tc("assigned")} value={newAssignee} onChange={e => setNewAssignee(e.target.value)} className="h-11 w-48 sm:h-9">
+                <Select data-testid="ticket-assignee-select" disabled={updatingStatus || updatingAssignee} aria-label={tc("assigned")} value={newAssignee} onChange={e => setNewAssignee(e.target.value)} className="h-11 w-48 sm:h-9 max-w-full flex-1">
                   <option value="">{t("unassignedOption")}</option>
                   {users.map(u => (
                     <option key={u.id} value={u.id}>{u.name || u.email}</option>
@@ -1850,32 +1542,46 @@ export default function TicketDetailPage() {
                   variant="outline"
                   onClick={handleReassign}
                   disabled={updatingAssignee || newAssignee === (ticket.assignedTo || "")}
-                  className="h-11 text-foreground sm:h-9"
+                  className="h-11 text-foreground data-[state=synced]:hidden sm:h-9"
                 >
                   {updatingAssignee ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <UserCheck className="h-3.5 w-3.5 mr-1" />}
                   {t("reassign")}
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   onClick={handleAutoAssign}
                   disabled={updatingAssignee}
-                  className="h-11 text-foreground sm:h-9"
+                  className="h-11 px-2 text-foreground sm:h-9"
                 >
                   {updatingAssignee ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Zap className="h-3.5 w-3.5 mr-1" />}
                   {t("autoAssign")}
                 </Button>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Sidebar */}
-        <details data-testid="ticket-secondary-context" className="self-start rounded-xl border bg-card lg:sticky lg:top-24">
-          <summary data-testid="ticket-secondary-context-toggle" className="flex min-h-11 cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
-            {t("secondaryContext")}<span className="text-xs font-normal text-muted-foreground">{t("expandDetails")}</span>
-          </summary>
-          <div className="space-y-3 p-2 pt-0">
-          <AdvisorRecordWidget entityType="ticket" entityId={ticket.id} orgId={orgId ? String(orgId) : undefined} title={t("advisorRisk")} />
+              </Row>
+              <Row label={t("priorityLabel")}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className={priorityStyle.className}>{priorityLabel(ticket.priority)}</Badge>
+                  {!finished && ticket.priority !== "critical" && (
+                    <Button data-testid="ticket-escalate" size="sm" variant="ghost" className="h-11 px-2 sm:h-9" onClick={handleEscalate} disabled={updatingStatus} title={t("card.escalateHint")}>
+                      <AlertTriangle className="mr-1 h-3.5 w-3.5" /> {t("escalate")}
+                    </Button>
+                  )}
+                </div>
+              </Row>
+              {ticket.category && <Row label={t("categoryLabel")}>{categoryLabel(ticket.category)}</Row>}
+              {ticket.companyId && <Row label={t("companyLabel")}><Link href={`/companies/${ticket.companyId}`} className="font-semibold underline-offset-4 hover:underline">{ticket.companyName || t("unknownCompany")}</Link></Row>}
+              {ticket.contactId && <Row label={t("contactLabel")}><Link href={`/contacts/${ticket.contactId}`} className="font-semibold underline-offset-4 hover:underline">{ticket.contactName || ticket.requesterName || t("unknownCustomer")}</Link></Row>}
+              <Row label={t("card.solveBy")}>{ticket.slaDueAt ? moment(ticket.slaDueAt) : t("slaNotSet")}</Row>
+              {ticket.tags.length > 0 && <Row label={t("tagsLabel")}><span className="flex flex-wrap gap-1">{ticket.tags.map(tag => <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>)}</span></Row>}
+              {ticket.satisfactionRating && (
+                <Row label={t("card.rating")}>
+                  <span className="flex items-center gap-0.5" role="img" aria-label={t("card.ratingOf", { rating: ticket.satisfactionRating })}>{[1, 2, 3, 4, 5].map(i => <Star key={i} aria-hidden className={`h-4 w-4 ${i <= ticket.satisfactionRating! ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`} />)}</span>
+                  {ticket.satisfactionComment && <p className="mt-1 text-sm text-muted-foreground">{ticket.satisfactionComment}</p>}
+                </Row>
+              )}
+            </div>
+            <p className="mt-3 text-[13px] leading-snug text-muted-foreground" data-testid="ticket-quick-actions-hint">{t("card.savedHint")}</p>
+          </Block>
 
           {ticket.entitlement && (
             <Card className={entitlementRiskClass}>
@@ -2046,9 +1752,15 @@ export default function TicketDetailPage() {
             </Card>
           )}
 
+          <details data-testid="ticket-secondary-context" className={`${PANEL} group/more`}>
+            <summary data-testid="ticket-secondary-context-toggle" className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-[22px] px-4 text-[17px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[640px]:px-5 [&::-webkit-details-marker]:hidden">
+              {t("card.customer")}<ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open/more:rotate-180 motion-reduce:transition-none" aria-hidden />
+            </summary>
+            <div className="grid gap-3 p-3 pt-0">
+          <AdvisorRecordWidget entityType="ticket" entityId={ticket.id} orgId={orgId ? String(orgId) : undefined} title={t("advisorRisk")} />
           {/* Customer 360 Context — collapsible */}
-          {showContext && contextLoading && <p data-testid="ticket-context-loading" role="status" className="rounded-lg border p-3 text-xs text-muted-foreground">{t("contextLoading")}</p>}
-          {showContext && contextError && !customerContext && (
+          {contextLoading && <p data-testid="ticket-context-loading" role="status" className="rounded-lg border p-3 text-xs text-muted-foreground">{t("contextLoading")}</p>}
+          {contextError && !customerContext && (
             <div data-testid="ticket-context-error" role="alert" className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between">
               <span>{t("contextUnavailable")}</span>
               <Button data-testid="ticket-context-retry" type="button" size="sm" variant="outline" className="h-11 shrink-0 sm:h-9" disabled={contextLoading} onClick={() => setContextRetryKey((value) => value + 1)}>
@@ -2056,7 +1768,7 @@ export default function TicketDetailPage() {
               </Button>
             </div>
           )}
-          {showContext && customerContext && (
+          {customerContext && (
             <Card data-testid="ticket-context-content">
               <CardHeader className="py-2">
                 <button type="button" aria-expanded={!context360Collapsed} className="flex min-h-11 w-full items-center justify-between rounded text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30" onClick={() => setContext360Collapsed(c => !c)}>
@@ -2164,120 +1876,6 @@ export default function TicketDetailPage() {
             </Card>
           )}
 
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-1">{t("detailsCard")} <InfoHint text={t("hintColSubject")} size={12} /></CardTitle></CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("statusLabel")}</span>
-                <Badge className={statusStyle.className}>{statusLabel(ticket.status)}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("priorityLabel")}</span>
-                <Badge className={priorityStyle.className}>{priorityLabel(ticket.priority)}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("categoryLabel")}</span>
-                <span>{categoryLabel(ticket.category)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("createdLabel")}</span>
-                <span>{formatDate(ticket.createdAt, locale)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("updatedLabel")}</span>
-                <span>{formatDate(ticket.updatedAt, locale)}</span>
-              </div>
-              {ticket.tags.length > 0 && (
-                <div>
-                  <span className="text-muted-foreground">{t("tagsLabel")}</span>
-                  <div className="flex flex-wrap gap-1 mt-1">
-                    {ticket.tags.map(tag => (
-                      <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-1">{t("peopleCard")} <InfoHint text={t("hintColAssigned")} size={12} /></CardTitle></CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div>
-                <span className="text-muted-foreground">{t("assignedLabel")}</span>
-                <p className="font-medium">{ticket.assigneeName || t("notAssigned")}</p>
-              </div>
-              {ticket.companyId && (
-                <div>
-                  <span className="text-muted-foreground">{t("companyLabel")}</span>
-                  <p className="font-medium">{ticket.companyName || t("unknownCompany")}</p>
-                </div>
-              )}
-              {ticket.contactId && (
-                <div>
-                  <span className="text-muted-foreground">{t("contactLabel")}</span>
-                  <p className="font-medium">{ticket.contactName || ticket.requesterName || t("unknownCustomer")}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Clock className="h-3.5 w-3.5" /> {t("slaCard")} <InfoHint text={t("hintColSla")} size={12} />
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("slaDeadline")}</span>
-                <span>{ticket.slaDueAt ? formatDate(ticket.slaDueAt, locale) : t("slaNotSet")}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("slaTimeRemaining")}</span>
-                <span className={`font-mono font-medium ${sla.breached ? "text-red-600" : "text-green-600"}`}>
-                  {sla.text}
-                </span>
-              </div>
-              {ticket.firstResponseAt && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t("slaFirstResponse")}</span>
-                  <span className="text-green-600">{formatDate(ticket.firstResponseAt, locale)}</span>
-                </div>
-              )}
-              {ticket.resolvedAt && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t("slaResolved")}</span>
-                  <span>{formatDate(ticket.resolvedAt, locale)}</span>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Star className="h-3.5 w-3.5" /> {t("csatCard")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {ticket.satisfactionRating ? (
-                <div>
-                  <div className="flex items-center gap-1">
-                    {[1, 2, 3, 4, 5].map(i => (
-                      <Star key={i} className={`h-4 w-4 ${i <= ticket.satisfactionRating! ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground"}`} />
-                    ))}
-                  </div>
-                  {ticket.satisfactionComment && (
-                    <p className="text-sm text-muted-foreground mt-1">{ticket.satisfactionComment}</p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">{t("notRated")}</p>
-              )}
-            </CardContent>
-          </Card>
-
           {/* Related KB Articles */}
           {kbArticles.length > 0 && (
             <Card>
@@ -2302,8 +1900,10 @@ export default function TicketDetailPage() {
               </CardContent>
             </Card>
           )}
-          </div>
-        </details>
+            </div>
+          </details>
+          <p className="px-1 text-sm text-muted-foreground">{t("card.made", { when: moment(ticket.createdAt) })}, {t("card.changed", { when: moment(ticket.updatedAt) })}</p>
+        </div>
       </div>
 
       <ConvertToComplaintDialog
