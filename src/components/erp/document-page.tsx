@@ -9,6 +9,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2 } from "lucide-react"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { DocumentCount } from "@/components/erp/document-count"
 import { DocumentSheet } from "@/components/erp/document-frame"
 import { useDocument, type DocumentSource } from "@/components/erp/document-state"
@@ -30,7 +31,7 @@ export function DocumentPage({ title, ...source }: DocumentSource & { title: Rea
   const [fresh, setFresh] = useState(() => source.id !== null && postedNow === source.id)
   useEffect(() => { postedNow = null }, [])
   const { card, form, failed, editable, marked, posted } = work
-  const looks = look && <LookSwitch look={look} onChange={setLook} />
+  const looks = look && <span className="flex flex-wrap items-center gap-2"><MadeThrough type={`erp_document_${source.kind}`} id={source.id} /><LookSwitch look={look} onChange={setLook} /></span>
   if (look === "sheet") return <DocumentSheet work={work} title={title} looks={looks} />
 
   const steps = Boolean(form) && editable && !marked && (!card || card.state === "draft" || editing)

@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { act, createElement, type ComponentType } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import type { FinanceDashboardData, PayablesStats } from "@/lib/finance/types"
+import type { FinanceDashboardData } from "@/lib/finance/types"
 
 const overviewIn = (currency: string, changed: Partial<FinanceDashboardData> = {}): FinanceDashboardData => ({
   currency, currencies: ["AZN", "USD"], year: 2026, dateFrom: null, dateTo: null,
@@ -18,7 +18,6 @@ const overviewIn = (currency: string, changed: Partial<FinanceDashboardData> = {
   trend: [{ year: 2026, month: 2, received: 0, paid: 0, net: 0, plan: 1000 }, { year: 2026, month: 3, received: 800, paid: 300, net: 500, plan: null }],
   expenseBreakdown: [], arAging: [], alerts: [], cash: null, ...changed,
 })
-const aging = [0, 1, 2, 3, 4].map((i) => ({ label: ["Current", "1-30 days", "31-60 days", "61-90 days", "90+"][i], amount: i === 0 ? 70 : 0, count: 0 }))
 
 const state = vi.hoisted(() => ({
   locale: "az" as "az" | "ru",
@@ -53,10 +52,6 @@ vi.mock("@/lib/finance/hooks", () => {
   const idle = () => ({ mutate: vi.fn(), isPending: false })
   return {
     useFinanceDashboard: asking((currency) => state.overview ?? overviewIn(currency)),
-    usePayablesStats: asking((currency): PayablesStats => ({ currency, currencies: ["AZN", "USD"], total: 70, overdueTotal: 0, overdueCount: 0, aging, topVendors: [{ vendorName: "Hosting", amount: 70, billCount: 1 }] })),
-    usePayables: () => ({ isLoading: false, data: [
-      { id: "b-1", billNumber: "B-1", vendorName: "Hosting", title: "Hosting", status: "pending", totalAmount: 70, balanceDue: 70, currency: "USD", dueDate: null, issueDate: "2026-03-01T00:00:00.000Z" },
-    ] }),
     useFunds: () => ({ isLoading: false, data: [
       { id: "f-1", name: "Tax", currency: "AZN", currentBalance: 30000, isActive: true, createdAt: "" },
       { id: "f-2", name: "Travel", currency: "USD", currentBalance: 500, isActive: true, createdAt: "" },
@@ -64,13 +59,11 @@ vi.mock("@/lib/finance/hooks", () => {
     usePaymentRegistry: () => ({ isLoading: false, data: { data: state.registryRows, total: state.registryRows.length, page: 1, limit: 50, stats: { pendingOrdersCount: 0, byCurrency: [
       { currency: "AZN", incoming: 111, outgoing: 11, net: 100 }, { currency: "USD", incoming: 222, outgoing: 22, net: 200 },
     ] } } }),
-    usePaymentOrders: () => ({ isLoading: false, data: [] }),
-    useFinanceAccess: () => ({ canWrite: true, canDelete: true, canApprove: true }),
+    useFinanceAccess: () => ({ canWrite: true, canDelete: true }),
     useFundBalanceSource: () => ({ data: { available: false, source: "crm" } }),
     useSetFundBalanceSource: idle, useCreateFund: idle, useDeleteFund: idle, useCreateFundTransaction: idle, useCreateFundRule: idle, useDeleteFundRule: idle,
     useFundTransactions: () => ({ data: [] }), useFundRules: () => ({ data: [] }),
-    useCreateBill: idle, useUpdateBill: idle, useDeleteBill: idle, useCreateBillPayment: idle, useRemoveBillPayment: idle, useChangePaymentOrder: idle, FinanceApiError: class extends Error {}, useBankAccounts: () => ({ data: [] }),
-    useCreatePaymentOrder: idle, useDeletePaymentOrder: idle, useSubmitPaymentOrder: idle, useApprovePaymentOrder: idle, useRejectPaymentOrder: idle, useExecutePaymentOrder: idle, useUpdatePaymentOrder: idle,
+    FinanceApiError: class extends Error {}, useBankAccounts: () => ({ data: [] }),
   }
 })
 vi.mock("recharts", async (importOriginal) => {
@@ -82,7 +75,6 @@ vi.mock("recharts", async (importOriginal) => {
 // session names the organisation, /api/v1/organization/default-currency answers.
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { organizationId: "org-1", role: "admin" } }, status: "authenticated" }) }))
 
-import { APDashboard } from "@/components/finance/ap-dashboard"
 import { FinanceDashboard } from "@/components/finance/finance-dashboard"
 import { FundManager } from "@/components/finance/fund-manager"
 import { PaymentsDashboard } from "@/components/finance/payments-dashboard"
@@ -171,22 +163,7 @@ describe("«İcmal»", () => {
   })
 })
 
-describe("«Kreditor», «Ödənişlər», «Fondlar»", () => {
-  it.each([["Kreditor", APDashboard]] as const)("%s shows one currency and changes it", async (_name, screen) => {
-    const text = await show(screen)
-    expect(text).toContain("70 ₼")
-    await press("USD")
-    expect(state.asked.at(-1)).toBe("USD")
-    expect(container.textContent).toContain("70 $")
-  })
-
-  it("a bill in dollars stands in the list in dollars, whatever is chosen above", async () => {
-    await show(APDashboard)
-    const row = [...container.querySelectorAll("tbody tr")].find((tr) => tr.textContent?.includes("B-1"))
-    expect(row?.textContent).toContain("70 $")
-    expect(row?.textContent).not.toContain("₼")
-  })
-
+describe("«Ödənişlər», «Fondlar»", () => {
   it("payments of two currencies are two sets of cards, never one sum", async () => {
     const text = await show(PaymentsDashboard)
     expect(text).toContain("111")

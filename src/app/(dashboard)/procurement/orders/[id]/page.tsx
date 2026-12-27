@@ -13,6 +13,7 @@ import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeft, FileDown, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -189,6 +190,7 @@ export default function PurchaseOrderPage() {
             <h1 className="text-2xl font-bold tracking-tight">{order.number} · {order.supplier.name}</h1>
             <OrderStatusBadge status={order.status} />
             {order.late && <LateBadge />}
+            <MadeThrough type="purchase_order" id={order.id} />
             {order.revision > 1 && <span className="text-xs text-muted-foreground">{t("revision", { n: order.revision })}</span>}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">

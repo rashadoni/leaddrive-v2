@@ -50,7 +50,7 @@ function Step({ step }: { step: RequestStepView }) {
 }
 
 /** The draft an approval prepared lives in another section: its link is for those who can open that section. */
-const OUTCOME_HOME = { payment_order: { page: "/finance", href: () => "/finance?tab=payments" }, purchase_request: { page: "/procurement/requests", href: (id: string) => `/procurement/requests/${id}` } } as const
+const OUTCOME_HOME = { payment_order: { page: "/finance", href: (id: string) => `/finance/pay/order-${id}` }, purchase_request: { page: "/procurement/requests", href: (id: string) => `/procurement/requests/${id}` } } as const
 
 export function RequestPage({ id }: { id: string }) {
   const t = useTranslations("requests")

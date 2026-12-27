@@ -9,15 +9,8 @@ import type { VatView } from "./vat/types"
 import type { AnalysisPeriod, EQaimeAnalysis } from "./e-qaime-analysis"
 import type { EQaimeRisks } from "./e-qaime-risks"
 import type { FinancePanel } from "./panel-types"
-import { isOwnOrderToApprove } from "./payment-order-approval"
 import type {
   FinanceDashboardData,
-  PayablesStats,
-  Bill,
-  BillPayment,
-  BillFile,
-  BillInput,
-  UpdateBillInput,
   Fund,
   FundTransaction,
   FundTransactionMutationResult,
@@ -25,12 +18,9 @@ import type {
   CreateFundInput,
   CreateFundTransactionInput,
   CreateFundRuleInput,
-  PaymentOrder,
   PaymentRegistryEntry,
   PaymentRegistryStats,
   PaymentRegistryFilters,
-  CreatePaymentOrderInput,
-  UpdatePaymentOrderInput,
   BankAccount,
   CreateBankAccountInput,
   FundBalanceSourceState,
@@ -58,17 +48,12 @@ function useOrgId() {
 export function useFinanceAccess(): {
   canWrite: boolean
   canDelete: boolean
-  /** A pending order this person may approve — not their own, unless they are an administrator. */
-  canApprove: (order: { createdBy?: string | null }) => boolean
 } {
   const { data: session } = useSession()
-  const user = session?.user as { id?: string; role?: string } | undefined
-  const role = (user?.role || "viewer") as Role
-  const canWrite = checkPermission(role, "finance", "write")
+  const role = ((session?.user as { role?: string } | undefined)?.role || "viewer") as Role
   return {
-    canWrite,
+    canWrite: checkPermission(role, "finance", "write"),
     canDelete: checkPermission(role, "finance", "delete"),
-    canApprove: (order) => canWrite && !isOwnOrderToApprove(order, { userId: user?.id || "", role }),
   }
 }
 
@@ -116,80 +101,6 @@ export function useFinanceDashboard(year: number, dateRange?: { dateFrom?: strin
 
 // ─── Payables (A/P) ────────────────────────────────────────────────────────
 
-export function usePayables() {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "payables", orgId],
-    queryFn: () => apiFetch<Bill[]>("/api/finance/payables", orgId),
-    enabled: !!orgId,
-  })
-}
-
-export function usePayablesStats(dateRange?: { dateFrom?: string; dateTo?: string }, currency: string | null = null) {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "payables-stats", orgId, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, currency],
-    queryFn: () => {
-      const qs = new URLSearchParams()
-      if (dateRange?.dateFrom) qs.set("dateFrom", dateRange.dateFrom)
-      if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
-      if (currency) qs.set("currency", currency)
-      const suffix = qs.toString() ? `?${qs}` : ""
-      return apiFetch<PayablesStats>(`/api/finance/payables/stats${suffix}`, orgId)
-    },
-    enabled: !!orgId,
-    placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),
-  })
-}
-
-export function useCreateBill() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (input: BillInput) =>
-      apiFetch<Bill>("/api/finance/payables", orgId, {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "payables-stats", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
-    },
-  })
-}
-
-export function useUpdateBill() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, ...input }: UpdateBillInput & { id: string }) =>
-      apiFetch<Bill>(`/api/finance/payables/${id}`, orgId, {
-        method: "PUT",
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "payables-stats", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
-    },
-  })
-}
-
-/** The bill itself, as the supplier sent it. */
-export function useAddBillFile() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ billId, file }: { billId: string; file: File }) => {
-      const body = new FormData()
-      body.append("file", file)
-      return apiFetch<BillFile>(`/api/finance/payables/${billId}/files`, orgId, { method: "POST", body })
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] }),
-  })
-}
-
 /** What a supplier's bill file says (src/lib/finance/bill-read.ts). Nothing is saved by the reading. */
 export interface BillFileRead {
   values: BillReadValues
@@ -205,58 +116,6 @@ export function useReadBillFile() {
       body.append("file", file)
       return apiFetch<BillFileRead>("/api/finance/payables/read-file", orgId, { method: "POST", body })
     },
-  })
-}
-
-export function useRemoveBillFile() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ billId, fileId }: { billId: string; fileId: string }) =>
-      apiFetch<void>(`/api/finance/payables/${billId}/files/${fileId}`, orgId, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] }),
-  })
-}
-
-export function useDeleteBill() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      apiFetch<void>(`/api/finance/payables/${id}`, orgId, { method: "DELETE" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "payables-stats", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
-    },
-  })
-}
-
-export function useCreateBillPayment() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ billId, ...input }: { billId: string; amount: number; paymentMethod?: string; paymentDate?: string; reference?: string; notes?: string }) =>
-      apiFetch<BillPayment>(`/api/finance/payables/${billId}/payments`, orgId, {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "payables-stats", orgId] })
-      qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
-    },
-  })
-}
-
-/** A payment recorded by mistake, off the bill: the registry, the bank's line and the debts follow. */
-export function useRemoveBillPayment() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ billId, paymentId }: { billId: string; paymentId: string }) =>
-      apiFetch<void>(`/api/finance/payables/${billId}/payments/${paymentId}`, orgId, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance"] }),
   })
 }
 
@@ -450,125 +309,6 @@ export function usePaymentRegistry(filters?: PaymentRegistryFilters, page = 1) {
       return json as { data: PaymentRegistryEntry[]; stats: PaymentRegistryStats; total: number }
     },
     enabled: !!orgId,
-  })
-}
-
-// ─── Payment Orders ────────────────────────────────────────────────────────
-
-export function usePaymentOrders(status?: string) {
-  const orgId = useOrgId()
-  return useQuery({
-    queryKey: ["finance", "payment-orders", orgId, status],
-    queryFn: () => apiFetch<PaymentOrder[]>(`/api/finance/payment-orders${status ? `?status=${status}` : ""}`, orgId),
-    enabled: !!orgId,
-  })
-}
-
-export function useCreatePaymentOrder() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (input: CreatePaymentOrderInput) =>
-      apiFetch<PaymentOrder>("/api/finance/payment-orders", orgId, {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-    },
-  })
-}
-
-export function useUpdatePaymentOrder() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, ...input }: UpdatePaymentOrderInput & { id: string }) =>
-      apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}`, orgId, {
-        method: "PUT",
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-    },
-  })
-}
-
-export function useDeletePaymentOrder() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      apiFetch<void>(`/api/finance/payment-orders/${id}`, orgId, { method: "DELETE" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-    },
-  })
-}
-
-export function useSubmitPaymentOrder() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}/submit`, orgId, { method: "POST" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-    },
-  })
-}
-
-export function useApprovePaymentOrder() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}/approve`, orgId, { method: "POST" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-    },
-  })
-}
-
-export function useRejectPaymentOrder() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}/reject`, orgId, {
-        method: "POST",
-        body: JSON.stringify({ reason }),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-    },
-  })
-}
-
-export function useExecutePaymentOrder() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}/execute`, orgId, { method: "POST" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["finance", "payment-orders"] })
-      qc.invalidateQueries({ queryKey: ["finance", "registry"] })
-      qc.invalidateQueries({ queryKey: ["finance", "payables"] })
-      qc.invalidateQueries({ queryKey: ["finance", "payables-stats"] })
-      qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
-    },
-  })
-}
-
-/** `cancel` — it will not be paid; `undo` — «executed» was pressed by mistake: approved again, the money off its bill. */
-export function useChangePaymentOrder() {
-  const orgId = useOrgId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "cancel" | "undo" }) =>
-      apiFetch<PaymentOrder>(`/api/finance/payment-orders/${id}/${action}`, orgId, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance"] }),
   })
 }
 

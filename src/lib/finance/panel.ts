@@ -12,6 +12,7 @@ import { loadBank } from "@/lib/finance/bank-statement/store"
 import { markOverdue } from "@/lib/finance/mark-overdue"
 import { cents, chooseCurrency, daysOverdue, openBillsWhere, openInvoicesWhere } from "@/lib/finance/open-items"
 import { loadFinanceOverview } from "@/lib/finance/overview-store"
+import { countAsked } from "@/lib/finance/pay/store"
 import { organizationToday } from "@/lib/finance/today"
 import { loadVat, vatEnabled } from "@/lib/finance/vat/store"
 import { ATTENTION_ROWS, type AttentionGroup, type AttentionRow, type FinancePanel } from "./panel-types"
@@ -31,7 +32,7 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
   const lateWhere = { ...openInvoicesWhere(orgId), dueDate: { lt: today }, balanceDue: { gt: 0 } }
   const payWhere = { ...openBillsWhere(orgId), dueDate: { lte: soon }, balanceDue: { gt: 0 } }
 
-  const [overview, bank, vatOn, late, lateCount, pay, payCount, funds, eqaime, orders, recurring, payments] = await Promise.all([
+  const [overview, bank, vatOn, late, lateCount, pay, payCount, funds, eqaime, toAgree, monthly, recurring, payments] = await Promise.all([
     loadFinanceOverview(orgId, { year, startMonth: 1, endMonth: 12 }, now),
     loadBank(orgId, "todo", null),
     vatEnabled(orgId),
@@ -47,7 +48,8 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
     prisma.bill.count({ where: payWhere }),
     prisma.fund.findMany({ where: { organizationId: orgId, isActive: true }, select: { currentBalance: true, currency: true } }),
     prisma.eQaimeInvoice.aggregate({ where: { organizationId: orgId }, _count: { _all: true }, _max: { portalSyncedAt: true } }),
-    prisma.paymentOrder.count({ where: { organizationId: orgId, status: "pending_approval" } }),
+    countAsked(orgId, now),
+    prisma.monthlyBill.count({ where: { organizationId: orgId, isActive: true } }),
     prisma.recurringInvoice.count({ where: { organizationId: orgId } }),
     prisma.paymentRegistryEntry.count({ where: { organizationId: orgId, paymentDate: { gte: monthStart } } }),
   ])
@@ -107,7 +109,7 @@ export async function loadFinancePanel(orgId: string, asked: string | null, now:
         total: cents((funds as Array<{ currentBalance: unknown; currency: string }>).filter((fund) => fund.currency.toUpperCase() === currency).reduce((total, fund) => total + decimalToNumber(fund.currentBalance), 0)),
       },
       eqaime: { count: eqaime._count._all, readAt: eqaime._max.portalSyncedAt?.toISOString() ?? null },
-      orders: { pending: orders },
+      pay: { toAgree, monthly },
       recurring: { count: recurring },
       vat: vat ? {
         month: vat.month?.month ?? null, sum: vat.month ? vat.month.lines["326"].vat - vat.month.lines["327"].vat : 0, state: vat.month?.state ?? null,

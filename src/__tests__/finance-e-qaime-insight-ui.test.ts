@@ -113,7 +113,7 @@ describe("a bill from an invoice", () => {
     await show()
     await click(at("bill-make"))
     expect(sent).toEqual([{ url: "/api/finance/e-qaime/q-1/bill", body: {} }])
-    expect(at("bill-open")!.getAttribute("href")).toBe("/finance?tab=payables&billId=b-1")
+    expect(at("bill-open")!.getAttribute("href")).toBe("/finance/pay/bill-b-1")
   })
   it("a likely bill is asked about; «this is it» ties it", async () => {
     answer = (_url, body) => body.billId ? json({ data: { billId: "b-9" } }) : json({ code: "SIMILAR_BILL", details: { bills: [{ id: "b-9", number: "15", title: "Kərpic", day: "2026-12-03T00:00:00Z" }] } }, 409)

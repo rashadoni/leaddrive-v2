@@ -19,7 +19,7 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
 })
 
 // POST — create a bill
-export const POST = withRlsAuth("finance", "write", async (req, { orgId, userId }) => {
+export const POST = withRlsAuth("finance", "write", async (req, { orgId, userId, role }) => {
   const body = await req.json().catch(() => null)
   if (!body) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
   const parsed = newBillSchema.safeParse(body)
@@ -27,7 +27,7 @@ export const POST = withRlsAuth("finance", "write", async (req, { orgId, userId 
     return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten().fieldErrors }, { status: 400 })
   }
   try {
-    const bill = await createBill(orgId, userId || null, parsed.data)
+    const bill = await createBill(orgId, userId || null, parsed.data, { role })
     return NextResponse.json({ data: normalizeBillRow(bill) }, { status: 201 })
   } catch (error) {
     return billRefused(error)
