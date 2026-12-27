@@ -64,23 +64,28 @@ async function finance() {
     if (back < 6) spent.push({ on: inMonth(back, 8), sum: back === 0 ? 177 : 130, who: "Bulud Server MMC", about: "Server xidməti" });
   }
   for (const _ of [1, 2]) spent.push({ on: inMonth(0, 11), sum: 1240, who: "Yol Logistika MMC", about: "Daşınma, hesab 311" });
+  // And the bank's own fee two days ago: the statement is a fresh one, and says what is left.
+  const FEE = 3;
+  spent.push({ on: day(-2), sum: FEE, who: "Nümunə Bank ASC", about: "Xidmət haqqı" });
   const plain = (value) => value.toFixed(2).replace(".", ",");
   const slash = (iso) => iso.split("-").reverse().join(".");
   const bank = await api("GET", "/api/finance/bank");
   const account = bank.accounts.find((one) => one.isDefault) ?? bank.accounts[0];
-  const text = [["Hesab", account.accountNumber], ["Tarix", "Mədaxil", "Məxaric", "Qarşı tərəf", "VÖEN", "Təyinat"], ...spent.sort((a, b) => a.on.localeCompare(b.on)).map((one) => [slash(one.on), "", plain(one.sum), one.who, "", one.about])].map((row) => row.join(";")).join("\r\n");
+  const text = [["Hesab", account.accountNumber], ["Tarix", "Mədaxil", "Məxaric", "Qarşı tərəf", "VÖEN", "Təyinat"], ...spent.sort((a, b) => a.on.localeCompare(b.on)).map((one) => [slash(one.on), "", plain(one.sum), one.who, "", one.about]), ["Son qalıq", plain(account.amount - FEE)]].map((row) => row.join(";")).join("\r\n");
   const form = new FormData();
   form.set("bankAccountId", account.id);
   form.set("file", new File([`\uFEFF${text}\r\n`], "cixaris-kart.csv", { type: "text/csv" }));
   const read = await api("POST", "/api/finance/bank/statements", null, form);
+  if (!(account.amount > 0)) throw new Error("the account has no balance");
   if (read.kind !== "imported" || read.added !== spent.length) throw new Error(`the card's statement was not read: ${JSON.stringify(read).slice(0, 300)}`);
   const ours = new Set(spent.map((one) => one.who));
-  for (const line of (await api("GET", "/api/finance/bank")).lines.filter((one) => ours.has(one.counterpartyName))) await api("POST", `/api/finance/bank/lines/${line.id}`, { kind: "other", category: "expense" });
+  for (const line of (await api("GET", "/api/finance/bank")).lines.filter((one) => ours.has(one.counterpartyName))) await api("POST", `/api/finance/bank/lines/${line.id}`, { kind: "other", category: line.counterpartyName === "Nümunə Bank ASC" ? "fee" : "expense" });
   const kinds = (await api("GET", "/api/finance/bank/expenses")).findings.map((one) => one.kind).sort();
   if (kinds.join() !== "dearer,double,monthly") throw new Error(`the expenses worth a look are ${kinds.join() || "none"}`);
 
   // ── A bill that makes one week short, by less than the largest late debt: collecting it is the way out ──
   const seen = await api("GET", "/api/finance/forecast");
+  if (seen.on < day(-3)) throw new Error(`the last statement is of ${seen.on}`);
   const debt = Math.max(...seen.debts.map((one) => one.amount));
   const until = day(20);
   const left = seen.items.filter((one) => one.on <= until).reduce((sum, one) => sum + one.amount, seen.cash);
