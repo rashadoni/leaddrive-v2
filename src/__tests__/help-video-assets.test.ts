@@ -305,12 +305,13 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("contact-card", "az")).toBe("Müştərinin kartı")
   })
 
-  it("«Sosial Monitorinq»: one address, five films, in Azerbaijani; the other languages offer nothing", () => {
-    // Filmed on 2026-12-26 over a made-up maker of tea and sweets.
+  it("«Sosial Monitorinq»: one address, five films, in every language", () => {
+    // Filmed on 2026-12-26 and 27 over a made-up maker of tea and sweets.
     const slugs = ["social-monitoring", "social-monitoring-findings", "social-monitoring-brands", "social-monitoring-report", "social-monitoring-settings"]
-    expect(getHelpVideoPlaylist(getHelpVideoForPath("/social-monitoring", "az")!, "az").map((film) => film.slug)).toEqual(slugs)
-    for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, "az")!, "az"), slug).toBeGreaterThan(20)
-    for (const locale of ["ru", "en"] as const) expect(getHelpVideoForPath("/social-monitoring", locale)).toBeNull()
+    for (const locale of ["az", "ru", "en"] as const) {
+      expect(getHelpVideoPlaylist(getHelpVideoForPath("/social-monitoring", locale)!, locale).map((film) => film.slug)).toEqual(slugs)
+      for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, locale)!, locale), `${slug}.${locale}`).toBeGreaterThan(20)
+    }
   })
 
   it("«Analytics»: the first screen plays the whole path, in every language", () => {
@@ -403,10 +404,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261226-social-report",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261227-social-languages",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261226-social-report",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261227-social-languages",
     )
   })
 

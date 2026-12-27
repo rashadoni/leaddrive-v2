@@ -3849,7 +3849,7 @@ has expired», и об этом не сказал никто: нашли слу�
   сам код. Компания выключает наши и добавляет свои в «Parametrlər → Harada axtarırıq» (`list.ts`); чужой адрес читается только через
   `download`. **Одна новость — одна находка**: сайты перепечатывают слово в слово, поэтому следующие встают на неё (`story.ts`, `reprints`) —
   каждая находка стоит вызова ИИ. Своих сборщиков для Instagram, Facebook и TikTok не писать: риск для нашего приложения Meta.
-- **Уроки раздела** (пять, пока az) сняты на выдуманной чайной компании: `docs/help-video-scripts/social-monitoring.md`. Экран изменился — его
+- **Уроки раздела** (пять, на трёх языках) сняты на выдуманной чайной компании: `docs/help-video-scripts/social-monitoring.md`. Экран изменился — его
   ролик переснимается.
 - Стерегут `social-findings-postgres.test.ts` (гейт «Social findings database gate»), `lib-social-findings-model.test.ts`,
   `lib-social-panel.test.ts`, `social-findings-ui.test.ts`, `social-panel-ui.test.ts`,
