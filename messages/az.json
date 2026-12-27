@@ -12291,6 +12291,8 @@
     },
     "bank": {
       "loading": "Yüklənir…",
+      "lookLines": "Sətirlər",
+      "lookExpenses": "Xərclərə nəzər",
       "title": "Bank",
       "subtitle": "İnternet-bankdan çıxarışı yükləyin: CRM qalığı göstərəcək və hansı hesabların ödəndiyini tapacaq.",
       "manageAccounts": "Bank hesabları",
@@ -56772,6 +56774,56 @@
       "lineMore": "İzah və ya endirim əlavə et"
     }
   },
+  "bankExpenses": {
+    "loading": "Yüklənir",
+    "failed": "Xərclər oxunmadı.",
+    "again": "Yenidən",
+    "notSaved": "Cavab yadda qalmadı. Yenidən yoxlayın.",
+    "noBank": "Xərclərə baxmaq üçün bank çıxarışı lazımdır. Yuxarıda «Çıxarış yüklə» düyməsini basın.",
+    "hero": {
+      "over": "Son 12 ayın çıxarışlarına baxdıq",
+      "look": "{count} xərcə baxmaq lazımdır",
+      "done": "Hamısına baxılıb",
+      "clean": "Şübhəli xərc tapılmadı",
+      "yours": "Biz yalnız göstəririk. Nə etməyi siz seçirsiniz.",
+      "monthly": "Hər ay çıxan",
+      "none": "Yoxdur",
+      "payments": "{count} ödəniş",
+      "back": "Geri istəniləcək",
+      "asked": "{count} ödəniş"
+    },
+    "double": {
+      "title": "Eyni ödəniş iki dəfə gedib?",
+      "sum": "{sum}",
+      "sameDay": "{day} eyni alana, eyni təyinatla eyni məbləğ iki dəfə çıxıb.",
+      "days": "{from} və {to} eyni alana, eyni təyinatla eyni məbləğ çıxıb.",
+      "act": "Geri istəyəcəyəm",
+      "fine": "Hər ikisi düzdür"
+    },
+    "dearer": {
+      "title": "Bahalaşıb",
+      "sum": "+{sum} ayda",
+      "text": "{months} ay {was} idi, indi {now}: {percent}% artıb. İldə {year} edir.",
+      "act": "Danışacağam",
+      "fine": "Bilirəm, düzdür"
+    },
+    "monthly": {
+      "title": "Hər ay çıxır. Lazımdır?",
+      "sum": "{sum} ayda",
+      "text": "{months} aydır hər ay çıxır, cəmi {total}. Sənədi yoxdur. İstifadə edib-etmədiyinizi bank bilmir, siz bilirsiniz.",
+      "act": "Lazım deyil, ləğv edəcəyəm",
+      "fine": "Lazımdır"
+    },
+    "regular": {
+      "title": "Hər ay çıxan ödənişlər",
+      "found": "Çıxarışlardan tapılıb",
+      "when": "Təxminən ayın {day}-də, {months} aydır"
+    },
+    "answered": {
+      "title": "Cavab verdikləriniz",
+      "undo": "Geri al"
+    }
+  },
   "cashForecast": {
     "title": "Pul proqnozu",
     "toLetter": "Bazar ertəsi məktubu",
@@ -56936,6 +56988,10 @@
       "owedNote": "{count} hesab, ən köhnəsi {days} gün",
       "late": "Biz gecikdiririk",
       "lateNote": "{count} ödəniş",
+      "look": "Xərclərdə tapılıb",
+      "lookDouble": "Biri təkrar ödənişə oxşayır",
+      "lookNote": "Bank bölməsində, «Xərclərə nəzər»",
+      "double": "Təkrar ödənişi yoxlayın: {who}, {sum}",
       "decide": "Bu həftə qərar verin",
       "stale": "Yeni bank çıxarışı yükləyin: sonuncusu {day} tarixlidir",
       "collect": "Borcu yığın: {who}, {sum}, {days} gün gecikib",

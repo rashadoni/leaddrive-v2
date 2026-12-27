@@ -6,6 +6,7 @@ import { createTranslator } from "next-intl"
 import { sumText, dayText } from "@/lib/finance/forecast/letter-text"
 import { APP_URL } from "@/lib/domains"
 import type { Locale } from "@/i18n/routing"
+import type { ExpenseFinding } from "@/lib/finance/bank-statement/expenses"
 import { forecastOf, isStale, stepsFor, type ForecastFacts } from "./weeks"
 
 /** Monday, from eight. */
@@ -22,7 +23,7 @@ const INK = "#1c1815", MUTED = "#6a625b", LINE = "#e6e2de", ACCENT = "#c8450c"
 const COLOUR = { short: "#d23b2a", low: "#f0a83a", enough: "#4fb383" }
 
 /** null — no statement: there is nothing to write about yet. */
-export function moneyLetter(facts: ForecastFacts, company: string, t: LetterWords, locale: Locale): { subject: string; html: string; text: string } | null {
+export function moneyLetter(facts: ForecastFacts, company: string, t: LetterWords, locale: Locale, look: readonly ExpenseFinding[] = []): { subject: string; html: string; text: string } | null {
   const forecast = forecastOf(facts)
   if (!forecast) return null
   const money = (amount: number) => sumText(amount, facts.currency, locale)
@@ -31,17 +32,20 @@ export function moneyLetter(facts: ForecastFacts, company: string, t: LetterWord
   const week = lowest.from === lowest.to ? day(lowest.from) : t("weekSpan", { from: day(lowest.from), to: day(lowest.to) })
   const subject = t("letter.subject", { day: day(facts.today) })
   const lead = t(`letter.${forecast.state}`, { week, sum: money(Math.abs(lowest.end)) })
+  const double = look.find((one) => one.kind === "double")
   const debts = facts.debts.reduce((sum, debt) => sum + debt.amount, 0)
   const rows: { colour: string; name: string; note: string; value: string }[] = [
     { colour: COLOUR.enough, name: t("hero.now"), note: facts.on ? t("hero.statement", { day: day(facts.on) }) : "", value: money(facts.cash!) },
     ...(facts.debts.length > 0 ? [{ colour: ACCENT, name: t("letter.owed"), note: t("letter.owedNote", { count: facts.debts.length, days: Math.max(...facts.debts.map((debt) => debt.days)) }), value: money(debts) }] : []),
     ...(facts.late.count > 0 ? [{ colour: COLOUR.short, name: t("letter.late"), note: t("letter.lateNote", { count: facts.late.count }), value: money(facts.late.amount) }] : []),
+    ...(look.length > 0 ? [{ colour: COLOUR.low, name: t("letter.look"), note: double ? t("letter.lookDouble") : t("letter.lookNote"), value: String(look.length) }] : []),
   ]
   const todo = [
     ...(isStale(facts) ? [t("letter.stale", { day: day(facts.on!) })] : []),
     ...stepsFor(facts).map((step) => (step.kind === "collect"
       ? t("letter.collect", { who: step.who ?? step.what ?? "", sum: money(step.amount), days: step.days ?? 0 })
       : t("letter.move", { who: step.who ?? step.what ?? "", sum: money(step.amount), day: day(step.from!) }))),
+    ...(double ? [t("letter.double", { who: double.name, sum: sumText(double.amount, double.currency, locale) })] : []),
   ]
   const url = `${APP_URL}/finance/forecast`
   const high = Math.max(1, ...forecast.weeks.map((one) => Math.abs(one.end)))

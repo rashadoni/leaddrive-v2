@@ -7,6 +7,7 @@
  */
 import { usePageJob } from "@/lib/client/page-job"
 import { useMemo, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowDownLeft, ArrowUpRight, Check, FileText, Landmark, RotateCcw, Search, Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
@@ -19,11 +20,12 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { formatDate } from "@/lib/format-date"
 import {
-  FinanceApiError, useBank, useBankLineChoices, useConfirmSureLines, useDecideBankLine, useDeleteStatement, useFinanceAccess,
+  FinanceApiError, useBank, useBankLineChoices, useConfirmSureLines, useDecideBankLine, useDeleteStatement, useExpenses, useFinanceAccess,
   useUndoBankLine, useUploadStatement,
 } from "@/lib/finance/hooks"
 import type { BankCandidate, BankColumnRole, BankData, BankDecision, BankLine, BankTableShape } from "@/lib/finance/types"
 import { BankAccountsManager } from "./bank-accounts"
+import { BankExpenses } from "./bank-expenses"
 import { getCurrencySymbol } from "@/lib/currency"
 
 const OTHER_OUT = ["fee", "salary", "tax", "transfer", "expense"] as const
@@ -57,6 +59,14 @@ export function BankDashboard() {
   const { data, isLoading } = useBank(view, account)
   const confirmSure = useConfirmSureLines()
   const refusal = useRefusal()
+  // Which half is open lives in the address: Monday's letter leads straight to the expenses.
+  const expensesOpen = useSearchParams()?.get("look") === "expenses"
+  const toLook = useExpenses().data?.findings.filter((one) => !one.answer).length ?? 0
+  const look = (expenses: boolean) => {
+    const query = new URLSearchParams(window.location.search)
+    if (expenses) query.set("look", "expenses"); else query.delete("look")
+    window.history.pushState(null, "", `${window.location.pathname}?${query}`)
+  }
 
   if (isLoading || !data) return <div className="p-8 text-center text-muted-foreground">{t("loading")}</div>
 
@@ -91,6 +101,17 @@ export function BankDashboard() {
       </div>
 
       {accountsOpen && <BankAccountsManager />}
+
+      <div role="tablist" aria-label={t("title")} className="inline-flex max-w-full gap-1 rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:flex dark:bg-muted">
+        {[false, true].map((expenses) => (
+          <button key={String(expenses)} type="button" role="tab" data-crm-color-role="toggle" data-testid={expenses ? "look-expenses" : "look-lines"} aria-selected={expensesOpen === expenses} onClick={() => look(expenses)} className={`flex min-h-10 flex-auto items-center justify-center gap-2 rounded-[10px] px-4 text-[14.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${expensesOpen === expenses ? "bg-card text-foreground shadow-sm dark:bg-white/15" : "text-muted-foreground hover:text-foreground"}`}>
+            {expenses ? t("lookExpenses") : t("lookLines")}
+            {expenses && toLook > 0 && <span className="rounded-full bg-[#b23c05] px-2 py-0.5 text-xs tabular-nums text-white">{toLook}</span>}
+          </button>
+        ))}
+      </div>
+
+      {expensesOpen ? <BankExpenses /> : <>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="bank-accounts">
         {data.accounts.map((row) => {
@@ -163,6 +184,7 @@ export function BankDashboard() {
       )}
 
       <Statements data={data} canDelete={canDelete} />
+      </>}
 
       {uploading && <UploadDialog accounts={data.accounts} preferred={account} onClose={() => setUploading(false)} />}
     </div>

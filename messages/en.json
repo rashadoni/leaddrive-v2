@@ -12295,6 +12295,8 @@
     },
     "bank": {
       "loading": "Loading…",
+      "lookLines": "Lines",
+      "lookExpenses": "Expense check",
       "title": "Bank",
       "subtitle": "Upload the statement from your internet bank: the CRM shows the balance and finds which bills and invoices are paid.",
       "manageAccounts": "Bank accounts",
@@ -56776,6 +56778,56 @@
       "lineMore": "Add details or a discount"
     }
   },
+  "bankExpenses": {
+    "loading": "Loading",
+    "failed": "The expenses could not be read.",
+    "again": "Again",
+    "notSaved": "Your answer was not saved. Try again.",
+    "noBank": "A bank statement is needed to look at expenses. Press “Upload a statement” above.",
+    "hero": {
+      "over": "We looked through 12 months of statements",
+      "look": "{count, plural, one {# expense} other {# expenses}} to look at",
+      "done": "All looked at",
+      "clean": "No suspicious expenses",
+      "yours": "We only point. What to do is up to you.",
+      "monthly": "Leaves every month",
+      "none": "None",
+      "payments": "{count, plural, one {# payment} other {# payments}}",
+      "back": "To ask back",
+      "asked": "{count, plural, one {# payment} other {# payments}}"
+    },
+    "double": {
+      "title": "One payment sent twice?",
+      "sum": "{sum}",
+      "sameDay": "On {day} the same sum left twice to the same payee for the same purpose.",
+      "days": "On {from} and {to} the same sum left to the same payee for the same purpose.",
+      "act": "I will ask it back",
+      "fine": "Both are right"
+    },
+    "dearer": {
+      "title": "Got dearer",
+      "sum": "+{sum} a month",
+      "text": "It was {was} for {months, plural, one {# month} other {# months}}, now {now}: up {percent}%. That is {year} a year.",
+      "act": "I will talk to them",
+      "fine": "I know, it is right"
+    },
+    "monthly": {
+      "title": "Leaves every month. Needed?",
+      "sum": "{sum} a month",
+      "text": "It has left for {months, plural, one {# month} other {# months}}, {total} in all. There is no document. The bank does not know whether you use it; you do.",
+      "act": "Not needed, I will cancel",
+      "fine": "Needed"
+    },
+    "regular": {
+      "title": "Payments every month",
+      "found": "Found in the statements",
+      "when": "About day {day}, for {months, plural, one {# month} other {# months}}"
+    },
+    "answered": {
+      "title": "You answered",
+      "undo": "Take back"
+    }
+  },
   "cashForecast": {
     "title": "Cash forecast",
     "toLetter": "Monday letter",
@@ -56940,6 +56992,10 @@
       "owedNote": "{count, plural, one {# invoice} other {# invoices}}, the oldest {days, plural, one {# day} other {# days}}",
       "late": "We are late with",
       "lateNote": "{count, plural, one {# payment} other {# payments}}",
+      "look": "Found in expenses",
+      "lookDouble": "One looks like a double payment",
+      "lookNote": "In Bank, “Expense check”",
+      "double": "Check the double payment: {who}, {sum}",
       "decide": "Decide this week",
       "stale": "Upload a new bank statement: the latest is of {day}",
       "collect": "Collect a debt: {who}, {sum}, {days, plural, one {# day} other {# days}} late",

@@ -23,6 +23,7 @@ import { loadOrganizationLocale, organizationTimezone } from "@/lib/ticketing/cu
 import { userOpensModule } from "@/lib/user-module-access"
 import { LETTER_HOUR, letterWords, moneyLetter } from "./letter"
 import { saveForecastKey } from "./settings"
+import { expensesToLook } from "@/lib/finance/bank-statement/expenses-store"
 import { loadForecast } from "./store"
 import { forecastOf } from "./weeks"
 
@@ -64,14 +65,14 @@ export interface LetterPage {
 
 export async function readLetterPage(orgId: string, locale: Locale, now = new Date()): Promise<LetterPage> {
   const org: { name: string; settings: unknown } = await prisma.organization.findUniqueOrThrow({ where: { id: orgId }, select: { name: true, settings: true } })
-  const [people, facts, t] = await Promise.all([readers(orgId), loadForecast(COMPANY(orgId), null, now), letterWords(locale)])
+  const [people, facts, look, t] = await Promise.all([readers(orgId), loadForecast(COMPANY(orgId), null, now), expensesToLook(orgId, now), letterWords(locale)])
   const settings = readLetterSettings(org.settings)
   return {
     settings: { ...settings, people: settings.people.filter((id) => people.some((person) => person.id === id)) },
     people: people.map((person) => ({ id: person.id, name: person.name?.trim() || person.email, email: person.email, role: person.role })),
     recipients: reportRecipients(settings, people).map((person) => person.id),
     nextDay: nextReportDay(now, zoneOf(org.settings), LETTER_HOUR),
-    preview: moneyLetter(facts, org.name, t, locale)?.html ?? null,
+    preview: moneyLetter(facts, org.name, t, locale, look)?.html ?? null,
   }
 }
 
@@ -96,7 +97,7 @@ export async function sendLetterToMe(orgId: string, userId: string, locale: Loca
     prisma.organization.findUniqueOrThrow({ where: { id: orgId }, select: { name: true } }) as Promise<{ name: string }>,
   ])
   if (!me?.email) return "MAIL_FAILED"
-  const letter = moneyLetter(await loadForecast(COMPANY(orgId), null, now), org.name, await letterWords(locale), locale)
+  const letter = moneyLetter(await loadForecast(COMPANY(orgId), null, now), org.name, await letterWords(locale), locale, await expensesToLook(orgId, now))
   if (!letter) return "NO_STATEMENT"
   const sent = await sendEmail({ to: me.email, organizationId: orgId, transactional: true, ...letter })
   return sent.success ? { sentTo: me.email } : "MAIL_FAILED"
@@ -135,10 +136,11 @@ async function sendFor(org: { id: string; name: string; settings: unknown }, set
   const forecast = forecastOf(facts)
   if (!forecast) return
   run.organizations += 1
+  const look = await expensesToLook(org.id, now)
   const own = await loadOrganizationLocale(org.id)
   for (const person of waiting) {
     const locale = languageOf(person, own)
-    const letter = moneyLetter(facts, org.name, await letterWords(locale), locale)!
+    const letter = moneyLetter(facts, org.name, await letterWords(locale), locale, look)!
     const text = moneyWeeklyNotice(forecast.state)(locale)
     const row = await createNotification({ organizationId: org.id, userId: person.id, type: "info", ...text, entityType: MONEY_LETTER_ENTITY, entityId: monday, kind: MONEY_LETTER_KIND, idempotencyKey: `cash-forecast:v1:${monday}`, client: prisma })
     if (!row || !("createdNow" in row) || row.createdNow !== true) continue
