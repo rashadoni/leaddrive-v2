@@ -6,6 +6,9 @@ const validateOutboundWebhookUrl = vi.hoisted(() => vi.fn())
 
 /* ── mocks ──────────────────────────────────────────────── */
 
+vi.mock("@/lib/access-gate/asks", () => ({ tellOwnerOfAsk: vi.fn(async () => ({ success: true })) }))
+vi.mock("@/lib/access-gate/company", () => ({ checkCompany: vi.fn(async () => ({ voen: "9900000001", state: "active", name: "Acme" })) }))
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     $transaction: vi.fn(),
@@ -590,6 +593,9 @@ describe("Search", () => {
 /* ── Demo Request ────────────────────────────────────────── */
 
 describe("Demo Request", () => {
+  /** What the form sends: a company by its VÖEN, how to reach the person, and the promise not to copy. */
+  const ASK = { name: "John", voen: "9900000001", email: "j@acme.com", phone: "+994500000001", noCopy: true, consent: true }
+
   /** The form's bot check, solved the way its script does (form-challenge.ts). */
   function solvedChallenge() {
     const challenge = issueDemoFormChallenge(Date.now() - 30_000)
@@ -614,7 +620,7 @@ describe("Demo Request", () => {
     const res = await demoRequestPOST(
       new Request("http://localhost:3000/api/v1/demo-request", {
         method: "POST",
-        body: JSON.stringify({ name: "John", company: "Acme", email: "j@acme.com", consent: true, challenge: solvedChallenge() }),
+        body: JSON.stringify({ ...ASK, challenge: solvedChallenge() }),
         headers: { "Content-Type": "application/json" },
       })
     )
@@ -626,11 +632,12 @@ describe("Demo Request", () => {
     const res = await demoRequestPOST(
       new Request("http://localhost:3000/api/v1/demo-request", {
         method: "POST",
-        body: JSON.stringify({ name: "John", company: "Acme", email: "j@acme.com", consent: true }),
+        body: JSON.stringify(ASK),
         headers: { "Content-Type": "application/json" },
       })
     )
     expect(res.status).toBe(400)
+    expect((await res.json()).code).toMatch(/^challenge_/)
     expect(prisma.demoRequest.create).not.toHaveBeenCalled()
   })
 
