@@ -335,7 +335,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     await paid("bank_out", { operation: "supplier_payment", date: "2026-05-19T12:00:00", counterpartyId: vendor, lines: [line("780.00", deal, { repay: "document", settlementDocumentId: act.id })] })
     expect(await payRow(bill)).toMatchObject({ balance: 0, paid: 1180, group: "paid", payment: { at: "2026-05-19", confirmed: true } })
     expect(whole - (await owe())).toBeCloseTo(1180, 2)
-    expect((await door.billsInBooks(ORG)).get(bill)).toMatchObject({ left: 0 })
+    expect((await rls.runWithTenant(ORG, () => door.billsInBooks(ORG))).get(bill)).toMatchObject({ left: 0 })
     // The books take a payment back: the bill is owed again.
     good(await press(part, "unpost"))
     expect(await payRow(bill)).toMatchObject({ balance: 400, group: "late" })

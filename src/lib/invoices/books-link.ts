@@ -20,9 +20,10 @@ import { organizationHasModule } from "@/lib/org-module-check"
 
 export { heldByBooks, invoiceInBooks } from "@/lib/erp/crm-invoice-store"
 
-type Db = Pick<typeof prisma, "$queryRaw">
+type Db = Pick<typeof prisma, "$queryRaw" | "organization">
 const day = (date: Date) => date.toISOString().slice(0, 10)
-const kept = (orgId: string) => organizationHasModule(orgId, "accounting")
+/** Asked on the caller's own connection: payments written at the same moment would each wait for a second one until they fail. */
+const kept = (orgId: string, db: Db = prisma) => organizationHasModule(orgId, "accounting", db)
 const DAY_MS = 86_400_000
 /** A payment typed by hand and the bank's line of it stand at most three days apart (SAME_DAYS of the books); a day more is enough to look. */
 const AROUND_MS = 4 * DAY_MS
@@ -50,7 +51,7 @@ export async function accountsInBooks(orgId: string, today = day(new Date())): P
 
 /** Which of these lines a payment of the books stands on. Of one line it is asked under its lock, which the books take too. */
 export async function linesTaken(orgId: string, lineIds: readonly string[], db: Db = prisma): Promise<ReadonlySet<string>> {
-  if (lineIds.length === 0 || !(await kept(orgId))) return new Set()
+  if (lineIds.length === 0 || !(await kept(orgId, db))) return new Set()
   const rows = (await db.$queryRaw`SELECT l."id" FROM "bank_statement_lines" l WHERE l."organizationId" = ${orgId} AND l."id" IN (${Prisma.join([...lineIds])}) AND ${TAKEN}`) as { id: string }[]
   return new Set(rows.map((row) => row.id))
 }
@@ -201,7 +202,7 @@ const RECEIVED = (orgId: string, only: readonly string[] | null) => Prisma.sql`
    WHERE d."organizationId" = ${orgId} AND d."kind" = 'receipt' AND d."state" = 'posted' AND NOT ${REVERSED} ${only ? Prisma.sql`AND b."id" IN (${Prisma.join([...only])})` : Prisma.empty}`
 
 export async function billsInBooks(orgId: string, only: readonly string[] | null = null, db: Db = prisma): Promise<ReadonlyMap<string, BillInBooks>> {
-  if (only?.length === 0 || !(await kept(orgId))) return new Map()
+  if (only?.length === 0 || !(await kept(orgId, db))) return new Map()
   const rows = (await db.$queryRaw`
     SELECT r."billId", r."id", r."number", SUM(s."amount")::float8 AS "left", to_char(MAX(s."date") FILTER (WHERE s."amount" < 0), 'YYYY-MM-DD') AS "settledOn"
       FROM (${RECEIVED(orgId, only)}) r JOIN "erp_settlements" s ON s."organizationId" = ${orgId} AND s."settlementDocumentId" = r."id" AND s."side" = 'supplier' AND s."debtKind" = 'debt'
