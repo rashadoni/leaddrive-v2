@@ -8,8 +8,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { ArrowLeft, Loader2, RefreshCw, Sparkles } from "lucide-react"
+import { ArrowLeft, ChevronDown, Loader2, RefreshCw, Sparkles } from "lucide-react"
 import { HelpButton } from "@/components/help/help-button"
+import { RISKS, RISK_PICTURE } from "@/components/support/desk/desk-complaints"
+import { BIG_BUTTON, DESK_BUTTON, PANEL, Picture } from "@/components/support/desk/parts"
+import { Chip } from "@/components/person-card/kit"
+import { kindPicture } from "@/lib/ticketing/desk"
+import { cn } from "@/lib/utils"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { useOrganizationFeature } from "@/hooks/use-organization-feature"
 import { SUPPORT_AI_DISABLED_FEATURE } from "@/lib/ai/feature-keys"
@@ -36,6 +41,8 @@ type Facets = {
 
 export default function NewComplaintPage() {
   const t = useTranslations("complaints")
+  const td = useTranslations("serviceDesk.complaint")
+  const [step, setStep] = useState<1 | 2 | 3>(1)
   const router = useRouter()
   const searchParams = useSearchParams()
   const returnTo = safeComplaintReturnTo(searchParams.get("returnTo"))
@@ -219,6 +226,11 @@ export default function NewComplaintPage() {
       setValidationError(t("contentTooLong"))
       return
     }
+    // The same button carries on through the questions; only the last one writes.
+    if (step < 3) {
+      setStep(step === 1 ? 2 : 3)
+      return
+    }
     setSubmitting(true)
     try {
       const res = await fetch("/api/v1/complaints", {
@@ -266,7 +278,10 @@ export default function NewComplaintPage() {
       {draftRecovered && <p data-testid="complaint-new-draft-recovered" role="status" className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{t("draftRecovered")}</p>}
 
       <form data-testid="complaint-new-form" onSubmit={submit} className="space-y-4">
-        <Section title={t("sectionCustomer")}>
+        <section className={cn(PANEL, "grid gap-5 sm:p-7")} data-testid="complaint-new-question" data-step={step}>
+          <div className="flex items-center gap-3 text-sm text-muted-foreground"><span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><i className="block h-full rounded-full bg-orange-600 transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(step / 3) * 100}%` }} /></span><span className="tabular-nums">{step} / 3</span></div>
+          <h2 className="text-balance text-2xl font-extrabold leading-tight tracking-tight">{td(`q${step}`)}</h2>
+          {step === 1 && <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label={t("fieldFullName")}>
               <Input data-testid="complaint-new-customer" value={form.customerName} onChange={(e) => setField("customerName", e.target.value)} />
@@ -275,39 +290,12 @@ export default function NewComplaintPage() {
               <Input value={form.phone} onChange={(e) => setField("phone", e.target.value)} placeholder={t("phonePlaceholder")} />
             </Field>
           </div>
-        </Section>
-
-        <Section title={t("sectionRequest")}>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label={t("fieldSource")}>
-              <select
-                className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm sm:h-9"
-                value={form.source}
-                onChange={(e) => setField("source", e.target.value)}
-              >
-                {SOURCES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t("fieldType")}>
-              <select
-                className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm sm:h-9"
-                value={form.complaintType}
-                onChange={(e) => setField("complaintType", e.target.value)}
-              >
-                <option value="complaint">{t("typeComplaint")}</option>
-                <option value="suggestion">{t("typeSuggestion")}</option>
-              </select>
-            </Field>
-          </div>
-          <Field label={t("fieldContent")} required>
+          <Field label={td("said")} required>
             <Textarea
               data-testid="complaint-new-content"
               required
               rows={5}
+              className="rounded-xl bg-card text-[15px]"
               value={form.content}
               onChange={(e) => setField("content", e.target.value)}
               placeholder={t("contentPlaceholder")}
@@ -334,9 +322,10 @@ export default function NewComplaintPage() {
           {supportAiHasLoaded && supportAiDisabled && <p className="text-xs text-muted-foreground">{t("aiDisabled")}</p>}
           {supportAiStateError && <p role="status" className="text-xs text-muted-foreground">{t("aiUnavailableManual")}</p>}
           {aiError && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{aiError}</p>}
-        </Section>
-
-        <Section title={t("sectionProduct")}>
+          <div className="grid gap-2"><p className="text-sm font-semibold">{t("fieldSource")}</p><div className="flex flex-wrap gap-2">{SOURCES.map((source) => <Chip key={source.value} pressed={form.source === source.value} onClick={() => setField("source", source.value)}>{source.label}</Chip>)}</div></div>
+          <details className="group rounded-2xl bg-muted/50 px-4">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">{td("product")}<ChevronDown aria-hidden className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" /></summary>
+            <div className="space-y-3 pb-4">
           {facetsError && <div data-testid="complaint-new-facets-error" role="alert" className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50/60 p-2.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between"><span>{facetsError}</span><Button data-testid="complaint-new-retry-facets" type="button" size="sm" variant="outline" className="h-11 sm:h-9" onClick={() => setFacetsRetry(value => value + 1)}><RefreshCw className="h-3.5 w-3.5" />{t("retry")}</Button></div>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label={t("fieldBrand")}>
@@ -391,41 +380,28 @@ export default function NewComplaintPage() {
               <Input value={form.complaintObjectDetail} onChange={(e) => setField("complaintObjectDetail", e.target.value)} />
             </Field>
           </div>
-        </Section>
-
-        <Section title={t("sectionAssignment")}>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label={t("fieldResponsibleDepartment")}>
-              <InputWithDatalist
-                id="dept-list"
-                options={facets.departments}
-                value={form.responsibleDepartment}
-                onChange={(v) => setField("responsibleDepartment", v)}
-                placeholder={t("departmentPlaceholder")}
-              />
-            </Field>
-            <Field label={t("fieldRiskLevel")}>
-              <select
-                className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm sm:h-9"
-                value={form.riskLevel}
-                onChange={(e) => setField("riskLevel", e.target.value)}
-              >
-                <option value="low">{t("riskLowOption")}</option>
-                <option value="medium">{t("riskMediumOption")}</option>
-                <option value="high">{t("riskHighOption")}</option>
-              </select>
-            </Field>
-          </div>
-        </Section>
+            </div>
+          </details>
+          </>}
+          {step === 2 && <>
+            <div className="grid gap-3 sm:grid-cols-3">{RISKS.map((risk) => <PickTile key={risk} testId={`complaint-risk-${risk}`} picture={RISK_PICTURE[risk]} title={t(`${({ high: "riskHighOption", medium: "riskMediumOption", low: "riskLowOption" } as const)[risk]}`)} hint={td(`risk.${risk}`)} pressed={form.riskLevel === risk} onClick={() => setField("riskLevel", risk)} />)}</div>
+            <div className="grid gap-2"><p className="text-sm font-semibold">{t("fieldType")}</p><div className="flex flex-wrap gap-2"><Chip pressed={form.complaintType === "complaint"} onClick={() => setField("complaintType", "complaint")}>{t("typeComplaint")}</Chip><Chip pressed={form.complaintType === "suggestion"} onClick={() => setField("complaintType", "suggestion")}>{t("typeSuggestion")}</Chip></div></div>
+          </>}
+          {step === 3 && <>
+            {facets.departments.length > 0 && <div className="grid gap-3 sm:grid-cols-3">{facets.departments.slice(0, 6).map((department) => <PickTile key={department} picture={kindPicture(department)} title={department} pressed={form.responsibleDepartment === department} onClick={() => setField("responsibleDepartment", form.responsibleDepartment === department ? "" : department)} />)}</div>}
+            <Field label={td(facets.departments.length ? "otherDepartment" : "department")}><InputWithDatalist id="dept-list" options={facets.departments} value={form.responsibleDepartment} onChange={(v) => setField("responsibleDepartment", v)} placeholder={t("departmentPlaceholder")} /></Field>
+          </>}
+        </section>
 
         {error && <div data-testid="complaint-new-error" role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/20 dark:text-red-300">{error}</div>}
 
         <div className="sticky bottom-2 flex justify-end gap-2 rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
-          <Button data-testid="complaint-new-cancel" type="button" variant="outline" className="h-11 sm:h-9" disabled={submitting} onClick={() => navigateSafely(returnTo)}>
+          <Button data-testid="complaint-new-cancel" type="button" variant="ghost" className={cn(DESK_BUTTON, "mr-auto min-h-[52px]")} disabled={submitting} onClick={() => navigateSafely(returnTo)}>
             {t("cancel")}
           </Button>
-          <Button data-testid="complaint-new-submit" type="submit" className="h-11 sm:h-9" disabled={submitting || !form.content.trim()}>
-            {submitting && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}{submitting ? t("saving") : t("create")}
+          {step > 1 && <Button data-testid="complaint-new-previous" type="button" variant="outline" className={cn(BIG_BUTTON, "px-4")} disabled={submitting} onClick={() => setStep(step === 3 ? 2 : 1)}><ArrowLeft aria-hidden />{td("back")}</Button>}
+          <Button data-testid="complaint-new-submit" type="submit" data-crm-accent="" className={BIG_BUTTON} disabled={submitting || !form.content.trim()}>
+            {submitting && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}{submitting ? t("saving") : td(step < 3 ? "next" : "write")}
           </Button>
         </div>
       </form>
@@ -448,12 +424,13 @@ export default function NewComplaintPage() {
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function PickTile({ picture, title, hint, pressed, onClick, testId }: { picture: string; title: string; hint?: string; pressed: boolean; onClick: () => void; testId?: string }) {
   return (
-    <section className="space-y-3 rounded-lg border border-border bg-card p-4">
-      <h2 className="text-sm font-semibold uppercase text-muted-foreground tracking-wide">{title}</h2>
-      <div className="space-y-3">{children}</div>
-    </section>
+    <button type="button" data-crm-color-role="toggle" data-testid={testId} aria-pressed={pressed} onClick={onClick} className={cn("grid min-h-11 content-start justify-items-start gap-2 rounded-2xl border bg-card p-4 text-left transition-colors motion-reduce:transition-none hover:border-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", pressed && "border-orange-600 ring-2 ring-orange-600 dark:border-orange-500 dark:ring-orange-500")}>
+      <Picture name={picture} className="h-14 w-14" />
+      <span className="font-bold leading-tight">{title}</span>
+      {hint && <span className="text-sm leading-snug text-muted-foreground">{hint}</span>}
+    </button>
   )
 }
 
@@ -467,7 +444,7 @@ function Field({
   required?: boolean
 }) {
   return (
-    <Label className="grid gap-1.5 text-xs [&_input]:h-11 sm:[&_input]:h-9">
+    <Label className="grid gap-1.5 text-sm font-semibold [&_input]:h-11 [&_input]:rounded-xl [&_input]:bg-card [&_input]:text-[15px]">
       <span>{label} {required && <span className="text-red-600">*</span>}</span>
       {children}
     </Label>
