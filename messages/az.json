@@ -808,7 +808,8 @@
     "accountingMonthMoney": "Bank çıxarışındakı qalığı uçotla tutuşdurun",
     "accountingBooksCheck": "Anbar, pul və borcları hesablarla tutuşdurun",
     "accountingChangeBan": "Hansı günədək sənəd dəyişdirilmir",
-    "accountingMonthOpen": "Qadağa tarixini geri çək və ayı düzəliş üçün aç"
+    "accountingMonthOpen": "Qadağa tarixini geri çək və ayı düzəliş üçün aç",
+    "accountingMonthCompare": "Ayın qalıqları köhnə proqramla düz gəlirmi"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1481,7 +1482,8 @@
     "accountingMonthMoney": "Ayın bankı və kassası",
     "accountingBooksCheck": "Uçot düz gəlirmi",
     "accountingChangeBan": "Dəyişikliyin qadağa tarixləri",
-    "accountingMonthOpen": "Bağlı ayı aç"
+    "accountingMonthOpen": "Bağlı ayı aç",
+    "accountingMonthCompare": "Köhnə proqramla tutuşdurma"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -44566,6 +44568,21 @@
           "text": "Unudulmuş sənədi öz günü ilə yazın. Sonra bu ayı və ondan sonrakıları bağlayın, qadağanı qaytarın."
         },
         "trouble": "Səhvən açdınız? Heç nə dəyişməyibsə, ayı yenidən bağlayın və qadağanı qaytarın: rəqəmlər əvvəlki kimi qalacaq."
+      },
+      "monthCompare": {
+        "one": {
+          "name": "Köhnə proqramın rəqəmlərini yazın",
+          "text": "Ayın sonuna qalıqlar lazımdır. Əl ilə yazın və ya dövriyyə-qalıq cədvəlini Excel ilə yükləyin."
+        },
+        "two": {
+          "name": "Fərqi tapın",
+          "text": "Narıncı sətirlər düz gəlmir. Səbəb burada aparılmayan xidmət və ya idxaldırsa, məbləğini ayrıca yazın."
+        },
+        "three": {
+          "name": "İmzalayın",
+          "text": "Baş mühasib ayı imzalayır, sonra düzəlişi qadağan edir."
+        },
+        "trouble": "İmzadan sonra sənəd dəyişdi? İmza özü götürülür: rəqəmləri yenidən yoxlayıb imzalayın."
       }
     },
     "start": {
@@ -50126,7 +50143,11 @@
         "books": "{month}: anbar, pul və ya borclar hesablarla düz gəlmir."
       },
       "who": "Kim dəyişə bilər?",
-      "open": "{whomFirst} yenidən aç"
+      "open": "{whomFirst} yenidən aç",
+      "compared": "{month} köhnə proqramla tutuşdurulub",
+      "comparedText": "Baş mühasib imzalayıb",
+      "notCompared": "{month} köhnə proqramla tutuşdurulmayıb",
+      "compare": "Əvvəlcə tutuşdur"
     },
     "monthOpen": {
       "back": "Ayın bağlanması",
@@ -50175,6 +50196,122 @@
         "save": "Nömrəni yaz"
       },
       "whyFirst": "Əvvəlcə səbəbini yazın."
+    },
+    "monthCompare": {
+      "back": "Ayın bağlanması",
+      "title": "{monthFirst} düz gəlirmi?",
+      "text": "Buradakı rəqəmlər köhnə proqramla yanaşı",
+      "noOrganization": "Əvvəlcə «Şirkətlər» bölməsində təşkilat əlavə edin.",
+      "month": "Ay",
+      "organization": "Təşkilat",
+      "saving": "saxlanılır",
+      "saved": "saxlanıldı",
+      "load": "Cədvəli yüklə",
+      "old": "Köhnə proqramda",
+      "here": "Burada",
+      "difference": "Fərq",
+      "account": "hesab {code}",
+      "restAgree": "Daha {count} hesabda fərq yoxdur",
+      "restEmpty": "Daha {count} hesabda bu ay heç nə yoxdur",
+      "show": "Göstər",
+      "hide": "Gizlət",
+      "things": {
+        "goods": "Anbardakı mal",
+        "cash": "Kassa",
+        "bank": "Hesablaşma hesabı",
+        "deposit": "ƏDV depozit hesabı",
+        "customers": "Alıcılar bizə borcludur",
+        "inputVat": "Əvəzləşdirilməmiş ƏDV",
+        "splitVat": "Avansların ƏDV-si",
+        "advanceOut": "Təchizatçılara avans",
+        "suppliers": "Biz təchizatçılara borcluyuq",
+        "advanceIn": "Alıcıların avansı",
+        "budget": "Büdcəyə ƏDV borcu"
+      },
+      "states": {
+        "unsaid": "rəqəm yoxdur",
+        "agreed": "düz gəlir",
+        "tolerance": "yol verilən həddə",
+        "manual": "əl ilə yazılışlar",
+        "less": "burada azdır",
+        "more": "burada çoxdur",
+        "turnover": "dövriyyə fərqlidir",
+        "notNumber": "rəqəm deyil"
+      },
+      "file": {
+        "read": "Cədvəldən {count} hesab oxundu",
+        "unknown": "Bunlar sizin öz hesablarınızdır. Hər birini hansı hesabla tutuşduraq?",
+        "pick": "Hesabı seçin",
+        "ours": "{account} hansı hesabdır?"
+      },
+      "where": {
+        "title": "Fərq haradandır?",
+        "agree": "Hər şey düz gəlir",
+        "nothing": "Bu ay hesablarda heç nə yoxdur",
+        "unsaid": "{count} hesabda köhnə proqramın rəqəmi yoxdur",
+        "unsaidText": "Ayın sonuna qalıqları soldakı xanalara yazın və ya cədvəli yükləyin.",
+        "outside": "Xidmət, əsas vəsait və ya idxal almısınız? Burada onlar aparılmırsa, məbləği ayrıca yazın.",
+        "outsideSum": "Burada aparılmayan məbləğ",
+        "write": "Məbləği yaz",
+        "manual": "Fərq əl ilə yazılmış əməliyyatlardandır. Bu, səhv sayılmır.",
+        "card": "Hesabın kartını aç",
+        "hints": {
+          "goods": "Malın mədaxilini və silinməsini hesabın kartında sənəd-sənəd yoxlayın.",
+          "cash": "Kassa sənədlərini gün-gün tutuşdurun.",
+          "bank": "Bank çıxarışı ilə tutuşdurun: hansı ödəniş yazılmayıb?",
+          "deposit": "Depozit hesabının çıxarışı ilə tutuşdurun.",
+          "customers": "Satışları və alıcıların ödənişlərini hesabın kartında yoxlayın.",
+          "splitVat": "Avansların qaimələrə necə bağlandığını yoxlayın.",
+          "advanceOut": "Hansı qaimə avansı bağlamalı idi?",
+          "advanceIn": "Hansı satış avansı bağlamalı idi?",
+          "suppliers": "Qaimələri və ödənişləri yoxlayın.",
+          "inputVat": "Qaimələrin ƏDV-sini yoxlayın.",
+          "budget": "Ayın ƏDV-sini yoxlayın."
+        }
+      },
+      "filing": {
+        "title": "ƏDV bəyannaməsi",
+        "text": "Göndərmisinizsə, günü və məbləği yazın: ay sonradan açılsa, xəbərdarlıq edəcəyik.",
+        "filed": "Göndərilib: {sum}",
+        "none": "Göndərilməsi qeyd olunmayıb.",
+        "day": "Göndərilib",
+        "sum": "Məbləğ",
+        "save": "Göndərilib",
+        "edit": "Dəyiş",
+        "off": "Qeydi götür"
+      },
+      "tolerance": {
+        "title": "Mal üzrə yol verilən fərq",
+        "holds": "{sum}-dək fərq sayılmır. {day} qoyulub.",
+        "none": "Bu ay üçün yoxdur. Əvvəlcədən qoyulur: indi yazsanız, növbəti aydan işləyəcək.",
+        "later": "Növbəti aydan: {sum}.",
+        "edit": "Yol verilən fərqi yaz",
+        "sum": "Neçə manatadək",
+        "save": "Yadda saxla"
+      },
+      "sign": {
+        "title": "Ayı imzalayın",
+        "text": "İlk ayı köhnə proqramla yanaşı aparırlar. Düz gəlirsə, mal, pul, borclar və ƏDV-ni bundan sonra burada aparırsınız.",
+        "run": "{month} tutuşdurulub",
+        "signed": "{month} tutuşdurulub",
+        "signedText": "Rəqəm dəyişsə, imza özü götürüləcək.",
+        "why": "Fərq var. Niyə imzalayırsınız?",
+        "void": "{name} imzalamışdı, sonra rəqəmlər dəyişib. Yenidən yoxlayın.",
+        "chief": "Ayı baş mühasib imzalayır."
+      },
+      "table": {
+        "account": "Hesab",
+        "figure": "Göstərici",
+        "opening": "Dövrün əvvəlinə saldo",
+        "debit": "Debet dövriyyəsi",
+        "credit": "Kredit dövriyyəsi",
+        "closing": "Dövrün sonuna saldo",
+        "here": "Burada",
+        "manual": "ondan əl ilə daxil edilmiş əməliyyatlar",
+        "outside": "Burada aparılmayan, köhnə proqrama görə",
+        "said": "Köhnə proqramda",
+        "difference": "Fərq"
+      }
     }
   },
   "erpSettings": {
@@ -50699,7 +50836,8 @@
       "PERIOD_CLOSED": "Bu gün düzəliş üçün bağlıdır. Qadağa tarixini baş mühasib dəyişir.",
       "PERIOD_CLOSED_UNTIL": "{day} tarixinədək düzəliş qadağandır. Qadağa tarixini baş mühasib dəyişir.",
       "BAN_LAST_DAY": "Ümumi tarix ayın son günü olmalıdır.",
-      "MONTH_NOT_DONE": "Ay hələ bağlanmayıb."
+      "MONTH_NOT_DONE": "Ay hələ bağlanmayıb.",
+      "COMPARISON_CHANGED": "Rəqəmlər dəyişib. Səhifəni yeniləyin və yenidən yoxlayın."
     }
   },
   "dealFiles": {
@@ -54389,7 +54527,8 @@
       "journal": "Müxabirləşmələr jurnalı",
       "movement": "Malların hərəkəti, {period}",
       "check": "Operativ uçot və maya dəyəri qalıqlarının üzləşdirilməsi, {period} tarixinə",
-      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi, {period}"
+      "books": "Operativ və mühasibat uçotu məlumatlarının üzləşdirilməsi, {period}",
+      "compare": "Köhnə proqramla tutuşdurma, {period}"
     },
     "chosen": {
       "organization": "Təşkilat: {name}",
@@ -54766,6 +54905,19 @@
       "notReflected": "Bütün sənədlər mühasibat uçotunda əks olunmayıb, buna görə hesabatın məlumatları köhnə ola bilər.",
       "setAccounts": "Hesabları göstər",
       "cash": "Kassa"
+    },
+    "compare": {
+      "account": "Hesab",
+      "figure": "Göstərici",
+      "opening": "Dövrün əvvəlinə saldo",
+      "debit": "Debet dövriyyəsi",
+      "credit": "Kredit dövriyyəsi",
+      "closing": "Dövrün sonuna saldo",
+      "here": "Burada",
+      "manual": "ondan əl ilə daxil edilmiş əməliyyatlar",
+      "outside": "Burada aparılmayan, köhnə proqrama görə",
+      "said": "Köhnə proqramda",
+      "difference": "Fərq"
     }
   },
   "erpDocuments": {
