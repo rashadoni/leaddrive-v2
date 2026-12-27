@@ -60,9 +60,9 @@ export function PayCardHero({ card, form, canWrite, onForm, onDone, onConsent, o
   const press = (id: string, icon: React.ReactNode, act: () => void, main = false, pressed?: boolean) => <button key={id} type="button" className={cn(main ? LIGHT : QUIET, main && "max-[480px]:w-full", !main && "max-[480px]:flex-1")} data-testid={`card-${id}`} disabled={busy} aria-expanded={pressed} onClick={act}>{main ? mark(icon) : icon}{t(`act.${id}`)}</button>
   const call = card.requisites.phone && !card.requisites.phone.includes("*") ? <a key="call" href={`tel:${card.requisites.phone.replace(/[^\d+]/g, "")}`} className={cn(QUIET, "max-[480px]:flex-1")}><Phone aria-hidden /><span className="max-[480px]:hidden">{phoneText(card.requisites.phone)}</span><span className="min-[481px]:hidden">{t("act.call")}</span></a> : null
   // Its debt is kept in the accounting: it is paid there, and one paid here is still to be written there.
-  const there = row.books && booksOpen ? <Link key="there" href={row.books.payHref} className={cn(LIGHT, "max-[480px]:w-full")} data-testid="card-pay-there"><Landmark aria-hidden />{books("pay.cardAct")}</Link> : null
-  const payIt = row.books ? there : press("pay", <Landmark aria-hidden />, () => onForm("pay"), true)
   const unheard = group === "paid" && !!row.books && row.books.left > 0
+  const there = row.books && booksOpen ? <Link key="there" href={row.books.payHref} className={cn(LIGHT, "max-[480px]:w-full")} data-testid="card-pay-there"><Landmark aria-hidden />{books(unheard ? "pay.cardWrite" : "pay.cardAct")}</Link> : null
+  const payIt = row.books ? there : press("pay", <Landmark aria-hidden />, () => onForm("pay"), true)
   const buttons = !canWrite ? [there && (["late", "week", "later"].includes(group) || unheard) ? there : null, call] : {
     late: () => [payIt, call], week: () => [payIt, call], later: () => [payIt, call],
     ask: () => (answers ? [press("agree", <Check aria-hidden />, () => void once(() => onConsent("yes")), true), press("refuse", <X aria-hidden />, () => onForm("refuse"), false, form === "refuse"), call] : [press("remind", <Bell aria-hidden />, () => void once(() => onConsent("remind")), true), call]),
@@ -70,7 +70,7 @@ export function PayCardHero({ card, form, canWrite, onForm, onDone, onConsent, o
       row.kind === "order" ? press("send", <Send aria-hidden />, () => void once(onSend), true) : <Link key="check" href={edit} className={LIGHT} data-testid="card-check"><Eye aria-hidden />{t("act.checkAdd")}</Link>,
       row.kind === "order" ? <Link key="fix" href={edit} className={QUIET}><Pencil aria-hidden />{t("edit")}</Link> : null,
     ],
-    paid: () => [unheard ? there : null, <Link key="again" href={`/finance/pay/new?copy=${row.key}`} className={LIGHT}><Copy aria-hidden />{t("more.again")}</Link>],
+    paid: () => [unheard ? there : null, <Link key="again" href={`/finance/pay/new?copy=${row.key}`} className={unheard && there ? QUIET : LIGHT}><Copy aria-hidden />{t("more.again")}</Link>],
     no: () => [<Link key="fix" href={edit} className={LIGHT} data-testid="card-fix"><Pencil aria-hidden />{t("act.fixSend")}</Link>, answers ? press("back", <RotateCcw aria-hidden />, () => void once(() => onConsent("back"))) : null],
     off: () => [row.kind === "bill" ? press("restore", <RotateCcw aria-hidden />, () => void once(onRestore), true) : null],
   }[group]()

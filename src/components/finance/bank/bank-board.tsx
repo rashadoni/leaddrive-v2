@@ -101,8 +101,8 @@ export function BankBoard() {
 
       {data && <>
         <BankHero data={data} sure={sure} asks={asks.length} mode={mode} canWrite={canWrite} onMode={setMode} onAnswer={() => go({ view: "questions" })}
-          there={there} booksOpen={booksOpen} onDoubt={(ids) => setDoubted((now) => new Set([...now, ...ids]))} onAccount={(id) => go({ view: "money", account: id, currency: null, category: null, side: null, period: null })} />
-        {data.books && !there && <BooksStrip testId="bank-books" title={books("bank.title")} text={data.books.waiting > 0 ? books("bank.waits", { count: data.books.waiting }) : books("bank.calm")} act={books("bank.act")} href={BOOKS_PLACES.statement} />}
+          there={there || (sure.length + asks.length === 0 && (data.books?.waiting ?? 0) > 0)} booksOpen={booksOpen} onDoubt={(ids) => setDoubted((now) => new Set([...now, ...ids]))} onAccount={(id) => go({ view: "money", account: id, currency: null, category: null, side: null, period: null })} />
+        {data.books && data.books.waiting > 0 && sure.length + asks.length > 0 && <BooksStrip testId="bank-books" title={books("bank.title")} text={books("bank.waits", { count: data.books.waiting })} act={books("bank.act")} href={BOOKS_PLACES.statement} />}
         <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 justify-self-start rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:w-full dark:bg-muted">
           {views.map((id) => (
             <button key={id} type="button" role="tab" data-crm-color-role="toggle" data-testid={`view-${id}`} aria-selected={view === id} onClick={() => go({ view: id, ...(id === "money" ? {} : { account: null, currency: null, category: null, side: null, period: null }) })}

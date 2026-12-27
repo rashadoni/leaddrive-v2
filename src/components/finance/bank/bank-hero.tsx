@@ -31,7 +31,7 @@ export function BankHero({ data, sure, asks, mode, canWrite, there, booksOpen, o
   asks: number
   mode: HeroMode
   canWrite: boolean
-  /** The statement of every account is worked out in the accounting; `booksOpen` — this person goes there. */
+  /** Nothing is asked here because the accounting asks it: of every account, or of all that wait. `booksOpen` — this person goes there. */
   there: boolean
   booksOpen: boolean
   onMode: (mode: HeroMode) => void

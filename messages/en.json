@@ -11899,6 +11899,7 @@
         "payDue": "{count, plural, one {# payment is due this week} other {# payments are due this week}}",
         "agree": "{count, plural, one {# payment waits for a consent} other {# payments wait for a consent}}",
         "take": "{count, plural, one {# customer payment is} other {# customer payments are}} not in the books",
+        "takeText": "{sum} in all. Until they are brought in, the debt stands there.",
         "vat": "{count, plural, one {# question on VAT} other {# questions on VAT}}",
         "vatDays": "{days, plural, one {# day to the declaration} other {# days to the declaration}}",
         "vatToday": "Today is the last day of the declaration",
@@ -56757,7 +56758,6 @@
     "bank": {
       "title": "The statement is checked in Accounting",
       "waits": "{count, plural, one {# movement waits} other {# movements wait}} for an answer there. Here you only see them.",
-      "calm": "Everything is checked there.",
       "act": "Open the statement",
       "fresh": "{count, plural, one {# movement waits} other {# movements wait}} for an answer",
       "thereText": "What the money is for is written in one place, in the books. Here you see all the money that came and went.",
@@ -56784,10 +56784,13 @@
       "act": "Open the debts"
     },
     "pay": {
-      "there": "Paid in Accounting",
+      "there": "To be paid in Accounting",
       "paid": "Paid in Accounting, {day}",
       "act": "Go to payment",
       "cardAct": "Pay in Accounting",
+      "cardWrite": "Write the payment in Accounting",
+      "paidThere": "The payment is written not here but in Accounting.",
+      "open": "Open the document",
       "card": "This bill is taken into the books: receipt {number}. Its debt is kept there, and the payment is written there too.",
       "cardPaid": "The payment is written in Accounting, receipt {number}.",
       "unheard": "The books still show a debt of {sum} on this bill: write the payment there too.",
