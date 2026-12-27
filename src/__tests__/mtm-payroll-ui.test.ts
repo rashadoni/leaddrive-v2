@@ -157,7 +157,7 @@ describe("«Əmək haqqı»: a month of pay", () => {
     expect(byTest("payroll-bank")!.getAttribute("href")).toBe(`${API}/file?month=2026-12&what=bank`); expect(byTest("payroll-bank")!.textContent).toContain(t("payout.bankFor", { count: 1 })); expect(byTest("payroll-sheet")!.textContent).toContain(t("payout.sheetFor", { count: 1 }))
     // Only an administrator opens the month again.
     expect(byTest("payroll-reopen")).toBeNull(); expect(byTest("payroll-settings")).toBeNull()
-    await click(byTest("payroll-finance")); expect(byTest("payroll-finance-done")!.getAttribute("href")).toBe("/finance?tab=payments")
+    await click(byTest("payroll-finance")); expect(byTest("payroll-finance-done")!.getAttribute("href")).toBe("/finance/pay")
     await click(container.querySelector('[data-person="elcin"] button')); expect(byTest("payroll-slip-pay")!.textContent).toContain("621,00"); expect(byTest("payroll-slip-pdf")).toBeTruthy(); expect(byTest("payroll-open-lines")).toBeNull(); noRawWords()
   })
 

@@ -28,8 +28,18 @@ export function openInvoicesWhere(organizationId: string, issueDate?: IssueDateR
   return { organizationId, status: { in: OPEN_INVOICE_STATUSES }, ...(issueDate && { issueDate }) }
 }
 
+/** A bill whose payment was refused («İmtina edilib» on «Biz ödəyirik») is owed by nobody's word until it is put right. */
 export function openBillsWhere(organizationId: string, issueDate?: IssueDateRange) {
-  return { organizationId, status: { in: OPEN_BILL_STATUSES }, ...(issueDate && { issueDate }) }
+  return { organizationId, status: { in: OPEN_BILL_STATUSES }, refusedAt: null, ...(issueDate && { issueDate }) }
+}
+
+/**
+ * Payment orders on their way that pay no bill — a salary, a colleague's expense: money the company is to pay, as a bill
+ * is (owner 2026-12-27, «Мы платим»). One that pays a bill is that bill.
+ */
+export const OPEN_ORDER_STATUSES = ["pending_approval", "approved"]
+export function openOrdersWhere(organizationId: string, createdAt?: IssueDateRange) {
+  return { organizationId, status: { in: OPEN_ORDER_STATUSES }, billId: null, ...(createdAt && { createdAt }) }
 }
 
 const DAY_MS = 86_400_000

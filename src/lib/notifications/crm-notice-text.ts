@@ -578,6 +578,27 @@ export function paymentOrderNotice(order: PaymentOrderWords): NoticeText {
   })
 }
 
+/** The consent to pay (src/lib/finance/pay): who is asked reads what for, who raised it reads the answer. */
+type PayConsentWords = { party: string; about: string; amount: number; currency: string; state: "asked" | "given" | "refused"; by: string | null; reason: string | null }
+const CONSENT: Record<PayConsentWords["state"], Record<Locale, string>> = {
+  asked: { az: "Ödəniş razılığınızı gözləyir", ru: "Платёж ждёт вашего согласия", en: "A payment waits for your consent" },
+  given: { az: "Ödənişə razılıq verildi", ru: "На платёж дано согласие", en: "The payment is agreed to" },
+  refused: { az: "Ödənişdən imtina edildi", ru: "В платеже отказано", en: "The payment is refused" },
+}
+
+export function payConsentNotice(pay: PayConsentWords): NoticeText {
+  const message = (locale: Locale) => {
+    const what = `${pay.party}, ${sumIn(locale, pay.amount, pay.currency)}: ${pay.about}`
+    const said = [pay.by, pay.reason].filter(Boolean).join(": ")
+    return pay.state === "asked" || !said ? what : `${said}. ${what}`
+  }
+  return say({
+    az: { title: CONSENT[pay.state].az, message: message("az") },
+    ru: { title: CONSENT[pay.state].ru, message: message("ru") },
+    en: { title: CONSENT[pay.state].en, message: message("en") },
+  })
+}
+
 type BillPaymentWords = { number: string; paid: number; remaining: number; currency: string }
 
 /** What is left of a bill after a payment; a bill paid in full says so. */
@@ -650,6 +671,19 @@ export function paymentOrderLetter(order: PaymentOrderWords & { purpose: string 
       title,
       groups: [{ lines: [{ icon: "📋", text: order.number }, { icon: "🏢", text: order.counterparty }, { icon: "💰", text: "", sum: amount }, { icon: "📝", text: order.purpose }] }],
       open: order.state === "pending" ? DECIDE[locale] : OPEN_IN_CRM[locale],
+    }
+  }
+}
+
+export function payConsentLetter(pay: PayConsentWords & { number: string }): FinanceLetterText {
+  return (locale) => {
+    const title = CONSENT[pay.state][locale]
+    const amount = sumIn(locale, pay.amount, pay.currency)
+    return {
+      subject: `${title}: ${pay.party}, ${amount}`,
+      title,
+      groups: [{ lines: [{ icon: "🏢", text: pay.party }, { icon: "💰", text: "", sum: amount }, { icon: "📝", text: pay.about }, { icon: "📋", text: pay.number }] }],
+      open: DECIDE[locale],
     }
   }
 }

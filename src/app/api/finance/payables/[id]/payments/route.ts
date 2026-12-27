@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma"
 import { notifyBillPaymentRecorded } from "@/lib/finance/telegram-notify"
 import { parseMoneyAmount, type AppliedBillPayment } from "@/lib/finance/bill-payment"
 import { billRefused } from "@/lib/finance/bill-http"
+import { consentToPay, payRule } from "@/lib/finance/pay/actions"
 import { refuseMoneyOfWaitingOrders } from "@/lib/finance/payment-orders"
 import { recordBillPaymentInTx } from "@/lib/finance/bill-store"
 import { normalizeBillPaymentRow } from "@/lib/prisma-decimal"
@@ -72,8 +73,10 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
   // failure after the first left a payment that the bill did not count.
   let applied: AppliedBillPayment
   try {
+    const rule = await payRule(orgId)
     applied = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await refuseMoneyOfWaitingOrders(tx, orgId, billId, amount)
+      await consentToPay(tx, auth, billId, rule, true)
       return recordBillPaymentInTx(tx, orgId, {
         billId,
         amount,

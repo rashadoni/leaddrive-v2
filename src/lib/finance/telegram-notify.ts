@@ -22,6 +22,8 @@ import {
   billPaymentNotice,
   overduePaymentsLetter,
   overduePaymentsNotice,
+  payConsentLetter,
+  payConsentNotice,
   paymentOrderLetter,
   paymentOrderNotice,
   upcomingDeadlinesLetter,
@@ -38,7 +40,7 @@ import {
   type FinanceNotifSettings,
 } from "@/lib/finance/notification-settings"
 import { financeEmailHtml, financeTelegramText } from "@/lib/finance/notice-letter"
-import { FINANCE_NOTICE_PATHS, type FinanceNoticeEntity } from "@/lib/finance/notice-paths"
+import { FINANCE_NOTICE_PATHS, financeNoticePath, type FinanceNoticeEntity } from "@/lib/finance/notice-paths"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
 
 /**
@@ -171,7 +173,7 @@ async function notifyPaymentOrder(order: PaymentOrderNotice, state: "executed" |
     category: (settings) => settings.paymentOrders,
     letter: paymentOrderLetter({ ...words, purpose: order.purpose }),
     icon: state === "executed" ? "✅" : "🔔",
-    path: FINANCE_NOTICE_PATHS.payment_order,
+    path: financeNoticePath("payment_order", order.id)!,
     bell: {
       text: paymentOrderNotice(words),
       type: state === "executed" ? "success" : "info", kind: `payment_order.${state}`, entityType: "payment_order", entityId: order.id,
@@ -194,10 +196,34 @@ export async function notifyBillPaymentRecorded(bill: {
     category: (settings) => settings.billPayments,
     letter: billPaymentLetter({ ...words, vendor: bill.vendorName }),
     icon: bill.remainingBalance <= 0 ? "✅" : "💸",
-    path: FINANCE_NOTICE_PATHS.bill,
+    path: financeNoticePath("bill", bill.id)!,
     bell: {
       text: billPaymentNotice(words),
       type: "success", kind: "bill.payment_recorded", entityType: "bill", entityId: bill.id,
     },
   })
+}
+
+export interface PayConsentNotice { kind: "bill" | "order"; id: string; number: string; party: string; about: string; amount: number; currency: string }
+
+/** Somebody must agree to a payment: the organization's administrators, by every channel its settings name. */
+export async function notifyPayConsentAsked(pay: PayConsentNotice, orgId: string): Promise<void> {
+  const words = { ...pay, state: "asked" as const, by: null, reason: null }
+  const entityType = pay.kind === "bill" ? "bill" as const : "payment_order" as const
+  await sendToChannels(orgId, {
+    category: (settings) => settings.paymentOrders,
+    letter: payConsentLetter(words),
+    icon: "🔔",
+    path: financeNoticePath(entityType, pay.id)!,
+    bell: { text: payConsentNotice(words), type: "info", kind: "bill.consent_asked", entityType, entityId: pay.id },
+  })
+}
+
+/** The answer — to the person who raised the payment, unless it was they who gave it. Never throws. */
+export async function notifyPayConsentAnswered(pay: PayConsentNotice, answer: { given: boolean; by: string | null; reason: string | null; to: string | null; from: string | null }, orgId: string): Promise<void> {
+  if (!answer.to || answer.to === answer.from) return
+  await notifyPeopleInLanguage({
+    organizationId: orgId, userIds: [answer.to], push: true, text: payConsentNotice({ ...pay, state: answer.given ? "given" : "refused", by: answer.by, reason: answer.reason }),
+    type: answer.given ? "success" : "warning", kind: "bill.consent_answered", entityType: pay.kind === "bill" ? "bill" : "payment_order", entityId: pay.id,
+  }).catch((error) => console.error("[Finance InApp]", error))
 }

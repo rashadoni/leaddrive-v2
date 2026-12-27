@@ -5,8 +5,8 @@
  * Köhnə birgə "budgeting" məqaləsindən ayrılıb: yalnız
  * Maliyyə → İcmal tabını əhatə edir (il/dövr seçimi, Excel ixracı,
  * xəbərdarlıqlar, 5 kart, trend/struktur/yaş qrafikləri,
- * maliyyə xülasəsi). Kreditor/Fondlar/Ödənişlər tabları
- * AYRI səhifələrdir və bura DAXİL DEYİL.
+ * maliyyə xülasəsi). Biz ödəyirik/Fondlar/Ödənişlər
+ * AYRI məqalələrdir və bura DAXİL DEYİL.
  */
 import {
   HelpScenario,
@@ -34,7 +34,7 @@ export default function FinanceoverviewHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda <HelpKey>Maliyyə</HelpKey> adı, yanında tur təkrarı və kömək düymələri var.
-          Altında bölmələr durur: <HelpKey>İcmal</HelpKey>, <HelpKey>Kreditor (A/P)</HelpKey>,{" "}
+          Altında bölmələr durur: <HelpKey>İcmal</HelpKey>, <HelpKey>Biz ödəyirik</HelpKey>,{" "}
           <HelpKey>Bank</HelpKey>, <HelpKey>Fondlar</HelpKey>, <HelpKey>Ödənişlər</HelpKey> və başqaları. Sizə kim borcludur —{" "}
           <HelpKey>Hesab-fakturalar</HelpKey> → <HelpKey>Müştərilər</HelpKey> görünüşündədir. Bu məqalə yalnız <strong>İcmal</strong> tabını izah edir.
           İcmal tabının yuxarısında <strong>Maliyyə icmalı</strong> başlığı və seçilmiş dövr (məs.
