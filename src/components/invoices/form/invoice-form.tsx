@@ -176,8 +176,8 @@ export function InvoiceFormPage({ invoiceId }: { invoiceId?: string }) {
   return (
     <div className="@container" data-testid="invoice-form">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button asChild variant="ghost" className="h-11 !rounded-xl px-2 text-[15px]"><Link href={back}><ArrowLeft aria-hidden />{t("back")}</Link></Button>
-        <h1 className="mr-auto text-2xl font-bold tracking-tight">{invoiceId ? t("form.editTitle", { number }) : t("form.newTitle")}</h1>
+        <Button asChild variant="ghost" className={cn("h-11 !rounded-xl px-2 text-[15px]", invoiceId && "max-[640px]:mr-auto")}><Link href={back}><ArrowLeft aria-hidden />{t("back")}</Link></Button>
+        <h1 className={cn("mr-auto text-2xl font-bold tracking-tight", invoiceId && "max-[640px]:order-last max-[640px]:basis-full")}>{invoiceId ? t("form.editTitle", { number }) : t("form.newTitle")}</h1>
         <HelpButton slug={invoiceId ? "invoice-edit" : "invoice-create"} variant="label" />
       </div>
       <div className="grid items-start gap-4 max-[760px]:pb-36 @[1010px]:grid-cols-[minmax(0,1.28fr)_minmax(0,1fr)]">

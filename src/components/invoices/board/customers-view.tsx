@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import type { CustomerDebt } from "@/lib/invoices/board"
 import { cn } from "@/lib/utils"
 import { rowClass, ROW_BUTTON, stateWords, TONE } from "./invoice-row"
-import { Face, useInvoiceWords } from "./kit"
+import { Face, phoneText, useInvoiceWords } from "./kit"
 
 const SHARE = ["bg-[#b9afa7]", "bg-[#ffc05c]", "bg-[#f58a3c]", "bg-[#e8503c]"]
 
@@ -30,7 +30,7 @@ export function CustomersView({ customers, count }: { customers: CustomerDebt[];
                 {one.customer.companyId
                   ? <Link href={`/companies/${one.customer.companyId}`} className="block truncate text-[15.5px] font-semibold underline-offset-4 hover:underline">{one.customer.name}</Link>
                   : <b className="block truncate text-[15.5px] font-semibold">{one.customer.name ?? t("noCustomer")}</b>}
-                <span className="block truncate text-[13.5px] text-muted-foreground">{[one.customer.person, one.customer.phone ?? one.customer.email].filter(Boolean).join(", ")}</span>
+                <span className="block truncate text-[13.5px] text-muted-foreground">{[one.customer.person, phoneText(one.customer.phone) || one.customer.email].filter(Boolean).join(", ")}</span>
               </div>
               <div className="order-2 min-w-0 flex-[1_1_calc(100%-176px)] @[760px]:order-none">
                 <b className={cn("flex items-center gap-2 text-[14.5px] font-semibold", TONE[late ? "late" : "wait"])}><i aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-current" />{one.worst === null ? t("state.noDay") : late ? t("customers.worst", { days: one.worst }) : one.worst === 0 ? t("state.today") : t("state.left", { days: -one.worst })}</b>

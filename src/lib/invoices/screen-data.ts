@@ -6,6 +6,7 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { companySigner } from "@/lib/company-signer"
+import { readReminderPlan } from "@/lib/invoices/reminder-plan"
 import { organizationToday } from "@/lib/finance/today"
 
 /** Who the document is from (`settings.invoice`): what stands on the sheet, never the stamp or the file names. */
@@ -33,6 +34,8 @@ export async function loadCardExtras(orgId: string, invoice: { id: string; chain
   ])
   return {
     seller: sellerOf(org?.name, org?.settings),
+    /** Whether every new invoice starts with «CRM özü xatırladır» on. */
+    planForNew: readReminderPlan(((org?.settings ?? {}) as { invoice?: { reminderPlan?: unknown } }).invoice?.reminderPlan).on,
     today: organizationToday(org?.settings, new Date()).today.toISOString().slice(0, 10),
     reminders: reminders.map((row): SentReminder => ({ id: row.id, at: row.createdAt.toISOString(), channel: row.channel, status: row.status, byItself: row.planDay !== null, recipient: row.recipient, planDay: row.planDay, dueOn: row.dueOn?.toISOString().slice(0, 10) ?? null })),
     /** The old chain of letters: shown only where it was set up; while it runs the plan above is silent. */

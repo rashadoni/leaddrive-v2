@@ -56063,7 +56063,7 @@
     "groups": "State of the invoices",
     "bills": "{count, plural, one {# invoice} other {# invoices}}",
     "showMore": "Show {count, plural, one {# more invoice} other {# more invoices}}",
-    "leftOf": "left of {total}",
+    "leftOf": "of {total}",
     "noCustomer": "No customer named",
     "nothingFound": "Nothing found",
     "reset": "Show all invoices",
@@ -56143,7 +56143,7 @@
       "none": "Nobody owes",
       "worst": "The oldest is {days, plural, one {# day} other {# days}} late",
       "open": "{count, plural, one {# unpaid invoice} other {# unpaid invoices}}",
-      "show": "See invoices",
+      "show": "Invoices",
       "more": "There are {count, plural, one {# more customer} other {# more customers}}: find them by search."
     },
     "monthly": {
@@ -56177,7 +56177,7 @@
     },
     "first": {
       "title": "Write your first invoice",
-      "text": "Answer three questions and the document is ready. Your company's details come from «Settings → Invoices».",
+      "text": "Answer three questions and the document is ready. Your company's details come from «Invoice Settings».",
       "readOnly": "Invoices are written by an administrator, a manager or finance.",
       "sample": "Sample",
       "sampleSeller": "Your Company LLC",
@@ -56436,7 +56436,7 @@
       "voen": "Customer's VÖEN",
       "language": "Language of the document",
       "signerName": "Who signs",
-      "signerPlaceholder": "If left empty, the person from «Settings → Invoices»",
+      "signerPlaceholder": "If left empty, the person from «Invoice Settings»",
       "signerTitle": "Signer's position",
       "columns": "Your own columns",
       "columnName": "Column name",
@@ -56444,7 +56444,10 @@
       "removeColumn": "Remove the column",
       "notes": "Note to the customer",
       "termsAndConditions": "Payment conditions",
-      "footerNote": "Words at the end of the invoice"
+      "footerNote": "Words at the end of the invoice",
+      "lineText": "Details: what is included, dates",
+      "lineDiscount": "Discount, %",
+      "lineMore": "Add details or a discount"
     }
   }
 }

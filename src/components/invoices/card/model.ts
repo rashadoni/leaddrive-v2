@@ -21,6 +21,7 @@ export interface CardInvoice {
   seller?: InvoiceSeller
   reminders?: SentReminder[]
   chain?: { active: boolean } | null
+  planForNew?: boolean
   /** The organization's own day. */
   today?: string
 }

@@ -7,6 +7,7 @@
 import type { ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { getCurrencySymbol } from "@/lib/currency"
+import { formatSignerPhone } from "@/lib/esign/signer-contact"
 import { formatDate } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
 
@@ -56,6 +57,9 @@ export function dayText(value: string | null | undefined, locale: string): strin
   const year = calendar ? date.getUTCFullYear() : date.getFullYear()
   return formatDate(date, locale, { day: "numeric", month: "long", ...(year === new Date().getFullYear() ? {} : { year: "numeric" }), ...(calendar ? { timeZone: "UTC" } : {}) })
 }
+
+/** `+994505550147` reads as `+994 50 555 01 47`; a masked or a foreign number stays as it is. */
+export const phoneText = (phone: string | null | undefined) => formatSignerPhone(phone)
 
 /** The person's own day as a form keeps it. */
 export const localDay = (shift = 0): string => { const date = new Date(); date.setDate(date.getDate() + shift); return date.toLocaleDateString("en-CA") }

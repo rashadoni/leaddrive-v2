@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import { Bell, Check, Copy, FileText, Link2, Loader2, Pencil, Phone, RotateCcw, Send } from "lucide-react"
 import Link from "next/link"
 import { InvoiceForm, type InvoiceAct } from "../board/actions"
-import { HERO, LIGHT, QUIET, useInvoiceWords } from "../board/kit"
+import { HERO, LIGHT, phoneText, QUIET, useInvoiceWords } from "../board/kit"
 import { cn } from "@/lib/utils"
 import { cardStage, type CardInvoice, type CardState } from "./model"
 
@@ -32,7 +32,7 @@ export function CardHero({ invoice, state, act, canWrite, inBooks, restorable, b
     : group === "paid" ? (lastPayment ? t("card.lastPayment", { day: day(lastPayment.paymentDate.slice(0, 10)) }) : "") : group === "off" ? t("card.offText") : t("card.draftText")
   const press = (id: InvoiceAct, icon: ReactNode, main: boolean) => <button key={id} type="button" className={cn(main ? LIGHT : QUIET, main && "max-[480px]:w-full", !main && "max-[480px]:flex-1")} data-testid={`card-${id}`} aria-expanded={act === id} onClick={() => onAct(id)}>{icon}{t(`act.${id}`)}</button>
   const link = <button key="link" type="button" className={cn(QUIET, "max-[480px]:flex-1")} data-testid="card-link" onClick={onCopyLink}><Link2 aria-hidden />{t("card.copyLink")}</button>
-  const call = state.phone && !state.phone.includes("*") ? <a key="call" href={`tel:${state.phone.replace(/[^\d+]/g, "")}`} className={cn(QUIET, "max-[480px]:flex-1")}><Phone aria-hidden /><span className="max-[480px]:hidden">{state.phone}</span><span className="min-[481px]:hidden">{t("card.call")}</span></a> : null
+  const call = state.phone && !state.phone.includes("*") ? <a key="call" href={`tel:${state.phone.replace(/[^\d+]/g, "")}`} className={cn(QUIET, "max-[480px]:flex-1")}><Phone aria-hidden /><span className="max-[480px]:hidden">{phoneText(state.phone)}</span><span className="min-[481px]:hidden">{t("card.call")}</span></a> : null
   const buttons: ReactNode[] = !canWrite ? (group === "late" || group === "wait" ? [link] : [])
     : group === "late" ? [press("remind", <Bell aria-hidden />, true), inBooks ? null : press("pay", <Check aria-hidden />, false), call]
     : group === "wait" ? [inBooks ? null : press("pay", <Check aria-hidden />, true), press("remind", <Bell aria-hidden />, inBooks), link]

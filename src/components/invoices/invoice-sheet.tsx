@@ -86,7 +86,7 @@ export function InvoiceSheet({ invoice, seller, small }: { invoice: SheetInvoice
         <footer className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 text-[13px]">
           {invoice.notes && <p className="w-full whitespace-pre-line [overflow-wrap:anywhere]">{invoice.notes}</p>}
           {seller?.account && <div className="min-w-0"><b className="font-semibold">{w.bank}</b><p className={cn("[overflow-wrap:anywhere]", MUTED)}>{seller.account}{seller.bank && <><br />{seller.bank}</>}</p></div>}
-          {seller?.signer && <p className={cn("text-right", MUTED)}>{seller.signerTitle}<br /><span className="font-medium text-[#1c1815]">{seller.signer}</span></p>}
+          {seller?.signer && <p className={cn("@[480px]:text-right", MUTED)}>{seller.signerTitle}<br /><span className="font-medium text-[#1c1815]">{seller.signer}</span></p>}
         </footer>
       )}
     </article>

@@ -13,7 +13,7 @@ import { invoicePaymentBody } from "@/lib/invoices/payment-request"
 import { invoiceText, reminderLocale, reminderText } from "@/lib/invoices/reminder-words"
 import { useInvoiceAccess } from "@/lib/invoices/use-invoice-access"
 import { cn } from "@/lib/utils"
-import { askInvoices, Choice, fieldClass, Labelled, LIGHT, localDay, QUIET, useInvoiceWords } from "./kit"
+import { askInvoices, Choice, fieldClass, Labelled, LIGHT, localDay, phoneText, QUIET, useInvoiceWords } from "./kit"
 
 /** What the forms need of an invoice, from a row of the list or from its page. */
 export interface ActionInvoice {
@@ -115,7 +115,7 @@ function WriteForm({ act, invoice, dark, onDone, onClose }: FormProps & { act: "
   const { t } = words
   const id = useId()
   const [channel, setChannel] = useState<"email" | "whatsapp">(invoice.email || !invoice.phone ? "email" : "whatsapp")
-  const known = { email: invoice.email ?? "", whatsapp: invoice.phone ?? "" }
+  const known = { email: invoice.email ?? "", whatsapp: phoneText(invoice.phone) }
   const [to, setTo] = useState(known)
   const locale = reminderLocale(invoice.language)
   const facts = { number: invoice.number, balance: invoice.balance, currency: invoice.currency, dueDate: invoice.dueDate, late: (invoice.late ?? 0) > 0 }

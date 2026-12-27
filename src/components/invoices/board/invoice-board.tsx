@@ -91,11 +91,17 @@ export function InvoiceBoard() {
   const all = board ? BOARD_GROUPS.reduce((sum, id) => sum + board.counts[id], 0) : 0
   const file = `/api/v1/invoices/board/export?lang=${locale}${group ? `&group=${group}` : ""}${search ? `&search=${encodeURIComponent(search)}` : ""}`
 
+  const steps = (
+    <section className={cn(PANEL, "grid gap-x-8 gap-y-3 p-5 @[760px]:grid-cols-3")} data-testid="board-guide-text">
+      {["write", "send", "paid"].map((step) => <p key={step} className="text-[15px]"><b className="block font-semibold">{t(`guide.${step}`)}</b><span className="text-muted-foreground">{t(`guide.${step}Text`)}</span></p>)}
+    </section>
+  )
+
   return (
     <div className="grid gap-4 @container" data-testid="invoice-board">
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight max-[480px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug="invoices" variant="label" /></h1>
-        <Button variant="ghost" className="h-11 !rounded-xl text-[15px]" aria-expanded={guide} data-testid="board-guide" onClick={() => setGuide(!guide)}><CircleHelp aria-hidden />{t("guide.name")}</Button>
+        <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight @max-[860px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug="invoices" variant="label" /></h1>
+        {!bare && <Button variant="ghost" className="h-11 !rounded-xl text-[15px]" aria-expanded={guide} data-testid="board-guide" onClick={() => setGuide(!guide)}><CircleHelp aria-hidden />{t("guide.name")}</Button>}
         {!bare && <>
           <Button variant={view === "figures" ? "selected" : "ghost"} className="h-11 !rounded-xl text-[15px] max-[640px]:hidden" aria-pressed={view === "figures"} onClick={() => pick({ view: view === "figures" ? null : "figures" })}><BarChart3 aria-hidden />{t("view.figures")}</Button>
           <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:hidden"><a href={file} data-testid="board-file"><Download aria-hidden />Excel</a></Button>
@@ -103,15 +109,11 @@ export function InvoiceBoard() {
         </>}
       </header>
 
-      {guide && (
-        <section className={cn(PANEL, "grid gap-x-8 gap-y-3 p-5 @[760px]:grid-cols-3")} data-testid="board-guide-text">
-          {["write", "send", "paid"].map((step) => <p key={step} className="text-[15px]"><b className="block font-semibold">{t(`guide.${step}`)}</b><span className="text-muted-foreground">{t(`guide.${step}Text`)}</span></p>)}
-        </section>
-      )}
+      {guide && !bare && steps}
 
       {failed && <p role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{t("failed")}<Button variant="outline" size="sm" onClick={() => void read()}>{t("again")}</Button></p>}
       {!board && !failed && <div role="status" aria-label={t("loading")} className="grid gap-4"><div className="h-56 animate-pulse rounded-3xl bg-[#3b2719]/80" /><div className="h-96 animate-pulse rounded-[22px] bg-muted" /></div>}
-      {bare && <FirstInvoice canWrite={canWrite} />}
+      {bare && <><FirstInvoice canWrite={canWrite} />{steps}</>}
 
       {board && !bare && <>
         {view !== "figures" && <BoardHero board={board} age={view === "bills" ? age : null} canWrite={canWrite} onAge={(next, of) => pick({ view: null, group: null, age: next === null ? null : String(next), currency: next === null ? null : of })} onDone={() => void read()} />}
@@ -120,7 +122,7 @@ export function InvoiceBoard() {
             <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:w-full dark:bg-muted">
               {(["bills", "customers", "monthly"] as const).map((id) => (
                 <button key={id} type="button" role="tab" data-crm-color-role="toggle" data-testid={`view-${id}`} aria-selected={view === id} onClick={() => { setTyped(""); pick({ view: id === "bills" ? null : id, group: null, age: null, currency: null }) }}
-                  className={cn("min-h-10 flex-auto whitespace-nowrap rounded-[10px] px-3 text-[14.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4", view === id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("min-h-10 flex-auto whitespace-nowrap rounded-[10px] px-3 text-[14.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4", view === id ? "bg-card text-foreground shadow-sm dark:bg-white/15" : "text-muted-foreground hover:text-foreground")}
                 >{t(`view.${id}`)}</button>
               ))}
             </div>
@@ -161,7 +163,7 @@ export function InvoiceBoard() {
 
 function Filter({ pressed, count, onClick, children, testId }: { pressed: boolean; count: number; onClick: () => void; children: React.ReactNode; testId: string }) {
   return (
-    <button type="button" data-crm-color-role="toggle" data-testid={testId} aria-pressed={pressed} onClick={onClick} className={cn("inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", pressed ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/40")}>
+    <button type="button" data-crm-color-role="toggle" data-testid={testId} aria-pressed={pressed} onClick={onClick} className={cn("inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", pressed ? "border-[#241811] bg-[#241811] text-[#fff8f2] dark:border-[#ffe3cf] dark:bg-[#ffe3cf] dark:text-[#5a2003]" : "bg-card hover:border-foreground/40")}>
       {children}<b className={cn("tabular-nums", !pressed && "text-muted-foreground")}>{count}</b>
     </button>
   )

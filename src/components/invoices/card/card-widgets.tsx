@@ -98,7 +98,7 @@ export function PlanWidget({ invoice, state, canWrite, mayForAll, onSaved }: { i
             : <button type="button" className={link} data-testid="plan-edit" onClick={() => setEditing(true)}>{t("plan.change")}</button>)}
         </div>
       </>}
-      {mayForAll && !editing && <button type="button" className={cn(link, "self-start text-left")} data-testid="plan-for-new" onClick={() => void save(plan, true)}>{t(plan.on ? "plan.forNew" : "plan.stopForNew")}</button>}
+      {mayForAll && !editing && plan.on !== !!invoice.planForNew && <button type="button" className={cn(link, "self-start text-left")} data-testid="plan-for-new" onClick={() => void save(plan, true)}>{t(plan.on ? "plan.forNew" : "plan.stopForNew")}</button>}
     </CardWidget>
   )
 }
@@ -115,6 +115,7 @@ export function LinkWidget({ link, onCopy, className }: { link: PayLink | null; 
   return (
     <CardWidget testId="card-link-block" className={className} icon="/icons/documents/pdf.svg" title={t("link.title")}>
       <p className="text-[14.5px] text-muted-foreground">{text}</p>
+      {link?.url && <a href={link.url} target="_blank" rel="noreferrer" className="rounded-xl bg-muted/70 px-3.5 py-2.5 text-[14px] text-foreground underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{link.url.replace(/^https?:\/\//, "").replace(/\?.*$/, "")}</a>}
       <Button variant="outline" className="mt-auto h-11 self-start !rounded-xl text-[15px]" disabled={!link?.url} data-testid="invoice-pay-link" onClick={onCopy}><Link2 aria-hidden />{t("link.copy")}</Button>
     </CardWidget>
   )

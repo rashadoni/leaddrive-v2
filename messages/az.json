@@ -56059,7 +56059,7 @@
     "groups": "Hesabların vəziyyəti",
     "bills": "{count} hesab",
     "showMore": "Daha {count} hesab göstər",
-    "leftOf": "{total} hesabdan qalıb",
+    "leftOf": "cəmi {total}",
     "noCustomer": "Müştəri göstərilməyib",
     "nothingFound": "Heç nə tapılmadı",
     "reset": "Bütün hesabları göstər",
@@ -56139,7 +56139,7 @@
       "none": "Borclu müştəri yoxdur",
       "worst": "Ən köhnəsi {days} gün gecikib",
       "open": "{count} ödənilməmiş hesab",
-      "show": "Hesablarına bax",
+      "show": "Hesabları",
       "more": "Daha {count} müştəri var, onları axtarışla tapın."
     },
     "monthly": {
@@ -56173,7 +56173,7 @@
     },
     "first": {
       "title": "İlk hesabınızı yazın",
-      "text": "Üç suala cavab verirsiniz, sənəd özü hazır olur. Şirkətinizin rekvizitlərini «Parametrlər → Faktura»-dan götürür.",
+      "text": "Üç suala cavab verirsiniz, sənəd özü hazır olur. Şirkətinizin rekvizitlərini «Faktura parametrləri» bölməsindən götürür.",
       "readOnly": "Hesabı administrator, menecer və maliyyəçi yazır.",
       "sample": "Nümunə",
       "sampleSeller": "«Şirkətiniz» MMC",
@@ -56432,7 +56432,7 @@
       "voen": "Müştərinin VÖEN-i",
       "language": "Sənədin dili",
       "signerName": "Kim imzalayır",
-      "signerPlaceholder": "Yazmasanız, «Parametrlər → Faktura»-dakı şəxs",
+      "signerPlaceholder": "Yazmasanız, «Faktura parametrləri»ndəki şəxs",
       "signerTitle": "İmzalayanın vəzifəsi",
       "columns": "Öz sütunlarınız",
       "columnName": "Sütunun adı",
@@ -56440,7 +56440,10 @@
       "removeColumn": "Sütunu sil",
       "notes": "Müştəriyə qeyd",
       "termsAndConditions": "Ödəniş şərtləri",
-      "footerNote": "Hesabın sonundakı söz"
+      "footerNote": "Hesabın sonundakı söz",
+      "lineText": "İzah: nə daxildir, müddət",
+      "lineDiscount": "Endirim, %",
+      "lineMore": "İzah və ya endirim əlavə et"
     }
   }
 }

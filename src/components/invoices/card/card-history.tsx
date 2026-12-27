@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/format-date"
 import { paymentTermsKey } from "@/lib/invoices/payment-terms"
 import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
-import { PANEL, useInvoiceWords } from "../board/kit"
+import { PANEL, phoneText, useInvoiceWords } from "../board/kit"
 import { CardWidget } from "./card-widgets"
 import type { CardInvoice, CardState } from "./model"
 
@@ -18,7 +18,7 @@ export function CardFacts({ invoice, state }: { invoice: CardInvoice; state: Car
   const facts: { id: string; icon: ReactNode; value: ReactNode }[] = []
   const add = (id: string, icon: ReactNode, value: ReactNode, href?: string | null) => { if (value) facts.push({ id, icon, value: href ? <Link href={href} className="underline-offset-4 hover:underline">{value}</Link> : value }) }
   add("contact", <User />, invoice.contact?.fullName, invoice.contact && `/contacts/${invoice.contact.id}`)
-  add("phone", <Phone />, state.phone)
+  add("phone", <Phone />, phoneText(state.phone))
   add("email", <Mail />, state.email)
   add("deal", <Handshake />, invoice.deal?.name, invoice.deal && `/deals/${invoice.deal.id}`)
   add("contract", <FileText />, invoice.contract?.contractNumber, invoice.contract && `/contracts/${invoice.contract.id}`)
@@ -57,7 +57,7 @@ export function CardHistory({ invoice, reload }: { invoice: CardInvoice; reload:
   for (const payment of invoice.payments) lines.push({ id: payment.id, at: payment.paymentDate.slice(0, 10), calendar: true, icon: <Check />, tone: "good", title: t("history.paid", { sum: money(payment.amount, invoice.currency) }), sub: [t(`method.${payment.paymentMethod}`), payment.reference].filter(Boolean).join(", ") })
   for (const reminder of invoice.reminders ?? []) lines.push({
     id: reminder.id, at: reminder.at, icon: reminder.status === "failed" ? <CircleAlert /> : <Bell />, tone: reminder.status === "failed" ? "bad" : "warm",
-    title: t(reminder.status === "failed" ? "history.reminderFailed" : reminder.channel === "whatsapp" ? "history.reminderWhatsapp" : "history.reminder"), sub: [reminder.byItself ? t("history.byItself") : null, reminder.recipient].filter(Boolean).join(", "),
+    title: t(reminder.status === "failed" ? "history.reminderFailed" : reminder.channel === "whatsapp" ? "history.reminderWhatsapp" : "history.reminder"), sub: [reminder.byItself ? t("history.byItself") : null, phoneText(reminder.recipient)].filter(Boolean).join(", "),
   })
   for (const row of log) if (LOGGED.has(row.action)) lines.push({ id: row.id, at: row.createdAt, icon: <Clock />, title: contract("activityPriceDeviation"), sub: [row.actorName ?? row.actorEmail, typeof row.newValue?.reason === "string" ? row.newValue.reason : null].filter(Boolean).join(": ") })
   // A payment has a day, not a minute: on one day it stands after what was sent.

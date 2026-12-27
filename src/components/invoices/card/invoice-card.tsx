@@ -123,9 +123,10 @@ export function InvoiceCard() {
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="ghost" className="mr-auto h-11 !rounded-xl px-2 text-[15px]"><Link href="/invoices" data-testid="card-back"><ArrowLeft aria-hidden /><span className="max-[640px]:hidden">{t("title")}</span><span className="min-[641px]:hidden">{t("back")}</span></Link></Button>
         <HelpButton slug="invoice-detail" variant="label" />
-        <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:flex-1"><a href={pdf(true)} target="_blank" rel="noreferrer"><Download aria-hidden />PDF</a></Button>
-        {canWrite && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:flex-1"><Link href={`/invoices/${invoice.id}/edit`} data-testid="card-edit"><Pencil aria-hidden />{t("edit")}</Link></Button>}
-        <MoreActions className="!flex-none max-[640px]:!flex-1" triggerClassName="min-h-11" items={more} />
+        <span aria-hidden className="hidden basis-full max-[640px]:block" />
+        <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:flex-1 max-[640px]:px-3"><a href={pdf(true)} target="_blank" rel="noreferrer"><Download aria-hidden />PDF</a></Button>
+        {canWrite && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px] max-[640px]:flex-1 max-[640px]:px-3"><Link href={`/invoices/${invoice.id}/edit`} data-testid="card-edit"><Pencil aria-hidden />{t("edit")}</Link></Button>}
+        <MoreActions className="!flex-none max-[640px]:!flex-1" triggerClassName="min-h-11 whitespace-nowrap max-[640px]:px-3" items={more} />
       </div>
 
       <CardHero invoice={invoice} state={state} act={act} canWrite={canWrite} inBooks={inBooks} restorable={canWrite && !books.data && invoice.status === "cancelled"} busy={busy} onAct={setAct} onDone={again} onCopyLink={() => void copyLink()} onActDocument={() => void makeAct()} onRestore={restore} onDuplicate={() => void duplicate()} onAskPaper={() => void setStatus("sent").then(() => { toast.success(t("card.markedSent")) }, (error) => toast.error(refusal(error)))} />
@@ -137,7 +138,7 @@ export function InvoiceCard() {
 
       <div className="grid gap-4 @[1010px]:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
         <section aria-label={t("card.sheet")} className="grid justify-items-center rounded-[22px] bg-[#dedad6] p-3 @container @[760px]:p-6 dark:bg-black/40"><InvoiceSheet invoice={sheetOf(invoice, state.customer)} seller={invoice.seller ?? null} /></section>
-        <div className="grid content-start gap-4 @[640px]:grid-cols-2 @[1010px]:grid-cols-1 @[1010px]:content-stretch @[1010px]:[grid-template-rows:auto_auto_1fr]">
+        <div className={cn("grid content-start gap-4 @[640px]:grid-cols-2 @[1010px]:grid-cols-1 @[1010px]:content-stretch", owes ? "@[1010px]:[grid-template-rows:auto_auto_1fr]" : "@[1010px]:[grid-template-rows:auto_1fr]")}>
           <PaymentsWidget invoice={invoice} state={state} canPay={canWrite && !inBooks} canTakeOff={canDelete && !inBooks} onPay={() => { setAct("pay"); window.scrollTo?.({ top: 0, behavior: "smooth" }) }} onTakeOff={setTakingOff} />
           {owes && plan}
           <LinkWidget link={link} onCopy={() => void copyLink()} className={cn(owes && "@[640px]:col-span-2 @[1010px]:col-span-1")} />

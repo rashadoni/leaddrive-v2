@@ -14,6 +14,8 @@ const fold = (value: string) => value.toLocaleLowerCase("az").replace(/[əıöü
 export function FormLines({ form, products, used, problems, onChange }: { form: FormState; products: FormProduct[]; used: readonly string[]; problems: FormProblem[]; onChange: (lines: FormLine[]) => void }) {
   const { t, locale } = useInvoiceWords()
   const [search, setSearch] = useState("")
+  /** Lines whose words and discount are open: a line that has them opens with them. */
+  const [detailed, setDetailed] = useState<ReadonlySet<string>>(new Set())
   const set = (key: string, change: Partial<FormLine>) => onChange(form.lines.map((line) => (line.key === key ? { ...line, ...change } : line)))
   const step = (line: FormLine, by: number) => set(line.key, { quantity: String(Math.max(1, Math.round(((typed(line.quantity) || 0) + by) * 100) / 100)).replace(".", ",") })
   // A product priced in another currency is not offered: there are no exchange rates to put it into this invoice.
@@ -31,9 +33,10 @@ export function FormLines({ form, products, used, problems, onChange }: { form: 
   return (
     <div className="grid gap-3">
       {form.lines.length > 0 && (
-        <ul className="grid gap-2" data-testid="form-lines">
+        <ul className="grid gap-3.5" data-testid="form-lines">
           {form.lines.map((line) => {
             const problem = wrong(line.key)
+            const details = detailed.has(line.key) || !!line.discount || !!line.description
             return (
               <li key={line.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] items-start gap-2 @[600px]:grid-cols-[minmax(0,1fr)_132px_124px_40px]" data-testid="form-line">
                 <input value={line.name} maxLength={300} autoComplete="off" aria-label={t("form.lineName")} aria-invalid={problem === "name"} placeholder={t("form.linePlaceholder")} onChange={(event) => set(line.key, { name: event.target.value })} className={cn(fieldClass(false, problem === "name"), "col-span-2 @[600px]:col-span-1")} />
@@ -45,6 +48,12 @@ export function FormLines({ form, products, used, problems, onChange }: { form: 
                 </span>
                 <input value={line.price} inputMode="decimal" autoComplete="off" aria-label={t("form.price")} aria-invalid={problem === "price"} placeholder={t("form.price")} onChange={(event) => set(line.key, { price: event.target.value })} className={cn(fieldClass(false, problem === "price"), "text-right tabular-nums")} />
                 {form.columns.map((column) => <input key={column.key} value={line.customFields?.[column.key] ?? ""} maxLength={200} autoComplete="off" aria-label={column.label} placeholder={column.label} onChange={(event) => set(line.key, { customFields: { ...line.customFields, [column.key]: event.target.value } })} className={cn(fieldClass(), "col-span-full text-[15px] @[600px]:order-last")} />)}
+                {details ? (
+                  <span className="col-span-full grid grid-cols-[minmax(0,1fr)_112px] gap-2 @[600px]:order-last @[600px]:pr-12">
+                    <textarea value={line.description} rows={1} maxLength={2000} aria-label={t("form.lineText")} placeholder={t("form.lineText")} onChange={(event) => set(line.key, { description: event.target.value })} className={cn(fieldClass(), "resize-y text-[15px] [field-sizing:content]")} />
+                    <input value={line.discount} inputMode="decimal" autoComplete="off" aria-label={t("form.lineDiscount")} aria-invalid={problem === "discount"} placeholder={t("form.lineDiscount")} onChange={(event) => set(line.key, { discount: event.target.value })} className={cn(fieldClass(false, problem === "discount"), "text-right text-[15px] tabular-nums")} />
+                  </span>
+                ) : <button type="button" data-testid="form-line-details" onClick={() => setDetailed((before) => new Set(before).add(line.key))} className="col-span-full justify-self-start rounded text-[14px] font-medium text-orange-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[600px]:order-last dark:text-orange-300">{t("form.lineMore")}</button>}
                 {problem && <p role="alert" data-testid="field-problem" className="col-span-full text-sm font-medium text-red-700 @[600px]:order-last dark:text-red-400">{t(`form.problem.${problem}`)}</p>}
               </li>
             )
