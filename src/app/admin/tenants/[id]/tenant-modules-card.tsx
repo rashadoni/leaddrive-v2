@@ -17,6 +17,8 @@ import {
 import { WALL_BLOCK_ORDER, WALL_MODULES, foldWallText, moduleIconSrc, type WallBlockId } from "@/lib/module-wall"
 import { TENANT_AI_SCENARIOS, readTenantAi, type TenantAiChange, type TenantAiMode, type TenantAiState } from "@/lib/tenant-ai-access"
 import { modulesRequiring, readTenantModules } from "@/lib/tenant-module-access"
+import { companyAddress, type Brand } from "@/lib/brand"
+import { StaffDriveMark } from "@/components/staffdrive-logo"
 import { TenantAiList } from "./tenant-ai-list"
 import { TenantSwitch } from "./tenant-switch"
 
@@ -77,8 +79,12 @@ const switchedOn = (selection: TenantModuleSelection): string[] => [
   ...TENANT_PAGE_FEATURES.filter((feature) => selection.features.includes(feature)),
 ]
 
-export function TenantModulesCard({ tenantId, initial, initialAi, requests: initialRequests }: {
+export function TenantModulesCard({ tenantId, slug, fromStaffDrive = false, initial, initialAi, requests: initialRequests }: {
   tenantId: string
+  /** The company's part of its addresses. */
+  slug: string
+  /** Registered from staffdrive.app: StaffDrive's client whatever is on (lib/product-line.ts). */
+  fromStaffDrive?: boolean
   initial: TenantModuleSelection
   initialAi: TenantAiState
   requests: string[]
@@ -94,6 +100,7 @@ export function TenantModulesCard({ tenantId, initial, initialAi, requests: init
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<Filter>("all")
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const [address, setAddress] = useState<Brand>("leaddrive")
   const [fresh, setFresh] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   // What was pressed and is not answered yet: the switch moves under the finger, not after the server.
@@ -116,6 +123,14 @@ export function TenantModulesCard({ tenantId, initial, initialAi, requests: init
 
   const entryOn = (entry: Entry) => pending[entry.group] ?? isOn(selection, entry)
   const onCount = ENTRIES.filter(entryOn).length
+  // The address decides what the client sees (lib/brand.ts, lib/brand-menu.ts): Personnel opens at both, the rest at
+  // LeadDrive's; StaffDrive's own client has its whole menu under StaffDrive's name.
+  const personnelOn = ENTRIES.some((entry) => entry.group === "Personnel" && entryOn(entry))
+  const staffClient = fromStaffDrive || (personnelOn && onCount === 1)
+  const addresses: Brand[] = staffClient ? ["staffdrive"] : personnelOn ? ["leaddrive", "staffdrive"] : ["leaddrive"]
+  const at = addresses.includes(address) ? address : addresses[0]
+  const personnelOnly = at === "staffdrive" && !staffClient
+  const seen = ENTRIES.filter((entry) => entryOn(entry) && (!personnelOnly || entry.group === "Personnel"))
   const aiNow: TenantAiState = {
     assistant: pendingAi.assistant ? pendingAi.assistant === "auto" : ai.assistant,
     modes: { ...ai.modes, ...pendingAi },
@@ -453,10 +468,30 @@ export function TenantModulesCard({ tenantId, initial, initialAi, requests: init
 
         <aside aria-label={t("menuTitle")} className="rounded-2xl bg-sidebar-bg p-3 lg:sticky lg:top-6">
           <h3 className="px-2 pt-1 text-sm font-semibold text-white">{t("menuTitle")}</h3>
-          <p className="px-2 pb-2 text-sm text-white/65" data-module-count>{t("count", { count: onCount })}</p>
+          <div role="group" aria-label={t("menuTitle")} className="mt-2 flex gap-1 px-1">
+            {addresses.map((brand) => (
+              <button
+                key={brand}
+                type="button"
+                data-address={brand}
+                aria-pressed={at === brand}
+                onClick={() => setAddress(brand)}
+                className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${at === brand ? "bg-white/15 text-white" : "text-white/65 hover:bg-white/10 hover:text-white"}`}
+              >
+                {brand === "staffdrive" ? <StaffDriveMark className="h-5 w-5 shrink-0" /> : null}
+                {brand === "staffdrive" ? "StaffDrive" : "LeadDrive"}
+              </button>
+            ))}
+          </div>
+          <a href={companyAddress(slug, at)} target="_blank" rel="noopener noreferrer" data-client-address
+            className="mt-1 block break-all rounded px-2 py-1 text-sm text-white underline decoration-white/40 underline-offset-4 outline-none hover:decoration-white focus-visible:ring-2 focus-visible:ring-white/60">
+            {companyAddress(slug, at).replace("https://", "")}
+          </a>
+          <p className="px-2 pb-2 text-sm text-white/65" data-address-note>{t(staffClient ? "address.staffClient" : personnelOnly ? "address.personnelOnly" : "address.everything")}</p>
+          {personnelOnly ? null : <p className="px-2 pb-2 text-sm text-white/65" data-module-count>{t("count", { count: onCount })}</p>}
           <ul className="space-y-0.5">
-            {ENTRIES.filter(entryOn).map((entry) => menuRow(entry.group, nameOf(entry.group), entry.wallId, fresh === entry.group))}
-            {menuRow("Settings", nameOf("Settings"), "settings", false)}
+            {seen.map((entry) => menuRow(entry.group, nameOf(entry.group), entry.wallId, fresh === entry.group))}
+            {personnelOnly ? null : menuRow("Settings", nameOf("Settings"), "settings", false)}
           </ul>
         </aside>
       </div>
