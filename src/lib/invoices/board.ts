@@ -29,6 +29,8 @@ export interface BoardRow {
   issueDate: string | null
   sentAt: string | null
   viewedAt: string | null
+  /** The language of the document — the one its customer reads. */
+  language: string
   /** Made by a schedule. */
   recurring: boolean
   reminded: { at: string; channel: string } | null

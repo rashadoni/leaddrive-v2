@@ -6,7 +6,7 @@ import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
 import { calculateItemTotal, calculateInvoiceTotals, calculateDueDate } from "@/lib/invoice-calculations"
 import { normalPaymentTerms } from "@/lib/invoices/payment-terms"
-import { planForNewInvoice } from "@/lib/invoices/defaults"
+import { planForNewInvoice } from "@/lib/invoices/reminder-default"
 import { normalizeInvoiceRow, normalizeInvoiceItemRow } from "@/lib/prisma-decimal"
 import { invoiceDiscountError, nonNegativeFinancialAmountSchema, normalizeTaxRate, taxRateSchema } from "@/lib/validation/numeric"
 

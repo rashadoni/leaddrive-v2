@@ -30,5 +30,14 @@ export function reminderText(facts: ReminderFacts, locale: ReminderLocale): stri
 export const reminderSubject = (number: string, locale: ReminderLocale): string =>
   locale === "ru" ? `Напоминание об оплате: счёт ${number}` : locale === "en" ? `Payment reminder: invoice ${number}` : `Ödəniş xatırlatması: ${number}`
 
+/** The words over the link when the invoice itself goes to WhatsApp; a letter has its own. */
+export function invoiceText(facts: Pick<ReminderFacts, "number" | "balance" | "currency" | "dueDate">, locale: ReminderLocale): string {
+  const sum = money(facts.balance, facts.currency)
+  const day = facts.dueDate ? dayWords(facts.dueDate, locale) : null
+  if (locale === "ru") return `Здравствуйте! Счёт ${facts.number} на ${sum} готов.${day ? ` Оплатить до: ${day}.` : ""}`
+  if (locale === "en") return `Hello! Invoice ${facts.number} for ${sum} is ready.${day ? ` Please pay by ${day}.` : ""}`
+  return `Salam! ${facts.number} nömrəli hesab-faktura hazırdır, məbləğ: ${sum}.${day ? ` Son ödəniş günü: ${day}.` : ""}`
+}
+
 /** What goes to WhatsApp: the text and the page of the invoice under it. */
 export const withLink = (text: string, link: string | null): string => (link ? `${text.trim()}\n\n${link}` : text.trim())

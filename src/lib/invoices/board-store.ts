@@ -22,7 +22,7 @@ const CUSTOMERS_MAX = 200
 
 const SELECT = {
   id: true, invoiceNumber: true, title: true, status: true, currency: true, totalAmount: true, paidAmount: true, balanceDue: true,
-  dueDate: true, issueDate: true, sentAt: true, viewedAt: true, paidAt: true, recurringInvoiceId: true, recipientName: true, recipientEmail: true,
+  dueDate: true, issueDate: true, sentAt: true, viewedAt: true, paidAt: true, recurringInvoiceId: true, recipientName: true, recipientEmail: true, documentLanguage: true,
   company: { select: { id: true, name: true, phone: true, email: true } },
   contact: { select: { id: true, fullName: true, phone: true, email: true } },
 } satisfies Prisma.InvoiceSelect
@@ -59,7 +59,7 @@ function toRow(invoice: Stored, today: Date, own: string): BoardRow {
     },
     currency: (invoice.currency || own).toUpperCase(), total: decimalToNumber(invoice.totalAmount), paid: decimalToNumber(invoice.paidAmount), balance,
     dueDate: dayOf(invoice.dueDate), issueDate: dayOf(invoice.issueDate), sentAt: invoice.sentAt?.toISOString() ?? null, viewedAt: invoice.viewedAt?.toISOString() ?? null,
-    recurring: !!invoice.recurringInvoiceId, reminded: null, payment: null,
+    language: invoice.documentLanguage, recurring: !!invoice.recurringInvoiceId, reminded: null, payment: null,
   }
 }
 

@@ -58,6 +58,21 @@ export async function remindOfInvoice(orgId: string, invoiceId: string, input: R
   return { ok: true, whatsappUrl: `https://wa.me/${digits}?text=${encodeURIComponent(text)}` }
 }
 
+/** «Göndər» in WhatsApp: the page of the invoice with the person's words over it; a draft becomes «sent», as with a quote. */
+export async function openInvoiceInWhatsapp(orgId: string, invoiceId: string, input: { message?: string; to?: string }): Promise<RemindOutcome> {
+  const invoice: Asked | null = await prisma.invoice.findFirst({ where: { id: invoiceId, organizationId: orgId }, select: SELECT })
+  if (!invoice) return { ok: false, code: "NOT_FOUND" }
+  if (["cancelled", "refunded"].includes(invoice.status)) return { ok: false, code: "NOT_OPEN" }
+  const hold = await invoiceHeldByContract(orgId, invoice.contractId)
+  if (hold) return { ok: false, code: "CONTRACT_NOT_SIGNED", contractNumber: hold.contractNumber }
+  const digits = [input.to, invoice.contact?.phone, invoice.company?.phone].map((phone) => whatsappDigits(phone ?? "")).find(Boolean)
+  if (!digits) return { ok: false, code: "NO_PHONE" }
+  const token = await ensureInvoiceViewToken(orgId, invoiceId)
+  const text = withLink(input.message ?? "", token ? invoicePageUrl(token, invoice.documentLanguage) : null)
+  await prisma.invoice.updateMany({ where: { id: invoiceId, organizationId: orgId, status: "draft" }, data: { status: "sent", sentAt: new Date() } })
+  return { ok: true, whatsappUrl: `https://wa.me/${digits}?text=${encodeURIComponent(text)}` }
+}
+
 /** The letter, and the row that says how it ended. `plan` — a day of the plan: claimed first, and claimed once. */
 async function letter(orgId: string, invoiceId: string, input: { to: string; message?: string; sentBy?: string; plan?: { day: number; dueOn: Date } }): Promise<RemindOutcome> {
   const id = randomUUID()
