@@ -1,7 +1,7 @@
 /**
  * @-mentions in the task card's message box (Bordio's chat, 2026-11-07).
  * Typing «@na» offers people whose name starts a word with «na»; picking one
- * writes «@Nazrin Shirinova » into the text and remembers the id. What is sent
+ * writes «@Nazrin Misal » into the text and remembers the id. What is sent
  * is the ids still present in the text — deleting the name drops the mention.
  */
 
@@ -18,7 +18,7 @@ export function mentionQueryAt(text: string, caret: number): { start: number; qu
   return { start: at, query }
 }
 
-// ə and ı have no decomposition, so NFKD alone would keep «Ələkbərova» away from «elek».
+// ə and ı have no decomposition, so NFKD alone would keep «Nümunəli» away from «numune».
 const fold = (value: string) => value.toLocaleLowerCase("az").replace(/ə/g, "e").replace(/ı/g, "i").normalize("NFKD").replace(/\p{M}/gu, "")
 
 /** People whose name — any word of it — starts with the query; at most `limit`. */

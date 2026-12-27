@@ -31,8 +31,8 @@ import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
 
 const task = (id: string, taskKey: string, divisionId: string) => ({
   id, divisionId, title: "20 Cəlilabad / Kassa çekləri", description: "", status: "done", priority: "medium", type: "task",
-  taskKey, dueDate: null, startDate: null, assignedTo: "u", assignee: { id: "u", name: "Ulviyya Sattarova" },
-  collaborators: [], reporterId: null, reporter: null, creator: { id: "u", name: "Ulviyya Sattarova" },
+  taskKey, dueDate: null, startDate: null, assignedTo: "u", assignee: { id: "u", name: "Ulviyya Misal" },
+  collaborators: [], reporterId: null, reporter: null, creator: { id: "u", name: "Ulviyya Misal" },
   tags: [], estimatedHours: null, recurrenceRule: null, customFields: {}, checklist: [], attachments: [], createdAt: "2026-12-01T06:18:41.000Z",
 })
 const TASKS: Record<string, ReturnType<typeof task>> = {
@@ -69,7 +69,7 @@ beforeEach(() => {
     if (id === "t1" && method === "PATCH") { TASKS.t1.divisionId = JSON.parse(body).divisionId ?? TASKS.t1.divisionId; return json(TASKS.t1) }
     if (url === "/api/v1/tasks/t1/duplicate") return json({ id: "t2", taskKey: "MX2611-382" }, duplicateStatus)
     if (url.split("?")[0] === "/api/v1/divisions") return json({ divisions: DIVISIONS })
-    if (url.startsWith("/api/v1/users/assignable")) return json([{ id: "u", name: "Ulviyya Sattarova" }])
+    if (url.startsWith("/api/v1/users/assignable")) return json([{ id: "u", name: "Ulviyya Misal" }])
     if (url.endsWith("/feed")) return json({ items: [], followers: [], following: false })
     if (url.endsWith("/time")) return json({ entries: [], totalMinutes: 0, running: null })
     return json([])

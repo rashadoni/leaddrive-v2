@@ -51,7 +51,7 @@ const at = new Date(Date.now() - 600_000).toISOString()
 
 function adConversation(adReferral: Record<string, unknown> | null) {
   return {
-    socialConversationId: "sc-ramiz", contactId: null, contactName: "Ramiz Yusubov", channels: ["facebook"],
+    socialConversationId: "sc-ramiz", contactId: null, contactName: "Ramiz Misal", channels: ["facebook"],
     lastChannel: "facebook", lastMessage: AD_TEXT, lastMessageAt: at, lastDirection: "inbound",
     messageCount: 1, unreadCount: 1, status: "open", participants: [],
     ...(adReferral ? { adReferralAt: at, adSourceType: "ad", adSourceId: "120211234567890", adHeadline: adReferral.headline, adImageUrl: adReferral.imageUrl } : {}),

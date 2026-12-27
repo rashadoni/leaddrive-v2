@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest"
 import { insertMention, mentionCandidates, mentionQueryAt, mentionedIds } from "@/lib/tasks/mentions"
 
 const PEOPLE = [
-  { id: "n", name: "Nazrin Shirinova" },
-  { id: "s", name: "Sabina Hasanova" },
-  { id: "g", name: "Gullu Ələkbərova" },
+  { id: "n", name: "Nazrin Misal" },
+  { id: "s", name: "Sabina Misal" },
+  { id: "g", name: "Gullu Nümunəli" },
 ]
 
 describe("task message @-mentions", () => {
@@ -16,16 +16,16 @@ describe("task message @-mentions", () => {
   })
 
   it("offers people by the start of any word of the name, Azerbaijani letters folded", () => {
-    expect(mentionCandidates(PEOPLE, "has").map((p) => p.id)).toEqual(["s"])
-    expect(mentionCandidates(PEOPLE, "elek").map((p) => p.id)).toEqual(["g"])
+    expect(mentionCandidates(PEOPLE, "mis").map((p) => p.id)).toEqual(["n", "s"])
+    expect(mentionCandidates(PEOPLE, "numune").map((p) => p.id)).toEqual(["g"])
     expect(mentionCandidates(PEOPLE, "").map((p) => p.id)).toEqual(["n", "s", "g"])
   })
 
   it("writes the name in and sends only the people still named in the text", () => {
     const typed = "bax @naz"
     const { text, caret } = insertMention(typed, 4, typed.length, PEOPLE[0])
-    expect([text, caret]).toEqual(["bax @Nazrin Shirinova ", 22])
-    expect(mentionedIds(`${text}və @Sabina Hasanova`, PEOPLE)).toEqual(["n", "s"])
+    expect([text, caret]).toEqual(["bax @Nazrin Misal ", 18])
+    expect(mentionedIds(`${text}və @Sabina Misal`, PEOPLE)).toEqual(["n", "s"])
     expect(mentionedIds("bax", PEOPLE)).toEqual([])
   })
 })

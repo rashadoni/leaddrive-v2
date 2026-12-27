@@ -125,7 +125,7 @@ files → `git diff --check` → path-scoped commit. `npm run i18n:check` after 
 - Files: wizard + list components, `monitoring-profiles.ts`.
 - Behavior: `needs_resume` profiles surface in Archive with a Resume action and
   are excluded from the active list; resume reuses aliases/sources/archive.
-- Tests: Bahruz Şiraliyev acceptance path.
+- Tests: Bahruz Mişal acceptance path.
 
 ## Slice 10 — i18n and accessibility
 

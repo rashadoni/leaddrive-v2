@@ -352,7 +352,7 @@ pgDescribe("Bordio-style task card on a real Postgres", () => {
         { title: "pixel quraşdırılması", completed: true, assigneeEmail: "sabina@card.test", completedAt: "2026-11-03T15:04:00.000Z" },
         { title: "ga4 quraşdırılması", completed: false, assigneeEmail: "sabina@card.test", dueDate: "2026-11-12T19:59:59.000Z" },
       ],
-      events: [{ externalId: "ev-1", at: "2026-03-05T15:18:00.000Z", actorEmail: "sabina@card.test", actorName: "Sabina Hasanova", text: "changed the task's due date to 12 Mar 2026" }],
+      events: [{ externalId: "ev-1", at: "2026-03-05T15:18:00.000Z", actorEmail: "sabina@card.test", actorName: "Sabina Misal", text: "changed the task's due date to 12 Mar 2026" }],
     }
     for (let run = 0; run < 2; run += 1) {
       const res = await call(importRoute(request("POST", `/api/v1/divisions/${BOARD}/import-external`, { source: "bordio", refreshDetails: true, tasks: [detailed] }), onTask(BOARD)))

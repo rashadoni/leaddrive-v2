@@ -28,19 +28,19 @@ import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
 
 const TASK = {
   id: "t1", divisionId: "b1", title: "Vebsayt reklamları", description: "", status: "in_progress", priority: "critical", type: "digital_marketing",
-  taskKey: "DPHARMA-53", dueDate: "2026-12-04T19:59:59.000Z", startDate: null, assignedTo: "s", assignee: { id: "s", name: "Sabina Hasanova" },
-  collaborators: [], reporterId: "n", reporter: { id: "n", name: "Nazrin Shirinova" }, creator: { id: "s", name: "Sabina Hasanova" },
+  taskKey: "DPHARMA-53", dueDate: "2026-12-04T19:59:59.000Z", startDate: null, assignedTo: "s", assignee: { id: "s", name: "Sabina Misal" },
+  collaborators: [], reporterId: "n", reporter: { id: "n", name: "Nazrin Misal" }, creator: { id: "s", name: "Sabina Misal" },
   tags: ["meta"], estimatedHours: null, recurrenceRule: null, customFields: { brand: "Pharmastore" },
-  checklist: [{ id: "c1", title: "pixel quraşdırılması", completed: true, sortOrder: 0, assignedTo: "s", assignee: { id: "s", name: "Sabina Hasanova" }, dueDate: null }],
+  checklist: [{ id: "c1", title: "pixel quraşdırılması", completed: true, sortOrder: 0, assignedTo: "s", assignee: { id: "s", name: "Sabina Misal" }, dueDate: null }],
   attachments: [], createdAt: "2025-12-02T10:33:15.785Z",
 }
 const FEED = {
   items: [
-    { kind: "event", id: "e1", at: "2026-03-05T11:18:00.000Z", user: { id: "s", name: "Sabina Hasanova" }, action: "due_date_changed", oldValue: null, newValue: "2026-03-12T19:59:59.000Z", text: null },
-    { kind: "message", id: "m1", at: "2026-03-19T11:17:00.000Z", user: { id: "s", name: "Sabina Hasanova" }, text: "birbaşa reklamları aktivləşdirdim", mentions: [], system: false },
-    { kind: "event", id: "e2", at: "2026-11-03T11:04:00.000Z", user: null, action: "external_event", oldValue: null, newValue: null, text: "Sabina Hasanova completed the subtask: pixel quraşdırılması" },
+    { kind: "event", id: "e1", at: "2026-03-05T11:18:00.000Z", user: { id: "s", name: "Sabina Misal" }, action: "due_date_changed", oldValue: null, newValue: "2026-03-12T19:59:59.000Z", text: null },
+    { kind: "message", id: "m1", at: "2026-03-19T11:17:00.000Z", user: { id: "s", name: "Sabina Misal" }, text: "birbaşa reklamları aktivləşdirdim", mentions: [], system: false },
+    { kind: "event", id: "e2", at: "2026-11-03T11:04:00.000Z", user: null, action: "external_event", oldValue: null, newValue: null, text: "Sabina Misal completed the subtask: pixel quraşdırılması" },
   ],
-  followers: [{ id: "a", name: "Aytan" }, { id: "s", name: "Sabina Hasanova" }],
+  followers: [{ id: "a", name: "Aytan" }, { id: "s", name: "Sabina Misal" }],
   following: false,
 }
 
@@ -70,7 +70,7 @@ beforeEach(() => {
       { id: "b1", name: "Pharmastore", parentDivisionId: "dig", boardColumns: [] },
       { id: "b2", name: "Zeytun", parentDivisionId: "dig", boardColumns: [] },
     ] })
-    if (url.startsWith("/api/v1/users/assignable")) return json([{ id: "s", name: "Sabina Hasanova" }, { id: "n", name: "Nazrin Shirinova" }, { id: "a", name: "Aytan Mushkurova" }])
+    if (url.startsWith("/api/v1/users/assignable")) return json([{ id: "s", name: "Sabina Misal" }, { id: "n", name: "Nazrin Misal" }, { id: "a", name: "Aytan Misal" }])
     if (url.startsWith("/api/v1/custom-fields")) return json([{ fieldName: "brand", isActive: true, options: ["Zeytun", "Pharmastore"] }])
     if (url.startsWith("/api/v1/task-types")) return json([{ id: "1", name: "digital_marketing", displayName: "DIGITAL MARKETING", color: "#000", sortOrder: 0, isActive: true }])
     return json({})
@@ -150,8 +150,8 @@ describe("task card panel", () => {
     expect(text).toContain("#meta")
     expect(text).toContain("1 ч 30 мин")
     expect(text).toContain("pixel quraşdırılması")
-    expect(text).toContain("Sabina Hasanova поставил(а) срок 12 мар. 2026 г.")
-    expect(text).toContain("Sabina Hasanova completed the subtask: pixel quraşdırılması")
+    expect(text).toContain("Sabina Misal поставил(а) срок 12 мар. 2026 г.")
+    expect(text).toContain("Sabina Misal completed the subtask: pixel quraşdırılması")
     expect(text).toContain("2 подписчика")
   })
 
@@ -183,12 +183,12 @@ describe("task card panel", () => {
     await open()
     const box = container.querySelector('textarea[placeholder="Сообщение… @ — упомянуть"]') as HTMLTextAreaElement
     await type(box, "bax @naz")
-    const option = byText("[role=listbox] button", "Nazrin Shirinova")!
+    const option = byText("[role=listbox] button", "Nazrin Misal")!
     await act(async () => { option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })) })
-    expect(box.value).toBe("bax @Nazrin Shirinova ")
+    expect(box.value).toBe("bax @Nazrin Misal ")
     await click(byText("button", "Отправить"))
     await flush()
-    expect(calls).toContain('POST /api/v1/tasks/t1/comments {"content":"bax @Nazrin Shirinova","mentions":["n"]}')
+    expect(calls).toContain('POST /api/v1/tasks/t1/comments {"content":"bax @Nazrin Misal","mentions":["n"]}')
   })
 })
 
@@ -479,7 +479,7 @@ describe("a picture the file gate refused", () => {
     const task = TASK as unknown as Record<string, unknown>
     const was = { assignedTo: task.assignedTo, assignee: task.assignee }
     // The task is already given to someone who is not on this board.
-    Object.assign(task, { assignedTo: "dinara", assignee: { id: "dinara", name: "Dinara Mehdiyeva" } })
+    Object.assign(task, { assignedTo: "dinara", assignee: { id: "dinara", name: "Dinara Misal" } })
     try {
       await open()
       // The people are asked for the task's own board, once it is known which board that is.
@@ -488,11 +488,11 @@ describe("a picture the file gate refused", () => {
       const names = (select: HTMLSelectElement) => [...select.options].slice(1).map((o) => o.text)
       const assignee = selects.find((s) => s.value === "dinara")!
       // Her name stays in its field, among the board's three.
-      expect(names(assignee)).toEqual(["Aytan Mushkurova", "Dinara Mehdiyeva", "Nazrin Shirinova", "Sabina Hasanova"])
+      expect(names(assignee)).toEqual(["Aytan Misal", "Dinara Misal", "Nazrin Misal", "Sabina Misal"])
       // «Add a person» offers the board's people only: she is the assignee already, the rest are the board's.
       const add = selects.find((s) => s.options[0]?.text.startsWith("+"))!
-      expect(names(add).every((name) => ["Aytan Mushkurova", "Nazrin Shirinova", "Sabina Hasanova"].includes(name))).toBe(true)
-      expect(names(add)).not.toContain("Dinara Mehdiyeva")
+      expect(names(add).every((name) => ["Aytan Misal", "Nazrin Misal", "Sabina Misal"].includes(name))).toBe(true)
+      expect(names(add)).not.toContain("Dinara Misal")
     } finally {
       Object.assign(task, was)
     }

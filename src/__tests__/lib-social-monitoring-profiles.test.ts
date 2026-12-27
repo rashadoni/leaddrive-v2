@@ -101,7 +101,7 @@ describe("deriveProfileStatus", () => {
   })
 
   it("reports a subject without any scenario as needs_resume", () => {
-    // Bahruz Şiraliyev: the scenario was deleted, the subject and its archive
+    // Bahruz Mişal: the scenario was deleted, the subject and its archive
     // remain. It must not read as a working monitor.
     expect(deriveProfileStatus("active", null)).toBe("needs_resume")
   })
@@ -140,8 +140,8 @@ describe("buildMonitoringProfileView", () => {
   it("keeps a scenario-less subject resumable with its aliases intact", () => {
     const view = buildMonitoringProfileView(
       subject({
-        name: "Bahruz Şiraliyev",
-        aliases: [{ kind: "NAME", value: "Bahruz Şiraliyev", normalizedValue: "bahruz şiraliyev", isNegative: false }],
+        name: "Bahruz Mişal",
+        aliases: [{ kind: "NAME", value: "Bahruz Mişal", normalizedValue: "bahruz mişal", isNegative: false }],
       }),
       null,
     )
@@ -616,9 +616,9 @@ describe("deriveScenarioSearchFromSubject", () => {
 
 describe("suggestProfileAliases", () => {
   it("proposes local spelling variants without any provider call", () => {
-    const suggestions = suggestProfileAliases("Bahruz Şiraliyev")
+    const suggestions = suggestProfileAliases("Bahruz Mişal")
     const values = suggestions.map(item => item.value)
-    expect(values).toContain("bahruz siraliyev")
+    expect(values).toContain("bahruz misal")
     expect(suggestions.some(item => item.kind === "HASHTAG")).toBe(true)
   })
 

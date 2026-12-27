@@ -66,7 +66,7 @@ import { prisma } from "@/lib/prisma"
 import { matchesPrismaWhere } from "./mocks/prisma-where"
 
 const ORG = "org-1"
-const SEYMUR = { id: "agent-seymur", name: "Seymur Məmmədov", role: "AGENT" }
+const SEYMUR = { id: "agent-seymur", name: "Seymur Misal", role: "AGENT" }
 const TODAY = new Date(`${currentDateKey(new Date(), "Asia/Baku")}T00:00:00.000Z`)
 const inMonth = new Date(mtmClientVisitMonth(TODAY).start.getTime() + 12 * 3_600_000)
 
@@ -211,7 +211,7 @@ describe("«Müəssisələr»: one line an institution, the chips over them", ()
     const row = (name: string) => [...container.querySelectorAll('[data-testid="mtm-organization-grid-scroll"] tbody tr')]
       .find((tr) => tr.textContent?.includes(name))
     expect(row("Ağ Klinika")?.textContent).toContain("· Seymur M.")
-    expect(row("Ağ Klinika")?.textContent).toContain("Seymur Məmmədov")
+    expect(row("Ağ Klinika")?.textContent).toContain("Seymur Misal")
     expect(row("Cənub Poliklinikası")?.textContent).toContain("hələ olmayıb")
     const hrefs = [...(row("Bakı Xəstəxanası")?.querySelectorAll("a") ?? [])].map((link) => link.getAttribute("href") ?? "")
     expect(hrefs.some((href) => href.startsWith("/mtm/routes?routeId=route-1&"))).toBe(true)

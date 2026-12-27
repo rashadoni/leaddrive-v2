@@ -1215,7 +1215,7 @@ export async function createOrUpdateMonitoringProfile(
 
 /**
  * Resume a profile whose collection plan is gone (spec §9 — the Bahruz
- * Şiraliyev case). Rebuilds one scenario from the vocabulary the subject
+ * Mişal case). Rebuilds one scenario from the vocabulary the subject
  * already holds, so nothing is retyped and the existing archive is reused
  * before any external collection.
  */

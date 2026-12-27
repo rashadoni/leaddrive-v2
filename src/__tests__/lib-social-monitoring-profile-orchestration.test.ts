@@ -296,14 +296,14 @@ describe("compensation when the scenario store fails", () => {
   })
 })
 
-describe("Bahruz Şiraliyev acceptance — resume without re-collecting", () => {
+describe("Bahruz Mişal acceptance — resume without re-collecting", () => {
   const bahruz = {
     ...arazSubject,
     id: "subject-bahruz",
-    name: "Bahruz Şiraliyev",
+    name: "Bahruz Mişal",
     type: "PERSON",
     status: "paused",
-    aliases: [{ kind: "NAME", value: "Bahruz Şiraliyev", normalizedValue: "bahruz şiraliyev", isNegative: false }],
+    aliases: [{ kind: "NAME", value: "Bahruz Mişal", normalizedValue: "bahruz mişal", isNegative: false }],
   }
 
   beforeEach(() => {
@@ -315,7 +315,7 @@ describe("Bahruz Şiraliyev acceptance — resume without re-collecting", () => 
   it("rebuilds the collection plan from the vocabulary already stored", async () => {
     await resumeMonitoringProfile("org-1", "subject-bahruz", "user-1")
     const [, , scenarioInput] = createScenario.mock.calls[0]
-    expect(scenarioInput.keywords).toEqual(["Bahruz Şiraliyev"])
+    expect(scenarioInput.keywords).toEqual(["Bahruz Mişal"])
     expect(createSubject).not.toHaveBeenCalled()
   })
 
@@ -345,7 +345,7 @@ describe("Bahruz Şiraliyev acceptance — resume without re-collecting", () => 
             sourceType: "keyword",
             url: null,
             handle: null,
-            query: "Bahruz Şiraliyev",
+            query: "Bahruz Mişal",
             status: "limited",
             ownership: "external",
             collectionMode: "official_api",
@@ -361,7 +361,7 @@ describe("Bahruz Şiraliyev acceptance — resume without re-collecting", () => 
             sourceType: "keyword",
             url: null,
             handle: null,
-            query: "Bahruz Şiraliyev",
+            query: "Bahruz Mişal",
             status: "active",
             ownership: "external",
             collectionMode: "search_index",
@@ -382,7 +382,7 @@ describe("Bahruz Şiraliyev acceptance — resume without re-collecting", () => 
       platforms: ["instagram", "facebook", "tiktok", "youtube", "web"],
       search: {
         ...arazScenario.search,
-        keywords: ["Bahruz Şiraliyev"],
+        keywords: ["Bahruz Mişal"],
         hashtags: [],
       },
     })

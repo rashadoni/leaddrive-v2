@@ -225,18 +225,18 @@ describe("«Отправить клиенту»: the language it goes in (owner 
     // The CRM is in Russian here (useLocale), so the form is asked in Russian.
     expect(sent[0].url).toBe(`${SEND}?lang=ru`)
     expect(container.querySelector('[data-quote-send-lang="ru"]')!.getAttribute("aria-checked")).toBe("true")
-    await type("#quote-send-to", "arif@globalselfcare.az")
+    await type("#quote-send-to", "arif@client-c.example")
 
     reply(`GET ${SEND}?lang=az`, 200, form({ locale: "az", subject: "KP-2026-014 kommersiya təklifi", message: "Salam, Elçin!", whatsappMessage: `Salam! ${LINK}?lang=az` }))
     await click(container.querySelector('[data-quote-send-lang="az"]'))
     expect(sent.at(-1)!.url).toBe(`${SEND}?lang=az`)
     expect((container.querySelector("#quote-send-subject") as HTMLInputElement).value).toBe("KP-2026-014 kommersiya təklifi")
     expect((container.querySelector("#quote-send-message") as HTMLTextAreaElement).value).toBe("Salam, Elçin!")
-    expect((container.querySelector("#quote-send-to") as HTMLInputElement).value).toBe("arif@globalselfcare.az")
+    expect((container.querySelector("#quote-send-to") as HTMLInputElement).value).toBe("arif@client-c.example")
 
     reply(`POST ${SEND}`, 200, { success: true, data: { link: LINK, whatsappUrl: null } })
     await click(submitButton())
-    expect(posts()).toEqual([expect.objectContaining({ channel: "email", to: "arif@globalselfcare.az", locale: "az" })])
+    expect(posts()).toEqual([expect.objectContaining({ channel: "email", to: "arif@client-c.example", locale: "az" })])
   })
 })
 

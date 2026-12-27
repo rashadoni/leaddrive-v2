@@ -24,8 +24,8 @@ function looksLikeSurname(word: string): boolean {
 
 /**
  * One field with a whole name → its parts. The first word is the name, unless
- * only the first word reads as a surname: agents type «Abbasova Ülviyyə» as
- * often as «Ülviyyə Abbasova».
+ * only the first word reads as a surname: agents type «Misalova Ülviyyə» as
+ * often as «Ülviyyə Misalova».
  */
 export function splitPersonName(value: string): { firstName: string; lastName: string } {
   const words = value.trim().split(/\s+/).filter(Boolean)
@@ -35,7 +35,7 @@ export function splitPersonName(value: string): { firstName: string; lastName: s
   return { firstName: words[0] ?? value.trim(), lastName: words.slice(1).join(" ") }
 }
 
-/** Every word of the search somewhere in the name: «Abbasova Rəna» finds «Rəna Abbasova». */
+/** Every word of the search somewhere in the name: «Misalova Rəna» finds «Rəna Misalova». */
 export function personNameContains(search: string): Prisma.MtmContactWhereInput {
   const words = [...new Set(search.trim().split(/\s+/).filter(Boolean))].slice(0, 6)
   const has = (word: string): Prisma.MtmContactWhereInput => ({ displayName: { contains: word, mode: "insensitive" } })

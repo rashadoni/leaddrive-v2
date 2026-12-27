@@ -13,7 +13,7 @@ import {
 
 describe("complaints-mapper", () => {
   describe("resolveHeaders", () => {
-    it("resolves the exact Azerbaijani header row from the client template", () => {
+    it("resolves the exact Azerbaijani header row of the registry template", () => {
       const headers = [
         "Sıra", "Müştərinin ad və soyadı", "Ay", "Il", "Müraciət tarixi",
         "Daxil olan şikayət mənbəyi", "Şikayət və ya təklif", "Marka",
@@ -108,7 +108,7 @@ describe("complaints-mapper", () => {
     })
   })
 
-  describe("rowToComplaint — end-to-end mapping of a real client row", () => {
+  describe("rowToComplaint — end-to-end mapping of a whole row", () => {
     const headers = resolveHeaders([
       "Sıra", "Müştərinin ad və soyadı", "Ay", "Il", "Müraciət tarixi",
       "Daxil olan şikayət mənbəyi", "Şikayət və ya təklif", "Marka",
@@ -121,8 +121,8 @@ describe("complaints-mapper", () => {
     it("maps row 254 (high-risk foreign object) correctly", () => {
       const row = [
         254, "Adı qeyd olunmayan", "Fevral", 2026, new Date("2026-02-02"),
-        "Satış nümayəndəsi", "Şikayət", "Çörəkçi", "Çörəkçi", "Baton ekstra",
-        "Keyfiyyət", "yad cisim aşkarlanma", "055-795-65-28",
+        "Satış nümayəndəsi", "Şikayət", "Nümunə Çörək", "Nümunə Çörək", "Baton ekstra",
+        "Keyfiyyət", "yad cisim aşkarlanma", "055-000-11-22",
         "Yad cismin olması iddia edilir", "Keyfiyyət nəzarət şöbəsi",
         "Müştəri ilə əlaqə saxlanıldı", "not ok", "yüksək riskli",
       ]
@@ -132,16 +132,16 @@ describe("complaints-mapper", () => {
       expect(c!.customerName).toBe("Adı qeyd olunmayan")
       expect(c!.source).toBe("sales_rep")
       expect(c!.complaintType).toBe("complaint")
-      expect(c!.brand).toBe("Çörəkçi")
+      expect(c!.brand).toBe("Nümunə Çörək")
       expect(c!.productCategory).toBe("Baton ekstra")
       expect(c!.riskLevel).toBe("high")
       expect(c!.priority).toBe("high")
       expect(c!.status).toBe("escalated")
-      expect(c!.phone).toBe("055-795-65-28")
+      expect(c!.phone).toBe("055-000-11-22")
     })
 
     it("maps Qaynar xətt source → hotline", () => {
-      const row = [250, "X", null, null, null, "Qaynar xətt", "şikayət", "Çörəkçi", null, null, null, null, null, "content", null, null, "ok", "orta riskli"]
+      const row = [250, "X", null, null, null, "Qaynar xətt", "şikayət", "Nümunə Çörək", null, null, null, null, null, "content", null, null, "ok", "orta riskli"]
       const c = rowToComplaint(row, headers)
       expect(c!.source).toBe("hotline")
       expect(c!.status).toBe("resolved")
@@ -149,7 +149,7 @@ describe("complaints-mapper", () => {
     })
 
     it("maps e-poçt source → email", () => {
-      const row = [252, "X", null, null, null, "e-poçt vasitəsilə", "şikayət", "Çörəkçi", null, null, null, null, null, "content", null, null, "ok", "orta riskli"]
+      const row = [252, "X", null, null, null, "e-poçt vasitəsilə", "şikayət", "Nümunə Çörək", null, null, null, null, null, "content", null, null, "ok", "orta riskli"]
       const c = rowToComplaint(row, headers)
       expect(c!.source).toBe("email")
     })
@@ -168,12 +168,12 @@ describe("complaints-mapper", () => {
         requestDate: new Date(Date.UTC(2026, 1, 6)),
         source: "hotline",
         complaintType: "complaint",
-        brand: "Çörəkçi",
-        productionArea: "Çörəkçi",
+        brand: "Nümunə Çörək",
+        productionArea: "Nümunə Çörək",
         productCategory: "Kruassan",
         complaintObject: "Qiymət artımı",
         complaintObjectDetail: "Qiymət artımı",
-        phone: "055 775 45 44",
+        phone: "055 000 33 44",
         content: "Müştəri narazıdır",
         responsibleDepartment: "Marketing",
         response: "cavab mətni",

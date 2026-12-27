@@ -2803,8 +2803,8 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
         await prisma.mtmSetting.create({ data: { organizationId: ORG, key: "attendanceEnabled", value: true } })
         await prisma.mtmAgent.createMany({
           data: [
-            { id: ELVIRA, organizationId: ORG, name: "Elvira Hasanova", role: "AGENT", status: "ACTIVE" },
-            { id: "field-aytan-1", organizationId: ORG, name: "Aytan Mushkurova", role: "AGENT", status: "ACTIVE" },
+            { id: ELVIRA, organizationId: ORG, name: "Elvira Nümunəli", role: "AGENT", status: "ACTIVE" },
+            { id: "field-aytan-1", organizationId: ORG, name: "Aytan Misal", role: "AGENT", status: "ACTIVE" },
             { id: "field-aytan-2", organizationId: ORG, name: "Aytan Quliyeva", role: "AGENT", status: "ACTIVE" },
           ],
         })
@@ -2842,7 +2842,7 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
       // Агент — именем, а не идентификатором.
       const agentField = receipt.body.data!.preview.fields!.find((field) => field.key === "agentId") as
         { after: unknown; afterLabel?: string }
-      expect([agentField.after, agentField.afterLabel]).toEqual([ELVIRA, "Elvira Hasanova"])
+      expect([agentField.after, agentField.afterLabel]).toEqual([ELVIRA, "Elvira Nümunəli"])
       // «Завтра» — это 18:00 завтрашнего дня по часам компании (task-quick-due.ts).
       const due = new Date(String(previewField(receipt.body.data!, "dueDate")))
       expect(due.toLocaleTimeString("en-GB", { timeZone: "Asia/Baku", hour: "2-digit", minute: "2-digit" })).toBe("18:00")
@@ -2869,7 +2869,7 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
       const asked = await propose("propose_give_field_task", { agentName: "Aytan", title: "Hesabat", due: "today" })
       expect(asked.status).toBe(200)
       expect(asked.body.code).toBe("FIELD_AGENT_AMBIGUOUS")
-      expect([...(asked.body.candidates ?? [])].sort()).toEqual(["Aytan Mushkurova", "Aytan Quliyeva"])
+      expect([...(asked.body.candidates ?? [])].sort()).toEqual(["Aytan Misal", "Aytan Quliyeva"])
       expect(await activeReceipt()).toBeNull()
     })
 
@@ -2898,7 +2898,7 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
       const requestField = receipt.body.data!.preview.fields!.find((field) => field.key === "attendanceRequestId") as
         { after: unknown; afterLabel?: string }
       expect([requestField.after, requestField.afterLabel])
-        .toEqual([LEAVE, "Elvira Hasanova · ANNUAL_LEAVE · 2026-11-20 – 2026-11-21"])
+        .toEqual([LEAVE, "Elvira Nümunəli · ANNUAL_LEAVE · 2026-11-20 – 2026-11-21"])
       expect(previewField(receipt.body.data!, "decision")).toBe("APPROVED")
 
       expect((await pressCreate(receipt.body.data!)).status).toBe(200)
@@ -2914,7 +2914,7 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
 
     it("заявку изменили, пока висела квитанция, — решение не уходит вслепую", async () => {
       const receipt = await propose("propose_decide_attendance_request", {
-        agentName: "Mushkurova", decision: "reject", reason: "Həmin gün audit var",
+        agentName: "Misal", decision: "reject", reason: "Həmin gün audit var",
       })
       expect(receipt.status).toBe(201)
       await bypass(() => prisma.mtmHrmRequest.update({ where: { id: LATE }, data: { reason: "Həkim, arayış var" } }))
@@ -2990,7 +2990,7 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
       expect(receipt.status).toBe(201)
       const routeField = receipt.body.data!.preview.fields!.find((field) => field.key === "routeId") as
         { after: unknown; afterLabel?: string }
-      expect([routeField.after, routeField.afterLabel]).toEqual([ROUTE, `Elvira Hasanova · Yasamal · ${bakuDay(1)}`])
+      expect([routeField.after, routeField.afterLabel]).toEqual([ROUTE, `Elvira Nümunəli · Yasamal · ${bakuDay(1)}`])
       // Версия — служебная: в квитанции её нет.
       expect(receipt.body.data!.preview.fields!.map((field) => field.key)).not.toContain("expectedVersion")
 
@@ -3050,9 +3050,9 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
     })
 
     it("у клиента всё изменилось после квитанции — привязка не проходит вслепую", async () => {
-      const receipt = await propose("propose_assign_field_contact", { clientName: "Mammadova", agentName: "Mushkurova" })
+      const receipt = await propose("propose_assign_field_contact", { clientName: "Mammadova", agentName: "Misal" })
       expect(receipt.status).toBe(201)
-      // Пока квитанция висела, клиента отдали Эльвире главной: Мушкурова стала
+      // Пока квитанция висела, клиента отдали Эльвире главной: Айтан стала
       // бы уже не главной, а дополнительной — не то, что человек видел.
       await bypass(() => prisma.mtmContactAgentAssignment.create({
         data: {

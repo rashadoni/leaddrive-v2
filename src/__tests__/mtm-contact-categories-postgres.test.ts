@@ -3539,7 +3539,7 @@ pgDescribe("client categories on a real Postgres", () => {
   })
 
   // Owner, 2026-12-24, from a picture: «Təsdiq et» on a new-doctor request
-  // answered an English «A matching contact already exists: Aysel Kərimova» —
+  // answered an English «A matching contact already exists: Aysel Misal» —
   // and asked «а почему тогда агент не смог найти». Of 29 waiting requests at
   // Zeytun, 4 named another agent's doctor (the agent cannot see them), 6 named
   // his own doctor whose clinic his app did not show (the doctors were given to

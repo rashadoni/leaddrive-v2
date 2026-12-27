@@ -284,7 +284,7 @@ describe("POST /api/v1/users — role validation", () => {
 })
 
 describe("module access (hiddenModules)", () => {
-  const newUser = { name: "Aysel", email: "aysel@zeytun.az", password: "Valid-Test-Pass-2026!" }
+  const newUser = { name: "Aysel", email: "aysel@client-a.example", password: "Valid-Test-Pass-2026!" }
 
   it("stores the modules an admin hid from an existing user and audits the change", async () => {
     state.user.role = "sales"
@@ -382,7 +382,7 @@ describe("module access (hiddenModules)", () => {
  */
 describe("POST /api/v1/users — hidden numbers and pages", () => {
   beforeEach(() => { state.authOk = true; state.user = null; state.lastCreate = null })
-  const base = { name: "Togrul", email: "t@zeytun.az", password: "SecurePass123!", role: "sales" }
+  const base = { name: "Togrul", email: "t@client-a.example", password: "SecurePass123!", role: "sales" }
 
   it("creates the person with those channels hidden", async () => {
     const res = await POST(postReq({ ...base, hiddenChannelConfigIds: ["fb-1", "wa-1", "wa-1"] }))

@@ -180,7 +180,7 @@ const MAX_FACES = 4
 // Its own size and a 3px overlap: at 6px the next face covered the second letter («GA» read as «G» on the live board).
 const FACE_CLASSES = "flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-zinc-200 text-[10px] font-medium tracking-tight ring-[1.5px] ring-background dark:bg-zinc-700"
 const FACE_OVERLAP = "-ml-[3px]"
-/** «Gullu Alekberova» → «GA»: two people of one task often share a first letter. */
+/** «Gullu Misal» → «GM»: two people of one task often share a first letter. */
 function initialsOf(name: string | null | undefined): string {
   const words = (name ?? "").trim().split(/\s+/u).filter(Boolean)
   if (words.length === 0) return "?"

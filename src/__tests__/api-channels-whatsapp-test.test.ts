@@ -22,7 +22,7 @@ vi.mock("@/lib/whatsapp", () => ({ sendWhatsAppMessage: m.send }))
 import { POST } from "@/app/api/v1/channels/whatsapp/test/route"
 import { resolveModuleFromPath } from "@/lib/permissions"
 
-const admin = { orgId: "org-zeytun", userId: "u-admin", role: "admin", email: "a@zeytun.az", name: "Admin" }
+const admin = { orgId: "org-zeytun", userId: "u-admin", role: "admin", email: "a@client-a.example", name: "Admin" }
 const request = (body: unknown) =>
   new NextRequest("https://zeytun.leaddrivecrm.org/api/v1/channels/whatsapp/test", {
     method: "POST",

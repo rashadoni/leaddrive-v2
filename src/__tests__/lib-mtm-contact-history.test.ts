@@ -6,7 +6,7 @@ import {
 } from "@/lib/mtm/contact-history"
 
 // The client card's change log printed the audit row as stored: «CONTACT_CREATE»
-// and «Saida Qojayeva · contact_create» (owner, 2026-10-04: "what is this
+// and «Saida Misal · contact_create» (owner, 2026-10-04: "what is this
 // missing translation"). It now says what happened, in words.
 
 describe("change log — every event has a name", () => {

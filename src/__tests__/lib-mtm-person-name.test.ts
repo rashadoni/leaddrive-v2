@@ -3,13 +3,13 @@ import { composePersonName, personNameContains, splitPersonName } from "@/lib/mt
 
 describe("a client's name is «Name Surname»", () => {
   it("is composed name first, without the dash of a missing surname", () => {
-    expect(composePersonName({ firstName: "Rəna", lastName: "Abbasova" })).toBe("Rəna Abbasova")
+    expect(composePersonName({ firstName: "Rəna", lastName: "Misalova" })).toBe("Rəna Misalova")
     expect(composePersonName({ firstName: "Aytən", lastName: "—", middleName: " " })).toBe("Aytən")
   })
 
   it.each([
-    ["Rəna Abbasova", "Rəna", "Abbasova"],
-    ["Abbasova Rəna", "Rəna", "Abbasova"],
+    ["Rəna Misalova", "Rəna", "Misalova"],
+    ["Misalova Rəna", "Rəna", "Misalova"],
     ["Salmanzadə Emin", "Emin", "Salmanzadə"],
     ["Kuliyeva Ramilə Rauf", "Ramilə Rauf", "Kuliyeva"],
     // Both words read as surnames, or neither does: the order stays as written.
@@ -23,8 +23,8 @@ describe("a client's name is «Name Surname»", () => {
 
   it("is searched by its words, in either order", () => {
     expect(personNameContains("Rəna")).toEqual({ displayName: { contains: "Rəna", mode: "insensitive" } })
-    expect(personNameContains("Abbasova  Rəna")).toEqual({ AND: [
-      { displayName: { contains: "Abbasova", mode: "insensitive" } },
+    expect(personNameContains("Misalova  Rəna")).toEqual({ AND: [
+      { displayName: { contains: "Misalova", mode: "insensitive" } },
       { displayName: { contains: "Rəna", mode: "insensitive" } },
     ] })
   })
