@@ -8,10 +8,12 @@
  * the stand's own routes, as an administrator or as the employee in Time, so the screens show what the product made.
  *
  *   DATABASE_URL=postgresql://…@127.0.0.1/film NEXTAUTH_URL=http://localhost:4551 FILM_SEED_PASSWORD=… \
- *     node scripts/help-video/personnel-film-seed.mjs [start | morning]
+ *     node scripts/help-video/personnel-film-seed.mjs [start | morning | year]
  *
  * start: the same company on its first day — nobody in it, nothing set. «Haradan başlamalı» goes through its first steps.
  * morning: everybody is there and nobody has come to work yet today — the films where somebody marks the day on the phone.
+ * year: the ordinary day, and what «Analitika» compares: somebody left in the autumn, two of one department are away
+ *   together in the coming weeks, and the months of pay before this one are approved. Not in the ordinary company: other films count people.
  *
  * FILM_TZ: the company's clock (default Asia/Baku). «Bu gün» is a picture of the middle of a working day, so a film
  * recorded in the evening takes a zone where it is afternoon. Only a database and a stand on this computer.
@@ -48,8 +50,8 @@ if (OFF.includes(weekday(TODAY))) throw new Error(`${TODAY} is a day off: every 
 /** A wall-clock time of the company as an instant. */
 const at = (day, clock) => { const guess = new Date(`${day}T${clock}:00Z`), p = parts(guess); return new Date(guess.getTime() - (Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - guess.getTime())) }
 const MODE = process.argv[2] ?? "day"
-if (!["day", "start", "morning"].includes(MODE)) throw new Error("start, morning, or nothing")
-if (MODE === "day" && CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
+if (!["day", "start", "morning", "year"].includes(MODE)) throw new Error("start, morning, year, or nothing")
+if (["day", "year"].includes(MODE) && CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
 const minutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)), hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 
 // ── People: [name, position, section, hire date, how the month goes] ─────────────────────────────────────
@@ -89,7 +91,7 @@ const hr = async (path, options) => { const r = await call(`/api/v1/mtm/attendan
 await sql(`UPDATE organizations SET slug = 'old-' || id, "isActive" = false WHERE slug = $1`, SLUG)
 const hash = await bcrypt.hash(PASSWORD, 10)
 await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, settings, "maxUsers", "maxContacts", "updatedAt") VALUES ($1, 'Nümunə MMC', $2, 'enterprise', '["crm","mtm"]', '{"crm":true,"mtm":true,"route-field":true}', $3::jsonb, 100, 1000, now())`, ORG, SLUG,
-  JSON.stringify({ language: "az", timezone: TZ, invoice: { companyName: "Nümunə MMC", defaultCurrency: "AZN", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
+  JSON.stringify({ language: "az", timezone: TZ, invoice: MODE === "start" ? { defaultCurrency: "AZN" } : { companyName: "Nümunə MMC", defaultCurrency: "AZN", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
 const admin = `film-u-${randomUUID().slice(0, 8)}`
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, 'az', true, now())`, admin, ORG, LOGIN, hash)
 // The HR specialist whom «Tabeli kim görür» opens the whole company's timesheet to: a CRM login, not a tracked employee.
@@ -310,5 +312,21 @@ await hr("/leave/orders", { method: "POST", body: { leaveRequestId: rest.id, num
 // A certificate given last week, so the next number is not the first.
 await hr("/certificates", { method: "POST", body: { agentId: id["Orxan Quliyev"], kind: "work", addressee: "səfirlik", number: "4-A", issuedOn: back(5), delivery: "file" } })
 step("papers")
+if (MODE === "year") {
+  const gone = (await hr("/employees/new", { method: "POST", body: { name: "Samir Quluzadə", phone: "+994500000290", position: "Satış meneceri", hireDate: "2025-03-03", departmentId: departments[DEPARTMENT["Satış"]], teamId: sections["Satış"] } })).agentId
+  const [hired] = await rows(`SELECT id FROM workforce_employment_events WHERE "organizationId" = $1 AND "agentId" = $2 ORDER BY "effectiveAt" DESC LIMIT 1`, ORG, gone)
+  await hr("/employees/history", { method: "POST", body: { clientRequestId: randomUUID(), agentId: gone, kind: "TERMINATION", date: `${TODAY.slice(0, 4)}-09-17`, previousEventId: hired.id, reason: "Öz istəyi ilə" } })
+  await sql(`UPDATE mtm_agents SET status = 'INACTIVE' WHERE id = $1`, gone)
+  await record(["Orxan Quliyev"], "ANNUAL_LEAVE", next(5), next(9), "Əmək məzuniyyəti")
+  await record(["Kamran Hüseynov"], "ANNUAL_LEAVE", next(7), next(11), "Əmək məzuniyyəti")
+  await hr("/payroll/month", { method: "PUT", body: { month: from.slice(0, 7), rules: { sector: "private" } } })
+  // Every month from the first salaries to the last one that is over: two of them can be compared.
+  for (let month = from.slice(0, 7); month < TODAY.slice(0, 7); month = add(`${month}-01`, 31).slice(0, 7)) {
+    const page = () => hr(`/payroll?month=${month}`), asked = (await page()).people.flatMap((one) => one.questions.map((question) => [question.kind, one.id]))
+    for (const kind of new Set(asked.map(([one]) => one))) await hr("/payroll/answers", { method: "POST", body: { month, kind, common: true, ids: asked.filter(([one]) => one === kind).map(([, who]) => who) } })
+    await hr("/payroll/approve", { method: "POST", body: { month, seal: (await page()).seal } })
+  }
+  step("the year")
+}
 console.log(JSON.stringify({ organization: ORG, slug: SLUG, login: LOGIN, tz: TZ, today: TODAY, clock: CLOCK, people: PEOPLE.length, workdays: workdays.length }))
 await db.$disconnect()

@@ -336,7 +336,7 @@ jobs:
           morning="$DAY"
           for lesson in "${lessons[@]}"; do
             seed="$(node scripts/help-video/film-plan.mjs --seed "$lesson")"
-            if [ -n "$seed" ]; then sudo date -s "TZ=\"Asia/Baku\" $morning $CLOCK" >/dev/null; morning="$(date -u -d "$morning + 1 day" +%F)"; fi
+            if [[ "$seed" == start || "$seed" == morning ]]; then sudo date -s "TZ=\"Asia/Baku\" $morning $CLOCK" >/dev/null; morning="$(date -u -d "$morning + 1 day" +%F)"; fi
             node scripts/help-video/personnel-film-seed.mjs ${seed:+"$seed"}
             node scripts/produce-guides.mjs "$SITE" "$FILM_LANGUAGE" "$lesson"
           done
