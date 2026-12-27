@@ -240,6 +240,12 @@ export default function TicketsPage() {
     try { const raw = localStorage.getItem(newKey); if (raw) setNewIds(new Set(JSON.parse(raw) as string[])) } catch {}
   }, [newKey])
 
+  // A built-in category comes back as its code; the company's own one brings its name.
+  const builtInCategories: Record<string, string> = {
+    general: t("categoryGeneral"), technical: t("categoryTechnical"), billing: t("categoryBilling"),
+    feature_request: t("categoryFeatureRequest"), complaint: t("categoryComplaint"),
+  }
+  const categoryLabel = (item: TicketData) => builtInCategories[item.categorySlug || ""] || item.categoryName || item.categorySlug || "—"
   const statusLabels: Record<string, string> = {
     new: t("statusNew"),
     open: t("statusOpen"),
@@ -477,8 +483,8 @@ export default function TicketsPage() {
     {
       key: "categoryName", label: t("colCategory"), hint: t("hintColCategory"), sortable: true,
       render: (item: TicketData) => (
-        <Badge variant="outline" className="max-w-[150px] truncate font-normal" title={item.categoryName || item.categorySlug || undefined}>
-          {item.categoryName || item.categorySlug || "—"}
+        <Badge variant="outline" className="max-w-[150px] truncate font-normal" title={categoryLabel(item)}>
+          {categoryLabel(item)}
         </Badge>
       ),
     },
@@ -772,8 +778,8 @@ export default function TicketsPage() {
       )}
 
       <div className="z-20 rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/90 md:sticky md:top-2" aria-label={t("workspaceFilters")}>
-          <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
-            <label className="relative min-w-0 flex-1 xl:max-w-sm">
+          <div className="flex flex-col gap-2 2xl:flex-row 2xl:items-center">
+            <label className="relative min-w-0 flex-1 2xl:max-w-sm">
               <span className="sr-only">{t("searchPlaceholder")}</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -785,8 +791,8 @@ export default function TicketsPage() {
                 className="h-11 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-9 motion-reduce:transition-none"
               />
             </label>
-            <div className="w-full min-w-0 max-w-full overflow-hidden [contain:inline-size] sm:overflow-visible xl:w-auto xl:flex-1">
-            <div data-testid="tickets-filter-scroller" className="flex gap-2 overflow-x-auto pb-0.5 sm:grid sm:grid-cols-[repeat(3,minmax(0,1fr))_auto_auto] sm:overflow-visible sm:pb-0 xl:flex">
+            <div className="w-full min-w-0 max-w-full overflow-hidden [contain:inline-size] sm:overflow-visible 2xl:w-auto 2xl:flex-1">
+            <div data-testid="tickets-filter-scroller" className="flex gap-2 overflow-x-auto pb-0.5 sm:grid sm:grid-cols-[repeat(3,minmax(0,1fr))_auto_auto] sm:overflow-visible sm:pb-0 2xl:flex">
               <label className="w-36 shrink-0 sm:w-auto sm:min-w-0">
                 <span className="sr-only">{t("statusFilterLabel")}</span>
                 <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setFocusFilter("all"); updateWorkspaceParams({ status: event.target.value, focus: null }) }} className="h-11 w-full rounded-md border bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-9 xl:w-36">
