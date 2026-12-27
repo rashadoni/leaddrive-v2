@@ -83,6 +83,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   paymentOrderNotice: (["executed", "pending"] as const).map((state) => [notices.paymentOrderNotice({ number: "PO-1", counterparty: "Nur", amount: 900, currency: "AZN", state }), ["PO-1", "Nur", "900 AZN"]]),
   billPaymentNotice: [0, 70].map((remaining) => [notices.billPaymentNotice({ number: "B-1", paid: 900, remaining, currency: "AZN" }), ["B-1", "900 AZN", remaining ? "70 AZN" : ""]]),
   campaignSentNotice: (["email", "sms", "telegram"] as const).map((channel) => [notices.campaignSentNotice({ name: "C-1", channel, sent: 7, total: 9 }), ["C-1", "7", "9"]]),
+  campaignPausedNotice: (["quality_dropped", "quality_red", "spam_limit", "policy_block", "account_locked", "template_paused", "template_disabled"] as const).map((reason) => [notices.campaignPausedNotice({ name: "C-1", reason }), ["C-1"]]),
   scheduledCampaignNotSentNotice: [
     ...["SEGMENT_MISSING", "SOURCE_MISSING", "MAIL_NOT_CONNECTED", "LETTER_EMPTY", "NO_RECIPIENTS"].map((code): [NoticeText, string[]] => [notices.scheduledCampaignNotSentNotice({ name: "C-1", refusal: { code, error: "An English sentence" } }), ["C-1"]]),
     [notices.scheduledCampaignNotSentNotice({ name: "C-1", refusal: { code: "UNFILLED_FIELDS", fields: ["promo"] } }), ["{{promo}}"]],

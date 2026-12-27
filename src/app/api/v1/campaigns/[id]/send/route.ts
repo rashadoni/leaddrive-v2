@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server"
+import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { sendCampaign } from "@/lib/campaigns/send-campaign"
 
-export const POST = withRlsAuth("campaigns", "write", async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+/** The check before a WhatsApp send answers with these; every other caller sends no body. */
+const optionsSchema = z.object({
+  perDay: z.number().int().min(1).max(100_000).nullable().optional(),
+  consent: z.boolean().optional(),
+})
+
+export const POST = withRlsAuth("campaigns", "write", async (req, { orgId, userId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
+  const options = optionsSchema.safeParse(await req.json().catch(() => ({})) ?? {})
+  if (!options.success) return NextResponse.json({ error: options.error.issues[0].message }, { status: 400 })
 
   try {
     const campaign = await prisma.campaign.findFirst({
@@ -22,7 +31,7 @@ export const POST = withRlsAuth("campaigns", "write", async (_req, { orgId }, { 
     })
     if (claim.count !== 1) return NextResponse.json({ error: "Campaign is already being sent" }, { status: 409 })
 
-    const outcome = await sendCampaign(campaign, orgId)
+    const outcome = await sendCampaign(campaign, orgId, { perDay: options.data.perDay, consentBy: options.data.consent ? userId : null })
     if (!outcome.reachedSend) {
       // Refused before anything went out: give the campaign back its plan.
       await prisma.campaign.updateMany({

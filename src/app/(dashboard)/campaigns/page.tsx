@@ -8,6 +8,7 @@ import { campaignRefusalText } from "@/lib/campaigns/send-refusal-text"
 import { Button } from "@/components/ui/button"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { CampaignForm } from "@/components/campaign-form"
+import { WhatsAppSendCheck } from "@/components/campaigns/whatsapp-send-check"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Plus, Users, Send, Search, Megaphone, BarChart3, List } from "lucide-react"
@@ -46,6 +47,7 @@ const statusColors: Record<string, string> = {
   sending: "text-blue-500",
   sent: "text-green-600",
   cancelled: "text-red-500",
+  paused: "text-orange-600",
 }
 
 const typeIcons: Record<string, string> = {
@@ -75,6 +77,7 @@ export default function CampaignsPage() {
   const [editData, setEditData] = useState<Campaign | undefined>()
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
+  const [checkId, setCheckId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [tab, setTab] = useState<"analytics" | "list">("list")
   // While «Первые шаги» is open, its step is the one to press: «Новая рассылка» steps back to an outline.
@@ -94,6 +97,7 @@ export default function CampaignsPage() {
     sent: t("statusSent"),
     cancelled: t("statusCancelled"),
     ab_testing: t("statusAbTesting"),
+    paused: t("statusPaused"),
   }
   const typeLabels: Record<string, string> = {
     email: t("typeEmail"),
@@ -128,8 +132,10 @@ export default function CampaignsPage() {
   }
 
   const handleSend = async (campaign: Campaign) => {
+    // WhatsApp asks Meta about the number first, and sends from that window.
+    if (campaign.type === "whatsapp") { setShowForm(false); setCheckId(campaign.id); return }
     const channelLabel = typeLabels[campaign.type] || campaign.type
-    const providerHint = campaign.type === "whatsapp" || campaign.type === "telegram" ? `\n\n${t("liveSendProviderHint")}` : ""
+    const providerHint = campaign.type === "telegram" ? `\n\n${t("liveSendProviderHint")}` : ""
     if (!confirm(`${t("sendCampaign")} "${campaign.name}"?\n\n${tc("type")}: ${channelLabel}\n${t("recipients")}: ${campaign.totalRecipients}${providerHint}`)) return
     try {
       const res = await fetch(`/api/v1/campaigns/${campaign.id}/send`, {
@@ -347,6 +353,13 @@ export default function CampaignsPage() {
           } catch (err) { console.error(err) }
         }}
         onDelete={editData ? () => { setDeleteId(editData.id); setDeleteName(editData.name); setShowForm(false) } : undefined}
+      />
+
+      <WhatsAppSendCheck
+        campaignId={checkId}
+        orgId={orgId ? String(orgId) : undefined}
+        onClose={() => setCheckId(null)}
+        onSent={(message) => { toast.success(message); setCheckId(null); setEditData(undefined); fetchCampaigns() }}
       />
 
       <DeleteConfirmDialog
