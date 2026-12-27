@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDate } from "@/lib/format-date"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -232,13 +233,16 @@ export default function ComplaintsPage() {
   const deadlineLabel = (row: ComplaintRow) => {
     const state = complaintDeadlineState(row)
     if (state === "none") return { label: t("noDeadline"), overdue: false }
-    const date = new Date(row.slaDueAt!).toLocaleDateString(dateLocale)
+    const date = formatDate(row.slaDueAt, dateLocale)
     const prefix = state === "missed" ? t("deadlineMissedHistorically")
       : state === "met" ? t("deadlineMetHistorically")
       : state === "completed_unknown" ? t("deadlineRecorded") : ""
     return { label: prefix ? `${prefix}: ${date}` : date, overdue: state === "overdue" }
   }
 
+  // The chip says what was chosen the way the list says it, not the code of the choice.
+  const chosenWord: Partial<Record<keyof Filters, (value: string) => string>> = { riskLevel: riskLabel, status: statusLabel }
+  const filterText = (key: keyof Filters, value: string) => chosenWord[key]?.(value) ?? value
   const activeFilters = (Object.entries(filters) as Array<[keyof Filters, string]>).filter(([, value]) => Boolean(value))
   const clearFilters = () => setFilters({ q: "", brand: "", productCategory: "", riskLevel: "", status: "" })
   const columns = [
@@ -303,7 +307,7 @@ export default function ComplaintsPage() {
             <p><span className="text-muted-foreground">{t("colObject")}:</span> {row.complaintMeta?.complaintObject || "—"}</p>
             <p><span className="text-muted-foreground">{t("colDepartment")}:</span> {row.complaintMeta?.responsibleDepartment || "—"}</p>
             <p><span className="text-muted-foreground">{t("colSource")}:</span> {sourceLabel(row.source)}</p>
-            <p><span className="text-muted-foreground">{t("colDate")}:</span> {new Date(row.createdAt).toLocaleDateString(dateLocale)}</p>
+            <p><span className="text-muted-foreground">{t("colDate")}:</span> {formatDate(row.createdAt, dateLocale)}</p>
           </div>
         </details>
       ),
@@ -384,8 +388,8 @@ export default function ComplaintsPage() {
         {activeFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {activeFilters.map(([key, value]) => (
-              <button key={key} type="button" className="inline-flex min-h-11 items-center gap-1 rounded-full border px-2.5 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30" aria-label={`${t("removeFilter")}: ${value}`} onClick={() => setFilters(current => ({ ...current, [key]: "" }))}>
-                <span className="max-w-40 truncate">{value}</span><X className="h-3 w-3" />
+              <button key={key} type="button" className="inline-flex min-h-11 items-center gap-1 rounded-full border px-2.5 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30" aria-label={`${t("removeFilter")}: ${filterText(key, value)}`} onClick={() => setFilters(current => ({ ...current, [key]: "" }))}>
+                <span className="max-w-40 truncate">{filterText(key, value)}</span><X className="h-3 w-3" />
               </button>
             ))}
             <button type="button" className="min-h-11 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30" onClick={clearFilters}>{t("resetFilters")}</button>

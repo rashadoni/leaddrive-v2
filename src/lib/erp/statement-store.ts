@@ -14,7 +14,7 @@ import { inTransaction, wallClock } from "@/lib/erp/document-writes"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { MoneyKind, MoneyOperation } from "@/lib/erp/money-documents"
 import { organizationNow } from "@/lib/erp/organization-clock"
-import { COUNTER_ACCOUNT, OPERATION_FORMS, PURPOSE_MAX, RATE_OF_KIND, settlementSide, type PayForLine, type PaymentInput, type VatKind } from "@/lib/erp/payments"
+import { COUNTER_ACCOUNT, OPERATION_FORMS, partOn, PURPOSE_MAX, RATE_OF_KIND, settlementSide, type PayForLine, type PaymentInput, type VatKind } from "@/lib/erp/payments"
 import { fitsLine, holdStatementLine, readOpenSums, writePayment, type OpenSums, type SettlementGlance } from "@/lib/erp/payments-store"
 import { saleVatMode } from "@/lib/erp/accounting-settings-store"
 import { COUNTERPARTY_LIMITS, counterpartySchema } from "@/lib/erp/warehouses"
@@ -110,8 +110,8 @@ const lineOf = (row: LineRow): BankLine => ({
 })
 const LINE = { id: true, bankAccountId: true, bookedAt: true, direction: true, amount: true, counterpartyName: true, counterpartyTaxId: true, counterpartyAccount: true, purpose: true, bankReference: true } as const
 
-interface DocumentRow { id: string; kind: string; number: string; date: Date; state: string; operation: string; amount: unknown; bankAccountId: string | null; counterpartyId: string | null; statementLineId: string | null }
-const DOCUMENT = { id: true, kind: true, number: true, date: true, state: true, operation: true, amount: true, bankAccountId: true, counterpartyId: true, statementLineId: true } as const
+interface DocumentRow { id: string; kind: string; number: string; date: Date; state: string; operation: string; amount: unknown; bankAccountId: string | null; counterpartyId: string | null; statementLineId: string | null; otherBankAccountId: string | null; vatFromDeposit: boolean; depositLineId: string | null }
+const DOCUMENT = { id: true, kind: true, number: true, date: true, state: true, operation: true, amount: true, bankAccountId: true, counterpartyId: true, statementLineId: true, otherBankAccountId: true, vatFromDeposit: true, depositLineId: true } as const
 const namesOf = async (orgId: string, ids: readonly (string | null)[]): Promise<Map<string, string>> => {
   const wanted = [...new Set(ids.filter((one): one is string => Boolean(one)))]
   const rows: { id: string; name: string }[] = wanted.length ? await prisma.company.findMany({ where: { organizationId: orgId, id: { in: wanted } }, select: { id: true, name: true } }) : []
@@ -195,12 +195,19 @@ export async function addPartyOfLine(orgId: string, userId: string, role: string
   return offerLine(orgId, lineId, there?.id ?? (await createCounterparty(orgId, userId, role, card)).id)
 }
 
+/** How much of each payment went through an account: a payment that takes its VAT from the deposit one stands in two statements. */
+async function partsOf(db: Pick<typeof prisma, "erpPaymentLine">, orgId: string, rows: readonly Pick<DocumentRow, "id" | "vatFromDeposit" | "otherBankAccountId">[]): Promise<(row: Pick<DocumentRow, "id" | "kind" | "operation" | "vatFromDeposit" | "otherBankAccountId"> & { amount: unknown }, accountId: string) => string> {
+  const divided = rows.filter((row) => row.vatFromDeposit && row.otherBankAccountId).map((row) => row.id)
+  const lines: { documentId: string; amount: unknown }[] = divided.length ? await db.erpPaymentLine.findMany({ where: { organizationId: orgId, documentId: { in: divided } }, select: { documentId: true, amount: true } }) : []
+  return (row, accountId) => partOn(accountId, { ...row, kind: row.kind as MoneyKind, amount: money(row.amount) }, lines.filter((one) => one.documentId === row.id).map((one) => ({ amount: money(one.amount) })))
+}
+
 /** A line of the statement opened as a payment of its own: what the bank wrote stands in the form already. */
 export interface StatementStart { id: string; kind: MoneyKind; legalEntityId: string; bankAccountId: string; date: string; day: string; amount: string; counterpartyId: string | null; counterpartyName: string; paperNumber: string; purpose: string }
 export async function startOfLine(orgId: string, lineId: string): Promise<StatementStart> {
   const row: LineRow | null = await prisma.bankStatementLine.findFirst({ where: { organizationId: orgId, id: lineId }, select: LINE })
   if (!row) throw new ErpRefusal("STATEMENT_LINE_NOT_FOUND", 404)
-  const taken: { id: string } | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, statementLineId: lineId, state: { not: "marked" } }, select: { id: true } })
+  const taken: { id: string } | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, OR: [{ statementLineId: lineId }, { depositLineId: lineId }], state: { not: "marked" } }, select: { id: true } })
   if (taken) throw new ErpRefusal("STATEMENT_LINE_TAKEN", 409, { payment: taken.id })
   const [accounts, known, now] = await Promise.all([readBankAccounts(orgId), knownParties(orgId), organizationNow(orgId)])
   const line = lineOf(row), account = accounts.find((one) => one.id === line.bankAccountId)
@@ -248,16 +255,21 @@ export async function readStatements(orgId: string, filter: { legalEntityId?: st
   const lineIds = rows.map((row) => row.id)
   const earliest = addDays(rows.length ? isoDay(rows.at(-1)!.bookedAt) : from, -4)
   const [taken, loose, parties, mode, bank]: [DocumentRow[], DocumentRow[], Awaited<ReturnType<typeof knownParties>>, { split?: boolean } | null, { net: string | null }[]] = await Promise.all([
-    prisma.erpDocument.findMany({ where: { organizationId: orgId, statementLineId: { in: lineIds }, state: { not: "marked" } }, select: DOCUMENT }),
-    prisma.erpDocument.findMany({ where: { organizationId: orgId, bankAccountId: account.id, statementLineId: null, state: { not: "marked" }, date: { gte: new Date(`${earliest}T00:00:00Z`) } }, select: DOCUMENT }),
+    prisma.erpDocument.findMany({ where: { organizationId: orgId, OR: [{ statementLineId: { in: lineIds } }, { depositLineId: { in: lineIds } }], state: { not: "marked" } }, select: DOCUMENT }),
+    prisma.erpDocument.findMany({ where: {
+      organizationId: orgId, state: { not: "marked" }, date: { gte: new Date(`${earliest}T00:00:00Z`) },
+      // The VAT of a payment that left this deposit account is a line of its statement too (card 040a).
+      OR: [{ bankAccountId: account.id, statementLineId: null }, { kind: "bank_out", operation: "supplier_payment", vatFromDeposit: true, otherBankAccountId: account.id, depositLineId: null }],
+    }, select: DOCUMENT }),
     knownParties(orgId), saleVatMode(prisma, orgId, account.legalEntityId as string, to),
     prisma.$queryRaw`
       SELECT SUM(CASE "direction" WHEN 'in' THEN "amount" ELSE -"amount" END)::text AS "net" FROM "erp_cash_entries"
        WHERE "organizationId" = ${orgId} AND "bankAccountId" = ${account.id} AND "date" < ${new Date(`${addDays(to, 1)}T00:00:00Z`)}` as Promise<{ net: string | null }[]>,
   ])
-  const paymentOf = new Map(taken.map((row) => [row.statementLineId as string, row]))
+  const paymentOf = new Map(taken.flatMap((row) => [row.statementLineId, row.depositLineId].flatMap((line): [string, DocumentRow][] => (line ? [[line, row]] : []))))
+  const parts = await partsOf(prisma, orgId, loose)
   const waiting = rows.filter((row) => !paymentOf.has(row.id))
-  const same = samePayments(waiting.map(lineOf), loose.map((row): HandPayment => ({ id: row.id, bankAccountId: row.bankAccountId ?? "", kind: row.kind as MoneyKind, day: wallClock(row.date).slice(0, 10), amount: money(row.amount) })))
+  const same = samePayments(waiting.map(lineOf), loose.map((row): HandPayment => ({ id: row.id, bankAccountId: account.id, kind: row.kind as MoneyKind, day: wallClock(row.date).slice(0, 10), amount: parts(row, account.id) })))
   const hand = new Map(loose.map((row) => [row.id, row]))
   const names = await namesOf(orgId, [...taken, ...loose.filter((row) => [...same.values()].includes(row.id))].map((row) => row.counterpartyId))
   const place: OfferPlace = { accounts: all, ...parties, now, open: openReader(orgId) }
@@ -330,10 +342,12 @@ export async function tieLine(orgId: string, userId: string, lineId: string, pay
   const number = await inTransaction(async (tx) => {
     const line = await holdStatementLine(tx, orgId, lineId, null)
     const [row] = (await tx.$queryRaw`
-      SELECT "kind", "bankAccountId", "amount"::text AS "amount", "state", "number", "statementLineId" FROM "erp_documents" WHERE "organizationId" = ${orgId} AND "id" = ${paymentId} FOR UPDATE`) as { kind: MoneyKind; bankAccountId: string | null; amount: string; state: string; number: string; statementLineId: string | null }[]
+      SELECT "kind", "bankAccountId", "amount"::text AS "amount", "state", "number", "statementLineId", "id", "operation", "otherBankAccountId", "vatFromDeposit", "depositLineId" FROM "erp_documents" WHERE "organizationId" = ${orgId} AND "id" = ${paymentId} FOR UPDATE`) as { kind: MoneyKind; bankAccountId: string | null; amount: string; state: string; number: string; statementLineId: string | null; id: string; operation: string; otherBankAccountId: string | null; vatFromDeposit: boolean; depositLineId: string | null }[]
     if (!row || row.state === "marked") throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
-    if (row.statementLineId || !fitsLine(line, row)) throw new ErpRefusal("STATEMENT_LINE_DIFFERS", 409)
-    await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: paymentId }, data: { statementLineId: lineId, bankConfirmed: true, updatedAt: new Date() } })
+    const ofDeposit = row.vatFromDeposit && row.otherBankAccountId === line.bankAccountId
+    const amount = (await partsOf(tx, orgId, [row]))(row, line.bankAccountId)
+    if ((ofDeposit ? row.depositLineId : row.statementLineId) || !fitsLine(line, { kind: row.kind, bankAccountId: ofDeposit ? row.otherBankAccountId : row.bankAccountId, amount })) throw new ErpRefusal("STATEMENT_LINE_DIFFERS", 409)
+    await tx.erpDocument.updateMany({ where: { organizationId: orgId, id: paymentId }, data: { ...(ofDeposit ? { depositLineId: lineId } : { statementLineId: lineId, bankConfirmed: true }), updatedAt: new Date() } })
     return row.number
   })
   await logAudit(orgId, "update", "erp_document_statement_line", paymentId, number, { newValue: { statementLineId: lineId }, userId })

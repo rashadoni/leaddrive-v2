@@ -162,9 +162,11 @@ export async function deleteStatement(orgId: string, userId: string | null, stat
     await tx.$executeRaw`SELECT 1 FROM "bank_accounts" WHERE "id" = ${statement.bankAccountId} AND "organizationId" = ${orgId} FOR NO KEY UPDATE`
     const decided = await tx.bankStatementLine.count({ where: { statementId, organizationId: orgId, status: { not: "new" } } })
     // A payment of «Accounting» made from a line holds it (ERP card 034a); one marked for deletion lets it go.
-    const held = await tx.erpDocument.count({ where: { organizationId: orgId, state: { not: "marked" }, statementLineId: { in: await linesOf(tx, orgId, statementId) } } })
+    const lines = await linesOf(tx, orgId, statementId)
+    const held = await tx.erpDocument.count({ where: { organizationId: orgId, state: { not: "marked" }, OR: [{ statementLineId: { in: lines } }, { depositLineId: { in: lines } }] } })
     if (decided + held > 0) throw new BankError("STATEMENT_DECIDED", { decided: decided + held })
-    await tx.erpDocument.updateMany({ where: { organizationId: orgId, state: "marked", statementLineId: { in: await linesOf(tx, orgId, statementId) } }, data: { statementLineId: null } })
+    await tx.erpDocument.updateMany({ where: { organizationId: orgId, state: "marked", statementLineId: { in: lines } }, data: { statementLineId: null } })
+    await tx.erpDocument.updateMany({ where: { organizationId: orgId, state: "marked", depositLineId: { in: lines } }, data: { depositLineId: null } })
     await tx.bankStatement.delete({ where: { id: statementId } })
     await logAudit(orgId, "delete", "bank_statement", statementId, statement.fileName, { userId: userId ?? undefined }, tx)
     return statement.fileKey

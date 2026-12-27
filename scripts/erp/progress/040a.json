@@ -1,0 +1,142 @@
+{
+ "key": "040a",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/040a-vat-deposit-account-and-vat-writeoff",
+  "taken_at": "2026-12-27",
+  "history": [
+   {
+    "date": "2026-12-27",
+    "what": "take",
+    "branch": "erp/040a-vat-deposit-account-and-vat-writeoff"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-27",
+    "what": "done",
+    "rule": "u3-D-30"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "done",
+    "rule": "u3-D-31"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "done",
+    "rule": "u3-D-31b"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "done",
+    "rule": "u3-D-31v"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "done",
+    "rule": "u3-P-13"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "done",
+    "rule": "u3-P-14"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "done",
+    "rule": "u3-P-14a"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-27",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-27",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-27",
+    "what": "close",
+    "branch": "erp/040a-vat-deposit-account-and-vat-writeoff"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-27",
+   "branch": "erp/040a-vat-deposit-account-and-vat-writeoff",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u3-D-30",
+    "u3-D-31",
+    "u3-D-31b",
+    "u3-D-31v",
+    "u3-P-13",
+    "u3-P-14",
+    "u3-P-14a"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-27",
+   "branch": "erp/040a-vat-deposit-account-and-vat-writeoff"
+  }
+ }
+}

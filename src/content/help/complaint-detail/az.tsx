@@ -3,8 +3,8 @@
 /**
  * Şikayət kartı (detal səhifəsi) — help article (Azerbaijani).
  * Reyestrdəki bir qeydi açanda görünən səhifə: başlıqdakı status/risk
- * nişanları, statusu dəyişən əməliyyat düymələri (İşə götür / Bağla ok /
- * not ok / sil), müştəri-müraciət-məhsul-təyinat info kartları, məzmun,
+ * nişanları, statusu dəyişən əməliyyat düymələri (İşə götür / Həll olundu /
+ * Eskalasiya et / sil), müştəri-müraciət-məhsul-təyinat info kartları, məzmun,
  * dəyişiklik tarixçəsi və müştəriyə cavab bloku. Reyestr siyahısı,
  * yeni qeyd yaratma və idxal bura DAXİL DEYİL (onlar ayrı məqalələrdir).
  */
@@ -33,7 +33,7 @@ export default function ComplaintDetailHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlığın üstündə monospace formatında qeyd nömrəsi durur — köhnə reyestrdən gələn{" "}
-          <strong>№</strong> varsa o, yoxdursa daxili bilet nömrəsi göstərilir. Altda şikayətin
+          <strong>№</strong> varsa o, yoxdursa daxili müraciət nömrəsi göstərilir. Altda şikayətin
           mövzusu iri başlıq kimi, onun altında isə nişanlar sırası gəlir: cari <strong>status</strong>{" "}
           nişanı, varsa rəngli <strong>risk: …</strong> nişanı (yüksək — qırmızı, orta — sarı, aşağı —
           yaşıl) və qeyd təklifdirsə <strong>təklif</strong> nişanı. Sağ tərəfdə əməliyyat düymələri
@@ -73,7 +73,7 @@ export default function ComplaintDetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Şikayət uğurla həll olunubsa <HelpKey>Bağla ok</HelpKey> düyməsini basın.
+            Şikayət uğurla həll olunubsa <HelpKey>Həll olundu</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Status nişanı <strong>Həll olundu</strong>-a keçir. Qeyd onsuz da həll olunubsa, bu düymə
@@ -82,7 +82,7 @@ export default function ComplaintDetailHelpAz() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Məsələ daha yuxarı səviyyəyə qaldırılmalıdırsa (eskalasiya) <HelpKey>not ok</HelpKey>{" "}
+            Məsələ daha yuxarı səviyyəyə qaldırılmalıdırsa (eskalasiya) <HelpKey>Eskalasiya et</HelpKey>{" "}
             düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -94,7 +94,7 @@ export default function ComplaintDetailHelpAz() {
           <p>
             Hansı düymələrin göründüyü cari statusdan asılıdır — sistem yalnız məntiqli keçidləri
             təklif edir. Məsələn, qeyd artıq «Həll olundu»dursa, nə <HelpKey>İşə götür</HelpKey>, nə də{" "}
-            <HelpKey>Bağla ok</HelpKey> görünmür.
+            <HelpKey>Həll olundu</HelpKey> görünmür.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -160,7 +160,7 @@ export default function ComplaintDetailHelpAz() {
         <HelpCallout kind="warning">
           <p>
             Silmə <strong>geri qaytarılmır</strong> («birdəfəlik»). Qeydi sadəcə bağlamaq
-            istəyirsinizsə, silmək yerinə <HelpKey>Bağla ok</HelpKey> ilə statusu «Həll olundu»
+            istəyirsinizsə, silmək yerinə <HelpKey>Həll olundu</HelpKey> ilə statusu «Həll olundu»
             edin — qeyd reyestrdə qalır.
           </p>
         </HelpCallout>
