@@ -28,6 +28,8 @@ export type AttendanceSetup = {
   marking: AttendanceMarking | null
   /** An office is on the map already: the question of its place is not asked twice. */
   hasBranch: boolean
+  /** What the app asks for before the number: whoever is handed the app has to be told it. */
+  companySlug: string
   /** Everybody but the administrators, the newest first; the page draws the first few. */
   employees: number
   inApp: number
@@ -50,7 +52,7 @@ export async function readAttendanceSetup(organizationId: string, timezone: stri
   const now = options.now ?? new Date(), today = currentDateKey(now, timezone)
   const monthAgo = new Date(`${addDateKeyDays(today, -30)}T00:00:00.000Z`)
   const [organization, rules, holidays, branches, hired, tracked, marked, first, settings, screens, policies, contracts, payrolls] = await Promise.all([
-    prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } }),
+    prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true, slug: true } }),
     readAttendanceRules(organizationId),
     prisma.mtmWorkCalendarDay.count({ where: { organizationId, kind: { in: ["PUBLIC_HOLIDAY", "COMPANY_HOLIDAY"] }, date: { gte: new Date(`${today.slice(0, 4)}-01-01T00:00:00.000Z`) } } }),
     // A branch counts while its latest revision is active (revisions are never updated).
@@ -102,7 +104,7 @@ export async function readAttendanceSetup(organizationId: string, timezone: stri
   const phase = running ? "running" as const : steps.every(step => step.done) ? "ready" as const : "first" as const
   const news = running && first && currentDateKey(first.startedAt, timezone) >= addDateKeyDays(today, -1)
   return {
-    phase, steps, hasBranch, employees: employees.length, inApp: signedIn.size,
+    phase, steps, hasBranch, companySlug: organization?.slug ?? "", employees: employees.length, inApp: signedIn.size,
     people: employees.slice(0, 5).map(card => ({ name: card.name, inApp: signedIn.has(card.id) })),
     // In «first» the questions themselves say what is missing.
     later: phase === "first" ? [] : later.filter(([, open]) => open).map(([key]) => key),

@@ -57331,7 +57331,7 @@
     "app": {
       "title": "Tətbiqi əməkdaşlara verin",
       "text": "Hərəsi öz nömrəsi ilə girir, kod WhatsApp-a gəlir.",
-      "message": "Salam! Gəliş-gedişi telefonda qeyd edirik.\n1. LeadDrive Time tətbiqini yükləyin: {url}\n2. Öz nömrənizi yazın, kod WhatsApp-a gələcək\n3. İşə çatanda qeyd edin",
+      "message": "Salam! Gəliş-gedişi telefonda qeyd edirik.\n1. LeadDrive Time tətbiqini yükləyin: {url}\n2. Tətbiqi açın və şirkət yerinə bunu yazın: {company}\n3. Öz nömrənizi yazın, kod WhatsApp-a gələcək\n4. İşə çatanda qeyd edin",
       "send": "Mətni WhatsApp-da aç",
       "sendText": "Qrupu özünüz seçib göndərirsiniz",
       "print": "Vərəqəni çap et",

@@ -57335,7 +57335,7 @@
     "app": {
       "title": "Hand the app out",
       "text": "Each signs in with their number; the code comes by WhatsApp.",
-      "message": "Hello! We mark arriving and leaving on the phone.\n1. Get the LeadDrive Time app: {url}\n2. Type your number, the code comes by WhatsApp\n3. Mark when you get to work",
+      "message": "Hello! We mark arriving and leaving on the phone.\n1. Get the LeadDrive Time app: {url}\n2. Open it and type the company: {company}\n3. Type your number, the code comes by WhatsApp\n4. Mark when you get to work",
       "send": "Open the text in WhatsApp",
       "sendText": "You choose the group and send it",
       "print": "Print the leaflet",
