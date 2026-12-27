@@ -11,7 +11,9 @@ import * as path from 'path'
 
 let prisma!: PrismaClient
 
-const GROUP_ORDER = ['Tabia', 'AFI', 'Azmade', 'PMD', 'Novex', 'Azersheker', 'Separated']
+// The order the groups are shown in, `--groups "First,Second,…"`: the names are a customer list, and this repository is
+// public. A group that is not named goes after them.
+const GROUP_ORDER = (process.argv.includes('--groups') ? process.argv[process.argv.indexOf('--groups') + 1] ?? '' : '').split(',').map((name) => name.trim()).filter(Boolean)
 
 const CATEGORY_MAP: Record<string, string[]> = {
   'Daimi İT xidməti': ['İT İnfrastruktur', 'Məlumat Bazası', 'Video, Monitorinq'],

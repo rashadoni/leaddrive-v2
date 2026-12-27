@@ -1,7 +1,6 @@
 // Pricing module constants and utilities
 // Ported from v1 Python (export_excel.py + api.py)
 
-export const GROUP_ORDER = ['Tabia', 'AFI', 'Azmade', 'PMD', 'Novex', 'Azersheker', 'Separated']
 
 export const MONTHS_AZ = [
   'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun',
@@ -71,6 +70,14 @@ export interface PricingAdjustments {
   group_dates: Record<string, string>
   category_dates: Record<string, string>
   company_dates: Record<string, string>
+}
+
+/**
+ * The groups of the company's own customers, in its own order: the data comes sorted by `PricingGroup.sortOrder`. The
+ * names of one firm's customers stood here in the code until 2026-12-27, and a customer of any other group was not shown.
+ */
+export function groupsOf(data: PricingData): string[] {
+  return [...new Set(Object.values(data).map((company) => company.group))]
 }
 
 export function catTotal(val: CategoryValue): number {

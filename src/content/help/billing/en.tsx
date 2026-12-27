@@ -5,9 +5,7 @@
  * Covers ONLY the Settings → Billing page.
  * NOTE: this page currently renders only a header (placeholder/landing
  * page) — plan cards, an invoice table and payment forms are NOT rendered
- * here, so they must not be invented. Real subscription/MRR management
- * lives on the separate "Subscriptions" page (slug="subscriptions"),
- * referenced here only as a pointer.
+ * here, so they must not be invented.
  */
 import {
   HelpScenario,
@@ -50,10 +48,6 @@ export default function BillingHelpEn() {
           <HelpDef term="Replay-tour button">The small icon beside the header — restarts the page's guided tour.</HelpDef>
           <HelpDef term="Info hint">The small «i» next to the card name in Settings — shows a short explanation on hover.</HelpDef>
         </dl>
-        <p>
-          The real management of plans, monthly recurring revenue (MRR), trials and past-due payments lives
-          on a separate <strong>Subscriptions</strong> page — see the pointer below.
-        </p>
       </HelpSection>
 
       <HelpSection title="Step by step: open the Billing section">
@@ -86,14 +80,6 @@ export default function BillingHelpEn() {
           </HelpCallout>
         </HelpStep>
       </HelpSection>
-
-      <HelpCallout kind="next">
-        <p>
-          To view/manage plans, subscription status, trials, past-due payments and monthly recurring
-          revenue (MRR), go to the <strong>Subscriptions</strong> page — it has its own help article. The
-          Billing card's «Plans, invoices, payment methods» description points to exactly those areas.
-        </p>
-      </HelpCallout>
 
       <HelpCallout kind="tip">
         <p>

@@ -88,7 +88,7 @@ beforeEach(() => {
       const json = (data: unknown) => ({ ok: true, status: 200, json: async () => data }) as Response
       if (url === "/api/v1/companies/co-toys") return json({ success: true, data: COMPANY })
       if (url.endsWith("/timeline")) return json({ success: true, data: { timeline: [] } })
-      if (url.startsWith("/api/v1/pricing/profiles")) return json({ success: true, data: { profiles: [] } })
+      if (url.startsWith("/api/v1/pricing/profiles")) return json({ success: true, data: { profiles } })
       return json({ success: true, data: {} })
     }),
   )
@@ -99,6 +99,9 @@ afterEach(async () => {
   container.remove()
   vi.unstubAllGlobals()
 })
+
+/** The company's price profile, kept by one firm only: every other card had an empty tab for it. */
+let profiles: unknown[] = []
 
 async function render() {
   await act(async () => { root.render(createElement(CompanyDetailPage)) })
@@ -137,6 +140,18 @@ describe("a company's page", () => {
     await act(async () => { state.dealForm!.onSaved() })
     await tick()
     expect(requested).toEqual(expect.arrayContaining(["/api/v1/companies/co-toys", "/api/v1/companies/co-toys/timeline"]))
+  })
+
+  it("has the price tab only where the company has a price profile", async () => {
+    profiles = []
+    await render()
+    expect(document.querySelector('[data-testid="company-tab-pricing"]')).toBeNull()
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    profiles = [{ id: "pp-1", companyCode: "TOYS", monthlyTotal: 10, annualTotal: 120, categories: [] }]
+    await render()
+    profiles = []
+    expect(document.querySelector('[data-testid="company-tab-pricing"]')).toBeTruthy()
   })
 
   it("keeps the currencies of open deals apart in the pipeline figure, and leaves closed deals out", async () => {

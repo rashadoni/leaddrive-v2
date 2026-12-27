@@ -24,7 +24,7 @@ import { PageDescription } from "@/components/page-description"
 import { fmtAmountDecimal } from "@/lib/utils"
 import { getCurrencySymbol } from "@/lib/constants"
 import {
-  GROUP_ORDER, BOARD_CATS, CATEGORY_MAP,
+  groupsOf, BOARD_CATS, CATEGORY_MAP,
   catTotal, applyAdjustments, aggregateBoardCats, emptyAdjustments,
   type PricingData, type PricingAdjustments, type PricingCompany, type CategoryValue, type PricingCategory,
 } from "@/lib/pricing"
@@ -217,6 +217,8 @@ export default function PricingPage() {
   const annualEffect = Math.abs(rawDiff) < 0.01 ? 0 : rawDiff * 12
   const avgChange = baseTotal > 0 && Math.abs(rawDiff) >= 0.01 ? (rawDiff / baseTotal) * 100 : 0
 
+  const groupOrder = useMemo(() => groupsOf(pricingData ?? {}), [pricingData])
+
   // Group company counts
   const groupCounts = useMemo(() => {
     if (!pricingData) return {} as Record<string, number>
@@ -240,7 +242,7 @@ export default function PricingPage() {
   // ─── Chart data ─────────────────────────────────────────
   const groupChartData = useMemo(() => {
     if (!pricingData || !adjustedData) return []
-    return GROUP_ORDER.map((group) => {
+    return groupOrder.map((group) => {
       const baseRev = Object.values(pricingData)
         .filter((c) => c.group === group)
         .reduce((s, c) => s + c.monthly, 0)
@@ -249,7 +251,7 @@ export default function PricingPage() {
         .reduce((s, c) => s + c.monthly, 0)
       return { name: group, base: Math.round(baseRev), new: Math.round(adjRev) }
     }).filter((d) => d.base > 0 || d.new > 0)
-  }, [pricingData, adjustedData])
+  }, [pricingData, adjustedData, groupOrder])
 
   const catChartData = useMemo(() => {
     if (!adjustedData) return []
@@ -293,8 +295,8 @@ export default function PricingPage() {
     entries.sort((a, b) => {
       let cmp = 0
       if (tableSortCol === "group") {
-        const ai = GROUP_ORDER.indexOf(a.group)
-        const bi = GROUP_ORDER.indexOf(b.group)
+        const ai = groupOrder.indexOf(a.group)
+        const bi = groupOrder.indexOf(b.group)
         cmp = (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi)
         if (cmp === 0) cmp = a.code.localeCompare(b.code)
       } else if (tableSortCol === "code") cmp = a.code.localeCompare(b.code)
@@ -305,7 +307,7 @@ export default function PricingPage() {
       return tableSortDir === "asc" ? cmp : -cmp
     })
     return entries
-  }, [pricingData, adjustedData, tableSearch, tableSortCol, tableSortDir, adjustments])
+  }, [pricingData, adjustedData, groupOrder, tableSearch, tableSortCol, tableSortDir, adjustments])
 
   const toggleSort = (col: string) => {
     if (tableSortCol === col) setTableSortDir((d) => d === "asc" ? "desc" : "asc")
@@ -507,7 +509,7 @@ export default function PricingPage() {
 
               {/* Group sliders */}
               <CollapsibleSection title={`${tp("groupAdjustment")} (${Object.keys(groupCounts).length})`} defaultOpen>
-                {GROUP_ORDER.filter((g) => groupCounts[g]).map((group) => (
+                {groupOrder.filter((g) => groupCounts[g]).map((group) => (
                   <AdjSlider
                     key={group}
                     label={group}
@@ -559,7 +561,7 @@ export default function PricingPage() {
                     className="pl-8 h-8 text-sm"
                   />
                 </div>
-                {GROUP_ORDER.map((group) => {
+                {groupOrder.map((group) => {
                   const comps = Object.entries(pricingData)
                     .filter(([, info]) => info.group === group)
                     .filter(([code]) => !compSliderSearch || code.toLowerCase().includes(compSliderSearch.toLowerCase()))
@@ -780,7 +782,7 @@ export default function PricingPage() {
                 />
               </div>
               <div className="border border-border rounded-lg max-h-[calc(100vh-250px)] overflow-y-auto">
-                {GROUP_ORDER.map((group) => {
+                {groupOrder.map((group) => {
                   const comps = Object.entries(pricingData)
                     .filter(([, info]) => info.group === group)
                     .filter(([code]) => !editSearch || code.toLowerCase().includes(editSearch.toLowerCase()))
