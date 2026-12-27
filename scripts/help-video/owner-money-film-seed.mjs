@@ -107,13 +107,13 @@ async function warehouse() {
     if (!counted.next) break;
     after = counted.next;
   }
-  // The promotion that went wrong: bought at 9.40, sold at 8.60.
+  // The promotion that went wrong: bought at 9.40, sold at 7.90, and enough of it to eat what the earlier sale had earned.
   const items = listOf(await api("GET", `/api/v1/warehouse/nomenclature?search=${encodeURIComponent("Zeytun")}`), "items");
   const oil = items.find((one) => one.name === "Zeytun yağı 1 l");
   const sales = listOf(await api("GET", "/api/v1/warehouse/documents/sale"), "documents", "items");
   const like = await api("GET", `/api/v1/warehouse/documents/sale/${sales.find((one) => (one.counterpartyName ?? "").startsWith("Bağ Restoranı") && one.state === "posted").id}`);
   const { legalEntityId, counterpartyId, contractId, warehouseId, priceMode } = like.document ?? like;
-  await api("POST", "/api/v1/warehouse/documents/sale", { legalEntityId, counterpartyId, contractId, warehouseId, priceMode, comment: "Aksiya", date: "2026-12-24T11:00:00", incomingNumber: "", incomingDate: null, signed: false, post: true, lines: [{ itemId: oil.id, quantity: "24", price: "8.60", vatRate: "18" }] });
+  await api("POST", "/api/v1/warehouse/documents/sale", { legalEntityId, counterpartyId, contractId, warehouseId, priceMode, comment: "Aksiya", date: "2026-12-24T11:00:00", incomingNumber: "", incomingDate: null, signed: false, post: true, lines: [{ itemId: oil.id, quantity: "70", price: "7.90", vatRate: "18" }] });
   const { report } = await api("GET", "/api/v1/accounting/product-profit?period=year");
   if (!report.items.some((one) => one.name === oil.name && one.profit < 0)) throw new Error(`the oil does not lose: ${JSON.stringify(report.items).slice(0, 300)}`);
   if (report.unknown.length > 0) throw new Error(`without a cost: ${report.unknown.map((one) => one.name).join(", ")}`);
