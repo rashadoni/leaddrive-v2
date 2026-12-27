@@ -14,6 +14,7 @@ import { closingMoment, countsOf, MONTH_OPERATIONS, monthsBetween, monthStateOf,
 import { BAN_OF_CHOICE, choiceOf, type BanChoice } from "@/lib/erp/change-ban"
 import { readBans } from "@/lib/erp/change-ban-store"
 import { stateWithChecks, type MonthCheck } from "@/lib/erp/month-checks"
+import { isMonthSigned } from "@/lib/erp/month-compare-store"
 import { booksDiffer, monthsWithoutAccounts, readMonthChecks } from "@/lib/erp/month-checks-store"
 import { organizationClock } from "@/lib/erp/organization-clock"
 import { postAgain, type CountedTo, type Refused } from "@/lib/erp/post-again"
@@ -46,6 +47,8 @@ export interface MonthClose {
   run: MonthRun | null
   /** Who may still change the month (card 046); null — everyone. */
   ban: { choice: BanChoice; until: string; setByName: string; setAt: string } | null
+  /** «Месяц сверен» with the previous program stands (card 048, rule D-8.7); asked of a closed month. */
+  compared: boolean | null
   /** What is looked at before the month is closed (card 045); null — of a month that has not begun, or before the books. */
   checks: MonthCheck[] | null
 }
@@ -140,7 +143,7 @@ export async function readMonthClose(orgId: string, entity: { id: string; name: 
   return {
     legalEntityId: entity.id, legalEntityName: entity.name, month,
     months: around.map((one) => ({ month: one, state: one === month ? state : stateIn(one) })),
-    state, ban: ban && choice ? { choice, until: ban.until, setByName: ban.setByName, setAt: ban.setAt } : null, operations, checks, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
+    state, ban: ban && choice ? { choice, until: ban.until, setByName: ban.setByName, setAt: ban.setAt } : null, compared: state === "done" ? await isMonthSigned(orgId, entity, month) : null, operations, checks, counts: countsOf(operations), begins: begins.books, recountFrom: changed?.slice(0, 7) ?? null,
     toClose: month > now.slice(0, 7) ? [] : monthsToClose(states.length && states[0].month <= month ? states : [...statesThrough(month, begins, kept, clock)], month),
     run: run?.stands ? { month: run.month, authorName: run.authorName, mine: run.authorId === userId, done: run.done, total: run.total } : null,
   }
