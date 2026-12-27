@@ -4,7 +4,7 @@
  * Complaint card (detail page) — help article (English).
  * The page you see when you open a single record from the register:
  * status/risk badges in the header, the action buttons that change the
- * status (Take to work / Close ok / not ok / delete), the customer /
+ * status (Take to work / Resolved / Escalate / delete), the customer /
  * request / product / assignment info cards, the content, the change
  * history and the customer-facing response block. The register list,
  * creating a new record and import are NOT covered here (separate articles).
@@ -75,7 +75,7 @@ export default function ComplaintDetailHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            If the complaint has been resolved successfully, click <HelpKey>Close ok</HelpKey>.
+            If the complaint has been resolved successfully, click <HelpKey>Resolved</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The status badge switches to <strong>Resolved</strong>. If the record is already
@@ -85,7 +85,7 @@ export default function ComplaintDetailHelpEn() {
         <HelpStep n={3}>
           <p>
             If the matter needs to be raised to a higher level (escalation), click{" "}
-            <HelpKey>not ok</HelpKey>.
+            <HelpKey>Escalate</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The record moves to the escalated state and the page reloads. This button only appears
@@ -96,7 +96,7 @@ export default function ComplaintDetailHelpEn() {
           <p>
             Which buttons appear depends on the current status — the system only offers sensible
             transitions. For example, if the record is already «Resolved», neither{" "}
-            <HelpKey>Take to work</HelpKey> nor <HelpKey>Close ok</HelpKey> is shown.
+            <HelpKey>Take to work</HelpKey> nor <HelpKey>Resolved</HelpKey> is shown.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -162,7 +162,7 @@ export default function ComplaintDetailHelpEn() {
         <HelpCallout kind="warning">
           <p>
             Deletion <strong>cannot be undone</strong> («permanently»). If you only want to close the
-            record, use <HelpKey>Close ok</HelpKey> to set the status to «Resolved» instead — the
+            record, use <HelpKey>Resolved</HelpKey> to set the status to «Resolved» instead — the
             record stays in the register.
           </p>
         </HelpCallout>

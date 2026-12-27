@@ -60,6 +60,26 @@ export function vatInside(amount: string, rate: VatRate): string {
   return fromUnits((units * percent * 2n + whole) / (whole * 2n), SCALE.money)
 }
 
+// «Списать НДС с депозитного счета»
+
+/** «ƏDV-nin depozit hesabı»: the account the tick itself puts, whatever the kind of the bank account says (rules D-31, A-60a). */
+export const DEPOSIT_VAT_ACCOUNT = "224.04.1"
+export interface DepositAsked { kind: MoneyKind; operation: MoneyOperation; vatFromDeposit?: boolean }
+/** Whether the VAT of this payment leaves the deposit account: only of a payment to a supplier from the bank (rules D-30, D-31); of the others the tick says nothing. */
+export const takesFromDeposit = ({ kind, operation, vatFromDeposit }: DepositAsked): boolean => vatFromDeposit === true && kind === "bank_out" && operation === "supplier_payment"
+/**
+ * How much of a payment leaves the deposit account: 18/118 of the sum of each line, whatever its rate, «Сумма НДС» and «Это оплата НДС» say; the
+ * rest, with the kopeck, leaves the payment's own account (rules D-31b, D-31v).
+ */
+export const depositShare = (lines: readonly { amount: string }[]): string =>
+  fromUnits(lines.reduce((all, line) => all + toUnits(vatInside(line.amount, "18"), SCALE.money), 0n), SCALE.money)
+/** What of a payment went through one of our accounts: the whole of it, or its part when the VAT left the deposit one. */
+export function partOn(accountId: string | null, one: { kind: MoneyKind; operation: string; vatFromDeposit?: boolean; otherBankAccountId: string | null; amount: string }, lines: readonly { amount: string }[]): string {
+  if (!one.otherBankAccountId || !takesFromDeposit({ ...one, operation: one.operation as MoneyOperation })) return one.amount
+  const vat = depositShare(lines)
+  return accountId === one.otherBankAccountId ? vat : fromUnits(toUnits(one.amount, SCALE.money) - toUnits(vat, SCALE.money), SCALE.money)
+}
+
 // What a person writes
 
 const id = z.string().trim().min(1).max(64)
@@ -120,7 +140,7 @@ export interface PaymentProblem { field: PaymentField; problem: "required" | "sa
  * kept with any of them. What is left on the account is not asked about at all (rule D-35), nor an empty article (A-62a).
  */
 export function paymentProblems(kind: MoneyKind, operation: MoneyOperation, input: {
-  bankAccountId?: string | null; otherBankAccountId?: string | null; counterpartyId?: string | null; amount?: string | null; costAccount?: string | null
+  bankAccountId?: string | null; otherBankAccountId?: string | null; counterpartyId?: string | null; amount?: string | null; costAccount?: string | null; vatFromDeposit?: boolean
   lines: readonly { contractId?: string | null; amount: string; vatKind?: VatKind | null; repay?: RepayWay; settlementDocumentId?: string | null }[]
 }): PaymentProblem[] {
   const form = OPERATION_FORMS[operation]
@@ -140,7 +160,7 @@ export function paymentProblems(kind: MoneyKind, operation: MoneyOperation, inpu
   } else {
     need("amount", positive(input.amount))
   }
-  if (form.other && operation !== "from_own_account") {
+  if (form.other && operation !== "from_own_account" || takesFromDeposit({ kind, operation, vatFromDeposit: input.vatFromDeposit })) {
     need("otherBankAccountId", input.otherBankAccountId)
     if (input.otherBankAccountId && input.otherBankAccountId === input.bankAccountId) found.push({ field: "otherBankAccountId", problem: "same" })
   }
@@ -225,10 +245,15 @@ export function repayByLine(operation: MoneyOperation, into: boolean, lines: rea
 // What the money does
 
 export interface CashMove { /** "" — the cash desk. */ bankAccountId: string; direction: "in" | "out"; amount: string }
-/** Where the money of a payment came to and left from: both places of our own when it only changed them. */
-export function cashMoves(kind: MoneyKind, operation: MoneyOperation, input: { bankAccountId: string | null; otherBankAccountId: string | null }, amount: string): CashMove[] {
+/** Where the money of a payment came to and left from: both places of our own when it only changed them, both accounts when the VAT leaves the deposit one. */
+export function cashMoves(kind: MoneyKind, operation: MoneyOperation, input: { bankAccountId: string | null; otherBankAccountId: string | null; vatFromDeposit?: boolean }, amount: string, lines: readonly { amount: string }[] = []): CashMove[] {
   const form = OPERATION_FORMS[operation]
   if (!form.moves || units(amount) <= 0n) return []
+  if (takesFromDeposit({ kind, operation, vatFromDeposit: input.vatFromDeposit }) && input.otherBankAccountId) {
+    const vat = depositShare(lines)
+    return [{ bankAccountId: input.bankAccountId ?? "", amount: fromUnits(units(amount) - units(vat), SCALE.money) }, { bankAccountId: input.otherBankAccountId, amount: vat }]
+      .flatMap((one) => (units(one.amount) > 0n ? [{ ...one, direction: "out" as const }] : []))
+  }
   const into = kind.endsWith("_in")
   const own: CashMove = { bankAccountId: input.bankAccountId ?? "", direction: into ? "in" : "out", amount }
   return form.other && input.otherBankAccountId ? [own, { bankAccountId: input.otherBankAccountId, direction: into ? "out" : "in", amount }] : [own]

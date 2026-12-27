@@ -27402,6 +27402,8 @@ model ErpDocument {
   otherBankAccountId String?
   /// The line of the bank's statement this payment is (card 034a); one line has one payment that is not marked (partial index of the migration).
   statementLineId String?
+  /// Card 040a: the line of the deposit account's own statement — the VAT of this payment.
+  depositLineId String?
   /// «Счёт учёта» of the money, named by a person; empty — the rules of accounts say it.
   moneyAccount   String?
   /// «НДС к начислению», «Это оплата НДС», «Списать НДС с депозитного счета», «Подтверждено выпиской банка».
@@ -27520,6 +27522,25 @@ model ErpVatOffsetLine {
   @@unique([organizationId, documentId, settlementDocumentId], map: "erp_vat_offset_lines_once_key")
   @@index([organizationId, settlementDocumentId], map: "erp_vat_offset_lines_settlement_idx")
   @@map("erp_vat_offset_lines")
+}
+
+/// «Списание НДС» (ERP card 040a): the VAT of a supplier's invoice that will not be taken.
+model ErpVatWriteoffLine {
+  organizationId       String
+  documentId           String
+  lineNo               Int
+  settlementDocumentId String
+  itemKind             String    @default("goods")
+  vatAccount           String
+  vatRate              String    @default("18")
+  /// Without VAT.
+  amount               Decimal   @default(0) @db.Decimal(18, 2)
+  vat                  Decimal   @default(0) @db.Decimal(18, 2)
+  paidOn               DateTime? @db.Date
+
+  @@id([organizationId, documentId, lineNo])
+  @@index([organizationId, settlementDocumentId], map: "erp_vat_writeoff_lines_settlement_idx")
+  @@map("erp_vat_writeoff_lines")
 }
 
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.

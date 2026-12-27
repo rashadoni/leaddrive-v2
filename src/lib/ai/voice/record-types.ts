@@ -115,6 +115,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "accounting/advance-invoices/[id]": "pending",
   // «Взаимозачет НДС» of a month (ERP card 039).
   "accounting/vat/[id]": "pending",
+  "accounting/vat/writeoff/[id]": "pending",
   // A correction of debts and an act of the settlements (ERP card 036).
   "accounting/adjustments/[id]": "pending",
   "accounting/reconciliations/[id]": "pending",

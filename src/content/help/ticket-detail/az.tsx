@@ -2,11 +2,11 @@
 
 /**
  * Ticket detail (Agent Desktop) — help article (Azerbaijani).
- * Tək bir biletin açılış səhifəsini əhatə edir: başlıq və əməliyyat düymələri,
+ * Tək bir müraciətin açılış səhifəsini əhatə edir: başlıq və əməliyyat düymələri,
  * status borusu, KPI kartları, SLA xəbərdarlıqları, əsas məzmun (mövzu/təsvir
  * inline redaktə + şərh lenti + Da Vinci köməkçiləri + status/təyinat) və sağ
  * yan paneldəki Müştəri 360 + Detallar/İnsanlar/SLA/CSAT/Bilik bazası kartları.
- * Bilet siyahısı (/tickets) bura DAXİL DEYİL — yalnız bir biletin idarəsi.
+ * Müraciət siyahısı (/tickets) bura DAXİL DEYİL — yalnız bir müraciətin idarəsi.
  */
 import {
   HelpScenario,
@@ -22,10 +22,10 @@ export default function ticketdetailHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Dəstək agenti və ya komanda rəhbərisiniz"
-        goal="Bir müştəri biletini açıb oxumaq, müştəriyə cavab vermək və ya daxili qeyd yazmaq, statusu və agenti dəyişmək, SLA-ya nəzarət etmək və lazım olduqda eskalasiya etmək"
+        goal="Bir müştəri müraciətini açıb oxumaq, müştəriyə cavab vermək və ya daxili qeyd yazmaq, statusu və agenti dəyişmək, SLA-ya nəzarət etmək və lazım olduqda eskalasiya etmək"
       >
-        Bu səhifəyə bilet siyahısından (<HelpKey>Tiketlər</HelpKey>) bir bileti açanda
-        düşürsünüz. Səhifə yalnız sizin təşkilatınızın biletlərini göstərir. Şərh lenti hər
+        Bu səhifəyə müraciət siyahısından (<HelpKey>Müraciətlər</HelpKey>) bir müraciəti açanda
+        düşürsünüz. Səhifə yalnız sizin təşkilatınızın müraciətlərini göstərir. Şərh lenti hər
         8 saniyədən bir səssiz yenilənir (başqa agentin və ya müştərinin cavabı avtomatik
         görünür), SLA sayğacları isə hər saniyə geri sayır — ona görə açıq saxlasanız
         ekrandakı rəqəmlər canlı dəyişir.
@@ -33,9 +33,9 @@ export default function ticketdetailHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Yuxarıda başlıq sətri durur: solda <HelpKey>geri</HelpKey> oxu və biletlər
+          Yuxarıda başlıq sətri durur: solda <HelpKey>geri</HelpKey> oxu və müraciətlər
           arasında keçid üçün <HelpKey>‹</HelpKey> / <HelpKey>›</HelpKey> oxları, ortada
-          biletin <strong>mövzusu</strong>, bilet nömrəsi (məs. <HelpKey>#1234</HelpKey>),
+          müraciətin <strong>mövzusu</strong>, müraciət nömrəsi (məs. <HelpKey>#1234</HelpKey>),
           işlənmə vaxtı sayğacı (saat ikonası) və altında <strong>status</strong>,{" "}
           <strong>prioritet</strong>, <strong>kateqoriya</strong> nişanları. Sağda
           əməliyyat düymələri: <HelpKey>Eskalasiya</HelpKey>, <HelpKey>Mənə təyin et</HelpKey>,{" "}
@@ -47,17 +47,17 @@ export default function ticketdetailHelpAz() {
           (Yeni → Açıq → İcrada → Gözləyir → Həll edildi → Bağlı) və dörd{" "}
           <strong>KPI kartı</strong> var. SLA pozulanda və ya bitməyə az qalanda lentlər
           (qırmızı/sarı/narıncı xəbərdarlıqlar) görünür. Aşağıda iki sütun: solda əsas məzmun
-          (bilet məlumatı, şərhlər, status/təyinat), sağda yan panel kartları.
+          (müraciət məlumatı, şərhlər, status/təyinat), sağda yan panel kartları.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Status borusu">Biletin keçdiyi altı mərhələ; istənilən mərhələyə tıklayaraq statusu dərhal dəyişə bilərsiniz. Cari mərhələ rəngli işıqlanır.</HelpDef>
-          <HelpDef term="Açıq günlər">Bilet yaranandan neçə gün keçdiyini göstərən kart.</HelpDef>
-          <HelpDef term="SLA (Həll müddəti)">Biletin həll olunması üçün son tarixə qədər qalan vaxt; 2 saatdan az qalanda sarı, keçəndə qırmızı olur.</HelpDef>
+          <HelpDef term="Status borusu">Müraciətin keçdiyi altı mərhələ; istənilən mərhələyə tıklayaraq statusu dərhal dəyişə bilərsiniz. Cari mərhələ rəngli işıqlanır.</HelpDef>
+          <HelpDef term="Açıq günlər">Müraciət yaranandan neçə gün keçdiyini göstərən kart.</HelpDef>
+          <HelpDef term="SLA (Həll müddəti)">Müraciətin həll olunması üçün son tarixə qədər qalan vaxt; 2 saatdan az qalanda sarı, keçəndə qırmızı olur.</HelpDef>
           <HelpDef term="İlk cavab">Müştəriyə ilk cavabın verilməsi üçün SLA; cavab verilibsə nə qədər vaxta verildiyini göstərir.</HelpDef>
-          <HelpDef term="Şərh">Bilet lentindəki mesaj — ya müştəriyə görünən cavab, ya da yalnız komandaya görünən daxili qeyd.</HelpDef>
+          <HelpDef term="Şərh">Müraciət lentindəki mesaj — ya müştəriyə görünən cavab, ya da yalnız komandaya görünən daxili qeyd.</HelpDef>
           <HelpDef term="Daxili qeyd">Müştəriyə GÖRÜNMƏYƏN, yalnız agentlər üçün qeyd (sarı haşiyə + kilid nişanı ilə işarələnir).</HelpDef>
-          <HelpDef term="Da Vinci">Süni intellekt köməkçisi — cavab layihəsi yazır, biletin xülasəsini çıxarır və ya həll addımlarını təklif edir.</HelpDef>
-          <HelpDef term="Müştəri 360">Sağ paneldə müştərinin əlaqəsi, şirkəti, LTV-si, son tiketləri, açıq sövdələşmələri və son fəaliyyəti.</HelpDef>
+          <HelpDef term="Da Vinci">Süni intellekt köməkçisi — cavab layihəsi yazır, müraciətin xülasəsini çıxarır və ya həll addımlarını təklif edir.</HelpDef>
+          <HelpDef term="Müştəri 360">Sağ paneldə müştərinin əlaqəsi, şirkəti, LTV-si, son müraciətləri, açıq sövdələşmələri və son fəaliyyəti.</HelpDef>
         </dl>
         <p>
           Sağ yan paneldə (yuxarıdan aşağı): <HelpKey>Müştəri 360</HelpKey> (yığıla bilən),{" "}
@@ -87,7 +87,7 @@ export default function ticketdetailHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Göndərilərkən düymədə fırlanan ikon görünür; uğurlu olanda mətn sahəsi boşalır və
-            yeni mesaj lentin sonunda peyda olur. Bu, biletin <strong>ilk</strong> cavabıdırsa,
+            yeni mesaj lentin sonunda peyda olur. Bu, müraciətin <strong>ilk</strong> cavabıdırsa,
             <strong>İlk cavab</strong> KPI kartı yaşıla dönür.
           </HelpCallout>
         </HelpStep>
@@ -140,7 +140,7 @@ export default function ticketdetailHelpAz() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Biletin qısa xülasəsi üçün <HelpKey>Xülasə</HelpKey>, addım-addım həll planı üçün{" "}
+            Müraciətin qısa xülasəsi üçün <HelpKey>Xülasə</HelpKey>, addım-addım həll planı üçün{" "}
             <HelpKey>Addımlar</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -159,7 +159,7 @@ export default function ticketdetailHelpAz() {
             <HelpKey>Həll edildi</HelpKey>) tıklayın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Seçdiyiniz mərhələ rəngli işıqlanır, başlıqdakı status nişanı yenilənir. Bilet «Həll
+            Seçdiyiniz mərhələ rəngli işıqlanır, başlıqdakı status nişanı yenilənir. Müraciət «Həll
             edildi» və ya «Bağlı» olanda SLA sayğacları geri saymağı dayandırır.
           </HelpCallout>
         </HelpStep>
@@ -175,7 +175,7 @@ export default function ticketdetailHelpAz() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Bileti başqa agentə vermək üçün təyinat açılan siyahısından istifadəçi seçin və
+            Müraciəti başqa agentə vermək üçün təyinat açılan siyahısından istifadəçi seçin və
             narıncı <HelpKey>Yenidən təyin et</HelpKey> düyməsini basın. Özünüzə götürmək üçün
             başlıqdakı <HelpKey>Mənə təyin et</HelpKey>, sistemə avtomatik seçdirmək üçün isə{" "}
             <HelpKey>Avto</HelpKey> düyməsini işlədin.
@@ -183,7 +183,7 @@ export default function ticketdetailHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Təyinat dəyişəndən sonra sağ paneldəki <HelpKey>İnsanlar</HelpKey> kartında «Təyin
             edilib» sahəsi yeni agentin adını göstərir; siyahıda «— Təyin edilməyib —» seçilsə,
-            bilet təyinatdan çıxır.
+            müraciət təyinatdan çıxır.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -220,25 +220,25 @@ export default function ticketdetailHelpAz() {
             <HelpKey>Eskalasiya</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Prioritet «Kritik»-ə qalxır, prioritet KPI kartı qırmızıya dönür. Bilet artıq
+            Prioritet «Kritik»-ə qalxır, prioritet KPI kartı qırmızıya dönür. Müraciət artıq
             kritikdirsə (və ya həll edilib/bağlanıbsa) düymə deaktiv olur.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Bileti rəsmi şikayət reyestrinə köçürmək üçün <HelpKey>Şikayətlərə</HelpKey>{" "}
+            Müraciəti rəsmi şikayət reyestrinə köçürmək üçün <HelpKey>Şikayətlərə</HelpKey>{" "}
             düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Təsdiq pəncərəsi açılır; təsdiqlədikdən sonra şikayət səhifəsinə keçirilirsiniz.
-            Bilet artıq şikayətdirsə, bunun yerinə <HelpKey>Şikayətlər reyestrindədir</HelpKey>{" "}
+            Müraciət artıq şikayətdirsə, bunun yerinə <HelpKey>Şikayətlər reyestrindədir</HelpKey>{" "}
             keçidi görünür.
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
             Şikayətə çevirmə <strong>geri qaytarılmazdır</strong> — bayrağı sonradan silmək
-            mümkün olmayacaq. Yalnız bilet həqiqətən rəsmi şikayət reyestrinə düşməlidirsə bu
+            mümkün olmayacaq. Yalnız müraciət həqiqətən rəsmi şikayət reyestrinə düşməlidirsə bu
             əməliyyatı edin.
           </p>
         </HelpCallout>
@@ -252,7 +252,7 @@ export default function ticketdetailHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Sağ panelin başında <strong>Müştəri 360</strong> kartı açılır: əlaqə, şirkət və
-            LTV, son tiketlər, açıq sövdələşmələr və son fəaliyyət. Kart başlığına tıklayaraq onu
+            LTV, son müraciətlər, açıq sövdələşmələr və son fəaliyyət. Kart başlığına tıklayaraq onu
             yığıb-aça bilərsiniz.
           </HelpCallout>
         </HelpStep>
@@ -263,8 +263,8 @@ export default function ticketdetailHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Klaviatura qısayolları» paneli açılır: <kbd>R</kbd> cavab, <kbd>N</kbd> daxili
-            qeyd, <kbd>A</kbd> mənə təyin et, <kbd>E</kbd> eskalasiya, <kbd>X</kbd> bileti bağla,{" "}
-            <kbd>J / →</kbd> növbəti bilet, <kbd>K / ←</kbd> əvvəlki bilet, <kbd>C</kbd> nömrəni
+            qeyd, <kbd>A</kbd> mənə təyin et, <kbd>E</kbd> eskalasiya, <kbd>X</kbd> müraciəti bağla,{" "}
+            <kbd>J / →</kbd> növbəti müraciət, <kbd>K / ←</kbd> əvvəlki müraciət, <kbd>C</kbd> nömrəni
             kopyala, <kbd>Ctrl+1-9</kbd> makro tətbiq et.
           </HelpCallout>
         </HelpStep>
@@ -280,10 +280,10 @@ export default function ticketdetailHelpAz() {
 
       <HelpCallout kind="security">
         <p>
-          Bu səhifədə yalnız öz təşkilatınızın biletlərini, agentlərini və müştəri kontekstini
+          Bu səhifədə yalnız öz təşkilatınızın müraciətlərini, agentlərini və müştəri kontekstini
           görürsünüz — Müştəri 360, təyinat siyahısı və bilik bazası məqalələri hamısı sizin
           tenant-ınızla məhdudlaşır. <strong>Daxili qeydlər müştəriyə heç vaxt göndərilmir</strong>;
-          adi cavabı müştəri müştəri portalında görür, bilet WhatsApp-dan gəlibsə, cavab ona
+          adi cavabı müştəri müştəri portalında görür, müraciət WhatsApp-dan gəlibsə, cavab ona
           WhatsApp-da da göndərilir. E-poçtla cavab göndərilmir.
         </p>
       </HelpCallout>

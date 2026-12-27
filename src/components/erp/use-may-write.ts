@@ -24,3 +24,11 @@ export function useMayPay(): boolean {
   const user = data?.user as { role?: string; erpProfile?: string | null } | undefined
   return modules.has("accounting") && Boolean(user?.role) && erpRights({ role: user!.role!, erpProfile: user!.erpProfile }).money
 }
+
+/** Whether «Этот НДС не зачитываем» is offered from a receipt: whoever keeps the books decides it (card 040a, rule P-13). */
+export function useMayWriteOff(): boolean {
+  const { data } = useSession()
+  const modules = useOrgModules()
+  const user = data?.user as { role?: string; erpProfile?: string | null } | undefined
+  return modules.has("accounting") && Boolean(user?.role) && erpRights({ role: user!.role!, erpProfile: user!.erpProfile }).operations
+}
