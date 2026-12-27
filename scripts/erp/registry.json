@@ -2794,7 +2794,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "015": {
      "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
@@ -2819,7 +2819,31 @@
      ],
      "run_id": "51858195942",
      "sha": "26d3a6d7ef5673692f0e42601df86371508c84a3"
+    },
+    "040": {
+     "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
+     "date": "2026-12-27",
+     "card": "040",
+     "branch": "erp/040-goods-returns-and-receipt-correction",
+     "tests": [
+      "the form of «Daxil olma» u2-B-405#040: it leads to «Tədarükçüyə malların qaytarılması» and «Daxil olmanın düzəlişi», each made from this receipt",
+      "the sums of a return u2-B-405#040: a receipt leads to its return and its correction, a sale to the return of the buyer"
+     ],
+     "run_id": "52136861903",
+     "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
+   },
+   "done": {
+    "hash": "d2abd972294d0453380ded77df1e623e834356115337ec3e6f4654ec800051e3",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "015",
+     "034",
+     "040"
+    ]
    }
   },
   {
@@ -2948,7 +2972,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "035": {
      "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
@@ -2960,7 +2984,29 @@
      ],
      "run_id": "51868867985",
      "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+    },
+    "040": {
+     "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
+     "date": "2026-12-27",
+     "card": "040",
+     "branch": "erp/040-goods-returns-and-receipt-correction",
+     "tests": [
+      "«Realizasiya» u2-B-415#040: a posted sale leads to «Возврат товаров от покупателя», a draft does not"
+     ],
+     "run_id": "52136861903",
+     "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
+   },
+   "done": {
+    "hash": "f8b5ec38fec20a9654cb9ab6553aa21a6ee99e78bd1781d1bcaf3e3b549cf5f4",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "040"
+    ]
    }
   },
   {
@@ -3582,7 +3628,18 @@
    "pre_look_behavior": true,
    "blocked_by": [],
    "text_hash": "a76ba58ec3e44a3571bc33705a43aa3fafd54ba539f010714f9fb691bb38c18a",
-   "status": "blocked_to_look"
+   "status": "blocked_to_look",
+   "prelook": {
+    "hash": "a76ba58ec3e44a3571bc33705a43aa3fafd54ba539f010714f9fb691bb38c18a",
+    "date": "2026-12-27",
+    "card": "040",
+    "kind": "tests",
+    "tests": [
+     "returns and corrections, on a real Postgres u2-B-473#pre: the goods of a sale come back to the batches they left, the last of them first"
+    ],
+    "run_id": "52136861903",
+    "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+   }
   },
   {
    "id": "B-474",
@@ -3593,7 +3650,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f1cc60910a6aa8d42638beeb8f71302b1d863ed774d9f47b201a7b46132f8eeb",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f1cc60910a6aa8d42638beeb8f71302b1d863ed774d9f47b201a7b46132f8eeb",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "tests",
+    "tests": [
+     "returns and corrections, on a real Postgres u2-B-474: the invoice says the settlements alone; the goods leave as every goods do — from the earliest batch",
+     "returns and another price, as their people see them u2-B-474: the batches that will leave are named, the earliest first, and no more goes back than the warehouse holds"
+    ],
+    "run_id": "52136861903",
+    "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+   }
   },
   {
    "id": "B-475",
@@ -3604,7 +3674,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c6a5aa8504b68b732aae457a9825b8c0d439ef05318b4d2325e963067749d5be",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "c6a5aa8504b68b732aae457a9825b8c0d439ef05318b4d2325e963067749d5be",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "tests",
+    "tests": [
+     "returns and corrections, on a real Postgres u2-B-475: another price goes onto the same batch without a quantity, the VAT returns to the budget and what was paid over is an advance",
+     "returns and another price, as their people see them u2-B-475: the price as it was and as it is; the advance, the cost and the budget, and the tick that keeps the budget as it stands",
+     "the sums of a return u2-B-475: a price left as it was keeps the sums to the last sign"
+    ],
+    "run_id": "52136861903",
+    "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+   }
   },
   {
    "id": "B-485",
@@ -4586,7 +4670,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "035": {
      "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
@@ -4598,7 +4682,30 @@
      ],
      "run_id": "51868867985",
      "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+    },
+    "040": {
+     "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
+     "date": "2026-12-27",
+     "card": "040",
+     "branch": "erp/040-goods-returns-and-receipt-correction",
+     "tests": [
+      "returns and corrections, on a real Postgres u3-D-19#040: money given back closes what the return opened, and the budget gets its VAT back that day",
+      "returns and another price, as their people see them u3-D-19#040: a return of a paid sale says how much the buyer is owed and leads to the payment"
+     ],
+     "run_id": "52136861903",
+     "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
+   },
+   "done": {
+    "hash": "6454616eaa1096a6c79c67153a9333118ba480c737cf1e7a25f2cfa35cca9410",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "040"
+    ]
    }
   },
   {
@@ -4610,7 +4717,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "035": {
      "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
@@ -4622,7 +4729,29 @@
      ],
      "run_id": "51868867985",
      "sha": "2faf63e6660cf38799a21a76a807bea9bf4b0e22"
+    },
+    "040": {
+     "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
+     "date": "2026-12-27",
+     "card": "040",
+     "branch": "erp/040-goods-returns-and-receipt-correction",
+     "tests": [
+      "returns and corrections, on a real Postgres u3-D-19a#040: made from a return the payment offers the whole of it, whatever was paid of the invoice"
+     ],
+     "run_id": "52136861903",
+     "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
+   },
+   "done": {
+    "hash": "df751e06b4cd2bded13d442d27c626785dd08579a2e21c60b2dde73a6e45cf1e",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "035",
+     "040"
+    ]
    }
   },
   {
@@ -6467,7 +6596,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1858322b1057759a8d70b59ebda4718ebe2cdce189b8d1ede6a3df83095b7ac7",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "1858322b1057759a8d70b59ebda4718ebe2cdce189b8d1ede6a3df83095b7ac7",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "tests",
+    "tests": [
+     "returns and corrections, on a real Postgres u3-V-01: «Возврат товаров от покупателя», «Возврат товаров поставщику» and «Корректировка поступления» are made from an invoice",
+     "returns and another price, as their people see them u3-V-01: what happened is chosen first, then the invoice; the last of them stand below with what they wait for",
+     "returns and another price, as their people see them u3-V-01: the accountant's list has the three documents by the program's names; who only reads is offered no job"
+    ],
+    "run_id": "52136861903",
+    "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+   }
   },
   {
    "id": "В-01а",
@@ -6478,7 +6621,23 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "862b2ccf2f0ff3823f658678af76fe86ad84712e10c65c7d168cf5216c1a48f0",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "862b2ccf2f0ff3823f658678af76fe86ad84712e10c65c7d168cf5216c1a48f0",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "tests",
+    "tests": [
+     "returns and corrections, on a real Postgres u3-V-01a: the return of a sale nobody paid is its storno on the day of the return, batch by batch, and the debt falls",
+     "returns and corrections, on a real Postgres u3-V-01a: what was paid of the sale becomes our debt to the buyer, on the return itself",
+     "returns and another price, as their people see them u3-V-01a: a buyer brings a part back: the page says what will change, and one press posts it",
+     "returns and another price, as their people see them u3-V-01a: more than was sold is said at the line; «Вернули всё» takes every line whole; a draft leads to the list",
+     "the sums of a return u3-V-01a: a part takes its part of the line, what is left takes what is left of the sums, and nothing more comes back"
+    ],
+    "run_id": "52136861903",
+    "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+   }
   },
   {
    "id": "В-01б",
@@ -6489,7 +6648,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "1cc1d477c0d00511eed0e263ed90e4032a5aba73fb2c770541132cbe87e2282e",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "1cc1d477c0d00511eed0e263ed90e4032a5aba73fb2c770541132cbe87e2282e",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "tests",
+    "tests": [
+     "returns and corrections, on a real Postgres u3-V-01b: its VAT is taken in as a supplier's: 241.03 below zero, 217.АВ and 521.02 stand, and the offset of the month does not take it",
+     "returns and another price, as their people see them u3-V-01b: «Движения документа» of a return has «НДС предъявленный» with the buyer in the column of the supplier"
+    ],
+    "run_id": "52136861903",
+    "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+   }
   },
   {
    "id": "В-02",
@@ -6511,7 +6683,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4005e70f152b49f922a3a5443ac5f862da2a184e9c0fe4fb7d1d6d148cf43dc2",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "4005e70f152b49f922a3a5443ac5f862da2a184e9c0fe4fb7d1d6d148cf43dc2",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "tests",
+    "tests": [
+     "returns and corrections, on a real Postgres u3-V-04: goods go back to a supplier through 177.02.1; of an invoice nobody paid the debt closes at once",
+     "returns and corrections, on a real Postgres u3-V-04: the VAT not taken yet is taken without what went back; taken before, it returns to the budget with the next offset",
+     "returns and another price, as their people see them u3-V-04: the accountant's form: the invoice, the claims account, the lines by «Заполнить по поступлению»",
+     "the sums of a return u3-V-04: what of a return was still to be paid, and what was paid with its VAT"
+    ],
+    "run_id": "52136861903",
+    "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+   }
   },
   {
    "id": "В-04а",
@@ -6522,7 +6709,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "eceaabc6a5f5bbd056af9884e118f782b2d469cdae2155990420a0227862bb43",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "eceaabc6a5f5bbd056af9884e118f782b2d469cdae2155990420a0227862bb43",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "tests",
+    "tests": [
+     "returns and corrections, on a real Postgres u3-V-04a: «Счёт НДС» of a return to a supplier is empty and has to be filled; the sales book has the return as a sale to him",
+     "returns and another price, as their people see them u3-V-04a: of a return to a supplier the VAT account is asked in orange, and without it nothing is posted"
+    ],
+    "run_id": "52136861903",
+    "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+   }
   },
   {
    "id": "В-03",
@@ -6862,7 +7062,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
-   "status": "in_progress",
+   "status": "done",
    "parts_done": {
     "019": {
      "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
@@ -6875,7 +7075,30 @@
      ],
      "run_id": "51330825627",
      "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+    },
+    "040": {
+     "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
+     "date": "2026-12-27",
+     "card": "040",
+     "branch": "erp/040-goods-returns-and-receipt-correction",
+     "tests": [
+      "returns and corrections, on a real Postgres u3-E-04#040: a return and a correction have three days for their e-qaimə, an advance — the day the money came",
+      "returns and another price, as their people see them u3-E-04#040: returns, corrections and invoices of advances take their numbers in the same queue"
+     ],
+     "run_id": "52136861903",
+     "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
     }
+   },
+   "done": {
+    "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
+    "date": "2026-12-27",
+    "card": "040",
+    "branch": "erp/040-goods-returns-and-receipt-correction",
+    "kind": "parts",
+    "parts": [
+     "019",
+     "040"
+    ]
    }
   },
   {
@@ -6946,7 +7169,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "040": {
+     "hash": "63873034e0450a495a909e4e7815199d76ed60947a9e56ce53a0115bbc65f92e",
+     "date": "2026-12-27",
+     "card": "040",
+     "branch": "erp/040-goods-returns-and-receipt-correction",
+     "tests": [
+      "returns and corrections, on a real Postgres u3-E-09#040: a return keeps the day the other side confirmed its e-qaimə, and the last day it can",
+      "returns and another price, as their people see them u3-E-09#040: the number and the day it was confirmed are written on a posted return, with the days that are left"
+     ],
+     "run_id": "52136861903",
+     "sha": "b4ca093399bb7d248799d9021a890b75e4699406"
+    }
+   }
   },
   {
    "id": "Э-10",
