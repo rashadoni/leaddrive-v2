@@ -228,9 +228,9 @@ export default {
         do: async (p, l, h) => { await show(p, h, "#form-monthly"); await h.holdUntil(0.48); await press(p, h, "#form-monthly"); },
       },
       {
-        voice: v("Saxlayırıq. Bu ayın hesabı yazıldı, qalan aylar isə cədvələ düşdü.",
-          "Сохраняем. Счёт этого месяца записан, а следующие встали в расписание.",
-          "We save it. This month's invoice is written, and the months to come are on the schedule."),
+        voice: v("Qaralama saxlayırıq: bu ayın hesabı yazıldı, növbəti aylar isə cədvələ düşdü.",
+          "Сохраняем в черновик: счёт этого месяца записан, а следующие встали в расписание.",
+          "We keep it as a draft: this month's invoice is written, and the months to come are on the schedule."),
         do: async (p, l, h) => { await h.holdUntil(0.05); await press(p, h, tid("form-save")); await waitFor(p, tid("card-hero"), 20000); await h.holdUntil(0.9); },
       },
       {
@@ -392,7 +392,7 @@ export default {
         voice: v("Qalanını bir-bir soruşur. Müştəridən pul gəlib, amma bank hesabın nömrəsini yazmayıb. Məbləğ və ad uyğun gəlir: «Hə, odur».",
           "Об остальном спрашивает по одному. От клиента пришли деньги, но номера счёта банк не написал. Сумма и имя совпали: «Да, это он».",
           "It asks about the rest one by one. Money came from a customer, but the bank gave no invoice number. The sum and the name match: Yes, it is."),
-        do: async (p, l, h) => { await show(p, h, tid("bank-slip")); await h.holdUntil(0.5); await h.moveTo([tid("question-guess")]); await h.holdUntil(0.84); await press(p, h, tid("question-yes")); },
+        do: async (p, l, h) => { await press(p, h, tid("hero-answer")); await waitFor(p, tid("bank-slip")); await show(p, h, tid("bank-slip")); await h.holdUntil(0.5); await h.moveTo([tid("question-guess")]); await h.holdUntil(0.84); await press(p, h, tid("question-yes")); },
       },
       {
         voice: v("Bankın xidmət haqqına keçən ay cavab vermişdiniz, proqram onu yadda saxlayıb. İndi bir düymə bəsdir.",
