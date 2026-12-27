@@ -56,10 +56,12 @@ function Trial({ check, fate, onFate }: { check: OpeningCheck; fate: Fate | null
   const choice = (one: Fate) => (
     <button type="button" aria-pressed={fate === one} onClick={() => onFate?.(one)} disabled={!onFate} data-testid={`start-${one}`} className={cn("grid gap-0.5 rounded-2xl border-2 px-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", fate === one ? "border-primary bg-primary/10" : "border-transparent bg-muted/60 hover:bg-muted")}><b className="text-lg leading-snug">{t(one)}</b><span className="text-sm leading-snug text-muted-foreground">{t(`${one}Text`)}</span></button>
   )
+  /** The last tile takes the place that would stay empty. */
+  const kinds = trial.groups.length
   return (
     <section className={cn(BLOCK, "space-y-4")} data-testid="start-trial">
       <div><h2 className="text-xl font-bold leading-tight">{t("trial", { count: trial.total })}</h2><p className="text-muted-foreground">{t("trialText")}</p></div>
-      <ul className="grid grid-cols-2 gap-2.5 @[52rem]:grid-cols-4">{trial.groups.map(({ group, count }) => <li key={group} className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3" data-testid={`trial-${group}`}><Picture name={DRAWING[group][1]} from={DRAWING[group][0]} size="sm" /><span className="min-w-0"><b className="block text-xl font-extrabold leading-tight tabular-nums">{count}</b><span className="block break-words text-sm leading-tight text-muted-foreground">{t(`groups.${group}`, { count })}</span></span></li>)}</ul>
+      <ul className={cn("grid grid-cols-2 gap-2.5", kinds === 4 ? "@[52rem]:grid-cols-4" : kinds > 2 && "@[52rem]:grid-cols-3")}>{trial.groups.map(({ group, count }, index) => <li key={group} className={cn("flex items-center gap-3 rounded-2xl bg-muted/60 p-3", index === kinds - 1 && index % 2 === 0 && (kinds === 3 ? "@max-[52rem]:col-span-2" : "col-span-2"))} data-testid={`trial-${group}`}><Picture name={DRAWING[group][1]} from={DRAWING[group][0]} size="sm" /><span className="min-w-0"><b className="block text-xl font-extrabold leading-tight tabular-nums">{count}</b><span className="block break-words text-sm leading-tight text-muted-foreground">{t(`groups.${group}`, { count })}</span></span></li>)}</ul>
       <div className="grid gap-3 @[40rem]:grid-cols-2">{choice("erase")}{choice("keep")}</div>
       {fate === "keep" && trial.earlier > 0 && <p className="rounded-xl bg-primary/10 px-3.5 py-2.5 text-sm leading-snug" data-testid="start-earlier">{t("earlier", { count: trial.earlier })}</p>}
     </section>
