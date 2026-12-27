@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDate } from "@/lib/format-date"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -232,7 +233,7 @@ export default function ComplaintsPage() {
   const deadlineLabel = (row: ComplaintRow) => {
     const state = complaintDeadlineState(row)
     if (state === "none") return { label: t("noDeadline"), overdue: false }
-    const date = new Date(row.slaDueAt!).toLocaleDateString(dateLocale)
+    const date = formatDate(row.slaDueAt, dateLocale)
     const prefix = state === "missed" ? t("deadlineMissedHistorically")
       : state === "met" ? t("deadlineMetHistorically")
       : state === "completed_unknown" ? t("deadlineRecorded") : ""
@@ -240,7 +241,8 @@ export default function ComplaintsPage() {
   }
 
   // The chip says what was chosen the way the list says it, not the code of the choice.
-  const filterText = (key: keyof Filters, value: string) => key === "riskLevel" ? riskLabel(value) : key === "status" ? statusLabel(value) : value
+  const chosenWord: Partial<Record<keyof Filters, (value: string) => string>> = { riskLevel: riskLabel, status: statusLabel }
+  const filterText = (key: keyof Filters, value: string) => chosenWord[key]?.(value) ?? value
   const activeFilters = (Object.entries(filters) as Array<[keyof Filters, string]>).filter(([, value]) => Boolean(value))
   const clearFilters = () => setFilters({ q: "", brand: "", productCategory: "", riskLevel: "", status: "" })
   const columns = [
@@ -305,7 +307,7 @@ export default function ComplaintsPage() {
             <p><span className="text-muted-foreground">{t("colObject")}:</span> {row.complaintMeta?.complaintObject || "—"}</p>
             <p><span className="text-muted-foreground">{t("colDepartment")}:</span> {row.complaintMeta?.responsibleDepartment || "—"}</p>
             <p><span className="text-muted-foreground">{t("colSource")}:</span> {sourceLabel(row.source)}</p>
-            <p><span className="text-muted-foreground">{t("colDate")}:</span> {new Date(row.createdAt).toLocaleDateString(dateLocale)}</p>
+            <p><span className="text-muted-foreground">{t("colDate")}:</span> {formatDate(row.createdAt, dateLocale)}</p>
           </div>
         </details>
       ),

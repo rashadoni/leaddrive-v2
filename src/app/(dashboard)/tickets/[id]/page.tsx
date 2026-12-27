@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDateTime } from "@/lib/format-date"
 import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -244,7 +245,7 @@ const PRIORITY_STYLES: Record<string, { className: string }> = {
 
 function formatDate(d: string | null, locale: string) {
   if (!d) return "—"
-  return new Date(d).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+  return formatDateTime(d, locale)
 }
 
 function getSlaTimeLeft(
@@ -2108,7 +2109,7 @@ export default function TicketDetailPage() {
                             <Badge variant="outline" className="text-xs">{callStatusLabel(call.status)}</Badge>
                           </div>
                           <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                            <span>{new Date(call.createdAt).toLocaleString(locale)}</span>
+                            <span>{formatDateTime(call.createdAt, locale)}</span>
                             {call.recordingPlaybackUrl ? (
                               <a href={call.recordingPlaybackUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
                                 <Play className="h-3 w-3" />
