@@ -173,6 +173,7 @@ jobs:
         run: |
           set -euo pipefail
           mv said/lessons.json said/narration .
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q; sudo apt-get install -yq ffmpeg; }
           python3 -m venv "$RUNNER_TEMP/voice"
           # PyAV 17 dropped an argument faster-whisper still passes: every sound failed to open (2026-12-23).
           "$RUNNER_TEMP/voice/bin/pip" install -q faster-whisper numpy "av<17"
