@@ -82,7 +82,7 @@ export function Tile({ picture, from, name, text, href, onPress, on, testId, sta
 export function Pill({ on, onPress, children, testId }: { on: boolean; onPress: () => void; children: ReactNode; testId?: string }) {
   return (
     <button type="button" aria-pressed={on} onClick={onPress} data-testid={testId}
-      className={cn("min-h-10 rounded-full border px-4 text-sm max-sm:px-3 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-primary bg-primary/10 text-orange-800 dark:text-orange-300" : "bg-card text-muted-foreground hover:border-foreground/30")}>
+      className={cn("min-h-10 rounded-full border px-4 py-1.5 text-sm leading-snug max-sm:px-3 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-primary bg-primary/10 text-orange-800 dark:text-orange-300" : "bg-card text-muted-foreground hover:border-foreground/30")}>
       {children}
     </button>
   )
