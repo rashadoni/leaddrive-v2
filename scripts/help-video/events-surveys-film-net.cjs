@@ -34,6 +34,13 @@ if (DIR && process.env.DATABASE_URL) {
       if (typeof init?.body === "string") { fs.mkdirSync(DIR, { recursive: true }); fs.appendFileSync(path.join(DIR, "whatsapp.jsonl"), init.body + "\n") }
       return json({ messaging_product: "whatsapp", id: `film-media-${Date.now()}`, messages: [{ id: `wamid.film.${Date.now()}` }], success: true })
     }
+    // A supplier's bill given as a file («Maliyyə»): what stands in the paper the seed made (finance-film-seed.mjs).
+    if (url.startsWith("https://api.anthropic.com/v1/messages") && fs.existsSync(path.join(DIR, "bill.json"))) {
+      const { model, tool_choice: tool } = JSON.parse(String(init.body))
+      const input = JSON.parse(fs.readFileSync(path.join(DIR, "bill.json"), "utf8"))
+      await new Promise((done) => setTimeout(done, 1500))
+      return json({ id: "msg_film", type: "message", role: "assistant", model, stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "tool_use", id: "toolu_film", name: tool?.name, input }] })
+    }
     // A notification to an employee's phone: Google is not asked, the words are kept in <FILM_DIR>/push.jsonl and the phone
     // of the film shows them (time-phone/phone.mjs).
     if (url === "https://oauth2.googleapis.com/token") return json({ access_token: "film" })

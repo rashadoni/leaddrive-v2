@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { DataTable } from "@/components/data-table"
 import { TicketForm } from "@/components/ticket-form"
-import { Plus, AlertTriangle, Pencil, Trash2, UserX, ShieldAlert, ChevronDown, ChevronUp, List, Columns3, ChartNoAxesCombined, ArrowUpRight, RotateCw, CircleDot, Search, Loader2, X, UserCheck } from "lucide-react"
+import { Plus, AlertTriangle, Pencil, Trash2, UserX, ShieldAlert, ChevronDown, ChevronUp, List, LayoutGrid, Columns3, ChartNoAxesCombined, ArrowUpRight, RotateCw, CircleDot, Search, Loader2, X, UserCheck } from "lucide-react"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { cn } from "@/lib/utils"
 import { MotionList, MotionItem } from "@/components/ui/motion"
@@ -18,6 +18,9 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { SupportPageShell } from "@/components/support/support-page-shell"
+import { DeskHome, type DeskRequest } from "@/components/support/desk/desk-home"
+import { Segments, useNow } from "@/components/support/desk/parts"
+import type { DeskTurn } from "@/lib/ticketing/desk"
 import { TicketingReport } from "@/components/tickets/ticketing-report"
 import { safeTicketReturnTo, ticketDetailHref, ticketScrollStorageKey } from "@/lib/ticketing/workspace-state"
 import { checkPermission, type Role } from "@/lib/permissions"
@@ -44,9 +47,12 @@ interface TicketData extends Record<string, unknown> {
   slaPolicyName: string
   firstResponseAt: string
   escalationLevel: number
+  source?: string | null
+  turn?: DeskTurn | null
+  lastWord?: string | null
 }
 
-type ViewMode = "list" | "kanban" | "reports"
+type ViewMode = "cards" | "list" | "kanban" | "reports"
 type FocusFilter = "all" | "sla"
 type OwnershipFilter = "all" | "unassigned" | "mine"
 type TicketColumn = {
@@ -118,8 +124,8 @@ function isSlaBreached(slaDueAt: string | null): boolean {
 }
 
 function parseViewMode(value: string | null): ViewMode {
-  if (value === "kanban" || value === "reports") return value
-  return "list"
+  if (value === "kanban" || value === "reports" || value === "list") return value
+  return "cards"
 }
 
 // The queue holds every active ticket; resolved and closed ones are a recent
@@ -138,6 +144,7 @@ export default function TicketsPage() {
   const tc = useTranslations("common")
   const locale = useLocale()
   const priorityLabel = useEnumLabel("common", "priority", Object.keys(priorityColors))
+  const td = useTranslations("serviceDesk")
   const router = useRouter()
   const { data: session } = useSession()
   const [tickets, setTickets] = useState<TicketData[]>([])
@@ -146,7 +153,7 @@ export default function TicketsPage() {
   // only clears on open — see the `known`/`new` localStorage sets wired below.
   const [newIds, setNewIds] = useState<Set<string>>(new Set())
   useAutoTour("tickets")
-  const [view, setView] = useState<ViewMode>("list")
+  const [view, setView] = useState<ViewMode>("cards")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [focusFilter, setFocusFilter] = useState<FocusFilter>("all")
   const [priorityFilter, setPriorityFilter] = useState("all")
@@ -177,6 +184,7 @@ export default function TicketsPage() {
     && checkPermission(capabilityUser.role as Role, "reports", "read")
     && hasModule({ plan: capabilityUser.plan || "", addons: capabilityUser.addons, modules: capabilityUser.modules }, "analytics"))
   const workspaceViews = [
+    { key: "cards" as const, label: td("view.cards"), icon: LayoutGrid },
     { key: "list" as const, label: t("list"), icon: List },
     { key: "kanban" as const, label: t("kanban"), icon: Columns3 },
     ...(canViewReports ? [{ key: "reports" as const, label: t("reports"), icon: ChartNoAxesCombined }] : []),
@@ -185,7 +193,7 @@ export default function TicketsPage() {
   const updateWorkspaceParams = useCallback((updates: Record<string, string | null>) => {
     const params = new URLSearchParams(window.location.search)
     Object.entries(updates).forEach(([key, value]) => {
-      if (!value || value === "all" || (key === "view" && value === "list")) params.delete(key)
+      if (!value || value === "all" || (key === "view" && value === "cards")) params.delete(key)
       else params.set(key, value)
     })
     const query = params.toString()
@@ -213,8 +221,8 @@ export default function TicketsPage() {
 
   useEffect(() => {
     if (!capabilityUser || view !== "reports" || canViewReports) return
-    setView("list")
-    updateWorkspaceParams({ view: "list" })
+    setView("cards")
+    updateWorkspaceParams({ view: "cards" })
     toast.error(t("reportsUnavailable"))
   }, [canViewReports, capabilityUser, t, updateWorkspaceParams, view])
 
@@ -224,6 +232,8 @@ export default function TicketsPage() {
   }, [searchQuery, updateWorkspaceParams])
 
   function selectView(nextView: ViewMode) {
+    // The cards have shelves instead of filters: one chosen in the table would hide requests there without a word.
+    if (nextView === "cards") resetFilters()
     setView(nextView)
     updateWorkspaceParams({ view: nextView })
   }
@@ -259,8 +269,8 @@ export default function TicketsPage() {
     try {
       const headers = orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>
       const [res, doneRes] = await Promise.all([
-        fetch(`/api/v1/tickets?scope=active&limit=${ACTIVE_QUEUE_LIMIT}&counts=1`, { headers }),
-        fetch(`/api/v1/tickets?scope=done&limit=${DONE_WINDOW_LIMIT}`, { headers }),
+        fetch(`/api/v1/tickets?scope=active&limit=${ACTIVE_QUEUE_LIMIT}&counts=1&turn=1`, { headers }),
+        fetch(`/api/v1/tickets?scope=done&limit=${DONE_WINDOW_LIMIT}&turn=1`, { headers }),
       ])
       const failed = !res.ok ? res : !doneRes.ok ? doneRes : null
       if (failed) {
@@ -347,7 +357,7 @@ export default function TicketsPage() {
     const controller = new AbortController()
     const timeout = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/v1/tickets?q=${encodeURIComponent(query)}&limit=${SEARCH_RESULT_LIMIT}`, {
+        const res = await fetch(`/api/v1/tickets?q=${encodeURIComponent(query)}&limit=${SEARCH_RESULT_LIMIT}&turn=1`, {
           headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
           signal: controller.signal,
         })
@@ -413,6 +423,34 @@ export default function TicketsPage() {
       setTakingNext(false)
     }
   }
+
+  // The people of the desk, for «Komanda»: whoever may not read them simply has no such block.
+  const [team, setTeam] = useState<Array<{ id: string; name: string }>>([])
+  useEffect(() => {
+    let left = false
+    fetch("/api/v1/skill-routing/agents")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => { if (!left && json?.success) setTeam((json.data as Array<{ id: string; name: string | null; email?: string | null }>).map((row) => ({ id: row.id, name: row.name || row.email || "—" }))) })
+      .catch(() => {})
+    return () => { left = true }
+  }, [])
+  const now = useNow()
+  const [takingId, setTakingId] = useState<string | null>(null)
+  async function takeRequest(item: DeskRequest) {
+    if (!currentUserId || takingId) return
+    setTakingId(item.id)
+    try {
+      const res = await fetch(`/api/v1/tickets/${item.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assignedTo: currentUserId }) })
+      if (!res.ok) throw new Error()
+      toast.success(t("takeNextSuccess", { number: item.ticketNumber }))
+      await fetchTickets()
+    } catch {
+      toast.error(t("takeNextError"))
+    } finally {
+      setTakingId(null)
+    }
+  }
+  const channelOf = (source?: string | null) => (source && td.has(`channel.${source}`) ? td(`channel.${source}`) : td("channel.agent"))
 
   function handleDelete(item: TicketData) {
     setDeleteItem(item)
@@ -721,7 +759,7 @@ export default function TicketsPage() {
       }
     >
 
-      <div data-tour-id="tickets-list" className="rounded-xl border bg-card p-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      {view !== "cards" && <div data-tour-id="tickets-list" className="rounded-xl border bg-card p-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         <div className="grid grid-cols-3 gap-1">
           {([
             { key: "new", label: t("newQueue"), value: newCount, meta: t("openQueue", { count: openCount }), icon: CircleDot, active: statusFilter === "new", onSelect: () => { const value = statusFilter === "new" ? "all" : "new"; setStatusFilter(value); setFocusFilter("all"); updateWorkspaceParams({ status: value, focus: null }) } },
@@ -768,7 +806,7 @@ export default function TicketsPage() {
             ) : null}
           </div>
         )}
-      </div>
+      </div>}
 
       {loadError && (
         <div data-testid="tickets-load-error" role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50/60 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300 sm:flex-row sm:items-center sm:justify-between">
@@ -777,7 +815,7 @@ export default function TicketsPage() {
         </div>
       )}
 
-      <div className="z-20 rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/90 md:sticky md:top-2" aria-label={t("workspaceFilters")}>
+      {view !== "cards" && <div className="z-20 rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/90 md:sticky md:top-2" aria-label={t("workspaceFilters")}>
           <div className="flex flex-col gap-2 2xl:flex-row 2xl:items-center">
             <label className="relative min-w-0 flex-1 2xl:max-w-sm">
               <span className="sr-only">{t("searchPlaceholder")}</span>
@@ -865,7 +903,28 @@ export default function TicketsPage() {
               ))}
             </div>
           )}
-      </div>
+      </div>}
+
+      {view === "cards" && (!loadError || tickets.length > 0) && (
+        <DeskHome
+          requests={tickets as DeskRequest[]}
+          found={searchQuery.trim() ? (filteredTickets as DeskRequest[]) : null}
+          query={searchQuery}
+          onQuery={setSearchQuery}
+          now={now}
+          team={team}
+          me={currentUserId}
+          mayWrite={canTakeNext}
+          newIds={newIds}
+          takingId={takingId}
+          categoryOf={(item) => categoryLabel(item as unknown as TicketData)}
+          channelOf={(item) => channelOf(item.source)}
+          onOpen={openTicket}
+          onTake={(item) => void takeRequest(item)}
+          onEdit={(item) => handleEdit(item as unknown as TicketData)}
+          switcher={<Segments label={t("viewLabel")} value={view} onChange={selectView} options={workspaceViews.map(({ key, label, icon: Icon }) => ({ key, label, icon: <Icon aria-hidden /> }))} />}
+        />
+      )}
 
       {view === "list" && (!loadError || tickets.length > 0) && (
         <DataTable<TicketData>

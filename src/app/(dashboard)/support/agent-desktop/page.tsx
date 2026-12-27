@@ -14,12 +14,13 @@ import {
   Headphones,
   RefreshCw,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { HelpButton } from "@/components/help/help-button"
+import { BIG_BUTTON, PANEL, Picture, TimeLeft, useNow } from "@/components/support/desk/parts"
 import { SupportPageShell } from "@/components/support/support-page-shell"
 import { formatDateTime } from "@/lib/format-date"
+import { deskTime } from "@/lib/ticketing/desk"
 import { cn } from "@/lib/utils"
 
 type QueueTicket = {
@@ -33,6 +34,8 @@ type QueueTicket = {
   actionableDueAt: string | null
   isOverdue: boolean
 }
+
+const timeOf = (ticket: QueueTicket, now: number) => deskTime({ status: ticket.status, createdAt: ticket.createdAt, slaDueAt: ticket.actionableDueAt }, now)
 
 type AgentDesktopData = {
   generatedAt: string
@@ -183,6 +186,7 @@ export default function AgentDesktopPage() {
     })
   }
 
+  const now = useNow()
   const priorityLabel = (priority: string) => {
     const key = ["critical", "urgent", "high", "medium", "low"].includes(priority) ? priority : "unknown"
     return t(`priority.${key}`)
@@ -243,6 +247,7 @@ export default function AgentDesktopPage() {
   const metrics = [
     {
       key: "response",
+      picture: "documents/deadline",
       label: t("avgResponse"),
       value: formatDuration(data.metrics.averageFirstResponseSeconds),
       sample: data.metrics.firstResponseSample,
@@ -250,6 +255,7 @@ export default function AgentDesktopPage() {
     },
     {
       key: "resolution",
+      picture: "kabinet/clock",
       label: t("avgResolution"),
       value: formatDuration(data.metrics.averageResolutionSeconds),
       sample: data.metrics.resolutionSample,
@@ -257,6 +263,7 @@ export default function AgentDesktopPage() {
     },
     {
       key: "rate",
+      picture: "documents/signed",
       label: t("resolutionRate"),
       value: data.metrics.resolutionRatePct == null
         ? t("unavailableMetric")
@@ -266,6 +273,7 @@ export default function AgentDesktopPage() {
     },
     {
       key: "sla",
+      picture: "documents/waiting",
       label: t("slaCompliance"),
       value: data.metrics.slaCompliancePct == null
         ? t("unavailableMetric")
@@ -275,6 +283,7 @@ export default function AgentDesktopPage() {
     },
     {
       key: "csat",
+      picture: "documents/thanks",
       label: t("csat"),
       value: data.metrics.csatAverage == null
         ? t("unavailableMetric")
@@ -353,52 +362,39 @@ export default function AgentDesktopPage() {
         </div>
       )}
 
-      <section data-testid="agent-desktop-next-case" aria-labelledby="next-ticket-heading" className="rounded-lg border bg-card p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t("nextAction")}
-            </p>
-            {nextTicket ? (
-              <>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <h2 id="next-ticket-heading" className="truncate text-base font-semibold">
-                    {nextTicket.subject}
-                  </h2>
-                  {nextTicket.isOverdue && <Badge variant="destructive">{t("overdue")}</Badge>}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {nextTicket.ticketNumber} · {priorityLabel(nextTicket.priority)} · {statusLabel(nextTicket.status)}
-                  {nextTicket.actionableDueAt
-                    ? ` · ${t("due", { date: formatDateTime(nextTicket.actionableDueAt, locale) })}`
-                    : ""}
-                </p>
-              </>
-            ) : (
-              <>
-                <h2 id="next-ticket-heading" className="mt-1 text-base font-semibold">{t("queueClearTitle")}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{t("queueClearDescription")}</p>
-              </>
-            )}
-          </div>
-          {nextTicket && (
-            <Button
-              asChild
-              className="min-h-11 shrink-0"
-            >
-              <Link href={`/tickets/${nextTicket.id}`}>
-                {t("openNext")}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
-          )}
-        </div>
+      <section data-testid="agent-desktop-next-case" aria-labelledby="next-ticket-heading" className="grid gap-3 rounded-[22px] bg-orange-50 p-5 sm:p-6 dark:bg-orange-500/10">
+        <p className="text-sm font-bold text-orange-800 dark:text-orange-300">{t("nextAction")}</p>
+        {nextTicket ? (
+          <>
+            <h2 id="next-ticket-heading" className="text-xl font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{nextTicket.subject}</h2>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <TimeLeft time={timeOf(nextTicket, now)} />
+              <span className="text-sm text-muted-foreground">{nextTicket.ticketNumber} · {priorityLabel(nextTicket.priority)} · {statusLabel(nextTicket.status)}</span>
+            </div>
+            <div>
+              <Button
+                asChild
+                className="min-h-11 shrink-0"
+              >
+                <Link href={`/tickets/${nextTicket.id}`} data-crm-accent="" className={BIG_BUTTON}>
+                  {t("openNext")}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 id="next-ticket-heading" className="text-xl font-extrabold leading-tight tracking-tight">{t("queueClearTitle")}</h2>
+            <p className="text-[15px] text-muted-foreground">{t("queueClearDescription")}</p>
+          </>
+        )}
       </section>
 
-      <section aria-labelledby="queue-heading" className="rounded-lg border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+      <section aria-labelledby="queue-heading" className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 id="queue-heading" className="text-sm font-semibold">{t("personalQueue")}</h2>
+            <h2 id="queue-heading" className="text-lg font-bold tracking-tight">{t("personalQueue")}</h2>
             <p className="text-xs text-muted-foreground">
               {t("queueCount", { shown: data.queue.shown, total: data.queue.total })}
             </p>
@@ -426,112 +422,58 @@ export default function AgentDesktopPage() {
         </div>
 
         {data.queue.tickets.length === 0 ? (
-          <div data-testid="agent-desktop-empty-queue" className="px-4 py-8 text-center">
+          <div data-testid="agent-desktop-empty-queue" className={cn(PANEL, "py-8 text-center")}>
             <Check className="mx-auto h-5 w-5 text-muted-foreground" aria-hidden="true" />
             <p className="mt-2 text-sm font-medium">{t("noOpenCases")}</p>
             <p className="mt-1 text-xs text-muted-foreground">{t("noOpenCasesHint")}</p>
             <Button asChild variant="outline" className="mt-3 min-h-11"><Link href="/tickets?owner=unassigned">{t("viewUnassigned")}<ArrowRight aria-hidden="true" /></Link></Button>
           </div>
         ) : (
-          <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted-foreground">
-                    <th className="px-4 py-2 font-medium">{t("colSubject")}</th>
-                    <th className="px-3 py-2 font-medium">{t("colPriority")}</th>
-                    <th className="px-3 py-2 font-medium">{t("colStatus")}</th>
-                    <th className="px-3 py-2 font-medium">{t("colDue")}</th>
-                    <th className="w-16 px-3 py-2"><span className="sr-only">{t("openTicket")}</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.queue.tickets.map((ticket) => (
-                    <tr key={ticket.id} className="border-t transition-colors hover:bg-muted/40 motion-reduce:transition-none">
-                      <td className="max-w-[420px] px-4 py-2.5">
-                        <Link
-                          href={`/tickets/${ticket.id}`}
-                          className="block min-h-11 rounded py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <span className="block truncate font-medium">{ticket.subject}</span>
-                          <span className="block text-xs text-muted-foreground">{ticket.ticketNumber}</span>
-                        </Link>
-                      </td>
-                      <td className="px-3 py-2.5">{priorityLabel(ticket.priority)}</td>
-                      <td className="px-3 py-2.5"><Badge variant="outline">{statusLabel(ticket.status)}</Badge></td>
-                      <td className={cn("whitespace-nowrap px-3 py-2.5 text-xs", ticket.isOverdue ? "font-semibold text-red-700 dark:text-red-300" : "text-muted-foreground")}>
-                        {ticket.actionableDueAt ? formatDateTime(ticket.actionableDueAt, locale) : t("noDueDate")}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <Button asChild variant="ghost" size="icon" className="min-h-11 min-w-11">
-                          <Link href={`/tickets/${ticket.id}`} aria-label={t("openTicketNamed", { subject: ticket.subject })}>
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                          </Link>
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <ul className="divide-y md:hidden">
-              {data.queue.tickets.map((ticket) => (
-                <li key={ticket.id}>
-                  <Link
-                    href={`/tickets/${ticket.id}`}
-                    className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{ticket.subject}</span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {ticket.ticketNumber} · {priorityLabel(ticket.priority)} · {statusLabel(ticket.status)}
-                      </span>
-                      {ticket.actionableDueAt && (
-                        <span className={cn("mt-1 block text-xs", ticket.isOverdue ? "font-semibold text-red-700 dark:text-red-300" : "text-muted-foreground")}>
-                          {t("due", { date: formatDateTime(ticket.actionableDueAt, locale) })}
-                        </span>
-                      )}
-                    </span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
+          <ul className="grid gap-2.5">
+            {data.queue.tickets.map((ticket) => (
+              <li key={ticket.id}>
+                <Link
+                  href={`/tickets/${ticket.id}`}
+                  aria-label={t("openTicketNamed", { subject: ticket.subject })}
+                  className={cn(PANEL, "flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 transition-shadow hover:ring-2 hover:ring-inset hover:ring-primary/40 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
+                >
+                  <span className="min-w-0 flex-1 basis-56">
+                    <span className="block font-bold leading-tight [overflow-wrap:anywhere]">{ticket.subject}</span>
+                    <span className="mt-1 block text-sm text-muted-foreground">{ticket.ticketNumber} · {priorityLabel(ticket.priority)} · {statusLabel(ticket.status)}</span>
+                  </span>
+                  <TimeLeft time={timeOf(ticket, now)} />
+                  <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
-      <section aria-labelledby="metrics-heading" className="rounded-lg border bg-card">
-        <div className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3">
+      <section aria-labelledby="metrics-heading" className={PANEL}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 id="metrics-heading" className="text-sm font-semibold">{t("myPerformance")}</h2>
-            <p className="text-xs text-muted-foreground">{t("rollingPeriod", { days: data.period.days })}</p>
+            <h2 id="metrics-heading" className="text-lg font-bold tracking-tight">{t("myPerformance")}</h2>
+            <p className="text-sm text-muted-foreground">{t("rollingPeriod", { days: data.period.days })}</p>
           </div>
           <span className="text-xs text-muted-foreground">
             {t("updatedAt", { date: formatDateTime(data.generatedAt, locale) })}
           </span>
         </div>
-        <dl className="grid sm:grid-cols-2 lg:grid-cols-5">
-          {metrics.map((metric, index) => (
-            <div
-              key={metric.key}
-              className={cn(
-                "px-4 py-3",
-                index > 0 && "border-t sm:border-t-0 sm:border-l",
-                index > 1 && index % 2 === 0 && "sm:border-l-0 lg:border-l",
-              )}
-            >
-              <dt className="text-xs font-medium text-muted-foreground">{metric.label}</dt>
+        <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
+          {metrics.map((metric) => (
+            <div key={metric.key} className="rounded-2xl bg-muted/50 p-4">
+              <Picture name={metric.picture} className="h-9 w-9" />
+              <dt className="mt-2 text-sm font-semibold leading-tight">{metric.label}</dt>
               <dd className="mt-1">
-                <span className="block text-lg font-semibold tabular-nums">{metric.value}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{t("sampleSize", { count: metric.sample })}</span>
+                <span className="block text-xl font-extrabold leading-tight tabular-nums">{metric.value}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{t(metric.key === "sla" ? "sampleDeadlines" : "sampleSize", { count: metric.sample })}</span>
                 <span className="sr-only">{metric.hint}</span>
               </dd>
             </div>
           ))}
         </dl>
-        <details className="border-t px-4 py-3 text-xs text-muted-foreground">
+        <details className="mt-3 text-sm text-muted-foreground">
           <summary className="min-h-11 cursor-pointer rounded py-2 font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {t("howMetricsWork")}
           </summary>
@@ -542,7 +484,7 @@ export default function AgentDesktopPage() {
       </section>
 
       {data.canViewTeamAnalytics && (
-        <aside className="flex flex-col gap-3 rounded-lg border bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <aside className="flex flex-col gap-3 rounded-[22px] bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex gap-3">
             <BarChart3 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div>
