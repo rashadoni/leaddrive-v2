@@ -33,21 +33,21 @@ export const isBelow = (amount: string) => amount.startsWith("-") && /[1-9]/.tes
 export const MINUS = "text-orange-800 dark:text-orange-300"
 /** «sale.revenue» of the books is `sale_revenue` of the messages. */
 const word = <K extends EntryKind>(kind: K) => kind.replace(".", "_") as K extends `${infer A}.${infer B}` ? `${A}_${B}` : K
-const MONEY = ["receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back"] as const satisfies readonly EntryKind[]
+const MONEY = ["receipt.customer", "receipt.customerAdvance", "receipt.supplier", "receipt.supplierAdvance", "receipt.income", "payment.supplier", "payment.supplierAdvance", "payment.customer", "payment.customerAdvance", "payment.expense", "transfer.money", "vat.due", "vat.back", "vat.offset"] as const satisfies readonly EntryKind[]
 /** As a person asks: the money first, then its VAT, then what the goods cost. */
 const TOLD: readonly EntryKind[] = ["sale.revenue", "sale.vat", "advance.customer", "advance.vat", "sale.cost", "purchase.goods", "purchase.service", "purchase.vat", "advance.supplier", "adjust.advance", "adjust.advanceOut", "adjust.debts", "adjust.writeoff", "transfer.goods", "surplus.goods", "opening.goods", "writeoff.cost", "requisition.cost", ...MONEY, "manual"]
 const PICTURES: Record<EntryKind, string> = {
   "sale.revenue": "sale", "sale.vat": "vat", "sale.cost": "cost", "purchase.goods": "receive", "purchase.vat": "vat", "transfer.goods": "transfer",
   "surplus.goods": "surplus", "opening.goods": "opening", "writeoff.cost": "writeoff", "requisition.cost": "own", manual: "manual",
   "receipt.customer": "accounting/in", "receipt.customerAdvance": "accounting/in", "receipt.supplier": "accounting/refund", "receipt.supplierAdvance": "accounting/refund", "receipt.income": "accounting/in",
-  "payment.supplier": "accounting/pay", "payment.supplierAdvance": "accounting/pay", "payment.customer": "accounting/refund", "payment.customerAdvance": "accounting/refund", "payment.expense": "accounting/other", "transfer.money": "accounting/swap", "vat.due": "vat", "vat.back": "vat",
+  "payment.supplier": "accounting/pay", "payment.supplierAdvance": "accounting/pay", "payment.customer": "accounting/refund", "payment.customerAdvance": "accounting/refund", "payment.expense": "accounting/other", "transfer.money": "accounting/swap", "vat.due": "vat", "vat.back": "vat", "vat.offset": "vat",
   "advance.customer": "accounting/term", "advance.supplier": "accounting/term", "advance.vat": "vat",
   "purchase.service": "accounting/fee", "adjust.advance": "accounting/term", "adjust.advanceOut": "accounting/term", "adjust.debts": "accounting/swap", "adjust.writeoff": "accounting/fee",
 }
 /** The accounts a person meets every day have a name of plain words; the others — the one of the chart. */
 export const PLAIN_ACCOUNTS = {
   "205.01": "goods", "201.01": "materials", "211.01": "customer", "531.01": "supplier", "601.01.1": "income", "701.01": "expense", "217.АВ": "vatWaits", "521.02": "vatBudget",
-  "241.03": "inputVat", "731.09": "lost", "611.10": "otherIncome", "721.05": "ownNeeds", "000": "opening",
+  "241.03": "inputVat", "241.04": "inputVat", "731.09": "lost", "611.10": "otherIncome", "721.05": "ownNeeds", "000": "opening",
   "243.01": "paidAhead", "543.01": "gotAhead", "521.10": "taxes", "224.04.1": "vatDeposit",
   "221.01": "cash", "223.01": "bank", "244.01": "accountable", "533.01": "wages", "721.03": "wageTaxes", "721.04": "staff", "731.04": "fines", "731.10": "otherExpense", "631.01": "interest", "751.01": "interestPaid",
 } as const

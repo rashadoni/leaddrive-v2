@@ -790,7 +790,8 @@
     "accountingDebts": "Who owes, what is late and whom to call",
     "accountingMoneyFlow": "Cash balances and cash flow by articles",
     "accountingUnpaid": "Whom to remind; the cash book and printing are here too",
-    "accountingCashBook": "A sheet for every day, two copies in the PDF"
+    "accountingCashBook": "A sheet for every day, two copies in the PDF",
+    "accountingVat": "How much VAT to pay and which VAT to take off"
   },
   "skillRouting": {
     "title": "Who takes which request",
@@ -1448,7 +1449,8 @@
     "accountingDebts": "Debts: who owes whom",
     "accountingMoneyFlow": "Where the money came from and went",
     "accountingUnpaid": "Unpaid customer invoices",
-    "accountingCashBook": "Cash book"
+    "accountingCashBook": "Cash book",
+    "accountingVat": "VAT of the month"
   },
   "auth": {
     "resetNoSeat": "There is no free seat to sign in to the program. Please contact your company’s administrator.",
@@ -44486,6 +44488,21 @@
           "text": "The PDF gives two copies of every day: one for the book, one for the cashier."
         },
         "trouble": "Is there a mistake on a sheet? Open the order, correct it and print the sheet again."
+      },
+      "vatMonth": {
+        "one": {
+          "name": "The invoice is paid through the bank",
+          "text": "A supplier’s VAT is taken off only after the payment. Payment from the cash desk does not count."
+        },
+        "two": {
+          "name": "At the end of the month «Post the offset»",
+          "text": "The program gathers the list. Look through it, leave out what you do not need and press the button."
+        },
+        "three": {
+          "name": "«To pay»: what you owe to the budget",
+          "text": "The VAT paid to suppliers is taken off the VAT on sales. Press any figure to see where it comes from."
+        },
+        "trouble": "Posted by mistake? Press «Change», or «More» → «Unpost»."
       }
     },
     "start": {
@@ -45107,7 +45124,12 @@
         "bought": "Bought, with VAT",
         "sold": "Sold, with VAT",
         "vat": "VAT on sales",
-        "documents": "{count, plural, one {# document} other {# documents}}"
+        "documents": "{count, plural, one {# document} other {# documents}}",
+        "vatMonth": "VAT for {plain}",
+        "vatWaits": "Waits for you: check the VAT paid and post the offset",
+        "vatReady": "How much to pay to the budget and which VAT was taken off",
+        "vatOpen": "Open",
+        "vatCheck": "Check"
       },
       "rules": {
         "title": "Rules of the books",
@@ -45745,7 +45767,8 @@
         "bank_out": "bank payment",
         "cash_in": "cash receipt",
         "cash_out": "cash payment",
-        "debt_adjustment": "debt adjustment"
+        "debt_adjustment": "debt adjustment",
+        "vat_offset": "VAT offset"
       },
       "toDocument": "Open the document",
       "toPolicy": "Open the policy",
@@ -46055,7 +46078,8 @@
         "cash_out": "What did this cash payment write to the books?",
         "advance_invoice": "What did the invoice for an advance write to the books?",
         "debt_adjustment": "What did this adjustment write to the books?",
-        "reconciliation": "What did this act write to the books?"
+        "reconciliation": "What did this act write to the books?",
+        "vat_offset": "What did this offset write to the books?"
       },
       "papers": {
         "sale": "Sale",
@@ -46073,7 +46097,8 @@
         "cash_out": "Cash payment",
         "advance_invoice": "Invoice for an advance",
         "debt_adjustment": "Debt adjustment",
-        "reconciliation": "Reconciliation act"
+        "reconciliation": "Reconciliation act",
+        "vat_offset": "VAT offset"
       },
       "groups": {
         "sale_revenue": {
@@ -46235,6 +46260,11 @@
           "name": "Debt written off",
           "short": "cost",
           "means": "this money will not come, it is a cost"
+        },
+        "vat_offset": {
+          "name": "VAT taken off",
+          "short": "offset",
+          "means": "the VAT paid to the supplier made the debt to the budget smaller"
         }
       },
       "budget": {
@@ -46322,7 +46352,8 @@
         "adjust_advance": "Зачет аванса покупателя",
         "adjust_advanceOut": "Зачет аванса поставщику",
         "adjust_debts": "Зачет задолженности",
-        "adjust_writeoff": "Списание задолженности"
+        "adjust_writeoff": "Списание задолженности",
+        "vat_offset": "VAT offset"
       },
       "tab": "{name} ({count})",
       "comes": "In",
@@ -46595,7 +46626,8 @@
         "bank_out": "Bank payment reversed",
         "cash_in": "Cash receipt reversed",
         "cash_out": "Cash payment reversed",
-        "debt_adjustment": "Debt adjustment reversed"
+        "debt_adjustment": "Debt adjustment reversed",
+        "vat_offset": "VAT offset taken back"
       },
       "takenOf": {
         "receipt": "Receipt from {party} reversed",
@@ -46610,7 +46642,8 @@
         "bank_out": "Bank payment reversed: {party}",
         "cash_in": "Cash receipt reversed: {party}",
         "cash_out": "Cash payment reversed: {party}",
-        "debt_adjustment": "Debt adjustment reversed: {party}"
+        "debt_adjustment": "Debt adjustment reversed: {party}",
+        "vat_offset": "VAT offset taken back: {party}"
       },
       "pickAnother": "Choose another",
       "already": "It was already reversed on {day}.",
@@ -46905,7 +46938,8 @@
         "bank_out": "paid from the bank",
         "cash_in": "money came to the cash desk",
         "cash_out": "paid from the cash desk",
-        "debt_adjustment": "debt adjusted"
+        "debt_adjustment": "debt adjusted",
+        "vat_offset": "VAT was taken off"
       },
       "openDocument": "Open the document",
       "dt": "Dr",
@@ -48342,6 +48376,148 @@
       "noneYet": "No such document yet",
       "another": "Another document",
       "toDocuments": "To the documents"
+    },
+    "vatMonth": {
+      "title": "VAT for {plain}",
+      "back": "Accounting",
+      "organization": "Organization",
+      "noOrganization": "Add your organization first: «Accounting» → «Rules of the books».",
+      "earlier": "Earlier",
+      "later": "Later",
+      "states": {
+        "posted": "posted",
+        "waits": "waits for you",
+        "goes": "not over yet",
+        "empty": "nothing to take"
+      },
+      "sum": {
+        "opening": "Left from {plain}",
+        "openingOver": "Over from {plain}",
+        "charged": "Charged on sales",
+        "returned": "Given back to customers",
+        "takes": "We take off",
+        "taken": "Taken off",
+        "paid": "You paid to the budget",
+        "other": "Entered by hand",
+        "due": "To pay",
+        "over": "The budget owes you"
+      },
+      "invoice": "invoice No. {number} · {day}",
+      "goodsAndService": "goods and service",
+      "service": "service",
+      "byAdvance": "closed by an advance",
+      "paidWhole": "paid in full",
+      "paidPart": "{part} % paid",
+      "paidOf": "{paid} of {total} paid",
+      "withVat": "{sum} + VAT {vat}",
+      "chargedName": "Charged",
+      "paidName": "Paid",
+      "toTake": "To take, ₼",
+      "skip": "Not this month",
+      "skipped": "Not taken this month",
+      "bringBack": "Bring back",
+      "problems": {
+        "amount": "Write the sum as a number, not below zero",
+        "invoice": "Choose the invoice"
+      },
+      "find": "Supplier or invoice number",
+      "close": "Close",
+      "foundNone": "No such invoice. Only those whose VAT is not taken yet are here.",
+      "vatPaidOf": "VAT {vat}, paid {paid}",
+      "which": "Which VAT do we take off?",
+      "whichText": "Invoices you paid through the bank or closed with an advance. The program gathered the list itself.",
+      "draft": "draft {number}",
+      "emptyTable": "No invoices are left in the list.",
+      "nothing": "Nothing to take off in {month}",
+      "nothingYet": "Nothing to take off in {month} yet",
+      "nothingText": "When you pay a supplier through the bank, the VAT will appear here.",
+      "early": "{month} is not over. New payments may come by its end: better post the offset when it is.",
+      "add": "Add an invoice",
+      "gather": "Gather again",
+      "cancel": "Cancel",
+      "post": "Post the offset: {sum}",
+      "postAgain": "Post again: {sum}",
+      "done": "The offset is posted",
+      "doneText": "No. {number} of {day} · {count, plural, one {# invoice} other {# invoices}}",
+      "doneEmpty": "There are no invoices in this document: it wrote nothing.",
+      "entry": "Debit {debit}, credit {credit}",
+      "edit": "Change",
+      "more": "More",
+      "markedTitle": "Offset for {plain}: No. {number}",
+      "markedText": "Marked for deletion: {sum}, {count, plural, one {# invoice} other {# invoices}}. The books do not have it.",
+      "unmark": "Unmark",
+      "toMonth": "VAT for {plain}",
+      "late": {
+        "title": "{count, plural, one {One more payment was added to {plain}} other {New payments were added to {plain}}}",
+        "one": "{name}, {invoice}. Its VAT, {sum}, is not in the posted offset.",
+        "several": "The VAT of {count, plural, one {# invoice} other {# invoices}}, {sum}, is not in the posted offset.",
+        "next": "Take it in {plain}",
+        "nextText": "Nothing to do: it will come into the list by itself",
+        "here": "Add to {plain}",
+        "hereText": "The document will be taken back and posted again: {count, plural, one {# invoice} other {# invoices}}, {sum}",
+        "post": "Post again: {sum}"
+      },
+      "wait": {
+        "title": "What will not be taken this month?",
+        "waits": {
+          "name": "to be paid, {count, plural, one {# invoice} other {# invoices}}",
+          "text": "Pay the supplier: the VAT is taken in the month of the payment."
+        },
+        "lost": {
+          "name": "paid but not taken, {count, plural, one {# invoice} other {# invoices}}",
+          "text": "The money left the cash desk or was paid «Without VAT»: such VAT is not taken."
+        },
+        "show": "{count, plural, one {Show the invoice} other {Show the invoices}}",
+        "hide": "Hide",
+        "buyers": {
+          "name": "customers have not paid yet",
+          "text": "This VAT goes to the budget when the money comes.",
+          "show": "Who has not paid?"
+        },
+        "debt": "debt {sum}",
+        "pay": "Pay",
+        "all": "Show all: {count}",
+        "rest": "And {count, plural, one {# more invoice} other {# more invoices}}."
+      },
+      "sources": {
+        "title": "Where are the figures from?",
+        "charged": "Charged",
+        "taken": "Taken off",
+        "waits": "Waits for payment",
+        "due": "Owed to the budget",
+        "account": "account {account}"
+      },
+      "sheet": {
+        "creating": "VAT offset (new)",
+        "number": "Number",
+        "numberLater": "given when written",
+        "date": "Date",
+        "month": "Month",
+        "organization": "Organization",
+        "balancesOn": "Balances on",
+        "add": "Add",
+        "fill": "Fill",
+        "remove": "Remove",
+        "choose": "Choose the invoice",
+        "receipt": "Receipt No. {number} of {day}",
+        "noLines": "The table is empty. «Fill» gathers the paid VAT.",
+        "total": "Total",
+        "comment": "Comment",
+        "refill": "«Fill» builds the table anew: the present lines ({was}) go, and the new payments of {month} come: {count, plural, one {# invoice} other {# invoices}}, {sum}.",
+        "refillEmpty": "«Fill» builds the table anew: there are no new payments, the present lines ({was}) will go.",
+        "columns": {
+          "counterparty": "Counterparty",
+          "contract": "Contract",
+          "settlement": "Settlement object",
+          "incomingNumber": "Incoming no.",
+          "incomingDate": "Incoming date",
+          "charged": "Charged sum",
+          "chargedVat": "Charged VAT",
+          "paid": "Paid sum",
+          "paidVat": "Paid VAT",
+          "amount": "Sum to offset"
+        }
+      }
     }
   },
   "erpSettings": {
@@ -48832,7 +49008,10 @@
       "CASH_BOOK_EMPTY": "No cash documents on these days: there is nothing to print.",
       "PRINT_FORM_NONE": "This document has no printed sheet.",
       "INVOICES_CLOSED": "You have no access to customer invoices. Ask your administrator.",
-      "REPORT_PERIOD": "Check the dates: the start must be before the end."
+      "REPORT_PERIOD": "Check the dates: the start must be before the end.",
+      "VAT_OFFSET_EXISTS": "This month has its offset already. Refresh the page.",
+      "VAT_OFFSET_TWICE": "One invoice stands in the table twice.",
+      "VAT_OFFSET_NO_VAT": "The books have no VAT of this invoice: it was taken back. Leave it out of the table."
     }
   },
   "dealFiles": {
@@ -52598,7 +52777,8 @@
       "cash_out": "Cash payment",
       "advance_invoice": "Invoice issued",
       "debt_adjustment": "Debt adjustment",
-      "reconciliation": "Reconciliation act"
+      "reconciliation": "Reconciliation act",
+      "vat_offset": "VAT offset"
     },
     "eqaime": {
       "counted": "Without an invoice number: {count}, late: {late}",
@@ -52662,7 +52842,8 @@
       "adjust_advance": "Зачет аванса покупателя",
       "adjust_advanceOut": "Зачет аванса поставщику",
       "adjust_debts": "Зачет задолженности",
-      "adjust_writeoff": "Списание задолженности"
+      "adjust_writeoff": "Списание задолженности",
+      "vat_offset": "VAT offset"
     },
     "shown": {
       "sums": "Shown: amounts"
@@ -52936,7 +53117,8 @@
       "cash_out": "Cash payment",
       "advance_invoice": "Invoice issued",
       "debt_adjustment": "Debt adjustment",
-      "reconciliation": "Reconciliation act"
+      "reconciliation": "Reconciliation act",
+      "vat_offset": "VAT offset"
     },
     "operations": {
       "goods": "Goods (invoice)",

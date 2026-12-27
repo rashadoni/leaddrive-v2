@@ -31,6 +31,8 @@ export interface VatMonth {
   state: MonthState
   figures: MonthFigures
   document: OffsetCard | null
+  /** The entries of the posted document: the account the VAT of each invoice came off; null — no account was found for it yet. */
+  written: { settlementDocumentId: string; account: string | null; amount: string }[]
   /** What «Заполнить» gives now: of a month without a document — its table; of a posted one — what is not in it. */
   fill: OffsetRow[]
   waits: WaitingVat
@@ -104,19 +106,27 @@ async function waitingOf(orgId: string, legalEntityId: string, on: string): Prom
   return { waits: sum("waits"), lost: sum("lost") }
 }
 
+async function writtenOf(orgId: string, card: OffsetCard): Promise<VatMonth["written"]> {
+  if (card.state !== "posted") return []
+  const rows = (await prisma.$queryRaw`
+    SELECT r."settlementDocumentId", r."credit" AS "account", r."amount"::text AS "amount" FROM acc_reflection(${orgId}, ${`${card.month}-01`}::date, ${lastDayOf(card.month)}::date, ${card.id}) r
+      JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = r."settlementDocumentId" ORDER BY d."date", d."number", r."credit"`) as VatMonth["written"]
+  return rows.map((row) => ({ ...row, amount: money(row.amount) }))
+}
+
 export async function readVatMonth(orgId: string, entity: { id: string; name: string }, month: string, now: string): Promise<VatMonth> {
   const on = lastDayOf(month)
   const [found, months, mode, { waits, lost }] = await Promise.all([offsetOfMonth(orgId, entity.id, month), statesOf(orgId, entity.id, monthsAround(month, now), now), saleVatMode(prisma, orgId, entity.id, on), waitingOf(orgId, entity.id, on)])
-  const [{ figures, buyers }, fill] = await Promise.all([figuresOf(orgId, entity.id, month, mode.split && mode.account ? mode.account : "217"), fillOffset(orgId, { legalEntityId: entity.id, on: found?.card.balancesOn ?? on, since: found?.since })])
+  const [{ figures, buyers }, written, fill] = await Promise.all([figuresOf(orgId, entity.id, month, mode.split && mode.account ? mode.account : "217"), found ? writtenOf(orgId, found.card) : [], fillOffset(orgId, { legalEntityId: entity.id, on: found?.card.balancesOn ?? on, since: found?.since })])
   return {
-    month, legalEntityId: entity.id, legalEntityName: entity.name, on, months, state: months.find((one) => one.month === month)!.state, figures, document: found?.card ?? null, fill,
+    month, legalEntityId: entity.id, legalEntityName: entity.name, on, months, state: months.find((one) => one.month === month)!.state, figures, document: found?.card ?? null, written, fill,
     waits, lost, buyers: mode.split ? buyers : null, splitAccount: mode.account,
   }
 }
 
 /** The month the screen opens with: the latest one that is over and waits, or the last that is over (rule P-03). */
-export async function firstMonthOf(orgId: string, legalEntityId: string, now: string): Promise<string> {
+export async function firstMonthOf(orgId: string, legalEntityId: string, now: string): Promise<{ month: string; waits: boolean }> {
   const months = monthsAround(now.slice(0, 7), now)
-  const states = await statesOf(orgId, legalEntityId, months, now)
-  return [...states].reverse().find((one) => one.state === "waits")?.month ?? months[months.length - 2]
+  const waits = [...(await statesOf(orgId, legalEntityId, months, now))].reverse().find((one) => one.state === "waits")
+  return { month: waits?.month ?? months[months.length - 2], waits: Boolean(waits) }
 }

@@ -790,7 +790,8 @@
     "accountingDebts": "Kimin borcu var, nəyin vaxtı keçib, kimə zəng etmək lazımdır",
     "accountingMoneyFlow": "Pul vəsaitlərinin qalıqları və hərəkəti maddələr üzrə",
     "accountingUnpaid": "Kimə xatırlatmaq lazımdır; kassa kitabı və çap da buradadır",
-    "accountingCashBook": "Hər günün vərəqi, PDF-də iki nüsxədə"
+    "accountingCashBook": "Hər günün vərəqi, PDF-də iki nüsxədə",
+    "accountingVat": "Büdcəyə nə qədər ƏDV ödəməli və hansı ƏDV əvəzləşir"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1448,7 +1449,8 @@
     "accountingDebts": "Borclar: kim kimə borcludur",
     "accountingMoneyFlow": "Pul haradan gəlib, haraya gedib",
     "accountingUnpaid": "Ödənilməmiş hesablar",
-    "accountingCashBook": "Kassa kitabı"
+    "accountingCashBook": "Kassa kitabı",
+    "accountingVat": "Ayın ƏDV-si"
   },
   "auth": {
     "resetNoSeat": "Proqrama giriş üçün boş yer yoxdur. Şirkətinizin administratoruna müraciət edin.",
@@ -44482,6 +44484,21 @@
           "text": "PDF hər günü iki nüsxədə verir: biri kitaba, biri kassirə."
         },
         "trouble": "Vərəqdə səhv var? Orderi açıb düzəldin və kitabı yenidən çap edin."
+      },
+      "vatMonth": {
+        "one": {
+          "name": "Qaimə bankla ödənilir",
+          "text": "Təchizatçının ƏDV-si yalnız ödənişdən sonra əvəzləşir. Kassadan ödəniş sayılmır."
+        },
+        "two": {
+          "name": "Ayın sonunda «Əvəzləşdirməni keçir»",
+          "text": "Siyahını proqram özü yığır. Baxın, lazım deyilsə, qaiməni çıxarın və düyməni basın."
+        },
+        "three": {
+          "name": "«Ödəniləcək»: büdcəyə borcunuz",
+          "text": "Satışın ƏDV-sindən təchizatçıya ödədiyiniz ƏDV çıxılır. Hər rəqəmə basıb haradan gəldiyini görün."
+        },
+        "trouble": "Səhv etdiniz? «Dəyiş» düyməsini basın və ya «Daha çox» → «Keçirilməni ləğv et»."
       }
     },
     "start": {
@@ -45103,7 +45120,12 @@
         "bought": "Alınıb, ƏDV ilə",
         "sold": "Satılıb, ƏDV ilə",
         "vat": "Satışın ƏDV-si",
-        "documents": "{count, plural, other {# sənəd}}"
+        "documents": "{count, plural, other {# sənəd}}",
+        "vatMonth": "{month} ƏDV-si",
+        "vatWaits": "Sizi gözləyir: ödənilmiş ƏDV-ni yoxlayıb əvəzləşdirməni keçirin",
+        "vatReady": "Büdcəyə nə qədər ödəməli və hansı ƏDV əvəzləşib",
+        "vatOpen": "Aç",
+        "vatCheck": "Yoxla"
       },
       "rules": {
         "title": "Uçotun qaydaları",
@@ -45741,7 +45763,8 @@
         "bank_out": "bankdan ödəniş",
         "cash_in": "kassaya gələn pul",
         "cash_out": "kassadan ödəniş",
-        "debt_adjustment": "borcun düzəlişi"
+        "debt_adjustment": "borcun düzəlişi",
+        "vat_offset": "ƏDV əvəzləşdirilməsi"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -46051,7 +46074,8 @@
         "cash_out": "Kassadan bu ödəniş uçotda nə yazıb?",
         "advance_invoice": "Avans üçün hesab-faktura uçota nə yazdı?",
         "debt_adjustment": "Bu düzəliş uçota nə yazıb?",
-        "reconciliation": "Bu akt uçota nə yazıb?"
+        "reconciliation": "Bu akt uçota nə yazıb?",
+        "vat_offset": "Bu əvəzləşdirmə uçota nə yazdı?"
       },
       "papers": {
         "sale": "Satış",
@@ -46069,7 +46093,8 @@
         "cash_out": "Kassadan ödəniş",
         "advance_invoice": "Avans üçün hesab-faktura",
         "debt_adjustment": "Borcun düzəlişi",
-        "reconciliation": "Üzləşmə aktı"
+        "reconciliation": "Üzləşmə aktı",
+        "vat_offset": "ƏDV əvəzləşdirilməsi"
       },
       "groups": {
         "sale_revenue": {
@@ -46231,6 +46256,11 @@
           "name": "Borc silindi",
           "short": "xərc",
           "means": "bu pul gəlməyəcək, xərcə yazıldı"
+        },
+        "vat_offset": {
+          "name": "Əvəzləşən ƏDV",
+          "short": "əvəzləşmə",
+          "means": "təchizatçıya ödənilən ƏDV büdcəyə borcu azaltdı"
         }
       },
       "budget": {
@@ -46318,7 +46348,8 @@
         "adjust_advance": "Зачет аванса покупателя",
         "adjust_advanceOut": "Зачет аванса поставщику",
         "adjust_debts": "Зачет задолженности",
-        "adjust_writeoff": "Списание задолженности"
+        "adjust_writeoff": "Списание задолженности",
+        "vat_offset": "ƏDV-nin əvəzləşdirilməsi"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -46591,7 +46622,8 @@
         "bank_out": "Bankdan ödəniş ləğv olunub",
         "cash_in": "Kassaya gələn pul ləğv olunub",
         "cash_out": "Kassadan ödəniş ləğv olunub",
-        "debt_adjustment": "Borcun düzəlişi ləğv edilib"
+        "debt_adjustment": "Borcun düzəlişi ləğv edilib",
+        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -46606,7 +46638,8 @@
         "bank_out": "Bankdan ödəniş ləğv olunub: {party}",
         "cash_in": "Kassaya gələn pul ləğv olunub: {party}",
         "cash_out": "Kassadan ödəniş ləğv olunub: {party}",
-        "debt_adjustment": "Borcun düzəlişi ləğv edilib: {party}"
+        "debt_adjustment": "Borcun düzəlişi ləğv edilib: {party}",
+        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub: {party}"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -46901,7 +46934,8 @@
         "bank_out": "bankdan ödədik",
         "cash_in": "kassaya pul gəldi",
         "cash_out": "kassadan ödədik",
-        "debt_adjustment": "borc düzəldilib"
+        "debt_adjustment": "borc düzəldilib",
+        "vat_offset": "ƏDV əvəzləşdirilib"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -48338,6 +48372,148 @@
       "noneYet": "Belə sənəd hələ yoxdur",
       "another": "Başqa sənəd",
       "toDocuments": "Sənədlərə keç"
+    },
+    "vatMonth": {
+      "title": "{month} ƏDV-si",
+      "back": "Mühasibat",
+      "organization": "Təşkilat",
+      "noOrganization": "Əvvəlcə təşkilatı yazın: «Mühasibat» → «Uçotun qaydaları».",
+      "earlier": "Əvvəlki aylar",
+      "later": "Sonrakı aylar",
+      "states": {
+        "posted": "keçirilib",
+        "waits": "sizi gözləyir",
+        "goes": "ay bitməyib",
+        "empty": "əvəzləşəcək ƏDV yoxdur"
+      },
+      "sum": {
+        "opening": "{month} qalıb",
+        "openingOver": "{month} artıq qalıb",
+        "charged": "Satışdan hesablanıb",
+        "returned": "Alıcılara qaytarılıb",
+        "takes": "Əvəzləşdiririk",
+        "taken": "Əvəzləşdirilib",
+        "paid": "Büdcəyə ödəmisiniz",
+        "other": "Əl ilə yazılıb",
+        "due": "Ödəniləcək",
+        "over": "Büdcə sizə borcludur"
+      },
+      "invoice": "qaimə № {number} · {day}",
+      "goodsAndService": "mal və xidmət",
+      "service": "xidmət",
+      "byAdvance": "avansla bağlanıb",
+      "paidWhole": "tam ödənilib",
+      "paidPart": "{part} % ödənilib",
+      "paidOf": "{total}-dan {paid} ödənilib",
+      "withVat": "{sum} + ƏDV {vat}",
+      "chargedName": "Hesablanıb",
+      "paidName": "Ödənilib",
+      "toTake": "Əvəzləşdirməyə, ₼",
+      "skip": "Bu ay götürmə",
+      "skipped": "Bu ay götürmürük",
+      "bringBack": "Qaytar",
+      "problems": {
+        "amount": "Məbləği rəqəmlə yazın, mənfi olmasın",
+        "invoice": "Qaiməni seçin"
+      },
+      "find": "Təchizatçının adı və ya qaimənin nömrəsi",
+      "close": "Bağla",
+      "foundNone": "Belə qaimə tapılmadı. Burada yalnız ƏDV-si hələ əvəzləşməyən qaimələr görünür.",
+      "vatPaidOf": "ƏDV {vat}, ödənilib {paid}",
+      "which": "Hansı ƏDV-ni əvəzləşdiririk?",
+      "whichText": "Bankla ödədiyiniz və ya avansla bağladığınız qaimələr. Siyahını proqram özü yığıb.",
+      "draft": "qaralama {number}",
+      "emptyTable": "Siyahıda qaimə qalmayıb.",
+      "nothing": "{first} əvəzləşəcək ƏDV yoxdur",
+      "nothingYet": "{first} hələ əvəzləşəcək ƏDV yoxdur",
+      "nothingText": "Təchizatçının qaiməsini bankla ödəyəndə onun ƏDV-si burada görünəcək.",
+      "early": "{month} hələ bitməyib. Ayın sonuna qədər yeni ödəniş ola bilər: əvəzləşdirməni ay bitəndən sonra keçirin.",
+      "add": "Qaimə əlavə et",
+      "gather": "Yenidən yığ",
+      "cancel": "Ləğv et",
+      "post": "Əvəzləşdirməni keçir: {sum}",
+      "postAgain": "Yenidən keçir: {sum}",
+      "done": "Əvəzləşdirmə keçirilib",
+      "doneText": "№ {number}, {day} · {count} qaimə",
+      "doneEmpty": "Bu sənəddə qaimə yoxdur: heç nə yazılmayıb.",
+      "entry": "Debet {debit}, kredit {credit}",
+      "edit": "Dəyiş",
+      "more": "Daha çox",
+      "markedTitle": "{month}: sənəd № {number}",
+      "markedText": "Silinmə üçün işarələnib: {sum}, {count} qaimə. Uçota düşmür.",
+      "unmark": "İşarəni götür",
+      "toMonth": "{month} ƏDV-si",
+      "late": {
+        "title": "{month} yeni ödəniş əlavə olunub",
+        "one": "{name}, {invoice}. Onun ƏDV-si, {sum}, keçirilmiş sənədə düşməyib.",
+        "several": "{count} qaimənin ƏDV-si, {sum}, keçirilmiş sənədə düşməyib.",
+        "next": "{month} əvəzləşdir",
+        "nextText": "Heç nə etmək lazım deyil: {month} siyahısına özü düşəcək",
+        "here": "{month} əlavə et",
+        "hereText": "Sənəd ləğv olunub yenidən keçiriləcək: {count} qaimə, {sum}",
+        "post": "Yenidən keçir: {sum}"
+      },
+      "wait": {
+        "title": "Bu ay nə əvəzləşmir?",
+        "waits": {
+          "name": "ödəniş gözləyir, {count} qaimə",
+          "text": "Təchizatçıya ödəyin: ƏDV ödəniş ayında əvəzləşəcək."
+        },
+        "lost": {
+          "name": "ödənilib, amma əvəzləşmir, {count} qaimə",
+          "text": "Pul kassadan və ya «ƏDV-siz» ödənişlə gedib: belə ƏDV əvəzləşmir."
+        },
+        "show": "{count, plural, one {Qaiməni göstər} other {Qaimələri göstər}}",
+        "hide": "Gizlət",
+        "buyers": {
+          "name": "alıcılar hələ ödəməyib",
+          "text": "Bu ƏDV büdcəyə pul gələndə gedəcək.",
+          "show": "Kim ödəməyib?"
+        },
+        "debt": "borc {sum}",
+        "pay": "Ödə",
+        "all": "Hamısını göstər: {count}",
+        "rest": "Və daha {count} qaimə."
+      },
+      "sources": {
+        "title": "Rəqəmlər haradandır?",
+        "charged": "Hesablanıb",
+        "taken": "Əvəzləşdirilib",
+        "waits": "Ödəniş gözləyir",
+        "due": "Büdcəyə borc",
+        "account": "hesab {account}"
+      },
+      "sheet": {
+        "creating": "ƏDV əvəzləşdirilməsi (yeni)",
+        "number": "Nömrə",
+        "numberLater": "yazılanda veriləcək",
+        "date": "Tarix",
+        "month": "Ay",
+        "organization": "Təşkilat",
+        "balancesOn": "Qalıqların tarixi",
+        "add": "Əlavə et",
+        "fill": "Doldurmaq",
+        "remove": "Sil",
+        "choose": "Qaiməni seç",
+        "receipt": "Daxil olma № {number}, {day}",
+        "noLines": "Cədvəl boşdur. «Doldurmaq» ödənilmiş ƏDV-ni özü yığır.",
+        "total": "Cəmi",
+        "comment": "Şərh",
+        "refill": "«Doldurmaq» cədvəli yenidən yığır: indiki {was} sətir gedəcək, yerinə {month} yeni ödənişi gələcək: {count} qaimə, {sum}.",
+        "refillEmpty": "«Doldurmaq» cədvəli yenidən yığır: yeni ödəniş yoxdur, indiki {was} sətir silinəcək.",
+        "columns": {
+          "counterparty": "Kontragent",
+          "contract": "Müqavilə",
+          "settlement": "Hesablaşmalar obyekti",
+          "incomingNumber": "Mədş nömrə",
+          "incomingDate": "Məd. tarix",
+          "charged": "Məbləğ hesablanıb",
+          "chargedVat": "ƏDV hesablanıb",
+          "paid": "Məbləğ ödənilib",
+          "paidVat": "ƏDV ödənilib",
+          "amount": "Əvəzləşdirmə üçün məbləğ"
+        }
+      }
     }
   },
   "erpSettings": {
@@ -48828,7 +49004,10 @@
       "CASH_BOOK_EMPTY": "Bu günlərdə kassa sənədi yoxdur: çap etməyə vərəq yoxdur.",
       "PRINT_FORM_NONE": "Bu sənədin çap vərəqi yoxdur.",
       "INVOICES_CLOSED": "Alıcıların hesablarını görmək üçün icazəniz yoxdur. Administratora müraciət edin.",
-      "REPORT_PERIOD": "Tarixləri yoxlayın: başlanğıc sondan əvvəl olmalıdır."
+      "REPORT_PERIOD": "Tarixləri yoxlayın: başlanğıc sondan əvvəl olmalıdır.",
+      "VAT_OFFSET_EXISTS": "Bu ayın əvəzləşdirməsi artıq var. Səhifəni yeniləyin.",
+      "VAT_OFFSET_TWICE": "Bir qaimə cədvəldə iki dəfə yazılıb.",
+      "VAT_OFFSET_NO_VAT": "Bu qaimənin ƏDV-si uçotda yoxdur: qaimə ləğv olunub. Onu cədvəldən çıxarın."
     }
   },
   "dealFiles": {
@@ -52594,7 +52773,8 @@
       "cash_out": "Nağd pulların verilməsi",
       "advance_invoice": "Verilmiş hesab-faktura",
       "debt_adjustment": "Borcun düzəlişi",
-      "reconciliation": "Hesablaşmaların yoxlanması aktı"
+      "reconciliation": "Hesablaşmaların yoxlanması aktı",
+      "vat_offset": "ƏDV əvəzləşdirilməsi"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -52658,7 +52838,8 @@
       "adjust_advance": "Зачет аванса покупателя",
       "adjust_advanceOut": "Зачет аванса поставщику",
       "adjust_debts": "Зачет задолженности",
-      "adjust_writeoff": "Списание задолженности"
+      "adjust_writeoff": "Списание задолженности",
+      "vat_offset": "ƏDV-nin əvəzləşdirilməsi"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -52932,7 +53113,8 @@
       "cash_out": "Nağd pulların verilməsi",
       "advance_invoice": "Verilmiş hesab-faktura",
       "debt_adjustment": "Borcun düzəlişi",
-      "reconciliation": "Hesablaşmaların yoxlanması aktı"
+      "reconciliation": "Hesablaşmaların yoxlanması aktı",
+      "vat_offset": "ƏDV əvəzləşdirilməsi"
     },
     "operations": {
       "goods": "Mallar (qaimə)",

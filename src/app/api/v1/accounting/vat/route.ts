@@ -18,7 +18,7 @@ export const GET = withRlsAuth("accounting", "read", (req, auth) => answer(async
   const shared = { now, legalEntities: legalEntities.map(({ id, name }) => ({ id, name })), mayWrite: rightsOf(auth).operations }
   if (!entity) return ok({ ...shared, month: null })
   const asked = named?.month ?? query.get("month") ?? ""
-  const month = MONTH.test(asked) ? asked : await firstMonthOf(auth.orgId, entity.id, now)
+  const month = MONTH.test(asked) ? asked : (await firstMonthOf(auth.orgId, entity.id, now)).month
   // A marked document is not the one of its month: opened by its own address, it is shown as it stands.
   return ok({ ...shared, month: await readVatMonth(auth.orgId, entity, month, now), marked: named?.marked ? await readOffset(auth.orgId, query.get("document")!) : null })
 }))
