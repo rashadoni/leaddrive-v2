@@ -56381,6 +56381,8 @@
       "d7t": "Növbələri sonra qurarsınız",
       "start": "Başlayır",
       "end": "Bitir",
+      "minus30": "−30 dəq",
+      "plus30": "+30 dəq",
       "earlier": "{what}: 30 dəqiqə əvvəl",
       "later": "{what}: 30 dəqiqə sonra",
       "grace": "Neçə dəqiqə gecikməyə göz yumulur?",

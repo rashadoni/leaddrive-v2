@@ -73,8 +73,8 @@ export function MtmAttendanceContinue({ setup, onOpen }: { setup: AttendanceSetu
 
 /** Nobody to show yet: four zeros would say nothing. */
 export function MtmAttendanceNobodyYet() {
-  const t = useTranslations("attendanceFirst.back")
-  return <section className="rounded-2xl border border-border bg-card px-5 py-12 text-center" data-testid="attendance-nobody-yet"><p className="text-lg font-semibold">{t("empty")}</p><p className="mt-1 text-sm text-muted-foreground">{t("emptyText")}</p></section>
+  const back = useTranslations("attendanceFirst.back")
+  return <section className="rounded-2xl border border-border bg-card px-5 py-12 text-center" data-testid="attendance-nobody-yet"><p className="text-lg font-semibold">{back("empty")}</p><p className="mt-1 text-sm text-muted-foreground">{back("emptyText")}</p></section>
 }
 
 export function MtmAttendanceWorks({ setup, timezone }: { setup: AttendanceSetup; timezone: string }) {

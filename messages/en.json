@@ -56385,6 +56385,8 @@
       "d7t": "Set shifts up later",
       "start": "Starts",
       "end": "Ends",
+      "minus30": "−30 min",
+      "plus30": "+30 min",
       "earlier": "{what}: 30 minutes earlier",
       "later": "{what}: 30 minutes later",
       "grace": "How many minutes late is fine?",

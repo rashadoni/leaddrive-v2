@@ -12,7 +12,7 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { Check, MapPin, Minus, Plus, Search } from "lucide-react"
+import { Check, MapPin, Plus, Search } from "lucide-react"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { MtmAttendanceEmployeeImport } from "@/components/mtm/attendance-employee-import"
 import { Button } from "@/components/ui/button"
@@ -201,9 +201,9 @@ function HoursStep({ onDone, onSkip }: StepProps) {
   const change = (setter: (value: number) => void, value: number, ok: (value: number) => boolean) => () => { hoursKept.current = false; if (ok(value)) setter(value) }
   const clock = (what: string, value: number, setter: (value: number) => void, ok: (value: number) => boolean, id: string) => <div className="flex items-center gap-1.5">
     <span className="min-w-20 font-medium">{what}</span>
-    <Button type="button" variant="outline" size="icon" className="h-11 w-11 rounded-full" aria-label={h("earlier", { what })} disabled={!ok(value - 30)} onClick={change(setter, value - 30, ok)} data-testid={`first-${id}-less`}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
+    <Button type="button" variant="outline" className="min-h-11 rounded-full px-3 tabular-nums" aria-label={h("earlier", { what })} disabled={!ok(value - 30)} onClick={change(setter, value - 30, ok)} data-testid={`first-${id}-less`}>{h("minus30")}</Button>
     <output className="w-20 text-center text-xl font-bold tabular-nums">{timeOf(value)}</output>
-    <Button type="button" variant="outline" size="icon" className="h-11 w-11 rounded-full" aria-label={h("later", { what })} disabled={!ok(value + 30)} onClick={change(setter, value + 30, ok)} data-testid={`first-${id}-more`}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
+    <Button type="button" variant="outline" className="min-h-11 rounded-full px-3 tabular-nums" aria-label={h("later", { what })} disabled={!ok(value + 30)} onClick={change(setter, value + 30, ok)} data-testid={`first-${id}-more`}>{h("plus30")}</Button>
   </div>
   const week = Array.from({ length: 7 }, (_, index) => formatDate(`2027-02-0${index + 1}T12:00:00.000Z`, locale, { weekday: "short", timeZone: "UTC" }))
   return <Question title={h("title")} text={h("text")} liveTitle={h("live")} live={<>
