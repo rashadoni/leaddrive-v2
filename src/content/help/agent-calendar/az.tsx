@@ -2,7 +2,7 @@
 
 /**
  * Agent Calendar — help article (Azerbaijani).
- * Video-skript formatı: yalnız-oxumaq üçün həftəlik təqvim — Tiketlər + Tapşırıqlar +
+ * Video-skript formatı: yalnız-oxumaq üçün həftəlik təqvim — Müraciətlər + Tapşırıqlar +
  * Tədbirlər + Fəaliyyətlər /api/v1/calendar/agent-dən birləşdirilir. Burada heç nə
  * yaradılmır/redaktə edilmir — bu, planlama mənzərəsidir; elementə klikləmək
  * məlumat panelini açır; oradan mövcud mənbə səhifəsinə keçmək olar.
@@ -21,9 +21,9 @@ export default function AgentCalendarHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Dəstək agenti və ya menecersiniz"
-        goal="Həftənin tiketlərini, tapşırıqlarını, tədbirlərini və fəaliyyətlərini bir təqvimdə nəzərdən keçirmək, elementin məlumatını açmaq və mövcud mənbəsinə keçmək"
+        goal="Həftənin müraciətlərini, tapşırıqlarını, tədbirlərini və fəaliyyətlərini bir təqvimdə nəzərdən keçirmək, elementin məlumatını açmaq və mövcud mənbəsinə keçmək"
       >
-        Səhifə dörd ayrı yeri — <HelpKey>Tiketlər</HelpKey>, <HelpKey>Tapşırıqlar</HelpKey>,{" "}
+        Səhifə dörd ayrı yeri — <HelpKey>Müraciətlər</HelpKey>, <HelpKey>Tapşırıqlar</HelpKey>,{" "}
         <HelpKey>Tədbirlər</HelpKey> və <HelpKey>Fəaliyyətlər</HelpKey> (zənglər, e-poçtlar, görüşlər,
         qeydlər, tapşırıq-fəaliyyətlər) — vahid həftəlik mənzərəyə yığır. Bütün məlumat yalnız sizin
         təşkilatınızdandır və <strong>yalnız-oxunaqlıdır</strong>: burada heç nə yaratmırsınız, bu,
@@ -36,7 +36,7 @@ export default function AgentCalendarHelpAz() {
           həftənin tarix aralığı (məs. «15 iyn — 21 iyn 2026») yazılır. Sağ yuxarıda <HelpKey>‹</HelpKey>{" "}
           (əvvəlki həftə) və <HelpKey>›</HelpKey> (növbəti həftə) oxları, aralarında isə <HelpKey>Bu gün</HelpKey> var.
           Kiçik ekranda «Bu gün» düyməsi başlığın altında yerləşir. Kompakt yekun sətri həftə üzrə{" "}
-          <strong>Tiketlər</strong>, <strong>Tapşırıqlar</strong>, <strong>Tədbirlər</strong> və{" "}
+          <strong>Müraciətlər</strong>, <strong>Tapşırıqlar</strong>, <strong>Tədbirlər</strong> və{" "}
           <strong>Fəaliyyətlər</strong> sayını göstərir.
         </p>
         <p>
@@ -103,7 +103,7 @@ export default function AgentCalendarHelpAz() {
             Mənbə səhifəsinə keçmək üçün məlumat panelində <HelpKey>Qeydi aç</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Əlaqəli qeyd və ya siyahı, məsələn tiket məlumatı və ya tapşırıqlar siyahısı açılır.
+            Əlaqəli qeyd və ya siyahı, məsələn müraciət məlumatı və ya tapşırıqlar siyahısı açılır.
             Mənbə keçidi yoxdursa, panel yenə məlumatı göstərir, lakin «Qeydi aç» düyməsi olmur.
           </HelpCallout>
         </HelpStep>
@@ -142,7 +142,7 @@ export default function AgentCalendarHelpAz() {
 
       <HelpCallout kind="warning">
         <p>
-          Bu səhifə <strong>yalnız-oxunaqlıdır</strong>: burada tiket, tapşırıq, tədbir və ya fəaliyyət
+          Bu səhifə <strong>yalnız-oxunaqlıdır</strong>: burada müraciət, tapşırıq, tədbir və ya fəaliyyət
           yaratmaq/redaktə etmək olmaz. Dəyişiklik üçün məlumat panelini açın, mövcud olduqda «Qeydi aç» düyməsini
           basın və mənbə səhifəsində işləyin — təqvim növbəti yüklənmədə yenilənmiş vəziyyəti əks etdirəcək.
         </p>
@@ -150,7 +150,7 @@ export default function AgentCalendarHelpAz() {
 
       <HelpCallout kind="security">
         <p>
-          Bütün təqvim məlumatı təşkilatınızla məhdudlaşır — yalnız öz tenant-ınızın tiketlərini, tapşırıqlarını,
+          Bütün təqvim məlumatı təşkilatınızla məhdudlaşır — yalnız öz tenant-ınızın müraciətlərini, tapşırıqlarını,
           tədbirlərini və fəaliyyətlərini görürsünüz. Məlumat <HelpKey>/api/v1/calendar/agent</HelpKey>{" "}
           son-nöqtəsindən təşkilat ID-niz ilə oxunur.
         </p>

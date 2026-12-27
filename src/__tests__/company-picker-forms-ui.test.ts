@@ -68,6 +68,10 @@ beforeEach(() => {
       if (url === "/api/v1/companies" && method === "POST") return json({ success: true, data: CARDS["co-new"] })
       const card = url.match(/^\/api\/v1\/companies\/([^/?]+)$/)
       if (card) return CARDS[card[1]] ? json({ success: true, data: CARDS[card[1]] }) : json({ error: "Not found" }, 404)
+      if (url.startsWith("/api/v1/ticket-categories")) return json({ success: true, data: { categories: [
+        { id: "cat-delivery", name: "Çatdırılma", slug: "delivery", scope: "both" }, { id: "cat-general", name: "General", slug: "general", scope: "ticket" },
+        { id: "cat-shop", name: "Mağaza", slug: "shop", scope: "complaint" },
+      ] } })
       if (url.startsWith("/api/v1/companies")) {
         const search = new URL(url, "http://x").searchParams.get("search")?.toLowerCase() ?? ""
         const all = [CARDS["co-9"], CARDS["co-a"]].map(({ id, name }) => ({ id, name }))
@@ -137,6 +141,22 @@ describe("the ticket form", () => {
     expect(saved.url).toBe("/api/v1/tickets/t-1")
     // The ticket command reads "" as «no company»; leaving the key out kept the old one.
     expect(saved.body).toHaveProperty("companyId", "")
+  })
+
+  // The server takes only the built-in categories by word: a request in the company's own one could not be saved.
+  it("keeps the company's own category on the ticket and sends it by id", async () => {
+    await render(createElement(TicketForm, {
+      open: true, onOpenChange: () => {}, onSaved: () => {}, orgId: "org-1",
+      initialData: { id: "t-2", subject: "Kuryer gəlməyib", category: "delivery" },
+    }))
+    const select = document.querySelector<HTMLSelectElement>("select[id$='-category']")!
+    expect(select.value).toBe("delivery")
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual(["categoryGeneral", "categoryTechnical", "categoryBilling", "categoryFeatureRequest", "Çatdırılma"])
+    await act(async () => { document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })) })
+    await tick()
+    const saved = sent.find((request) => request.method === "PUT")!
+    expect(saved.body).toHaveProperty("categoryId", "cat-delivery")
+    expect(saved.body).not.toHaveProperty("category")
   })
 })
 

@@ -1,5 +1,7 @@
 "use client"
 
+import { formatDateTime } from "@/lib/format-date"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -41,6 +43,8 @@ interface TicketData {
   status: string
   priority: string
   category: string
+  /** The company's own category; `category` is only its code. */
+  categoryName?: string | null
   contactId: string | null
   companyId: string | null
   assignedTo: string | null
@@ -242,7 +246,7 @@ const PRIORITY_STYLES: Record<string, { className: string }> = {
 
 function formatDate(d: string | null, locale: string) {
   if (!d) return "—"
-  return new Date(d).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+  return formatDateTime(d, locale)
 }
 
 function getSlaTimeLeft(
@@ -1025,7 +1029,7 @@ export default function TicketDetailPage() {
   }
   const statusLabel = (value: string | null | undefined) => value ? STATUS_LABELS[value] || t("unknownStatus") : t("unknownStatus")
   const priorityLabel = (value: string | null | undefined) => value ? PRIORITY_LABELS[value] || t("unknownPriority") : t("unknownPriority")
-  const categoryLabel = (value: string | null | undefined) => value ? CATEGORY_LABELS[value] || t("unknownCategory") : t("unknownCategory")
+  const categoryLabel = (value: string | null | undefined) => (value && CATEGORY_LABELS[value]) || (ticket.categoryName !== value && ticket.categoryName) || t("unknownCategory")
   const supportLevelLabel = (value: string | null | undefined) => value ? ({
     basic: t("supportLevelBasic"),
     standard: t("supportLevelStandard"),
@@ -1152,32 +1156,22 @@ export default function TicketDetailPage() {
           )}
           {/* Macros dropdown — click toggle */}
           {activeMacros.length > 0 && (
-            <div className="relative">
-              <Button ref={macrosTriggerRef} data-tour-id="ticket-macros" size="sm" variant="outline" className="h-11 shrink-0 sm:h-9" onClick={() => setShowMacrosMenu(!showMacrosMenu)}>
-                <Zap className="mr-1 h-3.5 w-3.5" /> {tc("macros")}
-              </Button>
-              {showMacrosMenu && (
-                <>
-                  <button type="button" tabIndex={-1} aria-hidden="true" className="fixed inset-0 z-10 cursor-default" onClick={() => setShowMacrosMenu(false)} />
-                  <div className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg p-1 min-w-[200px] z-20">
-                    {activeMacros.map(m => (
-                      <button
-                        key={m.id}
-                        disabled={Boolean(applyingMacroId)}
-                        className="flex min-h-11 w-full items-center justify-between rounded px-3 py-1.5 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                        onClick={() => {
-                          setShowMacrosMenu(false)
-                          previewMacro(m)
-                        }}
-                      >
-                        <span>{applyingMacroId === m.id ? tm("applying") : m.name}</span>
-                        {m.shortcutKey && <kbd className="text-xs bg-muted px-1 rounded ml-2">{m.shortcutKey}</kbd>}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+            <DropdownMenu modal={false} open={showMacrosMenu} onOpenChange={setShowMacrosMenu}>
+              <DropdownMenuTrigger asChild>
+                <Button ref={macrosTriggerRef} data-tour-id="ticket-macros" size="sm" variant="outline" className="h-11 shrink-0 sm:h-9">
+                  <Zap className="mr-1 h-3.5 w-3.5" /> {tc("macros")}
+                </Button>
+              </DropdownMenuTrigger>
+              {/* Outside the row of buttons: the row scrolls sideways and cut the list to its first line. */}
+              <DropdownMenuContent align="end" className="min-w-[200px]">
+                {activeMacros.map(m => (
+                  <DropdownMenuItem key={m.id} disabled={Boolean(applyingMacroId)} className="min-h-11 justify-between" onSelect={() => previewMacro(m)}>
+                    <span>{applyingMacroId === m.id ? tm("applying") : m.name}</span>
+                    {m.shortcutKey && <kbd className="text-xs bg-muted px-1 rounded ml-2">{m.shortcutKey}</kbd>}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           {/* Customer 360 toggle */}
           <Button data-testid="ticket-context-toggle" size="sm" className="h-11 shrink-0 sm:h-9" variant={showContext ? "selected" : "outline"} onClick={() => setShowContext(!showContext)}>
@@ -2106,7 +2100,7 @@ export default function TicketDetailPage() {
                             <Badge variant="outline" className="text-xs">{callStatusLabel(call.status)}</Badge>
                           </div>
                           <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                            <span>{new Date(call.createdAt).toLocaleString(locale)}</span>
+                            <span>{formatDateTime(call.createdAt, locale)}</span>
                             {call.recordingPlaybackUrl ? (
                               <a href={call.recordingPlaybackUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
                                 <Play className="h-3 w-3" />

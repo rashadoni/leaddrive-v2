@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDateTime } from "@/lib/format-date"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
@@ -181,7 +182,7 @@ export function SupportAiSettingsClient() {
   const formatDate = (value: string) => {
     const date = new Date(value)
     if (Number.isNaN(date.getTime())) return value
-    return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date)
+    return formatDateTime(date, locale)
   }
 
   if (loading && !settings) {

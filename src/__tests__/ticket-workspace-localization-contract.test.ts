@@ -22,7 +22,7 @@ describe("ticket workspace localization contract", () => {
 
   it("never exposes the raw category slug in the ticket header", () => {
     expect(detailSource).toContain("categoryLabel(ticket.category)")
-    expect(detailSource).toContain('CATEGORY_LABELS[value] || t("unknownCategory")')
+    expect(detailSource).toContain('(ticket.categoryName !== value && ticket.categoryName) || t("unknownCategory")')
     expect(detailSource).not.toContain("CATEGORY_LABELS[ticket.category] || ticket.category")
     expect(detailSource).not.toContain('className="text-xs">{ticket.category}</Badge>')
   })
