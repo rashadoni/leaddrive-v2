@@ -31,7 +31,7 @@ export interface OffsetInvoice {
   /** It was closed by an advance, the whole of it. */
   byAdvance: boolean
 }
-export type OffsetRow = OffsetLine & OffsetInvoice & { /** Paid after the document of the month was posted (rule I-06). */ late?: boolean }
+export type OffsetRow = OffsetLine & OffsetInvoice & { /** Goods of it went back, or its price was changed: its line may stand below zero (card 040). */ returned?: true; /** Paid after the document of the month was posted (rule I-06). */ late?: boolean }
 
 // The register
 
@@ -42,6 +42,7 @@ export async function readRegister(db: Tx, orgId: string, asked: { legalEntityId
   return (await db.$queryRaw`
     SELECT v."settlementDocumentId" AS "id", ${sum("amount", "charged")} AS "charged", ${sum("vat", "charged")} AS "chargedVat", ${sum("amount", "paid")} AS "paid", ${sum("vat", "paid")} AS "paidVat",
            ${sum("amount", "recognized")} AS "taken", ${sum("vat", "recognized")} AS "takenVat", ${sum("vat", "paid", true)} AS "paidVatEver", ${sum("vat", "recognized", true)} AS "takenVatEver",
+           COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < ${asked.on}::date + 1), false) AS "changed",
            ${asked.since ? Prisma.sql`COALESCE(BOOL_OR(v."event" = 'paid' AND v."vat" > 0 AND v."date" < ${asked.on}::date + 1 AND p."createdAt" > ${asked.since}), false)` : Prisma.sql`false`} AS "late"
       FROM "erp_vat_events" v
       JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" = 'receipt'
@@ -79,9 +80,9 @@ export async function invoicesOf(orgId: string, ids: readonly string[], on: stri
 
 /** «Заполнить» — «Doldurmaq» (rules P-04, P-06, P-06a, P-07, P-09, P-12): the invoices with paid VAT that is not taken yet, the write-offs of this very document counted in. */
 export async function fillOffset(orgId: string, asked: { legalEntityId: string; on: string; since?: Date | null }): Promise<OffsetRow[]> {
-  const found = (await readRegister(prisma, orgId, asked)).flatMap(({ id, late, ...sums }) => { const line = lineLeft(sums); return line ? [{ id, late, line }] : [] })
+  const found = (await readRegister(prisma, orgId, asked)).flatMap(({ id, late, ...sums }) => { const line = lineLeft(sums); return line ? [{ id, late, line, returned: sums.changed === true }] : [] })
   const invoices = await invoicesOf(orgId, found.map((one) => one.id), asked.on)
-  return found.map(({ id, late, line }) => ({ settlementDocumentId: id, ...line, ...invoices.get(id)!, ...(asked.since ? { late } : {}) }))
+  return found.map(({ id, late, line, returned }) => ({ settlementDocumentId: id, ...line, ...invoices.get(id)!, ...(asked.since ? { late } : {}), ...(returned ? { returned: true as const } : {}) }))
 }
 
 const PICKED = 30
@@ -127,7 +128,7 @@ export async function readOffset(orgId: string, id: string): Promise<OffsetCard>
   ])
   return {
     id: row.id, number: row.number, date: wallClock(row.date), month: wallClock(row.date).slice(0, 7), state: row.state, legalEntityId: row.legalEntityId, legalEntityName: entity?.name ?? "", balancesOn: dayOf(row.balancesOn), comment: row.comment,
-    authorName: author?.name ?? "", amount: offsetTotal(lines), lines: lines.map((line) => ({ ...line, ...invoices.get(line.settlementDocumentId)! })), commands: offsetCommands(row.state), updatedAt: row.updatedAt.toISOString(),
+    authorName: author?.name ?? "", amount: offsetTotal(lines), lines: lines.map((line) => ({ ...line, ...invoices.get(line.settlementDocumentId)!, ...(line.amount.startsWith("-") ? { returned: true as const } : {}) })), commands: offsetCommands(row.state), updatedAt: row.updatedAt.toISOString(),
   }
 }
 
@@ -161,15 +162,18 @@ async function vatAccountsOf(tx: Tx, orgId: string, ids: readonly string[]): Pro
   return found
 }
 
-/** What the document says to the books (rules P-05, P-07, P-08): Дт 521.02 Кт the account of the VAT for each invoice, and one pair of figures off the register. */
+/**
+ * What the document says to the books (rules P-05, P-07, P-08): Дт 521.02 Кт the account of the VAT for each invoice, and one pair of figures off the
+ * register. A line below zero gives back what was taken of goods that were returned: Дт the account of the VAT Кт 521.02 (rule V-04).
+ */
 export function offsetMoney(
   head: { legalEntityId: string; date: string }, lines: readonly { settlementDocumentId: string; counterpartyId: string; contractId: string; invoiceDay: string; amount: string; accounts: readonly { itemId: string; vat: string }[] }[],
 ): MoneyLines {
-  const taken = lines.filter((line) => units(line.amount) > 0n)
+  const taken = lines.filter((line) => units(line.amount) !== 0n)
   return {
     ...NO_MONEY,
     facts: taken.flatMap((line) => divideOffset(line.amount, line.accounts).map((amount, index) => factOf({
-      legalEntityId: head.legalEntityId, kind: "vat.offset", date: head.date, itemId: line.accounts[index].itemId, amount, account: BUDGET_VAT, rulesDay: line.invoiceDay, contractId: line.contractId, settlementDocumentId: line.settlementDocumentId,
+      legalEntityId: head.legalEntityId, kind: units(line.amount) < 0n ? "vat.restore" : "vat.offset", date: head.date, itemId: line.accounts[index].itemId, amount: amount.replace("-", ""), account: BUDGET_VAT, rulesDay: line.invoiceDay, contractId: line.contractId, settlementDocumentId: line.settlementDocumentId,
     }))),
     vat: taken.map((line) => ({ legalEntityId: head.legalEntityId, side: "purchase", counterpartyId: line.counterpartyId, settlementDocumentId: line.settlementDocumentId, event: "recognized", date: head.date, amount: netOfTaken(line.amount), vat: line.amount })),
   }
@@ -206,7 +210,7 @@ async function postLocked(tx: Tx, orgId: string, userId: string, id: string, now
     const invoice = invoices.get(line.settlementDocumentId)
     if (!invoice?.counterpartyId) throw new ErpRefusal("SETTLEMENT_DOCUMENT_NOT_FOUND", 404, { line: index + 1 })
     const own = accounts.get(line.settlementDocumentId) ?? []
-    if (units(line.amount) > 0n && own.reduce((sum, one) => sum + units(one.vat), 0n) <= 0n) throw new ErpRefusal("VAT_OFFSET_NO_VAT", 409, { line: index + 1, number: invoice.number })
+    if (units(line.amount) !== 0n && own.reduce((sum, one) => sum + units(one.vat), 0n) <= 0n) throw new ErpRefusal("VAT_OFFSET_NO_VAT", 409, { line: index + 1, number: invoice.number })
     return { settlementDocumentId: invoice.id, counterpartyId: invoice.counterpartyId, contractId: invoice.contractId ?? "", invoiceDay: wallClock(invoice.date).slice(0, 10), amount: line.amount, accounts: own }
   }))
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date }, [], now, said)
@@ -231,6 +235,12 @@ export async function writeOffset(orgId: string, userId: string, input: OffsetIn
   const ours = new Set((await receiptsOf(prisma, orgId, legalEntityId, lines.map((line) => line.settlementDocumentId))).map((one) => one.id))
   const wrong = lines.findIndex((line, index) => !ours.has(line.settlementDocumentId) || lines.findIndex((one) => one.settlementDocumentId === line.settlementDocumentId) !== index)
   if (wrong >= 0) throw new ErpRefusal(ours.has(lines[wrong].settlementDocumentId) ? "VAT_OFFSET_TWICE" : "SETTLEMENT_DOCUMENT_NOT_FOUND", ours.has(lines[wrong].settlementDocumentId) ? 409 : 404, { line: wrong + 1 })
+  // A line gives VAT back only when goods of its invoice went back, or it became cheaper (rule V-04).
+  const below = lines.filter((line) => units(line.amount) < 0n).map((line) => line.settlementDocumentId)
+  if (below.length) {
+    const register = await readRegister(prisma, orgId, { legalEntityId, on: input.balancesOn ?? lastDayOf(month), ids: below })
+    if (below.some((one) => !register.find((row) => row.id === one)?.changed)) throw new ErpRefusal("INVALID", 400, { field: "lines" })
+  }
   const now = await organizationNow(orgId)
   const date = asWallClock(offsetMoment(month))
   const year = Number(month.slice(0, 4))

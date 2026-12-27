@@ -87,7 +87,8 @@ export interface AdjustmentOpen { taken: OpenRow[]; closed: OpenRow[]; /** The a
 export async function readAdjustmentOpen(orgId: string, operation: Adjustment, asked: { legalEntityId: string; counterpartyId: string; at?: string; without?: string }): Promise<AdjustmentOpen> {
   const form = ADJUSTMENT_FORMS[operation]
   const sums = new Map(await Promise.all(sidesOf(operation).map(async (side) => [side, await readOpenSums(orgId, { side, legalEntityId: asked.legalEntityId, counterpartyId: asked.counterpartyId }, { at: asked.at, without: asked.without })] as const)))
-  const rows = (one: { side: Side; debtKind: "debt" | "advance" } | null) => (one ? sums.get(one.side)![one.debtKind === "debt" ? "debts" : "advances"] : [])
+  // What a supplier owes for goods we returned is a claim, not an advance: he gives the money back (card 040).
+  const rows = (one: { side: Side; debtKind: "debt" | "advance" } | null) => (one ? sums.get(one.side)![one.debtKind === "debt" ? "debts" : "advances"].filter((row) => row.document.kind !== "supplier_return") : [])
   const { settlement } = await documentAccounts(orgId, asked.legalEntityId, (asked.at ?? (await organizationNow(orgId))).slice(0, 10))
   return { taken: rows(form.taken), closed: rows(form.closed), accounts: settlement }
 }
@@ -215,7 +216,7 @@ async function checked(orgId: string, input: AdjustmentInput): Promise<{ costAcc
   if (!entity) throw new ErpRefusal("LEGAL_ENTITY_NOT_FOUND", 404, { field: "legalEntityId" })
   if (counterpartyId && !party) throw new ErpRefusal("COUNTERPARTY_NOT_FOUND", 404, { field: "counterpartyId" })
   const ours = new Set(contracts.filter((one) => one.legalEntityId === legalEntityId && one.counterpartyId === counterpartyId).map((one) => one.id))
-  const wrong = lines.findIndex((line) => !ours.has(line.contractId) || !documents.has(line.settlementDocumentId))
+  const wrong = lines.findIndex((line) => !ours.has(line.contractId) || !documents.has(line.settlementDocumentId) || documents.get(line.settlementDocumentId)?.kind === "supplier_return")
   if (wrong >= 0) throw new ErpRefusal("SETTLEMENT_DOCUMENT_NOT_FOUND", 404, { line: wrong + 1 })
   const seen = new Set(lines.map((line) => `${line.part}|${line.contractId}|${line.settlementDocumentId}`))
   if (seen.size !== lines.length) throw new ErpRefusal("INVALID", 400, { field: "lines" })

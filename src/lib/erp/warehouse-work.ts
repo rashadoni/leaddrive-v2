@@ -4,11 +4,11 @@
  * `documents.ts` and its store.
  */
 import { formatFigure, readNumber, SCALE, toUnits } from "@/lib/erp/document-math"
-import { STOCK_DIRECTION, type BookKind, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
+import { STOCK_DIRECTION, type BookKind, type DocumentState, type StockKind } from "@/lib/erp/documents"
 
 /** A document in a line of a feed: who, what, how many. */
 export interface DocumentGlance {
-  id: string; kind: DocumentKind; number: string; date: string; state: DocumentState
+  id: string; kind: StockKind; number: string; date: string; state: DocumentState
   counterpartyName: string; warehouseName: string; toWarehouseName: string
   /** The first names of its goods, and how many lines there are in all. */
   items: string[]; count: number
@@ -22,11 +22,11 @@ export interface DocumentGlance {
 export const SHELVES = ["all", "in", "out", "eqaime", "draft"] as const
 export type Shelf = (typeof SHELVES)[number]
 export const isShelf = (text: string): text is Shelf => (SHELVES as readonly string[]).includes(text)
-export const kindsGoing = (way: "in" | "out"): DocumentKind[] =>
-  (Object.entries(STOCK_DIRECTION) as [DocumentKind, "in" | "out"][]).filter(([kind, direction]) => direction === way && kind !== "transfer").map(([kind]) => kind)
+export const kindsGoing = (way: "in" | "out"): StockKind[] =>
+  (Object.entries(STOCK_DIRECTION) as [StockKind, "in" | "out"][]).filter(([kind, direction]) => direction === way && kind !== "transfer").map(([kind]) => kind)
 
 /** Posted documents of a day, counted by kind and warehouse. */
-export interface DayCount { day: string; kind: DocumentKind; warehouseId: string | null; toWarehouseId: string | null; count: number }
+export interface DayCount { day: string; kind: StockKind; warehouseId: string | null; toWarehouseId: string | null; count: number }
 export interface DayMoves { day: string; in: number; out: number }
 
 /** The week of the panel: this day and the six before it. */

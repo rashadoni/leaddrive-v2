@@ -8,7 +8,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { readContracts } from "@/lib/erp/contracts-store"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import { ADJUSTMENT_KIND, isWarehouseKind, RECONCILIATION_KIND, STOCK_DIRECTION, VAT_OFFSET_KIND, type BookKind } from "@/lib/erp/documents"
+import { ADJUSTMENT_KIND, isReturnKind, isWarehouseKind, RECONCILIATION_KIND, STOCK_DIRECTION, VAT_OFFSET_KIND, type BookKind, type ReturnKind } from "@/lib/erp/documents"
 import { readEntries, type BookSide, type EntryKind } from "@/lib/erp/entries-store"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import type { ItemKind } from "@/lib/erp/nomenclature"
@@ -26,6 +26,8 @@ export interface MovementEntry { kind: EntryKind; date: string; debit: EntrySide
 export interface DebtMove { /** «Вид движения»: a payment is «Расход», an invoice «Приход» (rule D-2.3). */ out?: true; party: string; contract: string; document: DocumentGlance; net: string; vat: string; byRate: { rate: string; net: string }[] }
 /** «Взаимозачеты НДС» of a purchase, «НДС Разделенные взаиморасчеты с покупателями» of a sale. */
 export interface VatMove { out?: true; party: string; contract: string; document: DocumentGlance; charged: string; chargedVat: string; paid: string; paidVat: string }
+/** «НДС предъявленный» of goods a buyer brought back (rule V-01b): the program takes their VAT in as if they were bought. */
+export interface VatPresented { party: string; contract: string; document: DocumentGlance; account: string; rate: string; date: string; net: string; vat: string }
 /** «НДС Продажи»: `net` is the revenue as it stands on its account less the VAT — the program's own figure (rule C-02a). */
 export interface SaleVatRow { party: string; contract: string; itemKind: ItemKind; rate: string; date: string; net: string; vat: string }
 export interface Movements {
@@ -37,6 +39,7 @@ export interface Movements {
   vatOffsets: VatMove[]
   saleVat: SaleVatRow[]
   saleSettlements: VatMove[]
+  vatPresented: VatPresented[]
   /** A document of money that writes nothing: its pair has written it. */
   twin?: true
 }
@@ -73,7 +76,7 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   /** The document the debt, the VAT and the batch stand on: a storno names those of the document it takes back. */
   const base = reversed ?? itself
   const empty: Movements = {
-    document: { ...itself, legalEntityName: head.legalEntityName, counterpartyName: head.counterpartyName, reversed }, entries: [], owed: [], due: [], vatOffsets: [], saleVat: [], saleSettlements: [],
+    document: { ...itself, legalEntityName: head.legalEntityName, counterpartyName: head.counterpartyName, reversed }, entries: [], owed: [], due: [], vatOffsets: [], saleVat: [], saleSettlements: [], vatPresented: [],
   }
   // «ДтКт» is a command of a posted document; one that moves nothing — a count — has no entries at all (rule B-433).
   if (head.state !== "posted") throw new ErpRefusal("DOCUMENT_NOT_POSTED", 409)
@@ -97,6 +100,7 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   const place = (id: string): DocumentGlance => (id === head.id ? itself : papers.get(id) ?? base)
   // «Взаимозачет НДС» takes one pair of figures off «начислено» and off «оплачено» of each invoice (rules P-05, P-07).
   if (base.kind === VAT_OFFSET_KIND) return { ...empty, entries, vatOffsets: vat.map(({ documentId: id, party, taken, takenVat, contract: under }) => ({ out: true, party, contract: under, document: place(id), charged: taken, chargedVat: takenVat, paid: taken, paidVat: takenVat })) }
+  if (isReturnKind(base.kind)) return { ...empty, entries, ...returnMoves(base.kind, vat, await linesOf(orgId, base.id), { contract, place, itself: base, date: head.date, party: head.counterpartyName, sign: reversed ? -1n : 1n }) }
   if (isMoneyKind(base.kind)) return { ...empty, entries, ...paymentMoves(vat, await ratesOf(orgId, base.id), { contract: (id) => contractOf.get((settlements.find((row) => row.documentId === id) ?? settlements[0])?.contractId ?? "") ?? "", place, itself }) }
 
   // Not split off, the VAT is recognized the day of the sale: the books tell the two ways apart (rules C-01, C-01a).
@@ -117,6 +121,43 @@ export async function readMovements(orgId: string, documentId: string): Promise<
   return {
     ...empty, entries, owed: debts("supplier"), due: debts("customer"), vatOffsets: moves("purchase"), saleSettlements: moves("sale"),
     saleVat: sales.map((row) => ({ party: head.counterpartyName, contract, itemKind: row.itemKind, rate: row.rate, date: head.date, net: money(row.standing - row.vat), vat: money(row.vat) })),
+  }
+}
+
+/** The goods of a return by the kind of the item and the rate, and the account of its VAT. */
+async function linesOf(orgId: string, documentId: string): Promise<{ itemKind: ItemKind; rate: string; net: bigint; vat: bigint; account: string }[]> {
+  const rows = (await prisma.$queryRaw`
+    SELECT COALESCE(p."erpKind", 'goods') AS "itemKind", l."vatRate" AS "rate", SUM(l."total" - ROUND(l."vat", 2))::text AS "net", SUM(ROUND(l."vat", 2))::text AS "vat", COALESCE(d."vatAccount", '') AS "account"
+      FROM "erp_document_lines" l JOIN "erp_documents" d ON d."organizationId" = l."organizationId" AND d."id" = l."documentId" LEFT JOIN "products" p ON p."organizationId" = l."organizationId" AND p."id" = l."itemId"
+     WHERE l."organizationId" = ${orgId} AND l."documentId" = ${documentId} GROUP BY 1, 2, 5 ORDER BY 1, 2`) as { itemKind: ItemKind; rate: string; net: string; vat: string; account: string }[]
+  return rows.map((row) => ({ ...row, net: units(row.net), vat: units(row.vat) }))
+}
+/**
+ * What followed an invoice in the registers (card 040, rules V-01b, V-04, V-04a): what was not paid leaves the debt of the invoice, what was paid stands on
+ * the return; goods a buyer brings back are taken in as «Qayıtma», goods that go back to a supplier are sold to him.
+ */
+function returnMoves(
+  kind: ReturnKind, vat: Awaited<ReturnType<typeof vatOf>>, lines: Awaited<ReturnType<typeof linesOf>>,
+  { contract, place, itself, date, party, sign }: { contract: string; place: (id: string) => DocumentGlance; itself: DocumentGlance; date: string; party: string; sign: bigint },
+): Partial<Movements> {
+  const own = vat.find((row) => row.documentId === itself.id), source = vat.find((row) => row.documentId !== itself.id)
+  const some = (net: bigint, tax: bigint) => net !== 0n || tax !== 0n
+  /** Of the invoice: charged less by the whole, settled less by what was paid — between them is the debt that fell. */
+  const open = source ? { net: units(source.settled) - units(source.charged), vat: units(source.settledVat) - units(source.chargedVat) } : { net: 0n, vat: 0n }
+  const paid = own ? { net: units(own.settled), vat: units(own.settledVat) } : { net: 0n, vat: 0n }
+  const debt = source && some(open.net, open.vat) ? [{ out: true as const, party, contract, document: place(source.documentId), net: money(open.net), vat: money(open.vat), byRate: [] }] : []
+  const stands = some(paid.net, paid.vat) ? [{ party, contract, document: itself, net: money(paid.net), vat: money(paid.vat), byRate: [] }] : []
+  if (kind === "customer_return") {
+    const settled = (row: DebtMove): VatMove => ({ ...(row.out ? { out: true as const } : {}), party, contract, document: row.document, charged: row.net, chargedVat: row.vat, paid: "0.00", paidVat: "0.00" })
+    return {
+      due: debt.map((row) => ({ ...row, byRate: lines.length === 1 ? [{ rate: lines[0].rate, net: row.net }] : [] })), owed: stands, saleSettlements: [...debt, ...stands].map(settled),
+      vatPresented: lines.map((line) => ({ party, contract, document: source ? place(source.documentId) : itself, account: line.account, rate: line.rate, date, net: money(sign * line.net), vat: money(sign * line.vat) })),
+    }
+  }
+  return {
+    owed: [...debt, ...stands],
+    vatOffsets: source ? [{ party, contract, document: place(source.documentId), charged: source.charged, chargedVat: source.chargedVat, paid: "0.00", paidVat: "0.00" }] : [],
+    saleVat: kind === "supplier_return" ? lines.map((line) => ({ party, contract, itemKind: line.itemKind, rate: line.rate, date, net: money(sign * line.net), vat: money(sign * line.vat) })) : [],
   }
 }
 

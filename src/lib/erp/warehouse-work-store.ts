@@ -8,7 +8,7 @@ import { seesSums } from "@/lib/erp/warehouse-rights"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { fromUnits, SCALE, toUnits, type VatRate } from "@/lib/erp/document-math"
-import { hasSums, STOCK_DIRECTION, WAREHOUSE_DOCUMENT_KINDS, WITH_COUNTERPARTY, type BookKind, type DocumentKind, type DocumentState } from "@/lib/erp/documents"
+import { hasSums, RETURN_KINDS, STOCK_DIRECTION, WAREHOUSE_DOCUMENT_KINDS, WITH_COUNTERPARTY, type BookKind, type DocumentKind, type DocumentState, type StockKind } from "@/lib/erp/documents"
 import { ratesOn } from "@/lib/erp/documents-store"
 import { organizationNow } from "@/lib/erp/organization-clock"
 import { countLateEqaime } from "@/lib/erp/eqaime-store"
@@ -27,14 +27,15 @@ const startOf = (day: string) => new Date(`${day}T00:00:00.000Z`)
 const endOf = (day: string) => new Date(`${day}T23:59:59.000Z`)
 const daysBefore = (day: string, days: number) => new Date(startOf(day).getTime() - days * 86_400_000).toISOString().slice(0, 10)
 /** The documents of the warehouse: «Операция» of «Бухгалтерия» is not one of them, though the storno of a document moves its goods. */
-const OWN = { kind: { in: [...WAREHOUSE_DOCUMENT_KINDS] } }
+const OWN: { kind: { in: StockKind[] } } = { kind: { in: [...WAREHOUSE_DOCUMENT_KINDS, ...RETURN_KINDS] } }
 /** The kinds that hold an e-qaimə (rule E-03). */
-const WITH_EQAIME: DocumentKind[] = ["receipt", "sale"]
+const WITH_EQAIME: StockKind[] = ["receipt", "sale", ...RETURN_KINDS]
+const lessBefore = (sum: { total: unknown; totalBefore: unknown } | undefined) => fromUnits(toUnits(money(sum?.total), SCALE.money) - toUnits(money(sum?.totalBefore), SCALE.money), SCALE.money)
 /** Names of goods a line of a feed says; the rest is a number. */
 const NAMES_A_DOCUMENT = 4
 
 interface GlanceRow {
-  id: string; kind: DocumentKind; number: string; date: Date; state: DocumentState; counterpartyId: string | null
+  id: string; kind: StockKind; number: string; date: Date; state: DocumentState; counterpartyId: string | null
   warehouseId: string | null; toWarehouseId: string | null; incomingNumber: string
 }
 const GLANCE = { id: true, kind: true, number: true, date: true, state: true, counterpartyId: true, warehouseId: true, toWarehouseId: true, incomingNumber: true }
@@ -44,7 +45,7 @@ async function glances(orgId: string, rows: readonly GlanceRow[], may: ErpRights
   const ids = rows.map((row) => row.id)
   const known = (values: (string | null)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))]
   const [sums, lines, parties, warehouses] = await Promise.all([
-    prisma.erpDocumentLine.groupBy({ by: ["documentId"], where: { organizationId: orgId, documentId: { in: ids } }, _count: { _all: true }, _sum: { total: true } }) as Promise<{ documentId: string; _count: { _all: number }; _sum: { total: unknown } }[]>,
+    prisma.erpDocumentLine.groupBy({ by: ["documentId"], where: { organizationId: orgId, documentId: { in: ids } }, _count: { _all: true }, _sum: { total: true, totalBefore: true } }) as Promise<{ documentId: string; _count: { _all: number }; _sum: { total: unknown; totalBefore: unknown } }[]>,
     prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: { in: ids }, lineNo: { lte: NAMES_A_DOCUMENT } }, select: { documentId: true, itemId: true }, orderBy: { lineNo: "asc" } }) as Promise<{ documentId: string; itemId: string }[]>,
     prisma.company.findMany({ where: { organizationId: orgId, id: { in: known(rows.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
     prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
@@ -61,7 +62,8 @@ async function glances(orgId: string, rows: readonly GlanceRow[], may: ErpRights
     counterpartyName: row.counterpartyId ? partyName.get(row.counterpartyId) ?? "" : "",
     warehouseName: row.warehouseId ? warehouseName.get(row.warehouseId) ?? "" : "", toWarehouseName: row.toWarehouseId ? warehouseName.get(row.toWarehouseId) ?? "" : "",
     items: (named.get(row.id) ?? []).filter(Boolean), count: sumOf.get(row.id)?._count._all ?? 0,
-    total: hasSums(row.kind) && seesSums(may, row.kind) ? money(sumOf.get(row.id)?._sum.total) : null,
+    // A correction is worth what it changed the invoice by.
+    total: hasSums(row.kind) && seesSums(may, row.kind) ? lessBefore(sumOf.get(row.id)?._sum) : null,
     needsEqaime: row.state === "posted" && WITH_EQAIME.includes(row.kind) && !row.incomingNumber,
   }))
 }

@@ -7,8 +7,9 @@
 import { Prisma } from "@prisma/client"
 import { carriesCost, leftOf, share, takeFromLayers, type Layer } from "@/lib/erp/cost-layers"
 import { SCALE, fromUnits, toUnits } from "@/lib/erp/document-math"
-import type { DocumentKind } from "@/lib/erp/documents"
+import type { DocumentKind, ReturnKind } from "@/lib/erp/documents"
 import { factOf, NO_MONEY, type FactKind, type MoneyLines, type ValueLine } from "@/lib/erp/money-books"
+import { RETURN_DIFFERENCE_ACCOUNT } from "@/lib/erp/returns"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -91,11 +92,11 @@ export async function unitCosts(db: Tx, orgId: string, at: { legalEntityId: stri
  * `account`, `costItemId` — what the document names for the other side of its entry (rules B-443, B-453, B-463, A-86).
  */
 export interface CostedLine { itemId: string; quantity: string; amount: string; account: string; costItemId: string }
-export interface CostedDocument { id: string; kind: DocumentKind; legalEntityId: string; date: string }
+export interface CostedDocument { id: string; kind: DocumentKind | ReturnKind; legalEntityId: string; date: string; /** The invoice a return follows, and its day (card 040). */ source?: { id: string; day: string } }
 /** Which fact the cost is (rules B-414, B-423, B-453, B-463), and what brings goods of its own accord (B-443, A-86). */
-const COST_FACT: Partial<Record<DocumentKind, FactKind>> = { sale: "sale.cost", transfer: "transfer.goods", writeoff: "writeoff.cost", requisition: "requisition.cost" }
-const BROUGHT_FACT: Partial<Record<DocumentKind, FactKind>> = { surplus: "surplus.goods", opening: "opening.goods" }
-const BRINGS: readonly DocumentKind[] = ["receipt", "surplus", "opening"]
+const COST_FACT: Partial<Record<DocumentKind | ReturnKind, FactKind>> = { sale: "sale.cost", transfer: "transfer.goods", writeoff: "writeoff.cost", requisition: "requisition.cost", supplier_return: "return.cost" }
+const BROUGHT_FACT: Partial<Record<DocumentKind | ReturnKind, FactKind>> = { surplus: "surplus.goods", opening: "opening.goods" }
+const BRINGS: readonly (DocumentKind | ReturnKind)[] = ["receipt", "surplus", "opening"]
 
 /** What the document writes to the book of value and to the facts. The caller holds the goods' locks (posting-store.ts). */
 export async function costOf(tx: Tx, orgId: string, document: CostedDocument, lines: readonly CostedLine[]): Promise<Cost> {
@@ -111,11 +112,21 @@ export async function costOf(tx: Tx, orgId: string, document: CostedDocument, li
   const brought = (itemId: string, quantity: bigint, amount: bigint) =>
     (broughtFact ? [factOf({ legalEntityId, kind: broughtFact, date, itemId, ...named, layerId: document.id, quantity: quantityOf(quantity), amount: moneyOf(amount) })] : [])
   if (!carriesCost(await readCostFrom(tx, orgId), document.kind, document.date)) {
+    // Until the cost is kept, goods go back to a supplier at the price they were bought for: «Претензии» are to close all the same.
+    if (document.kind === "supplier_return") return { ...NO_COST, facts: [...goods].map(([itemId, one]) => factOf({ legalEntityId, kind: "return.cost", date, itemId, ...named, quantity: quantityOf(one.quantity), amount: moneyOf(one.amount) })) }
+    if (document.kind === "customer_return" || document.kind === "receipt_correction") return NO_COST
     return { ...NO_COST, facts: [...goods].flatMap(([itemId, one]) => (one.amount > 0n ? brought(itemId, one.quantity, one.amount) : [])) }
   }
   const line = (itemId: string, layerId: string, direction: ValueLine["direction"], quantity: bigint, amount: bigint): ValueLine =>
     ({ legalEntityId, itemId, layerId, date, direction, quantity: quantityOf(quantity), amount: moneyOf(amount) })
 
+  if (document.kind === "customer_return") return broughtBack(tx, orgId, document, goods)
+  if (document.kind === "receipt_correction") {
+    // The same batch is cheaper or dearer from this day on; what was sold of it is not counted again (rule B-475).
+    const batch = document.source?.id ?? ""
+    const kept: { itemId: string } | null = await tx.whValueEntry.findFirst({ where: { organizationId: orgId, documentId: batch, layerId: batch }, select: { itemId: true } })
+    return kept ? { ...NO_COST, value: [...goods].flatMap(([itemId, one]) => (one.amount === 0n ? [] : [line(itemId, batch, "in", 0n, one.amount)])) } : NO_COST
+  }
   if (BRINGS.includes(document.kind)) {
     // «По цене последнего прихода» (rule B-485): only an opening stock without a sum, and only until the organization works for real.
     const unpriced = document.kind === "opening" && await isTrial(tx, orgId, legalEntityId) ? [...goods].filter(([, one]) => one.amount === 0n).map(([itemId]) => itemId) : []
@@ -138,6 +149,36 @@ export async function costOf(tx: Tx, orgId: string, document: CostedDocument, li
       // A transfer leaves the batch what it was: the goods only stand on another warehouse (note 31).
       if (document.kind === "transfer") cost.value.push(line(itemId, part.layerId, "in", part.quantity, part.amount))
       if (kind) cost.facts.push(factOf({ legalEntityId, kind, date, itemId, account, costItemId, layerId: part.layerId, quantity: quantityOf(part.quantity), amount: moneyOf(part.amount) }))
+    }
+  }
+  if (document.kind === "supplier_return") {
+    // «Документ поступления» says the sum, the batches say the cost: what is between them is other income, or its fall (rules B-474, V-04).
+    const difference = [...goods.values()].reduce((sum, one) => sum + one.amount, 0n) - cost.facts.reduce((sum, one) => sum + toUnits(one.amount, SCALE.money), 0n)
+    if (difference !== 0n) cost.facts.push(factOf({ legalEntityId, kind: "return.difference", date, itemId: "", account: RETURN_DIFFERENCE_ACCOUNT, amount: moneyOf(difference) }))
+  }
+  return cost
+}
+
+/**
+ * Goods a buyer brings back return to the batches the sale took them from, the last of them first, at what they left with (rule B-473): the
+ * cost of the sale with a minus. What earlier returns of the same sale have brought back is there already.
+ */
+async function broughtBack(tx: Tx, orgId: string, document: CostedDocument, goods: ReadonlyMap<string, { quantity: bigint }>): Promise<Cost> {
+  const { legalEntityId, date, source } = document
+  if (!goods.size || !source) return NO_COST
+  const rows = (await tx.$queryRaw`
+    SELECT e."itemId", e."layerId", SUM(e."quantity")::text AS "quantity", SUM(e."amount")::text AS "amount"
+      FROM "wh_value_entries" e LEFT JOIN "erp_documents" l ON l."organizationId" = e."organizationId" AND l."id" = e."layerId"
+     WHERE e."organizationId" = ${orgId} AND e."direction" = 'out' AND e."itemId" IN (${Prisma.join([...goods.keys()])})
+       AND (e."documentId" = ${source.id} OR e."documentId" IN (SELECT "id" FROM "erp_documents" WHERE "organizationId" = ${orgId} AND "kind" = 'customer_return' AND "basedOnId" = ${source.id} AND "id" <> ${document.id}))
+     GROUP BY e."itemId", e."layerId", l."date", l."number" HAVING SUM(e."quantity") > 0
+     ORDER BY l."date" DESC NULLS FIRST, l."number" DESC`) as { itemId: string; layerId: string; quantity: string; amount: string }[]
+  const cost: Cost = { facts: [], value: [] }
+  for (const [itemId, { quantity }] of goods) {
+    const layers = rows.filter((row) => row.itemId === itemId).map((row) => ({ layerId: row.layerId, quantity: toUnits(row.quantity, SCALE.quantity), amount: toUnits(row.amount, SCALE.money) }))
+    for (const part of takeFromLayers(layers, quantity)) {
+      cost.value.push({ legalEntityId, itemId, layerId: part.layerId, date, direction: "out", quantity: quantityOf(-part.quantity), amount: moneyOf(-part.amount) })
+      cost.facts.push(factOf({ legalEntityId, kind: "sale.cost", date, itemId, layerId: part.layerId, rulesDay: source.day, quantity: quantityOf(-part.quantity), amount: moneyOf(-part.amount) }))
     }
   }
   return cost
