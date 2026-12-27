@@ -2067,7 +2067,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f258dbdb618d0ab196355a1a7118ee170fef2698a3816b6bcc4c38d104a8e70a",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "А-77",
@@ -7128,7 +7128,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "50dbc50e5a5ce6d04a08a60bf629843897648ad01287182b43cfb2340b7c6955",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "О-03",
@@ -7139,7 +7139,7 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6bfb11c7d5e98f5d350ad30719819e28a9814c37071fef8c7c5ea2406d79cc35",
-   "status": "not_started"
+   "status": "in_progress"
   },
   {
    "id": "К-01",
