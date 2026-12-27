@@ -24343,6 +24343,19 @@ model TrialSignup {
   personName          String
   wants               String[]  @default([])
   locale              String    @default("az")
+  /// The company's VÖEN, checked at the tax registry before the code was sent (src/lib/access-gate).
+  /// Null: a registration from before 2026-12-27.
+  voen                String?
+  registryState       String?   // active | unchecked (the registry did not answer)
+  noCopyAt            DateTime?
+  /// Where the owner's answer goes; the login once the company is made.
+  email               String?
+  /// Which of our sites sent the person (src/lib/came-from.ts).
+  cameFrom            String?
+  /// The registration reached the owner; his answer is `decision`, ALLOWED or REFUSED.
+  askedAt             DateTime?
+  decision            String?
+  decidedAt           DateTime?
   /// The solved bot check that let this number in; one check, one number.
   formChallengeSalt   String?   @unique(map: "trial_signups_form_challenge_salt_key")
   codeHash            String?
@@ -24373,6 +24386,8 @@ model TrialSignup {
 
   @@index([finishedAt], map: "trial_signups_finished_idx")
   @@index([madeOrganizationId], map: "trial_signups_made_idx")
+  @@index([voen], map: "trial_signups_voen_idx")
+  @@index([askedAt], map: "trial_signups_asked_idx")
   @@map("trial_signups")
 }
 
@@ -24400,6 +24415,12 @@ model DemoRequest {
   /// The form's solved bot check that let this request in; one per request.
   /// See src/lib/demo-center/form-challenge.ts.
   formChallengeSalt String?  @unique(map: "demo_requests_form_challenge_salt_key")
+  /// The company's VÖEN, checked at the tax registry when the form was sent (src/lib/access-gate).
+  /// Null: a request from before 2026-12-27.
+  voen             String?
+  registryState    String?   // active | unchecked (the registry did not answer)
+  /// «Will not copy the program, record the screen or pass the access on» — ticked with the request.
+  noCopyAt         DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -24419,6 +24440,7 @@ model DemoRequest {
   @@index([status, createdAt], map: "demo_requests_status_created_idx")
   @@index([emailNormalized, createdAt], map: "demo_requests_email_created_idx")
   @@index([emailDomain], map: "demo_requests_domain_idx")
+  @@index([voen], map: "demo_requests_voen_idx")
   @@map("demo_requests")
 }
 
@@ -27359,6 +27381,8 @@ model ErpDocument {
   otherBankAccountId String?
   /// The line of the bank's statement this payment is (card 034a); one line has one payment that is not marked (partial index of the migration).
   statementLineId String?
+  /// Card 040a: the line of the deposit account's own statement — the VAT of this payment.
+  depositLineId String?
   /// «Счёт учёта» of the money, named by a person; empty — the rules of accounts say it.
   moneyAccount   String?
   /// «НДС к начислению», «Это оплата НДС», «Списать НДС с депозитного счета», «Подтверждено выпиской банка».
@@ -27477,6 +27501,25 @@ model ErpVatOffsetLine {
   @@unique([organizationId, documentId, settlementDocumentId], map: "erp_vat_offset_lines_once_key")
   @@index([organizationId, settlementDocumentId], map: "erp_vat_offset_lines_settlement_idx")
   @@map("erp_vat_offset_lines")
+}
+
+/// «Списание НДС» (ERP card 040a): the VAT of a supplier's invoice that will not be taken.
+model ErpVatWriteoffLine {
+  organizationId       String
+  documentId           String
+  lineNo               Int
+  settlementDocumentId String
+  itemKind             String    @default("goods")
+  vatAccount           String
+  vatRate              String    @default("18")
+  /// Without VAT.
+  amount               Decimal   @default(0) @db.Decimal(18, 2)
+  vat                  Decimal   @default(0) @db.Decimal(18, 2)
+  paidOn               DateTime? @db.Date
+
+  @@id([organizationId, documentId, lineNo])
+  @@index([organizationId, settlementDocumentId], map: "erp_vat_writeoff_lines_settlement_idx")
+  @@map("erp_vat_writeoff_lines")
 }
 
 /// A line of «Корректировка долга» (ERP card 036): what is taken — an advance or a debt — or what it closes.

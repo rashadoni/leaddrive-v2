@@ -107,22 +107,29 @@ const posts = (path: string) => sent.filter((one) => one.method === "POST" && on
 
 const CODE = "/api/v1/public/trial/code"
 const VERIFY = "/api/v1/public/trial/verify"
+const ASK_OWNER = "/api/v1/public/trial/ask"
 const FINISH = "/api/v1/public/trial/finish"
+const COMPANY = "/api/v1/public/company-check"
+const VOEN = "9900000001"
+const found = (state: string, name: string | null) => () => json({ success: true, state, name })
 async function fillCompany() {
-  await type("start-company", "«Nümunə Ticarət» MMC")
+  answers[COMPANY] ??= found("active", "«Nümunə Ticarət» MMC")
+  await type("start-voen", VOEN)
+  await settle()
   await type("start-name", "Aysel Məmmədova")
   await type("start-phone", "050 000 00 01")
+  if (!(by("start-no-copy") as HTMLInputElement).checked) await click("start-no-copy")
 }
 const sentCode = () => json({ success: true, sentTo: "+994 50 ••• •• 01", expiresInSeconds: 600, resendInSeconds: 60 })
 
 describe("the sign-up page", () => {
-  it("says what is promised, in the person's language, and asks three things", async () => {
+  it("says what is promised, in the person's language, and that every request is looked at", async () => {
     await show(createElement(StartView))
     expect(container.querySelector("h1")!.textContent).toBe("14 gün pulsuz. Kart lazım deyil.")
-    expect(container.textContent).toContain("İki dəqiqəyə öz CRM-iniz açılır — menecer gözləmədən, zəngsiz.")
+    expect(container.textContent).toContain("VÖEN-i və WhatsApp nömrənizi yazın. Sorğuya baxıb girişi açırıq, cavab e-poçtunuza gəlir.")
     expect(container.textContent).toContain("14 gündən sonra heç nə silinmir")
     expect(container.textContent).toContain("Məlumatlar daha 30 gün saxlanılır")
-    expect([...container.querySelectorAll(".tr-steps li b")].map((step) => step.textContent)).toEqual(["Şirkət", "Kod", "Parol"])
+    expect([...container.querySelectorAll(".tr-steps li b")].map((step) => step.textContent)).toEqual(["Şirkət", "Kod", "E-poçt"])
     expect(container.querySelector('.tr-steps [aria-current="step"]')!.textContent).toBe("1Şirkət")
     expect(by("start-send")!.textContent).toBe("Kodu göndər")
     // The switch is a link per language, the current one marked.
@@ -143,14 +150,14 @@ describe("the sign-up page", () => {
     expect((by("start-want-sales") as HTMLButtonElement).disabled).toBe(false)
     await fillCompany()
     await click("start-send")
-    expect(posts(CODE)).toEqual([{ company: "«Nümunə Ticarət» MMC", name: "Aysel Məmmədova", phone: "050 000 00 01", wants: ["sales", "chat"], locale: "az", challenge: CHECK, website: "" }])
+    expect(posts(CODE)).toEqual([{ voen: VOEN, noCopy: true, company: "«Nümunə Ticarət» MMC", name: "Aysel Məmmədova", phone: "050 000 00 01", wants: ["sales", "chat"], locale: "az", challenge: CHECK, website: "" }])
   })
 
   it("a company that came for Personnel alone is offered Personnel, not a CRM", async () => {
     answers[CODE] = sentCode
     await show(createElement(StartView, { initialWants: ["hr"], from: "staffdrive" }))
     expect(all("start-want-hr")[0].getAttribute("aria-pressed")).toBe("true")
-    expect(container.textContent).toContain("şirkətinizin kadr uçotu açılır")
+    expect(container.textContent).toContain("Sorğuya baxıb kadr uçotunu açırıq")
     expect(container.textContent).not.toContain("CRM")
     // …in StaffDrive's own look and name, with what that site sells and nothing of the CRM's list.
     expect(container.querySelector('[data-site="staffdrive"] .tr-brand')!.textContent).toBe("StaffDrive")
@@ -166,14 +173,60 @@ describe("the sign-up page", () => {
     expect(posts(CODE)[0].wants).toEqual(["hr"])
   })
 
+  it("finds the company by its ten digits, without a button, and lets a closed or a made-up one no further", async () => {
+    answers[COMPANY] = found("active", "«Nümunə Ticarət» MMC")
+    await show(createElement(StartView))
+    await type("start-voen", "99 0000 00")
+    await settle()
+    expect(sent).toEqual([])
+    await type("start-voen", "99 0000 0001")
+    await settle()
+    expect((by("start-voen") as HTMLInputElement).value).toBe(VOEN)
+    expect(posts(COMPANY)).toEqual([{ voen: VOEN }])
+    expect(by("start-company-found")!.textContent).toBe("«Nümunə Ticarət» MMCŞirkət tapıldı, fəaliyyətdədir")
+    // The name is the registry's: there is no field to type another one into.
+    expect(by("start-company")).toBeNull()
+
+    answers[COMPANY] = found("missing", null)
+    await type("start-voen", "9955555555")
+    await settle()
+    expect(by("start-company-found")).toBeNull()
+    expect(by("start-company-refused")!.textContent).toContain("Bu VÖEN ilə şirkət tapılmadı.")
+    expect(by("start-company-refused")!.querySelector("a")!.getAttribute("href")).toBe("mailto:info@leaddrivecrm.org")
+    answers[COMPANY] = found("closed", "«Bağlı» MMC")
+    await type("start-voen", "9900000002")
+    await settle()
+    expect(by("start-company-refused")!.textContent).toContain("fəaliyyətini dayandırıb")
+    await type("start-name", "Aysel Məmmədova")
+    await type("start-phone", "050 000 00 01")
+    await click("start-no-copy")
+    await click("start-send")
+    expect(posts(CODE)).toEqual([])
+  })
+
+  it("while the registry is silent the name is typed by hand and the request may go", async () => {
+    answers[COMPANY] = found("unchecked", null)
+    answers[CODE] = sentCode
+    await show(createElement(StartView))
+    await fillCompany()
+    expect(container.textContent).toContain("Vergi orqanı indi cavab vermir.")
+    await click("start-send")
+    expect(by("start-error-company")!.textContent).toBe("Şirkətin adını yazın.")
+    await type("start-company", "Nümunə Yoxlanmamış")
+    expect(by("start-error-company")).toBeNull()
+    await click("start-send")
+    expect(posts(CODE)[0]).toMatchObject({ voen: VOEN, company: "Nümunə Yoxlanmamış" })
+  })
+
   it("names what is missing at its own field, and sends nothing until it is there", async () => {
+    answers[COMPANY] = found("active", "«Nümunə Ticarət» MMC")
     await show(createElement(StartView))
     await click("start-send")
-    expect(by("start-error-company")!.textContent).toBe("Şirkətin adını yazın (ən azı 2 hərf).")
+    expect(by("start-error-voen")!.textContent).toBe("VÖEN-i yazın: 10 rəqəm.")
     // Correcting the field takes its message away at the first keystroke, before any second press.
-    await type("start-company", "«Nümunə Ticarət» MMC")
-    expect(by("start-error-company")).toBeNull()
-    expect((by("start-company") as HTMLInputElement).getAttribute("aria-invalid")).toBe("false")
+    await type("start-voen", VOEN)
+    expect(by("start-error-voen")).toBeNull()
+    await settle()
     await click("start-send")
     expect(by("start-error-name")!.textContent).toBe("Adınızı yazın.")
     await type("start-name", "Aysel Məmmədova")
@@ -181,14 +234,17 @@ describe("the sign-up page", () => {
     await click("start-send")
     expect(by("start-error-phone")!.textContent).toBe("Nömrəni tam yazın: +994 50 000 00 00.")
     expect((by("start-phone") as HTMLInputElement).getAttribute("aria-invalid")).toBe("true")
-    expect(sent).toEqual([])
+    await type("start-phone", "050 000 00 01")
+    await click("start-send")
+    expect(by("start-error-noCopy")!.textContent).toBe("Davam etmək üçün bunu təsdiqləyin.")
+    expect(posts(CODE)).toEqual([])
   })
 
-  it("the three steps end inside the CRM: the code, the password, signing in with what was just set", async () => {
+  it("the three steps end at «we have your request»: the code, the e-mail — and no way in", async () => {
     answers[CODE] = sentCode
     answers[VERIFY] = () => json({ success: true, ticket: "row.123.mac" })
-    answers[FINISH] = () => json({ success: true, email: "aysel@numune.test" })
-    await show(createElement(StartView))
+    answers[ASK_OWNER] = () => json({ success: true, email: "aysel@numune.test" })
+    await show(createElement(StartView, { from: "staffdrive" }))
     await fillCompany()
     await click("start-send")
 
@@ -202,16 +258,72 @@ describe("the sign-up page", () => {
     await click("start-confirm")
     expect(posts(VERIFY)).toEqual([{ phone: "050 000 00 01", code: "123456" }])
 
-    expect(container.querySelector('.tr-steps [aria-current="step"]')!.textContent).toBe("3Parol")
-    expect(container.textContent).toContain("Giriş adınız olacaq. Təsdiq məktubu göndərmirik.")
+    expect(container.querySelector('.tr-steps [aria-current="step"]')!.textContent).toBe("3E-poçt")
+    await type("start-email", "aysel@")
+    await click("start-ask")
+    expect(by("start-error-email")!.textContent).toBe("E-poçtu tam yazın: ad@sirket.az.")
+    expect(posts(ASK_OWNER)).toEqual([])
     await type("start-email", "aysel@numune.test")
+    await click("start-ask")
+    expect(posts(ASK_OWNER)).toEqual([{ ticket: "row.123.mac", email: "aysel@numune.test", from: "staffdrive" }])
+    expect(by("start-waiting")!.textContent).toContain("Sorğunuz bizdədir")
+    expect(by("start-waiting")!.textContent).toContain("aysel@numune.test")
+    expect(by("start-password")).toBeNull()
+    expect(entry.signIns).toEqual([])
+
+    // The address may still be corrected while it waits.
+    await click("start-fix-email")
+    await type("start-email", "aysel2@numune.test")
+    answers[ASK_OWNER] = () => json({ success: true, email: "aysel2@numune.test" })
+    await click("start-ask")
+    expect(posts(ASK_OWNER).at(-1)).toMatchObject({ email: "aysel2@numune.test" })
+    expect(by("start-waiting")!.textContent).toContain("aysel2@numune.test")
+  })
+
+  it("a number that is known already is told how its request stands", async () => {
+    answers[CODE] = sentCode
+    answers[VERIFY] = () => json({ success: true, ticket: "t", waiting: true, email: "aysel@numune.test" })
+    await show(createElement(StartView))
+    await fillCompany()
+    await click("start-send")
+    await type("start-code", "123456")
+    await click("start-confirm")
+    expect(by("start-waiting")!.textContent).toContain("aysel@numune.test")
+
+    for (const [answer, testId, text] of [
+      [() => json({ success: true, allowed: true, email: "aysel@numune.test" }), "start-allowed", "Məktubu aysel@numune.test ünvanına yenidən göndərdik."],
+      [() => json({ success: false, code: "REFUSED" }, 409), "start-said-refused", "info@leaddrivecrm.org"],
+    ] as const) {
+      await act(async () => { root.unmount() })
+      root = createRoot(container)
+      answers[VERIFY] = answer
+      await show(createElement(StartView))
+      await fillCompany()
+      await click("start-send")
+      await type("start-code", "123456")
+      await click("start-confirm")
+      expect(by(testId)!.textContent, testId).toContain(text)
+    }
+  })
+
+  const invite = { token: "row.9.mac", state: "good" as const, company: "«Nümunə Ticarət» MMC", email: "aysel@numune.test" }
+
+  it("the letter's link opens on the password, and the password opens the CRM", async () => {
+    answers[FINISH] = () => json({ success: true, email: "aysel@numune.test" })
+    await show(createElement(StartView, { invite }))
+    expect(container.textContent).toContain("«Nümunə Ticarət» MMC üçün hər şey hazırdır.")
+    // The registration's steps are behind; the sign-in is the address the letter came to.
+    expect(container.querySelector(".tr-steps")).toBeNull()
+    expect((by("start-login") as HTMLInputElement).value).toBe("aysel@numune.test")
+    expect((by("start-login") as HTMLInputElement).readOnly).toBe(true)
+    expect(container.querySelector(".tr-lang a")!.getAttribute("href")).toBe("/start?lang=az&go=row.9.mac")
     await type("start-password", "qisa1")
     await click("start-finish")
     expect(by("start-error-password")!.textContent).toBe("Parol qısadır: ən azı 10 işarə.")
     expect(posts(FINISH)).toEqual([])
     await type("start-password", CHOSEN)
     await click("start-finish")
-    expect(posts(FINISH)).toEqual([{ ticket: "row.123.mac", email: "aysel@numune.test", password: CHOSEN }])
+    expect(posts(FINISH)).toEqual([{ invite: "row.9.mac", password: CHOSEN }])
 
     // Nobody is sent a temporary password: the page signs in with the one just set, and enters.
     expect(entry.signIns).toHaveLength(1)
@@ -219,6 +331,17 @@ describe("the sign-up page", () => {
     expect(entry.entered).toBe(1)
     expect(by("start-ready")!.textContent).toContain("Şirkət yaradıldı")
     expect(document.cookie).toContain("NEXT_LOCALE=az")
+  })
+
+  it("a link that is over sends the person back to their number, a used one to the sign-in page", async () => {
+    await show(createElement(StartView, { invite: { ...invite, token: "", state: "over" as const } }))
+    expect(by("start-said-inviteOver")!.textContent).toContain("Link artıq işləmir")
+    expect(by("start-voen")).not.toBeNull()
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    await show(createElement(StartView, { invite: { ...invite, state: "used" as const } }))
+    expect(by("start-said-inviteUsed")!.querySelector("a")!.getAttribute("href")).toBe("/login")
+    expect(by("start-voen")).toBeNull()
   })
 
   it("a wrong code says how many tries are left and keeps the person on the step", async () => {
@@ -234,7 +357,7 @@ describe("the sign-up page", () => {
     // «Change the number» goes back with what was typed still there.
     await click("start-change")
     expect((by("start-phone") as HTMLInputElement).value).toBe("050 000 00 01")
-    expect((by("start-company") as HTMLInputElement).value).toBe("«Nümunə Ticarət» MMC")
+    expect(by("start-company-found")!.textContent).toContain("«Nümunə Ticarət» MMC")
   })
 
   it.each([
@@ -271,21 +394,22 @@ describe("the sign-up page", () => {
   it("an e-mail that already has an account is said at the e-mail; a company made without a sign-in is not lost", async () => {
     answers[CODE] = sentCode
     answers[VERIFY] = () => json({ success: true, ticket: "t" })
-    answers[FINISH] = () => json({ success: false, code: "EMAIL_TAKEN", field: "email" }, 409)
+    answers[ASK_OWNER] = () => json({ success: false, code: "EMAIL_TAKEN", field: "email" }, 409)
     await show(createElement(StartView))
     await fillCompany()
     await click("start-send")
     await type("start-code", "123456")
     await click("start-confirm")
     await type("start-email", "aysel@numune.test")
-    await type("start-password", CHOSEN)
-    await click("start-finish")
+    await click("start-ask")
     expect(by("start-error-email")!.textContent).toBe("Bu e-poçtla artıq hesab var. Başqa e-poçt yazın və ya daxil olun.")
-    expect(entry.signIns).toEqual([])
 
-    answers[FINISH] = () => json({ success: true, email: "aysel2@numune.test" })
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    answers[FINISH] = () => json({ success: true, email: "aysel@numune.test" })
     entry.signInOk = false
-    await type("start-email", "aysel2@numune.test")
+    await show(createElement(StartView, { invite }))
+    await type("start-password", CHOSEN)
     await click("start-finish")
     expect(by("start-said-signIn")!.textContent).toContain("Hesabınız hazırdır")
     expect(by("start-said-signIn")!.querySelector("a")!.getAttribute("href")).toBe("/login")

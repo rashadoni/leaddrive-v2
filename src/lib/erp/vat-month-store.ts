@@ -13,6 +13,7 @@ import { VAT_OFFSET_KIND } from "@/lib/erp/documents"
 import { FIRST_DAY } from "@/lib/erp/entries-store"
 import { BUDGET_VAT } from "@/lib/erp/money-books"
 import { fillOffset, offsetOfMonth, type OffsetCard, type OffsetRow } from "@/lib/erp/vat-offset-store"
+import { writtenOffIn, type WrittenOff } from "@/lib/erp/vat-writeoff-store"
 import { lastDayOf, monthsAround, monthState, offsetMoment, vatWaiting, type MonthFigures, type MonthState } from "@/lib/erp/vat-offset"
 
 const units = (text: string) => toUnits(text, SCALE.money)
@@ -35,6 +36,8 @@ export interface VatMonth {
   written: { settlementDocumentId: string; account: string | null; amount: string }[]
   /** What «Заполнить» gives now: of a month without a document — its table; of a posted one — what is not in it. */
   fill: OffsetRow[]
+  /** «Списание НДС» of the month (card 040a). */
+  off: WrittenOff[]
   waits: WaitingVat
   lost: WaitingVat
   /** The VAT of sales the buyers have not paid; null — the policy of the month sends it to the budget the day of the sale. */
@@ -55,12 +58,12 @@ async function statesOf(orgId: string, legalEntityId: string, months: readonly s
   const left = (await prisma.$queryRaw`
     SELECT to_char(m."on", 'YYYY-MM') AS "month", EXISTS (
              SELECT 1 FROM (
-               SELECT ${sum("paid", true)} AS "paid", ${sum("recognized", true)} AS "taken", ${sum("charged", true)} AS "charged", ${sum("paid", false)} AS "paidEver", ${sum("recognized", false)} AS "takenEver",
+               SELECT ${sum("paid", true)} AS "paid", ${sum("recognized", true)} AS "taken", ${sum("charged", true)} - ${sum("written", false)} AS "charged", ${sum("written", false)} AS "written", ${sum("paid", false)} AS "paidEver", ${sum("recognized", false)} AS "takenEver",
                       COALESCE(BOOL_OR(v."event" = 'charged' AND v."documentId" <> v."settlementDocumentId" AND v."date" < m."on" + 1), false) AS "changed"
                  FROM "erp_vat_events" v JOIN "erp_documents" d ON d."organizationId" = v."organizationId" AND d."id" = v."settlementDocumentId" AND d."state" = 'posted' AND d."kind" = 'receipt'
-                WHERE v."organizationId" = ${orgId} AND v."legalEntityId" = ${legalEntityId} AND v."side" = 'purchase' AND v."event" IN ('charged', 'paid', 'recognized')
+                WHERE v."organizationId" = ${orgId} AND v."legalEntityId" = ${legalEntityId} AND v."side" = 'purchase' AND v."event" IN ('charged', 'paid', 'recognized', 'written')
                 GROUP BY v."settlementDocumentId") q
-              WHERE CASE WHEN q."changed" THEN LEAST(LEAST(q."paid", q."charged") - q."taken", LEAST(q."paidEver", q."charged") - q."takenEver") <> 0 ELSE q."paid" > q."taken" AND q."paidEver" > q."takenEver" END) AS "left"
+              WHERE CASE WHEN q."changed" THEN LEAST(LEAST(q."paid", q."charged") - q."taken", LEAST(q."paidEver", q."charged") - q."takenEver") <> 0 WHEN q."written" <> 0 THEN LEAST(LEAST(q."paid", q."charged") - q."taken", LEAST(q."paidEver", q."charged") - q."takenEver") > 0 ELSE q."paid" > q."taken" AND q."paidEver" > q."takenEver" END) AS "left"
       FROM unnest(ARRAY[${Prisma.join(months.map(lastDayOf))}]::date[]) m("on")`) as { month: string; left: boolean }[]
   const leftOf = new Map(left.map((one) => [one.month, one.left]))
   return months.map((month) => ({ month, state: monthState(month, now, { posted: stateOf.get(month) === "posted", written: stateOf.get(month) === "draft", left: leftOf.get(month) === true }) }))
@@ -91,9 +94,9 @@ async function figuresOf(orgId: string, legalEntityId: string, month: string, sp
 async function waitingOf(orgId: string, legalEntityId: string, on: string): Promise<{ waits: WaitingVat; lost: WaitingVat }> {
   const rows = (await prisma.$queryRaw`
     SELECT d."id", d."number", d."date", d."incomingNumber", COALESCE(c."name", '') AS "counterpartyName", v."charged"::text AS "chargedVat", v."paid"::text AS "paidVat", COALESCE(s."debt", 0)::text AS "debt", COALESCE(s."cash", 0)::text AS "cash"
-      FROM (SELECT "settlementDocumentId" AS "id", COALESCE(SUM("vat") FILTER (WHERE "event" = 'charged'), 0) AS "charged", COALESCE(SUM("vat") FILTER (WHERE "event" = 'paid'), 0) AS "paid" FROM "erp_vat_events"
-             WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${legalEntityId} AND "side" = 'purchase' AND "event" IN ('charged', 'paid') AND "date" < ${on}::date + 1
-             GROUP BY 1 HAVING COALESCE(SUM("vat") FILTER (WHERE "event" = 'charged'), 0) > COALESCE(SUM("vat") FILTER (WHERE "event" = 'paid'), 0)) v
+      FROM (SELECT "settlementDocumentId" AS "id", COALESCE(SUM(CASE "event" WHEN 'charged' THEN "vat" WHEN 'written' THEN -"vat" END), 0) AS "charged", COALESCE(SUM("vat") FILTER (WHERE "event" = 'paid'), 0) AS "paid" FROM "erp_vat_events"
+             WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${legalEntityId} AND "side" = 'purchase' AND "event" IN ('charged', 'paid', 'written') AND "date" < ${on}::date + 1
+             GROUP BY 1 HAVING COALESCE(SUM(CASE "event" WHEN 'charged' THEN "vat" WHEN 'written' THEN -"vat" END), 0) > COALESCE(SUM("vat") FILTER (WHERE "event" = 'paid'), 0)) v
       JOIN "erp_documents" d ON d."organizationId" = ${orgId} AND d."id" = v."id" AND d."state" = 'posted' AND d."kind" = 'receipt'
       LEFT JOIN "companies" c ON c."organizationId" = d."organizationId" AND c."id" = d."counterpartyId"
       LEFT JOIN LATERAL (SELECT SUM(x."amount") AS "debt", SUM(-x."amount") FILTER (WHERE w."kind" = 'cash_out') AS "cash" FROM "erp_settlements" x JOIN "erp_documents" w ON w."organizationId" = x."organizationId" AND w."id" = x."documentId"
@@ -122,9 +125,9 @@ async function writtenOf(orgId: string, card: OffsetCard): Promise<VatMonth["wri
 export async function readVatMonth(orgId: string, entity: { id: string; name: string }, month: string, now: string): Promise<VatMonth> {
   const on = lastDayOf(month)
   const [found, months, mode, { waits, lost }] = await Promise.all([offsetOfMonth(orgId, entity.id, month), statesOf(orgId, entity.id, monthsAround(month, now), now), saleVatMode(prisma, orgId, entity.id, on), waitingOf(orgId, entity.id, on)])
-  const [{ figures, buyers }, written, fill] = await Promise.all([figuresOf(orgId, entity.id, month, mode.split && mode.account ? mode.account : "217"), found ? writtenOf(orgId, found.card) : [], fillOffset(orgId, { legalEntityId: entity.id, on: found?.card.balancesOn ?? on, since: found?.since })])
+  const [off, { figures, buyers }, written, fill] = await Promise.all([writtenOffIn(orgId, entity.id, `${month}-01`, on), figuresOf(orgId, entity.id, month, mode.split && mode.account ? mode.account : "217"), found ? writtenOf(orgId, found.card) : [], fillOffset(orgId, { legalEntityId: entity.id, on: found?.card.balancesOn ?? on, since: found?.since })])
   return {
-    month, legalEntityId: entity.id, legalEntityName: entity.name, on, months, state: months.find((one) => one.month === month)!.state, figures, document: found?.card ?? null, written, fill,
+    month, legalEntityId: entity.id, legalEntityName: entity.name, on, months, state: months.find((one) => one.month === month)!.state, figures, document: found?.card ?? null, written, fill, off,
     waits, lost, buyers: mode.split ? buyers : null, splitAccount: mode.account,
   }
 }

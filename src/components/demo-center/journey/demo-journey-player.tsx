@@ -479,10 +479,10 @@ export function DemoJourneyPlayer({
         <div
           aria-hidden="true"
           data-tour-id="demo-watermark"
-          className="pointer-events-none fixed inset-x-0 bottom-0 top-[73px] z-20 grid select-none grid-cols-2 grid-rows-3 place-items-center overflow-hidden opacity-[0.04] sm:grid-cols-3 sm:grid-rows-2"
+          className="pointer-events-none fixed inset-x-0 bottom-0 top-[73px] z-20 grid select-none grid-cols-2 grid-rows-3 place-items-center overflow-hidden opacity-[0.09] sm:grid-cols-3 sm:grid-rows-2"
         >
           {Array.from({ length: 6 }, (_, index) => (
-            <span key={index} className="-rotate-12 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.18em] text-foreground sm:text-sm">
+            <span key={index} className="max-w-[30ch] -rotate-12 break-words px-2 text-center text-xs font-semibold tracking-[0.06em] text-foreground sm:text-sm">
               {watermark}
             </span>
           ))}

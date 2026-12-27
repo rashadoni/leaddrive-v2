@@ -41,7 +41,7 @@ export interface OffsetFigures { charged: string; chargedVat: string; paid: stri
 export interface OffsetLine extends OffsetFigures { settlementDocumentId: string }
 
 /** Everything the register knows of an invoice: up to the day asked, and at any time. */
-export interface RegisterSums { charged: string; chargedVat: string; paid: string; paidVat: string; taken: string; takenVat: string; paidVatEver: string; takenVatEver: string; /** Goods of it went back, or its price was changed (card 040). */ changed?: boolean }
+export interface RegisterSums { charged: string; chargedVat: string; paid: string; paidVat: string; taken: string; takenVat: string; paidVatEver: string; takenVatEver: string; /** Goods of it went back, or its price was changed (card 040). */ changed?: boolean; /** «Списание НДС» of it, whenever it was: no month takes that any more (card 040a, rule P-14a). */ written?: string; writtenVat?: string }
 /**
  * The line «Заполнить» makes of an invoice, or none (rules P-04, P-07): what was charged and paid less what was taken — by this document
  * too. An invoice more was taken of than was paid has no line, and no minus (rule I-07a). A payment a later month has already taken is
@@ -49,11 +49,12 @@ export interface RegisterSums { charged: string; chargedVat: string; paid: strin
  * charged with now, and what was taken over that comes back with a minus, in a line of its own (rule V-04).
  */
 export function lineLeft(of: RegisterSums): OffsetFigures | null {
-  const mayTake = (paid: string) => (of.changed ? least(units(paid), units(of.chargedVat)) : units(paid))
+  const off = units(of.writtenVat ?? "0")
+  const mayTake = (paid: string) => (of.changed || off > 0n ? least(units(paid), units(of.chargedVat) - off) : units(paid))
   const amount = least(mayTake(of.paidVat) - units(of.takenVat), mayTake(of.paidVatEver) - units(of.takenVatEver))
   if (amount === 0n || (amount < 0n && !of.changed)) return null
   const left = (from: string, taken: string) => text(units(from) - units(taken))
-  return { charged: left(of.charged, of.taken), chargedVat: left(of.chargedVat, of.takenVat), paid: left(of.paid, of.taken), paidVat: left(of.paidVat, of.takenVat), amount: text(amount) }
+  return { charged: left(left(of.charged, of.taken), of.written ?? "0"), chargedVat: left(left(of.chargedVat, of.takenVat), of.writtenVat ?? "0"), paid: left(of.paid, of.taken), paidVat: left(of.paidVat, of.takenVat), amount: text(amount) }
 }
 
 /** The sum without VAT that leaves the register with a VAT: VAT × 100 / 18 — 5 762,72 where 5 762,71 was paid; the kopeck stays there (rules P-07, K-02). */

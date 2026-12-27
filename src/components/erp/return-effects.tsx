@@ -22,7 +22,7 @@ const pieces = (text: string) => toUnits(text, SCALE.quantity)
 const whole = (sum: string) => manat(sum).replace(/ /g, "\u00a0")
 const plus = (sum: string) => (sum.startsWith("-") || !isSum(sum) ? manat(sum) : `+${manat(sum)}`)
 
-function Effect({ picture, from, name, big, text, more, testId }: { picture: string; from?: PictureFolder; name: string; big: ReactNode; text: ReactNode; more?: ReactNode; testId: string }) {
+export function Effect({ picture, from, name, big, text, more, testId }: { picture: string; from?: PictureFolder; name: string; big: ReactNode; text: ReactNode; more?: ReactNode; testId: string }) {
   return (
     <section className={cn(BLOCK, "flex flex-col gap-3")} data-testid={testId}>
       <div className="flex items-center gap-3"><Picture name={picture} from={from} /><h3 className="min-w-0 break-words font-bold leading-snug">{name}</h3></div>
@@ -32,7 +32,7 @@ function Effect({ picture, from, name, big, text, more, testId }: { picture: str
     </section>
   )
 }
-const FromTo = ({ from, to }: { from: string; to: string }) => <span className="flex flex-wrap items-baseline gap-x-2.5"><s className="text-lg font-medium text-muted-foreground">{figure(from)}</s><span className="text-orange-600" aria-hidden>→</span><span className="whitespace-nowrap">{manat(to)}</span></span>
+export const FromTo = ({ from, to }: { from: string; to: string }) => <span className="flex flex-wrap items-baseline gap-x-2.5"><s className="text-lg font-medium text-muted-foreground">{figure(from)}</s><span className="text-orange-600" aria-hidden>→</span><span className="whitespace-nowrap">{manat(to)}</span></span>
 const Small = ({ children }: { children: ReactNode }) => <small className="text-sm font-semibold text-muted-foreground">{children}</small>
 
 const SHOWN = 3
