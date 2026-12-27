@@ -138,7 +138,7 @@ ALTER TABLE "bill_payments" DROP COLUMN "bankAccountId"; ALTER TABLE "e_qaime_in
     await bypass(async () => {
       for (const key of [ORG, OTHER]) {
         await prisma.organization.create({ data: { id: key, name: `Tenant ${key}`, slug: key, modules: { crm: true, finance: true }, settings: { language: "az", invoice: { defaultCurrency: "AZN" } } } })
-        for (const role of ["admin", "manager", "viewer"]) await prisma.user.create({ data: { id: `${role}-${key}`, organizationId: key, email: `${role}@${key}.az`, name: role, role, preferredLanguage: "az" } })
+        for (const role of ["admin", "manager", "viewer"]) await prisma.user.create({ data: { id: `${role}-${key}`, organizationId: key, email: `${role}@${key}.az`, name: role, role, passwordHash: "x", preferredLanguage: "az" } })
       }
       await prisma.company.create({ data: { id: "c-pay", organizationId: ORG, name: "«Mərkəz Plaza» MMC", voen: "1701445512", bankAccount: "AZ21NABZ00000000137010001944", bankName: "Nümunə Bank", phone: "+994505550131" } })
       await prisma.bankAccount.createMany({ data: [{ id: "acc", organizationId: ORG, accountName: "Əsas hesab", bankName: "Bank", currency: "AZN" }, { id: "acc-usd", organizationId: ORG, accountName: "Dollar", bankName: "Bank", currency: "USD" }] })
