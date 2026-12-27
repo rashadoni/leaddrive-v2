@@ -512,6 +512,31 @@ type Page = import("@/lib/social/findings/store").FindingsPage & { can: Record<s
         expect(asked.slice(before)).not.toContain("https://report.az/rss/")
         expect((await found()).length).toBe(rows.length)
 
+        // The company's own list: a site switched off is not asked, and a story another site repeats joins the first.
+        const news = await import("@/app/api/v1/social/news-places/route")
+        type Place = { url: string; on: boolean; own: boolean; silent: boolean }
+        const press = async (body: unknown) => answer(await news.POST(request("/api/v1/social/news-places", body), undefined as never))
+        const listed = async () => (await answer(await news.GET(request("/x"), undefined as never))).body.data as Place[]
+        const one = (places: Place[], url: string) => places.find((place) => place.url === url)
+        expect([one(await listed(), "https://report.az/rss/"), one(await listed(), "https://oxu.az/feed")]).toMatchObject([{ on: true, own: false, silent: false }, { on: true, silent: true }])
+        expect(one((await press({ url: "https://oxu.az/feed", on: false })).body.data, "https://oxu.az/feed")?.on).toBe(false)
+        expect([(await press({ url: "https://report.az/rss/", remove: true })).status, (await press({ url: "https://nowhere.az", on: false })).status, (await press({ url: "x" })).status, (await press({ add: "söz" })).body.code]).toEqual([422, 404, 400, "BAD_ADDRESS"])
+        signIn(VIEWER, "viewer"); expect((await press({ url: "https://apa.az/rss", on: false })).status).toBe(403)
+        signIn(THEIRS, "admin", OTHER); expect(one(await listed(), "https://oxu.az/feed")?.on).toBe(true)
+        signIn(MANAGER, "manager")
+        const was = asked.length
+        forgetPlaces()
+        vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+          const url = String(input instanceof Request ? input.url : input); asked.push(url)
+          const said = (host: string) => new Response(`<rss><channel><item><title>Nümunə Mağaza Gəncədə yeni böyük filial açır</title><link>https://${host}/n/1</link><pubDate>${stamp(host === "apa.az" ? 2 : 1).toUTCString()}</pubDate></item></channel></rss>`)
+          return url === "https://apa.az/rss" ? said("apa.az") : url === "https://publika.az/rss/" ? said("publika.az") : url === "https://lent.az/rss" ? said("lent.az") : new Response("closed", { status: 403 })
+        }))
+        for (let i = 0; i < 2; i += 1) { await due(20); await bypass(() => runDueMonitoringSources({ organizationId: ORG })) }
+        expect(asked.slice(was)).toContain("https://apa.az/rss"); expect(asked.slice(was)).not.toContain("https://oxu.az/feed")
+        const told = await bypass(() => prisma.socialMention.findMany({ where: { organizationId: ORG, url: { contains: "/n/1" } }, select: { url: true, sourceMetadata: true } })) as Array<{ url: string; sourceMetadata: { reprints: Array<{ url: string }> } }>
+        expect(told.map((row) => [row.url, row.sourceMetadata.reprints.map((where) => where.url).sort()])).toEqual([["https://apa.az/n/1", ["https://lent.az/n/1", "https://publika.az/n/1"]]])
+        expect((await page(`shelf=any&days=7&brand=${brand.id}`)).rows.find((row: { url: string }) => row.url === "https://apa.az/n/1")?.reprints).toHaveLength(2)
+
         const off = await put(brand.id, form((await get(brand.id)).body.data, { newsWatch: false }))
         expect([off.status, off.body.data.newsWatch]).toEqual([200, false])
         expect(await due(600)).toBe(false)

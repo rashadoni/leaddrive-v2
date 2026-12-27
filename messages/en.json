@@ -25783,7 +25783,7 @@
     "whileStopped": "Searched when you follow the brand.",
     "needsLink": "A link is needed to search here.",
     "newsWatch": "News sites and open Telegram channels",
-    "newsWatchAbout": "12 Azerbaijani sites and 8 channels, about every 15 minutes. Free.",
+    "newsWatchAbout": "Azerbaijani news sites and open channels, about every 15 minutes. Free. The list: Settings, Where we look.",
     "newsHomeOnly": "Azerbaijan only",
     "newsHomeOnlyAbout": "News only about another country is left out. If a place in Azerbaijan or the brand itself is named, it stays.",
     "newsLink": "Google Alerts link (RSS)",
@@ -25827,6 +25827,46 @@
     "not": "Not about you"
   },
   "socialSettings": {
+    "news": {
+      "title": "News sites and Telegram channels",
+      "titleAbout": "Which sites and open channels we read. Switch any off or add your own.",
+      "show": "Open the list",
+      "hide": "Close the list",
+      "add": "Add a site or a channel",
+      "addressHint": "oxu.az or t.me/apa_az",
+      "addButton": "Add",
+      "checking": "Checking",
+      "addAbout": "The address is checked first: if it can be read, it joins the list.",
+      "added": "Added: {name}",
+      "kind": {
+        "site": "Sites: {n}",
+        "telegram": "Telegram: {n}"
+      },
+      "search": "Search the list",
+      "nothing": "Nothing by that name.",
+      "name": "Name",
+      "address": "Address",
+      "save": "Save",
+      "saving": "Saving",
+      "cancel": "Cancel",
+      "silent": "Could not be read last time",
+      "edit": "Change",
+      "remove": "Delete",
+      "read": "Read: {name}",
+      "all": "Show all ({n})",
+      "about": "One list for every brand, read about every 15 minutes, free of charge. Addresses we added are switched off, not deleted. Closed channels and groups are not read.",
+      "notRead": "The list could not be loaded.",
+      "problem": {
+        "BAD_ADDRESS": "This is not the address of a site or a Telegram channel. Example: oxu.az, t.me/apa_az",
+        "NOT_OPEN": "The address does not open, or the channel is closed.",
+        "NO_FEED": "The site has no news feed (RSS), so we cannot read it.",
+        "NO_FRESH": "Nothing new here in the last two weeks.",
+        "ALREADY": "This address is on the list already.",
+        "TOO_MANY": "You have 100 addresses of your own. Delete one first.",
+        "RATE_LIMITED": "Too often. Try again a little later.",
+        "other": "Could not be saved. Try again."
+      }
+    },
     "title": "Settings",
     "saving": "Saving",
     "saved": "Saved.",
@@ -26051,6 +26091,7 @@
     "seeOwn": "See them"
   },
   "socialFindings": {
+    "reprints": "{n, plural, one {The same news in # more place} other {The same news in # more places}}",
     "pausedBrands": "Paused:",
     "title": "Findings",
     "webPlace": "News sites",

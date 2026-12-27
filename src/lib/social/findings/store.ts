@@ -10,6 +10,7 @@ import { recordSocialRelevanceFeedback } from "@/lib/social/relevance-feedback"
 import { loadOrganizationZone } from "@/lib/ticketing/customer-locale"
 import { calmFindings, countShelves, findingShelf, findingTone, matchFindings, shelfRows, type FindingAsk, type FindingDecision, type FindingFact, type FindingShelf, type FindingTone } from "./model"
 import { findingsWhere } from "./where"
+import { readReprints, type Reprint } from "@/lib/social/news-watch/story"
 
 const KEPT_DAYS = 30
 /** Thirty days of the largest client are far below it; at the edge the screen says it counted the newest. */
@@ -36,6 +37,8 @@ export interface FindingView {
   parentUrl: string | null
   image: string | null
   views: number | null
+  /** Other sites and channels that printed the same piece. */
+  reprints: Reprint[]
   phone: string | null
   wantsToBuy: boolean
   decision: { kind: FindingDecision; href: string | null; who: string | null; at: string | null } | null
@@ -198,6 +201,7 @@ export async function readViews(organizationId: string, facts: readonly FindingF
       parentUrl: url && parentUrl !== url ? parentUrl : null,
       image: row.mediaObservations[0] ? `/api/v1/social/media-preview/${encodeURIComponent(row.mediaObservations[0].id)}` : news ? link(meta.imageUrl) : null,
       views: row.reach > 0 ? row.reach : null,
+      reprints: readReprints(meta),
       phone: said(record(meta.phoneLead).phone) ?? said(record(meta.phoneLead).normalizedPhone),
       wantsToBuy: triage.leadIntent === true,
       decision: fact.decision ? { kind: fact.decision, href: href[fact.decision] ?? null, who: fact.decision === "task" ? doerOf(row.taskId) : row.handledBy ? nameOf.get(row.handledBy) ?? null : null, at: row.handledAt?.toISOString() ?? null } : null,
