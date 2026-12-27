@@ -9,7 +9,7 @@ import { useTranslations } from "next-intl"
 import { Printer } from "lucide-react"
 import { Segments } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
-import type { DocumentKind } from "@/lib/erp/documents"
+import { isReturnKind, type StockKind } from "@/lib/erp/documents"
 import type { MoneyKind } from "@/lib/erp/money-documents"
 import { printFormOf } from "@/lib/erp/print-forms"
 import { isPrintLanguage, PRINT_LANGUAGES, type PrintLanguage } from "@/lib/erp/sum-words"
@@ -29,17 +29,17 @@ export function PrintLanguageSwitch() {
   return <Segments label={t("language")} value={language} onPick={setLanguage} testId="print-language" options={PRINT_LANGUAGES.map((key) => ({ key, name: t(`languages.${key}`) }))} />
 }
 
-const isCash = (kind: DocumentKind | MoneyKind): kind is "cash_in" | "cash_out" => kind === "cash_in" || kind === "cash_out"
+const isCash = (kind: StockKind | MoneyKind): kind is "cash_in" | "cash_out" => kind === "cash_in" || kind === "cash_out"
 /** The address of the sheet of a document; null — it has none. */
-export function printAddress(kind: DocumentKind | MoneyKind, id: string, operation: string | null | undefined, language: PrintLanguage): string | null {
+export function printAddress(kind: StockKind | MoneyKind, id: string, operation: string | null | undefined, language: PrintLanguage): string | null {
   if (!printFormOf(kind, operation)) return null
-  return `/api/v1/${isCash(kind) ? "accounting/payments" : "warehouse/documents"}/${kind}/${encodeURIComponent(id)}/print/export?lang=${language}`
+  return `/api/v1/${isCash(kind) ? "accounting/payments" : isReturnKind(kind) ? "warehouse/returns" : "warehouse/documents"}/${kind}/${encodeURIComponent(id)}/print/export?lang=${language}`
 }
 
 const GO = "font-semibold text-orange-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300"
 /** The command «Печать»: two languages under one button. A document without a sheet has no such command. */
 export function PrintCommand({ kind, id, operation, plain = false, tall = false }: {
-  kind: DocumentKind | MoneyKind; id: string; operation?: string | null; /** In a row of a list: a link instead of a button. */ plain?: boolean; /** Beside the large buttons of the simple look. */ tall?: boolean
+  kind: StockKind | MoneyKind; id: string; operation?: string | null; /** In a row of a list: a link instead of a button. */ plain?: boolean; /** Beside the large buttons of the simple look. */ tall?: boolean
 }) {
   const t = useTranslations("erpWork.print")
   const [, setLanguage] = usePrintLanguage()

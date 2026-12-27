@@ -120,6 +120,8 @@ export interface ReturnSource {
   vatTaken: string
   /** «Выделение НДС из дохода» on the day of the sale. */
   split: boolean
+  /** The accounts «Счёт НДС» of a return is chosen from: the ones the VAT of purchases stands on. */
+  vatAccounts: { code: string; name: string }[]
 }
 export async function readReturnSource(orgId: string, kind: ReturnKind, sourceId: string, without: { id: string; date: string; number: string; warehouseId: string | null } | null = null): Promise<ReturnSource> {
   const source = await sourceOf(prisma, orgId, kind, sourceId)
@@ -129,17 +131,18 @@ export async function readReturnSource(orgId: string, kind: ReturnKind, sourceId
   const items = [...new Set(lines.map((line) => line.itemId))]
   const at = { date: without?.date ?? now, number: without?.number ?? "\uffff", without: without?.id ?? "" }
   const warehouseId = without?.warehouseId ?? source.warehouseId
-  const [entity, party, contracts, warehouses, products, debt, [taken], mode, costFrom] = await Promise.all([
+  const [entity, party, contracts, warehouses, products, debt, [taken], mode, costFrom, chart] = await Promise.all([
     prisma.erpLegalEntity.findFirst({ where: { organizationId: orgId, id: source.legalEntityId }, select: { name: true } }) as Promise<{ name: string } | null>,
     prisma.company.findFirst({ where: { organizationId: orgId, id: source.counterpartyId ?? "" }, select: { name: true } }) as Promise<{ name: string } | null>,
     readContracts(orgId, { ids: source.contractId ? [source.contractId] : [] }),
     prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<{ id: string; name: string }[]>,
     prisma.product.findMany({ where: { organizationId: orgId, id: { in: items } }, select: { id: true, name: true, unit: true } }) as Promise<{ id: string; name: string; unit: string | null }[]>,
     debtAt(prisma, orgId, side, sourceId, at),
-    (kind === "receipt_correction" ? prisma.$queryRaw`SELECT COALESCE(SUM("vat"), 0)::text AS "vat" FROM "erp_vat_events" WHERE "organizationId" = ${orgId} AND "settlementDocumentId" = ${sourceId} AND "side" = 'purchase' AND "event" = 'recognized' AND "documentId" <> ${at.without}` : [{ vat: "0" }]) as Promise<{ vat: string }[]> | { vat: string }[],
+    (side === "supplier" ? prisma.$queryRaw`SELECT COALESCE(SUM("vat"), 0)::text AS "vat" FROM "erp_vat_events" WHERE "organizationId" = ${orgId} AND "settlementDocumentId" = ${sourceId} AND "side" = 'purchase' AND "event" = 'recognized' AND "documentId" <> ${at.without}` : [{ vat: "0" }]) as Promise<{ vat: string }[]> | { vat: string }[],
     kind === "customer_return" ? saleVatMode(prisma, orgId, source.legalEntityId, wallClock(source.date).slice(0, 10)) : null,
-    readCostFrom(prisma, orgId),
+    readCostFrom(prisma, orgId), goods ? readChart(orgId) : [],
   ])
+  const groups = groupCodes(chart)
   const product = new Map(products.map((row) => [row.id, row]))
   const leaves = goods === "out"
   const [stock, layers] = await Promise.all([
@@ -152,7 +155,7 @@ export async function readReturnSource(orgId: string, kind: ReturnKind, sourceId
   return {
     kind, now, document: { id: source.id, kind: source.kind, number: source.number, date: wallClock(source.date), incomingNumber: source.incomingNumber, incomingDate: isoDay(source.incomingDate) },
     legalEntityId: source.legalEntityId, legalEntityName: entity?.name ?? "", counterpartyId: source.counterpartyId ?? "", counterpartyName: party?.name ?? "", contractId: source.contractId ?? "", contractName: contracts[0]?.name ?? "",
-    warehouseId, warehouses, priceMode: source.priceMode, debt, vatTaken: money(taken?.vat), split: mode?.split === true,
+    warehouseId, warehouses, priceMode: source.priceMode, debt, vatTaken: money(taken?.vat), split: mode?.split === true, vatAccounts: chart.filter((one) => one.code.startsWith("241.") && !groups.has(one.code)).map(({ code, name }) => ({ code, name })),
     lines: lines.map((line) => ({
       ...line, itemName: product.get(line.itemId)?.name ?? "", unit: product.get(line.itemId)?.unit ?? "", stock: leaves ? stock.get(line.itemId) ?? "0.000" : null,
       batches: (layers.get(line.itemId) ?? []).flatMap((one: { layerId: string; quantity: bigint }) => { const from = paper.get(one.layerId); return from ? [{ number: from.number, date: wallClock(from.date), quantity: fromUnits(one.quantity, SCALE.quantity) }] : [] }),
@@ -225,7 +228,8 @@ export async function readReturn(orgId: string, kind: ReturnKind, id: string): P
     head.vatAccount ? accountNames(orgId, [head.vatAccount]) : ({} as Record<string, string>),
   ])
   const goods = new Map(source.lines.map((line) => [line.lineNo, line]))
-  const cost = new Map(costs.map((row) => [row.itemId, money(row.amount)]))
+  // The cost of a sale is taken back below zero; on the document it is what the goods cost.
+  const cost = new Map(costs.map((row) => [row.itemId, money(row.amount).replace("-", "")]))
   const totals = totalsOf(rows), stand = stands.get(id) ?? { opened: "0.00", left: "0.00" }
   return {
     id, kind, number: head.number, date, state: head.state, legalEntityId: head.legalEntityId, legalEntityName: source.legalEntityName, counterpartyId: head.counterpartyId, counterpartyName: source.counterpartyName, total: totals.total, totals,
@@ -256,7 +260,7 @@ async function readSourceAnyway(orgId: string, kind: ReturnKind, sourceId: strin
     const products: { id: string; name: string; unit: string | null }[] = await prisma.product.findMany({ where: { organizationId: orgId, id: { in: rows.map((row) => row.itemId) } }, select: { id: true, name: true, unit: true } })
     return {
       kind, now, document: { id: head.id, kind: head.kind, number: head.number, date: wallClock(head.date), incomingNumber: head.incomingNumber, incomingDate: isoDay(head.incomingDate) }, legalEntityId: head.legalEntityId, legalEntityName: entity?.name ?? "",
-      counterpartyId: head.counterpartyId ?? "", counterpartyName: party?.name ?? "", contractId: head.contractId ?? "", contractName: "", warehouseId: without.warehouseId, warehouses: [], priceMode: head.priceMode, debt: "0.00", vatTaken: "0.00", split: false,
+      counterpartyId: head.counterpartyId ?? "", counterpartyName: party?.name ?? "", contractId: head.contractId ?? "", contractName: "", warehouseId: without.warehouseId, warehouses: [], priceMode: head.priceMode, debt: "0.00", vatTaken: "0.00", split: false, vatAccounts: [],
       lines: rows.map((row) => {
         const own = products.find((one) => one.id === row.itemId)
         return { lineNo: row.sourceLineNo ?? row.lineNo, itemId: row.itemId, itemName: own?.name ?? "", unit: own?.unit ?? "", quantity: "0.000", sold: decimal(row.quantity, SCALE.quantity), price: decimal(row.price, SCALE.priceKept), vatRate: row.vatRate as VatRate, amount: "0.00", vat: "0.0000", total: "0.00", stock: null, batches: [] }

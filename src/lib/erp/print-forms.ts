@@ -5,9 +5,8 @@
  */
 import { WITHOUT_CONTRACT } from "@/lib/erp/contracts"
 import { formatFigure, SCALE, toUnits, fromUnits } from "@/lib/erp/document-math"
-import type { DocumentKind } from "@/lib/erp/documents"
+import type { StockKind } from "@/lib/erp/documents"
 import { isServices } from "@/lib/erp/documents"
-import type { DocumentCard } from "@/lib/erp/documents-store"
 import type { PrintSigners } from "@/lib/erp/legal-entity"
 import type { MoneyKind } from "@/lib/erp/money-documents"
 import { sheetNumber } from "@/lib/erp/operations"
@@ -16,11 +15,15 @@ import { cashDayText } from "@/lib/erp/cash-book"
 import { cashFigure, sumInWords, type PrintLanguage } from "@/lib/erp/sum-words"
 
 export type PrintForm = "cashIn" | "cashOut" | "receipt" | "sale"
+/** The goods of a return go with a paper too (card 040). */
+export type SheetForm = PrintForm | "customerReturn" | "supplierReturn"
 /** «Печать»: which sheet a document has; null — none in this version (rule B-904 waits to be seen). */
-export function printFormOf(kind: DocumentKind | MoneyKind, operation?: string | null): PrintForm | null {
+export function printFormOf(kind: StockKind | MoneyKind, operation?: string | null): SheetForm | null {
   if (kind === "cash_in") return "cashIn"
   if (kind === "cash_out") return "cashOut"
   if (kind === "sale") return "sale"
+  if (kind === "customer_return") return "customerReturn"
+  if (kind === "supplier_return") return "supplierReturn"
   return kind === "receipt" && !isServices(kind, operation === "services" ? "services" : "goods") ? "receipt" : null
 }
 
@@ -28,19 +31,19 @@ export interface PrintParty { name: string; requisites: string }
 
 const WORDS = {
   az: {
-    names: { cashIn: "Kassa mədaxil orderi", cashOut: "Kassa məxaric orderi", receipt: "Mədaxil qaiməsi", sale: "Məxaric qaiməsi" } as Record<PrintForm, string>,
+    names: { cashIn: "Kassa mədaxil orderi", cashOut: "Kassa məxaric orderi", receipt: "Mədaxil qaiməsi", sale: "Məxaric qaiməsi", customerReturn: "Alıcıdan qaytarma qaiməsi", supplierReturn: "Təchizatçıya qaytarma qaiməsi" } as Record<SheetForm, string>,
     title: (name: string, number: string, day: string) => `${name} № ${number}, ${day}`, stub: "Kassa mədaxil orderinə qəbz", debit: "Debet", credit: "Kredit", amount: "Məbləğ, AZN", from: "Qəbul olunub", to: "Verilsin", basis: "Əsas", sum: "Məbləğ", vat: "O cümlədən ƏDV", attached: "Əlavə",
     director: "Rəhbər", accountant: "Baş mühasib", cashierTook: "Kassir qəbul etdi", cashierGave: "Kassir verdi", got: "Aldım", contract: "Müqavilə", stamp: "M.Y.",
     supplier: "Təchizatçı", buyer: "Alıcı", columns: { n: "№", item: "Mal", places: "Yer", quantity: "Miqdar", price: "Qiymət", total: "Məbləğ" }, total: "Cəmi", vatSum: "ƏDV məbləği", count: (count: number, sum: string) => (sum ? `Cəmi ${count} ad mal, ${sum} AZN məbləğində` : `Cəmi ${count} ad mal`), gave: "Təhvil verdi", took: "Qəbul etdi", more: "davamı",
   },
   ru: {
-    names: { cashIn: "Приходный кассовый ордер", cashOut: "Расходный кассовый ордер", receipt: "Приходная накладная", sale: "Расходная накладная" } as Record<PrintForm, string>,
+    names: { cashIn: "Приходный кассовый ордер", cashOut: "Расходный кассовый ордер", receipt: "Приходная накладная", sale: "Расходная накладная", customerReturn: "Накладная на возврат от покупателя", supplierReturn: "Накладная на возврат поставщику" } as Record<SheetForm, string>,
     title: (name: string, number: string, day: string) => `${name} № ${number} от ${day} г.`, stub: "Квитанция к приходному кассовому ордеру", debit: "Дебет", credit: "Кредит", amount: "Сумма, AZN", from: "Принято от", to: "Выдать", basis: "Основание", sum: "Сумма", vat: "В том числе НДС", attached: "Приложение",
     director: "Руководитель", accountant: "Главный бухгалтер", cashierTook: "Получил кассир", cashierGave: "Выдал кассир", got: "Получил", contract: "Договор", stamp: "М.П.",
     supplier: "Поставщик", buyer: "Покупатель", columns: { n: "№", item: "Товар", places: "Мест", quantity: "Количество", price: "Цена", total: "Сумма" }, total: "Итого", vatSum: "Сумма НДС", count: (count: number, sum: string) => (sum ? `Всего наименований ${count}, на сумму ${sum} AZN` : `Всего наименований ${count}`), gave: "Отпустил", took: "Получил", more: "продолжение",
   },
 } as const satisfies Record<PrintLanguage, unknown>
-export const printName = (form: PrintForm, language: PrintLanguage) => WORDS[language].names[form]
+export const printName = (form: SheetForm, language: PrintLanguage) => WORDS[language].names[form]
 
 // Orders of the cash desk (rule D-41)
 
@@ -93,13 +96,15 @@ export interface GoodsSheet {
   more: string
 }
 const quantity = (figure: string, unit: string) => [formatFigure(figure, SCALE.quantity).replace(/,?0+$/, ""), unit].filter(Boolean).join(" ")
+/** What a sheet of goods needs of its document. */
+export interface GoodsPaper { kind: StockKind; number: string; date: string; totals: { amount: string; vat: string; total: string }; lines: readonly { itemName: string; quantity: string; unit: string; price: string; amount: string }[] }
 /** `sums` — whether the person who prints sees what the goods cost: without it the sheet has the goods and the quantities alone. */
-export function goodsSheet(card: Pick<DocumentCard, "kind" | "number" | "date" | "totals" | "lines">, ours: PrintParty, theirs: PrintParty, sums: boolean, language: PrintLanguage): GoodsSheet {
+export function goodsSheet(card: GoodsPaper, ours: PrintParty, theirs: PrintParty, sums: boolean, language: PrintLanguage): GoodsSheet {
   const words = WORDS[language]
-  const [supplier, buyer] = card.kind === "sale" ? [ours, theirs] : [theirs, ours]
+  const [supplier, buyer] = card.kind === "sale" || card.kind === "customer_return" ? [ours, theirs] : [theirs, ours]
   const { columns } = words
   return {
-    title: words.title(words.names[card.kind === "sale" ? "sale" : "receipt"], sheetNumber(card.number), cashDayText(card.date.slice(0, 10), language)), supplier: { word: words.supplier, party: supplier }, buyer: { word: words.buyer, party: buyer },
+    title: words.title(words.names[printFormOf(card.kind) ?? "receipt"], sheetNumber(card.number), cashDayText(card.date.slice(0, 10), language)), supplier: { word: words.supplier, party: supplier }, buyer: { word: words.buyer, party: buyer },
     columns: [
       { word: columns.n, width: 10 }, { word: columns.item, width: 0 }, { word: columns.places, width: 16 }, { word: columns.quantity, right: true, width: 30 }, ...(sums ? [{ word: columns.price, right: true, width: 28 }, { word: columns.total, right: true, width: 32 }] : []),
     ],

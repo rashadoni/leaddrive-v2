@@ -791,7 +791,8 @@
     "accountingMoneyFlow": "Pul vəsaitlərinin qalıqları və hərəkəti maddələr üzrə",
     "accountingUnpaid": "Kimə xatırlatmaq lazımdır; kassa kitabı və çap da buradadır",
     "accountingCashBook": "Hər günün vərəqi, PDF-də iki nüsxədə",
-    "accountingVat": "Büdcəyə nə qədər ƏDV ödəməli və hansı ƏDV əvəzləşir"
+    "accountingVat": "Büdcəyə nə qədər ƏDV ödəməli və hansı ƏDV əvəzləşir",
+    "warehouseReturns": "Alıcı malı qaytarıb, təchizatçıya mal qaytarırıq və ya qiymət dəyişib"
   },
   "skillRouting": {
     "title": "Kim hansı müraciətə baxır",
@@ -1451,7 +1452,8 @@
     "accountingMoneyFlow": "Pul haradan gəlib, haraya gedib",
     "accountingUnpaid": "Ödənilməmiş hesablar",
     "accountingCashBook": "Kassa kitabı",
-    "accountingVat": "Ayın ƏDV-si"
+    "accountingVat": "Ayın ƏDV-si",
+    "warehouseReturns": "Qaytarma və qiymət dəyişikliyi"
   },
   "auth": {
     "privacyPolicy": "Məxfilik siyasəti",
@@ -44545,6 +44547,21 @@
           "text": "Satışın ƏDV-sindən təchizatçıya ödədiyiniz ƏDV çıxılır. Hər rəqəmə basıb haradan gəldiyini görün."
         },
         "trouble": "Səhv etdiniz? «Dəyiş» düyməsini basın və ya «Daha çox» açıb keçirilməni ləğv edin."
+      },
+      "returns": {
+        "one": {
+          "name": "Nə baş verdiyini və qaiməni seçin",
+          "text": "Qiymətləri, ƏDV-ni və müqaviləni proqram həmin qaimədən özü götürür."
+        },
+        "two": {
+          "name": "Neçəsinin qayıtdığını yazın",
+          "text": "Aşağıda dərhal görünür: anbar, borc və ƏDV necə dəyişəcək. Hələ heç nə yazılmayıb."
+        },
+        "three": {
+          "name": "Pul və e-qaimə",
+          "text": "Qaimə ödənilmişdisə, sənəd pulu kimin qaytarmalı olduğunu deyir. E-qaimə ayın sonuna qədər təsdiqlənməlidir."
+        },
+        "trouble": "Səhv etdiniz? «Dəyiş» düyməsini basın və ya «Daha çox» açıb keçirilməni ləğv edin: hər şey əvvəlki kimi olacaq."
       }
     },
     "start": {
@@ -44593,7 +44610,10 @@
       "writeoff": "{count} mal silindi",
       "surplus": "Artıq çıxan {count} mal yazıldı",
       "opening": "İlk qalıqlar: {count} mal",
-      "stocktaking": "{place}: {count} mal sayıldı"
+      "stocktaking": "{place}: {count} mal sayıldı",
+      "customer_return": "{party} qaytarıb: {count, plural, one {# mal} other {# mal}}",
+      "supplier_return": "{party} üçün qaytarılıb: {count, plural, one {# mal} other {# mal}}",
+      "receipt_correction": "{party}: qiymət dəyişib"
     },
     "kinds": {
       "receipt": {
@@ -44805,7 +44825,10 @@
         "surplus": "Artıq çıxdı",
         "opening": "İlk qalıq",
         "stocktaking": "Sayıldı",
-        "operation": "Ləğv olundu: {party}"
+        "operation": "Ləğv olundu: {party}",
+        "customer_return": "Qaytarılıb: {party}",
+        "supplier_return": "Təchizatçıya qaytarılıb: {party}",
+        "receipt_correction": "Qiymət dəyişib: {party}"
       },
       "movesPlain": {
         "receipt": "Gəldi",
@@ -44816,7 +44839,10 @@
         "surplus": "Artıq çıxdı",
         "opening": "İlk qalıq",
         "stocktaking": "Sayıldı",
-        "operation": "Ləğv olundu"
+        "operation": "Ləğv olundu",
+        "customer_return": "Qaytarılıb",
+        "supplier_return": "Təchizatçıya qaytarılıb",
+        "receipt_correction": "Qiymət dəyişib"
       }
     },
     "steps": {
@@ -44926,12 +44952,17 @@
         "writeoff": "Çatışmayanı sil",
         "pay": "Təchizatçıya ödə",
         "paid": "Alıcı ödədi",
-        "paidCash": "Alıcı nağd ödədi"
+        "paidCash": "Alıcı nağd ödədi",
+        "customer_return": "Alıcı malı qaytarıb",
+        "supplier_return": "Təchizatçıya qaytar",
+        "receipt_correction": "Təchizatçı qiyməti dəyişib"
       },
       "wholeInvoice": "Bütün qaimə üzrə ödəniş açılır, məbləği dəyişmək olar",
       "serviceSaid": "{party} xidmət göstərib",
       "serviceDone": "Xidmət uçota düşdü",
-      "serviceAnother": "Daha bir xidmət"
+      "serviceAnother": "Daha bir xidmət",
+      "howMuchBack": "Neçəsinin qayıtdığını yazacaqsınız",
+      "newPrice": "Yalnız yeni qiyməti yazacaqsınız"
     },
     "feed": {
       "title": "Sənədlər",
@@ -45085,6 +45116,10 @@
         "chart": {
           "name": "Anbar və uçot uyğundurmu",
           "text": "Say hər iki yerdə eynidirmi"
+        },
+        "reversal": {
+          "name": "Qaytarma",
+          "text": "Mal qayıdıb və ya qiymət dəyişib"
         }
       }
     },
@@ -45268,7 +45303,8 @@
       "sides": {
         "all": "Hamısı",
         "sale": "Satışlar",
-        "receipt": "Alışlar"
+        "receipt": "Alışlar",
+        "after": "Qaytarmalar və avanslar"
       },
       "allDone": "Hamısı yazılıb",
       "allDoneText": "Nömrəsiz sənəd qalmayıb.",
@@ -45277,7 +45313,11 @@
       "written": "İndi yazdıqlarınız",
       "kinds": {
         "sale": "Satış",
-        "receipt": "Alış"
+        "receipt": "Alış",
+        "customer_return": "Alıcının qaytarması",
+        "supplier_return": "Təchizatçıya qaytarma",
+        "receipt_correction": "Yeni qiymət",
+        "advance_invoice": "Avansa hesab-faktura"
       },
       "late": "gecikib",
       "question": "E-qaimənin nömrəsi neçədir?",
@@ -45791,7 +45831,9 @@
         "advanceOut": "təchizatçıya avans hesabı",
         "advanceIn": "alıcıdan avans hesabı",
         "budgetVat": "büdcəyə ƏDV hesabı",
-        "counter": "sənədin özündəki xərc və ya gəlir hesabı"
+        "counter": "sənədin özündəki xərc və ya gəlir hesabı",
+        "claim": "təchizatçıya iddia hesabı",
+        "returnVat": "sənədin özündə qaytarmanın ƏDV hesabı"
       },
       "ofKind": "{kind}: {account}",
       "ofAll": "Bütün sənədlər: {account}",
@@ -45810,7 +45852,10 @@
         "cash_in": "kassaya gələn pul",
         "cash_out": "kassadan ödəniş",
         "debt_adjustment": "borcun düzəlişi",
-        "vat_offset": "ƏDV əvəzləşdirilməsi"
+        "vat_offset": "ƏDV əvəzləşdirilməsi",
+        "customer_return": "alıcıdan qaytarma",
+        "supplier_return": "təchizatçıya qaytarma",
+        "receipt_correction": "qiymət dəyişikliyi"
       },
       "toDocument": "Sənədi aç",
       "toPolicy": "Siyasəti aç",
@@ -46070,7 +46115,10 @@
         "writeoff": "{count, plural, one {# silinmə} other {# silinmə}}",
         "requisition": "{count, plural, one {# öz ehtiyacımıza} other {# öz ehtiyacımıza}}",
         "opening": "{count, plural, one {# başlanğıc qalıq} other {# başlanğıc qalıq}}",
-        "stocktaking": "{count, plural, one {# sayım} other {# sayım}}"
+        "stocktaking": "{count, plural, one {# sayım} other {# sayım}}",
+        "customer_return": "{count, plural, one {# alıcıdan qaytarma} other {# alıcıdan qaytarma}}",
+        "supplier_return": "{count, plural, one {# təchizatçıya qaytarma} other {# təchizatçıya qaytarma}}",
+        "receipt_correction": "{count, plural, one {# qiymət dəyişikliyi} other {# qiymət dəyişikliyi}}"
       }
     },
     "openingSums": {
@@ -46121,7 +46169,10 @@
         "advance_invoice": "Avans üçün hesab-faktura uçota nə yazdı?",
         "debt_adjustment": "Bu düzəliş uçota nə yazıb?",
         "reconciliation": "Bu akt uçota nə yazıb?",
-        "vat_offset": "Bu əvəzləşdirmə uçota nə yazdı?"
+        "vat_offset": "Bu əvəzləşdirmə uçota nə yazdı?",
+        "customer_return": "Bu qaytarma uçota nə yazıb?",
+        "supplier_return": "Bu qaytarma uçota nə yazıb?",
+        "receipt_correction": "Yeni qiymət uçota nə yazıb?"
       },
       "papers": {
         "sale": "Satış",
@@ -46140,7 +46191,10 @@
         "advance_invoice": "Avans üçün hesab-faktura",
         "debt_adjustment": "Borcun düzəlişi",
         "reconciliation": "Üzləşmə aktı",
-        "vat_offset": "ƏDV əvəzləşdirilməsi"
+        "vat_offset": "ƏDV əvəzləşdirilməsi",
+        "customer_return": "Alıcıdan qaytarma",
+        "supplier_return": "Təchizatçıya qaytarma",
+        "receipt_correction": "Qiymət dəyişikliyi"
       },
       "groups": {
         "sale_revenue": {
@@ -46307,6 +46361,56 @@
           "name": "Əvəzləşən ƏDV",
           "short": "əvəzləşmə",
           "means": "təchizatçıya ödənilən ƏDV büdcəyə borcu azaltdı"
+        },
+        "return_vat": {
+          "name": "Qaytarmanın ƏDV-si",
+          "short": "ƏDV",
+          "means": "büdcəyə borcu dəyişmir"
+        },
+        "return_vatExpense": {
+          "name": "Qaytarmanın ƏDV-si",
+          "short": "ƏDV",
+          "means": "satılanın maya dəyərindən çıxılıb"
+        },
+        "return_owed": {
+          "name": "Alıcının pulu bizdədir",
+          "short": "borcumuz",
+          "means": "qaytarana qədər borcumuzdur"
+        },
+        "return_cost": {
+          "name": "Mal təchizatçıya gedib",
+          "short": "mal",
+          "means": "anbardakı maya dəyəri ilə"
+        },
+        "return_supplierVat": {
+          "name": "Qaytarmanın ƏDV-si",
+          "short": "ƏDV",
+          "means": "daha az əvəzləşdiririk"
+        },
+        "return_difference": {
+          "name": "Qiymət fərqi",
+          "short": "fərq",
+          "means": "qaimədəki qiymət malın maya dəyərindən fərqlidir"
+        },
+        "return_debt": {
+          "name": "Təchizatçıya borcumuz",
+          "short": "borc",
+          "means": "ödənilməmiş hissə qədər azalıb"
+        },
+        "return_advance": {
+          "name": "Təchizatçıda avansımız",
+          "short": "avans",
+          "means": "malın yeni qiymətindən artıq ödəmişik"
+        },
+        "return_restore": {
+          "name": "ƏDV borca qayıdıb",
+          "short": "büdcəyə ƏDV",
+          "means": "mal ucuzlaşıb, əvəzləşən ƏDV də azalır"
+        },
+        "vat_restore": {
+          "name": "ƏDV borca qayıdıb",
+          "short": "qaytarılan ƏDV",
+          "means": "mal qaytarılıb, ƏDV-si isə artıq əvəzləşdirilmişdi"
         }
       },
       "budget": {
@@ -46340,7 +46444,9 @@
         "paidAhead": "Təchizatçılara avans",
         "gotAhead": "Alıcılardan avans",
         "taxes": "Vergilər",
-        "vatDeposit": "ƏDV depozit hesabı"
+        "vatDeposit": "ƏDV depozit hesabı",
+        "claims": "Təchizatçıya iddia",
+        "vatCost": "ƏDV maya dəyərində"
       },
       "roles": {
         "stock": "malın hesabı",
@@ -46357,7 +46463,9 @@
         "advanceOut": "təchizatçıya avans hesabı",
         "advanceIn": "alıcıdan avans hesabı",
         "budgetVat": "büdcəyə ƏDV hesabı",
-        "counter": "xərc və ya gəlir hesabı: onu sənəddə seçin"
+        "counter": "xərc və ya gəlir hesabı: onu sənəddə seçin",
+        "claim": "təchizatçıya iddia hesabı",
+        "returnVat": "qaytarmanın ƏDV hesabı: onu sənəddə seçin"
       },
       "content": {
         "sale_revenue": "Malların satışı",
@@ -46395,7 +46503,18 @@
         "adjust_advanceOut": "Зачет аванса поставщику",
         "adjust_debts": "Зачет задолженности",
         "adjust_writeoff": "Списание задолженности",
-        "vat_offset": "ƏDV-nin əvəzləşdirilməsi"
+        "vat_offset": "ƏDV-nin əvəzləşdirilməsi",
+        "return_goods": "Malların qaytarılması",
+        "return_vat": "Qaytarmanın ƏDV-si",
+        "return_vatExpense": "Qaytarmanın ƏDV-si",
+        "return_owed": "Qaytarma üzrə alıcıya borc",
+        "return_cost": "Malların tədarükçüyə qaytarılması",
+        "return_supplierVat": "Qaytarmanın ƏDV-si",
+        "return_difference": "Qaytarmanın qiymət fərqi",
+        "return_debt": "İddianın bağlanması",
+        "return_advance": "Düzəliş üzrə avans",
+        "return_restore": "ƏDV-nin bərpası",
+        "vat_restore": "ƏDV-nin bərpası"
       },
       "tab": "{name} ({count})",
       "comes": "Gəlir",
@@ -46409,7 +46528,8 @@
         "due": "Debitor borcları",
         "vatOffsets": "ƏDV əvəzləşdirilmələri",
         "saleVat": "ƏDV Satışlar",
-        "saleSettlements": "ƏDV Alıcılarla bölünmüş qarşılıqlı hesablamalar"
+        "saleSettlements": "ƏDV Alıcılarla bölünmüş qarşılıqlı hesablamalar",
+        "vatPresented": "Təqdim edilmiş ƏDV"
       },
       "columns": {
         "n": "N",
@@ -46449,14 +46569,44 @@
         "vatOnly": "ƏDV",
         "payNumber": "Ödəniş sənədinin nömrəsi",
         "payDate": "Ödəniş sənədinin tarixi",
-        "operationCode": "Əməliyyat növünün kodu"
+        "operationCode": "Əməliyyat növünün kodu",
+        "vatAccount": "ƏDV hesabı"
       },
       "contractOf": "Müqavilə {name}",
       "withoutContract": "Müqaviləsiz",
       "takenBack": "uçotdan çıxılıb",
       "emptySide": "ikinci hesab yoxdur",
       "emptyTwin": "Bu sənəd uçotda heç nə yazmır: pulun yerini onun cütü olan sənəd artıq dəyişib.",
-      "goes": "Məxaric"
+      "goes": "Məxaric",
+      "ofReturns": {
+        "customer_return": {
+          "sale_revenue": {
+            "name": "Satış azalıb",
+            "short": "gəlir",
+            "means": "alıcının borcu və gəlirimiz azalıb"
+          },
+          "sale_cost": {
+            "name": "Mal anbara qayıdıb",
+            "short": "maya dəyəri",
+            "means": "satıldığı maya dəyəri ilə"
+          }
+        },
+        "receipt_correction": {
+          "purchase_goods": {
+            "name": "Malın maya dəyəri",
+            "short": "mal",
+            "means": "qiymət fərqi qədər dəyişib"
+          },
+          "purchase_vat": {
+            "name": "Təchizatçının ƏDV-si",
+            "short": "ƏDV",
+            "means": "qiymətlə birlikdə dəyişib"
+          }
+        }
+      },
+      "between": "{debit} ← {credit}",
+      "returnedGoods": "Qayıtma",
+      "presented": "Təchizatçı tərəfindən ƏDV təqdim edilib"
     },
     "own": {
       "ask": {
@@ -46669,7 +46819,10 @@
         "cash_in": "Kassaya gələn pul ləğv olunub",
         "cash_out": "Kassadan ödəniş ləğv olunub",
         "debt_adjustment": "Borcun düzəlişi ləğv edilib",
-        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub"
+        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub",
+        "customer_return": "Alıcının qaytarması ləğv olunub",
+        "supplier_return": "Təchizatçıya qaytarma ləğv olunub",
+        "receipt_correction": "Qiymət dəyişikliyi ləğv olunub"
       },
       "takenOf": {
         "receipt": "{party}: mal qəbulu ləğv olunub",
@@ -46685,7 +46838,10 @@
         "cash_in": "Kassaya gələn pul ləğv olunub: {party}",
         "cash_out": "Kassadan ödəniş ləğv olunub: {party}",
         "debt_adjustment": "Borcun düzəlişi ləğv edilib: {party}",
-        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub: {party}"
+        "vat_offset": "ƏDV əvəzləşdirilməsi ləğv olunub: {party}",
+        "customer_return": "{party}: qaytarma ləğv olunub",
+        "supplier_return": "{party}: təchizatçıya qaytarma ləğv olunub",
+        "receipt_correction": "{party}: qiymət dəyişikliyi ləğv olunub"
       },
       "pickAnother": "Başqasını seç",
       "already": "Artıq ləğv olunub: {day}.",
@@ -46981,7 +47137,10 @@
         "cash_in": "kassaya pul gəldi",
         "cash_out": "kassadan ödədik",
         "debt_adjustment": "borc düzəldilib",
-        "vat_offset": "ƏDV əvəzləşdirilib"
+        "vat_offset": "ƏDV əvəzləşdirilib",
+        "customer_return": "alıcı malı qaytarıb",
+        "supplier_return": "mal təchizatçıya qaytarılıb",
+        "receipt_correction": "təchizatçı qiyməti dəyişib"
       },
       "openDocument": "Sənədi aç",
       "dt": "Dt",
@@ -47614,7 +47773,9 @@
         "receipt": "Gəliş {number}, {day}",
         "sale": "Satış {number}, {day}",
         "payment": "Ödəniş {number}, {day}",
-        "operation": "Əl ilə yazı {number}, {day}"
+        "operation": "Əl ilə yazı {number}, {day}",
+        "return": "Qaytarma {number}, {day}",
+        "correction": "Yeni qiymət {number}, {day}"
       },
       "purpose": {
         "went": "Mala görə ödəniş",
@@ -47730,7 +47891,9 @@
         "total": "Hesabın məbləği {total}",
         "clear": "Hesabsız",
         "name": "Ödəniş hesabı"
-      }
+      },
+      "returnLeft": "Bu qaytarma üzrə {left} qalıb. Bütün məbləği saxlasanız, artığı yeni borc açacaq.",
+      "returnNone": "Bu qaytarma üzrə pul qalmayıb: ödəniş yeni borc açacaq."
     },
     "advance": {
       "paidUs": "Alıcı qabaqcadan ödəyib",
@@ -48559,6 +48722,272 @@
           "paidVat": "ƏDV ödənilib",
           "amount": "Əvəzləşdirmə üçün məbləğ"
         }
+      },
+      "returnedText": "Mal qaytarılıb və ya ucuzlaşıb, ƏDV-si isə artıq əvəzləşdirilib: borca qayıdır.",
+      "returnedTag": "borca qayıdır"
+    },
+    "returns": {
+      "back": "Anbar",
+      "title": "Qaytarma və qiymət dəyişikliyi",
+      "titleText": "Alıcının qaytardığı, təchizatçıya qaytarılan və qiyməti dəyişən mallar.",
+      "what": "Nə baş verib?",
+      "noKind": "Belə sənəd yoxdur.",
+      "jobs": {
+        "customer_return": {
+          "name": "Alıcı malı qaytarıb",
+          "text": "Mal anbara qayıdır, borc azalır"
+        },
+        "supplier_return": {
+          "name": "Təchizatçıya qaytarırıq",
+          "text": "Mal anbardan çıxır, borcumuz azalır"
+        },
+        "receipt_correction": {
+          "name": "Təchizatçı qiyməti dəyişib",
+          "text": "Mal qalır, yalnız məbləğ dəyişir"
+        }
+      },
+      "all": "Bütün qaytarmalar",
+      "last": "Son qaytarmalar",
+      "showAll": "Hamısı",
+      "nothing": "Hələ heç nə qaytarılmayıb.",
+      "most": "Ən son {count} sənəd göstərilir.",
+      "waits": {
+        "weOwe": "pulu qaytarmalısınız",
+        "theyOwe": "pulu gözləyirik",
+        "eqaime": "e-qaimə təsdiqlənməyib",
+        "done": "bitib"
+      },
+      "rows": {
+        "customer_return": "alıcı qaytarıb",
+        "supplier_return": "təchizatçıya qaytarmışıq",
+        "receipt_correction": "təchizatçı qiyməti dəyişib"
+      },
+      "which": {
+        "customer_return": "Hansı satışdan qaytarılıb?",
+        "supplier_return": "Hansı daxil olmanın malını qaytarırıq?",
+        "receipt_correction": "Hansı daxil olmada qiymət dəyişib?"
+      },
+      "whichText": "Qalanını proqram bu qaimədən özü götürəcək.",
+      "find": {
+        "customer": "Alıcının adı və ya qaimənin nömrəsi",
+        "supplier": "Təchizatçının adı və ya qaimənin nömrəsi"
+      },
+      "notFound": "Belə qaimə tapılmadı.",
+      "none": {
+        "sale": "Hələ keçirilmiş satış yoxdur.",
+        "receipt": "Hələ keçirilmiş daxil olma yoxdur."
+      },
+      "invoice": {
+        "sale": "satış № {number} · {day} · {count, plural, one {# mal} other {# mal}}",
+        "receipt": "daxil olma № {number} · {day} · {count, plural, one {# mal} other {# mal}}"
+      },
+      "hadReturn": "bir hissəsi artıq qaytarılıb və ya qiyməti dəyişib",
+      "paid": {
+        "whole": "ödənilib",
+        "none": "ödənilməyib",
+        "part": "qalıb {sum}"
+      },
+      "choose": "Seç",
+      "chooseOf": "Seç: {party}, № {number}",
+      "of": {
+        "sale": "satış № {number}, {day}",
+        "receipt": "daxil olma № {number}, {day}",
+        "saleShort": "Satış № {number}",
+        "receiptShort": "Daxil olma № {number}"
+      },
+      "ask": {
+        "customer_return": "Nə qaytarılıb?",
+        "supplier_return": "Nə qaytarırıq?",
+        "receipt_correction": "Yeni qiymət neçədir?"
+      },
+      "everything": {
+        "customer_return": "Hamısını qaytarıb",
+        "supplier_return": "Hamısını qaytar"
+      },
+      "oldStays": "Əvvəlki qaimə dəyişmir, fərq ayrıca sənədlə yazılır.",
+      "withVat": "ƏDV daxil",
+      "difference": "Fərq, ƏDV daxil",
+      "stop": "Dəyişmə",
+      "draft": "Qaralama saxla",
+      "post": "Qaytarmanı keçir: {sum}",
+      "postPlain": "Qaytarmanı keçir",
+      "postPrice": "Yeni qiyməti keçir: {sum}",
+      "postPricePlain": "Yeni qiyməti keçir",
+      "change": "Dəyiş",
+      "day": "Tarix",
+      "warehouse": "Anbar",
+      "chooseWarehouse": "Anbarı seçin",
+      "problems": {
+        "lines": "Heç olmasa bir malın sayını yazın",
+        "date": "Qaimənin tarixindən əvvəl ola bilməz",
+        "warehouseId": "Anbarı seçin",
+        "quantity": "Sayı rəqəmlə yazın",
+        "price": "Qiyməti rəqəmlə yazın",
+        "tooMuch": "Ən çoxu {left} {unit}"
+      },
+      "had": {
+        "sale": "satılıb {quantity} {unit}, biri {price}",
+        "salePlain": "satılıb {quantity} {unit}",
+        "receipt": "gəlib {quantity} {unit}, biri {price}",
+        "receiptPlain": "gəlib {quantity} {unit}"
+      },
+      "allBack": "hamısı artıq qaytarılıb",
+      "inStock": "anbarda {quantity}",
+      "howMany": "Neçə",
+      "allThere": "nə varsa: {quantity}",
+      "allSold": "hamısı: {quantity}",
+      "allCame": "hamısı: {quantity}",
+      "was": "Əvvəl",
+      "became": "İndi",
+      "vatAccount": {
+        "title": "Qaytarmanın ƏDV-si hansı hesabdan çıxsın?",
+        "without": "Bunsuz sənəd keçirilmir.",
+        "chosen": "{account} hesabından çıxacaq.",
+        "own": "{account}, qaimədəki kimi",
+        "other": "Başqa hesab",
+        "which": "Hesabı seçin",
+        "problem": "ƏDV hesabını seçin"
+      },
+      "eqaime": {
+        "title": "Qaytarma qaiməsi (e-qaimə)",
+        "text": "3 gün ərzində yazılır. Ayın sonuna qədər təsdiqlənməsə, vergi orqanı onu ləğv edir.",
+        "number": "Nömrə",
+        "day": "Tarix",
+        "confirmedByBuyer": "Alıcı nə vaxt təsdiqləyib?",
+        "confirmedBySupplier": "Təchizatçı nə vaxt təsdiqləyib?",
+        "wrong": "«MT» və on iki rəqəm, ya da boş saxlayın",
+        "confirmed": "təsdiqlənib",
+        "late": "müddət bitib",
+        "left": "{count, plural, one {# gün qalıb} other {# gün qalıb}}",
+        "save": "Yadda saxla",
+        "titlePrice": "Yeni qiymətin qaiməsi (e-qaimə)"
+      },
+      "written": {
+        "return": "Qaytarma № {number}",
+        "returnPosted": "Qaytarma № {number} keçirilib",
+        "price": "Yeni qiymət № {number}",
+        "pricePosted": "Yeni qiymət № {number} keçirilib"
+      },
+      "done": {
+        "customer_return": "Mal anbara qayıtdı",
+        "supplier_return": "Mal təchizatçıya qaytarıldı",
+        "receipt_correction": "Yeni qiymət yazıldı"
+      },
+      "each": "biri {price}",
+      "priceChanged": "{quantity} {unit}: {was} idi, {now} oldu",
+      "whatWritten": "Nə yazılıb?",
+      "edit": "Dəyiş",
+      "more": "Daha çox",
+      "money": {
+        "customer_return": {
+          "title": "Alıcıya {sum} qaytarmalısınız",
+          "text": "Bu qaimə ödənilmişdi.",
+          "textVat": "Bu qaimə ödənilmişdi. Pulu qaytardığınız gün büdcəyə borcunuz da {vat} azalacaq.",
+          "press": "Pulu qaytar: {sum}",
+          "done": "Pul alıcıya qaytarılıb"
+        },
+        "supplier_return": {
+          "title": "Təchizatçı sizə {sum} qaytarmalıdır",
+          "text": "Bu qaiməni ödəmişdiniz, indi pul sizə qayıtmalıdır.",
+          "press": "Pul gəlib: {sum}",
+          "done": "Təchizatçı pulu qaytarıb"
+        },
+        "receipt_correction": {
+          "title": "Təchizatçıda {sum} avansınız qalıb",
+          "text": "Qaiməni ödəmişdiniz, mal isə ucuzlaşıb. Növbəti qaimə bu avansı özü götürəcək.",
+          "done": "Avansı növbəti qaimə götürüb"
+        },
+        "cash": "Nağd"
+      },
+      "effects": {
+        "title": "Nə dəyişəcək?",
+        "stock": "Anbar",
+        "stockIn": "Mal «{warehouse}» anbarına satıldığı maya dəyəri ilə qayıdır.",
+        "stockOut": "Ən köhnə mal birinci çıxır: {batches}.",
+        "batch": "{quantity} {unit} {day} gələndən",
+        "stockOutPlain": "Mal «{warehouse}» anbarından çıxır.",
+        "rest": "və daha {count}",
+        "debtBuyer": "{party}: bizə borcu",
+        "debtSupplier": "{party}: borcumuz",
+        "dearer": "Mal bahalaşıb, təchizatçıya əlavə {sum} ödəyəcəksiniz.",
+        "unpaid": {
+          "customer_return": "Pul hələ gəlməmişdi, qaytarmağa ehtiyac yoxdur.",
+          "supplier_return": "Qaimə ödənilməyib, borc özü azalacaq.",
+          "receipt_correction": "Qaimə ödənilməyib, borc özü azalacaq."
+        },
+        "paid": {
+          "customer_return": "Bu qaimə ödənilib, pul alıcıya qayıtmalıdır.",
+          "supplier_return": "Bu qaiməni ödəmişik, pulu təchizatçı qaytarmalıdır.",
+          "receipt_correction": "Qaimə tam ödənilib, artıq pul avans olur. Növbəti qaimə onu özü götürəcək."
+        },
+        "half": {
+          "customer_return": "Artıq ödənilmiş {sum} alıcıya qayıtmalıdır.",
+          "supplier_return": "Artıq ödədiyimiz {sum} bizə qayıtmalıdır.",
+          "receipt_correction": "Artıq ödədiyimiz {sum} avans olacaq."
+        },
+        "back": {
+          "customer_return": "alıcıya qaytarılacaq",
+          "supplier_return": "bizə qayıdacaq",
+          "receipt_correction": "avans"
+        },
+        "vat": "ƏDV",
+        "vatBuyer": "{account} hesabına yazılacaq. Büdcəyə borcu dəyişmir, ayın əvəzləşdirilməsinə düşmür.",
+        "vatBuyerCost": "{account} hesabına yazılacaq və satılanın maya dəyərindən çıxılacaq. Büdcəyə borcu dəyişmir.",
+        "vatOffset": "Əvəzləşəcək ƏDV",
+        "vatLess": "Bu qaimədən daha az ƏDV əvəzləşəcək.",
+        "vatTaken": "Bu ƏDV artıq əvəzləşdirilib. Ayın ƏDV-sində o, büdcəyə borca qayıdacaq.",
+        "vatMore": "Ödəyəndən sonra əvəzləşəcək.",
+        "budget": "Büdcəyə borc",
+        "restored": "Bu ƏDV artıq əvəzləşdirilib, borca qayıdacaq.",
+        "restoredEarly": "Bu ƏDV hələ əvəzləşdirilməyib, amma borca yenə də yazılacaq. Lazım deyilsə, işarəni götürün.",
+        "restore": "ƏDV-ni borca qaytar",
+        "cost": "Malın maya dəyəri",
+        "cheaper": "Anbardakı mal ucuzlaşacaq. Artıq satılmış mal yenidən hesablanmır.",
+        "costMore": "Anbardakı mal bahalaşacaq. Artıq satılmış mal yenidən hesablanmır."
+      },
+      "sheet": {
+        "all": "Hamısı",
+        "date": "Tarix",
+        "number": "Nömrə",
+        "kind": "Sənəd",
+        "counterparty": "Kontragent",
+        "source": "Əsas sənəd",
+        "total": "Cəmi",
+        "eqaime": "E-qaimə №",
+        "confirmed": "Təsdiq tarixi",
+        "organization": "Təşkilat",
+        "creating": "{kind} (yaradılması)",
+        "saleDocument": "Realizasiya sənədi",
+        "receiptDocument": "Daxil olma sənədi",
+        "claimAccount": "İddialar üzrə hesab",
+        "confirmedOn": "Təsdiq tarixi",
+        "vatAccount": "ƏDV hesabı",
+        "vatAccountEmpty": "«ƏDV hesabı» sahəsi doldurulmayıb",
+        "restoreVat": "ƏDV-ni satış kitabında bərpa et",
+        "goods": "Mallar",
+        "fillBySale": "Realizasiya üzrə doldur",
+        "fillByReceipt": "Daxil olma üzrə doldur",
+        "add": "Əlavə et",
+        "item": "Nomenklatura",
+        "quantity": "Miqdar",
+        "price": "Qiymət",
+        "priceBefore": "Qiymət, dəyişiklikdən əvvəl",
+        "priceAfter": "Yeni qiymət",
+        "amount": "Məbləğ",
+        "rate": "% ƏDV",
+        "vat": "ƏDV",
+        "totalBefore": "Cəmi, dəyişiklikdən əvvəl",
+        "totalAfter": "Cəmi",
+        "cost": "Maya dəyəri",
+        "accounts": {
+          "stock": "Uçot hesabı",
+          "income": "Gəlir hesabı",
+          "expense": "Xərc hesabı",
+          "vat": "ƏDV hesabı"
+        },
+        "noLines": "Sətir yoxdur. Yuxarıdakı düymə ilə doldurun.",
+        "remove": "Sətri sil: {item}",
+        "whole": "Cəmi"
       }
     }
   },
@@ -52682,7 +53111,12 @@
       "REPORT_SUBKONTO": "Subkonto növünü seçin.",
       "SUMS_CLOSED": "Bu hesabat məbləğdədir. Profiliniz məbləğləri göstərmir.",
       "COST_NOT_KEPT": "Maya dəyəri hələ hesablanmır. «Maya dəyəri» bölməsində ayı seçin.",
-      "SETTINGS_NOT_FOUND": "Bu tənzimləmələr artıq yoxdur."
+      "SETTINGS_NOT_FOUND": "Bu tənzimləmələr artıq yoxdur.",
+      "RETURN_SOURCE_NOT_FOUND": "Bu qaimə tapılmadı.",
+      "RETURN_SOURCE_NOT_POSTED": "Qaimə keçirilməyib. Əvvəlcə onu keçirin.",
+      "RETURN_BEFORE_SOURCE": "Qaytarma qaimədən əvvəl ola bilməz. Tarixi dəyişin.",
+      "RETURN_TOO_MUCH": "Qaimədə bu qədər mal qalmayıb. Sayı yoxlayın.",
+      "RETURN_LINE": "Sətirdə səhv var. Rəqəmi yoxlayın."
     }
   },
   "erpReports": {
@@ -52820,7 +53254,10 @@
       "advance_invoice": "Verilmiş hesab-faktura",
       "debt_adjustment": "Borcun düzəlişi",
       "reconciliation": "Hesablaşmaların yoxlanması aktı",
-      "vat_offset": "ƏDV əvəzləşdirilməsi"
+      "vat_offset": "ƏDV əvəzləşdirilməsi",
+      "customer_return": "Alıcıdan qaytarma",
+      "supplier_return": "Tədarükçüyə qaytarma",
+      "receipt_correction": "Daxil olmanın düzəlişi"
     },
     "eqaime": {
       "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
@@ -52885,7 +53322,18 @@
       "adjust_advanceOut": "Зачет аванса поставщику",
       "adjust_debts": "Зачет задолженности",
       "adjust_writeoff": "Списание задолженности",
-      "vat_offset": "ƏDV-nin əvəzləşdirilməsi"
+      "vat_offset": "ƏDV-nin əvəzləşdirilməsi",
+      "return_goods": "Malların qaytarılması",
+      "return_vat": "Qaytarmanın ƏDV-si",
+      "return_vatExpense": "Qaytarmanın ƏDV-si",
+      "return_owed": "Qaytarma üzrə alıcıya borc",
+      "return_cost": "Malların tədarükçüyə qaytarılması",
+      "return_supplierVat": "Qaytarmanın ƏDV-si",
+      "return_difference": "Qaytarmanın qiymət fərqi",
+      "return_debt": "İddianın bağlanması",
+      "return_advance": "Düzəliş üzrə avans",
+      "return_restore": "ƏDV-nin bərpası",
+      "vat_restore": "ƏDV-nin bərpası"
     },
     "shown": {
       "sums": "Çıxarılan məlumatlar: göstərici məbləğ"
@@ -53160,7 +53608,10 @@
       "advance_invoice": "Verilmiş hesab-faktura",
       "debt_adjustment": "Borcun düzəlişi",
       "reconciliation": "Hesablaşmaların yoxlanması aktı",
-      "vat_offset": "ƏDV əvəzləşdirilməsi"
+      "vat_offset": "ƏDV əvəzləşdirilməsi",
+      "customer_return": "Alıcıdan malların qaytarılması",
+      "supplier_return": "Tədarükçüyə malların qaytarılması",
+      "receipt_correction": "Daxil olmanın düzəlişi"
     },
     "operations": {
       "goods": "Mallar (qaimə)",

@@ -636,6 +636,7 @@ describe("the «Organization» filter", () => {
       "accounting/settings/organizations": "the organizations themselves",
       "accounting/settings/organizations/[id]": "the organization itself",
       "warehouse": "the way in, no data",
+      "warehouse/returns/[kind]/[id]": "one return: its organization is the one of the invoice",
       "warehouse/nomenclature": "goods and services are one list for the whole company (the CRM catalog)",
       "warehouse/nomenclature/[id]": "an item, one for the whole company",
       "warehouse/nomenclature-groups": "one for the whole company",

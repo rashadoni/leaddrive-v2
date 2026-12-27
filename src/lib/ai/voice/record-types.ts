@@ -127,6 +127,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "warehouse/eqaime/[id]": "pending",
   "warehouse/receipts/[id]": "pending",
   "warehouse/sales/[id]": "pending",
+  "warehouse/returns/[kind]/[id]": "pending",
   "warehouse/requisitions/[id]": "pending",
   "warehouse/surpluses/[id]": "pending",
   "warehouse/write-offs/[id]": "pending",

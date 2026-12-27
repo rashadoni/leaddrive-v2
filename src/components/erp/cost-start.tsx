@@ -16,11 +16,11 @@ import { Block, BLOCK, Picture, Tag } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import type { CostStart, CountedTo } from "@/lib/erp/cost-start-store"
-import { DOCUMENT_PAGES, type DocumentKind } from "@/lib/erp/documents"
+import { BOOK_PAGES, DOCUMENT_PAGES, type StockKind } from "@/lib/erp/documents"
 import { cn } from "@/lib/utils"
 
 type Start = CostStart & { mayWrite?: boolean }
-interface Counted { done: number; left: number; next: CountedTo | null; failed: { id: string; kind: DocumentKind; number: string }[] }
+interface Counted { done: number; left: number; next: CountedTo | null; failed: { id: string; kind: StockKind; number: string }[] }
 interface Progress { done: number; all: number; failed: Counted["failed"]; over: boolean }
 
 const nextMonth = (day: string) => { const [year, month] = day.split("-").map(Number); return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10) }
@@ -118,7 +118,7 @@ export function CostStartPage() {
           {progress.over && <Button asChild variant="outline" className="min-h-11 bg-card max-sm:w-full"><Link href="/accounting">{t("toPanel")}</Link></Button>}
           {progress.over && progress.failed.length > 0 && (
             <div className="basis-full rounded-2xl bg-card p-3.5" role="alert" data-testid="cost-refused"><p className="font-bold">{t("refused", { count: progress.failed.length })}</p><p className="text-sm text-muted-foreground">{t("refusedText")}</p>
-              <ul className="mt-1.5 flex flex-wrap gap-x-4">{progress.failed.slice(0, 10).map((one) => <li key={one.id}><Link href={`${DOCUMENT_PAGES[one.kind]}/${one.id}`} className="inline-flex min-h-6 items-center font-semibold text-orange-800 hover:underline dark:text-orange-300">{one.number}</Link></li>)}</ul></div>
+              <ul className="mt-1.5 flex flex-wrap gap-x-4">{progress.failed.slice(0, 10).map((one) => <li key={one.id}><Link href={`${BOOK_PAGES[one.kind]}/${one.id}`} className="inline-flex min-h-6 items-center font-semibold text-orange-800 hover:underline dark:text-orange-300">{one.number}</Link></li>)}</ul></div>
           )}
         </section>
       )}

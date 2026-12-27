@@ -30,7 +30,7 @@ export function PaymentPage({ journal }: { journal: MoneyJournalName }) {
   const kind = kindOfPage(journal, params?.way)
   const id = params?.id && params.id !== "new" ? params.id : null
   const asked: Asked = {
-    organization: query?.get(ORGANIZATION_PARAM) ?? "", operation: query?.get("operation") ?? "", account: query?.get("account") ?? "", counterpartyId: query?.get("counterparty") ?? "", counterpartyName: query?.get("name") ?? "",
+    organization: query?.get(ORGANIZATION_PARAM) ?? "", operation: query?.get("operation") ?? "", account: query?.get("account") ?? "", counterpartyId: query?.get("counterparty") ?? "", counterpartyName: query?.get("name") ?? "", rest: query?.get("rest") ?? "",
   }
   const { data, failed, take } = usePaymentStart(kind ?? "bank_out", id, asked.organization, id ? {} : { invoice: query?.get("invoice") ?? "", line: query?.get("line") ?? "", crmInvoice: query?.get("crmInvoice") ?? "", crmPayment: query?.get("crmPayment") ?? "" })
   if (!kind || !data || !look) {

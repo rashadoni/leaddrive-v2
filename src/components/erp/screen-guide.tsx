@@ -60,6 +60,8 @@ export const GUIDES = {
   cashBook: ["accounting/cash", "manual", "draft"],
   // Card 039: the VAT of a month.
   vatMonth: ["receive", "vat", "accounting/tax"],
+  // Card 040: goods that came back, goods that went back, another price.
+  returns: ["reversal", "count", "accounting/refund"],
 } as const
 export type GuideId = keyof typeof GUIDES
 /** Where a person starts from: these open by themselves the first time. */
