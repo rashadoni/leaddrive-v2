@@ -233,7 +233,7 @@ describe("a payment from two accounts", () => {
   it("u3-D-31v: a posted payment shows both accounts and its two entries in words", async () => {
     respond = money({ saved: CARD })
     await openPayment("", "ru", "p1")
-    expect([plain("payment-sum"), plain("from-account"), plain("from-deposit")]).toEqual(["−11 800,00 ₼", expect.stringContaining("10 000,00 ₼"), expect.stringContaining("1 800,00 ₼")])
+    expect([plain("payment-sum"), plain("paid-from")]).toEqual(["−11 800,00 ₼", expect.stringMatching(/Стоимость товара.*Kapital Bank.*10 000,00 ₼.*НДС, 18 %.*Депозитный счёт НДС.*1 800,00 ₼/)])
     await again()
     nav.params = {}
     nav.query = "document=pay1"
@@ -277,7 +277,7 @@ describe("«Bu ƏDV-ni əvəzləşdirmirik»", () => {
     await press("command-unpost")
     expect(sent()).toMatchObject({ url: `${API}/vat/writeoff/off1/state`, body: { action: "unpost" } })
     // A draft opens as the form again, and says its number.
-    expect([plain("writeoff-draft-tag"), plain("writeoff-post")]).toEqual(["черновик № 1", "Списать НДС: 360,00 ₼"])
+    expect([plain("writeoff-draft-tag"), plain("writeoff-post")]).toEqual(["черновик № NT00-000001", "Списать НДС: 360,00 ₼"])
     // Refused by the server, the reason is said and nothing is lost.
     respond = books({ saved: { state: "draft" }, answer: (call) => (call.method === "PATCH" ? { status: 409, body: { code: "DOCUMENT_STALE" } } : null) })
     await press("writeoff-post")

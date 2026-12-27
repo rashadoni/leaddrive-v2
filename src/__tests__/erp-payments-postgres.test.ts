@@ -267,7 +267,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect(await settled(draft.id)).toEqual([])
     const posted = good<{ payment: PaymentCard }>(await press(draft, "post")).payment
     expect([posted.state, await settled(draft.id), await went()]).toEqual(["posted", [{ document: bought.id, kind: "debt", amount: "-1180.00" }], ["-1000.00", "-180.00"]])
-    const lesser = good<{ payment: PaymentCard }>(await correct(posted, { lines: [line("680", deal, { repay: "document", settlementDocumentId: bought.id })] })).payment
+    const lesser = good<{ payment: PaymentCard }>(await correct(posted, { vatFromDeposit: true, lines: [line("680", deal, { repay: "document", settlementDocumentId: bought.id })] })).payment
     expect([lesser.state, lesser.amount, lesser.repaid.map((row) => [row.documentId, row.amount]), await went()]).toEqual(["posted", "680.00", [[bought.id, "-680.00"]], ["-576.27", "-103.73"]])
     expect((await correct(posted, { lines: [line("1", deal)] })).body.code).toBe("DOCUMENT_STALE")
     // «Разбить платеж»: two contracts in one payment, the sum of it is the sum of the lines.

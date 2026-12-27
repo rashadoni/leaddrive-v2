@@ -260,7 +260,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     const { entity, of } = await place(), paper = await invoice("receipt", of, "2026-04-14", "10000")
     const card = await deposit(of, "2026-04-15", "11800", paper.id)
     // The program puts the only deposit account by itself.
-    expect([card.otherBankAccountId, card.total, card.lines[0].vatAmount]).toEqual([`vat-${entity}`, "11800.00", "1800.00"])
+    expect([card.otherBankAccountId, card.amount, card.lines[0].vatAmount]).toEqual([`vat-${entity}`, "11800.00", "1800.00"])
     expect(await entries(card.id)).toEqual([["531.01", "223.01", "10000.00"], ["531.01", "224.04.1", "1800.00"]])
     expect([await register(card.id), await money(entity), Number(await debt(paper.id))]).toEqual([[[paper.id, "paid", "10000.00", "1800.00"], [paper.id, "settled", "10000.00", "1800.00"]], { kb: "-10000.00", vat: "-1800.00" }, 0])
     // «ДтКт»: both entries are of the one invoice and of the article of a supplier's payment; the account of the second is the deposit one.
@@ -350,7 +350,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([await entries(storno.id), await money(entity)]).toEqual([[["531.01", "223.01", "-5000.00"], ["531.01", "224.04.1", "-900.00"]], { kb: "0.00", vat: "0.00" }])
     const other = await deposit(of, "2026-04-22", "1180", paper.id)
     good(await call(pressMoney.POST(req(`${ACCOUNTING}/payments/bank_out/${other.id}/state`, "POST", { action: "unpost" }), ctx({ kind: "bank_out", id: other.id }))))
-    expect([await entries(other.id), await money(entity)]).toEqual([[], { kb: "0.00", vat: "0.00" }])
+    expect([await register(other.id), await money(entity)]).toEqual([[], { kb: "0.00", vat: "0.00" }])
   })
 
   it("u3-P-13: «Списание НДС» is made from a receipt by the accountant's decision; the program writes none by itself, and what is written off no month takes", async () => {
@@ -383,18 +383,22 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
   it("u3-P-14: the table of the document — the supplier, the receipt, the kind of value, the account, the sum, the rate, the VAT, the day it was paid; its total and number", async () => {
     as("chief")
     const { of } = await place()
-    const mixed = await invoice("receipt", of, "2026-11-12", "10000", { lines: [{ itemId: "goods", quantity: "1", price: "1000", vatRate: "18" }, { itemId: "repair", quantity: "1", price: "500", vatRate: "18" }, { itemId: "parts", quantity: "1", price: "200", vatRate: "0" }] })
+    const mixed = await invoice("receipt", of, "2026-11-12", "10000", { lines: [{ itemId: "goods", quantity: "1", price: "1000", vatRate: "18" }, { itemId: "parts", quantity: "1", price: "500", vatRate: "18" }, { itemId: "goods", quantity: "1", price: "200", vatRate: "0" }] })
     const { document: card, choice } = await offered(mixed.id)
     // A row by the kind of value, each on the account its VAT waits on; without VAT there is nothing to write off.
-    expect([card.lines.map(row), card.total, card.source.counterpartyName, card.source.number]).toEqual([[["goods", "241.03", "1000.00", "18", "180.00", ""], ["services", "241.04", "500.00", "18", "90.00", ""]], "270.00", "LD Təchizatçı MMC", mixed.number])
+    expect([card.lines.map(row), card.total, card.source.counterpartyName, card.source.number]).toEqual([[["goods", "241.03", "1000.00", "18", "180.00", ""], ["materials", "241.03", "500.00", "18", "90.00", ""]], "270.00", "LD Təchizatçı MMC", mixed.number])
+    // An act of services: its VAT waits on 241.04.
+    const services = await invoice("receipt", of, "2026-11-13", "500", { operation: "services", warehouseId: null, lines: [{ itemId: "repair", quantity: "1", price: "500", vatRate: "18", costAccount: "721.05" }] })
+    const repaired = await written((await offered(services.id)).document, { date: "2026-11-25T12:00:00" })
+    expect([repaired.lines.map(row), await entries(repaired.id!)]).toEqual([[["services", "241.04", "500.00", "18", "90.00", ""]], [["731.10", "241.04", "90.00"]]])
     // The class 241 is not chosen, only the accounts under it.
     expect([choice.vat.some((one) => one.code === "241"), choice.vat.every((one) => one.code.startsWith("241.")), choice.vat.some((one) => one.code === "241.03")]).toEqual([false, true, true])
     const done = await written(card, { date: "2026-11-26T12:00:00" })
-    expect([done.number, done.total, await entries(done.id!)]).toEqual(["L300-000001", "270.00", [["731.10", "241.03", "180.00"], ["731.10", "241.04", "90.00"]]])
+    expect([done.number, done.total, await entries(done.id!)]).toEqual(["L300-000002", "270.00", [["731.10", "241.03", "270.00"]]])
     // A person changes the row; what is left of the VAT is offered by the next document, with the day the invoice was paid.
     await paid("bank_out", of, "2026-11-27", lineOf(of, "1970", { invoice: mixed.id }))
     const half = good<{ document: WriteoffCard }>(await change(await readOff(done.id!), { lines: [{ ...card.lines[0], amount: "500", vat: "90" }], date: "2026-11-28T12:00:00" })).document
-    expect([half.total, half.number, half.source.left, half.source.paidOn]).toEqual(["90.00", "L300-000001", "270.00", "2026-11-27"])
+    expect([half.total, half.number, half.source.left, half.source.paidOn]).toEqual(["90.00", "L300-000002", "270.00", "2026-11-27"])
     expect((await offered(mixed.id)).document.lines.map((one) => [one.vat, one.paidOn])).toEqual([["120.00", "2026-11-27"], ["60.00", "2026-11-27"]])
     expect((await change({ ...half, updatedAt: "2026-01-01T00:00:00.000Z" })).body.code).toBe("DOCUMENT_STALE")
   })
@@ -428,7 +432,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances", "wh_value_balanc
     expect([both.map((one) => one.status), new Set(both.map((one) => one.body.data.document.id)).size, await count("vat_writeoff", entity)]).toEqual([[201, 201], 1, 1])
     const id = both[0].body.data.document.id as string
     const state = async (action: string) => good<{ document: WriteoffCard }>(await act(id, action)).document.state
-    expect([await state("mark"), await entries(id), await state("unmark"), await state("post")]).toEqual(["marked", [], "draft", "posted"])
+    expect([await state("mark"), await register(id), await state("unmark"), await state("post")]).toEqual(["marked", [], "draft", "posted"])
     as("viewer")
     expect([(await offered(paper.id)).mayWrite, (await sendOff(card)).status, (await act(id, "unpost")).status]).toEqual([false, 403, 403])
     as("storekeeper")
