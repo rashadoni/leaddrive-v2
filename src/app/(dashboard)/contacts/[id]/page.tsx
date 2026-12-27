@@ -10,6 +10,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeft, Cake, Lightbulb, Zap } from "lucide-react"
+import { MadeThrough } from "@/components/mcp-connect/made-through"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -134,6 +135,7 @@ export default function ContactDetailPage() {
         userId={userId}
         head={(
           <>
+            <MadeThrough type="contact" id={contact.id} />
             <Hint text={tp("head.howHint")}><Button variant="outline" size="sm" className="h-9 gap-1.5 px-3.5 text-sm" data-testid="card-how" onClick={showTour}><Lightbulb className="h-4 w-4" />{tp("head.how")}</Button></Hint>
             <HelpButton slug="contact-detail" variant="label" />
             {mayWrite && <RecordEditButton label={tc("edit")} hint={t("actions.editSub")} onClick={() => setEditing(true)} testId="contact-edit-open" />}
